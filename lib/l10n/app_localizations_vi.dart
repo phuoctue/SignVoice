@@ -4945,7 +4945,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restAYearOfLearning => 'Hành trình một năm';
 
   @override
-  String restP0P1WordsPerSessionUpTo10(Object? p0, Object? p1) {
+  String restP0P1WordsPerSessionUpTo10(Object? p0, int p1) {
     return '$p0: $p1 từ/lượt · tối đa 10 từ.';
   }
 
@@ -5010,7 +5010,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSwitchToDarkMode => 'Chuyển sang giao diện tối';
 
   @override
-  String restP0SentencesDueForReview(Object? p0) {
+  String restP0SentencesDueForReview(int p0) {
     return '$p0 câu đến hạn ôn tập';
   }
 
@@ -5018,7 +5018,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restCanceling => 'Đang hủy…';
 
   @override
-  String restP0WordsDueForReview(Object? p0) {
+  String restP0WordsDueForReview(int p0) {
     return '$p0 từ đến hạn ôn tập';
   }
 
@@ -5044,7 +5044,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restExistingPersonalWords => 'Từ riêng đã có';
 
   @override
-  String restP0DaysAgo(Object? p0) {
+  String restP0DaysAgo(int p0) {
     return '$p0 ngày trước';
   }
 
@@ -5068,7 +5068,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restStopPreview => 'Dừng xem trước';
 
   @override
-  String restP0P1MilestonesUnlocked(Object? p0, Object? p1) {
+  String restP0P1MilestonesUnlocked(Object? p0, int p1) {
     return '$p0/$p1 mốc đã mở';
   }
 
@@ -5093,7 +5093,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String restP0MoreNewRewards(Object? p0) {
+  String restP0MoreNewRewards(int p0) {
     return 'Còn $p0 phần thưởng mới';
   }
 
@@ -5101,7 +5101,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSaveToMyCollections => 'Lưu vào bộ sưu tập của tôi';
 
   @override
-  String restP0MinutesAgo(Object? p0) {
+  String restP0MinutesAgo(int p0) {
     return '$p0 phút trước';
   }
 
@@ -5137,7 +5137,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restResubmitContentForReview => 'Gửi lại nội dung để kiểm tra?';
 
   @override
-  String restDeleteAllP0NotificationsThisCannotBeUndone(Object? p0) {
+  String restDeleteAllP0NotificationsThisCannotBeUndone(int p0) {
     return 'Xóa toàn bộ $p0 thông báo? Không thể hoàn tác.';
   }
 
@@ -5169,7 +5169,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String restP0P1Characters(Object? p0, Object? p1) {
+  String restP0P1Characters(Object? p0, int p1) {
     return '$p0/$p1 ký tự';
   }
 
@@ -5324,7 +5324,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSignInSessions => 'Phiên đăng nhập';
 
   @override
-  String restP0SignsP1Saves(Object? p0, Object? p1) {
+  String restP0SignsP1Saves(int p0, int p1) {
     return '$p0 ký hiệu · $p1 lượt lưu';
   }
 
@@ -5645,12 +5645,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSessionRevoked => 'Đã thu hồi phiên đăng nhập.';
 
   @override
-  String restP0P1Milestones(Object? p0, Object? p1) {
+  String restP0P1Milestones(Object? p0, int p1) {
     return '$p0/$p1 mốc';
   }
 
   @override
-  String restP0P1P2Rewards(Object? p0, Object? p1, Object? p2) {
+  String restP0P1P2Rewards(Object? p0, Object? p1, int p2) {
     return '$p0, $p1, $p2 phần thưởng';
   }
 
@@ -5686,7 +5686,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restScheduledStudyReminders => 'Nhắc học theo lịch';
 
   @override
-  String restP0HoursAgo(Object? p0) {
+  String restP0HoursAgo(int p0) {
     return '$p0 giờ trước';
   }
 
@@ -5695,8 +5695,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa chọn được ảnh. Hãy thử lại.';
 
   @override
-  String restP0P1P2SignsP3(Object? p0, Object? p1, Object? p2, Object? p3) {
-    return '$p0–$p1 / $p2 ký hiệu$p3';
+  String restP0P1P2SignsP3(Object? p0, Object? p1, int p2, Object? p3) {
+    final intl.NumberFormat p2NumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String p2String = p2NumberFormat.format(p2);
+
+    return '$p0–$p1 / $p2String ký hiệu$p3';
   }
 
   @override
@@ -5852,7 +5857,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSignDetails => 'Chi tiết ký hiệu';
 
   @override
-  String restP0PublicSigns(Object? p0) {
+  String restP0PublicSigns(int p0) {
     return '$p0 ký hiệu công khai';
   }
 
@@ -5860,7 +5865,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restOpenSignVideo => 'Mở video ký hiệu';
 
   @override
-  String restThisDeletesAllP0ConversationsInYourAccount(Object? p0) {
+  String restThisDeletesAllP0ConversationsInYourAccount(int p0) {
     return 'Thao tác này xóa tất cả $p0 hội thoại trong tài khoản, kể cả các trang khác. Không thể hoàn tác.';
   }
 
@@ -5906,7 +5911,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restUseDefaultAvatarColor => 'Dùng màu đại diện mặc định';
 
   @override
-  String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, Object? p2) {
+  String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, int p2) {
     return '$p0, đã đạt $p1 trên $p2 mốc';
   }
 
@@ -5938,7 +5943,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restPressToSearch => 'Phím / để tìm kiếm';
 
   @override
-  String restP0ItemsPageP1P2(Object? p0, Object? p1, Object? p2) {
+  String restP0ItemsPageP1P2(int p0, Object? p1, Object? p2) {
     return '$p0 mục · Trang $p1/$p2';
   }
 
@@ -5948,7 +5953,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String restP0PersonalWordsOnlyYouCanSeeThem(Object? p0) {
+  String restP0PersonalWordsOnlyYouCanSeeThem(int p0) {
     return '$p0 từ riêng · chỉ bạn nhìn thấy';
   }
 
@@ -5984,7 +5989,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.';
 
   @override
-  String restP0P1Days(Object? p0, Object? p1) {
+  String restP0P1Days(Object? p0, int p1) {
     return '$p0–$p1 ngày';
   }
 
@@ -6077,7 +6082,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chọn từ từ thư viện. Ảnh và video được dùng chung, không cần tải lên lại.';
 
   @override
-  String restDeleteAllP0Conversations(Object? p0) {
+  String restDeleteAllP0Conversations(int p0) {
     return 'Xóa toàn bộ $p0 hội thoại?';
   }
 
@@ -6146,7 +6151,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSaveCollection => 'Lưu bộ';
 
   @override
-  String restP0P1WordsRemembered(Object? p0, Object? p1) {
+  String restP0P1WordsRemembered(Object? p0, int p1) {
     return 'Đã nhớ $p0/$p1 từ';
   }
 
@@ -6182,7 +6187,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restAchieved => 'đã đạt';
 
   @override
-  String restYouEarnedP0Rewards(Object? p0) {
+  String restYouEarnedP0Rewards(int p0) {
     return 'Bạn đã nhận $p0 phần thưởng!';
   }
 
@@ -6204,7 +6209,7 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String restCompletedP0P1Milestones(Object? p0, Object? p1) {
+  String restCompletedP0P1Milestones(Object? p0, int p1) {
     return 'Đã hoàn thành $p0/$p1 mốc';
   }
 
@@ -6279,7 +6284,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restTestNotificationNow => 'Thử thông báo ngay';
 
   @override
-  String restLearnNowP0P1Words(Object? p0, Object? p1) {
+  String restLearnNowP0P1Words(Object? p0, int p1) {
     return 'Học ngay: $p0 ($p1 từ)';
   }
 
@@ -6342,7 +6347,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restAllowed => 'Đã cho phép';
 
   @override
-  String restAddP0Signs(Object? p0) {
+  String restAddP0Signs(int p0) {
     return 'Thêm $p0 ký hiệu';
   }
 
@@ -6357,7 +6362,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restViewSigns => 'Xem ký hiệu';
 
   @override
-  String restP0SignsP1DueForReview(Object? p0, Object? p1) {
+  String restP0SignsP1DueForReview(int p0, Object? p1) {
     return '$p0 ký hiệu · $p1 cần ôn';
   }
 
@@ -6521,7 +6526,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restPleaseEnterADescription => 'Vui lòng nhập mô tả.';
 
   @override
-  String restReviewP0Sentences(Object? p0) {
+  String restReviewP0Sentences(int p0) {
     return 'Ôn $p0 câu';
   }
 
@@ -6536,7 +6541,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mọi người sẽ tìm được tên, ảnh đại diện, mô tả và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ không được chia sẻ. Bạn có thể gỡ bộ bất cứ lúc nào.';
 
   @override
-  String restP0DaysToGo(Object? p0) {
+  String restP0DaysToGo(int p0) {
     return 'Còn $p0 ngày';
   }
 
@@ -6555,7 +6560,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restGoogleLinked => 'Đã liên kết Google';
 
   @override
-  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, Object? p1) {
+  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, int p1) {
     return 'Tài khoản sẽ bị xóa vĩnh viễn vào $p0 (còn $p1 ngày). Tài khoản chỉ có thể xem dữ liệu hoặc hủy yêu cầu.';
   }
 
@@ -6597,7 +6602,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restChooseAnIssueToReview => 'Chọn vấn đề cần kiểm tra.';
 
   @override
-  String restP0WordsInProgress(Object? p0) {
+  String restP0WordsInProgress(int p0) {
     return '$p0 từ đang học';
   }
 
@@ -6674,7 +6679,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Đăng nhập để nhận phần thưởng học tập.';
 
   @override
-  String restDeleteP0Conversations(Object? p0) {
+  String restDeleteP0Conversations(int p0) {
     return 'Xóa $p0 hội thoại';
   }
 
@@ -6765,7 +6770,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa cập nhật được mục tiêu và chuỗi ngày học.';
 
   @override
-  String restP0CollectionsLoaded(Object? p0) {
+  String restP0CollectionsLoaded(int p0) {
     return 'Đã tải $p0 bộ';
   }
 
@@ -6786,7 +6791,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restGoodAfternoon => 'Chào buổi chiều,';
 
   @override
-  String restIncludesP0OfYourPersonalWords(Object? p0) {
+  String restIncludesP0OfYourPersonalWords(int p0) {
     return 'Gồm $p0 từ riêng của bạn';
   }
 
@@ -6911,7 +6916,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restRevealVoucher => 'Xem mã ưu đãi';
 
   @override
-  String restP0MoreDaysToEarnP1(Object? p0, Object? p1) {
+  String restP0MoreDaysToEarnP1(int p0, Object? p1) {
     return 'Còn $p0 ngày để nhận $p1';
   }
 
@@ -7063,7 +7068,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bộ đang ẩn khỏi khám phá';
 
   @override
-  String restNextMilestoneInP0Days(Object? p0) {
+  String restNextMilestoneInP0Days(int p0) {
     return 'mốc tiếp theo, còn $p0 ngày';
   }
 
@@ -7181,7 +7186,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Xóa dữ liệu học tập và cá nhân?';
 
   @override
-  String restStreakProgressDays(Object? p0, Object? p1) {
+  String restStreakProgressDays(Object? p0, int p1) {
     return '$p0/$p1 ngày';
   }
 
@@ -7200,4 +7205,35 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restMicrophonePermissionRecovery =>
       'Chưa truy cập được microphone. Hãy cho phép microphone trong cài đặt trình duyệt hoặc thiết bị rồi thử lại.';
+
+  @override
+  String restStreakDayUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ngày',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restChooseImageSmallerThanKb(int size) {
+    return 'Chọn ảnh nhỏ hơn $size KB.';
+  }
+
+  @override
+  String get restSpeechNetworkError =>
+      'Không kết nối được dịch vụ nhận dạng giọng nói. Kiểm tra Internet rồi thử lại.';
+
+  @override
+  String get restSpeechNoSpeechError =>
+      'Chưa nghe rõ lời nói. Bấm microphone để thử lại.';
+
+  @override
+  String get restSpeechNotAvailableError =>
+      'Nhận dạng giọng nói chưa được hỗ trợ. Kiểm tra thiết bị rồi thử lại.';
+
+  @override
+  String get restSpeechRecognitionError =>
+      'Chưa nhận dạng được giọng nói. Kiểm tra microphone và thử lại.';
 }

@@ -5,7 +5,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
-import 'package:intl/intl.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../screens/admin/admin_ui.dart';
@@ -225,7 +224,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: ListTile(
                 title: Text(item.content),
                 subtitle: Text(
-                  '${historyFilterLabel(context, item.label)}\n${item.time == 'Vừa xong' ? context.l10n.restJustNow : item.time}',
+                  '${historyFilterLabel(context, item.label)}\n${item.time == 'Vừa xong' ? context.l10n.restJustNow : item.timeForLocale(context.l10n.localeName)}',
                 ),
                 isThreeLine: true,
                 onTap: () {
@@ -375,7 +374,9 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
             ),
             const SizedBox(height: 14),
             BodyText(
-              item.time == 'Vừa xong' ? context.l10n.restJustNow : item.time,
+              item.time == 'Vừa xong'
+                  ? context.l10n.restJustNow
+                  : item.timeForLocale(context.l10n.localeName),
             ),
             const SizedBox(height: 20),
             ActionGroup(
@@ -895,7 +896,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                   : context.l10n.restP0P1P2SignsP3(
                       total == 0 ? 0 : (page - 1) * 20 + 1,
                       ((page - 1) * 20 + entries.length).clamp(0, total),
-                      NumberFormat.decimalPattern('vi').format(total),
+                      total,
                       query.isNotEmpty ? ' · “$query”' : '',
                     ),
               style: TextStyle(color: scheme.onSurfaceVariant),

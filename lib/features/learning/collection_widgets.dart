@@ -322,11 +322,7 @@ class _CollectionEditorState extends State<_CollectionEditor> {
       if (mounted && image != null) setState(() => avatar = image.dataUrl);
     } catch (e) {
       if (mounted) {
-        setState(
-          () => error = e is StateError
-              ? e.message
-              : context.l10n.restUnableToChooseAnImagePleaseRetry,
-        );
+        setState(() => error = localizedAvatarError(context.l10n, e));
       }
     } finally {
       if (mounted) setState(() => picking = false);

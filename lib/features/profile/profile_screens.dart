@@ -549,8 +549,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } catch (failure) {
       if (mounted) {
         setState(
-          () => error = failure is StateError
-              ? failure.message
+          () => error = failure is AvatarPickerException
+              ? localizedAvatarError(context.l10n, failure)
               : context.l10n.restProfileImageError,
         );
       }

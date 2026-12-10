@@ -21,9 +21,30 @@ const _tealAction = Color(0xFF0F766E);
 String microphoneRecoveryMessage(String error, {String locale = 'vi'}) {
   final copy = lookupAppLocalizations(Locale(locale));
   if (locale == 'en') {
-    return defaultTargetPlatform == TargetPlatform.android
-        ? copy.restUnableToAccessTheMicrophoneOpenAndroidSettings
-        : copy.restMicrophonePermissionRecovery;
+    final message = error.toLowerCase();
+    if (message.contains('không kết nối được dịch vụ') ||
+        message.contains('network')) {
+      return copy.restSpeechNetworkError;
+    }
+    if (message.contains('chưa nghe rõ') ||
+        message.contains('no_match') ||
+        message.contains('speech_timeout') ||
+        message.contains('no-speech')) {
+      return copy.restSpeechNoSpeechError;
+    }
+    if (message.contains('chưa được hỗ trợ') ||
+        message.contains('not-available')) {
+      return copy.restSpeechNotAvailableError;
+    }
+    if (message.contains('quyền') ||
+        message.contains('cho phép') ||
+        message.contains('permission') ||
+        message.contains('not-allowed')) {
+      return defaultTargetPlatform == TargetPlatform.android
+          ? copy.restUnableToAccessTheMicrophoneOpenAndroidSettings
+          : copy.restMicrophonePermissionRecovery;
+    }
+    return copy.restSpeechRecognitionError;
   }
   if (defaultTargetPlatform == TargetPlatform.android) {
     final message = error.toLowerCase();

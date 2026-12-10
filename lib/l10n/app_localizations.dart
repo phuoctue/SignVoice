@@ -8020,7 +8020,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0}: {p1} từ/lượt · tối đa 10 từ.'**
-  String restP0P1WordsPerSessionUpTo10(Object? p0, Object? p1);
+  String restP0P1WordsPerSessionUpTo10(Object? p0, int p1);
 
   /// No description provided for @restSignSavedToCollection.
   ///
@@ -8134,7 +8134,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} câu đến hạn ôn tập'**
-  String restP0SentencesDueForReview(Object? p0);
+  String restP0SentencesDueForReview(int p0);
 
   /// No description provided for @restCanceling.
   ///
@@ -8146,7 +8146,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} từ đến hạn ôn tập'**
-  String restP0WordsDueForReview(Object? p0);
+  String restP0WordsDueForReview(int p0);
 
   /// No description provided for @restEquipNow.
   ///
@@ -8194,7 +8194,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} ngày trước'**
-  String restP0DaysAgo(Object? p0);
+  String restP0DaysAgo(int p0);
 
   /// No description provided for @restSelectUpTo200WordsAtATime.
   ///
@@ -8236,7 +8236,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0}/{p1} mốc đã mở'**
-  String restP0P1MilestonesUnlocked(Object? p0, Object? p1);
+  String restP0P1MilestonesUnlocked(Object? p0, int p1);
 
   /// No description provided for @restText.
   ///
@@ -8272,7 +8272,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Còn {p0} phần thưởng mới'**
-  String restP0MoreNewRewards(Object? p0);
+  String restP0MoreNewRewards(int p0);
 
   /// No description provided for @restSaveToMyCollections.
   ///
@@ -8284,7 +8284,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} phút trước'**
-  String restP0MinutesAgo(Object? p0);
+  String restP0MinutesAgo(int p0);
 
   /// No description provided for @restUnableToEnableNotificationsPleaseRetry.
   ///
@@ -8344,7 +8344,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Xóa toàn bộ {p0} thông báo? Không thể hoàn tác.'**
-  String restDeleteAllP0NotificationsThisCannotBeUndone(Object? p0);
+  String restDeleteAllP0NotificationsThisCannotBeUndone(int p0);
 
   /// No description provided for @restWonderful.
   ///
@@ -8392,7 +8392,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0}/{p1} ký tự'**
-  String restP0P1Characters(Object? p0, Object? p1);
+  String restP0P1Characters(Object? p0, int p1);
 
   /// No description provided for @restOpenIfRemindersAreMissing.
   ///
@@ -8662,7 +8662,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} ký hiệu · {p1} lượt lưu'**
-  String restP0SignsP1Saves(Object? p0, Object? p1);
+  String restP0SignsP1Saves(int p0, int p1);
 
   /// No description provided for @restDeleteNotification.
   ///
@@ -9226,13 +9226,13 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0}/{p1} mốc'**
-  String restP0P1Milestones(Object? p0, Object? p1);
+  String restP0P1Milestones(Object? p0, int p1);
 
   /// No description provided for @restP0P1P2Rewards.
   ///
   /// In vi, this message translates to:
   /// **'{p0}, {p1}, {p2} phần thưởng'**
-  String restP0P1P2Rewards(Object? p0, Object? p1, Object? p2);
+  String restP0P1P2Rewards(Object? p0, Object? p1, int p2);
 
   /// No description provided for @restCodeCopied.
   ///
@@ -9298,7 +9298,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} giờ trước'**
-  String restP0HoursAgo(Object? p0);
+  String restP0HoursAgo(int p0);
 
   /// No description provided for @restUnableToChooseAnImagePleaseRetry.
   ///
@@ -9310,7 +9310,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0}–{p1} / {p2} ký hiệu{p3}'**
-  String restP0P1P2SignsP3(Object? p0, Object? p1, Object? p2, Object? p3);
+  String restP0P1P2SignsP3(Object? p0, Object? p1, int p2, Object? p3);
 
   /// No description provided for @restDataDeletionInstructions.
   ///
@@ -9586,7 +9586,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} ký hiệu công khai'**
-  String restP0PublicSigns(Object? p0);
+  String restP0PublicSigns(int p0);
 
   /// No description provided for @restOpenSignVideo.
   ///
@@ -9598,7 +9598,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Thao tác này xóa tất cả {p0} hội thoại trong tài khoản, kể cả các trang khác. Không thể hoàn tác.'**
-  String restThisDeletesAllP0ConversationsInYourAccount(Object? p0);
+  String restThisDeletesAllP0ConversationsInYourAccount(int p0);
 
   /// No description provided for @restReturnToTheAppAfterCheckingSettings.
   ///
@@ -9682,7 +9682,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0}, đã đạt {p1} trên {p2} mốc'**
-  String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, Object? p2);
+  String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, int p2);
 
   /// No description provided for @restPermissionsHelp.
   ///
@@ -9736,7 +9736,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} mục · Trang {p1}/{p2}'**
-  String restP0ItemsPageP1P2(Object? p0, Object? p1, Object? p2);
+  String restP0ItemsPageP1P2(int p0, Object? p1, Object? p2);
 
   /// No description provided for @restContinueP0.
   ///
@@ -9748,7 +9748,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} từ riêng · chỉ bạn nhìn thấy'**
-  String restP0PersonalWordsOnlyYouCanSeeThem(Object? p0);
+  String restP0PersonalWordsOnlyYouCanSeeThem(int p0);
 
   /// No description provided for @restP0FingerspellP1.
   ///
@@ -9808,7 +9808,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0}–{p1} ngày'**
-  String restP0P1Days(Object? p0, Object? p1);
+  String restP0P1Days(Object? p0, int p1);
 
   /// No description provided for @restConversationCopied.
   ///
@@ -9958,7 +9958,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Xóa toàn bộ {p0} hội thoại?'**
-  String restDeleteAllP0Conversations(Object? p0);
+  String restDeleteAllP0Conversations(int p0);
 
   /// No description provided for @restWaiting.
   ///
@@ -10084,7 +10084,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Đã nhớ {p0}/{p1} từ'**
-  String restP0P1WordsRemembered(Object? p0, Object? p1);
+  String restP0P1WordsRemembered(Object? p0, int p1);
 
   /// No description provided for @restNameMustBe250Characters.
   ///
@@ -10144,7 +10144,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Bạn đã nhận {p0} phần thưởng!'**
-  String restYouEarnedP0Rewards(Object? p0);
+  String restYouEarnedP0Rewards(int p0);
 
   /// No description provided for @restTapTheHeartToSaveSignsHere.
   ///
@@ -10174,7 +10174,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Đã hoàn thành {p0}/{p1} mốc'**
-  String restCompletedP0P1Milestones(Object? p0, Object? p1);
+  String restCompletedP0P1Milestones(Object? p0, int p1);
 
   /// No description provided for @rest1Year365Days.
   ///
@@ -10300,7 +10300,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Học ngay: {p0} ({p1} từ)'**
-  String restLearnNowP0P1Words(Object? p0, Object? p1);
+  String restLearnNowP0P1Words(Object? p0, int p1);
 
   /// No description provided for @restUnableToCopySelectAndCopyTheCode.
   ///
@@ -10414,7 +10414,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Thêm {p0} ký hiệu'**
-  String restAddP0Signs(Object? p0);
+  String restAddP0Signs(int p0);
 
   /// No description provided for @restIHaveACodeOrLink.
   ///
@@ -10438,7 +10438,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} ký hiệu · {p1} cần ôn'**
-  String restP0SignsP1DueForReview(Object? p0, Object? p1);
+  String restP0SignsP1DueForReview(int p0, Object? p1);
 
   /// No description provided for @restThisDeviceWillNeedToSignInAgain.
   ///
@@ -10720,7 +10720,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Ôn {p0} câu'**
-  String restReviewP0Sentences(Object? p0);
+  String restReviewP0Sentences(int p0);
 
   /// No description provided for @restSignDictionary.
   ///
@@ -10744,7 +10744,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Còn {p0} ngày'**
-  String restP0DaysToGo(Object? p0);
+  String restP0DaysToGo(int p0);
 
   /// No description provided for @restGoToPage.
   ///
@@ -10774,7 +10774,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Tài khoản sẽ bị xóa vĩnh viễn vào {p0} (còn {p1} ngày). Tài khoản chỉ có thể xem dữ liệu hoặc hủy yêu cầu.'**
-  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, Object? p1);
+  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, int p1);
 
   /// No description provided for @restStopPreviewP0.
   ///
@@ -10846,7 +10846,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0} từ đang học'**
-  String restP0WordsInProgress(Object? p0);
+  String restP0WordsInProgress(int p0);
 
   /// No description provided for @restFavoriteP0.
   ///
@@ -10972,7 +10972,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Xóa {p0} hội thoại'**
-  String restDeleteP0Conversations(Object? p0);
+  String restDeleteP0Conversations(int p0);
 
   /// No description provided for @restGoogleLinkedYouCanUseGoogleToSign.
   ///
@@ -11128,7 +11128,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Đã tải {p0} bộ'**
-  String restP0CollectionsLoaded(Object? p0);
+  String restP0CollectionsLoaded(int p0);
 
   /// No description provided for @restFriday.
   ///
@@ -11164,7 +11164,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Gồm {p0} từ riêng của bạn'**
-  String restIncludesP0OfYourPersonalWords(Object? p0);
+  String restIncludesP0OfYourPersonalWords(int p0);
 
   /// No description provided for @restYourAchievements.
   ///
@@ -11380,7 +11380,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'Còn {p0} ngày để nhận {p1}'**
-  String restP0MoreDaysToEarnP1(Object? p0, Object? p1);
+  String restP0MoreDaysToEarnP1(int p0, Object? p1);
 
   /// No description provided for @restProgressP0.
   ///
@@ -11650,7 +11650,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'mốc tiếp theo, còn {p0} ngày'**
-  String restNextMilestoneInP0Days(Object? p0);
+  String restNextMilestoneInP0Days(int p0);
 
   /// No description provided for @restImageP0.
   ///
@@ -11860,7 +11860,7 @@ abstract class AppLocalizations {
   ///
   /// In vi, this message translates to:
   /// **'{p0}/{p1} ngày'**
-  String restStreakProgressDays(Object? p0, Object? p1);
+  String restStreakProgressDays(Object? p0, int p1);
 
   /// No description provided for @restConfirmDeleteConversation.
   ///
@@ -11891,6 +11891,42 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chưa truy cập được microphone. Hãy cho phép microphone trong cài đặt trình duyệt hoặc thiết bị rồi thử lại.'**
   String get restMicrophonePermissionRecovery;
+
+  /// No description provided for @restStreakDayUnit.
+  ///
+  /// In vi, this message translates to:
+  /// **'{count, plural, other{ngày}}'**
+  String restStreakDayUnit(int count);
+
+  /// No description provided for @restChooseImageSmallerThanKb.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn ảnh nhỏ hơn {size} KB.'**
+  String restChooseImageSmallerThanKb(int size);
+
+  /// No description provided for @restSpeechNetworkError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không kết nối được dịch vụ nhận dạng giọng nói. Kiểm tra Internet rồi thử lại.'**
+  String get restSpeechNetworkError;
+
+  /// No description provided for @restSpeechNoSpeechError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa nghe rõ lời nói. Bấm microphone để thử lại.'**
+  String get restSpeechNoSpeechError;
+
+  /// No description provided for @restSpeechNotAvailableError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận dạng giọng nói chưa được hỗ trợ. Kiểm tra thiết bị rồi thử lại.'**
+  String get restSpeechNotAvailableError;
+
+  /// No description provided for @restSpeechRecognitionError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa nhận dạng được giọng nói. Kiểm tra microphone và thử lại.'**
+  String get restSpeechRecognitionError;
 }
 
 class _AppLocalizationsDelegate

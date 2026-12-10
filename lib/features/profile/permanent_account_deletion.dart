@@ -3,6 +3,7 @@ import '../../l10n/l10n.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/app_state.dart';
 import '../../l10n/localized_error.dart';
@@ -170,6 +171,8 @@ class _DeletionStatusBannerState extends State<DeletionStatusBanner> {
     final days = (remaining / 86400).ceil();
     final when = date == null
         ? context.l10n.restTheScheduledDate
+        : context.l10n.localeName == 'en'
+        ? DateFormat.yMd(context.l10n.localeName).add_Hm().format(date)
         : '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
     return Material(
       color: Theme.of(context).colorScheme.secondaryContainer,

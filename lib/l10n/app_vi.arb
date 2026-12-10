@@ -4233,7 +4233,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4266,7 +4266,7 @@
   "@restP0SentencesDueForReview": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4275,7 +4275,7 @@
   "@restP0WordsDueForReview": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4290,7 +4290,7 @@
   "@restP0DaysAgo": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4307,7 +4307,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4337,7 +4337,7 @@
   "@restP0MoreNewRewards": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4346,7 +4346,7 @@
   "@restP0MinutesAgo": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4363,7 +4363,7 @@
   "@restDeleteAllP0NotificationsThisCannotBeUndone": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4398,7 +4398,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4471,10 +4471,10 @@
   "@restP0SignsP1Saves": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4615,7 +4615,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4629,7 +4629,7 @@
         "type": "Object?"
       },
       "p2": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4647,7 +4647,7 @@
   "@restP0HoursAgo": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4662,7 +4662,8 @@
         "type": "Object?"
       },
       "p2": {
-        "type": "Object?"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "p3": {
         "type": "Object?"
@@ -4735,7 +4736,7 @@
   "@restP0PublicSigns": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4744,7 +4745,7 @@
   "@restThisDeletesAllP0ConversationsInYourAccount": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4771,7 +4772,7 @@
         "type": "Object?"
       },
       "p2": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4787,7 +4788,7 @@
   "@restP0ItemsPageP1P2": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       },
       "p1": {
         "type": "Object?"
@@ -4809,7 +4810,7 @@
   "@restP0PersonalWordsOnlyYouCanSeeThem": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4839,7 +4840,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4888,7 +4889,7 @@
   "@restDeleteAllP0Conversations": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4919,7 +4920,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4943,7 +4944,7 @@
   "@restYouEarnedP0Rewards": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4965,7 +4966,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5013,7 +5014,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5039,7 +5040,7 @@
   "@restAddP0Signs": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5050,7 +5051,7 @@
   "@restP0SignsP1DueForReview": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       },
       "p1": {
         "type": "Object?"
@@ -5131,7 +5132,7 @@
   "@restReviewP0Sentences": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5142,7 +5143,7 @@
   "@restP0DaysToGo": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5157,7 +5158,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5183,7 +5184,7 @@
   "@restP0WordsInProgress": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5242,7 +5243,7 @@
   "@restDeleteP0Conversations": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5275,7 +5276,7 @@
   "@restP0CollectionsLoaded": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5288,7 +5289,7 @@
   "@restIncludesP0OfYourPersonalWords": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5348,7 +5349,7 @@
   "@restP0MoreDaysToEarnP1": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       },
       "p1": {
         "type": "Object?"
@@ -5431,7 +5432,7 @@
   "@restNextMilestoneInP0Days": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5490,7 +5491,7 @@
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -5498,5 +5499,25 @@
   "restConfirmDeleteCollection": "Xóa bộ sưu tập?",
   "restConfirmDeletePersonalWord": "Xóa từ riêng?",
   "restRewardAvatarFrame": "Khung avatar",
-  "restMicrophonePermissionRecovery": "Chưa truy cập được microphone. Hãy cho phép microphone trong cài đặt trình duyệt hoặc thiết bị rồi thử lại."
+  "restMicrophonePermissionRecovery": "Chưa truy cập được microphone. Hãy cho phép microphone trong cài đặt trình duyệt hoặc thiết bị rồi thử lại.",
+  "restStreakDayUnit": "{count, plural, other{ngày}}",
+  "@restStreakDayUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restChooseImageSmallerThanKb": "Chọn ảnh nhỏ hơn {size} KB.",
+  "restSpeechNetworkError": "Không kết nối được dịch vụ nhận dạng giọng nói. Kiểm tra Internet rồi thử lại.",
+  "restSpeechNoSpeechError": "Chưa nghe rõ lời nói. Bấm microphone để thử lại.",
+  "restSpeechNotAvailableError": "Nhận dạng giọng nói chưa được hỗ trợ. Kiểm tra thiết bị rồi thử lại.",
+  "restSpeechRecognitionError": "Chưa nhận dạng được giọng nói. Kiểm tra microphone và thử lại.",
+  "@restChooseImageSmallerThanKb": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  }
 }

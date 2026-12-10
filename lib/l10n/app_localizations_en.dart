@@ -4961,8 +4961,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restAYearOfLearning => 'A year of learning';
 
   @override
-  String restP0P1WordsPerSessionUpTo10(Object? p0, Object? p1) {
-    return '$p0: $p1 words per session · up to 10 words.';
+  String restP0P1WordsPerSessionUpTo10(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 words',
+      one: '$p1 word',
+      zero: '$p1 words',
+    );
+    return '$p0: $_temp0 per session · up to 10 words.';
   }
 
   @override
@@ -5027,16 +5034,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restSwitchToDarkMode => 'Switch to dark mode';
 
   @override
-  String restP0SentencesDueForReview(Object? p0) {
-    return '$p0 sentences due for review';
+  String restP0SentencesDueForReview(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 sentences',
+      one: '$p0 sentence',
+      zero: '$p0 sentences',
+    );
+    return '$_temp0 due for review';
   }
 
   @override
   String get restCanceling => 'Canceling…';
 
   @override
-  String restP0WordsDueForReview(Object? p0) {
-    return '$p0 words due for review';
+  String restP0WordsDueForReview(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 words',
+      one: '$p0 word',
+      zero: '$p0 words',
+    );
+    return '$_temp0 due for review';
   }
 
   @override
@@ -5061,8 +5082,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restExistingPersonalWords => 'Existing personal words';
 
   @override
-  String restP0DaysAgo(Object? p0) {
-    return '$p0 days ago';
+  String restP0DaysAgo(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 days',
+      one: '$p0 day',
+      zero: '$p0 days',
+    );
+    return '$_temp0 ago';
   }
 
   @override
@@ -5086,8 +5114,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restStopPreview => 'Stop preview';
 
   @override
-  String restP0P1MilestonesUnlocked(Object? p0, Object? p1) {
-    return '$p0/$p1 milestones unlocked';
+  String restP0P1MilestonesUnlocked(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 milestones',
+      one: '$p1 milestone',
+      zero: '$p1 milestones',
+    );
+    return '$p0/$_temp0 unlocked';
   }
 
   @override
@@ -5111,16 +5146,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String restP0MoreNewRewards(Object? p0) {
-    return '$p0 more new rewards';
+  String restP0MoreNewRewards(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 more new rewards',
+      one: '$p0 more new reward',
+      zero: '$p0 more new rewards',
+    );
+    return '$_temp0';
   }
 
   @override
   String get restSaveToMyCollections => 'Save to my collections';
 
   @override
-  String restP0MinutesAgo(Object? p0) {
-    return '$p0 minutes ago';
+  String restP0MinutesAgo(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 minutes',
+      one: '$p0 minute',
+      zero: '$p0 minutes',
+    );
+    return '$_temp0 ago';
   }
 
   @override
@@ -5155,8 +5204,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restResubmitContentForReview => 'Resubmit content for review?';
 
   @override
-  String restDeleteAllP0NotificationsThisCannotBeUndone(Object? p0) {
-    return 'Delete all $p0 notifications? This cannot be undone.';
+  String restDeleteAllP0NotificationsThisCannotBeUndone(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 notifications',
+      one: '$p0 notification',
+      zero: '$p0 notifications',
+    );
+    return 'Delete all $_temp0? This cannot be undone.';
   }
 
   @override
@@ -5187,8 +5243,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String restP0P1Characters(Object? p0, Object? p1) {
-    return '$p0/$p1 characters';
+  String restP0P1Characters(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 characters',
+      one: '$p1 character',
+      zero: '$p1 characters',
+    );
+    return '$p0/$_temp0';
   }
 
   @override
@@ -5342,8 +5405,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restSignInSessions => 'Sign-in sessions';
 
   @override
-  String restP0SignsP1Saves(Object? p0, Object? p1) {
-    return '$p0 signs · $p1 saves';
+  String restP0SignsP1Saves(int p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 signs',
+      one: '$p0 sign',
+      zero: '$p0 signs',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 saves',
+      one: '$p1 save',
+      zero: '$p1 saves',
+    );
+    return '$_temp0 · $_temp1';
   }
 
   @override
@@ -5667,13 +5744,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restSessionRevoked => 'Session revoked.';
 
   @override
-  String restP0P1Milestones(Object? p0, Object? p1) {
-    return '$p0/$p1 milestones';
+  String restP0P1Milestones(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 milestones',
+      one: '$p1 milestone',
+      zero: '$p1 milestones',
+    );
+    return '$p0/$_temp0';
   }
 
   @override
-  String restP0P1P2Rewards(Object? p0, Object? p1, Object? p2) {
-    return '$p0, $p1, $p2 rewards';
+  String restP0P1P2Rewards(Object? p0, Object? p1, int p2) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p2,
+      locale: localeName,
+      other: '$p2 rewards',
+      one: '$p2 reward',
+      zero: '$p2 rewards',
+    );
+    return '$p0, $p1, $_temp0';
   }
 
   @override
@@ -5708,8 +5799,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restScheduledStudyReminders => 'Scheduled study reminders';
 
   @override
-  String restP0HoursAgo(Object? p0) {
-    return '$p0 hours ago';
+  String restP0HoursAgo(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 hours',
+      one: '$p0 hour',
+      zero: '$p0 hours',
+    );
+    return '$_temp0 ago';
   }
 
   @override
@@ -5717,8 +5815,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Unable to choose an image. Please retry.';
 
   @override
-  String restP0P1P2SignsP3(Object? p0, Object? p1, Object? p2, Object? p3) {
-    return '$p0–$p1 / $p2 signs$p3';
+  String restP0P1P2SignsP3(Object? p0, Object? p1, int p2, Object? p3) {
+    final intl.NumberFormat p2NumberFormat = intl.NumberFormat.decimalPattern(
+      localeName,
+    );
+    final String p2String = p2NumberFormat.format(p2);
+
+    String _temp0 = intl.Intl.pluralLogic(
+      p2,
+      locale: localeName,
+      other: '$p2String signs',
+      one: '$p2String sign',
+      zero: '$p2String signs',
+    );
+    return '$p0–$p1 / $_temp0$p3';
   }
 
   @override
@@ -5874,16 +5984,30 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restSignDetails => 'Sign details';
 
   @override
-  String restP0PublicSigns(Object? p0) {
-    return '$p0 public signs';
+  String restP0PublicSigns(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 public signs',
+      one: '$p0 public sign',
+      zero: '$p0 public signs',
+    );
+    return '$_temp0';
   }
 
   @override
   String get restOpenSignVideo => 'Open sign video';
 
   @override
-  String restThisDeletesAllP0ConversationsInYourAccount(Object? p0) {
-    return 'This deletes all $p0 conversations in your account, including other pages. This cannot be undone.';
+  String restThisDeletesAllP0ConversationsInYourAccount(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 conversations',
+      one: '$p0 conversation',
+      zero: '$p0 conversations',
+    );
+    return 'This deletes all $_temp0 in your account, including other pages. This cannot be undone.';
   }
 
   @override
@@ -5928,8 +6052,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restUseDefaultAvatarColor => 'Use default avatar color';
 
   @override
-  String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, Object? p2) {
-    return '$p0, reached $p1 of $p2 milestones';
+  String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, int p2) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p2,
+      locale: localeName,
+      other: '$p2 milestones',
+      one: '$p2 milestone',
+      zero: '$p2 milestones',
+    );
+    return '$p0, reached $p1 of $_temp0';
   }
 
   @override
@@ -5960,8 +6091,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restPressToSearch => 'Press / to search';
 
   @override
-  String restP0ItemsPageP1P2(Object? p0, Object? p1, Object? p2) {
-    return '$p0 items · Page $p1/$p2';
+  String restP0ItemsPageP1P2(int p0, Object? p1, Object? p2) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 items',
+      one: '$p0 item',
+      zero: '$p0 items',
+    );
+    return '$_temp0 · Page $p1/$p2';
   }
 
   @override
@@ -5970,8 +6108,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String restP0PersonalWordsOnlyYouCanSeeThem(Object? p0) {
-    return '$p0 personal words · only you can see them';
+  String restP0PersonalWordsOnlyYouCanSeeThem(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 personal words',
+      one: '$p0 personal word',
+      zero: '$p0 personal words',
+    );
+    return '$_temp0 · only you can see them';
   }
 
   @override
@@ -6007,8 +6152,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'All conversations for this account will be deleted from the server. Other data will be kept.';
 
   @override
-  String restP0P1Days(Object? p0, Object? p1) {
-    return '$p0–$p1 days';
+  String restP0P1Days(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 days',
+      one: '$p1 day',
+      zero: '$p1 days',
+    );
+    return '$p0–$_temp0';
   }
 
   @override
@@ -6100,8 +6252,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose library words. Images and videos are shared; no upload is needed.';
 
   @override
-  String restDeleteAllP0Conversations(Object? p0) {
-    return 'Delete all $p0 conversations?';
+  String restDeleteAllP0Conversations(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 conversations',
+      one: '$p0 conversation',
+      zero: '$p0 conversations',
+    );
+    return 'Delete all $_temp0?';
   }
 
   @override
@@ -6169,8 +6328,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restSaveCollection => 'Save collection';
 
   @override
-  String restP0P1WordsRemembered(Object? p0, Object? p1) {
-    return '$p0/$p1 words remembered';
+  String restP0P1WordsRemembered(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 words',
+      one: '$p1 word',
+      zero: '$p1 words',
+    );
+    return '$p0/$_temp0 remembered';
   }
 
   @override
@@ -6205,8 +6371,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restAchieved => 'achieved';
 
   @override
-  String restYouEarnedP0Rewards(Object? p0) {
-    return 'You earned $p0 rewards!';
+  String restYouEarnedP0Rewards(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 rewards',
+      one: '$p0 reward',
+      zero: '$p0 rewards',
+    );
+    return 'You earned $_temp0!';
   }
 
   @override
@@ -6227,8 +6400,15 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String restCompletedP0P1Milestones(Object? p0, Object? p1) {
-    return 'Completed $p0/$p1 milestones';
+  String restCompletedP0P1Milestones(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 milestones',
+      one: '$p1 milestone',
+      zero: '$p1 milestones',
+    );
+    return 'Completed $p0/$_temp0';
   }
 
   @override
@@ -6301,8 +6481,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restTestNotificationNow => 'Test notification now';
 
   @override
-  String restLearnNowP0P1Words(Object? p0, Object? p1) {
-    return 'Learn now: $p0 ($p1 words)';
+  String restLearnNowP0P1Words(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 words',
+      one: '$p1 word',
+      zero: '$p1 words',
+    );
+    return 'Learn now: $p0 ($_temp0)';
   }
 
   @override
@@ -6366,8 +6553,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restAllowed => 'Allowed';
 
   @override
-  String restAddP0Signs(Object? p0) {
-    return 'Add $p0 signs';
+  String restAddP0Signs(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 signs',
+      one: '$p0 sign',
+      zero: '$p0 signs',
+    );
+    return 'Add $_temp0';
   }
 
   @override
@@ -6381,8 +6575,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restViewSigns => 'View signs';
 
   @override
-  String restP0SignsP1DueForReview(Object? p0, Object? p1) {
-    return '$p0 signs · $p1 due for review';
+  String restP0SignsP1DueForReview(int p0, Object? p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 signs',
+      one: '$p0 sign',
+      zero: '$p0 signs',
+    );
+    return '$_temp0 · $p1 due for review';
   }
 
   @override
@@ -6545,8 +6746,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restPleaseEnterADescription => 'Please enter a description.';
 
   @override
-  String restReviewP0Sentences(Object? p0) {
-    return 'Review $p0 sentences';
+  String restReviewP0Sentences(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 sentences',
+      one: '$p0 sentence',
+      zero: '$p0 sentences',
+    );
+    return 'Review $_temp0';
   }
 
   @override
@@ -6560,8 +6768,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Everyone can find the name, cover image, description and library words. Personal words, notes and progress are not shared. You can unpublish at any time.';
 
   @override
-  String restP0DaysToGo(Object? p0) {
-    return '$p0 days to go';
+  String restP0DaysToGo(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 days',
+      one: '$p0 day',
+      zero: '$p0 days',
+    );
+    return '$_temp0 to go';
   }
 
   @override
@@ -6579,8 +6794,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restGoogleLinked => 'Google linked';
 
   @override
-  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, Object? p1) {
-    return 'Your account will be permanently deleted on $p0 ($p1 days remaining). You can only view data or cancel the request.';
+  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 days',
+      one: '$p1 day',
+      zero: '$p1 days',
+    );
+    return 'Your account will be permanently deleted on $p0 ($_temp0 remaining). You can only view data or cancel the request.';
   }
 
   @override
@@ -6622,8 +6844,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restChooseAnIssueToReview => 'Choose an issue to review.';
 
   @override
-  String restP0WordsInProgress(Object? p0) {
-    return '$p0 words in progress';
+  String restP0WordsInProgress(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 words',
+      one: '$p0 word',
+      zero: '$p0 words',
+    );
+    return '$_temp0 in progress';
   }
 
   @override
@@ -6699,8 +6928,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sign in to earn learning rewards.';
 
   @override
-  String restDeleteP0Conversations(Object? p0) {
-    return 'Delete $p0 conversations';
+  String restDeleteP0Conversations(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 conversations',
+      one: '$p0 conversation',
+      zero: '$p0 conversations',
+    );
+    return 'Delete $_temp0';
   }
 
   @override
@@ -6791,8 +7027,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Unable to update your goals and learning streak.';
 
   @override
-  String restP0CollectionsLoaded(Object? p0) {
-    return '$p0 collections loaded';
+  String restP0CollectionsLoaded(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 collections',
+      one: '$p0 collection',
+      zero: '$p0 collections',
+    );
+    return '$_temp0 loaded';
   }
 
   @override
@@ -6812,8 +7055,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restGoodAfternoon => 'Good afternoon,';
 
   @override
-  String restIncludesP0OfYourPersonalWords(Object? p0) {
-    return 'Includes $p0 of your personal words';
+  String restIncludesP0OfYourPersonalWords(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: 'Includes $p0 of your personal words',
+      one: 'Includes $p0 of your personal words',
+      zero: 'Includes $p0 of your personal words',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -6939,8 +7189,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restRevealVoucher => 'Reveal voucher';
 
   @override
-  String restP0MoreDaysToEarnP1(Object? p0, Object? p1) {
-    return '$p0 more days to earn $p1';
+  String restP0MoreDaysToEarnP1(int p0, Object? p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 more days',
+      one: '$p0 more day',
+      zero: '$p0 more days',
+    );
+    return '$_temp0 to earn $p1';
   }
 
   @override
@@ -7092,8 +7349,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'This collection is hidden from Explore';
 
   @override
-  String restNextMilestoneInP0Days(Object? p0) {
-    return 'next milestone in $p0 days';
+  String restNextMilestoneInP0Days(int p0) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p0,
+      locale: localeName,
+      other: '$p0 days',
+      one: '$p0 day',
+      zero: '$p0 days',
+    );
+    return 'next milestone in $_temp0';
   }
 
   @override
@@ -7213,8 +7477,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Delete learning and personal data?';
 
   @override
-  String restStreakProgressDays(Object? p0, Object? p1) {
-    return '$p0/$p1 days';
+  String restStreakProgressDays(Object? p0, int p1) {
+    String _temp0 = intl.Intl.pluralLogic(
+      p1,
+      locale: localeName,
+      other: '$p1 days',
+      one: '$p1 day',
+      zero: '$p1 days',
+    );
+    return '$p0/$_temp0';
   }
 
   @override
@@ -7232,4 +7503,37 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restMicrophonePermissionRecovery =>
       'Unable to access the microphone. Allow microphone access in your browser or device settings, then retry.';
+
+  @override
+  String restStreakDayUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'days',
+      one: 'day',
+      zero: 'days',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String restChooseImageSmallerThanKb(int size) {
+    return 'Choose an image smaller than $size KB.';
+  }
+
+  @override
+  String get restSpeechNetworkError =>
+      'Unable to connect to the speech recognition service. Check your Internet connection and try again.';
+
+  @override
+  String get restSpeechNoSpeechError =>
+      'No speech was recognized. Tap the microphone to try again.';
+
+  @override
+  String get restSpeechNotAvailableError =>
+      'Speech recognition is not available. Check device support and try again.';
+
+  @override
+  String get restSpeechRecognitionError =>
+      'Unable to recognize speech. Check the microphone and try again.';
 }

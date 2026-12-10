@@ -3647,14 +3647,14 @@
   "restUnableToLoadAvatars": "Unable to load avatars.",
   "restUnableToLoadNotificationsPleaseRetry": "Unable to load notifications. Please retry.",
   "restAYearOfLearning": "A year of learning",
-  "restP0P1WordsPerSessionUpTo10": "{p0}: {p1} words per session · up to 10 words.",
+  "restP0P1WordsPerSessionUpTo10": "{p0}: {p1, plural, =0{{p1} words} one{{p1} word} other{{p1} words}} per session · up to 10 words.",
   "@restP0P1WordsPerSessionUpTo10": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -3683,20 +3683,20 @@
   "restUnableToPlayVideoYouCanRetry": "Unable to play video. You can retry.",
   "restPublicInExplore": "Public in Explore",
   "restSwitchToDarkMode": "Switch to dark mode",
-  "restP0SentencesDueForReview": "{p0} sentences due for review",
+  "restP0SentencesDueForReview": "{p0, plural, =0{{p0} sentences} one{{p0} sentence} other{{p0} sentences}} due for review",
   "@restP0SentencesDueForReview": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
   "restCanceling": "Canceling…",
-  "restP0WordsDueForReview": "{p0} words due for review",
+  "restP0WordsDueForReview": "{p0, plural, =0{{p0} words} one{{p0} word} other{{p0} words}} due for review",
   "@restP0WordsDueForReview": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -3707,11 +3707,11 @@
   "restPublicSigns": "Public signs",
   "restEarned": "earned",
   "restExistingPersonalWords": "Existing personal words",
-  "restP0DaysAgo": "{p0} days ago",
+  "restP0DaysAgo": "{p0, plural, =0{{p0} days} one{{p0} day} other{{p0} days}} ago",
   "@restP0DaysAgo": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -3721,14 +3721,14 @@
   "restRemoveFavorite": "Remove favorite",
   "restAddWordsToCollection": "Add words to collection",
   "restStopPreview": "Stop preview",
-  "restP0P1MilestonesUnlocked": "{p0}/{p1} milestones unlocked",
+  "restP0P1MilestonesUnlocked": "{p0}/{p1, plural, =0{{p1} milestones} one{{p1} milestone} other{{p1} milestones}} unlocked",
   "@restP0P1MilestonesUnlocked": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -3754,20 +3754,20 @@
       }
     }
   },
-  "restP0MoreNewRewards": "{p0} more new rewards",
+  "restP0MoreNewRewards": "{p0, plural, =0{{p0} more new rewards} one{{p0} more new reward} other{{p0} more new rewards}}",
   "@restP0MoreNewRewards": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
   "restSaveToMyCollections": "Save to my collections",
-  "restP0MinutesAgo": "{p0} minutes ago",
+  "restP0MinutesAgo": "{p0, plural, =0{{p0} minutes} one{{p0} minute} other{{p0} minutes}} ago",
   "@restP0MinutesAgo": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -3780,11 +3780,11 @@
   "restSpeakOrTypeVietnameseThenTapTranslateTo": "Speak or type Vietnamese, then tap “Translate” to see signs.",
   "restViewFingerspelling": "View fingerspelling",
   "restResubmitContentForReview": "Resubmit content for review?",
-  "restDeleteAllP0NotificationsThisCannotBeUndone": "Delete all {p0} notifications? This cannot be undone.",
+  "restDeleteAllP0NotificationsThisCannotBeUndone": "Delete all {p0, plural, =0{{p0} notifications} one{{p0} notification} other{{p0} notifications}}? This cannot be undone.",
   "@restDeleteAllP0NotificationsThisCannotBeUndone": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -3812,14 +3812,14 @@
       }
     }
   },
-  "restP0P1Characters": "{p0}/{p1} characters",
+  "restP0P1Characters": "{p0}/{p1, plural, =0{{p1} characters} one{{p1} character} other{{p1} characters}}",
   "@restP0P1Characters": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -3888,14 +3888,14 @@
   "restPhoneNotificationsAreAvailableInTheAndroidApp": "Phone notifications are available in the Android app. You can still view notifications here.",
   "restNotificationSavedTheServerIsWaitingToRetry": "Notification saved; the server is waiting to retry delivery.",
   "restSignInSessions": "Sign-in sessions",
-  "restP0SignsP1Saves": "{p0} signs · {p1} saves",
+  "restP0SignsP1Saves": "{p0, plural, =0{{p0} signs} one{{p0} sign} other{{p0} signs}} · {p1, plural, =0{{p1} saves} one{{p1} save} other{{p1} saves}}",
   "@restP0SignsP1Saves": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4029,18 +4029,18 @@
   "restCollections": "Collections",
   "restCheckIfRemindersStopWhenTheScreenIs": "Check if reminders stop when the screen is off",
   "restSessionRevoked": "Session revoked.",
-  "restP0P1Milestones": "{p0}/{p1} milestones",
+  "restP0P1Milestones": "{p0}/{p1, plural, =0{{p1} milestones} one{{p1} milestone} other{{p1} milestones}}",
   "@restP0P1Milestones": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
-  "restP0P1P2Rewards": "{p0}, {p1}, {p2} rewards",
+  "restP0P1P2Rewards": "{p0}, {p1}, {p2, plural, =0{{p2} rewards} one{{p2} reward} other{{p2} rewards}}",
   "@restP0P1P2Rewards": {
     "placeholders": {
       "p0": {
@@ -4050,7 +4050,7 @@
         "type": "Object?"
       },
       "p2": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4064,16 +4064,16 @@
   "restNotificationsAreNotAllowedEnableThemInApp": "Notifications are not allowed. Enable them in app settings and retry.",
   "restEnterAVietnameseWord": "Enter a Vietnamese word",
   "restScheduledStudyReminders": "Scheduled study reminders",
-  "restP0HoursAgo": "{p0} hours ago",
+  "restP0HoursAgo": "{p0, plural, =0{{p0} hours} one{{p0} hour} other{{p0} hours}} ago",
   "@restP0HoursAgo": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
   "restUnableToChooseAnImagePleaseRetry": "Unable to choose an image. Please retry.",
-  "restP0P1P2SignsP3": "{p0}–{p1} / {p2} signs{p3}",
+  "restP0P1P2SignsP3": "{p0}–{p1} / {p2, plural, =0{{p2} signs} one{{p2} sign} other{{p2} signs}}{p3}",
   "@restP0P1P2SignsP3": {
     "placeholders": {
       "p0": {
@@ -4083,7 +4083,8 @@
         "type": "Object?"
       },
       "p2": {
-        "type": "Object?"
+        "type": "int",
+        "format": "decimalPattern"
       },
       "p3": {
         "type": "Object?"
@@ -4152,20 +4153,20 @@
     }
   },
   "restSignDetails": "Sign details",
-  "restP0PublicSigns": "{p0} public signs",
+  "restP0PublicSigns": "{p0, plural, =0{{p0} public signs} one{{p0} public sign} other{{p0} public signs}}",
   "@restP0PublicSigns": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
   "restOpenSignVideo": "Open sign video",
-  "restThisDeletesAllP0ConversationsInYourAccount": "This deletes all {p0} conversations in your account, including other pages. This cannot be undone.",
+  "restThisDeletesAllP0ConversationsInYourAccount": "This deletes all {p0, plural, =0{{p0} conversations} one{{p0} conversation} other{{p0} conversations}} in your account, including other pages. This cannot be undone.",
   "@restThisDeletesAllP0ConversationsInYourAccount": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4182,7 +4183,7 @@
   "restTopics": "Topics",
   "restManageConversations": "Manage conversations",
   "restUseDefaultAvatarColor": "Use default avatar color",
-  "restP0ReachedP1OfP2Milestones": "{p0}, reached {p1} of {p2} milestones",
+  "restP0ReachedP1OfP2Milestones": "{p0}, reached {p1} of {p2, plural, =0{{p2} milestones} one{{p2} milestone} other{{p2} milestones}}",
   "@restP0ReachedP1OfP2Milestones": {
     "placeholders": {
       "p0": {
@@ -4192,7 +4193,7 @@
         "type": "Object?"
       },
       "p2": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4204,11 +4205,11 @@
   "restSpeakAloud": "Speak aloud",
   "restStartWithAFewFamiliarSigns": "Start with a few familiar signs.",
   "restPressToSearch": "Press / to search",
-  "restP0ItemsPageP1P2": "{p0} items · Page {p1}/{p2}",
+  "restP0ItemsPageP1P2": "{p0, plural, =0{{p0} items} one{{p0} item} other{{p0} items}} · Page {p1}/{p2}",
   "@restP0ItemsPageP1P2": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       },
       "p1": {
         "type": "Object?"
@@ -4226,11 +4227,11 @@
       }
     }
   },
-  "restP0PersonalWordsOnlyYouCanSeeThem": "{p0} personal words · only you can see them",
+  "restP0PersonalWordsOnlyYouCanSeeThem": "{p0, plural, =0{{p0} personal words} one{{p0} personal word} other{{p0} personal words}} · only you can see them",
   "@restP0PersonalWordsOnlyYouCanSeeThem": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4253,14 +4254,14 @@
   "restThisConversationWillBeRemovedFromHistory": "This conversation will be removed from history.",
   "restExploreLessons": "Explore lessons",
   "restAllConversationsForThisAccountWillBeDeleted": "All conversations for this account will be deleted from the server. Other data will be kept.",
-  "restP0P1Days": "{p0}–{p1} days",
+  "restP0P1Days": "{p0}–{p1, plural, =0{{p1} days} one{{p1} day} other{{p1} days}}",
   "@restP0P1Days": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4305,11 +4306,11 @@
   "restUnableToOpenSharingUseCopyLinkAnd": "Unable to open sharing. Use “Copy link” and paste into Zalo or a message.",
   "restUnableToReadTheClipboardPressAndHold": "Unable to read the clipboard. Press and hold the field to paste.",
   "restChooseLibraryWordsImagesAndVideosAreShared": "Choose library words. Images and videos are shared; no upload is needed.",
-  "restDeleteAllP0Conversations": "Delete all {p0} conversations?",
+  "restDeleteAllP0Conversations": "Delete all {p0, plural, =0{{p0} conversations} one{{p0} conversation} other{{p0} conversations}}?",
   "@restDeleteAllP0Conversations": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4333,14 +4334,14 @@
   "restUseTheCameraToRecognizeSignsAndTurn": "Use the camera to recognize signs and turn them into speech.",
   "restOnlyYouCanSeePersonalWordsPreviouslyCreated": "Only you can see personal words. Previously created words remain under “Add existing personal word”.",
   "restSaveCollection": "Save collection",
-  "restP0P1WordsRemembered": "{p0}/{p1} words remembered",
+  "restP0P1WordsRemembered": "{p0}/{p1, plural, =0{{p1} words} one{{p1} word} other{{p1} words}} remembered",
   "@restP0P1WordsRemembered": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4360,11 +4361,11 @@
   "restOpeningReview": "Opening review…",
   "restShareViaApp": "Share via app",
   "restAchieved": "achieved",
-  "restYouEarnedP0Rewards": "You earned {p0} rewards!",
+  "restYouEarnedP0Rewards": "You earned {p0, plural, =0{{p0} rewards} one{{p0} reward} other{{p0} rewards}}!",
   "@restYouEarnedP0Rewards": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4379,14 +4380,14 @@
       }
     }
   },
-  "restCompletedP0P1Milestones": "Completed {p0}/{p1} milestones",
+  "restCompletedP0P1Milestones": "Completed {p0}/{p1, plural, =0{{p1} milestones} one{{p1} milestone} other{{p1} milestones}}",
   "@restCompletedP0P1Milestones": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4427,14 +4428,14 @@
   "restCancelRequest": "Cancel request",
   "restDeleteHistory": "Delete history?",
   "restTestNotificationNow": "Test notification now",
-  "restLearnNowP0P1Words": "Learn now: {p0} ({p1} words)",
+  "restLearnNowP0P1Words": "Learn now: {p0} ({p1, plural, =0{{p1} words} one{{p1} word} other{{p1} words}})",
   "@restLearnNowP0P1Words": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4456,22 +4457,22 @@
   "restBatteryAndBackgroundActivity": "Battery and background activity",
   "restSubmitForReview": "Submit for review",
   "restAllowed": "Allowed",
-  "restAddP0Signs": "Add {p0} signs",
+  "restAddP0Signs": "Add {p0, plural, =0{{p0} signs} one{{p0} sign} other{{p0} signs}}",
   "@restAddP0Signs": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
   "restIHaveACodeOrLink": "I have a code or link",
   "restNoPublishedSignsForThisSegmentYet": "No published signs for this segment yet.",
   "restViewSigns": "View signs",
-  "restP0SignsP1DueForReview": "{p0} signs · {p1} due for review",
+  "restP0SignsP1DueForReview": "{p0, plural, =0{{p0} signs} one{{p0} sign} other{{p0} signs}} · {p1} due for review",
   "@restP0SignsP1DueForReview": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       },
       "p1": {
         "type": "Object?"
@@ -4548,22 +4549,22 @@
   "restShareTheCoverImageAndLibraryWordsYour": "Share the cover image and library words. Your personal words, notes and progress are not shared.",
   "restEnableHighContrast": "Enable high contrast",
   "restPleaseEnterADescription": "Please enter a description.",
-  "restReviewP0Sentences": "Review {p0} sentences",
+  "restReviewP0Sentences": "Review {p0, plural, =0{{p0} sentences} one{{p0} sentence} other{{p0} sentences}}",
   "@restReviewP0Sentences": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
   "restSignDictionary": "Sign dictionary",
   "restSpeech": "Speech",
   "restEveryoneCanFindTheNameCoverImageDescription": "Everyone can find the name, cover image, description and library words. Personal words, notes and progress are not shared. You can unpublish at any time.",
-  "restP0DaysToGo": "{p0} days to go",
+  "restP0DaysToGo": "{p0, plural, =0{{p0} days} one{{p0} day} other{{p0} days}} to go",
   "@restP0DaysToGo": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4571,14 +4572,14 @@
   "restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck": "SignVoice supports communication and sign language reference. Check recognition results before using them in important conversations.",
   "restTheAppRequestsPermissionOnlyWhenYouUse": "The app requests permission only when you use the relevant feature. Camera frames are sent to SignVoice’s AI service for recognition; the app does not deliberately record video. Speech is processed by your device or browser’s speech recognition service. Text you choose to save may remain in conversation history.",
   "restGoogleLinked": "Google linked",
-  "restYourAccountWillBePermanentlyDeletedOnP0": "Your account will be permanently deleted on {p0} ({p1} days remaining). You can only view data or cancel the request.",
+  "restYourAccountWillBePermanentlyDeletedOnP0": "Your account will be permanently deleted on {p0} ({p1, plural, =0{{p1} days} one{{p1} day} other{{p1} days}} remaining). You can only view data or cancel the request.",
   "@restYourAccountWillBePermanentlyDeletedOnP0": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4600,11 +4601,11 @@
   "restCollectionResubmittedForReview": "Collection resubmitted for review.",
   "restSignsYouHaveSaved": "Signs you have saved.",
   "restChooseAnIssueToReview": "Choose an issue to review.",
-  "restP0WordsInProgress": "{p0} words in progress",
+  "restP0WordsInProgress": "{p0, plural, =0{{p0} words} one{{p0} word} other{{p0} words}} in progress",
   "@restP0WordsInProgress": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4659,11 +4660,11 @@
     }
   },
   "restSignInToEarnLearningRewards": "Sign in to earn learning rewards.",
-  "restDeleteP0Conversations": "Delete {p0} conversations",
+  "restDeleteP0Conversations": "Delete {p0, plural, =0{{p0} conversations} one{{p0} conversation} other{{p0} conversations}}",
   "@restDeleteP0Conversations": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4692,11 +4693,11 @@
   "restPublish": "Publish",
   "restChooseYourFirstLesson": "Choose your first lesson",
   "restUnableToUpdateYourGoalsAndLearningStreak": "Unable to update your goals and learning streak.",
-  "restP0CollectionsLoaded": "{p0} collections loaded",
+  "restP0CollectionsLoaded": "{p0, plural, =0{{p0} collections} one{{p0} collection} other{{p0} collections}} loaded",
   "@restP0CollectionsLoaded": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4705,11 +4706,11 @@
   "restCopied": "Copied.",
   "restSpeakOrTypeVietnameseToSeeSignImages": "Speak or type Vietnamese to see sign images and videos.",
   "restGoodAfternoon": "Good afternoon,",
-  "restIncludesP0OfYourPersonalWords": "Includes {p0} of your personal words",
+  "restIncludesP0OfYourPersonalWords": "{p0, plural, =0{Includes {p0} of your personal words} one{Includes {p0} of your personal words} other{Includes {p0} of your personal words}}",
   "@restIncludesP0OfYourPersonalWords": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4765,11 +4766,11 @@
   "restCompleteALessonTodayToStartANew": "Complete a lesson today to start a new streak.",
   "restCompleteALessonTodayToLightUpYour": "Complete a lesson today to light up your first streak.",
   "restRevealVoucher": "Reveal voucher",
-  "restP0MoreDaysToEarnP1": "{p0} more days to earn {p1}",
+  "restP0MoreDaysToEarnP1": "{p0, plural, =0{{p0} more days} one{{p0} more day} other{{p0} more days}} to earn {p1}",
   "@restP0MoreDaysToEarnP1": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       },
       "p1": {
         "type": "Object?"
@@ -4848,11 +4849,11 @@
   "restUnableToSaveConversation": "Unable to save conversation.",
   "restSharingIsBlockedForThisCollection": "Sharing is blocked for this collection",
   "restThisCollectionIsHiddenFromExplore": "This collection is hidden from Explore",
-  "restNextMilestoneInP0Days": "next milestone in {p0} days",
+  "restNextMilestoneInP0Days": "next milestone in {p0, plural, =0{{p0} days} one{{p0} day} other{{p0} days}}",
   "@restNextMilestoneInP0Days": {
     "placeholders": {
       "p0": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4904,14 +4905,14 @@
   "restRewardAvatarPicture": "Avatar picture",
   "restRewardVoucher": "Voucher",
   "restConfirmDeleteLearningAndPersonalData": "Delete learning and personal data?",
-  "restStreakProgressDays": "{p0}/{p1} days",
+  "restStreakProgressDays": "{p0}/{p1, plural, =0{{p1} days} one{{p1} day} other{{p1} days}}",
   "@restStreakProgressDays": {
     "placeholders": {
       "p0": {
         "type": "Object?"
       },
       "p1": {
-        "type": "Object?"
+        "type": "int"
       }
     }
   },
@@ -4919,5 +4920,25 @@
   "restConfirmDeleteCollection": "Delete collection?",
   "restConfirmDeletePersonalWord": "Delete personal word?",
   "restRewardAvatarFrame": "Avatar frame",
-  "restMicrophonePermissionRecovery": "Unable to access the microphone. Allow microphone access in your browser or device settings, then retry."
+  "restMicrophonePermissionRecovery": "Unable to access the microphone. Allow microphone access in your browser or device settings, then retry.",
+  "restStreakDayUnit": "{count, plural, =0{days} one{day} other{days}}",
+  "@restStreakDayUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restChooseImageSmallerThanKb": "Choose an image smaller than {size} KB.",
+  "restSpeechNetworkError": "Unable to connect to the speech recognition service. Check your Internet connection and try again.",
+  "restSpeechNoSpeechError": "No speech was recognized. Tap the microphone to try again.",
+  "restSpeechNotAvailableError": "Speech recognition is not available. Check device support and try again.",
+  "restSpeechRecognitionError": "Unable to recognize speech. Check the microphone and try again.",
+  "@restChooseImageSmallerThanKb": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  }
 }
