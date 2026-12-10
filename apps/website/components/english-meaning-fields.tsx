@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../lib/i18n/admin-client";
+
 import { useId } from "react";
 import { SelectField } from "./ui-app/select-field";
 import {
@@ -16,15 +18,17 @@ export function EnglishMeaningFields({
 	onChange: (value: MeaningEnInput) => void;
 	disabled?: boolean;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const id = useId();
 	const draft = value ?? { text: "", source: "EDITOR", status: "DRAFT" };
 	const error = draft.text ? validateMeaningText(draft.text) : undefined;
 	return (
 		<fieldset disabled={disabled} className="qt-field">
-			<legend className="qt-field-label">Nghĩa tiếng Anh</legend>
-			<label htmlFor={`${id}-text`}>Nội dung (tối đa 300 ký tự)</label>
+			<legend className="qt-field-label">{adminT("englishMeaning")}</legend>
+			<label htmlFor={`${id}-text`}>{adminT("englishMeaningTextLabel")}</label>
 			<textarea
 				id={`${id}-text`}
+        lang="en"
 				className="qt-field-textarea"
 				rows={3}
 				maxLength={300}
@@ -36,34 +40,32 @@ export function EnglishMeaningFields({
 				}
 			/>
 			<p id={`${id}-help`}>
-				Tùy chọn. Bản AI cần biên tập viên kiểm tra trước khi chọn Đã duyệt. Sửa
-				riêng nghĩa tiếng Anh giữ duyệt tiếng Việt.
-			</p>
+				{adminT("englishMeaningHelp")}</p>
 			{error && (
 				<p id={`${id}-error`} role="alert" className="qt-field-error">
-					{error}
+					{adminLabel(error)}
 				</p>
 			)}
 			<SelectField
-				label="Nguồn nghĩa tiếng Anh"
+				label={adminT("englishMeaningSource")}
 				value={draft.source}
 				disabled={disabled}
 				options={[
-					{ value: "EDITOR", label: "Biên tập viên (EDITOR)" },
+					{ value: "EDITOR", label: adminT("englishMeaningSourceEditor") },
 					{ value: "AI_DRAFT", label: "AI (AI_DRAFT)" },
-					{ value: "IMPORT", label: "Nhập dữ liệu (IMPORT)" },
+					{ value: "IMPORT", label: adminT("englishMeaningSourceImport") },
 				]}
 				onChange={(source) =>
 					onChange({ ...draft, source: source as MeaningEnInput["source"] })
 				}
 			/>
 			<SelectField
-				label="Trạng thái nghĩa tiếng Anh"
+				label={adminT("englishMeaningStatusLabel")}
 				value={draft.status}
 				disabled={disabled}
 				options={[
-					{ value: "DRAFT", label: "Bản nháp (DRAFT)" },
-					{ value: "APPROVED", label: "Đã duyệt (APPROVED)" },
+					{ value: "DRAFT", label: adminT("englishMeaningStatusDraft") },
+					{ value: "APPROVED", label: adminT("englishMeaningStatusApproved") },
 				]}
 				onChange={(status) =>
 					onChange({ ...draft, status: status as MeaningEnInput["status"] })

@@ -1,4 +1,8 @@
 "use client";
+
+import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+import { AdminEnglishMeaning } from "../../../../../lib/i18n/admin-word-meaning";
+import { StudyVslNote } from "../../../../../components/study-word-meaning";
 import {EnglishMeaningFields} from "../../../../../components/english-meaning-fields";
 
 import {
@@ -124,6 +128,7 @@ const RIGHTS_OPTIONS: ReadonlyArray<{ value: MediaRightsState; label: string }> 
 ];
 
 export function ContentReviewWorkspace() {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request } = useAppAccount();
 	const [state, dispatch] = useReducer(
 		contentReviewReducer,
@@ -279,7 +284,7 @@ export function ContentReviewWorkspace() {
 			}
 
 			if (!lastPage) {
-				throw new Error("Không nhận được phản hồi danh sách duyệt nội dung.");
+				throw new Error(adminT("noResponseReceivedForTheContentReviewList"));
 			}
 			return {
 				page: lastPage,
@@ -288,7 +293,7 @@ export function ContentReviewWorkspace() {
 				hasMore: finalHasMore,
 			};
 		},
-		[buildCurrentQuery, request, state.tab],
+		[buildCurrentQuery, request, state.tab, adminT],
 	);
 
 	const loadFirstPage = useCallback(
@@ -377,14 +382,14 @@ export function ContentReviewWorkspace() {
 				if (controller.signal.aborted || version !== loadVersionRef.current)
 					return;
 				if (!auth) {
-					setAuthError("Không thể xác minh phiên quản trị. Vui lòng thử lại.");
+					setAuthError(adminT("couldnTVerifyTheAdminSessionTryAgain"));
 				}
 				const mapped = mapContentReviewError(err, "load");
 				dispatch({ type: "LOAD_ERROR", error: mapped });
 				announce(mapped.message);
 			}
 		},
-		[announce, auth, categories.length, fetchPageForActiveTab, loadCategories, request],
+		[announce, auth, categories.length, fetchPageForActiveTab, loadCategories, request, adminT],
 	);
 
 	// Reload queue whenever active tab/filters/sort change.
@@ -440,8 +445,8 @@ export function ContentReviewWorkspace() {
 			});
 			announce(
 				result.items.length > 0
-					? `Đã tải thêm ${result.items.length} mục vào hàng chờ.`
-					: "Đã tải hết các mục phù hợp trong hàng chờ.",
+					? adminT("addedValueEntriesToTheQueue", { v0: String(result.items.length) })
+					: adminT("allMatchingQueueEntriesHaveBeenLoaded"),
 			);
 		} catch (err) {
 			if (controller.signal.aborted || version !== loadVersionRef.current)
@@ -456,7 +461,7 @@ export function ContentReviewWorkspace() {
 			notify.error(mapped.message);
 			announce(mapped.message);
 		}
-	}, [announce, fetchPageForActiveTab, state.hasMore, state.nextCursor, state.status]);
+	}, [announce, fetchPageForActiveTab, state.hasMore, state.nextCursor, state.status, adminT]);
 
 	const fetchLatestForConflict = useCallback(
 		async (itemId: string, word: string) => {
@@ -526,8 +531,8 @@ export function ContentReviewWorkspace() {
 			});
 			dispatch({ type: "SET_FIELD_ERRORS", errors: fieldCheck.errors });
 			if (!fieldCheck.valid) {
-				notify.error("Vui lòng kiểm tra lại các trường nội dung chưa hợp lệ.");
-				announce("Có lỗi dữ liệu trong biểu mẫu duyệt nội dung.");
+				notify.error(adminT("checkTheInvalidContentFields"));
+				announce(adminT("theContentReviewFormContainsInvalidData"));
 				window.requestAnimationFrame(() => errorSummaryRef.current?.focus());
 				return;
 			}
@@ -537,7 +542,7 @@ export function ContentReviewWorkspace() {
 				if (!readiness.canApprove) {
 					const firstReason =
 						readiness.blockers[0]?.message ??
-						"Chưa đủ điều kiện để duyệt mục này.";
+						adminT("thisEntryIsnTReadyForApproval");
 					notify.warning(firstReason);
 					announce(firstReason);
 					return;
@@ -558,11 +563,11 @@ export function ContentReviewWorkspace() {
 
 				const actionLabel =
 					targetStatus === "APPROVED"
-						? "Đã duyệt"
+						? adminT("reviewed")
 						: targetStatus === "CHANGES_REQUESTED"
-							? "Đã gửi yêu cầu sửa"
-							: "Đã lưu nháp";
-				const successMsg = `${actionLabel} mục "${selectedItem.word}".`;
+							? adminT("changesRequested460")
+							: adminT("draftSaved");
+				const successMsg = adminT("valueValue462", { v0: String(actionLabel), v1: String(selectedItem.word) });
 				notify.success(successMsg);
 				announce(successMsg);
 
@@ -582,10 +587,10 @@ export function ContentReviewWorkspace() {
 						intendedStatus: targetStatus,
 					});
 					notify.warning(
-						`Có người vừa cập nhật "${selectedItem.word}". Hãy tải lại và so sánh.`,
+						adminT("someoneJustUpdatedValueReloadAndCompare", { v0: String(selectedItem.word) }),
 					);
 					announce(
-						`Xung đột phiên bản trên mục "${selectedItem.word}". Đang tải bản mới nhất để so sánh.`,
+						adminT("versionConflictForValueLoadingTheLatestVersion", { v0: String(selectedItem.word) }),
 					);
 					void fetchLatestForConflict(selectedItem.id, selectedItem.word);
 					return;
@@ -610,7 +615,7 @@ export function ContentReviewWorkspace() {
 			selectedItem,
 			state.draft,
 			state.savingAction,
-		],
+		adminT],
 	);
 
 	// Global keyboard shortcuts: j/k or ArrowDown/ArrowUp to move queue, Space to play/pause video.
@@ -652,7 +657,7 @@ export function ContentReviewWorkspace() {
 				if (nextItem) {
 					dispatch({ type: "MOVE_SELECTION", direction: "next" });
 					focusQueueRow(nextItem.id);
-					announce(`Đang chọn mục "${nextItem.word}".`);
+					announce(adminT("selectedValue465", { v0: String(nextItem.word) }));
 				}
 			} else if (
 				event.key === "k" ||
@@ -666,7 +671,7 @@ export function ContentReviewWorkspace() {
 				if (prevItem) {
 					dispatch({ type: "MOVE_SELECTION", direction: "prev" });
 					focusQueueRow(prevItem.id);
-					announce(`Đang chọn mục "${prevItem.word}".`);
+					announce(adminT("selectedValue465", { v0: String(prevItem.word) }));
 				}
 			}
 		}
@@ -680,7 +685,7 @@ export function ContentReviewWorkspace() {
 		selectedItem,
 		state.conflict,
 		state.items,
-	]);
+	adminT]);
 
 	function handleSearchSubmit(event: FormEvent) {
 		event.preventDefault();
@@ -691,7 +696,7 @@ export function ContentReviewWorkspace() {
 		return (
 			<AdminAccessDenied
 				testId="content-review-unauthorized"
-				routeLabel="Duyệt nội dung"
+				routeLabel={adminT("contentReview")}
 				canBackOverview={auth.isStaff}
 			/>
 		);
@@ -746,12 +751,10 @@ export function ContentReviewWorkspace() {
 
 			<header className="qt-page-header cr-page-header">
 				<div className="qt-page-heading">
-					<AdminBadge variant="blue">Kiểm duyệt chất lượng</AdminBadge>
-					<h1>Duyệt nội dung từ điển</h1>
+					<AdminBadge variant="blue">{adminT("qualityReview")}</AdminBadge>
+					<h1>{adminT("dictionaryContentReview")}</h1>
 					<p>
-						Đối chiếu video ký hiệu, rà soát nghĩa và ví dụ, xác nhận nguồn gốc và
-						quyền media theo mức ưu tiên.
-					</p>
+						{adminT("compareSignVideosCheckMeaningsAndExamplesAnd")}</p>
 				</div>
 				<div className="qt-page-actions">
 					<button
@@ -768,7 +771,7 @@ export function ContentReviewWorkspace() {
 							className={state.status === "loading" ? "cr-spin" : undefined}
 							aria-hidden="true"
 						/>
-						<span>Làm mới</span>
+						<span>{adminT("refresh")}</span>
 					</button>
 				</div>
 			</header>
@@ -784,8 +787,7 @@ export function ContentReviewWorkspace() {
 						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={() => void loadFirstPage()}
 					>
-						Thử lại
-					</button>
+						{adminT("tryAgain")}</button>
 				</div>
 			)}
 
@@ -797,25 +799,24 @@ export function ContentReviewWorkspace() {
 				>
 					<Lock size={18} aria-hidden="true" />
 					<span>
-						Tài khoản của bạn chỉ có quyền xem (dictionary:read). Các nút lưu
-						nháp, yêu cầu sửa và duyệt đã được ẩn.
-					</span>
+						{adminT("yourAccountHasReadOnlyAccessDictionaryRead")}</span>
 				</div>
 			)}
 
 			{/* Main 2-column desktop split / single-column mobile */}
+      <StudyVslNote />
 			<div className="cr-workspace-grid">
 				{/* LEFT COLUMN: Queue Tabs + Filters + Rows + Cursor Paging */}
 				<section
 					className="cr-queue-pane"
-					aria-label="Hàng chờ duyệt nội dung"
+					aria-label={adminT("contentReviewQueue")}
 					data-testid="review-queue-pane"
 				>
 					<div className="cr-queue-controls">
 						<div
 							className="cr-tabs"
 							role="tablist"
-							aria-label="Nhóm hàng chờ ưu tiên"
+							aria-label={adminT("priorityQueueGroups")}
 							data-testid="review-queue-tabs"
 						>
 							{QUEUE_TABS.map((tabItem) => {
@@ -832,11 +833,11 @@ export function ContentReviewWorkspace() {
 										onClick={() => {
 											if (!active) {
 												dispatch({ type: "SET_TAB", tab: tabItem.id });
-												announce(`Đã chuyển sang nhóm ${tabItem.label}.`);
+												announce(adminT("switchedToTheValueGroup", { v0: String(tabItem.label) }));
 											}
 										}}
 									>
-										<span>{tabItem.label}</span>
+										<span>{adminLabel(tabItem.label)}</span>
 									</button>
 								);
 							})}
@@ -849,8 +850,7 @@ export function ContentReviewWorkspace() {
 						>
 							<div className="cr-filter-group">
 								<label htmlFor={categoryFieldId} className="cr-filter-label">
-									Chủ đề
-								</label>
+									{adminT("topic")}</label>
 								<select
 									id={categoryFieldId}
 									className="cr-select"
@@ -863,7 +863,7 @@ export function ContentReviewWorkspace() {
 										})
 									}
 								>
-									<option value="">Tất cả chủ đề</option>
+									<option value="">{adminT("allTopics")}</option>
 									{categories.map((cat) => (
 										<option key={cat.id} value={cat.id}>
 											{cat.name}
@@ -874,15 +874,14 @@ export function ContentReviewWorkspace() {
 
 							<div className="cr-filter-group">
 								<label htmlFor={searchFieldId} className="cr-filter-label">
-									Tìm theo từ
-								</label>
+									{adminT("searchByWord")}</label>
 								<div className="cr-search-box">
 									<Search size={16} aria-hidden="true" className="cr-muted-icon" />
 									<input
 										id={searchFieldId}
 										type="search"
 										className="cr-search-input"
-										placeholder="Nhập từ cần kiểm tra..."
+										placeholder={adminT("enterAWordToReview")}
 										maxLength={100}
 										value={state.searchInput}
 										data-testid="review-search-input"
@@ -897,7 +896,7 @@ export function ContentReviewWorkspace() {
 										<button
 											type="button"
 											className="qt-icon-btn"
-											aria-label="Xóa từ khóa tìm kiếm"
+											aria-label={adminT("clearSearch")}
 											onClick={() =>
 												dispatch({ type: "APPLY_SEARCH", value: "" })
 											}
@@ -910,16 +909,14 @@ export function ContentReviewWorkspace() {
 										className="qt-btn qt-btn-outline qt-btn-sm"
 										data-testid="review-search-submit"
 									>
-										Tìm
-									</button>
+										{adminT("search273")}</button>
 								</div>
 							</div>
 
 							<div className="cr-filter-subrow">
 								<div className="cr-filter-group">
 									<label htmlFor={rightsFilterId} className="cr-filter-label">
-										Quyền media
-									</label>
+										{adminT("mediaRights")}</label>
 									<select
 										id={rightsFilterId}
 										className="cr-select"
@@ -932,19 +929,18 @@ export function ContentReviewWorkspace() {
 											})
 										}
 									>
-										<option value="">Tất cả quyền</option>
-										<option value="UNKNOWN">Chưa rõ</option>
-										<option value="OWNER_APPROVED">Chủ dự án duyệt</option>
-										<option value="CLEARED">Đã có chứng từ</option>
-										<option value="RESTRICTED">Hạn chế</option>
+										<option value="">{adminT("allRights")}</option>
+										<option value="UNKNOWN">{adminT("unknown")}</option>
+										<option value="OWNER_APPROVED">{adminT("ownerApproved")}</option>
+										<option value="CLEARED">{adminT("documented481")}</option>
+										<option value="RESTRICTED">{adminT("restricted")}</option>
 									</select>
 								</div>
 
 								{state.tab === "all" ? (
 									<div className="cr-filter-group">
 										<label htmlFor={statusFilterId} className="cr-filter-label">
-											Trạng thái duyệt
-										</label>
+											{adminT("reviewStatus")}</label>
 										<select
 											id={statusFilterId}
 											className="cr-select"
@@ -959,17 +955,16 @@ export function ContentReviewWorkspace() {
 												})
 											}
 										>
-											<option value="">Tất cả trạng thái</option>
-											<option value="UNREVIEWED">Chưa duyệt</option>
-											<option value="CHANGES_REQUESTED">Yêu cầu sửa</option>
-											<option value="APPROVED">Đã duyệt</option>
+											<option value="">{adminT("allStatuses")}</option>
+											<option value="UNREVIEWED">{adminT("notReviewed")}</option>
+											<option value="CHANGES_REQUESTED">{adminT("changesRequested")}</option>
+											<option value="APPROVED">{adminT("reviewed")}</option>
 										</select>
 									</div>
 								) : (
 									<div className="cr-filter-group">
 										<label htmlFor={sortFieldId} className="cr-filter-label">
-											Sắp xếp
-										</label>
+											{adminT("sort")}</label>
 										<select
 											id={sortFieldId}
 											className="cr-select"
@@ -983,8 +978,8 @@ export function ContentReviewWorkspace() {
 												})
 											}
 										>
-											<option value="priority">Theo độ ưu tiên</option>
-											<option value="updatedAt">Cập nhật gần nhất</option>
+											<option value="priority">{adminT("byPriority")}</option>
+											<option value="updatedAt">{adminT("recentlyUpdated")}</option>
 										</select>
 									</div>
 								)}
@@ -998,7 +993,7 @@ export function ContentReviewWorkspace() {
 									data-testid="review-reset-filters-btn"
 								>
 									<FilterX size={15} aria-hidden="true" />
-									<span>Đặt lại bộ lọc</span>
+									<span>{adminT("resetFilters")}</span>
 								</button>
 							)}
 						</form>
@@ -1006,13 +1001,12 @@ export function ContentReviewWorkspace() {
 						<div className="cr-queue-summary" data-testid="review-queue-summary">
 							<span>
 								{isClientTierTab
-									? `Đang hiển thị ${state.items.length} mục`
-									: `Hiển thị ${state.items.length} / ${state.total} mục`}
+									? adminT("showingValueEntries", { v0: String(state.items.length) })
+									: adminT("showingValueValueEntries", { v0: String(state.items.length), v1: String(state.total) })}
 							</span>
 							<span className="cr-kbd-hints" aria-hidden="true">
 								<kbd className="cr-kbd">J</kbd>/<kbd className="cr-kbd">K</kbd>{" "}
-								chuyển · <kbd className="cr-kbd">Space</kbd> phát
-							</span>
+								{adminT("toNavigate")}{" "}<kbd className="cr-kbd">Space</kbd> {" "}{adminT("toPlay")}</span>
 						</div>
 					</div>
 
@@ -1030,16 +1024,15 @@ export function ContentReviewWorkspace() {
 							data-testid="review-queue-error"
 						>
 							<AlertTriangle size={24} aria-hidden="true" />
-							<h2>Không tải được hàng chờ</h2>
-							<p>{state.loadError.message}</p>
+							<h2>{adminT("couldnTLoadTheQueue")}</h2>
+							<p>{adminLabel(state.loadError.message)}</p>
 							<button
 								type="button"
 								className="qt-btn qt-btn-primary qt-btn-sm"
 								onClick={() => void loadFirstPage()}
 								data-testid="review-queue-retry-btn"
 							>
-								Thử tải lại
-							</button>
+								{adminT("retryLoading")}</button>
 						</div>
 					)}
 
@@ -1051,13 +1044,13 @@ export function ContentReviewWorkspace() {
 								data-testid="review-queue-empty"
 							>
 								<CheckCircle2 size={28} aria-hidden="true" />
-								<h2>Không có mục nào trong nhóm này</h2>
+								<h2>{adminT("noEntriesInThisGroup")}</h2>
 								<p>
 									{state.tab === "reported"
-										? "Hiện không có mục từ nào đang có báo cáo sai mở."
+										? adminT("noDictionaryEntriesCurrentlyHaveOpenErrorReports")
 										: state.tab === "hardWord"
-											? "Hiện không có mục từ khó nào khớp bộ lọc hiện tại."
-											: "Thử đổi nhóm hàng chờ, bỏ bộ lọc chủ đề hoặc tìm từ khóa khác."}
+											? adminT("noDifficultWordsMatchTheCurrentFilters")
+											: adminT("tryAnotherQueueGroupClearTheTopicFilter")}
 								</p>
 								{hasActiveFilters && (
 									<button
@@ -1065,8 +1058,7 @@ export function ContentReviewWorkspace() {
 										className="qt-btn qt-btn-outline qt-btn-sm"
 										onClick={() => dispatch({ type: "RESET_FILTERS" })}
 									>
-										Xem hàng chờ Chưa duyệt
-									</button>
+										{adminT("viewUnreviewedQueue")}</button>
 								)}
 							</div>
 						)}
@@ -1077,7 +1069,7 @@ export function ContentReviewWorkspace() {
 							<>
 								<ul
 									className="cr-queue-list"
-									aria-label="Danh sách từ cần duyệt"
+									aria-label={adminT("wordsToReview")}
 									data-testid="review-queue-list"
 								>
 									{state.items.map((item) => {
@@ -1108,14 +1100,14 @@ export function ContentReviewWorkspace() {
 													}
 												>
 													<div className="cr-row-top">
-														<span className="cr-row-word">{item.word}</span>
+														<span className="cr-row-word" lang="vi">{item.word}</span>
 														<span className="cr-row-version">
 															v{item.editorialReview.version}
 														</span>
 													</div>
 													<div className="cr-row-line">
 														<AdminBadge variant={reviewMeta.variant}>
-															{reviewMeta.label}
+															{adminLabel(reviewMeta.label)}
 														</AdminBadge>
 														{shouldShowPriorityReason(
 															item.editorialReview.status,
@@ -1126,7 +1118,7 @@ export function ContentReviewWorkspace() {
 																	·
 																</span>
 																<AdminBadge variant={reasonMeta.variant}>
-																	{reasonMeta.label}
+																	{adminLabel(reasonMeta.label)}
 																</AdminBadge>
 															</>
 														)}
@@ -1134,11 +1126,11 @@ export function ContentReviewWorkspace() {
 													<div className="cr-row-meta">
 														<span>{item.categoryName}</span>
 														<span aria-hidden="true">·</span>
-														<span>{rightsMeta.shortLabel}</span>
+														<span>{adminLabel(rightsMeta.shortLabel)}</span>
 														{(!item.videoUrl || item.referenceMissing) && (
 															<>
 																<span aria-hidden="true">·</span>
-																<span className="cr-row-warn">Thiếu video</span>
+																<span className="cr-row-warn">{adminT("missingVideo")}</span>
 															</>
 														)}
 													</div>
@@ -1154,7 +1146,7 @@ export function ContentReviewWorkspace() {
 										role="alert"
 										data-testid="review-loadmore-error"
 									>
-										<span>{state.loadMoreError.message}</span>
+										<span>{adminLabel(state.loadMoreError.message)}</span>
 										<button
 											type="button"
 											className="qt-btn qt-btn-outline qt-btn-sm"
@@ -1167,8 +1159,8 @@ export function ContentReviewWorkspace() {
 											}
 										>
 											{state.loadMoreError.status === 400
-												? "Tải lại từ đầu"
-												: "Thử lại"}
+												? adminT("reloadFromTheStart")
+												: adminT("tryAgain")}
 										</button>
 									</div>
 								)}
@@ -1185,14 +1177,13 @@ export function ContentReviewWorkspace() {
 											<ChevronDown size={16} aria-hidden="true" />
 											<span>
 												{state.status === "loadingMore"
-													? "Đang tải thêm..."
-													: "Tải thêm mục"}
+													? adminT("loadingMore")
+													: adminT("loadMoreEntries")}
 											</span>
 										</button>
 									) : (
 										<span className="cr-queue-end">
-											Đã hiển thị hết danh sách hiện tại
-										</span>
+											{adminT("allCurrentEntriesAreDisplayed")}</span>
 									)}
 								</div>
 							</>
@@ -1202,18 +1193,16 @@ export function ContentReviewWorkspace() {
 				{/* RIGHT COLUMN: Detail Panel (Desktop) / Full-screen Single Item (Mobile) */}
 				<section
 					className="cr-detail-pane"
-					aria-label="Chi tiết kiểm duyệt mục từ"
+					aria-label={adminT("entryReviewDetails")}
 					data-testid="review-detail-pane"
 				>
 					{!selectedItem || !state.draft ? (
 						<div className="cr-detail-empty" data-testid="review-detail-empty">
 							<Info size={28} aria-hidden="true" />
-							<h2>Chọn một mục từ để kiểm duyệt</h2>
+							<h2>{adminT("selectAnEntryToReview")}</h2>
 							<p>
-								Dùng chuột hoặc phím <kbd className="cr-kbd">J</kbd> /{" "}
-								<kbd className="cr-kbd">K</kbd> để chọn một mục từ trong hàng chờ
-								bên trái.
-							</p>
+								{adminT("useTheMouseOrPress")}{" "}<kbd className="cr-kbd">J</kbd> /{" "}
+								<kbd className="cr-kbd">K</kbd> {" "}{adminT("toSelectAnEntryFromTheQueueOn")}</p>
 						</div>
 					) : (
 						<article
@@ -1231,13 +1220,13 @@ export function ContentReviewWorkspace() {
 									data-testid="review-mobile-back-btn"
 								>
 									<ArrowLeft size={16} aria-hidden="true" />
-									<span>Hàng chờ</span>
+									<span>{adminT("queue")}</span>
 								</button>
 								<div className="cr-mobile-nav-btns">
 									<button
 										type="button"
 										className="qt-btn qt-btn-outline qt-btn-sm"
-										aria-label="Mục trước"
+										aria-label={adminT("previousEntry")}
 										disabled={selectedIndex <= 0}
 										onClick={() =>
 											dispatch({ type: "MOVE_SELECTION", direction: "prev" })
@@ -1251,7 +1240,7 @@ export function ContentReviewWorkspace() {
 									<button
 										type="button"
 										className="qt-btn qt-btn-outline qt-btn-sm"
-										aria-label="Mục tiếp theo"
+										aria-label={adminT("nextEntry")}
 										disabled={
 											selectedIndex < 0 || selectedIndex >= state.items.length - 1
 										}
@@ -1268,12 +1257,12 @@ export function ContentReviewWorkspace() {
 							<header className="cr-detail-header">
 								<div className="cr-detail-title-group">
 									<div className="cr-detail-title-row">
-										<h2>{selectedItem.word}</h2>
+										<h2 lang="vi">{selectedItem.word}</h2>
 										<AdminBadge variant="neutral">
 											v{selectedItem.editorialReview.version}
 										</AdminBadge>
 										{dirty && (
-											<AdminBadge variant="amber">Chưa lưu</AdminBadge>
+											<AdminBadge variant="amber">{adminT("unsaved")}</AdminBadge>
 										)}
 									</div>
 									<div className="cr-card-badges">
@@ -1284,8 +1273,8 @@ export function ContentReviewWorkspace() {
 											}
 										>
 											{
-												editorialStatusMeta(selectedItem.editorialReview.status)
-													.label
+												adminLabel(editorialStatusMeta(selectedItem.editorialReview.status)
+													.label)
 											}
 										</AdminBadge>
 										{shouldShowPriorityReason(
@@ -1297,11 +1286,11 @@ export function ContentReviewWorkspace() {
 													priorityReasonMeta(selectedItem.priorityReason).variant
 												}
 											>
-												Ưu tiên: {priorityReasonMeta(selectedItem.priorityReason).label}
+												{adminT("priority")}{" "}{adminLabel(priorityReasonMeta(selectedItem.priorityReason).label)}
 											</AdminBadge>
 										)}
 										<AdminBadge variant={adminStatusTone(selectedItem.status)}>
-											{adminStatusLabels[selectedItem.status] ?? selectedItem.status}
+											{adminLabel(adminStatusLabels[selectedItem.status] ?? selectedItem.status)}
 										</AdminBadge>
 										<AdminBadge variant="neutral">
 											{selectedItem.categoryName}
@@ -1315,7 +1304,7 @@ export function ContentReviewWorkspace() {
 										data-testid="review-ai-provenance-notice"
 									>
 										<Info size={16} aria-hidden="true" />
-										<span>{aiNotice}</span>
+										<span>{adminLabel(aiNotice)}</span>
 									</div>
 								)}
 							</header>
@@ -1339,16 +1328,16 @@ export function ContentReviewWorkspace() {
 									data-testid="review-entry-readonly"
 								>
 									<Lock size={17} aria-hidden="true" />
-									<span>{explainReviewPermissionLock(auth, selectedItem)}</span>
+									<span>{adminLabel(explainReviewPermissionLock(auth, selectedItem))}</span>
 								</div>
 							)}
 
 							{/* 2. Editable Meaning & Usage Example + Diff vs Current */}
 							<section
 								className="cr-section-block"
-								aria-label="Định nghĩa và ví dụ sử dụng"
+								aria-label={adminT("definitionAndUsageExamples")}
 							>
-								<h3 className="cr-block-heading">Nội dung văn bản</h3>
+								<h3 className="cr-block-heading">{adminT("textContent")}</h3>
 
 								{staleApprovalWarning && (
 									<div
@@ -1358,18 +1347,14 @@ export function ContentReviewWorkspace() {
 									>
 										<FileWarning size={17} aria-hidden="true" />
 										<span>
-											Mục này đang ở trạng thái Đã duyệt. Nếu sửa văn bản và chọn
-											Lưu nháp, trạng thái duyệt sẽ đặt lại về Chưa duyệt; hãy
-											kiểm tra lại đủ 4 mục và bấm Duyệt nếu muốn xác nhận lại.
-										</span>
+											{adminT("thisEntryIsReviewedEditingTextAndSaving")}</span>
 									</div>
 								)}
 
 								<div className="cr-field">
 									<div className="cr-field-head">
 										<label htmlFor={defFieldId} className="cr-field-label">
-											Định nghĩa
-										</label>
+											{adminT("definition")}</label>
 										<span
 											className={`cr-char-count${
 												state.draft.definition.trim().length < DEFINITION_MIN ||
@@ -1390,7 +1375,8 @@ export function ContentReviewWorkspace() {
 										disabled={Boolean(state.savingAction)}
 										aria-invalid={Boolean(state.fieldErrors.definition)}
 										value={state.draft.definition}
-										data-testid="review-definition-input"
+										lang="vi"
+                      data-testid="review-definition-input"
 										onChange={(event) => {
 											dispatch({
 												type: "UPDATE_DRAFT",
@@ -1405,16 +1391,14 @@ export function ContentReviewWorkspace() {
 										}}
 									/>
 									<span className="cr-field-hint">
-										Từ {DEFINITION_MIN} đến {DEFINITION_MAX} ký tự văn bản thuần,
-										không HTML hoặc liên kết web.
-									</span>
+										{adminT("word")}{" "}{DEFINITION_MIN} {" "}{adminT("to")}{" "}{DEFINITION_MAX} {" "}{adminT("plainTextCharactersNoHtmlOrWebLinks")}</span>
 									{state.fieldErrors.definition && (
 										<span
 											className="cr-field-error"
 											role="alert"
 											data-testid="review-definition-error"
 										>
-											{state.fieldErrors.definition}
+											{adminLabel(state.fieldErrors.definition)}
 										</span>
 									)}
 								</div>
@@ -1422,8 +1406,7 @@ export function ContentReviewWorkspace() {
 								<div className="cr-field">
 									<div className="cr-field-head">
 										<label htmlFor={exFieldId} className="cr-field-label">
-											Ví dụ sử dụng
-										</label>
+											{adminT("usageExample")}</label>
 										<span
 											className={`cr-char-count${
 												state.draft.usageExample.trim().length > USAGE_EXAMPLE_MAX
@@ -1443,7 +1426,8 @@ export function ContentReviewWorkspace() {
 										disabled={Boolean(state.savingAction)}
 										aria-invalid={Boolean(state.fieldErrors.usageExample)}
 										value={state.draft.usageExample}
-										data-testid="review-example-input"
+										lang="vi"
+                      data-testid="review-example-input"
 										onChange={(event) => {
 											dispatch({
 												type: "UPDATE_DRAFT",
@@ -1466,11 +1450,12 @@ export function ContentReviewWorkspace() {
 											role="alert"
 											data-testid="review-example-error"
 										>
-											{state.fieldErrors.usageExample}
+											{adminLabel(state.fieldErrors.usageExample)}
 										</span>
 									)}
 								</div>
 
+                <AdminEnglishMeaning meaning={selectedItem.meaningEn} />
                 <EnglishMeaningFields value={state.draft.meaningEn} disabled={!canEditSelected || Boolean(state.savingAction)}
                   onChange={meaningEn => dispatch({type: "UPDATE_DRAFT", patch: {meaningEn}})} />
 								<ReviewDiffSummary
@@ -1486,11 +1471,11 @@ export function ContentReviewWorkspace() {
 							{/* 3. Provenance + Media Rights */}
 							<section
 								className="cr-section-block"
-								aria-label="Nguồn gốc và quyền sử dụng media"
+								aria-label={adminT("mediaSourceAndUsageRights")}
 								data-testid="review-provenance-section"
 							>
 								<div className="cr-block-head-row">
-									<h3 className="cr-block-heading">Nguồn gốc & Quyền media</h3>
+									<h3 className="cr-block-heading">{adminT("sourceMediaRights")}</h3>
 									<div className="cr-card-badges">
 										<AdminBadge
 											variant={
@@ -1500,9 +1485,9 @@ export function ContentReviewWorkspace() {
 											}
 										>
 											{
-												provenanceSourceMeta(
+												adminLabel(provenanceSourceMeta(
 													selectedItem.provenance.originalSource,
-												).label
+												).label)
 											}
 										</AdminBadge>
 										<AdminBadge
@@ -1510,35 +1495,35 @@ export function ContentReviewWorkspace() {
 												mediaRightsMeta(state.draft.mediaRights.state).variant
 											}
 										>
-											{mediaRightsMeta(state.draft.mediaRights.state).label}
+											{adminLabel(mediaRightsMeta(state.draft.mediaRights.state).label)}
 										</AdminBadge>
 									</div>
 								</div>
 
 								<dl className="cr-provenance-grid">
 									<div>
-										<dt>Tham chiếu nguồn gốc</dt>
-										<dd>{selectedItem.provenance.sourceRef || "Không có"}</dd>
+										<dt>{adminT("sourceReference")}</dt>
+										<dd>{selectedItem.provenance.sourceRef || adminT("none")}</dd>
 									</div>
 									<div>
-										<dt>Ghi nhận trong hệ thống</dt>
+										<dt>{adminT("systemRecord")}</dt>
 										<dd>
 											{selectedItem.provenance.importedAt
 												? formatModerationDate(
 														selectedItem.provenance.importedAt,
 													)
-												: "Chưa có"}
+												: adminT("noneYet")}
 										</dd>
 									</div>
 									{selectedItem.provenance.modelVersion && (
 										<div>
-											<dt>Phiên bản mô hình</dt>
+											<dt>{adminT("modelVersion")}</dt>
 											<dd>{selectedItem.provenance.modelVersion}</dd>
 										</div>
 									)}
 									{selectedItem.provenance.generatedAt && (
 										<div>
-											<dt>Thời điểm tạo nháp</dt>
+											<dt>{adminT("draftCreationTime")}</dt>
 											<dd>
 												{formatModerationDate(
 													selectedItem.provenance.generatedAt,
@@ -1547,7 +1532,7 @@ export function ContentReviewWorkspace() {
 										</div>
 									)}
 									<div>
-										<dt>Chứng từ / giấy phép hiện tại</dt>
+										<dt>{adminT("currentDocumentationLicence")}</dt>
 										<dd>
 											{evidenceSafeUrl ? (
 												<a
@@ -1569,8 +1554,7 @@ export function ContentReviewWorkspace() {
 												</code>
 											) : (
 												<span className="cr-read-empty">
-													Chưa có mã hoặc liên kết chứng từ
-												</span>
+													{adminT("noDocumentIdOrLink")}</span>
 											)}
 										</dd>
 									</div>
@@ -1583,8 +1567,7 @@ export function ContentReviewWorkspace() {
 												htmlFor={rightsStateId}
 												className="cr-field-label"
 											>
-												Trạng thái quyền media
-											</label>
+												{adminT("mediaRightsStatus")}</label>
 											<select
 												id={rightsStateId}
 												className="cr-select"
@@ -1607,15 +1590,12 @@ export function ContentReviewWorkspace() {
 											>
 												{RIGHTS_OPTIONS.map((opt) => (
 													<option key={opt.value} value={opt.value}>
-														{opt.label}
+														{adminLabel(opt.label)}
 													</option>
 												))}
 											</select>
 											<span className="cr-field-hint">
-												{
-													mediaRightsMeta(state.draft.mediaRights.state)
-														.description
-												}
+												{adminLabel(mediaRightsMeta(state.draft.mediaRights.state).description)}
 											</span>
 										</div>
 
@@ -1624,15 +1604,14 @@ export function ContentReviewWorkspace() {
 												htmlFor={evidenceRefId}
 												className="cr-field-label"
 											>
-												Mã quyết định / đường dẫn chứng từ quyền
-											</label>
+												{adminT("decisionIdRightsDocumentLink")}</label>
 											<input
 												id={evidenceRefId}
 												type="text"
 												className="cr-text-input"
 												maxLength={EVIDENCE_REF_MAX}
 												disabled={Boolean(state.savingAction)}
-												placeholder="Ví dụ: docs/licenses/VSL400.md hoặc Mã quyết định chủ dự án"
+												placeholder={adminT("eGDocsLicensesVsl400MdOrProject")}
 												value={state.draft.mediaRights.evidenceRef}
 												aria-invalid={Boolean(state.fieldErrors.evidenceRef)}
 												data-testid="review-evidence-input"
@@ -1651,7 +1630,7 @@ export function ContentReviewWorkspace() {
 											/>
 											{state.fieldErrors.evidenceRef && (
 												<span className="cr-field-error" role="alert">
-													{state.fieldErrors.evidenceRef}
+													{adminLabel(state.fieldErrors.evidenceRef)}
 												</span>
 											)}
 										</div>
@@ -1662,17 +1641,16 @@ export function ContentReviewWorkspace() {
 							{/* 4. 4-Item Checklist */}
 							<section
 								className="cr-section-block"
-								aria-label="Danh sách kiểm tra 4 mục trước khi duyệt"
+								aria-label={adminT("fourItemPreApprovalChecklist")}
 								data-testid="review-checklist-section"
 							>
 								<div className="cr-block-head-row">
 									<h3 className="cr-block-heading">
 										<ShieldCheck size={17} aria-hidden="true" />
-										<span>Checklist kiểm duyệt</span>
+										<span>{adminT("reviewChecklist")}</span>
 									</h3>
 									<AdminBadge variant={checkedCount === 4 ? "green" : "amber"}>
-										{checkedCount}/4 mục đạt
-									</AdminBadge>
+										{checkedCount}{adminT("4ItemsChecked")}</AdminBadge>
 								</div>
 
 								<div className="cr-checklist-grid">
@@ -1705,8 +1683,8 @@ export function ContentReviewWorkspace() {
 													}}
 												/>
 												<span className="cr-check-copy">
-													<span className="cr-check-title">{check.label}</span>
-													<span className="cr-check-hint">{check.hint}</span>
+													<span className="cr-check-title">{adminLabel(check.label)}</span>
+													<span className="cr-check-hint">{adminLabel(check.hint)}</span>
 												</span>
 											</label>
 										);
@@ -1717,13 +1695,12 @@ export function ContentReviewWorkspace() {
 							{/* 5. Editorial Note */}
 							<section
 								className="cr-section-block"
-								aria-label="Ghi chú biên tập"
+								aria-label={adminT("editorialNote")}
 							>
 								<div className="cr-field">
 									<div className="cr-field-head">
 										<label htmlFor={noteFieldId} className="cr-field-label">
-											Ghi chú biên tập (nội bộ)
-										</label>
+											{adminT("editorialNoteInternal")}</label>
 										<span
 											className={`cr-char-count${
 												state.draft.note.trim().length > NOTE_MAX
@@ -1741,7 +1718,7 @@ export function ContentReviewWorkspace() {
 										maxLength={NOTE_MAX + 50}
 										readOnly={!canEditSelected}
 										disabled={Boolean(state.savingAction)}
-										placeholder="Ghi lý do yêu cầu sửa, lưu ý đối chiếu động tác hoặc quyết định quyền..."
+										placeholder={adminT("recordRequestedChangesSigningComparisonsOrRightsDecisions")}
 										aria-invalid={Boolean(state.fieldErrors.note)}
 										value={state.draft.note}
 										data-testid="review-note-input"
@@ -1764,7 +1741,7 @@ export function ContentReviewWorkspace() {
 											role="alert"
 											data-testid="review-note-error"
 										>
-											{state.fieldErrors.note}
+											{adminLabel(state.fieldErrors.note)}
 										</span>
 									)}
 								</div>
@@ -1781,7 +1758,7 @@ export function ContentReviewWorkspace() {
 								>
 									<div className="qt-error-msg">
 										<AlertTriangle size={18} aria-hidden="true" />
-										<span>{state.saveError.message}</span>
+										<span>{adminLabel(state.saveError.message)}</span>
 									</div>
 								</div>
 							)}
@@ -1799,11 +1776,10 @@ export function ContentReviewWorkspace() {
 											data-testid="review-approval-blockers"
 										>
 											<p className="cr-gate-title">
-												Điều kiện còn thiếu để bấm Duyệt:
-											</p>
+												{adminT("stillNeededBeforeApproval")}</p>
 											<ul className="cr-gate-list">
 												{approvalReadiness.blockers.map((blocker) => (
-													<li key={blocker.code}>{blocker.message}</li>
+													<li key={blocker.code}>{adminLabel(blocker.message)}</li>
 												))}
 											</ul>
 										</div>
@@ -1820,8 +1796,8 @@ export function ContentReviewWorkspace() {
 											<Save size={16} aria-hidden="true" />
 											<span>
 												{state.savingAction === "UNREVIEWED"
-													? "Đang lưu nháp..."
-													: "Lưu nháp"}
+													? adminT("savingDraft")
+													: adminT("saveDraft")}
 											</span>
 										</button>
 
@@ -1837,8 +1813,8 @@ export function ContentReviewWorkspace() {
 											<AlertTriangle size={16} aria-hidden="true" />
 											<span>
 												{state.savingAction === "CHANGES_REQUESTED"
-													? "Đang gửi..."
-													: "Yêu cầu sửa"}
+													? adminT("sending")
+													: adminT("changesRequested")}
 											</span>
 										</button>
 
@@ -1860,8 +1836,8 @@ export function ContentReviewWorkspace() {
 											<CheckCircle2 size={16} aria-hidden="true" />
 											<span>
 												{state.savingAction === "APPROVED"
-													? "Đang duyệt..."
-													: "Duyệt"}
+													? adminT("approving")
+													: adminT("approve")}
 											</span>
 										</button>
 									</div>
@@ -1887,8 +1863,8 @@ export function ContentReviewWorkspace() {
 					const word = state.conflict?.word ?? "";
 					const latestId = state.conflict?.latestItem?.id ?? state.selectedId;
 					dispatch({ type: "CONFLICT_RELOAD_DISCARD" });
-					notify.info(`Đã tải bản mới nhất cho "${word}".`);
-					announce(`Đã nạp bản mới nhất cho "${word}" và hủy nháp cũ.`);
+					notify.info(adminT("loadedTheLatestVersionOfValue", { v0: String(word) }));
+					announce(adminT("loadedTheLatestVersionOfValueAndDiscarded", { v0: String(word) }));
 					if (!state.conflict?.latestItem) {
 						void loadFirstPage({ preferredSelectedId: latestId });
 					} else if (latestId) {
@@ -1901,10 +1877,10 @@ export function ContentReviewWorkspace() {
 					const word = state.conflict?.word ?? "";
 					dispatch({ type: "CONFLICT_RELOAD_KEEP_DRAFT" });
 					notify.info(
-						`Đã cập nhật phiên bản gốc v${latestVersion ?? "?"} và giữ nguyên bản nháp của bạn. Hãy xem lại diff rồi bấm lưu.`,
+						adminT("updatedTheBaseToVValueAndKept", { v0: String(latestVersion ?? "?") }),
 					);
 					announce(
-						`Đã giữ bản nháp trên phiên bản v${latestVersion ?? "?"} cho mục "${word}".`,
+						adminT("keptTheDraftOnVValueForValue", { v0: String(latestVersion ?? "?"), v1: String(word) }),
 					);
 				}}
 				onDismiss={() => dispatch({ type: "CONFLICT_DISMISS" })}

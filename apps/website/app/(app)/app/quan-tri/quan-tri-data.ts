@@ -872,6 +872,7 @@ export function formatAdminRecordTitle(
 export function resolveAdminUserRoleLabel(
 	row: AdminRecord,
 	roles: readonly AdminRecord[],
+  label: (value: string) => string = value => value,
 ): string {
 	const customId = recordId(row.customRoleId);
 	for (const role of roles) {
@@ -879,7 +880,7 @@ export function resolveAdminUserRoleLabel(
 			return role.name;
 		}
 	}
-	if (customId.length > 0) return "Role tùy chỉnh";
+	if (customId.length > 0) return label("Role tùy chỉnh");
 	return typeof row.role === "string" ? row.role : "USER";
 }
 

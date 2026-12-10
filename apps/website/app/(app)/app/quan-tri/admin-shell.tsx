@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../lib/i18n/admin-client";
+
 import {
 	ArrowLeft,
   Award,
@@ -176,6 +178,7 @@ function NavItem({
 	current: boolean;
 	onNavigate: () => void;
 }) {
+	const { label: adminLabel } = useAdminCopy();
 	return (
 		<li>
 			<AppLink
@@ -186,7 +189,7 @@ function NavItem({
 				onClick={onNavigate}
 			>
 				<Icon size={19} aria-hidden="true" />
-				<span className="truncate">{label}</span>
+				<span className="truncate">{adminLabel(label)}</span>
 			</AppLink>
 		</li>
 	);
@@ -194,6 +197,7 @@ function NavItem({
 
 /** Draws the administration frame. The pages and the API still check every permission themselves. */
 export function AdminShell({ children }: { children: ReactNode }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const path = usePathname();
 	const { request } = useAppAccount();
 	const desktop = useDesktopLayout();
@@ -222,8 +226,8 @@ export function AdminShell({ children }: { children: ReactNode }) {
 	const role = resolveRoleBadge(auth);
 	const crumb = resolveRouteCrumb(path);
 	useEffect(() => {
-		document.title = `${crumb.currentLabel} · Quản trị | SignVoice`;
-	}, [crumb.currentLabel]);
+		document.title = adminT("valueAdministrationSignvoice", { v0: String(adminLabel(crumb.currentLabel)) });
+	}, [crumb.currentLabel, adminT, adminLabel]);
 	const closeMenu = () => setMenuOpen(false);
 
 	const brand = (
@@ -233,7 +237,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 			</span>
 			<span className="min-w-0">
 				<span className="qt-sidebar-title">SignVoice Admin</span>
-				<span className="qt-sidebar-sub">{role.subtitle}</span>
+				<span className="qt-sidebar-sub">{adminLabel(role.subtitle)}</span>
 			</span>
 		</div>
 	);
@@ -241,7 +245,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 	const sidebar = (
 		<>
 			<nav
-				aria-label="Điều hướng quản trị"
+				aria-label={adminT("adminNavigation")}
 				data-testid="admin-nav"
 				className="qt-sidebar-nav"
 			>
@@ -249,7 +253,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 					<ul className="qt-nav-list">
 						<NavItem
 							href="/app/quan-tri"
-							label="Tổng quan"
+							label={adminT("overview")}
 							icon={LayoutDashboard}
 							testId="admin-nav-overview"
 							current={path === "/app/quan-tri"}
@@ -263,13 +267,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
 					);
 					return items.length > 0 ? (
 						<div key={title}>
-							<p className="qt-nav-group-label">{title}</p>
-							<ul className="qt-nav-list" aria-label={title}>
+							<p className="qt-nav-group-label">{adminLabel(title)}</p>
+							<ul className="qt-nav-list" aria-label={adminLabel(title)}>
 								{items.map((item) => (
 									<NavItem
 										key={item.key}
 										href={item.href}
-										label={item.title}
+										label={adminLabel(item.title)}
 										icon={navIcons[item.key]}
 										testId={`admin-nav-${item.key}`}
 										current={
@@ -290,7 +294,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 					className="qt-back-app-btn"
 				>
 					<ArrowLeft size={16} aria-hidden="true" />
-					<span>Về ứng dụng</span>
+					<span>{adminT("backToApp")}</span>
 				</AppLink>
 			</div>
 		</>
@@ -301,7 +305,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 			<AdminBadge variant={role.variant}>
 				{!desktop && auth?.isAdmin && !auth.customRoleName
 					? "Admin"
-					: role.label}
+					: (auth?.customRoleName ? role.label : adminLabel(role.label))}
 			</AdminBadge>
 		</span>
 	);
@@ -321,12 +325,11 @@ export function AdminShell({ children }: { children: ReactNode }) {
 						{desktop ? (
 							<>
 								{badge}
-								<nav aria-label="Đường dẫn" className="qt-header-crumb">
+								<nav aria-label={adminT("breadcrumbs")} className="qt-header-crumb">
 									{path !== "/app/quan-tri" && (
 										<>
 											<AppLink href="/app/quan-tri" className="qt-crumb-link">
-												Tổng quan
-											</AppLink>
+												{adminT("overview")}</AppLink>
 											<ChevronRight size={14} aria-hidden="true" />
 										</>
 									)}
@@ -336,13 +339,13 @@ export function AdminShell({ children }: { children: ReactNode }) {
 												href={crumb.sectionHref}
 												className="qt-crumb-link"
 											>
-												{crumb.sectionLabel}
+												{adminLabel(crumb.sectionLabel)}
 											</AppLink>
 											<ChevronRight size={14} aria-hidden="true" />
 										</>
 									)}
 									<span className="qt-crumb-current" aria-current="page">
-										{crumb.currentLabel}
+										{adminLabel(crumb.currentLabel)}
 									</span>
 								</nav>
 							</>
@@ -351,7 +354,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 								<button
 									type="button"
 									className="qt-icon-btn"
-									aria-label="Mở menu quản trị"
+									aria-label={adminT("openAdminMenu")}
 									aria-haspopup="dialog"
 									aria-expanded={menuOpen}
 									data-testid="admin-mobile-menu-trigger"
@@ -360,7 +363,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 									<Menu size={20} aria-hidden="true" />
 								</button>
 								<div className="min-w-0">
-									<p className="qt-mobile-brand">Quản trị</p>
+									<p className="qt-mobile-brand">{adminT("mobileAdmin")}</p>
 									{badge}
 								</div>
 							</>
@@ -388,7 +391,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 				<ModalDialog
 					open
 					onClose={closeMenu}
-					ariaLabel="Menu quản trị"
+					ariaLabel={adminT("adminMenu")}
 					testId="admin-mobile-drawer"
 					panelClassName="qt-mobile-drawer"
 				>
@@ -397,7 +400,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 						<button
 							type="button"
 							className="qt-icon-btn"
-							aria-label="Đóng menu"
+							aria-label={adminT("closeMenu")}
 							onClick={closeMenu}
 						>
 							<X size={19} aria-hidden="true" />

@@ -645,20 +645,21 @@ export function decodeBulkGrantResult(
 export function bulkGrantFeedback(
 	result: BulkGrantResult,
 	learners: number,
+  label: (value: string) => string = value => value,
 ): {
 	tone: "success" | "info" | "error";
 	message: string;
 } {
-	let message = `Đã cấp ${result.granted} lượt cho ${learners} học viên`;
+	let message = label(`Đã cấp ${result.granted} lượt cho ${learners} học viên`);
 	if (result.skipped.length)
-		message += `, bỏ qua ${result.skipped.length} vì đã có`;
+		message += label(`, bỏ qua ${result.skipped.length} vì đã có`);
 	if (result.failed.length) {
 		const reasons = [...new Set(result.failed.map((pair) => pair.error))].join(
 			" ",
 		);
 		return {
 			tone: "error",
-			message: `${result.granted ? "Một phần thành công. " : ""}${message}. ${result.failed.length} lượt thất bại: ${reasons}`,
+			message: label(`${result.granted ? label("Một phần thành công. ") : ""}${message}. ${result.failed.length} lượt thất bại: ${reasons}`),
 		};
 	}
 	return { tone: result.granted ? "success" : "info", message };

@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+
 import {
 	Activity,
 	ArrowRight,
@@ -31,10 +33,11 @@ export function OverviewTab({
 	onRetry: () => void;
 	onOpenTopics: () => void;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	if (loading && !data) {
 		return (
 			<div className="flex flex-col gap-5" data-testid="learning-overview-loading">
-				<ListSkeleton variant="stats" count={4} label="Đang tải tổng quan học tập…" />
+				<ListSkeleton variant="stats" count={4} label={adminT("loadingLearningOverview")} />
 				<ListSkeleton variant="rows" count={4} label="" />
 			</div>
 		);
@@ -45,7 +48,7 @@ export function OverviewTab({
 			<div className="qt-error-card" data-testid="learning-overview-error">
 				<div className="qt-error-msg" role="alert">
 					<MaterialIcon name="info_outline" className="size-5 shrink-0" />
-					<span>{error}</span>
+					<span>{adminLabel(error)}</span>
 				</div>
 				<button
 					type="button"
@@ -53,7 +56,7 @@ export function OverviewTab({
 					onClick={onRetry}
 				>
 					<RefreshCw size={15} aria-hidden="true" />
-					<span>Thử lại</span>
+					<span>{adminT("tryAgain")}</span>
 				</button>
 			</div>
 		);
@@ -71,8 +74,8 @@ export function OverviewTab({
 
 	const cameraHint =
 		stats.cameraAttempted > 0
-			? `${formatNumber(stats.cameraPassed)}/${formatNumber(stats.cameraAttempted)} lượt đạt`
-			: "Tỉ lệ vượt qua bài tập camera";
+			? adminT("valueValueAttemptsPassed", { v0: String(formatNumber(stats.cameraPassed)), v1: String(formatNumber(stats.cameraAttempted)) })
+			: adminT("cameraExercisePassRate");
 
 	return (
 		<div className="flex flex-col gap-5" data-testid="learning-overview-panel">
@@ -80,21 +83,20 @@ export function OverviewTab({
 				<div className="qt-error-card" role="alert">
 					<div className="qt-error-msg">
 						<MaterialIcon name="info_outline" className="size-5 shrink-0" />
-						<span>{error}</span>
+						<span>{adminLabel(error)}</span>
 					</div>
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={onRetry}
 					>
-						Thử lại
-					</button>
+						{adminT("tryAgain")}</button>
 				</div>
 			)}
 
 			<section
 				className="la-kpi-grid"
-				aria-label="Chỉ số tổng quan học tập"
+				aria-label={adminT("learningOverviewMetrics")}
 				data-testid="learning-overview-stats"
 			>
 				<div className="la-kpi-card" data-testid="learning-stat-learners">
@@ -105,8 +107,8 @@ export function OverviewTab({
 					</div>
 					<div>
 						<span className="la-kpi-value">{formatNumber(stats.learners)}</span>
-						<span className="la-kpi-label">Học viên</span>
-						<span className="la-kpi-hint">Đã tham gia ít nhất 1 chủ đề</span>
+						<span className="la-kpi-label">{adminT("learners")}</span>
+						<span className="la-kpi-hint">{adminT("enrolledInAtLeastOneTopic")}</span>
 					</div>
 				</div>
 
@@ -120,8 +122,8 @@ export function OverviewTab({
 						<span className="la-kpi-value">
 							{formatNumber(stats.activeLast7Days)}
 						</span>
-						<span className="la-kpi-label">Hoạt động 7 ngày</span>
-						<span className="la-kpi-hint">Học viên có tương tác gần đây</span>
+						<span className="la-kpi-label">{adminT("activeIn7Days")}</span>
+						<span className="la-kpi-hint">{adminT("learnersWithRecentActivity")}</span>
 					</div>
 				</div>
 
@@ -135,8 +137,8 @@ export function OverviewTab({
 						<span className="la-kpi-value">
 							{formatNumber(stats.wordsRemembered)}
 						</span>
-						<span className="la-kpi-label">Từ đã nhớ</span>
-						<span className="la-kpi-hint">Tổng lượt từ đạt mức đã nhớ</span>
+						<span className="la-kpi-label">{adminT("wordsRemembered")}</span>
+						<span className="la-kpi-hint">{adminT("totalWordsMarkedRemembered")}</span>
 					</div>
 				</div>
 
@@ -150,7 +152,7 @@ export function OverviewTab({
 						<span className="la-kpi-value">
 							{formatPercent(stats.cameraPassRate)}
 						</span>
-						<span className="la-kpi-label">Tỉ lệ đạt camera</span>
+						<span className="la-kpi-label">{adminT("cameraPassRate")}</span>
 						<span className="la-kpi-hint">{cameraHint}</span>
 					</div>
 				</div>
@@ -158,15 +160,14 @@ export function OverviewTab({
 
 			<section
 				className="qt-panel-card"
-				aria-label="Chủ đề được học nhiều"
+				aria-label={adminT("mostPopularTopics")}
 				data-testid="learning-top-topics"
 			>
 				<div className="qt-panel-head">
 					<div>
-						<h2>Chủ đề được học nhiều</h2>
+						<h2>{adminT("mostPopularTopics")}</h2>
 						<p className="mt-1 mb-0 text-sm text-muted-foreground">
-							Xếp hạng theo số lượng học viên đang tham gia và mức độ hoàn thành trung bình.
-						</p>
+							{adminT("rankedByEnrolledLearnersAndAverageCompletion")}</p>
 					</div>
 					<button
 						type="button"
@@ -174,7 +175,7 @@ export function OverviewTab({
 						onClick={onOpenTopics}
 						data-testid="learning-open-all-topics"
 					>
-						<span>Quản lý chủ đề</span>
+						<span>{adminT("manageTopics")}</span>
 						<ArrowRight size={15} aria-hidden="true" />
 					</button>
 				</div>
@@ -182,10 +183,9 @@ export function OverviewTab({
 				{stats.topTopics.length === 0 ? (
 					<div className="qt-empty-box" data-testid="learning-top-topics-empty">
 						<BookOpen size={30} className="qt-empty-icon" aria-hidden="true" />
-						<h3>Chưa có chủ đề nổi bật</h3>
+						<h3>{adminT("noTopTopicsYet")}</h3>
 						<p>
-							Khi học viên bắt đầu đăng ký và luyện tập các chủ đề, thống kê hoàn thành sẽ hiển thị tại đây.
-						</p>
+							{adminT("completionStatisticsWillAppearWhenLearnersEnrollAnd")}</p>
 					</div>
 				) : (
 					<div className="la-top-list">
@@ -200,17 +200,17 @@ export function OverviewTab({
 									<div className="la-top-item-head">
 										<div className="la-top-item-title-wrap">
 											<span className="la-rank-pill">#{index + 1}</span>
-											<span className="la-top-item-title">{topic.title}</span>
+											<span className="la-top-item-title"><span lang="vi">{topic.title}</span></span>
 										</div>
 										<div className="la-top-item-meta">
-											<span>{formatNumber(topic.learners)} học viên</span>
+											<span>{formatNumber(topic.learners)} {" "}{adminT("learners676")}</span>
 											<span className="la-top-item-pct">{pct}%</span>
 										</div>
 									</div>
 									<div
 										className="la-bar-track"
 										role="progressbar"
-										aria-label={`Tỉ lệ hoàn thành ${topic.title}`}
+										aria-label={adminT("completionRateForValue", { v0: String(topic.title) })}
 										aria-valuenow={pct}
 										aria-valuemin={0}
 										aria-valuemax={100}

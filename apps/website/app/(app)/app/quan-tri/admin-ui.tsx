@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../lib/i18n/admin-client";
+
 import { ChevronDown, ChevronUp, Eye, EyeOff, Lock, ShieldX } from "lucide-react";
 import dynamic from "next/dynamic";
 import { type ReactNode, useEffect, useId, useState } from "react";
@@ -43,6 +45,7 @@ export function AdminAccessDenied({
 	routeLabel?: string;
 	canBackOverview?: boolean;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	return (
 		<div className="qt-page" data-testid={testId}>
 			<div className="qt-denied-card" role="status">
@@ -50,29 +53,26 @@ export function AdminAccessDenied({
 					<ShieldX size={32} />
 				</div>
 				<div className="qt-denied-copy">
-					<h1>Bạn không có quyền truy cập</h1>
+					<h1>{adminT("youDonTHaveAccess")}</h1>
 					<p>
-						Bạn không có quyền truy cập trang này.
-						{routeLabel ? (
+						{adminT("youDonTHavePermissionToAccessThis")}{routeLabel ? (
 							<>
 								{" "}
-								Vai trò hiện tại không được cấp quyền xem mục{" "}
-								<strong>{routeLabel}</strong>.
+								{adminT("yourCurrentRoleCannotView")}{" "}
+								<strong>{adminLabel(routeLabel)}</strong>.
 							</>
 						) : (
-							" Vui lòng liên hệ quản trị viên nếu bạn cần bổ sung quyền."
+							adminT("contactAnAdministratorIfYouNeedAdditionalPermissions")
 						)}
 					</p>
 				</div>
 				<div className="qt-denied-actions">
 					{canBackOverview && (
 						<AppLink href="/app/quan-tri" className="qt-btn qt-btn-primary">
-							Quay lại Tổng quan
-						</AppLink>
+							{adminT("backToOverview")}</AppLink>
 					)}
 					<AppLink href="/app" className="qt-btn qt-btn-outline">
-						Về ứng dụng
-					</AppLink>
+						{adminT("backToApp")}</AppLink>
 				</div>
 			</div>
 		</div>
@@ -90,11 +90,12 @@ export function AdminSection({
 	icon?: ReactNode;
 	children: ReactNode;
 }) {
+	const { label: adminLabel } = useAdminCopy();
 	return (
 		<section className="qt-section-card">
 			<div className="qt-section-head">
 				{icon && <span className="text-primary">{icon}</span>}
-				<h2>{title}</h2>
+				<h2>{adminLabel(title)}</h2>
 			</div>
 			{description && <p className="qt-section-desc">{description}</p>}
 			{children}
@@ -111,6 +112,7 @@ export function AdminPermissionPicker({
 	allowed: ReadonlySet<string>;
 	onChange: ((next: Set<string>) => void) | null;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const [expandedGroups, setExpandedGroups] = useState<Set<string>>(
 		() => new Set(["Khu vực truy cập"]),
 	);
@@ -128,12 +130,11 @@ export function AdminPermissionPicker({
 		<div className="qt-perm-picker" data-testid="admin-permission-picker">
 			<div>
 				<h3>
-					Bộ quyền · {selected.size} đã chọn
-				</h3>
+					{adminT("permissions173")}{" "}{selected.size} {" "}{adminT("selected")}</h3>
 				<p className="mt-1 mb-0 text-sm text-muted-foreground">
 					{onChange === null
-						? "Mở từng nhóm để xem quyền được cấp."
-						: "Mở từng nhóm để chọn quyền. Thay đổi chỉ có hiệu lực sau khi lưu."}
+						? adminT("expandAGroupToViewItsPermissions")
+						: adminT("expandAGroupToSelectPermissionsChangesTake")}
 				</p>
 			</div>
 
@@ -155,10 +156,9 @@ export function AdminPermissionPicker({
 							onClick={() => toggleGroupExpand(group.title)}
 						>
 							<span>
-								<span className="qt-perm-group-title">{group.title}</span>
+								<span className="qt-perm-group-title">{adminLabel(group.title)}</span>
 								<span className="qt-perm-group-sub">
-									{selectedInGroup}/{group.permissions.length} quyền đã chọn
-								</span>
+									{selectedInGroup}/{group.permissions.length} {" "}{adminT("permissionsSelected")}</span>
 							</span>
 							{isExpanded ? (
 								<ChevronUp size={18} aria-hidden="true" />
@@ -182,7 +182,7 @@ export function AdminPermissionPicker({
 											onChange(next);
 										}}
 									>
-										{allEligibleSelected ? "Bỏ chọn nhóm" : "Chọn nhóm"}
+										{allEligibleSelected ? adminT("deselectGroup") : adminT("selectGroup")}
 									</button>
 								)}
 								{group.permissions.map((perm) => {
@@ -194,7 +194,7 @@ export function AdminPermissionPicker({
 											className="qt-perm-item"
 											aria-disabled={!canToggle}
 										>
-											<span>{adminPermissionLabels[perm] ?? perm}</span>
+											<span>{adminLabel(adminPermissionLabels[perm] ?? perm)}</span>
 											<input
 												type="checkbox"
 												checked={checked}
@@ -233,6 +233,7 @@ export function AdminPasswordDialog({
 	onClose: () => void;
 	onResetPassword: (userId: string, newPassword: string) => Promise<void>;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const [password, setPassword] = useState("");
 	const [repeat, setRepeat] = useState("");
 	const [showPassword, setShowPassword] = useState(false);
@@ -288,7 +289,7 @@ export function AdminPasswordDialog({
 			setError(
 				mapAdminApiError(
 					err,
-					"Chưa đặt lại được mật khẩu. Hãy thử lại.",
+					adminT("couldnTResetThePasswordTryAgain"),
 					"password",
 				),
 			);
@@ -305,16 +306,14 @@ export function AdminPasswordDialog({
 			onClose={handleClose}
 			canClose={!saving}
 			dismissOnBackdrop={false}
-			ariaLabel="Đặt lại mật khẩu"
+			ariaLabel={adminT("resetPassword")}
 			testId="admin-password-dialog"
 			panelClassName="qt-dialog"
 		>
-			<h2>Đặt lại mật khẩu</h2>
-			<p className="font-medium text-foreground">Tài khoản: {name}</p>
+			<h2>{adminT("resetPassword")}</h2>
+			<p className="font-medium text-foreground">{adminT("account")}{" "}{name}</p>
 			<p>
-				Thao tác này thu hồi các phiên đăng nhập và liên kết đặt lại mật khẩu
-				cũ của tài khoản. Người dùng cần đăng nhập lại bằng mật khẩu mới.
-			</p>
+				{adminT("thisRevokesTheAccountSSignInSessions")}</p>
 
 			<form
 				className="mt-4 flex flex-col gap-4"
@@ -322,8 +321,7 @@ export function AdminPasswordDialog({
 			>
 				<div className="qt-field">
 					<label htmlFor={pwdId} className="qt-field-label">
-						Mật khẩu mới
-					</label>
+						{adminT("newPassword")}</label>
 					<div className="qt-field-box">
 						<Lock
 							size={18}
@@ -334,7 +332,7 @@ export function AdminPasswordDialog({
 							id={pwdId}
 							type={showPassword ? "text" : "password"}
 							className="qt-field-input"
-							placeholder="Nhập mật khẩu mới cho tài khoản"
+							placeholder={adminT("enterANewPasswordForTheAccount")}
 							autoComplete="new-password"
 							maxLength={128}
 							value={password}
@@ -350,7 +348,7 @@ export function AdminPasswordDialog({
 						<button
 							type="button"
 							className="qt-icon-btn"
-							aria-label={showPassword ? "Ẩn mật khẩu mới" : "Hiện mật khẩu mới"}
+							aria-label={showPassword ? adminT("hideNewPassword") : adminT("showNewPassword")}
 							disabled={saving}
 							onClick={() => setShowPassword((prev) => !prev)}
 						>
@@ -362,23 +360,21 @@ export function AdminPasswordDialog({
 						</button>
 					</div>
 					<span className="qt-field-hint">
-						Dùng 8–128 ký tự, gồm chữ cái và số.
-					</span>
+						{adminT("use8128CharactersIncludingLettersAndNumbers")}</span>
 					{fieldErrors?.password && (
 						<span
 							className="qt-field-error"
 							role="alert"
 							data-testid="admin-reset-password-error"
 						>
-							{fieldErrors.password}
+							{adminLabel(fieldErrors.password)}
 						</span>
 					)}
 				</div>
 
 				<div className="qt-field">
 					<label htmlFor={repId} className="qt-field-label">
-						Nhập lại mật khẩu mới
-					</label>
+						{adminT("confirmNewPassword")}</label>
 					<div className="qt-field-box">
 						<Lock
 							size={18}
@@ -389,7 +385,7 @@ export function AdminPasswordDialog({
 							id={repId}
 							type={showRepeat ? "text" : "password"}
 							className="qt-field-input"
-							placeholder="Nhập lại chính xác mật khẩu mới"
+							placeholder={adminT("enterTheNewPasswordAgainExactly")}
 							autoComplete="new-password"
 							maxLength={128}
 							value={repeat}
@@ -407,8 +403,8 @@ export function AdminPasswordDialog({
 							className="qt-icon-btn"
 							aria-label={
 								showRepeat
-									? "Ẩn nhập lại mật khẩu mới"
-									: "Hiện nhập lại mật khẩu mới"
+									? adminT("hidePasswordConfirmation")
+									: adminT("showPasswordConfirmation")
 							}
 							disabled={saving}
 							onClick={() => setShowRepeat((prev) => !prev)}
@@ -426,7 +422,7 @@ export function AdminPasswordDialog({
 							role="alert"
 							data-testid="admin-reset-repeat-error"
 						>
-							{fieldErrors.repeat}
+							{adminLabel(fieldErrors.repeat)}
 						</span>
 					)}
 				</div>
@@ -437,7 +433,7 @@ export function AdminPasswordDialog({
 						role="alert"
 						data-testid="admin-reset-submit-error"
 					>
-						{error}
+						{adminLabel(error)}
 					</div>
 				)}
 
@@ -448,15 +444,14 @@ export function AdminPasswordDialog({
 						disabled={saving}
 						onClick={handleClose}
 					>
-						Hủy
-					</button>
+						{adminT("cancel")}</button>
 					<button
 						type="submit"
 						className="qt-btn qt-btn-primary"
 						disabled={saving}
 						data-testid="admin-reset-submit"
 					>
-						{saving ? "Đang lưu..." : "Lưu mật khẩu mới"}
+						{saving ? adminT("saving") : adminT("saveNewPassword")}
 					</button>
 				</div>
 			</form>

@@ -1,4 +1,6 @@
 "use client";
+
+import { useAdminCopy } from "../../../../lib/i18n/admin-client";
 import {EnglishMeaningFields} from "../../../../components/english-meaning-fields";
 import type {MeaningEnInput} from "@signvoice/api-client/dictionary-meaning";
 
@@ -81,13 +83,13 @@ function decodeImportCategories(raw: unknown): ImportCategoryOption[] {
 		.filter((c) => c.id.length > 0 && c.name.length > 0);
 }
 
-function getRowErrorSummary(row: ValidatedImportRow): string {
+function getRowErrorSummary(row: ValidatedImportRow, label: (value: string) => string): string {
 	const messages: string[] = [];
 	if (row.serverError) messages.push(row.serverError);
 	for (const err of Object.values(row.errors)) {
 		if (err) messages.push(err);
 	}
-	return messages.join(" • ");
+	return messages.map(label).join(" • ");
 }
 
 export function DictionaryImportModal({
@@ -103,6 +105,7 @@ export function DictionaryImportModal({
 	onClose: () => void;
 	onImported: () => Promise<void>;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request } = useAppAccount();
 	const fileInputId = useId();
 	const fileInputRef = useRef<HTMLInputElement>(null);
@@ -193,7 +196,7 @@ export function DictionaryImportModal({
 				setMetaError(
 					mapAdminApiError(
 						err,
-						"Không thể tải danh sách danh mục. Hãy thử lại.",
+						adminT("couldnTLoadCategoriesTryAgain"),
 						"load",
 					),
 				);
@@ -205,7 +208,7 @@ export function DictionaryImportModal({
 		return () => {
 			active = false;
 		};
-	}, [open, loadedItems, request]);
+	}, [open, loadedItems, request, adminT]);
 
 	// Re-validate rows if categories/existingWords finish loading after file selection
 	useEffect(() => {
@@ -259,7 +262,7 @@ export function DictionaryImportModal({
 				]);
 			setCategories(latest);
 			if (latest.length === 0) {
-				setMetaError("Hãy tạo danh mục đang hoạt động trước khi tải file mẫu.");
+				setMetaError(adminT("createAnActiveCategoryBeforeDownloadingTheTemplate"));
 				return;
 			}
 			triggerBlobDownload(
@@ -276,7 +279,7 @@ export function DictionaryImportModal({
 			);
 		} catch (err) {
 			setMetaError(
-				mapAdminApiError(err, "Không thể tạo file mẫu. Hãy thử lại.", "load"),
+				mapAdminApiError(err, adminT("couldnTCreateTheTemplateTryAgain"), "load"),
 			);
 		} finally {
 			setBuildingTemplate(false);
@@ -292,12 +295,12 @@ export function DictionaryImportModal({
 		setFileName(file.name);
 
 		if (file.size === 0) {
-			setParseError("File rỗng. Vui lòng chọn file có dữ liệu.");
+			setParseError(adminT("theFileIsEmptyChooseAFileContaining"));
 			setRows([]);
 			return;
 		}
 		if (file.size > MAX_IMPORT_FILE_BYTES) {
-			setParseError("File vượt quá giới hạn 2 MB. Vui lòng chia nhỏ file.");
+			setParseError(adminT("theFileExceeds2MbSplitTheFile"));
 			setRows([]);
 			return;
 		}
@@ -337,7 +340,7 @@ export function DictionaryImportModal({
 			setPreviewPage(1);
 		} catch {
 			setParseError(
-				"Không thể đọc nội dung file. Vui lòng kiểm tra file .xlsx/.csv hợp lệ và không có mật khẩu.",
+				adminT("couldnTReadTheFileCheckThatIt"),
 			);
 			setRows([]);
 		} finally {
@@ -511,10 +514,10 @@ export function DictionaryImportModal({
 							: 0;
 					const message =
 						status === 429
-							? "Quá giới hạn tốc độ máy chủ (429). Vui lòng thử lại sau."
+							? adminT("serverRateLimitReached429TryAgainLater")
 							: mapAdminApiError(
 									err,
-									"Không thể lưu dòng này. Hãy kiểm tra lại dữ liệu.",
+									adminT("couldnTSaveThisRowCheckItsData"),
 									"save",
 								);
 					setRows((prev) =>
@@ -563,7 +566,7 @@ export function DictionaryImportModal({
 		});
 
 		if (addedInRun > 0) {
-			notify.success(`Đã nhập thành công ${addedInRun} mục từ điển.`);
+			notify.success(adminT("importedValueDictionaryEntries", { v0: String(addedInRun) }));
 			void onImported();
 		}
 	}
@@ -651,22 +654,20 @@ export function DictionaryImportModal({
 			onClose={handleRequestClose}
 			canClose={!running}
 			dismissOnBackdrop={!running}
-			ariaLabel="Nhập từ điển từ Excel hoặc CSV"
+			ariaLabel={adminT("importDictionaryFromExcelOrCsv")}
 			testId="dict-import-dialog"
 			panelClassName="qt-dialog qt-import-dialog"
 		>
 			<div className="qt-import-head">
 				<div>
-					<h2>Nhập từ điển từ Excel / CSV</h2>
+					<h2>{adminT("importDictionaryFromExcelCsv")}</h2>
 					<p>
-						Tải file mẫu có sẵn ô chọn theo danh mục hiện tại, điền từ, rồi chọn
-						tệp .xlsx hoặc .csv (UTF-8) để kiểm tra và nhập.
-					</p>
+						{adminT("downloadTheTemplateWithDropdownsForCurrentCategories")}</p>
 				</div>
 				<button
 					type="button"
 					className="qt-icon-btn"
-					aria-label="Đóng hộp thoại nhập từ điển"
+					aria-label={adminT("closeDictionaryImportDialog")}
 					disabled={running}
 					data-testid="dict-import-close"
 					onClick={handleRequestClose}
@@ -679,7 +680,7 @@ export function DictionaryImportModal({
 				<div className="qt-error-card mt-3" role="alert">
 					<div className="qt-error-msg">
 						<AlertTriangle size={18} aria-hidden="true" />
-						<span>{metaError}</span>
+						<span>{adminLabel(metaError)}</span>
 					</div>
 				</div>
 			)}
@@ -687,7 +688,7 @@ export function DictionaryImportModal({
 			{/* Template downloads + Drop zone */}
 			<div className="qt-import-toolbar">
 				<div className="qt-import-templates">
-					<span className="qt-import-label">File mẫu:</span>
+					<span className="qt-import-label">{adminT("template")}</span>
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline qt-btn-sm"
@@ -697,13 +698,12 @@ export function DictionaryImportModal({
 					>
 						<Download size={15} aria-hidden="true" />
 						<span>
-							{buildingTemplate ? "Đang tạo..." : "Tải file mẫu (.xlsx)"}
+							{buildingTemplate ? adminT("generating") : adminT("downloadTemplateXlsx")}
 						</span>
 					</button>
 				</div>
 				<span className="qt-field-hint">
-					Giới hạn 2 MB · Tối đa {MAX_IMPORT_ROWS.toLocaleString("vi-VN")} dòng
-				</span>
+					{adminT("2MbLimitMaximum")}{" "}{MAX_IMPORT_ROWS.toLocaleString("vi-VN")} {" "}{adminT("rows")}</span>
 			</div>
 
 			{/* biome-ignore lint/a11y/noStaticElementInteractions: Drag-and-drop dropzone supplements the accessible file input label inside. */}
@@ -730,20 +730,18 @@ export function DictionaryImportModal({
 				<div className="qt-import-drop-copy">
 					<strong>
 						{fileName
-							? `Đã chọn: ${fileName}`
-							: "Kéo thả file .xlsx hoặc .csv vào đây"}
+							? adminT("selectedValue", { v0: String(fileName) })
+							: adminT("dropAnXlsxOrCsvFileHere")}
 					</strong>
 					<span>
-						Cột hỗ trợ: Từ/cụm từ, Định nghĩa, Danh mục, Độ khó, URL video, URL
-						ảnh, Từ khóa, Ví dụ, Trạng thái.
-					</span>
+						{adminT("supportedColumnsTCMTNhNgh")}</span>
 				</div>
 				<label
 					htmlFor={fileInputId}
 					className={`qt-btn qt-btn-soft qt-btn-sm${running || parsing ? " opacity-60 pointer-events-none" : ""}`}
 				>
 					<Upload size={15} aria-hidden="true" />
-					<span>{parsing ? "Đang đọc..." : "Chọn file"}</span>
+					<span>{parsing ? adminT("reading") : adminT("chooseFile")}</span>
 				</label>
 				<input
 					ref={fileInputRef}
@@ -765,7 +763,7 @@ export function DictionaryImportModal({
 				>
 					<div className="qt-error-msg">
 						<AlertTriangle size={18} aria-hidden="true" />
-						<span>{parseError}</span>
+						<span>{adminLabel(parseError)}</span>
 					</div>
 				</div>
 			)}
@@ -780,9 +778,9 @@ export function DictionaryImportModal({
 						<span>
 							{running
 								? paused
-									? "Đang tạm dừng nhập…"
-									: `Đang nhập (${progressDone}/${progressTotal})…`
-								: `Hoàn tất xử lý ${progressDone}/${progressTotal} dòng`}
+									? adminT("pausingImport")
+									: adminT("importingValueValue", { v0: String(progressDone), v1: String(progressTotal) })
+								: adminT("processedValueValueRows", { v0: String(progressDone), v1: String(progressTotal) })}
 						</span>
 						<span>
 							{progressTotal > 0
@@ -793,7 +791,7 @@ export function DictionaryImportModal({
 					<div
 						className="qt-import-bar-track"
 						role="progressbar"
-						aria-label="Tiến độ nhập từ điển"
+						aria-label={adminT("dictionaryImportProgress")}
 						aria-valuemin={0}
 						aria-valuemax={progressTotal}
 						aria-valuenow={progressDone}
@@ -816,12 +814,12 @@ export function DictionaryImportModal({
 								{paused ? (
 									<>
 										<Play size={14} aria-hidden="true" />
-										<span>Tiếp tục</span>
+										<span>{adminT("continue")}</span>
 									</>
 								) : (
 									<>
 										<Pause size={14} aria-hidden="true" />
-										<span>Tạm dừng</span>
+										<span>{adminT("pause")}</span>
 									</>
 								)}
 							</button>
@@ -832,7 +830,7 @@ export function DictionaryImportModal({
 								onClick={handleCancelImport}
 							>
 								<Square size={14} aria-hidden="true" />
-								<span>Hủy nhập</span>
+								<span>{adminT("cancelImport")}</span>
 							</button>
 						</div>
 					)}
@@ -849,10 +847,10 @@ export function DictionaryImportModal({
 					<div className="qt-import-summary-text">
 						<CheckCircle2 size={18} aria-hidden="true" />
 						<span>
-							{summary.cancelled ? "Đã dừng nhập: " : "Kết quả: "}
-							<strong>Đã thêm {summary.added}</strong> ·{" "}
-							<strong>Bỏ qua {summary.skipped}</strong> ·{" "}
-							<strong>Lỗi {summary.failed}</strong>
+							{summary.cancelled ? adminT("importStopped") : adminT("results")}
+							<strong>{adminT("added")}{" "}{summary.added}</strong> ·{" "}
+							<strong>{adminT("dismiss")}{" "}{summary.skipped}</strong> ·{" "}
+							<strong>{adminT("error")}{" "}{summary.failed}</strong>
 						</span>
 					</div>
 					<div className="qt-import-summary-actions">
@@ -864,7 +862,7 @@ export function DictionaryImportModal({
 								onClick={handleRetryFailed}
 							>
 								<RotateCcw size={14} aria-hidden="true" />
-								<span>Thử lại {stats.failed} dòng lỗi</span>
+								<span>{adminT("tryAgain")}{" "}{stats.failed} {" "}{adminT("invalidRows")}</span>
 							</button>
 						)}
 						{stats.errorTotal > 0 && (
@@ -875,7 +873,7 @@ export function DictionaryImportModal({
 								onClick={handleDownloadErrors}
 							>
 								<Download size={14} aria-hidden="true" />
-								<span>Tải file lỗi (.csv)</span>
+								<span>{adminT("downloadErrorsCsv")}</span>
 							</button>
 						)}
 					</div>
@@ -886,7 +884,7 @@ export function DictionaryImportModal({
 			{rows.length > 0 && (
 				<div className="qt-import-preview" data-testid="dict-import-preview">
 					<div className="qt-import-preview-head">
-						<div className="qt-import-tabs" role="tablist" aria-label="Lọc dòng xem trước">
+						<div className="qt-import-tabs" role="tablist" aria-label={adminT("filterPreviewRows")}>
 							<button
 								type="button"
 								role="tab"
@@ -898,7 +896,7 @@ export function DictionaryImportModal({
 									setPreviewPage(1);
 								}}
 							>
-								Tất cả ({stats.total})
+								{adminT("all370")}{stats.total})
 							</button>
 							<button
 								type="button"
@@ -911,7 +909,7 @@ export function DictionaryImportModal({
 									setPreviewPage(1);
 								}}
 							>
-								Hợp lệ ({stats.valid + stats.imported})
+								{adminT("valid")}{stats.valid + stats.imported})
 							</button>
 							<button
 								type="button"
@@ -924,7 +922,7 @@ export function DictionaryImportModal({
 									setPreviewPage(1);
 								}}
 							>
-								Lỗi ({stats.errorTotal})
+								{adminT("errors")}{stats.errorTotal})
 							</button>
 						</div>
 						{stats.errorTotal > 0 && !summary && (
@@ -936,7 +934,7 @@ export function DictionaryImportModal({
 								onClick={handleDownloadErrors}
 							>
 								<Download size={14} aria-hidden="true" />
-								<span>Tải dòng lỗi (.csv)</span>
+								<span>{adminT("downloadInvalidRowsCsv")}</span>
 							</button>
 						)}
 					</div>
@@ -949,7 +947,7 @@ export function DictionaryImportModal({
 						>
 							<div className="qt-import-inline-head">
 								<strong>
-									Sửa nhanh dòng{" "}
+									{adminT("quickEditRow")}{" "}
 									{rows.find((r) => r.rowId === editingRowId)?.rowNumber}
 								</strong>
 								<div className="flex items-center gap-2">
@@ -961,8 +959,7 @@ export function DictionaryImportModal({
 											setDraftFields(null);
 										}}
 									>
-										Hủy
-									</button>
+										{adminT("cancel")}</button>
 									<button
 										type="button"
 										className="qt-btn qt-btn-primary qt-btn-sm"
@@ -970,13 +967,13 @@ export function DictionaryImportModal({
 										onClick={saveInlineEdit}
 									>
 										<Check size={14} aria-hidden="true" />
-										<span>Áp dụng</span>
+										<span>{adminT("apply")}</span>
 									</button>
 								</div>
 							</div>
 							<div className="qt-import-inline-grid">
 								<label className="qt-field">
-									<span className="qt-field-label">Từ / cụm từ</span>
+									<span className="qt-field-label">{adminT("wordPhrase")}</span>
 									<input
 										type="text"
 										className="qt-import-mini-input"
@@ -990,7 +987,7 @@ export function DictionaryImportModal({
 									/>
 								</label>
 								<label className="qt-field">
-									<span className="qt-field-label">Định nghĩa</span>
+									<span className="qt-field-label">{adminT("definition")}</span>
 									<input
 										type="text"
 										className="qt-import-mini-input"
@@ -1009,7 +1006,7 @@ export function DictionaryImportModal({
                   onChange={value => setDraftFields(prev => prev ? {...prev, meaningEn: value.text, meaningEnSource: value.source, meaningEnStatus: value.status} : prev)} />
 								<div className="qt-field">
 									<AdminSelectField
-										label="Danh mục"
+										label={adminT("category")}
 										value={draftFields.category}
 										testId="dict-import-edit-category"
 										options={categories.map((c) => ({
@@ -1025,8 +1022,8 @@ export function DictionaryImportModal({
 								</div>
 								<div className="qt-field">
 									<AdminSelectField
-										label="Độ khó"
-										value={draftFields.difficulty || "Cơ bản"}
+										label={adminT("difficulty")}
+										value={draftFields.difficulty || adminT("beginner")}
 										testId="dict-import-edit-difficulty"
 										options={DICTIONARY_DIFFICULTIES.map((d) => ({
 											value: adminStatusLabels[d] ?? d,
@@ -1040,7 +1037,7 @@ export function DictionaryImportModal({
 									/>
 								</div>
 								<label className="qt-field">
-									<span className="qt-field-label">URL video</span>
+									<span className="qt-field-label">{adminT("videoUrlLabel")}</span>
 									<input
 										type="text"
 										className="qt-import-mini-input"
@@ -1056,7 +1053,7 @@ export function DictionaryImportModal({
 									/>
 								</label>
 								<label className="qt-field">
-									<span className="qt-field-label">URL ảnh</span>
+									<span className="qt-field-label">{adminT("imageUrl")}</span>
 									<input
 										type="text"
 										className="qt-import-mini-input"
@@ -1072,7 +1069,7 @@ export function DictionaryImportModal({
 									/>
 								</label>
 								<label className="qt-field">
-									<span className="qt-field-label">Từ khóa</span>
+									<span className="qt-field-label">{adminT("keywords")}</span>
 									<input
 										type="text"
 										className="qt-import-mini-input"
@@ -1085,7 +1082,7 @@ export function DictionaryImportModal({
 									/>
 								</label>
 								<label className="qt-field">
-									<span className="qt-field-label">Ví dụ</span>
+									<span className="qt-field-label">{adminT("example")}</span>
 									<input
 										type="text"
 										className="qt-import-mini-input"
@@ -1101,10 +1098,10 @@ export function DictionaryImportModal({
 								</label>
 								<div className="qt-field">
 									<AdminSelectField
-										label="Trạng thái"
+										label={adminT("status")}
 										value={
 											draftFields.status ||
-											(canPublish ? "Đã xuất bản" : "Chưa xuất bản")
+											(canPublish ? adminT("published") : adminT("unpublished"))
 										}
 										testId="dict-import-edit-status"
 										options={dictionaryStatusesFor(canPublish).map((st) => ({
@@ -1123,31 +1120,31 @@ export function DictionaryImportModal({
 					)}
 
 					<div className="qt-table-scroll qt-import-table-wrap">
-						<table className="qt-table qt-import-table" aria-label="Bảng xem trước dữ liệu nhập">
+						<table className="qt-table qt-import-table" aria-label={adminT("importPreviewTable")}>
 							<thead>
 								<tr>
-									<th>Dòng</th>
-									<th>Trạng thái</th>
-									<th>Từ / cụm từ</th>
-									<th>Danh mục</th>
-									<th>URL video</th>
-									<th>Chi tiết / Lỗi</th>
-									<th className="qt-col-right">Thao tác</th>
+									<th>{adminT("row")}</th>
+									<th>{adminT("status")}</th>
+									<th>{adminT("wordPhrase")}</th>
+									<th>{adminT("category")}</th>
+									<th>{adminT("videoUrlLabel")}</th>
+									<th>{adminT("detailsErrors")}</th>
+									<th className="qt-col-right">{adminT("actions")}</th>
 								</tr>
 							</thead>
 							<tbody>
 								{visibleRows.map((row) => {
-									const errText = getRowErrorSummary(row);
+									const errText = getRowErrorSummary(row, adminLabel);
 									const badge =
 										row.status === "imported"
-											? { variant: "green" as const, label: "Đã thêm" }
+											? { variant: "green" as const, label: adminT("added") }
 											: row.status === "importing"
-												? { variant: "blue" as const, label: "Đang nhập" }
+												? { variant: "blue" as const, label: adminT("importing") }
 												: row.status === "valid"
-													? { variant: "teal" as const, label: "Hợp lệ" }
+													? { variant: "teal" as const, label: adminT("valid383") }
 													: row.status === "skipped"
-														? { variant: "neutral" as const, label: "Bỏ qua" }
-														: { variant: "red" as const, label: "Lỗi" };
+														? { variant: "neutral" as const, label: adminT("dismiss") }
+														: { variant: "red" as const, label: adminT("error") };
 
 									return (
 										<tr
@@ -1165,7 +1162,7 @@ export function DictionaryImportModal({
 											<td>{row.rowNumber}</td>
 											<td>
 												<AdminBadge variant={badge.variant}>
-													{badge.label}
+													{adminLabel(badge.label)}
 												</AdminBadge>
 											</td>
 											<td>
@@ -1186,12 +1183,12 @@ export function DictionaryImportModal({
 											</td>
 											<td>
 												{errText ? (
-													<span className="qt-field-error">{errText}</span>
+													<span className="qt-field-error">{adminLabel(errText)}</span>
 												) : (
 													<span className="qt-cell-muted">
-														{row.payload
+														{adminLabel(row.payload
 															? `${adminStatusLabels[row.payload.difficulty] ?? row.payload.difficulty} · ${adminStatusLabels[row.payload.status] ?? row.payload.status}`
-															: "—"}
+															: "—")}
 													</span>
 												)}
 											</td>
@@ -1202,12 +1199,12 @@ export function DictionaryImportModal({
 															type="button"
 															className="qt-btn qt-btn-outline qt-btn-sm"
 															disabled={running}
-															aria-label={`Sửa dòng ${row.rowNumber}`}
+															aria-label={adminT("editRowValue", { v0: String(row.rowNumber) })}
 															data-testid={`dict-import-edit-btn-${row.rowNumber}`}
 															onClick={() => startInlineEdit(row)}
 														>
 															<Edit3 size={14} aria-hidden="true" />
-															<span>Sửa</span>
+															<span>{adminT("edit")}</span>
 														</button>
 													)}
 													{row.status !== "imported" && (
@@ -1217,15 +1214,15 @@ export function DictionaryImportModal({
 															disabled={running}
 															aria-label={
 																row.status === "skipped"
-																	? `Khôi phục dòng ${row.rowNumber}`
-																	: `Bỏ dòng ${row.rowNumber}`
+																	? adminT("restoreRowValue", { v0: String(row.rowNumber) })
+																	: adminT("skipRowValue", { v0: String(row.rowNumber) })
 															}
 															data-testid={`dict-import-skip-btn-${row.rowNumber}`}
 															onClick={() => toggleSkipRow(row.rowId)}
 														>
 															<SkipForward size={14} aria-hidden="true" />
 															<span>
-																{row.status === "skipped" ? "Khôi phục" : "Bỏ"}
+																{row.status === "skipped" ? adminT("restore") : adminT("skip")}
 															</span>
 														</button>
 													)}
@@ -1241,9 +1238,8 @@ export function DictionaryImportModal({
 					{totalPreviewPages > 1 && (
 						<div className="qt-pager mt-2">
 							<span className="qt-pager-info">
-								Trang {clampedPreviewPage} / {totalPreviewPages} (
-								{filteredRows.length} dòng)
-							</span>
+								{adminT("pageLabel")}{clampedPreviewPage} / {totalPreviewPages} (
+								{filteredRows.length} {" "}{adminT("rows389")}</span>
 							<div className="qt-pager-btns">
 								<button
 									type="button"
@@ -1251,8 +1247,7 @@ export function DictionaryImportModal({
 									disabled={clampedPreviewPage <= 1}
 									onClick={() => setPreviewPage((p) => Math.max(1, p - 1))}
 								>
-									Trước
-								</button>
+									{adminT("previous")}</button>
 								<button
 									type="button"
 									className="qt-btn qt-btn-outline qt-btn-sm"
@@ -1261,8 +1256,7 @@ export function DictionaryImportModal({
 										setPreviewPage((p) => Math.min(totalPreviewPages, p + 1))
 									}
 								>
-									Sau
-								</button>
+									{adminT("nextLabel")}</button>
 							</div>
 						</div>
 					)}
@@ -1277,8 +1271,7 @@ export function DictionaryImportModal({
 					data-testid="dict-import-close-footer"
 					onClick={handleRequestClose}
 				>
-					Đóng
-				</button>
+					{adminT("close")}</button>
 				<button
 					type="button"
 					className="qt-btn qt-btn-primary"
@@ -1289,8 +1282,8 @@ export function DictionaryImportModal({
 					<Upload size={16} aria-hidden="true" />
 					<span>
 						{running
-							? `Đang nhập (${progressDone}/${progressTotal})…`
-							: `Nhập ${stats.valid} dòng hợp lệ`}
+							? adminT("importingValueValue", { v0: String(progressDone), v1: String(progressTotal) })
+							: adminT("importValueValidRows", { v0: String(stats.valid) })}
 					</span>
 				</button>
 			</div>
