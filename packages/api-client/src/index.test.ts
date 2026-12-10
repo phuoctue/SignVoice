@@ -31,6 +31,13 @@ const entry = {
   internal: true,
 };
 const publicCategory = { id, name: category.name, slug: category.slug };
+test("projects optional English meanings and rejects malformed metadata", async () => {
+  const meaningEn = {text: "Hello", source: "EDITOR", status: "APPROVED", updatedAt: "2026-12-10T00:00:00.000Z"};
+  for (const raw of [meaningEn, {...meaningEn, text: "<script>bad</script>"}, {...meaningEn, status: "INVALID"}, null]) {
+    const client = createPublicDictionaryClient(origin, async () => Response.json({success: true, data: {...entry, meaningEn: raw}}));
+    assert.deepEqual((await client.detail(id)).meaningEn, raw === meaningEn ? meaningEn : undefined);
+  }
+});
 const publicEntry = {
   id,
   word: entry.word,

@@ -50,6 +50,36 @@ beforeAll(async () => {
 afterAll(disconnectDatabase);
 
 describe('dictionary content review', () => {
+  it('edits English meaning independently, exposes it and rejects unsafe or spoofed metadata', async () => {
+    const entry = await DictionaryEntry.create({word: 'Nghĩa tiếng Anh', definition: 'Nghĩa tiếng Việt.',
+      videoUrl: 'https://example.test/sign.mp4', categoryId: category, createdBy: actor, status: 'PUBLISHED',
+      contentSource: 'AI_DRAFT', contentReview: {needsReview: true},
+      editorialReview: {status: 'APPROVED', version: 4, checklist},
+      mediaRights: {state: 'OWNER_APPROVED', evidenceRef: 'Owner fixture'}});
+    const id = String(entry._id);
+    const meaningEn = {text: '  A greeting  ', source: 'EDITOR', status: 'APPROVED'};
+    const response = await request(app).patch(content(id)).set(auth()).send({expectedVersion: 4, meaningEn}).expect(200);
+    expect(response.body.data).toMatchObject({meaningEn: {text: 'A greeting', source: 'EDITOR', status: 'APPROVED',
+      updatedBy: actor, updatedAt: expect.any(String)}, editorialReview: {status: 'APPROVED', version: 5},
+      contentSource: 'AI_DRAFT', contentReview: {needsReview: true}});
+    for (const suffix of ['', '/popular', `/${id}`]) {
+      const result = (await request(app).get(`/api/v1/dictionary${suffix}`).query({limit: 50}).expect(200)).body.data;
+      const row = Array.isArray(result) ? result.find(row => row._id === id) : result;
+      expect(row.meaningEn).toMatchObject({text: 'A greeting', source: 'EDITOR', status: 'APPROVED'});
+      expect(row.meaningEn).not.toHaveProperty('updatedBy');
+    }
+    await request(app).patch(content(id)).set(auth()).send({expectedVersion: 4, meaningEn}).expect(409);
+    for (const invalid of [{...meaningEn, text: ''}, {...meaningEn, text: 'x'.repeat(301)},
+      {...meaningEn, text: '<b>Greeting</b>'}, {...meaningEn, text: 'hello\u0000world'},
+      {...meaningEn, source: 'HUMAN'}, {...meaningEn, status: 'PUBLISHED'}, {...meaningEn, updatedBy: actor}]) {
+      await request(app).patch(content(id)).set(auth()).send({meaningEn: invalid}).expect(400);
+      await request(app).patch(`/api/v1/admin/dictionary/${id}`).set(auth()).send({meaningEn: invalid}).expect(400);
+    }
+    await request(app).patch(`/api/v1/admin/dictionary/${id}`).set(auth()).send({meaningEn: {...meaningEn, text: 'Hello'}}).expect(200);
+    expect((await DictionaryEntry.findById(id))?.editorialReview?.status).toBe('APPROVED');
+    expect((await request(app).get(queue).set(auth()).query({search: 'Nghĩa tiếng Anh'}).expect(200)).body.data.items[0].meaningEn.text).toBe('Hello');
+    await DictionaryEntry.findByIdAndDelete(id);
+  });
   it('keeps legacy metadata optional, validates enums and indexes the queue', async () => {
     const entry = new DictionaryEntry();
     expect(entry.contentSource).toBeNull();
