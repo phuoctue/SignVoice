@@ -389,7 +389,8 @@ class _SessionCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final isCurrent = session['current'] == true;
     final deviceLabel = formatDeviceLabel(session['deviceInfo']?.toString());
-    final timeLabel = formatSessionTime(session['lastUsedAt']?.toString());
+    final timeLabel = formatSessionTime(session['lastUsedAt']?.toString(),
+        locale: Localizations.localeOf(context).languageCode);
     final maskedIp = maskSessionIp(session['ipAddress']?.toString());
     final subtitleText = timeLabel.isNotEmpty
         ? timeLabel

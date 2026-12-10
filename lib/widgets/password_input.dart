@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 
-String? validateNewPassword(String? value) {
+String? validateNewPassword(String? value, {AppLocalizations? l10n}) {
   final password = value ?? '';
   if (password.length < 8 ||
       password.length > 128 ||
       !RegExp(r'[a-zA-Z]').hasMatch(password) ||
       !RegExp(r'[0-9]').hasMatch(password)) {
-    return 'Dùng 8–128 ký tự, gồm chữ cái và số.';
+    return (l10n ?? lookupAppLocalizations(const Locale('vi'))).newPasswordValidation;
   }
   return null;
 }
@@ -52,7 +53,7 @@ class _PasswordInputState extends State<PasswordInput> {
       errorMaxLines: 3,
       prefixIcon: const Icon(Icons.lock_outline),
       suffixIcon: IconButton(
-        tooltip: '${hidden ? 'Hiện' : 'Ẩn'} ${widget.label.toLowerCase()}',
+        tooltip: hidden ? context.l10n.showPassword : context.l10n.hidePassword,
         onPressed: widget.enabled
             ? () => setState(() => hidden = !hidden)
             : null,

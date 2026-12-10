@@ -60,7 +60,7 @@ void main() {
         expect(fields, findsNWidgets(2));
         service.pending!.complete();
         await tester.pumpAndSettle();
-        expect(find.text('Mật khẩu không đúng.'), findsOneWidget);
+        expect(find.text('Chưa thực hiện được yêu cầu. Vui lòng thử lại.'), findsOneWidget);
         final edits = tester
             .widgetList<TextField>(find.byType(TextField))
             .toList();

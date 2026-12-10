@@ -2,6 +2,8 @@ import '../../services/api/user_error.dart';
 import 'dart:async';
 
 import 'package:intl/intl.dart';
+import '../../l10n/l10n.dart';
+import '../profile/session_format.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'collection_widgets.dart';
@@ -133,8 +135,9 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
 
   String time(Object? value) {
     final date = DateTime.tryParse('$value')?.toLocal();
-    if (date == null) return 'Chưa có thời gian';
-    return DateFormat('dd/MM/yyyy · HH:mm').format(date);
+    if (date == null) return context.l10n.unknownTime;
+    return formatSessionTime(date.toIso8601String(),
+        locale: Localizations.localeOf(context).languageCode);
   }
 
   Widget record(LearningRecord item) {
@@ -217,7 +220,8 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
               DropdownButton<int>(
                 value: pageSize,
                 items: [10, 20, 50]
-                    .map((n) => DropdownMenuItem(value: n, child: Text('$n')))
+                    .map((n) => DropdownMenuItem(value: n, child: Text(
+                        NumberFormat.decimalPattern(Localizations.localeOf(context).languageCode).format(n))))
                     .toList(),
                 onChanged: loading
                     ? null
@@ -351,7 +355,7 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
             ),
           if (data!.pages > 1)
             Text(
-              '${data!.total} bản ghi · ${data!.pageSize} mục/trang',
+              context.l10n.historySummary(data!.total, data!.pageSize),
               textAlign: TextAlign.center,
             ),
           const SizedBox(height: 12),

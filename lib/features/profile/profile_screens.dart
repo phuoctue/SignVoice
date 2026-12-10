@@ -1,3 +1,5 @@
+import 'session_format.dart';
+import '../../l10n/l10n.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -43,10 +45,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _roleLabel(AuthProvider auth) =>
       auth.user?.customRoleName ??
       (auth.isAdmin
-          ? 'Quản trị viên'
+          ? context.l10n.administrator
           : auth.isStaff
-          ? 'Nhân viên'
-          : 'Người dùng');
+          ? context.l10n.staff
+          : context.l10n.user);
 
   Widget desktopProfile(
     BuildContext context,
@@ -96,7 +98,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           SignVoiceBadge(_roleLabel(auth)),
           if (state.guest) ...[
             const SizedBox(height: 12),
-            const Notice('Vui lòng đăng nhập để tiếp tục.'),
+            Notice(context.l10n.pleaseSignIn),
           ],
         ],
       ),
@@ -104,74 +106,74 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final settings = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!state.guest) IconTile(icon: Icons.emoji_events_outlined, title: 'Phần thưởng', subtitle: 'Huy hiệu và mốc học liên tục',
+        if (!state.guest) IconTile(icon: Icons.emoji_events_outlined, title: context.l10n.rewards, subtitle: context.l10n.rewardDescription,
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RewardsScreen()))),
         if (!state.guest)
           IconTile(
             icon: Icons.school_outlined,
-            title: 'Xem lại hướng dẫn bắt đầu',
-            subtitle: 'Mục tiêu, camera và lộ trình học',
+            title: context.l10n.onboardingAgain,
+            subtitle: context.l10n.onboardingAgainDescription,
             onTap: () => openFirstRun(context),
           ),
-        group('Tài khoản', [
+        group(context.l10n.account, [
           (
-            'Khu vực quản trị',
-            'Truy cập theo quyền của tài khoản',
+            context.l10n.adminArea,
+            context.l10n.adminPermissions,
             Icons.admin_panel_settings_outlined,
             'admin',
           ),
           (
-            'Chỉnh sửa hồ sơ',
-            'Thông tin tài khoản và vai trò sử dụng',
+            context.l10n.editProfile,
+            context.l10n.accountDetails,
             Icons.person_outline,
             'S26',
           ),
           (
-            'Quyền riêng tư',
-            'Chính sách, phiên đăng nhập và dữ liệu cá nhân',
+            context.l10n.privacy,
+            context.l10n.privacyDescription,
             Icons.shield_outlined,
             'S30',
           ),
         ]),
         OfflineProfileTile(onTap: () => openOfflineLibrary(context)),
         const SizedBox(height: 8),
-        group('Ứng dụng', [
+        group(context.l10n.application, [
           (
-            'Cài đặt giọng nói',
-            'Tốc độ, cao độ và tự động phát âm thanh',
+            context.l10n.voiceSettings,
+            context.l10n.voiceDescription,
             Icons.volume_up_outlined,
             'S27',
           ),
           (
-            'Giao diện & Trợ năng',
-            'Chế độ tối, cỡ chữ và độ tương phản cao',
+            context.l10n.appearance,
+            context.l10n.appearanceDescription,
             Icons.palette_outlined,
             'S28',
           ),
           (
-            'Lịch nhắc học',
-            'Giờ và ngày nhắc học',
+            context.l10n.reminder,
+            context.l10n.reminderDescription,
             Icons.notifications_outlined,
             '/study-reminder',
           ),
           (
-            'Đồng bộ dữ liệu',
-            'Trạng thái sao lưu từ điển & hội thoại',
+            context.l10n.dataSync,
+            context.l10n.dataSyncDescription,
             Icons.sync,
             'S29',
           ),
         ]),
-        group('Khác', [
+        group(context.l10n.other, [
           (
-            'Thông tin ứng dụng',
-            'Phiên bản SignVoice & điều khoản',
+            context.l10n.about,
+            context.l10n.aboutDescription,
             Icons.info_outline,
             'S31',
           ),
         ]),
         IconTile(
           icon: Icons.logout,
-          title: state.guest ? 'Kết thúc dùng thử' : 'Đăng xuất',
+          title: state.guest ? context.l10n.endTrial : context.l10n.logout,
           color: AppColors.red,
           onTap: () async {
             await auth.logout();
@@ -181,7 +183,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ],
     );
     return AppPage(
-      title: isDesktopLayout(context) ? 'Hồ sơ' : 'Cá nhân',
+      title: isDesktopLayout(context) ? context.l10n.profilePage : context.l10n.profile,
       showBack: false,
       tabIndex: 3,
       contentMaxWidth: 1160,
@@ -209,59 +211,59 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final state = AppScope.of(context);
     final auth = context.watch<AuthProvider>();
     if (isDesktopLayout(context)) return desktopProfile(context, state, auth);
-    const items = <(String, String, IconData, String)>[
+    final items = <(String, String, IconData, String)>[
       (
-        'Khu vực quản trị',
-        'Truy cập theo quyền của tài khoản',
+        context.l10n.adminArea,
+        context.l10n.adminPermissions,
         Icons.admin_panel_settings_outlined,
         'admin',
       ),
       (
-        'Chỉnh sửa hồ sơ',
-        'Thông tin tài khoản và vai trò sử dụng',
+        context.l10n.editProfile,
+        context.l10n.accountDetails,
         Icons.person_outline,
         'S26',
       ),
       (
-        'Cài đặt giọng nói',
-        'Tốc độ, cao độ và tự động phát âm thanh',
+        context.l10n.voiceSettings,
+        context.l10n.voiceDescription,
         Icons.volume_up_outlined,
         'S27',
       ),
       (
-        'Giao diện & Trợ năng',
-        'Chế độ tối, cỡ chữ và độ tương phản cao',
+        context.l10n.appearance,
+        context.l10n.appearanceDescription,
         Icons.palette_outlined,
         'S28',
       ),
       (
-        'Lịch nhắc học',
-        'Giờ và ngày nhắc học',
+        context.l10n.reminder,
+        context.l10n.reminderDescription,
         Icons.notifications_outlined,
         '/study-reminder',
       ),
       (
-        'Đồng bộ dữ liệu',
-        'Trạng thái sao lưu từ điển & hội thoại',
+        context.l10n.dataSync,
+        context.l10n.dataSyncDescription,
         Icons.sync,
         'S29',
       ),
       (
-        'Quyền riêng tư',
-        'Chính sách, phiên đăng nhập và dữ liệu cá nhân',
+        context.l10n.privacy,
+        context.l10n.privacyDescription,
         Icons.shield_outlined,
         'S30',
       ),
       (
-        'Thông tin ứng dụng',
-        'Phiên bản SignVoice & điều khoản',
+        context.l10n.about,
+        context.l10n.aboutDescription,
         Icons.info_outline,
         'S31',
       ),
     ];
     final scheme = Theme.of(context).colorScheme;
     return AppPage(
-      title: 'Cá nhân',
+      title: context.l10n.profile,
       showBack: false,
       tabIndex: 3,
       padding: const EdgeInsets.all(16),
@@ -269,7 +271,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (state.guest)
-            const Notice('Vui lòng đăng nhập để tiếp tục.')
+            Notice(context.l10n.pleaseSignIn)
           else
             AppCard(
               padding: const EdgeInsets.all(16),
@@ -299,7 +301,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              state.name.isEmpty ? 'Tài khoản' : state.name,
+                              state.name.isEmpty ? context.l10n.account : state.name,
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
@@ -308,7 +310,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ),
                             if (state.ready && state.error == null)
                               SignVoiceBadge(
-                                'Đã đồng bộ',
+                                context.l10n.synced,
                                 color: Theme.of(context).brightness == Brightness.dark
                                     ? const Color(0xFF4ADE80)
                                     : const Color(0xFF166534),
@@ -341,14 +343,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           const SizedBox(height: 12),
           OfflineProfileTile(onTap: () => openOfflineLibrary(context)),
-          if (!state.guest) IconTile(icon: Icons.emoji_events_outlined, title: 'Phần thưởng', subtitle: 'Huy hiệu và mốc học liên tục',
+          if (!state.guest) IconTile(icon: Icons.emoji_events_outlined, title: context.l10n.rewards, subtitle: context.l10n.rewardDescription,
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RewardsScreen()))),
           const SizedBox(height: 8),
           if (!state.guest)
             IconTile(
               icon: Icons.school_outlined,
-              title: 'Xem lại hướng dẫn bắt đầu',
-              subtitle: 'Mục tiêu, camera và lộ trình học',
+              title: context.l10n.onboardingAgain,
+              subtitle: context.l10n.onboardingAgainDescription,
               onTap: () => openFirstRun(context),
             ),
           for (var i = 0; i < items.length; i++) ...[
@@ -363,7 +365,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 12),
           IconTile(
             icon: Icons.logout,
-            title: state.guest ? 'Kết thúc dùng thử' : 'Đăng xuất',
+            title: state.guest ? context.l10n.endTrial : context.l10n.logout,
             color: AppColors.red,
             onTap: () async {
               await auth.logout();
@@ -843,7 +845,7 @@ Future<bool> savePreference(
   if (state.persisted && !state.isCurrent(epoch)) return false;
   state.update(() => state.saving = false);
   if (!success && context.mounted) {
-    toast(context, state.error ?? 'Không lưu được cài đặt.');
+    toast(context, context.l10n.settingsFailed);
   }
   return success;
 }
@@ -894,7 +896,7 @@ class _PreferenceSliderState extends State<_PreferenceSlider> {
             ),
             const SizedBox(width: 12),
             Text(
-              '${draft.toStringAsFixed(1)}${widget.suffix}',
+              '${NumberFormat('0.0', context.l10n.localeName).format(draft)}${widget.suffix}',
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
@@ -944,7 +946,7 @@ class VoiceSettingsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
     return AppPage(
-      title: 'Cài đặt giọng nói',
+      title: context.l10n.voiceSettings,
       contentMaxWidth: 780,
       padding: const EdgeInsets.all(16),
       child: AppCard(
@@ -957,13 +959,13 @@ class VoiceSettingsScreen extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             if (state.guest) ...[
-              const Notice(
-                'Bạn đang dùng thử. Các lựa chọn này sẽ được giữ và lưu vào tài khoản khi đăng nhập.',
+              Notice(
+                context.l10n.guestChoices,
               ),
               const SizedBox(height: 16),
             ],
             _PreferenceSlider(
-              label: 'Tốc độ đọc',
+              label: context.l10n.speechSpeed,
               suffix: '×',
               value: state.speechSpeed,
               enabled: !state.saving,
@@ -972,7 +974,7 @@ class VoiceSettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             _PreferenceSlider(
-              label: 'Cao độ',
+              label: context.l10n.speechPitch,
               value: state.speechPitch,
               enabled: !state.saving,
               save: (value) =>
@@ -981,11 +983,11 @@ class VoiceSettingsScreen extends StatelessWidget {
             const Divider(height: 24),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Tự động phát',
+              title: Text(
+                context.l10n.autoPlay,
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
-              subtitle: const Text('Tự đọc khi xác nhận câu'),
+              subtitle: Text(context.l10n.autoSpeakDescription),
               value: state.autoSpeak,
               onChanged: state.saving
                   ? null
@@ -994,7 +996,7 @@ class VoiceSettingsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             AppButton(
-              'Nghe thử giọng đọc',
+              context.l10n.previewVoice,
               icon: Icons.volume_up_outlined,
               fill: true,
               onPressed: () {
@@ -1007,8 +1009,8 @@ class VoiceSettingsScreen extends StatelessWidget {
               },
             ),
             const SizedBox(height: 12),
-            const BodyText(
-              'Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.',
+            BodyText(
+              context.l10n.vietnameseVoice,
             ),
           ],
         ),
@@ -1028,7 +1030,7 @@ class AppearanceScreen extends StatelessWidget {
     final currentPx = (state.fontScale * 16).round();
     final currentPercent = (state.fontScale * 100).round();
     return AppPage(
-      title: 'Giao diện & Trợ năng',
+      title: context.l10n.appearance,
       contentMaxWidth: 780,
       padding: const EdgeInsets.all(16),
       child: AppCard(
@@ -1036,18 +1038,43 @@ class AppearanceScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text(context.l10n.language,
+                style: const TextStyle(fontWeight: FontWeight.w600)),
+            RadioGroup<String>(
+              groupValue: state.locale.languageCode,
+              onChanged: (value) async {
+                if (value == null) return;
+                final epoch = state.accountEpoch;
+                final synced = await state.setLocale(Locale(value));
+                if (context.mounted && !synced && state.accountEpoch == epoch) {
+                  toast(context, context.l10n.localeOffline);
+                }
+              },
+              child: const Column(children: [
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'vi', title: Text('Tiếng Việt'),
+                ),
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  value: 'en', title: Text('English'),
+                ),
+              ]),
+            ),
+            BodyText(context.l10n.languageScope),
+            const Divider(height: 24),
             if (state.saving) ...[
               const LinearProgressIndicator(),
               const SizedBox(height: 12),
             ],
             if (state.guest) ...[
-              const Notice(
-                'Bạn đang dùng thử. Các lựa chọn này sẽ được giữ và lưu vào tài khoản khi đăng nhập.',
+              Notice(
+                context.l10n.guestChoices,
               ),
               const SizedBox(height: 16),
             ],
             Text(
-              'Chủ đề',
+              context.l10n.theme,
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
@@ -1076,9 +1103,9 @@ class AppearanceScreen extends StatelessWidget {
                           : 1,
                       child: _ThemeSegmentButton(
                         label: switch (ThemeMode.values[i]) {
-                          ThemeMode.system => 'Hệ thống',
-                          ThemeMode.light => 'Sáng',
-                          ThemeMode.dark => 'Tối',
+                          ThemeMode.system => context.l10n.systemTheme,
+                          ThemeMode.light => context.l10n.lightTheme,
+                          ThemeMode.dark => context.l10n.darkTheme,
                         },
                         selected: state.themeMode == ThemeMode.values[i],
                         enabled: !state.saving,
@@ -1096,7 +1123,7 @@ class AppearanceScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    'Cỡ chữ',
+                    context.l10n.fontSize,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -1106,7 +1133,7 @@ class AppearanceScreen extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Text(
-                  '${currentPx}px ($currentPercent%)',
+                  context.l10n.fontSizeValue(currentPx, currentPercent),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -1145,8 +1172,8 @@ class AppearanceScreen extends StatelessWidget {
             const Divider(height: 24),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              title: const Text(
-                'Tương phản cao',
+              title: Text(
+                context.l10n.highContrast,
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
               ),
               value: state.highContrast,
@@ -1156,7 +1183,7 @@ class AppearanceScreen extends StatelessWidget {
                         savePreference(context, state, {'highContrast': value}),
             ),
             const SizedBox(height: 8),
-            const BodyText('Áp dụng ngay và đồng bộ theo tài khoản.'),
+            BodyText(context.l10n.settingsSync),
           ],
         ),
       ),
@@ -1283,7 +1310,7 @@ class SyncScreen extends StatelessWidget {
       state.history.length,
     );
     return AppPage(
-      title: 'Đồng bộ dữ liệu',
+      title: context.l10n.dataSync,
       contentMaxWidth: 780,
       padding: const EdgeInsets.all(16),
       child: AppCard(
@@ -1312,8 +1339,8 @@ class SyncScreen extends StatelessWidget {
                       children: [
                         Text(
                           state.syncing
-                              ? 'Đang tải dữ liệu từ máy chủ...'
-                              : 'Dữ liệu tài khoản',
+                              ? context.l10n.syncLoading
+                              : context.l10n.accountData,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
@@ -1323,8 +1350,8 @@ class SyncScreen extends StatelessWidget {
                         const SizedBox(height: 2),
                         Text(
                           state.lastSync == null
-                              ? 'Chưa tải dữ liệu thành công.'
-                              : 'Tải gần nhất: ${DateFormat('dd/MM/yyyy · HH:mm').format(state.lastSync!.toLocal())}',
+                              ? context.l10n.syncNever
+                              : context.l10n.lastSynced(formatSessionTime(state.lastSync!.toIso8601String(), locale: context.l10n.localeName)),
                           style: TextStyle(
                             fontSize: 12,
                             color: scheme.onSurfaceVariant,
@@ -1341,16 +1368,16 @@ class SyncScreen extends StatelessWidget {
               children: [
                 Expanded(
                   child: _SyncStatCard(
-                    label: 'Hội thoại',
-                    value: '$conversationCount',
+                    label: context.l10n.conversations,
+                    value: NumberFormat.decimalPattern(context.l10n.localeName).format(conversationCount),
                     color: surfaceTint,
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _SyncStatCard(
-                    label: 'Ký hiệu yêu thích',
-                    value: '${state.favorites.length}',
+                    label: context.l10n.favoriteSigns,
+                    value: NumberFormat.decimalPattern(context.l10n.localeName).format(state.favorites.length),
                     color: surfaceTint,
                   ),
                 ),
@@ -1362,11 +1389,11 @@ class SyncScreen extends StatelessWidget {
             ],
             if (state.error != null) ...[
               const SizedBox(height: 12),
-              Notice(state.error!),
+              Notice(context.l10n.syncFailed),
             ],
             const SizedBox(height: 16),
             AppButton(
-              'Đồng bộ ngay',
+              context.l10n.syncNow,
               icon: Icons.refresh,
               fill: true,
               busy: state.syncing,
@@ -1378,15 +1405,15 @@ class SyncScreen extends StatelessWidget {
                         toast(
                           context,
                           success
-                              ? 'Đã tải lại dữ liệu đã lưu trên máy chủ.'
-                              : state.error ?? 'Không đồng bộ được.',
+                              ? context.l10n.syncDone
+                              : context.l10n.syncFailed,
                         );
                       }
                     },
             ),
             const SizedBox(height: 12),
-            const BodyText(
-              'Đồng bộ hồ sơ, cài đặt, yêu thích và hội thoại từ máy chủ.',
+            BodyText(
+              context.l10n.syncDescription,
             ),
           ],
         ),

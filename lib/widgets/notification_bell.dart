@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../l10n/l10n.dart';
 import 'package:provider/provider.dart';
 
 import '../core/navigation.dart';
@@ -183,7 +184,7 @@ class _NotificationBellState extends State<NotificationBell>
     final unread = context.watch<NotificationService>().unreadCount;
     return IconButton(
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      tooltip: unread == 0 ? 'Thông báo' : 'Thông báo, $unread chưa đọc',
+      tooltip: context.l10n.unreadNotifications(unread),
       onPressed: () => showNotificationInbox(context),
       icon: Badge(
         isLabelVisible: unread > 0,
