@@ -24,6 +24,14 @@ const MIN_JOINT_EVIDENCE = .33;
 const MIN_CROPPED_JOINT_EVIDENCE = .45;
 const STILL_WINDOW_MOTION = .15;
 const STILL_WINDOW_MIN_SHAPE = .6;
+/**
+ * One hand carries all the evidence of a one-handed sign, so it must match well: the lookalike one-handed words of the impostor sets reach
+ * hand shape .75 and path .88, a clean genuine attempt .8+ (owner "chào" .82). Likewise the sign is made where the template makes it (shoulder widths).
+ */
+const ONE_HAND_MIN_SHAPE = .7;
+const ONE_HAND_MAX_HEIGHT_OFFSET = .5;
+/** Above the 69% cap a one-handed attempt must start and end like the template (the other hand cannot corroborate it). */
+const ONE_HAND_MIN_EDGE = .9;
 
 /** D1 packs only mask-valid int16s and uses a multiplier scale; the matcher uses a divisor's inverse. */
 export async function adaptD1Template(
@@ -328,28 +336,32 @@ export function decodeTemplate(template: SignTemplate): NormalizedClip {
  * Wrist y is shoulder-line relative (x0.65 shoulder widths); beyond this the hand is below a seated frame.
  */
 export const REST_WRIST_Y = 0.75;
+/** Wrist y (x0.65 shoulder widths) below which a hand is in signing space; one-handed signs treat anything lower as rest. */
+export const SIGNING_SPACE_Y = 0.65;
+/** A one-handed template that starts or ends with the wrist at least this low (x0.65 shoulder widths) begins/ends with the hand hanging. */
+const HANGING_WRIST_Y = 0.6;
 /** Non-signing frames needed (at ~4.6 fps, about 0.9 s) before two excursions count as separate repetitions. */
 const MIN_REST_GAP = 4;
 
 /** True when at least a tenth of the frames show a wrist below the seated frame (hands hanging at rest). */
-export function hasRestPose(clip: NormalizedClip): boolean {
+export function hasRestPose(clip: NormalizedClip, restY = REST_WRIST_Y): boolean {
  let rest = 0;
  for (let t = 0; t < clip.frames; t++)
   for (const h of [0, 1]) {
    const i = t * 134 + 126 + h * 2 + 1;
-   if (clip.mask[i] && clip.features[i] >= REST_WRIST_Y) { rest++; break; }
+   if (clip.mask[i] && clip.features[i] >= restY) { rest++; break; }
   }
  return rest >= clip.frames * .1;
 }
 
 /** Inclusive frame windows of the reference in which the hands are in signing space; null when it needs no cropping. */
-export function signingWindows(reference: NormalizedClip): [number, number][] | null {
+export function signingWindows(reference: NormalizedClip, restY = REST_WRIST_Y): [number, number][] | null {
  const n = reference.frames;
  const state = Array.from({ length: n }, (_, t) => {
   let seen = false;
   for (const h of [0, 1]) {
    const i = t * 134 + 126 + h * 2 + 1;
-   if (reference.mask[i]) { if (reference.features[i] < REST_WRIST_Y) return "view"; seen = true; }
+   if (reference.mask[i]) { if (reference.features[i] < restY) return "view"; seen = true; }
   }
   return seen ? "rest" : "unknown";
  });
@@ -404,6 +416,127 @@ export function cropReference(reference: NormalizedClip, [a, b]: [number, number
  }
  const durationMs = timestampsMs[n - 1] - timestampsMs[0];
  return { ...reference, features, mask, timestampsMs, fps: (n - 1) * 1000 / durationMs, capture: { ...reference.capture, durationMs, fps: (n - 1) * 1000 / durationMs } };
+}
+
+/** A hand seen in signing space for at most this many frames (of 32) is incidental, never evidence. */
+const MAX_INCIDENTAL_FRAMES = 1;
+/** The kept hand must be seen in at least this many frames, and the unseen edge at least this long, before the attempt is trimmed to it. */
+const MIN_TRIMMED_FRAMES = 8;
+const MIN_TRIM = 2;
+/** Longest template dropout (frames of 32) interpolated across for a one-handed sign. */
+const MAX_FILLED_GAP = 6;
+
+/**
+ * Slot (0 = left, 1 = right) of the only hand that signs, or null when the sign needs both hands (or the template is ambiguous).
+ * The other hand must never enter signing space in the template: resting, hanging, undetected or passing by.
+ */
+export function activeHandSlot(reference: NormalizedClip): 0 | 1 | null {
+ const n = reference.frames;
+ const raised = [0, 1].map(h => {
+  let count = 0;
+  for (let t = 0; t < n; t++) {
+   const i = t * 134 + 126 + h * 2;
+   if (reference.mask[i] && reference.mask[i + 1] && reference.features[i + 1] < SIGNING_SPACE_Y) count++;
+  }
+  return count;
+ });
+ const most = Math.max(raised[0], raised[1]), least = Math.min(raised[0], raised[1]);
+ if (most < Math.max(3, n / 10) || least > MAX_INCIDENTAL_FRAMES * Math.max(1, Math.floor(n / 32))) return null;
+ return raised[1] > raised[0] ? 1 : 0;
+}
+
+/** Copy of the clip with every coordinate of the other hand (shape, wrist) marked unobserved; the presence flags follow the shape mask. */
+export function keepHand(clip: NormalizedClip, hand: 0 | 1): NormalizedClip {
+ const mask = clip.mask.slice(), other = 1 - hand;
+ for (let t = 0; t < clip.frames; t++) {
+  const o = t * 134;
+  mask.fill(0, o + other * 63, o + other * 63 + 63);
+  mask[o + 126 + other * 2] = mask[o + 127 + other * 2] = 0;
+ }
+ const maxHandGapMs: [number, number] = [...clip.capture.maxHandGapMs];
+ maxHandGapMs[other] = 0;
+ return { ...clip, mask, capture: { ...clip.capture, maxHandGapMs } };
+}
+
+/** The same performance seen in a mirror: left and right hands swap and every horizontal coordinate flips. */
+export function mirrorClip(clip: NormalizedClip): NormalizedClip {
+ const features = new Float64Array(clip.features.length), mask = new Uint8Array(clip.mask.length);
+ for (let t = 0; t < clip.frames; t++) {
+  const o = t * 134;
+  for (let d = 0; d < 134; d++) {
+   let source = d, flip = false;
+   if (d < 126) { source = (d < 63 ? 63 : 0) + d % 63; flip = d % 3 === 0; }
+   else if (d < 130) { source = 126 + (d < 128 ? 2 : 0) + (d - 126) % 2; flip = d % 2 === 0; }
+   else if (d === 130) flip = true;
+   else if (d > 131) source = d === 132 ? 133 : 132;
+   features[o + d] = flip ? -clip.features[o + source] : clip.features[o + source];
+   mask[o + d] = clip.mask[o + source];
+  }
+ }
+ const maxHandGapMs: [number, number] = [clip.capture.maxHandGapMs[1], clip.capture.maxHandGapMs[0]];
+ return { ...clip, features, mask, capture: { ...clip.capture, maxHandGapMs } };
+}
+
+/** Interior detector dropouts in the template (hand over the face, motion blur) are not part of the sign: interpolate short ones so a learner who shows the hand is not penalised for them. */
+export function fillHandGaps(clip: NormalizedClip, hand: 0 | 1): NormalizedClip {
+ const n = clip.frames, features = clip.features.slice(), mask = clip.mask.slice();
+ const seen = (t: number) => mask[t * 134 + 126 + hand * 2] === 1 && mask[t * 134 + 127 + hand * 2] === 1 && mask[t * 134 + hand * 63 + 27] === 1;
+ let previous = -1;
+ for (let t = 0; t < n; t++) {
+  if (!seen(t)) continue;
+  if (previous >= 0 && t - previous > 1 && t - previous - 1 <= MAX_FILLED_GAP)
+   for (let k = previous + 1; k < t; k++) {
+    const weight = (k - previous) / (t - previous);
+    for (const d of [...Array.from({ length: 63 }, (_, j) => hand * 63 + j), 126 + hand * 2, 127 + hand * 2]) {
+     const a = previous * 134 + d, b = t * 134 + d;
+     if (!clip.mask[a] || !clip.mask[b]) continue;
+     features[k * 134 + d] = features[a] + (features[b] - features[a]) * weight;
+     mask[k * 134 + d] = 1;
+    }
+   }
+  previous = t;
+ }
+ return { ...clip, features, mask };
+}
+
+/** Only frames in which the kept hand is seen are evidence of the sign: drop the leading and trailing frames before it enters or after it leaves. */
+export function trimToHand(clip: NormalizedClip, hand: 0 | 1): NormalizedClip {
+ const n = clip.frames, seen = (t: number) => clip.mask[t * 134 + 126 + hand * 2] === 1 && clip.mask[t * 134 + 127 + hand * 2] === 1;
+ let first = 0, last = n - 1;
+ while (first < n && !seen(first)) first++;
+ while (last > first && !seen(last)) last--;
+ if (last - first + 1 < MIN_TRIMMED_FRAMES || (first < MIN_TRIM && n - 1 - last < MIN_TRIM)) return clip;
+ const cropped = cropReference(clip, [first, last]);
+ // Leading and trailing absence is gone; what remains of the hand's longest gap is the longest unseen run between sightings.
+ let run = 0, longest = 0;
+ for (let t = first; t <= last; t++) { run = seen(t) ? 0 : run + 1; longest = Math.max(longest, run); }
+ const spacing = (clip.timestampsMs[last] - clip.timestampsMs[first]) / Math.max(1, last - first);
+ const maxHandGapMs: [number, number] = [...clip.capture.maxHandGapMs];
+ maxHandGapMs[hand] = Math.min(maxHandGapMs[hand], longest * spacing);
+ return { ...cropped, fps: clip.fps, capture: { ...clip.capture, maxHandGapMs, durationMs: cropped.capture.durationMs, sourceFrames: Math.max(0, Math.round(clip.capture.sourceFrames * (last - first) / (n - 1))) } };
+}
+
+/**
+ * Signing windows of a one-handed reference. Frames before the hand is first seen and after it is last seen carry no evidence.
+ * With `trimRest`, a hand that hangs at the start or end of the template is also trimmed up to the halfway height between that
+ * hand's own apex and the signing-space line, so the raise and lowering a seated learner never frames are not required.
+ */
+export function handWindows(reference: NormalizedClip, trimRest: boolean): [number, number][] | null {
+ const n = reference.frames, ys: number[] = [], index: number[] = [];
+ for (let t = 0; t < n; t++)
+  for (const h of [0, 1]) {
+   const i = t * 134 + 126 + h * 2 + 1;
+   if (reference.mask[i]) { ys.push(reference.features[i]); index.push(t); break; }
+  }
+ if (!ys.length) return null;
+ const lo = index[0], hi = index[index.length - 1];
+ const apex = Math.min(...ys);
+ const rest = trimRest && apex < SIGNING_SPACE_Y ? signingWindows(reference, apex + (SIGNING_SPACE_Y - apex) / 2) : null;
+ const windows: [number, number][] = rest?.length ? rest.map(w => [...w] as [number, number]) : [[0, n - 1]];
+ const [a, b] = windows[0];
+ windows[0] = [!rest || ys[0] < HANGING_WRIST_Y ? lo : Math.max(a, lo), !rest || ys[ys.length - 1] < HANGING_WRIST_Y ? hi : Math.min(b, hi)];
+ const whole = windows.length === 1 && windows[0][1] - windows[0][0] + 1 > .9 * n;
+ return whole || windows[0][1] - windows[0][0] < 4 ? null : windows;
 }
 
 function result(
@@ -527,7 +660,7 @@ export function comparisonFrame(query: NormalizedClip, reference: NormalizedClip
 export function measureComponents(query: NormalizedClip, reference: NormalizedClip) {
  const pair=comparisonFrame(query,reference),q=pair.query,r=pair.reference;
  const distance=(start:number,end:number)=>{
-  const mask=r.mask.map((v,i)=>i%134>=start&&i%134<end?v:Number(i%134>=132));
+  const mask=r.mask.map((v,i)=>i%134>=start&&i%134<end?v:i%134>=132?1:0);
   return dtwDistance(q.features,r.features,{frames:q.frames,maxRun:DEFAULT_MAX_RUN,queryMask:q.mask,referenceMask:mask});
  };
  const handShape=Math.exp(-distance(0,126)/.2), pathShape=Math.exp(-distance(126,130)/.3);
@@ -593,15 +726,50 @@ export function matchSign(
 		query.capture.maxHandGapMs.some((v) => !Number.isFinite(v))
 	)
 		return result(Infinity, unusable, ["INVALID_INPUT"], scale);
+	const active = activeHandSlot(reference);
+	if (active === null) return matchOriented(query, reference, template, options, scale, run);
+	// One-handed sign: only the active hand is evidence, and the learner may use either hand (left-handed signers, mirrored cameras).
+	const keptObserved = keepHand(reference, active);
+	const kept = fillHandGaps(keptObserved, active);
+	// First-to-last displacement of a cropped one-handed window says little about the sign: shape, path and tempo already carry direction.
+	const oneHandOptions: MatchOptions = { ...options, quality: { ...options.quality, minPhaseCoverage: 0, minDirectionCosine: -1 } };
+	const clean = (r: MatchResult) => r.quality.usable && r.reasons.length === 0;
+	let best: MatchResult | undefined;
+	for (const attempt of [query, mirrorClip(query)]) {
+		const own = keepHand(attempt, active);
+		// Dropouts are bridged for the comparison only, in the same frames the template's were; quality still sees the observations.
+		const current = matchOriented(trimToHand(own, active), kept, template, oneHandOptions, scale, run, active, keptObserved, trimToHand(fillHandGaps(own, active), active));
+		if (!best || (clean(current) && !clean(best)) || (clean(current) === clean(best) && current.score > best.score)) best = current;
+	}
+	// Either hand is valid, so a missing hand is reported through visibility, never as "bring both hands".
+	if (best!.components) delete best!.components.missingHand;
+	return best!;
+}
+
+export function matchOriented(
+	query: NormalizedClip,
+	reference: NormalizedClip,
+	template: SignTemplate,
+	options: MatchOptions,
+	scale: number,
+	run: number,
+	hand: 0 | 1 | null = null,
+	observed = reference,
+	bridged = query,
+): MatchResult {
+	const oneHand = hand !== null;
 	// Compare like with like: a seated learner never shows the rest poses, so the reference's rest frames are not required.
 	// An attempt that shows rest poses, or is as long as the whole template, keeps the uncropped reference exactly as before.
-	const windows = hasRestPose(query) || query.capture.durationMs >= .8 * reference.capture.durationMs ? null : signingWindows(reference);
-	if (!windows?.length) return scoreAgainst(query, reference, template, options, scale, run);
+	const full = hasRestPose(query, oneHand ? SIGNING_SPACE_Y : REST_WRIST_Y) || query.capture.durationMs >= .8 * reference.capture.durationMs;
+	const windows = oneHand ? handWindows(reference, !full) : full ? null : signingWindows(reference);
+	const floor = oneHand ? ONE_HAND_MIN_SHAPE : 0;
+	if (!windows?.length) return scoreAgainst(query, reference, template, options, scale, run, MIN_JOINT_EVIDENCE, floor, observed, hand, bridged);
 	// One repetition or the whole span: the attempt follows the best-matching one.
 	let best: MatchResult | undefined;
 	for (const window of windows) {
 		const still = windowMotion(reference, window[0], window[1]) < STILL_WINDOW_MOTION;
-		const current = scoreAgainst(query, cropReference(reference, window), template, options, scale, run, MIN_CROPPED_JOINT_EVIDENCE, still ? STILL_WINDOW_MIN_SHAPE : 0);
+		const cropped = cropReference(reference, window);
+		const current = scoreAgainst(query, cropped, template, options, scale, run, MIN_CROPPED_JOINT_EVIDENCE, Math.max(floor, still ? STILL_WINDOW_MIN_SHAPE : 0), observed === reference ? cropped : cropReference(observed, window), hand, bridged);
 		if (!best || current.score > best.score) best = current;
 	}
 	return best!;
@@ -616,7 +784,11 @@ function scoreAgainst(
 	run: number,
 	joint = MIN_JOINT_EVIDENCE,
 	shapeFloor = 0,
+	observed = reference,
+	hand: 0 | 1 | null = null,
+	bridged = query,
 ): MatchResult {
+	const oneHand = hand !== null;
 	const pair = comparisonFrame(query, reference);
 	const scoringQuery = pair.query, scoringReference = pair.reference;
 	const repaired = repairHandGaps(scoringQuery);
@@ -634,18 +806,20 @@ function scoreAgainst(
 	});
 	const { quality, reasons } = assessQuality(
 		query,
-		reference,
+		observed,
 		template,
 		options.quality,
 	);
 	// Identity evidence always uses original observations, never repaired coordinates.
-	const components = measureComponents(query, reference);
+	const components = measureComponents(bridged, reference);
 	// Preserve start/end evidence after removing framing offsets: similar fingers alone are insufficient.
-	if (Math.min(components.start, components.end) < .75) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .69);
+	if (Math.min(components.start, components.end) < (oneHand ? ONE_HAND_MIN_EDGE : .75)) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .69);
 	// Only garbage (almost no hand-shape agreement) is capped; everything else is scored by shape/path/tempo.
 	if (components.handShape < .2) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
 	// Shape and path must both carry evidence: one strong component cannot lift an attempt that matches neither (stricter against a cropped reference).
 	if (components.handShape < shapeFloor) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
+	// A hand resting far below (or above) where the sign is made is not the sign, however still hands resemble each other.
+	if (oneHand && components.heightOffset !== undefined && Math.abs(components.heightOffset) > ONE_HAND_MAX_HEIGHT_OFFSET) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
 	if (Math.sqrt(components.handShape * components.pathShape) < joint) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
 	const raw = result(rawDistance, quality, [], scale, query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs);
 	if (!Number.isFinite(distance)) {

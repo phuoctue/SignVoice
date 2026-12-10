@@ -30,6 +30,21 @@ class QualityPolicy {
       minMotionRatio,
       minDirectionCosine,
       minPhaseCoverage;
+
+  /// Same policy with the first-to-last displacement checks relaxed (one-handed signs).
+  QualityPolicy withoutPhaseChecks() => QualityPolicy(
+    minCoverage: minCoverage,
+    minPoseCoverage: minPoseCoverage,
+    minFps: _fpsOverridden ? minFps : null,
+    minDurationMs: minDurationMs,
+    minSourceFrames: minSourceFrames,
+    maxGapMs: _gapOverridden ? maxGapMs : null,
+    minMotion: minMotion,
+    minMotionRatio: minMotionRatio,
+    minDirectionCosine: -1,
+    minPhaseCoverage: 0,
+  );
+
   bool get valid =>
       [
         minCoverage,
