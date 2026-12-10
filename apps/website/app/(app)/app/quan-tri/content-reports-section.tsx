@@ -1,5 +1,7 @@
 "use client";
-import Link from "next/link";
+
+import { useAdminCopy } from "../../../../lib/i18n/admin-client";
+import { AppLink as Link } from "../../../../components/app-link";
 import {useSearchParams} from "next/navigation";
 import { useEffect, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -24,6 +26,7 @@ export function ContentReportsSection({
 	};
 	onUpdated?: () => void;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request } = useAppAccount();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState(() => ({...readReportQuery(searchParams), revision: 0}));
@@ -59,13 +62,13 @@ export function ContentReportsSection({
 			})
 			.catch(() => {
 				if (!controller.signal.aborted)
-					setError("Chưa tải được báo cáo. Hãy thử lại.");
+					setError(adminT("couldnTLoadReportsTryAgain"));
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) setBusy(false);
 			});
 		return () => controller.abort();
-	}, [request, query]);
+	}, [request, query, adminT]);
 	async function handle(status: string) {
 		if (!selected) return;
 		setBusy(true);
@@ -88,7 +91,7 @@ export function ContentReportsSection({
 			onUpdated?.();
 		} catch {
 			setError(
-				"Chưa lưu được. Báo cáo có thể đã đổi trạng thái; làm mới để kiểm tra rồi thử lại.",
+				adminT("couldnTSaveTheReportSStatusMay"),
 			);
 			setBusy(false);
 		}
@@ -100,27 +103,26 @@ export function ContentReportsSection({
 			aria-busy={busy}
 		>
 			<header className="qt-panel-head">
-				<h2 id="content-reports-title">Báo cáo nội dung</h2>
+				<h2 id="content-reports-title">{adminT("contentReport")}</h2>
 				<button
 					type="button"
 					className="qt-btn qt-btn-outline"
 					disabled={busy}
 					onClick={() => setQuery((q) => ({ ...q, revision: q.revision + 1 }))}
 				>
-					Làm mới / Thử lại
-				</button>
+					{adminT("refreshRetry")}</button>
 			</header>
 			{counts && (
 				<p>
-					Chưa xử lý: {counts.open} · Đang xử lý: {counts.inReview} · Đã xử lý:{" "}
-					{counts.resolved} · Bỏ qua: {counts.rejected}
+					{adminT("pending")}{" "}{counts.open} {" "}{adminT("inProgress")}{" "}{counts.inReview} {" "}{adminT("resolved")}{" "}
+					{counts.resolved} {" "}{adminT("dismissed")}{" "}{counts.rejected}
 				</p>
 			)}
 			<fieldset
 				className="scoring-status"
-				aria-label="Trạng thái báo cáo nội dung"
+				aria-label={adminT("contentReportStatus")}
 			>
-				{Object.entries({ "": "Tất cả", ...contentReportStatuses }).map(
+				{Object.entries({ "": adminT("all"), ...contentReportStatuses }).map(
 					([value, label]) => (
 						<button
 							type="button"
@@ -132,7 +134,7 @@ export function ContentReportsSection({
 								updateQuery({ ...query, page: 1, status: value })
 							}
 						>
-							{label}
+							{adminLabel(label)}
 						</button>
 					),
 				)}
@@ -149,26 +151,24 @@ export function ContentReportsSection({
 				}}
 			>
 				<label>
-					Tìm theo mục từ
-					<input key={query.search} defaultValue={query.search} name="search" maxLength={100} type="search" />
+					{adminT("searchByEntry")}<input key={query.search} defaultValue={query.search} name="search" maxLength={100} type="search" />
 				</label>
 				<button className="qt-btn qt-btn-outline" type="submit" disabled={busy}>
-					Tìm
-				</button>
+					{adminT("search273")}</button>
 			</form>
-			{error && <p role="alert">{error}</p>}
-			{busy && <p role="status">Đang tải…</p>}
+			{error && <p role="alert">{adminLabel(error)}</p>}
+			{busy && <p role="status">{adminT("loading")}</p>}
 			{data?.items.length === 0 && (
-				<p role="status">Chưa có báo cáo phù hợp.</p>
+				<p role="status">{adminT("noMatchingReports274")}</p>
 			)}
 			{data?.items.map((item) => (
 				<article className="content-report-card" key={item._id}>
 					<strong>{item.entryTitle}</strong>
 					<p>
-						{contentReportStatuses[item.status]} ·{" "}
-						{contentReportReasons[item.reason]}
+						{adminLabel(contentReportStatuses[item.status])} ·{" "}
+						{adminLabel(contentReportReasons[item.reason])}
 					</p>
-					<p>Người gửi: {item.reporter.displayName}</p>
+					<p>{adminT("submittedBy")}{" "}{item.reporter.displayName}</p>
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline"
@@ -178,22 +178,21 @@ export function ContentReportsSection({
 							setNote(item.resolutionNote);
 						}}
 					>
-						Xem chi tiết
-					</button>
+						{adminT("viewDetails")}</button>
 				</article>
 			))}
 			{selected && (
-				<section className="content-report-card" aria-label="Chi tiết báo cáo">
+				<section className="content-report-card" aria-label={adminT("reportDetails")}>
 					<h3>{selected.entryTitle}</h3>
 					<p>
-						{contentReportReasons[selected.reason]}:{" "}
-						{selected.description || "Không có mô tả thêm."}
+						{adminLabel(contentReportReasons[selected.reason])}:{" "}
+						{selected.description || adminT("noAdditionalDescription")}
 					</p>
-					<p>Người gửi: {selected.reporter.displayName}</p>
+					<p>{adminT("submittedBy")}{" "}{selected.reporter.displayName}</p>
 					<p>
-						Người xử lý: {selected.handlerName || "Chưa có"}
+						{adminT("handledBy")}{" "}{selected.handlerName || adminT("noneYet")}
 						{selected.handledAt
-							? ` · ${new Date(selected.handledAt).toLocaleString("vi-VN")}`
+							? adminT("value281", { v0: String(new Date(selected.handledAt).toLocaleString("vi-VN")) })
 							: ""}
 					</p>
 					{!selected.entryDeleted && (
@@ -202,22 +201,19 @@ export function ContentReportsSection({
 								className="qt-btn qt-btn-outline"
 								href={`/app/tu-dien/${selected.entryId}?from=${encodeURIComponent(reportReturnUrl('/app/quan-tri', query))}`}
 							>
-								Xem mục từ liên quan
-							</a>
+								{adminT("viewRelatedEntry")}</a>
 							<Link
 								className="qt-btn qt-btn-outline"
 								href={`/app/quan-tri/noi-dung/${selected.entryId}`}
 							>
-								Sửa / ẩn mục từ
-							</Link>
+								{adminT("editHideEntry")}</Link>
 						</>
 					)}
-					<p>Xử lý báo cáo không tự ẩn mục từ.</p>
+					<p>{adminT("resolvingAReportDoesnTHideTheEntry")}</p>
 					{["OPEN", "IN_REVIEW"].includes(selected.status) ? (
 						<>
 							<label>
-								Ghi chú xử lý (bắt buộc khi hoàn tất hoặc bỏ qua)
-								<textarea
+								{adminT("resolutionNoteRequiredToResolveOrDismiss")}<textarea
 									maxLength={1000}
 									value={note}
 									disabled={busy}
@@ -232,8 +228,7 @@ export function ContentReportsSection({
 										disabled={busy}
 										onClick={() => void handle("IN_REVIEW")}
 									>
-										Đang xử lý
-									</button>
+										{adminT("inProgress286")}</button>
 								)}
 								<button
 									className="qt-btn qt-btn-outline"
@@ -241,27 +236,24 @@ export function ContentReportsSection({
 									disabled={busy || !note.trim()}
 									onClick={() => void handle("RESOLVED")}
 								>
-									Đã xử lý
-								</button>
+									{adminT("resolved287")}</button>
 								<button
 									className="qt-btn qt-btn-outline"
 									type="button"
 									disabled={busy || !note.trim()}
 									onClick={() => void handle("REJECTED")}
 								>
-									Bỏ qua
-								</button>
+									{adminT("dismiss")}</button>
 							</div>
 						</>
 					) : (
-						<p>Ghi chú: {selected.resolutionNote}</p>
+						<p>{adminT("note")}{" "}{selected.resolutionNote}</p>
 					)}
 				</section>
 			)}
 			<footer className="scoring-footer">
 				<span>
-					Trang {query.page} · {data?.total ?? 0} báo cáo
-				</span>
+					{adminT("pageLabel")}{query.page} · {data?.total ?? 0} {" "}{adminT("reports245")}</span>
 				<div>
 					<button
 						type="button"
@@ -269,16 +261,14 @@ export function ContentReportsSection({
 						disabled={busy || query.page === 1}
 						onClick={() => updateQuery({ ...query, page: query.page - 1 })}
 					>
-						Trước
-					</button>
+						{adminT("previous")}</button>
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline"
 						disabled={busy || !data || query.page * 20 >= data.total}
 						onClick={() => updateQuery({ ...query, page: query.page + 1 })}
 					>
-						Sau
-					</button>
+						{adminT("nextLabel")}</button>
 				</div>
 			</footer>
 		</section>

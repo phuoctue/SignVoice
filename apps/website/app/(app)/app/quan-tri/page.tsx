@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../lib/i18n/admin-client";
+
 import {
 	ArrowRight,
 	BookOpen,
@@ -43,6 +45,7 @@ function StatIcon({ id }: { id: DashboardStatCard["id"] }) {
 }
 
 export default function AdminDashboardPage() {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request } = useAppAccount();
 	const [auth, setAuth] = useState<AdminAuth | null>(null);
 	const [stats, setStats] = useState<AdminStats | null>(null);
@@ -94,13 +97,13 @@ export default function AdminDashboardPage() {
 			setPartial(Boolean(currentStats.unavailableGroups?.length) || (currentAuth.can("collections:read") && reportedList === null));
 		} catch {
 			if (controller.signal.aborted || version !== versionRef.current) return;
-			setError("Không thể tải số liệu quản trị. Vui lòng thử lại.");
+			setError(adminT("couldnTLoadAdminStatisticsTryAgain"));
 		} finally {
 			if (!controller.signal.aborted && version === versionRef.current) {
 				setBusy(false);
 			}
 		}
-	}, [request]);
+	}, [request, adminT]);
 
 	useEffect(() => {
 		void load();
@@ -113,7 +116,7 @@ export default function AdminDashboardPage() {
 		return (
 			<AdminAccessDenied
 				testId="quan-tri-unauthorized"
-				routeLabel="Quản trị"
+				routeLabel={adminT("administration")}
 				canBackOverview={false}
 			/>
 		);
@@ -130,12 +133,12 @@ export default function AdminDashboardPage() {
 					{auth && (
 						<AdminBadge variant={auth.isAdmin ? "blue" : "teal"}>
 							{auth.isAdmin
-								? "Tổng quan Quản trị viên (Admin)"
-								: auth.customRoleName || "Tổng quan Nhân viên"}
+								? adminT("administratorOverviewAdmin")
+								: auth.customRoleName || adminT("staffOverview")}
 						</AdminBadge>
 					)}
-					<h1>Bảng điều khiển hệ thống và nội dung</h1>
-					<p>Nhấn vào từng chỉ số để mở nhanh danh sách quản lý tương ứng.</p>
+					<h1>{adminT("systemAndContentDashboard")}</h1>
+					<p>{adminT("selectAMetricToOpenItsManagementList")}</p>
 				</div>
 				<div className="qt-page-actions">
 					{canReadLearning && (
@@ -145,7 +148,7 @@ export default function AdminDashboardPage() {
 							data-testid="quan-tri-open-learning"
 						>
 							<GraduationCap size={16} aria-hidden="true" />
-							<span>Quản trị học tập</span>
+							<span>{adminT("learningAdministration")}</span>
 						</AppLink>
 					)}
 					<button
@@ -156,7 +159,7 @@ export default function AdminDashboardPage() {
 						data-testid="quan-tri-refresh"
 					>
 						<RefreshCw size={16} aria-hidden="true" />
-						<span>Làm mới</span>
+						<span>{adminT("refresh")}</span>
 					</button>
 				</div>
 			</div>
@@ -164,7 +167,7 @@ export default function AdminDashboardPage() {
 			{statCards.length > 0 && (
 				<section
 					className="qt-stats-grid"
-					aria-label="Số liệu tổng quan"
+					aria-label={adminT("overviewMetrics")}
 					data-testid="quan-tri-stats"
 				>
 					{statCards.map((card) => (
@@ -186,28 +189,28 @@ export default function AdminDashboardPage() {
 							</div>
 							<div>
 								<span className="qt-kpi-value">{card.value}</span>
-								<span className="qt-kpi-label">{card.label}</span>
-								<span className="qt-kpi-hint">{card.hint}</span>
+								<span className="qt-kpi-label">{adminLabel(card.label)}</span>
+								<span className="qt-kpi-hint">{adminLabel(card.hint)}</span>
 							</div>
 						</AppLink>
 					))}
 				</section>
 			)}
 
-			{stats && auth?.can("dictionary:read") && <section aria-label="Kiểm duyệt và hoạt động học tập" className="qt-stats-grid">
-        {[{label:"Nội dung chờ kiểm duyệt",value:stats.contentPendingReview ?? 0},
+			{stats && auth?.can("dictionary:read") && <section aria-label={adminT("moderationAndLearningActivity")} className="qt-stats-grid">
+        {[{label:adminT("contentAwaitingReview"),value:stats.contentPendingReview ?? 0},
           ...(auth.isAdmin && auth.can("users:read") && stats.learning ? [
-            {label:"Người học hoạt động · 7 ngày",value:stats.learning.activeLearners7Days},
-            {label:"Từ ở mức đã nhớ",value:stats.learning.rememberedWords},
-            {label:"Lượt camera · 7 ngày",value:stats.learning.cameraAttempts7Days},
-          ] : [])].map(card=><div key={card.label} className="qt-kpi-card"><span className="qt-kpi-value">{card.value}</span><span className="qt-kpi-label">{card.label}</span></div>)}
+            {label:adminT("activeLearners7Days"),value:stats.learning.activeLearners7Days},
+            {label:adminT("wordsRemembered837"),value:stats.learning.rememberedWords},
+            {label:adminT("cameraAttempts7Days"),value:stats.learning.cameraAttempts7Days},
+          ] : [])].map(card=><div key={card.label} className="qt-kpi-card"><span className="qt-kpi-value">{card.value}</span><span className="qt-kpi-label">{adminLabel(card.label)}</span></div>)}
       </section>}
       {busy && (
 				<div className="qt-progress-slot">
 					<div
 						className="qt-progress"
 						role="progressbar"
-						aria-label="Đang tải số liệu quản trị"
+						aria-label={adminT("loadingAdminStatistics")}
 						data-testid="quan-tri-loading"
 					/>
 				</div>
@@ -220,21 +223,20 @@ export default function AdminDashboardPage() {
 				</>
 			)}
 
-			{partial && <div className="qt-error-card" role="status" data-testid="quan-tri-partial">Một số số liệu chưa tải được. Các chỉ số còn lại vẫn được hiển thị. Vui lòng làm mới để thử lại.</div>}
+			{partial && <div className="qt-error-card" role="status" data-testid="quan-tri-partial">{adminT("someStatisticsCouldnTLoadTheRemainingMetrics")}</div>}
 
 			{error && (
 				<div className="qt-error-card" data-testid="quan-tri-error">
 					<div className="qt-error-msg" role="alert">
 						<MaterialIcon name="info_outline" className="size-5" />
-						<span>{error}</span>
+						<span>{adminLabel(error)}</span>
 					</div>
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={() => void load()}
 					>
-						Thử lại
-					</button>
+						{adminT("tryAgain")}</button>
 				</div>
 			)}
 
@@ -245,29 +247,26 @@ export default function AdminDashboardPage() {
 				<div className="qt-overview-panels">
 					<section
 						className="qt-panel-card"
-						aria-label="Bộ sưu tập có báo cáo"
+						aria-label={adminT("reportedCollections")}
 						data-testid="quan-tri-reported-panel"
 					>
 						<div className="qt-panel-head">
 							<h2>
-								Bộ sưu tập có báo cáo{reported ? ` (${reported.total})` : ""}
+								{adminT("reportedCollections")}{reported ? ` (${reported.total})` : ""}
 							</h2>
 							<AppLink
 								href="/app/quan-tri/bo-suu-tap"
 								className="qt-btn qt-btn-outline qt-btn-sm"
 								data-testid="quan-tri-open-reported"
 							>
-								Xem bộ sưu tập
-							</AppLink>
+								{adminT("viewCollections")}</AppLink>
 						</div>
 						{!reported ? (
 							<p className="qt-panel-empty">
-								Chưa tải được danh sách bộ sưu tập.
-							</p>
+								{adminT("couldnTLoadCollections")}</p>
 						) : reported.items.length === 0 ? (
 							<p className="qt-panel-empty">
-								Hiện chưa có bộ sưu tập nào có báo cáo chờ xử lý.
-							</p>
+								{adminT("noCollectionsHaveReportsAwaitingAction")}</p>
 						) : (
 							<div className="qt-panel-list">
 								{reported.items.slice(0, 5).map((col) => (
@@ -279,11 +278,10 @@ export default function AdminDashboardPage() {
 									>
 										<span className="min-w-0">
 											<span className="qt-panel-row-title">{col.name}</span>
-											<span className="qt-panel-row-sub">{col.subtitle}</span>
+											<span className="qt-panel-row-sub">{adminLabel(col.subtitle)}</span>
 										</span>
 										<AdminBadge variant="red">
-											{col.openReports} báo cáo
-										</AdminBadge>
+											{col.openReports} {" "}{adminT("reports245")}</AdminBadge>
 									</AppLink>
 								))}
 							</div>
