@@ -1,4 +1,6 @@
 import viApp from "../messages/vi/app.ts";
+import viAppDictionary from "../messages/vi/appDictionary.ts";
+import enAppDictionary from "../messages/en/appDictionary.ts";
 import viAdmin from "../messages/vi/admin.ts";
 import enAdmin from "../messages/en/admin.ts";
 import viLearningStudy from "../messages/vi/learningStudy.ts";
@@ -41,6 +43,7 @@ test("all namespaces have complete VI/EN keys, parameters, and rich tags", () =>
   checkMessages(viLanding, enLanding);
   checkMessages(viAuth, enAuth);
   checkMessages(viDictionary, enDictionary);
+  checkMessages(viAppDictionary, enAppDictionary);
   checkMessages(viLearningReview, enLearningReview);
 });
 
@@ -62,7 +65,7 @@ test("next-intl renders ICU zero, singular, plural and large numbers without los
       token.startsWith("{") || token.startsWith("<") ? token : accents[token.toLowerCase()]);
     return [key, `[${text}${"·".repeat(Math.max(0, Math.round(value.length * 0.35) - 2))}]`];
   }));
-  for (const catalog of [enShell, enLanding, enAuth, enDictionary, enApp, enAdmin, enErrors, enLearningReview, enLearningStudy]) {
+  for (const catalog of [enShell, enLanding, enAuth, enDictionary, enApp, enAdmin, enAppDictionary, enErrors, enLearningReview, enLearningStudy]) {
     const pseudo = toPseudo(catalog);
     checkMessages(catalog, pseudo);
   }

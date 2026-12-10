@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { webNetworkEmptyHint } from "../lib/network-copy.ts";
+import viAppDictionary from "../messages/vi/appDictionary.ts";
 
 test("web network empty-state hint explains network requirement and retry without promising offline grading", () => {
   const offlineHint = webNetworkEmptyHint(true);
@@ -38,5 +39,6 @@ test("web learning hub and dictionary error views use shared network hint and ke
   assert.match(learningHub, /<LearningError/);
   assert.match(dictionaryBrowse, /webNetworkEmptyHint/);
   assert.match(dictionaryBrowse, /role="alert"/);
-  assert.match(dictionaryBrowse, /Thử lại/);
+  assert.match(dictionaryBrowse, /t\("retry"\)/);
+  assert.equal(viAppDictionary.retry, "Thử lại");
 });

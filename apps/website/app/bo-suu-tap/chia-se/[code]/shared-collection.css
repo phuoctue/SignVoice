@@ -35,9 +35,11 @@
   width: 72px; height: 54px; flex: none; object-fit: cover; object-position: 50% 10%;
   border-radius: var(--radius-chip); background: var(--media-surface);
 }
-.shared-word-name { min-width: 0; overflow-wrap: anywhere; }
+.shared-word-name { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.shared-word-meaning-en { color: var(--muted); font-size: 0.875rem; font-weight: 500; line-height: 1.35; }
+.shared-vsl-wrap { margin-top: var(--space-4); }
 .shared-word-body { display: grid; gap: var(--space-2); padding: 0 var(--space-4) var(--space-4); }
-.shared-word-body h3 { margin-top: var(--space-2); font-size: 1rem; }
+.shared-word-body h3, .shared-word-body .english-meaning-section h2 { margin-top: var(--space-2); font-size: 1rem; }
 .shared-word-body p { white-space: pre-line; overflow-wrap: anywhere; }
 .shared-word-body > a { display: inline-flex; min-height: var(--touch-min); align-items: center; justify-self: start; font-weight: 600; }
 .shared-public button.button { font: inherit; font-weight: 600; }

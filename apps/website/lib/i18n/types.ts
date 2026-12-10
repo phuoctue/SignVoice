@@ -7,6 +7,7 @@ import type shell from "../../messages/vi/shell.ts";
 import type dictionary from "../../messages/vi/dictionary.ts";
 import type learningReview from "../../messages/vi/learningReview.ts";
 import type learningStudy from "../../messages/vi/learningStudy.ts";
+import type appDictionary from "../../messages/vi/appDictionary.ts";
 
 export type Locale = "vi" | "en";
 export const LOCALE_KEY = "signvoice-locale";
@@ -15,7 +16,7 @@ export const LOCALE_CHANGE_EVENT = "signvoice:locale-change";
 declare module "next-intl" {
   interface AppConfig {
     Locale: Locale;
-    Messages: { app: typeof app; admin: typeof admin; errors: typeof errors; shell: typeof shell; landing: typeof landing; auth: typeof auth; dictionary: typeof dictionary; learningReview: typeof learningReview; learningStudy: typeof learningStudy };
+    Messages: { app: typeof app; admin: typeof admin; errors: typeof errors; shell: typeof shell; landing: typeof landing; auth: typeof auth; dictionary: typeof dictionary; learningReview: typeof learningReview; learningStudy: typeof learningStudy; appDictionary: typeof appDictionary };
   }
 }
 

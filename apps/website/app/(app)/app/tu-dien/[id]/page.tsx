@@ -10,10 +10,10 @@ import {
 	X,
 } from "lucide-react";
 import { useLocale } from "next-intl";
-import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { ContentReportButton } from "../../../../../components/content-report-button";
 import { AppHeaderContent } from "../../../../../components/app-shell";
@@ -397,13 +397,12 @@ function DictionaryDetailContent() {
 						>
 							{t("retry")}
 						</button>
-						<Link
+						<AppLink
 							href={fromTarget ?? defaultDictionaryBackPath}
-							prefetch={false}
 							className="lib-text-btn"
 						>
 							{t("backTo", { target: backLabel })}
-						</Link>
+						</AppLink>
 					</div>
 				</div>
 			</div>
@@ -412,7 +411,7 @@ function DictionaryDetailContent() {
 
 	const currentPicture = pictures[imageIndex];
 	const { guidance } = splitEntryNotes(entry.notes);
-	const sourceLabel = shortSourceLabel(entry.notes);
+	const sourceLabel = shortSourceLabel(entry.notes, locale);
 	const meaningLabels = {
 		label: t("englishMeaningLabel"),
 		machineTranslated: t("machineTranslated"),
@@ -452,16 +451,15 @@ function DictionaryDetailContent() {
 						/>
 						<span>{favorite ? t("unfavorite") : t("favorite")}</span>
 					</button>
-					<Link
+					<AppLink
 						href={saveToCollectionHref(entry.id)}
-						prefetch={false}
-						onNavigate={() => rememberCollectionOrigin(entry.id)}
+						onClick={() => rememberCollectionOrigin(entry.id)}
 						className="lib-action-btn"
 						data-testid="detail-collection-link"
 					>
 						<BookmarkPlus size={17} aria-hidden="true" />
 						<span>{t("addToCollection")}</span>
-					</Link>
+					</AppLink>
 					<button
 						ref={noteTriggerRef}
 						type="button"

@@ -1,13 +1,16 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import { isMachineTranslatedMeaning, VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { collectionHref } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
+import { useT } from "../../../../../lib/i18n/client";
 import { notify } from "../../../../../lib/notify";
 import { LearningError, LearningPager } from "../learn-controls";
 import { useLearningPage } from "../use-learning-page";
@@ -16,6 +19,9 @@ import { CollectionSearch } from "./collection-detail";
 import { CollectionPhoto } from "./collection-editor";
 
 export function CollectionPicker({ id }: { id: string }) {
+  const locale = useLocale();
+  const t = useT("appDictionary");
+  const tDict = useT("dictionary");
   const router = useRouter();
   const { request } = useAppAccount();
   const [search, setSearch] = useState("");
@@ -37,58 +43,73 @@ export function CollectionPicker({ id }: { id: string }) {
     try {
       await request(`${api}/entries`, record, { method: "POST", body: { entryIds: [...selected] }, signal: controller.signal });
       if (!controller.signal.aborted) {
-        notify.success("Đã thêm ký hiệu vào bộ sưu tập.");
+        notify.success(t("collectionAddEntrySuccess"));
         router.replace(collectionHref(id));
       }
     } catch (failure) {
       const code = record(failure)?.code;
       if (!controller.signal.aborted) setError(code === "COLLECTION_WORD_LIMIT"
-        ? "Mỗi bộ tối đa 200 từ. Hãy bớt từ đang chọn."
-        : code === "COLLECTION_ENTRY_UNAVAILABLE" ? "Một số từ không còn công khai. Hãy tải lại danh sách."
-        : "Chưa thêm được ký hiệu. Lựa chọn của bạn vẫn được giữ.");
+        ? t("collectionWordLimitError")
+        : code === "COLLECTION_ENTRY_UNAVAILABLE" ? t("collectionEntryUnavailableError")
+        : t("libraryPickerSaveFailed"));
     } finally {
       if (!controller.signal.aborted) { action.current = null; setSaving(false); }
     }
   }
 
   return <div className="app-learning-hub collection-picker" aria-busy={busy || saving}>
-    <AppHeaderContent title="Thêm ký hiệu" actions={
-      <Button variant="ghost" className="collection-picker-clear" disabled={saving || !selected.size} onClick={() => setSelected(new Set())}>Bỏ chọn</Button>
+    <AppHeaderContent title={t("addSignsTitle")} actions={
+      <Button variant="ghost" className="collection-picker-clear" disabled={saving || !selected.size} onClick={() => setSelected(new Set())}>{t("clearSelection")}</Button>
     } />
-    <p>Chọn từ thư viện. Ảnh và video được dùng chung, không cần tải lên lại.</p>
-    <CollectionSearch label="Tìm ký hiệu" search={search} change={(value) => {
+    <p>{t("libraryPickerIntro")}</p>
+    {locale === "en" && <VslDisclaimer locale="en" variant="app" />}
+    <CollectionSearch label={t("searchSignsShort")} search={search} change={(value) => {
       if (value === search && page === 1) reload();
       setPage(1);
       setSearch(value);
     }} />
-    {busy && <div className="lib-progress" role="progressbar" aria-label="Đang tải ký hiệu" />}
-    {failed && <LearningError message="Chưa tải được ký hiệu. Hãy thử lại." retry={reload} />}
+    {busy && <div className="lib-progress" role="progressbar" aria-label={t("loadingSignsAria")} />}
+    {failed && <LearningError message={t("loadSignsFailed")} retry={reload} />}
     {!busy && !failed && data?.items.length === 0 && <div className="lib-empty" role="status">
-      <h3>Không tìm thấy ký hiệu</h3><p>Thử tên hoặc cách gọi khác.</p>
+      <h3>{t("browseEmptyTitle")}</h3><p>{t("searchNoMatchHint")}</p>
     </div>}
     {data && <div className="learn-word-grid">
-      {data.items.map((item) => <article className="learn-word-card" key={item.id}>
-        <label className="collection-picker-row">
-          <CollectionPhoto thumbnail={item.posterPath ?? item.imagePaths[0]} />
-          <span><strong>{item.word}</strong>{item.inCollection && <small>Đã có trong bộ</small>}</span>
-          <input type="checkbox" aria-label={item.word} checked={item.inCollection || selected.has(item.id)}
-            disabled={saving || item.inCollection || (!selected.has(item.id) && selected.size >= 200)}
-            onChange={(event) => {
-              const checked = event.currentTarget.checked;
-              setSelected((previous) => {
-                const next = new Set(previous);
-                if (checked) next.add(item.id); else next.delete(item.id);
-                return next;
-              });
-            }} />
-        </label>
-      </article>)}
+      {data.items.map((item) => {
+        const meaningText = item.meaningEn?.text.trim();
+        return <article className="learn-word-card" key={item.id}>
+          <label className="collection-picker-row">
+            <CollectionPhoto thumbnail={item.posterPath ?? item.imagePaths[0]} />
+            <span>
+              <strong lang="vi">{item.word}</strong>
+              {locale === "en" && meaningText && (
+                <small className="lib-card-meaning-en" lang="en">
+                  {meaningText}
+                  {isMachineTranslatedMeaning(item.meaningEn) && (
+                    <span className="lib-card-meaning-note">· {tDict("machineTranslated")}</span>
+                  )}
+                </small>
+              )}
+              {item.inCollection && <small>{t("alreadyInCollection")}</small>}
+            </span>
+            <input type="checkbox" aria-label={item.word} checked={item.inCollection || selected.has(item.id)}
+              disabled={saving || item.inCollection || (!selected.has(item.id) && selected.size >= 200)}
+              onChange={(event) => {
+                const checked = event.currentTarget.checked;
+                setSelected((previous) => {
+                  const next = new Set(previous);
+                  if (checked) next.add(item.id); else next.delete(item.id);
+                  return next;
+                });
+              }} />
+          </label>
+        </article>;
+      })}
     </div>}
     {data && <LearningPager page={data.page} pages={data.pages} busy={busy || saving} change={setPage} />}
     {error && <p className="hub-error" role="alert">{error}</p>}
     <div className="collection-picker-footer">
       <Button disabled={saving || !selected.size} onClick={() => void save()}>
-        <MaterialIcon name="playlist_add" className="size-5" />{saving ? "Đang thêm…" : `Thêm ${selected.size} ký hiệu`}
+        <MaterialIcon name="playlist_add" className="size-5" />{saving ? t("addingStatus") : t("addSelectedSigns", { count: selected.size })}
       </Button>
     </div>
   </div>;

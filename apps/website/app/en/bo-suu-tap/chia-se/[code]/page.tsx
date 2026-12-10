@@ -1,1 +1,1 @@
-export { default, metadata } from "../../../../bo-suu-tap/chia-se/[code]/page";
+export { default, generateMetadata } from "../../../../bo-suu-tap/chia-se/[code]/page";
