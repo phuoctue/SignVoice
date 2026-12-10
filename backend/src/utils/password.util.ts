@@ -18,7 +18,7 @@ export async function hashPassword(password: string): Promise<string> {
 export async function verifyPassword(hash: string, password: string): Promise<boolean> {
   try {
     return await argon2.verify(hash, password);
-  } catch (error) {
+  } catch {
     // Invalid hash format or verification failed
     return false;
   }
@@ -34,7 +34,7 @@ export async function needsRehash(hash: string): Promise<boolean> {
       timeCost: 3,
       parallelism: 4,
     });
-  } catch (error) {
+  } catch {
     return true; // Rehash if we can't determine
   }
 }
