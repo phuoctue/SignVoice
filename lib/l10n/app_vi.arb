@@ -850,5 +850,3356 @@
         "type": "String"
       }
     }
-  }
+  },
+  "learnNoResultsPendingSync": "Không có kết quả nào đang chờ đồng bộ.",
+  "learnNext": "Tiếp theo",
+  "learnFeedbackReviewSuggestions": "Nhận xét & gợi ý ôn tập",
+  "learnSomeResultsConflictWithServerDataChoose": "Có kết quả xung đột với dữ liệu máy chủ. Chọn Mở chủ đề, Tải lại chủ đề hoặc Bỏ kết quả xung đột bên dưới.",
+  "learnUnableToLoadTopicPleaseTryAgain": "Chưa tải được chủ đề. Hãy thử lại.",
+  "learnTapADayToSeeWordsStudied": "Chạm vào một ngày để xem các từ đã học và ôn.",
+  "learnWaitingForTheFirstCameraFrame": "Đang chờ khung hình đầu tiên từ camera...",
+  "learnYouRecalledItYourself": "Bạn đã tự nhớ được",
+  "learnWatchSignVideo": "Xem video ký hiệu",
+  "learnNoSyncAttemptsYet": "Chưa có lượt đồng bộ nào",
+  "learnChooseAWellLitPlaceSoThe": "• Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.",
+  "learnWordsYouHaveNeverOpenedOrPractised": "Từ bạn chưa mở bài học hoặc luyện tập lần nào.",
+  "learnWithSupport": "Có hỗ trợ",
+  "learnMeaningYouRecallVietnamese": "Nghĩa bạn nhớ",
+  "learnStudyRecorded": "Đã ghi nhận học",
+  "learnSpeedP0": "Tốc độ {p0}",
+  "@learnSpeedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWatchSampleAt05Speed": "Xem video mẫu chậm 0,5×",
+  "learnUnableToGetAIFeedbackYourScore": "Chưa lấy được nhận xét AI. Điểm và kết quả của bạn đã được lưu.",
+  "learnYouReachedTheReportingLimitPleaseTry": "Bạn đã đạt giới hạn báo cáo. Vui lòng thử lại vào ngày mai.",
+  "learnWatchAgain": "Xem lại",
+  "learnReview": "Ôn",
+  "learnUnlockedSentencesComplete": "Hoàn thành các câu đã mở khóa!",
+  "learnNoWordsLeftInThisSection": "Không còn từ trong mục này",
+  "learnStudyAndReviewAttemptsWillAppearHere": "Các lượt học và ôn tập sẽ xuất hiện ở đây khi được ghi nhận.",
+  "learnPlayVideo": "Phát video",
+  "learnClearTheSearchOrSelectAll": "Thử xóa từ khóa hoặc chuyển sang bộ lọc Tất cả.",
+  "learnGetReviewSuggestions": "Nhận gợi ý ôn tập",
+  "learnPractiseAgainFromTheStart": "Luyện lại từ đầu",
+  "learnP0P1Complete": "{p0}/{p1} hoàn thành",
+  "@learnP0P1Complete": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicP0P1": "Chủ đề {p0}/{p1}",
+  "learnUnableToSubmitYourChoicesAreKept": "Chưa nộp được bài. Lựa chọn được giữ lại; hãy thử nộp lại.",
+  "learnChooseAnAnswerForQuestionP0Before": "Hãy chọn đáp án cho câu {p0} trước khi nộp.",
+  "@learnChooseAnAnswerForQuestionP0Before": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnConfirmDiscard": "Xác nhận bỏ",
+  "learnLessonP0P1P2": "Bài {p0} / {p1} · {p2}",
+  "@learnLessonP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUpdatingTodaySReviewQueue": "Đang cập nhật hàng đợi Ôn hôm nay…",
+  "learnYouConfirmedTheSameMeaningReviewAgain": "Bạn tự xác nhận cùng nghĩa · sẽ ôn lại",
+  "learnSearchSubtopics": "Tìm chủ đề con",
+  "learnTopicP0OfP1P2P3P4": "Chủ đề {p0} trên {p1}, {p2}, {p3}, {p4} từ{p5}",
+  "learnPause": "Tạm dừng",
+  "learnDailyProgress": "Tiến độ ngày",
+  "learnCompletedFilesAreKeptForResumingInterrupted": "Các tệp hoàn tất được giữ để tiếp tục. Tệp đang tải sẽ tải lại khi bị ngắt. Cập nhật sẽ tải nội dung mới của chủ đề.",
+  "learnChoicesAreSavedWhenChangingQuestionsOr": "Lựa chọn được lưu khi chuyển câu hoặc nộp bài. Bạn có thể quay lại để đổi đáp án.",
+  "learnAHandLeftTheFrameOrWas": "Tay rời khung hoặc bị che giữa động tác - giữ tay liên tục trong khung.",
+  "learnSummaryOfYourLearningData": "Tổng hợp từ dữ liệu học tập",
+  "learnP0P1SentencesUnderstood": "{p0}/{p1} câu đã hiểu",
+  "@learnP0P1SentencesUnderstood": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0ResultsPendingSyncP1ConflictsTo": "{p0} kết quả chờ đồng bộ · {p1} xung đột cần xử lý",
+  "@learnP0ResultsPendingSyncP1ConflictsTo": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPreparingSuggestionsYouCanViewYourResults": "Đang chuẩn bị gợi ý. Bạn có thể xem lại kết quả trong lúc chờ.",
+  "learnLearningAssistant": "Trợ lý học tập",
+  "learnCameraPermissionHasNotBeenGranted": "Chưa được cấp quyền camera",
+  "learnSelfPractice": "Tự thực hành",
+  "learnUnderstood": "Đã hiểu",
+  "learnVIETNAMESEMEANING": "NGHĨA TIẾNG VIỆT",
+  "learnUnableToSendTheReportYouCan": "Chưa gửi được báo cáo. Bạn có thể thử lại.",
+  "learnYourAnswerIsCloseCheckAccentsSpelling": "Câu nhập khá gần đáp án. Hãy kiểm tra dấu, chính tả và ý nghĩa trước khi tự đối chiếu.",
+  "learnPreviousWord": "Từ trước",
+  "learnLessonsInThisGroup": "Bài trong nhóm",
+  "learnPracticeReview": "Luyện / Ôn",
+  "learnUnableToPlaySignVideo": "Không phát được video ký hiệu",
+  "learnWaitingForHandAndPoseLandmarks": "Đang chờ điểm tay và tư thế…",
+  "learnTryReloadingInAFewMinutes": "Hãy thử tải lại sau ít phút.",
+  "learnLearningWordsBecomeRememberedWhenAnsweredCorrectly": "Từ đang học được ghi nhớ khi trả lời đúng ngay lần đầu.",
+  "learnQuestionP0P1": "Câu {p0} / {p1}",
+  "learnCreateNewWord": "Tạo từ mới",
+  "learnTemporaryResultsRemainOnThisDeviceOpen": "Kết quả tạm vẫn được giữ trên máy. Mở đúng chủ đề, tải lại bản mới nhất hoặc bỏ kết quả xung đột để các lượt khác đồng bộ tiếp.",
+  "learnTopicsInProgress": "Chủ đề đang học",
+  "learnWatchTheSampleTryToRecallThen": "Xem mẫu, thử tự nhớ rồi nhập nghĩa bên dưới.",
+  "learnMoveToEnd": "Xếp cuối lượt",
+  "learnUnableToSaveYourCurrentInputIs": "Chưa lưu được bài. Nội dung đang nhập vẫn được giữ.",
+  "learnSaveWeeklyGoal": "Lưu mục tiêu tuần",
+  "learnLetSRelearnThisWord": "Cùng học lại từ này",
+  "learnConnectingToAI": "Đang kết nối AI",
+  "learnNoLessonsYet": "Chưa có bài học",
+  "learnChooseAFamiliarTopicViewImagesAnd": "Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.",
+  "learnYouHaveAnUnfinishedPracticeSession": "Bạn có phiên luyện tập chưa hoàn tất.",
+  "learnAWordQualifiesWhenAllQuizzesAre": "Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt hoặc được miễn.",
+  "learnP0Lessons": "{p0} bài",
+  "@learnP0Lessons": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWatchTheVideoOrImageSequenceThen": "Xem video hoặc chuỗi ảnh, rồi chọn một đáp án.",
+  "learnLessonP0": "Bài {p0}",
+  "@learnLessonP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReferenceMeaningAIDraftAwaitingEditorialReview": "Nghĩa tham khảo (soạn bằng AI, đang chờ biên tập)",
+  "learnWatchTheSampleThenPractiseWithThe": "Xem mẫu rồi thực hành bằng camera.",
+  "learnReportReceivedThankYou": "Đã nhận báo cáo. Cảm ơn bạn!",
+  "learnTryTheSignAgain": "Làm lại ký hiệu",
+  "learnCameraRecognizedP0": "Camera nhận diện: {p0}",
+  "@learnCameraRecognizedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLessonP0P1P2P3TapFor": "Bài {p0}, {p1}{p2}{p3}. Chạm để xem chi tiết ký hiệu",
+  "@learnLessonP0P1P2P3TapFor": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordsSentences": "từ/câu",
+  "learnReviewResults": "Kết quả ôn tập",
+  "learnLessonProgressP0OfP1": "Tiến độ bài học {p0} trên {p1}",
+  "@learnLessonProgressP0OfP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnManageP0PendingSync": "Quản lý ({p0} chờ đồng bộ)",
+  "@learnManageP0PendingSync": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnBestP0": "Cao nhất {p0}%",
+  "@learnBestP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSending": "Đang gửi…",
+  "learnCheck": "Kiểm tra",
+  "learnP0GroupsP1": "{p0} nhóm {p1}",
+  "@learnP0GroupsP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToLoadMistakesPleaseTryAgain": "Chưa tải được sổ lỗi. Hãy thử lại.",
+  "learnDiscardOnlyThePendingResultForP0": "Chỉ bỏ bản chờ của \"{p0}\" trên máy này. Tiến độ đã có trên máy chủ được giữ nguyên.",
+  "@learnDiscardOnlyThePendingResultForP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTheMobileDefaultIsRecallMeaningFor": "Mặc định trên điện thoại là Tự nhớ nghĩa (luyện nhớ chủ động). Bạn có thể đổi sang Chọn nghĩa đúng và lựa chọn sẽ được nhớ.",
+  "learnMeaning": "Ý nghĩa",
+  "learnP0QuestionsStillNotAnsweredCorrectly": "Còn {p0} câu chưa giải đúng",
+  "@learnP0QuestionsStillNotAnsweredCorrectly": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPreviousTopicP0": "Chủ đề trước: {p0}",
+  "@learnPreviousTopicP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPassed": "Đã đạt",
+  "learnSentenceReview": "Ôn tập câu",
+  "learnP0OfflineSyncConflicts": "Có {p0} xung đột đồng bộ ngoại tuyến",
+  "@learnP0OfflineSyncConflicts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLoadingQuestionVideo": "Đang tải video câu hỏi…",
+  "learnTopicsWithPublishedWordsWillAppearHere": "Các chủ đề có từ đã xuất bản sẽ xuất hiện tại đây.",
+  "learnYouFoundTheMeaning": "Bạn đã tìm ra nghĩa",
+  "learnPractiseWithTheSample": "Tự thực hành với mẫu",
+  "learnYourCurrentInputHasNotBeenSaved": "Nội dung đang nhập chưa được lưu. Lưu lại để ôn tiếp sau.",
+  "learnStep2ReviewDueSentencesP0": "Bước 2 · Ôn câu đến hạn ({p0})",
+  "@learnStep2ReviewDueSentencesP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextQuestion": "Câu tiếp",
+  "learnComponentWords": " từ thành phần",
+  "learnCorrectAnswer": "đáp án đúng",
+  "learnDownloadedLearnOffline": "Đã tải · Học ngoại tuyến",
+  "learnViewStepsAsImages": "Xem các bước bằng ảnh",
+  "learnUnableToLoadTheWordListPlease": "Chưa tải được danh sách từ. Hãy thử lại.",
+  "learnThisWordDoesNotRequireCameraPractice": "Từ này không cần thực hành camera.",
+  "learnReviewP0DueSentences": "Ôn {p0} câu đến hạn",
+  "@learnReviewP0DueSentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLoadWeeklyGoal": "Tải mục tiêu tuần",
+  "learnTodaySReviewP0P1P2Attempts": "Ôn hôm nay: {p0}/{p1} · Còn {p2} lượt",
+  "learnSaveExit": "Lưu & thoát",
+  "learnThereAreP0SentencesDueEachBatch": "Hiện có {p0} câu đến hạn. Mỗi đợt tối đa {p1} câu; mục tiêu ngày là mục tiêu mềm, bạn có thể tiếp tục ôn câu ở đợt sau.",
+  "@learnThereAreP0SentencesDueEachBatch": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextLesson": "Bài tiếp theo",
+  "learnOpenATopicInExploreAndTap": "Mở một chủ đề trong Khám phá rồi bấm \"Tải học ngoại tuyến\" hoặc biểu tượng tải xuống ở góc trên.",
+  "learnNotCorrectYetObserveTheSignAnd": "Chưa đúng. Hãy quan sát ký hiệu và thử lại.",
+  "learnTheContentVersionChanged": "Nội dung đã đổi phiên bản.",
+  "learnExploreDictionary": "Khám phá từ điển",
+  "learnP0FrequentlyMissedWordsArePrioritisedFor": "{p0} từ hay sai được ưu tiên ôn trước",
+  "@learnP0FrequentlyMissedWordsArePrioritisedFor": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAfterSubmittingACameraQuizWordsThat": "Sau khi nộp quiz camera, các từ từng nhận diện chưa khớp sẽ xuất hiện ở đây.",
+  "learnNoRecordsFound": "Chưa tìm thấy bản ghi",
+  "learnCameraPractice": "Thực hành camera",
+  "learnNotStarted": "Chưa bắt đầu",
+  "learnChooseATopicInExploreAndTap": "Chọn một chủ đề trong Khám phá và bấm Bắt đầu học.",
+  "learnPositionP0P1": "Vị trí {p0}: {p1}",
+  "@learnPositionP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnResendCameraResult": "Gửi lại kết quả camera",
+  "learnUnableToOpenReviewPleaseTryAgain": "Chưa mở được bài ôn tập. Hãy thử lại.",
+  "learnBackToDictionary": "Về trang Từ điển",
+  "learnP0P1Words": "{p0}/{p1} từ",
+  "learnSampleMissing": "Thiếu mẫu",
+  "learnReorder": "Xếp lại",
+  "learnQuestionStepP0": "câu hỏi, bước {p0}",
+  "@learnQuestionStepP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouViewedAllLessonsInThisTopic": "Bạn đã xem hết các bài trong chủ đề.",
+  "learnPleaseWait": "Vui lòng chờ…",
+  "learnLoadingVideo": "Đang tải video...",
+  "learnP0": "{p0}",
+  "@learnP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDateP0StudiedP1WordsReviewedP2": "Ngày {p0}: học {p1} từ · ôn {p2} từ/câu",
+  "@learnDateP0StudiedP1WordsReviewedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCloseOtherTabsAndAppsUsingThe": "• Đóng bớt tab và ứng dụng đang dùng camera.",
+  "learnLoadNextSentenceBatch": "Tải đợt câu tiếp theo",
+  "learnPreviousPage": "Trang trước",
+  "learnWatchTheDirectionOfMovementAgainAt": "Xem lại hướng di chuyển ở tốc độ 0,5×.",
+  "learnWordSelfCheckResult": "Kết quả tự kiểm tra từ",
+  "learnWordsAppearHereAutomaticallyAFewDays": "Các từ sẽ tự động xuất hiện ở đây sau vài ngày kể từ khi bạn đạt “Đã nhớ”. Hãy học ký hiệu và trả lời đúng ngay lần đầu trong phần luyện tập để bắt đầu lịch ôn tập.",
+  "learnFilteringPageP0P1ChangePageTo": "Đang lọc trên trang {p0}/{p1}. Chuyển trang để tìm thêm.",
+  "@learnFilteringPageP0P1ChangePageTo": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnEnterAWholeNumberFrom1To": "Nhập số nguyên từ 1 đến {p0}.",
+  "@learnEnterAWholeNumberFrom1To": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRemembered": "Đã nhớ",
+  "learnGoalVietnamese": "Mục tiêu",
+  "learnSelectedP0P1": "Đã chọn {p0}/{p1}",
+  "@learnSelectedP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPublicDictionary": "Từ điển công khai",
+  "learnWatchVideoAndChooseAnAnswer": "Xem video và chọn đáp án",
+  "learn075": "0.75×",
+  "learnStepP0P1": "Bước {p0}/{p1}",
+  "@learnStepP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnProgressWasNotUpdated": "Không cập nhật tiến độ.",
+  "learnAIDidNotReturnACameraResult": "AI chưa trả kết quả từ camera trong 15 giây. Hãy thử kết nối lại.",
+  "learnTheHandsRequiredByTheSampleWere": "Mẫu cần tay chưa được nhận diện đủ - giữ các tay như mẫu trong khung suốt động tác.",
+  "learnNewWordsDay": "Từ mới/ngày",
+  "learnRecognizedP0YouCanSaveTheResult": "Đã ghi nhận: {p0}. Bạn có thể lưu kết quả.",
+  "@learnRecognizedP0YouCanSaveTheResult": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learn05": "0,5×",
+  "learnViewEachStep": "Xem từng bước",
+  "learnUnableToLoadTheLearningAssistantPlease": "Chưa tải được trợ lý học tập. Hãy thử lại.",
+  "learnFirstAttemptDidNotPass": "Lần thử đầu chưa đạt",
+  "learnArrangeTheSignsInTheCorrectOrder": "Sắp xếp các ký hiệu theo đúng thứ tự",
+  "learn28Seconds": "2–8 giây",
+  "learnEachCorrectlyRecognizedSignEarns10Points": "Từng ký hiệu camera nhận diện đúng được tính 10 điểm và chuyển sang Đã nhớ. Các từ chưa khớp vẫn ở mục Cần ôn.",
+  "learnSubmitReview": "Nộp bài ôn tập?",
+  "learnAIIsWritingFeedbackScoresAndAnswers": "AI đang viết nhận xét. Điểm và đáp án đã được lưu; bạn có thể xem lại trong lúc chờ.",
+  "learnReviewGoalComplete": "Hoàn thành mục tiêu ôn",
+  "learnAIAssistantSuggestions": "Gợi ý từ trợ lý AI",
+  "learnUnderstoodP0P1SentencesUnlockedP2P3": "Đã hiểu {p0}/{p1} câu · Mở khóa {p2}/{p3}",
+  "@learnUnderstoodP0P1SentencesUnlockedP2P3": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRemovedP0FromTheSequence": "Đã bỏ “{p0}” khỏi thứ tự.",
+  "@learnRemovedP0FromTheSequence": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSyncP0": "Đồng bộ: {p0}",
+  "@learnSyncP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewSign": "Xem lại ký hiệu",
+  "learnVideoIsProcessedOnlyOnYourDevice": "Video chỉ xử lý trên máy bạn",
+  "learnEdit": "Chỉnh sửa",
+  "learnNeedsReview": "Cần ôn",
+  "learnUnableToLoadStatisticsPleaseTryAgain": "Chưa tải được thống kê. Hãy thử lại.",
+  "learnStay": "Ở lại",
+  "learnSearchWordsInTopic": "Tìm kiếm từ trong chủ đề",
+  "learnViewSampleAndMeaning": "Xem mẫu và ý nghĩa",
+  "learnRecalledCorrectly": "Tự nhớ đúng",
+  "learnTheOfflineSessionClosedBecauseTheAccount": "Phiên học ngoại tuyến đã đóng vì tài khoản hoặc bản tải thay đổi.",
+  "learnP0StudiedP1ReviewedP2": "{p0}: học {p1}, ôn {p2}",
+  "@learnP0StudiedP1ReviewedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSyncConflictP0": "Xung đột đồng bộ · {p0}",
+  "@learnSyncConflictP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSentencesDue": "Câu đến hạn",
+  "learnExitWithoutSaving": "Thoát không lưu",
+  "learnTheSentenceOrTopicWasArchivedOr": "Câu hoặc chủ đề đã được lưu trữ hoặc ngừng xuất bản.",
+  "learnCorrectInThisSession": "Đúng trong phiên",
+  "learnReviewNextSentenceBatchP0SentencesLeft": "Ôn đợt câu tiếp theo (còn {p0} câu)",
+  "@learnReviewNextSentenceBatchP0SentencesLeft": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnExampleVietnameseP0": "Ví dụ: {p0}",
+  "@learnExampleVietnameseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPractiseCameraAgain": "Luyện lại camera",
+  "learnDeleteDownload": "Xóa bản tải xuống?",
+  "learnAutomaticReviewReminders": "Tự động nhắc ôn",
+  "learnPreviousLessonGroup": "Nhóm bài trước",
+  "learnMatchedSignP0": "Đúng ký hiệu “{p0}”",
+  "@learnMatchedSignP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsP1Unresolved": "{p0} từ · {p1} chưa khắc phục",
+  "@learnP0WordsP1Unresolved": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnGoToNextSentence": "Sang câu tiếp theo",
+  "learnP0SentencesToReview": "{p0} câu cần ôn",
+  "@learnP0SentencesToReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnderstandMeaning": "Hiểu nghĩa",
+  "learnPractice": "Luyện tập",
+  "learnOfflineDownloadedCopy": "Ngoại tuyến · bản tải xuống",
+  "learnThisIsASelfAssessmentTheWord": "Phần này là tự đánh giá. Từ vẫn ở Cần ôn cho đến khi bạn tự nhớ lại.",
+  "learnGetReadyP0": "Chuẩn bị: {p0}",
+  "learnMistakesNotebook": "Sổ lỗi",
+  "learnInvalidSentenceLessonLink": "Đường dẫn bài học câu không hợp lệ.",
+  "learnReloadingSignerSVideo": "Đang tải lại video người ký...",
+  "learnStartCountdown321": "Bắt đầu · đếm ngược 3–2–1",
+  "learnBestScoreP0OutOf100": "Điểm cao nhất {p0} trên 100.",
+  "@learnBestScoreP0OutOf100": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSuggestedFirstLesson": "Gợi ý bài học đầu tiên",
+  "learnReadyToStudyDownloadedWordCardsOffline": "Sẵn sàng học thẻ từ khi mất mạng",
+  "learnTodaySPlanReviewP0DueWords": "Lộ trình hôm nay: Ôn {p0} từ đến hạn",
+  "@learnTodaySPlanReviewP0DueWords": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToGetAHintYouCan": "Chưa lấy được gợi ý. Bạn có thể thử lại.",
+  "learnOpenSettings": "Mở Cài đặt",
+  "learnUnableToSaveYourChoiceTheAnswer": "Chưa lưu được lựa chọn. Đáp án vẫn được giữ trên màn hình; hãy thử lại.",
+  "learnReadyForEndOfGroupPracticeTo": "Đã sẵn sàng luyện tập cuối nhóm để ghi nhớ từ.",
+  "learnCreateNewSession": "Tạo phiên mới",
+  "learnSourceNotesVietnamese": "Nguồn & ghi chú",
+  "learnSavingResult": "Đang lưu kết quả…",
+  "learnYourCamera": "Camera của bạn",
+  "learnBackToDictionaryTopics": "Quay lại danh sách chủ đề Từ điển",
+  "learnNoSentenceLessonDataYet": "Chưa có dữ liệu bài học câu",
+  "learnCheckMeaning": "Kiểm tra nghĩa",
+  "learnArrangedP0P1Cards": "Đã xếp {p0}/{p1} thẻ",
+  "@learnArrangedP0P1Cards": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSignTopic": "Chủ đề ký hiệu",
+  "learnThisTopicHasAnUnfinishedRecallReview": "Chủ đề có bài tự nhớ nghĩa đang làm. Hãy hoàn tất bài đó để bắt đầu bài chọn đáp án.",
+  "learnP0StepP1": "{p0}, bước {p1}",
+  "@learnP0StepP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRecognitionMatchedTheTargetWord": "Nhận diện khớp từ mục tiêu",
+  "learnCancelAndTurnOffCamera": "Hủy và tắt camera",
+  "learnProcessingP0FramesSecondP1Mode": "Máy xử lý ~{p0} khung/giây · chế độ {p1}.",
+  "@learnProcessingP0FramesSecondP1Mode": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRecalledWithAHintReviewAgain": "Nhớ với gợi ý · sẽ ôn lại",
+  "learnResultsAreStillSavedLocallyReconnectIf": "Kết quả vẫn được giữ trên máy. Hãy kết nối lại; nếu chính sách đã đổi, tải lại chủ đề trước khi tiếp tục.",
+  "learnP0WordsStillNeedReview": "{p0} từ vẫn Cần ôn.",
+  "@learnP0WordsStillNeedReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnKeepBothHandsInTheFrame": "Đưa hai tay vào khung hình.",
+  "learnKeepYourShouldersAndUpperBodyIn": "Giữ vai và thân trên trong khung.",
+  "learnUnableToOpenTheOnlineTopicCheck": "Chưa mở được chủ đề trực tuyến. Hãy kiểm tra mạng rồi thử lại.",
+  "learnDiscardConflictingResult": "Bỏ kết quả xung đột",
+  "learnYouAreActingALittleQuicklyWait": "Bạn thao tác hơi nhanh. Hãy chờ một chút rồi thử lại.",
+  "learnSubmit": "Nộp bài",
+  "learnP0Signs": "{p0} ký hiệu",
+  "@learnP0Signs": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCompleteP0": "Hoàn thành ({p0})",
+  "@learnCompleteP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDateP0": "Ngày {p0}",
+  "@learnDateP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNormalSpeed": "Tốc độ bình thường",
+  "learnUnableToDecodeTheSignVideoTap": "Không giải mã được video ký hiệu. Hãy bấm “Thử tải lại” hoặc xem chuỗi ảnh bên dưới.",
+  "learnReload": "Thử tải lại",
+  "learnSavedStatus": "Trạng thái đã lưu",
+  "learnTodaySReviewDueSentenceQueue": "Ôn hôm nay · Hàng đợi câu đến hạn",
+  "learnRetryThisQuestion": "Thử lại câu này",
+  "learnStatusP0": "Trạng thái: {p0}",
+  "@learnStatusP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnResolved": "Đã khắc phục",
+  "learnCancelDownloadKeepForLater": "Hủy tải · giữ để tiếp tục",
+  "learnWordSentenceReviewsPerDay": "Lượt ôn từ/câu mỗi ngày",
+  "learn1": "1×",
+  "learnRecognitionServiceConnectionLost": "Mất kết nối dịch vụ nhận diện.",
+  "learnClearFilters": "Xóa bộ lọc",
+  "learnAll": "Tất cả",
+  "learnHistoryForThisWord": "Lịch sử từ này",
+  "learnSentenceLessonsAppearOnceARealSigner": "Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé.",
+  "learnPreparingYourLearningPlan": "Đang chuẩn bị kế hoạch học…",
+  "learnP0WordsDueWithinTodaySGoal": "Còn {p0} từ đến hạn trong mục tiêu hôm nay.",
+  "@learnP0WordsDueWithinTodaySGoal": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNewWords": "từ mới",
+  "learnP0SignP1": "{p0} ký hiệu {p1}",
+  "@learnP0SignP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnShowMeaningToSelfCheck": "Hiện nghĩa để tự kiểm tra",
+  "learnSignUnderReview": "Ký hiệu đang ôn",
+  "learnWords": "từ",
+  "learnThisQuizHasNoQuestionsReturnTo": "Bài này chưa có câu hỏi. Hãy về chủ đề để tạo lại bài.",
+  "learnViewWordList": "Xem danh sách từ",
+  "learnIncorrectP0P1Attempts": "Sai {p0}/{p1} lượt",
+  "@learnIncorrectP0P1Attempts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTiming": "Nhịp độ",
+  "learnChooseASelfAssessmentInTheResult": "Chọn một cách tự đối chiếu trong thẻ kết quả để mở “Từ tiếp”.",
+  "learnTheRecognitionServiceEncounteredAnError": "Dịch vụ nhận diện gặp lỗi.",
+  "learnFramesInSequence": "Khung hình theo thứ tự",
+  "learnYouPassedCameraPracticeForThisWord": "Bạn đã đạt thực hành camera cho từ này và có thể luyện thêm bất cứ lúc nào.",
+  "learnNoSampleImagesOrVideoAreAvailable": "Chưa có ảnh/video mẫu để xem cho từ này.",
+  "learnFollowTheSampleOnceOrTwiceThen": "• Tập làm theo 1–2 lần rồi nhấn xác nhận để sang bước thực hành camera.",
+  "learnCreateNewQuestionAttempt": "Tạo lượt câu hỏi mới",
+  "learnNoMatchingTopicsFound": "Chưa tìm thấy chủ đề phù hợp",
+  "learnHandShape": "Dạng tay",
+  "learnThisWordingIsNotInTheAnswer": "Cách diễn đạt này chưa có trong đáp án. Bạn có thể tự đối chiếu ý nghĩa bên dưới.",
+  "learnViewAllWords": "Xem tất cả từ",
+  "learnRecordingYourSignCompleteTheMovementThen": "Đang thu ký hiệu. Làm đủ động tác rồi hạ tay.",
+  "learnTodaySProgressP0P1P2Attempts": "Tiến độ hôm nay: {p0}/{p1} · Còn {p2} lượt",
+  "@learnTodaySProgressP0P1P2Attempts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnFormat": "Hình thức",
+  "learnNoDownloadedTopicsYet": "Chưa có chủ đề đã tải",
+  "learnFilterPageP0P1": "Lọc nhanh trên trang {p0}/{p1}...",
+  "@learnFilterPageP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSomeChoicesAreNotSavedSavedReviews": "Bạn có lựa chọn chưa được lưu. Bài đã lưu có thể tiếp tục khi mở lại.",
+  "learnGettingHint": "Đang lấy gợi ý…",
+  "learnUnableToCompleteCameraPractice": "Chưa thực hiện được lượt camera",
+  "learnSearchSignsInTopic": "Tìm ký hiệu trong chủ đề...",
+  "learnP0StudiedP1WordsReviewedP2Words": "{p0}: học {p1} từ, ôn {p2} từ/câu",
+  "@learnP0StudiedP1WordsReviewedP2Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLiveHandAndPoseLandmarksPreviewImages": "Xem trước điểm tay và tư thế trực tiếp, không lưu hình ảnh",
+  "learnDiscardTheConflictingResult": "Bỏ kết quả đang xung đột?",
+  "learnSyncConflictOpenRecovery": "Có xung đột đồng bộ · Mở xử lý",
+  "learnCORRECTVIETNAMESEMEANING": "NGHĨA ĐÚNG",
+  "learnYouReachedTodaySReviewGoal": "Bạn đã đạt mục tiêu ôn hôm nay!",
+  "learnTopicP0": "Chủ đề #{p0}",
+  "learnPractiseThisWordWithTheCameraTo": "Thực hành camera từ này để cập nhật tiến độ",
+  "learnReturnToTopic": "Quay lại chủ đề",
+  "learnReviewDueSentencesP0": "Ôn câu đến hạn ({p0})",
+  "@learnReviewDueSentencesP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnINeedMoreReview": "Tôi cần ôn thêm",
+  "learnTheLastResultIsWaitingToBe": "Kết quả lượt vừa rồi đang chờ gửi lên máy chủ",
+  "learnSourceAI": "Nguồn: AI",
+  "learnReviewSample": "Xem lại mẫu",
+  "learnTheDownloadHasMissingOrDamagedFiles": "Bản tải có tệp thiếu hoặc hỏng. Hãy tải lại chủ đề.",
+  "learnUnableToReloadTheTopicCheckYour": "Chưa tải lại được chủ đề. Hãy kiểm tra kết nối mạng.",
+  "learnDownloadResumeUpdate": "Tải / Tiếp tục / Cập nhật",
+  "learnReloadingSignVideo": "Đang tải lại video ký hiệu...",
+  "learnSelectSignCardsBelowToBuildThe": "Chọn các thẻ ký hiệu bên dưới để xếp thành câu hoàn chỉnh. Dùng nút mũi tên lên/xuống để đổi thứ tự.",
+  "learnRememberedP0P1WordsP2P3": "Đã nhớ {p0}/{p1} từ ({p2}%){p3}",
+  "@learnRememberedP0P1WordsP2P3": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOnlineCopyOnThisDevice": "Trực tuyến · Bản tải trên thiết bị",
+  "learnFinishReview": "Hoàn tất lượt ôn",
+  "learnOptionsForWordP0": "Tùy chọn từ {p0}",
+  "@learnOptionsForWordP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDuration": "Thời lượng",
+  "learnOpenTopic": "Mở chủ đề",
+  "learnP0WordsP1LearnersEnrolled": "{p0} từ · {p1} người đã tham gia",
+  "@learnP0WordsP1LearnersEnrolled": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStorageP0P1": "Dung lượng: {p0} / {p1}",
+  "@learnStorageP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextP0SentencesDueP1P2": "Bước tiếp theo: còn {p0} câu đến hạn{p1}{p2}.",
+  "@learnNextP0SentencesDueP1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnThisTopicNeeds4PublishedSentencesWith": "Chủ đề hiện chưa đủ 4 câu đã xuất bản có nghĩa khác nhau để tạo 4 lựa chọn hợp lệ. Bạn vẫn có thể xem video người ký mẫu ở trên.",
+  "learnPreparing": "Đang chuẩn bị…",
+  "learnP0RememberedP1P2WordsP3P4": "• {p0}: đã nhớ {p1}/{p2} từ ({p3}%){p4}.",
+  "@learnP0RememberedP1P2WordsP3P4": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      },
+      "p4": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1P2P3DayStreak": "{p0}/{p1} {p2} · Chuỗi {p3} ngày",
+  "@learnP0P1P2P3DayStreak": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCheckSequence": "Kiểm tra thứ tự",
+  "learnBackToTodaySReview": "Về Ôn hôm nay",
+  "learnP0Images": "{p0} ảnh",
+  "@learnP0Images": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouCompletedTodaySGoals": "Hôm nay bạn đã hoàn thành mục tiêu!",
+  "learnSaving": "Đang lưu…",
+  "learnRequestingCameraAccess": "Xin quyền camera",
+  "learnTodaySCombinedPlanStep1Review": "Lộ trình gộp hôm nay: Bước 1 ôn từ ({p0}) · Bước 2 ôn câu ({p1})",
+  "learnQuestion": "câu hỏi",
+  "learnLoadingSignerSVideo": "Đang tải video người ký...",
+  "learnCameraResultsSavedOnThisDevicePending": "Kết quả camera đã lưu trên máy · chờ đồng bộ",
+  "learnP0Days": "{p0} ngày",
+  "@learnP0Days": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTurnOffCamera": "Tắt camera",
+  "learnContinuePractice": "Tiếp tục luyện tập",
+  "learnRefreshSentenceMistakes": "Làm mới lỗi câu",
+  "learnP0WordsLeftToFinish": "Còn {p0} từ để hoàn thành",
+  "@learnP0WordsLeftToFinish": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoScoreYet": "Chưa có điểm",
+  "learnSIGNDESCRIPTIONVIETNAMESE": "MÔ TẢ KÝ HIỆU",
+  "learnPlayAtHalfSpeed": "Phát chậm một nửa",
+  "learnContinueWithDueSentencesP0": "Ôn tiếp câu đến hạn ({p0} câu)",
+  "@learnContinueWithDueSentencesP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySReviewGoalReachedP0P1": "Ôn hôm nay: Đã đạt mục tiêu ({p0}/{p1})",
+  "learnStudySentences": "Học câu",
+  "learnP0NeedReview": "{p0} cần ôn",
+  "@learnP0NeedReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUsageExampleVietnamese": "Ví dụ sử dụng",
+  "learnChooseCorrectMeaning": "Chọn nghĩa đúng",
+  "learnEnrolInThisTopicBeforePractising": "Hãy ghi danh chủ đề trước khi luyện tập.",
+  "learnSomeQuestionsAreStillNotAnsweredCorrectly": "Vẫn còn câu chưa giải đúng. Bạn có thể quay lại hoặc chủ động bỏ qua để hoàn tất.",
+  "learnOpenOfflineWordLesson": "Mở bài từ ngoại tuyến",
+  "learnBackToWordList": "Quay lại danh sách từ",
+  "learnIfItIsStillSlowRestartThe": "• Nếu vẫn chậm, khởi động lại ứng dụng rồi thử lại.",
+  "learnMinutes": "phút",
+  "learnThisLessonIsLockedCompleteEarlierLessons": "Bài này chưa mở. Hãy hoàn thành các bài trước.",
+  "learnUnableToLoadReviewPleaseTryAgain": "Chưa tải được bài ôn tập. Hãy thử lại.",
+  "learnUnavailableTheSentenceChangedOrWasArchived": "Không còn khả dụng: câu đã thay đổi hoặc được lưu trữ. Hãy quay lại Sổ lỗi.",
+  "learnChoiceP0": "lựa chọn {p0}",
+  "@learnChoiceP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0Percent": "{p0} (phần trăm)",
+  "@learnP0Percent": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRecording": "Đang quay",
+  "learnItemsPerPage": "Số mục mỗi trang: ",
+  "learnNotCorrectYet": "Chưa đúng",
+  "learnUnableToFinishCheckedWordResultsAre": "Chưa hoàn tất được bài. Kết quả từng từ đã kiểm tra được giữ lại.",
+  "learnOpenedP0": "Đã mở ({p0})",
+  "@learnOpenedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnChooseAWeeklyNumberOfWordsOr": "Chọn số từ hoặc phút học mỗi tuần.",
+  "learnChooseTheVideoForThisVietnameseWord": "Chọn video thể hiện từ sau",
+  "learnCheckingAnswer": "Đang chấm đáp án…",
+  "learnWordsDue": "Từ đến hạn",
+  "learnPendingResultsHaveSyncedWithTheServer": "Đã đồng bộ xong kết quả chờ với máy chủ.",
+  "learnSaveChoicesBeforeLeaving": "Lưu lựa chọn trước khi thoát?",
+  "learnCreatingQuestionAttempt": "Đang tạo lượt câu hỏi…",
+  "learnAskAboutP0": "Hỏi về “{p0}”",
+  "@learnAskAboutP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSignVideoForP0": "Video ký hiệu {p0}",
+  "@learnSignVideoForP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsToReview": "{p0} từ cần ôn",
+  "@learnP0WordsToReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDownloadedTopicsP0": "Chủ đề đã tải ({p0})",
+  "@learnDownloadedTopicsP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1FilesP2": "{p0}/{p1} tệp · {p2}",
+  "@learnP0P1FilesP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToCreateAMultipleChoiceQuestion": "Chưa thể tạo câu hỏi trắc nghiệm cho câu này",
+  "learnPreviousLesson": "Bài trước",
+  "learnLearningActivityUsesVietnamTimeUTC7": "Hoạt động học tập theo giờ Việt Nam (UTC+7).",
+  "learnNoCameraSampleIsAvailableForThis": "Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.",
+  "learnKeepYourHandsAndShouldersInThe": "Giữ tay, vai trong khung và xem lại mẫu chậm.",
+  "learnDetails": "Chi tiết",
+  "learnPerformTheSignNaturallyFollowingTheSample": "Hãy thực hiện ký hiệu tự nhiên theo mẫu.",
+  "learnTodaySProgressReachedP0P1You": "Tiến độ hôm nay đã đạt {p0}/{p1}. Bạn có thể tiếp tục ôn câu; đây là mục tiêu mềm, không phải giới hạn ngày.",
+  "@learnTodaySProgressReachedP0P1You": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDownloadOverWiFiOnly": "Chỉ tải qua Wi-Fi",
+  "learnCloseLessonList": "Đóng danh sách bài",
+  "learnSearch": "Tìm kiếm",
+  "learnNoLearningHistoryYet": "Chưa có lịch sử học tập",
+  "learnSentenceLessonTemporarilyUnavailable": "Bài học câu tạm thời chưa khả dụng",
+  "learnCameraIsOnWaitingForRecognition": "Camera đã bật. Đang chờ dịch vụ nhận diện...",
+  "learnPractiseSentenceAgain": "Luyện lại câu",
+  "learnNotEnoughDataToScore": "Chưa đủ dữ liệu để chấm.",
+  "learnP0ToReview": "{p0} ôn tập",
+  "@learnP0ToReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouEnteredP0": "Bạn nhập: {p0}",
+  "@learnYouEnteredP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouUsedAHintThisWordWill": "Bạn đã dùng gợi ý. Từ này sẽ được ôn lại để củng cố.",
+  "learnResultsSavedOnThisDevicePendingSync": "Kết quả đã lưu trên máy · chờ đồng bộ",
+  "learnInstructionsVietnamese": "Hướng dẫn",
+  "learnUnableToRefreshContentShowingTheLoaded": "Chưa làm mới được nội dung. Đang hiển thị danh sách đã tải.",
+  "learnUnableToSaveReviewPleaseTryAgain": "Chưa lưu được bài. Hãy thử lại.",
+  "learnWordsAndSentencesShareTheDailyGoal": "Từ và câu dùng chung mục tiêu ngày. Xong lượt ôn từ, bạn có thể chuyển thẳng sang ôn câu hoặc về hàng đợi mới nhất.",
+  "learnReviewBrieflyToStrengthenYourSignsAnd": "Ôn nhanh để củng cố ký hiệu và cập nhật lịch nhắc.",
+  "learnUnableToLoadHistoryPleaseTryAgain": "Chưa tải được lịch sử. Hãy thử lại.",
+  "learnTheDownloadIsNotReadyOrHas": "Bản tải chưa sẵn sàng hoặc có tệp hỏng. Hãy tải lại chủ đề.",
+  "learnAssessedBySignRecognition": "Đánh giá bằng nhận diện ký hiệu",
+  "learnBeginner": "Cơ bản",
+  "learnWatchTheSampleAndRetry": "Xem mẫu rồi thử lại",
+  "learnEstimatedP0P1WordsActualSizeDepends": "Ước tính {p0} · {p1} từ. Dung lượng thực tùy video.",
+  "@learnEstimatedP0P1WordsActualSizeDepends": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPlaceTheCameraAtEyeLevelSo": "Đặt camera ngang mắt để thấy rõ mặt.",
+  "learnOpenSentenceList": "Mở danh sách câu",
+  "learnOnlyServerScoredAnswersFromTheLast": "Chỉ gồm đáp án do máy chủ chấm trong 7 ngày gần nhất. Các lượt cũ tự hết hạn; đây không phải lịch sử đầy đủ.",
+  "learnTheMotionWasTooShortCompleteThe": "Chuyển động quá ngắn - làm đủ động tác; thử Tùy chỉnh thời gian dài hơn.",
+  "learnNoTopicDataYet": "Chưa có dữ liệu chủ đề",
+  "learnWordP0P1": "Từ {p0} / {p1}",
+  "@learnWordP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSaveFinish": "Lưu & hoàn tất",
+  "learnOpenOfflineLearning": "Mở học ngoại tuyến",
+  "learnReviewDueSentencesP0Sentences": "Ôn câu đến hạn ({p0} câu)",
+  "@learnReviewDueSentencesP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToOpenSettingsOpenYourDevice": "Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.",
+  "learnYouCompletedABatchOfP0Sentences": "Bạn đã hoàn tất đợt ôn gồm {p0} câu{p1}{p2}",
+  "@learnYouCompletedABatchOfP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReachP0ToUnlockTheNextLesson": "Đạt từ {p0}% để mở bài tiếp theo",
+  "learnContinueLearning": "Tiếp tục học",
+  "learnPracticeResultsSaved": "Đã lưu kết quả luyện tập.",
+  "learnLearningHistory": "Lịch sử học tập",
+  "learnRequestingCameraAccessTheMicrophoneIsNot": "Đang xin quyền camera. Không sử dụng micro.",
+  "learnThePracticeSessionExpiredOrIsUnavailable": "Phiên luyện tập đã hết hạn hoặc không còn khả dụng. Hãy tạo phiên mới.",
+  "learnClose": "Đóng",
+  "learnRecallMeaning": "Tự nhớ nghĩa",
+  "learnReachedP0Words": "Đã đạt mốc {p0} từ",
+  "@learnReachedP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRetryCreatingQuestion": "Thử tạo lại câu hỏi",
+  "learnP0PassAtP1": "{p0}Đạt từ {p1}%",
+  "@learnP0PassAtP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReloading": "Đang tải lại...",
+  "learnFiveMinuteReviewSuggestions": "Gợi ý ôn trong 5 phút",
+  "learnExploreSigns": "Khám phá ký hiệu",
+  "learnHideImageSequence": "Thu gọn chuỗi ảnh",
+  "learnP0Suggestions": "{p0} gợi ý",
+  "@learnP0Suggestions": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnsyncedResultsRemainOnThisDevice": "Kết quả chưa đồng bộ vẫn được giữ trên máy.",
+  "learnNoMatchingSignsFound": "Không tìm thấy ký hiệu phù hợp",
+  "learnP0P1": "{p0}{p1}",
+  "@learnP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStudied": "Đã học",
+  "learnClearRecording": "Ghi hình rõ",
+  "learnNotAssessed": "Chưa đánh giá",
+  "learnCameraPassed": "Đã đạt camera",
+  "learnStep12WatchVideo": "Bước 1/2 · Xem video",
+  "learnYouStudiedForP0DaysInA": "Bạn đã học liên tiếp {p0} ngày. Mỗi lần học đều là một bước tiến!",
+  "@learnYouStudiedForP0DaysInA": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1RememberedP2": "{p0}/{p1} đã nhớ · {p2}%",
+  "@learnP0P1RememberedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStudyAndReviewActivity": "Hoạt động học và ôn",
+  "learnNoResultsFound": "Chưa tìm thấy kết quả",
+  "learnUpdated": "Đã cập nhật",
+  "learnStayAbout1MFromTheCamera": "Đứng cách camera ~1 m, đủ sáng, hai tay trong khung",
+  "learnCreateWordsAddSignPhotosAndExample": "Tự tạo từ, thêm ảnh ký hiệu và câu ví dụ. Danh sách được lưu riêng theo tài khoản.",
+  "learnViewAllHistory": "Xem tất cả lịch sử",
+  "learnLocalTemporaryResultsNoLongerMatchThe": "Kết quả tạm trên máy không còn khớp với dữ liệu máy chủ.",
+  "learnTheStartOrEndWasMissingReview": "Thiếu nhịp đầu hoặc cuối - xem lại mẫu và thử Tùy chỉnh thời gian dài hơn.",
+  "learnUnableToStartTopicPleaseTryAgain": "Chưa bắt đầu được chủ đề. Hãy thử lại.",
+  "learnKeep": "Giữ lại",
+  "learnRetryConnection": "Thử lại kết nối",
+  "learnLessonsP0P1": "Bài {p0} – {p1}",
+  "@learnLessonsP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReturnToUnansweredQuestions": "Quay lại câu chưa giải",
+  "learnPreviousQuestion": "Câu trước",
+  "learnReportScoringIssue": "Báo chấm sai",
+  "learnTopicSentencesUnderstoodP0OfP1Unlocked": "Câu của chủ đề: {p0} trên {p1} câu đã hiểu, đã mở khóa {p2} trên {p3} câu",
+  "@learnTopicSentencesUnderstoodP0OfP1Unlocked": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPractiseWordsToUnlock": "Luyện từ để mở khóa",
+  "learnSampleSimilarity": "Mức giống mẫu",
+  "learnYourTopics": "Chủ đề của bạn",
+  "learnUnableToChangePlaybackSpeedYouCan": "Thiết bị chưa đổi được tốc độ. Bạn vẫn có thể xem ở tốc độ hiện tại.",
+  "learnTipsToRememberThisSign": "Mẹo nhớ ký hiệu này",
+  "learnCorrectOnFirstAttempt": "Đúng ngay lần đầu",
+  "learnShowLess": "Thu gọn",
+  "learnIntermediate": "Trung cấp",
+  "learnLoadingImage": "Đang tải ảnh",
+  "learnNotStudied": "Chưa học",
+  "learnExpandLearningTips": "Mở mẹo học",
+  "learnSentenceStudyComplete": "Hoàn thành phần học câu!",
+  "learnCorrectP0P1Questions": "Đúng {p0}/{p1} câu",
+  "@learnCorrectP0P1Questions": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySPlanReviewP0DueSentences": "Lộ trình hôm nay: Ôn {p0} câu đến hạn",
+  "@learnTodaySPlanReviewP0DueSentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0LearnersEnrolled": "{p0} người đã tham gia",
+  "@learnP0LearnersEnrolled": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewTheSampleVideoSlowlyThenTry": "Hãy xem lại video mẫu ở tốc độ chậm rồi thử lại.",
+  "learnUnknown": "chưa xác định",
+  "learnNoWordsToReviewReturnToThe": "Chưa có từ để ôn. Hãy về chủ đề để thử lại.",
+  "learnContinueFromHere": "Tiếp tục từ đây",
+  "learnTopicNotFound": "Không tìm thấy chủ đề",
+  "learnVersionP0": "Phiên bản {p0}",
+  "@learnVersionP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnThisSentenceLessonIsLocked": "Chưa mở khóa bài học câu này",
+  "learnP0P1WordsQualifiedInThisSession": "{p0} / {p1} từ đạt điều kiện trong phiên",
+  "@learnP0P1WordsQualifiedInThisSession": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourPersonalWordCollection": "Bộ từ mang dấu ấn của bạn",
+  "learnViewSample": "Xem mẫu",
+  "learnNotMatchedAIRecognizedP0": "Chưa khớp: AI nhận diện “{p0}”",
+  "@learnNotMatchedAIRecognizedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnMatchTheFullRangeOfMotionIn": "Thể hiện rõ biên độ chuyển động như mẫu.",
+  "learnPractiseMoreSentences": "Luyện thêm câu",
+  "learnQuestionSignVideo": "Video ký hiệu câu hỏi",
+  "learnDailyGoals": "Mục tiêu mỗi ngày",
+  "learnIndependentRecall": "Tự nhớ",
+  "learnEnter28Seconds": "Nhập 2–8 giây",
+  "learnSendQuestion": "Gửi câu hỏi",
+  "learnReloadCameraPolicy": "Tải lại chính sách camera",
+  "learnYouCanRetryWithoutLimitTheQuiz": "Có thể thử lại không giới hạn. Quiz chỉ ghi nhớ khi đúng lần đầu.",
+  "learnScoredReviewIsAvailableWhenOnlineWords": "Ôn tập tính điểm sau khi có mạng. Từ cần ôn vẫn giữ quy tắc quiz trên máy chủ. Luyện câu và Ôn tập hôm nay (Today) chỉ thực hiện khi có mạng.",
+  "learnTopicSentences": "Câu của chủ đề",
+  "learnTheScoreAssessesRecallOfSignMeanings": "Điểm đánh giá ghi nhớ nghĩa ký hiệu, chưa đánh giá động tác thực hành.",
+  "learnViewed": "Đã xem",
+  "learnLearningTipsNotesVietnamese": "Mẹo học & ghi chú",
+  "learnPassThresholdP0": "Mốc đạt {p0}%",
+  "@learnPassThresholdP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOfflineUsingDownloadedCopy": "Ngoại tuyến · Dùng bản đã tải",
+  "learnMatchedOnLatestAttempt": "Đã khớp gần nhất",
+  "learnWritingFeedback": "Đang viết nhận xét",
+  "learnOfflineTemporaryResultsPendingServerConfirmation": "Ngoại tuyến · Kết quả tạm lưu, chờ máy chủ xác nhận",
+  "learnLoadingSampleVideo": "Đang tải video mẫu…",
+  "learnViewEachLessonThenPractiseWithVideos": "Xem từng bài, sau đó luyện tập với video và nghĩa của từ.",
+  "learnCameraPracticePassed": "Đạt thực hành camera.",
+  "learnHowDoesYourAnswerCompare": "Bạn tự đối chiếu thế nào?",
+  "learnUnableToScoreThisAttempt": "Chưa chấm được lượt này",
+  "learnYouChoseVietnameseP0": "Bạn chọn: {p0}",
+  "@learnYouChoseVietnameseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSentencesInThisBatch": "Số câu đợt này",
+  "learnPractiseWithCamera": "Thực hành bằng camera",
+  "learnYourListIsEmpty": "Danh sách của bạn đang trống",
+  "learnOpenRecognitionCamera": "Mở camera nhận diện",
+  "learnReloadVideoP0": "Thử tải lại video {p0}",
+  "@learnReloadVideoP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTheServerAlreadyRecordedThisResultFrom": "Kết quả này đã được máy chủ ghi nhận từ lần gửi trước (không tính lặp lại).",
+  "learnTopicNotStartedP0Signs": "Chưa bắt đầu chủ đề, {p0} ký hiệu",
+  "@learnTopicNotStartedP0Signs": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCheckedP0P1": "Đã đối chiếu {p0}/{p1}",
+  "@learnCheckedP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnChooseTheCorrectVietnameseMeaningOfThe": "Chọn nghĩa đúng của câu bạn vừa xem",
+  "learnYourAccountSessionChangedReopenThisFrom": "Phiên tài khoản đã thay đổi. Vui lòng mở lại từ tài khoản hiện tại.",
+  "learnThisAttemptMayNotAccuratelyReflectYour": "Lượt này chưa phản ánh chính xác động tác của bạn.",
+  "learnScoreReachedP0ImproveFrameQuality": "Điểm đạt {p0}%, cần tăng chất lượng khung hình",
+  "@learnScoreReachedP0ImproveFrameQuality": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPassCameraPracticeToContinueThisLesson": "Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.",
+  "learnThisReviewUsesAnEarlierVersionReturn": "Đây là lượt ôn của phiên bản trước. Về chủ đề để bắt đầu bài tự nhớ nghĩa mới.",
+  "learnCloseSelfPractice": "Đóng tự thực hành",
+  "learnAnswerTheQuizToUnlockCameraContent": "Hãy trả lời quiz để mở nội dung camera.",
+  "learnPrivateCards": "Thẻ riêng",
+  "learnUnableToLoadTheReviewSchedulePlease": "Chưa tải được lịch ôn. Hãy thử lại.",
+  "learnHowDoesWordReinforcementWork": "Mục củng cố hoạt động thế nào?",
+  "learnBackToTopic": "Về chủ đề",
+  "learnTheRecognitionServiceDisconnected": "Dịch vụ nhận diện đã ngắt kết nối.",
+  "learnTurnOnTheCameraAndWaitFor": "Bật camera và chờ AI nhận diện ký hiệu trước khi lưu.",
+  "learnLoadingSignVideo": "Đang tải video ký hiệu",
+  "learnP0Attempts": "{p0} lượt",
+  "@learnP0Attempts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoMatchingSubtopicsFound": "Không tìm thấy chủ đề con phù hợp",
+  "learnNextTopicP0": "Chủ đề tiếp: {p0}",
+  "@learnNextTopicP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSkipRemainingQuestionsAndFinish": "Bỏ qua câu còn lại và hoàn tất",
+  "learnTheSampleDidNotMatchYetYou": "Chưa khớp mẫu. Bạn có thể thử lại.",
+  "learnNoWordsInYourMistakesNotebookYet": "Chưa có từ nào trong sổ lỗi.",
+  "learnOfflineP0DownloadedTopics": "Đang ngoại tuyến · {p0} chủ đề đã tải",
+  "@learnOfflineP0DownloadedTopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextSentence": "Câu tiếp theo",
+  "learnSkipThisQuestion": "Bỏ qua câu này",
+  "learnWatchTheSampleThenSignWithThe": "Xem mẫu rồi mở camera và thực hiện ký hiệu. Khi AI hiện kết quả nhận diện, bạn có thể dừng camera và lưu. Video mẫu không phải kết quả camera.",
+  "learnPause05Sample": "Tạm dừng mẫu 0,5×",
+  "learnUpdateReviewSchedule": "Cập nhật lịch ôn",
+  "learnAllP0": "Tất cả ({p0})",
+  "@learnAllP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1P2": "{p0}. {p1}{p2}",
+  "@learnP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSourceDictionary": "Nguồn: từ điển",
+  "learnSyncWhenOnline": "Đồng bộ khi có mạng",
+  "learnSentenceLessonProgressUnderstoodP0OfP1": "Tiến độ bài học câu: đã hiểu {p0} trên {p1} câu",
+  "@learnSentenceLessonProgressUnderstoodP0OfP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnBasicReviewSuggestions": "Gợi ý ôn tập cơ bản",
+  "learnUnableToLoadSentenceMistakesPleaseTry": "Chưa tải được lỗi câu. Hãy thử lại.",
+  "learnRetryWithCamera": "Thử lại bằng camera",
+  "learnYourAccountChangedReopenTheLesson": "Tài khoản đã thay đổi. Hãy mở lại bài học.",
+  "learnRetryWithANewAttempt": "Thử lại với lượt mới",
+  "learnSignImageForP0": "Ảnh ký hiệu {p0}",
+  "@learnSignImageForP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLoading": "Đang tải...",
+  "learnSentenceListP0P1Understood": "Danh sách câu ({p0}/{p1} đã hiểu)",
+  "@learnSentenceListP0P1Understood": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStepP0": "Bước {p0}",
+  "@learnStepP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1OutOfP2P3": "{p0} {p1} trên {p2} {p3}",
+  "@learnP0P1OutOfP2P3": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReadyForCameraPractice": "Sẵn sàng thực hành bằng camera",
+  "learnHowCanIRememberItIn30": "Ghi nhớ trong 30 giây bằng cách nào?",
+  "learnOfflineLearningP0DownloadedTopics": "Học ngoại tuyến · {p0} chủ đề đã tải",
+  "@learnOfflineLearningP0DownloadedTopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLetSCompare": "Cùng đối chiếu",
+  "learnRetrySync": "Thử đồng bộ lại",
+  "learnRecallResultsSavedYouCanReviewEach": "Kết quả ghi nhớ được lưu. Bạn có thể xem lại từng từ và luyện thêm bất cứ lúc nào.",
+  "learnViewProgress": "Nhìn lại tiến độ",
+  "learnChooseAnotherFilterToKeepLearningOr": "Chọn bộ lọc khác để tiếp tục học hoặc ôn tập.",
+  "learnNoSentenceLessonsRemainDueInThe": "Không còn bài học câu nào đến hạn trong hàng đợi. Quay về Ôn hôm nay để xem tiến độ ngày.",
+  "learnLockedRememberAtLeast80OfComponent": "Chưa mở khóa · Ghi nhớ ít nhất 80% số từ thành phần trong chủ đề để mở bài học câu.",
+  "learnLatestAttemptDidNotMatch": "Lần gần nhất: chưa khớp",
+  "learnPractiseThisSentenceAgain": "Luyện lại câu này",
+  "learnStudyReviewOffline": "Học / Ôn ngoại tuyến",
+  "learnPreparingTheSampleAndOnDeviceProcessor": "Đang chuẩn bị mẫu và bộ xử lý trên máy…",
+  "learnViewSampleVideoOrImages": "Xem video hoặc ảnh mẫu",
+  "learnReloadMistakes": "Tải lại sổ lỗi",
+  "learnViewSign": "Xem ký hiệu",
+  "learnRealSignerSVideo": "Video người ký thật",
+  "learnStep22CameraPractice": "Bước 2/2 · Thực hành camera",
+  "learnYouAnsweredP0P1QuestionsAfterSubmitting": "Bạn đã chọn {p0}/{p1} câu. Sau khi nộp, bạn có thể xem đáp án và gợi ý ôn tập.",
+  "@learnYouAnsweredP0P1QuestionsAfterSubmitting": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStartReview": "Bắt đầu ôn",
+  "learnReviewSentences": "Ôn câu",
+  "learnTheSampleIsNotUsableYetReload": "Mẫu chưa đủ điều kiện. Hãy tải lại bài học.",
+  "learnUnableToDeleteTheWordPleaseTry": "Chưa xóa được từ. Hãy thử lại.",
+  "learnTheTopicOrWordIsNoLonger": "Chủ đề hoặc mục từ không còn khả dụng như bản tải cũ.",
+  "learnClearedTheEntireSequenceToStartAgain": "Đã xóa toàn bộ thứ tự để xếp lại.",
+  "learnReviewed": "Đã ôn",
+  "learnLearnMoreWordsToUnlockRemainingSentences": "Học thêm từ để mở khóa câu còn lại",
+  "learnYourDeviceIsProcessingFramesSlowlyThis": "Thiết bị đang xử lý khung hình chậm. Lượt này chưa phản ánh chính xác động tác của bạn.",
+  "learnANetworkErrorPreventedLoadingTheVideo": "Không tải được video do lỗi kết nối mạng. Hãy kiểm tra mạng rồi bấm “Thử tải lại”.",
+  "learnStep1WordReviewDuration": "Bước 1 · Thời lượng ôn từ",
+  "learnLocked": "Chưa mở khóa",
+  "learnWatchARealSignerAndChooseThe": "Xem video người ký thật và chọn nghĩa đúng của câu.",
+  "learnP0Words10WordsPage": "{p0} từ · 10 từ/trang",
+  "@learnP0Words10WordsPage": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRecognitionDidNotMatchTheTargetWord": "Nhận diện chưa khớp từ mục tiêu",
+  "learnDataBasedSuggestions": "Gợi ý theo dữ liệu",
+  "learnNoHandsDetectedKeepYourFullHands": "Chưa thấy tay. Đưa trọn tay và mặt vào khung hình.",
+  "learnAttemptedP05Times": "Đã thử {p0} / 5 lần",
+  "@learnAttemptedP05Times": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCloseAssistant": "Đóng trợ lý",
+  "learnStart": "Bắt đầu",
+  "learnNotEnoughData": "Chưa đủ dữ liệu",
+  "learnPreviousStep": "Bước trước",
+  "learnContinueYourLessonsAndReviewOnTime": "Tiếp tục bài học và ôn tập đúng lúc.",
+  "learnWordsActuallyRecordedOnThisDayIn": "Danh sách từ thực tế đã ghi nhận trong ngày, theo giờ Việt Nam.",
+  "learnOnlyDownloadedWordCardsAreSupportedOffline": "Chỉ hỗ trợ thẻ từ đã tải khi ngoại tuyến. Ôn tập hôm nay (Today), luyện câu và chấm điểm chính thức cần có mạng để máy chủ xác nhận.",
+  "learnResolveConflicts": "Xử lý xung đột",
+  "learnClearTheSearchOrSelectAllGroups": "Thử xóa từ khóa hoặc chuyển về bộ lọc Tất cả nhóm.",
+  "learnYouRememberedP0WordsAndNoneAre": "Bạn đã nhớ {p0} từ và hôm nay chưa có từ nào đến lịch ôn lại. Các từ đã nhớ sẽ tự động quay lại đây sau vài ngày (3 → 7 → 14 → 30 ngày) theo lịch lặp lại ngắt quãng.",
+  "@learnYouRememberedP0WordsAndNoneAre": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnHint": "Gợi ý",
+  "learnTodaySGoals": "Mục tiêu hôm nay",
+  "learnUnavailable": "Không còn khả dụng",
+  "learnDetectedP0HandsCompleteTheSignP1": "Đã thấy {p0} tay. Làm trọn ký hiệu “{p1}”, rồi hạ tay để kết thúc động tác.",
+  "@learnDetectedP0HandsCompleteTheSignP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTemporaryLearningResult": "Kết quả học tạm",
+  "learnViewAllSubtopics": "Xem tất cả chủ đề con",
+  "learnNotStudiedP0": "Chưa học ({p0})",
+  "@learnNotStudiedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUsingYourPreviousFormatP0YourNew": "Đang dùng hình thức bạn đã chọn trước đó ({p0}). Lựa chọn mới sẽ được nhớ cho lần ôn sau.",
+  "@learnUsingYourPreviousFormatP0YourNew": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPlayVideoP0": "Phát video {p0}",
+  "@learnPlayVideoP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNewWordsCountWhenProgressIsFirst": "Từ mới là lần đầu ghi nhận tiến độ của từ. Mục tiêu ôn cộng từ trong quiz chọn video/nhớ lại/camera đã được máy chủ ghi nhận và câu trong chế độ ôn đã được chấm, mỗi từ hoặc câu tính một lần trong ngày, kể cả trả lời sai. Ôn câu là mục tiêu mềm; có thể ôn tiếp sau khi đạt. Chi tiết từng ngày chỉ liệt kê từ.",
+  "learnTapCreateNewWordToAddYour": "Bấm Tạo từ mới để thêm thẻ học đầu tiên.",
+  "learnPendingSyncDataNoLongerMatchesThis": "Dữ liệu chờ đồng bộ không còn phù hợp với phiên học hiện tại.",
+  "learnStartANewReview": "Bắt đầu lượt ôn mới",
+  "learnMovedP0ToPositionP1": "Đã chuyển “{p0}” lên vị trí {p1}.",
+  "learnNoTopicsYet": "Chưa có chủ đề",
+  "learnUnableToLoadCameraPolicyCheckYour": "Chưa tải được chính sách camera. Hãy kiểm tra mạng và thử lại.",
+  "learnAdvice": "Lời khuyên",
+  "learnUse05PlaybackToObserveHand": "• Chuyển tốc độ 0,5× trong trình phát để quan sát rõ hình dạng bàn tay, hướng di chuyển và nét mặt.",
+  "learnP0SubtopicsP1Groups": "{p0} chủ đề nhỏ · {p1} nhóm",
+  "@learnP0SubtopicsP1Groups": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourGoals": "Mục tiêu của bạn",
+  "learnWordsUsingHintsOrSelfAssessmentStay": "Từ có gợi ý hoặc tự đối chiếu vẫn ở Cần ôn. Phần này ghi nhận hiểu nghĩa, không chấm động tác.",
+  "learnLatestAttemptMatched": "Lần gần nhất: đã khớp",
+  "learnOpenCameraToCheckYourMovements": "Mở camera để soi động tác",
+  "learnSkipOptionalCamera": "Bỏ qua camera tùy chọn",
+  "learn1OpenAStudiedTopicSelectNeeds": "1. Vào chủ đề đã học, chọn bộ lọc Cần ôn → Bắt đầu quiz ôn tập. Nếu chưa có từ ôn, chọn Cần ôn ở từ đang học cần luyện.\n2. Làm ký hiệu bằng camera, ghi nhận kết quả từng từ rồi nộp quiz.\n3. Các từ chưa khớp được xếp theo số lượt cần luyện trong 30 ngày.\nNếu lần gần nhất đã khớp, từ vẫn có thể còn trong danh sách do các lượt chưa khớp trước đó. Xem lại mẫu hoặc mở chủ đề để luyện tiếp.",
+  "learnSearchMyWords": "Tìm trong từ của tôi...",
+  "learnUnableToPreparePracticeCheckYourConnection": "Chưa chuẩn bị được bài luyện tập. Hãy kiểm tra mạng và thử lại.",
+  "learnStatisticsGoals": "Thống kê & mục tiêu",
+  "learnTopicGroupProgressP0RememberedP1Of": "Tiến độ nhóm chủ đề {p0}: {p1} trên {p2} từ đã nhớ, {p3} phần trăm",
+  "@learnTopicGroupProgressP0RememberedP1Of": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicProgressRememberedP0OfP1Words": "Tiến độ chủ đề: {p0} trên {p1} từ đã nhớ, {p2} phần trăm",
+  "@learnTopicProgressRememberedP0OfP1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPractiseTheP0WordsShownOnThis": "Luyện {p0} từ đang hiển thị trên trang này.",
+  "@learnPractiseTheP0WordsShownOnThis": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnChooseReviewSession": "Chọn lượt ôn",
+  "learnWeeklyGoalSaved": "Đã lưu mục tiêu tuần.",
+  "learnLastSyncedP0": "Đồng bộ gần nhất: {p0}",
+  "@learnLastSyncedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnGetAShortPlanFocusedOnWords": "Nhận kế hoạch ngắn, tập trung vào những từ bạn chưa tự nhớ.",
+  "learnMovementSequenceImageP0P1": "Thứ tự động tác · Ảnh {p0}/{p1}",
+  "@learnMovementSequenceImageP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSentenceReviewP0P1": "Ôn câu: {p0} · {p1}",
+  "@learnSentenceReviewP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0SignsLearnWithoutACamera": "{p0} ký hiệu · Học không cần camera",
+  "@learnP0SignsLearnWithoutACamera": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDelete": "Xóa",
+  "learnTapToWatchSignVideo": "Chạm để xem video ký hiệu",
+  "learnPractiseTheseWords": "Luyện các từ này",
+  "learnWhatDoesThisSignMean": "Ký hiệu này có nghĩa là gì?",
+  "learnP0OfYourWords10WordsPage": "{p0} từ của bạn · 10 từ/trang",
+  "@learnP0OfYourWords10WordsPage": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoWordsP0OnThisDay": "Chưa có từ {p0} trong ngày này",
+  "@learnNoWordsP0OnThisDay": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToReadDownloadsReopenTheApp": "Chưa đọc được bản tải xuống. Hãy mở lại ứng dụng.",
+  "learnStopCamera": "Dừng camera",
+  "learnLearning": "Đang học",
+  "learnAIAssistedFeedback": "Nhận xét có AI hỗ trợ",
+  "learnPauseVideo": "Tạm dừng video",
+  "learnP010Points": "{p0} / 10 điểm",
+  "@learnP010Points": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRememberAtLeastP0P1ComponentWords": "Cần ghi nhớ ít nhất {p0}/{p1} từ thành phần (≥ 80%) để mở khóa {p2}.",
+  "@learnRememberAtLeastP0P1ComponentWords": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsMovedToRemembered": "{p0} từ chuyển sang Đã nhớ.",
+  "@learnP0WordsMovedToRemembered": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSavedTopic": "Chủ đề đã lưu",
+  "learnUnableToConnectToTheServerYour": "Chưa kết nối được máy chủ. Bài luyện tập được giữ để bạn thử lại.",
+  "learnYouHaveP0WordsDueForReview": "Bạn có {p0} từ đến hạn ôn tập",
+  "@learnYouHaveP0WordsDueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSkipSentences": "Bỏ qua phần câu",
+  "learnPrevious": "Trước",
+  "learnTryAShorterKeywordOrAnotherTopic": "Thử từ khóa ngắn hơn hoặc tìm tên chủ đề khác.",
+  "learnStudy": "Học",
+  "learnQuestionAboutThisWord": "Câu hỏi về từ đang học",
+  "learnRecordingDuration": "Thời lượng ghi hình",
+  "learnCustom": "Tùy chỉnh",
+  "learnP0WordsDueSentenceCountUnavailable": "{p0} từ đến hạn · Chưa cập nhật được số câu",
+  "@learnP0WordsDueSentenceCountUnavailable": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDeleteWord": "Xóa từ",
+  "learnSentenceReviewBatchComplete": "Hoàn tất đợt ôn câu!",
+  "learnWhenIsThisWordUsed": "Từ này dùng khi nào?",
+  "learnMoveP0Earlier": "Di chuyển “{p0}” lên trước",
+  "@learnMoveP0Earlier": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSignForQuestionP0": "Ký hiệu câu {p0}",
+  "@learnSignForQuestionP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLastRecordedAtP0": "Ghi nhận gần nhất lúc {p0}",
+  "@learnLastRecordedAtP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsAndSentencesDueAboutP1": "{p0} từ và câu đến hạn · Khoảng {p1} phút",
+  "@learnP0WordsAndSentencesDueAboutP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnFourDistinctVideosAndAnswersAreNeeded": "Chưa đủ bốn video và đáp án khác nhau để luyện tập.",
+  "learnProgressHasBeenReset": "Tiến độ đã được đặt lại.",
+  "learnLoadingReviewSchedule": "Đang tải lịch ôn",
+  "learnViewImageP0": "Xem ảnh {p0}",
+  "@learnViewImageP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnContinueLearningP0": "Học tiếp: {p0}",
+  "@learnContinueLearningP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourAnswerMatchesTheWordOrA": "Nghĩa bạn nhập khớp từ hoặc tên gọi trong từ điển.",
+  "learnContinueLesson": "Tiếp tục bài học",
+  "learnSync": "đồng bộ",
+  "learnDictionary": "Từ điển",
+  "learnSentencesUnderstood": "Câu đã hiểu",
+  "learnViewFeedbackAndAShortReviewPlan": "Xem nhận xét và kế hoạch ôn ngắn dựa trên bài vừa làm.",
+  "learnCompareYourMovementsWithTheSampleThis": "So sánh động tác của bạn với mẫu. Phần này không chấm điểm và không ghi hình.",
+  "learnUnableToLoadContentPleaseTryAgain": "Chưa tải được nội dung. Hãy thử lại.",
+  "learnStudyPractise": "Học & luyện tập",
+  "learnSampleSimilarityP0OutOf100Pass": "Mức giống mẫu {p0} trên 100, mốc đạt {p1} phần trăm. {p2}.",
+  "@learnSampleSimilarityP0OutOf100Pass": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewP0DueSentencesNow": "Ôn ngay {p0} câu đến hạn",
+  "@learnReviewP0DueSentencesNow": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoSentenceMistakesInTheLast7": "Chưa có lỗi câu trong 7 ngày gần nhất.",
+  "learnResultsSavedReturnToTodaySReview": "Kết quả đã được lưu. Quay về Ôn hôm nay để xem hàng đợi mới nhất.",
+  "learnNoTopicsInThisSectionYet": "Chưa có chủ đề trong mục này",
+  "learnShowP0MoreSubtopics": "Xem thêm {p0} chủ đề con",
+  "@learnShowP0MoreSubtopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRetryReviewSchedule": "Thử lại lịch ôn",
+  "learnStudyGoalComplete": "Hoàn thành mục tiêu học",
+  "learnNotCorrectAfter5AttemptsYouCan": "Chưa đúng sau 5 lần thử. Bạn có thể chuyển sang câu khác.",
+  "learnSyncing": "Đang đồng bộ…",
+  "learnLastIncorrectAttemptP0": "Lần sai gần nhất: {p0}",
+  "@learnLastIncorrectAttemptP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAddedP0AtPositionP1": "Đã thêm “{p0}” vào vị trí {p1}.",
+  "@learnAddedP0AtPositionP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnViewResults": "Xem kết quả",
+  "learnUnableToLoadTheVideoTapReload": "Chưa tải được video. Hãy bấm “Thử tải lại” hoặc xem chuỗi ảnh bên dưới.",
+  "learnTodaySReviewQueueIsTemporarilyIncomplete": "Hàng đợi Ôn hôm nay tạm thời chưa đầy đủ.",
+  "learnRecordingProgress": "Tiến độ ghi hình",
+  "learnUnableToOpenReviewUpdateTheSchedule": "Chưa mở được lượt ôn. Hãy cập nhật lịch ôn và thử lại.",
+  "learnNoDateYet": "Chưa có ngày",
+  "learnNoConfirmedScoreYet": "Chưa có điểm xác nhận.",
+  "learnThisDeviceDoesNotSupportCameraProcessing": "Thiết bị chưa hỗ trợ xử lý camera",
+  "learnStartWithP0": "Bắt đầu với: {p0}",
+  "@learnStartWithP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnViewStepP0OfP1": "Xem bước {p0} trên {p1}",
+  "@learnViewStepP0OfP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToGetAISuggestionsReviewResults": "Chưa lấy được gợi ý AI. Kết quả ôn tập đã được lưu.",
+  "learnMovementPath": "Đường chuyển động",
+  "learnTopicGroupP0P1SubtopicsP2Words": "Nhóm chủ đề {p0}, {p1} chủ đề con, {p2} từ, đã nhớ {p3} trên {p4} từ",
+  "@learnTopicGroupP0P1SubtopicsP2Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      },
+      "p4": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSyncResults": "Đồng bộ kết quả",
+  "learnPleaseTryAgain": "Hãy thử lại.",
+  "learnOnlyRecordedAttemptsAppearHere": "Chỉ các lượt được ghi nhận mới xuất hiện ở đây.",
+  "learnP0QuizAttemptsTodayCountedAs1": "{p0} lượt quiz trong ngày, tính 1 từ ôn.",
+  "@learnP0QuizAttemptsTodayCountedAs1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRememberedP0OfP1ComponentWordsAt": "Đã nhớ {p0} trên {p1} từ thành phần, cần tối thiểu {p2} từ để mở khóa",
+  "@learnRememberedP0OfP1ComponentWordsAt": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUseSavedPosition": "Dùng vị trí đã lưu",
+  "learnP0Subtopics": "{p0} chủ đề con",
+  "@learnP0Subtopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToLoadTheSlowSampleCheck": "Chưa tải được mẫu chậm. Hãy kiểm tra mạng rồi thử lại.",
+  "learnContinueReview": "Tiếp tục ôn",
+  "learnCopyOnThisDeviceReadyForOffline": "Bản tải trên thiết bị · sẵn sàng khi mất mạng",
+  "learnYourPositionChangedOnAnotherDevice": "Vị trí đã thay đổi trên thiết bị khác",
+  "learnLearnSignsByTopic": "Học ký hiệu theo chủ đề",
+  "learnUnlockedP0P1SentencesWatchAReal": "Đã mở khóa {p0}/{p1} câu · Xem video người ký thật và chọn nghĩa đúng.",
+  "@learnUnlockedP0P1SentencesWatchAReal": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnViewSummary": "Xem tổng kết",
+  "learnReviewAnswers": "Xem lại đáp án",
+  "learnAllSignsInThisTopicGroupedAs": "Tất cả ký hiệu trong chủ đề, chia theo trạng thái Chưa học và Đang học.",
+  "learnThisWeek": "Tuần này",
+  "learnUnableToStartANewReview": "Chưa mở được lượt ôn mới.",
+  "learnViewEachStepP0FramesInSequence": "Xem từng bước, {p0} khung hình theo thứ tự",
+  "@learnViewEachStepP0FramesInSequence": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStartTopic": "Bắt đầu chủ đề",
+  "learnCollapseAll": "Thu gọn tất cả",
+  "learnUnableToPlayTheSignVideoCheck": "Không phát được video ký hiệu. Vui lòng kiểm tra kết nối rồi bấm “Thử tải lại”.",
+  "learnTheModelNeedsMoreTimeToPrepare": "Mô hình đang cần thêm thời gian để chuẩn bị. Bạn có thể chờ thêm hoặc thử lại.",
+  "learnReturnToTheLessonAndCompleteCamera": "Hãy quay lại bài học và hoàn thành thực hành camera trước khi xác nhận kết quả.",
+  "learnWordsJustReviewed": "Những từ vừa ôn",
+  "learnP0MoreToReachP1": "Còn thiếu {p0}% để chạm mốc {p1}%",
+  "@learnP0MoreToReachP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnScoringAndWaitingForServerConfirmation": "Đang chấm và chờ xác nhận từ máy chủ…",
+  "learnTheCameraIsOpenButRecognitionIs": "Camera đã mở nhưng chưa kết nối được dịch vụ nhận diện. Hãy thử kết nối lại.",
+  "learnOfflineCameraPractice": "Luyện camera ngoại tuyến",
+  "learnWordsOpenedButNotAnsweredCorrectlyOn": "Từ đã mở xem nhưng chưa trả lời đúng ngay lần đầu trong luyện tập.",
+  "learnSyncingPractice": "Đang đồng bộ luyện tập…",
+  "learnP0SentencesNeedReviewP1ResolvedP2": "{p0} câu cần ôn · {p1} đã khắc phục · {p2} không còn khả dụng",
+  "@learnP0SentencesNeedReviewP1ResolvedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSearchP0Subtopics": "Tìm trong {p0} chủ đề con...",
+  "@learnSearchP0Subtopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0Learning": "{p0} đang học",
+  "@learnP0Learning": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnChooseAGoalFrom1To2000": "Chọn mục tiêu từ 1 đến 2000.",
+  "learnYouCompletedBothGoalsToday": "Bạn đã hoàn thành cả hai mục tiêu hôm nay!",
+  "learnSocialUseVietnamese": "Ứng dụng trong xã hội",
+  "learnIncorrectP0P1AttemptsP2": "Sai {p0}/{p1} lượt · {p2}%",
+  "@learnIncorrectP0P1AttemptsP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewP0DueWords": "Ôn {p0} từ đến hạn",
+  "@learnReviewP0DueWords": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourShouldersAndUpperBodyAreUnclear": "Chưa thấy rõ vai và thân trên - lùi máy và tăng ánh sáng phía trước.",
+  "learnReviewSigns": "Ôn ký hiệu",
+  "learnCameraPracticeAttempt": "Lượt luyện camera",
+  "learnHowGoalsAreCounted": "Cách tính mục tiêu",
+  "learnKeepPractising": "Luyện tiếp",
+  "learnWordsToStrengthen": "Từ cần củng cố",
+  "learnGoToPractice": "Sang luyện tập",
+  "learnTheSessionChangedReloadedTheServerS": "Phiên đã thay đổi. Đã tải lại trạng thái từ máy chủ.",
+  "learnCheckingSequence": "Đang chấm thứ tự…",
+  "learnUnableToSaveTheCameraResult": "Chưa lưu được kết quả camera.",
+  "learnSearchWordsOrTopics": "Tìm từ hoặc chủ đề...",
+  "learnP0WordsP1": "{p0} từ {p1}",
+  "@learnP0WordsP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReloadLesson": "Tải lại bài học",
+  "learnFindATopicYouLike": "Tìm chủ đề bạn quan tâm...",
+  "learnNoCameraFound": "Không tìm thấy camera",
+  "learnUnableToUpdateStorageReopenThisScreen": "Chưa cập nhật được bộ nhớ. Hãy mở lại màn hình rồi thử lại.",
+  "learnSavingReview": "Đang lưu bài…",
+  "learnThisQuestionAttemptExpiredAfter30Minutes": "Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.",
+  "learnSignPassAtP0": "Ký hiệu · Đạt ≥ {p0}%",
+  "@learnSignPassAtP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRememberedWordsWithAutomaticSpacedReviewAfter": "Các từ đã ghi nhớ và sẽ tự động nhắc ôn theo lịch giãn cách 3 → 7 → 14 → 30 ngày.",
+  "learnNotYetRecalled": "Chưa nhớ",
+  "learnRememberedP0P1Words": "Đã nhớ {p0}/{p1} từ",
+  "learnYourAccountChangedReopenYourGoals": "Tài khoản đã thay đổi. Hãy mở lại mục tiêu.",
+  "learnRelatedOrOppositeWords": "Từ trái nghĩa hoặc gần nghĩa?",
+  "learnSourceP0": "Nguồn: {p0}",
+  "@learnSourceP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSavedStatusIsTheLatestWordUpdate": "Trạng thái đã lưu là lần cập nhật gần nhất của từ chưa có nhật ký từng lượt.",
+  "learnTheAssistantIsAnswering": "Trợ lý đang trả lời…",
+  "learnNextWord": "Từ tiếp theo",
+  "learnLoadingCameraPolicy": "Đang tải chính sách camera…",
+  "learnUnableToLoadReview": "Chưa tải được bài ôn tập.",
+  "learnOpeningReview": "Đang mở lượt ôn…",
+  "learnCheckAnswer": "Kiểm tra đáp án",
+  "learnContinueSentenceReviewFlexibleGoal": "Tiếp tục ôn câu (mục tiêu mềm)",
+  "learnWordsNotYetRememberedAnswerCorrectlyOn": "Các từ chưa đạt “Đã nhớ”. Trả lời đúng ngay lần đầu trong luyện tập để chuyển sang Đã nhớ.",
+  "learnP0Minutes": "{p0} phút",
+  "@learnP0Minutes": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnViewSummaryReturnToTodaySReview": "Xem tổng kết & về Ôn hôm nay",
+  "learnRecallProgress": "Tiến độ ghi nhớ",
+  "learnReady": "Sẵn sàng",
+  "learnWordsAnsweredIncorrectlyInTheLastP0": "Các từ đã trả lời sai trong {p0} ngày gần nhất.",
+  "@learnWordsAnsweredIncorrectlyInTheLastP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWeeklyGoalUnit": "Đơn vị mục tiêu tuần",
+  "learnInvalidRecognitionResponseReconnectTheCamera": "Phản hồi nhận diện không hợp lệ. Hãy kết nối lại camera.",
+  "learnStatusLegend": "Chú thích trạng thái",
+  "learnUnderstoodP0OfP1SentenceLessonsUnlocked": "Đã hiểu {p0} trên {p1} bài học câu, đã mở khóa {p2} trên {p3} câu",
+  "@learnUnderstoodP0OfP1SentenceLessonsUnlocked": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRemoveP0FromTheSequence": "Bỏ “{p0}” khỏi thứ tự",
+  "@learnRemoveP0FromTheSequence": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnThisWordWillBeRemovedFromYour": "Từ này sẽ được xóa khỏi danh sách riêng của bạn.",
+  "learnExpandAll": "Mở rộng tất cả",
+  "learnNoSentencesDueForReview": "Chưa có câu đến hạn ôn",
+  "learnThePreviousAttemptDidNotPassPerform": "Lần trước chưa đạt. Hãy thực hiện lại ký hiệu theo mẫu.",
+  "learnP0SentenceItemsIn7Days": "{p0} mục câu trong 7 ngày",
+  "@learnP0SentenceItemsIn7Days": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordTopic": "Từ / Chủ đề",
+  "learnSignsInSentencesP0P1Correct": "Ký hiệu trong câu: đúng {p0}/{p1} câu.",
+  "@learnSignsInSentencesP0P1Correct": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnKeepYourHandsInTheFrameThroughout": "Hãy giữ tay trong khung hình suốt động tác rồi thử lại.",
+  "learnTodaySReview": "Ôn hôm nay",
+  "learnFinishingAReviewImmediatelyUpdatesWhatRemains": "Hoàn tất lượt ôn sẽ cập nhật ngay phần còn lại trong mục tiêu hôm nay.",
+  "learnP0SubtopicsP1Words": "{p0} chủ đề con · {p1} từ",
+  "@learnP0SubtopicsP1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLearningOptions": "Tùy chọn học tập",
+  "learnChooseAWordBelowToStudyAnd": "Chọn một từ bên dưới để học và hoàn thành luyện tập (trả lời đúng ngay lần đầu để chuyển sang “Đã nhớ”).",
+  "learnStudyCountsSelfAssessedWordsReviewCounts": "Học: số từ tự đánh giá. Ôn: số từ trong quiz camera đã hoàn tất. Mỗi từ chỉ tính một lần mỗi ngày trong từng nhóm; lịch sử cũ chỉ có trạng thái không được coi là một lượt học.",
+  "learnViewRecordedWordsStudyTimesAndReview": "Xem các từ đã ghi nhận, thời điểm học và kết quả ôn tập, mới nhất trước.",
+  "learnANetworkErrorPreventedLoadingTheSign": "Không tải được video ký hiệu do lỗi kết nối mạng. Hãy kiểm tra mạng rồi bấm “Thử tải lại”.",
+  "learnSomeComponentSignsInThisSentenceAre": "Một số ký hiệu thành phần của câu này hiện chưa xuất bản đầy đủ nên hệ thống chưa thể mở khóa.",
+  "learnNoActivityInThisPeriodYet": "Chưa có hoạt động trong kỳ.",
+  "learnSyncConflictOpenOfflineRecovery": "Có xung đột đồng bộ · Mở xử lý ngoại tuyến",
+  "learnSentenceMistakes7Days": "Lỗi câu · 7 ngày",
+  "learnRemainingToday": "Còn lại hôm nay",
+  "learnNeedsMorePractice": "Cần luyện thêm",
+  "learnSavedResultP010Points": "Kết quả đã lưu: {p0} / 10 điểm",
+  "@learnSavedResultP010Points": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnExploreTopics": "Khám phá chủ đề",
+  "learnNextTopic": "Chủ đề tiếp",
+  "learnMoveP0Later": "Di chuyển “{p0}” xuống sau",
+  "@learnMoveP0Later": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStartLearning": "Bắt đầu học",
+  "learnYouHaveNotFinishedThisReviewChecked": "Bạn chưa hoàn tất lượt ôn. Câu đã đối chiếu sẽ được giữ; bạn có thể lưu bài và ôn tiếp sau.",
+  "learnCollapseLearningTips": "Thu gọn mẹo học",
+  "learnSeconds": "giây",
+  "learnWeeklyGoalP0P1P2": "Mục tiêu tuần: {p0}/{p1} {p2}",
+  "@learnWeeklyGoalP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnBackToCollection": "Về bộ sưu tập",
+  "learnUnableToSaveGoalsPleaseTryAgain": "Chưa lưu được mục tiêu. Hãy thử lại.",
+  "learnComplete": "Hoàn thành",
+  "learnReadyToPractiseP0": "Sẵn sàng thực hành “{p0}”",
+  "@learnReadyToPractiseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordsAnsweredCorrectlyOnTheFirstPractice": "Từ đã trả lời đúng ngay lần đầu trong phần luyện tập.",
+  "learnUnlocksAfterThePreviousLessonTapTo": ", mở sau bài trước, chạm để xem nhanh",
+  "learnViewUnlockRequirements": "Xem điều kiện mở",
+  "learnGiveAnExampleSentenceUsingThisWord": "Cho ví dụ câu dùng từ này",
+  "learnUnableToCheckYourAnswerIsKept": "Chưa kiểm tra được. Câu bạn nhập vẫn được giữ để thử lại.",
+  "learnActivity": "Hoạt động",
+  "learnScoring": "Đang chấm…",
+  "learnLoadingSentenceMistakes": "Đang tải lỗi câu",
+  "learnComparisonScoreBarPassThresholdP0Percent": "Thanh điểm đối chiếu, mốc đạt {p0} phần trăm. {p1}.",
+  "@learnComparisonScoreBarPassThresholdP0Percent": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToOpenTheCameraYouCan": "Chưa mở được camera. Bạn vẫn có thể xem mẫu và ôn tiếp.",
+  "learnLearningWordStatusLegend": "Chú thích trạng thái từ học",
+  "learnThisBatchP0P1DueSentencesUp": "Đợt này {p0}/{p1} câu đến hạn (tối đa {p2} câu/đợt).",
+  "@learnThisBatchP0P1DueSentencesUp": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoComparisonSampleIsAvailableYet": "Chưa có mẫu đối chiếu khả dụng.",
+  "learnFavouriteSigns": "Ký hiệu yêu thích",
+  "learnIExpressedTheSameMeaning": "Tôi diễn đạt cùng nghĩa",
+  "learnCorrect": "Chính xác!",
+  "learnUnableToSaveYourSelfAssessmentPlease": "Chưa lưu được phần tự đối chiếu. Hãy thử lại.",
+  "learnContinueRecallReview": "Tiếp tục bài tự nhớ nghĩa",
+  "learnComeBackWhenThisTopicHasMore": "Hãy quay lại khi chủ đề có thêm từ.",
+  "learnDeleteP0": "Xóa “{p0}”?",
+  "@learnDeleteP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWhenStorageIsFullTheLeastUsed": "Khi đầy, chủ đề ít dùng nhất được xóa tự động. Kết quả chưa đồng bộ luôn được giữ lại.",
+  "learnPracticeResults": "Kết quả luyện tập",
+  "learnUnableToLoadTheWeeklyGoalPlease": "Chưa tải được mục tiêu tuần. Hãy thử lại.",
+  "learnShowingFiguresFromTheLastUpdate": "Đang giữ số liệu lần cập nhật trước",
+  "learnOpeningPractice": "Đang mở bài luyện…",
+  "learnOpenWordLessonNow": "Mở bài từ ngay",
+  "learnUnableToSaveResultsKeepThisScreen": "Chưa lưu được kết quả. Hãy giữ màn hình và thử lại.",
+  "learnManageDownloads": "Quản lý tải",
+  "learnThisSessionHasUpToP0Words": "Lượt này ước tính tối đa {p0} từ (tối đa 20 từ/lượt và trong mục tiêu còn lại hôm nay).",
+  "@learnThisSessionHasUpToP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoMatchingWordsOnThisPageChoose": "Không có từ phù hợp trên trang này. Hãy chọn trang khác hoặc xem tất cả.",
+  "learnPassAtP0": "Đạt từ {p0}%",
+  "@learnPassAtP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOpenViewEachStepToCompareEach": "• Mở “Xem từng bước” nếu cần đối chiếu chậm từng nhịp động tác trước khi luyện camera.",
+  "learnReviewSuggestions": "Gợi ý ôn tập",
+  "learnSort": "Sắp xếp",
+  "learnTodaySReviewSentences": "Ôn hôm nay · Câu",
+  "learnFrom1To2000": "Từ 1 đến 2000",
+  "learnSignVideoReloaded": "Đã tải lại video ký hiệu.",
+  "learnThisBatchP0P1SentencesReviewedP2": "Đợt này {p0}{p1} câu · Đã ôn {p2}/{p3}",
+  "@learnThisBatchP0P1SentencesReviewedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReconnect": "Thử kết nối lại",
+  "learnAbout2MBPerWordIncludingVideos": "Ước tính khoảng 2 MB mỗi từ, bao gồm video, ảnh và mẫu camera.",
+  "learnOpenTopicsInProgress": "Mở chủ đề đang học",
+  "learnStillNeed": "Còn thiếu ",
+  "learnLicenceP0": "Giấy phép: {p0}",
+  "@learnLicenceP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnFrameRateIsLowCloseOtherApps": "Tốc độ khung hình thấp; hãy đóng bớt ứng dụng và tăng ánh sáng phía trước.",
+  "learnTodaySPlan": "Hôm nay nên làm",
+  "learnReviewOnTime": "Ôn đúng lúc",
+  "learnAnswerP0P1P2": "Đáp án {p0}: {p1}{p2}",
+  "@learnAnswerP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReadyToTurnOnTheCamera": "Sẵn sàng bật camera",
+  "learnReachRemembered": "Đạt “Đã nhớ”",
+  "learnLearningTips": "Mẹo học",
+  "learnRememberedWordsDueForPeriodicSpacedReview": "Từ đã nhớ đã đến ngày ôn tập định kỳ (lặp lại ngắt quãng).",
+  "learnProgressChangedDuringTheReviewTheLatest": "Tiến độ đã đổi trong lúc làm bài; giữ trạng thái mới nhất.",
+  "learnStatus": "Trạng thái",
+  "learnReviewQuiz": "Quiz ôn tập",
+  "learnOpenTopicGroupP0": "Mở nhóm chủ đề {p0}",
+  "@learnOpenTopicGroupP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCorrectOnFirstAttemptThisSession": "Đúng ngay lần đầu (phiên này)",
+  "learnReadyToMoveToTheNextLesson": "Đã sẵn sàng chuyển sang bài tiếp theo.",
+  "learnSelfAssessment": "Tự đánh giá",
+  "learnYourTrialSessionExpiredSignInTo": "Phiên dùng thử đã hết hạn. Hãy đăng nhập để tiếp tục.",
+  "learnWhatWouldYouLikeToKnowAbout": "Bạn muốn hỏi gì về từ đang học? Trợ lý trả lời theo từ điển; hãy xem video mẫu để quan sát động tác.",
+  "learnDownloadedManageDownload": "Đã tải ngoại tuyến · Mở quản lý bản tải",
+  "learnLessonList": "Danh sách bài",
+  "learnKeepYourFaceShouldersAndBothHands": "Giữ mặt, vai và hai tay trong khung rồi bắt đầu.",
+  "learnHintUsed": "Đã dùng gợi ý",
+  "learnP0ResultsPendingSync": "{p0} kết quả chờ đồng bộ",
+  "@learnP0ResultsPendingSync": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAnswerVietnameseP0": "Đáp án: {p0}",
+  "@learnAnswerVietnameseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourHandsAreUnclearMoveThemInto": "Chưa thấy rõ bàn tay - đưa tay vào vùng sáng và tránh che khuất.",
+  "learnEachQuestionAttemptCanBeSubmittedOnce": "Mỗi lượt câu hỏi chỉ nộp một lần. Xem lại video rồi tạo lượt mới để thử lại với thứ tự đáp án mới.",
+  "learnBackToTodaySReviewP0Words": "Về Ôn hôm nay ({p0} từ còn lại)",
+  "@learnBackToTodaySReviewP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewNextSentenceBatch": "Ôn đợt câu tiếp theo",
+  "learnCloseOtherAppsAndImproveTheLighting": "Đóng bớt ứng dụng và tăng ánh sáng phía trước.",
+  "learnPractiseSigns": "Luyện ký hiệu",
+  "learnUnavailableTheSentenceVersionChangedReturnTo": "Không còn khả dụng: câu đã đổi phiên bản. Hãy quay lại Sổ lỗi.",
+  "learnMorePracticeRecommended": "Nên luyện thêm",
+  "learnYouFinishedThisReview": "Bạn đã hoàn tất lượt ôn",
+  "learnReferenceMeaningAwaitingEditorialReview": "Nghĩa tham khảo, đang chờ biên tập",
+  "learnClearSearch": "Xóa tìm kiếm",
+  "learnReviewSampleVideo": "Xem lại video mẫu",
+  "learnUnableToFinishReview": "Chưa hoàn tất được bài ôn tập.",
+  "learnWordsNotYetRememberedInThisTopic": "Các từ chưa nhớ trong chủ đề (hiển thị {p0}/{p1})",
+  "learnThisWordHasNoComparisonSampleYet": "Từ này chưa có mẫu đối chiếu",
+  "learnThisTopicHasNoPublishedSentenceLessons": "Chủ đề này chưa có bài học câu đã xuất bản",
+  "learnAdvanced": "Nâng cao",
+  "learnReloadTopics": "Tải lại chủ đề",
+  "learnP0P1WordsCorrectOnFirstAttempt": "{p0} / {p1} từ đúng ngay lần đầu",
+  "@learnP0P1WordsCorrectOnFirstAttempt": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsNeedMoreReview": "{p0} từ cần ôn thêm",
+  "@learnP0WordsNeedMoreReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouCanPractiseMoreAtAnyTime": "Bạn có thể luyện thêm bất cứ lúc nào.",
+  "learnUnlockedSentences": "Câu đã mở khóa",
+  "learnTheServerSTopicContentOrPolicy": "Nội dung hoặc chính sách chủ đề trên máy chủ đã thay đổi.",
+  "learnDownloadingForOfflineUseP0P1": "Đang tải ngoại tuyến ({p0}/{p1})",
+  "@learnDownloadingForOfflineUseP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUpdateQueue": "Cập nhật hàng đợi",
+  "learnResendThisAttemptSResult": "Gửi lại kết quả cùng lượt",
+  "learnDownloadForOfflineLearning": "Tải về để học ngoại tuyến",
+  "learnTime": "Thời gian",
+  "learnKeepYourHeadShouldersAndBothHands": "Đặt đầu, hai vai và hai tay trong khung; ngồi lùi ra để thấy cả hai tay.",
+  "learnUnableToOpenPracticeReloadMistakesAnd": "Chưa mở được bài luyện. Hãy tải lại sổ lỗi và thử lại.",
+  "learnEnterTheMeaningYouRecallOrChoose": "Nhập nghĩa bạn nhớ, hoặc chọn Chưa nhớ.",
+  "learnPreparingAdvice": "Đang chuẩn bị lời khuyên",
+  "learnUpdate": "Cập nhật",
+  "learnReachP0ToUnlockPractice": "Đạt từ {p0}% để mở luyện tập.",
+  "@learnReachP0ToUnlockPractice": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnThatSOkayReviewTheSampleTry": "Không sao. Xem lại mẫu, thử nhớ nghĩa rồi ôn lại sau.",
+  "learnNeedsMoreReview": "Cần ôn thêm",
+  "learnTopicDownloadUpdatedReopenItOrTap": "Đã cập nhật bản tải chủ đề. Bạn có thể mở lại hoặc bấm Đồng bộ.",
+  "learnUnlocksAfterThePreviousLessonPreview": "Mở sau bài trước · Xem nhanh",
+  "learnUnresolved": "Chưa khắc phục",
+  "learnLeaveReview": "Rời bài ôn tập?",
+  "learnEachAttemptCanBeSubmittedOnceYou": "Mỗi lượt chỉ nộp một lần. Bạn có thể xem lại video chậm trước khi nộp.",
+  "learnLessonP0OfP1": "Bài {p0} trên {p1}",
+  "@learnLessonP0OfP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0StepP1P2": "{p0} · Bước {p1}/{p2}",
+  "@learnP0StepP1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTheSignLibraryWasUpdatedStartA": "Thư viện ký hiệu vừa được cập nhật. Hãy bắt đầu lượt ôn mới để dùng ảnh, video và đáp án hiện tại. Kết quả các lượt đã hoàn tất vẫn được giữ.",
+  "learnEnterAVietnameseWordOrPhrase": "Nhập từ hoặc cụm từ tiếng Việt",
+  "learnHowIsItDifferentFromWordsIn": "Khác từ cùng chủ đề chỗ nào?",
+  "learnRecognizedP0": "Nhận diện: {p0}",
+  "@learnRecognizedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLoadingMistakes": "Đang tải sổ lỗi",
+  "learnP0P1UnmatchedAttemptsP2": "{p0} / {p1} lượt chưa khớp ({p2}%)",
+  "@learnP0P1UnmatchedAttemptsP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordsDueForSpacedReviewToday": "Các từ đã đến hạn ôn lại hôm nay theo lịch lặp lại ngắt quãng.",
+  "learnContinueWithNewWords": "Học tiếp từ mới",
+  "learnToReachP0Words": " để đạt mốc {p0} từ",
+  "@learnToReachP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouUnderstoodAllP0PublishedSentencesIn": "Bạn đã hiểu toàn bộ {p0} câu đã xuất bản trong chủ đề này.",
+  "@learnYouUnderstoodAllP0PublishedSentencesIn": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSaveNextQuestion": "Lưu & câu tiếp",
+  "learnPreviousTopic": "Chủ đề trước",
+  "learnSkipKeepThisWordInNeedsReview": "Bỏ qua — giữ từ này ở Cần ôn",
+  "learnReviewedP0OfP1SentencesInThis": "Đã ôn {p0} trên {p1} câu trong đợt này",
+  "@learnReviewedP0OfP1SentencesInThis": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnShowMore": "Xem thêm",
+  "learnCorrectAnswerVietnameseP0": "Đáp án đúng: {p0}",
+  "@learnCorrectAnswerVietnameseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoSubmittedCameraQuizzesOrUnmatchedWords": "Chưa có quiz camera đã nộp hoặc chưa có từ nhận diện chưa khớp trong 30 ngày. Hãy vào Đang học → chủ đề → Cần ôn để bắt đầu.",
+  "learnChecking": "Đang đối chiếu…",
+  "learnAnotherAppIsUsingTheCamera": "Camera đang bận ở ứng dụng khác",
+  "learnAllGroupsP0": "Tất cả nhóm ({p0})",
+  "@learnAllGroupsP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTapABarToViewADay": "Chạm cột để xem từng ngày; vuốt ngang khi cần.",
+  "learnLoop": "Lặp lại",
+  "learnNoWordsToStrengthenYet": "Chưa có từ cần củng cố",
+  "learnWeeklyGoal": "Mục tiêu tuần",
+  "learnViewDetails": "Xem chi tiết",
+  "learnNextStep": "Bước tiếp",
+  "learnCameraPracticeP0": "Thực hành camera · {p0}",
+  "@learnCameraPracticeP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToSavePleaseTryAgain": "Chưa lưu được. Hãy thử lại.",
+  "learnYouReachedTodaySGoalP0P1": "Bạn đã đạt mục tiêu hôm nay ({p0}/{p1})",
+  "@learnYouReachedTodaySGoalP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPart22SignsInSentences": "Phần 2/2 · Ký hiệu trong câu",
+  "learnScoringIssueReported": "Đã báo chấm sai",
+  "learnResendSelectedAnswer": "Gửi lại đáp án vừa chọn",
+  "learnP0Words": "{p0} từ",
+  "@learnP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSpeed": "Tốc độ:",
+  "learnYouCompletedYourWeeklyGoal": "Bạn đã hoàn thành mục tiêu tuần!",
+  "learnAIConnected": "AI đã kết nối",
+  "learnTryAnotherKeywordOrClearTheSelected": "Thử từ khóa khác hoặc xóa bộ lọc đang chọn.",
+  "learnAskAssistant": "Hỏi trợ lý",
+  "learnNoImageYet": "Chưa có ảnh",
+  "learnP0Topics10TopicsPage": "{p0} chủ đề · 10 chủ đề/trang",
+  "@learnP0Topics10TopicsPage": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnADayStudyingWordsOrReviewingWords": "Một ngày học từ hoặc ôn từ/câu được tính vào chuỗi. Ôn câu không tính vào điều kiện nhận thưởng; phần thưởng vẫn dựa trên hoạt động từ. Hôm nay chưa học vẫn giữ chuỗi đến hết ngày; nghỉ trọn một ngày thì bắt đầu lại. Không có đóng băng chuỗi.",
+  "learnTheWeekRunsFromMondayToSunday": "Tuần từ thứ Hai đến Chủ nhật. Phút học là số phút có hoạt động được máy chủ ghi nhận, không phải thời gian mở ứng dụng.",
+  "@learnGetReadyP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnGetReadyP0Variant2": "Chuẩn bị {p0}",
+  "@learnGetReadyP0Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoCameraFoundVariant2": "Không tìm thấy camera.",
+  "learnReviewVariant2": "Ôn tập",
+  "learnNewWordsVariant2": "Từ mới",
+  "@learnRememberedP0P1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRememberedP0P1WordsVariant2": "Đã nhớ {p0} / {p1} từ",
+  "@learnRememberedP0P1WordsVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnContinueLearningVariant2": "Học tiếp",
+  "learnEditVariant2": "Sửa",
+  "@learnTopicP0OfP1P2P3P4": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      },
+      "p4": {
+        "type": "Object?"
+      },
+      "p5": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicP0OfP1P2P3P4Variant2": "Chủ đề {p0} trên {p1}, {p2}, {p3}, {p4} từ, {p5}, đã nhớ {p6} trên {p7} từ",
+  "@learnTopicP0OfP1P2P3P4Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      },
+      "p4": {
+        "type": "Object?"
+      },
+      "p5": {
+        "type": "Object?"
+      },
+      "p6": {
+        "type": "Object?"
+      },
+      "p7": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnTopicP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicP0P1Variant2": "Chủ đề: {p0}. {p1}",
+  "@learnTopicP0P1Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnMinutesVariant2": "Phút",
+  "learnWordsVariant2": "Từ",
+  "learnRememberedVariant2": "Đã nhớ ",
+  "learnUnableToDecodeTheSignVideoTapVariant2": "Không giải mã được video ký hiệu. Hãy bấm “Thử tải lại” hoặc thử thiết bị khác.",
+  "learn05Variant2": "0.5×",
+  "learnDownloadForOfflineLearningVariant2": "Tải học ngoại tuyến",
+  "@learnTopicP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicP0Variant2": "Chủ đề: {p0}",
+  "@learnTopicP0Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDeleteDownloadVariant2": "Xóa bản tải",
+  "@learnP0P1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1WordsVariant2": "{p0}, {p1} từ",
+  "@learnP0P1WordsVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextWordVariant2": "Từ tiếp",
+  "learnThisReviewUsesAnEarlierVersionReturnVariant2": "Đây là bài ôn tập của phiên bản cũ. Hãy về chủ đề và bắt đầu quiz xem video mới.",
+  "@learnQuestionP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnQuestionP0P1Variant2": "Câu {p0} · {p1}",
+  "@learnQuestionP0P1Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnTodaySReviewGoalReachedP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySReviewGoalReachedP0P1Variant2": "Đã đạt mục tiêu ôn hôm nay ({p0}/{p1}).",
+  "@learnTodaySReviewGoalReachedP0P1Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnTodaySReviewP0P1P2Attempts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySReviewP0P1P2AttemptsVariant2": "Ôn hôm nay: {p0}/{p1} · Còn {p2} lượt{p3}",
+  "@learnTodaySReviewP0P1P2AttemptsVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLockedVariant2": "Khóa",
+  "@learnMovedP0ToPositionP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnMovedP0ToPositionP1Variant2": "Đã chuyển “{p0}” xuống vị trí {p1}.",
+  "@learnMovedP0ToPositionP1Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReloadingSignVideoVariant2": "Đang tải lại video ký hiệu",
+  "@learnWordsNotYetRememberedInThisTopic": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordsNotYetRememberedInThisTopicVariant2": "Các từ chưa nhớ trong chủ đề ({p0})",
+  "@learnWordsNotYetRememberedInThisTopicVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnTodaySCombinedPlanStep1Review": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySCombinedPlanStep1ReviewVariant2": "Lộ trình gộp hôm nay: Bước 1 ôn từ ({p0}) · Hết mục tiêu sau bước 1",
+  "@learnTodaySCombinedPlanStep1ReviewVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnReachP0ToUnlockTheNextLesson": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReachP0ToUnlockTheNextLessonVariant2": "Đạt từ {p0}% để mở bài tiếp theo.",
+  "@learnReachP0ToUnlockTheNextLessonVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextVariant2": "Tiếp",
+  "learnChangeGoals": "Đổi mục tiêu",
+  "learnUnableToLoadDataPleaseTryAgain": "Chưa tải được dữ liệu. Hãy thử lại.",
+  "learnNextPage": "Trang sau",
+  "learnEnglishMeaningUnavailable": "Chưa có nghĩa tiếng Anh",
+  "learnVslDisclaimer": "Bạn đang học Ngôn ngữ ký hiệu Việt Nam (VSL). Nghĩa tiếng Anh chỉ giải thích từ tiếng Việt; không phải ASL hay BSL.",
+  "learnVietnameseContent": "Nội dung tiếng Việt (VSL)",
+  "learnP0RememberedP1OfP2Words": ", {p0}, đã nhớ {p1} trên {p2} từ",
+  "@learnP0RememberedP1OfP2Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnExpand": "Mở rộng",
+  "learnUnableToConnectToTheAssistantYou": "Chưa kết nối được trợ lý. Bạn có thể thử lại.",
+  "learnNoExampleSentenceIsSavedToPractise": "Từ điển chưa lưu câu ví dụ. Để luyện nghĩa, hoàn thành câu: “{p0}” có nghĩa là {p1}",
+  "@learnNoExampleSentenceIsSavedToPractise": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoExampleSentenceYetAskYourTeacher": "Chưa có câu ví dụ; hãy nhờ giáo viên cung cấp một câu đúng ngữ cảnh.",
+  "learnUnableToLoadMeaningsFromThisTopic": "Chưa tải được nghĩa từ cùng chủ đề để so sánh. {p0}",
+  "@learnUnableToLoadMeaningsFromThisTopic": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAssociateP0WithP1P2WatchThe": "Gắn “{p0}” với {p1}. {p2}Xem mẫu, luyện với camera rồi ôn lại vào ngày mai.",
+  "@learnAssociateP0WithP1P2WatchThe": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToLoadRelatedOrOppositeWords": "Chưa tải được từ gần nghĩa hoặc trái nghĩa của “{p0}”. Hãy đối chiếu trong từ điển; cùng chủ đề không có nghĩa là đồng nghĩa.",
+  "@learnUnableToLoadRelatedOrOppositeWords": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnIn30SecondsReadTheMeaningOf": "Trong 30 giây: đọc nghĩa “{p0}” (10 giây), xem mẫu (10 giây), che mẫu và nhớ lại (10 giây). Ôn lại vào ngày mai.",
+  "@learnIn30SecondsReadTheMeaningOf": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0IsUsedToMeanP1": "“{p0}” dùng với nghĩa: {p1}",
+  "@learnP0IsUsedToMeanP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoMatchingInformationFoundOpenTheDictionary": "Chưa tìm thấy dữ liệu khớp câu hỏi; hãy mở từ điển hoặc xem video mẫu.",
+  "learnWords2": " từ",
+  "learnTopic": "Chủ đề",
+  "learnP0SentencesInTotal": " (tổng {p0} câu)",
+  "@learnP0SentencesInTotal": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAndP0Words": " và {p0} từ",
+  "@learnAndP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNotRecognizedSkipped": "Chưa nhận diện (bỏ qua)",
+  "learnCorrectAnswer2": ", đáp án đúng",
+  "learnNotCorrectYet2": ", chưa đúng",
+  "learnLocked2": ", chưa mở khóa",
+  "learnUnderstood2": ", đã hiểu",
+  "learnP0SentencesDueInTotalP1Left": " (tổng {p0} câu đến hạn; còn {p1} câu ở đợt tiếp theo).",
+  "@learnP0SentencesDueInTotalP1Left": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySProgressP0P1P2Attempts2": " Tiến độ hôm nay: {p0}/{p1} · Còn {p2} lượt.",
+  "@learnTodaySProgressP0P1P2Attempts2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSentenceSpacedReviewIsUpdatedIndependentlyOf": " Lịch ôn giãn cách cho câu được cập nhật độc lập với tiến độ từng từ.",
+  "learnYouPractisedAllUnlockedSentencesP0Sentences": "Bạn đã luyện xong các câu hiện mở khóa. Còn {p0} câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.",
+  "@learnYouPractisedAllUnlockedSentencesP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouCompletedAllSentenceLessonsInThis": "Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ.",
+  "learnP0WordsStillDue": " · Còn {p0} từ đến hạn",
+  "@learnP0WordsStillDue": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLocked3": " · Chưa mở",
+  "learnNotCorrectYet3": "Chưa đúng.",
+  "learnVietnameseMeaningP0": " Nghĩa: “{p0}”.",
+  "@learnVietnameseMeaningP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCorrect2": "Đúng",
+  "learnSavedPositionUsed": "Đã dùng vị trí đã lưu",
+  "learnOfflinePositionPending": "Ngoại tuyến · vị trí đang chờ đồng bộ.",
+  "learnPositionPending": "Chưa đồng bộ · vị trí đang chờ đồng bộ.",
+  "learnSentenceWordsLocked": "Hãy ghi nhớ thêm từ thành phần để mở khóa câu.",
+  "learnSentenceUnavailable": "Bài học câu không còn khả dụng. Hãy tải lại chủ đề.",
+  "learnSentenceChoicesUnavailable": "Chưa đủ câu có nghĩa khác nhau để tạo lựa chọn. Bạn vẫn có thể xem mẫu.",
+  "learnSentenceOrderUnavailable": "Thứ tự ký hiệu chưa được duyệt. Hãy thử bài hiểu nghĩa.",
+  "learnSentenceChanged": "Nội dung hoặc lịch ôn đã thay đổi. Hãy tải lại danh sách.",
+  "learnSentenceExpired": "Lượt câu hỏi đã hết hạn. Hãy tạo lượt mới.",
+  "learnSentenceSubmitted": "Lượt này đã nộp. Hãy tải lại kết quả hoặc tạo lượt mới.",
+  "learnPracticePassed": "Luyện tập đạt",
+  "learnPracticeNotPassed": "Luyện tập chưa đạt",
+  "learnProgressNotUpdated": " · Chưa cập nhật tiến độ",
+  "learnOfflineTopicSummary": "{count} từ · sẵn sàng khi mất mạng{status}",
+  "@learnOfflineTopicSummary": {
+    "placeholders": {
+      "count": {
+        "type": "Object?"
+      },
+      "status": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOfflineConflicts": " · {count} xung đột",
+  "@learnOfflineConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOfflinePending": " · {count} chờ đồng bộ",
+  "@learnOfflinePending": {
+    "placeholders": {
+      "count": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSignP0": "Ký hiệu “{p0}” · ",
+  "@learnSignP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0Topics": " · {p0} chủ đề",
+  "@learnP0Topics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsNeedReview": ", cần ôn {p0} từ",
+  "@learnP0WordsNeedReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStudied2": "đã học",
+  "learnReviewed2": "đã ôn",
+  "learnPositionSaved": "Đã lưu vị trí",
+  "learnLoadingContent": "Đang tải nội dung…",
+  "learnQueueChooseDuration": "Chọn thời lượng để ôn các từ và câu đến hạn.",
+  "learnQueueNoDueItems": "Chưa có từ hoặc câu đến hạn ôn tập."
 }

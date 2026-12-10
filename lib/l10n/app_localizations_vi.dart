@@ -699,4 +699,4165 @@ class AppLocalizationsVi extends AppLocalizations {
   String lastSynced(String time) {
     return 'Tải gần nhất: $time';
   }
+
+  @override
+  String get learnNoResultsPendingSync =>
+      'Không có kết quả nào đang chờ đồng bộ.';
+
+  @override
+  String get learnNext => 'Tiếp theo';
+
+  @override
+  String get learnFeedbackReviewSuggestions => 'Nhận xét & gợi ý ôn tập';
+
+  @override
+  String get learnSomeResultsConflictWithServerDataChoose =>
+      'Có kết quả xung đột với dữ liệu máy chủ. Chọn Mở chủ đề, Tải lại chủ đề hoặc Bỏ kết quả xung đột bên dưới.';
+
+  @override
+  String get learnUnableToLoadTopicPleaseTryAgain =>
+      'Chưa tải được chủ đề. Hãy thử lại.';
+
+  @override
+  String get learnTapADayToSeeWordsStudied =>
+      'Chạm vào một ngày để xem các từ đã học và ôn.';
+
+  @override
+  String get learnWaitingForTheFirstCameraFrame =>
+      'Đang chờ khung hình đầu tiên từ camera...';
+
+  @override
+  String get learnYouRecalledItYourself => 'Bạn đã tự nhớ được';
+
+  @override
+  String get learnWatchSignVideo => 'Xem video ký hiệu';
+
+  @override
+  String get learnNoSyncAttemptsYet => 'Chưa có lượt đồng bộ nào';
+
+  @override
+  String get learnChooseAWellLitPlaceSoThe =>
+      '• Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.';
+
+  @override
+  String get learnWordsYouHaveNeverOpenedOrPractised =>
+      'Từ bạn chưa mở bài học hoặc luyện tập lần nào.';
+
+  @override
+  String get learnWithSupport => 'Có hỗ trợ';
+
+  @override
+  String get learnMeaningYouRecallVietnamese => 'Nghĩa bạn nhớ';
+
+  @override
+  String get learnStudyRecorded => 'Đã ghi nhận học';
+
+  @override
+  String learnSpeedP0(Object? p0) {
+    return 'Tốc độ $p0';
+  }
+
+  @override
+  String get learnWatchSampleAt05Speed => 'Xem video mẫu chậm 0,5×';
+
+  @override
+  String get learnUnableToGetAIFeedbackYourScore =>
+      'Chưa lấy được nhận xét AI. Điểm và kết quả của bạn đã được lưu.';
+
+  @override
+  String get learnYouReachedTheReportingLimitPleaseTry =>
+      'Bạn đã đạt giới hạn báo cáo. Vui lòng thử lại vào ngày mai.';
+
+  @override
+  String get learnWatchAgain => 'Xem lại';
+
+  @override
+  String get learnReview => 'Ôn';
+
+  @override
+  String get learnUnlockedSentencesComplete => 'Hoàn thành các câu đã mở khóa!';
+
+  @override
+  String get learnNoWordsLeftInThisSection => 'Không còn từ trong mục này';
+
+  @override
+  String get learnStudyAndReviewAttemptsWillAppearHere =>
+      'Các lượt học và ôn tập sẽ xuất hiện ở đây khi được ghi nhận.';
+
+  @override
+  String get learnPlayVideo => 'Phát video';
+
+  @override
+  String get learnClearTheSearchOrSelectAll =>
+      'Thử xóa từ khóa hoặc chuyển sang bộ lọc Tất cả.';
+
+  @override
+  String get learnGetReviewSuggestions => 'Nhận gợi ý ôn tập';
+
+  @override
+  String get learnPractiseAgainFromTheStart => 'Luyện lại từ đầu';
+
+  @override
+  String learnP0P1Complete(Object? p0, Object? p1) {
+    return '$p0/$p1 hoàn thành';
+  }
+
+  @override
+  String learnTopicP0P1(Object? p0, Object? p1) {
+    return 'Chủ đề $p0/$p1';
+  }
+
+  @override
+  String get learnUnableToSubmitYourChoicesAreKept =>
+      'Chưa nộp được bài. Lựa chọn được giữ lại; hãy thử nộp lại.';
+
+  @override
+  String learnChooseAnAnswerForQuestionP0Before(Object? p0) {
+    return 'Hãy chọn đáp án cho câu $p0 trước khi nộp.';
+  }
+
+  @override
+  String get learnConfirmDiscard => 'Xác nhận bỏ';
+
+  @override
+  String learnLessonP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Bài $p0 / $p1 · $p2';
+  }
+
+  @override
+  String get learnUpdatingTodaySReviewQueue =>
+      'Đang cập nhật hàng đợi Ôn hôm nay…';
+
+  @override
+  String get learnYouConfirmedTheSameMeaningReviewAgain =>
+      'Bạn tự xác nhận cùng nghĩa · sẽ ôn lại';
+
+  @override
+  String get learnSearchSubtopics => 'Tìm chủ đề con';
+
+  @override
+  String learnTopicP0OfP1P2P3P4(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+    Object? p4,
+    Object? p5,
+  ) {
+    return 'Chủ đề $p0 trên $p1, $p2, $p3, $p4 từ$p5';
+  }
+
+  @override
+  String get learnPause => 'Tạm dừng';
+
+  @override
+  String get learnDailyProgress => 'Tiến độ ngày';
+
+  @override
+  String get learnCompletedFilesAreKeptForResumingInterrupted =>
+      'Các tệp hoàn tất được giữ để tiếp tục. Tệp đang tải sẽ tải lại khi bị ngắt. Cập nhật sẽ tải nội dung mới của chủ đề.';
+
+  @override
+  String get learnChoicesAreSavedWhenChangingQuestionsOr =>
+      'Lựa chọn được lưu khi chuyển câu hoặc nộp bài. Bạn có thể quay lại để đổi đáp án.';
+
+  @override
+  String get learnAHandLeftTheFrameOrWas =>
+      'Tay rời khung hoặc bị che giữa động tác - giữ tay liên tục trong khung.';
+
+  @override
+  String get learnSummaryOfYourLearningData => 'Tổng hợp từ dữ liệu học tập';
+
+  @override
+  String learnP0P1SentencesUnderstood(Object? p0, Object? p1) {
+    return '$p0/$p1 câu đã hiểu';
+  }
+
+  @override
+  String learnP0ResultsPendingSyncP1ConflictsTo(Object? p0, Object? p1) {
+    return '$p0 kết quả chờ đồng bộ · $p1 xung đột cần xử lý';
+  }
+
+  @override
+  String get learnPreparingSuggestionsYouCanViewYourResults =>
+      'Đang chuẩn bị gợi ý. Bạn có thể xem lại kết quả trong lúc chờ.';
+
+  @override
+  String get learnLearningAssistant => 'Trợ lý học tập';
+
+  @override
+  String get learnCameraPermissionHasNotBeenGranted =>
+      'Chưa được cấp quyền camera';
+
+  @override
+  String get learnSelfPractice => 'Tự thực hành';
+
+  @override
+  String get learnUnderstood => 'Đã hiểu';
+
+  @override
+  String get learnVIETNAMESEMEANING => 'NGHĨA TIẾNG VIỆT';
+
+  @override
+  String get learnUnableToSendTheReportYouCan =>
+      'Chưa gửi được báo cáo. Bạn có thể thử lại.';
+
+  @override
+  String get learnYourAnswerIsCloseCheckAccentsSpelling =>
+      'Câu nhập khá gần đáp án. Hãy kiểm tra dấu, chính tả và ý nghĩa trước khi tự đối chiếu.';
+
+  @override
+  String get learnPreviousWord => 'Từ trước';
+
+  @override
+  String get learnLessonsInThisGroup => 'Bài trong nhóm';
+
+  @override
+  String get learnPracticeReview => 'Luyện / Ôn';
+
+  @override
+  String get learnUnableToPlaySignVideo => 'Không phát được video ký hiệu';
+
+  @override
+  String get learnWaitingForHandAndPoseLandmarks =>
+      'Đang chờ điểm tay và tư thế…';
+
+  @override
+  String get learnTryReloadingInAFewMinutes => 'Hãy thử tải lại sau ít phút.';
+
+  @override
+  String get learnLearningWordsBecomeRememberedWhenAnsweredCorrectly =>
+      'Từ đang học được ghi nhớ khi trả lời đúng ngay lần đầu.';
+
+  @override
+  String learnQuestionP0P1(Object? p0, Object? p1) {
+    return 'Câu $p0 / $p1';
+  }
+
+  @override
+  String get learnCreateNewWord => 'Tạo từ mới';
+
+  @override
+  String get learnTemporaryResultsRemainOnThisDeviceOpen =>
+      'Kết quả tạm vẫn được giữ trên máy. Mở đúng chủ đề, tải lại bản mới nhất hoặc bỏ kết quả xung đột để các lượt khác đồng bộ tiếp.';
+
+  @override
+  String get learnTopicsInProgress => 'Chủ đề đang học';
+
+  @override
+  String get learnWatchTheSampleTryToRecallThen =>
+      'Xem mẫu, thử tự nhớ rồi nhập nghĩa bên dưới.';
+
+  @override
+  String get learnMoveToEnd => 'Xếp cuối lượt';
+
+  @override
+  String get learnUnableToSaveYourCurrentInputIs =>
+      'Chưa lưu được bài. Nội dung đang nhập vẫn được giữ.';
+
+  @override
+  String get learnSaveWeeklyGoal => 'Lưu mục tiêu tuần';
+
+  @override
+  String get learnLetSRelearnThisWord => 'Cùng học lại từ này';
+
+  @override
+  String get learnConnectingToAI => 'Đang kết nối AI';
+
+  @override
+  String get learnNoLessonsYet => 'Chưa có bài học';
+
+  @override
+  String get learnChooseAFamiliarTopicViewImagesAnd =>
+      'Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.';
+
+  @override
+  String get learnYouHaveAnUnfinishedPracticeSession =>
+      'Bạn có phiên luyện tập chưa hoàn tất.';
+
+  @override
+  String get learnAWordQualifiesWhenAllQuizzesAre =>
+      'Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt hoặc được miễn.';
+
+  @override
+  String learnP0Lessons(Object? p0) {
+    return '$p0 bài';
+  }
+
+  @override
+  String get learnWatchTheVideoOrImageSequenceThen =>
+      'Xem video hoặc chuỗi ảnh, rồi chọn một đáp án.';
+
+  @override
+  String learnLessonP0(Object? p0) {
+    return 'Bài $p0';
+  }
+
+  @override
+  String get learnReferenceMeaningAIDraftAwaitingEditorialReview =>
+      'Nghĩa tham khảo (soạn bằng AI, đang chờ biên tập)';
+
+  @override
+  String get learnWatchTheSampleThenPractiseWithThe =>
+      'Xem mẫu rồi thực hành bằng camera.';
+
+  @override
+  String get learnReportReceivedThankYou => 'Đã nhận báo cáo. Cảm ơn bạn!';
+
+  @override
+  String get learnTryTheSignAgain => 'Làm lại ký hiệu';
+
+  @override
+  String learnCameraRecognizedP0(Object? p0) {
+    return 'Camera nhận diện: $p0';
+  }
+
+  @override
+  String learnLessonP0P1P2P3TapFor(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Bài $p0, $p1$p2$p3. Chạm để xem chi tiết ký hiệu';
+  }
+
+  @override
+  String get learnWordsSentences => 'từ/câu';
+
+  @override
+  String get learnReviewResults => 'Kết quả ôn tập';
+
+  @override
+  String learnLessonProgressP0OfP1(Object? p0, Object? p1) {
+    return 'Tiến độ bài học $p0 trên $p1';
+  }
+
+  @override
+  String learnManageP0PendingSync(Object? p0) {
+    return 'Quản lý ($p0 chờ đồng bộ)';
+  }
+
+  @override
+  String learnBestP0(Object? p0) {
+    return 'Cao nhất $p0%';
+  }
+
+  @override
+  String get learnSending => 'Đang gửi…';
+
+  @override
+  String get learnCheck => 'Kiểm tra';
+
+  @override
+  String learnP0GroupsP1(Object? p0, Object? p1) {
+    return '$p0 nhóm $p1';
+  }
+
+  @override
+  String get learnUnableToLoadMistakesPleaseTryAgain =>
+      'Chưa tải được sổ lỗi. Hãy thử lại.';
+
+  @override
+  String learnDiscardOnlyThePendingResultForP0(Object? p0) {
+    return 'Chỉ bỏ bản chờ của \"$p0\" trên máy này. Tiến độ đã có trên máy chủ được giữ nguyên.';
+  }
+
+  @override
+  String get learnTheMobileDefaultIsRecallMeaningFor =>
+      'Mặc định trên điện thoại là Tự nhớ nghĩa (luyện nhớ chủ động). Bạn có thể đổi sang Chọn nghĩa đúng và lựa chọn sẽ được nhớ.';
+
+  @override
+  String get learnMeaning => 'Ý nghĩa';
+
+  @override
+  String learnP0QuestionsStillNotAnsweredCorrectly(Object? p0) {
+    return 'Còn $p0 câu chưa giải đúng';
+  }
+
+  @override
+  String learnPreviousTopicP0(Object? p0) {
+    return 'Chủ đề trước: $p0';
+  }
+
+  @override
+  String get learnPassed => 'Đã đạt';
+
+  @override
+  String get learnSentenceReview => 'Ôn tập câu';
+
+  @override
+  String learnP0OfflineSyncConflicts(Object? p0) {
+    return 'Có $p0 xung đột đồng bộ ngoại tuyến';
+  }
+
+  @override
+  String get learnLoadingQuestionVideo => 'Đang tải video câu hỏi…';
+
+  @override
+  String get learnTopicsWithPublishedWordsWillAppearHere =>
+      'Các chủ đề có từ đã xuất bản sẽ xuất hiện tại đây.';
+
+  @override
+  String get learnYouFoundTheMeaning => 'Bạn đã tìm ra nghĩa';
+
+  @override
+  String get learnPractiseWithTheSample => 'Tự thực hành với mẫu';
+
+  @override
+  String get learnYourCurrentInputHasNotBeenSaved =>
+      'Nội dung đang nhập chưa được lưu. Lưu lại để ôn tiếp sau.';
+
+  @override
+  String learnStep2ReviewDueSentencesP0(Object? p0) {
+    return 'Bước 2 · Ôn câu đến hạn ($p0)';
+  }
+
+  @override
+  String get learnNextQuestion => 'Câu tiếp';
+
+  @override
+  String get learnComponentWords => ' từ thành phần';
+
+  @override
+  String get learnCorrectAnswer => 'đáp án đúng';
+
+  @override
+  String get learnDownloadedLearnOffline => 'Đã tải · Học ngoại tuyến';
+
+  @override
+  String get learnViewStepsAsImages => 'Xem các bước bằng ảnh';
+
+  @override
+  String get learnUnableToLoadTheWordListPlease =>
+      'Chưa tải được danh sách từ. Hãy thử lại.';
+
+  @override
+  String get learnThisWordDoesNotRequireCameraPractice =>
+      'Từ này không cần thực hành camera.';
+
+  @override
+  String learnReviewP0DueSentences(Object? p0) {
+    return 'Ôn $p0 câu đến hạn';
+  }
+
+  @override
+  String get learnLoadWeeklyGoal => 'Tải mục tiêu tuần';
+
+  @override
+  String learnTodaySReviewP0P1P2Attempts(Object? p0, Object? p1, Object? p2) {
+    return 'Ôn hôm nay: $p0/$p1 · Còn $p2 lượt';
+  }
+
+  @override
+  String get learnSaveExit => 'Lưu & thoát';
+
+  @override
+  String learnThereAreP0SentencesDueEachBatch(Object? p0, Object? p1) {
+    return 'Hiện có $p0 câu đến hạn. Mỗi đợt tối đa $p1 câu; mục tiêu ngày là mục tiêu mềm, bạn có thể tiếp tục ôn câu ở đợt sau.';
+  }
+
+  @override
+  String get learnNextLesson => 'Bài tiếp theo';
+
+  @override
+  String get learnOpenATopicInExploreAndTap =>
+      'Mở một chủ đề trong Khám phá rồi bấm \"Tải học ngoại tuyến\" hoặc biểu tượng tải xuống ở góc trên.';
+
+  @override
+  String get learnNotCorrectYetObserveTheSignAnd =>
+      'Chưa đúng. Hãy quan sát ký hiệu và thử lại.';
+
+  @override
+  String get learnTheContentVersionChanged => 'Nội dung đã đổi phiên bản.';
+
+  @override
+  String get learnExploreDictionary => 'Khám phá từ điển';
+
+  @override
+  String learnP0FrequentlyMissedWordsArePrioritisedFor(Object? p0) {
+    return '$p0 từ hay sai được ưu tiên ôn trước';
+  }
+
+  @override
+  String get learnAfterSubmittingACameraQuizWordsThat =>
+      'Sau khi nộp quiz camera, các từ từng nhận diện chưa khớp sẽ xuất hiện ở đây.';
+
+  @override
+  String get learnNoRecordsFound => 'Chưa tìm thấy bản ghi';
+
+  @override
+  String get learnCameraPractice => 'Thực hành camera';
+
+  @override
+  String get learnNotStarted => 'Chưa bắt đầu';
+
+  @override
+  String get learnChooseATopicInExploreAndTap =>
+      'Chọn một chủ đề trong Khám phá và bấm Bắt đầu học.';
+
+  @override
+  String learnPositionP0P1(Object? p0, Object? p1) {
+    return 'Vị trí $p0: $p1';
+  }
+
+  @override
+  String get learnResendCameraResult => 'Gửi lại kết quả camera';
+
+  @override
+  String get learnUnableToOpenReviewPleaseTryAgain =>
+      'Chưa mở được bài ôn tập. Hãy thử lại.';
+
+  @override
+  String get learnBackToDictionary => 'Về trang Từ điển';
+
+  @override
+  String learnP0P1Words(Object? p0, Object? p1) {
+    return '$p0/$p1 từ';
+  }
+
+  @override
+  String get learnSampleMissing => 'Thiếu mẫu';
+
+  @override
+  String get learnReorder => 'Xếp lại';
+
+  @override
+  String learnQuestionStepP0(Object? p0) {
+    return 'câu hỏi, bước $p0';
+  }
+
+  @override
+  String get learnYouViewedAllLessonsInThisTopic =>
+      'Bạn đã xem hết các bài trong chủ đề.';
+
+  @override
+  String get learnPleaseWait => 'Vui lòng chờ…';
+
+  @override
+  String get learnLoadingVideo => 'Đang tải video...';
+
+  @override
+  String learnP0(Object? p0) {
+    return '$p0';
+  }
+
+  @override
+  String learnDateP0StudiedP1WordsReviewedP2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Ngày $p0: học $p1 từ · ôn $p2 từ/câu';
+  }
+
+  @override
+  String get learnCloseOtherTabsAndAppsUsingThe =>
+      '• Đóng bớt tab và ứng dụng đang dùng camera.';
+
+  @override
+  String get learnLoadNextSentenceBatch => 'Tải đợt câu tiếp theo';
+
+  @override
+  String get learnPreviousPage => 'Trang trước';
+
+  @override
+  String get learnWatchTheDirectionOfMovementAgainAt =>
+      'Xem lại hướng di chuyển ở tốc độ 0,5×.';
+
+  @override
+  String get learnWordSelfCheckResult => 'Kết quả tự kiểm tra từ';
+
+  @override
+  String get learnWordsAppearHereAutomaticallyAFewDays =>
+      'Các từ sẽ tự động xuất hiện ở đây sau vài ngày kể từ khi bạn đạt “Đã nhớ”. Hãy học ký hiệu và trả lời đúng ngay lần đầu trong phần luyện tập để bắt đầu lịch ôn tập.';
+
+  @override
+  String learnFilteringPageP0P1ChangePageTo(Object? p0, Object? p1) {
+    return 'Đang lọc trên trang $p0/$p1. Chuyển trang để tìm thêm.';
+  }
+
+  @override
+  String learnEnterAWholeNumberFrom1To(Object? p0) {
+    return 'Nhập số nguyên từ 1 đến $p0.';
+  }
+
+  @override
+  String get learnRemembered => 'Đã nhớ';
+
+  @override
+  String get learnGoalVietnamese => 'Mục tiêu';
+
+  @override
+  String learnSelectedP0P1(Object? p0, Object? p1) {
+    return 'Đã chọn $p0/$p1';
+  }
+
+  @override
+  String get learnPublicDictionary => 'Từ điển công khai';
+
+  @override
+  String get learnWatchVideoAndChooseAnAnswer => 'Xem video và chọn đáp án';
+
+  @override
+  String get learn075 => '0.75×';
+
+  @override
+  String learnStepP0P1(Object? p0, Object? p1) {
+    return 'Bước $p0/$p1';
+  }
+
+  @override
+  String get learnProgressWasNotUpdated => 'Không cập nhật tiến độ.';
+
+  @override
+  String get learnAIDidNotReturnACameraResult =>
+      'AI chưa trả kết quả từ camera trong 15 giây. Hãy thử kết nối lại.';
+
+  @override
+  String get learnTheHandsRequiredByTheSampleWere =>
+      'Mẫu cần tay chưa được nhận diện đủ - giữ các tay như mẫu trong khung suốt động tác.';
+
+  @override
+  String get learnNewWordsDay => 'Từ mới/ngày';
+
+  @override
+  String learnRecognizedP0YouCanSaveTheResult(Object? p0) {
+    return 'Đã ghi nhận: $p0. Bạn có thể lưu kết quả.';
+  }
+
+  @override
+  String get learn05 => '0,5×';
+
+  @override
+  String get learnViewEachStep => 'Xem từng bước';
+
+  @override
+  String get learnUnableToLoadTheLearningAssistantPlease =>
+      'Chưa tải được trợ lý học tập. Hãy thử lại.';
+
+  @override
+  String get learnFirstAttemptDidNotPass => 'Lần thử đầu chưa đạt';
+
+  @override
+  String get learnArrangeTheSignsInTheCorrectOrder =>
+      'Sắp xếp các ký hiệu theo đúng thứ tự';
+
+  @override
+  String get learn28Seconds => '2–8 giây';
+
+  @override
+  String get learnEachCorrectlyRecognizedSignEarns10Points =>
+      'Từng ký hiệu camera nhận diện đúng được tính 10 điểm và chuyển sang Đã nhớ. Các từ chưa khớp vẫn ở mục Cần ôn.';
+
+  @override
+  String get learnSubmitReview => 'Nộp bài ôn tập?';
+
+  @override
+  String get learnAIIsWritingFeedbackScoresAndAnswers =>
+      'AI đang viết nhận xét. Điểm và đáp án đã được lưu; bạn có thể xem lại trong lúc chờ.';
+
+  @override
+  String get learnReviewGoalComplete => 'Hoàn thành mục tiêu ôn';
+
+  @override
+  String get learnAIAssistantSuggestions => 'Gợi ý từ trợ lý AI';
+
+  @override
+  String learnUnderstoodP0P1SentencesUnlockedP2P3(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Đã hiểu $p0/$p1 câu · Mở khóa $p2/$p3';
+  }
+
+  @override
+  String learnRemovedP0FromTheSequence(Object? p0) {
+    return 'Đã bỏ “$p0” khỏi thứ tự.';
+  }
+
+  @override
+  String learnSyncP0(Object? p0) {
+    return 'Đồng bộ: $p0';
+  }
+
+  @override
+  String get learnReviewSign => 'Xem lại ký hiệu';
+
+  @override
+  String get learnVideoIsProcessedOnlyOnYourDevice =>
+      'Video chỉ xử lý trên máy bạn';
+
+  @override
+  String get learnEdit => 'Chỉnh sửa';
+
+  @override
+  String get learnNeedsReview => 'Cần ôn';
+
+  @override
+  String get learnUnableToLoadStatisticsPleaseTryAgain =>
+      'Chưa tải được thống kê. Hãy thử lại.';
+
+  @override
+  String get learnStay => 'Ở lại';
+
+  @override
+  String get learnSearchWordsInTopic => 'Tìm kiếm từ trong chủ đề';
+
+  @override
+  String get learnViewSampleAndMeaning => 'Xem mẫu và ý nghĩa';
+
+  @override
+  String get learnRecalledCorrectly => 'Tự nhớ đúng';
+
+  @override
+  String get learnTheOfflineSessionClosedBecauseTheAccount =>
+      'Phiên học ngoại tuyến đã đóng vì tài khoản hoặc bản tải thay đổi.';
+
+  @override
+  String learnP0StudiedP1ReviewedP2(Object? p0, Object? p1, Object? p2) {
+    return '$p0: học $p1, ôn $p2';
+  }
+
+  @override
+  String learnSyncConflictP0(Object? p0) {
+    return 'Xung đột đồng bộ · $p0';
+  }
+
+  @override
+  String get learnSentencesDue => 'Câu đến hạn';
+
+  @override
+  String get learnExitWithoutSaving => 'Thoát không lưu';
+
+  @override
+  String get learnTheSentenceOrTopicWasArchivedOr =>
+      'Câu hoặc chủ đề đã được lưu trữ hoặc ngừng xuất bản.';
+
+  @override
+  String get learnCorrectInThisSession => 'Đúng trong phiên';
+
+  @override
+  String learnReviewNextSentenceBatchP0SentencesLeft(Object? p0) {
+    return 'Ôn đợt câu tiếp theo (còn $p0 câu)';
+  }
+
+  @override
+  String learnExampleVietnameseP0(Object? p0) {
+    return 'Ví dụ: $p0';
+  }
+
+  @override
+  String get learnPractiseCameraAgain => 'Luyện lại camera';
+
+  @override
+  String get learnDeleteDownload => 'Xóa bản tải xuống?';
+
+  @override
+  String get learnAutomaticReviewReminders => 'Tự động nhắc ôn';
+
+  @override
+  String get learnPreviousLessonGroup => 'Nhóm bài trước';
+
+  @override
+  String learnMatchedSignP0(Object? p0) {
+    return 'Đúng ký hiệu “$p0”';
+  }
+
+  @override
+  String learnP0WordsP1Unresolved(Object? p0, Object? p1) {
+    return '$p0 từ · $p1 chưa khắc phục';
+  }
+
+  @override
+  String get learnGoToNextSentence => 'Sang câu tiếp theo';
+
+  @override
+  String learnP0SentencesToReview(Object? p0) {
+    return '$p0 câu cần ôn';
+  }
+
+  @override
+  String get learnUnderstandMeaning => 'Hiểu nghĩa';
+
+  @override
+  String get learnPractice => 'Luyện tập';
+
+  @override
+  String get learnOfflineDownloadedCopy => 'Ngoại tuyến · bản tải xuống';
+
+  @override
+  String get learnThisIsASelfAssessmentTheWord =>
+      'Phần này là tự đánh giá. Từ vẫn ở Cần ôn cho đến khi bạn tự nhớ lại.';
+
+  @override
+  String learnGetReadyP0(Object? p0) {
+    return 'Chuẩn bị: $p0';
+  }
+
+  @override
+  String get learnMistakesNotebook => 'Sổ lỗi';
+
+  @override
+  String get learnInvalidSentenceLessonLink =>
+      'Đường dẫn bài học câu không hợp lệ.';
+
+  @override
+  String get learnReloadingSignerSVideo => 'Đang tải lại video người ký...';
+
+  @override
+  String get learnStartCountdown321 => 'Bắt đầu · đếm ngược 3–2–1';
+
+  @override
+  String learnBestScoreP0OutOf100(Object? p0) {
+    return 'Điểm cao nhất $p0 trên 100.';
+  }
+
+  @override
+  String get learnSuggestedFirstLesson => 'Gợi ý bài học đầu tiên';
+
+  @override
+  String get learnReadyToStudyDownloadedWordCardsOffline =>
+      'Sẵn sàng học thẻ từ khi mất mạng';
+
+  @override
+  String learnTodaySPlanReviewP0DueWords(Object? p0) {
+    return 'Lộ trình hôm nay: Ôn $p0 từ đến hạn';
+  }
+
+  @override
+  String get learnUnableToGetAHintYouCan =>
+      'Chưa lấy được gợi ý. Bạn có thể thử lại.';
+
+  @override
+  String get learnOpenSettings => 'Mở Cài đặt';
+
+  @override
+  String get learnUnableToSaveYourChoiceTheAnswer =>
+      'Chưa lưu được lựa chọn. Đáp án vẫn được giữ trên màn hình; hãy thử lại.';
+
+  @override
+  String get learnReadyForEndOfGroupPracticeTo =>
+      'Đã sẵn sàng luyện tập cuối nhóm để ghi nhớ từ.';
+
+  @override
+  String get learnCreateNewSession => 'Tạo phiên mới';
+
+  @override
+  String get learnSourceNotesVietnamese => 'Nguồn & ghi chú';
+
+  @override
+  String get learnSavingResult => 'Đang lưu kết quả…';
+
+  @override
+  String get learnYourCamera => 'Camera của bạn';
+
+  @override
+  String get learnBackToDictionaryTopics => 'Quay lại danh sách chủ đề Từ điển';
+
+  @override
+  String get learnNoSentenceLessonDataYet => 'Chưa có dữ liệu bài học câu';
+
+  @override
+  String get learnCheckMeaning => 'Kiểm tra nghĩa';
+
+  @override
+  String learnArrangedP0P1Cards(Object? p0, Object? p1) {
+    return 'Đã xếp $p0/$p1 thẻ';
+  }
+
+  @override
+  String get learnSignTopic => 'Chủ đề ký hiệu';
+
+  @override
+  String get learnThisTopicHasAnUnfinishedRecallReview =>
+      'Chủ đề có bài tự nhớ nghĩa đang làm. Hãy hoàn tất bài đó để bắt đầu bài chọn đáp án.';
+
+  @override
+  String learnP0StepP1(Object? p0, Object? p1) {
+    return '$p0, bước $p1';
+  }
+
+  @override
+  String get learnRecognitionMatchedTheTargetWord =>
+      'Nhận diện khớp từ mục tiêu';
+
+  @override
+  String get learnCancelAndTurnOffCamera => 'Hủy và tắt camera';
+
+  @override
+  String learnProcessingP0FramesSecondP1Mode(Object? p0, Object? p1) {
+    return 'Máy xử lý ~$p0 khung/giây · chế độ $p1.';
+  }
+
+  @override
+  String get learnRecalledWithAHintReviewAgain => 'Nhớ với gợi ý · sẽ ôn lại';
+
+  @override
+  String get learnResultsAreStillSavedLocallyReconnectIf =>
+      'Kết quả vẫn được giữ trên máy. Hãy kết nối lại; nếu chính sách đã đổi, tải lại chủ đề trước khi tiếp tục.';
+
+  @override
+  String learnP0WordsStillNeedReview(Object? p0) {
+    return '$p0 từ vẫn Cần ôn.';
+  }
+
+  @override
+  String get learnKeepBothHandsInTheFrame => 'Đưa hai tay vào khung hình.';
+
+  @override
+  String get learnKeepYourShouldersAndUpperBodyIn =>
+      'Giữ vai và thân trên trong khung.';
+
+  @override
+  String get learnUnableToOpenTheOnlineTopicCheck =>
+      'Chưa mở được chủ đề trực tuyến. Hãy kiểm tra mạng rồi thử lại.';
+
+  @override
+  String get learnDiscardConflictingResult => 'Bỏ kết quả xung đột';
+
+  @override
+  String get learnYouAreActingALittleQuicklyWait =>
+      'Bạn thao tác hơi nhanh. Hãy chờ một chút rồi thử lại.';
+
+  @override
+  String get learnSubmit => 'Nộp bài';
+
+  @override
+  String learnP0Signs(Object? p0) {
+    return '$p0 ký hiệu';
+  }
+
+  @override
+  String learnCompleteP0(Object? p0) {
+    return 'Hoàn thành ($p0)';
+  }
+
+  @override
+  String learnDateP0(Object? p0) {
+    return 'Ngày $p0';
+  }
+
+  @override
+  String get learnNormalSpeed => 'Tốc độ bình thường';
+
+  @override
+  String get learnUnableToDecodeTheSignVideoTap =>
+      'Không giải mã được video ký hiệu. Hãy bấm “Thử tải lại” hoặc xem chuỗi ảnh bên dưới.';
+
+  @override
+  String get learnReload => 'Thử tải lại';
+
+  @override
+  String get learnSavedStatus => 'Trạng thái đã lưu';
+
+  @override
+  String get learnTodaySReviewDueSentenceQueue =>
+      'Ôn hôm nay · Hàng đợi câu đến hạn';
+
+  @override
+  String get learnRetryThisQuestion => 'Thử lại câu này';
+
+  @override
+  String learnStatusP0(Object? p0) {
+    return 'Trạng thái: $p0';
+  }
+
+  @override
+  String get learnResolved => 'Đã khắc phục';
+
+  @override
+  String get learnCancelDownloadKeepForLater => 'Hủy tải · giữ để tiếp tục';
+
+  @override
+  String get learnWordSentenceReviewsPerDay => 'Lượt ôn từ/câu mỗi ngày';
+
+  @override
+  String get learn1 => '1×';
+
+  @override
+  String get learnRecognitionServiceConnectionLost =>
+      'Mất kết nối dịch vụ nhận diện.';
+
+  @override
+  String get learnClearFilters => 'Xóa bộ lọc';
+
+  @override
+  String get learnAll => 'Tất cả';
+
+  @override
+  String get learnHistoryForThisWord => 'Lịch sử từ này';
+
+  @override
+  String get learnSentenceLessonsAppearOnceARealSigner =>
+      'Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé.';
+
+  @override
+  String get learnPreparingYourLearningPlan => 'Đang chuẩn bị kế hoạch học…';
+
+  @override
+  String learnP0WordsDueWithinTodaySGoal(Object? p0) {
+    return 'Còn $p0 từ đến hạn trong mục tiêu hôm nay.';
+  }
+
+  @override
+  String get learnNewWords => 'từ mới';
+
+  @override
+  String learnP0SignP1(Object? p0, Object? p1) {
+    return '$p0 ký hiệu $p1';
+  }
+
+  @override
+  String get learnShowMeaningToSelfCheck => 'Hiện nghĩa để tự kiểm tra';
+
+  @override
+  String get learnSignUnderReview => 'Ký hiệu đang ôn';
+
+  @override
+  String get learnWords => 'từ';
+
+  @override
+  String get learnThisQuizHasNoQuestionsReturnTo =>
+      'Bài này chưa có câu hỏi. Hãy về chủ đề để tạo lại bài.';
+
+  @override
+  String get learnViewWordList => 'Xem danh sách từ';
+
+  @override
+  String learnIncorrectP0P1Attempts(Object? p0, Object? p1) {
+    return 'Sai $p0/$p1 lượt';
+  }
+
+  @override
+  String get learnTiming => 'Nhịp độ';
+
+  @override
+  String get learnChooseASelfAssessmentInTheResult =>
+      'Chọn một cách tự đối chiếu trong thẻ kết quả để mở “Từ tiếp”.';
+
+  @override
+  String get learnTheRecognitionServiceEncounteredAnError =>
+      'Dịch vụ nhận diện gặp lỗi.';
+
+  @override
+  String get learnFramesInSequence => 'Khung hình theo thứ tự';
+
+  @override
+  String get learnYouPassedCameraPracticeForThisWord =>
+      'Bạn đã đạt thực hành camera cho từ này và có thể luyện thêm bất cứ lúc nào.';
+
+  @override
+  String get learnNoSampleImagesOrVideoAreAvailable =>
+      'Chưa có ảnh/video mẫu để xem cho từ này.';
+
+  @override
+  String get learnFollowTheSampleOnceOrTwiceThen =>
+      '• Tập làm theo 1–2 lần rồi nhấn xác nhận để sang bước thực hành camera.';
+
+  @override
+  String get learnCreateNewQuestionAttempt => 'Tạo lượt câu hỏi mới';
+
+  @override
+  String get learnNoMatchingTopicsFound => 'Chưa tìm thấy chủ đề phù hợp';
+
+  @override
+  String get learnHandShape => 'Dạng tay';
+
+  @override
+  String get learnThisWordingIsNotInTheAnswer =>
+      'Cách diễn đạt này chưa có trong đáp án. Bạn có thể tự đối chiếu ý nghĩa bên dưới.';
+
+  @override
+  String get learnViewAllWords => 'Xem tất cả từ';
+
+  @override
+  String get learnRecordingYourSignCompleteTheMovementThen =>
+      'Đang thu ký hiệu. Làm đủ động tác rồi hạ tay.';
+
+  @override
+  String learnTodaySProgressP0P1P2Attempts(Object? p0, Object? p1, Object? p2) {
+    return 'Tiến độ hôm nay: $p0/$p1 · Còn $p2 lượt';
+  }
+
+  @override
+  String get learnFormat => 'Hình thức';
+
+  @override
+  String get learnNoDownloadedTopicsYet => 'Chưa có chủ đề đã tải';
+
+  @override
+  String learnFilterPageP0P1(Object? p0, Object? p1) {
+    return 'Lọc nhanh trên trang $p0/$p1...';
+  }
+
+  @override
+  String get learnSomeChoicesAreNotSavedSavedReviews =>
+      'Bạn có lựa chọn chưa được lưu. Bài đã lưu có thể tiếp tục khi mở lại.';
+
+  @override
+  String get learnGettingHint => 'Đang lấy gợi ý…';
+
+  @override
+  String get learnUnableToCompleteCameraPractice =>
+      'Chưa thực hiện được lượt camera';
+
+  @override
+  String get learnSearchSignsInTopic => 'Tìm ký hiệu trong chủ đề...';
+
+  @override
+  String learnP0StudiedP1WordsReviewedP2Words(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return '$p0: học $p1 từ, ôn $p2 từ/câu';
+  }
+
+  @override
+  String get learnLiveHandAndPoseLandmarksPreviewImages =>
+      'Xem trước điểm tay và tư thế trực tiếp, không lưu hình ảnh';
+
+  @override
+  String get learnDiscardTheConflictingResult => 'Bỏ kết quả đang xung đột?';
+
+  @override
+  String get learnSyncConflictOpenRecovery => 'Có xung đột đồng bộ · Mở xử lý';
+
+  @override
+  String get learnCORRECTVIETNAMESEMEANING => 'NGHĨA ĐÚNG';
+
+  @override
+  String get learnYouReachedTodaySReviewGoal =>
+      'Bạn đã đạt mục tiêu ôn hôm nay!';
+
+  @override
+  String learnTopicP0(Object? p0) {
+    return 'Chủ đề #$p0';
+  }
+
+  @override
+  String get learnPractiseThisWordWithTheCameraTo =>
+      'Thực hành camera từ này để cập nhật tiến độ';
+
+  @override
+  String get learnReturnToTopic => 'Quay lại chủ đề';
+
+  @override
+  String learnReviewDueSentencesP0(Object? p0) {
+    return 'Ôn câu đến hạn ($p0)';
+  }
+
+  @override
+  String get learnINeedMoreReview => 'Tôi cần ôn thêm';
+
+  @override
+  String get learnTheLastResultIsWaitingToBe =>
+      'Kết quả lượt vừa rồi đang chờ gửi lên máy chủ';
+
+  @override
+  String get learnSourceAI => 'Nguồn: AI';
+
+  @override
+  String get learnReviewSample => 'Xem lại mẫu';
+
+  @override
+  String get learnTheDownloadHasMissingOrDamagedFiles =>
+      'Bản tải có tệp thiếu hoặc hỏng. Hãy tải lại chủ đề.';
+
+  @override
+  String get learnUnableToReloadTheTopicCheckYour =>
+      'Chưa tải lại được chủ đề. Hãy kiểm tra kết nối mạng.';
+
+  @override
+  String get learnDownloadResumeUpdate => 'Tải / Tiếp tục / Cập nhật';
+
+  @override
+  String get learnReloadingSignVideo => 'Đang tải lại video ký hiệu...';
+
+  @override
+  String get learnSelectSignCardsBelowToBuildThe =>
+      'Chọn các thẻ ký hiệu bên dưới để xếp thành câu hoàn chỉnh. Dùng nút mũi tên lên/xuống để đổi thứ tự.';
+
+  @override
+  String learnRememberedP0P1WordsP2P3(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Đã nhớ $p0/$p1 từ ($p2%)$p3';
+  }
+
+  @override
+  String get learnOnlineCopyOnThisDevice =>
+      'Trực tuyến · Bản tải trên thiết bị';
+
+  @override
+  String get learnFinishReview => 'Hoàn tất lượt ôn';
+
+  @override
+  String learnOptionsForWordP0(Object? p0) {
+    return 'Tùy chọn từ $p0';
+  }
+
+  @override
+  String get learnDuration => 'Thời lượng';
+
+  @override
+  String get learnOpenTopic => 'Mở chủ đề';
+
+  @override
+  String learnP0WordsP1LearnersEnrolled(Object? p0, Object? p1) {
+    return '$p0 từ · $p1 người đã tham gia';
+  }
+
+  @override
+  String learnStorageP0P1(Object? p0, Object? p1) {
+    return 'Dung lượng: $p0 / $p1';
+  }
+
+  @override
+  String learnNextP0SentencesDueP1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Bước tiếp theo: còn $p0 câu đến hạn$p1$p2.';
+  }
+
+  @override
+  String get learnThisTopicNeeds4PublishedSentencesWith =>
+      'Chủ đề hiện chưa đủ 4 câu đã xuất bản có nghĩa khác nhau để tạo 4 lựa chọn hợp lệ. Bạn vẫn có thể xem video người ký mẫu ở trên.';
+
+  @override
+  String get learnPreparing => 'Đang chuẩn bị…';
+
+  @override
+  String learnP0RememberedP1P2WordsP3P4(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+    Object? p4,
+  ) {
+    return '• $p0: đã nhớ $p1/$p2 từ ($p3%)$p4.';
+  }
+
+  @override
+  String learnP0P1P2P3DayStreak(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return '$p0/$p1 $p2 · Chuỗi $p3 ngày';
+  }
+
+  @override
+  String get learnCheckSequence => 'Kiểm tra thứ tự';
+
+  @override
+  String get learnBackToTodaySReview => 'Về Ôn hôm nay';
+
+  @override
+  String learnP0Images(Object? p0) {
+    return '$p0 ảnh';
+  }
+
+  @override
+  String get learnYouCompletedTodaySGoals =>
+      'Hôm nay bạn đã hoàn thành mục tiêu!';
+
+  @override
+  String get learnSaving => 'Đang lưu…';
+
+  @override
+  String get learnRequestingCameraAccess => 'Xin quyền camera';
+
+  @override
+  String learnTodaySCombinedPlanStep1Review(Object? p0, Object? p1) {
+    return 'Lộ trình gộp hôm nay: Bước 1 ôn từ ($p0) · Bước 2 ôn câu ($p1)';
+  }
+
+  @override
+  String get learnQuestion => 'câu hỏi';
+
+  @override
+  String get learnLoadingSignerSVideo => 'Đang tải video người ký...';
+
+  @override
+  String get learnCameraResultsSavedOnThisDevicePending =>
+      'Kết quả camera đã lưu trên máy · chờ đồng bộ';
+
+  @override
+  String learnP0Days(Object? p0) {
+    return '$p0 ngày';
+  }
+
+  @override
+  String get learnTurnOffCamera => 'Tắt camera';
+
+  @override
+  String get learnContinuePractice => 'Tiếp tục luyện tập';
+
+  @override
+  String get learnRefreshSentenceMistakes => 'Làm mới lỗi câu';
+
+  @override
+  String learnP0WordsLeftToFinish(Object? p0) {
+    return 'Còn $p0 từ để hoàn thành';
+  }
+
+  @override
+  String get learnNoScoreYet => 'Chưa có điểm';
+
+  @override
+  String get learnSIGNDESCRIPTIONVIETNAMESE => 'MÔ TẢ KÝ HIỆU';
+
+  @override
+  String get learnPlayAtHalfSpeed => 'Phát chậm một nửa';
+
+  @override
+  String learnContinueWithDueSentencesP0(Object? p0) {
+    return 'Ôn tiếp câu đến hạn ($p0 câu)';
+  }
+
+  @override
+  String learnTodaySReviewGoalReachedP0P1(Object? p0, Object? p1) {
+    return 'Ôn hôm nay: Đã đạt mục tiêu ($p0/$p1)';
+  }
+
+  @override
+  String get learnStudySentences => 'Học câu';
+
+  @override
+  String learnP0NeedReview(Object? p0) {
+    return '$p0 cần ôn';
+  }
+
+  @override
+  String get learnUsageExampleVietnamese => 'Ví dụ sử dụng';
+
+  @override
+  String get learnChooseCorrectMeaning => 'Chọn nghĩa đúng';
+
+  @override
+  String get learnEnrolInThisTopicBeforePractising =>
+      'Hãy ghi danh chủ đề trước khi luyện tập.';
+
+  @override
+  String get learnSomeQuestionsAreStillNotAnsweredCorrectly =>
+      'Vẫn còn câu chưa giải đúng. Bạn có thể quay lại hoặc chủ động bỏ qua để hoàn tất.';
+
+  @override
+  String get learnOpenOfflineWordLesson => 'Mở bài từ ngoại tuyến';
+
+  @override
+  String get learnBackToWordList => 'Quay lại danh sách từ';
+
+  @override
+  String get learnIfItIsStillSlowRestartThe =>
+      '• Nếu vẫn chậm, khởi động lại ứng dụng rồi thử lại.';
+
+  @override
+  String get learnMinutes => 'phút';
+
+  @override
+  String get learnThisLessonIsLockedCompleteEarlierLessons =>
+      'Bài này chưa mở. Hãy hoàn thành các bài trước.';
+
+  @override
+  String get learnUnableToLoadReviewPleaseTryAgain =>
+      'Chưa tải được bài ôn tập. Hãy thử lại.';
+
+  @override
+  String get learnUnavailableTheSentenceChangedOrWasArchived =>
+      'Không còn khả dụng: câu đã thay đổi hoặc được lưu trữ. Hãy quay lại Sổ lỗi.';
+
+  @override
+  String learnChoiceP0(Object? p0) {
+    return 'lựa chọn $p0';
+  }
+
+  @override
+  String learnP0Percent(Object? p0) {
+    return '$p0 (phần trăm)';
+  }
+
+  @override
+  String get learnRecording => 'Đang quay';
+
+  @override
+  String get learnItemsPerPage => 'Số mục mỗi trang: ';
+
+  @override
+  String get learnNotCorrectYet => 'Chưa đúng';
+
+  @override
+  String get learnUnableToFinishCheckedWordResultsAre =>
+      'Chưa hoàn tất được bài. Kết quả từng từ đã kiểm tra được giữ lại.';
+
+  @override
+  String learnOpenedP0(Object? p0) {
+    return 'Đã mở ($p0)';
+  }
+
+  @override
+  String get learnChooseAWeeklyNumberOfWordsOr =>
+      'Chọn số từ hoặc phút học mỗi tuần.';
+
+  @override
+  String get learnChooseTheVideoForThisVietnameseWord =>
+      'Chọn video thể hiện từ sau';
+
+  @override
+  String get learnCheckingAnswer => 'Đang chấm đáp án…';
+
+  @override
+  String get learnWordsDue => 'Từ đến hạn';
+
+  @override
+  String get learnPendingResultsHaveSyncedWithTheServer =>
+      'Đã đồng bộ xong kết quả chờ với máy chủ.';
+
+  @override
+  String get learnSaveChoicesBeforeLeaving => 'Lưu lựa chọn trước khi thoát?';
+
+  @override
+  String get learnCreatingQuestionAttempt => 'Đang tạo lượt câu hỏi…';
+
+  @override
+  String learnAskAboutP0(Object? p0) {
+    return 'Hỏi về “$p0”';
+  }
+
+  @override
+  String learnSignVideoForP0(Object? p0) {
+    return 'Video ký hiệu $p0';
+  }
+
+  @override
+  String learnP0WordsToReview(Object? p0) {
+    return '$p0 từ cần ôn';
+  }
+
+  @override
+  String learnDownloadedTopicsP0(Object? p0) {
+    return 'Chủ đề đã tải ($p0)';
+  }
+
+  @override
+  String learnP0P1FilesP2(Object? p0, Object? p1, Object? p2) {
+    return '$p0/$p1 tệp · $p2';
+  }
+
+  @override
+  String get learnUnableToCreateAMultipleChoiceQuestion =>
+      'Chưa thể tạo câu hỏi trắc nghiệm cho câu này';
+
+  @override
+  String get learnPreviousLesson => 'Bài trước';
+
+  @override
+  String get learnLearningActivityUsesVietnamTimeUTC7 =>
+      'Hoạt động học tập theo giờ Việt Nam (UTC+7).';
+
+  @override
+  String get learnNoCameraSampleIsAvailableForThis =>
+      'Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.';
+
+  @override
+  String get learnKeepYourHandsAndShouldersInThe =>
+      'Giữ tay, vai trong khung và xem lại mẫu chậm.';
+
+  @override
+  String get learnDetails => 'Chi tiết';
+
+  @override
+  String get learnPerformTheSignNaturallyFollowingTheSample =>
+      'Hãy thực hiện ký hiệu tự nhiên theo mẫu.';
+
+  @override
+  String learnTodaySProgressReachedP0P1You(Object? p0, Object? p1) {
+    return 'Tiến độ hôm nay đã đạt $p0/$p1. Bạn có thể tiếp tục ôn câu; đây là mục tiêu mềm, không phải giới hạn ngày.';
+  }
+
+  @override
+  String get learnDownloadOverWiFiOnly => 'Chỉ tải qua Wi-Fi';
+
+  @override
+  String get learnCloseLessonList => 'Đóng danh sách bài';
+
+  @override
+  String get learnSearch => 'Tìm kiếm';
+
+  @override
+  String get learnNoLearningHistoryYet => 'Chưa có lịch sử học tập';
+
+  @override
+  String get learnSentenceLessonTemporarilyUnavailable =>
+      'Bài học câu tạm thời chưa khả dụng';
+
+  @override
+  String get learnCameraIsOnWaitingForRecognition =>
+      'Camera đã bật. Đang chờ dịch vụ nhận diện...';
+
+  @override
+  String get learnPractiseSentenceAgain => 'Luyện lại câu';
+
+  @override
+  String get learnNotEnoughDataToScore => 'Chưa đủ dữ liệu để chấm.';
+
+  @override
+  String learnP0ToReview(Object? p0) {
+    return '$p0 ôn tập';
+  }
+
+  @override
+  String learnYouEnteredP0(Object? p0) {
+    return 'Bạn nhập: $p0';
+  }
+
+  @override
+  String get learnYouUsedAHintThisWordWill =>
+      'Bạn đã dùng gợi ý. Từ này sẽ được ôn lại để củng cố.';
+
+  @override
+  String get learnResultsSavedOnThisDevicePendingSync =>
+      'Kết quả đã lưu trên máy · chờ đồng bộ';
+
+  @override
+  String get learnInstructionsVietnamese => 'Hướng dẫn';
+
+  @override
+  String get learnUnableToRefreshContentShowingTheLoaded =>
+      'Chưa làm mới được nội dung. Đang hiển thị danh sách đã tải.';
+
+  @override
+  String get learnUnableToSaveReviewPleaseTryAgain =>
+      'Chưa lưu được bài. Hãy thử lại.';
+
+  @override
+  String get learnWordsAndSentencesShareTheDailyGoal =>
+      'Từ và câu dùng chung mục tiêu ngày. Xong lượt ôn từ, bạn có thể chuyển thẳng sang ôn câu hoặc về hàng đợi mới nhất.';
+
+  @override
+  String get learnReviewBrieflyToStrengthenYourSignsAnd =>
+      'Ôn nhanh để củng cố ký hiệu và cập nhật lịch nhắc.';
+
+  @override
+  String get learnUnableToLoadHistoryPleaseTryAgain =>
+      'Chưa tải được lịch sử. Hãy thử lại.';
+
+  @override
+  String get learnTheDownloadIsNotReadyOrHas =>
+      'Bản tải chưa sẵn sàng hoặc có tệp hỏng. Hãy tải lại chủ đề.';
+
+  @override
+  String get learnAssessedBySignRecognition =>
+      'Đánh giá bằng nhận diện ký hiệu';
+
+  @override
+  String get learnBeginner => 'Cơ bản';
+
+  @override
+  String get learnWatchTheSampleAndRetry => 'Xem mẫu rồi thử lại';
+
+  @override
+  String learnEstimatedP0P1WordsActualSizeDepends(Object? p0, Object? p1) {
+    return 'Ước tính $p0 · $p1 từ. Dung lượng thực tùy video.';
+  }
+
+  @override
+  String get learnPlaceTheCameraAtEyeLevelSo =>
+      'Đặt camera ngang mắt để thấy rõ mặt.';
+
+  @override
+  String get learnOpenSentenceList => 'Mở danh sách câu';
+
+  @override
+  String get learnOnlyServerScoredAnswersFromTheLast =>
+      'Chỉ gồm đáp án do máy chủ chấm trong 7 ngày gần nhất. Các lượt cũ tự hết hạn; đây không phải lịch sử đầy đủ.';
+
+  @override
+  String get learnTheMotionWasTooShortCompleteThe =>
+      'Chuyển động quá ngắn - làm đủ động tác; thử Tùy chỉnh thời gian dài hơn.';
+
+  @override
+  String get learnNoTopicDataYet => 'Chưa có dữ liệu chủ đề';
+
+  @override
+  String learnWordP0P1(Object? p0, Object? p1) {
+    return 'Từ $p0 / $p1';
+  }
+
+  @override
+  String get learnSaveFinish => 'Lưu & hoàn tất';
+
+  @override
+  String get learnOpenOfflineLearning => 'Mở học ngoại tuyến';
+
+  @override
+  String learnReviewDueSentencesP0Sentences(Object? p0) {
+    return 'Ôn câu đến hạn ($p0 câu)';
+  }
+
+  @override
+  String get learnUnableToOpenSettingsOpenYourDevice =>
+      'Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.';
+
+  @override
+  String learnYouCompletedABatchOfP0Sentences(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Bạn đã hoàn tất đợt ôn gồm $p0 câu$p1$p2';
+  }
+
+  @override
+  String learnReachP0ToUnlockTheNextLesson(Object? p0) {
+    return 'Đạt từ $p0% để mở bài tiếp theo';
+  }
+
+  @override
+  String get learnContinueLearning => 'Tiếp tục học';
+
+  @override
+  String get learnPracticeResultsSaved => 'Đã lưu kết quả luyện tập.';
+
+  @override
+  String get learnLearningHistory => 'Lịch sử học tập';
+
+  @override
+  String get learnRequestingCameraAccessTheMicrophoneIsNot =>
+      'Đang xin quyền camera. Không sử dụng micro.';
+
+  @override
+  String get learnThePracticeSessionExpiredOrIsUnavailable =>
+      'Phiên luyện tập đã hết hạn hoặc không còn khả dụng. Hãy tạo phiên mới.';
+
+  @override
+  String get learnClose => 'Đóng';
+
+  @override
+  String get learnRecallMeaning => 'Tự nhớ nghĩa';
+
+  @override
+  String learnReachedP0Words(Object? p0) {
+    return 'Đã đạt mốc $p0 từ';
+  }
+
+  @override
+  String get learnRetryCreatingQuestion => 'Thử tạo lại câu hỏi';
+
+  @override
+  String learnP0PassAtP1(Object? p0, Object? p1) {
+    return '$p0Đạt từ $p1%';
+  }
+
+  @override
+  String get learnReloading => 'Đang tải lại...';
+
+  @override
+  String get learnFiveMinuteReviewSuggestions => 'Gợi ý ôn trong 5 phút';
+
+  @override
+  String get learnExploreSigns => 'Khám phá ký hiệu';
+
+  @override
+  String get learnHideImageSequence => 'Thu gọn chuỗi ảnh';
+
+  @override
+  String learnP0Suggestions(Object? p0) {
+    return '$p0 gợi ý';
+  }
+
+  @override
+  String get learnUnsyncedResultsRemainOnThisDevice =>
+      'Kết quả chưa đồng bộ vẫn được giữ trên máy.';
+
+  @override
+  String get learnNoMatchingSignsFound => 'Không tìm thấy ký hiệu phù hợp';
+
+  @override
+  String learnP0P1(Object? p0, Object? p1) {
+    return '$p0$p1';
+  }
+
+  @override
+  String get learnStudied => 'Đã học';
+
+  @override
+  String get learnClearRecording => 'Ghi hình rõ';
+
+  @override
+  String get learnNotAssessed => 'Chưa đánh giá';
+
+  @override
+  String get learnCameraPassed => 'Đã đạt camera';
+
+  @override
+  String get learnStep12WatchVideo => 'Bước 1/2 · Xem video';
+
+  @override
+  String learnYouStudiedForP0DaysInA(Object? p0) {
+    return 'Bạn đã học liên tiếp $p0 ngày. Mỗi lần học đều là một bước tiến!';
+  }
+
+  @override
+  String learnP0P1RememberedP2(Object? p0, Object? p1, Object? p2) {
+    return '$p0/$p1 đã nhớ · $p2%';
+  }
+
+  @override
+  String get learnStudyAndReviewActivity => 'Hoạt động học và ôn';
+
+  @override
+  String get learnNoResultsFound => 'Chưa tìm thấy kết quả';
+
+  @override
+  String get learnUpdated => 'Đã cập nhật';
+
+  @override
+  String get learnStayAbout1MFromTheCamera =>
+      'Đứng cách camera ~1 m, đủ sáng, hai tay trong khung';
+
+  @override
+  String get learnCreateWordsAddSignPhotosAndExample =>
+      'Tự tạo từ, thêm ảnh ký hiệu và câu ví dụ. Danh sách được lưu riêng theo tài khoản.';
+
+  @override
+  String get learnViewAllHistory => 'Xem tất cả lịch sử';
+
+  @override
+  String get learnLocalTemporaryResultsNoLongerMatchThe =>
+      'Kết quả tạm trên máy không còn khớp với dữ liệu máy chủ.';
+
+  @override
+  String get learnTheStartOrEndWasMissingReview =>
+      'Thiếu nhịp đầu hoặc cuối - xem lại mẫu và thử Tùy chỉnh thời gian dài hơn.';
+
+  @override
+  String get learnUnableToStartTopicPleaseTryAgain =>
+      'Chưa bắt đầu được chủ đề. Hãy thử lại.';
+
+  @override
+  String get learnKeep => 'Giữ lại';
+
+  @override
+  String get learnRetryConnection => 'Thử lại kết nối';
+
+  @override
+  String learnLessonsP0P1(Object? p0, Object? p1) {
+    return 'Bài $p0 – $p1';
+  }
+
+  @override
+  String get learnReturnToUnansweredQuestions => 'Quay lại câu chưa giải';
+
+  @override
+  String get learnPreviousQuestion => 'Câu trước';
+
+  @override
+  String get learnReportScoringIssue => 'Báo chấm sai';
+
+  @override
+  String learnTopicSentencesUnderstoodP0OfP1Unlocked(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Câu của chủ đề: $p0 trên $p1 câu đã hiểu, đã mở khóa $p2 trên $p3 câu';
+  }
+
+  @override
+  String get learnPractiseWordsToUnlock => 'Luyện từ để mở khóa';
+
+  @override
+  String get learnSampleSimilarity => 'Mức giống mẫu';
+
+  @override
+  String get learnYourTopics => 'Chủ đề của bạn';
+
+  @override
+  String get learnUnableToChangePlaybackSpeedYouCan =>
+      'Thiết bị chưa đổi được tốc độ. Bạn vẫn có thể xem ở tốc độ hiện tại.';
+
+  @override
+  String get learnTipsToRememberThisSign => 'Mẹo nhớ ký hiệu này';
+
+  @override
+  String get learnCorrectOnFirstAttempt => 'Đúng ngay lần đầu';
+
+  @override
+  String get learnShowLess => 'Thu gọn';
+
+  @override
+  String get learnIntermediate => 'Trung cấp';
+
+  @override
+  String get learnLoadingImage => 'Đang tải ảnh';
+
+  @override
+  String get learnNotStudied => 'Chưa học';
+
+  @override
+  String get learnExpandLearningTips => 'Mở mẹo học';
+
+  @override
+  String get learnSentenceStudyComplete => 'Hoàn thành phần học câu!';
+
+  @override
+  String learnCorrectP0P1Questions(Object? p0, Object? p1) {
+    return 'Đúng $p0/$p1 câu';
+  }
+
+  @override
+  String learnTodaySPlanReviewP0DueSentences(Object? p0) {
+    return 'Lộ trình hôm nay: Ôn $p0 câu đến hạn';
+  }
+
+  @override
+  String learnP0LearnersEnrolled(Object? p0) {
+    return '$p0 người đã tham gia';
+  }
+
+  @override
+  String get learnReviewTheSampleVideoSlowlyThenTry =>
+      'Hãy xem lại video mẫu ở tốc độ chậm rồi thử lại.';
+
+  @override
+  String get learnUnknown => 'chưa xác định';
+
+  @override
+  String get learnNoWordsToReviewReturnToThe =>
+      'Chưa có từ để ôn. Hãy về chủ đề để thử lại.';
+
+  @override
+  String get learnContinueFromHere => 'Tiếp tục từ đây';
+
+  @override
+  String get learnTopicNotFound => 'Không tìm thấy chủ đề';
+
+  @override
+  String learnVersionP0(Object? p0) {
+    return 'Phiên bản $p0';
+  }
+
+  @override
+  String get learnThisSentenceLessonIsLocked => 'Chưa mở khóa bài học câu này';
+
+  @override
+  String learnP0P1WordsQualifiedInThisSession(Object? p0, Object? p1) {
+    return '$p0 / $p1 từ đạt điều kiện trong phiên';
+  }
+
+  @override
+  String get learnYourPersonalWordCollection => 'Bộ từ mang dấu ấn của bạn';
+
+  @override
+  String get learnViewSample => 'Xem mẫu';
+
+  @override
+  String learnNotMatchedAIRecognizedP0(Object? p0) {
+    return 'Chưa khớp: AI nhận diện “$p0”';
+  }
+
+  @override
+  String get learnMatchTheFullRangeOfMotionIn =>
+      'Thể hiện rõ biên độ chuyển động như mẫu.';
+
+  @override
+  String get learnPractiseMoreSentences => 'Luyện thêm câu';
+
+  @override
+  String get learnQuestionSignVideo => 'Video ký hiệu câu hỏi';
+
+  @override
+  String get learnDailyGoals => 'Mục tiêu mỗi ngày';
+
+  @override
+  String get learnIndependentRecall => 'Tự nhớ';
+
+  @override
+  String get learnEnter28Seconds => 'Nhập 2–8 giây';
+
+  @override
+  String get learnSendQuestion => 'Gửi câu hỏi';
+
+  @override
+  String get learnReloadCameraPolicy => 'Tải lại chính sách camera';
+
+  @override
+  String get learnYouCanRetryWithoutLimitTheQuiz =>
+      'Có thể thử lại không giới hạn. Quiz chỉ ghi nhớ khi đúng lần đầu.';
+
+  @override
+  String get learnScoredReviewIsAvailableWhenOnlineWords =>
+      'Ôn tập tính điểm sau khi có mạng. Từ cần ôn vẫn giữ quy tắc quiz trên máy chủ. Luyện câu và Ôn tập hôm nay (Today) chỉ thực hiện khi có mạng.';
+
+  @override
+  String get learnTopicSentences => 'Câu của chủ đề';
+
+  @override
+  String get learnTheScoreAssessesRecallOfSignMeanings =>
+      'Điểm đánh giá ghi nhớ nghĩa ký hiệu, chưa đánh giá động tác thực hành.';
+
+  @override
+  String get learnViewed => 'Đã xem';
+
+  @override
+  String get learnLearningTipsNotesVietnamese => 'Mẹo học & ghi chú';
+
+  @override
+  String learnPassThresholdP0(Object? p0) {
+    return 'Mốc đạt $p0%';
+  }
+
+  @override
+  String get learnOfflineUsingDownloadedCopy => 'Ngoại tuyến · Dùng bản đã tải';
+
+  @override
+  String get learnMatchedOnLatestAttempt => 'Đã khớp gần nhất';
+
+  @override
+  String get learnWritingFeedback => 'Đang viết nhận xét';
+
+  @override
+  String get learnOfflineTemporaryResultsPendingServerConfirmation =>
+      'Ngoại tuyến · Kết quả tạm lưu, chờ máy chủ xác nhận';
+
+  @override
+  String get learnLoadingSampleVideo => 'Đang tải video mẫu…';
+
+  @override
+  String get learnViewEachLessonThenPractiseWithVideos =>
+      'Xem từng bài, sau đó luyện tập với video và nghĩa của từ.';
+
+  @override
+  String get learnCameraPracticePassed => 'Đạt thực hành camera.';
+
+  @override
+  String get learnHowDoesYourAnswerCompare => 'Bạn tự đối chiếu thế nào?';
+
+  @override
+  String get learnUnableToScoreThisAttempt => 'Chưa chấm được lượt này';
+
+  @override
+  String learnYouChoseVietnameseP0(Object? p0) {
+    return 'Bạn chọn: $p0';
+  }
+
+  @override
+  String get learnSentencesInThisBatch => 'Số câu đợt này';
+
+  @override
+  String get learnPractiseWithCamera => 'Thực hành bằng camera';
+
+  @override
+  String get learnYourListIsEmpty => 'Danh sách của bạn đang trống';
+
+  @override
+  String get learnOpenRecognitionCamera => 'Mở camera nhận diện';
+
+  @override
+  String learnReloadVideoP0(Object? p0) {
+    return 'Thử tải lại video $p0';
+  }
+
+  @override
+  String get learnTheServerAlreadyRecordedThisResultFrom =>
+      'Kết quả này đã được máy chủ ghi nhận từ lần gửi trước (không tính lặp lại).';
+
+  @override
+  String learnTopicNotStartedP0Signs(Object? p0) {
+    return 'Chưa bắt đầu chủ đề, $p0 ký hiệu';
+  }
+
+  @override
+  String learnCheckedP0P1(Object? p0, Object? p1) {
+    return 'Đã đối chiếu $p0/$p1';
+  }
+
+  @override
+  String get learnChooseTheCorrectVietnameseMeaningOfThe =>
+      'Chọn nghĩa đúng của câu bạn vừa xem';
+
+  @override
+  String get learnYourAccountSessionChangedReopenThisFrom =>
+      'Phiên tài khoản đã thay đổi. Vui lòng mở lại từ tài khoản hiện tại.';
+
+  @override
+  String get learnThisAttemptMayNotAccuratelyReflectYour =>
+      'Lượt này chưa phản ánh chính xác động tác của bạn.';
+
+  @override
+  String learnScoreReachedP0ImproveFrameQuality(Object? p0) {
+    return 'Điểm đạt $p0%, cần tăng chất lượng khung hình';
+  }
+
+  @override
+  String get learnPassCameraPracticeToContinueThisLesson =>
+      'Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.';
+
+  @override
+  String get learnThisReviewUsesAnEarlierVersionReturn =>
+      'Đây là lượt ôn của phiên bản trước. Về chủ đề để bắt đầu bài tự nhớ nghĩa mới.';
+
+  @override
+  String get learnCloseSelfPractice => 'Đóng tự thực hành';
+
+  @override
+  String get learnAnswerTheQuizToUnlockCameraContent =>
+      'Hãy trả lời quiz để mở nội dung camera.';
+
+  @override
+  String get learnPrivateCards => 'Thẻ riêng';
+
+  @override
+  String get learnUnableToLoadTheReviewSchedulePlease =>
+      'Chưa tải được lịch ôn. Hãy thử lại.';
+
+  @override
+  String get learnHowDoesWordReinforcementWork =>
+      'Mục củng cố hoạt động thế nào?';
+
+  @override
+  String get learnBackToTopic => 'Về chủ đề';
+
+  @override
+  String get learnTheRecognitionServiceDisconnected =>
+      'Dịch vụ nhận diện đã ngắt kết nối.';
+
+  @override
+  String get learnTurnOnTheCameraAndWaitFor =>
+      'Bật camera và chờ AI nhận diện ký hiệu trước khi lưu.';
+
+  @override
+  String get learnLoadingSignVideo => 'Đang tải video ký hiệu';
+
+  @override
+  String learnP0Attempts(Object? p0) {
+    return '$p0 lượt';
+  }
+
+  @override
+  String get learnNoMatchingSubtopicsFound =>
+      'Không tìm thấy chủ đề con phù hợp';
+
+  @override
+  String learnNextTopicP0(Object? p0) {
+    return 'Chủ đề tiếp: $p0';
+  }
+
+  @override
+  String get learnSkipRemainingQuestionsAndFinish =>
+      'Bỏ qua câu còn lại và hoàn tất';
+
+  @override
+  String get learnTheSampleDidNotMatchYetYou =>
+      'Chưa khớp mẫu. Bạn có thể thử lại.';
+
+  @override
+  String get learnNoWordsInYourMistakesNotebookYet =>
+      'Chưa có từ nào trong sổ lỗi.';
+
+  @override
+  String learnOfflineP0DownloadedTopics(Object? p0) {
+    return 'Đang ngoại tuyến · $p0 chủ đề đã tải';
+  }
+
+  @override
+  String get learnNextSentence => 'Câu tiếp theo';
+
+  @override
+  String get learnSkipThisQuestion => 'Bỏ qua câu này';
+
+  @override
+  String get learnWatchTheSampleThenSignWithThe =>
+      'Xem mẫu rồi mở camera và thực hiện ký hiệu. Khi AI hiện kết quả nhận diện, bạn có thể dừng camera và lưu. Video mẫu không phải kết quả camera.';
+
+  @override
+  String get learnPause05Sample => 'Tạm dừng mẫu 0,5×';
+
+  @override
+  String get learnUpdateReviewSchedule => 'Cập nhật lịch ôn';
+
+  @override
+  String learnAllP0(Object? p0) {
+    return 'Tất cả ($p0)';
+  }
+
+  @override
+  String learnP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return '$p0. $p1$p2';
+  }
+
+  @override
+  String get learnSourceDictionary => 'Nguồn: từ điển';
+
+  @override
+  String get learnSyncWhenOnline => 'Đồng bộ khi có mạng';
+
+  @override
+  String learnSentenceLessonProgressUnderstoodP0OfP1(Object? p0, Object? p1) {
+    return 'Tiến độ bài học câu: đã hiểu $p0 trên $p1 câu';
+  }
+
+  @override
+  String get learnBasicReviewSuggestions => 'Gợi ý ôn tập cơ bản';
+
+  @override
+  String get learnUnableToLoadSentenceMistakesPleaseTry =>
+      'Chưa tải được lỗi câu. Hãy thử lại.';
+
+  @override
+  String get learnRetryWithCamera => 'Thử lại bằng camera';
+
+  @override
+  String get learnYourAccountChangedReopenTheLesson =>
+      'Tài khoản đã thay đổi. Hãy mở lại bài học.';
+
+  @override
+  String get learnRetryWithANewAttempt => 'Thử lại với lượt mới';
+
+  @override
+  String learnSignImageForP0(Object? p0) {
+    return 'Ảnh ký hiệu $p0';
+  }
+
+  @override
+  String get learnLoading => 'Đang tải...';
+
+  @override
+  String learnSentenceListP0P1Understood(Object? p0, Object? p1) {
+    return 'Danh sách câu ($p0/$p1 đã hiểu)';
+  }
+
+  @override
+  String learnStepP0(Object? p0) {
+    return 'Bước $p0';
+  }
+
+  @override
+  String learnP0P1OutOfP2P3(Object? p0, Object? p1, Object? p2, Object? p3) {
+    return '$p0 $p1 trên $p2 $p3';
+  }
+
+  @override
+  String get learnReadyForCameraPractice => 'Sẵn sàng thực hành bằng camera';
+
+  @override
+  String get learnHowCanIRememberItIn30 =>
+      'Ghi nhớ trong 30 giây bằng cách nào?';
+
+  @override
+  String learnOfflineLearningP0DownloadedTopics(Object? p0) {
+    return 'Học ngoại tuyến · $p0 chủ đề đã tải';
+  }
+
+  @override
+  String get learnLetSCompare => 'Cùng đối chiếu';
+
+  @override
+  String get learnRetrySync => 'Thử đồng bộ lại';
+
+  @override
+  String get learnRecallResultsSavedYouCanReviewEach =>
+      'Kết quả ghi nhớ được lưu. Bạn có thể xem lại từng từ và luyện thêm bất cứ lúc nào.';
+
+  @override
+  String get learnViewProgress => 'Nhìn lại tiến độ';
+
+  @override
+  String get learnChooseAnotherFilterToKeepLearningOr =>
+      'Chọn bộ lọc khác để tiếp tục học hoặc ôn tập.';
+
+  @override
+  String get learnNoSentenceLessonsRemainDueInThe =>
+      'Không còn bài học câu nào đến hạn trong hàng đợi. Quay về Ôn hôm nay để xem tiến độ ngày.';
+
+  @override
+  String get learnLockedRememberAtLeast80OfComponent =>
+      'Chưa mở khóa · Ghi nhớ ít nhất 80% số từ thành phần trong chủ đề để mở bài học câu.';
+
+  @override
+  String get learnLatestAttemptDidNotMatch => 'Lần gần nhất: chưa khớp';
+
+  @override
+  String get learnPractiseThisSentenceAgain => 'Luyện lại câu này';
+
+  @override
+  String get learnStudyReviewOffline => 'Học / Ôn ngoại tuyến';
+
+  @override
+  String get learnPreparingTheSampleAndOnDeviceProcessor =>
+      'Đang chuẩn bị mẫu và bộ xử lý trên máy…';
+
+  @override
+  String get learnViewSampleVideoOrImages => 'Xem video hoặc ảnh mẫu';
+
+  @override
+  String get learnReloadMistakes => 'Tải lại sổ lỗi';
+
+  @override
+  String get learnViewSign => 'Xem ký hiệu';
+
+  @override
+  String get learnRealSignerSVideo => 'Video người ký thật';
+
+  @override
+  String get learnStep22CameraPractice => 'Bước 2/2 · Thực hành camera';
+
+  @override
+  String learnYouAnsweredP0P1QuestionsAfterSubmitting(Object? p0, Object? p1) {
+    return 'Bạn đã chọn $p0/$p1 câu. Sau khi nộp, bạn có thể xem đáp án và gợi ý ôn tập.';
+  }
+
+  @override
+  String get learnStartReview => 'Bắt đầu ôn';
+
+  @override
+  String get learnReviewSentences => 'Ôn câu';
+
+  @override
+  String get learnTheSampleIsNotUsableYetReload =>
+      'Mẫu chưa đủ điều kiện. Hãy tải lại bài học.';
+
+  @override
+  String get learnUnableToDeleteTheWordPleaseTry =>
+      'Chưa xóa được từ. Hãy thử lại.';
+
+  @override
+  String get learnTheTopicOrWordIsNoLonger =>
+      'Chủ đề hoặc mục từ không còn khả dụng như bản tải cũ.';
+
+  @override
+  String get learnClearedTheEntireSequenceToStartAgain =>
+      'Đã xóa toàn bộ thứ tự để xếp lại.';
+
+  @override
+  String get learnReviewed => 'Đã ôn';
+
+  @override
+  String get learnLearnMoreWordsToUnlockRemainingSentences =>
+      'Học thêm từ để mở khóa câu còn lại';
+
+  @override
+  String get learnYourDeviceIsProcessingFramesSlowlyThis =>
+      'Thiết bị đang xử lý khung hình chậm. Lượt này chưa phản ánh chính xác động tác của bạn.';
+
+  @override
+  String get learnANetworkErrorPreventedLoadingTheVideo =>
+      'Không tải được video do lỗi kết nối mạng. Hãy kiểm tra mạng rồi bấm “Thử tải lại”.';
+
+  @override
+  String get learnStep1WordReviewDuration => 'Bước 1 · Thời lượng ôn từ';
+
+  @override
+  String get learnLocked => 'Chưa mở khóa';
+
+  @override
+  String get learnWatchARealSignerAndChooseThe =>
+      'Xem video người ký thật và chọn nghĩa đúng của câu.';
+
+  @override
+  String learnP0Words10WordsPage(Object? p0) {
+    return '$p0 từ · 10 từ/trang';
+  }
+
+  @override
+  String get learnRecognitionDidNotMatchTheTargetWord =>
+      'Nhận diện chưa khớp từ mục tiêu';
+
+  @override
+  String get learnDataBasedSuggestions => 'Gợi ý theo dữ liệu';
+
+  @override
+  String get learnNoHandsDetectedKeepYourFullHands =>
+      'Chưa thấy tay. Đưa trọn tay và mặt vào khung hình.';
+
+  @override
+  String learnAttemptedP05Times(Object? p0) {
+    return 'Đã thử $p0 / 5 lần';
+  }
+
+  @override
+  String get learnCloseAssistant => 'Đóng trợ lý';
+
+  @override
+  String get learnStart => 'Bắt đầu';
+
+  @override
+  String get learnNotEnoughData => 'Chưa đủ dữ liệu';
+
+  @override
+  String get learnPreviousStep => 'Bước trước';
+
+  @override
+  String get learnContinueYourLessonsAndReviewOnTime =>
+      'Tiếp tục bài học và ôn tập đúng lúc.';
+
+  @override
+  String get learnWordsActuallyRecordedOnThisDayIn =>
+      'Danh sách từ thực tế đã ghi nhận trong ngày, theo giờ Việt Nam.';
+
+  @override
+  String get learnOnlyDownloadedWordCardsAreSupportedOffline =>
+      'Chỉ hỗ trợ thẻ từ đã tải khi ngoại tuyến. Ôn tập hôm nay (Today), luyện câu và chấm điểm chính thức cần có mạng để máy chủ xác nhận.';
+
+  @override
+  String get learnResolveConflicts => 'Xử lý xung đột';
+
+  @override
+  String get learnClearTheSearchOrSelectAllGroups =>
+      'Thử xóa từ khóa hoặc chuyển về bộ lọc Tất cả nhóm.';
+
+  @override
+  String learnYouRememberedP0WordsAndNoneAre(Object? p0) {
+    return 'Bạn đã nhớ $p0 từ và hôm nay chưa có từ nào đến lịch ôn lại. Các từ đã nhớ sẽ tự động quay lại đây sau vài ngày (3 → 7 → 14 → 30 ngày) theo lịch lặp lại ngắt quãng.';
+  }
+
+  @override
+  String get learnHint => 'Gợi ý';
+
+  @override
+  String get learnTodaySGoals => 'Mục tiêu hôm nay';
+
+  @override
+  String get learnUnavailable => 'Không còn khả dụng';
+
+  @override
+  String learnDetectedP0HandsCompleteTheSignP1(Object? p0, Object? p1) {
+    return 'Đã thấy $p0 tay. Làm trọn ký hiệu “$p1”, rồi hạ tay để kết thúc động tác.';
+  }
+
+  @override
+  String get learnTemporaryLearningResult => 'Kết quả học tạm';
+
+  @override
+  String get learnViewAllSubtopics => 'Xem tất cả chủ đề con';
+
+  @override
+  String learnNotStudiedP0(Object? p0) {
+    return 'Chưa học ($p0)';
+  }
+
+  @override
+  String learnUsingYourPreviousFormatP0YourNew(Object? p0) {
+    return 'Đang dùng hình thức bạn đã chọn trước đó ($p0). Lựa chọn mới sẽ được nhớ cho lần ôn sau.';
+  }
+
+  @override
+  String learnPlayVideoP0(Object? p0) {
+    return 'Phát video $p0';
+  }
+
+  @override
+  String get learnNewWordsCountWhenProgressIsFirst =>
+      'Từ mới là lần đầu ghi nhận tiến độ của từ. Mục tiêu ôn cộng từ trong quiz chọn video/nhớ lại/camera đã được máy chủ ghi nhận và câu trong chế độ ôn đã được chấm, mỗi từ hoặc câu tính một lần trong ngày, kể cả trả lời sai. Ôn câu là mục tiêu mềm; có thể ôn tiếp sau khi đạt. Chi tiết từng ngày chỉ liệt kê từ.';
+
+  @override
+  String get learnTapCreateNewWordToAddYour =>
+      'Bấm Tạo từ mới để thêm thẻ học đầu tiên.';
+
+  @override
+  String get learnPendingSyncDataNoLongerMatchesThis =>
+      'Dữ liệu chờ đồng bộ không còn phù hợp với phiên học hiện tại.';
+
+  @override
+  String get learnStartANewReview => 'Bắt đầu lượt ôn mới';
+
+  @override
+  String learnMovedP0ToPositionP1(Object? p0, Object? p1) {
+    return 'Đã chuyển “$p0” lên vị trí $p1.';
+  }
+
+  @override
+  String get learnNoTopicsYet => 'Chưa có chủ đề';
+
+  @override
+  String get learnUnableToLoadCameraPolicyCheckYour =>
+      'Chưa tải được chính sách camera. Hãy kiểm tra mạng và thử lại.';
+
+  @override
+  String get learnAdvice => 'Lời khuyên';
+
+  @override
+  String get learnUse05PlaybackToObserveHand =>
+      '• Chuyển tốc độ 0,5× trong trình phát để quan sát rõ hình dạng bàn tay, hướng di chuyển và nét mặt.';
+
+  @override
+  String learnP0SubtopicsP1Groups(Object? p0, Object? p1) {
+    return '$p0 chủ đề nhỏ · $p1 nhóm';
+  }
+
+  @override
+  String get learnYourGoals => 'Mục tiêu của bạn';
+
+  @override
+  String get learnWordsUsingHintsOrSelfAssessmentStay =>
+      'Từ có gợi ý hoặc tự đối chiếu vẫn ở Cần ôn. Phần này ghi nhận hiểu nghĩa, không chấm động tác.';
+
+  @override
+  String get learnLatestAttemptMatched => 'Lần gần nhất: đã khớp';
+
+  @override
+  String get learnOpenCameraToCheckYourMovements => 'Mở camera để soi động tác';
+
+  @override
+  String get learnSkipOptionalCamera => 'Bỏ qua camera tùy chọn';
+
+  @override
+  String get learn1OpenAStudiedTopicSelectNeeds =>
+      '1. Vào chủ đề đã học, chọn bộ lọc Cần ôn → Bắt đầu quiz ôn tập. Nếu chưa có từ ôn, chọn Cần ôn ở từ đang học cần luyện.\n2. Làm ký hiệu bằng camera, ghi nhận kết quả từng từ rồi nộp quiz.\n3. Các từ chưa khớp được xếp theo số lượt cần luyện trong 30 ngày.\nNếu lần gần nhất đã khớp, từ vẫn có thể còn trong danh sách do các lượt chưa khớp trước đó. Xem lại mẫu hoặc mở chủ đề để luyện tiếp.';
+
+  @override
+  String get learnSearchMyWords => 'Tìm trong từ của tôi...';
+
+  @override
+  String get learnUnableToPreparePracticeCheckYourConnection =>
+      'Chưa chuẩn bị được bài luyện tập. Hãy kiểm tra mạng và thử lại.';
+
+  @override
+  String get learnStatisticsGoals => 'Thống kê & mục tiêu';
+
+  @override
+  String learnTopicGroupProgressP0RememberedP1Of(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Tiến độ nhóm chủ đề $p0: $p1 trên $p2 từ đã nhớ, $p3 phần trăm';
+  }
+
+  @override
+  String learnTopicProgressRememberedP0OfP1Words(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Tiến độ chủ đề: $p0 trên $p1 từ đã nhớ, $p2 phần trăm';
+  }
+
+  @override
+  String learnPractiseTheP0WordsShownOnThis(Object? p0) {
+    return 'Luyện $p0 từ đang hiển thị trên trang này.';
+  }
+
+  @override
+  String get learnChooseReviewSession => 'Chọn lượt ôn';
+
+  @override
+  String get learnWeeklyGoalSaved => 'Đã lưu mục tiêu tuần.';
+
+  @override
+  String learnLastSyncedP0(Object? p0) {
+    return 'Đồng bộ gần nhất: $p0';
+  }
+
+  @override
+  String get learnGetAShortPlanFocusedOnWords =>
+      'Nhận kế hoạch ngắn, tập trung vào những từ bạn chưa tự nhớ.';
+
+  @override
+  String learnMovementSequenceImageP0P1(Object? p0, Object? p1) {
+    return 'Thứ tự động tác · Ảnh $p0/$p1';
+  }
+
+  @override
+  String learnSentenceReviewP0P1(Object? p0, Object? p1) {
+    return 'Ôn câu: $p0 · $p1';
+  }
+
+  @override
+  String learnP0SignsLearnWithoutACamera(Object? p0) {
+    return '$p0 ký hiệu · Học không cần camera';
+  }
+
+  @override
+  String get learnDelete => 'Xóa';
+
+  @override
+  String get learnTapToWatchSignVideo => 'Chạm để xem video ký hiệu';
+
+  @override
+  String get learnPractiseTheseWords => 'Luyện các từ này';
+
+  @override
+  String get learnWhatDoesThisSignMean => 'Ký hiệu này có nghĩa là gì?';
+
+  @override
+  String learnP0OfYourWords10WordsPage(Object? p0) {
+    return '$p0 từ của bạn · 10 từ/trang';
+  }
+
+  @override
+  String learnNoWordsP0OnThisDay(Object? p0) {
+    return 'Chưa có từ $p0 trong ngày này';
+  }
+
+  @override
+  String get learnUnableToReadDownloadsReopenTheApp =>
+      'Chưa đọc được bản tải xuống. Hãy mở lại ứng dụng.';
+
+  @override
+  String get learnStopCamera => 'Dừng camera';
+
+  @override
+  String get learnLearning => 'Đang học';
+
+  @override
+  String get learnAIAssistedFeedback => 'Nhận xét có AI hỗ trợ';
+
+  @override
+  String get learnPauseVideo => 'Tạm dừng video';
+
+  @override
+  String learnP010Points(Object? p0) {
+    return '$p0 / 10 điểm';
+  }
+
+  @override
+  String learnRememberAtLeastP0P1ComponentWords(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Cần ghi nhớ ít nhất $p0/$p1 từ thành phần (≥ 80%) để mở khóa $p2.';
+  }
+
+  @override
+  String learnP0WordsMovedToRemembered(Object? p0) {
+    return '$p0 từ chuyển sang Đã nhớ.';
+  }
+
+  @override
+  String get learnSavedTopic => 'Chủ đề đã lưu';
+
+  @override
+  String get learnUnableToConnectToTheServerYour =>
+      'Chưa kết nối được máy chủ. Bài luyện tập được giữ để bạn thử lại.';
+
+  @override
+  String learnYouHaveP0WordsDueForReview(Object? p0) {
+    return 'Bạn có $p0 từ đến hạn ôn tập';
+  }
+
+  @override
+  String get learnSkipSentences => 'Bỏ qua phần câu';
+
+  @override
+  String get learnPrevious => 'Trước';
+
+  @override
+  String get learnTryAShorterKeywordOrAnotherTopic =>
+      'Thử từ khóa ngắn hơn hoặc tìm tên chủ đề khác.';
+
+  @override
+  String get learnStudy => 'Học';
+
+  @override
+  String get learnQuestionAboutThisWord => 'Câu hỏi về từ đang học';
+
+  @override
+  String get learnRecordingDuration => 'Thời lượng ghi hình';
+
+  @override
+  String get learnCustom => 'Tùy chỉnh';
+
+  @override
+  String learnP0WordsDueSentenceCountUnavailable(Object? p0) {
+    return '$p0 từ đến hạn · Chưa cập nhật được số câu';
+  }
+
+  @override
+  String get learnDeleteWord => 'Xóa từ';
+
+  @override
+  String get learnSentenceReviewBatchComplete => 'Hoàn tất đợt ôn câu!';
+
+  @override
+  String get learnWhenIsThisWordUsed => 'Từ này dùng khi nào?';
+
+  @override
+  String learnMoveP0Earlier(Object? p0) {
+    return 'Di chuyển “$p0” lên trước';
+  }
+
+  @override
+  String learnSignForQuestionP0(Object? p0) {
+    return 'Ký hiệu câu $p0';
+  }
+
+  @override
+  String learnLastRecordedAtP0(Object? p0) {
+    return 'Ghi nhận gần nhất lúc $p0';
+  }
+
+  @override
+  String learnP0WordsAndSentencesDueAboutP1(Object? p0, Object? p1) {
+    return '$p0 từ và câu đến hạn · Khoảng $p1 phút';
+  }
+
+  @override
+  String get learnFourDistinctVideosAndAnswersAreNeeded =>
+      'Chưa đủ bốn video và đáp án khác nhau để luyện tập.';
+
+  @override
+  String get learnProgressHasBeenReset => 'Tiến độ đã được đặt lại.';
+
+  @override
+  String get learnLoadingReviewSchedule => 'Đang tải lịch ôn';
+
+  @override
+  String learnViewImageP0(Object? p0) {
+    return 'Xem ảnh $p0';
+  }
+
+  @override
+  String learnContinueLearningP0(Object? p0) {
+    return 'Học tiếp: $p0';
+  }
+
+  @override
+  String get learnYourAnswerMatchesTheWordOrA =>
+      'Nghĩa bạn nhập khớp từ hoặc tên gọi trong từ điển.';
+
+  @override
+  String get learnContinueLesson => 'Tiếp tục bài học';
+
+  @override
+  String get learnSync => 'đồng bộ';
+
+  @override
+  String get learnDictionary => 'Từ điển';
+
+  @override
+  String get learnSentencesUnderstood => 'Câu đã hiểu';
+
+  @override
+  String get learnViewFeedbackAndAShortReviewPlan =>
+      'Xem nhận xét và kế hoạch ôn ngắn dựa trên bài vừa làm.';
+
+  @override
+  String get learnCompareYourMovementsWithTheSampleThis =>
+      'So sánh động tác của bạn với mẫu. Phần này không chấm điểm và không ghi hình.';
+
+  @override
+  String get learnUnableToLoadContentPleaseTryAgain =>
+      'Chưa tải được nội dung. Hãy thử lại.';
+
+  @override
+  String get learnStudyPractise => 'Học & luyện tập';
+
+  @override
+  String learnSampleSimilarityP0OutOf100Pass(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Mức giống mẫu $p0 trên 100, mốc đạt $p1 phần trăm. $p2.';
+  }
+
+  @override
+  String learnReviewP0DueSentencesNow(Object? p0) {
+    return 'Ôn ngay $p0 câu đến hạn';
+  }
+
+  @override
+  String get learnNoSentenceMistakesInTheLast7 =>
+      'Chưa có lỗi câu trong 7 ngày gần nhất.';
+
+  @override
+  String get learnResultsSavedReturnToTodaySReview =>
+      'Kết quả đã được lưu. Quay về Ôn hôm nay để xem hàng đợi mới nhất.';
+
+  @override
+  String get learnNoTopicsInThisSectionYet => 'Chưa có chủ đề trong mục này';
+
+  @override
+  String learnShowP0MoreSubtopics(Object? p0) {
+    return 'Xem thêm $p0 chủ đề con';
+  }
+
+  @override
+  String get learnRetryReviewSchedule => 'Thử lại lịch ôn';
+
+  @override
+  String get learnStudyGoalComplete => 'Hoàn thành mục tiêu học';
+
+  @override
+  String get learnNotCorrectAfter5AttemptsYouCan =>
+      'Chưa đúng sau 5 lần thử. Bạn có thể chuyển sang câu khác.';
+
+  @override
+  String get learnSyncing => 'Đang đồng bộ…';
+
+  @override
+  String learnLastIncorrectAttemptP0(Object? p0) {
+    return 'Lần sai gần nhất: $p0';
+  }
+
+  @override
+  String learnAddedP0AtPositionP1(Object? p0, Object? p1) {
+    return 'Đã thêm “$p0” vào vị trí $p1.';
+  }
+
+  @override
+  String get learnViewResults => 'Xem kết quả';
+
+  @override
+  String get learnUnableToLoadTheVideoTapReload =>
+      'Chưa tải được video. Hãy bấm “Thử tải lại” hoặc xem chuỗi ảnh bên dưới.';
+
+  @override
+  String get learnTodaySReviewQueueIsTemporarilyIncomplete =>
+      'Hàng đợi Ôn hôm nay tạm thời chưa đầy đủ.';
+
+  @override
+  String get learnRecordingProgress => 'Tiến độ ghi hình';
+
+  @override
+  String get learnUnableToOpenReviewUpdateTheSchedule =>
+      'Chưa mở được lượt ôn. Hãy cập nhật lịch ôn và thử lại.';
+
+  @override
+  String get learnNoDateYet => 'Chưa có ngày';
+
+  @override
+  String get learnNoConfirmedScoreYet => 'Chưa có điểm xác nhận.';
+
+  @override
+  String get learnThisDeviceDoesNotSupportCameraProcessing =>
+      'Thiết bị chưa hỗ trợ xử lý camera';
+
+  @override
+  String learnStartWithP0(Object? p0) {
+    return 'Bắt đầu với: $p0';
+  }
+
+  @override
+  String learnViewStepP0OfP1(Object? p0, Object? p1) {
+    return 'Xem bước $p0 trên $p1';
+  }
+
+  @override
+  String get learnUnableToGetAISuggestionsReviewResults =>
+      'Chưa lấy được gợi ý AI. Kết quả ôn tập đã được lưu.';
+
+  @override
+  String get learnMovementPath => 'Đường chuyển động';
+
+  @override
+  String learnTopicGroupP0P1SubtopicsP2Words(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+    Object? p4,
+  ) {
+    return 'Nhóm chủ đề $p0, $p1 chủ đề con, $p2 từ, đã nhớ $p3 trên $p4 từ';
+  }
+
+  @override
+  String get learnSyncResults => 'Đồng bộ kết quả';
+
+  @override
+  String get learnPleaseTryAgain => 'Hãy thử lại.';
+
+  @override
+  String get learnOnlyRecordedAttemptsAppearHere =>
+      'Chỉ các lượt được ghi nhận mới xuất hiện ở đây.';
+
+  @override
+  String learnP0QuizAttemptsTodayCountedAs1(Object? p0) {
+    return '$p0 lượt quiz trong ngày, tính 1 từ ôn.';
+  }
+
+  @override
+  String learnRememberedP0OfP1ComponentWordsAt(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Đã nhớ $p0 trên $p1 từ thành phần, cần tối thiểu $p2 từ để mở khóa';
+  }
+
+  @override
+  String get learnUseSavedPosition => 'Dùng vị trí đã lưu';
+
+  @override
+  String learnP0Subtopics(Object? p0) {
+    return '$p0 chủ đề con';
+  }
+
+  @override
+  String get learnUnableToLoadTheSlowSampleCheck =>
+      'Chưa tải được mẫu chậm. Hãy kiểm tra mạng rồi thử lại.';
+
+  @override
+  String get learnContinueReview => 'Tiếp tục ôn';
+
+  @override
+  String get learnCopyOnThisDeviceReadyForOffline =>
+      'Bản tải trên thiết bị · sẵn sàng khi mất mạng';
+
+  @override
+  String get learnYourPositionChangedOnAnotherDevice =>
+      'Vị trí đã thay đổi trên thiết bị khác';
+
+  @override
+  String get learnLearnSignsByTopic => 'Học ký hiệu theo chủ đề';
+
+  @override
+  String learnUnlockedP0P1SentencesWatchAReal(Object? p0, Object? p1) {
+    return 'Đã mở khóa $p0/$p1 câu · Xem video người ký thật và chọn nghĩa đúng.';
+  }
+
+  @override
+  String get learnViewSummary => 'Xem tổng kết';
+
+  @override
+  String get learnReviewAnswers => 'Xem lại đáp án';
+
+  @override
+  String get learnAllSignsInThisTopicGroupedAs =>
+      'Tất cả ký hiệu trong chủ đề, chia theo trạng thái Chưa học và Đang học.';
+
+  @override
+  String get learnThisWeek => 'Tuần này';
+
+  @override
+  String get learnUnableToStartANewReview => 'Chưa mở được lượt ôn mới.';
+
+  @override
+  String learnViewEachStepP0FramesInSequence(Object? p0) {
+    return 'Xem từng bước, $p0 khung hình theo thứ tự';
+  }
+
+  @override
+  String get learnStartTopic => 'Bắt đầu chủ đề';
+
+  @override
+  String get learnCollapseAll => 'Thu gọn tất cả';
+
+  @override
+  String get learnUnableToPlayTheSignVideoCheck =>
+      'Không phát được video ký hiệu. Vui lòng kiểm tra kết nối rồi bấm “Thử tải lại”.';
+
+  @override
+  String get learnTheModelNeedsMoreTimeToPrepare =>
+      'Mô hình đang cần thêm thời gian để chuẩn bị. Bạn có thể chờ thêm hoặc thử lại.';
+
+  @override
+  String get learnReturnToTheLessonAndCompleteCamera =>
+      'Hãy quay lại bài học và hoàn thành thực hành camera trước khi xác nhận kết quả.';
+
+  @override
+  String get learnWordsJustReviewed => 'Những từ vừa ôn';
+
+  @override
+  String learnP0MoreToReachP1(Object? p0, Object? p1) {
+    return 'Còn thiếu $p0% để chạm mốc $p1%';
+  }
+
+  @override
+  String get learnScoringAndWaitingForServerConfirmation =>
+      'Đang chấm và chờ xác nhận từ máy chủ…';
+
+  @override
+  String get learnTheCameraIsOpenButRecognitionIs =>
+      'Camera đã mở nhưng chưa kết nối được dịch vụ nhận diện. Hãy thử kết nối lại.';
+
+  @override
+  String get learnOfflineCameraPractice => 'Luyện camera ngoại tuyến';
+
+  @override
+  String get learnWordsOpenedButNotAnsweredCorrectlyOn =>
+      'Từ đã mở xem nhưng chưa trả lời đúng ngay lần đầu trong luyện tập.';
+
+  @override
+  String get learnSyncingPractice => 'Đang đồng bộ luyện tập…';
+
+  @override
+  String learnP0SentencesNeedReviewP1ResolvedP2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return '$p0 câu cần ôn · $p1 đã khắc phục · $p2 không còn khả dụng';
+  }
+
+  @override
+  String learnSearchP0Subtopics(Object? p0) {
+    return 'Tìm trong $p0 chủ đề con...';
+  }
+
+  @override
+  String learnP0Learning(Object? p0) {
+    return '$p0 đang học';
+  }
+
+  @override
+  String get learnChooseAGoalFrom1To2000 => 'Chọn mục tiêu từ 1 đến 2000.';
+
+  @override
+  String get learnYouCompletedBothGoalsToday =>
+      'Bạn đã hoàn thành cả hai mục tiêu hôm nay!';
+
+  @override
+  String get learnSocialUseVietnamese => 'Ứng dụng trong xã hội';
+
+  @override
+  String learnIncorrectP0P1AttemptsP2(Object? p0, Object? p1, Object? p2) {
+    return 'Sai $p0/$p1 lượt · $p2%';
+  }
+
+  @override
+  String learnReviewP0DueWords(Object? p0) {
+    return 'Ôn $p0 từ đến hạn';
+  }
+
+  @override
+  String get learnYourShouldersAndUpperBodyAreUnclear =>
+      'Chưa thấy rõ vai và thân trên - lùi máy và tăng ánh sáng phía trước.';
+
+  @override
+  String get learnReviewSigns => 'Ôn ký hiệu';
+
+  @override
+  String get learnCameraPracticeAttempt => 'Lượt luyện camera';
+
+  @override
+  String get learnHowGoalsAreCounted => 'Cách tính mục tiêu';
+
+  @override
+  String get learnKeepPractising => 'Luyện tiếp';
+
+  @override
+  String get learnWordsToStrengthen => 'Từ cần củng cố';
+
+  @override
+  String get learnGoToPractice => 'Sang luyện tập';
+
+  @override
+  String get learnTheSessionChangedReloadedTheServerS =>
+      'Phiên đã thay đổi. Đã tải lại trạng thái từ máy chủ.';
+
+  @override
+  String get learnCheckingSequence => 'Đang chấm thứ tự…';
+
+  @override
+  String get learnUnableToSaveTheCameraResult =>
+      'Chưa lưu được kết quả camera.';
+
+  @override
+  String get learnSearchWordsOrTopics => 'Tìm từ hoặc chủ đề...';
+
+  @override
+  String learnP0WordsP1(Object? p0, Object? p1) {
+    return '$p0 từ $p1';
+  }
+
+  @override
+  String get learnReloadLesson => 'Tải lại bài học';
+
+  @override
+  String get learnFindATopicYouLike => 'Tìm chủ đề bạn quan tâm...';
+
+  @override
+  String get learnNoCameraFound => 'Không tìm thấy camera';
+
+  @override
+  String get learnUnableToUpdateStorageReopenThisScreen =>
+      'Chưa cập nhật được bộ nhớ. Hãy mở lại màn hình rồi thử lại.';
+
+  @override
+  String get learnSavingReview => 'Đang lưu bài…';
+
+  @override
+  String get learnThisQuestionAttemptExpiredAfter30Minutes =>
+      'Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.';
+
+  @override
+  String learnSignPassAtP0(Object? p0) {
+    return 'Ký hiệu · Đạt ≥ $p0%';
+  }
+
+  @override
+  String get learnRememberedWordsWithAutomaticSpacedReviewAfter =>
+      'Các từ đã ghi nhớ và sẽ tự động nhắc ôn theo lịch giãn cách 3 → 7 → 14 → 30 ngày.';
+
+  @override
+  String get learnNotYetRecalled => 'Chưa nhớ';
+
+  @override
+  String learnRememberedP0P1Words(Object? p0, Object? p1) {
+    return 'Đã nhớ $p0/$p1 từ';
+  }
+
+  @override
+  String get learnYourAccountChangedReopenYourGoals =>
+      'Tài khoản đã thay đổi. Hãy mở lại mục tiêu.';
+
+  @override
+  String get learnRelatedOrOppositeWords => 'Từ trái nghĩa hoặc gần nghĩa?';
+
+  @override
+  String learnSourceP0(Object? p0) {
+    return 'Nguồn: $p0';
+  }
+
+  @override
+  String get learnSavedStatusIsTheLatestWordUpdate =>
+      'Trạng thái đã lưu là lần cập nhật gần nhất của từ chưa có nhật ký từng lượt.';
+
+  @override
+  String get learnTheAssistantIsAnswering => 'Trợ lý đang trả lời…';
+
+  @override
+  String get learnNextWord => 'Từ tiếp theo';
+
+  @override
+  String get learnLoadingCameraPolicy => 'Đang tải chính sách camera…';
+
+  @override
+  String get learnUnableToLoadReview => 'Chưa tải được bài ôn tập.';
+
+  @override
+  String get learnOpeningReview => 'Đang mở lượt ôn…';
+
+  @override
+  String get learnCheckAnswer => 'Kiểm tra đáp án';
+
+  @override
+  String get learnContinueSentenceReviewFlexibleGoal =>
+      'Tiếp tục ôn câu (mục tiêu mềm)';
+
+  @override
+  String get learnWordsNotYetRememberedAnswerCorrectlyOn =>
+      'Các từ chưa đạt “Đã nhớ”. Trả lời đúng ngay lần đầu trong luyện tập để chuyển sang Đã nhớ.';
+
+  @override
+  String learnP0Minutes(Object? p0) {
+    return '$p0 phút';
+  }
+
+  @override
+  String get learnViewSummaryReturnToTodaySReview =>
+      'Xem tổng kết & về Ôn hôm nay';
+
+  @override
+  String get learnRecallProgress => 'Tiến độ ghi nhớ';
+
+  @override
+  String get learnReady => 'Sẵn sàng';
+
+  @override
+  String learnWordsAnsweredIncorrectlyInTheLastP0(Object? p0) {
+    return 'Các từ đã trả lời sai trong $p0 ngày gần nhất.';
+  }
+
+  @override
+  String get learnWeeklyGoalUnit => 'Đơn vị mục tiêu tuần';
+
+  @override
+  String get learnInvalidRecognitionResponseReconnectTheCamera =>
+      'Phản hồi nhận diện không hợp lệ. Hãy kết nối lại camera.';
+
+  @override
+  String get learnStatusLegend => 'Chú thích trạng thái';
+
+  @override
+  String learnUnderstoodP0OfP1SentenceLessonsUnlocked(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Đã hiểu $p0 trên $p1 bài học câu, đã mở khóa $p2 trên $p3 câu';
+  }
+
+  @override
+  String learnRemoveP0FromTheSequence(Object? p0) {
+    return 'Bỏ “$p0” khỏi thứ tự';
+  }
+
+  @override
+  String get learnThisWordWillBeRemovedFromYour =>
+      'Từ này sẽ được xóa khỏi danh sách riêng của bạn.';
+
+  @override
+  String get learnExpandAll => 'Mở rộng tất cả';
+
+  @override
+  String get learnNoSentencesDueForReview => 'Chưa có câu đến hạn ôn';
+
+  @override
+  String get learnThePreviousAttemptDidNotPassPerform =>
+      'Lần trước chưa đạt. Hãy thực hiện lại ký hiệu theo mẫu.';
+
+  @override
+  String learnP0SentenceItemsIn7Days(Object? p0) {
+    return '$p0 mục câu trong 7 ngày';
+  }
+
+  @override
+  String get learnWordTopic => 'Từ / Chủ đề';
+
+  @override
+  String learnSignsInSentencesP0P1Correct(Object? p0, Object? p1) {
+    return 'Ký hiệu trong câu: đúng $p0/$p1 câu.';
+  }
+
+  @override
+  String get learnKeepYourHandsInTheFrameThroughout =>
+      'Hãy giữ tay trong khung hình suốt động tác rồi thử lại.';
+
+  @override
+  String get learnTodaySReview => 'Ôn hôm nay';
+
+  @override
+  String get learnFinishingAReviewImmediatelyUpdatesWhatRemains =>
+      'Hoàn tất lượt ôn sẽ cập nhật ngay phần còn lại trong mục tiêu hôm nay.';
+
+  @override
+  String learnP0SubtopicsP1Words(Object? p0, Object? p1) {
+    return '$p0 chủ đề con · $p1 từ';
+  }
+
+  @override
+  String get learnLearningOptions => 'Tùy chọn học tập';
+
+  @override
+  String get learnChooseAWordBelowToStudyAnd =>
+      'Chọn một từ bên dưới để học và hoàn thành luyện tập (trả lời đúng ngay lần đầu để chuyển sang “Đã nhớ”).';
+
+  @override
+  String get learnStudyCountsSelfAssessedWordsReviewCounts =>
+      'Học: số từ tự đánh giá. Ôn: số từ trong quiz camera đã hoàn tất. Mỗi từ chỉ tính một lần mỗi ngày trong từng nhóm; lịch sử cũ chỉ có trạng thái không được coi là một lượt học.';
+
+  @override
+  String get learnViewRecordedWordsStudyTimesAndReview =>
+      'Xem các từ đã ghi nhận, thời điểm học và kết quả ôn tập, mới nhất trước.';
+
+  @override
+  String get learnANetworkErrorPreventedLoadingTheSign =>
+      'Không tải được video ký hiệu do lỗi kết nối mạng. Hãy kiểm tra mạng rồi bấm “Thử tải lại”.';
+
+  @override
+  String get learnSomeComponentSignsInThisSentenceAre =>
+      'Một số ký hiệu thành phần của câu này hiện chưa xuất bản đầy đủ nên hệ thống chưa thể mở khóa.';
+
+  @override
+  String get learnNoActivityInThisPeriodYet => 'Chưa có hoạt động trong kỳ.';
+
+  @override
+  String get learnSyncConflictOpenOfflineRecovery =>
+      'Có xung đột đồng bộ · Mở xử lý ngoại tuyến';
+
+  @override
+  String get learnSentenceMistakes7Days => 'Lỗi câu · 7 ngày';
+
+  @override
+  String get learnRemainingToday => 'Còn lại hôm nay';
+
+  @override
+  String get learnNeedsMorePractice => 'Cần luyện thêm';
+
+  @override
+  String learnSavedResultP010Points(Object? p0) {
+    return 'Kết quả đã lưu: $p0 / 10 điểm';
+  }
+
+  @override
+  String get learnExploreTopics => 'Khám phá chủ đề';
+
+  @override
+  String get learnNextTopic => 'Chủ đề tiếp';
+
+  @override
+  String learnMoveP0Later(Object? p0) {
+    return 'Di chuyển “$p0” xuống sau';
+  }
+
+  @override
+  String get learnStartLearning => 'Bắt đầu học';
+
+  @override
+  String get learnYouHaveNotFinishedThisReviewChecked =>
+      'Bạn chưa hoàn tất lượt ôn. Câu đã đối chiếu sẽ được giữ; bạn có thể lưu bài và ôn tiếp sau.';
+
+  @override
+  String get learnCollapseLearningTips => 'Thu gọn mẹo học';
+
+  @override
+  String get learnSeconds => 'giây';
+
+  @override
+  String learnWeeklyGoalP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Mục tiêu tuần: $p0/$p1 $p2';
+  }
+
+  @override
+  String get learnBackToCollection => 'Về bộ sưu tập';
+
+  @override
+  String get learnUnableToSaveGoalsPleaseTryAgain =>
+      'Chưa lưu được mục tiêu. Hãy thử lại.';
+
+  @override
+  String get learnComplete => 'Hoàn thành';
+
+  @override
+  String learnReadyToPractiseP0(Object? p0) {
+    return 'Sẵn sàng thực hành “$p0”';
+  }
+
+  @override
+  String get learnWordsAnsweredCorrectlyOnTheFirstPractice =>
+      'Từ đã trả lời đúng ngay lần đầu trong phần luyện tập.';
+
+  @override
+  String get learnUnlocksAfterThePreviousLessonTapTo =>
+      ', mở sau bài trước, chạm để xem nhanh';
+
+  @override
+  String get learnViewUnlockRequirements => 'Xem điều kiện mở';
+
+  @override
+  String get learnGiveAnExampleSentenceUsingThisWord =>
+      'Cho ví dụ câu dùng từ này';
+
+  @override
+  String get learnUnableToCheckYourAnswerIsKept =>
+      'Chưa kiểm tra được. Câu bạn nhập vẫn được giữ để thử lại.';
+
+  @override
+  String get learnActivity => 'Hoạt động';
+
+  @override
+  String get learnScoring => 'Đang chấm…';
+
+  @override
+  String get learnLoadingSentenceMistakes => 'Đang tải lỗi câu';
+
+  @override
+  String learnComparisonScoreBarPassThresholdP0Percent(Object? p0, Object? p1) {
+    return 'Thanh điểm đối chiếu, mốc đạt $p0 phần trăm. $p1.';
+  }
+
+  @override
+  String get learnUnableToOpenTheCameraYouCan =>
+      'Chưa mở được camera. Bạn vẫn có thể xem mẫu và ôn tiếp.';
+
+  @override
+  String get learnLearningWordStatusLegend => 'Chú thích trạng thái từ học';
+
+  @override
+  String learnThisBatchP0P1DueSentencesUp(Object? p0, Object? p1, Object? p2) {
+    return 'Đợt này $p0/$p1 câu đến hạn (tối đa $p2 câu/đợt).';
+  }
+
+  @override
+  String get learnNoComparisonSampleIsAvailableYet =>
+      'Chưa có mẫu đối chiếu khả dụng.';
+
+  @override
+  String get learnFavouriteSigns => 'Ký hiệu yêu thích';
+
+  @override
+  String get learnIExpressedTheSameMeaning => 'Tôi diễn đạt cùng nghĩa';
+
+  @override
+  String get learnCorrect => 'Chính xác!';
+
+  @override
+  String get learnUnableToSaveYourSelfAssessmentPlease =>
+      'Chưa lưu được phần tự đối chiếu. Hãy thử lại.';
+
+  @override
+  String get learnContinueRecallReview => 'Tiếp tục bài tự nhớ nghĩa';
+
+  @override
+  String get learnComeBackWhenThisTopicHasMore =>
+      'Hãy quay lại khi chủ đề có thêm từ.';
+
+  @override
+  String learnDeleteP0(Object? p0) {
+    return 'Xóa “$p0”?';
+  }
+
+  @override
+  String get learnWhenStorageIsFullTheLeastUsed =>
+      'Khi đầy, chủ đề ít dùng nhất được xóa tự động. Kết quả chưa đồng bộ luôn được giữ lại.';
+
+  @override
+  String get learnPracticeResults => 'Kết quả luyện tập';
+
+  @override
+  String get learnUnableToLoadTheWeeklyGoalPlease =>
+      'Chưa tải được mục tiêu tuần. Hãy thử lại.';
+
+  @override
+  String get learnShowingFiguresFromTheLastUpdate =>
+      'Đang giữ số liệu lần cập nhật trước';
+
+  @override
+  String get learnOpeningPractice => 'Đang mở bài luyện…';
+
+  @override
+  String get learnOpenWordLessonNow => 'Mở bài từ ngay';
+
+  @override
+  String get learnUnableToSaveResultsKeepThisScreen =>
+      'Chưa lưu được kết quả. Hãy giữ màn hình và thử lại.';
+
+  @override
+  String get learnManageDownloads => 'Quản lý tải';
+
+  @override
+  String learnThisSessionHasUpToP0Words(Object? p0) {
+    return 'Lượt này ước tính tối đa $p0 từ (tối đa 20 từ/lượt và trong mục tiêu còn lại hôm nay).';
+  }
+
+  @override
+  String get learnNoMatchingWordsOnThisPageChoose =>
+      'Không có từ phù hợp trên trang này. Hãy chọn trang khác hoặc xem tất cả.';
+
+  @override
+  String learnPassAtP0(Object? p0) {
+    return 'Đạt từ $p0%';
+  }
+
+  @override
+  String get learnOpenViewEachStepToCompareEach =>
+      '• Mở “Xem từng bước” nếu cần đối chiếu chậm từng nhịp động tác trước khi luyện camera.';
+
+  @override
+  String get learnReviewSuggestions => 'Gợi ý ôn tập';
+
+  @override
+  String get learnSort => 'Sắp xếp';
+
+  @override
+  String get learnTodaySReviewSentences => 'Ôn hôm nay · Câu';
+
+  @override
+  String get learnFrom1To2000 => 'Từ 1 đến 2000';
+
+  @override
+  String get learnSignVideoReloaded => 'Đã tải lại video ký hiệu.';
+
+  @override
+  String learnThisBatchP0P1SentencesReviewedP2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Đợt này $p0$p1 câu · Đã ôn $p2/$p3';
+  }
+
+  @override
+  String get learnReconnect => 'Thử kết nối lại';
+
+  @override
+  String get learnAbout2MBPerWordIncludingVideos =>
+      'Ước tính khoảng 2 MB mỗi từ, bao gồm video, ảnh và mẫu camera.';
+
+  @override
+  String get learnOpenTopicsInProgress => 'Mở chủ đề đang học';
+
+  @override
+  String get learnStillNeed => 'Còn thiếu ';
+
+  @override
+  String learnLicenceP0(Object? p0) {
+    return 'Giấy phép: $p0';
+  }
+
+  @override
+  String get learnFrameRateIsLowCloseOtherApps =>
+      'Tốc độ khung hình thấp; hãy đóng bớt ứng dụng và tăng ánh sáng phía trước.';
+
+  @override
+  String get learnTodaySPlan => 'Hôm nay nên làm';
+
+  @override
+  String get learnReviewOnTime => 'Ôn đúng lúc';
+
+  @override
+  String learnAnswerP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Đáp án $p0: $p1$p2';
+  }
+
+  @override
+  String get learnReadyToTurnOnTheCamera => 'Sẵn sàng bật camera';
+
+  @override
+  String get learnReachRemembered => 'Đạt “Đã nhớ”';
+
+  @override
+  String get learnLearningTips => 'Mẹo học';
+
+  @override
+  String get learnRememberedWordsDueForPeriodicSpacedReview =>
+      'Từ đã nhớ đã đến ngày ôn tập định kỳ (lặp lại ngắt quãng).';
+
+  @override
+  String get learnProgressChangedDuringTheReviewTheLatest =>
+      'Tiến độ đã đổi trong lúc làm bài; giữ trạng thái mới nhất.';
+
+  @override
+  String get learnStatus => 'Trạng thái';
+
+  @override
+  String get learnReviewQuiz => 'Quiz ôn tập';
+
+  @override
+  String learnOpenTopicGroupP0(Object? p0) {
+    return 'Mở nhóm chủ đề $p0';
+  }
+
+  @override
+  String get learnCorrectOnFirstAttemptThisSession =>
+      'Đúng ngay lần đầu (phiên này)';
+
+  @override
+  String get learnReadyToMoveToTheNextLesson =>
+      'Đã sẵn sàng chuyển sang bài tiếp theo.';
+
+  @override
+  String get learnSelfAssessment => 'Tự đánh giá';
+
+  @override
+  String get learnYourTrialSessionExpiredSignInTo =>
+      'Phiên dùng thử đã hết hạn. Hãy đăng nhập để tiếp tục.';
+
+  @override
+  String get learnWhatWouldYouLikeToKnowAbout =>
+      'Bạn muốn hỏi gì về từ đang học? Trợ lý trả lời theo từ điển; hãy xem video mẫu để quan sát động tác.';
+
+  @override
+  String get learnDownloadedManageDownload =>
+      'Đã tải ngoại tuyến · Mở quản lý bản tải';
+
+  @override
+  String get learnLessonList => 'Danh sách bài';
+
+  @override
+  String get learnKeepYourFaceShouldersAndBothHands =>
+      'Giữ mặt, vai và hai tay trong khung rồi bắt đầu.';
+
+  @override
+  String get learnHintUsed => 'Đã dùng gợi ý';
+
+  @override
+  String learnP0ResultsPendingSync(Object? p0) {
+    return '$p0 kết quả chờ đồng bộ';
+  }
+
+  @override
+  String learnAnswerVietnameseP0(Object? p0) {
+    return 'Đáp án: $p0';
+  }
+
+  @override
+  String get learnYourHandsAreUnclearMoveThemInto =>
+      'Chưa thấy rõ bàn tay - đưa tay vào vùng sáng và tránh che khuất.';
+
+  @override
+  String get learnEachQuestionAttemptCanBeSubmittedOnce =>
+      'Mỗi lượt câu hỏi chỉ nộp một lần. Xem lại video rồi tạo lượt mới để thử lại với thứ tự đáp án mới.';
+
+  @override
+  String learnBackToTodaySReviewP0Words(Object? p0) {
+    return 'Về Ôn hôm nay ($p0 từ còn lại)';
+  }
+
+  @override
+  String get learnReviewNextSentenceBatch => 'Ôn đợt câu tiếp theo';
+
+  @override
+  String get learnCloseOtherAppsAndImproveTheLighting =>
+      'Đóng bớt ứng dụng và tăng ánh sáng phía trước.';
+
+  @override
+  String get learnPractiseSigns => 'Luyện ký hiệu';
+
+  @override
+  String get learnUnavailableTheSentenceVersionChangedReturnTo =>
+      'Không còn khả dụng: câu đã đổi phiên bản. Hãy quay lại Sổ lỗi.';
+
+  @override
+  String get learnMorePracticeRecommended => 'Nên luyện thêm';
+
+  @override
+  String get learnYouFinishedThisReview => 'Bạn đã hoàn tất lượt ôn';
+
+  @override
+  String get learnReferenceMeaningAwaitingEditorialReview =>
+      'Nghĩa tham khảo, đang chờ biên tập';
+
+  @override
+  String get learnClearSearch => 'Xóa tìm kiếm';
+
+  @override
+  String get learnReviewSampleVideo => 'Xem lại video mẫu';
+
+  @override
+  String get learnUnableToFinishReview => 'Chưa hoàn tất được bài ôn tập.';
+
+  @override
+  String learnWordsNotYetRememberedInThisTopic(Object? p0, Object? p1) {
+    return 'Các từ chưa nhớ trong chủ đề (hiển thị $p0/$p1)';
+  }
+
+  @override
+  String get learnThisWordHasNoComparisonSampleYet =>
+      'Từ này chưa có mẫu đối chiếu';
+
+  @override
+  String get learnThisTopicHasNoPublishedSentenceLessons =>
+      'Chủ đề này chưa có bài học câu đã xuất bản';
+
+  @override
+  String get learnAdvanced => 'Nâng cao';
+
+  @override
+  String get learnReloadTopics => 'Tải lại chủ đề';
+
+  @override
+  String learnP0P1WordsCorrectOnFirstAttempt(Object? p0, Object? p1) {
+    return '$p0 / $p1 từ đúng ngay lần đầu';
+  }
+
+  @override
+  String learnP0WordsNeedMoreReview(Object? p0) {
+    return '$p0 từ cần ôn thêm';
+  }
+
+  @override
+  String get learnYouCanPractiseMoreAtAnyTime =>
+      'Bạn có thể luyện thêm bất cứ lúc nào.';
+
+  @override
+  String get learnUnlockedSentences => 'Câu đã mở khóa';
+
+  @override
+  String get learnTheServerSTopicContentOrPolicy =>
+      'Nội dung hoặc chính sách chủ đề trên máy chủ đã thay đổi.';
+
+  @override
+  String learnDownloadingForOfflineUseP0P1(Object? p0, Object? p1) {
+    return 'Đang tải ngoại tuyến ($p0/$p1)';
+  }
+
+  @override
+  String get learnUpdateQueue => 'Cập nhật hàng đợi';
+
+  @override
+  String get learnResendThisAttemptSResult => 'Gửi lại kết quả cùng lượt';
+
+  @override
+  String get learnDownloadForOfflineLearning => 'Tải về để học ngoại tuyến';
+
+  @override
+  String get learnTime => 'Thời gian';
+
+  @override
+  String get learnKeepYourHeadShouldersAndBothHands =>
+      'Đặt đầu, hai vai và hai tay trong khung; ngồi lùi ra để thấy cả hai tay.';
+
+  @override
+  String get learnUnableToOpenPracticeReloadMistakesAnd =>
+      'Chưa mở được bài luyện. Hãy tải lại sổ lỗi và thử lại.';
+
+  @override
+  String get learnEnterTheMeaningYouRecallOrChoose =>
+      'Nhập nghĩa bạn nhớ, hoặc chọn Chưa nhớ.';
+
+  @override
+  String get learnPreparingAdvice => 'Đang chuẩn bị lời khuyên';
+
+  @override
+  String get learnUpdate => 'Cập nhật';
+
+  @override
+  String learnReachP0ToUnlockPractice(Object? p0) {
+    return 'Đạt từ $p0% để mở luyện tập.';
+  }
+
+  @override
+  String get learnThatSOkayReviewTheSampleTry =>
+      'Không sao. Xem lại mẫu, thử nhớ nghĩa rồi ôn lại sau.';
+
+  @override
+  String get learnNeedsMoreReview => 'Cần ôn thêm';
+
+  @override
+  String get learnTopicDownloadUpdatedReopenItOrTap =>
+      'Đã cập nhật bản tải chủ đề. Bạn có thể mở lại hoặc bấm Đồng bộ.';
+
+  @override
+  String get learnUnlocksAfterThePreviousLessonPreview =>
+      'Mở sau bài trước · Xem nhanh';
+
+  @override
+  String get learnUnresolved => 'Chưa khắc phục';
+
+  @override
+  String get learnLeaveReview => 'Rời bài ôn tập?';
+
+  @override
+  String get learnEachAttemptCanBeSubmittedOnceYou =>
+      'Mỗi lượt chỉ nộp một lần. Bạn có thể xem lại video chậm trước khi nộp.';
+
+  @override
+  String learnLessonP0OfP1(Object? p0, Object? p1) {
+    return 'Bài $p0 trên $p1';
+  }
+
+  @override
+  String learnP0StepP1P2(Object? p0, Object? p1, Object? p2) {
+    return '$p0 · Bước $p1/$p2';
+  }
+
+  @override
+  String get learnTheSignLibraryWasUpdatedStartA =>
+      'Thư viện ký hiệu vừa được cập nhật. Hãy bắt đầu lượt ôn mới để dùng ảnh, video và đáp án hiện tại. Kết quả các lượt đã hoàn tất vẫn được giữ.';
+
+  @override
+  String get learnEnterAVietnameseWordOrPhrase =>
+      'Nhập từ hoặc cụm từ tiếng Việt';
+
+  @override
+  String get learnHowIsItDifferentFromWordsIn => 'Khác từ cùng chủ đề chỗ nào?';
+
+  @override
+  String learnRecognizedP0(Object? p0) {
+    return 'Nhận diện: $p0';
+  }
+
+  @override
+  String get learnLoadingMistakes => 'Đang tải sổ lỗi';
+
+  @override
+  String learnP0P1UnmatchedAttemptsP2(Object? p0, Object? p1, Object? p2) {
+    return '$p0 / $p1 lượt chưa khớp ($p2%)';
+  }
+
+  @override
+  String get learnWordsDueForSpacedReviewToday =>
+      'Các từ đã đến hạn ôn lại hôm nay theo lịch lặp lại ngắt quãng.';
+
+  @override
+  String get learnContinueWithNewWords => 'Học tiếp từ mới';
+
+  @override
+  String learnToReachP0Words(Object? p0) {
+    return ' để đạt mốc $p0 từ';
+  }
+
+  @override
+  String learnYouUnderstoodAllP0PublishedSentencesIn(Object? p0) {
+    return 'Bạn đã hiểu toàn bộ $p0 câu đã xuất bản trong chủ đề này.';
+  }
+
+  @override
+  String get learnSaveNextQuestion => 'Lưu & câu tiếp';
+
+  @override
+  String get learnPreviousTopic => 'Chủ đề trước';
+
+  @override
+  String get learnSkipKeepThisWordInNeedsReview =>
+      'Bỏ qua — giữ từ này ở Cần ôn';
+
+  @override
+  String learnReviewedP0OfP1SentencesInThis(Object? p0, Object? p1) {
+    return 'Đã ôn $p0 trên $p1 câu trong đợt này';
+  }
+
+  @override
+  String get learnShowMore => 'Xem thêm';
+
+  @override
+  String learnCorrectAnswerVietnameseP0(Object? p0) {
+    return 'Đáp án đúng: $p0';
+  }
+
+  @override
+  String get learnNoSubmittedCameraQuizzesOrUnmatchedWords =>
+      'Chưa có quiz camera đã nộp hoặc chưa có từ nhận diện chưa khớp trong 30 ngày. Hãy vào Đang học → chủ đề → Cần ôn để bắt đầu.';
+
+  @override
+  String get learnChecking => 'Đang đối chiếu…';
+
+  @override
+  String get learnAnotherAppIsUsingTheCamera =>
+      'Camera đang bận ở ứng dụng khác';
+
+  @override
+  String learnAllGroupsP0(Object? p0) {
+    return 'Tất cả nhóm ($p0)';
+  }
+
+  @override
+  String get learnTapABarToViewADay =>
+      'Chạm cột để xem từng ngày; vuốt ngang khi cần.';
+
+  @override
+  String get learnLoop => 'Lặp lại';
+
+  @override
+  String get learnNoWordsToStrengthenYet => 'Chưa có từ cần củng cố';
+
+  @override
+  String get learnWeeklyGoal => 'Mục tiêu tuần';
+
+  @override
+  String get learnViewDetails => 'Xem chi tiết';
+
+  @override
+  String get learnNextStep => 'Bước tiếp';
+
+  @override
+  String learnCameraPracticeP0(Object? p0) {
+    return 'Thực hành camera · $p0';
+  }
+
+  @override
+  String get learnUnableToSavePleaseTryAgain => 'Chưa lưu được. Hãy thử lại.';
+
+  @override
+  String learnYouReachedTodaySGoalP0P1(Object? p0, Object? p1) {
+    return 'Bạn đã đạt mục tiêu hôm nay ($p0/$p1)';
+  }
+
+  @override
+  String get learnPart22SignsInSentences => 'Phần 2/2 · Ký hiệu trong câu';
+
+  @override
+  String get learnScoringIssueReported => 'Đã báo chấm sai';
+
+  @override
+  String get learnResendSelectedAnswer => 'Gửi lại đáp án vừa chọn';
+
+  @override
+  String learnP0Words(Object? p0) {
+    return '$p0 từ';
+  }
+
+  @override
+  String get learnSpeed => 'Tốc độ:';
+
+  @override
+  String get learnYouCompletedYourWeeklyGoal =>
+      'Bạn đã hoàn thành mục tiêu tuần!';
+
+  @override
+  String get learnAIConnected => 'AI đã kết nối';
+
+  @override
+  String get learnTryAnotherKeywordOrClearTheSelected =>
+      'Thử từ khóa khác hoặc xóa bộ lọc đang chọn.';
+
+  @override
+  String get learnAskAssistant => 'Hỏi trợ lý';
+
+  @override
+  String get learnNoImageYet => 'Chưa có ảnh';
+
+  @override
+  String learnP0Topics10TopicsPage(Object? p0) {
+    return '$p0 chủ đề · 10 chủ đề/trang';
+  }
+
+  @override
+  String get learnADayStudyingWordsOrReviewingWords =>
+      'Một ngày học từ hoặc ôn từ/câu được tính vào chuỗi. Ôn câu không tính vào điều kiện nhận thưởng; phần thưởng vẫn dựa trên hoạt động từ. Hôm nay chưa học vẫn giữ chuỗi đến hết ngày; nghỉ trọn một ngày thì bắt đầu lại. Không có đóng băng chuỗi.';
+
+  @override
+  String get learnTheWeekRunsFromMondayToSunday =>
+      'Tuần từ thứ Hai đến Chủ nhật. Phút học là số phút có hoạt động được máy chủ ghi nhận, không phải thời gian mở ứng dụng.';
+
+  @override
+  String learnGetReadyP0Variant2(Object? p0) {
+    return 'Chuẩn bị $p0';
+  }
+
+  @override
+  String get learnNoCameraFoundVariant2 => 'Không tìm thấy camera.';
+
+  @override
+  String get learnReviewVariant2 => 'Ôn tập';
+
+  @override
+  String get learnNewWordsVariant2 => 'Từ mới';
+
+  @override
+  String learnRememberedP0P1WordsVariant2(Object? p0, Object? p1) {
+    return 'Đã nhớ $p0 / $p1 từ';
+  }
+
+  @override
+  String get learnContinueLearningVariant2 => 'Học tiếp';
+
+  @override
+  String get learnEditVariant2 => 'Sửa';
+
+  @override
+  String learnTopicP0OfP1P2P3P4Variant2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+    Object? p4,
+    Object? p5,
+    Object? p6,
+    Object? p7,
+  ) {
+    return 'Chủ đề $p0 trên $p1, $p2, $p3, $p4 từ, $p5, đã nhớ $p6 trên $p7 từ';
+  }
+
+  @override
+  String learnTopicP0P1Variant2(Object? p0, Object? p1) {
+    return 'Chủ đề: $p0. $p1';
+  }
+
+  @override
+  String get learnMinutesVariant2 => 'Phút';
+
+  @override
+  String get learnWordsVariant2 => 'Từ';
+
+  @override
+  String get learnRememberedVariant2 => 'Đã nhớ ';
+
+  @override
+  String get learnUnableToDecodeTheSignVideoTapVariant2 =>
+      'Không giải mã được video ký hiệu. Hãy bấm “Thử tải lại” hoặc thử thiết bị khác.';
+
+  @override
+  String get learn05Variant2 => '0.5×';
+
+  @override
+  String get learnDownloadForOfflineLearningVariant2 => 'Tải học ngoại tuyến';
+
+  @override
+  String learnTopicP0Variant2(Object? p0) {
+    return 'Chủ đề: $p0';
+  }
+
+  @override
+  String get learnDeleteDownloadVariant2 => 'Xóa bản tải';
+
+  @override
+  String learnP0P1WordsVariant2(Object? p0, Object? p1) {
+    return '$p0, $p1 từ';
+  }
+
+  @override
+  String get learnNextWordVariant2 => 'Từ tiếp';
+
+  @override
+  String get learnThisReviewUsesAnEarlierVersionReturnVariant2 =>
+      'Đây là bài ôn tập của phiên bản cũ. Hãy về chủ đề và bắt đầu quiz xem video mới.';
+
+  @override
+  String learnQuestionP0P1Variant2(Object? p0, Object? p1) {
+    return 'Câu $p0 · $p1';
+  }
+
+  @override
+  String learnTodaySReviewGoalReachedP0P1Variant2(Object? p0, Object? p1) {
+    return 'Đã đạt mục tiêu ôn hôm nay ($p0/$p1).';
+  }
+
+  @override
+  String learnTodaySReviewP0P1P2AttemptsVariant2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Ôn hôm nay: $p0/$p1 · Còn $p2 lượt$p3';
+  }
+
+  @override
+  String get learnLockedVariant2 => 'Khóa';
+
+  @override
+  String learnMovedP0ToPositionP1Variant2(Object? p0, Object? p1) {
+    return 'Đã chuyển “$p0” xuống vị trí $p1.';
+  }
+
+  @override
+  String get learnReloadingSignVideoVariant2 => 'Đang tải lại video ký hiệu';
+
+  @override
+  String learnWordsNotYetRememberedInThisTopicVariant2(Object? p0) {
+    return 'Các từ chưa nhớ trong chủ đề ($p0)';
+  }
+
+  @override
+  String learnTodaySCombinedPlanStep1ReviewVariant2(Object? p0) {
+    return 'Lộ trình gộp hôm nay: Bước 1 ôn từ ($p0) · Hết mục tiêu sau bước 1';
+  }
+
+  @override
+  String learnReachP0ToUnlockTheNextLessonVariant2(Object? p0) {
+    return 'Đạt từ $p0% để mở bài tiếp theo.';
+  }
+
+  @override
+  String get learnNextVariant2 => 'Tiếp';
+
+  @override
+  String get learnChangeGoals => 'Đổi mục tiêu';
+
+  @override
+  String get learnUnableToLoadDataPleaseTryAgain =>
+      'Chưa tải được dữ liệu. Hãy thử lại.';
+
+  @override
+  String get learnNextPage => 'Trang sau';
+
+  @override
+  String get learnEnglishMeaningUnavailable => 'Chưa có nghĩa tiếng Anh';
+
+  @override
+  String get learnVslDisclaimer =>
+      'Bạn đang học Ngôn ngữ ký hiệu Việt Nam (VSL). Nghĩa tiếng Anh chỉ giải thích từ tiếng Việt; không phải ASL hay BSL.';
+
+  @override
+  String get learnVietnameseContent => 'Nội dung tiếng Việt (VSL)';
+
+  @override
+  String learnP0RememberedP1OfP2Words(Object? p0, Object? p1, Object? p2) {
+    return ', $p0, đã nhớ $p1 trên $p2 từ';
+  }
+
+  @override
+  String get learnExpand => 'Mở rộng';
+
+  @override
+  String get learnUnableToConnectToTheAssistantYou =>
+      'Chưa kết nối được trợ lý. Bạn có thể thử lại.';
+
+  @override
+  String learnNoExampleSentenceIsSavedToPractise(Object? p0, Object? p1) {
+    return 'Từ điển chưa lưu câu ví dụ. Để luyện nghĩa, hoàn thành câu: “$p0” có nghĩa là $p1';
+  }
+
+  @override
+  String get learnNoExampleSentenceYetAskYourTeacher =>
+      'Chưa có câu ví dụ; hãy nhờ giáo viên cung cấp một câu đúng ngữ cảnh.';
+
+  @override
+  String learnUnableToLoadMeaningsFromThisTopic(Object? p0) {
+    return 'Chưa tải được nghĩa từ cùng chủ đề để so sánh. $p0';
+  }
+
+  @override
+  String learnAssociateP0WithP1P2WatchThe(Object? p0, Object? p1, Object? p2) {
+    return 'Gắn “$p0” với $p1. ${p2}Xem mẫu, luyện với camera rồi ôn lại vào ngày mai.';
+  }
+
+  @override
+  String learnUnableToLoadRelatedOrOppositeWords(Object? p0) {
+    return 'Chưa tải được từ gần nghĩa hoặc trái nghĩa của “$p0”. Hãy đối chiếu trong từ điển; cùng chủ đề không có nghĩa là đồng nghĩa.';
+  }
+
+  @override
+  String learnIn30SecondsReadTheMeaningOf(Object? p0) {
+    return 'Trong 30 giây: đọc nghĩa “$p0” (10 giây), xem mẫu (10 giây), che mẫu và nhớ lại (10 giây). Ôn lại vào ngày mai.';
+  }
+
+  @override
+  String learnP0IsUsedToMeanP1(Object? p0, Object? p1) {
+    return '“$p0” dùng với nghĩa: $p1';
+  }
+
+  @override
+  String get learnNoMatchingInformationFoundOpenTheDictionary =>
+      'Chưa tìm thấy dữ liệu khớp câu hỏi; hãy mở từ điển hoặc xem video mẫu.';
+
+  @override
+  String get learnWords2 => ' từ';
+
+  @override
+  String get learnTopic => 'Chủ đề';
+
+  @override
+  String learnP0SentencesInTotal(Object? p0) {
+    return ' (tổng $p0 câu)';
+  }
+
+  @override
+  String learnAndP0Words(Object? p0) {
+    return ' và $p0 từ';
+  }
+
+  @override
+  String get learnNotRecognizedSkipped => 'Chưa nhận diện (bỏ qua)';
+
+  @override
+  String get learnCorrectAnswer2 => ', đáp án đúng';
+
+  @override
+  String get learnNotCorrectYet2 => ', chưa đúng';
+
+  @override
+  String get learnLocked2 => ', chưa mở khóa';
+
+  @override
+  String get learnUnderstood2 => ', đã hiểu';
+
+  @override
+  String learnP0SentencesDueInTotalP1Left(Object? p0, Object? p1) {
+    return ' (tổng $p0 câu đến hạn; còn $p1 câu ở đợt tiếp theo).';
+  }
+
+  @override
+  String learnTodaySProgressP0P1P2Attempts2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return ' Tiến độ hôm nay: $p0/$p1 · Còn $p2 lượt.';
+  }
+
+  @override
+  String get learnSentenceSpacedReviewIsUpdatedIndependentlyOf =>
+      ' Lịch ôn giãn cách cho câu được cập nhật độc lập với tiến độ từng từ.';
+
+  @override
+  String learnYouPractisedAllUnlockedSentencesP0Sentences(Object? p0) {
+    return 'Bạn đã luyện xong các câu hiện mở khóa. Còn $p0 câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.';
+  }
+
+  @override
+  String get learnYouCompletedAllSentenceLessonsInThis =>
+      'Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ.';
+
+  @override
+  String learnP0WordsStillDue(Object? p0) {
+    return ' · Còn $p0 từ đến hạn';
+  }
+
+  @override
+  String get learnLocked3 => ' · Chưa mở';
+
+  @override
+  String get learnNotCorrectYet3 => 'Chưa đúng.';
+
+  @override
+  String learnVietnameseMeaningP0(Object? p0) {
+    return ' Nghĩa: “$p0”.';
+  }
+
+  @override
+  String get learnCorrect2 => 'Đúng';
+
+  @override
+  String get learnSavedPositionUsed => 'Đã dùng vị trí đã lưu';
+
+  @override
+  String get learnOfflinePositionPending =>
+      'Ngoại tuyến · vị trí đang chờ đồng bộ.';
+
+  @override
+  String get learnPositionPending => 'Chưa đồng bộ · vị trí đang chờ đồng bộ.';
+
+  @override
+  String get learnSentenceWordsLocked =>
+      'Hãy ghi nhớ thêm từ thành phần để mở khóa câu.';
+
+  @override
+  String get learnSentenceUnavailable =>
+      'Bài học câu không còn khả dụng. Hãy tải lại chủ đề.';
+
+  @override
+  String get learnSentenceChoicesUnavailable =>
+      'Chưa đủ câu có nghĩa khác nhau để tạo lựa chọn. Bạn vẫn có thể xem mẫu.';
+
+  @override
+  String get learnSentenceOrderUnavailable =>
+      'Thứ tự ký hiệu chưa được duyệt. Hãy thử bài hiểu nghĩa.';
+
+  @override
+  String get learnSentenceChanged =>
+      'Nội dung hoặc lịch ôn đã thay đổi. Hãy tải lại danh sách.';
+
+  @override
+  String get learnSentenceExpired =>
+      'Lượt câu hỏi đã hết hạn. Hãy tạo lượt mới.';
+
+  @override
+  String get learnSentenceSubmitted =>
+      'Lượt này đã nộp. Hãy tải lại kết quả hoặc tạo lượt mới.';
+
+  @override
+  String get learnPracticePassed => 'Luyện tập đạt';
+
+  @override
+  String get learnPracticeNotPassed => 'Luyện tập chưa đạt';
+
+  @override
+  String get learnProgressNotUpdated => ' · Chưa cập nhật tiến độ';
+
+  @override
+  String learnOfflineTopicSummary(Object? count, Object? status) {
+    return '$count từ · sẵn sàng khi mất mạng$status';
+  }
+
+  @override
+  String learnOfflineConflicts(Object? count) {
+    return ' · $count xung đột';
+  }
+
+  @override
+  String learnOfflinePending(Object? count) {
+    return ' · $count chờ đồng bộ';
+  }
+
+  @override
+  String learnSignP0(Object? p0) {
+    return 'Ký hiệu “$p0” · ';
+  }
+
+  @override
+  String learnP0Topics(Object? p0) {
+    return ' · $p0 chủ đề';
+  }
+
+  @override
+  String learnP0WordsNeedReview(Object? p0) {
+    return ', cần ôn $p0 từ';
+  }
+
+  @override
+  String get learnStudied2 => 'đã học';
+
+  @override
+  String get learnReviewed2 => 'đã ôn';
+
+  @override
+  String get learnPositionSaved => 'Đã lưu vị trí';
+
+  @override
+  String get learnLoadingContent => 'Đang tải nội dung…';
+
+  @override
+  String get learnQueueChooseDuration =>
+      'Chọn thời lượng để ôn các từ và câu đến hạn.';
+
+  @override
+  String get learnQueueNoDueItems => 'Chưa có từ hoặc câu đến hạn ôn tập.';
 }

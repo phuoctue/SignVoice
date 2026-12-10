@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
@@ -10,14 +12,12 @@ import 'learning_widgets.dart';
 Color lessonToneColor(BuildContext context, String tone) {
   final dark = Theme.of(context).brightness == Brightness.dark;
   return switch (tone) {
-    'remembered' || 'pass' =>
-      dark ? const Color(0xFF4ADE80) : const Color(0xFF166534),
-    'review' || 'retry' =>
-      dark ? const Color(0xFFFBBF24) : const Color(0xFF92400E),
-    'seen' || 'info' =>
-      dark ? const Color(0xFF93C5FD) : AppColors.blue,
-    'muted' =>
-      dark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+    'remembered' ||
+    'pass' => dark ? const Color(0xFF4ADE80) : const Color(0xFF166534),
+    'review' ||
+    'retry' => dark ? const Color(0xFFFBBF24) : const Color(0xFF92400E),
+    'seen' || 'info' => dark ? const Color(0xFF93C5FD) : AppColors.blue,
+    'muted' => dark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
     _ => Theme.of(context).colorScheme.primary,
   };
 }
@@ -52,8 +52,13 @@ class LessonHeaderBar extends StatelessWidget {
       children: [
         Semantics(
           header: true,
-          child: Heading('Bài $number / $total · $wordName', size: 22),
+          child: Heading(
+            context.l10n.learnLessonP0P1P2(number, total, wordName),
+            size: 22,
+          ),
         ),
+        if (context.l10n.localeName == 'en')
+          Text(context.l10n.learnVietnameseContent),
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
@@ -139,7 +144,7 @@ class LessonBottomActionBar extends StatelessWidget {
     final positionText = '$position/$total';
 
     final positionPill = Semantics(
-      label: 'Bài $position trên $total',
+      label: context.l10n.learnLessonP0OfP1(position, total),
       child: ExcludeSemantics(
         child: Container(
           key: const ValueKey('lesson-position-badge'),
@@ -161,10 +166,10 @@ class LessonBottomActionBar extends StatelessWidget {
     );
 
     final prevButton = Tooltip(
-      message: 'Bài trước',
+      message: context.l10n.learnPreviousLesson,
       child: Semantics(
         button: true,
-        label: 'Bài trước',
+        label: context.l10n.learnPreviousLesson,
         child: OutlinedButton(
           key: const ValueKey('lesson-prev-button'),
           onPressed: onPrevious,
@@ -186,14 +191,17 @@ class LessonBottomActionBar extends StatelessWidget {
           ),
           child: iconOnlyPrev
               ? const Icon(Icons.chevron_left, size: 22)
-              : const Row(
+              : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(Icons.chevron_left, size: 18),
                     SizedBox(width: 2),
                     Text(
-                      'Bài trước',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      context.l10n.learnPreviousLesson,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
@@ -228,7 +236,10 @@ class LessonBottomActionBar extends StatelessWidget {
                 children: [
                   // Thin progress bar giving immediate spatial orientation in the topic.
                   Semantics(
-                    label: 'Tiến độ bài học $position trên $total',
+                    label: context.l10n.learnLessonProgressP0OfP1(
+                      position,
+                      total,
+                    ),
                     child: ExcludeSemantics(
                       child: SizedBox(
                         height: 3,
@@ -321,7 +332,7 @@ class LessonStepFramesTrigger extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
       button: true,
-      label: 'Xem từng bước, ${images.length} khung hình theo thứ tự',
+      label: context.l10n.learnViewEachStepP0FramesInSequence(images.length),
       child: OutlinedButton(
         key: const ValueKey('lesson-step-frames-trigger'),
         onPressed: enabled
@@ -344,9 +355,9 @@ class LessonStepFramesTrigger extends StatelessWidget {
           children: [
             Icon(Icons.view_carousel_outlined, size: 20, color: scheme.primary),
             const SizedBox(width: 10),
-            const Expanded(
+            Expanded(
               child: Text(
-                'Xem từng bước',
+                context.l10n.learnViewEachStep,
                 style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
               ),
             ),
@@ -357,7 +368,7 @@ class LessonStepFramesTrigger extends StatelessWidget {
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
-                '${images.length} ảnh',
+                context.l10n.learnP0Images(images.length),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
@@ -383,10 +394,8 @@ Future<void> showLessonStepFramesSheet(
   return showAdaptivePanel<void>(
     context: context,
     maxWidth: 640,
-    builder: (sheetContext) => LessonStepFramesSheet(
-      wordName: wordName,
-      images: images,
-    ),
+    builder: (sheetContext) =>
+        LessonStepFramesSheet(wordName: wordName, images: images),
   );
 }
 
@@ -429,7 +438,7 @@ class _LessonStepFramesSheetState extends State<LessonStepFramesSheet> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       icon: const Icon(Icons.chevron_left, size: 18),
-      label: const Text('Bước trước'),
+      label: Text(context.l10n.learnPreviousStep),
     );
 
     final nextStepBtn = OutlinedButton.icon(
@@ -443,11 +452,11 @@ class _LessonStepFramesSheetState extends State<LessonStepFramesSheet> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       icon: const Icon(Icons.chevron_right, size: 18),
-      label: const Text('Bước tiếp'),
+      label: Text(context.l10n.learnNextStep),
     );
 
     final stepCounter = Text(
-      'Bước ${current + 1}/$total',
+      context.l10n.learnStepP0P1(current + 1, total),
       textAlign: TextAlign.center,
       style: TextStyle(
         fontSize: 13,
@@ -484,14 +493,18 @@ class _LessonStepFramesSheetState extends State<LessonStepFramesSheet> {
                       children: [
                         Semantics(
                           header: true,
-                          child: const Heading(
-                            'Khung hình theo thứ tự',
+                          child: Heading(
+                            context.l10n.learnFramesInSequence,
                             size: 18,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${widget.wordName} · Bước ${current + 1}/$total',
+                          context.l10n.learnP0StepP1P2(
+                            widget.wordName,
+                            current + 1,
+                            total,
+                          ),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -502,7 +515,7 @@ class _LessonStepFramesSheetState extends State<LessonStepFramesSheet> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Đóng',
+                    tooltip: context.l10n.learnClose,
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close),
                   ),
@@ -511,7 +524,7 @@ class _LessonStepFramesSheetState extends State<LessonStepFramesSheet> {
               const SizedBox(height: 12),
               SignPhoto(
                 widget.images[current],
-                word: '${widget.wordName}, bước ${current + 1}',
+                word: context.l10n.learnP0StepP1(widget.wordName, current + 1),
                 height: previewHeight,
               ),
               const SizedBox(height: 12),
@@ -544,7 +557,10 @@ class _LessonStepFramesSheetState extends State<LessonStepFramesSheet> {
                           child: Semantics(
                             button: true,
                             selected: current == i,
-                            label: 'Xem bước ${i + 1} trên $total',
+                            label: context.l10n.learnViewStepP0OfP1(
+                              i + 1,
+                              total,
+                            ),
                             child: InkWell(
                               key: ValueKey('step-frame-thumb-$i'),
                               borderRadius: BorderRadius.circular(14),
@@ -568,12 +584,15 @@ class _LessonStepFramesSheetState extends State<LessonStepFramesSheet> {
                                         widget.images[i],
                                         width: 68,
                                         height: 58,
-                                        word: '${widget.wordName}, bước ${i + 1}',
+                                        word: context.l10n.learnP0StepP1(
+                                          widget.wordName,
+                                          i + 1,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
-                                      'Bước ${i + 1}',
+                                      context.l10n.learnStepP0(i + 1),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: TextStyle(
@@ -634,7 +653,8 @@ class _LessonDetailsCardState extends State<LessonDetailsCard> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final definition = '${widget.word['definition'] ?? ''}'.trim();
-    final showDefinition = hasLearningDefinition(definition);
+    final showDefinition =
+        context.l10n.localeName == 'en' || hasLearningDefinition(definition);
     final example = '${widget.word['usageExample'] ?? ''}'.trim();
     final notes = '${widget.word['notes'] ?? ''}'.trim();
     final source = '${widget.word['source'] ?? ''}'.trim();
@@ -646,24 +666,27 @@ class _LessonDetailsCardState extends State<LessonDetailsCard> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (final section in [
-            ('learningGoal', 'Mục tiêu'),
-            ('socialUse', 'Ứng dụng trong xã hội'),
-            ('instructionText', 'Hướng dẫn'),
+            ('learningGoal', context.l10n.learnGoalVietnamese),
+            ('socialUse', context.l10n.learnSocialUseVietnamese),
+            ('instructionText', context.l10n.learnInstructionsVietnamese),
           ])
             if ('${widget.word[section.$1] ?? ''}'.trim().isNotEmpty) ...[
               Semantics(header: true, child: Heading(section.$2, size: 15)),
               const SizedBox(height: 4),
-              BodyText('${widget.word[section.$1]}'.trim(), color: scheme.onSurface),
+              BodyText(
+                '${widget.word[section.$1]}'.trim(),
+                color: scheme.onSurface,
+              ),
               const SizedBox(height: 12),
             ],
           if (showDefinition) ...[
-            const Heading('Ý nghĩa', size: 15),
+            Heading(context.l10n.learnMeaning, size: 15),
             const SizedBox(height: 4),
-            BodyText(definition, color: scheme.onSurface),
+            LearningMeaning(widget.word),
           ],
           if (example.isNotEmpty) ...[
             if (showDefinition) const SizedBox(height: 12),
-            const Heading('Ví dụ sử dụng', size: 15),
+            Heading(context.l10n.learnUsageExampleVietnamese, size: 15),
             const SizedBox(height: 4),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -677,8 +700,7 @@ class _LessonDetailsCardState extends State<LessonDetailsCard> {
               child: BodyText('“$example”', color: scheme.onSurface),
             ),
           ],
-          if (showDefinition || example.isNotEmpty)
-            AiDraftBadge(contentSource),
+          if (showDefinition || example.isNotEmpty) AiDraftBadge(contentSource),
           if (showDefinition || example.isNotEmpty) ...[
             const SizedBox(height: 10),
             Divider(height: 1, color: scheme.outlineVariant),
@@ -686,7 +708,9 @@ class _LessonDetailsCardState extends State<LessonDetailsCard> {
           Semantics(
             button: true,
             expanded: _tipsExpanded,
-            label: _tipsExpanded ? 'Thu gọn mẹo học' : 'Mở mẹo học',
+            label: _tipsExpanded
+                ? context.l10n.learnCollapseLearningTips
+                : context.l10n.learnExpandLearningTips,
             child: InkWell(
               key: const ValueKey('lesson-tips-toggle'),
               borderRadius: BorderRadius.circular(10),
@@ -705,7 +729,9 @@ class _LessonDetailsCardState extends State<LessonDetailsCard> {
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          notes.isNotEmpty ? 'Mẹo học & ghi chú' : 'Mẹo học',
+                          notes.isNotEmpty
+                              ? context.l10n.learnLearningTipsNotesVietnamese
+                              : context.l10n.learnLearningTips,
                           style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
@@ -732,19 +758,17 @@ class _LessonDetailsCardState extends State<LessonDetailsCard> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const BodyText(
-                    '• Chuyển tốc độ 0,5× trong trình phát để quan sát rõ hình dạng bàn tay, hướng di chuyển và nét mặt.',
-                  ),
+                  BodyText(context.l10n.learnUse05PlaybackToObserveHand),
                   const SizedBox(height: 4),
                   BodyText(
                     widget.hasStepFrames
-                        ? '• Mở “Xem từng bước” nếu cần đối chiếu chậm từng nhịp động tác trước khi luyện camera.'
-                        : '• Tập làm theo 1–2 lần rồi nhấn xác nhận để sang bước thực hành camera.',
+                        ? context.l10n.learnOpenViewEachStepToCompareEach
+                        : context.l10n.learnFollowTheSampleOnceOrTwiceThen,
                   ),
                   if (notes.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Text(
-                      'Nguồn & ghi chú',
+                      context.l10n.learnSourceNotesVietnamese,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -760,11 +784,8 @@ class _LessonDetailsCardState extends State<LessonDetailsCard> {
           if (source.isNotEmpty) ...[
             const SizedBox(height: 6),
             Text(
-              'Nguồn: $source',
-              style: TextStyle(
-                fontSize: 12,
-                color: scheme.onSurfaceVariant,
-              ),
+              context.l10n.learnSourceP0(source),
+              style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
           ],
         ],
@@ -810,9 +831,11 @@ class LessonGroupListSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(child: Heading('Bài trong nhóm', size: 16)),
+              Expanded(
+                child: Heading(context.l10n.learnLessonsInThisGroup, size: 16),
+              ),
               Text(
-                '${words.length} bài',
+                context.l10n.learnP0Lessons(words.length),
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
@@ -893,7 +916,11 @@ class LessonGroupListSection extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '$number. ${item['word']}${unlocked ? '' : ' · Chưa mở'}',
+                  context.l10n.learnP0P1P2(
+                    number,
+                    item['word'],
+                    unlocked ? '' : context.l10n.learnLocked3,
+                  ),
                   style: TextStyle(
                     fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                     color: unlocked

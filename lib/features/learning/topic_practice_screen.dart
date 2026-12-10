@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -228,7 +230,8 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
               e.code == 'PRACTICE_INCOMPLETE')) {
         try {
           await refresh();
-          notice = 'Phiên đã thay đổi. Đã tải lại trạng thái từ máy chủ.';
+          if (!mounted) return;
+          notice = context.l10n.learnTheSessionChangedReloadedTheServerS;
           retryOperation = null;
         } catch (refreshError) {
           retryOperation = refresh;
@@ -253,27 +256,26 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
             api?.code != 'NOT_ENROLLED');
     if (forbidden) {
       error = api?.code == 'GUEST_TRIAL_EXPIRED'
-          ? 'Phiên dùng thử đã hết hạn. Hãy đăng nhập để tiếp tục.'
-          : api?.message ?? 'Tài khoản đã thay đổi. Hãy mở lại bài học.';
+          ? context.l10n.learnYourTrialSessionExpiredSignInTo
+          : api?.message ?? context.l10n.learnYourAccountChangedReopenTheLesson;
     } else if (api?.code == 'CAMERA_REQUIRED') {
       needsNew = false;
-      error = 'Hãy quay lại bài học và hoàn thành thực hành camera trước khi xác nhận kết quả.';
+      error = context.l10n.learnReturnToTheLessonAndCompleteCamera;
     } else if (needsNew) {
-      error = 'Phiên luyện tập đã hết hạn hoặc không còn khả dụng. Hãy tạo phiên mới.';
+      error = context.l10n.learnThePracticeSessionExpiredOrIsUnavailable;
     } else if (api?.code == 'PRACTICE_UNAVAILABLE') {
-      error = 'Chưa đủ bốn video và đáp án khác nhau để luyện tập.';
+      error = context.l10n.learnFourDistinctVideosAndAnswersAreNeeded;
     } else if (api?.code == 'NOT_ENROLLED') {
-      error = 'Hãy ghi danh chủ đề trước khi luyện tập.';
+      error = context.l10n.learnEnrolInThisTopicBeforePractising;
     } else if (api?.statusCode == 429) {
-      error = 'Bạn thao tác hơi nhanh. Hãy chờ một chút rồi thử lại.';
+      error = context.l10n.learnYouAreActingALittleQuicklyWait;
       waiting = true;
       cooldown?.cancel();
       cooldown = Timer(const Duration(seconds: 2), () {
         if (mounted) setState(() => waiting = false);
       });
     } else {
-      error =
-          'Chưa kết nối được máy chủ. Bài luyện tập được giữ để bạn thử lại.';
+      error = context.l10n.learnUnableToConnectToTheServerYour;
     }
   }
 
@@ -538,15 +540,16 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   }
 
   List<Widget> cameraView(PracticeQuestion q) => [
-    Heading('Thực hành camera · ${q.prompt.label}', size: 24),
-    const BodyText(
-      'Có thể thử lại không giới hạn. Quiz chỉ ghi nhớ khi đúng lần đầu.',
+    Heading(
+      context.l10n.learnCameraPracticeP0(q.prompt.label.toString()),
+      size: 24,
     ),
+    BodyText(context.l10n.learnYouCanRetryWithoutLimitTheQuiz),
     if (q.lastCorrect == false)
-      const Notice('Lần trước chưa đạt. Hãy thực hiện lại ký hiệu theo mẫu.'),
+      Notice(context.l10n.learnThePreviousAttemptDidNotPassPerform),
     if (pendingCamera != null)
       AppButton(
-        'Gửi lại kết quả camera',
+        context.l10n.learnResendCameraResult,
         busy: busy,
         onPressed: busy ? null : () => run(attachCamera),
       )
@@ -557,12 +560,12 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
           if (snapshot.hasError) {
             return TextButton(
               onPressed: () => setState(() => cameraPolicy = null),
-              child: const Text('Tải lại chính sách camera'),
+              child: Text(context.l10n.learnReloadCameraPolicy),
             );
           }
           final policy = snapshot.data;
           if (policy == null) {
-            return const Notice('Đang tải chính sách camera…');
+            return Notice(context.l10n.learnLoadingCameraPolicy);
           }
           return CameraPracticePanel(
             key: ValueKey('session-camera-${q.questionId}'),
@@ -621,13 +624,13 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                 queue.remove(q.questionId);
                 if (queue.isEmpty && session!.remaining == 0) await complete();
               }),
-        child: const Text('Bỏ qua camera tùy chọn'),
+        child: Text(context.l10n.learnSkipOptionalCamera),
       ),
   ];
 
   List<Widget> questionView(PracticeQuestion q) {
     if (q.locked) {
-      return [const Notice('Hãy trả lời quiz để mở nội dung camera.')];
+      return [Notice(context.l10n.learnAnswerTheQuizToUnlockCameraContent)];
     }
     if (q.direction == PracticeDirection.camera) return cameraView(q);
     final wordToVideo = q.direction == PracticeDirection.wordToVideo;
@@ -640,11 +643,14 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       Semantics(
         header: true,
         child: Heading(
-          'Còn ${session!.remaining} câu chưa giải đúng',
+          context.l10n.learnP0QuestionsStillNotAnsweredCorrectly(
+            session!.remaining,
+          ),
           size: 18,
         ),
       ),
-      if (q.attempts > 0) BodyText('Đã thử ${q.attempts} / 5 lần'),
+      if (q.attempts > 0)
+        BodyText(context.l10n.learnAttemptedP05Times(q.attempts)),
       const SizedBox(height: 8),
       LinearProgressIndicator(
         value: session!.questions.isEmpty
@@ -654,13 +660,13 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       ),
       const SizedBox(height: 16),
       if (wordToVideo) ...[
-        const BodyText('Chọn video thể hiện từ sau'),
+        BodyText(context.l10n.learnChooseTheVideoForThisVietnameseWord),
         const SizedBox(height: 4),
         Heading(q.prompt.label!, size: 24),
       ] else ...[
-        const Heading('Ký hiệu này có nghĩa là gì?', size: 24),
+        Heading(context.l10n.learnWhatDoesThisSignMean, size: 24),
         const SizedBox(height: 12),
-        video(q.prompt, 'câu hỏi', 'prompt'),
+        video(q.prompt, context.l10n.learnQuestion, 'prompt'),
       ],
       const SizedBox(height: 12),
       for (final (index, option) in q.options.indexed)
@@ -702,14 +708,14 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
         const SizedBox(height: 8),
         video(
           q.options[selection!].content,
-          'lựa chọn ${String.fromCharCode(65 + selection!)}',
+          context.l10n.learnChoiceP0(String.fromCharCode(65 + selection!)),
           q.options[selection!].optionId,
         ),
       ],
       const SizedBox(height: 12),
       if (!checked)
         AppButton(
-          'Kiểm tra',
+          context.l10n.learnCheck,
           onPressed:
               selection == null ||
                   busy ||
@@ -723,34 +729,40 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
           liveRegion: true,
           child: Notice(
             verdict?.correct == true
-                ? 'Chính xác!'
+                ? context.l10n.learnCorrect
                 : canRetry
-                ? 'Chưa đúng. Hãy quan sát ký hiệu và thử lại.'
-                : 'Chưa đúng sau 5 lần thử. Bạn có thể chuyển sang câu khác.',
+                ? context.l10n.learnNotCorrectYetObserveTheSignAnd
+                : context.l10n.learnNotCorrectAfter5AttemptsYouCan,
           ),
         ),
         if (correctIndex >= 0) ...[
           const SizedBox(height: 8),
           BodyText(
-            'Đáp án đúng: ${wordToVideo ? 'Video ${String.fromCharCode(65 + correctIndex)}' : q.options[correctIndex].content.label}',
+            context.l10n.learnCorrectAnswerVietnameseP0(
+              wordToVideo
+                  ? 'Video ${String.fromCharCode(65 + correctIndex)}'
+                  : q.options[correctIndex].content.label.toString(),
+            ),
           ),
           if (wordToVideo && (q.exhausted || verdict?.correct == false))
             video(
               q.options[correctIndex].content,
-              'đáp án đúng',
+              context.l10n.learnCorrectAnswer,
               'answer-${q.options[correctIndex].optionId}',
             ),
         ],
         const SizedBox(height: 12),
         if (verdict?.correct == true)
           AppButton(
-            queue.length == 1 ? 'Xem kết quả' : 'Câu tiếp theo',
+            queue.length == 1
+                ? context.l10n.learnViewResults
+                : context.l10n.learnNextSentence,
             onPressed: busy || error != null ? null : () => run(advance),
           )
         else ...[
           if (canRetry) ...[
             AppButton(
-              'Thử lại câu này',
+              context.l10n.learnRetryThisQuestion,
               onPressed: busy || error != null ? null : retryQuestion,
             ),
             if (queue.length > 1)
@@ -758,12 +770,12 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                 onPressed: busy || error != null
                     ? null
                     : () => retryQuestion(atEnd: true),
-                child: const Text('Xếp cuối lượt'),
+                child: Text(context.l10n.learnMoveToEnd),
               ),
           ],
           TextButton(
             onPressed: busy || error != null ? null : () => run(advance),
-            child: const Text('Bỏ qua câu này'),
+            child: Text(context.l10n.learnSkipThisQuestion),
           ),
         ],
       ],
@@ -787,9 +799,12 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                const SignVoiceBadge('Phần 2/2 · Ký hiệu trong câu'),
+                SignVoiceBadge(context.l10n.learnPart22SignsInSentences),
                 Text(
-                  'Câu ${_sentenceIndex + 1} / ${_sentenceUnits.length}',
+                  context.l10n.learnQuestionP0P1(
+                    _sentenceIndex + 1,
+                    _sentenceUnits.length,
+                  ),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -799,15 +814,12 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
               ],
             ),
             const SizedBox(height: 12),
-            Semantics(
-              header: true,
-              child: Heading(unit.title, size: 20),
-            ),
+            Semantics(header: true, child: Heading(unit.title, size: 20)),
             const SizedBox(height: 4),
-            const BodyText('Xem video người ký thật và chọn nghĩa đúng của câu.'),
+            BodyText(context.l10n.learnWatchARealSignerAndChooseThe),
             const SizedBox(height: 12),
             if (_sentenceLoading)
-              const Notice('Đang tải video câu hỏi…')
+              Notice(context.l10n.learnLoadingQuestionVideo)
             else if (ex != null) ...[
               SentenceVideoPlayer(
                 key: ValueKey('practice-sentence-video-${ex.exerciseId}'),
@@ -863,7 +875,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
               const SizedBox(height: 8),
               if (_sentenceVerdict == null)
                 AppButton(
-                  'Kiểm tra đáp án',
+                  context.l10n.learnCheckAnswer,
                   key: const ValueKey('practice-sentence-submit-btn'),
                   busy: _sentenceSubmitting,
                   onPressed:
@@ -877,13 +889,24 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                 Semantics(
                   liveRegion: true,
                   child: Notice(
-                    '${_sentenceVerdict!.correct ? 'Chính xác!' : 'Chưa đúng.'}${_sentenceVerdict!.vietnameseMeaning != null ? ' Nghĩa: “${_sentenceVerdict!.vietnameseMeaning}”.' : ''}',
+                    context.l10n.learnP0P1(
+                      _sentenceVerdict!.correct
+                          ? context.l10n.learnCorrect
+                          : context.l10n.learnNotCorrectYet3,
+                      _sentenceVerdict!.vietnameseMeaning != null
+                          ? context.l10n.learnVietnameseMeaningP0(
+                              _sentenceVerdict!.vietnameseMeaning!,
+                            )
+                          : '',
+                    ),
                     key: const ValueKey('practice-sentence-feedback'),
                   ),
                 ),
                 const SizedBox(height: 10),
                 AppButton(
-                  hasMore ? 'Câu tiếp theo' : 'Xem tổng kết',
+                  hasMore
+                      ? context.l10n.learnNextSentence
+                      : context.l10n.learnViewSummary,
                   key: const ValueKey('practice-sentence-next-btn'),
                   onPressed: _advanceSentence,
                 ),
@@ -896,7 +919,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                 TextButton(
                   key: const ValueKey('practice-sentence-retry-btn'),
                   onPressed: _sentenceSubmitting ? null : _submitSentenceChoice,
-                  child: const Text('Thử lại'),
+                  child: Text(context.l10n.retry),
                 )
               else if (_sentenceErrorRetryable || _sentenceErrorRestart)
                 TextButton(
@@ -904,7 +927,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                   onPressed: _sentenceLoading
                       ? null
                       : () => unawaited(_loadSentenceExercise(_sentenceIndex)),
-                  child: const Text('Thử lại'),
+                  child: Text(context.l10n.retry),
                 ),
             ],
             const SizedBox(height: 8),
@@ -914,7 +937,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                 TextButton(
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: () => setState(() => _inSentenceStage = false),
-                  child: const Text('Bỏ qua phần câu'),
+                  child: Text(context.l10n.learnSkipSentences),
                 ),
                 TextButton(
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -922,7 +945,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
                     context,
                     topicSentencesRoute(widget.topicId),
                   ),
-                  child: const Text('Mở danh sách câu'),
+                  child: Text(context.l10n.learnOpenSentenceList),
                 ),
               ],
             ),
@@ -942,7 +965,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     return [
       Semantics(
         header: true,
-        child: const Heading('Kết quả luyện tập', size: 24),
+        child: Heading(context.l10n.learnPracticeResults, size: 24),
       ),
       const SizedBox(height: 12),
       AppCard(
@@ -951,22 +974,35 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
           children: [
             Heading(
               session?.cameraRequired == true
-                  ? '${value.score} / ${value.total} từ đạt điều kiện trong phiên'
-                  : '${value.score} / ${value.total} từ đúng ngay lần đầu',
+                  ? context.l10n.learnP0P1WordsQualifiedInThisSession(
+                      value.score,
+                      value.total,
+                    )
+                  : context.l10n.learnP0P1WordsCorrectOnFirstAttempt(
+                      value.score,
+                      value.total,
+                    ),
               size: 20,
             ),
             const SizedBox(height: 8),
             BodyText(
               session?.cameraRequired == true
-                  ? 'Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt hoặc được miễn.'
-                  : 'Từ đang học được ghi nhớ khi trả lời đúng ngay lần đầu.',
+                  ? context.l10n.learnAWordQualifiesWhenAllQuizzesAre
+                  : context
+                        .l10n
+                        .learnLearningWordsBecomeRememberedWhenAnsweredCorrectly,
             ),
-            if (promoted > 0) BodyText('$promoted từ chuyển sang Đã nhớ.'),
-            if (needsReview > 0) BodyText('$needsReview từ vẫn Cần ôn.'),
+            if (promoted > 0)
+              BodyText(context.l10n.learnP0WordsMovedToRemembered(promoted)),
+            if (needsReview > 0)
+              BodyText(context.l10n.learnP0WordsStillNeedReview(needsReview)),
             if (_sentenceAnswered > 0) ...[
               const SizedBox(height: 6),
               BodyText(
-                'Ký hiệu trong câu: đúng $_sentenceCorrect/$_sentenceAnswered câu.',
+                context.l10n.learnSignsInSentencesP0P1Correct(
+                  _sentenceCorrect,
+                  _sentenceAnswered,
+                ),
               ),
             ],
           ],
@@ -975,18 +1011,19 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       const SizedBox(height: 12),
       Semantics(
         liveRegion: true,
-        child: const Notice('Đã lưu kết quả luyện tập.'),
+        child: Notice(context.l10n.learnPracticeResultsSaved),
       ),
       const SizedBox(height: 12),
-      AppButton('Tiếp tục học', onPressed: () => Navigator.pop(context, true)),
+      AppButton(
+        context.l10n.learnContinueLearning,
+        onPressed: () => Navigator.pop(context, true),
+      ),
       if (_sentenceTotalAvailable > 0)
         TextButton(
           style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-          onPressed: () => pushAppRoute(
-            context,
-            topicSentencesRoute(widget.topicId),
-          ),
-          child: const Text('Luyện thêm câu'),
+          onPressed: () =>
+              pushAppRoute(context, topicSentencesRoute(widget.topicId)),
+          child: Text(context.l10n.learnPractiseMoreSentences),
         ),
     ];
   }
@@ -995,7 +1032,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: AppPage(
-      title: 'Luyện tập',
+      title: context.l10n.learnPractice,
       contentMaxWidth: 650,
       onBack: () {
         if (!busy) Navigator.pop(context);
@@ -1015,16 +1052,16 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
             else if (question case final q?)
               ...questionView(q)
             else if (session != null && error == null && !busy) ...[
-              const Notice(
-                'Vẫn còn câu chưa giải đúng. Bạn có thể quay lại hoặc chủ động bỏ qua để hoàn tất.',
+              Notice(
+                context.l10n.learnSomeQuestionsAreStillNotAnsweredCorrectly,
               ),
               AppButton(
-                'Quay lại câu chưa giải',
+                context.l10n.learnReturnToUnansweredQuestions,
                 onPressed: () => run(refresh),
               ),
               TextButton(
                 onPressed: () => run(() => complete(skipRemaining: true)),
-                child: const Text('Bỏ qua câu còn lại và hoàn tất'),
+                child: Text(context.l10n.learnSkipRemainingQuestionsAndFinish),
               ),
             ],
             if (notice case final text?)
@@ -1032,19 +1069,19 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
             if (busy)
               Semantics(
                 liveRegion: true,
-                child: const Notice('Đang đồng bộ luyện tập…'),
+                child: Notice(context.l10n.learnSyncingPractice),
               ),
             if (error case final text?) ...[
               Semantics(liveRegion: true, child: Notice(text)),
               const SizedBox(height: 12),
               if (needsNew)
                 AppButton(
-                  'Tạo phiên mới',
+                  context.l10n.learnCreateNewSession,
                   onPressed: busy ? null : () => run(newSession),
                 )
               else if (!forbidden && retryOperation != null)
                 AppButton(
-                  'Thử lại kết nối',
+                  context.l10n.learnRetryConnection,
                   onPressed: busy || waiting
                       ? null
                       : () => run(retryOperation!),
