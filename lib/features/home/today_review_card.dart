@@ -16,10 +16,12 @@ class TodayReviewCard extends StatefulWidget {
     required this.service,
     this.enabled = true,
     this.queueUnknown = false,
+    this.onNewLearnerChanged,
   });
   final LearningService service;
   final bool enabled;
   final bool queueUnknown;
+  final ValueChanged<bool>? onNewLearnerChanged;
 
   @override
   State<TodayReviewCard> createState() => _TodayReviewCardState();
@@ -91,18 +93,25 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             }
           }
           if (!mounted || current != request) return;
+          final isNewLearner =
+              !result.degraded &&
+              result.summary['sentenceReview'] != null &&
+              count(result.summary, 'total') == 0 &&
+              count(result.summary, 'sentenceReview') == 0;
           setState(() {
             progress = result;
             continuation = next;
             starterTopic = starter;
             loading = false;
           });
+          widget.onNewLearnerChanged?.call(isNewLearner);
         } catch (_) {
           if (mounted && current == request) {
             setState(() {
               loading = false;
               error = 'Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.';
             });
+            widget.onNewLearnerChanged?.call(false);
           }
         }
       }(),
@@ -213,44 +222,53 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     );
   }
 
-  Widget shortcuts() => Row(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      for (final item in [
-        (Icons.menu_book_outlined, 'Từ điển', '/dictionary/browse'),
-        (Icons.history_rounded, 'Lịch sử', '/history'),
-        (Icons.bar_chart_rounded, 'Thống kê & mục tiêu', '/learn/insights'),
-      ])
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 3),
-            child: TextButton(
-              style: TextButton.styleFrom(
-                minimumSize: const Size(48, 76),
-                backgroundColor: Theme.of(context)
-                    .colorScheme
-                    .surfaceContainerLow,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.all(8),
-              ),
-              onPressed: () => navigate(item.$3),
-              child: Column(
-                children: [
-                  Icon(item.$1, size: 22),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.$2,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13),
+  Widget shortcuts() => IntrinsicHeight(
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final item in [
+          (Icons.menu_book_outlined, 'Từ điển', '/dictionary/browse'),
+          (Icons.history_rounded, 'Lịch sử', '/history'),
+          (Icons.bar_chart_rounded, 'Thống kê & mục tiêu', '/learn/insights'),
+        ])
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 76),
+                  backgroundColor: Theme.of(context)
+                      .colorScheme
+                      .surfaceContainerLow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                ],
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 10,
+                  ),
+                ),
+                onPressed: () => navigate(item.$3),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(item.$1, size: 22),
+                    const SizedBox(height: 6),
+                    Text(
+                      item.$2,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      softWrap: true,
+                      style: const TextStyle(fontSize: 13, height: 1.25),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-    ],
+      ],
+    ),
   );
 
   @override

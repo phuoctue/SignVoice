@@ -413,12 +413,18 @@ void main() {
 
       // OAuth user is NOT forced into a modal tour.
       expect(find.text('Chọn mục tiêu mỗi ngày'), findsNothing);
+      // Empty 'Ôn hôm nay' review queue card is hidden for 0-enrollment learners so start card is first.
+      expect(find.byKey(const ValueKey('today-queue-card')), findsNothing);
       // Direct starter CTA on Home is immediately visible for 0 enrollments.
       expect(
         find.byKey(const ValueKey('home-first-lesson-direct')),
         findsOneWidget,
       );
       expect(find.textContaining('Học ngay: Chào hỏi'), findsOneWidget);
+      final statsLabel = tester.widget<Text>(find.text('Thống kê & mục tiêu'));
+      expect(statsLabel.maxLines, 2);
+      expect(statsLabel.overflow, TextOverflow.ellipsis);
+      expect(find.text('Thống kê & mục tiêu').hitTestable(), findsOneWidget);
 
       final output = Platform.environment['W1_SCREENSHOTS'];
       if (output != null) {
@@ -551,6 +557,73 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('hub-first-lesson-cta')), findsOneWidget);
       await capture('hub-starter-light');
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
+  testWidgets(
+    'N1: Flutter Home 0-enrollment at 390px and 200% text shows start card first and wraps shortcut tiles cleanly',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final oauthUser = _fixtureUser(
+        'oauth-200pct-1',
+        AccountType.google,
+        email: 'oauth200@example.invalid',
+      );
+      SharedPreferences.setMockInitialValues({});
+      final auth = AuthProvider(
+        authService: FakeAuthService(restoredUser: oauthUser),
+      );
+      await auth.initialize();
+      addTearDown(auth.dispose);
+
+      final learning = _ZeroEnrollmentLearningService();
+      final key = GlobalKey();
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: key,
+          child: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(390, 844),
+              textScaler: TextScaler.linear(2),
+              disableAnimations: true,
+            ),
+            child: SignVoiceApp(
+              initialScreen: 'S08',
+              state: AppState(),
+              auth: auth,
+              learningService: learning,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const ValueKey('today-queue-card')), findsNothing);
+      expect(find.text('Bắt đầu học'), findsOneWidget);
+      final statsLabel = tester.widget<Text>(find.text('Thống kê & mục tiêu'));
+      expect(statsLabel.maxLines, 2);
+      expect(statsLabel.overflow, TextOverflow.ellipsis);
+
+      final output = Platform.environment['W1_SCREENSHOTS'];
+      if (output != null) {
+        await tester.runAsync(() async {
+          final boundary =
+              key.currentContext!.findRenderObject() as RenderRepaintBoundary;
+          final image = await boundary.toImage();
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          await Directory(output).create(recursive: true);
+          await File('$output/W1-flutter-home-oauth-200pct.png')
+              .writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+      await tester.ensureVisible(find.text('Thống kê & mục tiêu'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
   );

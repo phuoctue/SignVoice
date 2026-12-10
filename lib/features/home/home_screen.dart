@@ -26,6 +26,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _dictionaryWarmup;
   String? _reviewQueueOwner;
   bool _reviewQueueKnown = false;
+  String? _newLearnerOwner;
+  bool _isNewLearner = false;
   String? _postTourBannerOwner;
   @override
   void initState() {
@@ -76,6 +78,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final state = AppScope.of(context);
     final auth = context.watch<AuthProvider>();
     final reviewOwner = '${auth.user?.id}:${auth.accountEpoch}';
+    final queueKnownForOwner =
+        _reviewQueueOwner == reviewOwner && _reviewQueueKnown;
+    final hideEmptyQueue =
+        queueKnownForOwner &&
+        _newLearnerOwner == reviewOwner &&
+        _isNewLearner;
     final name = state.guest ? 'Khách' : state.name;
     final hour = DateTime.now().hour;
     final greeting = hour < 12
@@ -160,25 +168,41 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
           const SizedBox(height: 12),
-          TodayQueueCard(
-            key: ValueKey('home-queue:${auth.user?.id}:${auth.accountEpoch}'),
-            service: context.read<LearningService>(),
-            enabled: auth.isAuthenticated && auth.user?.isGuest == false,
-            onAvailabilityChanged: (known) {
-              if (!mounted) return;
-              setState(() {
-                _reviewQueueOwner = reviewOwner;
-                _reviewQueueKnown = known;
-              });
-            },
+          Visibility(
+            visible: !hideEmptyQueue,
+            maintainState: true,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TodayQueueCard(
+                key: ValueKey('home-queue:${auth.user?.id}:${auth.accountEpoch}'),
+                service: context.read<LearningService>(),
+                enabled: auth.isAuthenticated && auth.user?.isGuest == false,
+                onAvailabilityChanged: (known) {
+                  if (!mounted) return;
+                  setState(() {
+                    _reviewQueueOwner = reviewOwner;
+                    _reviewQueueKnown = known;
+                  });
+                },
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
           TodayReviewCard(
             key: ValueKey('home-review:${auth.user?.id}:${auth.accountEpoch}'),
             service: context.read<LearningService>(),
             enabled: auth.isAuthenticated && auth.user?.isGuest == false,
-            queueUnknown:
-                _reviewQueueOwner != reviewOwner || !_reviewQueueKnown,
+            queueUnknown: !queueKnownForOwner,
+            onNewLearnerChanged: (isNewLearner) {
+              if (!mounted) return;
+              if (_newLearnerOwner == reviewOwner &&
+                  _isNewLearner == isNewLearner) {
+                return;
+              }
+              setState(() {
+                _newLearnerOwner = reviewOwner;
+                _isNewLearner = isNewLearner;
+              });
+            },
           ),
           const SizedBox(height: 24),
           const Heading('Giao tiếp', size: 18),
