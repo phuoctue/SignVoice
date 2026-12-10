@@ -74,7 +74,7 @@ const SCENARIOS = {
 			weakWords: { items: [], pagination: { page: 1, pages: 1, total: 0 } },
 		},
 		progress: {
-			summary: { total: 30, learning: 14, remembered: 10, review: 6 },
+			summary: { total: 30, learning: 14, remembered: 10, review: 6, sentenceReview: 0 },
 			items: [
 				{
 					topic: { _id: topicGiaDinh, name: "Gia đình" },
@@ -99,7 +99,7 @@ const SCENARIOS = {
 			weakWords: { items: [], pagination: { page: 1, pages: 1, total: 0 } },
 		},
 		progress: {
-			summary: { total: 20, learning: 14, remembered: 6, review: 0 },
+			summary: { total: 20, learning: 14, remembered: 6, review: 0, sentenceReview: 0 },
 			items: [
 				{
 					topic: { _id: topicGiaoTiep, name: "Giao tiếp" },
@@ -120,7 +120,7 @@ const SCENARIOS = {
 			weakWords: { items: [], pagination: { page: 1, pages: 1, total: 0 } },
 		},
 		progress: {
-			summary: { total: 0, learning: 0, remembered: 0, review: 0 },
+			summary: { total: 0, learning: 0, remembered: 0, review: 0, sentenceReview: 0 },
 			items: [],
 			pagination: { page: 1, pageSize: 10, pages: 1, total: 0 },
 		},
@@ -207,6 +207,7 @@ async function createMockContext(browser, initialMode, { viewport = { width: 144
 		if (api === "/auth/refresh") return reply({ accessToken: "fixture-bearer" });
 		if (api === "/auth/me" || api === "/users/profile") return reply(user);
 		if (api === "/users/settings") return reply({ notificationsEnabled: true, avatarColor: 0 });
+		if (api === "/users/me/deletion-request") return reply({ status: "NONE" });
 		if (api === "/users/notifications") return reply({ items: [], unread: 0 });
 		if (api === "/dictionary/popular") {
 			return reply([
@@ -238,6 +239,18 @@ async function createMockContext(browser, initialMode, { viewport = { width: 144
 			if (state.pendingInsights) await state.pendingInsights;
 			if (state.mode === "error") return fail(503, "SERVICE_UNAVAILABLE");
 			return reply(SCENARIOS[state.mode].insights);
+		}
+		if (api === "/learning/review/queue") {
+			if (state.pendingInsights) await state.pendingInsights;
+			if (state.mode === "error") return fail(503, "SERVICE_UNAVAILABLE");
+			const s = SCENARIOS[state.mode];
+			const words = s.progress.summary.review;
+			const reviewedToday = s.insights.today.reviewed;
+			return reply({
+				items: [], counts: { words, sentences: 0, total: words, reviewedToday, remaining: 10 - reviewedToday },
+				dailyLimit: 10, timeZone: s.insights.timeZone, date: s.insights.today.date,
+				estimatedMinutes: words > 0 ? 3 : 0, degraded: false, message: "",
+			});
 		}
 		if (api === "/learning/progress") {
 			if (state.mode === "error") return fail(503, "SERVICE_UNAVAILABLE");
@@ -274,8 +287,8 @@ async function run() {
 			assert.match(topTopicText ?? "", /Giao tiếp \(4 từ\)/);
 			assert.match(topTopicText ?? "", /1 chủ đề khác/);
 			const cta = page.getByTestId("home-review-cta");
-			assert.equal(await cta.getAttribute("href"), "/app/tu-dien/on-tap");
-			assert.match((await cta.textContent()) ?? "", /Ôn 6 từ/);
+			assert.equal(await cta.getAttribute("href"), "/app/tu-dien/on-tap/hom-nay");
+			assert.equal(((await cta.textContent()) ?? "").trim(), "Ôn hôm nay");
 			const streakText = await page.getByTestId("home-review-streak").textContent();
 			assert.match(streakText ?? "", /4 ngày liên tiếp/);
 			assert.match(streakText ?? "", /Đã giữ nhịp hôm nay/);
@@ -300,7 +313,7 @@ async function run() {
 				assert.ok(entry.visibleDate.length > 0 && entry.text.startsWith(entry.visibleDate), `Accessible text "${entry.text}" must start with visible date "${entry.visibleDate}"`);
 			}
 			const liveText = await page.getByTestId("home-review-live").textContent();
-			assert.match(liveText ?? "", /6 từ đến hạn/);
+			assert.match(liveText ?? "", /6 mục đến hạn, ước tính 3 phút/);
 
 			await setTheme(page, "light");
 			await assertNoHorizontalOverflow(page, "due-desktop-light");
@@ -313,7 +326,7 @@ async function run() {
 
 			// Session cache check: navigate to /app/tu-dien then back to /app via sidebar nav -> no extra API call
 			const callsBeforeNav = state.learningCalls;
-			await page.getByRole("navigation").getByRole("link", { name: "Từ điển" }).click();
+			await page.getByRole("navigation").locator('a[href="/app/tu-dien"]').click();
 			await page.waitForURL(`${site}/app/tu-dien`);
 			await page.getByRole("navigation").getByRole("link", { name: "Trang chủ" }).click();
 			await page.waitForURL(`${site}/app`);
@@ -344,7 +357,7 @@ async function run() {
 			const card = page.getByTestId("home-review-card");
 			await card.waitFor();
 			assert.equal(await card.getAttribute("data-mode"), "caught_up");
-			assert.match((await card.textContent()) ?? "", /Hôm nay bạn đã ôn xong/);
+			assert.match((await card.textContent()) ?? "", /Bạn đã ôn xong hôm nay/);
 			const continueContext = page.getByTestId("home-review-continue-context");
 			assert.match((await continueContext.textContent()) ?? "", /Giao tiếp/);
 			assert.match((await continueContext.textContent()) ?? "", /Bài 7/);
@@ -381,7 +394,7 @@ async function run() {
 			const { context, page, state } = await createMockContext(browser, "new_learner");
 			await page.goto(`${site}/app`);
 			const card = page.getByTestId("home-review-card");
-			await card.waitFor();
+			await card.locator('[data-mode="new_learner"]').waitFor();
 			assert.equal(await card.getAttribute("data-mode"), "new_learner");
 			const cta = page.getByTestId("home-review-cta");
 			assert.match((await cta.textContent()) ?? "", /Bắt đầu học chủ đề đầu tiên/);
