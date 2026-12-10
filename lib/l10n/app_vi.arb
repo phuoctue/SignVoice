@@ -4223,6 +4223,8 @@
   "learnLoadingContent": "Đang tải nội dung…",
   "learnQueueChooseDuration": "Chọn thời lượng để ôn các từ và câu đến hạn.",
   "learnQueueNoDueItems": "Chưa có từ hoặc câu đến hạn ôn tập.",
+  "restUnableToLoadAvatars": "Chưa tải được ảnh đại diện.",
+  "restAYearOfLearning": "Hành trình một năm",
   "restP0P1WordsPerSessionUpTo10": "{p0}: {p1} từ/lượt · tối đa 10 từ.",
   "@restP0P1WordsPerSessionUpTo10": {
     "placeholders": {
@@ -4235,6 +4237,15 @@
     }
   },
   "restUnableToOpenTheReviewPleaseRetry": "Chưa mở được bài ôn. Hãy thử lại.",
+  "restUnableToEquipPleaseRetry": "Chưa trang bị được. Hãy thử lại.",
+  "restP024Earned": "đã nhận {p0}/24",
+  "@restP024Earned": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restP0SentencesDueForReview": "{p0} câu đến hạn ôn tập",
   "@restP0SentencesDueForReview": {
     "placeholders": {
@@ -4253,14 +4264,37 @@
     }
   },
   "restOtherDevice": "Thiết bị khác",
+  "restEarned": "đã nhận",
+  "restLearnEveryDayToEarnYourFirstReward": "Học đều mỗi ngày để nhận phần thưởng đầu tiên.",
+  "restP0P1MilestonesUnlocked": "{p0}/{p1} mốc đã mở",
+  "@restP0P1MilestonesUnlocked": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
   "restChangeAvatar": "Đổi ảnh đại diện",
   "restChooseAToolYourCameraAndMicrophoneTurn": "Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.",
   "restTheAccountHasChanged": "Tài khoản đã thay đổi.",
   "restDataIsUsedToAuthenticateYouProvideFeatures": "Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google và Meta xử lý đăng nhập theo chính sách của họ.",
+  "restWonderful": "Tuyệt vời",
   "restSignVoiceNoLongerSupportsFacebookSignInExisting": "SignVoice đã ngừng đăng nhập Facebook. Dữ liệu tài khoản cũ được giữ nguyên; nếu chưa có mật khẩu và chưa liên kết Google, hãy liên hệ email hỗ trợ trên bản web /privacy để xác minh quyền sở hữu. Khi đăng nhập bằng Google, SignVoice nhận mã định danh tài khoản, tên và email nếu nhà cung cấp trả về. Đăng nhập bằng email sử dụng email, tên và mật khẩu được băm. Hệ thống lưu hồ sơ, cài đặt, phiên đăng nhập và dữ liệu hội thoại/mục yêu thích khi bạn sử dụng chức năng lưu trên máy chủ.",
+  "restGettingStartedP0": "Khởi đầu · {p0}",
+  "@restGettingStartedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restYouCanDenyCameraMicrophoneAccessRevokeSign": "Bạn có thể từ chối quyền camera/microphone, thu hồi phiên đăng nhập, xóa lịch sử hội thoại hoặc yêu cầu xóa vĩnh viễn tài khoản. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản và xác thực bằng mật khẩu hiện tại hoặc đăng nhập Google trong vòng 10 phút. Yêu cầu có 7 ngày chờ. Trong thời gian chờ tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu; các phiên khác bị thu hồi. Đăng nhập lại để xem ngày xóa và hủy. Thời hạn xóa bản sao lưu chưa được người vận hành xác nhận. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung và hạn dùng thử giữ mã băm thiết bị, thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng; các mã không còn liên kết với hồ sơ đã xóa. Việc xóa tài khoản SignVoice không xóa tài khoản Google của bạn.",
   "restDeletedDataAndSupport": "Dữ liệu bị xóa và hỗ trợ",
   "restYouMustSignInAgainWithin10Minutes": "Bạn cần đăng nhập lại trong vòng 10 phút để xác thực quyền sở hữu tài khoản.",
+  "restManage": "Quản lý",
   "restSignInSecurity": "Đăng nhập & bảo mật",
   "restOpenProfile": "Mở trang cá nhân",
   "restP0LetSLearnForAFewMinutes": "{p0}. Cùng học vài phút nhé.",
@@ -4272,6 +4306,15 @@
     }
   },
   "restDataSignVoiceProcesses": "Dữ liệu SignVoice xử lý",
+  "restPersonal": "Cá nhân",
+  "restBeyondAYearP0": "Vượt mốc năm · {p0}",
+  "@restBeyondAYearP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restRefreshReviews": "Cập nhật lịch ôn",
   "restYouReAllCaughtUp": "Bạn đã ôn đủ lúc này!",
   "restSignInSessions": "Phiên đăng nhập",
@@ -4305,13 +4348,49 @@
     }
   },
   "restViewTheQuickGuide": "Xem hướng dẫn nhanh",
+  "restRewardsAreTemporarilyDisabled": "Phần thưởng đang tạm tắt.",
   "restDataDeletedYouAreStillSignedIn": "Đã xóa dữ liệu. Tài khoản vẫn đăng nhập.",
   "restSpeakOrTypeVietnameseToSeeTheCorresponding": "Nói hoặc nhập văn bản để xem ký hiệu tương ứng.",
+  "restAchievementP0": "Chinh phục · {p0}",
+  "@restAchievementP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUseNow": "Dùng ngay",
   "restPrivacyPolicy": "Chính sách quyền riêng tư",
   "restCameraAndMicrophone": "Camera và microphone",
+  "restClaimViewRewards": "Nhận / Xem phần thưởng",
   "restLinkGoogle": "Liên kết Google",
   "restPreviouslyLoadedDataMayBeOutOfDate": "Dữ liệu lần tải trước, có thể chưa cập nhật.",
   "restSessionRevoked": "Đã thu hồi phiên đăng nhập.",
+  "restP0P1Milestones": "{p0}/{p1} mốc",
+  "@restP0P1Milestones": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0P1P2Rewards": "{p0}, {p1}, {p2} phần thưởng",
+  "@restP0P1P2Rewards": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
   "restRevoke": "Thu hồi",
   "restDataDeletionInstructions": "Hướng dẫn xóa dữ liệu",
   "restNoActiveSessions": "Không có phiên hoạt động.",
@@ -4320,13 +4399,31 @@
   "restEveryLearningSessionIsAStepForward": "Mỗi lần học đều là một bước tiến.",
   "restDuringThe7DayWaitingPeriodOtherSessions": "Trong 7 ngày chờ, các phiên khác bị thu hồi. Tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu. Đăng nhập lại để hủy trước khi hệ thống thực hiện xóa.",
   "restDeleteData": "Xóa dữ liệu",
+  "restNoAchievementsOfThisTypeYetKeepLearning": "Chưa có thành tựu loại này. Tiếp tục học để mở khóa.",
   "restProfileSavedToTheServer": "Đã lưu hồ sơ trên máy chủ.",
   "restHowWouldYouLikeToCommunicate": "Bạn muốn giao tiếp theo cách nào?",
   "restTermsOfUse": "Điều khoản sử dụng",
+  "restUnableToSavePleaseRetry": "Chưa lưu được. Hãy thử lại.",
   "restAboutTheApp": "Thông tin ứng dụng",
   "restTodaySReview": "Ôn tập hôm nay",
   "restGoodMorning": "Chào buổi sáng,",
   "restOpenWebsite": "Mở bản web",
+  "restUnableToRevealCodePleaseRetry": "Chưa mở được mã. Hãy thử lại.",
+  "restUseDefaultAvatarColor": "Dùng màu đại diện mặc định",
+  "restP0ReachedP1OfP2Milestones": "{p0}, đã đạt {p1} trên {p2} mốc",
+  "@restP0ReachedP1OfP2Milestones": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
   "restDeleting": "Đang xóa…",
   "restStartWithAFewFamiliarSigns": "Bắt đầu với vài ký hiệu quen thuộc.",
   "restContinueP0": "Học tiếp: {p0}",
@@ -4339,6 +4436,18 @@
   },
   "restLoadingReviews": "Đang tải lịch ôn…",
   "restAllConversationsForThisAccountWillBeDeleted": "Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.",
+  "restP0P1Days": "{p0}–{p1} ngày",
+  "@restP0P1Days": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restReload": "Tải lại",
   "restIPP0": "IP: {p0}",
   "@restIPP0": {
     "placeholders": {
@@ -4353,6 +4462,7 @@
   "restExportPersonalData": "Xuất dữ liệu cá nhân",
   "restSaveToTheAppSDocumentsFolderOn": "Lưu vào Documents của ứng dụng trên thiết bị",
   "restRequestDeletionAfter7Days": "Yêu cầu xóa sau 7 ngày",
+  "restUnableToChangeAvatarPleaseRetry": "Chưa đổi được ảnh. Hãy thử lại.",
   "restStatsGoals": "Thống kê & mục tiêu",
   "restUseTheCameraToRecognizeSignsAndTurn": "Dùng camera nhận diện ký hiệu và chuyển thành lời nói.",
   "restP0P1WordsRemembered": "Đã nhớ {p0}/{p1} từ",
@@ -4367,10 +4477,47 @@
     }
   },
   "restNameMustBe250Characters": "Tên cần từ 2 đến 50 ký tự.",
+  "restPerseveranceP0": "Bền bỉ · {p0}",
+  "@restPerseveranceP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restRemoveAvatar": "Bỏ ảnh đại diện",
   "restOpeningReview": "Đang mở bài ôn…",
+  "restAchieved": "đã đạt",
+  "restYouEarnedP0Rewards": "Bạn đã nhận {p0} phần thưởng!",
+  "@restYouEarnedP0Rewards": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restDeleteLearningAndPersonalData": "Xóa dữ liệu học tập và cá nhân",
   "restDataActionsRequireAServerConnection": "Các thao tác dữ liệu cần kết nối backend.",
+  "restRewardIllustrationP0": "Minh họa phần thưởng {p0}",
+  "@restRewardIllustrationP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restCompletedP0P1Milestones": "Đã hoàn thành {p0}/{p1} mốc",
+  "@restCompletedP0P1Milestones": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "rest1Year365Days": "1 năm · 365 ngày",
   "restPleaseEnterYourCurrentPassword": "Vui lòng nhập mật khẩu hiện tại.",
   "restStartRecognition": "Bắt đầu nhận diện",
   "restLinkingGoogle": "Đang liên kết Google…",
@@ -4391,6 +4538,15 @@
   "restCommunicate": "Giao tiếp",
   "restThisDeviceWillNeedToSignInAgain": "Thiết bị này sẽ phải đăng nhập lại.",
   "restRequestPermanentDeletionInSignVoice": "Yêu cầu xóa vĩnh viễn trong SignVoice",
+  "restUnableToLoadRewardsPleaseRetry": "Chưa tải được phần thưởng. Hãy thử lại.",
+  "restP0Earned": "{p0} đã nhận",
+  "@restP0Earned": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restHelloWelcomeToSignVoice": "Xin chào, chào mừng bạn đến với SignVoice",
   "restViewAll": "Xem tất cả",
   "restNoPublishedSignsYet": "Chưa có ký hiệu được xuất bản.",
@@ -4400,9 +4556,26 @@
   "restSomeReviewsCouldNotBeLoaded": "Chưa tải đủ lịch ôn tập.",
   "restSpeakOrType": "Nói hoặc nhập văn bản",
   "restYourProfileSettingsSessionsConversationsFavoritesLookupHistory": "Hồ sơ, cài đặt, phiên đăng nhập, hội thoại, yêu thích, lịch sử tra cứu, tiến độ và lịch sử học, từ và bộ sưu tập cá nhân, ghi chú, thông báo, phần thưởng và snapshot khôi phục sẽ bị xóa vĩnh viễn. Chỉ giữ dấu vết kiểm toán đã ẩn danh. Nếu không đăng nhập được, xem email hỗ trợ trên trang web /data-deletion qua nút Mở bản web bên dưới. Cung cấp tên tài khoản và phương thức đăng nhập để người vận hành xác minh quyền sở hữu và xác nhận phạm vi xử lý trước khi thực hiện. Không gửi mật khẩu, mã OTP hoặc mã truy cập. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung; hạn dùng thử độc lập giữ mã băm thiết bị và thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng. Các mã không còn liên kết với hồ sơ đã xóa. Nhật ký vận hành dạng file và bản sao lưu cần được người vận hành xác nhận cách xử lý riêng.",
+  "restMilestoneProgressP0": "Tiến độ mốc {p0}",
+  "@restMilestoneProgressP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restTheScheduledDate": "ngày đã hẹn",
+  "restAMilestoneToBeProudOf": "Một dấu mốc đáng tự hào",
   "restReviewP0Sentences": "Ôn {p0} câu",
   "@restReviewP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0DaysToGo": "Còn {p0} ngày",
+  "@restP0DaysToGo": {
     "placeholders": {
       "p0": {
         "type": "Object?"
@@ -4434,6 +4607,7 @@
   },
   "restExploreTheDictionary": "Khám phá từ điển",
   "restWordSentenceReviews": "lượt ôn từ/câu",
+  "restInUse": "Đang dùng",
   "restSubmitting": "Đang gửi…",
   "restLastActiveP0": "Hoạt động gần nhất: {p0}",
   "@restLastActiveP0": {
@@ -4443,6 +4617,18 @@
       }
     }
   },
+  "restP0P1": "{p0}, {p1}",
+  "@restP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSignInToEarnLearningRewards": "Đăng nhập để nhận phần thưởng học tập.",
   "restGoogleLinkedYouCanUseGoogleToSign": "Đã liên kết Google. Bạn có thể đăng nhập bằng Google từ lần sau.",
   "restVersion100": "Phiên bản 1.0.0",
   "restDeleteConversationHistory": "Xóa lịch sử hội thoại",
@@ -4453,12 +4639,17 @@
   "rest7DayWaitingPeriodAndCancellation": "7 ngày chờ và cách hủy",
   "restChooseYourFirstLesson": "Chọn bài học đầu tiên",
   "restUnableToUpdateYourGoalsAndLearningStreak": "Chưa cập nhật được mục tiêu và chuỗi ngày học.",
+  "restCopied": "Đã sao chép.",
   "restSpeakOrTypeVietnameseToSeeSignImages": "Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.",
   "restGoodAfternoon": "Chào buổi chiều,",
+  "restYourAchievements": "Thành tựu của bạn",
   "restSaveChanges": "Lưu thay đổi",
+  "restEarnedAvatars": "Ảnh đại diện đã nhận",
+  "restUnableToSaveRewardPleaseRetry": "Chưa lưu được phần thưởng. Hãy thử lại.",
   "restTypeXAToConfirm": "Nhập XÓA để xác nhận",
   "restChooseAPublishedTopicToWatchExampleVideos": "Chọn một chủ đề đang xuất bản để xem video mẫu — có thể học không cần camera.",
   "restYouSkippedTheTourYouCanStillStart": "Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera.",
+  "restSelectTheCodeToCopyItManually": "Chọn mã để sao chép thủ công.",
   "restPermanentlyDeleteAccount": "Xóa vĩnh viễn tài khoản",
   "restAvatarColorP0": "Màu đại diện {p0}",
   "@restAvatarColorP0": {
@@ -4468,11 +4659,82 @@
       }
     }
   },
+  "restEquip": "Trang bị",
+  "restCopy": "Sao chép",
+  "restTapToRemove": "Nhấn để tháo",
+  "restCompleteALessonTodayToStartANew": "Hoàn thành 1 bài học hôm nay để bắt đầu chuỗi mới.",
+  "restCompleteALessonTodayToLightUpYour": "Hoàn thành 1 bài học hôm nay để thắp sáng chuỗi đầu tiên.",
+  "restRevealVoucher": "Xem mã ưu đãi",
+  "restP0MoreDaysToEarnP1": "Còn {p0} ngày để nhận {p1}",
+  "@restP0MoreDaysToEarnP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restProgressP0": "Tiến độ {p0}",
+  "@restProgressP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUsingP0TapToRemove": "Đang dùng {p0}, nhấn để tháo",
+  "@restUsingP0TapToRemove": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restLearningStreak": "Chuỗi học",
+  "restEquipP0": "Trang bị {p0}",
+  "@restEquipP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restDays": "ngày",
+  "restWonderfulYouReBuildingASteadyLearningHabit": "Tuyệt vời, bạn đang duy trì thói quen học rất đều!",
+  "restEarnedP0": "Đã nhận {p0}",
+  "@restEarnedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRare": "Hiếm",
+  "restEpic": "Sử thi",
+  "restLegendary": "Huyền thoại",
+  "restCommon": "Thường",
+  "restBadges": "Huy hiệu",
+  "restTitles": "Danh hiệu",
+  "restPictures": "Ảnh",
   "restUnableToSaveProfile": "Không lưu được hồ sơ.",
   "restUnableToDeleteData": "Không xóa được dữ liệu.",
+  "restAvatarFrames": "Khung",
   "restCachedData": "Đang hiển thị dữ liệu đã lưu",
   "restUnknown": "Không xác định",
+  "restKeepLearningToUnlock": "Tiếp tục học để mở khóa",
+  "restCongratulationsOnYourNewReward": "Chúc mừng bạn đã nhận phần thưởng mới!",
+  "restLocked": "chưa mở khóa",
   "restUnableToLinkGoogle": "Không liên kết được Google.",
+  "restNextMilestoneInP0Days": "mốc tiếp theo, còn {p0} ngày",
+  "@restNextMilestoneInP0Days": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restJsonFileSavedP0": "Đã lưu tệp JSON: {p0}",
   "@restJsonFileSavedP0": {
     "placeholders": {
@@ -4484,5 +4746,19 @@
   "restJsonSharingOpenedChooseAnAppToShare": "Đã mở bảng chia sẻ file JSON. Chọn ứng dụng để chia sẻ hoặc lưu dữ liệu.",
   "restProfileHistoryDeleteError": "Không xóa được lịch sử.",
   "restProfileImageError": "Không chọn được ảnh. Hãy thử lại.",
-  "restConfirmDeleteLearningAndPersonalData": "Xóa dữ liệu học tập và cá nhân?"
+  "restRewardAvatarPicture": "Ảnh đại diện",
+  "restRewardVoucher": "Mã ưu đãi",
+  "restConfirmDeleteLearningAndPersonalData": "Xóa dữ liệu học tập và cá nhân?",
+  "restStreakProgressDays": "{p0}/{p1} ngày",
+  "@restStreakProgressDays": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRewardAvatarFrame": "Khung avatar"
 }

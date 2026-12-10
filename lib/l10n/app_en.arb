@@ -3644,6 +3644,8 @@
   "learnLoadingContent": "Loading content…",
   "learnQueueChooseDuration": "Choose a duration to review due words and sentences.",
   "learnQueueNoDueItems": "No words or sentences are due for review.",
+  "restUnableToLoadAvatars": "Unable to load avatars.",
+  "restAYearOfLearning": "A year of learning",
   "restP0P1WordsPerSessionUpTo10": "{p0}: {p1} words per session · up to 10 words.",
   "@restP0P1WordsPerSessionUpTo10": {
     "placeholders": {
@@ -3656,6 +3658,15 @@
     }
   },
   "restUnableToOpenTheReviewPleaseRetry": "Unable to open the review. Please retry.",
+  "restUnableToEquipPleaseRetry": "Unable to equip. Please retry.",
+  "restP024Earned": "{p0}/24 earned",
+  "@restP024Earned": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restP0SentencesDueForReview": "{p0} sentences due for review",
   "@restP0SentencesDueForReview": {
     "placeholders": {
@@ -3674,14 +3685,37 @@
     }
   },
   "restOtherDevice": "Other device",
+  "restEarned": "earned",
+  "restLearnEveryDayToEarnYourFirstReward": "Learn every day to earn your first reward.",
+  "restP0P1MilestonesUnlocked": "{p0}/{p1} milestones unlocked",
+  "@restP0P1MilestonesUnlocked": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
   "restChangeAvatar": "Change avatar",
   "restChooseAToolYourCameraAndMicrophoneTurn": "Choose a tool. Your camera and microphone turn on only with your permission.",
   "restTheAccountHasChanged": "The account has changed.",
   "restDataIsUsedToAuthenticateYouProvideFeatures": "Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.",
+  "restWonderful": "Wonderful",
   "restSignVoiceNoLongerSupportsFacebookSignInExisting": "SignVoice no longer supports Facebook sign-in. Existing account data is retained. If you have no password or linked Google account, contact the support email on the web /privacy page to verify ownership. Google sign-in provides an account identifier, name and email when available. Email sign-in uses your email, name and a hashed password. The system stores your profile, settings, sign-in sessions and conversations/favorites when you use server storage.",
+  "restGettingStartedP0": "Getting started · {p0}",
+  "@restGettingStartedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restYouCanDenyCameraMicrophoneAccessRevokeSign": "You can deny camera/microphone access, revoke sign-in sessions, delete conversation history or request permanent account deletion. Go to Profile → Privacy → Permanently delete account and verify with your current password or Google sign-in within 10 minutes. Requests have a 7-day waiting period. During this period the account can only view data or cancel the request; other sessions are revoked. Sign in again to view the deletion date or cancel. Backup deletion timelines have not been confirmed by the operator. The append-only audit ledger retains technical identifiers without names, emails or content; trial allowance records retain a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. Deleting your SignVoice account does not delete your Google account.",
   "restDeletedDataAndSupport": "Deleted data and support",
   "restYouMustSignInAgainWithin10Minutes": "You must sign in again within 10 minutes to verify account ownership.",
+  "restManage": "Manage",
   "restSignInSecurity": "Sign-in & security",
   "restOpenProfile": "Open profile",
   "restP0LetSLearnForAFewMinutes": "{p0}. Let’s learn for a few minutes.",
@@ -3693,6 +3727,15 @@
     }
   },
   "restDataSignVoiceProcesses": "Data SignVoice processes",
+  "restPersonal": "Personal",
+  "restBeyondAYearP0": "Beyond a year · {p0}",
+  "@restBeyondAYearP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restRefreshReviews": "Refresh reviews",
   "restYouReAllCaughtUp": "You’re all caught up!",
   "restSignInSessions": "Sign-in sessions",
@@ -3726,13 +3769,49 @@
     }
   },
   "restViewTheQuickGuide": "View the quick guide",
+  "restRewardsAreTemporarilyDisabled": "Rewards are temporarily disabled.",
   "restDataDeletedYouAreStillSignedIn": "Data deleted. You are still signed in.",
   "restSpeakOrTypeVietnameseToSeeTheCorresponding": "Speak or type Vietnamese to see the corresponding signs.",
+  "restAchievementP0": "Achievement · {p0}",
+  "@restAchievementP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUseNow": "Use now",
   "restPrivacyPolicy": "Privacy policy",
   "restCameraAndMicrophone": "Camera and microphone",
+  "restClaimViewRewards": "Claim / View rewards",
   "restLinkGoogle": "Link Google",
   "restPreviouslyLoadedDataMayBeOutOfDate": "Previously loaded data may be out of date.",
   "restSessionRevoked": "Session revoked.",
+  "restP0P1Milestones": "{p0}/{p1} milestones",
+  "@restP0P1Milestones": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0P1P2Rewards": "{p0}, {p1}, {p2} rewards",
+  "@restP0P1P2Rewards": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
   "restRevoke": "Revoke",
   "restDataDeletionInstructions": "Data deletion instructions",
   "restNoActiveSessions": "No active sessions.",
@@ -3741,13 +3820,31 @@
   "restEveryLearningSessionIsAStepForward": "Every learning session is a step forward.",
   "restDuringThe7DayWaitingPeriodOtherSessions": "During the 7-day waiting period, other sessions are revoked. The account can only view data or cancel the request. Sign in again to cancel before deletion is performed.",
   "restDeleteData": "Delete data",
+  "restNoAchievementsOfThisTypeYetKeepLearning": "No achievements of this type yet. Keep learning to unlock them.",
   "restProfileSavedToTheServer": "Profile saved to the server.",
   "restHowWouldYouLikeToCommunicate": "How would you like to communicate?",
   "restTermsOfUse": "Terms of use",
+  "restUnableToSavePleaseRetry": "Unable to save. Please retry.",
   "restAboutTheApp": "About the app",
   "restTodaySReview": "Today’s review",
   "restGoodMorning": "Good morning,",
   "restOpenWebsite": "Open website",
+  "restUnableToRevealCodePleaseRetry": "Unable to reveal code. Please retry.",
+  "restUseDefaultAvatarColor": "Use default avatar color",
+  "restP0ReachedP1OfP2Milestones": "{p0}, reached {p1} of {p2} milestones",
+  "@restP0ReachedP1OfP2Milestones": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
   "restDeleting": "Deleting…",
   "restStartWithAFewFamiliarSigns": "Start with a few familiar signs.",
   "restContinueP0": "Continue: {p0}",
@@ -3760,6 +3857,18 @@
   },
   "restLoadingReviews": "Loading reviews…",
   "restAllConversationsForThisAccountWillBeDeleted": "All conversations for this account will be deleted from the server. Other data will be kept.",
+  "restP0P1Days": "{p0}–{p1} days",
+  "@restP0P1Days": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restReload": "Reload",
   "restIPP0": "IP: {p0}",
   "@restIPP0": {
     "placeholders": {
@@ -3774,6 +3883,7 @@
   "restExportPersonalData": "Export personal data",
   "restSaveToTheAppSDocumentsFolderOn": "Save to the app’s Documents folder on this device",
   "restRequestDeletionAfter7Days": "Request deletion after 7 days",
+  "restUnableToChangeAvatarPleaseRetry": "Unable to change avatar. Please retry.",
   "restStatsGoals": "Stats & goals",
   "restUseTheCameraToRecognizeSignsAndTurn": "Use the camera to recognize signs and turn them into speech.",
   "restP0P1WordsRemembered": "{p0}/{p1} words remembered",
@@ -3788,10 +3898,47 @@
     }
   },
   "restNameMustBe250Characters": "Name must be 2–50 characters.",
+  "restPerseveranceP0": "Perseverance · {p0}",
+  "@restPerseveranceP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restRemoveAvatar": "Remove avatar",
   "restOpeningReview": "Opening review…",
+  "restAchieved": "achieved",
+  "restYouEarnedP0Rewards": "You earned {p0} rewards!",
+  "@restYouEarnedP0Rewards": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restDeleteLearningAndPersonalData": "Delete learning and personal data",
   "restDataActionsRequireAServerConnection": "Data actions require a server connection.",
+  "restRewardIllustrationP0": "Reward illustration: {p0}",
+  "@restRewardIllustrationP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restCompletedP0P1Milestones": "Completed {p0}/{p1} milestones",
+  "@restCompletedP0P1Milestones": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "rest1Year365Days": "1 year · 365 days",
   "restPleaseEnterYourCurrentPassword": "Please enter your current password.",
   "restStartRecognition": "Start recognition",
   "restLinkingGoogle": "Linking Google…",
@@ -3812,6 +3959,15 @@
   "restCommunicate": "Communicate",
   "restThisDeviceWillNeedToSignInAgain": "This device will need to sign in again.",
   "restRequestPermanentDeletionInSignVoice": "Request permanent deletion in SignVoice",
+  "restUnableToLoadRewardsPleaseRetry": "Unable to load rewards. Please retry.",
+  "restP0Earned": "{p0} earned",
+  "@restP0Earned": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restHelloWelcomeToSignVoice": "Hello, welcome to SignVoice",
   "restViewAll": "View all",
   "restNoPublishedSignsYet": "No published signs yet.",
@@ -3821,9 +3977,26 @@
   "restSomeReviewsCouldNotBeLoaded": "Some reviews could not be loaded.",
   "restSpeakOrType": "Speak or type",
   "restYourProfileSettingsSessionsConversationsFavoritesLookupHistory": "Your profile, settings, sessions, conversations, favorites, lookup history, learning progress and history, personal words and collections, notes, notifications, rewards and recovery snapshots will be permanently deleted. Only anonymized audit traces are retained. If you cannot sign in, find the support email on the web /data-deletion page using Open website below. Provide your account name and sign-in method so the operator can verify ownership and confirm the scope before proceeding. Do not send passwords, OTPs or access tokens. Public dictionary content is retained with the author’s name removed. The append-only audit ledger retains technical identifiers without names, emails or content; the independent trial allowance record retains a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. The operator must separately confirm how file-based operational logs and backups are handled.",
+  "restMilestoneProgressP0": "Milestone progress {p0}",
+  "@restMilestoneProgressP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restTheScheduledDate": "the scheduled date",
+  "restAMilestoneToBeProudOf": "A milestone to be proud of",
   "restReviewP0Sentences": "Review {p0} sentences",
   "@restReviewP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0DaysToGo": "{p0} days to go",
+  "@restP0DaysToGo": {
     "placeholders": {
       "p0": {
         "type": "Object?"
@@ -3855,6 +4028,7 @@
   },
   "restExploreTheDictionary": "Explore the dictionary",
   "restWordSentenceReviews": "word/sentence reviews",
+  "restInUse": "In use",
   "restSubmitting": "Submitting…",
   "restLastActiveP0": "Last active: {p0}",
   "@restLastActiveP0": {
@@ -3864,6 +4038,18 @@
       }
     }
   },
+  "restP0P1": "{p0}, {p1}",
+  "@restP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSignInToEarnLearningRewards": "Sign in to earn learning rewards.",
   "restGoogleLinkedYouCanUseGoogleToSign": "Google linked. You can use Google to sign in next time.",
   "restVersion100": "Version 1.0.0",
   "restDeleteConversationHistory": "Delete conversation history",
@@ -3874,12 +4060,17 @@
   "rest7DayWaitingPeriodAndCancellation": "7-day waiting period and cancellation",
   "restChooseYourFirstLesson": "Choose your first lesson",
   "restUnableToUpdateYourGoalsAndLearningStreak": "Unable to update your goals and learning streak.",
+  "restCopied": "Copied.",
   "restSpeakOrTypeVietnameseToSeeSignImages": "Speak or type Vietnamese to see sign images and videos.",
   "restGoodAfternoon": "Good afternoon,",
+  "restYourAchievements": "Your achievements",
   "restSaveChanges": "Save changes",
+  "restEarnedAvatars": "Earned avatars",
+  "restUnableToSaveRewardPleaseRetry": "Unable to save reward. Please retry.",
   "restTypeXAToConfirm": "Type XÓA to confirm",
   "restChooseAPublishedTopicToWatchExampleVideos": "Choose a published topic to watch example videos. You can learn without a camera.",
   "restYouSkippedTheTourYouCanStillStart": "You skipped the tour. You can still start your first lesson without a camera.",
+  "restSelectTheCodeToCopyItManually": "Select the code to copy it manually.",
   "restPermanentlyDeleteAccount": "Permanently delete account",
   "restAvatarColorP0": "Avatar color {p0}",
   "@restAvatarColorP0": {
@@ -3889,11 +4080,82 @@
       }
     }
   },
+  "restEquip": "Equip",
+  "restCopy": "Copy",
+  "restTapToRemove": "Tap to remove",
+  "restCompleteALessonTodayToStartANew": "Complete a lesson today to start a new streak.",
+  "restCompleteALessonTodayToLightUpYour": "Complete a lesson today to light up your first streak.",
+  "restRevealVoucher": "Reveal voucher",
+  "restP0MoreDaysToEarnP1": "{p0} more days to earn {p1}",
+  "@restP0MoreDaysToEarnP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restProgressP0": "Progress: {p0}",
+  "@restProgressP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUsingP0TapToRemove": "Using {p0}, tap to remove",
+  "@restUsingP0TapToRemove": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restLearningStreak": "Learning streak",
+  "restEquipP0": "Equip {p0}",
+  "@restEquipP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restDays": "days",
+  "restWonderfulYouReBuildingASteadyLearningHabit": "Wonderful, you’re building a steady learning habit!",
+  "restEarnedP0": "Earned {p0}",
+  "@restEarnedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRare": "Rare",
+  "restEpic": "Epic",
+  "restLegendary": "Legendary",
+  "restCommon": "Common",
+  "restBadges": "Badges",
+  "restTitles": "Titles",
+  "restPictures": "Pictures",
   "restUnableToSaveProfile": "Unable to save profile.",
   "restUnableToDeleteData": "Unable to delete data.",
+  "restAvatarFrames": "Avatar frames",
   "restCachedData": "Showing cached data",
   "restUnknown": "Unknown",
+  "restKeepLearningToUnlock": "Keep learning to unlock",
+  "restCongratulationsOnYourNewReward": "Congratulations on your new reward!",
+  "restLocked": "locked",
   "restUnableToLinkGoogle": "Unable to link Google.",
+  "restNextMilestoneInP0Days": "next milestone in {p0} days",
+  "@restNextMilestoneInP0Days": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restJsonFileSavedP0": "JSON file saved: {p0}",
   "@restJsonFileSavedP0": {
     "placeholders": {
@@ -3905,5 +4167,19 @@
   "restJsonSharingOpenedChooseAnAppToShare": "JSON sharing opened. Choose an app to share or save the data.",
   "restProfileHistoryDeleteError": "Unable to delete history.",
   "restProfileImageError": "Unable to choose an image. Please retry.",
-  "restConfirmDeleteLearningAndPersonalData": "Delete learning and personal data?"
+  "restRewardAvatarPicture": "Avatar picture",
+  "restRewardVoucher": "Voucher",
+  "restConfirmDeleteLearningAndPersonalData": "Delete learning and personal data?",
+  "restStreakProgressDays": "{p0}/{p1} days",
+  "@restStreakProgressDays": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRewardAvatarFrame": "Avatar frame"
 }

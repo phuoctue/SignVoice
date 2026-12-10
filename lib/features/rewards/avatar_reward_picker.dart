@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -91,7 +93,7 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
       }
     } catch (_) {
       if (mounted && state.isCurrent(owner)) {
-        setState(() => error = 'Chưa tải được ảnh đại diện.');
+        setState(() => error = context.l10n.restUnableToLoadAvatars);
       }
     }
   }
@@ -109,7 +111,9 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
       if (mounted && state.isCurrent(owner)) await _collapse(true);
     } catch (_) {
       if (mounted && state.isCurrent(owner)) {
-        setState(() => error = 'Chưa đổi được ảnh. Hãy thử lại.');
+        setState(
+          () => error = context.l10n.restUnableToChangeAvatarPleaseRetry,
+        );
       }
     } finally {
       if (mounted && state.isCurrent(owner)) setState(() => busy = false);
@@ -147,11 +151,11 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Ảnh đại diện đã nhận',
+                      Text(
+                        context.l10n.restEarnedAvatars,
                         style: TextStyle(fontWeight: FontWeight.bold),
                       ),
-                      Text('đã nhận $earned/24'),
+                      Text(context.l10n.restP024Earned(earned)),
                     ],
                   ),
                 ),
@@ -172,20 +176,24 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
                         .where((g) => g['definitionId'] == picture['_id'])
                         .firstOrNull;
                     final selected = grant?['equipped'] == true;
-                    final requirement =
-                        '${picture['description'] ?? 'Tiếp tục học để mở khóa'}';
+                    final requirement = context.l10n.learnP0(
+                      picture['description'] ??
+                          context.l10n.restKeepLearningToUnlock,
+                    );
                     return Tooltip(
                       message: grant == null
                           ? requirement
                           : '${picture['name']}',
                       child: Semantics(
                         selected: selected,
-                        label:
-                            '${picture['name']}, ${grant == null
-                                ? requirement
-                                : selected
-                                ? 'Đang dùng'
-                                : 'đã nhận'}',
+                        label: context.l10n.restP0P1(
+                          picture['name'],
+                          grant == null
+                              ? requirement
+                              : selected
+                              ? context.l10n.restInUse
+                              : context.l10n.restEarned,
+                        ),
                         child: SizedBox(
                           width: 96,
                           height: 168,
@@ -227,14 +235,14 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
                                   grant == null
                                       ? requirement
                                       : selected
-                                      ? 'Đang dùng'
-                                      : 'đã nhận',
+                                      ? context.l10n.restInUse
+                                      : context.l10n.restEarned,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   textAlign: TextAlign.center,
                                 ),
                                 Text(
-                                  rewardTiers[picture['tier']] ?? 'Thường',
+                                  rewardTierLabel(context, picture['tier']),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -250,7 +258,7 @@ class _AvatarRewardPickerState extends State<AvatarRewardPicker> {
           ),
           TextButton(
             onPressed: busy ? null : () => select(''),
-            child: const Text('Dùng màu đại diện mặc định'),
+            child: Text(context.l10n.restUseDefaultAvatarColor),
           ),
         ],
         if (error != null) Semantics(liveRegion: true, child: Text(error!)),

@@ -1,6 +1,7 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
-import 'reward_editor.dart';
 import 'reward_visual.dart';
 
 /// Horizontal-scroll-free vertical timeline for the one-year streak roadmap.
@@ -69,32 +70,32 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
       }
     }
     String rangeText(List<int> list) => list.length == 1
-        ? '${list.first} ngày'
-        : '${list.first}–${list.last} ngày';
+        ? context.l10n.learnP0Days(list.first)
+        : context.l10n.restP0P1Days(list.first, list.last);
 
     return [
       if (g1.isNotEmpty)
         _RoadmapBucket(
           id: 'early',
-          label: 'Khởi đầu · ${rangeText(g1)}',
+          label: context.l10n.restGettingStartedP0(rangeText(g1)),
           milestones: g1,
         ),
       if (g2.isNotEmpty)
         _RoadmapBucket(
           id: 'steady',
-          label: 'Bền bỉ · ${rangeText(g2)}',
+          label: context.l10n.restPerseveranceP0(rangeText(g2)),
           milestones: g2,
         ),
       if (g3.isNotEmpty)
         _RoadmapBucket(
           id: 'master',
-          label: 'Chinh phục · ${rangeText(g3)}',
+          label: context.l10n.restAchievementP0(rangeText(g3)),
           milestones: g3,
         ),
       if (g4.isNotEmpty)
         _RoadmapBucket(
           id: 'beyond',
-          label: 'Vượt mốc năm · ${rangeText(g4)}',
+          label: context.l10n.restBeyondAYearP0(rangeText(g4)),
           milestones: g4,
         ),
     ];
@@ -107,9 +108,7 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
     if (next != null) {
       _expandedNodes.add(next);
     }
-    final nextIndex = next == null
-        ? -1
-        : widget.milestones.indexOf(next);
+    final nextIndex = next == null ? -1 : widget.milestones.indexOf(next);
     final activeWindow = <int>{
       if (nextIndex >= 0) widget.milestones[nextIndex],
       if (nextIndex >= 0 && nextIndex + 1 < widget.milestones.length)
@@ -143,7 +142,11 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
   }
 
   List<Map> _itemsFor(int milestone) => widget.catalog
-      .where((r) => ((r['criteria'] as Map?)?['threshold'] as num?)?.toInt() == milestone)
+      .where(
+        (r) =>
+            ((r['criteria'] as Map?)?['threshold'] as num?)?.toInt() ==
+            milestone,
+      )
       .toList();
 
   @override
@@ -165,7 +168,7 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
           children: [
             Expanded(
               child: Text(
-                'Hành trình một năm',
+                context.l10n.restAYearOfLearning,
                 style: theme.textTheme.titleMedium?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -178,7 +181,10 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
                 borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
-                '$completedTotal/${widget.milestones.length} mốc',
+                context.l10n.restP0P1Milestones(
+                  completedTotal,
+                  widget.milestones.length,
+                ),
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
@@ -206,7 +212,8 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
     final expanded = _expandedSections.contains(bucket.id);
     final doneCount = bucket.milestones.where((m) => m <= widget.days).length;
     final allDone = doneCount == bucket.milestones.length;
-    final hasNext = nextMilestone != null && bucket.milestones.contains(nextMilestone);
+    final hasNext =
+        nextMilestone != null && bucket.milestones.contains(nextMilestone);
 
     return Material(
       key: ValueKey('roadmap-section-${bucket.id}'),
@@ -226,7 +233,11 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
           Semantics(
             button: true,
             expanded: expanded,
-            label: '${bucket.label}, đã đạt $doneCount trên ${bucket.milestones.length} mốc',
+            label: context.l10n.restP0ReachedP1OfP2Milestones(
+              bucket.label,
+              doneCount,
+              bucket.milestones.length,
+            ),
             child: InkWell(
               key: ValueKey('roadmap-section-toggle-${bucket.id}'),
               onTap: () => setState(() {
@@ -271,8 +282,14 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
                             ),
                             Text(
                               allDone
-                                  ? 'Đã hoàn thành $doneCount/${bucket.milestones.length} mốc'
-                                  : '$doneCount/${bucket.milestones.length} mốc đã mở',
+                                  ? context.l10n.restCompletedP0P1Milestones(
+                                      doneCount,
+                                      bucket.milestones.length,
+                                    )
+                                  : context.l10n.restP0P1MilestonesUnlocked(
+                                      doneCount,
+                                      bucket.milestones.length,
+                                    ),
                               style: theme.textTheme.bodySmall?.copyWith(
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -334,7 +351,9 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
     final locked = !done && !isNext;
     final expanded = _expandedNodes.contains(milestone);
     final items = _itemsFor(milestone);
-    final title = milestone == 365 ? '1 năm · 365 ngày' : '$milestone ngày';
+    final title = milestone == 365
+        ? context.l10n.rest1Year365Days
+        : context.l10n.learnP0Days(milestone);
     final remaining = (milestone - widget.days).clamp(0, milestone);
     final span = (milestone - previousMilestone).clamp(1, milestone);
     final progress = isNext
@@ -360,11 +379,7 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
                   height: 16,
                   color: isFirst ? Colors.transparent : lineAboveColor,
                 ),
-                _TimelineDot(
-                  done: done,
-                  isNext: isNext,
-                  doneColor: doneColor,
-                ),
+                _TimelineDot(done: done, isNext: isNext, doneColor: doneColor),
                 Expanded(
                   child: Container(
                     width: 2,
@@ -381,7 +396,9 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
               child: Material(
                 key: ValueKey('roadmap-node-$milestone'),
                 color: isNext
-                    ? scheme.primaryContainer.withValues(alpha: dark ? .28 : .42)
+                    ? scheme.primaryContainer.withValues(
+                        alpha: dark ? .28 : .42,
+                      )
                     : done
                     ? doneColor.withValues(alpha: dark ? .08 : .06)
                     : scheme.surfaceContainerHighest.withValues(
@@ -401,8 +418,15 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
                 child: Semantics(
                   button: true,
                   expanded: expanded,
-                  label:
-                      '$title, ${done ? 'đã đạt' : isNext ? 'mốc tiếp theo, còn $remaining ngày' : 'chưa mở khóa'}, ${items.length} phần thưởng',
+                  label: context.l10n.restP0P1P2Rewards(
+                    title,
+                    done
+                        ? context.l10n.restAchieved
+                        : isNext
+                        ? context.l10n.restNextMilestoneInP0Days(remaining)
+                        : context.l10n.restLocked,
+                    items.length,
+                  ),
                   child: InkWell(
                     key: ValueKey('roadmap-node-toggle-$milestone'),
                     onTap: () => setState(() {
@@ -427,28 +451,35 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
                                   children: [
                                     Text(
                                       title,
-                                      style: theme.textTheme.titleSmall?.copyWith(
-                                        fontWeight: FontWeight.w700,
-                                        color: locked
-                                            ? scheme.onSurface.withValues(alpha: .75)
-                                            : scheme.onSurface,
-                                      ),
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: FontWeight.w700,
+                                            color: locked
+                                                ? scheme.onSurface.withValues(
+                                                    alpha: .75,
+                                                  )
+                                                : scheme.onSurface,
+                                          ),
                                     ),
                                     if (done)
                                       _NodeStatusPill(
-                                        text: 'Đã đạt',
+                                        text: context.l10n.restAchieved,
                                         color: doneColor,
                                       )
                                     else if (isNext)
                                       _NodeStatusPill(
-                                        text: 'Còn $remaining ngày',
+                                        text: context.l10n.restP0DaysToGo(
+                                          remaining,
+                                        ),
                                         color: scheme.primary,
                                       ),
                                   ],
                                 ),
                               ),
                               Icon(
-                                expanded ? Icons.expand_less : Icons.expand_more,
+                                expanded
+                                    ? Icons.expand_less
+                                    : Icons.expand_more,
                                 size: 20,
                                 color: scheme.onSurfaceVariant,
                               ),
@@ -464,22 +495,17 @@ class _RewardRoadmapTimelineState extends State<RewardRoadmapTimeline> {
                                 backgroundColor: scheme.surface.withValues(
                                   alpha: .7,
                                 ),
-                                semanticsLabel: 'Tiến độ mốc $title',
+                                semanticsLabel: context.l10n
+                                    .restMilestoneProgressP0(title),
                               ),
                             ),
                           ],
                           if (items.isNotEmpty) ...[
                             const SizedBox(height: 8),
                             if (!expanded)
-                              _CollapsedThumbnails(
-                                items: items,
-                                dimmed: locked,
-                              )
+                              _CollapsedThumbnails(items: items, dimmed: locked)
                             else
-                              _ExpandedRewardList(
-                                items: items,
-                                dimmed: locked,
-                              ),
+                              _ExpandedRewardList(items: items, dimmed: locked),
                           ],
                         ],
                       ),
@@ -568,10 +594,8 @@ class _NodeStatusPill extends StatelessWidget {
     ),
     child: Text(
       text,
-      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: color,
-        fontWeight: FontWeight.w700,
-      ),
+      style: Theme.of(context).textTheme.labelSmall
+          ?.copyWith(color: color, fontWeight: FontWeight.w700),
     ),
   );
 }
@@ -664,7 +688,9 @@ class _ExpandedRewardList extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          '${items[i]['name'] ?? 'Phần thưởng'}',
+                          context.l10n.learnP0(
+                            items[i]['name'] ?? context.l10n.rewards,
+                          ),
                           style: theme.textTheme.bodyMedium?.copyWith(
                             fontWeight: FontWeight.w600,
                           ),
@@ -674,7 +700,8 @@ class _ExpandedRewardList extends StatelessWidget {
                           runSpacing: 2,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            if (rewardKinds[items[i]['kind']] case final kind?)
+                            if (rewardKindLabel(context, items[i]['kind'])
+                                case final kind?)
                               Text(
                                 kind,
                                 style: theme.textTheme.bodySmall?.copyWith(

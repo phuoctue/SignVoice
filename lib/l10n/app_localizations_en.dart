@@ -4951,6 +4951,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'No words or sentences are due for review.';
 
   @override
+  String get restUnableToLoadAvatars => 'Unable to load avatars.';
+
+  @override
+  String get restAYearOfLearning => 'A year of learning';
+
+  @override
   String restP0P1WordsPerSessionUpTo10(Object? p0, Object? p1) {
     return '$p0: $p1 words per session · up to 10 words.';
   }
@@ -4958,6 +4964,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restUnableToOpenTheReviewPleaseRetry =>
       'Unable to open the review. Please retry.';
+
+  @override
+  String get restUnableToEquipPleaseRetry => 'Unable to equip. Please retry.';
+
+  @override
+  String restP024Earned(Object? p0) {
+    return '$p0/24 earned';
+  }
 
   @override
   String restP0SentencesDueForReview(Object? p0) {
@@ -4976,6 +4990,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restOtherDevice => 'Other device';
 
   @override
+  String get restEarned => 'earned';
+
+  @override
+  String get restLearnEveryDayToEarnYourFirstReward =>
+      'Learn every day to earn your first reward.';
+
+  @override
+  String restP0P1MilestonesUnlocked(Object? p0, Object? p1) {
+    return '$p0/$p1 milestones unlocked';
+  }
+
+  @override
   String get restChangeAvatar => 'Change avatar';
 
   @override
@@ -4990,8 +5016,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.';
 
   @override
+  String get restWonderful => 'Wonderful';
+
+  @override
   String get restSignVoiceNoLongerSupportsFacebookSignInExisting =>
       'SignVoice no longer supports Facebook sign-in. Existing account data is retained. If you have no password or linked Google account, contact the support email on the web /privacy page to verify ownership. Google sign-in provides an account identifier, name and email when available. Email sign-in uses your email, name and a hashed password. The system stores your profile, settings, sign-in sessions and conversations/favorites when you use server storage.';
+
+  @override
+  String restGettingStartedP0(Object? p0) {
+    return 'Getting started · $p0';
+  }
 
   @override
   String get restYouCanDenyCameraMicrophoneAccessRevokeSign =>
@@ -5003,6 +5037,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restYouMustSignInAgainWithin10Minutes =>
       'You must sign in again within 10 minutes to verify account ownership.';
+
+  @override
+  String get restManage => 'Manage';
 
   @override
   String get restSignInSecurity => 'Sign-in & security';
@@ -5017,6 +5054,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restDataSignVoiceProcesses => 'Data SignVoice processes';
+
+  @override
+  String get restPersonal => 'Personal';
+
+  @override
+  String restBeyondAYearP0(Object? p0) {
+    return 'Beyond a year · $p0';
+  }
 
   @override
   String get restRefreshReviews => 'Refresh reviews';
@@ -5089,6 +5134,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restViewTheQuickGuide => 'View the quick guide';
 
   @override
+  String get restRewardsAreTemporarilyDisabled =>
+      'Rewards are temporarily disabled.';
+
+  @override
   String get restDataDeletedYouAreStillSignedIn =>
       'Data deleted. You are still signed in.';
 
@@ -5097,10 +5146,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Speak or type Vietnamese to see the corresponding signs.';
 
   @override
+  String restAchievementP0(Object? p0) {
+    return 'Achievement · $p0';
+  }
+
+  @override
+  String get restUseNow => 'Use now';
+
+  @override
   String get restPrivacyPolicy => 'Privacy policy';
 
   @override
   String get restCameraAndMicrophone => 'Camera and microphone';
+
+  @override
+  String get restClaimViewRewards => 'Claim / View rewards';
 
   @override
   String get restLinkGoogle => 'Link Google';
@@ -5111,6 +5171,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restSessionRevoked => 'Session revoked.';
+
+  @override
+  String restP0P1Milestones(Object? p0, Object? p1) {
+    return '$p0/$p1 milestones';
+  }
+
+  @override
+  String restP0P1P2Rewards(Object? p0, Object? p1, Object? p2) {
+    return '$p0, $p1, $p2 rewards';
+  }
 
   @override
   String get restRevoke => 'Revoke';
@@ -5139,6 +5209,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restDeleteData => 'Delete data';
 
   @override
+  String get restNoAchievementsOfThisTypeYetKeepLearning =>
+      'No achievements of this type yet. Keep learning to unlock them.';
+
+  @override
   String get restProfileSavedToTheServer => 'Profile saved to the server.';
 
   @override
@@ -5147,6 +5221,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restTermsOfUse => 'Terms of use';
+
+  @override
+  String get restUnableToSavePleaseRetry => 'Unable to save. Please retry.';
 
   @override
   String get restAboutTheApp => 'About the app';
@@ -5159,6 +5236,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restOpenWebsite => 'Open website';
+
+  @override
+  String get restUnableToRevealCodePleaseRetry =>
+      'Unable to reveal code. Please retry.';
+
+  @override
+  String get restUseDefaultAvatarColor => 'Use default avatar color';
+
+  @override
+  String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, Object? p2) {
+    return '$p0, reached $p1 of $p2 milestones';
+  }
 
   @override
   String get restDeleting => 'Deleting…';
@@ -5178,6 +5267,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restAllConversationsForThisAccountWillBeDeleted =>
       'All conversations for this account will be deleted from the server. Other data will be kept.';
+
+  @override
+  String restP0P1Days(Object? p0, Object? p1) {
+    return '$p0–$p1 days';
+  }
+
+  @override
+  String get restReload => 'Reload';
 
   @override
   String restIPP0(Object? p0) {
@@ -5206,6 +5303,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restRequestDeletionAfter7Days => 'Request deletion after 7 days';
 
   @override
+  String get restUnableToChangeAvatarPleaseRetry =>
+      'Unable to change avatar. Please retry.';
+
+  @override
   String get restStatsGoals => 'Stats & goals';
 
   @override
@@ -5221,10 +5322,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restNameMustBe250Characters => 'Name must be 2–50 characters.';
 
   @override
+  String restPerseveranceP0(Object? p0) {
+    return 'Perseverance · $p0';
+  }
+
+  @override
   String get restRemoveAvatar => 'Remove avatar';
 
   @override
   String get restOpeningReview => 'Opening review…';
+
+  @override
+  String get restAchieved => 'achieved';
+
+  @override
+  String restYouEarnedP0Rewards(Object? p0) {
+    return 'You earned $p0 rewards!';
+  }
 
   @override
   String get restDeleteLearningAndPersonalData =>
@@ -5233,6 +5347,19 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restDataActionsRequireAServerConnection =>
       'Data actions require a server connection.';
+
+  @override
+  String restRewardIllustrationP0(Object? p0) {
+    return 'Reward illustration: $p0';
+  }
+
+  @override
+  String restCompletedP0P1Milestones(Object? p0, Object? p1) {
+    return 'Completed $p0/$p1 milestones';
+  }
+
+  @override
+  String get rest1Year365Days => '1 year · 365 days';
 
   @override
   String get restPleaseEnterYourCurrentPassword =>
@@ -5270,6 +5397,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Request permanent deletion in SignVoice';
 
   @override
+  String get restUnableToLoadRewardsPleaseRetry =>
+      'Unable to load rewards. Please retry.';
+
+  @override
+  String restP0Earned(Object? p0) {
+    return '$p0 earned';
+  }
+
+  @override
   String get restHelloWelcomeToSignVoice => 'Hello, welcome to SignVoice';
 
   @override
@@ -5300,11 +5436,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your profile, settings, sessions, conversations, favorites, lookup history, learning progress and history, personal words and collections, notes, notifications, rewards and recovery snapshots will be permanently deleted. Only anonymized audit traces are retained. If you cannot sign in, find the support email on the web /data-deletion page using Open website below. Provide your account name and sign-in method so the operator can verify ownership and confirm the scope before proceeding. Do not send passwords, OTPs or access tokens. Public dictionary content is retained with the author’s name removed. The append-only audit ledger retains technical identifiers without names, emails or content; the independent trial allowance record retains a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. The operator must separately confirm how file-based operational logs and backups are handled.';
 
   @override
+  String restMilestoneProgressP0(Object? p0) {
+    return 'Milestone progress $p0';
+  }
+
+  @override
   String get restTheScheduledDate => 'the scheduled date';
+
+  @override
+  String get restAMilestoneToBeProudOf => 'A milestone to be proud of';
 
   @override
   String restReviewP0Sentences(Object? p0) {
     return 'Review $p0 sentences';
+  }
+
+  @override
+  String restP0DaysToGo(Object? p0) {
+    return '$p0 days to go';
   }
 
   @override
@@ -5338,12 +5487,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restWordSentenceReviews => 'word/sentence reviews';
 
   @override
+  String get restInUse => 'In use';
+
+  @override
   String get restSubmitting => 'Submitting…';
 
   @override
   String restLastActiveP0(Object? p0) {
     return 'Last active: $p0';
   }
+
+  @override
+  String restP0P1(Object? p0, Object? p1) {
+    return '$p0, $p1';
+  }
+
+  @override
+  String get restSignInToEarnLearningRewards =>
+      'Sign in to earn learning rewards.';
 
   @override
   String get restGoogleLinkedYouCanUseGoogleToSign =>
@@ -5382,6 +5543,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Unable to update your goals and learning streak.';
 
   @override
+  String get restCopied => 'Copied.';
+
+  @override
   String get restSpeakOrTypeVietnameseToSeeSignImages =>
       'Speak or type Vietnamese to see sign images and videos.';
 
@@ -5389,7 +5553,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restGoodAfternoon => 'Good afternoon,';
 
   @override
+  String get restYourAchievements => 'Your achievements';
+
+  @override
   String get restSaveChanges => 'Save changes';
+
+  @override
+  String get restEarnedAvatars => 'Earned avatars';
+
+  @override
+  String get restUnableToSaveRewardPleaseRetry =>
+      'Unable to save reward. Please retry.';
 
   @override
   String get restTypeXAToConfirm => 'Type XÓA to confirm';
@@ -5403,6 +5577,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You skipped the tour. You can still start your first lesson without a camera.';
 
   @override
+  String get restSelectTheCodeToCopyItManually =>
+      'Select the code to copy it manually.';
+
+  @override
   String get restPermanentlyDeleteAccount => 'Permanently delete account';
 
   @override
@@ -5411,10 +5589,89 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restEquip => 'Equip';
+
+  @override
+  String get restCopy => 'Copy';
+
+  @override
+  String get restTapToRemove => 'Tap to remove';
+
+  @override
+  String get restCompleteALessonTodayToStartANew =>
+      'Complete a lesson today to start a new streak.';
+
+  @override
+  String get restCompleteALessonTodayToLightUpYour =>
+      'Complete a lesson today to light up your first streak.';
+
+  @override
+  String get restRevealVoucher => 'Reveal voucher';
+
+  @override
+  String restP0MoreDaysToEarnP1(Object? p0, Object? p1) {
+    return '$p0 more days to earn $p1';
+  }
+
+  @override
+  String restProgressP0(Object? p0) {
+    return 'Progress: $p0';
+  }
+
+  @override
+  String restUsingP0TapToRemove(Object? p0) {
+    return 'Using $p0, tap to remove';
+  }
+
+  @override
+  String get restLearningStreak => 'Learning streak';
+
+  @override
+  String restEquipP0(Object? p0) {
+    return 'Equip $p0';
+  }
+
+  @override
+  String get restDays => 'days';
+
+  @override
+  String get restWonderfulYouReBuildingASteadyLearningHabit =>
+      'Wonderful, you’re building a steady learning habit!';
+
+  @override
+  String restEarnedP0(Object? p0) {
+    return 'Earned $p0';
+  }
+
+  @override
+  String get restRare => 'Rare';
+
+  @override
+  String get restEpic => 'Epic';
+
+  @override
+  String get restLegendary => 'Legendary';
+
+  @override
+  String get restCommon => 'Common';
+
+  @override
+  String get restBadges => 'Badges';
+
+  @override
+  String get restTitles => 'Titles';
+
+  @override
+  String get restPictures => 'Pictures';
+
+  @override
   String get restUnableToSaveProfile => 'Unable to save profile.';
 
   @override
   String get restUnableToDeleteData => 'Unable to delete data.';
+
+  @override
+  String get restAvatarFrames => 'Avatar frames';
 
   @override
   String get restCachedData => 'Showing cached data';
@@ -5423,7 +5680,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restUnknown => 'Unknown';
 
   @override
+  String get restKeepLearningToUnlock => 'Keep learning to unlock';
+
+  @override
+  String get restCongratulationsOnYourNewReward =>
+      'Congratulations on your new reward!';
+
+  @override
+  String get restLocked => 'locked';
+
+  @override
   String get restUnableToLinkGoogle => 'Unable to link Google.';
+
+  @override
+  String restNextMilestoneInP0Days(Object? p0) {
+    return 'next milestone in $p0 days';
+  }
 
   @override
   String restJsonFileSavedP0(Object? p0) {
@@ -5442,6 +5714,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Unable to choose an image. Please retry.';
 
   @override
+  String get restRewardAvatarPicture => 'Avatar picture';
+
+  @override
+  String get restRewardVoucher => 'Voucher';
+
+  @override
   String get restConfirmDeleteLearningAndPersonalData =>
       'Delete learning and personal data?';
+
+  @override
+  String restStreakProgressDays(Object? p0, Object? p1) {
+    return '$p0/$p1 days';
+  }
+
+  @override
+  String get restRewardAvatarFrame => 'Avatar frame';
 }

@@ -4935,6 +4935,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnQueueNoDueItems => 'Chưa có từ hoặc câu đến hạn ôn tập.';
 
   @override
+  String get restUnableToLoadAvatars => 'Chưa tải được ảnh đại diện.';
+
+  @override
+  String get restAYearOfLearning => 'Hành trình một năm';
+
+  @override
   String restP0P1WordsPerSessionUpTo10(Object? p0, Object? p1) {
     return '$p0: $p1 từ/lượt · tối đa 10 từ.';
   }
@@ -4942,6 +4948,14 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restUnableToOpenTheReviewPleaseRetry =>
       'Chưa mở được bài ôn. Hãy thử lại.';
+
+  @override
+  String get restUnableToEquipPleaseRetry => 'Chưa trang bị được. Hãy thử lại.';
+
+  @override
+  String restP024Earned(Object? p0) {
+    return 'đã nhận $p0/24';
+  }
 
   @override
   String restP0SentencesDueForReview(Object? p0) {
@@ -4960,6 +4974,18 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restOtherDevice => 'Thiết bị khác';
 
   @override
+  String get restEarned => 'đã nhận';
+
+  @override
+  String get restLearnEveryDayToEarnYourFirstReward =>
+      'Học đều mỗi ngày để nhận phần thưởng đầu tiên.';
+
+  @override
+  String restP0P1MilestonesUnlocked(Object? p0, Object? p1) {
+    return '$p0/$p1 mốc đã mở';
+  }
+
+  @override
   String get restChangeAvatar => 'Đổi ảnh đại diện';
 
   @override
@@ -4974,8 +5000,16 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google và Meta xử lý đăng nhập theo chính sách của họ.';
 
   @override
+  String get restWonderful => 'Tuyệt vời';
+
+  @override
   String get restSignVoiceNoLongerSupportsFacebookSignInExisting =>
       'SignVoice đã ngừng đăng nhập Facebook. Dữ liệu tài khoản cũ được giữ nguyên; nếu chưa có mật khẩu và chưa liên kết Google, hãy liên hệ email hỗ trợ trên bản web /privacy để xác minh quyền sở hữu. Khi đăng nhập bằng Google, SignVoice nhận mã định danh tài khoản, tên và email nếu nhà cung cấp trả về. Đăng nhập bằng email sử dụng email, tên và mật khẩu được băm. Hệ thống lưu hồ sơ, cài đặt, phiên đăng nhập và dữ liệu hội thoại/mục yêu thích khi bạn sử dụng chức năng lưu trên máy chủ.';
+
+  @override
+  String restGettingStartedP0(Object? p0) {
+    return 'Khởi đầu · $p0';
+  }
 
   @override
   String get restYouCanDenyCameraMicrophoneAccessRevokeSign =>
@@ -4987,6 +5021,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restYouMustSignInAgainWithin10Minutes =>
       'Bạn cần đăng nhập lại trong vòng 10 phút để xác thực quyền sở hữu tài khoản.';
+
+  @override
+  String get restManage => 'Quản lý';
 
   @override
   String get restSignInSecurity => 'Đăng nhập & bảo mật';
@@ -5001,6 +5038,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restDataSignVoiceProcesses => 'Dữ liệu SignVoice xử lý';
+
+  @override
+  String get restPersonal => 'Cá nhân';
+
+  @override
+  String restBeyondAYearP0(Object? p0) {
+    return 'Vượt mốc năm · $p0';
+  }
 
   @override
   String get restRefreshReviews => 'Cập nhật lịch ôn';
@@ -5072,6 +5117,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restViewTheQuickGuide => 'Xem hướng dẫn nhanh';
 
   @override
+  String get restRewardsAreTemporarilyDisabled => 'Phần thưởng đang tạm tắt.';
+
+  @override
   String get restDataDeletedYouAreStillSignedIn =>
       'Đã xóa dữ liệu. Tài khoản vẫn đăng nhập.';
 
@@ -5080,10 +5128,21 @@ class AppLocalizationsVi extends AppLocalizations {
       'Nói hoặc nhập văn bản để xem ký hiệu tương ứng.';
 
   @override
+  String restAchievementP0(Object? p0) {
+    return 'Chinh phục · $p0';
+  }
+
+  @override
+  String get restUseNow => 'Dùng ngay';
+
+  @override
   String get restPrivacyPolicy => 'Chính sách quyền riêng tư';
 
   @override
   String get restCameraAndMicrophone => 'Camera và microphone';
+
+  @override
+  String get restClaimViewRewards => 'Nhận / Xem phần thưởng';
 
   @override
   String get restLinkGoogle => 'Liên kết Google';
@@ -5094,6 +5153,16 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restSessionRevoked => 'Đã thu hồi phiên đăng nhập.';
+
+  @override
+  String restP0P1Milestones(Object? p0, Object? p1) {
+    return '$p0/$p1 mốc';
+  }
+
+  @override
+  String restP0P1P2Rewards(Object? p0, Object? p1, Object? p2) {
+    return '$p0, $p1, $p2 phần thưởng';
+  }
 
   @override
   String get restRevoke => 'Thu hồi';
@@ -5122,6 +5191,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restDeleteData => 'Xóa dữ liệu';
 
   @override
+  String get restNoAchievementsOfThisTypeYetKeepLearning =>
+      'Chưa có thành tựu loại này. Tiếp tục học để mở khóa.';
+
+  @override
   String get restProfileSavedToTheServer => 'Đã lưu hồ sơ trên máy chủ.';
 
   @override
@@ -5130,6 +5203,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restTermsOfUse => 'Điều khoản sử dụng';
+
+  @override
+  String get restUnableToSavePleaseRetry => 'Chưa lưu được. Hãy thử lại.';
 
   @override
   String get restAboutTheApp => 'Thông tin ứng dụng';
@@ -5142,6 +5218,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restOpenWebsite => 'Mở bản web';
+
+  @override
+  String get restUnableToRevealCodePleaseRetry =>
+      'Chưa mở được mã. Hãy thử lại.';
+
+  @override
+  String get restUseDefaultAvatarColor => 'Dùng màu đại diện mặc định';
+
+  @override
+  String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, Object? p2) {
+    return '$p0, đã đạt $p1 trên $p2 mốc';
+  }
 
   @override
   String get restDeleting => 'Đang xóa…';
@@ -5161,6 +5249,14 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restAllConversationsForThisAccountWillBeDeleted =>
       'Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.';
+
+  @override
+  String restP0P1Days(Object? p0, Object? p1) {
+    return '$p0–$p1 ngày';
+  }
+
+  @override
+  String get restReload => 'Tải lại';
 
   @override
   String restIPP0(Object? p0) {
@@ -5189,6 +5285,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restRequestDeletionAfter7Days => 'Yêu cầu xóa sau 7 ngày';
 
   @override
+  String get restUnableToChangeAvatarPleaseRetry =>
+      'Chưa đổi được ảnh. Hãy thử lại.';
+
+  @override
   String get restStatsGoals => 'Thống kê & mục tiêu';
 
   @override
@@ -5204,10 +5304,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restNameMustBe250Characters => 'Tên cần từ 2 đến 50 ký tự.';
 
   @override
+  String restPerseveranceP0(Object? p0) {
+    return 'Bền bỉ · $p0';
+  }
+
+  @override
   String get restRemoveAvatar => 'Bỏ ảnh đại diện';
 
   @override
   String get restOpeningReview => 'Đang mở bài ôn…';
+
+  @override
+  String get restAchieved => 'đã đạt';
+
+  @override
+  String restYouEarnedP0Rewards(Object? p0) {
+    return 'Bạn đã nhận $p0 phần thưởng!';
+  }
 
   @override
   String get restDeleteLearningAndPersonalData =>
@@ -5216,6 +5329,19 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restDataActionsRequireAServerConnection =>
       'Các thao tác dữ liệu cần kết nối backend.';
+
+  @override
+  String restRewardIllustrationP0(Object? p0) {
+    return 'Minh họa phần thưởng $p0';
+  }
+
+  @override
+  String restCompletedP0P1Milestones(Object? p0, Object? p1) {
+    return 'Đã hoàn thành $p0/$p1 mốc';
+  }
+
+  @override
+  String get rest1Year365Days => '1 năm · 365 ngày';
 
   @override
   String get restPleaseEnterYourCurrentPassword =>
@@ -5253,6 +5379,15 @@ class AppLocalizationsVi extends AppLocalizations {
       'Yêu cầu xóa vĩnh viễn trong SignVoice';
 
   @override
+  String get restUnableToLoadRewardsPleaseRetry =>
+      'Chưa tải được phần thưởng. Hãy thử lại.';
+
+  @override
+  String restP0Earned(Object? p0) {
+    return '$p0 đã nhận';
+  }
+
+  @override
   String get restHelloWelcomeToSignVoice =>
       'Xin chào, chào mừng bạn đến với SignVoice';
 
@@ -5283,11 +5418,24 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hồ sơ, cài đặt, phiên đăng nhập, hội thoại, yêu thích, lịch sử tra cứu, tiến độ và lịch sử học, từ và bộ sưu tập cá nhân, ghi chú, thông báo, phần thưởng và snapshot khôi phục sẽ bị xóa vĩnh viễn. Chỉ giữ dấu vết kiểm toán đã ẩn danh. Nếu không đăng nhập được, xem email hỗ trợ trên trang web /data-deletion qua nút Mở bản web bên dưới. Cung cấp tên tài khoản và phương thức đăng nhập để người vận hành xác minh quyền sở hữu và xác nhận phạm vi xử lý trước khi thực hiện. Không gửi mật khẩu, mã OTP hoặc mã truy cập. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung; hạn dùng thử độc lập giữ mã băm thiết bị và thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng. Các mã không còn liên kết với hồ sơ đã xóa. Nhật ký vận hành dạng file và bản sao lưu cần được người vận hành xác nhận cách xử lý riêng.';
 
   @override
+  String restMilestoneProgressP0(Object? p0) {
+    return 'Tiến độ mốc $p0';
+  }
+
+  @override
   String get restTheScheduledDate => 'ngày đã hẹn';
+
+  @override
+  String get restAMilestoneToBeProudOf => 'Một dấu mốc đáng tự hào';
 
   @override
   String restReviewP0Sentences(Object? p0) {
     return 'Ôn $p0 câu';
+  }
+
+  @override
+  String restP0DaysToGo(Object? p0) {
+    return 'Còn $p0 ngày';
   }
 
   @override
@@ -5321,12 +5469,24 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restWordSentenceReviews => 'lượt ôn từ/câu';
 
   @override
+  String get restInUse => 'Đang dùng';
+
+  @override
   String get restSubmitting => 'Đang gửi…';
 
   @override
   String restLastActiveP0(Object? p0) {
     return 'Hoạt động gần nhất: $p0';
   }
+
+  @override
+  String restP0P1(Object? p0, Object? p1) {
+    return '$p0, $p1';
+  }
+
+  @override
+  String get restSignInToEarnLearningRewards =>
+      'Đăng nhập để nhận phần thưởng học tập.';
 
   @override
   String get restGoogleLinkedYouCanUseGoogleToSign =>
@@ -5364,6 +5524,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa cập nhật được mục tiêu và chuỗi ngày học.';
 
   @override
+  String get restCopied => 'Đã sao chép.';
+
+  @override
   String get restSpeakOrTypeVietnameseToSeeSignImages =>
       'Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.';
 
@@ -5371,7 +5534,17 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restGoodAfternoon => 'Chào buổi chiều,';
 
   @override
+  String get restYourAchievements => 'Thành tựu của bạn';
+
+  @override
   String get restSaveChanges => 'Lưu thay đổi';
+
+  @override
+  String get restEarnedAvatars => 'Ảnh đại diện đã nhận';
+
+  @override
+  String get restUnableToSaveRewardPleaseRetry =>
+      'Chưa lưu được phần thưởng. Hãy thử lại.';
 
   @override
   String get restTypeXAToConfirm => 'Nhập XÓA để xác nhận';
@@ -5385,6 +5558,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera.';
 
   @override
+  String get restSelectTheCodeToCopyItManually =>
+      'Chọn mã để sao chép thủ công.';
+
+  @override
   String get restPermanentlyDeleteAccount => 'Xóa vĩnh viễn tài khoản';
 
   @override
@@ -5393,10 +5570,89 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restEquip => 'Trang bị';
+
+  @override
+  String get restCopy => 'Sao chép';
+
+  @override
+  String get restTapToRemove => 'Nhấn để tháo';
+
+  @override
+  String get restCompleteALessonTodayToStartANew =>
+      'Hoàn thành 1 bài học hôm nay để bắt đầu chuỗi mới.';
+
+  @override
+  String get restCompleteALessonTodayToLightUpYour =>
+      'Hoàn thành 1 bài học hôm nay để thắp sáng chuỗi đầu tiên.';
+
+  @override
+  String get restRevealVoucher => 'Xem mã ưu đãi';
+
+  @override
+  String restP0MoreDaysToEarnP1(Object? p0, Object? p1) {
+    return 'Còn $p0 ngày để nhận $p1';
+  }
+
+  @override
+  String restProgressP0(Object? p0) {
+    return 'Tiến độ $p0';
+  }
+
+  @override
+  String restUsingP0TapToRemove(Object? p0) {
+    return 'Đang dùng $p0, nhấn để tháo';
+  }
+
+  @override
+  String get restLearningStreak => 'Chuỗi học';
+
+  @override
+  String restEquipP0(Object? p0) {
+    return 'Trang bị $p0';
+  }
+
+  @override
+  String get restDays => 'ngày';
+
+  @override
+  String get restWonderfulYouReBuildingASteadyLearningHabit =>
+      'Tuyệt vời, bạn đang duy trì thói quen học rất đều!';
+
+  @override
+  String restEarnedP0(Object? p0) {
+    return 'Đã nhận $p0';
+  }
+
+  @override
+  String get restRare => 'Hiếm';
+
+  @override
+  String get restEpic => 'Sử thi';
+
+  @override
+  String get restLegendary => 'Huyền thoại';
+
+  @override
+  String get restCommon => 'Thường';
+
+  @override
+  String get restBadges => 'Huy hiệu';
+
+  @override
+  String get restTitles => 'Danh hiệu';
+
+  @override
+  String get restPictures => 'Ảnh';
+
+  @override
   String get restUnableToSaveProfile => 'Không lưu được hồ sơ.';
 
   @override
   String get restUnableToDeleteData => 'Không xóa được dữ liệu.';
+
+  @override
+  String get restAvatarFrames => 'Khung';
 
   @override
   String get restCachedData => 'Đang hiển thị dữ liệu đã lưu';
@@ -5405,7 +5661,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restUnknown => 'Không xác định';
 
   @override
+  String get restKeepLearningToUnlock => 'Tiếp tục học để mở khóa';
+
+  @override
+  String get restCongratulationsOnYourNewReward =>
+      'Chúc mừng bạn đã nhận phần thưởng mới!';
+
+  @override
+  String get restLocked => 'chưa mở khóa';
+
+  @override
   String get restUnableToLinkGoogle => 'Không liên kết được Google.';
+
+  @override
+  String restNextMilestoneInP0Days(Object? p0) {
+    return 'mốc tiếp theo, còn $p0 ngày';
+  }
 
   @override
   String restJsonFileSavedP0(Object? p0) {
@@ -5423,6 +5694,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restProfileImageError => 'Không chọn được ảnh. Hãy thử lại.';
 
   @override
+  String get restRewardAvatarPicture => 'Ảnh đại diện';
+
+  @override
+  String get restRewardVoucher => 'Mã ưu đãi';
+
+  @override
   String get restConfirmDeleteLearningAndPersonalData =>
       'Xóa dữ liệu học tập và cá nhân?';
+
+  @override
+  String restStreakProgressDays(Object? p0, Object? p1) {
+    return '$p0/$p1 ngày';
+  }
+
+  @override
+  String get restRewardAvatarFrame => 'Khung avatar';
 }
