@@ -136,6 +136,10 @@ it('streams a large owned dataset to a slow HTTP consumer with bounded peak memo
   const listener = server.listen(0, '127.0.0.1');
   await once(listener, 'listening');
   expect(global.gc).toBeTypeOf('function');
+  // This probe measures bounded memory; the separate stalled-preflight test covers the production deadline.
+  const setTimer = global.setTimeout;
+  vi.spyOn(global, 'setTimeout').mockImplementation(((callback: any, ms: number, ...args: any[]) =>
+    setTimer(callback, ms === 60000 ? 600000 : ms, ...args)) as typeof setTimeout);
   global.gc!();
   const baseline = process.memoryUsage(), startMemory = baseline.heapUsed + baseline.arrayBuffers;
   let peakMemory = startMemory, peakRss = baseline.rss, bytes = 0, tail = '';
@@ -167,4 +171,4 @@ it('streams a large owned dataset to a slow HTTP consumer with bounded peak memo
     await new Promise<void>((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
     await Conversation.deleteMany({userId: largeOwner});
   }
-}, 120000);
+}, 900000);

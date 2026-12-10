@@ -1,10 +1,13 @@
-import {afterAll, beforeAll, beforeEach, expect, it} from 'vitest';
+import {afterAll, beforeAll, beforeEach, expect, it, vi} from 'vitest';
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import mongoose, {Connection} from 'mongoose';
 import * as argon2 from 'argon2';
+import {SUBPROCESS_TEST_TIMEOUT_MS, SUBPROCESS_TIMEOUT_MS} from './load-tolerance';
+// Cold tsx/PowerShell children are slow only when the machine is busy; the timeout is a hang guard.
+vi.setConfig({testTimeout: SUBPROCESS_TEST_TIMEOUT_MS});
 
 const directory = mkdtempSync(path.join(tmpdir(), 'cta1-'));
 const envFile = path.join(directory, 'qa.env');
@@ -20,7 +23,7 @@ const outputFile = () => path.join(directory, `credentials-${sequence++}.json`);
 function cli(args: string[], source = `NODE_ENV=test\nMONGODB_URI=${process.env.MONGODB_URI}\n`) {
   writeFileSync(envFile, source);
   return spawnSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--', 'scripts/create-test-accounts.ts', ...args],
-    {encoding: 'utf8', timeout: 15000, env: {...process.env, NODE_ENV: 'test'}});
+    {encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS, env: {...process.env, NODE_ENV: 'test'}});
 }
 const base = () => ['--env-file', envFile, '--accounts-file', accountsFile];
 const database = () => connection.name;

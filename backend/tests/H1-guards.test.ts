@@ -45,8 +45,10 @@ beforeEach(async () => {
   vi.stubEnv('CAMERA_TEMPLATE_DIR', folder); vi.stubEnv('CAMERA_TEMPLATE_STATUSES', 'READY');
   vi.stubEnv('CAMERA_GATE_ENABLED', 'true'); vi.stubEnv('CAMERA_PASS_SCORE', '0.5');
   vi.spyOn(console, 'warn').mockImplementation(() => {});
+  // Slow requests under CPU load must not outlive the 2 s word cooldown; timers stay real for the driver.
+  vi.useFakeTimers({toFake: ['Date'], now: Date.now()});
 });
-afterEach(() => {vi.restoreAllMocks(); vi.unstubAllEnvs();});
+afterEach(() => {vi.useRealTimers(); vi.restoreAllMocks(); vi.unstubAllEnvs();});
 afterAll(async () => {await disconnectDatabase(); rmSync(folder, {recursive: true, force: true});});
 
 it.each([{score: -1}, {quality: 1.1}, {durationMs: 1}])('rejects implausible camera metrics without writing a receipt: %j', async body => {

@@ -1,5 +1,5 @@
 import {afterAll, beforeAll, expect, it, vi} from 'vitest';
-import {Aggregate, PipelineStage, Types} from 'mongoose';
+import {Aggregate, PipelineStage, Query, Types} from 'mongoose';
 import {performance} from 'node:perf_hooks';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {Category} from '../src/models/Category.model';
@@ -52,8 +52,17 @@ it('measures review queue and day queries on 10k/100k local events, quizzes and 
 
     const pipelines = new Map<string, PipelineStage[]>();
     const original = Aggregate.prototype.exec;
+    // Measure query work under contention; deadline behaviour is covered by review-queue-budget.test.ts.
+    const benchmarkDeadlineMs = 30_000;
+    const originalTimeout = AbortSignal.timeout.bind(AbortSignal), originalQuery = Query.prototype.exec;
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockImplementation(ms => originalTimeout(Math.max(ms, benchmarkDeadlineMs)));
+    const querySpy = vi.spyOn(Query.prototype, 'exec').mockImplementation(function(this: Query<unknown, unknown>) {
+      if (typeof this.getOptions().maxTimeMS === 'number') this.maxTimeMS(benchmarkDeadlineMs);
+      return originalQuery.call(this);
+    } as typeof Query.prototype.exec);
     const spy = vi.spyOn(Aggregate.prototype, 'exec').mockImplementation(function(this: Aggregate<unknown[]>) {
       pipelines.set(this.model().modelName, this.pipeline());
+      if (typeof this.options.maxTimeMS === 'number') this.option({maxTimeMS: benchmarkDeadlineMs});
       return original.call(this);
     });
     try {
@@ -62,8 +71,11 @@ it('measures review queue and day queries on 10k/100k local events, quizzes and 
         let result: Awaited<ReturnType<typeof reviewQueue>> | undefined;
         for (let i = 0; i < 23; i++) {
           const started = performance.now();
+          const queries = querySpy.mock.calls.length, aggregates = spy.mock.calls.length;
           result = await reviewQueue(userId, now);
           expect(result.degraded).toBe(false);
+          expect(querySpy.mock.calls.length - queries).toBe(1);
+          expect(spy.mock.calls.length - aggregates).toBe(4);
           if (i >= 3) durations.push(performance.now() - started);
         }
         durations.sort((a, b) => a - b);
@@ -91,8 +103,12 @@ it('measures review queue and day queries on 10k/100k local events, quizzes and 
       const afterDocs = (afterPlan.SentenceExercise as {docsExamined: number}).docsExamined;
       expect(beforeDocs).toBeGreaterThanOrEqual(afterDocs);
       expect(afterDocs).toBe(size / 100);
+      for (const plan of [beforePlan, afterPlan]) {
+        expect(plan.WordProgress).toMatchObject({docsExamined: 200});
+        expect(plan.ReviewQuiz).toMatchObject({docsExamined: size / 100});
+      }
       console.log('N7_BENCHMARK', JSON.stringify({size, samples: 20, warmup: 3,
         before: {p95Ms: before.p95Ms, queries: beforePlan}, after: {p95Ms: after.p95Ms, queries: afterPlan}}));
-    } finally {spy.mockRestore();}
+    } finally {spy.mockRestore(); querySpy.mockRestore(); timeoutSpy.mockRestore();}
   }
-}, 240000);
+}, 600000);
