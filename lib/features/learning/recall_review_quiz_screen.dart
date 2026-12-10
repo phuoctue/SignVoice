@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -5,7 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/navigation.dart';
-import '../../services/api/user_error.dart';
+import 'learning_localizations.dart';
 import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/media/sign_video_prefetch.dart';
@@ -88,8 +90,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   }
 
   String message(Object e, String fallback) {
-    return userError(e, fallback: fallback);
+    return learningError(context, e, fallback: fallback);
   }
+
   void apply(
     LearningRecord value, {
     bool keepDraft = false,
@@ -149,7 +152,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         unawaited(_refreshTodayQueueAfter());
       }
     } catch (e) {
-      if (mounted) error = message(e, 'Chưa tải được bài ôn tập. Hãy thử lại.');
+      if (mounted) {
+        error = message(e, context.l10n.learnUnableToLoadReviewPleaseTryAgain);
+      }
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -193,7 +198,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     } catch (e) {
       if (mounted) {
         setState(
-          () => error = message(e, 'Chưa lấy được gợi ý. Bạn có thể thử lại.'),
+          () => error = message(e, context.l10n.learnUnableToGetAHintYouCan),
         );
       }
     } finally {
@@ -229,7 +234,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         setState(
           () => error = message(
             e,
-            'Chưa kiểm tra được. Câu bạn nhập vẫn được giữ để thử lại.',
+            context.l10n.learnUnableToCheckYourAnswerIsKept,
           ),
         );
       }
@@ -259,7 +264,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         setState(
           () => error = message(
             e,
-            'Chưa lưu được phần tự đối chiếu. Hãy thử lại.',
+            context.l10n.learnUnableToSaveYourSelfAssessmentPlease,
           ),
         );
       }
@@ -291,7 +296,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         setState(
           () => error = message(
             e,
-            'Chưa lưu được bài. Nội dung đang nhập vẫn được giữ.',
+            context.l10n.learnUnableToSaveYourCurrentInputIs,
           ),
         );
         reveal(field);
@@ -348,7 +353,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               e.code == 'REVIEW_DAILY_LIMIT';
           error = message(
             e,
-            'Chưa hoàn tất được bài. Kết quả từng từ đã kiểm tra được giữ lại.',
+            context.l10n.learnUnableToFinishCheckedWordResultsAre,
           );
         });
         top();
@@ -380,7 +385,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       }
     } catch (e) {
       if (mounted) {
-        setState(() => error = message(e, 'Chưa mở được lượt ôn mới.'));
+        setState(
+          () => error = message(e, context.l10n.learnUnableToStartANewReview),
+        );
       }
     } finally {
       if (mounted) setState(() => pending = null);
@@ -411,20 +418,20 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       context: context,
       builder: (context) => AlertDialog(
         scrollable: true,
-        title: const Text('Rời bài ôn tập?'),
+        title: Text(context.l10n.learnLeaveReview),
         content: Text(
           unfinished
-              ? 'Bạn chưa hoàn tất lượt ôn. Câu đã đối chiếu sẽ được giữ; bạn có thể lưu bài và ôn tiếp sau.'
-              : 'Nội dung đang nhập chưa được lưu. Lưu lại để ôn tiếp sau.',
+              ? context.l10n.learnYouHaveNotFinishedThisReviewChecked
+              : context.l10n.learnYourCurrentInputHasNotBeenSaved,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Tiếp tục ôn'),
+            child: Text(context.l10n.learnContinueReview),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'save'),
-            child: const Text('Lưu & thoát'),
+            child: Text(context.l10n.learnSaveExit),
           ),
         ],
       ),
@@ -442,7 +449,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         if (mounted) {
           setState(() {
             pending = null;
-            error = message(e, 'Chưa lưu được bài. Hãy thử lại.');
+            error = message(
+              e,
+              context.l10n.learnUnableToSaveReviewPleaseTryAgain,
+            );
           });
           reveal(field);
         }
@@ -473,7 +483,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         setState(
           () => adviceError = message(
             e,
-            'Chưa lấy được gợi ý AI. Kết quả ôn tập đã được lưu.',
+            context.l10n.learnUnableToGetAISuggestionsReviewResults,
           ),
         );
       }
@@ -504,12 +514,12 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     final exact = r['match'] == 'EXACT', skipped = r['match'] == 'SKIPPED';
     final independent = exact && r['usedHint'] != true;
     final label = independent
-        ? 'Bạn đã tự nhớ được'
+        ? context.l10n.learnYouRecalledItYourself
         : exact
-        ? 'Bạn đã tìm ra nghĩa'
+        ? context.l10n.learnYouFoundTheMeaning
         : skipped
-        ? 'Cùng học lại từ này'
-        : 'Cùng đối chiếu';
+        ? context.l10n.learnLetSRelearnThisWord
+        : context.l10n.learnLetSCompare;
     return Semantics(
       container: true,
       liveRegion: true,
@@ -545,7 +555,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             const SizedBox(height: 12),
             if ('${r['answer']}'.isNotEmpty)
               Text(
-                'Bạn nhập: ${r['answer']}',
+                context.l10n.learnYouEnteredP0(r['answer']),
                 style: TextStyle(color: colors.onPrimaryContainer),
               ),
             const SizedBox(height: 8),
@@ -557,17 +567,15 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                 color: colors.onPrimaryContainer,
               ),
             ),
-            if (hasLearningDefinition('${r['definition'] ?? ''}')) ...[
+            if (context.l10n.localeName == 'en' ||
+                hasLearningDefinition('${r['definition'] ?? ''}')) ...[
               const SizedBox(height: 8),
-              Text(
-                '${r['definition']}',
-                style: TextStyle(color: colors.onPrimaryContainer),
-              ),
+              LearningMeaning(r),
             ],
             if ('${r['usageExample'] ?? ''}'.isNotEmpty) ...[
               const SizedBox(height: 8),
               Text(
-                'Ví dụ: ${r['usageExample']}',
+                context.l10n.learnExampleVietnameseP0(r['usageExample']),
                 style: TextStyle(color: colors.onPrimaryContainer),
               ),
             ],
@@ -577,20 +585,20 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             const SizedBox(height: 12),
             Text(
               independent
-                  ? 'Nghĩa bạn nhập khớp từ hoặc tên gọi trong từ điển.'
+                  ? context.l10n.learnYourAnswerMatchesTheWordOrA
                   : r['usedHint'] == true && exact
-                  ? 'Bạn đã dùng gợi ý. Từ này sẽ được ôn lại để củng cố.'
+                  ? context.l10n.learnYouUsedAHintThisWordWill
                   : r['match'] == 'CLOSE'
-                  ? 'Câu nhập khá gần đáp án. Hãy kiểm tra dấu, chính tả và ý nghĩa trước khi tự đối chiếu.'
+                  ? context.l10n.learnYourAnswerIsCloseCheckAccentsSpelling
                   : skipped
-                  ? 'Không sao. Xem lại mẫu, thử nhớ nghĩa rồi ôn lại sau.'
-                  : 'Cách diễn đạt này chưa có trong đáp án. Bạn có thể tự đối chiếu ý nghĩa bên dưới.',
+                  ? context.l10n.learnThatSOkayReviewTheSampleTry
+                  : context.l10n.learnThisWordingIsNotInTheAnswer,
               style: TextStyle(color: colors.onPrimaryContainer),
             ),
             if (!exact && !skipped) ...[
               const SizedBox(height: 16),
               Text(
-                'Bạn tự đối chiếu thế nào?',
+                context.l10n.learnHowDoesYourAnswerCompare,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: colors.onPrimaryContainer,
@@ -598,7 +606,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               ),
               const SizedBox(height: 8),
               AppButton(
-                'Tôi diễn đạt cùng nghĩa',
+                context.l10n.learnIExpressedTheSameMeaning,
                 fill: true,
                 busy: pending == 'assessment:SAME_MEANING',
                 color: colors.onPrimaryContainer,
@@ -610,7 +618,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               ),
               const SizedBox(height: 8),
               AppButton(
-                'Tôi cần ôn thêm',
+                context.l10n.learnINeedMoreReview,
                 fill: true,
                 busy: pending == 'assessment:REVIEW',
                 color: colors.onPrimaryContainer,
@@ -620,7 +628,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               ),
               const SizedBox(height: 8),
               Text(
-                'Phần này là tự đánh giá. Từ vẫn ở Cần ôn cho đến khi bạn tự nhớ lại.',
+                context.l10n.learnThisIsASelfAssessmentTheWord,
                 style: TextStyle(color: colors.onPrimaryContainer),
               ),
             ],
@@ -634,7 +642,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                   ? null
                   : () => practice(question!, '${r['correctAnswer']}'),
               icon: const Icon(Icons.videocam_outlined),
-              label: const Text('Tự thực hành với mẫu'),
+              label: Text(context.l10n.learnPractiseWithTheSample),
             ),
           ],
         ),
@@ -646,24 +654,22 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Heading('Gợi ý ôn trong 5 phút', size: 19),
+        if (context.l10n.localeName == 'en')
+          Text(context.l10n.learnVietnameseContent),
+        Heading(context.l10n.learnFiveMinuteReviewSuggestions, size: 19),
         const SizedBox(height: 8),
         if (advice == null && !adviceBusy)
-          const BodyText(
-            'Nhận kế hoạch ngắn, tập trung vào những từ bạn chưa tự nhớ.',
-          ),
+          BodyText(context.l10n.learnGetAShortPlanFocusedOnWords),
         if (adviceBusy) ...[
           const LinearProgressIndicator(),
           const SizedBox(height: 8),
-          const BodyText(
-            'Đang chuẩn bị gợi ý. Bạn có thể xem lại kết quả trong lúc chờ.',
-          ),
+          BodyText(context.l10n.learnPreparingSuggestionsYouCanViewYourResults),
         ],
         if (advice != null) ...[
           Text(
             advice!['source'] == 'lm-studio'
-                ? 'Gợi ý từ trợ lý AI'
-                : 'Gợi ý ôn tập cơ bản',
+                ? context.l10n.learnAIAssistantSuggestions
+                : context.l10n.learnBasicReviewSuggestions,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
@@ -676,7 +682,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         if (advice == null) ...[
           const SizedBox(height: 12),
           AppButton(
-            'Nhận gợi ý ôn tập',
+            context.l10n.learnGetReviewSuggestions,
             busy: adviceBusy,
             icon: Icons.auto_awesome_outlined,
             onPressed: adviceBusy ? null : getAdvice,
@@ -724,14 +730,23 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (todayQueueLoading && queue == null)
-              const BodyText('Đang cập nhật hàng đợi Ôn hôm nay…')
+              BodyText(context.l10n.learnUpdatingTodaySReviewQueue)
             else if (queue != null) ...[
               Text(
                 capReached
-                    ? 'Bạn đã đạt mục tiêu hôm nay (${queue.reviewedToday ?? 0}/${queue.dailyLimit ?? 0})'
+                    ? context.l10n.learnYouReachedTodaySGoalP0P1(
+                        queue.reviewedToday ?? 0,
+                        queue.dailyLimit ?? 0,
+                      )
                     : queue.reviewedToday != null && queue.dailyLimit != null
-                    ? 'Tiến độ hôm nay: ${queue.reviewedToday}/${queue.dailyLimit} · Còn ${queue.remaining ?? 0} lượt'
-                    : 'Hàng đợi Ôn hôm nay tạm thời chưa đầy đủ.',
+                    ? context.l10n.learnTodaySProgressP0P1P2Attempts(
+                        queue.reviewedToday!,
+                        queue.dailyLimit!,
+                        queue.remaining ?? 0,
+                      )
+                    : context
+                          .l10n
+                          .learnTodaySReviewQueueIsTemporarilyIncomplete,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: capReached ? scheme.error : scheme.onSurface,
@@ -740,22 +755,34 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               const SizedBox(height: 6),
               BodyText(
                 queue.canStartSentenceSession
-                    ? 'Bước tiếp theo: còn ${queue.sentenceBatchCount} câu đến hạn${queue.totalDueSentences > queue.sentenceBatchCount ? ' (tổng ${queue.totalDueSentences} câu)' : ''}${queue.canStartWordSession ? ' và ${queue.wordItemCount} từ' : ''}.'
+                    ? context.l10n.learnNextP0SentencesDueP1P2(
+                        queue.sentenceBatchCount,
+                        queue.totalDueSentences > queue.sentenceBatchCount
+                            ? context.l10n.learnP0SentencesInTotal(
+                                queue.totalDueSentences,
+                              )
+                            : '',
+                        queue.canStartWordSession
+                            ? context.l10n.learnAndP0Words(queue.wordItemCount)
+                            : '',
+                      )
                     : queue.canStartWordSession
-                    ? 'Còn ${queue.wordItemCount} từ đến hạn trong mục tiêu hôm nay.'
+                    ? context.l10n.learnP0WordsDueWithinTodaySGoal(
+                        queue.wordItemCount,
+                      )
+                    : context.l10n.localeName == 'en'
+                    ? context.l10n.learnTodaySReviewQueueIsTemporarilyIncomplete
                     : queue.message,
               ),
             ] else
-              const BodyText(
-                'Kết quả đã được lưu. Quay về Ôn hôm nay để xem hàng đợi mới nhất.',
-              ),
+              BodyText(context.l10n.learnResultsSavedReturnToTodaySReview),
             if (todayQueueFailed || queue?.degraded == true) ...[
               const SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
                   onPressed: todayQueueLoading ? null : _refreshTodayQueueAfter,
-                  child: const Text('Cập nhật hàng đợi'),
+                  child: Text(context.l10n.learnUpdateQueue),
                 ),
               ),
             ],
@@ -774,11 +801,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Heading('Bạn đã hoàn tất lượt ôn', size: 24),
+        Heading(context.l10n.learnYouFinishedThisReview, size: 24),
         const SizedBox(height: 8),
-        const BodyText(
-          'Kết quả ghi nhớ được lưu. Bạn có thể xem lại từng từ và luyện thêm bất cứ lúc nào.',
-        ),
+        BodyText(context.l10n.learnRecallResultsSavedYouCanReviewEach),
         if (widget.todayReview) ...[
           const SizedBox(height: 12),
           _todayQueueStatusCard(),
@@ -791,9 +816,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               runSpacing: 16,
               children: [
                 for (final (key, label) in [
-                  ('independent', 'Tự nhớ'),
-                  ('assisted', 'Có hỗ trợ'),
-                  ('review', 'Cần ôn thêm'),
+                  ('independent', context.l10n.learnIndependentRecall),
+                  ('assisted', context.l10n.learnWithSupport),
+                  ('review', context.l10n.learnNeedsMoreReview),
                 ])
                   SizedBox(
                     width: 96,
@@ -809,15 +834,17 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             ),
           )
         else
-          AppCard(child: Text('Kết quả đã lưu: ${result['score']} / 10 điểm')),
+          AppCard(
+            child: Text(
+              context.l10n.learnSavedResultP010Points(result['score']),
+            ),
+          ),
         const SizedBox(height: 12),
-        const BodyText(
-          'Từ có gợi ý hoặc tự đối chiếu vẫn ở Cần ôn. Phần này ghi nhận hiểu nghĩa, không chấm động tác.',
-        ),
+        BodyText(context.l10n.learnWordsUsingHintsOrSelfAssessmentStay),
         const SizedBox(height: 20),
         adviceCard(),
         const SizedBox(height: 24),
-        const Heading('Những từ vừa ôn', size: 20),
+        Heading(context.l10n.learnWordsJustReviewed, size: 20),
         const SizedBox(height: 12),
         for (final (i, item) in items.indexed)
           Padding(
@@ -843,16 +870,23 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                   const SizedBox(height: 8),
                   BodyText(
                     item['score'] == 10
-                        ? 'Tự nhớ đúng'
+                        ? context.l10n.learnRecalledCorrectly
                         : item['selfAssessment'] == 'SAME_MEANING'
-                        ? 'Bạn tự xác nhận cùng nghĩa · sẽ ôn lại'
+                        ? context
+                              .l10n
+                              .learnYouConfirmedTheSameMeaningReviewAgain
                         : item['matchStatus'] == 'EXACT'
-                        ? 'Nhớ với gợi ý · sẽ ôn lại'
-                        : 'Cần ôn thêm',
+                        ? context.l10n.learnRecalledWithAHintReviewAgain
+                        : context.l10n.learnNeedsMoreReview,
                   ),
                   const SizedBox(height: 6),
                   BodyText(
-                    'Bạn nhập: ${'${item['selectedAnswer'] ?? item['recognizedLabel'] ?? ''}'.isEmpty ? 'Chưa nhớ' : item['selectedAnswer'] ?? item['recognizedLabel']}',
+                    context.l10n.learnYouEnteredP0(
+                      '${item['selectedAnswer'] ?? item['recognizedLabel'] ?? ''}'
+                              .isEmpty
+                          ? context.l10n.learnNotYetRecalled
+                          : item['selectedAnswer'] ?? item['recognizedLabel'],
+                    ),
                   ),
                   if (item['cameraRequired'] == true ||
                       item['applied'] == false) ...[
@@ -864,9 +898,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.surfaceContainerLow,
+                        color: Theme.of(context)
+                            .colorScheme
+                            .surfaceContainerLow,
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: Theme.of(context).colorScheme.outlineVariant,
@@ -877,8 +911,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                         runSpacing: 4,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          const Text(
-                            'Thực hành camera từ này để cập nhật tiến độ',
+                          Text(
+                            context.l10n.learnPractiseThisWordWithTheCameraTo,
                           ),
                           if (cameraTopicId(item, i) case final targetTopicId?)
                             TextButton.icon(
@@ -890,7 +924,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                                 Icons.videocam_outlined,
                                 size: 18,
                               ),
-                              label: const Text('Thực hành camera'),
+                              label: Text(context.l10n.learnCameraPractice),
                             ),
                         ],
                       ),
@@ -899,7 +933,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                   if (i < questions.length)
                     ExpansionTile(
                       tilePadding: EdgeInsets.zero,
-                      title: const Text('Xem mẫu và ý nghĩa'),
+                      title: Text(context.l10n.learnViewSampleAndMeaning),
                       children: [
                         LearningWordContent(
                           {...questions[i], ...item},
@@ -910,7 +944,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                           onPressed: () =>
                               practice(questions[i], '${item['word']}'),
                           icon: const Icon(Icons.videocam_outlined),
-                          label: const Text('Tự thực hành'),
+                          label: Text(context.l10n.learnSelfPractice),
                         ),
                       ],
                     ),
@@ -933,9 +967,15 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
           spacing: 16,
           runSpacing: 8,
           children: [
-            Heading('Từ ${index + 1} / ${questions.length}', size: 20),
+            Heading(
+              context.l10n.learnWordP0P1(index + 1, questions.length),
+              size: 20,
+            ),
             Text(
-              'Đã đối chiếu ${questions.where(done).length}/${questions.length}',
+              context.l10n.learnCheckedP0P1(
+                questions.where(done).length,
+                questions.length,
+              ),
             ),
           ],
         ),
@@ -944,10 +984,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
           value: questions.where(done).length / questions.length,
         ),
         const SizedBox(height: 16),
-        const Heading('Ký hiệu này có nghĩa là gì?', size: 22),
+        Heading(context.l10n.learnWhatDoesThisSignMean, size: 22),
         const SizedBox(height: 8),
         if (!keyboard)
-          const BodyText('Xem mẫu, thử tự nhớ rồi nhập nghĩa bên dưới.'),
+          BodyText(context.l10n.learnWatchTheSampleTryToRecallThen),
         const SizedBox(height: 12),
         LayoutBuilder(
           builder: (context, box) {
@@ -961,7 +1001,12 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 560),
                     child: LearningWordContent(
-                      {...q, 'word': r?['correctAnswer'] ?? 'Ký hiệu đang ôn'},
+                      {
+                        ...q,
+                        'word':
+                            r?['correctAnswer'] ??
+                            context.l10n.learnSignUnderReview,
+                      },
                       key: ValueKey('recall-media-${q['entryId']}'),
                       showMeaning: false,
                       hideQuizLabels: true,
@@ -987,8 +1032,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                       ),
                       label: Text(
                         showFrames
-                            ? 'Thu gọn chuỗi ảnh'
-                            : 'Xem các bước bằng ảnh',
+                            ? context.l10n.learnHideImageSequence
+                            : context.l10n.learnViewStepsAsImages,
                       ),
                     ),
                   ),
@@ -1028,9 +1073,11 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                               pending == 'save',
                           autocorrect: false,
                           enableSuggestions: false,
-                          decoration: const InputDecoration(
-                            labelText: 'Nghĩa bạn nhớ',
-                            hintText: 'Nhập từ hoặc cụm từ tiếng Việt',
+                          decoration: InputDecoration(
+                            labelText:
+                                context.l10n.learnMeaningYouRecallVietnamese,
+                            hintText:
+                                context.l10n.learnEnterAVietnameseWordOrPhrase,
                             counterText: '',
                           ),
                           onChanged: (value) => setState(() {
@@ -1039,7 +1086,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                           }),
                           validator: (value) =>
                               value == null || value.trim().isEmpty
-                              ? 'Nhập nghĩa bạn nhớ, hoặc chọn Chưa nhớ.'
+                              ? context
+                                    .l10n
+                                    .learnEnterTheMeaningYouRecallOrChoose
                               : null,
                           onFieldSubmitted: (_) => check(),
                         ),
@@ -1059,10 +1108,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                               icon: const Icon(Icons.lightbulb_outline),
                               label: Text(
                                 pending == 'hint'
-                                    ? 'Đang lấy gợi ý…'
+                                    ? context.l10n.learnGettingHint
                                     : q['hint'] != null
-                                    ? 'Đã dùng gợi ý'
-                                    : 'Gợi ý',
+                                    ? context.l10n.learnHintUsed
+                                    : context.l10n.learnHint,
                               ),
                             ),
                             TextButton(
@@ -1070,7 +1119,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                               style: TextButton.styleFrom(
                                 minimumSize: const Size(48, 48),
                               ),
-                              child: const Text('Chưa nhớ'),
+                              child: Text(context.l10n.learnNotYetRecalled),
                             ),
                           ],
                         ),
@@ -1102,7 +1151,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               alignment: Alignment.centerLeft,
               child: TextButton(
                 onPressed: busy ? null : submit,
-                child: const Text('Thử lại'),
+                child: Text(context.l10n.retry),
               ),
             ),
         ],
@@ -1124,14 +1173,16 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             AppButton(
-              'Ôn tiếp câu đến hạn (${todayQueueAfter!.sentenceBatchCount} câu)',
+              context.l10n.learnContinueWithDueSentencesP0(
+                todayQueueAfter!.sentenceBatchCount,
+              ),
               key: const ValueKey('review-continue-sentences-btn'),
               icon: Icons.arrow_forward,
               onPressed: busy ? null : () => returnToday('continue_sentences'),
             ),
             const SizedBox(height: 8),
             AppButton(
-              'Về Ôn hôm nay',
+              context.l10n.learnBackToTodaySReview,
               outlined: true,
               onPressed: busy ? null : () => returnToday(),
             ),
@@ -1139,20 +1190,22 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         );
       }
       return AppButton(
-        'Về Ôn hôm nay',
+        context.l10n.learnBackToTodaySReview,
         onPressed: busy ? null : () => returnToday(),
       );
     }
     if (quiz!['libraryChanged'] == true && quiz!['status'] == 'ABANDONED') {
       return AppButton(
-        'Bắt đầu lượt ôn mới',
+        context.l10n.learnStartANewReview,
         busy: busy,
         onPressed: busy ? null : restartAfterLibraryUpdate,
       );
     }
     if (completed || quiz!['kind'] != 'VIDEO_RECALL' || question == null) {
       return AppButton(
-        quiz?['collectionId'] != null ? 'Về bộ sưu tập' : 'Về chủ đề',
+        quiz?['collectionId'] != null
+            ? context.l10n.learnBackToCollection
+            : context.l10n.learnBackToTopic,
         icon: Icons.arrow_back,
         onPressed: () {
           if (Navigator.of(context).canPop()) {
@@ -1174,15 +1227,13 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (checked && !ready) ...[
-          const Text(
-            'Chọn một cách tự đối chiếu trong thẻ kết quả để mở “Từ tiếp”.',
-          ),
+          Text(context.l10n.learnChooseASelfAssessmentInTheResult),
           const SizedBox(height: 8),
         ],
         Row(
           children: [
             IconButton(
-              tooltip: 'Từ trước',
+              tooltip: context.l10n.learnPreviousWord,
               onPressed: busy || index == 0 ? null : () => move(index - 1),
               icon: const Icon(Icons.arrow_back),
             ),
@@ -1190,16 +1241,16 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             Expanded(
               child: AppButton(
                 pending == 'check'
-                    ? 'Đang đối chiếu…'
+                    ? context.l10n.learnChecking
                     : pending == 'submit'
-                    ? 'Đang lưu kết quả…'
+                    ? context.l10n.learnSavingResult
                     : pending == 'save'
-                    ? 'Đang lưu bài…'
+                    ? context.l10n.learnSavingReview
                     : !checked
-                    ? 'Kiểm tra nghĩa'
+                    ? context.l10n.learnCheckMeaning
                     : index == questions.length - 1
-                    ? 'Hoàn tất lượt ôn'
-                    : 'Từ tiếp',
+                    ? context.l10n.learnFinishReview
+                    : context.l10n.learnNextWordVariant2,
                 busy: const ['check', 'submit', 'save'].contains(pending),
                 icon: !checked
                     ? Icons.check
@@ -1236,22 +1287,18 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         if (loading) const LinearProgressIndicator(),
         if (quiz == null && error != null) ...[
           Notice(error!),
-          TextButton(onPressed: load, child: const Text('Thử lại')),
+          TextButton(onPressed: load, child: Text(context.l10n.retry)),
         ],
         if (!loading && quiz != null)
           if (completed && quiz!['result'] is Map)
             results()
           else if (quiz!['libraryChanged'] == true &&
               quiz!['status'] == 'ABANDONED')
-            const Notice(
-              'Thư viện ký hiệu vừa được cập nhật. Hãy bắt đầu lượt ôn mới để dùng ảnh, video và đáp án hiện tại. Kết quả các lượt đã hoàn tất vẫn được giữ.',
-            )
+            Notice(context.l10n.learnTheSignLibraryWasUpdatedStartA)
           else if (quiz!['kind'] != 'VIDEO_RECALL')
-            const Notice(
-              'Đây là lượt ôn của phiên bản trước. Về chủ đề để bắt đầu bài tự nhớ nghĩa mới.',
-            )
+            Notice(context.l10n.learnThisReviewUsesAnEarlierVersionReturn)
           else if (question == null)
-            const Notice('Chưa có từ để ôn. Hãy về chủ đề để thử lại.')
+            Notice(context.l10n.learnNoWordsToReviewReturnToThe)
           else
             questionView(keyboard),
       ],
@@ -1262,7 +1309,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         if (!didPop && !busy && (unfinished || dirty)) leave();
       },
       child: AppPage(
-        title: 'Ôn ký hiệu',
+        title: context.l10n.learnReviewSigns,
         contentMaxWidth: 1000,
         scroll: false,
         padding: EdgeInsets.zero,

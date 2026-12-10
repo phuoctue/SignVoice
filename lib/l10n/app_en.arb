@@ -292,5 +292,3356 @@
         "type": "String"
       }
     }
-  }
+  },
+  "learnNoResultsPendingSync": "No results pending sync.",
+  "learnNext": "Next",
+  "learnFeedbackReviewSuggestions": "Feedback & review suggestions",
+  "learnSomeResultsConflictWithServerDataChoose": "Some results conflict with server data. Choose Open topic, Reload topic or Discard conflicting result below.",
+  "learnUnableToLoadTopicPleaseTryAgain": "Unable to load topic. Please try again.",
+  "learnTapADayToSeeWordsStudied": "Tap a day to see words studied and reviewed.",
+  "learnWaitingForTheFirstCameraFrame": "Waiting for the first camera frame...",
+  "learnYouRecalledItYourself": "You recalled it yourself",
+  "learnWatchSignVideo": "Watch sign video",
+  "learnNoSyncAttemptsYet": "No sync attempts yet",
+  "learnChooseAWellLitPlaceSoThe": "• Choose a well-lit place so the camera can see your shoulders and both hands.",
+  "learnWordsYouHaveNeverOpenedOrPractised": "Words you have never opened or practised.",
+  "learnWithSupport": "With support",
+  "learnMeaningYouRecallVietnamese": "Meaning you recall (Vietnamese)",
+  "learnStudyRecorded": "Study recorded",
+  "learnSpeedP0": "Speed {p0}",
+  "@learnSpeedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWatchSampleAt05Speed": "Watch sample at 0.5× speed",
+  "learnUnableToGetAIFeedbackYourScore": "Unable to get AI feedback. Your score and results are saved.",
+  "learnYouReachedTheReportingLimitPleaseTry": "You reached the reporting limit. Please try again tomorrow.",
+  "learnWatchAgain": "Watch again",
+  "learnReview": "Review",
+  "learnUnlockedSentencesComplete": "Unlocked sentences complete!",
+  "learnNoWordsLeftInThisSection": "No words left in this section",
+  "learnStudyAndReviewAttemptsWillAppearHere": "Study and review attempts will appear here when recorded.",
+  "learnPlayVideo": "Play video",
+  "learnClearTheSearchOrSelectAll": "Clear the search or select All.",
+  "learnGetReviewSuggestions": "Get review suggestions",
+  "learnPractiseAgainFromTheStart": "Practise again from the start",
+  "learnP0P1Complete": "{p0}/{p1} complete",
+  "@learnP0P1Complete": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicP0P1": "Topic {p0}/{p1}",
+  "learnUnableToSubmitYourChoicesAreKept": "Unable to submit. Your choices are kept; please retry.",
+  "learnChooseAnAnswerForQuestionP0Before": "Choose an answer for question {p0} before submitting.",
+  "@learnChooseAnAnswerForQuestionP0Before": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnConfirmDiscard": "Confirm discard",
+  "learnLessonP0P1P2": "Lesson {p0} / {p1} · {p2}",
+  "@learnLessonP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUpdatingTodaySReviewQueue": "Updating Today’s review queue…",
+  "learnYouConfirmedTheSameMeaningReviewAgain": "You confirmed the same meaning · review again",
+  "learnSearchSubtopics": "Search subtopics",
+  "learnTopicP0OfP1P2P3P4": "Topic {p0} of {p1}, {p2}, {p3}, {p4} words{p5}",
+  "learnPause": "Pause",
+  "learnDailyProgress": "Daily progress",
+  "learnCompletedFilesAreKeptForResumingInterrupted": "Completed files are kept for resuming. Interrupted files download again. Updating fetches new topic content.",
+  "learnChoicesAreSavedWhenChangingQuestionsOr": "Choices are saved when changing questions or submitting. You can return to change an answer.",
+  "learnAHandLeftTheFrameOrWas": "A hand left the frame or was hidden. Keep it visible throughout the sign.",
+  "learnSummaryOfYourLearningData": "Summary of your learning data",
+  "learnP0P1SentencesUnderstood": "{p0}/{p1} sentences understood",
+  "@learnP0P1SentencesUnderstood": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0ResultsPendingSyncP1ConflictsTo": "{p0} results pending sync · {p1} conflicts to resolve",
+  "@learnP0ResultsPendingSyncP1ConflictsTo": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPreparingSuggestionsYouCanViewYourResults": "Preparing suggestions. You can view your results while waiting.",
+  "learnLearningAssistant": "Learning assistant",
+  "learnCameraPermissionHasNotBeenGranted": "Camera permission has not been granted",
+  "learnSelfPractice": "Self-practice",
+  "learnUnderstood": "Understood",
+  "learnVIETNAMESEMEANING": "VIETNAMESE MEANING",
+  "learnUnableToSendTheReportYouCan": "Unable to send the report. You can try again.",
+  "learnYourAnswerIsCloseCheckAccentsSpelling": "Your answer is close. Check accents, spelling and meaning before assessing it yourself.",
+  "learnPreviousWord": "Previous word",
+  "learnLessonsInThisGroup": "Lessons in this group",
+  "learnPracticeReview": "Practice / Review",
+  "learnUnableToPlaySignVideo": "Unable to play sign video",
+  "learnWaitingForHandAndPoseLandmarks": "Waiting for hand and pose landmarks…",
+  "learnTryReloadingInAFewMinutes": "Try reloading in a few minutes.",
+  "learnLearningWordsBecomeRememberedWhenAnsweredCorrectly": "Learning words become Remembered when answered correctly on the first attempt.",
+  "learnQuestionP0P1": "Question {p0} / {p1}",
+  "learnCreateNewWord": "Create new word",
+  "learnTemporaryResultsRemainOnThisDeviceOpen": "Temporary results remain on this device. Open the matching topic, download the latest version or discard the conflicting result so other attempts can sync.",
+  "learnTopicsInProgress": "Topics in progress",
+  "learnWatchTheSampleTryToRecallThen": "Watch the sample, try to recall, then enter the meaning below.",
+  "learnMoveToEnd": "Move to end",
+  "learnUnableToSaveYourCurrentInputIs": "Unable to save. Your current input is kept.",
+  "learnSaveWeeklyGoal": "Save weekly goal",
+  "learnLetSRelearnThisWord": "Let’s relearn this word",
+  "learnConnectingToAI": "Connecting to AI",
+  "learnNoLessonsYet": "No lessons yet",
+  "learnChooseAFamiliarTopicViewImagesAnd": "Choose a familiar topic. View images and videos and study groups of 10 words.",
+  "learnYouHaveAnUnfinishedPracticeSession": "You have an unfinished practice session.",
+  "learnAWordQualifiesWhenAllQuizzesAre": "A word qualifies when all quizzes are correct on the first attempt and required camera practice is passed or exempt.",
+  "learnP0Lessons": "{p0} lessons",
+  "@learnP0Lessons": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWatchTheVideoOrImageSequenceThen": "Watch the video or image sequence, then choose a Vietnamese answer.",
+  "learnLessonP0": "Lesson {p0}",
+  "@learnLessonP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReferenceMeaningAIDraftAwaitingEditorialReview": "Reference meaning (AI draft, awaiting editorial review)",
+  "learnWatchTheSampleThenPractiseWithThe": "Watch the sample, then practise with the camera.",
+  "learnReportReceivedThankYou": "Report received. Thank you!",
+  "learnTryTheSignAgain": "Try the sign again",
+  "learnCameraRecognizedP0": "Camera recognized: {p0}",
+  "@learnCameraRecognizedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLessonP0P1P2P3TapFor": "Lesson {p0}, {p1}{p2}{p3}. Tap for sign details",
+  "@learnLessonP0P1P2P3TapFor": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordsSentences": "words/sentences",
+  "learnReviewResults": "Review results",
+  "learnLessonProgressP0OfP1": "Lesson progress {p0} of {p1}",
+  "@learnLessonProgressP0OfP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnManageP0PendingSync": "Manage ({p0} pending sync)",
+  "@learnManageP0PendingSync": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnBestP0": "Best {p0}%",
+  "@learnBestP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSending": "Sending…",
+  "learnCheck": "Check",
+  "learnP0GroupsP1": "{p0} groups {p1}",
+  "@learnP0GroupsP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToLoadMistakesPleaseTryAgain": "Unable to load mistakes. Please try again.",
+  "learnDiscardOnlyThePendingResultForP0": "Discard only the pending result for \"{p0}\" on this device. Existing server progress is kept.",
+  "@learnDiscardOnlyThePendingResultForP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTheMobileDefaultIsRecallMeaningFor": "The mobile default is Recall meaning for active recall. You can switch to Choose correct meaning; your choice will be saved.",
+  "learnMeaning": "Meaning",
+  "learnP0QuestionsStillNotAnsweredCorrectly": "{p0} questions still not answered correctly",
+  "@learnP0QuestionsStillNotAnsweredCorrectly": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPreviousTopicP0": "Previous topic: {p0}",
+  "@learnPreviousTopicP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPassed": "Passed",
+  "learnSentenceReview": "Sentence review",
+  "learnP0OfflineSyncConflicts": "{p0} offline sync conflicts",
+  "@learnP0OfflineSyncConflicts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLoadingQuestionVideo": "Loading question video…",
+  "learnTopicsWithPublishedWordsWillAppearHere": "Topics with published words will appear here.",
+  "learnYouFoundTheMeaning": "You found the meaning",
+  "learnPractiseWithTheSample": "Practise with the sample",
+  "learnYourCurrentInputHasNotBeenSaved": "Your current input has not been saved. Save to continue later.",
+  "learnStep2ReviewDueSentencesP0": "Step 2 · Review due sentences ({p0})",
+  "@learnStep2ReviewDueSentencesP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextQuestion": "Next question",
+  "learnComponentWords": " component words",
+  "learnCorrectAnswer": "correct answer",
+  "learnDownloadedLearnOffline": "Downloaded · Learn offline",
+  "learnViewStepsAsImages": "View steps as images",
+  "learnUnableToLoadTheWordListPlease": "Unable to load the word list. Please try again.",
+  "learnThisWordDoesNotRequireCameraPractice": "This word does not require camera practice.",
+  "learnReviewP0DueSentences": "Review {p0} due sentences",
+  "@learnReviewP0DueSentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLoadWeeklyGoal": "Load weekly goal",
+  "learnTodaySReviewP0P1P2Attempts": "Today’s review: {p0}/{p1} · {p2} attempts left",
+  "learnSaveExit": "Save & exit",
+  "learnThereAreP0SentencesDueEachBatch": "There are {p0} sentences due. Each batch has up to {p1}; the daily goal is flexible, so you can continue in another batch.",
+  "@learnThereAreP0SentencesDueEachBatch": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextLesson": "Next lesson",
+  "learnOpenATopicInExploreAndTap": "Open a topic in Explore and tap Download for offline learning or the download icon at the top.",
+  "learnNotCorrectYetObserveTheSignAnd": "Not correct yet. Observe the sign and retry.",
+  "learnTheContentVersionChanged": "The content version changed.",
+  "learnExploreDictionary": "Explore dictionary",
+  "learnP0FrequentlyMissedWordsArePrioritisedFor": "{p0} frequently missed words are prioritised for review",
+  "@learnP0FrequentlyMissedWordsArePrioritisedFor": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAfterSubmittingACameraQuizWordsThat": "After submitting a camera quiz, words that did not match will appear here.",
+  "learnNoRecordsFound": "No records found",
+  "learnCameraPractice": "Camera practice",
+  "learnNotStarted": "Not started",
+  "learnChooseATopicInExploreAndTap": "Choose a topic in Explore and tap Start learning.",
+  "learnPositionP0P1": "Position {p0}: {p1}",
+  "@learnPositionP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnResendCameraResult": "Resend camera result",
+  "learnUnableToOpenReviewPleaseTryAgain": "Unable to open review. Please try again.",
+  "learnBackToDictionary": "Back to Dictionary",
+  "learnP0P1Words": "{p0}/{p1} words",
+  "learnSampleMissing": "Sample missing",
+  "learnReorder": "Reorder",
+  "learnQuestionStepP0": "question, step {p0}",
+  "@learnQuestionStepP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouViewedAllLessonsInThisTopic": "You viewed all lessons in this topic.",
+  "learnPleaseWait": "Please wait…",
+  "learnLoadingVideo": "Loading video...",
+  "learnP0": "{p0}",
+  "@learnP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDateP0StudiedP1WordsReviewedP2": "Date {p0}: studied {p1} words · reviewed {p2} words/sentences",
+  "@learnDateP0StudiedP1WordsReviewedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCloseOtherTabsAndAppsUsingThe": "• Close other tabs and apps using the camera.",
+  "learnLoadNextSentenceBatch": "Load next sentence batch",
+  "learnPreviousPage": "Previous page",
+  "learnWatchTheDirectionOfMovementAgainAt": "Watch the direction of movement again at 0.5× speed.",
+  "learnWordSelfCheckResult": "Word self-check result",
+  "learnWordsAppearHereAutomaticallyAFewDays": "Words appear here automatically a few days after becoming Remembered. Study signs and answer correctly on the first practice attempt to start spaced review.",
+  "learnFilteringPageP0P1ChangePageTo": "Filtering page {p0}/{p1}. Change page to find more.",
+  "@learnFilteringPageP0P1ChangePageTo": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnEnterAWholeNumberFrom1To": "Enter a whole number from 1 to {p0}.",
+  "@learnEnterAWholeNumberFrom1To": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRemembered": "Remembered",
+  "learnGoalVietnamese": "Goal (Vietnamese)",
+  "learnSelectedP0P1": "Selected {p0}/{p1}",
+  "@learnSelectedP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPublicDictionary": "Public dictionary",
+  "learnWatchVideoAndChooseAnAnswer": "Watch video and choose an answer",
+  "learn075": "0.75×",
+  "learnStepP0P1": "Step {p0}/{p1}",
+  "@learnStepP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnProgressWasNotUpdated": "Progress was not updated.",
+  "learnAIDidNotReturnACameraResult": "AI did not return a camera result within 15 seconds. Try reconnecting.",
+  "learnTheHandsRequiredByTheSampleWere": "The hands required by the sample were not tracked enough. Keep them visible throughout the sign.",
+  "learnNewWordsDay": "New words/day",
+  "learnRecognizedP0YouCanSaveTheResult": "Recognized: {p0}. You can save the result.",
+  "@learnRecognizedP0YouCanSaveTheResult": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learn05": "0.5×",
+  "learnViewEachStep": "View each step",
+  "learnUnableToLoadTheLearningAssistantPlease": "Unable to load the learning assistant. Please try again.",
+  "learnFirstAttemptDidNotPass": "First attempt did not pass",
+  "learnArrangeTheSignsInTheCorrectOrder": "Arrange the signs in the correct order",
+  "learn28Seconds": "2–8 seconds",
+  "learnEachCorrectlyRecognizedSignEarns10Points": "Each correctly recognized sign earns 10 points and moves to Remembered. Unmatched words stay in Needs review.",
+  "learnSubmitReview": "Submit review?",
+  "learnAIIsWritingFeedbackScoresAndAnswers": "AI is writing feedback. Scores and answers are saved; you can review them while waiting.",
+  "learnReviewGoalComplete": "Review goal complete",
+  "learnAIAssistantSuggestions": "AI assistant suggestions",
+  "learnUnderstoodP0P1SentencesUnlockedP2P3": "Understood {p0}/{p1} sentences · Unlocked {p2}/{p3}",
+  "@learnUnderstoodP0P1SentencesUnlockedP2P3": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRemovedP0FromTheSequence": "Removed “{p0}” from the sequence.",
+  "@learnRemovedP0FromTheSequence": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSyncP0": "Sync: {p0}",
+  "@learnSyncP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewSign": "Review sign",
+  "learnVideoIsProcessedOnlyOnYourDevice": "Video is processed only on your device",
+  "learnEdit": "Edit",
+  "learnNeedsReview": "Needs review",
+  "learnUnableToLoadStatisticsPleaseTryAgain": "Unable to load statistics. Please try again.",
+  "learnStay": "Stay",
+  "learnSearchWordsInTopic": "Search words in topic",
+  "learnViewSampleAndMeaning": "View sample and meaning",
+  "learnRecalledCorrectly": "Recalled correctly",
+  "learnTheOfflineSessionClosedBecauseTheAccount": "The offline session closed because the account or download changed.",
+  "learnP0StudiedP1ReviewedP2": "{p0}: studied {p1}, reviewed {p2}",
+  "@learnP0StudiedP1ReviewedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSyncConflictP0": "Sync conflict · {p0}",
+  "@learnSyncConflictP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSentencesDue": "Sentences due",
+  "learnExitWithoutSaving": "Exit without saving",
+  "learnTheSentenceOrTopicWasArchivedOr": "The sentence or topic was archived or unpublished.",
+  "learnCorrectInThisSession": "Correct in this session",
+  "learnReviewNextSentenceBatchP0SentencesLeft": "Review next sentence batch ({p0} sentences left)",
+  "@learnReviewNextSentenceBatchP0SentencesLeft": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnExampleVietnameseP0": "Example (Vietnamese): {p0}",
+  "@learnExampleVietnameseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPractiseCameraAgain": "Practise camera again",
+  "learnDeleteDownload": "Delete download?",
+  "learnAutomaticReviewReminders": "Automatic review reminders",
+  "learnPreviousLessonGroup": "Previous lesson group",
+  "learnMatchedSignP0": "Matched sign “{p0}”",
+  "@learnMatchedSignP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsP1Unresolved": "{p0} words · {p1} unresolved",
+  "@learnP0WordsP1Unresolved": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnGoToNextSentence": "Go to next sentence",
+  "learnP0SentencesToReview": "{p0} sentences to review",
+  "@learnP0SentencesToReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnderstandMeaning": "Understand meaning",
+  "learnPractice": "Practice",
+  "learnOfflineDownloadedCopy": "Offline · downloaded copy",
+  "learnThisIsASelfAssessmentTheWord": "This is a self-assessment. The word stays in Needs review until you recall it independently.",
+  "learnGetReadyP0": "Get ready: {p0}",
+  "learnMistakesNotebook": "Mistakes notebook",
+  "learnInvalidSentenceLessonLink": "Invalid sentence lesson link.",
+  "learnReloadingSignerSVideo": "Reloading signer’s video...",
+  "learnStartCountdown321": "Start · countdown 3–2–1",
+  "learnBestScoreP0OutOf100": "Best score: {p0} out of 100.",
+  "@learnBestScoreP0OutOf100": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSuggestedFirstLesson": "Suggested first lesson",
+  "learnReadyToStudyDownloadedWordCardsOffline": "Ready to study downloaded word cards offline",
+  "learnTodaySPlanReviewP0DueWords": "Today’s plan: Review {p0} due words",
+  "@learnTodaySPlanReviewP0DueWords": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToGetAHintYouCan": "Unable to get a hint. You can try again.",
+  "learnOpenSettings": "Open Settings",
+  "learnUnableToSaveYourChoiceTheAnswer": "Unable to save your choice. The answer stays on screen; please retry.",
+  "learnReadyForEndOfGroupPracticeTo": "Ready for end-of-group practice to remember words.",
+  "learnCreateNewSession": "Create new session",
+  "learnSourceNotesVietnamese": "Source & notes (Vietnamese)",
+  "learnSavingResult": "Saving result…",
+  "learnYourCamera": "Your camera",
+  "learnBackToDictionaryTopics": "Back to Dictionary topics",
+  "learnNoSentenceLessonDataYet": "No sentence lesson data yet",
+  "learnCheckMeaning": "Check meaning",
+  "learnArrangedP0P1Cards": "Arranged {p0}/{p1} cards",
+  "@learnArrangedP0P1Cards": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSignTopic": "Sign topic",
+  "learnThisTopicHasAnUnfinishedRecallReview": "This topic has an unfinished recall review. Finish it before starting a multiple-choice review.",
+  "learnP0StepP1": "{p0}, step {p1}",
+  "@learnP0StepP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRecognitionMatchedTheTargetWord": "Recognition matched the target word",
+  "learnCancelAndTurnOffCamera": "Cancel and turn off camera",
+  "learnProcessingP0FramesSecondP1Mode": "Processing ~{p0} frames/second · {p1} mode.",
+  "@learnProcessingP0FramesSecondP1Mode": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRecalledWithAHintReviewAgain": "Recalled with a hint · review again",
+  "learnResultsAreStillSavedLocallyReconnectIf": "Results are still saved locally. Reconnect; if the policy changed, reload the topic before continuing.",
+  "learnP0WordsStillNeedReview": "{p0} words still Need review.",
+  "@learnP0WordsStillNeedReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnKeepBothHandsInTheFrame": "Keep both hands in the frame.",
+  "learnKeepYourShouldersAndUpperBodyIn": "Keep your shoulders and upper body in the frame.",
+  "learnUnableToOpenTheOnlineTopicCheck": "Unable to open the online topic. Check your connection and retry.",
+  "learnDiscardConflictingResult": "Discard conflicting result",
+  "learnYouAreActingALittleQuicklyWait": "You are acting a little quickly. Wait a moment and retry.",
+  "learnSubmit": "Submit",
+  "learnP0Signs": "{p0} signs",
+  "@learnP0Signs": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCompleteP0": "Complete ({p0})",
+  "@learnCompleteP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDateP0": "Date {p0}",
+  "@learnDateP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNormalSpeed": "Normal speed",
+  "learnUnableToDecodeTheSignVideoTap": "Unable to decode the sign video. Tap Reload or view the image sequence below.",
+  "learnReload": "Reload",
+  "learnSavedStatus": "Saved status",
+  "learnTodaySReviewDueSentenceQueue": "Today’s review · Due sentence queue",
+  "learnRetryThisQuestion": "Retry this question",
+  "learnStatusP0": "Status: {p0}",
+  "@learnStatusP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnResolved": "Resolved",
+  "learnCancelDownloadKeepForLater": "Cancel download · keep for later",
+  "learnWordSentenceReviewsPerDay": "Word/sentence reviews per day",
+  "learn1": "1×",
+  "learnRecognitionServiceConnectionLost": "Recognition service connection lost.",
+  "learnClearFilters": "Clear filters",
+  "learnAll": "All",
+  "learnHistoryForThisWord": "History for this word",
+  "learnSentenceLessonsAppearOnceARealSigner": "Sentence lessons appear once a real signer’s video is available and fully approved. Continue studying and reviewing words in this topic first.",
+  "learnPreparingYourLearningPlan": "Preparing your learning plan…",
+  "learnP0WordsDueWithinTodaySGoal": "{p0} words due within today’s goal.",
+  "@learnP0WordsDueWithinTodaySGoal": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNewWords": "new words",
+  "learnP0SignP1": "{p0} sign {p1}",
+  "@learnP0SignP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnShowMeaningToSelfCheck": "Show meaning to self-check",
+  "learnSignUnderReview": "Sign under review",
+  "learnWords": "words",
+  "learnThisQuizHasNoQuestionsReturnTo": "This quiz has no questions. Return to the topic to create it again.",
+  "learnViewWordList": "View word list",
+  "learnIncorrectP0P1Attempts": "Incorrect {p0}/{p1} attempts",
+  "@learnIncorrectP0P1Attempts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTiming": "Timing",
+  "learnChooseASelfAssessmentInTheResult": "Choose a self-assessment in the result card to enable Next word.",
+  "learnTheRecognitionServiceEncounteredAnError": "The recognition service encountered an error.",
+  "learnFramesInSequence": "Frames in sequence",
+  "learnYouPassedCameraPracticeForThisWord": "You passed camera practice for this word. You can practise more at any time.",
+  "learnNoSampleImagesOrVideoAreAvailable": "No sample images or video are available for this word yet.",
+  "learnFollowTheSampleOnceOrTwiceThen": "• Follow the sample once or twice, then confirm to start camera practice.",
+  "learnCreateNewQuestionAttempt": "Create new question attempt",
+  "learnNoMatchingTopicsFound": "No matching topics found",
+  "learnHandShape": "Hand shape",
+  "learnThisWordingIsNotInTheAnswer": "This wording is not in the answer list. Compare the meaning below yourself.",
+  "learnViewAllWords": "View all words",
+  "learnRecordingYourSignCompleteTheMovementThen": "Recording your sign. Complete the movement, then lower your hands.",
+  "learnTodaySProgressP0P1P2Attempts": "Today’s progress: {p0}/{p1} · {p2} attempts left",
+  "@learnTodaySProgressP0P1P2Attempts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnFormat": "Format",
+  "learnNoDownloadedTopicsYet": "No downloaded topics yet",
+  "learnFilterPageP0P1": "Filter page {p0}/{p1}...",
+  "@learnFilterPageP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSomeChoicesAreNotSavedSavedReviews": "Some choices are not saved. Saved reviews can be resumed when reopened.",
+  "learnGettingHint": "Getting hint…",
+  "learnUnableToCompleteCameraPractice": "Unable to complete camera practice",
+  "learnSearchSignsInTopic": "Search signs in topic...",
+  "learnP0StudiedP1WordsReviewedP2Words": "{p0}: studied {p1} words, reviewed {p2} words/sentences",
+  "@learnP0StudiedP1WordsReviewedP2Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLiveHandAndPoseLandmarksPreviewImages": "Live hand and pose landmarks preview. Images are not saved.",
+  "learnDiscardTheConflictingResult": "Discard the conflicting result?",
+  "learnSyncConflictOpenRecovery": "Sync conflict · Open recovery",
+  "learnCORRECTVIETNAMESEMEANING": "CORRECT VIETNAMESE MEANING",
+  "learnYouReachedTodaySReviewGoal": "You reached today’s review goal!",
+  "learnTopicP0": "Topic #{p0}",
+  "learnPractiseThisWordWithTheCameraTo": "Practise this word with the camera to update progress",
+  "learnReturnToTopic": "Return to topic",
+  "learnReviewDueSentencesP0": "Review due sentences ({p0})",
+  "@learnReviewDueSentencesP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnINeedMoreReview": "I need more review",
+  "learnTheLastResultIsWaitingToBe": "The last result is waiting to be sent to the server",
+  "learnSourceAI": "Source: AI",
+  "learnReviewSample": "Review sample",
+  "learnTheDownloadHasMissingOrDamagedFiles": "The download has missing or damaged files. Reload the topic.",
+  "learnUnableToReloadTheTopicCheckYour": "Unable to reload the topic. Check your connection.",
+  "learnDownloadResumeUpdate": "Download / Resume / Update",
+  "learnReloadingSignVideo": "Reloading sign video...",
+  "learnSelectSignCardsBelowToBuildThe": "Select sign cards below to build the full sentence. Use the up/down arrows to reorder them.",
+  "learnRememberedP0P1WordsP2P3": "Remembered {p0}/{p1} words ({p2}%){p3}",
+  "@learnRememberedP0P1WordsP2P3": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOnlineCopyOnThisDevice": "Online · Copy on this device",
+  "learnFinishReview": "Finish review",
+  "learnOptionsForWordP0": "Options for word {p0}",
+  "@learnOptionsForWordP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDuration": "Duration",
+  "learnOpenTopic": "Open topic",
+  "learnP0WordsP1LearnersEnrolled": "{p0} words · {p1} learners enrolled",
+  "@learnP0WordsP1LearnersEnrolled": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStorageP0P1": "Storage: {p0} / {p1}",
+  "@learnStorageP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextP0SentencesDueP1P2": "Next: {p0} sentences due{p1}{p2}.",
+  "@learnNextP0SentencesDueP1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnThisTopicNeeds4PublishedSentencesWith": "This topic needs 4 published sentences with different meanings to create 4 valid choices. You can still watch the signer’s video above.",
+  "learnPreparing": "Preparing…",
+  "learnP0RememberedP1P2WordsP3P4": "• {p0}: remembered {p1}/{p2} words ({p3}%){p4}.",
+  "@learnP0RememberedP1P2WordsP3P4": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      },
+      "p4": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1P2P3DayStreak": "{p0}/{p1} {p2} · {p3}-day streak",
+  "@learnP0P1P2P3DayStreak": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCheckSequence": "Check sequence",
+  "learnBackToTodaySReview": "Back to Today’s review",
+  "learnP0Images": "{p0} images",
+  "@learnP0Images": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouCompletedTodaySGoals": "You completed today’s goals!",
+  "learnSaving": "Saving…",
+  "learnRequestingCameraAccess": "Requesting camera access",
+  "learnTodaySCombinedPlanStep1Review": "Today’s combined plan: Step 1 review words ({p0}) · Step 2 review sentences ({p1})",
+  "learnQuestion": "question",
+  "learnLoadingSignerSVideo": "Loading signer’s video...",
+  "learnCameraResultsSavedOnThisDevicePending": "Camera results saved on this device · pending sync",
+  "learnP0Days": "{p0} days",
+  "@learnP0Days": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTurnOffCamera": "Turn off camera",
+  "learnContinuePractice": "Continue practice",
+  "learnRefreshSentenceMistakes": "Refresh sentence mistakes",
+  "learnP0WordsLeftToFinish": "{p0} words left to finish",
+  "@learnP0WordsLeftToFinish": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoScoreYet": "No score yet",
+  "learnSIGNDESCRIPTIONVIETNAMESE": "SIGN DESCRIPTION (VIETNAMESE)",
+  "learnPlayAtHalfSpeed": "Play at half speed",
+  "learnContinueWithDueSentencesP0": "Continue with due sentences ({p0})",
+  "@learnContinueWithDueSentencesP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySReviewGoalReachedP0P1": "Today’s review: goal reached ({p0}/{p1})",
+  "learnStudySentences": "Study sentences",
+  "learnP0NeedReview": "{p0} need review",
+  "@learnP0NeedReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUsageExampleVietnamese": "Usage example (Vietnamese)",
+  "learnChooseCorrectMeaning": "Choose correct meaning",
+  "learnEnrolInThisTopicBeforePractising": "Enrol in this topic before practising.",
+  "learnSomeQuestionsAreStillNotAnsweredCorrectly": "Some questions are still not answered correctly. Return to them or choose to skip and finish.",
+  "learnOpenOfflineWordLesson": "Open offline word lesson",
+  "learnBackToWordList": "Back to word list",
+  "learnIfItIsStillSlowRestartThe": "• If it is still slow, restart the app and try again.",
+  "learnMinutes": "minutes",
+  "learnThisLessonIsLockedCompleteEarlierLessons": "This lesson is locked. Complete earlier lessons first.",
+  "learnUnableToLoadReviewPleaseTryAgain": "Unable to load review. Please try again.",
+  "learnUnavailableTheSentenceChangedOrWasArchived": "Unavailable: the sentence changed or was archived. Return to Mistakes notebook.",
+  "learnChoiceP0": "choice {p0}",
+  "@learnChoiceP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0Percent": "{p0} (percent)",
+  "@learnP0Percent": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRecording": "Recording",
+  "learnItemsPerPage": "Items per page: ",
+  "learnNotCorrectYet": "Not correct yet",
+  "learnUnableToFinishCheckedWordResultsAre": "Unable to finish. Checked word results are kept.",
+  "learnOpenedP0": "Opened ({p0})",
+  "@learnOpenedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnChooseAWeeklyNumberOfWordsOr": "Choose a weekly number of words or study minutes.",
+  "learnChooseTheVideoForThisVietnameseWord": "Choose the video for this Vietnamese word",
+  "learnCheckingAnswer": "Checking answer…",
+  "learnWordsDue": "Words due",
+  "learnPendingResultsHaveSyncedWithTheServer": "Pending results have synced with the server.",
+  "learnSaveChoicesBeforeLeaving": "Save choices before leaving?",
+  "learnCreatingQuestionAttempt": "Creating question attempt…",
+  "learnAskAboutP0": "Ask about “{p0}”",
+  "@learnAskAboutP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSignVideoForP0": "Sign video for {p0}",
+  "@learnSignVideoForP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsToReview": "{p0} words to review",
+  "@learnP0WordsToReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDownloadedTopicsP0": "Downloaded topics ({p0})",
+  "@learnDownloadedTopicsP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1FilesP2": "{p0}/{p1} files · {p2}",
+  "@learnP0P1FilesP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToCreateAMultipleChoiceQuestion": "Unable to create a multiple-choice question for this sentence yet",
+  "learnPreviousLesson": "Previous lesson",
+  "learnLearningActivityUsesVietnamTimeUTC7": "Learning activity uses Vietnam time (UTC+7).",
+  "learnNoCameraSampleIsAvailableForThis": "No camera sample is available for this word. You can continue.",
+  "learnKeepYourHandsAndShouldersInThe": "Keep your hands and shoulders in the frame and review the sample slowly.",
+  "learnDetails": "Details",
+  "learnPerformTheSignNaturallyFollowingTheSample": "Perform the sign naturally, following the sample.",
+  "learnTodaySProgressReachedP0P1You": "Today’s progress reached {p0}/{p1}. You can continue reviewing sentences; this is a flexible goal, not a daily limit.",
+  "@learnTodaySProgressReachedP0P1You": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDownloadOverWiFiOnly": "Download over Wi-Fi only",
+  "learnCloseLessonList": "Close lesson list",
+  "learnSearch": "Search",
+  "learnNoLearningHistoryYet": "No learning history yet",
+  "learnSentenceLessonTemporarilyUnavailable": "Sentence lesson temporarily unavailable",
+  "learnCameraIsOnWaitingForRecognition": "Camera is on. Waiting for recognition...",
+  "learnPractiseSentenceAgain": "Practise sentence again",
+  "learnNotEnoughDataToScore": "Not enough data to score.",
+  "learnP0ToReview": "{p0} to review",
+  "@learnP0ToReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouEnteredP0": "You entered: {p0}",
+  "@learnYouEnteredP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouUsedAHintThisWordWill": "You used a hint. This word will be reviewed again to strengthen recall.",
+  "learnResultsSavedOnThisDevicePendingSync": "Results saved on this device · pending sync",
+  "learnInstructionsVietnamese": "Instructions (Vietnamese)",
+  "learnUnableToRefreshContentShowingTheLoaded": "Unable to refresh content. Showing the loaded list.",
+  "learnUnableToSaveReviewPleaseTryAgain": "Unable to save review. Please try again.",
+  "learnWordsAndSentencesShareTheDailyGoal": "Words and sentences share the daily goal. After reviewing words, continue directly to sentences or return to the latest queue.",
+  "learnReviewBrieflyToStrengthenYourSignsAnd": "Review briefly to strengthen your signs and update reminders.",
+  "learnUnableToLoadHistoryPleaseTryAgain": "Unable to load history. Please try again.",
+  "learnTheDownloadIsNotReadyOrHas": "The download is not ready or has damaged files. Reload the topic.",
+  "learnAssessedBySignRecognition": "Assessed by sign recognition",
+  "learnBeginner": "Beginner",
+  "learnWatchTheSampleAndRetry": "Watch the sample and retry",
+  "learnEstimatedP0P1WordsActualSizeDepends": "Estimated {p0} · {p1} words. Actual size depends on the videos.",
+  "@learnEstimatedP0P1WordsActualSizeDepends": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPlaceTheCameraAtEyeLevelSo": "Place the camera at eye level so your face is visible.",
+  "learnOpenSentenceList": "Open sentence list",
+  "learnOnlyServerScoredAnswersFromTheLast": "Only server-scored answers from the last 7 days are included. Older attempts expire; this is not a full history.",
+  "learnTheMotionWasTooShortCompleteThe": "The motion was too short. Complete the sign or choose a longer recording time.",
+  "learnNoTopicDataYet": "No topic data yet",
+  "learnWordP0P1": "Word {p0} / {p1}",
+  "@learnWordP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSaveFinish": "Save & finish",
+  "learnOpenOfflineLearning": "Open offline learning",
+  "learnReviewDueSentencesP0Sentences": "Review due sentences ({p0} sentences)",
+  "@learnReviewDueSentencesP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToOpenSettingsOpenYourDevice": "Unable to open Settings. Open your device settings manually.",
+  "learnYouCompletedABatchOfP0Sentences": "You completed a batch of {p0} sentences{p1}{p2}",
+  "@learnYouCompletedABatchOfP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReachP0ToUnlockTheNextLesson": "Reach {p0}% to unlock the next lesson",
+  "learnContinueLearning": "Continue learning",
+  "learnPracticeResultsSaved": "Practice results saved.",
+  "learnLearningHistory": "Learning history",
+  "learnRequestingCameraAccessTheMicrophoneIsNot": "Requesting camera access. The microphone is not used.",
+  "learnThePracticeSessionExpiredOrIsUnavailable": "The practice session expired or is unavailable. Create a new session.",
+  "learnClose": "Close",
+  "learnRecallMeaning": "Recall meaning",
+  "learnReachedP0Words": "Reached {p0} words",
+  "@learnReachedP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRetryCreatingQuestion": "Retry creating question",
+  "learnP0PassAtP1": "{p0}Pass at {p1}%",
+  "@learnP0PassAtP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReloading": "Reloading...",
+  "learnFiveMinuteReviewSuggestions": "Five-minute review suggestions",
+  "learnExploreSigns": "Explore signs",
+  "learnHideImageSequence": "Hide image sequence",
+  "learnP0Suggestions": "{p0} suggestions",
+  "@learnP0Suggestions": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnsyncedResultsRemainOnThisDevice": "Unsynced results remain on this device.",
+  "learnNoMatchingSignsFound": "No matching signs found",
+  "learnP0P1": "{p0}{p1}",
+  "@learnP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStudied": "Studied",
+  "learnClearRecording": "Clear recording",
+  "learnNotAssessed": "Not assessed",
+  "learnCameraPassed": "Camera passed",
+  "learnStep12WatchVideo": "Step 1/2 · Watch video",
+  "learnYouStudiedForP0DaysInA": "You studied for {p0} days in a row. Every session is a step forward!",
+  "@learnYouStudiedForP0DaysInA": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1RememberedP2": "{p0}/{p1} remembered · {p2}%",
+  "@learnP0P1RememberedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStudyAndReviewActivity": "Study and review activity",
+  "learnNoResultsFound": "No results found",
+  "learnUpdated": "Updated",
+  "learnStayAbout1MFromTheCamera": "Stay about 1 m from the camera, with good lighting and both hands visible",
+  "learnCreateWordsAddSignPhotosAndExample": "Create words, add sign photos and example sentences. Your list is saved privately to your account.",
+  "learnViewAllHistory": "View all history",
+  "learnLocalTemporaryResultsNoLongerMatchThe": "Local temporary results no longer match the server data.",
+  "learnTheStartOrEndWasMissingReview": "The start or end was missing. Review the sample or choose a longer recording time.",
+  "learnUnableToStartTopicPleaseTryAgain": "Unable to start topic. Please try again.",
+  "learnKeep": "Keep",
+  "learnRetryConnection": "Retry connection",
+  "learnLessonsP0P1": "Lessons {p0} – {p1}",
+  "@learnLessonsP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReturnToUnansweredQuestions": "Return to unanswered questions",
+  "learnPreviousQuestion": "Previous question",
+  "learnReportScoringIssue": "Report scoring issue",
+  "learnTopicSentencesUnderstoodP0OfP1Unlocked": "Topic sentences: understood {p0} of {p1}, unlocked {p2} of {p3}",
+  "@learnTopicSentencesUnderstoodP0OfP1Unlocked": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPractiseWordsToUnlock": "Practise words to unlock",
+  "learnSampleSimilarity": "Sample similarity",
+  "learnYourTopics": "Your topics",
+  "learnUnableToChangePlaybackSpeedYouCan": "Unable to change playback speed. You can watch at the current speed.",
+  "learnTipsToRememberThisSign": "Tips to remember this sign",
+  "learnCorrectOnFirstAttempt": "Correct on first attempt",
+  "learnShowLess": "Show less",
+  "learnIntermediate": "Intermediate",
+  "learnLoadingImage": "Loading image",
+  "learnNotStudied": "Not studied",
+  "learnExpandLearningTips": "Expand learning tips",
+  "learnSentenceStudyComplete": "Sentence study complete!",
+  "learnCorrectP0P1Questions": "Correct {p0}/{p1} questions",
+  "@learnCorrectP0P1Questions": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySPlanReviewP0DueSentences": "Today’s plan: Review {p0} due sentences",
+  "@learnTodaySPlanReviewP0DueSentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0LearnersEnrolled": "{p0} learners enrolled",
+  "@learnP0LearnersEnrolled": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewTheSampleVideoSlowlyThenTry": "Review the sample video slowly, then try again.",
+  "learnUnknown": "unknown",
+  "learnNoWordsToReviewReturnToThe": "No words to review. Return to the topic and retry.",
+  "learnContinueFromHere": "Continue from here",
+  "learnTopicNotFound": "Topic not found",
+  "learnVersionP0": "Version {p0}",
+  "@learnVersionP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnThisSentenceLessonIsLocked": "This sentence lesson is locked",
+  "learnP0P1WordsQualifiedInThisSession": "{p0} / {p1} words qualified in this session",
+  "@learnP0P1WordsQualifiedInThisSession": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourPersonalWordCollection": "Your personal word collection",
+  "learnViewSample": "View sample",
+  "learnNotMatchedAIRecognizedP0": "Not matched: AI recognized “{p0}”",
+  "@learnNotMatchedAIRecognizedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnMatchTheFullRangeOfMotionIn": "Match the full range of motion in the sample.",
+  "learnPractiseMoreSentences": "Practise more sentences",
+  "learnQuestionSignVideo": "Question sign video",
+  "learnDailyGoals": "Daily goals",
+  "learnIndependentRecall": "Independent recall",
+  "learnEnter28Seconds": "Enter 2–8 seconds",
+  "learnSendQuestion": "Send question",
+  "learnReloadCameraPolicy": "Reload camera policy",
+  "learnYouCanRetryWithoutLimitTheQuiz": "You can retry without limit. The quiz counts recall only when correct on the first attempt.",
+  "learnScoredReviewIsAvailableWhenOnlineWords": "Scored review is available when online. Words needing review still follow server quiz rules. Sentence practice and Today’s review require a connection.",
+  "learnTopicSentences": "Topic sentences",
+  "learnTheScoreAssessesRecallOfSignMeanings": "The score assesses recall of sign meanings, not signing movements.",
+  "learnViewed": "Viewed",
+  "learnLearningTipsNotesVietnamese": "Learning tips & notes (Vietnamese)",
+  "learnPassThresholdP0": "Pass threshold {p0}%",
+  "@learnPassThresholdP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOfflineUsingDownloadedCopy": "Offline · Using downloaded copy",
+  "learnMatchedOnLatestAttempt": "Matched on latest attempt",
+  "learnWritingFeedback": "Writing feedback",
+  "learnOfflineTemporaryResultsPendingServerConfirmation": "Offline · Temporary results pending server confirmation",
+  "learnLoadingSampleVideo": "Loading sample video…",
+  "learnViewEachLessonThenPractiseWithVideos": "View each lesson, then practise with videos and word meanings.",
+  "learnCameraPracticePassed": "Camera practice passed.",
+  "learnHowDoesYourAnswerCompare": "How does your answer compare?",
+  "learnUnableToScoreThisAttempt": "Unable to score this attempt",
+  "learnYouChoseVietnameseP0": "You chose (Vietnamese): {p0}",
+  "@learnYouChoseVietnameseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSentencesInThisBatch": "Sentences in this batch",
+  "learnPractiseWithCamera": "Practise with camera",
+  "learnYourListIsEmpty": "Your list is empty",
+  "learnOpenRecognitionCamera": "Open recognition camera",
+  "learnReloadVideoP0": "Reload video {p0}",
+  "@learnReloadVideoP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTheServerAlreadyRecordedThisResultFrom": "The server already recorded this result from the previous submission (not counted twice).",
+  "learnTopicNotStartedP0Signs": "Topic not started, {p0} signs",
+  "@learnTopicNotStartedP0Signs": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCheckedP0P1": "Checked {p0}/{p1}",
+  "@learnCheckedP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnChooseTheCorrectVietnameseMeaningOfThe": "Choose the correct Vietnamese meaning of the sentence you watched",
+  "learnYourAccountSessionChangedReopenThisFrom": "Your account session changed. Reopen this from your current account.",
+  "learnThisAttemptMayNotAccuratelyReflectYour": "This attempt may not accurately reflect your movement.",
+  "learnScoreReachedP0ImproveFrameQuality": "Score reached {p0}%; improve frame quality",
+  "@learnScoreReachedP0ImproveFrameQuality": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPassCameraPracticeToContinueThisLesson": "Pass camera practice to continue this lesson. You can review the sample while it prepares.",
+  "learnThisReviewUsesAnEarlierVersionReturn": "This review uses an earlier version. Return to the topic to start a new recall review.",
+  "learnCloseSelfPractice": "Close self-practice",
+  "learnAnswerTheQuizToUnlockCameraContent": "Answer the quiz to unlock camera content.",
+  "learnPrivateCards": "Private cards",
+  "learnUnableToLoadTheReviewSchedulePlease": "Unable to load the review schedule. Please try again.",
+  "learnHowDoesWordReinforcementWork": "How does word reinforcement work?",
+  "learnBackToTopic": "Back to topic",
+  "learnTheRecognitionServiceDisconnected": "The recognition service disconnected.",
+  "learnTurnOnTheCameraAndWaitFor": "Turn on the camera and wait for sign recognition before saving.",
+  "learnLoadingSignVideo": "Loading sign video",
+  "learnP0Attempts": "{p0} attempts",
+  "@learnP0Attempts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoMatchingSubtopicsFound": "No matching subtopics found",
+  "learnNextTopicP0": "Next topic: {p0}",
+  "@learnNextTopicP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSkipRemainingQuestionsAndFinish": "Skip remaining questions and finish",
+  "learnTheSampleDidNotMatchYetYou": "The sample did not match yet. You can try again.",
+  "learnNoWordsInYourMistakesNotebookYet": "No words in your mistakes notebook yet.",
+  "learnOfflineP0DownloadedTopics": "Offline · {p0} downloaded topics",
+  "@learnOfflineP0DownloadedTopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextSentence": "Next sentence",
+  "learnSkipThisQuestion": "Skip this question",
+  "learnWatchTheSampleThenSignWithThe": "Watch the sample, then sign with the camera. When AI shows a result, you can stop the camera and save. The sample video is not a camera result.",
+  "learnPause05Sample": "Pause 0.5× sample",
+  "learnUpdateReviewSchedule": "Update review schedule",
+  "learnAllP0": "All ({p0})",
+  "@learnAllP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1P2": "{p0}. {p1}{p2}",
+  "@learnP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSourceDictionary": "Source: dictionary",
+  "learnSyncWhenOnline": "Sync when online",
+  "learnSentenceLessonProgressUnderstoodP0OfP1": "Sentence lesson progress: understood {p0} of {p1} sentences",
+  "@learnSentenceLessonProgressUnderstoodP0OfP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnBasicReviewSuggestions": "Basic review suggestions",
+  "learnUnableToLoadSentenceMistakesPleaseTry": "Unable to load sentence mistakes. Please try again.",
+  "learnRetryWithCamera": "Retry with camera",
+  "learnYourAccountChangedReopenTheLesson": "Your account changed. Reopen the lesson.",
+  "learnRetryWithANewAttempt": "Retry with a new attempt",
+  "learnSignImageForP0": "Sign image for {p0}",
+  "@learnSignImageForP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLoading": "Loading...",
+  "learnSentenceListP0P1Understood": "Sentence list ({p0}/{p1} understood)",
+  "@learnSentenceListP0P1Understood": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStepP0": "Step {p0}",
+  "@learnStepP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1OutOfP2P3": "{p0} {p1} out of {p2} {p3}",
+  "@learnP0P1OutOfP2P3": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReadyForCameraPractice": "Ready for camera practice",
+  "learnHowCanIRememberItIn30": "How can I remember it in 30 seconds?",
+  "learnOfflineLearningP0DownloadedTopics": "Offline learning · {p0} downloaded topics",
+  "@learnOfflineLearningP0DownloadedTopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLetSCompare": "Let’s compare",
+  "learnRetrySync": "Retry sync",
+  "learnRecallResultsSavedYouCanReviewEach": "Recall results saved. You can review each word and practise more at any time.",
+  "learnViewProgress": "View progress",
+  "learnChooseAnotherFilterToKeepLearningOr": "Choose another filter to keep learning or reviewing.",
+  "learnNoSentenceLessonsRemainDueInThe": "No sentence lessons remain due in the queue. Return to Today’s review to view daily progress.",
+  "learnLockedRememberAtLeast80OfComponent": "Locked · Remember at least 80% of component words in this topic to unlock sentence lessons.",
+  "learnLatestAttemptDidNotMatch": "Latest attempt: did not match",
+  "learnPractiseThisSentenceAgain": "Practise this sentence again",
+  "learnStudyReviewOffline": "Study / Review offline",
+  "learnPreparingTheSampleAndOnDeviceProcessor": "Preparing the sample and on-device processor…",
+  "learnViewSampleVideoOrImages": "View sample video or images",
+  "learnReloadMistakes": "Reload mistakes",
+  "learnViewSign": "View sign",
+  "learnRealSignerSVideo": "Real signer’s video",
+  "learnStep22CameraPractice": "Step 2/2 · Camera practice",
+  "learnYouAnsweredP0P1QuestionsAfterSubmitting": "You answered {p0}/{p1} questions. After submitting, you can view answers and review suggestions.",
+  "@learnYouAnsweredP0P1QuestionsAfterSubmitting": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStartReview": "Start review",
+  "learnReviewSentences": "Review sentences",
+  "learnTheSampleIsNotUsableYetReload": "The sample is not usable yet. Reload the lesson.",
+  "learnUnableToDeleteTheWordPleaseTry": "Unable to delete the word. Please try again.",
+  "learnTheTopicOrWordIsNoLonger": "The topic or word is no longer available as in the old download.",
+  "learnClearedTheEntireSequenceToStartAgain": "Cleared the entire sequence to start again.",
+  "learnReviewed": "Reviewed",
+  "learnLearnMoreWordsToUnlockRemainingSentences": "Learn more words to unlock remaining sentences",
+  "learnYourDeviceIsProcessingFramesSlowlyThis": "Your device is processing frames slowly. This attempt may not accurately reflect your movement.",
+  "learnANetworkErrorPreventedLoadingTheVideo": "A network error prevented loading the video. Check your connection and tap Reload.",
+  "learnStep1WordReviewDuration": "Step 1 · Word review duration",
+  "learnLocked": "Locked",
+  "learnWatchARealSignerAndChooseThe": "Watch a real signer and choose the correct Vietnamese sentence meaning.",
+  "learnP0Words10WordsPage": "{p0} words · 10 words/page",
+  "@learnP0Words10WordsPage": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRecognitionDidNotMatchTheTargetWord": "Recognition did not match the target word",
+  "learnDataBasedSuggestions": "Data-based suggestions",
+  "learnNoHandsDetectedKeepYourFullHands": "No hands detected. Keep your full hands and face in the frame.",
+  "learnAttemptedP05Times": "Attempted {p0} / 5 times",
+  "@learnAttemptedP05Times": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCloseAssistant": "Close assistant",
+  "learnStart": "Start",
+  "learnNotEnoughData": "Not enough data",
+  "learnPreviousStep": "Previous step",
+  "learnContinueYourLessonsAndReviewOnTime": "Continue your lessons and review on time.",
+  "learnWordsActuallyRecordedOnThisDayIn": "Words actually recorded on this day, in Vietnam time.",
+  "learnOnlyDownloadedWordCardsAreSupportedOffline": "Only downloaded word cards are supported offline. Today’s review, sentence practice and official scoring need a connection for server confirmation.",
+  "learnResolveConflicts": "Resolve conflicts",
+  "learnClearTheSearchOrSelectAllGroups": "Clear the search or select All groups.",
+  "learnYouRememberedP0WordsAndNoneAre": "You remembered {p0} words and none are due today. Remembered words return automatically after a few days (3 → 7 → 14 → 30 days) for spaced review.",
+  "@learnYouRememberedP0WordsAndNoneAre": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnHint": "Hint",
+  "learnTodaySGoals": "Today’s goals",
+  "learnUnavailable": "Unavailable",
+  "learnDetectedP0HandsCompleteTheSignP1": "Detected {p0} hands. Complete the sign “{p1}”, then lower your hands to finish.",
+  "@learnDetectedP0HandsCompleteTheSignP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTemporaryLearningResult": "Temporary learning result",
+  "learnViewAllSubtopics": "View all subtopics",
+  "learnNotStudiedP0": "Not studied ({p0})",
+  "@learnNotStudiedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUsingYourPreviousFormatP0YourNew": "Using your previous format ({p0}). Your new choice will be saved for the next review.",
+  "@learnUsingYourPreviousFormatP0YourNew": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPlayVideoP0": "Play video {p0}",
+  "@learnPlayVideoP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNewWordsCountWhenProgressIsFirst": "New words count when progress is first recorded. The review goal counts words in video-choice, recall or camera quizzes confirmed by the server, and sentences scored in review mode. Each word or sentence counts once per day, including incorrect answers. Sentence review is a flexible goal; you can continue after reaching it. Daily details list words only.",
+  "learnTapCreateNewWordToAddYour": "Tap Create new word to add your first learning card.",
+  "learnPendingSyncDataNoLongerMatchesThis": "Pending sync data no longer matches this learning session.",
+  "learnStartANewReview": "Start a new review",
+  "learnMovedP0ToPositionP1": "Moved “{p0}” to position {p1}.",
+  "learnNoTopicsYet": "No topics yet",
+  "learnUnableToLoadCameraPolicyCheckYour": "Unable to load camera policy. Check your connection and retry.",
+  "learnAdvice": "Advice",
+  "learnUse05PlaybackToObserveHand": "• Use 0.5× playback to observe hand shape, movement direction and facial expression.",
+  "learnP0SubtopicsP1Groups": "{p0} subtopics · {p1} groups",
+  "@learnP0SubtopicsP1Groups": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourGoals": "Your goals",
+  "learnWordsUsingHintsOrSelfAssessmentStay": "Words using hints or self-assessment stay in Needs review. This records understanding, not signing movements.",
+  "learnLatestAttemptMatched": "Latest attempt: matched",
+  "learnOpenCameraToCheckYourMovements": "Open camera to check your movements",
+  "learnSkipOptionalCamera": "Skip optional camera",
+  "learn1OpenAStudiedTopicSelectNeeds": "1. Open a studied topic, select Needs review → Start review quiz. If none are due, mark a word you are learning as Needs review.\n2. Sign with the camera, record each word’s result and submit the quiz.\n3. Unmatched words are ranked by practice needs over 30 days.\nA word may remain after a matching attempt because of earlier unmatched attempts. Review the sample or open the topic to continue practising.",
+  "learnSearchMyWords": "Search my words...",
+  "learnUnableToPreparePracticeCheckYourConnection": "Unable to prepare practice. Check your connection and retry.",
+  "learnStatisticsGoals": "Statistics & goals",
+  "learnTopicGroupProgressP0RememberedP1Of": "Topic group progress {p0}: remembered {p1} of {p2} words, {p3} percent",
+  "@learnTopicGroupProgressP0RememberedP1Of": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicProgressRememberedP0OfP1Words": "Topic progress: remembered {p0} of {p1} words, {p2} percent",
+  "@learnTopicProgressRememberedP0OfP1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPractiseTheP0WordsShownOnThis": "Practise the {p0} words shown on this page.",
+  "@learnPractiseTheP0WordsShownOnThis": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnChooseReviewSession": "Choose review session",
+  "learnWeeklyGoalSaved": "Weekly goal saved.",
+  "learnLastSyncedP0": "Last synced: {p0}",
+  "@learnLastSyncedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnGetAShortPlanFocusedOnWords": "Get a short plan focused on words you could not recall yourself.",
+  "learnMovementSequenceImageP0P1": "Movement sequence · Image {p0}/{p1}",
+  "@learnMovementSequenceImageP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSentenceReviewP0P1": "Sentence review: {p0} · {p1}",
+  "@learnSentenceReviewP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0SignsLearnWithoutACamera": "{p0} signs · Learn without a camera",
+  "@learnP0SignsLearnWithoutACamera": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDelete": "Delete",
+  "learnTapToWatchSignVideo": "Tap to watch sign video",
+  "learnPractiseTheseWords": "Practise these words",
+  "learnWhatDoesThisSignMean": "What does this sign mean?",
+  "learnP0OfYourWords10WordsPage": "{p0} of your words · 10 words/page",
+  "@learnP0OfYourWords10WordsPage": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoWordsP0OnThisDay": "No words {p0} on this day",
+  "@learnNoWordsP0OnThisDay": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToReadDownloadsReopenTheApp": "Unable to read downloads. Reopen the app.",
+  "learnStopCamera": "Stop camera",
+  "learnLearning": "Learning",
+  "learnAIAssistedFeedback": "AI-assisted feedback",
+  "learnPauseVideo": "Pause video",
+  "learnP010Points": "{p0} / 10 points",
+  "@learnP010Points": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRememberAtLeastP0P1ComponentWords": "Remember at least {p0}/{p1} component words (≥ 80%) to unlock {p2}.",
+  "@learnRememberAtLeastP0P1ComponentWords": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsMovedToRemembered": "{p0} words moved to Remembered.",
+  "@learnP0WordsMovedToRemembered": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSavedTopic": "Saved topic",
+  "learnUnableToConnectToTheServerYour": "Unable to connect to the server. Your practice is kept so you can retry.",
+  "learnYouHaveP0WordsDueForReview": "You have {p0} words due for review",
+  "@learnYouHaveP0WordsDueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSkipSentences": "Skip sentences",
+  "learnPrevious": "Previous",
+  "learnTryAShorterKeywordOrAnotherTopic": "Try a shorter keyword or another topic name.",
+  "learnStudy": "Study",
+  "learnQuestionAboutThisWord": "Question about this word",
+  "learnRecordingDuration": "Recording duration",
+  "learnCustom": "Custom",
+  "learnP0WordsDueSentenceCountUnavailable": "{p0} words due · Sentence count unavailable",
+  "@learnP0WordsDueSentenceCountUnavailable": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDeleteWord": "Delete word",
+  "learnSentenceReviewBatchComplete": "Sentence review batch complete!",
+  "learnWhenIsThisWordUsed": "When is this word used?",
+  "learnMoveP0Earlier": "Move “{p0}” earlier",
+  "@learnMoveP0Earlier": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSignForQuestionP0": "Sign for question {p0}",
+  "@learnSignForQuestionP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLastRecordedAtP0": "Last recorded at {p0}",
+  "@learnLastRecordedAtP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsAndSentencesDueAboutP1": "{p0} words and sentences due · About {p1} minutes",
+  "@learnP0WordsAndSentencesDueAboutP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnFourDistinctVideosAndAnswersAreNeeded": "Four distinct videos and answers are needed for practice.",
+  "learnProgressHasBeenReset": "Progress has been reset.",
+  "learnLoadingReviewSchedule": "Loading review schedule",
+  "learnViewImageP0": "View image {p0}",
+  "@learnViewImageP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnContinueLearningP0": "Continue learning: {p0}",
+  "@learnContinueLearningP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourAnswerMatchesTheWordOrA": "Your answer matches the word or a dictionary name.",
+  "learnContinueLesson": "Continue lesson",
+  "learnSync": "sync",
+  "learnDictionary": "Dictionary",
+  "learnSentencesUnderstood": "Sentences understood",
+  "learnViewFeedbackAndAShortReviewPlan": "View feedback and a short review plan based on this quiz.",
+  "learnCompareYourMovementsWithTheSampleThis": "Compare your movements with the sample. This section does not score or record video.",
+  "learnUnableToLoadContentPleaseTryAgain": "Unable to load content. Please try again.",
+  "learnStudyPractise": "Study & practise",
+  "learnSampleSimilarityP0OutOf100Pass": "Sample similarity {p0} out of 100, pass threshold {p1} percent. {p2}.",
+  "@learnSampleSimilarityP0OutOf100Pass": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewP0DueSentencesNow": "Review {p0} due sentences now",
+  "@learnReviewP0DueSentencesNow": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoSentenceMistakesInTheLast7": "No sentence mistakes in the last 7 days.",
+  "learnResultsSavedReturnToTodaySReview": "Results saved. Return to Today’s review for the latest queue.",
+  "learnNoTopicsInThisSectionYet": "No topics in this section yet",
+  "learnShowP0MoreSubtopics": "Show {p0} more subtopics",
+  "@learnShowP0MoreSubtopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRetryReviewSchedule": "Retry review schedule",
+  "learnStudyGoalComplete": "Study goal complete",
+  "learnNotCorrectAfter5AttemptsYouCan": "Not correct after 5 attempts. You can move to another question.",
+  "learnSyncing": "Syncing…",
+  "learnLastIncorrectAttemptP0": "Last incorrect attempt: {p0}",
+  "@learnLastIncorrectAttemptP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAddedP0AtPositionP1": "Added “{p0}” at position {p1}.",
+  "@learnAddedP0AtPositionP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnViewResults": "View results",
+  "learnUnableToLoadTheVideoTapReload": "Unable to load the video. Tap Reload or view the image sequence below.",
+  "learnTodaySReviewQueueIsTemporarilyIncomplete": "Today’s review queue is temporarily incomplete.",
+  "learnRecordingProgress": "Recording progress",
+  "learnUnableToOpenReviewUpdateTheSchedule": "Unable to open review. Update the schedule and retry.",
+  "learnNoDateYet": "No date yet",
+  "learnNoConfirmedScoreYet": "No confirmed score yet.",
+  "learnThisDeviceDoesNotSupportCameraProcessing": "This device does not support camera processing yet",
+  "learnStartWithP0": "Start with: {p0}",
+  "@learnStartWithP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnViewStepP0OfP1": "View step {p0} of {p1}",
+  "@learnViewStepP0OfP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToGetAISuggestionsReviewResults": "Unable to get AI suggestions. Review results have been saved.",
+  "learnMovementPath": "Movement path",
+  "learnTopicGroupP0P1SubtopicsP2Words": "Topic group {p0}, {p1} subtopics, {p2} words, remembered {p3} of {p4} words",
+  "@learnTopicGroupP0P1SubtopicsP2Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      },
+      "p4": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSyncResults": "Sync results",
+  "learnPleaseTryAgain": "Please try again.",
+  "learnOnlyRecordedAttemptsAppearHere": "Only recorded attempts appear here.",
+  "learnP0QuizAttemptsTodayCountedAs1": "{p0} quiz attempts today, counted as 1 reviewed word.",
+  "@learnP0QuizAttemptsTodayCountedAs1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRememberedP0OfP1ComponentWordsAt": "Remembered {p0} of {p1} component words; at least {p2} are needed to unlock",
+  "@learnRememberedP0OfP1ComponentWordsAt": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUseSavedPosition": "Use saved position",
+  "learnP0Subtopics": "{p0} subtopics",
+  "@learnP0Subtopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToLoadTheSlowSampleCheck": "Unable to load the slow sample. Check your connection and retry.",
+  "learnContinueReview": "Continue review",
+  "learnCopyOnThisDeviceReadyForOffline": "Copy on this device · ready for offline use",
+  "learnYourPositionChangedOnAnotherDevice": "Your position changed on another device",
+  "learnLearnSignsByTopic": "Learn signs by topic",
+  "learnUnlockedP0P1SentencesWatchAReal": "Unlocked {p0}/{p1} sentences · Watch a real signer and choose the correct Vietnamese meaning.",
+  "@learnUnlockedP0P1SentencesWatchAReal": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnViewSummary": "View summary",
+  "learnReviewAnswers": "Review answers",
+  "learnAllSignsInThisTopicGroupedAs": "All signs in this topic, grouped as Not studied and Learning.",
+  "learnThisWeek": "This week",
+  "learnUnableToStartANewReview": "Unable to start a new review.",
+  "learnViewEachStepP0FramesInSequence": "View each step, {p0} frames in sequence",
+  "@learnViewEachStepP0FramesInSequence": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStartTopic": "Start topic",
+  "learnCollapseAll": "Collapse all",
+  "learnUnableToPlayTheSignVideoCheck": "Unable to play the sign video. Check your connection and tap Reload.",
+  "learnTheModelNeedsMoreTimeToPrepare": "The model needs more time to prepare. You can wait or try again.",
+  "learnReturnToTheLessonAndCompleteCamera": "Return to the lesson and complete camera practice before confirming the result.",
+  "learnWordsJustReviewed": "Words just reviewed",
+  "learnP0MoreToReachP1": "{p0}% more to reach {p1}%",
+  "@learnP0MoreToReachP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnScoringAndWaitingForServerConfirmation": "Scoring and waiting for server confirmation…",
+  "learnTheCameraIsOpenButRecognitionIs": "The camera is open but recognition is not connected. Try reconnecting.",
+  "learnOfflineCameraPractice": "Offline camera practice",
+  "learnWordsOpenedButNotAnsweredCorrectlyOn": "Words opened but not answered correctly on the first practice attempt.",
+  "learnSyncingPractice": "Syncing practice…",
+  "learnP0SentencesNeedReviewP1ResolvedP2": "{p0} sentences need review · {p1} resolved · {p2} unavailable",
+  "@learnP0SentencesNeedReviewP1ResolvedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSearchP0Subtopics": "Search {p0} subtopics...",
+  "@learnSearchP0Subtopics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0Learning": "{p0} learning",
+  "@learnP0Learning": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnChooseAGoalFrom1To2000": "Choose a goal from 1 to 2000.",
+  "learnYouCompletedBothGoalsToday": "You completed both goals today!",
+  "learnSocialUseVietnamese": "Social use (Vietnamese)",
+  "learnIncorrectP0P1AttemptsP2": "Incorrect {p0}/{p1} attempts · {p2}%",
+  "@learnIncorrectP0P1AttemptsP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewP0DueWords": "Review {p0} due words",
+  "@learnReviewP0DueWords": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourShouldersAndUpperBodyAreUnclear": "Your shoulders and upper body are unclear. Move back and improve the lighting in front of you.",
+  "learnReviewSigns": "Review signs",
+  "learnCameraPracticeAttempt": "Camera practice attempt",
+  "learnHowGoalsAreCounted": "How goals are counted",
+  "learnKeepPractising": "Keep practising",
+  "learnWordsToStrengthen": "Words to strengthen",
+  "learnGoToPractice": "Go to practice",
+  "learnTheSessionChangedReloadedTheServerS": "The session changed. Reloaded the server’s current state.",
+  "learnCheckingSequence": "Checking sequence…",
+  "learnUnableToSaveTheCameraResult": "Unable to save the camera result.",
+  "learnSearchWordsOrTopics": "Search words or topics...",
+  "learnP0WordsP1": "{p0} words {p1}",
+  "@learnP0WordsP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReloadLesson": "Reload lesson",
+  "learnFindATopicYouLike": "Find a topic you like...",
+  "learnNoCameraFound": "No camera found",
+  "learnUnableToUpdateStorageReopenThisScreen": "Unable to update storage. Reopen this screen and retry.",
+  "learnSavingReview": "Saving review…",
+  "learnThisQuestionAttemptExpiredAfter30Minutes": "This question attempt expired after 30 minutes. Create a new attempt to continue.",
+  "learnSignPassAtP0": "Sign · Pass at ≥ {p0}%",
+  "@learnSignPassAtP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRememberedWordsWithAutomaticSpacedReviewAfter": "Remembered words with automatic spaced review after 3 → 7 → 14 → 30 days.",
+  "learnNotYetRecalled": "Not yet recalled",
+  "learnRememberedP0P1Words": "Remembered {p0}/{p1} words",
+  "learnYourAccountChangedReopenYourGoals": "Your account changed. Reopen your goals.",
+  "learnRelatedOrOppositeWords": "Related or opposite words?",
+  "learnSourceP0": "Source: {p0}",
+  "@learnSourceP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSavedStatusIsTheLatestWordUpdate": "Saved status is the latest word update when individual attempt logs are unavailable.",
+  "learnTheAssistantIsAnswering": "The assistant is answering…",
+  "learnNextWord": "Next word",
+  "learnLoadingCameraPolicy": "Loading camera policy…",
+  "learnUnableToLoadReview": "Unable to load review.",
+  "learnOpeningReview": "Opening review…",
+  "learnCheckAnswer": "Check answer",
+  "learnContinueSentenceReviewFlexibleGoal": "Continue sentence review (flexible goal)",
+  "learnWordsNotYetRememberedAnswerCorrectlyOn": "Words not yet Remembered. Answer correctly on the first practice attempt to move them to Remembered.",
+  "learnP0Minutes": "{p0} minutes",
+  "@learnP0Minutes": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnViewSummaryReturnToTodaySReview": "View summary & return to Today’s review",
+  "learnRecallProgress": "Recall progress",
+  "learnReady": "Ready",
+  "learnWordsAnsweredIncorrectlyInTheLastP0": "Words answered incorrectly in the last {p0} days.",
+  "@learnWordsAnsweredIncorrectlyInTheLastP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWeeklyGoalUnit": "Weekly goal unit",
+  "learnInvalidRecognitionResponseReconnectTheCamera": "Invalid recognition response. Reconnect the camera.",
+  "learnStatusLegend": "Status legend",
+  "learnUnderstoodP0OfP1SentenceLessonsUnlocked": "Understood {p0} of {p1} sentence lessons, unlocked {p2} of {p3} sentences",
+  "@learnUnderstoodP0OfP1SentenceLessonsUnlocked": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRemoveP0FromTheSequence": "Remove “{p0}” from the sequence",
+  "@learnRemoveP0FromTheSequence": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnThisWordWillBeRemovedFromYour": "This word will be removed from your private list.",
+  "learnExpandAll": "Expand all",
+  "learnNoSentencesDueForReview": "No sentences due for review",
+  "learnThePreviousAttemptDidNotPassPerform": "The previous attempt did not pass. Perform the sign again following the sample.",
+  "learnP0SentenceItemsIn7Days": "{p0} sentence items in 7 days",
+  "@learnP0SentenceItemsIn7Days": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordTopic": "Word / Topic",
+  "learnSignsInSentencesP0P1Correct": "Signs in sentences: {p0}/{p1} correct.",
+  "@learnSignsInSentencesP0P1Correct": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnKeepYourHandsInTheFrameThroughout": "Keep your hands in the frame throughout the sign, then try again.",
+  "learnTodaySReview": "Today’s review",
+  "learnFinishingAReviewImmediatelyUpdatesWhatRemains": "Finishing a review immediately updates what remains in today’s goal.",
+  "learnP0SubtopicsP1Words": "{p0} subtopics · {p1} words",
+  "@learnP0SubtopicsP1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLearningOptions": "Learning options",
+  "learnChooseAWordBelowToStudyAnd": "Choose a word below to study and complete practice. Answer correctly on the first attempt to move it to Remembered.",
+  "learnStudyCountsSelfAssessedWordsReviewCounts": "Study counts self-assessed words. Review counts words in completed camera quizzes. Each word counts once per day in each group. Older history containing only a status does not count as a study attempt.",
+  "learnViewRecordedWordsStudyTimesAndReview": "View recorded words, study times and review results, newest first.",
+  "learnANetworkErrorPreventedLoadingTheSign": "A network error prevented loading the sign video. Check your connection and tap Reload.",
+  "learnSomeComponentSignsInThisSentenceAre": "Some component signs in this sentence are not fully published, so it cannot be unlocked yet.",
+  "learnNoActivityInThisPeriodYet": "No activity in this period yet.",
+  "learnSyncConflictOpenOfflineRecovery": "Sync conflict · Open offline recovery",
+  "learnSentenceMistakes7Days": "Sentence mistakes · 7 days",
+  "learnRemainingToday": "Remaining today",
+  "learnNeedsMorePractice": "Needs more practice",
+  "learnSavedResultP010Points": "Saved result: {p0} / 10 points",
+  "@learnSavedResultP010Points": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnExploreTopics": "Explore topics",
+  "learnNextTopic": "Next topic",
+  "learnMoveP0Later": "Move “{p0}” later",
+  "@learnMoveP0Later": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStartLearning": "Start learning",
+  "learnYouHaveNotFinishedThisReviewChecked": "You have not finished this review. Checked answers are kept; save to continue later.",
+  "learnCollapseLearningTips": "Collapse learning tips",
+  "learnSeconds": "seconds",
+  "learnWeeklyGoalP0P1P2": "Weekly goal: {p0}/{p1} {p2}",
+  "@learnWeeklyGoalP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnBackToCollection": "Back to collection",
+  "learnUnableToSaveGoalsPleaseTryAgain": "Unable to save goals. Please try again.",
+  "learnComplete": "Complete",
+  "learnReadyToPractiseP0": "Ready to practise “{p0}”",
+  "@learnReadyToPractiseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordsAnsweredCorrectlyOnTheFirstPractice": "Words answered correctly on the first practice attempt.",
+  "learnUnlocksAfterThePreviousLessonTapTo": ", unlocks after the previous lesson, tap to preview",
+  "learnViewUnlockRequirements": "View unlock requirements",
+  "learnGiveAnExampleSentenceUsingThisWord": "Give an example sentence using this word",
+  "learnUnableToCheckYourAnswerIsKept": "Unable to check. Your answer is kept so you can retry.",
+  "learnActivity": "Activity",
+  "learnScoring": "Scoring…",
+  "learnLoadingSentenceMistakes": "Loading sentence mistakes",
+  "learnComparisonScoreBarPassThresholdP0Percent": "Comparison score bar, pass threshold {p0} percent. {p1}.",
+  "@learnComparisonScoreBarPassThresholdP0Percent": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToOpenTheCameraYouCan": "Unable to open the camera. You can still view the sample and continue reviewing.",
+  "learnLearningWordStatusLegend": "Learning word status legend",
+  "learnThisBatchP0P1DueSentencesUp": "This batch: {p0}/{p1} due sentences (up to {p2} per batch).",
+  "@learnThisBatchP0P1DueSentencesUp": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoComparisonSampleIsAvailableYet": "No comparison sample is available yet.",
+  "learnFavouriteSigns": "Favourite signs",
+  "learnIExpressedTheSameMeaning": "I expressed the same meaning",
+  "learnCorrect": "Correct!",
+  "learnUnableToSaveYourSelfAssessmentPlease": "Unable to save your self-assessment. Please try again.",
+  "learnContinueRecallReview": "Continue recall review",
+  "learnComeBackWhenThisTopicHasMore": "Come back when this topic has more words.",
+  "learnDeleteP0": "Delete “{p0}”?",
+  "@learnDeleteP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWhenStorageIsFullTheLeastUsed": "When storage is full, the least-used topic is removed automatically. Unsynced results are always kept.",
+  "learnPracticeResults": "Practice results",
+  "learnUnableToLoadTheWeeklyGoalPlease": "Unable to load the weekly goal. Please try again.",
+  "learnShowingFiguresFromTheLastUpdate": "Showing figures from the last update",
+  "learnOpeningPractice": "Opening practice…",
+  "learnOpenWordLessonNow": "Open word lesson now",
+  "learnUnableToSaveResultsKeepThisScreen": "Unable to save results. Keep this screen open and retry.",
+  "learnManageDownloads": "Manage downloads",
+  "learnThisSessionHasUpToP0Words": "This session has up to {p0} words (maximum 20 per session and within today’s remaining goal).",
+  "@learnThisSessionHasUpToP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoMatchingWordsOnThisPageChoose": "No matching words on this page. Choose another page or view all.",
+  "learnPassAtP0": "Pass at {p0}%",
+  "@learnPassAtP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOpenViewEachStepToCompareEach": "• Open View each step to compare each movement slowly before camera practice.",
+  "learnReviewSuggestions": "Review suggestions",
+  "learnSort": "Sort",
+  "learnTodaySReviewSentences": "Today’s review · Sentences",
+  "learnFrom1To2000": "From 1 to 2000",
+  "learnSignVideoReloaded": "Sign video reloaded.",
+  "learnThisBatchP0P1SentencesReviewedP2": "This batch {p0}{p1} sentences · Reviewed {p2}/{p3}",
+  "@learnThisBatchP0P1SentencesReviewedP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReconnect": "Reconnect",
+  "learnAbout2MBPerWordIncludingVideos": "About 2 MB per word, including videos, images and camera samples.",
+  "learnOpenTopicsInProgress": "Open topics in progress",
+  "learnStillNeed": "Still need ",
+  "learnLicenceP0": "Licence: {p0}",
+  "@learnLicenceP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnFrameRateIsLowCloseOtherApps": "Frame rate is low. Close other apps and improve the lighting in front of you.",
+  "learnTodaySPlan": "Today’s plan",
+  "learnReviewOnTime": "Review on time",
+  "learnAnswerP0P1P2": "Answer {p0}: {p1}{p2}",
+  "@learnAnswerP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReadyToTurnOnTheCamera": "Ready to turn on the camera",
+  "learnReachRemembered": "Reach Remembered",
+  "learnLearningTips": "Learning tips",
+  "learnRememberedWordsDueForPeriodicSpacedReview": "Remembered words due for periodic spaced review.",
+  "learnProgressChangedDuringTheReviewTheLatest": "Progress changed during the review. The latest status was kept.",
+  "learnStatus": "Status",
+  "learnReviewQuiz": "Review quiz",
+  "learnOpenTopicGroupP0": "Open topic group {p0}",
+  "@learnOpenTopicGroupP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCorrectOnFirstAttemptThisSession": "Correct on first attempt (this session)",
+  "learnReadyToMoveToTheNextLesson": "Ready to move to the next lesson.",
+  "learnSelfAssessment": "Self-assessment",
+  "learnYourTrialSessionExpiredSignInTo": "Your trial session expired. Sign in to continue.",
+  "learnWhatWouldYouLikeToKnowAbout": "What would you like to know about this word? The assistant uses the dictionary; watch the sample video to observe the movements.",
+  "learnDownloadedManageDownload": "Downloaded · Manage download",
+  "learnLessonList": "Lesson list",
+  "learnKeepYourFaceShouldersAndBothHands": "Keep your face, shoulders and both hands in the frame, then start.",
+  "learnHintUsed": "Hint used",
+  "learnP0ResultsPendingSync": "{p0} results pending sync",
+  "@learnP0ResultsPendingSync": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAnswerVietnameseP0": "Answer (Vietnamese): {p0}",
+  "@learnAnswerVietnameseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYourHandsAreUnclearMoveThemInto": "Your hands are unclear. Move them into the light and avoid covering them.",
+  "learnEachQuestionAttemptCanBeSubmittedOnce": "Each question attempt can be submitted once. Review the video, then create a new attempt with a new answer order.",
+  "learnBackToTodaySReviewP0Words": "Back to Today’s review ({p0} words left)",
+  "@learnBackToTodaySReviewP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReviewNextSentenceBatch": "Review next sentence batch",
+  "learnCloseOtherAppsAndImproveTheLighting": "Close other apps and improve the lighting in front of you.",
+  "learnPractiseSigns": "Practise signs",
+  "learnUnavailableTheSentenceVersionChangedReturnTo": "Unavailable: the sentence version changed. Return to Mistakes notebook.",
+  "learnMorePracticeRecommended": "More practice recommended",
+  "learnYouFinishedThisReview": "You finished this review",
+  "learnReferenceMeaningAwaitingEditorialReview": "Reference meaning, awaiting editorial review",
+  "learnClearSearch": "Clear search",
+  "learnReviewSampleVideo": "Review sample video",
+  "learnUnableToFinishReview": "Unable to finish review.",
+  "learnWordsNotYetRememberedInThisTopic": "Words not yet remembered in this topic (showing {p0}/{p1})",
+  "learnThisWordHasNoComparisonSampleYet": "This word has no comparison sample yet",
+  "learnThisTopicHasNoPublishedSentenceLessons": "This topic has no published sentence lessons yet",
+  "learnAdvanced": "Advanced",
+  "learnReloadTopics": "Reload topics",
+  "learnP0P1WordsCorrectOnFirstAttempt": "{p0} / {p1} words correct on first attempt",
+  "@learnP0P1WordsCorrectOnFirstAttempt": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsNeedMoreReview": "{p0} words need more review",
+  "@learnP0WordsNeedMoreReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouCanPractiseMoreAtAnyTime": "You can practise more at any time.",
+  "learnUnlockedSentences": "Unlocked sentences",
+  "learnTheServerSTopicContentOrPolicy": "The server’s topic content or policy has changed.",
+  "learnDownloadingForOfflineUseP0P1": "Downloading for offline use ({p0}/{p1})",
+  "@learnDownloadingForOfflineUseP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUpdateQueue": "Update queue",
+  "learnResendThisAttemptSResult": "Resend this attempt’s result",
+  "learnDownloadForOfflineLearning": "Download for offline learning",
+  "learnTime": "Time",
+  "learnKeepYourHeadShouldersAndBothHands": "Keep your head, shoulders and both hands in the frame. Sit back so both hands are visible.",
+  "learnUnableToOpenPracticeReloadMistakesAnd": "Unable to open practice. Reload mistakes and retry.",
+  "learnEnterTheMeaningYouRecallOrChoose": "Enter the meaning you recall, or choose Not yet recalled.",
+  "learnPreparingAdvice": "Preparing advice",
+  "learnUpdate": "Update",
+  "learnReachP0ToUnlockPractice": "Reach {p0}% to unlock practice.",
+  "@learnReachP0ToUnlockPractice": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnThatSOkayReviewTheSampleTry": "That’s okay. Review the sample, try to recall the meaning and review again later.",
+  "learnNeedsMoreReview": "Needs more review",
+  "learnTopicDownloadUpdatedReopenItOrTap": "Topic download updated. Reopen it or tap Sync.",
+  "learnUnlocksAfterThePreviousLessonPreview": "Unlocks after the previous lesson · Preview",
+  "learnUnresolved": "Unresolved",
+  "learnLeaveReview": "Leave review?",
+  "learnEachAttemptCanBeSubmittedOnceYou": "Each attempt can be submitted once. You can watch the slow video before submitting.",
+  "learnLessonP0OfP1": "Lesson {p0} of {p1}",
+  "@learnLessonP0OfP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0StepP1P2": "{p0} · Step {p1}/{p2}",
+  "@learnP0StepP1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTheSignLibraryWasUpdatedStartA": "The sign library was updated. Start a new review to use current images, videos and answers. Completed results are kept.",
+  "learnEnterAVietnameseWordOrPhrase": "Enter a Vietnamese word or phrase",
+  "learnHowIsItDifferentFromWordsIn": "How is it different from words in this topic?",
+  "learnRecognizedP0": "Recognized: {p0}",
+  "@learnRecognizedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLoadingMistakes": "Loading mistakes",
+  "learnP0P1UnmatchedAttemptsP2": "{p0} / {p1} unmatched attempts ({p2}%)",
+  "@learnP0P1UnmatchedAttemptsP2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordsDueForSpacedReviewToday": "Words due for spaced review today.",
+  "learnContinueWithNewWords": "Continue with new words",
+  "learnToReachP0Words": " to reach {p0} words",
+  "@learnToReachP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouUnderstoodAllP0PublishedSentencesIn": "You understood all {p0} published sentences in this topic.",
+  "@learnYouUnderstoodAllP0PublishedSentencesIn": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSaveNextQuestion": "Save & next question",
+  "learnPreviousTopic": "Previous topic",
+  "learnSkipKeepThisWordInNeedsReview": "Skip — keep this word in Needs review",
+  "learnReviewedP0OfP1SentencesInThis": "Reviewed {p0} of {p1} sentences in this batch",
+  "@learnReviewedP0OfP1SentencesInThis": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnShowMore": "Show more",
+  "learnCorrectAnswerVietnameseP0": "Correct answer (Vietnamese): {p0}",
+  "@learnCorrectAnswerVietnameseP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoSubmittedCameraQuizzesOrUnmatchedWords": "No submitted camera quizzes or unmatched words in the last 30 days. Open Learning → topic → Needs review to start.",
+  "learnChecking": "Checking…",
+  "learnAnotherAppIsUsingTheCamera": "Another app is using the camera",
+  "learnAllGroupsP0": "All groups ({p0})",
+  "@learnAllGroupsP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTapABarToViewADay": "Tap a bar to view a day; swipe sideways if needed.",
+  "learnLoop": "Loop",
+  "learnNoWordsToStrengthenYet": "No words to strengthen yet",
+  "learnWeeklyGoal": "Weekly goal",
+  "learnViewDetails": "View details",
+  "learnNextStep": "Next step",
+  "learnCameraPracticeP0": "Camera practice · {p0}",
+  "@learnCameraPracticeP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToSavePleaseTryAgain": "Unable to save. Please try again.",
+  "learnYouReachedTodaySGoalP0P1": "You reached today’s goal ({p0}/{p1})",
+  "@learnYouReachedTodaySGoalP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnPart22SignsInSentences": "Part 2/2 · Signs in sentences",
+  "learnScoringIssueReported": "Scoring issue reported",
+  "learnResendSelectedAnswer": "Resend selected answer",
+  "learnP0Words": "{p0} words",
+  "@learnP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSpeed": "Speed:",
+  "learnYouCompletedYourWeeklyGoal": "You completed your weekly goal!",
+  "learnAIConnected": "AI connected",
+  "learnTryAnotherKeywordOrClearTheSelected": "Try another keyword or clear the selected filter.",
+  "learnAskAssistant": "Ask assistant",
+  "learnNoImageYet": "No image yet",
+  "learnP0Topics10TopicsPage": "{p0} topics · 10 topics/page",
+  "@learnP0Topics10TopicsPage": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnADayStudyingWordsOrReviewingWords": "A day studying words or reviewing words/sentences counts towards your streak. Sentence reviews do not qualify for rewards; rewards still depend on word activity. If you have not studied today, your streak stays until the end of the day. Missing a full day restarts it. Streak freezes are not available.",
+  "learnTheWeekRunsFromMondayToSunday": "The week runs from Monday to Sunday. Study minutes count server-recorded activity, not time with the app open.",
+  "@learnGetReadyP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnGetReadyP0Variant2": "Get ready {p0}",
+  "@learnGetReadyP0Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoCameraFoundVariant2": "No camera found.",
+  "learnReviewVariant2": "Review",
+  "learnNewWordsVariant2": "New words",
+  "@learnRememberedP0P1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnRememberedP0P1WordsVariant2": "Remembered {p0} / {p1} words",
+  "@learnRememberedP0P1WordsVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnContinueLearningVariant2": "Continue learning",
+  "learnEditVariant2": "Edit",
+  "@learnTopicP0OfP1P2P3P4": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      },
+      "p4": {
+        "type": "Object?"
+      },
+      "p5": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicP0OfP1P2P3P4Variant2": "Topic {p0} of {p1}, {p2}, {p3}, {p4} words, {p5}, remembered {p6} of {p7} words",
+  "@learnTopicP0OfP1P2P3P4Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      },
+      "p4": {
+        "type": "Object?"
+      },
+      "p5": {
+        "type": "Object?"
+      },
+      "p6": {
+        "type": "Object?"
+      },
+      "p7": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnTopicP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicP0P1Variant2": "Topic: {p0}. {p1}",
+  "@learnTopicP0P1Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnMinutesVariant2": "Minutes",
+  "learnWordsVariant2": "Words",
+  "learnRememberedVariant2": "Remembered ",
+  "learnUnableToDecodeTheSignVideoTapVariant2": "Unable to decode the sign video. Tap Reload or try another device.",
+  "learn05Variant2": "0.5×",
+  "learnDownloadForOfflineLearningVariant2": "Download for offline learning",
+  "@learnTopicP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTopicP0Variant2": "Topic: {p0}",
+  "@learnTopicP0Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnDeleteDownloadVariant2": "Delete download",
+  "@learnP0P1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0P1WordsVariant2": "{p0}, {p1} words",
+  "@learnP0P1WordsVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextWordVariant2": "Next word",
+  "learnThisReviewUsesAnEarlierVersionReturnVariant2": "This review uses an earlier version. Return to the topic and start a new video quiz.",
+  "@learnQuestionP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnQuestionP0P1Variant2": "Question {p0} · {p1}",
+  "@learnQuestionP0P1Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnTodaySReviewGoalReachedP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySReviewGoalReachedP0P1Variant2": "Today’s review goal reached ({p0}/{p1}).",
+  "@learnTodaySReviewGoalReachedP0P1Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnTodaySReviewP0P1P2Attempts": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySReviewP0P1P2AttemptsVariant2": "Today’s review: {p0}/{p1} · {p2} attempts left{p3}",
+  "@learnTodaySReviewP0P1P2AttemptsVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLockedVariant2": "Locked",
+  "@learnMovedP0ToPositionP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnMovedP0ToPositionP1Variant2": "Moved “{p0}” to position {p1}.",
+  "@learnMovedP0ToPositionP1Variant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReloadingSignVideoVariant2": "Reloading sign video",
+  "@learnWordsNotYetRememberedInThisTopic": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnWordsNotYetRememberedInThisTopicVariant2": "Words not yet remembered in this topic ({p0})",
+  "@learnWordsNotYetRememberedInThisTopicVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnTodaySCombinedPlanStep1Review": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySCombinedPlanStep1ReviewVariant2": "Today’s combined plan: Step 1 review words ({p0}) · Goal complete after step 1",
+  "@learnTodaySCombinedPlanStep1ReviewVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "@learnReachP0ToUnlockTheNextLesson": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnReachP0ToUnlockTheNextLessonVariant2": "Reach {p0}% to unlock the next lesson.",
+  "@learnReachP0ToUnlockTheNextLessonVariant2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNextVariant2": "Next",
+  "learnChangeGoals": "Change goals",
+  "learnUnableToLoadDataPleaseTryAgain": "Unable to load data. Please try again.",
+  "learnNextPage": "Next page",
+  "learnEnglishMeaningUnavailable": "English meaning unavailable",
+  "learnVslDisclaimer": "You are learning Vietnamese Sign Language (VSL). English meanings explain Vietnamese words; these are not ASL or BSL signs.",
+  "learnVietnameseContent": "Vietnamese learning content (VSL)",
+  "learnP0RememberedP1OfP2Words": ", {p0}, remembered {p1} of {p2} words",
+  "@learnP0RememberedP1OfP2Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnExpand": "Expand",
+  "learnUnableToConnectToTheAssistantYou": "Unable to connect to the assistant. You can try again.",
+  "learnNoExampleSentenceIsSavedToPractise": "No example sentence is saved. To practise the meaning, complete: “{p0}” means {p1}",
+  "@learnNoExampleSentenceIsSavedToPractise": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoExampleSentenceYetAskYourTeacher": "No example sentence yet. Ask your teacher for a sentence in the right context.",
+  "learnUnableToLoadMeaningsFromThisTopic": "Unable to load meanings from this topic for comparison. {p0}",
+  "@learnUnableToLoadMeaningsFromThisTopic": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAssociateP0WithP1P2WatchThe": "Associate “{p0}” with {p1}. {p2}Watch the sample, practise with the camera and review tomorrow.",
+  "@learnAssociateP0WithP1P2WatchThe": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnUnableToLoadRelatedOrOppositeWords": "Unable to load related or opposite words for “{p0}”. Check the dictionary; sharing a topic does not mean words are synonyms.",
+  "@learnUnableToLoadRelatedOrOppositeWords": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnIn30SecondsReadTheMeaningOf": "In 30 seconds: read the meaning of “{p0}” (10 seconds), watch the sample (10 seconds), hide it and recall (10 seconds). Review tomorrow.",
+  "@learnIn30SecondsReadTheMeaningOf": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0IsUsedToMeanP1": "“{p0}” is used to mean: {p1}",
+  "@learnP0IsUsedToMeanP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNoMatchingInformationFoundOpenTheDictionary": "No matching information found. Open the dictionary or watch the sample video.",
+  "learnWords2": " words",
+  "learnTopic": "Topic",
+  "learnP0SentencesInTotal": " ({p0} sentences in total)",
+  "@learnP0SentencesInTotal": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnAndP0Words": " and {p0} words",
+  "@learnAndP0Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnNotRecognizedSkipped": "Not recognized (skipped)",
+  "learnCorrectAnswer2": ", correct answer",
+  "learnNotCorrectYet2": ", not correct yet",
+  "learnLocked2": ", locked",
+  "learnUnderstood2": ", understood",
+  "learnP0SentencesDueInTotalP1Left": " ({p0} sentences due in total; {p1} left in the next batch).",
+  "@learnP0SentencesDueInTotalP1Left": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnTodaySProgressP0P1P2Attempts2": " Today’s progress: {p0}/{p1} · {p2} attempts left.",
+  "@learnTodaySProgressP0P1P2Attempts2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSentenceSpacedReviewIsUpdatedIndependentlyOf": " Sentence spaced review is updated independently of individual word progress.",
+  "learnYouPractisedAllUnlockedSentencesP0Sentences": "You practised all unlocked sentences. {p0} sentences are still locked until you remember more words in this topic.",
+  "@learnYouPractisedAllUnlockedSentencesP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnYouCompletedAllSentenceLessonsInThis": "You completed all sentence lessons in this topic. Sentence spaced review is tracked independently of individual word progress.",
+  "learnP0WordsStillDue": " · {p0} words still due",
+  "@learnP0WordsStillDue": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnLocked3": " · Locked",
+  "learnNotCorrectYet3": "Not correct yet.",
+  "learnVietnameseMeaningP0": " Vietnamese meaning: “{p0}”.",
+  "@learnVietnameseMeaningP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnCorrect2": "Correct",
+  "learnSavedPositionUsed": "Saved position applied",
+  "learnOfflinePositionPending": "Offline · Position pending sync.",
+  "learnPositionPending": "Not synced · Position pending sync.",
+  "learnSentenceWordsLocked": "Remember more component words to unlock this sentence.",
+  "learnSentenceUnavailable": "This sentence lesson is unavailable. Reload the topic.",
+  "learnSentenceChoicesUnavailable": "Not enough sentences with distinct meanings to create choices. You can still watch the sample.",
+  "learnSentenceOrderUnavailable": "The sign order is not approved yet. Try the meaning exercise.",
+  "learnSentenceChanged": "Content or review schedule changed. Reload the list.",
+  "learnSentenceExpired": "This question attempt expired. Create a new attempt.",
+  "learnSentenceSubmitted": "This attempt was submitted. Reload the result or create a new attempt.",
+  "learnPracticePassed": "Practice passed",
+  "learnPracticeNotPassed": "Practice not passed",
+  "learnProgressNotUpdated": " · Progress not updated",
+  "learnOfflineTopicSummary": "{count} words · ready offline{status}",
+  "@learnOfflineTopicSummary": {
+    "placeholders": {
+      "count": {
+        "type": "Object?"
+      },
+      "status": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOfflineConflicts": " · {count} conflicts",
+  "@learnOfflineConflicts": {
+    "placeholders": {
+      "count": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnOfflinePending": " · {count} pending sync",
+  "@learnOfflinePending": {
+    "placeholders": {
+      "count": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnSignP0": "Sign “{p0}” · ",
+  "@learnSignP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0Topics": " · {p0} topics",
+  "@learnP0Topics": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnP0WordsNeedReview": ", {p0} words need review",
+  "@learnP0WordsNeedReview": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "learnStudied2": "studied",
+  "learnReviewed2": "reviewed",
+  "learnPositionSaved": "Position saved",
+  "learnLoadingContent": "Loading content…",
+  "learnQueueChooseDuration": "Choose a duration to review due words and sentences.",
+  "learnQueueNoDueItems": "No words or sentences are due for review."
 }

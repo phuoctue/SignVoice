@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+
 import '../../l10n/l10n.dart';
+
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
@@ -27,28 +29,48 @@ String? offlineEventTopicId(Map<String, dynamic> event) {
   return match?.group(1);
 }
 
-String offlineEventKindLabel(Map<String, dynamic> event) {
+String offlineEventKindLabel(
+  Map<String, dynamic> event, {
+  BuildContext? context,
+}) {
   final path = event['path'];
   if (path is String && path.endsWith('/camera-attempts')) {
-    return 'Lượt luyện camera';
+    return (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+        .learnCameraPracticeAttempt;
   }
   if (path is String && path.endsWith('/practice-results')) {
-    return 'Kết quả tự kiểm tra từ';
+    return (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+        .learnWordSelfCheckResult;
   }
-  return 'Kết quả học tạm';
+  return (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+      .learnTemporaryLearningResult;
 }
 
-String offlineConflictReason(Map<String, dynamic> event) {
+String offlineConflictReason(
+  Map<String, dynamic> event, {
+  BuildContext? context,
+}) {
   return switch (event['conflictStatus']) {
-    409 || 422 => 'Nội dung hoặc chính sách chủ đề trên máy chủ đã thay đổi.',
-    404 || 410 => 'Chủ đề hoặc mục từ không còn khả dụng như bản tải cũ.',
-    400 => 'Dữ liệu chờ đồng bộ không còn phù hợp với phiên học hiện tại.',
-    _ => 'Kết quả tạm trên máy không còn khớp với dữ liệu máy chủ.',
+    409 || 422 =>
+      (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+          .learnTheServerSTopicContentOrPolicy,
+    404 || 410 =>
+      (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+          .learnTheTopicOrWordIsNoLonger,
+    400 =>
+      (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+          .learnPendingSyncDataNoLongerMatchesThis,
+    _ =>
+      (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+          .learnLocalTemporaryResultsNoLongerMatchThe,
   };
 }
 
-String formatOfflineSyncTime(DateTime? timestamp) {
-  if (timestamp == null) return 'Chưa có lượt đồng bộ nào';
+String formatOfflineSyncTime(DateTime? timestamp, {BuildContext? context}) {
+  if (timestamp == null) {
+    return (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+        .learnNoSyncAttemptsYet;
+  }
   final local = timestamp.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${two(local.hour)}:${two(local.minute)} · '
@@ -64,22 +86,13 @@ String? _currentOwner(BuildContext context, {bool listen = true}) {
   return offlineOwner(id);
 }
 
-bool _topicHasConflict(
-  OfflineTopicStore store,
-  String owner,
-  String topicId,
-) => store
-    .pending(owner)
-    .any((e) => e['conflict'] == true && offlineEventTopicId(e) == topicId);
+bool _topicHasConflict(OfflineTopicStore store, String owner, String topicId) =>
+    store
+        .pending(owner)
+        .any((e) => e['conflict'] == true && offlineEventTopicId(e) == topicId);
 
-int _topicPendingCount(
-  OfflineTopicStore store,
-  String owner,
-  String topicId,
-) => store
-    .pending(owner)
-    .where((e) => offlineEventTopicId(e) == topicId)
-    .length;
+int _topicPendingCount(OfflineTopicStore store, String owner, String topicId) =>
+    store.pending(owner).where((e) => offlineEventTopicId(e) == topicId).length;
 
 /// Rebuilds safely even if another route constructs a LearningService during build().
 class _OfflineListen extends StatefulWidget {
@@ -170,12 +183,12 @@ class TopicOfflineButton extends StatelessWidget {
             ? scheme.primary
             : null;
         final tooltip = hasConflict
-            ? 'Có xung đột đồng bộ · Mở xử lý ngoại tuyến'
+            ? context.l10n.learnSyncConflictOpenOfflineRecovery
             : downloaded
-            ? 'Đã tải ngoại tuyến · Mở quản lý bản tải'
+            ? context.l10n.learnDownloadedManageDownload
             : activeStore.offline
-            ? 'Ngoại tuyến · bản tải xuống'
-            : 'Tải về để học ngoại tuyến';
+            ? context.l10n.learnOfflineDownloadedCopy
+            : context.l10n.learnDownloadForOfflineLearning;
         return IconButton(
           key: ValueKey('topic-offline-btn-$topicId'),
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
@@ -227,9 +240,7 @@ class TopicOfflineChip extends StatelessWidget {
             padding: const EdgeInsets.only(top: 8),
             child: OutlinedButton.icon(
               key: ValueKey('topic-offline-chip-$topicId'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-              ),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => openOfflineLibrary(
                 context,
                 topicId: topicId,
@@ -239,7 +250,10 @@ class TopicOfflineChip extends StatelessWidget {
               ),
               icon: const Icon(Icons.downloading_outlined, size: 18),
               label: Text(
-                'Đang tải ngoại tuyến (${activeDownload.completed}/${activeDownload.total})',
+                context.l10n.learnDownloadingForOfflineUseP0P1(
+                  activeDownload.completed,
+                  activeDownload.total,
+                ),
               ),
             ),
           );
@@ -263,7 +277,7 @@ class TopicOfflineChip extends StatelessWidget {
                 download: download,
               ),
               icon: const Icon(Icons.sync_problem_outlined, size: 18),
-              label: const Text('Có xung đột đồng bộ · Mở xử lý'),
+              label: Text(context.l10n.learnSyncConflictOpenRecovery),
             ),
           );
         }
@@ -289,8 +303,8 @@ class TopicOfflineChip extends StatelessWidget {
                   icon: const Icon(Icons.offline_pin_outlined, size: 18),
                   label: Text(
                     activeStore.offline
-                        ? 'Mở bài từ ngoại tuyến'
-                        : 'Đã tải · Học ngoại tuyến',
+                        ? context.l10n.learnOpenOfflineWordLesson
+                        : context.l10n.learnDownloadedLearnOffline,
                   ),
                 ),
                 OutlinedButton.icon(
@@ -307,7 +321,9 @@ class TopicOfflineChip extends StatelessWidget {
                   ),
                   icon: const Icon(Icons.tune_outlined, size: 18),
                   label: Text(
-                    pending > 0 ? 'Quản lý ($pending chờ đồng bộ)' : 'Quản lý tải',
+                    pending > 0
+                        ? context.l10n.learnManageP0PendingSync(pending)
+                        : context.l10n.learnManageDownloads,
                   ),
                 ),
               ],
@@ -321,9 +337,7 @@ class TopicOfflineChip extends StatelessWidget {
             alignment: Alignment.centerLeft,
             child: OutlinedButton.icon(
               key: ValueKey('topic-offline-chip-$topicId'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-              ),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => openOfflineLibrary(
                 context,
                 topicId: topicId,
@@ -332,7 +346,7 @@ class TopicOfflineChip extends StatelessWidget {
                 download: download,
               ),
               icon: const Icon(Icons.download_outlined, size: 18),
-              label: const Text('Tải học ngoại tuyến'),
+              label: Text(context.l10n.learnDownloadForOfflineLearningVariant2),
             ),
           ),
         );
@@ -367,19 +381,25 @@ class OfflineDiscoveryBanner extends StatelessWidget {
         final isConflict = conflicts > 0;
         final isOffline = activeStore.offline;
         final title = isConflict
-            ? 'Có $conflicts xung đột đồng bộ ngoại tuyến'
+            ? context.l10n.learnP0OfflineSyncConflicts(conflicts)
             : isOffline
-            ? 'Đang ngoại tuyến · ${topics.length} chủ đề đã tải'
-            : 'Học ngoại tuyến · ${topics.length} chủ đề đã tải';
+            ? context.l10n.learnOfflineP0DownloadedTopics(topics.length)
+            : context.l10n.learnOfflineLearningP0DownloadedTopics(
+                topics.length,
+              );
         final subtitleParts = <String>[
-          if (pending.isNotEmpty) '${pending.length} kết quả chờ đồng bộ',
-          if (lastSync != null) 'Đồng bộ: ${formatOfflineSyncTime(lastSync)}',
+          if (pending.isNotEmpty)
+            context.l10n.learnP0ResultsPendingSync(pending.length),
+          if (lastSync != null)
+            context.l10n.learnSyncP0(
+              formatOfflineSyncTime(lastSync, context: context),
+            ),
           if (pending.isEmpty && lastSync == null)
-            'Sẵn sàng học thẻ từ khi mất mạng',
+            context.l10n.learnReadyToStudyDownloadedWordCardsOffline,
         ];
         final ctaLabel = isConflict
-            ? 'Xử lý xung đột'
-            : 'Mở học ngoại tuyến';
+            ? context.l10n.learnResolveConflicts
+            : context.l10n.learnOpenOfflineLearning;
         final icon = isConflict
             ? Icons.sync_problem_outlined
             : isOffline
@@ -629,7 +649,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
         .catchError((Object _) {
           if (mounted) {
             setState(
-              () => error = 'Chưa đọc được bản tải xuống. Hãy mở lại ứng dụng.',
+              () => error = context.l10n.learnUnableToReadDownloadsReopenTheApp,
             );
           }
         });
@@ -654,8 +674,9 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
 
   void _onAuthChanged() {
     final currentId = _auth?.user?.id;
-    final expectedOwner =
-        currentId == null || currentId.isEmpty ? null : offlineOwner(currentId);
+    final expectedOwner = currentId == null || currentId.isEmpty
+        ? null
+        : offlineOwner(currentId);
     if (expectedOwner != widget.owner) {
       _handleAccountSwitch();
     }
@@ -710,8 +731,8 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
       setState(() {
         error = null;
         statusNotice = hadPending
-            ? 'Đã đồng bộ xong kết quả chờ với máy chủ.'
-            : 'Không có kết quả nào đang chờ đồng bộ.';
+            ? context.l10n.learnPendingResultsHaveSyncedWithTheServer
+            : context.l10n.learnNoResultsPendingSync;
       });
     } catch (_) {
       if (!mounted) return;
@@ -719,8 +740,8 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
       if (!hasConflicts) store.setOffline(true);
       setState(
         () => error = hasConflicts
-            ? 'Có kết quả xung đột với dữ liệu máy chủ. Chọn Mở chủ đề, Tải lại chủ đề hoặc Bỏ kết quả xung đột bên dưới.'
-            : 'Kết quả vẫn được giữ trên máy. Hãy kết nối lại; nếu chính sách đã đổi, tải lại chủ đề trước khi tiếp tục.',
+            ? context.l10n.learnSomeResultsConflictWithServerDataChoose
+            : context.l10n.learnResultsAreStillSavedLocallyReconnectIf,
       );
     } finally {
       if (mounted) setState(() => syncing = false);
@@ -732,8 +753,9 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
     try {
       widget.service.checkCameraSession(epoch);
       final topic = await store.topic(widget.owner, summary['id'] as String);
+      if (!mounted) return;
       if (topic == null) {
-        throw StateError('Bản tải có tệp thiếu hoặc hỏng. Hãy tải lại chủ đề.');
+        throw StateError(context.l10n.learnTheDownloadHasMissingOrDamagedFiles);
       }
       if (!mounted) return;
       await Navigator.of(context).push(
@@ -748,10 +770,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
       );
     } catch (_) {
       if (mounted) {
-        setState(
-          () => error =
-              'Bản tải chưa sẵn sàng hoặc có tệp hỏng. Hãy tải lại chủ đề.',
-        );
+        setState(() => error = context.l10n.learnTheDownloadIsNotReadyOrHas);
       }
     }
   }
@@ -769,8 +788,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
     } catch (_) {
       if (mounted) {
         setState(
-          () => error =
-              'Chưa mở được chủ đề trực tuyến. Hãy kiểm tra mạng rồi thử lại.',
+          () => error = context.l10n.learnUnableToOpenTheOnlineTopicCheck,
         );
       }
     }
@@ -792,13 +810,13 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
       );
       if (mounted && download.error == null) {
         setState(() {
-          statusNotice = 'Đã cập nhật bản tải chủ đề. Bạn có thể mở lại hoặc bấm Đồng bộ.';
+          statusNotice = context.l10n.learnTopicDownloadUpdatedReopenItOrTap;
         });
       }
     } catch (_) {
       if (mounted) {
         setState(
-          () => error = 'Chưa tải lại được chủ đề. Hãy kiểm tra kết nối mạng.',
+          () => error = context.l10n.learnUnableToReloadTheTopicCheckYour,
         );
       }
     }
@@ -812,8 +830,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
     } catch (_) {
       if (mounted) {
         setState(
-          () => error =
-              'Chưa cập nhật được bộ nhớ. Hãy mở lại màn hình rồi thử lại.',
+          () => error = context.l10n.learnUnableToUpdateStorageReopenThisScreen,
         );
       }
     }
@@ -823,14 +840,14 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
     String? topicId,
     List<Map<String, dynamic>> downloadedTopics,
   ) {
-    if (topicId == null || topicId.isEmpty) return 'Chủ đề đã lưu';
+    if (topicId == null || topicId.isEmpty) return context.l10n.learnSavedTopic;
     for (final topic in downloadedTopics) {
       if (topic['id'] == topicId) {
         final name = (topic['metadata'] as Map?)?['name'];
         if (name is String && name.trim().isNotEmpty) return name.trim();
       }
     }
-    return 'Chủ đề #$topicId';
+    return context.l10n.learnTopicP0(topicId);
   }
 
   Widget _buildConflictCard(
@@ -871,7 +888,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Xung đột đồng bộ · $topicName',
+                    context.l10n.learnSyncConflictP0(topicName),
                     style: Theme.of(context).textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: scheme.onSurface,
@@ -882,15 +899,14 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
             ),
             const SizedBox(height: 6),
             Text(
-              '${offlineEventKindLabel(event)} · ${offlineConflictReason(event)}',
+              '${offlineEventKindLabel(event, context: context)} · ${offlineConflictReason(event, context: context)}',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
             const SizedBox(height: 4),
             Text(
-              'Kết quả tạm vẫn được giữ trên máy. Mở đúng chủ đề, tải lại bản mới nhất hoặc bỏ kết quả xung đột để các lượt khác đồng bộ tiếp.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              context.l10n.learnTemporaryResultsRemainOnThisDeviceOpen,
+              style: Theme.of(context).textTheme.bodySmall
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
             const SizedBox(height: 12),
             Wrap(
@@ -905,7 +921,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                     ),
                     onPressed: () => openConflictTopic(topicId),
                     icon: const Icon(Icons.open_in_new, size: 18),
-                    label: const Text('Mở chủ đề'),
+                    label: Text(context.l10n.learnOpenTopic),
                   ),
                 if (topicId != null)
                   OutlinedButton.icon(
@@ -917,7 +933,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                         ? null
                         : () => reloadTopicDownload(topicId),
                     icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Tải lại chủ đề'),
+                    label: Text(context.l10n.learnReloadTopics),
                   ),
                 TextButton.icon(
                   key: ValueKey('conflict-discard-$eventId'),
@@ -929,9 +945,13 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                     final remove = await showDialog<bool>(
                       context: context,
                       builder: (context) => AlertDialog(
-                        title: const Text('Bỏ kết quả đang xung đột?'),
+                        title: Text(
+                          context.l10n.learnDiscardTheConflictingResult,
+                        ),
                         content: Text(
-                          'Chỉ bỏ bản chờ của "$topicName" trên máy này. Tiến độ đã có trên máy chủ được giữ nguyên.',
+                          context.l10n.learnDiscardOnlyThePendingResultForP0(
+                            topicName,
+                          ),
                         ),
                         actions: [
                           TextButton(
@@ -939,7 +959,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                               minimumSize: const Size(48, 48),
                             ),
                             onPressed: () => Navigator.pop(context, false),
-                            child: const Text('Giữ lại'),
+                            child: Text(context.l10n.learnKeep),
                           ),
                           FilledButton(
                             style: FilledButton.styleFrom(
@@ -948,7 +968,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                               foregroundColor: scheme.onError,
                             ),
                             onPressed: () => Navigator.pop(context, true),
-                            child: const Text('Xác nhận bỏ'),
+                            child: Text(context.l10n.learnConfirmDiscard),
                           ),
                         ],
                       ),
@@ -960,7 +980,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                     }
                   },
                   icon: const Icon(Icons.delete_outline, size: 18),
-                  label: const Text('Bỏ kết quả xung đột'),
+                  label: Text(context.l10n.learnDiscardConflictingResult),
                 ),
               ],
             ),
@@ -974,14 +994,14 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Học ngoại tuyến')),
+      appBar: AppBar(title: Text(context.l10n.offlineLearning)),
       body: SafeArea(
         child: sessionClosed
-            ? const Center(
+            ? Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'Phiên tài khoản đã thay đổi. Vui lòng mở lại từ tài khoản hiện tại.',
+                    context.l10n.learnYourAccountSessionChangedReopenThisFrom,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -1038,10 +1058,16 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                   Expanded(
                                     child: Text(
                                       store.offline
-                                          ? 'Ngoại tuyến · Dùng bản đã tải'
+                                          ? context
+                                                .l10n
+                                                .learnOfflineUsingDownloadedCopy
                                           : store.online == true
-                                          ? 'Trực tuyến · Bản tải trên thiết bị'
-                                          : 'Bản tải trên thiết bị · sẵn sàng khi mất mạng',
+                                          ? context
+                                                .l10n
+                                                .learnOnlineCopyOnThisDevice
+                                          : context
+                                                .l10n
+                                                .learnCopyOnThisDeviceReadyForOffline,
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium
@@ -1054,7 +1080,10 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                               ),
                               const SizedBox(height: 12),
                               Text(
-                                'Dung lượng: ${_megabytes(store.usedBytes)} / ${_megabytes(store.maxBytes)}',
+                                context.l10n.learnStorageP0P1(
+                                  _megabytes(store.usedBytes),
+                                  _megabytes(store.maxBytes),
+                                ),
                                 style: Theme.of(context).textTheme.bodyMedium,
                               ),
                               const SizedBox(height: 8),
@@ -1068,7 +1097,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                               ),
                               const SizedBox(height: 8),
                               Text(
-                                'Khi đầy, chủ đề ít dùng nhất được xóa tự động. Kết quả chưa đồng bộ luôn được giữ lại.',
+                                context.l10n.learnWhenStorageIsFullTheLeastUsed,
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: scheme.onSurfaceVariant),
                               ),
@@ -1096,7 +1125,9 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
-                                        'Chỉ hỗ trợ thẻ từ đã tải khi ngoại tuyến. Ôn tập hôm nay (Today), luyện câu và chấm điểm chính thức cần có mạng để máy chủ xác nhận.',
+                                        context
+                                            .l10n
+                                            .learnOnlyDownloadedWordCardsAreSupportedOffline,
                                         style: Theme.of(context)
                                             .textTheme
                                             .bodySmall
@@ -1170,8 +1201,8 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                const Text(
-                                  'Tải về để học ngoại tuyến',
+                                Text(
+                                  context.l10n.learnDownloadForOfflineLearning,
                                   style: TextStyle(
                                     fontSize: 18,
                                     fontWeight: FontWeight.w600,
@@ -1180,12 +1211,24 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                 const SizedBox(height: 8),
                                 Text(
                                   widget.wordCount > 0
-                                      ? 'Ước tính ${_megabytes(widget.wordCount * (2 * 1024 * 1024 + 128 * 1024))} · ${widget.wordCount} từ. Dung lượng thực tùy video.'
-                                      : 'Ước tính khoảng 2 MB mỗi từ, bao gồm video, ảnh và mẫu camera.',
+                                      ? context.l10n
+                                            .learnEstimatedP0P1WordsActualSizeDepends(
+                                              _megabytes(
+                                                widget.wordCount *
+                                                    (2 * 1024 * 1024 +
+                                                        128 * 1024),
+                                              ),
+                                              widget.wordCount,
+                                            )
+                                      : context
+                                            .l10n
+                                            .learnAbout2MBPerWordIncludingVideos,
                                 ),
                                 SwitchListTile(
                                   contentPadding: EdgeInsets.zero,
-                                  title: const Text('Chỉ tải qua Wi-Fi'),
+                                  title: Text(
+                                    context.l10n.learnDownloadOverWiFiOnly,
+                                  ),
                                   value: wifiOnly,
                                   onChanged: download.busy
                                       ? null
@@ -1201,7 +1244,11 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                   Semantics(
                                     liveRegion: true,
                                     child: Text(
-                                      '${download.completed}/${download.total} tệp · ${_megabytes(download.received)}',
+                                      context.l10n.learnP0P1FilesP2(
+                                        download.completed,
+                                        download.total,
+                                        _megabytes(download.received),
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(height: 8),
@@ -1213,8 +1260,10 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                       ),
                                       onPressed: download.cancel,
                                       icon: const Icon(Icons.pause),
-                                      label: const Text(
-                                        'Hủy tải · giữ để tiếp tục',
+                                      label: Text(
+                                        context
+                                            .l10n
+                                            .learnCancelDownloadKeepForLater,
                                       ),
                                     ),
                                   ),
@@ -1233,8 +1282,10 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                                 widget.topicId!,
                                               ),
                                         icon: const Icon(Icons.download),
-                                        label: const Text(
-                                          'Tải / Tiếp tục / Cập nhật',
+                                        label: Text(
+                                          context
+                                              .l10n
+                                              .learnDownloadResumeUpdate,
                                         ),
                                       ),
                                       if (currentDownloaded != null)
@@ -1247,13 +1298,17 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                           icon: const Icon(
                                             Icons.school_outlined,
                                           ),
-                                          label: const Text('Mở bài từ ngay'),
+                                          label: Text(
+                                            context.l10n.learnOpenWordLessonNow,
+                                          ),
                                         ),
                                     ],
                                   ),
                                 const SizedBox(height: 8),
                                 Text(
-                                  'Các tệp hoàn tất được giữ để tiếp tục. Tệp đang tải sẽ tải lại khi bị ngắt. Cập nhật sẽ tải nội dung mới của chủ đề.',
+                                  context
+                                      .l10n
+                                      .learnCompletedFilesAreKeptForResumingInterrupted,
                                   style: Theme.of(context).textTheme.bodySmall
                                       ?.copyWith(
                                         color: scheme.onSurfaceVariant,
@@ -1279,22 +1334,33 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               Text(
-                                'Đồng bộ kết quả',
+                                context.l10n.learnSyncResults,
                                 style: Theme.of(context).textTheme.titleMedium
                                     ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 6),
                               Text(
                                 conflictEvents.isNotEmpty
-                                    ? '${pendingEvents.length} kết quả chờ đồng bộ · ${conflictEvents.length} xung đột cần xử lý'
-                                    : '${pendingEvents.length} kết quả chờ đồng bộ',
+                                    ? context.l10n
+                                          .learnP0ResultsPendingSyncP1ConflictsTo(
+                                            pendingEvents.length,
+                                            conflictEvents.length,
+                                          )
+                                    : context.l10n.learnP0ResultsPendingSync(
+                                        pendingEvents.length,
+                                      ),
                                 key: const ValueKey('offline-pending-count'),
                                 style: Theme.of(context).textTheme.bodyMedium
                                     ?.copyWith(fontWeight: FontWeight.w600),
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                'Đồng bộ gần nhất: ${formatOfflineSyncTime(lastSynced)}',
+                                context.l10n.learnLastSyncedP0(
+                                  formatOfflineSyncTime(
+                                    lastSynced,
+                                    context: context,
+                                  ),
+                                ),
                                 key: const ValueKey('offline-last-sync'),
                                 style: Theme.of(context).textTheme.bodySmall
                                     ?.copyWith(color: scheme.onSurfaceVariant),
@@ -1311,8 +1377,8 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                   icon: const Icon(Icons.sync),
                                   label: Text(
                                     syncing
-                                        ? 'Đang đồng bộ…'
-                                        : 'Đồng bộ khi có mạng',
+                                        ? context.l10n.learnSyncing
+                                        : context.l10n.learnSyncWhenOnline,
                                   ),
                                 ),
                               ),
@@ -1324,7 +1390,9 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                         _buildConflictCard(context, event, downloadedTopics),
                       const SizedBox(height: 20),
                       Text(
-                        'Chủ đề đã tải (${downloadedTopics.length})',
+                        context.l10n.learnDownloadedTopicsP0(
+                          downloadedTopics.length,
+                        ),
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
@@ -1349,7 +1417,10 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                       CrossAxisAlignment.stretch,
                                   children: [
                                     Text(
-                                      '${topic['metadata']['name'] ?? 'Chủ đề'}',
+                                      context.l10n.learnP0(
+                                        topic['metadata']['name'] ??
+                                            context.l10n.learnTopic,
+                                      ),
                                       style: Theme.of(context)
                                           .textTheme
                                           .titleMedium
@@ -1359,8 +1430,19 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                     ),
                                     const SizedBox(height: 4),
                                     Text(
-                                      '${(topic['words'] as List).length} từ · sẵn sàng khi mất mạng'
-                                      '${topicConflicts > 0 ? ' · $topicConflicts xung đột' : topicPending > 0 ? ' · $topicPending chờ đồng bộ' : ''}',
+                                      context.l10n.learnOfflineTopicSummary(
+                                        (topic['words'] as List).length,
+                                        topicConflicts > 0
+                                            ? context.l10n
+                                                  .learnOfflineConflicts(
+                                                    topicConflicts,
+                                                  )
+                                            : topicPending > 0
+                                            ? context.l10n.learnOfflinePending(
+                                                topicPending,
+                                              )
+                                            : '',
+                                      ),
                                       style: Theme.of(context)
                                           .textTheme
                                           .bodySmall
@@ -1384,8 +1466,10 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                           icon: const Icon(
                                             Icons.school_outlined,
                                           ),
-                                          label: const Text(
-                                            'Học / Ôn ngoại tuyến',
+                                          label: Text(
+                                            context
+                                                .l10n
+                                                .learnStudyReviewOffline,
                                           ),
                                         ),
                                         OutlinedButton.icon(
@@ -1396,7 +1480,7 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                               ? null
                                               : () => reloadTopicDownload(id),
                                           icon: const Icon(Icons.refresh),
-                                          label: const Text('Cập nhật'),
+                                          label: Text(context.l10n.learnUpdate),
                                         ),
                                         TextButton.icon(
                                           style: TextButton.styleFrom(
@@ -1405,56 +1489,63 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                           onPressed: download.busy
                                               ? null
                                               : () async {
-                                                  final confirmed =
-                                                      await showDialog<bool>(
-                                                        context: context,
-                                                        builder: (context) =>
-                                                            AlertDialog(
-                                                              title: const Text(
-                                                                'Xóa bản tải xuống?',
+                                                  final confirmed = await showDialog<bool>(
+                                                    context: context,
+                                                    builder: (context) => AlertDialog(
+                                                      title: Text(
+                                                        context
+                                                            .l10n
+                                                            .learnDeleteDownload,
+                                                      ),
+                                                      content: Text(
+                                                        context
+                                                            .l10n
+                                                            .learnUnsyncedResultsRemainOnThisDevice,
+                                                      ),
+                                                      actions: [
+                                                        TextButton(
+                                                          style:
+                                                              TextButton.styleFrom(
+                                                                minimumSize:
+                                                                    const Size(
+                                                                      48,
+                                                                      48,
+                                                                    ),
                                                               ),
-                                                              content: const Text(
-                                                                'Kết quả chưa đồng bộ vẫn được giữ trên máy.',
+                                                          onPressed: () =>
+                                                              Navigator.pop(
+                                                                context,
+                                                                false,
                                                               ),
-                                                              actions: [
-                                                                TextButton(
-                                                                  style: TextButton.styleFrom(
-                                                                    minimumSize:
-                                                                        const Size(
-                                                                          48,
-                                                                          48,
-                                                                        ),
-                                                                  ),
-                                                                  onPressed: () =>
-                                                                      Navigator.pop(
-                                                                        context,
-                                                                        false,
-                                                                      ),
-                                                                  child: const Text(
-                                                                    'Giữ lại',
-                                                                  ),
-                                                                ),
-                                                                TextButton(
-                                                                  style: TextButton.styleFrom(
-                                                                    minimumSize:
-                                                                        const Size(
-                                                                          48,
-                                                                          48,
-                                                                        ),
-                                                                  ),
-                                                                  onPressed: () =>
-                                                                      Navigator.pop(
-                                                                        context,
-                                                                        true,
-                                                                      ),
-                                                                  child:
-                                                                      const Text(
-                                                                        'Xóa',
-                                                                      ),
-                                                                ),
-                                                              ],
-                                                            ),
-                                                      );
+                                                          child: Text(
+                                                            context
+                                                                .l10n
+                                                                .learnKeep,
+                                                          ),
+                                                        ),
+                                                        TextButton(
+                                                          style:
+                                                              TextButton.styleFrom(
+                                                                minimumSize:
+                                                                    const Size(
+                                                                      48,
+                                                                      48,
+                                                                    ),
+                                                              ),
+                                                          onPressed: () =>
+                                                              Navigator.pop(
+                                                                context,
+                                                                true,
+                                                              ),
+                                                          child: Text(
+                                                            context
+                                                                .l10n
+                                                                .learnDelete,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  );
                                                   if (confirmed == true) {
                                                     await updateStorage(
                                                       () => store.deleteTopic(
@@ -1467,7 +1558,11 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                                           icon: const Icon(
                                             Icons.delete_outline,
                                           ),
-                                          label: const Text('Xóa bản tải'),
+                                          label: Text(
+                                            context
+                                                .l10n
+                                                .learnDeleteDownloadVariant2,
+                                          ),
                                         ),
                                       ],
                                     ),
@@ -1487,15 +1582,17 @@ class _OfflineLibraryScreenState extends State<OfflineLibraryScreen>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Chưa có chủ đề đã tải',
+                                  context.l10n.learnNoDownloadedTopicsYet,
                                   style: Theme.of(context).textTheme.titleSmall
                                       ?.copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Mở một chủ đề trong Khám phá rồi bấm "Tải học ngoại tuyến" hoặc biểu tượng tải xuống ở góc trên.',
+                                  context.l10n.learnOpenATopicInExploreAndTap,
                                   style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(color: scheme.onSurfaceVariant),
+                                      ?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
                                 ),
                               ],
                             ),
@@ -1669,7 +1766,7 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
       );
       if (mounted) {
         setState(() {
-          notice = 'Kết quả đã lưu trên máy · chờ đồng bộ';
+          notice = context.l10n.learnResultsSavedOnThisDevicePendingSync;
           index = (index + 1) % words.length;
           reveal = false;
         });
@@ -1677,7 +1774,7 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => notice = 'Chưa lưu được kết quả. Hãy giữ màn hình và thử lại.',
+          () => notice = context.l10n.learnUnableToSaveResultsKeepThisScreen,
         );
       }
     } finally {
@@ -1693,17 +1790,19 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
       appBar: AppBar(
         title: Text(
           sessionClosed
-              ? 'Học ngoại tuyến'
-              : '${widget.topic['metadata']['name'] ?? 'Chủ đề'}',
+              ? context.l10n.offlineLearning
+              : context.l10n.learnP0(
+                  widget.topic['metadata']['name'] ?? context.l10n.learnTopic,
+                ),
         ),
       ),
       body: SafeArea(
         child: sessionClosed
-            ? const Center(
+            ? Center(
                 child: Padding(
                   padding: EdgeInsets.all(24),
                   child: Text(
-                    'Phiên học ngoại tuyến đã đóng vì tài khoản hoặc bản tải thay đổi.',
+                    context.l10n.learnTheOfflineSessionClosedBecauseTheAccount,
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -1722,13 +1821,17 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Ngoại tuyến · Kết quả tạm lưu, chờ máy chủ xác nhận',
+                          context
+                              .l10n
+                              .learnOfflineTemporaryResultsPendingServerConfirmation,
                           style: Theme.of(context).textTheme.titleSmall
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Ôn tập tính điểm sau khi có mạng. Từ cần ôn vẫn giữ quy tắc quiz trên máy chủ. Luyện câu và Ôn tập hôm nay (Today) chỉ thực hiện khi có mạng.',
+                          context
+                              .l10n
+                              .learnScoredReviewIsAvailableWhenOnlineWords,
                           style: Theme.of(context).textTheme.bodySmall
                               ?.copyWith(color: scheme.onSurfaceVariant),
                         ),
@@ -1737,9 +1840,15 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
                   ),
                   const SizedBox(height: 16),
                   SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, label: Text('Học')),
-                      ButtonSegment(value: true, label: Text('Luyện / Ôn')),
+                    segments: [
+                      ButtonSegment(
+                        value: false,
+                        label: Text(context.l10n.learnStudy),
+                      ),
+                      ButtonSegment(
+                        value: true,
+                        label: Text(context.l10n.learnPracticeReview),
+                      ),
                     ],
                     selected: {review},
                     onSelectionChanged: (v) => setState(() {
@@ -1750,7 +1859,7 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
                   ),
                   if (word != null) ...[
                     const SizedBox(height: 16),
-                    Text('${index + 1}/${words.length} từ'),
+                    Text(context.l10n.learnP0P1Words(index + 1, words.length)),
                     const SizedBox(height: 12),
                     if (!review || reveal)
                       Text(
@@ -1769,7 +1878,7 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
                           minimumSize: const Size(48, 48),
                         ),
                         onPressed: () => setState(() => reveal = true),
-                        child: const Text('Hiện nghĩa để tự kiểm tra'),
+                        child: Text(context.l10n.learnShowMeaningToSelfCheck),
                       ),
                     if (review && reveal)
                       Wrap(
@@ -1781,14 +1890,14 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
                               minimumSize: const Size(48, 48),
                             ),
                             onPressed: busy ? null : () => rate(false),
-                            child: const Text('Cần luyện thêm'),
+                            child: Text(context.l10n.learnNeedsMorePractice),
                           ),
                           FilledButton(
                             style: FilledButton.styleFrom(
                               minimumSize: const Size(48, 48),
                             ),
                             onPressed: busy ? null : () => rate(true),
-                            child: const Text('Đã nhớ'),
+                            child: Text(context.l10n.learnRemembered),
                           ),
                         ],
                       ),
@@ -1800,7 +1909,7 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
                         ),
                         onPressed: () => setState(() => camera = !camera),
                         icon: const Icon(Icons.videocam_outlined),
-                        label: const Text('Luyện camera ngoại tuyến'),
+                        label: Text(context.l10n.learnOfflineCameraPractice),
                       ),
                       if (camera)
                         CameraPracticePanel(
@@ -1810,8 +1919,9 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
                           service: cameraService,
                           policy: policy,
                           onConfirmed: (_) => setState(
-                            () => notice =
-                                'Kết quả camera đã lưu trên máy · chờ đồng bộ',
+                            () => notice = context
+                                .l10n
+                                .learnCameraResultsSavedOnThisDevicePending,
                           ),
                         ),
                     ],
@@ -1831,7 +1941,7 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
                                   camera = false;
                                   reveal = false;
                                 }),
-                          child: const Text('Từ trước'),
+                          child: Text(context.l10n.learnPreviousWord),
                         ),
                         FilledButton(
                           style: FilledButton.styleFrom(
@@ -1844,7 +1954,7 @@ class _OfflineLessonScreenState extends State<OfflineLessonScreen> {
                                   camera = false;
                                   reveal = false;
                                 }),
-                          child: const Text('Từ tiếp theo'),
+                          child: Text(context.l10n.learnNextWord),
                         ),
                       ],
                     ),

@@ -1,55 +1,54 @@
+import 'package:flutter/widgets.dart';
+
+import '../../l10n/l10n.dart';
 import '../../services/learning/learning_service.dart';
 
 enum WordDisplayStage { unseen, learning, remembered, review }
 
 const topicStageOrder = ['ALL', 'LEARNING', 'REMEMBERED', 'REVIEW'];
 
-const topicStageLabels = {
-  'ALL': 'Tất cả',
-  'LEARNING': 'Đang học',
-  'REMEMBERED': 'Đã nhớ',
-  'REVIEW': 'Cần ôn',
+Map<String, String> topicStageLabels(BuildContext context) => {
+  'ALL': context.l10n.learnAll,
+  'LEARNING': context.l10n.learnLearning,
+  'REMEMBERED': context.l10n.learnRemembered,
+  'REVIEW': context.l10n.learnNeedsReview,
 };
 
-const displayStageLabels = {
-  WordDisplayStage.unseen: 'Chưa học',
-  WordDisplayStage.learning: 'Đang học',
-  WordDisplayStage.remembered: 'Đã nhớ',
-  WordDisplayStage.review: 'Cần ôn',
+Map<WordDisplayStage, String> displayStageLabels(BuildContext context) => {
+  WordDisplayStage.unseen: context.l10n.learnNotStudied,
+  WordDisplayStage.learning: context.l10n.learnLearning,
+  WordDisplayStage.remembered: context.l10n.learnRemembered,
+  WordDisplayStage.review: context.l10n.learnNeedsReview,
 };
 
-const stageExplanations = {
-  'ALL': 'Tất cả ký hiệu trong chủ đề, chia theo trạng thái Chưa học và Đang học.',
-  'LEARNING':
-      'Các từ chưa đạt “Đã nhớ”. Trả lời đúng ngay lần đầu trong luyện tập để chuyển sang Đã nhớ.',
-  'REMEMBERED':
-      'Các từ đã ghi nhớ và sẽ tự động nhắc ôn theo lịch giãn cách 3 → 7 → 14 → 30 ngày.',
-  'REVIEW':
-      'Các từ đã đến hạn ôn lại hôm nay theo lịch lặp lại ngắt quãng.',
+Map<String, String> stageExplanations(BuildContext context) => {
+  'ALL': context.l10n.learnAllSignsInThisTopicGroupedAs,
+  'LEARNING': context.l10n.learnWordsNotYetRememberedAnswerCorrectlyOn,
+  'REMEMBERED': context.l10n.learnRememberedWordsWithAutomaticSpacedReviewAfter,
+  'REVIEW': context.l10n.learnWordsDueForSpacedReviewToday,
 };
 
-const stageLegendItems = [
+List<({WordDisplayStage stage, String label, String description})>
+stageLegendItems(BuildContext context) => [
   (
     stage: WordDisplayStage.unseen,
-    label: 'Chưa học',
-    description: 'Từ bạn chưa mở bài học hoặc luyện tập lần nào.',
+    label: context.l10n.learnNotStudied,
+    description: context.l10n.learnWordsYouHaveNeverOpenedOrPractised,
   ),
   (
     stage: WordDisplayStage.learning,
-    label: 'Đang học',
-    description:
-        'Từ đã mở xem nhưng chưa trả lời đúng ngay lần đầu trong luyện tập.',
+    label: context.l10n.learnLearning,
+    description: context.l10n.learnWordsOpenedButNotAnsweredCorrectlyOn,
   ),
   (
     stage: WordDisplayStage.remembered,
-    label: 'Đã nhớ',
-    description: 'Từ đã trả lời đúng ngay lần đầu trong phần luyện tập.',
+    label: context.l10n.learnRemembered,
+    description: context.l10n.learnWordsAnsweredCorrectlyOnTheFirstPractice,
   ),
   (
     stage: WordDisplayStage.review,
-    label: 'Cần ôn',
-    description:
-        'Từ đã nhớ đã đến ngày ôn tập định kỳ (lặp lại ngắt quãng).',
+    label: context.l10n.learnNeedsReview,
+    description: context.l10n.learnRememberedWordsDueForPeriodicSpacedReview,
   ),
 ];
 
@@ -304,7 +303,9 @@ TopicHierarchy parseTopicHierarchy(String rawName) {
       return TopicHierarchy(
         group: group,
         shortTitle: RegExp(r'^\d+$').hasMatch(part) ? 'Phần $part' : part,
-        explicitIndex: explicitIndex ?? (parsedIdx != null && parsedIdx >= 1 ? parsedIdx : null),
+        explicitIndex:
+            explicitIndex ??
+            (parsedIdx != null && parsedIdx >= 1 ? parsedIdx : null),
         explicitTotal: explicitTotal,
       );
     }
@@ -319,10 +320,17 @@ TopicHierarchy parseTopicHierarchy(String rawName) {
 
 enum TopicDifficulty { basic, intermediate, advanced }
 
-String difficultyLabel(TopicDifficulty difficulty) => switch (difficulty) {
-  TopicDifficulty.basic => 'Cơ bản',
-  TopicDifficulty.intermediate => 'Trung cấp',
-  TopicDifficulty.advanced => 'Nâng cao',
+String difficultyLabel(
+  TopicDifficulty difficulty, {
+  BuildContext? context,
+}) => switch (difficulty) {
+  TopicDifficulty.basic =>
+    (context?.l10n ?? lookupAppLocalizations(const Locale('vi'))).learnBeginner,
+  TopicDifficulty.intermediate =>
+    (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+        .learnIntermediate,
+  TopicDifficulty.advanced =>
+    (context?.l10n ?? lookupAppLocalizations(const Locale('vi'))).learnAdvanced,
 };
 
 final _advancedHint = RegExp(
@@ -375,7 +383,8 @@ class TopicProgressEntry {
 
   double get fraction => total <= 0 ? 0 : (remembered / total).clamp(0.0, 1.0);
   int get percent => (fraction * 100).round();
-  bool get completed => isCompleted ?? (enrolled != false && total > 0 && remembered >= total);
+  bool get completed =>
+      isCompleted ?? (enrolled != false && total > 0 && remembered >= total);
 }
 
 Map<String, TopicProgressEntry> decodeTopicProgressMap(
@@ -433,7 +442,9 @@ class GroupedTopicItem {
 
   int get effectiveTotal => progress?.total ?? wordCount;
   int get remembered => progress?.remembered ?? 0;
-  bool get completed => progress?.completed ?? (effectiveTotal > 0 && remembered >= effectiveTotal);
+  bool get completed =>
+      progress?.completed ??
+      (effectiveTotal > 0 && remembered >= effectiveTotal);
 }
 
 class TopicGroup {
@@ -486,10 +497,9 @@ List<TopicGroup> buildCategoryTree(
 
   for (final node in nodes) {
     if (node.parentId != null && byId.containsKey(node.parentId)) continue;
-    final children = (childrenByParent[node.id] ?? [])
-        .where((c) => c.wordCount > 0)
-        .toList()
-      ..sort(_compareCategoryNodes);
+    final children =
+        (childrenByParent[node.id] ?? []).where((c) => c.wordCount > 0).toList()
+          ..sort(_compareCategoryNodes);
     if (children.isNotEmpty) {
       var totalWords = 0;
       var rememberedWords = 0;
@@ -508,7 +518,8 @@ List<TopicGroup> buildCategoryTree(
         totalWords += effectiveTotal;
         rememberedWords += remembered;
         if (enrolled) enrolledCount++;
-        if (prog?.completed ?? (effectiveTotal > 0 && remembered >= effectiveTotal)) {
+        if (prog?.completed ??
+            (effectiveTotal > 0 && remembered >= effectiveTotal)) {
           completedCount++;
         }
         final parsed = parseTopicHierarchy(child.name);
@@ -572,7 +583,8 @@ List<TopicGroup> buildCategoryTree(
       totalWords += effectiveTotal;
       rememberedWords += remembered;
       if (enrolled) enrolledCount++;
-      if (prog?.completed ?? (effectiveTotal > 0 && remembered >= effectiveTotal)) {
+      if (prog?.completed ??
+          (effectiveTotal > 0 && remembered >= effectiveTotal)) {
         completedCount++;
       }
       items.add(
@@ -658,10 +670,11 @@ CategoryTopicContext? resolveCategoryContext(
   final current = byId[normalizedId];
   if (current == null) return null;
 
-  final directChildren = nodes
-      .where((node) => node.parentId == normalizedId && node.wordCount > 0)
-      .toList()
-    ..sort(_compareCategoryNodes);
+  final directChildren =
+      nodes
+          .where((node) => node.parentId == normalizedId && node.wordCount > 0)
+          .toList()
+        ..sort(_compareCategoryNodes);
 
   if (directChildren.isNotEmpty) {
     final children = <GroupedTopicItem>[];
@@ -699,10 +712,11 @@ CategoryTopicContext? resolveCategoryContext(
   final parentId = current.parentId;
   if (parentId != null && byId.containsKey(parentId)) {
     final parent = byId[parentId]!;
-    final siblings = nodes
-        .where((node) => node.parentId == parent.id && node.wordCount > 0)
-        .toList()
-      ..sort(_compareCategoryNodes);
+    final siblings =
+        nodes
+            .where((node) => node.parentId == parent.id && node.wordCount > 0)
+            .toList()
+          ..sort(_compareCategoryNodes);
     final idx = siblings.indexWhere((s) => s.id == normalizedId);
     if (idx >= 0) {
       final parsed = parseTopicHierarchy(current.name);

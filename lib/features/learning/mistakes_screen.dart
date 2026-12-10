@@ -1,11 +1,14 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-import '../../services/api/user_error.dart';
+import 'learning_localizations.dart';
 import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_notebook_models.dart';
 import 'notebook_widgets.dart';
+import 'learning_widgets.dart';
 import 'topic_practice_screen.dart';
 import 'sentence_mistakes_section.dart';
 
@@ -44,7 +47,9 @@ class _MistakesScreenState extends State<MistakesScreen> {
       if (mounted && ticket == request) setState(() => data = result);
     } catch (_) {
       if (mounted && ticket == request) {
-        setState(() => error = 'Chưa tải được sổ lỗi. Hãy thử lại.');
+        setState(
+          () => error = context.l10n.learnUnableToLoadMistakesPleaseTryAgain,
+        );
       }
     } finally {
       if (mounted && ticket == request) setState(() => loading = false);
@@ -79,9 +84,10 @@ class _MistakesScreenState extends State<MistakesScreen> {
     } catch (e) {
       if (mounted) {
         setState(
-          () => practiceError = userError(
+          () => practiceError = learningError(
+            context,
             e,
-            fallback: 'Chưa mở được bài luyện. Hãy tải lại sổ lỗi và thử lại.',
+            fallback: context.l10n.learnUnableToOpenPracticeReloadMistakesAnd,
           ),
         );
       }
@@ -92,19 +98,26 @@ class _MistakesScreenState extends State<MistakesScreen> {
 
   @override
   Widget build(BuildContext context) => AppPage(
-    title: 'Sổ lỗi',
+    title: context.l10n.learnMistakesNotebook,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (context.l10n.localeName == 'en')
+          Text(context.l10n.learnVietnameseContent),
         Text(
-          'Các từ đã trả lời sai trong ${data?.windowDays ?? 90} ngày gần nhất.',
+          context.l10n.learnWordsAnsweredIncorrectlyInTheLastP0(
+            data?.windowDays ?? 90,
+          ),
         ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            for (final value in [(true, 'Chưa khắc phục'), (false, 'Tất cả')])
+            for (final value in [
+              (true, context.l10n.learnUnresolved),
+              (false, context.l10n.learnAll),
+            ])
               ChoiceChip(
                 label: Text(value.$2),
                 selected: unresolvedOnly == value.$1,
@@ -118,20 +131,25 @@ class _MistakesScreenState extends State<MistakesScreen> {
         ),
         const SizedBox(height: 12),
         if (loading)
-          const Center(
-            child: CircularProgressIndicator(semanticsLabel: 'Đang tải sổ lỗi'),
+          Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: context.l10n.learnLoadingMistakes,
+            ),
           )
         else if (error != null)
           NotebookError(message: error!, onRetry: load)
         else if (data != null) ...[
-          Text('${data!.total} từ · ${data!.unresolved} chưa khắc phục'),
+          Text(
+            context.l10n.learnP0WordsP1Unresolved(
+              data!.total,
+              data!.unresolved,
+            ),
+          ),
           const SizedBox(height: 8),
           if (data!.total == 0)
-            const Text('Chưa có từ nào trong sổ lỗi.')
+            Text(context.l10n.learnNoWordsInYourMistakesNotebookYet)
           else if (visible.isEmpty)
-            const Text(
-              'Không có từ phù hợp trên trang này. Hãy chọn trang khác hoặc xem tất cả.',
-            ),
+            Text(context.l10n.learnNoMatchingWordsOnThisPageChoose),
           for (final row in visible)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -145,20 +163,30 @@ class _MistakesScreenState extends State<MistakesScreen> {
                       style: Theme.of(context).textTheme.titleMedium,
                     ),
                     const SizedBox(height: 4),
-                    Text('Chủ đề: ${row['topicName']}'),
+                    Text(context.l10n.learnTopicP0Variant2(row['topicName'])),
+                    if (context.l10n.localeName == 'en') LearningMeaning(row),
                     Text(
-                      'Sai ${row['misses']}/${row['attempts']} lượt · ${row['missRate']}%',
+                      context.l10n.learnIncorrectP0P1AttemptsP2(
+                        row['misses'],
+                        row['attempts'],
+                        row['missRate'],
+                      ),
                     ),
                     Text(
-                      'Lần sai gần nhất: ${DateFormat('dd/MM/yyyy HH:mm').format(DateTime.parse(row['lastWrongAt'] as String).toLocal())}',
+                      context.l10n.learnLastIncorrectAttemptP0(
+                        DateFormat('dd/MM/yyyy HH:mm').format(
+                          DateTime.parse(row['lastWrongAt'] as String)
+                              .toLocal(),
+                        ),
+                      ),
                     ),
                     Align(
                       alignment: Alignment.centerLeft,
                       child: Chip(
                         label: Text(
                           row['resolved'] == true
-                              ? 'Đã khắc phục'
-                              : 'Cần ôn thêm',
+                              ? context.l10n.learnResolved
+                              : context.l10n.learnNeedsMoreReview,
                         ),
                       ),
                     ),
@@ -167,12 +195,18 @@ class _MistakesScreenState extends State<MistakesScreen> {
               ),
             ),
           if (visible.isNotEmpty) ...[
-            Text('Luyện ${visible.length} từ đang hiển thị trên trang này.'),
+            Text(
+              context.l10n.learnPractiseTheP0WordsShownOnThis(visible.length),
+            ),
             const SizedBox(height: 8),
             FilledButton(
               style: notebookButtonStyle,
               onPressed: opening ? null : practice,
-              child: Text(opening ? 'Đang mở bài luyện…' : 'Luyện các từ này'),
+              child: Text(
+                opening
+                    ? context.l10n.learnOpeningPractice
+                    : context.l10n.learnPractiseTheseWords,
+              ),
             ),
           ],
           if (practiceError != null) ...[
@@ -181,7 +215,7 @@ class _MistakesScreenState extends State<MistakesScreen> {
             TextButton(
               style: notebookButtonStyle,
               onPressed: opening ? null : load,
-              child: const Text('Tải lại sổ lỗi'),
+              child: Text(context.l10n.learnReloadMistakes),
             ),
           ],
           const SizedBox(height: 12),

@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../widgets/ui.dart';
@@ -11,10 +13,10 @@ class LearningDailyGoals extends StatelessWidget {
     required this.onEdit,
     this.lastSynced,
     this.syncError,
-    this.onEditLabel = 'Đổi mục tiêu',
+    this.onEditLabel,
   });
   final Map today, goals;
-  final String onEditLabel;
+  final String? onEditLabel;
   final VoidCallback onEdit;
   final DateTime? lastSynced;
   final String? syncError;
@@ -45,14 +47,14 @@ class LearningDailyGoals extends StatelessWidget {
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Heading('Mục tiêu hôm nay', size: 22),
+                  Heading(context.l10n.learnTodaySGoals, size: 22),
                   BodyText(date.split('-').reversed.join('/')),
                 ],
               ),
               TextButton.icon(
                 onPressed: onEdit,
                 icon: const Icon(Icons.tune_rounded),
-                label: Text(onEditLabel),
+                label: Text(onEditLabel ?? context.l10n.learnChangeGoals),
               ),
             ],
           ),
@@ -62,9 +64,9 @@ class LearningDailyGoals extends StatelessWidget {
             day: date,
             done: fresh,
             target: freshTarget,
-            label: 'Đã học',
-            suffix: 'từ mới',
-            completedLabel: 'Hoàn thành mục tiêu học',
+            label: context.l10n.learnStudied,
+            suffix: context.l10n.learnNewWords,
+            completedLabel: context.l10n.learnStudyGoalComplete,
             icon: Icons.auto_stories_rounded,
           ),
           const SizedBox(height: 12),
@@ -73,9 +75,9 @@ class LearningDailyGoals extends StatelessWidget {
             day: date,
             done: review,
             target: reviewTarget,
-            label: 'Đã ôn',
-            suffix: 'từ/câu',
-            completedLabel: 'Hoàn thành mục tiêu ôn',
+            label: context.l10n.learnReviewed,
+            suffix: context.l10n.learnWordsSentences,
+            completedLabel: context.l10n.learnReviewGoalComplete,
             icon: Icons.replay_rounded,
           ),
           const SizedBox(height: 12),
@@ -90,7 +92,7 @@ class LearningDailyGoals extends StatelessWidget {
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
-                      'Bạn đã hoàn thành cả hai mục tiêu hôm nay!',
+                      context.l10n.learnYouCompletedBothGoalsToday,
                       style: TextStyle(
                         color: lessonToneColor(context, 'pass'),
                         fontWeight: FontWeight.w700,
@@ -115,8 +117,8 @@ class LearningDailyGoals extends StatelessWidget {
               ),
               Text(
                 syncError == null
-                    ? 'Đã cập nhật'
-                    : 'Đang giữ số liệu lần cập nhật trước',
+                    ? context.l10n.learnUpdated
+                    : context.l10n.learnShowingFiguresFromTheLastUpdate,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               if (lastSynced != null)
@@ -131,13 +133,11 @@ class LearningDailyGoals extends StatelessWidget {
               padding: const EdgeInsets.only(top: 8),
               child: Notice(syncError!),
             ),
-          const ExpansionTile(
+          ExpansionTile(
             tilePadding: EdgeInsets.zero,
-            title: Text('Cách tính mục tiêu'),
+            title: Text(context.l10n.learnHowGoalsAreCounted),
             children: [
-              BodyText(
-                'Từ mới là lần đầu ghi nhận tiến độ của từ. Mục tiêu ôn cộng từ trong quiz chọn video/nhớ lại/camera đã được máy chủ ghi nhận và câu trong chế độ ôn đã được chấm, mỗi từ hoặc câu tính một lần trong ngày, kể cả trả lời sai. Ôn câu là mục tiêu mềm; có thể ôn tiếp sau khi đạt. Chi tiết từng ngày chỉ liệt kê từ.',
-              ),
+              BodyText(context.l10n.learnNewWordsCountWhenProgressIsFirst),
             ],
           ),
         ],
@@ -172,7 +172,7 @@ class _GoalTile extends StatelessWidget {
         : const Duration(milliseconds: 650);
     return Semantics(
       liveRegion: true,
-      label: '$label $done trên $target $suffix',
+      label: context.l10n.learnP0P1OutOfP2P3(label, done, target, suffix),
       child: AnimatedContainer(
         duration: duration,
         curve: Curves.easeOutCubic,
@@ -248,7 +248,7 @@ class _GoalTile extends StatelessWidget {
             Text(
               complete
                   ? completedLabel
-                  : 'Còn ${target - done} từ để hoàn thành',
+                  : context.l10n.learnP0WordsLeftToFinish(target - done),
               style: TextStyle(color: color, fontWeight: FontWeight.w600),
             ),
           ],

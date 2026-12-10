@@ -1,3 +1,6 @@
+import 'learning_localizations.dart';
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -54,7 +57,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
   bool _loading = true;
   SentenceErrorInfo? _loadError;
 
-  String _topicName = 'Chủ đề ký hiệu';
+  String _topicNameValue = '';
+  String get _topicName =>
+      _topicNameValue.isEmpty ? context.l10n.learnSignTopic : _topicNameValue;
+  set _topicName(String value) => _topicNameValue = value;
   bool _enrolled = false;
   List<LearningRecord> _learningWords = const [];
   int _learningTotal = 0;
@@ -200,9 +206,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           _data = null;
           _activeUnitId = null;
           _loading = false;
-          _loadError = const SentenceErrorInfo(
+          _loadError = SentenceErrorInfo(
             kind: SentenceErrorKind.contentChanged,
-            message: 'Không còn khả dụng: câu đã thay đổi hoặc được lưu trữ. Hãy quay lại Sổ lỗi.',
+            message:
+                context.l10n.learnUnavailableTheSentenceChangedOrWasArchived,
             retryable: false,
           );
         });
@@ -325,9 +332,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           created.contentVersion != widget.initialContentVersion) {
         setState(() {
           _exerciseBusy = false;
-          _exerciseError = const SentenceErrorInfo(
+          _exerciseError = SentenceErrorInfo(
             kind: SentenceErrorKind.contentChanged,
-            message: 'Không còn khả dụng: câu đã đổi phiên bản. Hãy quay lại Sổ lỗi.',
+            message:
+                context.l10n.learnUnavailableTheSentenceVersionChangedReturnTo,
             retryable: false,
           );
         });
@@ -523,10 +531,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     if (isExerciseExpired(exercise)) {
       _exerciseCache.remove(_cacheKey(unit.id, exercise.type));
       setState(() {
-        _submitError = const SentenceErrorInfo(
+        _submitError = SentenceErrorInfo(
           kind: SentenceErrorKind.expired,
-          message:
-              'Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.',
+          message: context.l10n.learnThisQuestionAttemptExpiredAfter30Minutes,
           retryable: true,
           restartExercise: true,
         );
@@ -561,10 +568,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     if (isExerciseExpired(exercise)) {
       _exerciseCache.remove(_cacheKey(unit.id, exercise.type));
       setState(() {
-        _submitError = const SentenceErrorInfo(
+        _submitError = SentenceErrorInfo(
           kind: SentenceErrorKind.expired,
-          message:
-              'Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.',
+          message: context.l10n.learnThisQuestionAttemptExpiredAfter30Minutes,
           retryable: true,
           restartExercise: true,
         );
@@ -627,7 +633,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             runSpacing: 6,
             children: [
               Text(
-                widget.fromTodayReview ? 'Ôn hôm nay · Câu' : _topicName,
+                widget.fromTodayReview
+                    ? context.l10n.learnTodaySReviewSentences
+                    : _topicName,
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
@@ -635,8 +643,18 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
               ),
               Text(
                 widget.reviewOnly
-                    ? 'Đợt này ${s.total}${hasOverflow ? '/$batchTotalDue' : ''} câu · Đã ôn ${_tally.correct}/${_tally.answered}'
-                    : 'Đã hiểu ${s.meaningCorrect}/${s.total} câu · Mở khóa ${s.unlocked}/${s.total}',
+                    ? context.l10n.learnThisBatchP0P1SentencesReviewedP2(
+                        s.total,
+                        hasOverflow ? '/$batchTotalDue' : '',
+                        _tally.correct,
+                        _tally.answered,
+                      )
+                    : context.l10n.learnUnderstoodP0P1SentencesUnlockedP2P3(
+                        s.meaningCorrect,
+                        s.total,
+                        s.unlocked,
+                        s.total,
+                      ),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -667,11 +685,18 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                   if (todayQueue != null)
                     Text(
                       _dailyGoalReached
-                          ? 'Ôn hôm nay: Đã đạt mục tiêu (${todayQueue.reviewedToday ?? 0}/${todayQueue.dailyLimit ?? 0})'
+                          ? context.l10n.learnTodaySReviewGoalReachedP0P1(
+                              todayQueue.reviewedToday ?? 0,
+                              todayQueue.dailyLimit ?? 0,
+                            )
                           : todayQueue.reviewedToday != null &&
                                 todayQueue.dailyLimit != null
-                          ? 'Ôn hôm nay: ${todayQueue.reviewedToday}/${todayQueue.dailyLimit} · Còn ${todayQueue.remaining ?? 0} lượt'
-                          : 'Ôn hôm nay · Hàng đợi câu đến hạn',
+                          ? context.l10n.learnTodaySReviewP0P1P2Attempts(
+                              todayQueue.reviewedToday!,
+                              todayQueue.dailyLimit!,
+                              todayQueue.remaining ?? 0,
+                            )
+                          : context.l10n.learnTodaySReviewDueSentenceQueue,
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -683,7 +708,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                   if (hasOverflow)
                     Text(
                       key: const ValueKey('sentence-batch-overflow-note'),
-                      'Đợt này ${data.units.length}/$batchTotalDue câu đến hạn (tối đa $batchLimit câu/đợt).',
+                      context.l10n.learnThisBatchP0P1DueSentencesUp(
+                        data.units.length,
+                        batchTotalDue,
+                        batchLimit,
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: scheme.onSurfaceVariant,
@@ -696,8 +725,16 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           const SizedBox(height: 10),
           Semantics(
             label: widget.reviewOnly
-                ? 'Đã ôn ${_tally.answered} trên ${s.total} câu trong đợt này'
-                : 'Đã hiểu ${s.meaningCorrect} trên ${s.total} bài học câu, đã mở khóa ${s.unlocked} trên ${s.total} câu',
+                ? context.l10n.learnReviewedP0OfP1SentencesInThis(
+                    _tally.answered,
+                    s.total,
+                  )
+                : context.l10n.learnUnderstoodP0OfP1SentenceLessonsUnlocked(
+                    s.meaningCorrect,
+                    s.total,
+                    s.unlocked,
+                    s.total,
+                  ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(8),
               child: LinearProgressIndicator(
@@ -720,27 +757,27 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     if (unit.locked) {
       statusBadge = SentenceStatusPill(
         key: const ValueKey('sentence-status-badge'),
-        label: 'Chưa mở khóa',
+        label: context.l10n.learnLocked,
         color: warning,
         icon: Icons.lock_outline_rounded,
       );
     } else if (unit.progress?.meaningCorrect == true) {
       statusBadge = SentenceStatusPill(
         key: const ValueKey('sentence-status-badge'),
-        label: 'Đã hiểu',
+        label: context.l10n.learnUnderstood,
         color: success,
         icon: Icons.check_circle_outline_rounded,
       );
     } else if (unit.progress?.seen == true) {
       statusBadge = SentenceStatusPill(
         key: const ValueKey('sentence-status-badge'),
-        label: 'Đang học',
+        label: context.l10n.learnLearning,
         color: scheme.onSurfaceVariant,
       );
     } else {
       statusBadge = SentenceStatusPill(
         key: const ValueKey('sentence-status-badge'),
-        label: 'Chưa học',
+        label: context.l10n.learnNotStudied,
         color: scheme.onSurfaceVariant,
       );
     }
@@ -751,10 +788,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       spacing: 10,
       runSpacing: 8,
       children: [
-        Semantics(
-          header: true,
-          child: Heading(unit.title, size: 20),
-        ),
+        Semantics(header: true, child: Heading(unit.title, size: 20)),
         Wrap(
           spacing: 8,
           runSpacing: 6,
@@ -806,7 +840,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         children: [
           Semantics(
             header: true,
-            child: const Heading('Chọn nghĩa đúng của câu bạn vừa xem', size: 17),
+            child: Heading(
+              context.l10n.learnChooseTheCorrectVietnameseMeaningOfThe,
+              size: 17,
+            ),
           ),
           const SizedBox(height: 12),
           for (var i = 0; i < exercise.options.length; i++) ...[
@@ -844,8 +881,15 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                     selected: isSelected,
                     enabled: !lockedControls,
                     excludeSemantics: true,
-                    label:
-                        'Đáp án $keyText: ${opt.text}${showCorrect ? ', đáp án đúng' : showWrong ? ', chưa đúng' : ''}',
+                    label: context.l10n.learnAnswerP0P1P2(
+                      keyText,
+                      opt.text,
+                      showCorrect
+                          ? context.l10n.learnCorrectAnswer2
+                          : showWrong
+                          ? context.l10n.learnNotCorrectYet2
+                          : '',
+                    ),
                     child: Material(
                       color: bgColor,
                       shape: RoundedRectangleBorder(
@@ -949,7 +993,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           if (_verdict == null && _pendingSubmission == null) ...[
             const SizedBox(height: 4),
             Text(
-              'Mỗi lượt chỉ nộp một lần. Bạn có thể xem lại video chậm trước khi nộp.',
+              context.l10n.learnEachAttemptCanBeSubmittedOnceYou,
               style: TextStyle(
                 fontSize: 12,
                 height: 1.4,
@@ -970,7 +1014,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                   ? null
                   : _handleSubmitWatch,
               child: Text(
-                _submitting ? 'Đang chấm đáp án…' : 'Kiểm tra đáp án',
+                _submitting
+                    ? context.l10n.learnCheckingAnswer
+                    : context.l10n.learnCheckAnswer,
               ),
             ),
           ],
@@ -1003,13 +1049,16 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             children: [
               Semantics(
                 header: true,
-                child: const Heading(
-                  'Sắp xếp các ký hiệu theo đúng thứ tự',
+                child: Heading(
+                  context.l10n.learnArrangeTheSignsInTheCorrectOrder,
                   size: 17,
                 ),
               ),
               Text(
-                'Đã xếp ${_arrangedIds.length}/${exercise.options.length} thẻ',
+                context.l10n.learnArrangedP0P1Cards(
+                  _arrangedIds.length,
+                  exercise.options.length,
+                ),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -1028,7 +1077,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             ),
             child: _arrangedIds.isEmpty
                 ? Text(
-                    'Chọn các thẻ ký hiệu bên dưới để xếp thành câu hoàn chỉnh. Dùng nút mũi tên lên/xuống để đổi thứ tự.',
+                    context.l10n.learnSelectSignCardsBelowToBuildThe,
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.45,
@@ -1048,7 +1097,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                                 MediaQuery.textScalerOf(context).scale(1) >=
                                     1.5;
                             final titleRow = Semantics(
-                              label: 'Vị trí ${i + 1}: $itemLabel',
+                              label: context.l10n.learnPositionP0P1(
+                                i + 1,
+                                itemLabel,
+                              ),
                               excludeSemantics: true,
                               child: Row(
                                 children: [
@@ -1088,8 +1140,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                               children: [
                                 IconButton(
                                   key: ValueKey('sentence-arrange-up-$i'),
-                                  tooltip:
-                                      'Di chuyển “$itemLabel” lên trước',
+                                  tooltip: context.l10n.learnMoveP0Earlier(
+                                    itemLabel,
+                                  ),
                                   constraints: const BoxConstraints(
                                     minWidth: 48,
                                     minHeight: 48,
@@ -1102,15 +1155,19 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                                             i,
                                             -1,
                                           );
-                                          _arrangeAnnouncement =
-                                              'Đã chuyển “$itemLabel” lên vị trí $i.';
+                                          _arrangeAnnouncement = context.l10n
+                                              .learnMovedP0ToPositionP1(
+                                                itemLabel,
+                                                i,
+                                              );
                                         }),
                                   icon: const Icon(Icons.keyboard_arrow_up),
                                 ),
                                 IconButton(
                                   key: ValueKey('sentence-arrange-down-$i'),
-                                  tooltip:
-                                      'Di chuyển “$itemLabel” xuống sau',
+                                  tooltip: context.l10n.learnMoveP0Later(
+                                    itemLabel,
+                                  ),
                                   constraints: const BoxConstraints(
                                     minWidth: 48,
                                     minHeight: 48,
@@ -1125,15 +1182,18 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                                             i,
                                             1,
                                           );
-                                          _arrangeAnnouncement =
-                                              'Đã chuyển “$itemLabel” xuống vị trí ${i + 2}.';
+                                          _arrangeAnnouncement = context.l10n
+                                              .learnMovedP0ToPositionP1Variant2(
+                                                itemLabel,
+                                                i + 2,
+                                              );
                                         }),
                                   icon: const Icon(Icons.keyboard_arrow_down),
                                 ),
                                 IconButton(
                                   key: ValueKey('sentence-arrange-remove-$i'),
-                                  tooltip:
-                                      'Bỏ “$itemLabel” khỏi thứ tự',
+                                  tooltip: context.l10n
+                                      .learnRemoveP0FromTheSequence(itemLabel),
                                   constraints: const BoxConstraints(
                                     minWidth: 48,
                                     minHeight: 48,
@@ -1146,8 +1206,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                                                 (id) => id != _arrangedIds[i],
                                               )
                                               .toList();
-                                          _arrangeAnnouncement =
-                                              'Đã bỏ “$itemLabel” khỏi thứ tự.';
+                                          _arrangeAnnouncement = context.l10n
+                                              .learnRemovedP0FromTheSequence(
+                                                itemLabel,
+                                              );
                                         }),
                                   icon: const Icon(Icons.close, size: 18),
                                 ),
@@ -1218,8 +1280,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                         ? null
                         : () => setState(() {
                             _arrangedIds = [..._arrangedIds, opt.id];
-                            _arrangeAnnouncement =
-                                'Đã thêm “${opt.text}” vào vị trí ${_arrangedIds.length}.';
+                            _arrangeAnnouncement = context.l10n
+                                .learnAddedP0AtPositionP1(
+                                  opt.text,
+                                  _arrangedIds.length,
+                                );
                           }),
                     child: Text(opt.text),
                   ),
@@ -1240,10 +1305,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                       ? null
                       : () => setState(() {
                           _arrangedIds = const [];
-                          _arrangeAnnouncement =
-                              'Đã xóa toàn bộ thứ tự để xếp lại.';
+                          _arrangeAnnouncement = context
+                              .l10n
+                              .learnClearedTheEntireSequenceToStartAgain;
                         }),
-                  child: const Text('Xếp lại'),
+                  child: Text(context.l10n.learnReorder),
                 ),
                 FilledButton(
                   key: const ValueKey('sentence-arrange-submit-btn'),
@@ -1258,7 +1324,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                       ? null
                       : _handleSubmitArrange,
                   child: Text(
-                    _submitting ? 'Đang chấm thứ tự…' : 'Kiểm tra thứ tự',
+                    _submitting
+                        ? context.l10n.learnCheckingSequence
+                        : context.l10n.learnCheckSequence,
                   ),
                 ),
               ],
@@ -1283,7 +1351,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Notice(err.message),
+            Notice(sentenceErrorMessage(context, err)),
             const SizedBox(height: 10),
             Wrap(
               spacing: 10,
@@ -1300,7 +1368,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                         : () => unawaited(
                             _executeSubmit(unit, exercise, pending.payload),
                           ),
-                    child: const Text('Gửi lại đáp án vừa chọn'),
+                    child: Text(context.l10n.learnResendSelectedAnswer),
                   ),
                 if (err.restartExercise || pending != null)
                   OutlinedButton(
@@ -1310,8 +1378,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                     ),
                     onPressed: _exerciseBusy || _submitting
                         ? null
-                        : () => unawaited(_startFreshExercise(unit, _activeMode)),
-                    child: const Text('Tạo lượt câu hỏi mới'),
+                        : () =>
+                              unawaited(_startFreshExercise(unit, _activeMode)),
+                    child: Text(context.l10n.learnCreateNewQuestionAttempt),
                   ),
               ],
             ),
@@ -1366,7 +1435,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        verdict.correct ? 'Chính xác!' : 'Chưa đúng',
+                        verdict.correct
+                            ? context.l10n.learnCorrect
+                            : context.l10n.learnNotCorrectYet,
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -1379,8 +1450,8 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                 SentenceStatusPill(
                   key: const ValueKey('sentence-first-try-chip'),
                   label: firstTryWin
-                      ? 'Đúng ngay lần đầu'
-                      : 'Lần thử đầu chưa đạt',
+                      ? context.l10n.learnCorrectOnFirstAttempt
+                      : context.l10n.learnFirstAttemptDidNotPass,
                   color: firstTryWin
                       ? sentenceSuccessColor(context)
                       : sentenceDangerColor(context),
@@ -1388,6 +1459,8 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                 ),
               ],
             ),
+            if (context.l10n.localeName == 'en')
+              Text(context.l10n.learnVslDisclaimer),
             if (verdict.vietnameseMeaning != null ||
                 verdict.signGloss != null) ...[
               const SizedBox(height: 12),
@@ -1404,7 +1477,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                   children: [
                     if (verdict.vietnameseMeaning != null) ...[
                       Text(
-                        verdict.correct ? 'NGHĨA TIẾNG VIỆT' : 'NGHĨA ĐÚNG',
+                        verdict.correct
+                            ? context.l10n.learnVIETNAMESEMEANING
+                            : context.l10n.learnCORRECTVIETNAMESEMEANING,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -1425,7 +1500,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                       if (verdict.vietnameseMeaning != null)
                         const SizedBox(height: 10),
                       Text(
-                        'MÔ TẢ KÝ HIỆU',
+                        context.l10n.learnSIGNDESCRIPTIONVIETNAMESE,
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -1449,7 +1524,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             if (verdict.replayed) ...[
               const SizedBox(height: 10),
               Text(
-                'Kết quả này đã được máy chủ ghi nhận từ lần gửi trước (không tính lặp lại).',
+                context.l10n.learnTheServerAlreadyRecordedThisResultFrom,
                 key: const ValueKey('sentence-replayed-note'),
                 style: TextStyle(
                   fontSize: 13,
@@ -1461,7 +1536,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             if (!verdict.correct) ...[
               const SizedBox(height: 10),
               Text(
-                'Mỗi lượt câu hỏi chỉ nộp một lần. Xem lại video rồi tạo lượt mới để thử lại với thứ tự đáp án mới.',
+                context.l10n.learnEachQuestionAttemptCanBeSubmittedOnce,
                 style: TextStyle(
                   fontSize: 13,
                   height: 1.4,
@@ -1482,8 +1557,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                             minimumSize: const Size(48, 48),
                           ),
                           onPressed: () => _selectUnit(nextId),
-                          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                          label: const Text('Câu tiếp theo'),
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
+                          ),
+                          label: Text(context.l10n.learnNextSentence),
                         )
                       else
                         FilledButton.icon(
@@ -1493,11 +1571,16 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                           ),
                           onPressed: () =>
                               setState(() => _showCompletion = true),
-                          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
+                          ),
                           label: Text(
                             _dailyGoalReached
-                                ? 'Xem tổng kết & về Ôn hôm nay'
-                                : 'Xem tổng kết',
+                                ? context
+                                      .l10n
+                                      .learnViewSummaryReturnToTodaySReview
+                                : context.l10n.learnViewSummary,
                           ),
                         ),
                       OutlinedButton.icon(
@@ -1517,7 +1600,9 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                                 );
                               },
                         icon: const Icon(Icons.replay_rounded, size: 18),
-                        label: const Text('Luyện lại câu này'),
+                        label: Text(
+                          context.l10n.learnPractiseThisSentenceAgain,
+                        ),
                       ),
                     ]
                   : [
@@ -1538,7 +1623,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                                 );
                               },
                         icon: const Icon(Icons.replay_rounded, size: 18),
-                        label: const Text('Thử lại với lượt mới'),
+                        label: Text(context.l10n.learnRetryWithANewAttempt),
                       ),
                       if (nextId != null)
                         OutlinedButton.icon(
@@ -1547,8 +1632,11 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                             minimumSize: const Size(48, 48),
                           ),
                           onPressed: () => _selectUnit(nextId),
-                          icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                          label: const Text('Sang câu tiếp theo'),
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 18,
+                          ),
+                          label: Text(context.l10n.learnGoToNextSentence),
                         )
                       else
                         OutlinedButton(
@@ -1560,8 +1648,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                               setState(() => _showCompletion = true),
                           child: Text(
                             _dailyGoalReached
-                                ? 'Xem tổng kết & về Ôn hôm nay'
-                                : 'Xem tổng kết',
+                                ? context
+                                      .l10n
+                                      .learnViewSummaryReturnToTodaySReview
+                                : context.l10n.learnViewSummary,
                           ),
                         ),
                     ],
@@ -1587,8 +1677,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     final listBody = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (context.l10n.localeName == 'en')
+          Text(context.l10n.learnVietnameseContent),
         if (!collapsible) ...[
-          const Heading('Câu của chủ đề', size: 16),
+          Heading(context.l10n.learnTopicSentences, size: 16),
           const SizedBox(height: 4),
           Wrap(
             alignment: WrapAlignment.spaceBetween,
@@ -1596,7 +1688,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             runSpacing: 4,
             children: [
               Text(
-                '${data.summary.meaningCorrect}/${data.summary.total} câu đã hiểu',
+                context.l10n.learnP0P1SentencesUnderstood(
+                  data.summary.meaningCorrect,
+                  data.summary.total,
+                ),
                 style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
               ),
               Text(
@@ -1625,8 +1720,14 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                   button: true,
                   selected: unit.id == activeUnit.id,
                   excludeSemantics: true,
-                  label:
-                      '${unit.title}${unit.locked ? ', chưa mở khóa' : unit.progress?.meaningCorrect == true ? ', đã hiểu' : ''}',
+                  label: context.l10n.learnP0P1(
+                    unit.title,
+                    unit.locked
+                        ? context.l10n.learnLocked2
+                        : unit.progress?.meaningCorrect == true
+                        ? context.l10n.learnUnderstood2
+                        : '',
+                  ),
                   child: Material(
                     color: unit.id == activeUnit.id
                         ? scheme.primaryContainer
@@ -1679,10 +1780,13 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                                 ),
                               ),
                               if (unit.locked)
-                                SentenceStatusPill(label: 'Khóa', color: warning)
+                                SentenceStatusPill(
+                                  label: context.l10n.learnLockedVariant2,
+                                  color: warning,
+                                )
                               else if (unit.progress?.meaningCorrect == true)
                                 SentenceStatusPill(
-                                  label: 'Đã hiểu',
+                                  label: context.l10n.learnUnderstood,
                                   color: success,
                                 ),
                             ],
@@ -1704,7 +1808,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => setState(() => _showCompletion = true),
             icon: const Icon(Icons.emoji_events_outlined, size: 18),
-            label: const Text('Xem tổng kết'),
+            label: Text(context.l10n.learnViewSummary),
           ),
         ],
       ],
@@ -1741,7 +1845,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Danh sách câu (${data.summary.meaningCorrect}/${data.summary.total} đã hiểu)',
+                          context.l10n.learnSentenceListP0P1Understood(
+                            data.summary.meaningCorrect,
+                            data.summary.total,
+                          ),
                           style: const TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.w700,
@@ -1771,10 +1878,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     );
   }
 
-  Widget _buildMainUnitColumn(
-    TopicSentencesData data,
-    SentenceUnitItem unit,
-  ) {
+  Widget _buildMainUnitColumn(TopicSentencesData data, SentenceUnitItem unit) {
     final exercise = _activeExercise;
     final videoUrl = exercise?.videoUrl ?? unit.videoUrl;
 
@@ -1812,11 +1916,14 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
               padding: const EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Heading('Chưa thể tạo câu hỏi trắc nghiệm cho câu này', size: 16),
+                children: [
+                  Heading(
+                    context.l10n.learnUnableToCreateAMultipleChoiceQuestion,
+                    size: 16,
+                  ),
                   SizedBox(height: 6),
                   BodyText(
-                    'Chủ đề hiện chưa đủ 4 câu đã xuất bản có nghĩa khác nhau để tạo 4 lựa chọn hợp lệ. Bạn vẫn có thể xem video người ký mẫu ở trên.',
+                    context.l10n.learnThisTopicNeeds4PublishedSentencesWith,
                   ),
                 ],
               ),
@@ -1824,14 +1931,14 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           ],
           if (_exerciseBusy) ...[
             const SizedBox(height: 14),
-            const AppCard(
+            AppCard(
               padding: EdgeInsets.all(16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   LinearProgressIndicator(),
                   SizedBox(height: 10),
-                  BodyText('Đang tạo lượt câu hỏi…'),
+                  BodyText(context.l10n.learnCreatingQuestionAttempt),
                 ],
               ),
             ),
@@ -1847,7 +1954,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Notice(_exerciseError!.message),
+                    Notice(sentenceErrorMessage(context, _exerciseError!)),
                     if (_exerciseError!.retryable) ...[
                       const SizedBox(height: 10),
                       Align(
@@ -1858,7 +1965,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                           ),
                           onPressed: () =>
                               unawaited(_startFreshExercise(unit, _activeMode)),
-                          child: const Text('Thử tạo lại câu hỏi'),
+                          child: Text(context.l10n.learnRetryCreatingQuestion),
                         ),
                       ),
                     ],
@@ -1903,15 +2010,17 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
   Widget build(BuildContext context) {
     if (!_validTopicId) {
       return AppPage(
-        title: widget.reviewOnly ? 'Ôn tập câu' : 'Câu của chủ đề',
+        title: widget.reviewOnly
+            ? context.l10n.learnSentenceReview
+            : context.l10n.learnTopicSentences,
         child: EmptyView(
-          title: 'Không tìm thấy chủ đề',
-          description: 'Đường dẫn bài học câu không hợp lệ.',
+          title: context.l10n.learnTopicNotFound,
+          description: context.l10n.learnInvalidSentenceLessonLink,
           icon: Icons.error_outline_rounded,
           action: FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
             onPressed: () => openRoot(context, '/learn?tab=0'),
-            child: const Text('Về trang Từ điển'),
+            child: Text(context.l10n.learnBackToDictionary),
           ),
         ),
       );
@@ -1934,7 +2043,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Semantics(liveRegion: true, child: Notice(_loadError!.message)),
+                Semantics(
+                  liveRegion: true,
+                  child: Notice(sentenceErrorMessage(context, _loadError!)),
+                ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
@@ -1942,7 +2054,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                   ),
                   onPressed: () => unawaited(_loadUnits(silent: false)),
                   icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Thử lại'),
+                  label: Text(context.l10n.retry),
                 ),
               ],
             ),
@@ -1956,19 +2068,19 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           EmptyView(
             key: const ValueKey('sentence-empty'),
             title: widget.reviewOnly
-                ? 'Chưa có câu đến hạn ôn'
-                : 'Chủ đề này chưa có bài học câu đã xuất bản',
+                ? context.l10n.learnNoSentencesDueForReview
+                : context.l10n.learnThisTopicHasNoPublishedSentenceLessons,
             description: widget.fromTodayReview
-                ? 'Không còn bài học câu nào đến hạn trong hàng đợi. Quay về Ôn hôm nay để xem tiến độ ngày.'
-                : 'Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé.',
+                ? context.l10n.learnNoSentenceLessonsRemainDueInThe
+                : context.l10n.learnSentenceLessonsAppearOnceARealSigner,
             icon: Icons.chat_bubble_outline_rounded,
             action: FilledButton(
               style: FilledButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: _openWordList,
               child: Text(
                 widget.fromTodayReview
-                    ? 'Về Ôn hôm nay'
-                    : 'Quay lại danh sách từ',
+                    ? context.l10n.learnBackToTodaySReview
+                    : context.l10n.learnBackToWordList,
               ),
             ),
           ),
@@ -2062,10 +2174,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     } else {
       body = ListView(
         padding: pageInsets(context),
-        children: const [
+        children: [
           EmptyView(
-            title: 'Chưa có dữ liệu bài học câu',
-            description: 'Hãy thử tải lại sau ít phút.',
+            title: context.l10n.learnNoSentenceLessonDataYet,
+            description: context.l10n.learnTryReloadingInAFewMinutes,
           ),
         ],
       );
@@ -2075,7 +2187,10 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(liveRegion: true, child: Notice(_loadError!.message)),
+          Semantics(
+            liveRegion: true,
+            child: Notice(sentenceErrorMessage(context, _loadError!)),
+          ),
           Align(
             alignment: Alignment.centerLeft,
             child: FilledButton(
@@ -2083,7 +2198,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
               onPressed: _loading
                   ? null
                   : () => unawaited(_loadUnits(silent: false)),
-              child: const Text('Thử lại'),
+              child: Text(context.l10n.retry),
             ),
           ),
           Expanded(child: body),
@@ -2093,14 +2208,16 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
     return PopScope<Object?>(
       canPop: !_submitting,
       child: AppPage(
-        title: widget.reviewOnly ? 'Ôn tập câu' : 'Câu của chủ đề',
+        title: widget.reviewOnly
+            ? context.l10n.learnSentenceReview
+            : context.l10n.learnTopicSentences,
         contentMaxWidth: 1080,
         scroll: false,
         padding: EdgeInsets.zero,
         backEnabled: !_submitting,
         actions: [
           IconButton(
-            tooltip: 'Làm mới',
+            tooltip: context.l10n.refresh,
             onPressed: _loading || _exerciseBusy || _submitting
                 ? null
                 : () => unawaited(_loadUnits(silent: false)),

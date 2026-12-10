@@ -1,3 +1,4 @@
+import '../../l10n/l10n.dart';
 import '../../core/navigation.dart';
 
 import 'dart:async';
@@ -202,9 +203,9 @@ class _LearningHubState extends State<LearningHub> {
   Future<void> remove(LearningRecord word) async {
     if (!await confirm(
       context,
-      title: 'Xóa “${word['word']}”?',
+      title: context.l10n.learnDeleteP0(word['word']),
       destructive: true,
-      message: 'Từ này sẽ được xóa khỏi danh sách riêng của bạn.',
+      message: context.l10n.learnThisWordWillBeRemovedFromYour,
     )) {
       return;
     }
@@ -212,7 +213,9 @@ class _LearningHubState extends State<LearningHub> {
       await service.deleteWord('${word['_id']}');
       if (mounted) load();
     } catch (_) {
-      if (mounted) toast(context, 'Chưa xóa được từ. Hãy thử lại.');
+      if (mounted) {
+        toast(context, context.l10n.learnUnableToDeleteTheWordPleaseTry);
+      }
     }
   }
 
@@ -366,7 +369,7 @@ class _LearningHubState extends State<LearningHub> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    '${topic['wordCount']} từ',
+                    context.l10n.learnP0Words(topic['wordCount']),
                     style: TextStyle(
                       color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.w600,
@@ -380,7 +383,9 @@ class _LearningHubState extends State<LearningHub> {
                         const SizedBox(width: 5),
                         Expanded(
                           child: Text(
-                            '${topic['learnerCount'] ?? 0} người đã tham gia',
+                            context.l10n.learnP0LearnersEnrolled(
+                              topic['learnerCount'] ?? 0,
+                            ),
                             style: const TextStyle(fontSize: 12),
                           ),
                         ),
@@ -388,7 +393,7 @@ class _LearningHubState extends State<LearningHub> {
                     ),
                   const SizedBox(height: 8),
                   if (topic['enrolled'] == true)
-                    const SignVoiceBadge('Đang học'),
+                    SignVoiceBadge(context.l10n.learnLearning),
                   if (topicProgress(topic) case final counts?) ...[
                     const SizedBox(height: 8),
                     LinearProgressIndicator(
@@ -401,7 +406,10 @@ class _LearningHubState extends State<LearningHub> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Đã nhớ ${counts['remembered'] ?? 0}/${counts['total']} từ',
+                      context.l10n.learnRememberedP0P1Words(
+                        counts['remembered'] ?? 0,
+                        counts['total'],
+                      ),
                       style: const TextStyle(fontSize: 13),
                     ),
                   ],
@@ -450,18 +458,20 @@ class _LearningHubState extends State<LearningHub> {
               ),
             ),
             const SizedBox(height: 8),
-            Text('Đã nhớ $remembered / $total từ'),
+            Text(
+              context.l10n.learnRememberedP0P1WordsVariant2(remembered, total),
+            ),
             const SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 6,
               children: [
                 SignVoiceBadge(
-                  '${counts['learning'] ?? 0} đang học',
+                  context.l10n.learnP0Learning(counts['learning'] ?? 0),
                   color: lessonToneColor(context, 'info'),
                 ),
                 SignVoiceBadge(
-                  '${counts['review'] ?? 0} ôn tập',
+                  context.l10n.learnP0ToReview(counts['review'] ?? 0),
                   color: lessonToneColor(context, 'review'),
                 ),
               ],
@@ -470,7 +480,7 @@ class _LearningHubState extends State<LearningHub> {
             TextButton.icon(
               onPressed: () => openTopic('${topic['_id']}', study: true),
               icon: const Icon(Icons.play_arrow_rounded),
-              label: const Text('Tiếp tục học'),
+              label: Text(context.l10n.learnContinueLearning),
             ),
           ],
         ),
@@ -515,11 +525,14 @@ class _LearningHubState extends State<LearningHub> {
             ),
           ),
           PopupMenuButton<String>(
-            tooltip: 'Tùy chọn từ ${word['word']}',
+            tooltip: context.l10n.learnOptionsForWordP0(word['word']),
             onSelected: (v) => v == 'edit' ? edit(word) : remove(word),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'edit', child: Text('Chỉnh sửa')),
-              PopupMenuItem(value: 'delete', child: Text('Xóa từ')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'edit', child: Text(context.l10n.learnEdit)),
+              PopupMenuItem(
+                value: 'delete',
+                child: Text(context.l10n.learnDeleteWord),
+              ),
             ],
           ),
         ],
@@ -536,12 +549,26 @@ class _LearningHubState extends State<LearningHub> {
     final statusStage = item.completed
         ? WordDisplayStage.remembered
         : WordDisplayStage.learning;
-    final statusLabel = item.completed ? 'Hoàn thành' : 'Đang học';
+    final statusLabel = item.completed
+        ? context.l10n.learnComplete
+        : context.l10n.learnLearning;
 
     return Semantics(
       button: true,
-      label:
-          'Chủ đề ${item.orderIndex} trên ${item.groupSize}, ${item.shortTitle}, ${difficultyLabel(item.difficulty)}, $total từ${showProgress ? ', $statusLabel, đã nhớ $remembered trên $total từ' : ''}',
+      label: context.l10n.learnTopicP0OfP1P2P3P4(
+        item.orderIndex,
+        item.groupSize,
+        item.shortTitle,
+        difficultyLabel(item.difficulty, context: context),
+        total,
+        showProgress
+            ? context.l10n.learnP0RememberedP1OfP2Words(
+                statusLabel,
+                remembered,
+                total,
+              )
+            : '',
+      ),
       child: AppCard(
         key: ValueKey('hub-tree-child-${item.id}'),
         padding: const EdgeInsets.all(14),
@@ -571,7 +598,10 @@ class _LearningHubState extends State<LearningHub> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'Chủ đề ${item.orderIndex}/${item.groupSize}',
+                            context.l10n.learnTopicP0P1(
+                              item.orderIndex,
+                              item.groupSize,
+                            ),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -596,7 +626,7 @@ class _LearningHubState extends State<LearningHub> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '$total từ',
+                            context.l10n.learnP0Words(total),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -630,7 +660,7 @@ class _LearningHubState extends State<LearningHub> {
                 children: [
                   Flexible(
                     child: Text(
-                      'Đã nhớ $remembered/$total từ',
+                      context.l10n.learnRememberedP0P1Words(remembered, total),
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onSurfaceVariant,
@@ -719,7 +749,7 @@ class _LearningHubState extends State<LearningHub> {
           children: [
             ChoiceChip(
               materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: Text('Tất cả nhóm ($totalSubTopics)'),
+              label: Text(context.l10n.learnAllGroupsP0(totalSubTopics)),
               selected: _selectedGroupKey == null,
               onSelected: (_) => setState(() => _selectedGroupKey = null),
             ),
@@ -749,15 +779,18 @@ class _LearningHubState extends State<LearningHub> {
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
             textStyle: const TextStyle(fontSize: 12),
           ),
-          segments: const [
-            ButtonSegment(value: _HubProgressFilter.all, label: Text('Tất cả')),
+          segments: [
+            ButtonSegment(
+              value: _HubProgressFilter.all,
+              label: Text(context.l10n.learnAll),
+            ),
             ButtonSegment(
               value: _HubProgressFilter.learning,
-              label: Text('Đang học'),
+              label: Text(context.l10n.learnLearning),
             ),
             ButtonSegment(
               value: _HubProgressFilter.notStarted,
-              label: Text('Chưa bắt đầu'),
+              label: Text(context.l10n.learnNotStarted),
             ),
           ],
           selected: {_hubFilter},
@@ -768,8 +801,8 @@ class _LearningHubState extends State<LearningHub> {
       const SizedBox(height: 12),
       if (filteredGroups.isEmpty)
         EmptyView(
-          title: 'Chưa tìm thấy chủ đề phù hợp',
-          description: 'Thử xóa từ khóa hoặc chuyển về bộ lọc Tất cả nhóm.',
+          title: context.l10n.learnNoMatchingTopicsFound,
+          description: context.l10n.learnClearTheSearchOrSelectAllGroups,
           icon: Icons.search_off_outlined,
           action: OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -781,7 +814,7 @@ class _LearningHubState extends State<LearningHub> {
                 _hubFilter = _HubProgressFilter.all;
               });
             },
-            child: const Text('Xóa bộ lọc'),
+            child: Text(context.l10n.learnClearFilters),
           ),
         )
       else
@@ -809,8 +842,13 @@ class _LearningHubState extends State<LearningHub> {
             child: Semantics(
               button: true,
               expanded: expanded,
-              label:
-                  'Nhóm chủ đề ${group.label}, ${group.items.length} chủ đề con, ${group.totalWords} từ, đã nhớ ${group.rememberedWords} trên ${group.totalWords} từ',
+              label: context.l10n.learnTopicGroupP0P1SubtopicsP2Words(
+                group.label,
+                group.items.length,
+                group.totalWords,
+                group.rememberedWords,
+                group.totalWords,
+              ),
               child: AppCard(
                 key: ValueKey('hub-tree-group-${group.key}'),
                 padding: const EdgeInsets.all(14),
@@ -852,7 +890,10 @@ class _LearningHubState extends State<LearningHub> {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                '${group.items.length} chủ đề con · ${group.totalWords} từ',
+                                context.l10n.learnP0SubtopicsP1Words(
+                                  group.items.length,
+                                  group.totalWords,
+                                ),
                                 style: TextStyle(
                                   fontSize: 13,
                                   color: scheme.onSurfaceVariant,
@@ -865,8 +906,12 @@ class _LearningHubState extends State<LearningHub> {
                           expanded: expanded,
                           child: IconButton(
                             key: ValueKey('hub-expand-${group.key}'),
-                            tooltip:
-                                '${expanded ? 'Thu gọn' : 'Mở rộng'} nhóm ${group.label}',
+                            tooltip: context.l10n.learnP0GroupsP1(
+                              expanded
+                                  ? context.l10n.learnShowLess
+                                  : context.l10n.learnExpand,
+                              group.label,
+                            ),
                             constraints: const BoxConstraints(
                               minWidth: 48,
                               minHeight: 48,
@@ -917,7 +962,9 @@ class _LearningHubState extends State<LearningHub> {
                     ),
                     onPressed: () =>
                         setState(() => _expandedGroupPreviews.add(group.key)),
-                    child: Text('Xem thêm $hiddenCount chủ đề con'),
+                    child: Text(
+                      context.l10n.learnShowP0MoreSubtopics(hiddenCount),
+                    ),
                   ),
                 ),
               ),
@@ -939,12 +986,15 @@ class _LearningHubState extends State<LearningHub> {
     }
     if (treeMode) {
       final anyEnrolled = treeGroups.any(
-        (group) => group.items.any((item) => item.enrolled || item.remembered > 0),
+        (group) =>
+            group.items.any((item) => item.enrolled || item.remembered > 0),
       );
       if (anyEnrolled) return null;
       for (final group in treeGroups) {
         for (final item in group.items) {
-          if (item.id.isNotEmpty && item.name.isNotEmpty && item.effectiveTotal > 0) {
+          if (item.id.isNotEmpty &&
+              item.name.isNotEmpty &&
+              item.effectiveTotal > 0) {
             return StarterTopicSuggestion(
               id: item.id,
               name: item.name,
@@ -983,15 +1033,15 @@ class _LearningHubState extends State<LearningHub> {
 
     return AppPage(
       title: widget.personalOnly
-          ? 'Thẻ riêng'
+          ? context.l10n.learnPrivateCards
           : tab == 1
-          ? 'Đang học'
-          : 'Khám phá ký hiệu',
+          ? context.l10n.learnLearning
+          : context.l10n.learnExploreSigns,
       showBack: widget.personalOnly,
       tabIndex: widget.personalOnly ? null : 1,
       actions: [
         PopupMenuButton<String>(
-          tooltip: 'Tùy chọn học tập',
+          tooltip: context.l10n.learnLearningOptions,
           color: Theme.of(context).colorScheme.surfaceContainerHigh,
           surfaceTintColor: Colors.transparent,
           elevation: 8,
@@ -1045,7 +1095,9 @@ class _LearningHubState extends State<LearningHub> {
                   height: 48,
                   child: row(
                     collapsed ? Icons.unfold_less : Icons.unfold_more,
-                    collapsed ? 'Thu gọn tất cả' : 'Mở rộng tất cả',
+                    collapsed
+                        ? context.l10n.learnCollapseAll
+                        : context.l10n.learnExpandAll,
                   ),
                 ),
                 const PopupMenuDivider(height: 1),
@@ -1056,7 +1108,7 @@ class _LearningHubState extends State<LearningHub> {
                   height: 48,
                   child: row(
                     Icons.download_for_offline_outlined,
-                    'Học ngoại tuyến',
+                    context.l10n.offlineLearning,
                   ),
                 ),
                 const PopupMenuDivider(height: 1),
@@ -1064,29 +1116,32 @@ class _LearningHubState extends State<LearningHub> {
               PopupMenuItem(
                 value: '/learn/history',
                 height: 48,
-                child: row(Icons.history, 'Lịch sử học tập'),
+                child: row(Icons.history, context.l10n.learnLearningHistory),
               ),
               const PopupMenuDivider(height: 1),
               PopupMenuItem(
                 value: '/learn/insights',
                 height: 48,
-                child: row(Icons.bar_chart_outlined, 'Thống kê & mục tiêu'),
+                child: row(
+                  Icons.bar_chart_outlined,
+                  context.l10n.learnStatisticsGoals,
+                ),
               ),
             ];
           },
         ),
         IconButton(
-          tooltip: 'Từ điển công khai',
+          tooltip: context.l10n.learnPublicDictionary,
           onPressed: () => pushAppRoute(context, '/dictionary/browse'),
           icon: const Icon(Icons.menu_book_outlined),
         ),
         IconButton(
-          tooltip: 'Làm mới',
+          tooltip: context.l10n.refresh,
           onPressed: loading ? null : () => load(force: true),
           icon: const Icon(Icons.refresh),
         ),
         IconButton(
-          tooltip: 'Ký hiệu yêu thích',
+          tooltip: context.l10n.learnFavouriteSigns,
           onPressed: () => pushAppRoute(context, 'S24'),
           icon: const Icon(Icons.favorite_border),
         ),
@@ -1111,7 +1166,7 @@ class _LearningHubState extends State<LearningHub> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Gợi ý bài học đầu tiên',
+                    context.l10n.learnSuggestedFirstLesson,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: Theme.of(context).colorScheme.primary,
                       fontWeight: FontWeight.w700,
@@ -1126,18 +1181,20 @@ class _LearningHubState extends State<LearningHub> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Bắt đầu với: ${starterTopic.name}',
+                              context.l10n.learnStartWithP0(starterTopic.name),
                               style: Theme.of(context).textTheme.titleSmall
                                   ?.copyWith(fontWeight: FontWeight.w700),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${starterTopic.wordCount} ký hiệu · Học không cần camera',
+                              context.l10n.learnP0SignsLearnWithoutACamera(
+                                starterTopic.wordCount,
+                              ),
                               style: Theme.of(context).textTheme.bodySmall
                                   ?.copyWith(
-                                    color: Theme.of(
-                                      context,
-                                    ).colorScheme.onSurfaceVariant,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurfaceVariant,
                                   ),
                             ),
                           ],
@@ -1151,7 +1208,7 @@ class _LearningHubState extends State<LearningHub> {
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                         ),
                         onPressed: () => openTopic(starterTopic.id),
-                        child: const Text('Bắt đầu'),
+                        child: Text(context.l10n.learnStart),
                       ),
                     ],
                   ),
@@ -1162,20 +1219,23 @@ class _LearningHubState extends State<LearningHub> {
           const SizedBox(height: 12),
           Heading(
             [
-              'Học ký hiệu theo chủ đề',
-              'Chủ đề đang học',
-              'Bộ từ mang dấu ấn của bạn',
+              context.l10n.learnLearnSignsByTopic,
+              context.l10n.learnTopicsInProgress,
+              context.l10n.learnYourPersonalWordCollection,
             ][tab],
             size: 20,
           ),
           const SizedBox(height: 8),
           BodyText(
             treeMode
-                ? '$totalSubTopics chủ đề nhỏ · ${treeGroups.length} nhóm'
+                ? context.l10n.learnP0SubtopicsP1Groups(
+                    totalSubTopics,
+                    treeGroups.length,
+                  )
                 : [
-                    'Chọn một chủ đề gần gũi. Xem ảnh, video và học từng nhóm 10 từ.',
-                    'Tiếp tục bài học và ôn tập đúng lúc.',
-                    'Tự tạo từ, thêm ảnh ký hiệu và câu ví dụ. Danh sách được lưu riêng theo tài khoản.',
+                    context.l10n.learnChooseAFamiliarTopicViewImagesAnd,
+                    context.l10n.learnContinueYourLessonsAndReviewOnTime,
+                    context.l10n.learnCreateWordsAddSignPhotosAndExample,
                   ][tab],
           ),
           const SizedBox(height: 12),
@@ -1202,12 +1262,12 @@ class _LearningHubState extends State<LearningHub> {
                   vertical: 12,
                 ),
                 hintText: tab == 0
-                    ? 'Tìm chủ đề bạn quan tâm...'
-                    : 'Tìm trong từ của tôi...',
+                    ? context.l10n.learnFindATopicYouLike
+                    : context.l10n.learnSearchMyWords,
                 prefixIcon: const Icon(Icons.search),
                 suffixIcon: treeMode && _treeSearch.isNotEmpty
                     ? IconButton(
-                        tooltip: 'Xóa tìm kiếm',
+                        tooltip: context.l10n.learnClearSearch,
                         constraints: const BoxConstraints(
                           minWidth: 48,
                           minHeight: 48,
@@ -1219,7 +1279,7 @@ class _LearningHubState extends State<LearningHub> {
                         },
                       )
                     : IconButton(
-                        tooltip: 'Tìm kiếm',
+                        tooltip: context.l10n.learnSearch,
                         icon: const Icon(Icons.arrow_forward),
                         onPressed: () {
                           if (treeMode) {
@@ -1247,8 +1307,8 @@ class _LearningHubState extends State<LearningHub> {
               liveRegion: true,
               child: Notice(
                 data != null
-                    ? 'Chưa làm mới được nội dung. Đang hiển thị danh sách đã tải.'
-                    : 'Chưa tải được nội dung. Hãy thử lại.',
+                    ? context.l10n.learnUnableToRefreshContentShowingTheLoaded
+                    : context.l10n.learnUnableToLoadContentPleaseTryAgain,
               ),
             ),
             Wrap(
@@ -1256,11 +1316,9 @@ class _LearningHubState extends State<LearningHub> {
               runSpacing: 8,
               children: [
                 TextButton(
-                  style: TextButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
+                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   onPressed: loading ? null : () => load(force: true),
-                  child: const Text('Thử lại'),
+                  child: Text(context.l10n.retry),
                 ),
                 if (context.read<AuthProvider?>()?.user?.id != null)
                   OutlinedButton.icon(
@@ -1273,7 +1331,7 @@ class _LearningHubState extends State<LearningHub> {
                       Icons.download_for_offline_outlined,
                       size: 18,
                     ),
-                    label: const Text('Mở học ngoại tuyến'),
+                    label: Text(context.l10n.learnOpenOfflineLearning),
                   ),
               ],
             ),
@@ -1284,11 +1342,15 @@ class _LearningHubState extends State<LearningHub> {
           ],
           if (tab == 2) ...[
             const SizedBox(height: 12),
-            AppButton('Tạo từ mới', icon: Icons.add, onPressed: () => edit()),
+            AppButton(
+              context.l10n.learnCreateNewWord,
+              icon: Icons.add,
+              onPressed: () => edit(),
+            ),
           ],
           if (tab == 1) ...[
             if (data?.items.isNotEmpty == true) ...[
-              const Heading('Tiếp tục học', size: 18),
+              Heading(context.l10n.learnContinueLearning, size: 18),
               const SizedBox(height: 8),
               progressCard(
                 data!.items.firstWhere((item) {
@@ -1324,7 +1386,9 @@ class _LearningHubState extends State<LearningHub> {
                 },
                 icon: const Icon(Icons.chat_bubble_outline),
                 label: Text(
-                  'Ôn ${data!.summary['sentenceReview']} câu đến hạn',
+                  context.l10n.learnReviewP0DueSentences(
+                    data!.summary['sentenceReview'],
+                  ),
                 ),
               ),
             const SizedBox(height: 12),
@@ -1338,7 +1402,7 @@ class _LearningHubState extends State<LearningHub> {
             const SizedBox(height: 12),
             LearningSummary(data?.summary ?? {}, compact: true),
             const SizedBox(height: 16),
-            const Heading('Chủ đề của bạn', size: 18),
+            Heading(context.l10n.learnYourTopics, size: 18),
           ],
           if (!treeMode) ...[
             const SizedBox(height: 20),
@@ -1350,25 +1414,25 @@ class _LearningHubState extends State<LearningHub> {
             if (!loading && error == null && data?.items.isEmpty == true)
               EmptyView(
                 title: query.isNotEmpty
-                    ? 'Chưa tìm thấy kết quả'
+                    ? context.l10n.learnNoResultsFound
                     : [
-                        'Chưa có chủ đề',
-                        'Chưa có chủ đề trong mục này',
-                        'Danh sách của bạn đang trống',
+                        context.l10n.learnNoTopicsYet,
+                        context.l10n.learnNoTopicsInThisSectionYet,
+                        context.l10n.learnYourListIsEmpty,
                       ][tab],
                 description: query.isNotEmpty
-                    ? 'Thử từ khóa ngắn hơn hoặc tìm tên chủ đề khác.'
+                    ? context.l10n.learnTryAShorterKeywordOrAnotherTopic
                     : tab == 1
-                    ? 'Chọn một chủ đề trong Khám phá và bấm Bắt đầu học.'
+                    ? context.l10n.learnChooseATopicInExploreAndTap
                     : tab == 2
-                    ? 'Bấm Tạo từ mới để thêm thẻ học đầu tiên.'
-                    : 'Các chủ đề có từ đã xuất bản sẽ xuất hiện tại đây.',
+                    ? context.l10n.learnTapCreateNewWordToAddYour
+                    : context.l10n.learnTopicsWithPublishedWordsWillAppearHere,
                 icon: tab == 2
                     ? Icons.bookmark_add_outlined
                     : Icons.auto_stories_outlined,
                 action: query.isNotEmpty
                     ? AppButton(
-                        'Xóa tìm kiếm',
+                        context.l10n.learnClearSearch,
                         icon: Icons.search_off,
                         onPressed: () {
                           _searchDebounce?.cancel();
@@ -1381,16 +1445,16 @@ class _LearningHubState extends State<LearningHub> {
                     ? TextButton(
                         onPressed: () =>
                             replaceAppRoute(context, '/learn?tab=0'),
-                        child: const Text('Khám phá chủ đề'),
+                        child: Text(context.l10n.learnExploreTopics),
                       )
                     : tab == 2
                     ? AppButton(
-                        'Tạo từ mới',
+                        context.l10n.learnCreateNewWord,
                         icon: Icons.add,
                         onPressed: () => edit(),
                       )
                     : AppButton(
-                        'Tải lại chủ đề',
+                        context.l10n.learnReloadTopics,
                         icon: Icons.refresh,
                         onPressed: () => load(force: true),
                       ),
@@ -1418,8 +1482,8 @@ class _LearningHubState extends State<LearningHub> {
               if (data!.pages > 1)
                 Text(
                   tab == 2
-                      ? '${data!.total} từ của bạn · 10 từ/trang'
-                      : '${data!.total} chủ đề · 10 chủ đề/trang',
+                      ? context.l10n.learnP0OfYourWords10WordsPage(data!.total)
+                      : context.l10n.learnP0Topics10TopicsPage(data!.total),
                   textAlign: TextAlign.center,
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
@@ -1448,7 +1512,7 @@ class _StudyingReviewStrip extends StatelessWidget {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       onPressed: onReview,
-      child: Text('Ôn $dueCount từ đến hạn'),
+      child: Text(context.l10n.learnReviewP0DueWords(dueCount)),
     );
     final info = Row(
       mainAxisSize: MainAxisSize.min,
@@ -1473,7 +1537,7 @@ class _StudyingReviewStrip extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'Bạn có $dueCount từ đến hạn ôn tập',
+                context.l10n.learnYouHaveP0WordsDueForReview(dueCount),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -1481,7 +1545,7 @@ class _StudyingReviewStrip extends StatelessWidget {
                 ),
               ),
               Text(
-                'Ôn nhanh để củng cố ký hiệu và cập nhật lịch nhắc.',
+                context.l10n.learnReviewBrieflyToStrengthenYourSignsAnd,
                 style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
               ),
             ],

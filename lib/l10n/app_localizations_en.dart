@@ -779,4 +779,4174 @@ class AppLocalizationsEn extends AppLocalizations {
   String lastSynced(String time) {
     return 'Last loaded: $time';
   }
+
+  @override
+  String get learnNoResultsPendingSync => 'No results pending sync.';
+
+  @override
+  String get learnNext => 'Next';
+
+  @override
+  String get learnFeedbackReviewSuggestions => 'Feedback & review suggestions';
+
+  @override
+  String get learnSomeResultsConflictWithServerDataChoose =>
+      'Some results conflict with server data. Choose Open topic, Reload topic or Discard conflicting result below.';
+
+  @override
+  String get learnUnableToLoadTopicPleaseTryAgain =>
+      'Unable to load topic. Please try again.';
+
+  @override
+  String get learnTapADayToSeeWordsStudied =>
+      'Tap a day to see words studied and reviewed.';
+
+  @override
+  String get learnWaitingForTheFirstCameraFrame =>
+      'Waiting for the first camera frame...';
+
+  @override
+  String get learnYouRecalledItYourself => 'You recalled it yourself';
+
+  @override
+  String get learnWatchSignVideo => 'Watch sign video';
+
+  @override
+  String get learnNoSyncAttemptsYet => 'No sync attempts yet';
+
+  @override
+  String get learnChooseAWellLitPlaceSoThe =>
+      '• Choose a well-lit place so the camera can see your shoulders and both hands.';
+
+  @override
+  String get learnWordsYouHaveNeverOpenedOrPractised =>
+      'Words you have never opened or practised.';
+
+  @override
+  String get learnWithSupport => 'With support';
+
+  @override
+  String get learnMeaningYouRecallVietnamese =>
+      'Meaning you recall (Vietnamese)';
+
+  @override
+  String get learnStudyRecorded => 'Study recorded';
+
+  @override
+  String learnSpeedP0(Object? p0) {
+    return 'Speed $p0';
+  }
+
+  @override
+  String get learnWatchSampleAt05Speed => 'Watch sample at 0.5× speed';
+
+  @override
+  String get learnUnableToGetAIFeedbackYourScore =>
+      'Unable to get AI feedback. Your score and results are saved.';
+
+  @override
+  String get learnYouReachedTheReportingLimitPleaseTry =>
+      'You reached the reporting limit. Please try again tomorrow.';
+
+  @override
+  String get learnWatchAgain => 'Watch again';
+
+  @override
+  String get learnReview => 'Review';
+
+  @override
+  String get learnUnlockedSentencesComplete => 'Unlocked sentences complete!';
+
+  @override
+  String get learnNoWordsLeftInThisSection => 'No words left in this section';
+
+  @override
+  String get learnStudyAndReviewAttemptsWillAppearHere =>
+      'Study and review attempts will appear here when recorded.';
+
+  @override
+  String get learnPlayVideo => 'Play video';
+
+  @override
+  String get learnClearTheSearchOrSelectAll =>
+      'Clear the search or select All.';
+
+  @override
+  String get learnGetReviewSuggestions => 'Get review suggestions';
+
+  @override
+  String get learnPractiseAgainFromTheStart => 'Practise again from the start';
+
+  @override
+  String learnP0P1Complete(Object? p0, Object? p1) {
+    return '$p0/$p1 complete';
+  }
+
+  @override
+  String learnTopicP0P1(Object? p0, Object? p1) {
+    return 'Topic $p0/$p1';
+  }
+
+  @override
+  String get learnUnableToSubmitYourChoicesAreKept =>
+      'Unable to submit. Your choices are kept; please retry.';
+
+  @override
+  String learnChooseAnAnswerForQuestionP0Before(Object? p0) {
+    return 'Choose an answer for question $p0 before submitting.';
+  }
+
+  @override
+  String get learnConfirmDiscard => 'Confirm discard';
+
+  @override
+  String learnLessonP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Lesson $p0 / $p1 · $p2';
+  }
+
+  @override
+  String get learnUpdatingTodaySReviewQueue => 'Updating Today’s review queue…';
+
+  @override
+  String get learnYouConfirmedTheSameMeaningReviewAgain =>
+      'You confirmed the same meaning · review again';
+
+  @override
+  String get learnSearchSubtopics => 'Search subtopics';
+
+  @override
+  String learnTopicP0OfP1P2P3P4(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+    Object? p4,
+    Object? p5,
+  ) {
+    return 'Topic $p0 of $p1, $p2, $p3, $p4 words$p5';
+  }
+
+  @override
+  String get learnPause => 'Pause';
+
+  @override
+  String get learnDailyProgress => 'Daily progress';
+
+  @override
+  String get learnCompletedFilesAreKeptForResumingInterrupted =>
+      'Completed files are kept for resuming. Interrupted files download again. Updating fetches new topic content.';
+
+  @override
+  String get learnChoicesAreSavedWhenChangingQuestionsOr =>
+      'Choices are saved when changing questions or submitting. You can return to change an answer.';
+
+  @override
+  String get learnAHandLeftTheFrameOrWas =>
+      'A hand left the frame or was hidden. Keep it visible throughout the sign.';
+
+  @override
+  String get learnSummaryOfYourLearningData => 'Summary of your learning data';
+
+  @override
+  String learnP0P1SentencesUnderstood(Object? p0, Object? p1) {
+    return '$p0/$p1 sentences understood';
+  }
+
+  @override
+  String learnP0ResultsPendingSyncP1ConflictsTo(Object? p0, Object? p1) {
+    return '$p0 results pending sync · $p1 conflicts to resolve';
+  }
+
+  @override
+  String get learnPreparingSuggestionsYouCanViewYourResults =>
+      'Preparing suggestions. You can view your results while waiting.';
+
+  @override
+  String get learnLearningAssistant => 'Learning assistant';
+
+  @override
+  String get learnCameraPermissionHasNotBeenGranted =>
+      'Camera permission has not been granted';
+
+  @override
+  String get learnSelfPractice => 'Self-practice';
+
+  @override
+  String get learnUnderstood => 'Understood';
+
+  @override
+  String get learnVIETNAMESEMEANING => 'VIETNAMESE MEANING';
+
+  @override
+  String get learnUnableToSendTheReportYouCan =>
+      'Unable to send the report. You can try again.';
+
+  @override
+  String get learnYourAnswerIsCloseCheckAccentsSpelling =>
+      'Your answer is close. Check accents, spelling and meaning before assessing it yourself.';
+
+  @override
+  String get learnPreviousWord => 'Previous word';
+
+  @override
+  String get learnLessonsInThisGroup => 'Lessons in this group';
+
+  @override
+  String get learnPracticeReview => 'Practice / Review';
+
+  @override
+  String get learnUnableToPlaySignVideo => 'Unable to play sign video';
+
+  @override
+  String get learnWaitingForHandAndPoseLandmarks =>
+      'Waiting for hand and pose landmarks…';
+
+  @override
+  String get learnTryReloadingInAFewMinutes =>
+      'Try reloading in a few minutes.';
+
+  @override
+  String get learnLearningWordsBecomeRememberedWhenAnsweredCorrectly =>
+      'Learning words become Remembered when answered correctly on the first attempt.';
+
+  @override
+  String learnQuestionP0P1(Object? p0, Object? p1) {
+    return 'Question $p0 / $p1';
+  }
+
+  @override
+  String get learnCreateNewWord => 'Create new word';
+
+  @override
+  String get learnTemporaryResultsRemainOnThisDeviceOpen =>
+      'Temporary results remain on this device. Open the matching topic, download the latest version or discard the conflicting result so other attempts can sync.';
+
+  @override
+  String get learnTopicsInProgress => 'Topics in progress';
+
+  @override
+  String get learnWatchTheSampleTryToRecallThen =>
+      'Watch the sample, try to recall, then enter the meaning below.';
+
+  @override
+  String get learnMoveToEnd => 'Move to end';
+
+  @override
+  String get learnUnableToSaveYourCurrentInputIs =>
+      'Unable to save. Your current input is kept.';
+
+  @override
+  String get learnSaveWeeklyGoal => 'Save weekly goal';
+
+  @override
+  String get learnLetSRelearnThisWord => 'Let’s relearn this word';
+
+  @override
+  String get learnConnectingToAI => 'Connecting to AI';
+
+  @override
+  String get learnNoLessonsYet => 'No lessons yet';
+
+  @override
+  String get learnChooseAFamiliarTopicViewImagesAnd =>
+      'Choose a familiar topic. View images and videos and study groups of 10 words.';
+
+  @override
+  String get learnYouHaveAnUnfinishedPracticeSession =>
+      'You have an unfinished practice session.';
+
+  @override
+  String get learnAWordQualifiesWhenAllQuizzesAre =>
+      'A word qualifies when all quizzes are correct on the first attempt and required camera practice is passed or exempt.';
+
+  @override
+  String learnP0Lessons(Object? p0) {
+    return '$p0 lessons';
+  }
+
+  @override
+  String get learnWatchTheVideoOrImageSequenceThen =>
+      'Watch the video or image sequence, then choose a Vietnamese answer.';
+
+  @override
+  String learnLessonP0(Object? p0) {
+    return 'Lesson $p0';
+  }
+
+  @override
+  String get learnReferenceMeaningAIDraftAwaitingEditorialReview =>
+      'Reference meaning (AI draft, awaiting editorial review)';
+
+  @override
+  String get learnWatchTheSampleThenPractiseWithThe =>
+      'Watch the sample, then practise with the camera.';
+
+  @override
+  String get learnReportReceivedThankYou => 'Report received. Thank you!';
+
+  @override
+  String get learnTryTheSignAgain => 'Try the sign again';
+
+  @override
+  String learnCameraRecognizedP0(Object? p0) {
+    return 'Camera recognized: $p0';
+  }
+
+  @override
+  String learnLessonP0P1P2P3TapFor(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Lesson $p0, $p1$p2$p3. Tap for sign details';
+  }
+
+  @override
+  String get learnWordsSentences => 'words/sentences';
+
+  @override
+  String get learnReviewResults => 'Review results';
+
+  @override
+  String learnLessonProgressP0OfP1(Object? p0, Object? p1) {
+    return 'Lesson progress $p0 of $p1';
+  }
+
+  @override
+  String learnManageP0PendingSync(Object? p0) {
+    return 'Manage ($p0 pending sync)';
+  }
+
+  @override
+  String learnBestP0(Object? p0) {
+    return 'Best $p0%';
+  }
+
+  @override
+  String get learnSending => 'Sending…';
+
+  @override
+  String get learnCheck => 'Check';
+
+  @override
+  String learnP0GroupsP1(Object? p0, Object? p1) {
+    return '$p0 groups $p1';
+  }
+
+  @override
+  String get learnUnableToLoadMistakesPleaseTryAgain =>
+      'Unable to load mistakes. Please try again.';
+
+  @override
+  String learnDiscardOnlyThePendingResultForP0(Object? p0) {
+    return 'Discard only the pending result for \"$p0\" on this device. Existing server progress is kept.';
+  }
+
+  @override
+  String get learnTheMobileDefaultIsRecallMeaningFor =>
+      'The mobile default is Recall meaning for active recall. You can switch to Choose correct meaning; your choice will be saved.';
+
+  @override
+  String get learnMeaning => 'Meaning';
+
+  @override
+  String learnP0QuestionsStillNotAnsweredCorrectly(Object? p0) {
+    return '$p0 questions still not answered correctly';
+  }
+
+  @override
+  String learnPreviousTopicP0(Object? p0) {
+    return 'Previous topic: $p0';
+  }
+
+  @override
+  String get learnPassed => 'Passed';
+
+  @override
+  String get learnSentenceReview => 'Sentence review';
+
+  @override
+  String learnP0OfflineSyncConflicts(Object? p0) {
+    return '$p0 offline sync conflicts';
+  }
+
+  @override
+  String get learnLoadingQuestionVideo => 'Loading question video…';
+
+  @override
+  String get learnTopicsWithPublishedWordsWillAppearHere =>
+      'Topics with published words will appear here.';
+
+  @override
+  String get learnYouFoundTheMeaning => 'You found the meaning';
+
+  @override
+  String get learnPractiseWithTheSample => 'Practise with the sample';
+
+  @override
+  String get learnYourCurrentInputHasNotBeenSaved =>
+      'Your current input has not been saved. Save to continue later.';
+
+  @override
+  String learnStep2ReviewDueSentencesP0(Object? p0) {
+    return 'Step 2 · Review due sentences ($p0)';
+  }
+
+  @override
+  String get learnNextQuestion => 'Next question';
+
+  @override
+  String get learnComponentWords => ' component words';
+
+  @override
+  String get learnCorrectAnswer => 'correct answer';
+
+  @override
+  String get learnDownloadedLearnOffline => 'Downloaded · Learn offline';
+
+  @override
+  String get learnViewStepsAsImages => 'View steps as images';
+
+  @override
+  String get learnUnableToLoadTheWordListPlease =>
+      'Unable to load the word list. Please try again.';
+
+  @override
+  String get learnThisWordDoesNotRequireCameraPractice =>
+      'This word does not require camera practice.';
+
+  @override
+  String learnReviewP0DueSentences(Object? p0) {
+    return 'Review $p0 due sentences';
+  }
+
+  @override
+  String get learnLoadWeeklyGoal => 'Load weekly goal';
+
+  @override
+  String learnTodaySReviewP0P1P2Attempts(Object? p0, Object? p1, Object? p2) {
+    return 'Today’s review: $p0/$p1 · $p2 attempts left';
+  }
+
+  @override
+  String get learnSaveExit => 'Save & exit';
+
+  @override
+  String learnThereAreP0SentencesDueEachBatch(Object? p0, Object? p1) {
+    return 'There are $p0 sentences due. Each batch has up to $p1; the daily goal is flexible, so you can continue in another batch.';
+  }
+
+  @override
+  String get learnNextLesson => 'Next lesson';
+
+  @override
+  String get learnOpenATopicInExploreAndTap =>
+      'Open a topic in Explore and tap Download for offline learning or the download icon at the top.';
+
+  @override
+  String get learnNotCorrectYetObserveTheSignAnd =>
+      'Not correct yet. Observe the sign and retry.';
+
+  @override
+  String get learnTheContentVersionChanged => 'The content version changed.';
+
+  @override
+  String get learnExploreDictionary => 'Explore dictionary';
+
+  @override
+  String learnP0FrequentlyMissedWordsArePrioritisedFor(Object? p0) {
+    return '$p0 frequently missed words are prioritised for review';
+  }
+
+  @override
+  String get learnAfterSubmittingACameraQuizWordsThat =>
+      'After submitting a camera quiz, words that did not match will appear here.';
+
+  @override
+  String get learnNoRecordsFound => 'No records found';
+
+  @override
+  String get learnCameraPractice => 'Camera practice';
+
+  @override
+  String get learnNotStarted => 'Not started';
+
+  @override
+  String get learnChooseATopicInExploreAndTap =>
+      'Choose a topic in Explore and tap Start learning.';
+
+  @override
+  String learnPositionP0P1(Object? p0, Object? p1) {
+    return 'Position $p0: $p1';
+  }
+
+  @override
+  String get learnResendCameraResult => 'Resend camera result';
+
+  @override
+  String get learnUnableToOpenReviewPleaseTryAgain =>
+      'Unable to open review. Please try again.';
+
+  @override
+  String get learnBackToDictionary => 'Back to Dictionary';
+
+  @override
+  String learnP0P1Words(Object? p0, Object? p1) {
+    return '$p0/$p1 words';
+  }
+
+  @override
+  String get learnSampleMissing => 'Sample missing';
+
+  @override
+  String get learnReorder => 'Reorder';
+
+  @override
+  String learnQuestionStepP0(Object? p0) {
+    return 'question, step $p0';
+  }
+
+  @override
+  String get learnYouViewedAllLessonsInThisTopic =>
+      'You viewed all lessons in this topic.';
+
+  @override
+  String get learnPleaseWait => 'Please wait…';
+
+  @override
+  String get learnLoadingVideo => 'Loading video...';
+
+  @override
+  String learnP0(Object? p0) {
+    return '$p0';
+  }
+
+  @override
+  String learnDateP0StudiedP1WordsReviewedP2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Date $p0: studied $p1 words · reviewed $p2 words/sentences';
+  }
+
+  @override
+  String get learnCloseOtherTabsAndAppsUsingThe =>
+      '• Close other tabs and apps using the camera.';
+
+  @override
+  String get learnLoadNextSentenceBatch => 'Load next sentence batch';
+
+  @override
+  String get learnPreviousPage => 'Previous page';
+
+  @override
+  String get learnWatchTheDirectionOfMovementAgainAt =>
+      'Watch the direction of movement again at 0.5× speed.';
+
+  @override
+  String get learnWordSelfCheckResult => 'Word self-check result';
+
+  @override
+  String get learnWordsAppearHereAutomaticallyAFewDays =>
+      'Words appear here automatically a few days after becoming Remembered. Study signs and answer correctly on the first practice attempt to start spaced review.';
+
+  @override
+  String learnFilteringPageP0P1ChangePageTo(Object? p0, Object? p1) {
+    return 'Filtering page $p0/$p1. Change page to find more.';
+  }
+
+  @override
+  String learnEnterAWholeNumberFrom1To(Object? p0) {
+    return 'Enter a whole number from 1 to $p0.';
+  }
+
+  @override
+  String get learnRemembered => 'Remembered';
+
+  @override
+  String get learnGoalVietnamese => 'Goal (Vietnamese)';
+
+  @override
+  String learnSelectedP0P1(Object? p0, Object? p1) {
+    return 'Selected $p0/$p1';
+  }
+
+  @override
+  String get learnPublicDictionary => 'Public dictionary';
+
+  @override
+  String get learnWatchVideoAndChooseAnAnswer =>
+      'Watch video and choose an answer';
+
+  @override
+  String get learn075 => '0.75×';
+
+  @override
+  String learnStepP0P1(Object? p0, Object? p1) {
+    return 'Step $p0/$p1';
+  }
+
+  @override
+  String get learnProgressWasNotUpdated => 'Progress was not updated.';
+
+  @override
+  String get learnAIDidNotReturnACameraResult =>
+      'AI did not return a camera result within 15 seconds. Try reconnecting.';
+
+  @override
+  String get learnTheHandsRequiredByTheSampleWere =>
+      'The hands required by the sample were not tracked enough. Keep them visible throughout the sign.';
+
+  @override
+  String get learnNewWordsDay => 'New words/day';
+
+  @override
+  String learnRecognizedP0YouCanSaveTheResult(Object? p0) {
+    return 'Recognized: $p0. You can save the result.';
+  }
+
+  @override
+  String get learn05 => '0.5×';
+
+  @override
+  String get learnViewEachStep => 'View each step';
+
+  @override
+  String get learnUnableToLoadTheLearningAssistantPlease =>
+      'Unable to load the learning assistant. Please try again.';
+
+  @override
+  String get learnFirstAttemptDidNotPass => 'First attempt did not pass';
+
+  @override
+  String get learnArrangeTheSignsInTheCorrectOrder =>
+      'Arrange the signs in the correct order';
+
+  @override
+  String get learn28Seconds => '2–8 seconds';
+
+  @override
+  String get learnEachCorrectlyRecognizedSignEarns10Points =>
+      'Each correctly recognized sign earns 10 points and moves to Remembered. Unmatched words stay in Needs review.';
+
+  @override
+  String get learnSubmitReview => 'Submit review?';
+
+  @override
+  String get learnAIIsWritingFeedbackScoresAndAnswers =>
+      'AI is writing feedback. Scores and answers are saved; you can review them while waiting.';
+
+  @override
+  String get learnReviewGoalComplete => 'Review goal complete';
+
+  @override
+  String get learnAIAssistantSuggestions => 'AI assistant suggestions';
+
+  @override
+  String learnUnderstoodP0P1SentencesUnlockedP2P3(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Understood $p0/$p1 sentences · Unlocked $p2/$p3';
+  }
+
+  @override
+  String learnRemovedP0FromTheSequence(Object? p0) {
+    return 'Removed “$p0” from the sequence.';
+  }
+
+  @override
+  String learnSyncP0(Object? p0) {
+    return 'Sync: $p0';
+  }
+
+  @override
+  String get learnReviewSign => 'Review sign';
+
+  @override
+  String get learnVideoIsProcessedOnlyOnYourDevice =>
+      'Video is processed only on your device';
+
+  @override
+  String get learnEdit => 'Edit';
+
+  @override
+  String get learnNeedsReview => 'Needs review';
+
+  @override
+  String get learnUnableToLoadStatisticsPleaseTryAgain =>
+      'Unable to load statistics. Please try again.';
+
+  @override
+  String get learnStay => 'Stay';
+
+  @override
+  String get learnSearchWordsInTopic => 'Search words in topic';
+
+  @override
+  String get learnViewSampleAndMeaning => 'View sample and meaning';
+
+  @override
+  String get learnRecalledCorrectly => 'Recalled correctly';
+
+  @override
+  String get learnTheOfflineSessionClosedBecauseTheAccount =>
+      'The offline session closed because the account or download changed.';
+
+  @override
+  String learnP0StudiedP1ReviewedP2(Object? p0, Object? p1, Object? p2) {
+    return '$p0: studied $p1, reviewed $p2';
+  }
+
+  @override
+  String learnSyncConflictP0(Object? p0) {
+    return 'Sync conflict · $p0';
+  }
+
+  @override
+  String get learnSentencesDue => 'Sentences due';
+
+  @override
+  String get learnExitWithoutSaving => 'Exit without saving';
+
+  @override
+  String get learnTheSentenceOrTopicWasArchivedOr =>
+      'The sentence or topic was archived or unpublished.';
+
+  @override
+  String get learnCorrectInThisSession => 'Correct in this session';
+
+  @override
+  String learnReviewNextSentenceBatchP0SentencesLeft(Object? p0) {
+    return 'Review next sentence batch ($p0 sentences left)';
+  }
+
+  @override
+  String learnExampleVietnameseP0(Object? p0) {
+    return 'Example (Vietnamese): $p0';
+  }
+
+  @override
+  String get learnPractiseCameraAgain => 'Practise camera again';
+
+  @override
+  String get learnDeleteDownload => 'Delete download?';
+
+  @override
+  String get learnAutomaticReviewReminders => 'Automatic review reminders';
+
+  @override
+  String get learnPreviousLessonGroup => 'Previous lesson group';
+
+  @override
+  String learnMatchedSignP0(Object? p0) {
+    return 'Matched sign “$p0”';
+  }
+
+  @override
+  String learnP0WordsP1Unresolved(Object? p0, Object? p1) {
+    return '$p0 words · $p1 unresolved';
+  }
+
+  @override
+  String get learnGoToNextSentence => 'Go to next sentence';
+
+  @override
+  String learnP0SentencesToReview(Object? p0) {
+    return '$p0 sentences to review';
+  }
+
+  @override
+  String get learnUnderstandMeaning => 'Understand meaning';
+
+  @override
+  String get learnPractice => 'Practice';
+
+  @override
+  String get learnOfflineDownloadedCopy => 'Offline · downloaded copy';
+
+  @override
+  String get learnThisIsASelfAssessmentTheWord =>
+      'This is a self-assessment. The word stays in Needs review until you recall it independently.';
+
+  @override
+  String learnGetReadyP0(Object? p0) {
+    return 'Get ready: $p0';
+  }
+
+  @override
+  String get learnMistakesNotebook => 'Mistakes notebook';
+
+  @override
+  String get learnInvalidSentenceLessonLink => 'Invalid sentence lesson link.';
+
+  @override
+  String get learnReloadingSignerSVideo => 'Reloading signer’s video...';
+
+  @override
+  String get learnStartCountdown321 => 'Start · countdown 3–2–1';
+
+  @override
+  String learnBestScoreP0OutOf100(Object? p0) {
+    return 'Best score: $p0 out of 100.';
+  }
+
+  @override
+  String get learnSuggestedFirstLesson => 'Suggested first lesson';
+
+  @override
+  String get learnReadyToStudyDownloadedWordCardsOffline =>
+      'Ready to study downloaded word cards offline';
+
+  @override
+  String learnTodaySPlanReviewP0DueWords(Object? p0) {
+    return 'Today’s plan: Review $p0 due words';
+  }
+
+  @override
+  String get learnUnableToGetAHintYouCan =>
+      'Unable to get a hint. You can try again.';
+
+  @override
+  String get learnOpenSettings => 'Open Settings';
+
+  @override
+  String get learnUnableToSaveYourChoiceTheAnswer =>
+      'Unable to save your choice. The answer stays on screen; please retry.';
+
+  @override
+  String get learnReadyForEndOfGroupPracticeTo =>
+      'Ready for end-of-group practice to remember words.';
+
+  @override
+  String get learnCreateNewSession => 'Create new session';
+
+  @override
+  String get learnSourceNotesVietnamese => 'Source & notes (Vietnamese)';
+
+  @override
+  String get learnSavingResult => 'Saving result…';
+
+  @override
+  String get learnYourCamera => 'Your camera';
+
+  @override
+  String get learnBackToDictionaryTopics => 'Back to Dictionary topics';
+
+  @override
+  String get learnNoSentenceLessonDataYet => 'No sentence lesson data yet';
+
+  @override
+  String get learnCheckMeaning => 'Check meaning';
+
+  @override
+  String learnArrangedP0P1Cards(Object? p0, Object? p1) {
+    return 'Arranged $p0/$p1 cards';
+  }
+
+  @override
+  String get learnSignTopic => 'Sign topic';
+
+  @override
+  String get learnThisTopicHasAnUnfinishedRecallReview =>
+      'This topic has an unfinished recall review. Finish it before starting a multiple-choice review.';
+
+  @override
+  String learnP0StepP1(Object? p0, Object? p1) {
+    return '$p0, step $p1';
+  }
+
+  @override
+  String get learnRecognitionMatchedTheTargetWord =>
+      'Recognition matched the target word';
+
+  @override
+  String get learnCancelAndTurnOffCamera => 'Cancel and turn off camera';
+
+  @override
+  String learnProcessingP0FramesSecondP1Mode(Object? p0, Object? p1) {
+    return 'Processing ~$p0 frames/second · $p1 mode.';
+  }
+
+  @override
+  String get learnRecalledWithAHintReviewAgain =>
+      'Recalled with a hint · review again';
+
+  @override
+  String get learnResultsAreStillSavedLocallyReconnectIf =>
+      'Results are still saved locally. Reconnect; if the policy changed, reload the topic before continuing.';
+
+  @override
+  String learnP0WordsStillNeedReview(Object? p0) {
+    return '$p0 words still Need review.';
+  }
+
+  @override
+  String get learnKeepBothHandsInTheFrame => 'Keep both hands in the frame.';
+
+  @override
+  String get learnKeepYourShouldersAndUpperBodyIn =>
+      'Keep your shoulders and upper body in the frame.';
+
+  @override
+  String get learnUnableToOpenTheOnlineTopicCheck =>
+      'Unable to open the online topic. Check your connection and retry.';
+
+  @override
+  String get learnDiscardConflictingResult => 'Discard conflicting result';
+
+  @override
+  String get learnYouAreActingALittleQuicklyWait =>
+      'You are acting a little quickly. Wait a moment and retry.';
+
+  @override
+  String get learnSubmit => 'Submit';
+
+  @override
+  String learnP0Signs(Object? p0) {
+    return '$p0 signs';
+  }
+
+  @override
+  String learnCompleteP0(Object? p0) {
+    return 'Complete ($p0)';
+  }
+
+  @override
+  String learnDateP0(Object? p0) {
+    return 'Date $p0';
+  }
+
+  @override
+  String get learnNormalSpeed => 'Normal speed';
+
+  @override
+  String get learnUnableToDecodeTheSignVideoTap =>
+      'Unable to decode the sign video. Tap Reload or view the image sequence below.';
+
+  @override
+  String get learnReload => 'Reload';
+
+  @override
+  String get learnSavedStatus => 'Saved status';
+
+  @override
+  String get learnTodaySReviewDueSentenceQueue =>
+      'Today’s review · Due sentence queue';
+
+  @override
+  String get learnRetryThisQuestion => 'Retry this question';
+
+  @override
+  String learnStatusP0(Object? p0) {
+    return 'Status: $p0';
+  }
+
+  @override
+  String get learnResolved => 'Resolved';
+
+  @override
+  String get learnCancelDownloadKeepForLater =>
+      'Cancel download · keep for later';
+
+  @override
+  String get learnWordSentenceReviewsPerDay => 'Word/sentence reviews per day';
+
+  @override
+  String get learn1 => '1×';
+
+  @override
+  String get learnRecognitionServiceConnectionLost =>
+      'Recognition service connection lost.';
+
+  @override
+  String get learnClearFilters => 'Clear filters';
+
+  @override
+  String get learnAll => 'All';
+
+  @override
+  String get learnHistoryForThisWord => 'History for this word';
+
+  @override
+  String get learnSentenceLessonsAppearOnceARealSigner =>
+      'Sentence lessons appear once a real signer’s video is available and fully approved. Continue studying and reviewing words in this topic first.';
+
+  @override
+  String get learnPreparingYourLearningPlan => 'Preparing your learning plan…';
+
+  @override
+  String learnP0WordsDueWithinTodaySGoal(Object? p0) {
+    return '$p0 words due within today’s goal.';
+  }
+
+  @override
+  String get learnNewWords => 'new words';
+
+  @override
+  String learnP0SignP1(Object? p0, Object? p1) {
+    return '$p0 sign $p1';
+  }
+
+  @override
+  String get learnShowMeaningToSelfCheck => 'Show meaning to self-check';
+
+  @override
+  String get learnSignUnderReview => 'Sign under review';
+
+  @override
+  String get learnWords => 'words';
+
+  @override
+  String get learnThisQuizHasNoQuestionsReturnTo =>
+      'This quiz has no questions. Return to the topic to create it again.';
+
+  @override
+  String get learnViewWordList => 'View word list';
+
+  @override
+  String learnIncorrectP0P1Attempts(Object? p0, Object? p1) {
+    return 'Incorrect $p0/$p1 attempts';
+  }
+
+  @override
+  String get learnTiming => 'Timing';
+
+  @override
+  String get learnChooseASelfAssessmentInTheResult =>
+      'Choose a self-assessment in the result card to enable Next word.';
+
+  @override
+  String get learnTheRecognitionServiceEncounteredAnError =>
+      'The recognition service encountered an error.';
+
+  @override
+  String get learnFramesInSequence => 'Frames in sequence';
+
+  @override
+  String get learnYouPassedCameraPracticeForThisWord =>
+      'You passed camera practice for this word. You can practise more at any time.';
+
+  @override
+  String get learnNoSampleImagesOrVideoAreAvailable =>
+      'No sample images or video are available for this word yet.';
+
+  @override
+  String get learnFollowTheSampleOnceOrTwiceThen =>
+      '• Follow the sample once or twice, then confirm to start camera practice.';
+
+  @override
+  String get learnCreateNewQuestionAttempt => 'Create new question attempt';
+
+  @override
+  String get learnNoMatchingTopicsFound => 'No matching topics found';
+
+  @override
+  String get learnHandShape => 'Hand shape';
+
+  @override
+  String get learnThisWordingIsNotInTheAnswer =>
+      'This wording is not in the answer list. Compare the meaning below yourself.';
+
+  @override
+  String get learnViewAllWords => 'View all words';
+
+  @override
+  String get learnRecordingYourSignCompleteTheMovementThen =>
+      'Recording your sign. Complete the movement, then lower your hands.';
+
+  @override
+  String learnTodaySProgressP0P1P2Attempts(Object? p0, Object? p1, Object? p2) {
+    return 'Today’s progress: $p0/$p1 · $p2 attempts left';
+  }
+
+  @override
+  String get learnFormat => 'Format';
+
+  @override
+  String get learnNoDownloadedTopicsYet => 'No downloaded topics yet';
+
+  @override
+  String learnFilterPageP0P1(Object? p0, Object? p1) {
+    return 'Filter page $p0/$p1...';
+  }
+
+  @override
+  String get learnSomeChoicesAreNotSavedSavedReviews =>
+      'Some choices are not saved. Saved reviews can be resumed when reopened.';
+
+  @override
+  String get learnGettingHint => 'Getting hint…';
+
+  @override
+  String get learnUnableToCompleteCameraPractice =>
+      'Unable to complete camera practice';
+
+  @override
+  String get learnSearchSignsInTopic => 'Search signs in topic...';
+
+  @override
+  String learnP0StudiedP1WordsReviewedP2Words(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return '$p0: studied $p1 words, reviewed $p2 words/sentences';
+  }
+
+  @override
+  String get learnLiveHandAndPoseLandmarksPreviewImages =>
+      'Live hand and pose landmarks preview. Images are not saved.';
+
+  @override
+  String get learnDiscardTheConflictingResult =>
+      'Discard the conflicting result?';
+
+  @override
+  String get learnSyncConflictOpenRecovery => 'Sync conflict · Open recovery';
+
+  @override
+  String get learnCORRECTVIETNAMESEMEANING => 'CORRECT VIETNAMESE MEANING';
+
+  @override
+  String get learnYouReachedTodaySReviewGoal =>
+      'You reached today’s review goal!';
+
+  @override
+  String learnTopicP0(Object? p0) {
+    return 'Topic #$p0';
+  }
+
+  @override
+  String get learnPractiseThisWordWithTheCameraTo =>
+      'Practise this word with the camera to update progress';
+
+  @override
+  String get learnReturnToTopic => 'Return to topic';
+
+  @override
+  String learnReviewDueSentencesP0(Object? p0) {
+    return 'Review due sentences ($p0)';
+  }
+
+  @override
+  String get learnINeedMoreReview => 'I need more review';
+
+  @override
+  String get learnTheLastResultIsWaitingToBe =>
+      'The last result is waiting to be sent to the server';
+
+  @override
+  String get learnSourceAI => 'Source: AI';
+
+  @override
+  String get learnReviewSample => 'Review sample';
+
+  @override
+  String get learnTheDownloadHasMissingOrDamagedFiles =>
+      'The download has missing or damaged files. Reload the topic.';
+
+  @override
+  String get learnUnableToReloadTheTopicCheckYour =>
+      'Unable to reload the topic. Check your connection.';
+
+  @override
+  String get learnDownloadResumeUpdate => 'Download / Resume / Update';
+
+  @override
+  String get learnReloadingSignVideo => 'Reloading sign video...';
+
+  @override
+  String get learnSelectSignCardsBelowToBuildThe =>
+      'Select sign cards below to build the full sentence. Use the up/down arrows to reorder them.';
+
+  @override
+  String learnRememberedP0P1WordsP2P3(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Remembered $p0/$p1 words ($p2%)$p3';
+  }
+
+  @override
+  String get learnOnlineCopyOnThisDevice => 'Online · Copy on this device';
+
+  @override
+  String get learnFinishReview => 'Finish review';
+
+  @override
+  String learnOptionsForWordP0(Object? p0) {
+    return 'Options for word $p0';
+  }
+
+  @override
+  String get learnDuration => 'Duration';
+
+  @override
+  String get learnOpenTopic => 'Open topic';
+
+  @override
+  String learnP0WordsP1LearnersEnrolled(Object? p0, Object? p1) {
+    return '$p0 words · $p1 learners enrolled';
+  }
+
+  @override
+  String learnStorageP0P1(Object? p0, Object? p1) {
+    return 'Storage: $p0 / $p1';
+  }
+
+  @override
+  String learnNextP0SentencesDueP1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Next: $p0 sentences due$p1$p2.';
+  }
+
+  @override
+  String get learnThisTopicNeeds4PublishedSentencesWith =>
+      'This topic needs 4 published sentences with different meanings to create 4 valid choices. You can still watch the signer’s video above.';
+
+  @override
+  String get learnPreparing => 'Preparing…';
+
+  @override
+  String learnP0RememberedP1P2WordsP3P4(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+    Object? p4,
+  ) {
+    return '• $p0: remembered $p1/$p2 words ($p3%)$p4.';
+  }
+
+  @override
+  String learnP0P1P2P3DayStreak(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return '$p0/$p1 $p2 · $p3-day streak';
+  }
+
+  @override
+  String get learnCheckSequence => 'Check sequence';
+
+  @override
+  String get learnBackToTodaySReview => 'Back to Today’s review';
+
+  @override
+  String learnP0Images(Object? p0) {
+    return '$p0 images';
+  }
+
+  @override
+  String get learnYouCompletedTodaySGoals => 'You completed today’s goals!';
+
+  @override
+  String get learnSaving => 'Saving…';
+
+  @override
+  String get learnRequestingCameraAccess => 'Requesting camera access';
+
+  @override
+  String learnTodaySCombinedPlanStep1Review(Object? p0, Object? p1) {
+    return 'Today’s combined plan: Step 1 review words ($p0) · Step 2 review sentences ($p1)';
+  }
+
+  @override
+  String get learnQuestion => 'question';
+
+  @override
+  String get learnLoadingSignerSVideo => 'Loading signer’s video...';
+
+  @override
+  String get learnCameraResultsSavedOnThisDevicePending =>
+      'Camera results saved on this device · pending sync';
+
+  @override
+  String learnP0Days(Object? p0) {
+    return '$p0 days';
+  }
+
+  @override
+  String get learnTurnOffCamera => 'Turn off camera';
+
+  @override
+  String get learnContinuePractice => 'Continue practice';
+
+  @override
+  String get learnRefreshSentenceMistakes => 'Refresh sentence mistakes';
+
+  @override
+  String learnP0WordsLeftToFinish(Object? p0) {
+    return '$p0 words left to finish';
+  }
+
+  @override
+  String get learnNoScoreYet => 'No score yet';
+
+  @override
+  String get learnSIGNDESCRIPTIONVIETNAMESE => 'SIGN DESCRIPTION (VIETNAMESE)';
+
+  @override
+  String get learnPlayAtHalfSpeed => 'Play at half speed';
+
+  @override
+  String learnContinueWithDueSentencesP0(Object? p0) {
+    return 'Continue with due sentences ($p0)';
+  }
+
+  @override
+  String learnTodaySReviewGoalReachedP0P1(Object? p0, Object? p1) {
+    return 'Today’s review: goal reached ($p0/$p1)';
+  }
+
+  @override
+  String get learnStudySentences => 'Study sentences';
+
+  @override
+  String learnP0NeedReview(Object? p0) {
+    return '$p0 need review';
+  }
+
+  @override
+  String get learnUsageExampleVietnamese => 'Usage example (Vietnamese)';
+
+  @override
+  String get learnChooseCorrectMeaning => 'Choose correct meaning';
+
+  @override
+  String get learnEnrolInThisTopicBeforePractising =>
+      'Enrol in this topic before practising.';
+
+  @override
+  String get learnSomeQuestionsAreStillNotAnsweredCorrectly =>
+      'Some questions are still not answered correctly. Return to them or choose to skip and finish.';
+
+  @override
+  String get learnOpenOfflineWordLesson => 'Open offline word lesson';
+
+  @override
+  String get learnBackToWordList => 'Back to word list';
+
+  @override
+  String get learnIfItIsStillSlowRestartThe =>
+      '• If it is still slow, restart the app and try again.';
+
+  @override
+  String get learnMinutes => 'minutes';
+
+  @override
+  String get learnThisLessonIsLockedCompleteEarlierLessons =>
+      'This lesson is locked. Complete earlier lessons first.';
+
+  @override
+  String get learnUnableToLoadReviewPleaseTryAgain =>
+      'Unable to load review. Please try again.';
+
+  @override
+  String get learnUnavailableTheSentenceChangedOrWasArchived =>
+      'Unavailable: the sentence changed or was archived. Return to Mistakes notebook.';
+
+  @override
+  String learnChoiceP0(Object? p0) {
+    return 'choice $p0';
+  }
+
+  @override
+  String learnP0Percent(Object? p0) {
+    return '$p0 (percent)';
+  }
+
+  @override
+  String get learnRecording => 'Recording';
+
+  @override
+  String get learnItemsPerPage => 'Items per page: ';
+
+  @override
+  String get learnNotCorrectYet => 'Not correct yet';
+
+  @override
+  String get learnUnableToFinishCheckedWordResultsAre =>
+      'Unable to finish. Checked word results are kept.';
+
+  @override
+  String learnOpenedP0(Object? p0) {
+    return 'Opened ($p0)';
+  }
+
+  @override
+  String get learnChooseAWeeklyNumberOfWordsOr =>
+      'Choose a weekly number of words or study minutes.';
+
+  @override
+  String get learnChooseTheVideoForThisVietnameseWord =>
+      'Choose the video for this Vietnamese word';
+
+  @override
+  String get learnCheckingAnswer => 'Checking answer…';
+
+  @override
+  String get learnWordsDue => 'Words due';
+
+  @override
+  String get learnPendingResultsHaveSyncedWithTheServer =>
+      'Pending results have synced with the server.';
+
+  @override
+  String get learnSaveChoicesBeforeLeaving => 'Save choices before leaving?';
+
+  @override
+  String get learnCreatingQuestionAttempt => 'Creating question attempt…';
+
+  @override
+  String learnAskAboutP0(Object? p0) {
+    return 'Ask about “$p0”';
+  }
+
+  @override
+  String learnSignVideoForP0(Object? p0) {
+    return 'Sign video for $p0';
+  }
+
+  @override
+  String learnP0WordsToReview(Object? p0) {
+    return '$p0 words to review';
+  }
+
+  @override
+  String learnDownloadedTopicsP0(Object? p0) {
+    return 'Downloaded topics ($p0)';
+  }
+
+  @override
+  String learnP0P1FilesP2(Object? p0, Object? p1, Object? p2) {
+    return '$p0/$p1 files · $p2';
+  }
+
+  @override
+  String get learnUnableToCreateAMultipleChoiceQuestion =>
+      'Unable to create a multiple-choice question for this sentence yet';
+
+  @override
+  String get learnPreviousLesson => 'Previous lesson';
+
+  @override
+  String get learnLearningActivityUsesVietnamTimeUTC7 =>
+      'Learning activity uses Vietnam time (UTC+7).';
+
+  @override
+  String get learnNoCameraSampleIsAvailableForThis =>
+      'No camera sample is available for this word. You can continue.';
+
+  @override
+  String get learnKeepYourHandsAndShouldersInThe =>
+      'Keep your hands and shoulders in the frame and review the sample slowly.';
+
+  @override
+  String get learnDetails => 'Details';
+
+  @override
+  String get learnPerformTheSignNaturallyFollowingTheSample =>
+      'Perform the sign naturally, following the sample.';
+
+  @override
+  String learnTodaySProgressReachedP0P1You(Object? p0, Object? p1) {
+    return 'Today’s progress reached $p0/$p1. You can continue reviewing sentences; this is a flexible goal, not a daily limit.';
+  }
+
+  @override
+  String get learnDownloadOverWiFiOnly => 'Download over Wi-Fi only';
+
+  @override
+  String get learnCloseLessonList => 'Close lesson list';
+
+  @override
+  String get learnSearch => 'Search';
+
+  @override
+  String get learnNoLearningHistoryYet => 'No learning history yet';
+
+  @override
+  String get learnSentenceLessonTemporarilyUnavailable =>
+      'Sentence lesson temporarily unavailable';
+
+  @override
+  String get learnCameraIsOnWaitingForRecognition =>
+      'Camera is on. Waiting for recognition...';
+
+  @override
+  String get learnPractiseSentenceAgain => 'Practise sentence again';
+
+  @override
+  String get learnNotEnoughDataToScore => 'Not enough data to score.';
+
+  @override
+  String learnP0ToReview(Object? p0) {
+    return '$p0 to review';
+  }
+
+  @override
+  String learnYouEnteredP0(Object? p0) {
+    return 'You entered: $p0';
+  }
+
+  @override
+  String get learnYouUsedAHintThisWordWill =>
+      'You used a hint. This word will be reviewed again to strengthen recall.';
+
+  @override
+  String get learnResultsSavedOnThisDevicePendingSync =>
+      'Results saved on this device · pending sync';
+
+  @override
+  String get learnInstructionsVietnamese => 'Instructions (Vietnamese)';
+
+  @override
+  String get learnUnableToRefreshContentShowingTheLoaded =>
+      'Unable to refresh content. Showing the loaded list.';
+
+  @override
+  String get learnUnableToSaveReviewPleaseTryAgain =>
+      'Unable to save review. Please try again.';
+
+  @override
+  String get learnWordsAndSentencesShareTheDailyGoal =>
+      'Words and sentences share the daily goal. After reviewing words, continue directly to sentences or return to the latest queue.';
+
+  @override
+  String get learnReviewBrieflyToStrengthenYourSignsAnd =>
+      'Review briefly to strengthen your signs and update reminders.';
+
+  @override
+  String get learnUnableToLoadHistoryPleaseTryAgain =>
+      'Unable to load history. Please try again.';
+
+  @override
+  String get learnTheDownloadIsNotReadyOrHas =>
+      'The download is not ready or has damaged files. Reload the topic.';
+
+  @override
+  String get learnAssessedBySignRecognition => 'Assessed by sign recognition';
+
+  @override
+  String get learnBeginner => 'Beginner';
+
+  @override
+  String get learnWatchTheSampleAndRetry => 'Watch the sample and retry';
+
+  @override
+  String learnEstimatedP0P1WordsActualSizeDepends(Object? p0, Object? p1) {
+    return 'Estimated $p0 · $p1 words. Actual size depends on the videos.';
+  }
+
+  @override
+  String get learnPlaceTheCameraAtEyeLevelSo =>
+      'Place the camera at eye level so your face is visible.';
+
+  @override
+  String get learnOpenSentenceList => 'Open sentence list';
+
+  @override
+  String get learnOnlyServerScoredAnswersFromTheLast =>
+      'Only server-scored answers from the last 7 days are included. Older attempts expire; this is not a full history.';
+
+  @override
+  String get learnTheMotionWasTooShortCompleteThe =>
+      'The motion was too short. Complete the sign or choose a longer recording time.';
+
+  @override
+  String get learnNoTopicDataYet => 'No topic data yet';
+
+  @override
+  String learnWordP0P1(Object? p0, Object? p1) {
+    return 'Word $p0 / $p1';
+  }
+
+  @override
+  String get learnSaveFinish => 'Save & finish';
+
+  @override
+  String get learnOpenOfflineLearning => 'Open offline learning';
+
+  @override
+  String learnReviewDueSentencesP0Sentences(Object? p0) {
+    return 'Review due sentences ($p0 sentences)';
+  }
+
+  @override
+  String get learnUnableToOpenSettingsOpenYourDevice =>
+      'Unable to open Settings. Open your device settings manually.';
+
+  @override
+  String learnYouCompletedABatchOfP0Sentences(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'You completed a batch of $p0 sentences$p1$p2';
+  }
+
+  @override
+  String learnReachP0ToUnlockTheNextLesson(Object? p0) {
+    return 'Reach $p0% to unlock the next lesson';
+  }
+
+  @override
+  String get learnContinueLearning => 'Continue learning';
+
+  @override
+  String get learnPracticeResultsSaved => 'Practice results saved.';
+
+  @override
+  String get learnLearningHistory => 'Learning history';
+
+  @override
+  String get learnRequestingCameraAccessTheMicrophoneIsNot =>
+      'Requesting camera access. The microphone is not used.';
+
+  @override
+  String get learnThePracticeSessionExpiredOrIsUnavailable =>
+      'The practice session expired or is unavailable. Create a new session.';
+
+  @override
+  String get learnClose => 'Close';
+
+  @override
+  String get learnRecallMeaning => 'Recall meaning';
+
+  @override
+  String learnReachedP0Words(Object? p0) {
+    return 'Reached $p0 words';
+  }
+
+  @override
+  String get learnRetryCreatingQuestion => 'Retry creating question';
+
+  @override
+  String learnP0PassAtP1(Object? p0, Object? p1) {
+    return '${p0}Pass at $p1%';
+  }
+
+  @override
+  String get learnReloading => 'Reloading...';
+
+  @override
+  String get learnFiveMinuteReviewSuggestions =>
+      'Five-minute review suggestions';
+
+  @override
+  String get learnExploreSigns => 'Explore signs';
+
+  @override
+  String get learnHideImageSequence => 'Hide image sequence';
+
+  @override
+  String learnP0Suggestions(Object? p0) {
+    return '$p0 suggestions';
+  }
+
+  @override
+  String get learnUnsyncedResultsRemainOnThisDevice =>
+      'Unsynced results remain on this device.';
+
+  @override
+  String get learnNoMatchingSignsFound => 'No matching signs found';
+
+  @override
+  String learnP0P1(Object? p0, Object? p1) {
+    return '$p0$p1';
+  }
+
+  @override
+  String get learnStudied => 'Studied';
+
+  @override
+  String get learnClearRecording => 'Clear recording';
+
+  @override
+  String get learnNotAssessed => 'Not assessed';
+
+  @override
+  String get learnCameraPassed => 'Camera passed';
+
+  @override
+  String get learnStep12WatchVideo => 'Step 1/2 · Watch video';
+
+  @override
+  String learnYouStudiedForP0DaysInA(Object? p0) {
+    return 'You studied for $p0 days in a row. Every session is a step forward!';
+  }
+
+  @override
+  String learnP0P1RememberedP2(Object? p0, Object? p1, Object? p2) {
+    return '$p0/$p1 remembered · $p2%';
+  }
+
+  @override
+  String get learnStudyAndReviewActivity => 'Study and review activity';
+
+  @override
+  String get learnNoResultsFound => 'No results found';
+
+  @override
+  String get learnUpdated => 'Updated';
+
+  @override
+  String get learnStayAbout1MFromTheCamera =>
+      'Stay about 1 m from the camera, with good lighting and both hands visible';
+
+  @override
+  String get learnCreateWordsAddSignPhotosAndExample =>
+      'Create words, add sign photos and example sentences. Your list is saved privately to your account.';
+
+  @override
+  String get learnViewAllHistory => 'View all history';
+
+  @override
+  String get learnLocalTemporaryResultsNoLongerMatchThe =>
+      'Local temporary results no longer match the server data.';
+
+  @override
+  String get learnTheStartOrEndWasMissingReview =>
+      'The start or end was missing. Review the sample or choose a longer recording time.';
+
+  @override
+  String get learnUnableToStartTopicPleaseTryAgain =>
+      'Unable to start topic. Please try again.';
+
+  @override
+  String get learnKeep => 'Keep';
+
+  @override
+  String get learnRetryConnection => 'Retry connection';
+
+  @override
+  String learnLessonsP0P1(Object? p0, Object? p1) {
+    return 'Lessons $p0 – $p1';
+  }
+
+  @override
+  String get learnReturnToUnansweredQuestions =>
+      'Return to unanswered questions';
+
+  @override
+  String get learnPreviousQuestion => 'Previous question';
+
+  @override
+  String get learnReportScoringIssue => 'Report scoring issue';
+
+  @override
+  String learnTopicSentencesUnderstoodP0OfP1Unlocked(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Topic sentences: understood $p0 of $p1, unlocked $p2 of $p3';
+  }
+
+  @override
+  String get learnPractiseWordsToUnlock => 'Practise words to unlock';
+
+  @override
+  String get learnSampleSimilarity => 'Sample similarity';
+
+  @override
+  String get learnYourTopics => 'Your topics';
+
+  @override
+  String get learnUnableToChangePlaybackSpeedYouCan =>
+      'Unable to change playback speed. You can watch at the current speed.';
+
+  @override
+  String get learnTipsToRememberThisSign => 'Tips to remember this sign';
+
+  @override
+  String get learnCorrectOnFirstAttempt => 'Correct on first attempt';
+
+  @override
+  String get learnShowLess => 'Show less';
+
+  @override
+  String get learnIntermediate => 'Intermediate';
+
+  @override
+  String get learnLoadingImage => 'Loading image';
+
+  @override
+  String get learnNotStudied => 'Not studied';
+
+  @override
+  String get learnExpandLearningTips => 'Expand learning tips';
+
+  @override
+  String get learnSentenceStudyComplete => 'Sentence study complete!';
+
+  @override
+  String learnCorrectP0P1Questions(Object? p0, Object? p1) {
+    return 'Correct $p0/$p1 questions';
+  }
+
+  @override
+  String learnTodaySPlanReviewP0DueSentences(Object? p0) {
+    return 'Today’s plan: Review $p0 due sentences';
+  }
+
+  @override
+  String learnP0LearnersEnrolled(Object? p0) {
+    return '$p0 learners enrolled';
+  }
+
+  @override
+  String get learnReviewTheSampleVideoSlowlyThenTry =>
+      'Review the sample video slowly, then try again.';
+
+  @override
+  String get learnUnknown => 'unknown';
+
+  @override
+  String get learnNoWordsToReviewReturnToThe =>
+      'No words to review. Return to the topic and retry.';
+
+  @override
+  String get learnContinueFromHere => 'Continue from here';
+
+  @override
+  String get learnTopicNotFound => 'Topic not found';
+
+  @override
+  String learnVersionP0(Object? p0) {
+    return 'Version $p0';
+  }
+
+  @override
+  String get learnThisSentenceLessonIsLocked =>
+      'This sentence lesson is locked';
+
+  @override
+  String learnP0P1WordsQualifiedInThisSession(Object? p0, Object? p1) {
+    return '$p0 / $p1 words qualified in this session';
+  }
+
+  @override
+  String get learnYourPersonalWordCollection => 'Your personal word collection';
+
+  @override
+  String get learnViewSample => 'View sample';
+
+  @override
+  String learnNotMatchedAIRecognizedP0(Object? p0) {
+    return 'Not matched: AI recognized “$p0”';
+  }
+
+  @override
+  String get learnMatchTheFullRangeOfMotionIn =>
+      'Match the full range of motion in the sample.';
+
+  @override
+  String get learnPractiseMoreSentences => 'Practise more sentences';
+
+  @override
+  String get learnQuestionSignVideo => 'Question sign video';
+
+  @override
+  String get learnDailyGoals => 'Daily goals';
+
+  @override
+  String get learnIndependentRecall => 'Independent recall';
+
+  @override
+  String get learnEnter28Seconds => 'Enter 2–8 seconds';
+
+  @override
+  String get learnSendQuestion => 'Send question';
+
+  @override
+  String get learnReloadCameraPolicy => 'Reload camera policy';
+
+  @override
+  String get learnYouCanRetryWithoutLimitTheQuiz =>
+      'You can retry without limit. The quiz counts recall only when correct on the first attempt.';
+
+  @override
+  String get learnScoredReviewIsAvailableWhenOnlineWords =>
+      'Scored review is available when online. Words needing review still follow server quiz rules. Sentence practice and Today’s review require a connection.';
+
+  @override
+  String get learnTopicSentences => 'Topic sentences';
+
+  @override
+  String get learnTheScoreAssessesRecallOfSignMeanings =>
+      'The score assesses recall of sign meanings, not signing movements.';
+
+  @override
+  String get learnViewed => 'Viewed';
+
+  @override
+  String get learnLearningTipsNotesVietnamese =>
+      'Learning tips & notes (Vietnamese)';
+
+  @override
+  String learnPassThresholdP0(Object? p0) {
+    return 'Pass threshold $p0%';
+  }
+
+  @override
+  String get learnOfflineUsingDownloadedCopy =>
+      'Offline · Using downloaded copy';
+
+  @override
+  String get learnMatchedOnLatestAttempt => 'Matched on latest attempt';
+
+  @override
+  String get learnWritingFeedback => 'Writing feedback';
+
+  @override
+  String get learnOfflineTemporaryResultsPendingServerConfirmation =>
+      'Offline · Temporary results pending server confirmation';
+
+  @override
+  String get learnLoadingSampleVideo => 'Loading sample video…';
+
+  @override
+  String get learnViewEachLessonThenPractiseWithVideos =>
+      'View each lesson, then practise with videos and word meanings.';
+
+  @override
+  String get learnCameraPracticePassed => 'Camera practice passed.';
+
+  @override
+  String get learnHowDoesYourAnswerCompare => 'How does your answer compare?';
+
+  @override
+  String get learnUnableToScoreThisAttempt => 'Unable to score this attempt';
+
+  @override
+  String learnYouChoseVietnameseP0(Object? p0) {
+    return 'You chose (Vietnamese): $p0';
+  }
+
+  @override
+  String get learnSentencesInThisBatch => 'Sentences in this batch';
+
+  @override
+  String get learnPractiseWithCamera => 'Practise with camera';
+
+  @override
+  String get learnYourListIsEmpty => 'Your list is empty';
+
+  @override
+  String get learnOpenRecognitionCamera => 'Open recognition camera';
+
+  @override
+  String learnReloadVideoP0(Object? p0) {
+    return 'Reload video $p0';
+  }
+
+  @override
+  String get learnTheServerAlreadyRecordedThisResultFrom =>
+      'The server already recorded this result from the previous submission (not counted twice).';
+
+  @override
+  String learnTopicNotStartedP0Signs(Object? p0) {
+    return 'Topic not started, $p0 signs';
+  }
+
+  @override
+  String learnCheckedP0P1(Object? p0, Object? p1) {
+    return 'Checked $p0/$p1';
+  }
+
+  @override
+  String get learnChooseTheCorrectVietnameseMeaningOfThe =>
+      'Choose the correct Vietnamese meaning of the sentence you watched';
+
+  @override
+  String get learnYourAccountSessionChangedReopenThisFrom =>
+      'Your account session changed. Reopen this from your current account.';
+
+  @override
+  String get learnThisAttemptMayNotAccuratelyReflectYour =>
+      'This attempt may not accurately reflect your movement.';
+
+  @override
+  String learnScoreReachedP0ImproveFrameQuality(Object? p0) {
+    return 'Score reached $p0%; improve frame quality';
+  }
+
+  @override
+  String get learnPassCameraPracticeToContinueThisLesson =>
+      'Pass camera practice to continue this lesson. You can review the sample while it prepares.';
+
+  @override
+  String get learnThisReviewUsesAnEarlierVersionReturn =>
+      'This review uses an earlier version. Return to the topic to start a new recall review.';
+
+  @override
+  String get learnCloseSelfPractice => 'Close self-practice';
+
+  @override
+  String get learnAnswerTheQuizToUnlockCameraContent =>
+      'Answer the quiz to unlock camera content.';
+
+  @override
+  String get learnPrivateCards => 'Private cards';
+
+  @override
+  String get learnUnableToLoadTheReviewSchedulePlease =>
+      'Unable to load the review schedule. Please try again.';
+
+  @override
+  String get learnHowDoesWordReinforcementWork =>
+      'How does word reinforcement work?';
+
+  @override
+  String get learnBackToTopic => 'Back to topic';
+
+  @override
+  String get learnTheRecognitionServiceDisconnected =>
+      'The recognition service disconnected.';
+
+  @override
+  String get learnTurnOnTheCameraAndWaitFor =>
+      'Turn on the camera and wait for sign recognition before saving.';
+
+  @override
+  String get learnLoadingSignVideo => 'Loading sign video';
+
+  @override
+  String learnP0Attempts(Object? p0) {
+    return '$p0 attempts';
+  }
+
+  @override
+  String get learnNoMatchingSubtopicsFound => 'No matching subtopics found';
+
+  @override
+  String learnNextTopicP0(Object? p0) {
+    return 'Next topic: $p0';
+  }
+
+  @override
+  String get learnSkipRemainingQuestionsAndFinish =>
+      'Skip remaining questions and finish';
+
+  @override
+  String get learnTheSampleDidNotMatchYetYou =>
+      'The sample did not match yet. You can try again.';
+
+  @override
+  String get learnNoWordsInYourMistakesNotebookYet =>
+      'No words in your mistakes notebook yet.';
+
+  @override
+  String learnOfflineP0DownloadedTopics(Object? p0) {
+    return 'Offline · $p0 downloaded topics';
+  }
+
+  @override
+  String get learnNextSentence => 'Next sentence';
+
+  @override
+  String get learnSkipThisQuestion => 'Skip this question';
+
+  @override
+  String get learnWatchTheSampleThenSignWithThe =>
+      'Watch the sample, then sign with the camera. When AI shows a result, you can stop the camera and save. The sample video is not a camera result.';
+
+  @override
+  String get learnPause05Sample => 'Pause 0.5× sample';
+
+  @override
+  String get learnUpdateReviewSchedule => 'Update review schedule';
+
+  @override
+  String learnAllP0(Object? p0) {
+    return 'All ($p0)';
+  }
+
+  @override
+  String learnP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return '$p0. $p1$p2';
+  }
+
+  @override
+  String get learnSourceDictionary => 'Source: dictionary';
+
+  @override
+  String get learnSyncWhenOnline => 'Sync when online';
+
+  @override
+  String learnSentenceLessonProgressUnderstoodP0OfP1(Object? p0, Object? p1) {
+    return 'Sentence lesson progress: understood $p0 of $p1 sentences';
+  }
+
+  @override
+  String get learnBasicReviewSuggestions => 'Basic review suggestions';
+
+  @override
+  String get learnUnableToLoadSentenceMistakesPleaseTry =>
+      'Unable to load sentence mistakes. Please try again.';
+
+  @override
+  String get learnRetryWithCamera => 'Retry with camera';
+
+  @override
+  String get learnYourAccountChangedReopenTheLesson =>
+      'Your account changed. Reopen the lesson.';
+
+  @override
+  String get learnRetryWithANewAttempt => 'Retry with a new attempt';
+
+  @override
+  String learnSignImageForP0(Object? p0) {
+    return 'Sign image for $p0';
+  }
+
+  @override
+  String get learnLoading => 'Loading...';
+
+  @override
+  String learnSentenceListP0P1Understood(Object? p0, Object? p1) {
+    return 'Sentence list ($p0/$p1 understood)';
+  }
+
+  @override
+  String learnStepP0(Object? p0) {
+    return 'Step $p0';
+  }
+
+  @override
+  String learnP0P1OutOfP2P3(Object? p0, Object? p1, Object? p2, Object? p3) {
+    return '$p0 $p1 out of $p2 $p3';
+  }
+
+  @override
+  String get learnReadyForCameraPractice => 'Ready for camera practice';
+
+  @override
+  String get learnHowCanIRememberItIn30 =>
+      'How can I remember it in 30 seconds?';
+
+  @override
+  String learnOfflineLearningP0DownloadedTopics(Object? p0) {
+    return 'Offline learning · $p0 downloaded topics';
+  }
+
+  @override
+  String get learnLetSCompare => 'Let’s compare';
+
+  @override
+  String get learnRetrySync => 'Retry sync';
+
+  @override
+  String get learnRecallResultsSavedYouCanReviewEach =>
+      'Recall results saved. You can review each word and practise more at any time.';
+
+  @override
+  String get learnViewProgress => 'View progress';
+
+  @override
+  String get learnChooseAnotherFilterToKeepLearningOr =>
+      'Choose another filter to keep learning or reviewing.';
+
+  @override
+  String get learnNoSentenceLessonsRemainDueInThe =>
+      'No sentence lessons remain due in the queue. Return to Today’s review to view daily progress.';
+
+  @override
+  String get learnLockedRememberAtLeast80OfComponent =>
+      'Locked · Remember at least 80% of component words in this topic to unlock sentence lessons.';
+
+  @override
+  String get learnLatestAttemptDidNotMatch => 'Latest attempt: did not match';
+
+  @override
+  String get learnPractiseThisSentenceAgain => 'Practise this sentence again';
+
+  @override
+  String get learnStudyReviewOffline => 'Study / Review offline';
+
+  @override
+  String get learnPreparingTheSampleAndOnDeviceProcessor =>
+      'Preparing the sample and on-device processor…';
+
+  @override
+  String get learnViewSampleVideoOrImages => 'View sample video or images';
+
+  @override
+  String get learnReloadMistakes => 'Reload mistakes';
+
+  @override
+  String get learnViewSign => 'View sign';
+
+  @override
+  String get learnRealSignerSVideo => 'Real signer’s video';
+
+  @override
+  String get learnStep22CameraPractice => 'Step 2/2 · Camera practice';
+
+  @override
+  String learnYouAnsweredP0P1QuestionsAfterSubmitting(Object? p0, Object? p1) {
+    return 'You answered $p0/$p1 questions. After submitting, you can view answers and review suggestions.';
+  }
+
+  @override
+  String get learnStartReview => 'Start review';
+
+  @override
+  String get learnReviewSentences => 'Review sentences';
+
+  @override
+  String get learnTheSampleIsNotUsableYetReload =>
+      'The sample is not usable yet. Reload the lesson.';
+
+  @override
+  String get learnUnableToDeleteTheWordPleaseTry =>
+      'Unable to delete the word. Please try again.';
+
+  @override
+  String get learnTheTopicOrWordIsNoLonger =>
+      'The topic or word is no longer available as in the old download.';
+
+  @override
+  String get learnClearedTheEntireSequenceToStartAgain =>
+      'Cleared the entire sequence to start again.';
+
+  @override
+  String get learnReviewed => 'Reviewed';
+
+  @override
+  String get learnLearnMoreWordsToUnlockRemainingSentences =>
+      'Learn more words to unlock remaining sentences';
+
+  @override
+  String get learnYourDeviceIsProcessingFramesSlowlyThis =>
+      'Your device is processing frames slowly. This attempt may not accurately reflect your movement.';
+
+  @override
+  String get learnANetworkErrorPreventedLoadingTheVideo =>
+      'A network error prevented loading the video. Check your connection and tap Reload.';
+
+  @override
+  String get learnStep1WordReviewDuration => 'Step 1 · Word review duration';
+
+  @override
+  String get learnLocked => 'Locked';
+
+  @override
+  String get learnWatchARealSignerAndChooseThe =>
+      'Watch a real signer and choose the correct Vietnamese sentence meaning.';
+
+  @override
+  String learnP0Words10WordsPage(Object? p0) {
+    return '$p0 words · 10 words/page';
+  }
+
+  @override
+  String get learnRecognitionDidNotMatchTheTargetWord =>
+      'Recognition did not match the target word';
+
+  @override
+  String get learnDataBasedSuggestions => 'Data-based suggestions';
+
+  @override
+  String get learnNoHandsDetectedKeepYourFullHands =>
+      'No hands detected. Keep your full hands and face in the frame.';
+
+  @override
+  String learnAttemptedP05Times(Object? p0) {
+    return 'Attempted $p0 / 5 times';
+  }
+
+  @override
+  String get learnCloseAssistant => 'Close assistant';
+
+  @override
+  String get learnStart => 'Start';
+
+  @override
+  String get learnNotEnoughData => 'Not enough data';
+
+  @override
+  String get learnPreviousStep => 'Previous step';
+
+  @override
+  String get learnContinueYourLessonsAndReviewOnTime =>
+      'Continue your lessons and review on time.';
+
+  @override
+  String get learnWordsActuallyRecordedOnThisDayIn =>
+      'Words actually recorded on this day, in Vietnam time.';
+
+  @override
+  String get learnOnlyDownloadedWordCardsAreSupportedOffline =>
+      'Only downloaded word cards are supported offline. Today’s review, sentence practice and official scoring need a connection for server confirmation.';
+
+  @override
+  String get learnResolveConflicts => 'Resolve conflicts';
+
+  @override
+  String get learnClearTheSearchOrSelectAllGroups =>
+      'Clear the search or select All groups.';
+
+  @override
+  String learnYouRememberedP0WordsAndNoneAre(Object? p0) {
+    return 'You remembered $p0 words and none are due today. Remembered words return automatically after a few days (3 → 7 → 14 → 30 days) for spaced review.';
+  }
+
+  @override
+  String get learnHint => 'Hint';
+
+  @override
+  String get learnTodaySGoals => 'Today’s goals';
+
+  @override
+  String get learnUnavailable => 'Unavailable';
+
+  @override
+  String learnDetectedP0HandsCompleteTheSignP1(Object? p0, Object? p1) {
+    return 'Detected $p0 hands. Complete the sign “$p1”, then lower your hands to finish.';
+  }
+
+  @override
+  String get learnTemporaryLearningResult => 'Temporary learning result';
+
+  @override
+  String get learnViewAllSubtopics => 'View all subtopics';
+
+  @override
+  String learnNotStudiedP0(Object? p0) {
+    return 'Not studied ($p0)';
+  }
+
+  @override
+  String learnUsingYourPreviousFormatP0YourNew(Object? p0) {
+    return 'Using your previous format ($p0). Your new choice will be saved for the next review.';
+  }
+
+  @override
+  String learnPlayVideoP0(Object? p0) {
+    return 'Play video $p0';
+  }
+
+  @override
+  String get learnNewWordsCountWhenProgressIsFirst =>
+      'New words count when progress is first recorded. The review goal counts words in video-choice, recall or camera quizzes confirmed by the server, and sentences scored in review mode. Each word or sentence counts once per day, including incorrect answers. Sentence review is a flexible goal; you can continue after reaching it. Daily details list words only.';
+
+  @override
+  String get learnTapCreateNewWordToAddYour =>
+      'Tap Create new word to add your first learning card.';
+
+  @override
+  String get learnPendingSyncDataNoLongerMatchesThis =>
+      'Pending sync data no longer matches this learning session.';
+
+  @override
+  String get learnStartANewReview => 'Start a new review';
+
+  @override
+  String learnMovedP0ToPositionP1(Object? p0, Object? p1) {
+    return 'Moved “$p0” to position $p1.';
+  }
+
+  @override
+  String get learnNoTopicsYet => 'No topics yet';
+
+  @override
+  String get learnUnableToLoadCameraPolicyCheckYour =>
+      'Unable to load camera policy. Check your connection and retry.';
+
+  @override
+  String get learnAdvice => 'Advice';
+
+  @override
+  String get learnUse05PlaybackToObserveHand =>
+      '• Use 0.5× playback to observe hand shape, movement direction and facial expression.';
+
+  @override
+  String learnP0SubtopicsP1Groups(Object? p0, Object? p1) {
+    return '$p0 subtopics · $p1 groups';
+  }
+
+  @override
+  String get learnYourGoals => 'Your goals';
+
+  @override
+  String get learnWordsUsingHintsOrSelfAssessmentStay =>
+      'Words using hints or self-assessment stay in Needs review. This records understanding, not signing movements.';
+
+  @override
+  String get learnLatestAttemptMatched => 'Latest attempt: matched';
+
+  @override
+  String get learnOpenCameraToCheckYourMovements =>
+      'Open camera to check your movements';
+
+  @override
+  String get learnSkipOptionalCamera => 'Skip optional camera';
+
+  @override
+  String get learn1OpenAStudiedTopicSelectNeeds =>
+      '1. Open a studied topic, select Needs review → Start review quiz. If none are due, mark a word you are learning as Needs review.\n2. Sign with the camera, record each word’s result and submit the quiz.\n3. Unmatched words are ranked by practice needs over 30 days.\nA word may remain after a matching attempt because of earlier unmatched attempts. Review the sample or open the topic to continue practising.';
+
+  @override
+  String get learnSearchMyWords => 'Search my words...';
+
+  @override
+  String get learnUnableToPreparePracticeCheckYourConnection =>
+      'Unable to prepare practice. Check your connection and retry.';
+
+  @override
+  String get learnStatisticsGoals => 'Statistics & goals';
+
+  @override
+  String learnTopicGroupProgressP0RememberedP1Of(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Topic group progress $p0: remembered $p1 of $p2 words, $p3 percent';
+  }
+
+  @override
+  String learnTopicProgressRememberedP0OfP1Words(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Topic progress: remembered $p0 of $p1 words, $p2 percent';
+  }
+
+  @override
+  String learnPractiseTheP0WordsShownOnThis(Object? p0) {
+    return 'Practise the $p0 words shown on this page.';
+  }
+
+  @override
+  String get learnChooseReviewSession => 'Choose review session';
+
+  @override
+  String get learnWeeklyGoalSaved => 'Weekly goal saved.';
+
+  @override
+  String learnLastSyncedP0(Object? p0) {
+    return 'Last synced: $p0';
+  }
+
+  @override
+  String get learnGetAShortPlanFocusedOnWords =>
+      'Get a short plan focused on words you could not recall yourself.';
+
+  @override
+  String learnMovementSequenceImageP0P1(Object? p0, Object? p1) {
+    return 'Movement sequence · Image $p0/$p1';
+  }
+
+  @override
+  String learnSentenceReviewP0P1(Object? p0, Object? p1) {
+    return 'Sentence review: $p0 · $p1';
+  }
+
+  @override
+  String learnP0SignsLearnWithoutACamera(Object? p0) {
+    return '$p0 signs · Learn without a camera';
+  }
+
+  @override
+  String get learnDelete => 'Delete';
+
+  @override
+  String get learnTapToWatchSignVideo => 'Tap to watch sign video';
+
+  @override
+  String get learnPractiseTheseWords => 'Practise these words';
+
+  @override
+  String get learnWhatDoesThisSignMean => 'What does this sign mean?';
+
+  @override
+  String learnP0OfYourWords10WordsPage(Object? p0) {
+    return '$p0 of your words · 10 words/page';
+  }
+
+  @override
+  String learnNoWordsP0OnThisDay(Object? p0) {
+    return 'No words $p0 on this day';
+  }
+
+  @override
+  String get learnUnableToReadDownloadsReopenTheApp =>
+      'Unable to read downloads. Reopen the app.';
+
+  @override
+  String get learnStopCamera => 'Stop camera';
+
+  @override
+  String get learnLearning => 'Learning';
+
+  @override
+  String get learnAIAssistedFeedback => 'AI-assisted feedback';
+
+  @override
+  String get learnPauseVideo => 'Pause video';
+
+  @override
+  String learnP010Points(Object? p0) {
+    return '$p0 / 10 points';
+  }
+
+  @override
+  String learnRememberAtLeastP0P1ComponentWords(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Remember at least $p0/$p1 component words (≥ 80%) to unlock $p2.';
+  }
+
+  @override
+  String learnP0WordsMovedToRemembered(Object? p0) {
+    return '$p0 words moved to Remembered.';
+  }
+
+  @override
+  String get learnSavedTopic => 'Saved topic';
+
+  @override
+  String get learnUnableToConnectToTheServerYour =>
+      'Unable to connect to the server. Your practice is kept so you can retry.';
+
+  @override
+  String learnYouHaveP0WordsDueForReview(Object? p0) {
+    return 'You have $p0 words due for review';
+  }
+
+  @override
+  String get learnSkipSentences => 'Skip sentences';
+
+  @override
+  String get learnPrevious => 'Previous';
+
+  @override
+  String get learnTryAShorterKeywordOrAnotherTopic =>
+      'Try a shorter keyword or another topic name.';
+
+  @override
+  String get learnStudy => 'Study';
+
+  @override
+  String get learnQuestionAboutThisWord => 'Question about this word';
+
+  @override
+  String get learnRecordingDuration => 'Recording duration';
+
+  @override
+  String get learnCustom => 'Custom';
+
+  @override
+  String learnP0WordsDueSentenceCountUnavailable(Object? p0) {
+    return '$p0 words due · Sentence count unavailable';
+  }
+
+  @override
+  String get learnDeleteWord => 'Delete word';
+
+  @override
+  String get learnSentenceReviewBatchComplete =>
+      'Sentence review batch complete!';
+
+  @override
+  String get learnWhenIsThisWordUsed => 'When is this word used?';
+
+  @override
+  String learnMoveP0Earlier(Object? p0) {
+    return 'Move “$p0” earlier';
+  }
+
+  @override
+  String learnSignForQuestionP0(Object? p0) {
+    return 'Sign for question $p0';
+  }
+
+  @override
+  String learnLastRecordedAtP0(Object? p0) {
+    return 'Last recorded at $p0';
+  }
+
+  @override
+  String learnP0WordsAndSentencesDueAboutP1(Object? p0, Object? p1) {
+    return '$p0 words and sentences due · About $p1 minutes';
+  }
+
+  @override
+  String get learnFourDistinctVideosAndAnswersAreNeeded =>
+      'Four distinct videos and answers are needed for practice.';
+
+  @override
+  String get learnProgressHasBeenReset => 'Progress has been reset.';
+
+  @override
+  String get learnLoadingReviewSchedule => 'Loading review schedule';
+
+  @override
+  String learnViewImageP0(Object? p0) {
+    return 'View image $p0';
+  }
+
+  @override
+  String learnContinueLearningP0(Object? p0) {
+    return 'Continue learning: $p0';
+  }
+
+  @override
+  String get learnYourAnswerMatchesTheWordOrA =>
+      'Your answer matches the word or a dictionary name.';
+
+  @override
+  String get learnContinueLesson => 'Continue lesson';
+
+  @override
+  String get learnSync => 'sync';
+
+  @override
+  String get learnDictionary => 'Dictionary';
+
+  @override
+  String get learnSentencesUnderstood => 'Sentences understood';
+
+  @override
+  String get learnViewFeedbackAndAShortReviewPlan =>
+      'View feedback and a short review plan based on this quiz.';
+
+  @override
+  String get learnCompareYourMovementsWithTheSampleThis =>
+      'Compare your movements with the sample. This section does not score or record video.';
+
+  @override
+  String get learnUnableToLoadContentPleaseTryAgain =>
+      'Unable to load content. Please try again.';
+
+  @override
+  String get learnStudyPractise => 'Study & practise';
+
+  @override
+  String learnSampleSimilarityP0OutOf100Pass(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Sample similarity $p0 out of 100, pass threshold $p1 percent. $p2.';
+  }
+
+  @override
+  String learnReviewP0DueSentencesNow(Object? p0) {
+    return 'Review $p0 due sentences now';
+  }
+
+  @override
+  String get learnNoSentenceMistakesInTheLast7 =>
+      'No sentence mistakes in the last 7 days.';
+
+  @override
+  String get learnResultsSavedReturnToTodaySReview =>
+      'Results saved. Return to Today’s review for the latest queue.';
+
+  @override
+  String get learnNoTopicsInThisSectionYet => 'No topics in this section yet';
+
+  @override
+  String learnShowP0MoreSubtopics(Object? p0) {
+    return 'Show $p0 more subtopics';
+  }
+
+  @override
+  String get learnRetryReviewSchedule => 'Retry review schedule';
+
+  @override
+  String get learnStudyGoalComplete => 'Study goal complete';
+
+  @override
+  String get learnNotCorrectAfter5AttemptsYouCan =>
+      'Not correct after 5 attempts. You can move to another question.';
+
+  @override
+  String get learnSyncing => 'Syncing…';
+
+  @override
+  String learnLastIncorrectAttemptP0(Object? p0) {
+    return 'Last incorrect attempt: $p0';
+  }
+
+  @override
+  String learnAddedP0AtPositionP1(Object? p0, Object? p1) {
+    return 'Added “$p0” at position $p1.';
+  }
+
+  @override
+  String get learnViewResults => 'View results';
+
+  @override
+  String get learnUnableToLoadTheVideoTapReload =>
+      'Unable to load the video. Tap Reload or view the image sequence below.';
+
+  @override
+  String get learnTodaySReviewQueueIsTemporarilyIncomplete =>
+      'Today’s review queue is temporarily incomplete.';
+
+  @override
+  String get learnRecordingProgress => 'Recording progress';
+
+  @override
+  String get learnUnableToOpenReviewUpdateTheSchedule =>
+      'Unable to open review. Update the schedule and retry.';
+
+  @override
+  String get learnNoDateYet => 'No date yet';
+
+  @override
+  String get learnNoConfirmedScoreYet => 'No confirmed score yet.';
+
+  @override
+  String get learnThisDeviceDoesNotSupportCameraProcessing =>
+      'This device does not support camera processing yet';
+
+  @override
+  String learnStartWithP0(Object? p0) {
+    return 'Start with: $p0';
+  }
+
+  @override
+  String learnViewStepP0OfP1(Object? p0, Object? p1) {
+    return 'View step $p0 of $p1';
+  }
+
+  @override
+  String get learnUnableToGetAISuggestionsReviewResults =>
+      'Unable to get AI suggestions. Review results have been saved.';
+
+  @override
+  String get learnMovementPath => 'Movement path';
+
+  @override
+  String learnTopicGroupP0P1SubtopicsP2Words(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+    Object? p4,
+  ) {
+    return 'Topic group $p0, $p1 subtopics, $p2 words, remembered $p3 of $p4 words';
+  }
+
+  @override
+  String get learnSyncResults => 'Sync results';
+
+  @override
+  String get learnPleaseTryAgain => 'Please try again.';
+
+  @override
+  String get learnOnlyRecordedAttemptsAppearHere =>
+      'Only recorded attempts appear here.';
+
+  @override
+  String learnP0QuizAttemptsTodayCountedAs1(Object? p0) {
+    return '$p0 quiz attempts today, counted as 1 reviewed word.';
+  }
+
+  @override
+  String learnRememberedP0OfP1ComponentWordsAt(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return 'Remembered $p0 of $p1 component words; at least $p2 are needed to unlock';
+  }
+
+  @override
+  String get learnUseSavedPosition => 'Use saved position';
+
+  @override
+  String learnP0Subtopics(Object? p0) {
+    return '$p0 subtopics';
+  }
+
+  @override
+  String get learnUnableToLoadTheSlowSampleCheck =>
+      'Unable to load the slow sample. Check your connection and retry.';
+
+  @override
+  String get learnContinueReview => 'Continue review';
+
+  @override
+  String get learnCopyOnThisDeviceReadyForOffline =>
+      'Copy on this device · ready for offline use';
+
+  @override
+  String get learnYourPositionChangedOnAnotherDevice =>
+      'Your position changed on another device';
+
+  @override
+  String get learnLearnSignsByTopic => 'Learn signs by topic';
+
+  @override
+  String learnUnlockedP0P1SentencesWatchAReal(Object? p0, Object? p1) {
+    return 'Unlocked $p0/$p1 sentences · Watch a real signer and choose the correct Vietnamese meaning.';
+  }
+
+  @override
+  String get learnViewSummary => 'View summary';
+
+  @override
+  String get learnReviewAnswers => 'Review answers';
+
+  @override
+  String get learnAllSignsInThisTopicGroupedAs =>
+      'All signs in this topic, grouped as Not studied and Learning.';
+
+  @override
+  String get learnThisWeek => 'This week';
+
+  @override
+  String get learnUnableToStartANewReview => 'Unable to start a new review.';
+
+  @override
+  String learnViewEachStepP0FramesInSequence(Object? p0) {
+    return 'View each step, $p0 frames in sequence';
+  }
+
+  @override
+  String get learnStartTopic => 'Start topic';
+
+  @override
+  String get learnCollapseAll => 'Collapse all';
+
+  @override
+  String get learnUnableToPlayTheSignVideoCheck =>
+      'Unable to play the sign video. Check your connection and tap Reload.';
+
+  @override
+  String get learnTheModelNeedsMoreTimeToPrepare =>
+      'The model needs more time to prepare. You can wait or try again.';
+
+  @override
+  String get learnReturnToTheLessonAndCompleteCamera =>
+      'Return to the lesson and complete camera practice before confirming the result.';
+
+  @override
+  String get learnWordsJustReviewed => 'Words just reviewed';
+
+  @override
+  String learnP0MoreToReachP1(Object? p0, Object? p1) {
+    return '$p0% more to reach $p1%';
+  }
+
+  @override
+  String get learnScoringAndWaitingForServerConfirmation =>
+      'Scoring and waiting for server confirmation…';
+
+  @override
+  String get learnTheCameraIsOpenButRecognitionIs =>
+      'The camera is open but recognition is not connected. Try reconnecting.';
+
+  @override
+  String get learnOfflineCameraPractice => 'Offline camera practice';
+
+  @override
+  String get learnWordsOpenedButNotAnsweredCorrectlyOn =>
+      'Words opened but not answered correctly on the first practice attempt.';
+
+  @override
+  String get learnSyncingPractice => 'Syncing practice…';
+
+  @override
+  String learnP0SentencesNeedReviewP1ResolvedP2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return '$p0 sentences need review · $p1 resolved · $p2 unavailable';
+  }
+
+  @override
+  String learnSearchP0Subtopics(Object? p0) {
+    return 'Search $p0 subtopics...';
+  }
+
+  @override
+  String learnP0Learning(Object? p0) {
+    return '$p0 learning';
+  }
+
+  @override
+  String get learnChooseAGoalFrom1To2000 => 'Choose a goal from 1 to 2000.';
+
+  @override
+  String get learnYouCompletedBothGoalsToday =>
+      'You completed both goals today!';
+
+  @override
+  String get learnSocialUseVietnamese => 'Social use (Vietnamese)';
+
+  @override
+  String learnIncorrectP0P1AttemptsP2(Object? p0, Object? p1, Object? p2) {
+    return 'Incorrect $p0/$p1 attempts · $p2%';
+  }
+
+  @override
+  String learnReviewP0DueWords(Object? p0) {
+    return 'Review $p0 due words';
+  }
+
+  @override
+  String get learnYourShouldersAndUpperBodyAreUnclear =>
+      'Your shoulders and upper body are unclear. Move back and improve the lighting in front of you.';
+
+  @override
+  String get learnReviewSigns => 'Review signs';
+
+  @override
+  String get learnCameraPracticeAttempt => 'Camera practice attempt';
+
+  @override
+  String get learnHowGoalsAreCounted => 'How goals are counted';
+
+  @override
+  String get learnKeepPractising => 'Keep practising';
+
+  @override
+  String get learnWordsToStrengthen => 'Words to strengthen';
+
+  @override
+  String get learnGoToPractice => 'Go to practice';
+
+  @override
+  String get learnTheSessionChangedReloadedTheServerS =>
+      'The session changed. Reloaded the server’s current state.';
+
+  @override
+  String get learnCheckingSequence => 'Checking sequence…';
+
+  @override
+  String get learnUnableToSaveTheCameraResult =>
+      'Unable to save the camera result.';
+
+  @override
+  String get learnSearchWordsOrTopics => 'Search words or topics...';
+
+  @override
+  String learnP0WordsP1(Object? p0, Object? p1) {
+    return '$p0 words $p1';
+  }
+
+  @override
+  String get learnReloadLesson => 'Reload lesson';
+
+  @override
+  String get learnFindATopicYouLike => 'Find a topic you like...';
+
+  @override
+  String get learnNoCameraFound => 'No camera found';
+
+  @override
+  String get learnUnableToUpdateStorageReopenThisScreen =>
+      'Unable to update storage. Reopen this screen and retry.';
+
+  @override
+  String get learnSavingReview => 'Saving review…';
+
+  @override
+  String get learnThisQuestionAttemptExpiredAfter30Minutes =>
+      'This question attempt expired after 30 minutes. Create a new attempt to continue.';
+
+  @override
+  String learnSignPassAtP0(Object? p0) {
+    return 'Sign · Pass at ≥ $p0%';
+  }
+
+  @override
+  String get learnRememberedWordsWithAutomaticSpacedReviewAfter =>
+      'Remembered words with automatic spaced review after 3 → 7 → 14 → 30 days.';
+
+  @override
+  String get learnNotYetRecalled => 'Not yet recalled';
+
+  @override
+  String learnRememberedP0P1Words(Object? p0, Object? p1) {
+    return 'Remembered $p0/$p1 words';
+  }
+
+  @override
+  String get learnYourAccountChangedReopenYourGoals =>
+      'Your account changed. Reopen your goals.';
+
+  @override
+  String get learnRelatedOrOppositeWords => 'Related or opposite words?';
+
+  @override
+  String learnSourceP0(Object? p0) {
+    return 'Source: $p0';
+  }
+
+  @override
+  String get learnSavedStatusIsTheLatestWordUpdate =>
+      'Saved status is the latest word update when individual attempt logs are unavailable.';
+
+  @override
+  String get learnTheAssistantIsAnswering => 'The assistant is answering…';
+
+  @override
+  String get learnNextWord => 'Next word';
+
+  @override
+  String get learnLoadingCameraPolicy => 'Loading camera policy…';
+
+  @override
+  String get learnUnableToLoadReview => 'Unable to load review.';
+
+  @override
+  String get learnOpeningReview => 'Opening review…';
+
+  @override
+  String get learnCheckAnswer => 'Check answer';
+
+  @override
+  String get learnContinueSentenceReviewFlexibleGoal =>
+      'Continue sentence review (flexible goal)';
+
+  @override
+  String get learnWordsNotYetRememberedAnswerCorrectlyOn =>
+      'Words not yet Remembered. Answer correctly on the first practice attempt to move them to Remembered.';
+
+  @override
+  String learnP0Minutes(Object? p0) {
+    return '$p0 minutes';
+  }
+
+  @override
+  String get learnViewSummaryReturnToTodaySReview =>
+      'View summary & return to Today’s review';
+
+  @override
+  String get learnRecallProgress => 'Recall progress';
+
+  @override
+  String get learnReady => 'Ready';
+
+  @override
+  String learnWordsAnsweredIncorrectlyInTheLastP0(Object? p0) {
+    return 'Words answered incorrectly in the last $p0 days.';
+  }
+
+  @override
+  String get learnWeeklyGoalUnit => 'Weekly goal unit';
+
+  @override
+  String get learnInvalidRecognitionResponseReconnectTheCamera =>
+      'Invalid recognition response. Reconnect the camera.';
+
+  @override
+  String get learnStatusLegend => 'Status legend';
+
+  @override
+  String learnUnderstoodP0OfP1SentenceLessonsUnlocked(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Understood $p0 of $p1 sentence lessons, unlocked $p2 of $p3 sentences';
+  }
+
+  @override
+  String learnRemoveP0FromTheSequence(Object? p0) {
+    return 'Remove “$p0” from the sequence';
+  }
+
+  @override
+  String get learnThisWordWillBeRemovedFromYour =>
+      'This word will be removed from your private list.';
+
+  @override
+  String get learnExpandAll => 'Expand all';
+
+  @override
+  String get learnNoSentencesDueForReview => 'No sentences due for review';
+
+  @override
+  String get learnThePreviousAttemptDidNotPassPerform =>
+      'The previous attempt did not pass. Perform the sign again following the sample.';
+
+  @override
+  String learnP0SentenceItemsIn7Days(Object? p0) {
+    return '$p0 sentence items in 7 days';
+  }
+
+  @override
+  String get learnWordTopic => 'Word / Topic';
+
+  @override
+  String learnSignsInSentencesP0P1Correct(Object? p0, Object? p1) {
+    return 'Signs in sentences: $p0/$p1 correct.';
+  }
+
+  @override
+  String get learnKeepYourHandsInTheFrameThroughout =>
+      'Keep your hands in the frame throughout the sign, then try again.';
+
+  @override
+  String get learnTodaySReview => 'Today’s review';
+
+  @override
+  String get learnFinishingAReviewImmediatelyUpdatesWhatRemains =>
+      'Finishing a review immediately updates what remains in today’s goal.';
+
+  @override
+  String learnP0SubtopicsP1Words(Object? p0, Object? p1) {
+    return '$p0 subtopics · $p1 words';
+  }
+
+  @override
+  String get learnLearningOptions => 'Learning options';
+
+  @override
+  String get learnChooseAWordBelowToStudyAnd =>
+      'Choose a word below to study and complete practice. Answer correctly on the first attempt to move it to Remembered.';
+
+  @override
+  String get learnStudyCountsSelfAssessedWordsReviewCounts =>
+      'Study counts self-assessed words. Review counts words in completed camera quizzes. Each word counts once per day in each group. Older history containing only a status does not count as a study attempt.';
+
+  @override
+  String get learnViewRecordedWordsStudyTimesAndReview =>
+      'View recorded words, study times and review results, newest first.';
+
+  @override
+  String get learnANetworkErrorPreventedLoadingTheSign =>
+      'A network error prevented loading the sign video. Check your connection and tap Reload.';
+
+  @override
+  String get learnSomeComponentSignsInThisSentenceAre =>
+      'Some component signs in this sentence are not fully published, so it cannot be unlocked yet.';
+
+  @override
+  String get learnNoActivityInThisPeriodYet =>
+      'No activity in this period yet.';
+
+  @override
+  String get learnSyncConflictOpenOfflineRecovery =>
+      'Sync conflict · Open offline recovery';
+
+  @override
+  String get learnSentenceMistakes7Days => 'Sentence mistakes · 7 days';
+
+  @override
+  String get learnRemainingToday => 'Remaining today';
+
+  @override
+  String get learnNeedsMorePractice => 'Needs more practice';
+
+  @override
+  String learnSavedResultP010Points(Object? p0) {
+    return 'Saved result: $p0 / 10 points';
+  }
+
+  @override
+  String get learnExploreTopics => 'Explore topics';
+
+  @override
+  String get learnNextTopic => 'Next topic';
+
+  @override
+  String learnMoveP0Later(Object? p0) {
+    return 'Move “$p0” later';
+  }
+
+  @override
+  String get learnStartLearning => 'Start learning';
+
+  @override
+  String get learnYouHaveNotFinishedThisReviewChecked =>
+      'You have not finished this review. Checked answers are kept; save to continue later.';
+
+  @override
+  String get learnCollapseLearningTips => 'Collapse learning tips';
+
+  @override
+  String get learnSeconds => 'seconds';
+
+  @override
+  String learnWeeklyGoalP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Weekly goal: $p0/$p1 $p2';
+  }
+
+  @override
+  String get learnBackToCollection => 'Back to collection';
+
+  @override
+  String get learnUnableToSaveGoalsPleaseTryAgain =>
+      'Unable to save goals. Please try again.';
+
+  @override
+  String get learnComplete => 'Complete';
+
+  @override
+  String learnReadyToPractiseP0(Object? p0) {
+    return 'Ready to practise “$p0”';
+  }
+
+  @override
+  String get learnWordsAnsweredCorrectlyOnTheFirstPractice =>
+      'Words answered correctly on the first practice attempt.';
+
+  @override
+  String get learnUnlocksAfterThePreviousLessonTapTo =>
+      ', unlocks after the previous lesson, tap to preview';
+
+  @override
+  String get learnViewUnlockRequirements => 'View unlock requirements';
+
+  @override
+  String get learnGiveAnExampleSentenceUsingThisWord =>
+      'Give an example sentence using this word';
+
+  @override
+  String get learnUnableToCheckYourAnswerIsKept =>
+      'Unable to check. Your answer is kept so you can retry.';
+
+  @override
+  String get learnActivity => 'Activity';
+
+  @override
+  String get learnScoring => 'Scoring…';
+
+  @override
+  String get learnLoadingSentenceMistakes => 'Loading sentence mistakes';
+
+  @override
+  String learnComparisonScoreBarPassThresholdP0Percent(Object? p0, Object? p1) {
+    return 'Comparison score bar, pass threshold $p0 percent. $p1.';
+  }
+
+  @override
+  String get learnUnableToOpenTheCameraYouCan =>
+      'Unable to open the camera. You can still view the sample and continue reviewing.';
+
+  @override
+  String get learnLearningWordStatusLegend => 'Learning word status legend';
+
+  @override
+  String learnThisBatchP0P1DueSentencesUp(Object? p0, Object? p1, Object? p2) {
+    return 'This batch: $p0/$p1 due sentences (up to $p2 per batch).';
+  }
+
+  @override
+  String get learnNoComparisonSampleIsAvailableYet =>
+      'No comparison sample is available yet.';
+
+  @override
+  String get learnFavouriteSigns => 'Favourite signs';
+
+  @override
+  String get learnIExpressedTheSameMeaning => 'I expressed the same meaning';
+
+  @override
+  String get learnCorrect => 'Correct!';
+
+  @override
+  String get learnUnableToSaveYourSelfAssessmentPlease =>
+      'Unable to save your self-assessment. Please try again.';
+
+  @override
+  String get learnContinueRecallReview => 'Continue recall review';
+
+  @override
+  String get learnComeBackWhenThisTopicHasMore =>
+      'Come back when this topic has more words.';
+
+  @override
+  String learnDeleteP0(Object? p0) {
+    return 'Delete “$p0”?';
+  }
+
+  @override
+  String get learnWhenStorageIsFullTheLeastUsed =>
+      'When storage is full, the least-used topic is removed automatically. Unsynced results are always kept.';
+
+  @override
+  String get learnPracticeResults => 'Practice results';
+
+  @override
+  String get learnUnableToLoadTheWeeklyGoalPlease =>
+      'Unable to load the weekly goal. Please try again.';
+
+  @override
+  String get learnShowingFiguresFromTheLastUpdate =>
+      'Showing figures from the last update';
+
+  @override
+  String get learnOpeningPractice => 'Opening practice…';
+
+  @override
+  String get learnOpenWordLessonNow => 'Open word lesson now';
+
+  @override
+  String get learnUnableToSaveResultsKeepThisScreen =>
+      'Unable to save results. Keep this screen open and retry.';
+
+  @override
+  String get learnManageDownloads => 'Manage downloads';
+
+  @override
+  String learnThisSessionHasUpToP0Words(Object? p0) {
+    return 'This session has up to $p0 words (maximum 20 per session and within today’s remaining goal).';
+  }
+
+  @override
+  String get learnNoMatchingWordsOnThisPageChoose =>
+      'No matching words on this page. Choose another page or view all.';
+
+  @override
+  String learnPassAtP0(Object? p0) {
+    return 'Pass at $p0%';
+  }
+
+  @override
+  String get learnOpenViewEachStepToCompareEach =>
+      '• Open View each step to compare each movement slowly before camera practice.';
+
+  @override
+  String get learnReviewSuggestions => 'Review suggestions';
+
+  @override
+  String get learnSort => 'Sort';
+
+  @override
+  String get learnTodaySReviewSentences => 'Today’s review · Sentences';
+
+  @override
+  String get learnFrom1To2000 => 'From 1 to 2000';
+
+  @override
+  String get learnSignVideoReloaded => 'Sign video reloaded.';
+
+  @override
+  String learnThisBatchP0P1SentencesReviewedP2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'This batch $p0$p1 sentences · Reviewed $p2/$p3';
+  }
+
+  @override
+  String get learnReconnect => 'Reconnect';
+
+  @override
+  String get learnAbout2MBPerWordIncludingVideos =>
+      'About 2 MB per word, including videos, images and camera samples.';
+
+  @override
+  String get learnOpenTopicsInProgress => 'Open topics in progress';
+
+  @override
+  String get learnStillNeed => 'Still need ';
+
+  @override
+  String learnLicenceP0(Object? p0) {
+    return 'Licence: $p0';
+  }
+
+  @override
+  String get learnFrameRateIsLowCloseOtherApps =>
+      'Frame rate is low. Close other apps and improve the lighting in front of you.';
+
+  @override
+  String get learnTodaySPlan => 'Today’s plan';
+
+  @override
+  String get learnReviewOnTime => 'Review on time';
+
+  @override
+  String learnAnswerP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Answer $p0: $p1$p2';
+  }
+
+  @override
+  String get learnReadyToTurnOnTheCamera => 'Ready to turn on the camera';
+
+  @override
+  String get learnReachRemembered => 'Reach Remembered';
+
+  @override
+  String get learnLearningTips => 'Learning tips';
+
+  @override
+  String get learnRememberedWordsDueForPeriodicSpacedReview =>
+      'Remembered words due for periodic spaced review.';
+
+  @override
+  String get learnProgressChangedDuringTheReviewTheLatest =>
+      'Progress changed during the review. The latest status was kept.';
+
+  @override
+  String get learnStatus => 'Status';
+
+  @override
+  String get learnReviewQuiz => 'Review quiz';
+
+  @override
+  String learnOpenTopicGroupP0(Object? p0) {
+    return 'Open topic group $p0';
+  }
+
+  @override
+  String get learnCorrectOnFirstAttemptThisSession =>
+      'Correct on first attempt (this session)';
+
+  @override
+  String get learnReadyToMoveToTheNextLesson =>
+      'Ready to move to the next lesson.';
+
+  @override
+  String get learnSelfAssessment => 'Self-assessment';
+
+  @override
+  String get learnYourTrialSessionExpiredSignInTo =>
+      'Your trial session expired. Sign in to continue.';
+
+  @override
+  String get learnWhatWouldYouLikeToKnowAbout =>
+      'What would you like to know about this word? The assistant uses the dictionary; watch the sample video to observe the movements.';
+
+  @override
+  String get learnDownloadedManageDownload => 'Downloaded · Manage download';
+
+  @override
+  String get learnLessonList => 'Lesson list';
+
+  @override
+  String get learnKeepYourFaceShouldersAndBothHands =>
+      'Keep your face, shoulders and both hands in the frame, then start.';
+
+  @override
+  String get learnHintUsed => 'Hint used';
+
+  @override
+  String learnP0ResultsPendingSync(Object? p0) {
+    return '$p0 results pending sync';
+  }
+
+  @override
+  String learnAnswerVietnameseP0(Object? p0) {
+    return 'Answer (Vietnamese): $p0';
+  }
+
+  @override
+  String get learnYourHandsAreUnclearMoveThemInto =>
+      'Your hands are unclear. Move them into the light and avoid covering them.';
+
+  @override
+  String get learnEachQuestionAttemptCanBeSubmittedOnce =>
+      'Each question attempt can be submitted once. Review the video, then create a new attempt with a new answer order.';
+
+  @override
+  String learnBackToTodaySReviewP0Words(Object? p0) {
+    return 'Back to Today’s review ($p0 words left)';
+  }
+
+  @override
+  String get learnReviewNextSentenceBatch => 'Review next sentence batch';
+
+  @override
+  String get learnCloseOtherAppsAndImproveTheLighting =>
+      'Close other apps and improve the lighting in front of you.';
+
+  @override
+  String get learnPractiseSigns => 'Practise signs';
+
+  @override
+  String get learnUnavailableTheSentenceVersionChangedReturnTo =>
+      'Unavailable: the sentence version changed. Return to Mistakes notebook.';
+
+  @override
+  String get learnMorePracticeRecommended => 'More practice recommended';
+
+  @override
+  String get learnYouFinishedThisReview => 'You finished this review';
+
+  @override
+  String get learnReferenceMeaningAwaitingEditorialReview =>
+      'Reference meaning, awaiting editorial review';
+
+  @override
+  String get learnClearSearch => 'Clear search';
+
+  @override
+  String get learnReviewSampleVideo => 'Review sample video';
+
+  @override
+  String get learnUnableToFinishReview => 'Unable to finish review.';
+
+  @override
+  String learnWordsNotYetRememberedInThisTopic(Object? p0, Object? p1) {
+    return 'Words not yet remembered in this topic (showing $p0/$p1)';
+  }
+
+  @override
+  String get learnThisWordHasNoComparisonSampleYet =>
+      'This word has no comparison sample yet';
+
+  @override
+  String get learnThisTopicHasNoPublishedSentenceLessons =>
+      'This topic has no published sentence lessons yet';
+
+  @override
+  String get learnAdvanced => 'Advanced';
+
+  @override
+  String get learnReloadTopics => 'Reload topics';
+
+  @override
+  String learnP0P1WordsCorrectOnFirstAttempt(Object? p0, Object? p1) {
+    return '$p0 / $p1 words correct on first attempt';
+  }
+
+  @override
+  String learnP0WordsNeedMoreReview(Object? p0) {
+    return '$p0 words need more review';
+  }
+
+  @override
+  String get learnYouCanPractiseMoreAtAnyTime =>
+      'You can practise more at any time.';
+
+  @override
+  String get learnUnlockedSentences => 'Unlocked sentences';
+
+  @override
+  String get learnTheServerSTopicContentOrPolicy =>
+      'The server’s topic content or policy has changed.';
+
+  @override
+  String learnDownloadingForOfflineUseP0P1(Object? p0, Object? p1) {
+    return 'Downloading for offline use ($p0/$p1)';
+  }
+
+  @override
+  String get learnUpdateQueue => 'Update queue';
+
+  @override
+  String get learnResendThisAttemptSResult => 'Resend this attempt’s result';
+
+  @override
+  String get learnDownloadForOfflineLearning => 'Download for offline learning';
+
+  @override
+  String get learnTime => 'Time';
+
+  @override
+  String get learnKeepYourHeadShouldersAndBothHands =>
+      'Keep your head, shoulders and both hands in the frame. Sit back so both hands are visible.';
+
+  @override
+  String get learnUnableToOpenPracticeReloadMistakesAnd =>
+      'Unable to open practice. Reload mistakes and retry.';
+
+  @override
+  String get learnEnterTheMeaningYouRecallOrChoose =>
+      'Enter the meaning you recall, or choose Not yet recalled.';
+
+  @override
+  String get learnPreparingAdvice => 'Preparing advice';
+
+  @override
+  String get learnUpdate => 'Update';
+
+  @override
+  String learnReachP0ToUnlockPractice(Object? p0) {
+    return 'Reach $p0% to unlock practice.';
+  }
+
+  @override
+  String get learnThatSOkayReviewTheSampleTry =>
+      'That’s okay. Review the sample, try to recall the meaning and review again later.';
+
+  @override
+  String get learnNeedsMoreReview => 'Needs more review';
+
+  @override
+  String get learnTopicDownloadUpdatedReopenItOrTap =>
+      'Topic download updated. Reopen it or tap Sync.';
+
+  @override
+  String get learnUnlocksAfterThePreviousLessonPreview =>
+      'Unlocks after the previous lesson · Preview';
+
+  @override
+  String get learnUnresolved => 'Unresolved';
+
+  @override
+  String get learnLeaveReview => 'Leave review?';
+
+  @override
+  String get learnEachAttemptCanBeSubmittedOnceYou =>
+      'Each attempt can be submitted once. You can watch the slow video before submitting.';
+
+  @override
+  String learnLessonP0OfP1(Object? p0, Object? p1) {
+    return 'Lesson $p0 of $p1';
+  }
+
+  @override
+  String learnP0StepP1P2(Object? p0, Object? p1, Object? p2) {
+    return '$p0 · Step $p1/$p2';
+  }
+
+  @override
+  String get learnTheSignLibraryWasUpdatedStartA =>
+      'The sign library was updated. Start a new review to use current images, videos and answers. Completed results are kept.';
+
+  @override
+  String get learnEnterAVietnameseWordOrPhrase =>
+      'Enter a Vietnamese word or phrase';
+
+  @override
+  String get learnHowIsItDifferentFromWordsIn =>
+      'How is it different from words in this topic?';
+
+  @override
+  String learnRecognizedP0(Object? p0) {
+    return 'Recognized: $p0';
+  }
+
+  @override
+  String get learnLoadingMistakes => 'Loading mistakes';
+
+  @override
+  String learnP0P1UnmatchedAttemptsP2(Object? p0, Object? p1, Object? p2) {
+    return '$p0 / $p1 unmatched attempts ($p2%)';
+  }
+
+  @override
+  String get learnWordsDueForSpacedReviewToday =>
+      'Words due for spaced review today.';
+
+  @override
+  String get learnContinueWithNewWords => 'Continue with new words';
+
+  @override
+  String learnToReachP0Words(Object? p0) {
+    return ' to reach $p0 words';
+  }
+
+  @override
+  String learnYouUnderstoodAllP0PublishedSentencesIn(Object? p0) {
+    return 'You understood all $p0 published sentences in this topic.';
+  }
+
+  @override
+  String get learnSaveNextQuestion => 'Save & next question';
+
+  @override
+  String get learnPreviousTopic => 'Previous topic';
+
+  @override
+  String get learnSkipKeepThisWordInNeedsReview =>
+      'Skip — keep this word in Needs review';
+
+  @override
+  String learnReviewedP0OfP1SentencesInThis(Object? p0, Object? p1) {
+    return 'Reviewed $p0 of $p1 sentences in this batch';
+  }
+
+  @override
+  String get learnShowMore => 'Show more';
+
+  @override
+  String learnCorrectAnswerVietnameseP0(Object? p0) {
+    return 'Correct answer (Vietnamese): $p0';
+  }
+
+  @override
+  String get learnNoSubmittedCameraQuizzesOrUnmatchedWords =>
+      'No submitted camera quizzes or unmatched words in the last 30 days. Open Learning → topic → Needs review to start.';
+
+  @override
+  String get learnChecking => 'Checking…';
+
+  @override
+  String get learnAnotherAppIsUsingTheCamera =>
+      'Another app is using the camera';
+
+  @override
+  String learnAllGroupsP0(Object? p0) {
+    return 'All groups ($p0)';
+  }
+
+  @override
+  String get learnTapABarToViewADay =>
+      'Tap a bar to view a day; swipe sideways if needed.';
+
+  @override
+  String get learnLoop => 'Loop';
+
+  @override
+  String get learnNoWordsToStrengthenYet => 'No words to strengthen yet';
+
+  @override
+  String get learnWeeklyGoal => 'Weekly goal';
+
+  @override
+  String get learnViewDetails => 'View details';
+
+  @override
+  String get learnNextStep => 'Next step';
+
+  @override
+  String learnCameraPracticeP0(Object? p0) {
+    return 'Camera practice · $p0';
+  }
+
+  @override
+  String get learnUnableToSavePleaseTryAgain =>
+      'Unable to save. Please try again.';
+
+  @override
+  String learnYouReachedTodaySGoalP0P1(Object? p0, Object? p1) {
+    return 'You reached today’s goal ($p0/$p1)';
+  }
+
+  @override
+  String get learnPart22SignsInSentences => 'Part 2/2 · Signs in sentences';
+
+  @override
+  String get learnScoringIssueReported => 'Scoring issue reported';
+
+  @override
+  String get learnResendSelectedAnswer => 'Resend selected answer';
+
+  @override
+  String learnP0Words(Object? p0) {
+    return '$p0 words';
+  }
+
+  @override
+  String get learnSpeed => 'Speed:';
+
+  @override
+  String get learnYouCompletedYourWeeklyGoal =>
+      'You completed your weekly goal!';
+
+  @override
+  String get learnAIConnected => 'AI connected';
+
+  @override
+  String get learnTryAnotherKeywordOrClearTheSelected =>
+      'Try another keyword or clear the selected filter.';
+
+  @override
+  String get learnAskAssistant => 'Ask assistant';
+
+  @override
+  String get learnNoImageYet => 'No image yet';
+
+  @override
+  String learnP0Topics10TopicsPage(Object? p0) {
+    return '$p0 topics · 10 topics/page';
+  }
+
+  @override
+  String get learnADayStudyingWordsOrReviewingWords =>
+      'A day studying words or reviewing words/sentences counts towards your streak. Sentence reviews do not qualify for rewards; rewards still depend on word activity. If you have not studied today, your streak stays until the end of the day. Missing a full day restarts it. Streak freezes are not available.';
+
+  @override
+  String get learnTheWeekRunsFromMondayToSunday =>
+      'The week runs from Monday to Sunday. Study minutes count server-recorded activity, not time with the app open.';
+
+  @override
+  String learnGetReadyP0Variant2(Object? p0) {
+    return 'Get ready $p0';
+  }
+
+  @override
+  String get learnNoCameraFoundVariant2 => 'No camera found.';
+
+  @override
+  String get learnReviewVariant2 => 'Review';
+
+  @override
+  String get learnNewWordsVariant2 => 'New words';
+
+  @override
+  String learnRememberedP0P1WordsVariant2(Object? p0, Object? p1) {
+    return 'Remembered $p0 / $p1 words';
+  }
+
+  @override
+  String get learnContinueLearningVariant2 => 'Continue learning';
+
+  @override
+  String get learnEditVariant2 => 'Edit';
+
+  @override
+  String learnTopicP0OfP1P2P3P4Variant2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+    Object? p4,
+    Object? p5,
+    Object? p6,
+    Object? p7,
+  ) {
+    return 'Topic $p0 of $p1, $p2, $p3, $p4 words, $p5, remembered $p6 of $p7 words';
+  }
+
+  @override
+  String learnTopicP0P1Variant2(Object? p0, Object? p1) {
+    return 'Topic: $p0. $p1';
+  }
+
+  @override
+  String get learnMinutesVariant2 => 'Minutes';
+
+  @override
+  String get learnWordsVariant2 => 'Words';
+
+  @override
+  String get learnRememberedVariant2 => 'Remembered ';
+
+  @override
+  String get learnUnableToDecodeTheSignVideoTapVariant2 =>
+      'Unable to decode the sign video. Tap Reload or try another device.';
+
+  @override
+  String get learn05Variant2 => '0.5×';
+
+  @override
+  String get learnDownloadForOfflineLearningVariant2 =>
+      'Download for offline learning';
+
+  @override
+  String learnTopicP0Variant2(Object? p0) {
+    return 'Topic: $p0';
+  }
+
+  @override
+  String get learnDeleteDownloadVariant2 => 'Delete download';
+
+  @override
+  String learnP0P1WordsVariant2(Object? p0, Object? p1) {
+    return '$p0, $p1 words';
+  }
+
+  @override
+  String get learnNextWordVariant2 => 'Next word';
+
+  @override
+  String get learnThisReviewUsesAnEarlierVersionReturnVariant2 =>
+      'This review uses an earlier version. Return to the topic and start a new video quiz.';
+
+  @override
+  String learnQuestionP0P1Variant2(Object? p0, Object? p1) {
+    return 'Question $p0 · $p1';
+  }
+
+  @override
+  String learnTodaySReviewGoalReachedP0P1Variant2(Object? p0, Object? p1) {
+    return 'Today’s review goal reached ($p0/$p1).';
+  }
+
+  @override
+  String learnTodaySReviewP0P1P2AttemptsVariant2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+    Object? p3,
+  ) {
+    return 'Today’s review: $p0/$p1 · $p2 attempts left$p3';
+  }
+
+  @override
+  String get learnLockedVariant2 => 'Locked';
+
+  @override
+  String learnMovedP0ToPositionP1Variant2(Object? p0, Object? p1) {
+    return 'Moved “$p0” to position $p1.';
+  }
+
+  @override
+  String get learnReloadingSignVideoVariant2 => 'Reloading sign video';
+
+  @override
+  String learnWordsNotYetRememberedInThisTopicVariant2(Object? p0) {
+    return 'Words not yet remembered in this topic ($p0)';
+  }
+
+  @override
+  String learnTodaySCombinedPlanStep1ReviewVariant2(Object? p0) {
+    return 'Today’s combined plan: Step 1 review words ($p0) · Goal complete after step 1';
+  }
+
+  @override
+  String learnReachP0ToUnlockTheNextLessonVariant2(Object? p0) {
+    return 'Reach $p0% to unlock the next lesson.';
+  }
+
+  @override
+  String get learnNextVariant2 => 'Next';
+
+  @override
+  String get learnChangeGoals => 'Change goals';
+
+  @override
+  String get learnUnableToLoadDataPleaseTryAgain =>
+      'Unable to load data. Please try again.';
+
+  @override
+  String get learnNextPage => 'Next page';
+
+  @override
+  String get learnEnglishMeaningUnavailable => 'English meaning unavailable';
+
+  @override
+  String get learnVslDisclaimer =>
+      'You are learning Vietnamese Sign Language (VSL). English meanings explain Vietnamese words; these are not ASL or BSL signs.';
+
+  @override
+  String get learnVietnameseContent => 'Vietnamese learning content (VSL)';
+
+  @override
+  String learnP0RememberedP1OfP2Words(Object? p0, Object? p1, Object? p2) {
+    return ', $p0, remembered $p1 of $p2 words';
+  }
+
+  @override
+  String get learnExpand => 'Expand';
+
+  @override
+  String get learnUnableToConnectToTheAssistantYou =>
+      'Unable to connect to the assistant. You can try again.';
+
+  @override
+  String learnNoExampleSentenceIsSavedToPractise(Object? p0, Object? p1) {
+    return 'No example sentence is saved. To practise the meaning, complete: “$p0” means $p1';
+  }
+
+  @override
+  String get learnNoExampleSentenceYetAskYourTeacher =>
+      'No example sentence yet. Ask your teacher for a sentence in the right context.';
+
+  @override
+  String learnUnableToLoadMeaningsFromThisTopic(Object? p0) {
+    return 'Unable to load meanings from this topic for comparison. $p0';
+  }
+
+  @override
+  String learnAssociateP0WithP1P2WatchThe(Object? p0, Object? p1, Object? p2) {
+    return 'Associate “$p0” with $p1. ${p2}Watch the sample, practise with the camera and review tomorrow.';
+  }
+
+  @override
+  String learnUnableToLoadRelatedOrOppositeWords(Object? p0) {
+    return 'Unable to load related or opposite words for “$p0”. Check the dictionary; sharing a topic does not mean words are synonyms.';
+  }
+
+  @override
+  String learnIn30SecondsReadTheMeaningOf(Object? p0) {
+    return 'In 30 seconds: read the meaning of “$p0” (10 seconds), watch the sample (10 seconds), hide it and recall (10 seconds). Review tomorrow.';
+  }
+
+  @override
+  String learnP0IsUsedToMeanP1(Object? p0, Object? p1) {
+    return '“$p0” is used to mean: $p1';
+  }
+
+  @override
+  String get learnNoMatchingInformationFoundOpenTheDictionary =>
+      'No matching information found. Open the dictionary or watch the sample video.';
+
+  @override
+  String get learnWords2 => ' words';
+
+  @override
+  String get learnTopic => 'Topic';
+
+  @override
+  String learnP0SentencesInTotal(Object? p0) {
+    return ' ($p0 sentences in total)';
+  }
+
+  @override
+  String learnAndP0Words(Object? p0) {
+    return ' and $p0 words';
+  }
+
+  @override
+  String get learnNotRecognizedSkipped => 'Not recognized (skipped)';
+
+  @override
+  String get learnCorrectAnswer2 => ', correct answer';
+
+  @override
+  String get learnNotCorrectYet2 => ', not correct yet';
+
+  @override
+  String get learnLocked2 => ', locked';
+
+  @override
+  String get learnUnderstood2 => ', understood';
+
+  @override
+  String learnP0SentencesDueInTotalP1Left(Object? p0, Object? p1) {
+    return ' ($p0 sentences due in total; $p1 left in the next batch).';
+  }
+
+  @override
+  String learnTodaySProgressP0P1P2Attempts2(
+    Object? p0,
+    Object? p1,
+    Object? p2,
+  ) {
+    return ' Today’s progress: $p0/$p1 · $p2 attempts left.';
+  }
+
+  @override
+  String get learnSentenceSpacedReviewIsUpdatedIndependentlyOf =>
+      ' Sentence spaced review is updated independently of individual word progress.';
+
+  @override
+  String learnYouPractisedAllUnlockedSentencesP0Sentences(Object? p0) {
+    return 'You practised all unlocked sentences. $p0 sentences are still locked until you remember more words in this topic.';
+  }
+
+  @override
+  String get learnYouCompletedAllSentenceLessonsInThis =>
+      'You completed all sentence lessons in this topic. Sentence spaced review is tracked independently of individual word progress.';
+
+  @override
+  String learnP0WordsStillDue(Object? p0) {
+    return ' · $p0 words still due';
+  }
+
+  @override
+  String get learnLocked3 => ' · Locked';
+
+  @override
+  String get learnNotCorrectYet3 => 'Not correct yet.';
+
+  @override
+  String learnVietnameseMeaningP0(Object? p0) {
+    return ' Vietnamese meaning: “$p0”.';
+  }
+
+  @override
+  String get learnCorrect2 => 'Correct';
+
+  @override
+  String get learnSavedPositionUsed => 'Saved position applied';
+
+  @override
+  String get learnOfflinePositionPending => 'Offline · Position pending sync.';
+
+  @override
+  String get learnPositionPending => 'Not synced · Position pending sync.';
+
+  @override
+  String get learnSentenceWordsLocked =>
+      'Remember more component words to unlock this sentence.';
+
+  @override
+  String get learnSentenceUnavailable =>
+      'This sentence lesson is unavailable. Reload the topic.';
+
+  @override
+  String get learnSentenceChoicesUnavailable =>
+      'Not enough sentences with distinct meanings to create choices. You can still watch the sample.';
+
+  @override
+  String get learnSentenceOrderUnavailable =>
+      'The sign order is not approved yet. Try the meaning exercise.';
+
+  @override
+  String get learnSentenceChanged =>
+      'Content or review schedule changed. Reload the list.';
+
+  @override
+  String get learnSentenceExpired =>
+      'This question attempt expired. Create a new attempt.';
+
+  @override
+  String get learnSentenceSubmitted =>
+      'This attempt was submitted. Reload the result or create a new attempt.';
+
+  @override
+  String get learnPracticePassed => 'Practice passed';
+
+  @override
+  String get learnPracticeNotPassed => 'Practice not passed';
+
+  @override
+  String get learnProgressNotUpdated => ' · Progress not updated';
+
+  @override
+  String learnOfflineTopicSummary(Object? count, Object? status) {
+    return '$count words · ready offline$status';
+  }
+
+  @override
+  String learnOfflineConflicts(Object? count) {
+    return ' · $count conflicts';
+  }
+
+  @override
+  String learnOfflinePending(Object? count) {
+    return ' · $count pending sync';
+  }
+
+  @override
+  String learnSignP0(Object? p0) {
+    return 'Sign “$p0” · ';
+  }
+
+  @override
+  String learnP0Topics(Object? p0) {
+    return ' · $p0 topics';
+  }
+
+  @override
+  String learnP0WordsNeedReview(Object? p0) {
+    return ', $p0 words need review';
+  }
+
+  @override
+  String get learnStudied2 => 'studied';
+
+  @override
+  String get learnReviewed2 => 'reviewed';
+
+  @override
+  String get learnPositionSaved => 'Position saved';
+
+  @override
+  String get learnLoadingContent => 'Loading content…';
+
+  @override
+  String get learnQueueChooseDuration =>
+      'Choose a duration to review due words and sentences.';
+
+  @override
+  String get learnQueueNoDueItems =>
+      'No words or sentences are due for review.';
 }

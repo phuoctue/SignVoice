@@ -1,9 +1,12 @@
-import '../../services/api/user_error.dart';
+import 'learning_localizations.dart';
+
 import 'dart:async';
 
 import 'package:intl/intl.dart';
+
 import '../../l10n/l10n.dart';
 import '../profile/session_format.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'collection_widgets.dart';
@@ -18,18 +21,35 @@ import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_widgets.dart';
 
-String learningEventLabel(Object? kind) => switch (kind) {
-  'TOPIC_STARTED' => 'Bắt đầu chủ đề',
-  'SELF_RATED' => 'Tự đánh giá',
-  'QUIZ_REVIEWED' => 'Ôn tập',
-  'PRACTICE' => 'Luyện tập',
-  _ => 'Trạng thái đã lưu',
+String learningEventLabel(
+  Object? kind, {
+  BuildContext? context,
+}) => switch (kind) {
+  'TOPIC_STARTED' =>
+    (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+        .learnStartTopic,
+  'SELF_RATED' =>
+    (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+        .learnSelfAssessment,
+  'QUIZ_REVIEWED' =>
+    (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+        .learnReviewVariant2,
+  'PRACTICE' =>
+    (context?.l10n ?? lookupAppLocalizations(const Locale('vi'))).learnPractice,
+  _ =>
+    (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+        .learnSavedStatus,
 };
 
-String? learningEventResult(Object? kind, Object? score, Object? applied) {
+String? learningEventResult(
+  Object? kind,
+  Object? score,
+  Object? applied, {
+  BuildContext? context,
+}) {
   if (kind != 'PRACTICE' || score == null) return null;
-  return '${score == 10 ? 'Luyện tập đạt' : 'Luyện tập chưa đạt'}'
-      '${applied == false ? ' · Chưa cập nhật tiến độ' : ''}';
+  final copy = context?.l10n ?? lookupAppLocalizations(const Locale('vi'));
+  return '${score == 10 ? copy.learnPracticePassed : copy.learnPracticeNotPassed}${applied == false ? copy.learnProgressNotUpdated : ''}';
 }
 
 class LearningHistoryScreen extends StatefulWidget {
@@ -117,8 +137,8 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
       if (mounted && current == request) {
         setState(
           () => error = e is ApiException
-              ? userError(e)
-              : 'Chưa tải được lịch sử. Hãy thử lại.',
+              ? learningError(context, e)
+              : context.l10n.learnUnableToLoadHistoryPleaseTryAgain,
         );
       }
     } finally {
@@ -136,14 +156,16 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
   String time(Object? value) {
     final date = DateTime.tryParse('$value')?.toLocal();
     if (date == null) return context.l10n.unknownTime;
-    return formatSessionTime(date.toIso8601String(),
-        locale: Localizations.localeOf(context).languageCode);
+    return formatSessionTime(
+      date.toIso8601String(),
+      locale: Localizations.localeOf(context).languageCode,
+    );
   }
 
   Widget record(LearningRecord item) {
     final word = '${item['word'] ?? ''}';
     final kind = '${item['kind']}';
-    final label = learningEventLabel(kind);
+    final label = learningEventLabel(kind, context: context);
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: AppCard(
@@ -158,17 +180,24 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
             ),
             if (word.isNotEmpty) BodyText('${item['topicName']}'),
             if (item['stage'] != null)
-              BodyText(learningLabels[item['stage']] ?? '${item['stage']}'),
+              BodyText(
+                learningLabelsFor(context)[item['stage']] ?? '${item['stage']}',
+              ),
             if (kind == 'QUIZ_REVIEWED') ...[
               BodyText(
                 item['score'] == 10
-                    ? 'Nhận diện khớp từ mục tiêu'
-                    : 'Nhận diện chưa khớp từ mục tiêu',
+                    ? context.l10n.learnRecognitionMatchedTheTargetWord
+                    : context.l10n.learnRecognitionDidNotMatchTheTargetWord,
               ),
               if (item['applied'] == false)
-                const BodyText('Không cập nhật tiến độ.'),
+                BodyText(context.l10n.learnProgressWasNotUpdated),
             ],
-            if (learningEventResult(kind, item['score'], item['applied'])
+            if (learningEventResult(
+                  kind,
+                  item['score'],
+                  item['applied'],
+                  context: context,
+                )
                 case final result?)
               BodyText(result),
             const SizedBox(height: 8),
@@ -182,7 +211,7 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
                   context,
                   '/learn/history?entryId=${item['entryId']}',
                 ),
-                child: const Text('Lịch sử từ này'),
+                child: Text(context.l10n.learnHistoryForThisWord),
               ),
           ],
         ),
@@ -192,10 +221,10 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
 
   @override
   Widget build(BuildContext context) => AppPage(
-    title: 'Lịch sử học tập',
+    title: context.l10n.learnLearningHistory,
     actions: [
       IconButton(
-        tooltip: 'Làm mới',
+        tooltip: context.l10n.refresh,
         onPressed: loading ? null : load,
         icon: const Icon(Icons.refresh),
       ),
@@ -207,21 +236,27 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
           const LearningTabs(selected: 4),
           const SizedBox(height: 24),
         ],
-        const BodyText(
-          'Xem các từ đã ghi nhận, thời điểm học và kết quả ôn tập, mới nhất trước.',
-        ),
+        BodyText(context.l10n.learnViewRecordedWordsStudyTimesAndReview),
         const SizedBox(height: 16),
         if (isDesktopLayout(context))
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              const Text('Số mục mỗi trang: '),
+              Text(context.l10n.learnItemsPerPage),
               const SizedBox(width: 8),
               DropdownButton<int>(
                 value: pageSize,
                 items: [10, 20, 50]
-                    .map((n) => DropdownMenuItem(value: n, child: Text(
-                        NumberFormat.decimalPattern(Localizations.localeOf(context).languageCode).format(n))))
+                    .map(
+                      (n) => DropdownMenuItem(
+                        value: n,
+                        child: Text(
+                          NumberFormat.decimalPattern(
+                            Localizations.localeOf(context).languageCode,
+                          ).format(n),
+                        ),
+                      ),
+                    )
                     .toList(),
                 onChanged: loading
                     ? null
@@ -236,10 +271,10 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
           controller: search,
           textInputAction: TextInputAction.search,
           decoration: InputDecoration(
-            hintText: 'Tìm từ hoặc chủ đề...',
+            hintText: context.l10n.learnSearchWordsOrTopics,
             prefixIcon: const Icon(Icons.search),
             suffixIcon: IconButton(
-              tooltip: 'Tìm kiếm',
+              tooltip: context.l10n.learnSearch,
               onPressed: find,
               icon: const Icon(Icons.arrow_forward),
             ),
@@ -253,21 +288,20 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
         if (widget.entryId != null)
           TextButton(
             onPressed: () => replaceAppRoute(context, '/learn/history'),
-            child: const Text('Xem tất cả lịch sử'),
+            child: Text(context.l10n.learnViewAllHistory),
           ),
         const SizedBox(height: 16),
         if (loading) const LinearProgressIndicator(),
         if (error != null) ...[
           Notice(error!),
-          TextButton(onPressed: load, child: const Text('Thử lại')),
+          TextButton(onPressed: load, child: Text(context.l10n.retry)),
         ],
         if (!loading && error == null && data?.items.isEmpty == true)
           EmptyView(
             title: query.isEmpty
-                ? 'Chưa có lịch sử học tập'
-                : 'Chưa tìm thấy bản ghi',
-            description:
-                'Các lượt học và ôn tập sẽ xuất hiện ở đây khi được ghi nhận.',
+                ? context.l10n.learnNoLearningHistoryYet
+                : context.l10n.learnNoRecordsFound,
+            description: context.l10n.learnStudyAndReviewAttemptsWillAppearHere,
             icon: Icons.history,
           ),
         if (!loading && error == null && data != null) ...[
@@ -284,11 +318,11 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
                     columnSpacing: 24,
                     dataRowMinHeight: 64,
                     dataRowMaxHeight: 88,
-                    columns: const [
-                      DataColumn(label: Text('Từ / Chủ đề')),
-                      DataColumn(label: Text('Hoạt động')),
-                      DataColumn(label: Text('Trạng thái')),
-                      DataColumn(label: Text('Thời gian')),
+                    columns: [
+                      DataColumn(label: Text(context.l10n.learnWordTopic)),
+                      DataColumn(label: Text(context.l10n.learnActivity)),
+                      DataColumn(label: Text(context.l10n.learnStatus)),
+                      DataColumn(label: Text(context.l10n.learnTime)),
                     ],
                     rows: [
                       for (final item in data!.items)
@@ -311,15 +345,22 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
                                 ),
                               ),
                             ),
-                            DataCell(Text(learningEventLabel(item['kind']))),
+                            DataCell(
+                              Text(
+                                learningEventLabel(
+                                  item['kind'],
+                                  context: context,
+                                ),
+                              ),
+                            ),
                             DataCell(
                               Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   SignVoiceBadge(
-                                    learningLabels[item['stage']] ??
-                                        'Chưa đánh giá',
+                                    learningLabelsFor(context)[item['stage']] ??
+                                        context.l10n.learnNotAssessed,
                                     color:
                                         learningColors[item['stage']] ??
                                         Theme.of(context).colorScheme.primary,
@@ -328,6 +369,7 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
                                         item['kind'],
                                         item['score'],
                                         item['applied'],
+                                        context: context,
                                       )
                                       case final result?)
                                     Text(result),
@@ -359,9 +401,7 @@ class _LearningHistoryScreenState extends State<LearningHistoryScreen> {
               textAlign: TextAlign.center,
             ),
           const SizedBox(height: 12),
-          const BodyText(
-            'Trạng thái đã lưu là lần cập nhật gần nhất của từ chưa có nhật ký từng lượt.',
-          ),
+          BodyText(context.l10n.learnSavedStatusIsTheLatestWordUpdate),
         ],
       ],
     ),
