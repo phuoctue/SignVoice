@@ -342,12 +342,34 @@ export function HomeReviewCard({
 	if (!model && !reviewQueue) return null;
 
 	const suggestion = model?.continueSuggestion ?? null;
-	const continueLabel = suggestion
-		? suggestion.topicName
-			? suggestion.word
-				? t("hrContinueWithWord", { topic: suggestion.topicName, lesson: suggestion.lessonNumber, word: suggestion.word })
-				: t("hrContinueTopic", { topic: suggestion.topicName, lesson: suggestion.lessonNumber })
-			: t("hrContinueLesson", { lesson: suggestion.lessonNumber })
+	const continueMeta = suggestion
+		? suggestion.word
+			? t("hrContinueLessonWithWord", { lesson: suggestion.lessonNumber, word: suggestion.word })
+			: t("hrContinueLessonMeta", { lesson: suggestion.lessonNumber })
+		: "";
+	const continueAccessibleSuffix = suggestion
+		? `: ${
+				suggestion.topicName
+					? suggestion.word
+						? t("hrContinueAccessibleTopicLessonWord", {
+								topic: suggestion.topicName,
+								lesson: suggestion.lessonNumber,
+								word: suggestion.word,
+							})
+						: t("hrContinueAccessibleTopicLesson", {
+								topic: suggestion.topicName,
+								lesson: suggestion.lessonNumber,
+							})
+					: suggestion.word
+						? t("hrContinueAccessibleLessonWord", {
+								lesson: suggestion.lessonNumber,
+								word: suggestion.word,
+							})
+						: t("hrContinueAccessibleLesson", { lesson: suggestion.lessonNumber })
+			}`
+		: "";
+	const continueAccessibleName = suggestion
+		? `${t("hrContinue")}${continueAccessibleSuffix}`
 		: t("hrExploreNew");
 
 	const effectiveMode = resolveHomeReviewMode(model?.mode, queueSummary?.mode, reviewUnknown);
@@ -505,14 +527,45 @@ export function HomeReviewCard({
 								{t("hrAllDoneTitle")}
 							</h2>
 							<p className="home-review-desc">{queueDoneCopy}</p>
+							{suggestion && (
+								<div
+									className="home-review-continue"
+									data-testid="home-review-continue-context"
+								>
+									<span className="home-review-continue-icon" aria-hidden="true">
+										<BookOpen size={16} />
+									</span>
+									<div className="home-review-continue-copy">
+										{suggestion.topicName && (
+											<span
+												className="home-review-continue-topic" lang="vi"
+												title={suggestion.topicName}
+											>
+												{suggestion.topicName}
+											</span>
+										)}
+										<span className="home-review-continue-meta" title={continueMeta}>
+											{continueMeta}
+										</span>
+									</div>
+								</div>
+							)}
 							<div className="home-review-actions">
 								<Button asChild className="home-review-cta">
 									<AppLink
 										href={suggestion ? suggestion.href : "/app/tu-dien"}
 										data-testid="home-review-cta"
+										aria-label={suggestion ? continueAccessibleName : undefined}
+										title={suggestion ? continueAccessibleName : undefined}
 									>
-										<BookOpen size={16} aria-hidden="true" />
-										<span>{continueLabel}</span>
+										{suggestion ? (
+											<span>{t("hrContinue")}</span>
+										) : (
+											<>
+												<BookOpen size={16} aria-hidden="true" />
+												<span>{t("hrExploreNew")}</span>
+											</>
+										)}
 										<ArrowRight size={16} aria-hidden="true" />
 									</AppLink>
 								</Button>

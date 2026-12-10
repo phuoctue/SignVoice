@@ -156,7 +156,7 @@ const code = transformSync(readFileSync(target, "utf8"), {
 
 const reviewCopyUrl = new URL("../../lib/i18n/learning-review.ts", import.meta.url).href;
 // The probe renders Vietnamese copy; the real client hook needs a next-intl provider.
-const reviewClientStub = `import {viCopy} from ${JSON.stringify(reviewCopyUrl)};export const useReviewCopy=()=>viCopy;export const usePagerLabels=()=>undefined;export const useTabLabels=()=>undefined;export const viTag=(c)=>c;export const strongTag=(c)=>c;`;
+const reviewClientStub = `import {viCopy} from ${JSON.stringify(reviewCopyUrl)};export const useReviewCopy=()=>viCopy;export const viTag=(c)=>c;export const strongTag=(c)=>c;`;
 
 const stubs = {
 	"dictionary-meaning": "VslDisclaimer",

@@ -1,5 +1,6 @@
 "use client";
 
+import { LearningStudyMessages } from "../../../../../../components/learning-study-messages";
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useReviewCopy } from "../../../../../../lib/i18n/learning-review-client";
@@ -14,7 +15,7 @@ export default function SentenceReviewPage() {
 	const { t } = useReviewCopy();
 	return (
 		<Suspense fallback={<p role="status">{t("sentenceReviewLoading")}</p>}>
-			<SentenceReviewContent />
+			<LearningStudyMessages><SentenceReviewContent /></LearningStudyMessages>
 		</Suspense>
 	);
 }

@@ -359,6 +359,9 @@ const app = {
   "learnPagerLabel": "Learning pagination",
   "learnPagerPrev": "Previous page",
   "learnPagerNext": "Next page",
-  "learnPagerPage": "Page {page}/{pages}"
+  "learnPagerPage": "Page {page}/{pages}",
+  "continueLearning": "Continue",
+  "continueAccessibleTopicOnly": "Continue: {topic}",
+  "nextUpLabel": "Next up"
 };
 export default app;

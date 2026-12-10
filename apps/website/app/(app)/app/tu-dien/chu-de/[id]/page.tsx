@@ -3,6 +3,7 @@
 import "./topic-polish.css";
 
 import {
+	ArrowRight,
 	BookOpen,
 	CalendarClock,
 	CheckCircle2,
@@ -27,10 +28,10 @@ import {
 import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
 import { StudyVslNote, StudyWordMeaning } from "../../../../../../components/study-word-meaning";
-import { useT } from "../../../../../../lib/i18n/client";
 import { useStudyLabel } from "../../../../../../lib/i18n/study-label";
 import type learningStudy from "../../../../../../messages/vi/learningStudy";
 import { useRouter } from "../../../../../../lib/i18n/app-navigation";
+import { useT } from "../../../../../../lib/i18n/client";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AppLink } from "../../../../../../components/app-link";
@@ -579,6 +580,7 @@ function ParentTopicView({
 	learners: number;
 }) {
 	const t = useT("learningStudy");
+	const appT = useT("app");
 	const [query, setQuery] = useState("");
 	const [statusFilter, setStatusFilter] = useState<ParentChildFilter>("ALL");
 	const [visibleCount, setVisibleCount] = useState(PARENT_PAGE_SIZE);
@@ -689,12 +691,24 @@ function ParentTopicView({
 					</div>
 
 					{stats.nextChild && (
-						<Button className="learn-action learn-topic-cta" asChild>
-							<AppLink href={topicHref(stats.nextChild.id)} title={t("continue2", { name: stats.nextChild.shortTitle })}>
-								<Play size={16} aria-hidden="true" />
-								<span className="learn-topic-cta-label">{t("continue2", { name: stats.nextChild.shortTitle })}</span>
-							</AppLink>
-						</Button>
+						<div className="learn-parent-continue" data-testid="parent-continue-row">
+							<div className="learn-parent-continue-copy">
+								<span className="learn-parent-continue-kicker">{appT("nextUpLabel")}</span>
+								<span className="learn-parent-continue-topic" title={stats.nextChild.shortTitle}>
+									{stats.nextChild.shortTitle}
+								</span>
+							</div>
+							<Button className="learn-action learn-topic-cta" asChild>
+								<AppLink
+									href={topicHref(stats.nextChild.id)}
+									aria-label={appT("continueAccessibleTopicOnly", { topic: stats.nextChild.shortTitle })}
+									title={appT("continueAccessibleTopicOnly", { topic: stats.nextChild.shortTitle })}
+								>
+									<span className="learn-topic-cta-label">{appT("continueLearning")}</span>
+									<ArrowRight size={16} aria-hidden="true" />
+								</AppLink>
+							</Button>
+						</div>
 					)}
 				</div>
 

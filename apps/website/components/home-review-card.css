@@ -181,6 +181,61 @@
   line-height: 1.55;
 }
 
+.home-review-continue {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-media-surface);
+}
+
+.home-review-continue-icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--ui-primary-container);
+  color: var(--ui-on-primary-container);
+}
+
+.home-review-continue-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-review-continue-topic,
+.home-review-continue-meta {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-review-continue-topic {
+  color: var(--ui-foreground);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.home-review-continue-meta {
+  color: var(--ui-muted-foreground);
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+
 .home-review-actions {
   display: flex;
   flex-wrap: wrap;
@@ -201,11 +256,15 @@
   border-radius: var(--ui-radius-pill);
   background: var(--ui-primary);
   color: var(--ui-primary-foreground);
-  font-size: 14px;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1.35;
   text-align: center;
   white-space: normal;
+}
+
+.app-home .home-review-cta svg {
+  flex: none;
 }
 
 .app-home .home-review-cta:hover {
@@ -531,6 +590,10 @@
 @media (max-width: 899px) {
   .home-review-card {
     padding: 16px;
+  }
+
+  .home-review-actions {
+    width: 100%;
   }
 
   .app-home .home-review-cta {

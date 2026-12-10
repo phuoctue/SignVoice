@@ -795,14 +795,14 @@ export function useCameraPractice({
 			setStatusAnnouncement(label(failure.message));
 		}
 	}, [
-		clearRecordingTimer, 
-		entryId, 
-		hasTemplate, 
-		policy, 
-		sendAttemptPayload, 
-		signTemplate, 
-		prepareCapture, 
-		durationPreference, 
+		clearRecordingTimer,
+		entryId,
+		hasTemplate,
+		policy,
+		sendAttemptPayload,
+		signTemplate,
+		prepareCapture,
+		durationPreference,
 		customDurationMs, t, label
 	]);
 
