@@ -100,3 +100,13 @@ The historical V51 GPU pixel replay now scores 49/100 under the original-mask
 confidence certificate, even with usable numeric feedback; the old 75.6% score
 predates the V139/V141 matcher. Shared vector references execute the current web
 implementation directly rather than using frozen pre-V139 scores.
+
+## One-handed signs (CAMHAND)
+
+`chao.json` is the packed D1 template of the one-handed "chào" (standing signer: right hand salutes at the forehead, left hand
+hangs at the hip). `owner-chao-landmarks.json` holds anatomical MediaPipe landmarks (no pixels) of the project owner signing it
+seated with the **left** hand while the right hand rests in view, extracted from a 2026-12-11 screen recording and cut by
+`ActiveSpan`. `matcher.activeHandSlot` classifies templates from their data: a hand that never (at most one frame of 32) enters
+signing space is incidental and ignored, in the template and in the attempt, and either hand may perform the sign
+(`mirrorClip`). `scripts/report-one-hand-templates.mjs` lists the classification of a template store. Flutter parity vectors
+(`test/camera_practice/fixtures/camscore-vectors.json`) are regenerated with `test/camera_practice/export_camscore_vectors.mjs`.

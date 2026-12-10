@@ -85,7 +85,55 @@ for (const [index, target] of speedFixture.targets.slice(0, 4).entries()) for (c
     speed.push({ name: `${target.id}/${source}/${rate}/${variant}`, result: { score: r.score, reasons: r.reasons, passed: r.passed(.5) } });
   }
 }
+// CAMHAND: one-handed signs. The owner's "chào" (left-hand salute, right hand resting), its mirror image and the variants that must fail.
+const chao = await matcher.adaptD1Template(fixture('chao.json'), review);
+const chaoOwner = fixture('owner-chao-landmarks.json');
+const swapPose = i => (i === 0 ? 0 : i % 2 ? i + 1 : i - 1);
+const flip = frames => frames.map(f => ({
+  timestampMs: f.timestampMs,
+  hands: [f.hands[1] && f.hands[1].map(p => [1 - p[0], p[1], p[2]]), f.hands[0] && f.hands[0].map(p => [1 - p[0], p[1], p[2]])],
+  pose: Array.from({ length: 33 }, (_, i) => { const p = f.pose[swapPose(i)]; return [1 - p[0], p[1], p[2], p[3]]; }),
+}));
+const without = (frames, slot) => frames.map(f => ({ ...f, hands: f.hands.map((h, i) => (i === slot ? null : h)) }));
+const extractChao = frames => {
+  const clip = extractClip(frames, chaoOwner.aspect, 'right', chao.frames);
+  return { ...clip, mask: clip.observedMask };
+};
+templates.chao = chao;
+Object.assign(queries, {
+  chaoLeft: extractChao(chaoOwner.frames),
+  chaoRight: extractChao(flip(chaoOwner.frames)),
+  chaoLeftAlone: extractChao(without(chaoOwner.frames, 1)),
+  chaoRightAlone: extractChao(without(flip(chaoOwner.frames), 0)),
+  chaoRestingOnly: extractChao(without(chaoOwner.frames, 0)),
+  chaoRestingOnlyMirrored: extractChao(without(flip(chaoOwner.frames), 1)),
+});
+add('one-handed chào: left hand, right hand resting in view', 'chaoLeft', 'chao');
+add('one-handed chào: right hand (mirror image)', 'chaoRight', 'chao');
+add('one-handed chào: left hand alone', 'chaoLeftAlone', 'chao');
+add('one-handed chào: right hand alone', 'chaoRightAlone', 'chao');
+add('one-handed chào: only the resting hand', 'chaoRestingOnly', 'chao');
+add('one-handed chào: only the resting hand, mirrored', 'chaoRestingOnlyMirrored', 'chao');
+add('one-handed chào: owner bạn khỏe không clip is another sign', 'owner', 'chao');
+add('two-handed bạn khỏe không with the owner chào clip is another sign', 'chaoLeft', 'correct');
+const chaoReference = matcher.decodeTemplate(chao);
+const chaoActive = matcher.activeHandSlot(chaoReference);
+const chaoKeptObserved = matcher.keepHand(chaoReference, chaoActive);
+const chaoKept = matcher.fillHandGaps(chaoKeptObserved, chaoActive);
+const chaoMirrored = matcher.mirrorClip(queries.chaoLeft);
+const oneHand = {
+  active: {
+    chao: chaoActive,
+    correct: matcher.activeHandSlot(matcher.decodeTemplate(template)),
+    ...Object.fromEntries(Object.entries(templates).filter(([k]) => /^wrong\d+$/.test(k)).map(([k, t]) => [k, matcher.activeHandSlot(matcher.decodeTemplate(t))])),
+  },
+  windows: { trimmed: matcher.handWindows(chaoKept, true), observed: matcher.handWindows(chaoKept, false), signing: matcher.signingWindows(chaoKept, matcher.SIGNING_SPACE_Y) },
+  kept: chaoKept,
+  mirrored: chaoMirrored,
+  trimmed: matcher.trimToHand(matcher.keepHand(chaoMirrored, chaoActive), chaoActive),
+  trimmedBridged: matcher.trimToHand(matcher.fillHandGaps(matcher.keepHand(chaoMirrored, chaoActive), chaoActive), chaoActive),
+};
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, regressions },
+process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions },
   (_key, value) => ArrayBuffer.isView(value) ? Array.from(value) : value));
