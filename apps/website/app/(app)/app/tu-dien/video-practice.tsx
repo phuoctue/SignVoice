@@ -14,7 +14,7 @@ import {
 	RotateCcw,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type ComponentProps, useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../components/app-link";
 import type { useAppAccount } from "../../../../components/app-session-guard";
 import { SignVideo } from "../../../../components/ui/sign-video";
@@ -59,18 +59,17 @@ const CameraPracticePanel = dynamic(
 	() => import("./camera-practice/camera-practice-panel").then((mod) => mod.CameraPracticePanel),
 	{
 		ssr: false,
-		loading: () => (
-			<section className="study-panel" role="status" aria-label="Đang chuẩn bị bước thực hành camera">
-				<span className="app-skeleton-line app-skeleton-title" />
-				<span className="app-skeleton-line app-skeleton-mid" />
-			</section>
-		),
+		loading: () => <CameraPracticeLoading />,
 	},
 );
 import type {
 	StudyWord,
 } from "./study-model";
 import "./topic-study.css";
+import { LearningStudyMessages } from "../../../../components/learning-study-messages";
+import { useT } from "../../../../lib/i18n/client";
+import { useStudyLabel } from "../../../../lib/i18n/study-label";
+import { CameraPracticeLoading } from "./camera-practice/camera-practice-loading";
 
 type RequestFn = ReturnType<typeof useAppAccount>["request"];
 const RATE_LIMIT_COOLDOWN_MS = 2_000;
@@ -88,7 +87,7 @@ type CompleteState =
 	| { status: "saved"; result: PracticeCompletionResult }
 	| { status: "error"; error: PracticeErrorInfo; skipRemaining: boolean };
 
-export default function VideoPractice({
+function VideoPracticeInner({
 	topicId,
 	accountId,
 	page,
@@ -130,15 +129,17 @@ export default function VideoPractice({
 	onUnavailable: () => void;
 	onCompleted: (result: PracticeCompletionResult) => void;
 }) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const effectiveScope = storageScope ?? topicId;
-	const backLabel = labels?.back ?? "Về bài học";
-	const doneLabel = labels?.done ?? (page < pages ? "Tiếp tục học" : "Hoàn thành chủ đề");
+	const backLabel = labels?.back ?? t("backToLesson");
+	const doneLabel = labels?.done ?? (page < pages ? t("continueLearning") : t("finishTopic"));
 	const unavailableMessage =
 		labels?.unavailableMessage ??
-		"Cần ít nhất 4 video và nghĩa khác nhau khả dụng trong chủ đề để tạo câu hỏi 4 lựa chọn cho trang này.";
+		t("youNeedAtLeast4");
 	const practiceNote =
 		labels?.note ??
-		"Hoàn thành luyện tập để xác nhận ghi nhớ các từ trên trang này. Chọn “Để sau” nếu bạn muốn xem tiếp trang kế trước.";
+		t("finishThePracticeToConfirm");
 	const sessionKey = practiceSessionStorageKey(accountId, effectiveScope, page);
 	const [view, setView] = useState<PracticeView>("loading");
 	const [session, setSession] = useState<PracticeSession | null>(null);
@@ -456,7 +457,7 @@ export default function VideoPractice({
 			try {
 				const fresh = await getPracticeSession(request, sessionId, controller.signal);
 				if (controller.signal.aborted) return;
-				setSyncNotice("Trạng thái câu hỏi đã được đồng bộ lại từ máy chủ.");
+				setSyncNotice(t("questionStateWasReSynced"));
 				applyLoadedSession(fresh, currentOrder);
 			} catch (err) {
 				if (controller.signal.aborted) return;
@@ -474,7 +475,7 @@ export default function VideoPractice({
 				if (loadAbortRef.current === controller) loadAbortRef.current = null;
 			}
 		},
-		[applyLoadedSession, request, sessionKey, startCooldown],
+		[applyLoadedSession, request, sessionKey, startCooldown, t],
 	);
 
 	function startFreshSession() {
@@ -536,7 +537,7 @@ export default function VideoPractice({
 		return (
 			<section className="study-panel" role="status" data-testid="practice-loading">
 				<h1 ref={headingRef} tabIndex={-1}>
-					Đang chuẩn bị bài luyện tập…
+					{t("preparingThePractice")}
 				</h1>
 				<span className="app-skeleton-line app-skeleton-title" />
 				<span className="app-skeleton-line app-skeleton-mid" />
@@ -548,7 +549,7 @@ export default function VideoPractice({
 		return (
 			<section className="study-panel" data-testid="practice-unavailable">
 				<h1 ref={headingRef} tabIndex={-1}>
-					Chưa đủ nội dung để luyện tập
+					{t("notEnoughContentToPractice")}
 				</h1>
 				<p>{unavailableMessage}</p>
 				<div className="study-footer">
@@ -557,7 +558,7 @@ export default function VideoPractice({
 						{backLabel}
 					</button>
 					<button type="button" className="study-button primary" onClick={skip}>
-						{page < pages ? "Sang trang kế" : "Hoàn thành"}
+						{page < pages ? t("nextPage") : t("finish")}
 						<ArrowRight size={18} aria-hidden="true" />
 					</button>
 				</div>
@@ -575,17 +576,17 @@ export default function VideoPractice({
 					<div>
 						<h1 ref={headingRef} tabIndex={-1} className="study-error-heading">
 							{fatalError.kind === "expired"
-								? "Phiên luyện tập đã hết hạn"
+								? t("practiceSessionExpired")
 								: fatalError.kind === "completed"
-									? "Phiên luyện tập đã hoàn tất"
+									? t("practiceSessionCompleted")
 									: fatalError.kind === "guest_expired"
-										? "Phiên dùng thử đã hết hạn"
-										: "Không thể mở phiên luyện tập"}
+										? t("trialSessionExpired")
+										: t("couldnTOpenThePractice2")}
 						</h1>
-						<p>{fatalError.message}</p>
+						<p>{label(fatalError.message)}</p>
 						{cooldownSeconds > 0 && (
 							<p className="study-note" role="status">
-								Vui lòng chờ {cooldownSeconds} giây rồi thử lại.
+								{t("pleaseWaitSecondsThenTry2", { seconds: cooldownSeconds })}
 							</p>
 						)}
 					</div>
@@ -599,7 +600,7 @@ export default function VideoPractice({
 						{needsFresh && (
 							<button type="button" className="study-button primary" onClick={startFreshSession}>
 								<RefreshCw size={16} aria-hidden="true" />
-								Tạo phiên mới
+								{t("createANewSession")}
 							</button>
 						)}
 						{fatalError.retryable && (
@@ -610,7 +611,7 @@ export default function VideoPractice({
 								onClick={() => void loadSession(lastLoadModeRef.current)}
 							>
 								<RefreshCw size={16} aria-hidden="true" />
-								{cooldownSeconds > 0 ? `Thử lại (${cooldownSeconds}s)` : "Thử lại"}
+								{cooldownSeconds > 0 ? t("tryAgainS", { seconds: cooldownSeconds }) : t("tryAgain")}
 							</button>
 						)}
 					</div>
@@ -624,11 +625,10 @@ export default function VideoPractice({
 			<section className="study-panel study-finish" data-testid="practice-exhausted-finish">
 				<AlertCircle size={44} aria-hidden="true" />
 				<h1 ref={headingRef} tabIndex={-1}>
-					Kết thúc lượt luyện tập
+					{t("endOfPracticeRound")}
 				</h1>
 				<p role="status">
-					Bạn đã đi hết lượt luyện tập. Còn <strong>{session.remaining}</strong> câu hết lượt thử hoặc chưa giải đúng.
-					Hãy chọn lưu kết quả hiện tại để tổng kết các từ đã đạt, hoặc tạo phiên mới để luyện lại.
+					{t("youVeReachedTheEnd")} <strong>{session.remaining}</strong> {t("questionSOutOfAttempts")}
 				</p>
 				<div className="study-footer study-finish-actions">
 					<button type="button" className="study-button" onClick={back}>
@@ -640,7 +640,7 @@ export default function VideoPractice({
 						className="study-button primary"
 						onClick={() => void runComplete(session.sessionId, true)}
 					>
-						Lưu kết quả & xem tổng kết
+						{t("saveResultSeeSummary")}
 						<ArrowRight size={18} aria-hidden="true" />
 					</button>
 				</div>
@@ -716,22 +716,22 @@ export default function VideoPractice({
 						<div className="study-practice-tags">
 							<span className="study-pill">
 								<BookOpen size={15} aria-hidden="true" />
-								Phần 2/2 · Ký hiệu trong câu
+								{t("part22SignsIn")}
 							</span>
 						</div>
 						<span>
-							Câu {sentenceIndex + 1} / {sentenceUnits.length}
+							{t("sentence2", { current: sentenceIndex + 1, total: sentenceUnits.length })}
 						</span>
 					</div>
 
 					<div className="study-prompt study-prompt-video-mode">
-						<p>Xem video người ký thật và chọn nghĩa đúng của câu:</p>
+						<p>{t("watchTheRealSignerVideo")}</p>
 						<h1 ref={headingRef} tabIndex={-1}>
-							{activeUnit?.title ?? "Ký hiệu trong câu"}
+							{activeUnit?.title ?? t("signsInSentences")}
 						</h1>
 						{sentenceLoading && (
 							<p role="status" className="study-note">
-								Đang tải video câu hỏi…
+								{t("loadingQuestionVideo")}
 							</p>
 						)}
 						{sentenceExercise && (
@@ -739,7 +739,7 @@ export default function VideoPractice({
 								<SignVideo
 									key={`sent-${sentenceExercise.exerciseId}`}
 									src={sentenceExercise.videoUrl}
-									label={`Video ${activeUnit?.title ?? "ký hiệu trong câu"}`}
+									label={t("video", { title: activeUnit?.title ?? t("signsInSentenceLower") })}
 								/>
 							</div>
 						)}
@@ -753,8 +753,8 @@ export default function VideoPractice({
 							role="status"
 							data-testid="practice-sentence-feedback"
 						>
-							{sentenceVerdict.correct ? "Chính xác!" : "Chưa đúng."}
-							{sentenceVerdict.vietnameseMeaning ? ` Nghĩa: “${sentenceVerdict.vietnameseMeaning}”.` : ""}
+							{sentenceVerdict.correct ? t("correct") : t("notQuite2")}
+							{sentenceVerdict.vietnameseMeaning ? t("meaning2", { meaning: sentenceVerdict.vietnameseMeaning }) : ""}
 						</p>
 					)}
 
@@ -762,7 +762,7 @@ export default function VideoPractice({
 						<div ref={errorRef} tabIndex={-1} className="study-inline-alert" role="alert">
 							<AlertCircle size={20} aria-hidden="true" />
 							<div>
-								<p>{sentenceError.message}</p>
+								<p>{label(sentenceError.message)}</p>
 								{pendingSentenceAnswer && sentenceError.retryable ? (
 									<button
 										type="button"
@@ -772,7 +772,7 @@ export default function VideoPractice({
 										data-testid="practice-sentence-retry-btn"
 									>
 										<RefreshCw size={16} aria-hidden="true" />
-										Thử lại
+										{t("tryAgain")}
 									</button>
 								) : (
 									(sentenceError.retryable || sentenceError.restartExercise) && (
@@ -784,7 +784,7 @@ export default function VideoPractice({
 											data-testid="practice-sentence-retry-btn"
 										>
 											<RefreshCw size={16} aria-hidden="true" />
-											Thử lại
+											{t("tryAgain")}
 										</button>
 									)
 								)}
@@ -796,8 +796,8 @@ export default function VideoPractice({
 				{sentenceExercise && (
 					<section className="study-panel">
 						<div className="study-practice-heading">
-							<h2>Chọn nghĩa tương ứng với video</h2>
-							<span>{sentenceExercise.options.length} lựa chọn</span>
+							<h2>{t("chooseTheMeaningThatMatches")}</h2>
+							<span>{t("other8", { count: sentenceExercise.options.length })}</span>
 						</div>
 
 						<div className="study-text-choices" data-testid="practice-sentence-choices">
@@ -838,10 +838,10 @@ export default function VideoPractice({
 										setFocusTick((tick) => tick + 1);
 									}}
 								>
-									Bỏ qua phần câu
+									{t("skipTheSentenceSection")}
 								</button>
 								<AppLink href={topicSentencesHref(topicId)} className="study-button study-button-subtle">
-									Mở danh sách câu
+									{t("openSentenceList")}
 								</AppLink>
 							</div>
 							<div className="study-footer-group">
@@ -853,7 +853,7 @@ export default function VideoPractice({
 										onClick={() => void handleSubmitSentenceAnswer()}
 										data-testid="practice-sentence-submit-btn"
 									>
-										{sentenceSubmitting ? "Đang kiểm tra…" : "Kiểm tra đáp án"}
+										{sentenceSubmitting ? t("checking") : t("checkAnswer")}
 										<Check size={18} aria-hidden="true" />
 									</button>
 								) : (
@@ -863,7 +863,7 @@ export default function VideoPractice({
 										onClick={handleNextSentence}
 										data-testid="practice-sentence-next-btn"
 									>
-										{hasMoreSentences ? "Câu tiếp theo" : "Xem tổng kết"}
+										{hasMoreSentences ? t("nextSentence") : t("seeSummary")}
 										<ArrowRight size={18} aria-hidden="true" />
 									</button>
 								)}
@@ -898,30 +898,30 @@ export default function VideoPractice({
 			<section className="study-panel study-finish" data-testid="practice-results">
 				<CheckCircle2 size={44} aria-hidden="true" />
 				<h1 ref={headingRef} tabIndex={-1}>
-					Hoàn thành luyện tập
+					{t("finishPractice")}
 				</h1>
 
 				{saved ? (
 					<p role="status">
-						{session?.cameraRequired ? "Số từ đạt điều kiện trong phiên" : "Bạn trả lời đúng ngay lần đầu"}{" "}
+						{session?.cameraRequired ? t("wordsQualifiedThisSession") : t("youAnsweredCorrectlyOnThe")}{" "}
 						<strong>
 							{saved.summary.score}/{saved.summary.total}
 						</strong>{" "}
-						từ. {session?.cameraRequired
-                ? "Một từ đạt điều kiện khi mọi quiz đúng lần đầu và camera bắt buộc đã đạt hoặc được miễn."
-                : "Một từ đạt ngưỡng ghi nhớ khi bạn trả lời đúng ngay lần đầu ở mọi câu về từ đó."}
+						{t("wordsPeriod")} {session?.cameraRequired
+                ? t("aWordQualifiesWhenEvery")
+                : t("aWordReachesTheRemembered")}
 					</p>
 				) : (
 					<p role="status">
 						{completeState.status === "saving"
-							? "Đang hoàn tất phiên và ghi nhận kết quả luyện tập từ máy chủ…"
-							: "Chưa nhận được tổng kết từ máy chủ. Bạn có thể thử gửi hoàn tất lại mà không bị ghi trùng."}
+							? t("finishingTheSessionAndSaving")
+							: t("havenTReceivedTheSummary")}
 					</p>
 				)}
 
 				{completeState.status === "saving" && (
 					<p className="study-save-status" role="status">
-						Đang lưu kết quả luyện tập…
+						{t("savingYourPracticeResults")}
 					</p>
 				)}
 
@@ -931,23 +931,23 @@ export default function VideoPractice({
 						<div>
 							<p>
 								{completeState.error.code === "CAMERA_REQUIRED"
-									? "Cần hoàn thành thực hành camera cho các từ đang học trước khi hoàn tất luyện tập."
-									: completeState.error.message}
+									? t("completeCameraPracticeForThe2")
+									: label(completeState.error.message)}
 							</p>
 							{cooldownSeconds > 0 && (
 								<p className="study-note" role="status">
-									Vui lòng chờ {cooldownSeconds} giây rồi thử lại.
+									{t("pleaseWaitSecondsThenTry2", { seconds: cooldownSeconds })}
 								</p>
 							)}
 							{completeState.error.code === "CAMERA_REQUIRED" ? (
 								<button type="button" className="study-button primary" onClick={back}>
 									<ArrowLeft size={16} aria-hidden="true" />
-									Quay lại bài học
+									{t("backToLesson2")}
 								</button>
 							) : completeState.error.kind === "expired" || completeState.error.kind === "not_found" ? (
 								<button type="button" className="study-button primary" onClick={startFreshSession}>
 									<RefreshCw size={16} aria-hidden="true" />
-									Tạo phiên mới
+									{t("createANewSession")}
 								</button>
 							) : (
 								session &&
@@ -959,7 +959,7 @@ export default function VideoPractice({
 										onClick={() => void runComplete(session.sessionId, completeState.skipRemaining)}
 									>
 										<RefreshCw size={16} aria-hidden="true" />
-										{cooldownSeconds > 0 ? `Thử lại (${cooldownSeconds}s)` : "Thử lưu lại"}
+										{cooldownSeconds > 0 ? t("tryAgainS", { seconds: cooldownSeconds }) : t("trySavingAgain")}
 									</button>
 								)
 							)}
@@ -971,45 +971,45 @@ export default function VideoPractice({
 					<div className="study-result-groups">
 						{promoted && promoted.total > 0 && (
 							<div className="study-result-group promoted" data-testid="practice-promoted">
-								<h2>Vừa được ghi nhớ ({promoted.total} từ)</h2>
+								<h2>{t("justRememberedOther", { count: promoted.total })}</h2>
 								<ul>
 									{promoted.named.map((name) => (
 										<li key={name}>{name}</li>
 									))}
-									{promoted.extraOffPage > 0 && <li>+{promoted.extraOffPage} từ ôn từ trang trước</li>}
+									{promoted.extraOffPage > 0 && <li>{t("otherFromThePreviousPage", { count: promoted.extraOffPage })}</li>}
 								</ul>
 							</div>
 						)}
 						{needsPractice && needsPractice.total > 0 && (
 							<div className="study-result-group review" data-testid="practice-needs-review">
-								<h2>Chưa đạt – luyện thêm ({needsPractice.total} từ)</h2>
+								<h2>{t("notPassedPracticeMoreOther", { count: needsPractice.total })}</h2>
 								<ul>
 									{needsPractice.named.map((name) => (
 										<li key={name}>{name}</li>
 									))}
-									{needsPractice.extraOffPage > 0 && <li>+{needsPractice.extraOffPage} từ ôn từ trang trước</li>}
+									{needsPractice.extraOffPage > 0 && <li>{t("otherFromThePreviousPage", { count: needsPractice.extraOffPage })}</li>}
 								</ul>
 							</div>
 						)}
 						{due && due.total > 0 && (
 							<div className="study-result-group review">
-								<h2>Cần ôn ({due.total} từ)</h2>
+								<h2>{t("needsReviewOther", { count: due.total })}</h2>
 								<ul>
 									{due.named.map((name) => (
 										<li key={name}>{name}</li>
 									))}
-									{due.extraOffPage > 0 && <li>+{due.extraOffPage} từ ôn từ trang trước</li>}
+									{due.extraOffPage > 0 && <li>{t("otherFromThePreviousPage", { count: due.extraOffPage })}</li>}
 								</ul>
 							</div>
 						)}
 						{promoted?.total === 0 && needsPractice?.total === 0 && due?.total === 0 && (
-							<p className="study-note">Tất cả các từ trong lượt này đã ở trạng thái Đã nhớ.</p>
+							<p className="study-note">{t("allWordsInThisRound")}</p>
 						)}
 						{sentenceTally.answered > 0 && (
 							<div className="study-result-group promoted" data-testid="practice-sentence-summary">
-								<h2>Ký hiệu trong câu</h2>
+								<h2>{t("signsInSentences")}</h2>
 								<p>
-									Đúng <strong>{sentenceTally.correct}/{sentenceTally.answered}</strong> câu trong phiên luyện tập.
+									{t("correct2")} <strong>{sentenceTally.correct}/{sentenceTally.answered}</strong> {t("sentencesInThisPracticeSession")}
 								</p>
 							</div>
 						)}
@@ -1025,11 +1025,11 @@ export default function VideoPractice({
 							onClick={startFreshSession}
 						>
 							<RotateCcw size={18} aria-hidden="true" />
-							Làm lại
+							{t("redo")}
 						</button>
 						{sentenceTotalAvailable > 0 && (
 							<AppLink href={topicSentencesHref(topicId)} className="study-button study-button-subtle">
-								Luyện thêm câu
+								{t("practiceMoreSentences")}
 							</AppLink>
 						)}
 					</div>
@@ -1051,7 +1051,7 @@ export default function VideoPractice({
 		return null;
 	}
 
-  if (question.direction === "CAMERA" && question.locked) return <p role="status">Hãy trả lời quiz để mở nội dung camera.</p>;
+  if (question.direction === "CAMERA" && question.locked) return <p role="status">{t("answerTheQuizToUnlock")}</p>;
   if (question.direction === "CAMERA") return (
     <SessionCameraPractice key={question.questionId} question={question} topicId={topicId}
       sessionId={session.sessionId} request={request}
@@ -1141,8 +1141,8 @@ export default function VideoPractice({
 		const idx = question.options.findIndex((option) => option.optionId === revealedCorrectId);
 		if (idx < 0) return "";
 		const letter = String.fromCharCode(65 + idx);
-		if (isWordToVideo) return ` Đáp án đúng là Video ${letter}.`;
-		return ` Đáp án đúng là “${question.options[idx].label}” (${letter}).`;
+		if (isWordToVideo) return t("theCorrectAnswerIsVideo", { letter: letter });
+		return t("theCorrectAnswerIs", { label: question.options[idx].label, letter: letter });
 	})();
 
 	return (
@@ -1152,16 +1152,16 @@ export default function VideoPractice({
 					<div className="study-practice-tags">
 						<span className="study-pill">
 							<Puzzle size={15} aria-hidden="true" />
-							{isWordToVideo ? "Luyện tập · Từ → Video" : "Luyện tập · Video → Nghĩa"}
+							{isWordToVideo ? t("practiceWordVideo") : t("practiceVideoMeaning")}
 						</span>
 						{isRetryQuestion && (
 							<span className="study-retry-pill">
-								Luyện lại câu sai · Lần {question.attempts}/{MAX_PRACTICE_ATTEMPTS}
+								{t("redoMissedQuestionAttempt", { attempt: question.attempts, max: MAX_PRACTICE_ATTEMPTS })}
 							</span>
 						)}
 					</div>
 					<span>
-						Câu {Math.min(doneCount + 1, totalQuestions)} / {totalQuestions}
+						{t("question", { current: Math.min(doneCount + 1, totalQuestions), total: totalQuestions })}
 					</span>
 				</div>
 
@@ -1174,14 +1174,14 @@ export default function VideoPractice({
 				{isWordToVideo ? (
 					<>
 						<div className="study-prompt">
-							<p>Hãy chọn video ký hiệu đúng với từ:</p>
+							<p>{t("chooseTheSignVideoThat")}</p>
 							<h1 ref={headingRef} tabIndex={-1}>
 								{question.prompt.label}
 							</h1>
 						</div>
-						<h2 className="study-answer-title">Ô đáp án của bạn</h2>
+						<h2 className="study-answer-title">{t("yourAnswerSlot")}</h2>
 						<section
-							aria-label="Video đáp án của bạn"
+							aria-label={t("yourChosenAnswerVideo")}
 							className={`study-drop ${selectedVideoOption ? "selected" : ""}`}
 							onDragOver={(event) => event.preventDefault()}
 							onDrop={(event) => {
@@ -1193,18 +1193,18 @@ export default function VideoPractice({
 								<>
 									<strong className="study-answer-label">
 										<Check size={20} aria-hidden="true" />
-										Đã chọn Video {String.fromCharCode(65 + selectedVideoIndex)}
+										{t("selectedVideo", { letter: String.fromCharCode(65 + selectedVideoIndex) })}
 									</strong>
 									<div className="study-answer-video">
 										<SignVideo
 											key={`ans-${session.sessionId}-${question.questionId}-${selectedVideoOption.optionId}`}
 											src={selectedVideoOption.videoUrl}
 											poster={selectedVideoOption.posterUrl || undefined}
-											label={`Video đáp án ${String.fromCharCode(65 + selectedVideoIndex)}`}
+											label={t("yourAnswerVideo", { letter: String.fromCharCode(65 + selectedVideoIndex) })}
 											maskAnswer={practiceVideoMask(selectedVideoOption)}
 										/>
 									</div>
-									{!lockedSelection && <span>Chọn hoặc kéo video khác vào đây để thay đổi đáp án</span>}
+									{!lockedSelection && <span>{t("chooseOrDragAnotherVideo")}</span>}
 								</>
 							) : (
 								<button
@@ -1213,24 +1213,24 @@ export default function VideoPractice({
 									onClick={() => document.getElementById("study-choices")?.focus()}
 								>
 									<GripVertical size={28} aria-hidden="true" />
-									<strong>Kéo và thả video đúng vào đây</strong>
-									<span>Hoặc nhấn nút “Chọn” trên video bạn muốn ghép</span>
+									<strong>{t("dragAndDropTheCorrect")}</strong>
+									<span>{t("orSelectTheChooseButton")}</span>
 								</button>
 							)}
 						</section>
 					</>
 				) : (
 					<div className="study-prompt study-prompt-video-mode">
-						<p>Xem video ký hiệu và chọn từ đúng bên dưới:</p>
+						<p>{t("watchTheSignVideoAnd")}</p>
 						<h1 ref={headingRef} tabIndex={-1}>
-							Ký hiệu trong video này là từ nào?
+							{t("whichWordIsSignedIn")}
 						</h1>
 						<div className="study-prompt-video">
 							<SignVideo
 								key={`prompt-${session.sessionId}-${question.questionId}`}
 								src={question.prompt.videoUrl}
 								poster={question.prompt.posterUrl || undefined}
-								label="Video ký hiệu câu hỏi"
+								label={t("questionSignVideo")}
 								maskAnswer={practiceVideoMask(question.prompt)}
 							/>
 						</div>
@@ -1246,12 +1246,12 @@ export default function VideoPractice({
 						data-testid="practice-feedback"
 					>
 						{verdict.correct
-							? "Chính xác! Bạn đã chọn đúng ký hiệu."
+							? t("correctYouChoseTheRight")
 							: isExhaustedVerdict
-								? `Chưa đúng — bạn đã dùng hết ${MAX_PRACTICE_ATTEMPTS} lượt thử cho câu này.${correctAnswerSummary}`
+								? t("notQuiteYouVeUsed", { max: MAX_PRACTICE_ATTEMPTS, summary: correctAnswerSummary })
 								: hasMoreInQueue
-									? `Chưa đúng (lần thử ${verdict.attempts}/${MAX_PRACTICE_ATTEMPTS}). Bạn có thể thử lại ngay hoặc xếp câu này xuống cuối lượt.`
-									: `Chưa đúng (lần thử ${verdict.attempts}/${MAX_PRACTICE_ATTEMPTS}). Hãy quan sát lại ký hiệu rồi thử lại.`}
+									? t("notQuiteAttemptYouCan", { attempt: verdict.attempts, max: MAX_PRACTICE_ATTEMPTS })
+									: t("notQuiteAttemptWatchThe", { attempt: verdict.attempts, max: MAX_PRACTICE_ATTEMPTS })}
 					</p>
 				)}
 
@@ -1259,10 +1259,10 @@ export default function VideoPractice({
 					<div ref={errorRef} tabIndex={-1} className="study-inline-alert" role="alert" data-testid="practice-answer-error">
 						<AlertCircle size={20} aria-hidden="true" />
 						<div>
-							<p>{answerError.message}</p>
+							<p>{label(answerError.message)}</p>
 							{cooldownSeconds > 0 && (
 								<p className="study-note" role="status">
-									Vui lòng chờ {cooldownSeconds} giây rồi thử lại.
+									{t("pleaseWaitSecondsThenTry2", { seconds: cooldownSeconds })}
 								</p>
 							)}
 							{pendingAnswer && answerError.retryable && (
@@ -1273,7 +1273,7 @@ export default function VideoPractice({
 									onClick={() => void sendAnswer(pendingAnswer)}
 								>
 									<RefreshCw size={16} aria-hidden="true" />
-									{cooldownSeconds > 0 ? `Thử lại (${cooldownSeconds}s)` : "Thử lại"}
+									{cooldownSeconds > 0 ? t("tryAgainS", { seconds: cooldownSeconds }) : t("tryAgain")}
 								</button>
 							)}
 						</div>
@@ -1283,8 +1283,8 @@ export default function VideoPractice({
 
 			<section className="study-panel" id="study-choices" tabIndex={-1}>
 				<div className="study-practice-heading">
-					<h2>{isWordToVideo ? "Chọn hoặc kéo video ký hiệu đúng" : "Chọn từ tương ứng với video"}</h2>
-					<span>{question.options.length} lựa chọn</span>
+					<h2>{isWordToVideo ? t("chooseOrDragTheCorrect") : t("chooseTheWordThatMatches")}</h2>
+					<span>{t("other8", { count: question.options.length })}</span>
 				</div>
 
 				{isWordToVideo ? (
@@ -1305,12 +1305,12 @@ export default function VideoPractice({
 									<div className="study-choice-video">
 										<span className="study-media-tag">
 											Video {letter}
-											{isCorrectOption ? " · Đáp án đúng" : ""}
+											{isCorrectOption ? t("correctAnswer") : ""}
 										</span>
 										<SignVideo
 											src={option.videoUrl}
 											poster={option.posterUrl || undefined}
-											label={`Lựa chọn video ${letter}`}
+											label={t("videoChoice", { letter: letter })}
 											maskAnswer={practiceVideoMask(option)}
 										/>
 									</div>
@@ -1327,7 +1327,7 @@ export default function VideoPractice({
 											}}
 										>
 											<GripVertical size={18} aria-hidden="true" />
-											Kéo vào ô đáp án
+											{t("dragToTheAnswerSlot")}
 										</span>
 										<button
 											type="button"
@@ -1336,7 +1336,7 @@ export default function VideoPractice({
 											className="study-pill"
 											onClick={() => selectOption(option.optionId)}
 										>
-											{isSelected ? "Đã chọn" : "Chọn"}
+											{isSelected ? t("selected") : t("choose")}
 											<span className="sr-only"> Video {letter}</span>
 										</button>
 									</div>
@@ -1368,7 +1368,7 @@ export default function VideoPractice({
 									</span>
 									<span className="study-choice-copy">
 										<strong>{option.label}</strong>
-										{isCorrectOption && <span className="study-correct-badge">Đáp án đúng</span>}
+										{isCorrectOption && <span className="study-correct-badge">{t("correctAnswer2")}</span>}
 									</span>
 								</button>
 							);
@@ -1383,7 +1383,7 @@ export default function VideoPractice({
 							{backLabel}
 						</button>
 						<button type="button" className="study-button study-button-subtle" onClick={skip}>
-							Để sau
+							{t("later")}
 						</button>
 					</div>
 					<div className="study-footer-group">
@@ -1394,7 +1394,7 @@ export default function VideoPractice({
 								disabled={!selectedOptionId || submittingAnswer || Boolean(pendingAnswer)}
 								onClick={handleCheckAnswer}
 							>
-								{submittingAnswer ? "Đang kiểm tra…" : "Kiểm tra đáp án"}
+								{submittingAnswer ? t("checking") : t("checkAnswer")}
 								<Check size={18} aria-hidden="true" />
 							</button>
 						) : verdict.correct ? (
@@ -1404,10 +1404,10 @@ export default function VideoPractice({
 								onClick={() => handleAdvanceAfterVerdict(false)}
 							>
 								{hasMoreInQueue
-									? "Câu tiếp theo"
+									? t("nextQuestion")
 									: session.remaining > 0
-										? `Xem kết quả (bỏ qua ${session.remaining} câu hết lượt)`
-										: "Xem kết quả"}
+										? t("seeResultsSkippingOtherThat", { count: session.remaining })
+										: t("seeResults")}
 								<ArrowRight size={18} aria-hidden="true" />
 							</button>
 						) : isExhaustedVerdict ? (
@@ -1416,14 +1416,14 @@ export default function VideoPractice({
 								className="study-button primary"
 								onClick={() => handleAdvanceAfterVerdict(!hasMoreInQueue)}
 							>
-								{hasMoreInQueue ? "Bỏ qua câu này" : "Bỏ qua & xem kết quả"}
+								{hasMoreInQueue ? t("skipThisQuestion") : t("skipSeeResults")}
 								<ArrowRight size={18} aria-hidden="true" />
 							</button>
 						) : (
 							<>
 								{hasMoreInQueue ? (
 									<button type="button" className="study-button" onClick={handleRequeue}>
-										Xếp cuối lượt
+										{t("moveToEndOfRound")}
 									</button>
 								) : (
 									verdict.attempts >= 2 && (
@@ -1432,12 +1432,12 @@ export default function VideoPractice({
 											className="study-button"
 											onClick={() => handleAdvanceAfterVerdict(true)}
 										>
-											Bỏ qua câu này
+											{t("skipThisQuestion")}
 										</button>
 									)
 								)}
 								<button type="button" className="study-button primary" onClick={handleRetryNow}>
-									Thử lại
+									{t("tryAgain")}
 									<RotateCcw size={18} aria-hidden="true" />
 								</button>
 							</>
@@ -1456,6 +1456,8 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
   question: CameraSessionQuestion; topicId: string; sessionId: string; request: RequestFn;
   onLoaded: (session: PracticeSession) => void; onSkip: () => void; onBack: () => void; onResync: () => void;
 }) {
+  const t = useT("learningStudy");
+  const _label = useStudyLabel();
   const [policy, setPolicy] = useState<CameraPolicy | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState<string>();
@@ -1465,8 +1467,8 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
   useEffect(() => { active.current = true; return () => { active.current = false; }; }, []);
   const refreshPolicy = useCallback(async () => {
     try { const value = await getCameraPolicy(request); if (active.current) { setPolicy(value); setError(""); } }
-    catch { if (active.current) setError("Chưa tải được chính sách camera. Hãy thử lại."); }
-  }, [request]);
+    catch { if (active.current) setError(t("couldnTLoadTheCamera")); }
+  }, [request, t]);
   useEffect(() => { void refreshPolicy(); }, [refreshPolicy]);
   async function attach(attemptId: string) {
     if (saving) return;
@@ -1475,30 +1477,30 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
       await submitPracticeCameraResult(request, sessionId, { questionId: question.questionId, attemptId });
       const fresh = await getPracticeSession(request, sessionId);
       if (active.current) { setPending(undefined); onLoaded(fresh); }
-    } catch { if (active.current) setError("Chưa lưu được kết quả camera. Gửi lại kết quả để tiếp tục."); }
+    } catch { if (active.current) setError(t("couldnTSaveTheCamera")); }
     finally { if (active.current) setSaving(false); }
   }
-  return <section className="study-panel study-session-camera" aria-label="Thực hành camera cuối bài" data-testid="practice-camera-item">
+  return <section className="study-panel study-session-camera" aria-label={t("endOfLessonCameraPractice")} data-testid="practice-camera-item">
     <header className="study-session-camera-head">
       <div>
         <span className="study-pill">
           <Camera size={14} aria-hidden="true" />
-          {question.required ? "Bắt buộc" : "Tùy chọn"}
+          {question.required ? t("required") : t("optional")}
         </span>
-        <h2>Thực hành camera · {question.prompt.label}</h2>
+        <h2>{t("cameraPractice2", { label: question.prompt.label })}</h2>
       </div>
       <p className="study-session-camera-sub">
-        {question.required ? "Bắt buộc" : "Tùy chọn"} · Có thể thử lại không giới hạn. Quiz chỉ ghi nhớ khi đúng lần đầu.
+        {question.required ? t("required") : t("optional")}{t("cameraRetryNote")}
       </p>
     </header>
     {question.lastCorrect === false && (
       <p className="study-sync-notice" role="status">
-        Lần trước chưa đạt. Hãy thực hiện lại ký hiệu theo mẫu.
+        {t("lastAttemptDidnTPass")}
       </p>
     )}
     {question.sample && (
       <div className="study-session-sample">
-        <span className="study-media-tag">Video mẫu · {question.prompt.label}</span>
+        <span className="study-media-tag">{t("sampleVideo3", { label: question.prompt.label })}</span>
         <video
           ref={sampleRef}
           className="study-session-sample-video"
@@ -1509,7 +1511,7 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
           muted
           preload="metadata"
           tabIndex={0}
-          aria-label={`Video mẫu ${question.prompt.label}`}
+          aria-label={t("sampleVideo4", { label: question.prompt.label })}
         />
       </div>
     )}
@@ -1523,7 +1525,7 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
       <div className="study-footer-group">
         <button type="button" className="study-button primary" onClick={() => void refreshPolicy()}>
           <RefreshCw size={16} aria-hidden="true" />
-          Tải lại chính sách camera
+          {t("reloadCameraPolicy")}
         </button>
       </div>
     )}
@@ -1533,19 +1535,19 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
       signTemplate={question.signTemplate} policy={{ ...policy, requiredForProgress: question.required }} request={request}
       onAttemptConfirmed={(_, verdict) => { if (verdict.attemptId) void attach(verdict.attemptId); }}
       onReviewSample={() => { sampleRef.current?.scrollIntoView({ block: "center" }); sampleRef.current?.focus(); }} onPolicyStale={() => {
-        void getPracticeSession(request, sessionId).then(onLoaded).catch(() => setError("Hãy tải lại phiên luyện tập."));
+        void getPracticeSession(request, sessionId).then(onLoaded).catch(() => setError(t("reloadThePracticeSession")));
         void refreshPolicy();
       }} />}
-    {saving && <p className="study-save-status" role="status">Đang lưu kết quả camera…</p>}
+    {saving && <p className="study-save-status" role="status">{t("savingCameraResult")}</p>}
     <footer className="study-footer study-session-camera-actions">
       <div className="study-footer-group">
         <button type="button" className="study-button" disabled={saving} onClick={onBack}>
           <ArrowLeft size={16} aria-hidden="true" />
-          Quay lại bài học
+          {t("backToLesson2")}
         </button>
         {!question.required && (
           <button type="button" className="study-button study-button-subtle" disabled={saving || !!pending} onClick={onSkip}>
-            Bỏ qua camera tùy chọn
+            {t("skipOptionalCamera")}
           </button>
         )}
       </div>
@@ -1553,16 +1555,24 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
         {error && (
           <button type="button" className="study-button" disabled={saving} onClick={onResync}>
             <RefreshCw size={16} aria-hidden="true" />
-            Đồng bộ lại phiên luyện tập
+            {t("resyncPracticeSession")}
           </button>
         )}
         {pending && !saving && (
           <button type="button" className="study-button primary" onClick={() => void attach(pending)}>
             <RefreshCw size={16} aria-hidden="true" />
-            Gửi lại kết quả camera
+            {t("resendCameraResult")}
           </button>
         )}
       </div>
     </footer>
   </section>;
+}
+
+export default function VideoPractice(props: ComponentProps<typeof VideoPracticeInner>) {
+	return (
+		<LearningStudyMessages>
+			<VideoPracticeInner {...props} />
+		</LearningStudyMessages>
+	);
 }

@@ -9,7 +9,7 @@ import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { learningHistoryHref } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
 import type { ReviewCopy } from "../../../../../lib/i18n/learning-review";
-import { usePagerLabels, useReviewCopy, useTabLabels } from "../../../../../lib/i18n/learning-review-client";
+import { useReviewCopy, } from "../../../../../lib/i18n/learning-review-client";
 import { lazyDateFormat } from "../../../../../lib/lazy-date-format";
 import { LearningError, LearningPager, LearningRefresh, LearningTabs } from "../learn-controls";
 import { pagination, text } from "../learn-data";
@@ -72,7 +72,7 @@ function initialPageSize() {
 function History({ entryId }: { entryId?: string }) {
   const copy = useReviewCopy();
   const { t } = copy;
-  const tabLabels = useTabLabels();
+
   const [size, setSize] = useState(initialPageSize);
   const [page, setPage] = useState(1);
   const [input, setInput] = useState("");
@@ -83,7 +83,7 @@ function History({ entryId }: { entryId?: string }) {
   if (entryId) params.set("entryId", entryId);
   const decode = useCallback((value: unknown) => decodeHistory(value, copy), [copy]);
   const { data, busy, failed, reload } = useLearningPage(`/api/v1/learning/history?${params}`, decode);
-  const pagerLabels = usePagerLabels(data?.page ?? 1, data?.pages ?? 1);
+
   useEffect(() => { if (data && page > data.pages) setPage(data.pages); }, [page, data]);
 
   function find(value: string) {
@@ -96,7 +96,7 @@ function History({ entryId }: { entryId?: string }) {
 
   return <div className="app-learning-hub learn-history learn-secondary-page" data-testid="learn-history">
     <LearningRefresh title={t("histTitle")} busy={busy} refresh={reload} />
-    <LearningTabs selected={4} labels={tabLabels} />
+    <LearningTabs selected={4} />
     <p className="learn-subtitle">{t("histSubtitle")}</p>
     <label className="learn-page-size">
       {t("histPageSize")}
@@ -163,7 +163,7 @@ function History({ entryId }: { entryId?: string }) {
             </article>)}
           </div>
         </>}
-        <LearningPager page={data.page} pages={data.pages} change={setPage} labels={pagerLabels}>
+        <LearningPager page={data.page} pages={data.pages} change={setPage}>
           <p className="hub-pagination-total">{t("histTotal", { total: data.total, size })}</p>
         </LearningPager>
         <p className="learn-subtitle">{t("histSavedState")}</p>

@@ -4,9 +4,11 @@ import { useParams, useSearchParams } from "next/navigation";
 import { ShieldAlert } from "lucide-react";
 import { AppLink } from "../../../../../../../components/app-link";
 import { Button } from "../../../../../../../components/ui-app/button";
+import { useT } from "../../../../../../../lib/i18n/client";
 import { isObjectId } from "../../../library";
 import SentenceUnitScreen from "./sentence-unit-screen";
 function TopicSentencesContent() {
+	const t = useT("learningStudy");
 	const params = useParams<{ id: string }>();
 	const search = useSearchParams();
 	const reviewOnly = search.get("review") === "1";
@@ -17,10 +19,10 @@ function TopicSentencesContent() {
 			<div className="sentence-page">
 				<section className="sentence-panel sentence-empty" role="alert">
 					<ShieldAlert size={36} aria-hidden="true" />
-					<h1>Không tìm thấy chủ đề</h1>
-					<p>Đường dẫn bài học câu không hợp lệ.</p>
+					<h1>{t("topicNotFound")}</h1>
+					<p>{t("thisSentenceLessonLinkIsn")}</p>
 					<Button className="sentence-action-btn" asChild>
-						<AppLink href="/app/tu-dien">Về trang Từ điển</AppLink>
+						<AppLink href="/app/tu-dien">{t("backToDictionary")}</AppLink>
 					</Button>
 				</section>
 			</div>
@@ -39,5 +41,6 @@ function TopicSentencesContent() {
 }
 
 export default function TopicSentencesPage() {
- return <Suspense fallback={<p role="status">Đang tải bài học câu…</p>}><TopicSentencesContent /></Suspense>;
+ const t = useT("learningStudy");
+ return <Suspense fallback={<p role="status">{t("loadingSentenceLesson")}</p>}><TopicSentencesContent /></Suspense>;
 }

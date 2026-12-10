@@ -8,7 +8,7 @@ import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { learningHistoryHref, mistakesNotebookRoute, topicHref } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
-import { useReviewCopy, usePagerLabels, useTabLabels } from "../../../../../lib/i18n/learning-review-client";
+import { useReviewCopy, } from "../../../../../lib/i18n/learning-review-client";
 import { lazyDateFormat } from "../../../../../lib/lazy-date-format";
 import { notify } from "../../../../../lib/notify";
 import { DailyGoals, LearningActivityChart, dateLabel } from "../../learning-summary";
@@ -39,7 +39,7 @@ function dayPage(value: unknown) {
 function ActivityDay({ date, close }: { date: string; close: () => void }) {
   const copy = useReviewCopy();
   const { t } = copy;
-  const pagerLabels = usePagerLabels(1, 1);
+
   const [kind, setKind] = useState<"learned" | "reviewed">("learned");
   const [page, setPage] = useState(1);
   const { data, failed, busy, reload } = useLearningPage(`/api/v1/learning/activity?date=${date}&kind=${kind}&page=${page}`, dayPage);
@@ -78,7 +78,7 @@ function ActivityDay({ date, close }: { date: string; close: () => void }) {
           <AppLink href={learningHistoryHref(row.entryId)} onClick={close} className="lib-text-btn">{t("wordHistory")}</AppLink>
         </article>;
       })}
-      <LearningPager page={data.page} pages={data.pages} change={setPage} labels={{ ...pagerLabels, page: t("pagerPage", { page: data.page, pages: data.pages }) }} />
+      <LearningPager page={data.page} pages={data.pages} change={setPage} />
     </>}
   </ModalDialog>;
 }
@@ -145,7 +145,7 @@ function GoalForm({ goals, close, saved }: { goals?: Record<string, unknown>; cl
 
 export default function LearningInsights() {
   const { t, locale } = useReviewCopy();
-  const tabLabels = useTabLabels();
+
   const [days, setDays] = useState(7);
   const [page, setPage] = useState(1);
   const [day, setDay] = useState<string>();
@@ -157,11 +157,11 @@ export default function LearningInsights() {
   const weak = record(data?.weakWords);
   const pages = pagination(weak?.pagination);
   const entries = records(weak?.items);
-  const pagerLabels = usePagerLabels(pages.page, pages.pages);
+
   useEffect(() => { if (data && page > pages.pages) setPage(pages.pages); }, [data, page, pages.pages]);
   return <div className="app-learning-hub learn-secondary-page learn-insights app-home" data-testid="learn-insights">
     <LearningRefresh title={t("insTitle")} refresh={reload} busy={busy} />
-    <div className="learn-insight-tabs"><LearningTabs selected={3} labels={tabLabels} /></div>
+    <div className="learn-insight-tabs"><LearningTabs selected={3} /></div>
     <p className="learn-subtitle">{t("insSubtitle")}</p>
     {busy && data && <div className="lib-progress" role="progressbar" aria-label={t("insLoadingAria")} />}
     {busy && !data && (
@@ -235,7 +235,7 @@ export default function LearningInsights() {
             </div>
           </article>;
         })}
-        <LearningPager page={pages.page} pages={pages.pages} busy={busy} change={setPage} labels={pagerLabels} />
+        <LearningPager page={pages.page} pages={pages.pages} busy={busy} change={setPage} />
         {!!pages.total && <p className="hub-pagination-total">{t("insTotal", { total: pages.total })}</p>}
       </section>
     </>}

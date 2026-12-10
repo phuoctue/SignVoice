@@ -14,7 +14,7 @@ import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
 import { VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
-import { strongTag, usePagerLabels, useReviewCopy } from "../../../../../lib/i18n/learning-review-client";
+import { strongTag, useReviewCopy } from "../../../../../lib/i18n/learning-review-client";
 import { Button } from "../../../../../components/ui-app/button";
 import {
 	learningHistoryHref,
@@ -93,7 +93,7 @@ export function MistakesNotebookScreen() {
 
 	const startAbort = useRef<AbortController | null>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
-	const pagerLabels = usePagerLabels(data?.pagination.page ?? 1, Math.max(1, data?.pagination.totalPages ?? 1));
+
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly triggers reload.
 	useEffect(() => {
@@ -549,7 +549,6 @@ export function MistakesNotebookScreen() {
 						pages={totalPages}
 						busy={loading || startingPractice}
 						change={setPage}
-						labels={pagerLabels}
 					/>
 					<p className="hub-pagination-total">
 						{t("mkPageTotal", { page: data.pagination.page, pages: totalPages, total: data.pagination.total, days: data.windowDays })}

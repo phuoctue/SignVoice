@@ -20,6 +20,10 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocale } from "next-intl";
+import { StudyEnglishMeaning, StudyVslNote } from "../../../../components/study-word-meaning";
+import { useT } from "../../../../lib/i18n/client";
+import { useStudyLabel } from "../../../../lib/i18n/study-label";
 import { useOnlineRetry } from "../../../../lib/use-online-retry";
 import { SignTutor } from "../../../../components/learning-support";
 import { AppLink } from "../../../../components/app-link";
@@ -46,18 +50,14 @@ import {
 	practiceSessionStorageKey,
 	readPracticeSessionId,
 } from "../../../../lib/practice-session-api";
+import { CameraPracticeLoading } from "./camera-practice/camera-practice-loading";
 import { LearningError, LearningPager } from "./learn-controls";
 
 const CameraPracticePanel = dynamic(
 	() => import("./camera-practice/camera-practice-panel").then((mod) => mod.CameraPracticePanel),
 	{
 		ssr: false,
-		loading: () => (
-			<section className="study-panel" role="status" aria-label="Đang chuẩn bị bước thực hành camera">
-				<span className="app-skeleton-line app-skeleton-title" />
-				<span className="app-skeleton-line app-skeleton-mid" />
-			</section>
-		),
+		loading: () => <CameraPracticeLoading />,
 	},
 );
 import {
@@ -65,7 +65,6 @@ import {
 	locateStudyPosition,
 	readStudyPosition,
 	resolveResumeTarget,
-	stageLabels,
 	type StudyPosition,
 	studyPositionKey,
 	topicPageUrl,
@@ -99,11 +98,16 @@ function writeSeenIds(storageKey: string, ids: ReadonlySet<string>) {
 	}
 }
 
-const VideoPractice = dynamic(() => import("./video-practice"), {
-  loading: () => <section className="study-panel" role="status" aria-label="Đang chuẩn bị luyện tập">
+function PracticeLoading() {
+  const t = useT("learningStudy");
+  return <section className="study-panel" role="status" aria-label={t("preparingPractice")}>
     <span className="app-skeleton-line app-skeleton-title" />
     <span className="app-skeleton-line app-skeleton-mid" />
-  </section>,
+  </section>;
+}
+
+const VideoPractice = dynamic(() => import("./video-practice"), {
+  loading: () => <PracticeLoading />,
 });
 
 type TopicStudyProps = {
@@ -129,6 +133,9 @@ function TopicStudySession({
 	accountId: string | null;
 	request: RequestFn;
 }) {
+	const t = useT("learningStudy");
+	const locale = useLocale();
+	const label = useStudyLabel();
 	const storageKey = seenStorageKey(accountId, id);
 	const positionKey = studyPositionKey(accountId, id);
 	const [seenIds, setSeenIds] = useState<Set<string>>(() => readSeenIds(storageKey));
@@ -157,7 +164,7 @@ function TopicStudySession({
 	const cursorLoaded = useRef(false);
 	const resumeAnchor = useRef<string | null>(null);
 	const [cursorConflict, setCursorConflict] = useState<StudyCursor | null>(null);
-	const [cursorStatus, setCursorStatus] = useState('');
+	const [cursorStatus, setCursorStatus] = useState<'' | 'cursorKept' | 'cursorSaving' | 'cursorSaved' | 'cursorPending' | 'cursorUsedSaved'>('');
 	const [cursorRetry, setCursorRetry] = useState(0);
 	const cursorSave = useRef<AbortController | null>(null);
 	useOnlineRetry(Boolean(error), () => setRevision(value => value + 1));
@@ -277,7 +284,7 @@ function TopicStudySession({
 					}
 				} catch {
 					if (controller.signal.aborted) return;
-					setCursorStatus('Chưa đồng bộ vị trí. Vị trí trên máy vẫn được giữ.');
+					setCursorStatus('cursorKept');
 				}
 			}
 
@@ -376,8 +383,8 @@ function TopicStudySession({
 					setMobileMenuOpen(true);
 					setUnresolvedWordMessage(
 						requestedStep === "CAMERA"
-							? "Không tìm thấy từ cần thực hành camera trong chủ đề này. Hãy chọn bài trong danh sách bài học."
-							: "Không tìm thấy bài học được yêu cầu trong chủ đề này. Hãy chọn bài trong danh sách bài học.",
+							? t("couldnTFindTheWord")
+							: t("couldnTFindTheRequested"),
 					);
 					return;
 				}
@@ -396,8 +403,8 @@ function TopicStudySession({
 					setMobileMenuOpen(true);
 					setUnresolvedWordMessage(
 						requestedStep === "CAMERA"
-							? "Từ này chưa mở khóa. Hãy hoàn thành các bài trước trong danh sách để mở thực hành camera."
-							: "Từ này chưa mở khóa. Hãy hoàn thành các bài trước trong danh sách bài học.",
+							? t("thisWordIsLockedComplete")
+							: t("thisWordIsLockedComplete2"),
 					);
 					return;
 				}
@@ -459,7 +466,7 @@ function TopicStudySession({
 			.catch(() => {
 				if (!controller.signal.aborted) {
 					setData(undefined);
-					setError("Chưa tải được bài học. Hãy kiểm tra mạng và thử lại.");
+					setError(t("couldnTLoadTheLesson"));
 				}
 			})
 			.finally(() => {
@@ -486,7 +493,7 @@ function TopicStudySession({
 		const controller = new AbortController();
 		cursorSave.current = controller;
 		const timer = setTimeout(() => {
-			setCursorStatus('Đang lưu vị trí…');
+			setCursorStatus('cursorSaving');
 			void (async () => {
 				if (!cursorLoaded.current) {
 					const latest = await readStudyCursor(request, id, controller.signal);
@@ -498,11 +505,11 @@ function TopicStudySession({
 				if (controller.signal.aborted) return;
 				if (result.conflict) {setCursorConflict(result.cursor); setCursorStatus('');}
 				else {
-					cursorRef.current = result.cursor; setCursorStatus('Đã lưu vị trí');
+					cursorRef.current = result.cursor; setCursorStatus('cursorSaved');
 					writeStudyPosition(positionKey, {accountId: accountId || 'anon', page, wordId: selected, pageSize: data.pageSize});
 				}
 			})().catch(() => {
-				if (!controller.signal.aborted) setCursorStatus('Chưa đồng bộ · vị trí đang chờ đồng bộ.');
+				if (!controller.signal.aborted) setCursorStatus('cursorPending');
 			});
 		}, 600);
 		return () => {clearTimeout(timer); controller.abort();};
@@ -586,12 +593,12 @@ function TopicStudySession({
 			return [
 				{
 					src: safe,
-					alt: `Ký hiệu ${word.word} – Bước ${idx + 1}/${copy.frames.length}`,
-					caption: `Bước ${idx + 1}/${copy.frames.length}`,
+					alt: t("signStep", { word: word.word, step: idx + 1, total: copy.frames.length }),
+					caption: t("step", { step: idx + 1, total: copy.frames.length }),
 				},
 			];
 		});
-	}, [copy, word]);
+	}, [copy, word, t]);
 
 	function openPractice() {
 		const storedId = readPracticeSessionId(practiceSessionStorageKey(accountId, id, page), {
@@ -852,11 +859,13 @@ function TopicStudySession({
 		[id, page, request],
 	);
 
-	const primaryButtonText = nextLessonButtonLabel({
-		isLastOnPage: index === words.length - 1,
-		hasPractice,
-		hasNextPage: page < (data?.pages ?? 1),
-	});
+	const primaryButtonText = label(
+		nextLessonButtonLabel({
+			isLastOnPage: index === words.length - 1,
+			hasPractice,
+			hasNextPage: page < (data?.pages ?? 1),
+		}),
+	);
 
 	const lessonPosition = offset + index + 1;
 	const lessonTotal = total || words.length;
@@ -915,32 +924,32 @@ function TopicStudySession({
 
 	const currentStageBadge = word
 		? word.stage === "REMEMBERED"
-			? { label: stageLabels.REMEMBERED, tone: "remembered" }
+			? { label: t("stage_REMEMBERED"), tone: "remembered" }
 			: word.stage === "REVIEW"
-				? { label: stageLabels.REVIEW, tone: "review" }
+				? { label: t("stage_REVIEW"), tone: "review" }
 				: seenIds.has(word.id)
-					? { label: "Đã xem", tone: "seen" }
-					: { label: stageLabels.LEARNING, tone: "learning" }
+					? { label: t("viewed"), tone: "seen" }
+					: { label: t("stage_LEARNING"), tone: "learning" }
 		: undefined;
 
 	const phaseIndicator =
 		word && hasCameraPath
 			? lessonStep === "CAMERA"
 				? wordCameraCleared
-					? { label: "Đã đạt camera", tone: "cleared" }
-					: { label: "Bước 2/2 · Thực hành camera", tone: "watch" }
+					? { label: t("cameraPassed"), tone: "cleared" }
+					: { label: t("step22CameraPractice"), tone: "watch" }
 				: wordCameraCleared
-					? { label: "Đã đạt camera", tone: "cleared" }
-					: { label: "Bước 1/2 · Xem video", tone: "watch" }
+					? { label: t("cameraPassed"), tone: "cleared" }
+					: { label: t("step12WatchVideo"), tone: "watch" }
 			: undefined;
 
 	return (
 		<div className={`topic-study${!busy && data && words.length > 0 && !finished && !practice && !unresolvedWordMessage && word ? " has-sticky-bar" : ""}`} data-testid="topic-study">
-			<AppHeaderContent title="Đang học" />
+			<AppHeaderContent title={t("currentlyLearning")} />
 			<header className="study-header">
 				<AppLink href={`/app/tu-dien/chu-de/${id}`} className="study-back">
 					<ArrowLeft size={18} aria-hidden="true" />
-					<span className="study-back-name">{data?.name ?? "Bài học chủ đề"}</span>
+					<span className="study-back-name">{data?.name ?? t("topicLesson")}</span>
 				</AppLink>
 				<div className="study-header-meta">
 					{!busy && !!words.length && <button
@@ -951,33 +960,33 @@ function TopicStudySession({
 						aria-controls="study-lesson-list"
 						onClick={() => setMobileMenuOpen(true)}
 						data-testid="study-list-toggle"
-					><ListChecks size={18} aria-hidden="true" />Danh sách bài</button>}
+					><ListChecks size={18} aria-hidden="true" />{t("lessonList")}</button>}
 					<span className="study-pill">
-						{practice ? "Luyện tập" : unresolvedWordMessage ? `Trang ${page}/${data?.pages ?? 1}` : `${lessonPosition}/${lessonTotal}`}
+						{practice ? t("practice") : unresolvedWordMessage ? t("pageOf", { page, pages: data?.pages ?? 1 }) : `${lessonPosition}/${lessonTotal}`}
 					</span>
 					<span className="study-header-percent">
-						Đã nhớ <strong>{percent}%</strong>
+						{t("remembered")} <strong>{percent}%</strong>
 					</span>
 				</div>
 			</header>
-			<progress className="study-top-track" value={complete} max={total || 1} aria-label="Tiến độ ghi nhớ chủ đề" />
-			{!busy && data?.enrolled && <section className="study-panel" aria-label="Vị trí học">
-				<p role="status" aria-atomic="true">{cursorConflict ? 'Vị trí đã thay đổi trên thiết bị khác' : cursorStatus}</p>
+			<progress className="study-top-track" value={complete} max={total || 1} aria-label={t("topicMemoryProgress")} />
+			{!busy && data?.enrolled && <section className="study-panel" aria-label={t("studyPosition")}>
+				<p role="status" aria-atomic="true">{cursorConflict ? t("positionChangedOnAnotherDevice") : cursorStatus && t(cursorStatus)}</p>
 				{cursorConflict ? <div className="study-footer">
 					<button type="button" className="study-button" style={{minHeight: 44}} onClick={() => {
 						cursorRef.current = cursorConflict; resumeAnchor.current = cursorConflict.entryId;
 						initialWordPending.current = cursorConflict.entryId ?? undefined;
-						setCursorConflict(null); setCursorStatus('Đã dùng vị trí đã lưu');
+						setCursorConflict(null); setCursorStatus('cursorUsedSaved');
 						setPage(cursorConflict.page); setRevision(value => value + 1); setFocusTick(value => value + 1);
-					}}>Dùng vị trí đã lưu</button>
+					}}>{t("useSavedPosition")}</button>
 					<button type="button" className="study-button" style={{minHeight: 44}} onClick={() => {
 						cursorRef.current = cursorConflict; resumeAnchor.current = cursorConflict.entryId; setCursorConflict(null); setCursorRetry(value => value + 1);
-					}}>Tiếp tục từ đây</button>
-				</div> : cursorStatus.includes('đồng bộ') && <button type="button" className="study-button" style={{minHeight: 44}}
-					onClick={() => setCursorRetry(value => value + 1)}>Thử đồng bộ lại</button>}
+					}}>{t("continueFromHere")}</button>
+				</div> : (cursorStatus === 'cursorKept' || cursorStatus === 'cursorPending') && <button type="button" className="study-button" style={{minHeight: 44}}
+					onClick={() => setCursorRetry(value => value + 1)}>{t("retrySync")}</button>}
 			</section>}
 			{busy && (
-				<div className="study-layout" role="status" aria-label="Đang tải bài học">
+				<div className="study-layout" role="status" aria-label={t("loadingLesson")}>
 					<div className="study-content">
 						<section className="study-panel">
 							<span className="app-skeleton-line app-skeleton-title" />
@@ -997,8 +1006,8 @@ function TopicStudySession({
 			{error && <LearningError message={error} retry={() => setRevision((value) => value + 1)} />}
 			{!busy && data && !words.length && (
 				<section className="study-panel">
-					<h1>Chủ đề chưa có ký hiệu</h1>
-					<AppLink href="/app/tu-dien">Khám phá chủ đề khác</AppLink>
+					<h1>{t("thisTopicHasNoSigns")}</h1>
+					<AppLink href="/app/tu-dien">{t("exploreOtherTopics")}</AppLink>
 				</section>
 			)}
 			{!busy && data && !!words.length && (
@@ -1008,14 +1017,14 @@ function TopicStudySession({
 							<section className="study-panel study-finish" role="status">
 								<CheckCircle2 size={48} aria-hidden="true" />
 								<h1 ref={headingRef} tabIndex={-1}>
-									Bạn đã xem hết chủ đề
+									{t("youVeViewedTheWhole")}
 								</h1>
 								<p>
-									Đã ghi nhớ {complete}/{total} ký hiệu. Bạn luôn có thể mở lại từng bài hoặc làm lại luyện tập để củng cố.
+									{t("finishedSummary", { complete, total })}
 								</p>
 								<div className="study-footer study-finish-actions">
 									<AppLink href="/app/tu-dien" className="study-button primary">
-										Khám phá chủ đề khác
+										{t("exploreOtherTopics")}
 										<ArrowRight size={18} aria-hidden="true" />
 									</AppLink>
 								</div>
@@ -1046,12 +1055,12 @@ function TopicStudySession({
 							<section className="study-panel study-finish" role="alert" data-testid="study-deeplink-unresolved">
 								<AlertCircle size={40} aria-hidden="true" />
 								<h1 ref={headingRef} tabIndex={-1}>
-									Không mở được bài học được yêu cầu
+									{t("couldnTOpenTheRequested")}
 								</h1>
 								<p>{unresolvedWordMessage}</p>
 								<div className="study-footer study-finish-actions">
 									<AppLink href={`/app/tu-dien/chu-de/${id}`} className="study-button">
-										Quay lại chủ đề
+										{t("backToTopic")}
 									</AppLink>
 								</div>
 							</section>
@@ -1067,13 +1076,13 @@ function TopicStudySession({
 													data-testid="study-back-to-video-btn"
 												>
 													<ArrowLeft size={16} aria-hidden="true" />
-													Quay lại xem video
+													{t("backToVideo")}
 												</button>
 											</div>
 
 											<section className="study-lesson-bar">
 												<h1 ref={headingRef} tabIndex={-1}>
-													Bài {String(lessonPosition).padStart(2, "0")} – {word.word}
+													{t("lessonTitle", { position: String(lessonPosition).padStart(2, "0"), word: word.word })}
 												</h1>
 												<div className="study-lesson-badges">
 													{phaseIndicator && (
@@ -1104,7 +1113,7 @@ function TopicStudySession({
 
 											<section
 												className="study-panel study-action-bar"
-												aria-label="Điều hướng bài học"
+												aria-label={t("lessonNavigation")}
 												data-testid="study-action-bar"
 											>
 												<div className="study-action-row">
@@ -1115,12 +1124,12 @@ function TopicStudySession({
 														data-testid="study-prev-lesson-btn"
 													>
 														<ArrowLeft size={17} aria-hidden="true" />
-														<span className="study-action-prev-label">Xem lại video</span>
+														<span className="study-action-prev-label">{t("watchVideoAgain")}</span>
 													</button>
 
 													<div className="study-action-center">
 														<span className="study-position-pill" data-testid="study-position-count">
-															<span className="sr-only">Bài </span>
+															<span className="sr-only">{t("lesson2")} </span>
 															{lessonPosition}/{lessonTotal}
 														</span>
 													</div>
@@ -1132,8 +1141,8 @@ function TopicStudySession({
 														aria-keyshortcuts="ArrowRight"
 														title={
 															!canAdvanceCurrent
-																? `Đạt từ ${scoreThresholdPoints}% để mở bài tiếp theo`
-																: "Tiếp tục (Phím mũi tên phải)"
+																? t("reachToUnlockTheNext", { points: scoreThresholdPoints })
+																: t("continueRightArrowKey")
 														}
 														onClick={() => void handleNextLesson()}
 														data-testid="study-next-lesson-btn"
@@ -1145,8 +1154,8 @@ function TopicStudySession({
 
 												<p className="study-action-note" data-testid="study-next-lesson-note">
 													{canAdvanceCurrent
-														? "Đã đạt thực hành camera. Bấm để tiếp tục."
-														: `Đạt từ ${scoreThresholdPoints}% để mở bài tiếp theo.`}
+														? t("cameraPracticePassedSelectTo")
+														: t("reachToUnlockTheNext2", { points: scoreThresholdPoints })}
 												</p>
 											</section>
 										</div>
@@ -1154,7 +1163,7 @@ function TopicStudySession({
 										<div className="study-watch-step" data-testid="study-watch-step">
 											<section className="study-lesson-bar">
 												<h1 ref={headingRef} tabIndex={-1}>
-													Bài {String(lessonPosition).padStart(2, "0")} – {word.word}
+													{t("lessonTitle", { position: String(lessonPosition).padStart(2, "0"), word: word.word })}
 												</h1>
 												<SignTutor key={word.id} request={request} entryId={word.id} word={word.word} definition={copy?.meaning} example={copy?.example} topic={word.categoryName} siblings={words.filter(v=>v.id!==word.id).map(v=>({word:v.word,definition:v.definition||""}))} />
 												<div className="study-lesson-badges">
@@ -1170,27 +1179,27 @@ function TopicStudySession({
 													)}
 													{word.cameraStatus === "PASSED" && (
 														<span className="study-stage-badge tone-camera-passed" data-testid="lesson-camera-passed-badge">
-															Đã luyện camera
+															{t("cameraPracticed")}
 														</span>
 													)}
 												</div>
 											</section>
 
-											<section className="study-media" aria-label={`Ký hiệu mẫu: ${word.word}`}>
-												<span className="study-media-tag">Ký hiệu mẫu</span>
+											<section className="study-media" aria-label={t("sampleSign", { word: word.word })}>
+												<span className="study-media-tag">{t("sampleSign2")}</span>
 												{word.videoPath ? (
 													<SignVideo
 														key={word.id}
 														src={word.videoPath}
 														poster={word.posterPath}
-														label={`Video mẫu ${word.word}`}
+														label={t("sampleVideo", { word: word.word })}
 														describedBy={[copy?.meaning && 'study-sign-meaning', guidance && 'study-sign-guidance'].filter(Boolean).join(' ') || undefined}
 													/>
 												) : (
 													<>
 														<LearningPhoto src={word.posterPath ?? word.imagePaths[0]} word={word.word} cover />
 														<p className="study-media-missing">
-															Ký hiệu này chưa có video. Bạn có thể xem ảnh và nội dung bên dưới.
+															{t("thisSignHasNoVideo")}
 														</p>
 													</>
 												)}
@@ -1198,7 +1207,7 @@ function TopicStudySession({
 
 											<section
 												className="study-panel study-action-bar"
-												aria-label="Điều hướng bài học"
+												aria-label={t("lessonNavigation")}
 												data-testid="study-action-bar"
 											>
 												<div className="study-action-row">
@@ -1207,12 +1216,12 @@ function TopicStudySession({
 														type="button"
 														disabled={!canGoPrev}
 														aria-keyshortcuts="ArrowLeft"
-														title="Bài trước (Phím mũi tên trái)"
+														title={t("previousLessonLeftArrowKey")}
 														onClick={handlePrevLesson}
 														data-testid="study-prev-lesson-btn"
 													>
 														<ArrowLeft size={17} aria-hidden="true" />
-														<span className="study-action-prev-label">Bài trước</span>
+														<span className="study-action-prev-label">{t("previousLesson")}</span>
 													</button>
 
 													<div className="study-action-center">
@@ -1220,12 +1229,12 @@ function TopicStudySession({
 															className="study-position-pill"
 															data-testid="study-position-count"
 														>
-															<span className="sr-only">Bài </span>
+															<span className="sr-only">{t("lesson2")} </span>
 															{lessonPosition}/{lessonTotal}
 														</span>
 														<kbd
 															className="study-kbd-hint"
-															title="Phím tắt: mũi tên trái/phải để chuyển bài"
+															title={t("shortcutLeftRightArrowKeys")}
 														>
 															← →
 														</kbd>
@@ -1238,14 +1247,14 @@ function TopicStudySession({
 														aria-keyshortcuts="ArrowRight"
 														title={
 															needsCameraStep
-																? "Mở bước thực hành camera"
-																: "Tiếp tục (Phím mũi tên phải)"
+																? t("openTheCameraPracticeStep")
+																: t("continueRightArrowKey")
 														}
 														onClick={() => void handleNextLesson()}
 														data-testid="study-next-lesson-btn"
 													>
 														{needsCameraStep && <Camera size={17} aria-hidden="true" />}
-														<span>{needsCameraStep ? "Thực hành camera" : primaryButtonText}</span>
+														<span>{needsCameraStep ? t("cameraPractice") : primaryButtonText}</span>
 														<ArrowRight size={17} aria-hidden="true" />
 													</button>
 												</div>
@@ -1253,18 +1262,18 @@ function TopicStudySession({
 												{!hasCameraPath ? (
 													<p className="study-action-note study-camera-skip-note" data-testid="camera-skip-note">
 														{word.cameraExempt
-															? "Từ này không cần thực hành camera."
-															: "Chưa có mẫu camera cho từ này — bạn có thể đi tiếp."}
+															? t("thisWordDoesnTNeed")
+															: t("noCameraSampleForThis")}
 													</p>
 												) : (
 													<p className="study-action-note" data-testid="study-next-lesson-note">
 														{needsCameraStep
-															? `Xem kỹ ký hiệu rồi thực hành camera (đạt từ ${scoreThresholdPoints}%).`
+															? t("studyTheSignCloselyThen", { points: scoreThresholdPoints })
 															: word.stage === "LEARNING"
 																? hasPractice
-																	? "Đã đạt thực hành camera. Hoàn thành luyện tập cuối trang để ghi nhớ."
-																	: "Đã đạt thực hành camera và sẵn sàng chuyển bài."
-																: "Đang xem lại ký hiệu đã học; không thay đổi tiến độ đã lưu."}
+																	? t("cameraPracticePassedFinishThe")
+																	: t("cameraPracticePassedAndReady")
+																: t("reviewingALearnedSignYour")}
 													</p>
 												)}
 											</section>
@@ -1272,15 +1281,17 @@ function TopicStudySession({
 
 											<article className="study-panel study-details">
 												<div className="study-details-body">
-													{word.learningGoal && <section className="study-section"><h2>Mục tiêu</h2><p className="study-text">{word.learningGoal}</p></section>}
-													{word.socialUse && <section className="study-section"><h2>Ứng dụng trong xã hội</h2><p className="study-text">{word.socialUse}</p></section>}
+													{word.learningGoal && <section className="study-section"><h2>{t("goal")}</h2><p className="study-text">{word.learningGoal}</p></section>}
+													{word.socialUse && <section className="study-section"><h2>{t("useInEverydayLife")}</h2><p className="study-text">{word.socialUse}</p></section>}
+													<StudyEnglishMeaning meaning={word.meaningEn} />
+													<StudyVslNote />
 													{copy?.meaning && (
 														<section className="study-section">
 															<h2>
 																<BookOpen size={16} aria-hidden="true" />
-																Nghĩa
+																{t("meaning")}
 															</h2>
-															<p id="study-sign-meaning" className="study-text">{copy.meaning}</p>
+															<p id="study-sign-meaning" className="study-text" lang={locale === "en" ? "vi" : undefined}>{copy.meaning}</p>
 															{!copy.example && isAiDraftContent(word.contentSource) && (
 																<p
 																	className="study-note study-ai-note"
@@ -1296,7 +1307,7 @@ function TopicStudySession({
 
 													{copy?.example && (
 														<section className="study-section">
-															<h2>Ví dụ</h2>
+															<h2>{t("example")}</h2>
 															<blockquote className="study-example">{copy.example}</blockquote>
 															{isAiDraftContent(word.contentSource) && (
 																<p
@@ -1313,7 +1324,7 @@ function TopicStudySession({
 
 													{guidance && (
 														<section className="study-section">
-															<h2>Hướng dẫn</h2>
+															<h2>{t("instructions")}</h2>
 															<p id="study-sign-guidance" className="study-text">{guidance}</p>
 														</section>
 													)}
@@ -1333,8 +1344,8 @@ function TopicStudySession({
 															<Eye size={15} aria-hidden="true" />
 															<span>
 																{stepsExpanded
-																	? "Ẩn từng bước"
-																	: `Xem từng bước (${copy.frames.length})`}
+																	? t("hideSteps")
+																	: t("showSteps", { count: copy.frames.length })}
 															</span>
 															<ChevronDown
 																size={15}
@@ -1353,7 +1364,7 @@ function TopicStudySession({
 														data-testid="study-tip-toggle"
 													>
 														<Lightbulb size={15} aria-hidden="true" />
-														<span>Mẹo học</span>
+														<span>{t("studyTip")}</span>
 														<ChevronDown
 															size={15}
 															aria-hidden="true"
@@ -1372,7 +1383,7 @@ function TopicStudySession({
 															data-testid="study-reopen-camera-btn"
 														>
 															<Camera size={15} aria-hidden="true" />
-															<span>Luyện lại camera</span>
+															<span>{t("redoCameraPractice")}</span>
 														</button>
 													)}
 												</div>
@@ -1381,11 +1392,11 @@ function TopicStudySession({
 													<section
 														id="study-steps-strip"
 														className="study-steps-panel"
-														aria-label="Khung hình theo thứ tự"
+														aria-label={t("framesInOrder")}
 														data-testid="study-steps-strip"
 													>
 														<div className="study-frames-header">
-															<h2>Khung hình theo thứ tự</h2>
+															<h2>{t("framesInOrder")}</h2>
 															{lightboxImages.length > 0 && (
 																<button
 																	ref={zoomButtonRef}
@@ -1395,14 +1406,14 @@ function TopicStudySession({
 																	data-testid="study-zoom-btn"
 																>
 																	<Maximize2 size={14} aria-hidden="true" />
-																	Phóng to (Bước {Math.min(activeFrame, copy.frames.length - 1) + 1}/{copy.frames.length})
+																	{t("zoomFrame", { step: Math.min(activeFrame, copy.frames.length - 1) + 1, total: copy.frames.length })}
 																</button>
 															)}
 														</div>
 														<div className="study-images">
 															{copy.frames.map((src, frameIndex) => {
 																const selectedFrame = activeFrame === frameIndex;
-																const stepLabel = `Bước ${frameIndex + 1}/${copy.frames.length}`;
+																const stepLabel = t("step", { step: frameIndex + 1, total: copy.frames.length });
 																return (
 																	<button
 																		key={src}
@@ -1434,7 +1445,7 @@ function TopicStudySession({
 													<aside id="study-tip-body" className="study-tip" data-testid="study-tip-body">
 														<Lightbulb size={18} aria-hidden="true" />
 														<p>
-															Chỉnh tốc độ chậm hơn trong trình phát video để quan sát hướng tay, rồi lặp lại theo từng khung hình.
+															{t("slowTheVideoDownIn")}
 														</p>
 													</aside>
 												)}
@@ -1444,7 +1455,7 @@ function TopicStudySession({
 														{copy?.source && <p className="study-source">{copy.source}</p>}
 														{word.stage === "REVIEW" && (
 															<p className="study-review-note">
-																Đang ở trạng thái Cần ôn · xem lại không đổi lịch ôn tập.
+																{t("statusIsNeedsReviewReviewing")}
 															</p>
 														)}
 													</div>
@@ -1468,7 +1479,7 @@ function TopicStudySession({
 						)}
 					</div>
 
-					<dialog ref={lessonListRef} id="study-lesson-list" className="study-panel study-sidebar" aria-label="Danh sách bài học"
+					<dialog ref={lessonListRef} id="study-lesson-list" className="study-panel study-sidebar" aria-label={t("lessonList2")}
 						onClose={() => {
 							if (lessonListRef.current?.open) return;
 							setMobileMenuOpen(false);
@@ -1482,7 +1493,7 @@ function TopicStudySession({
 							<span className="study-mobile-toggle-title">
 								<ListChecks size={18} aria-hidden="true" />
 								<span>
-									Đóng danh sách bài
+									{t("closeLessonList")}
 								</span>
 							</span>
 							<ChevronDown
@@ -1493,15 +1504,15 @@ function TopicStudySession({
 						</button>
 
 						<div id="study-sidebar-body" className="study-sidebar-body">
-							<h2>Danh sách bài học</h2>
+							<h2>{t("lessonList2")}</h2>
 							<div className="study-progress-label">
 								<span>
-									{complete} / {total} ký hiệu đã nhớ
+									{t("signsRemembered2", { complete, total })}
 								</span>
 								<strong>{percent}%</strong>
 							</div>
-							<progress value={complete} max={total || 1} aria-label="Ký hiệu đã ghi nhớ" />
-							<nav aria-label="Các bài trong chủ đề">
+							<progress value={complete} max={total || 1} aria-label={t("signsRemembered")} />
+							<nav aria-label={t("lessonsInThisTopic")}>
 								{words.map((item, position) => {
 									const unlocked = canOpenLesson(position);
 									const seen = !requiredForProgress && item.stage === "LEARNING" && seenIds.has(item.id);
@@ -1514,8 +1525,8 @@ function TopicStudySession({
 											title={
 												!unlocked
 													? requiredForProgress
-														? "Hoàn thành thực hành camera các bài trước để mở bài này"
-														: "Xem các bài trước để mở bài này"
+														? t("completeCameraPracticeOnThe")
+														: t("viewTheEarlierLessonsTo")
 													: undefined
 											}
 											className={`study-lesson ${isActive ? "active" : ""}`}
@@ -1537,9 +1548,9 @@ function TopicStudySession({
 											)}
 											<span className="study-ordinal">{String(offset + position + 1).padStart(2, "0")}</span>
 											<span className="study-lesson-word">{item.word}</span>
-											{item.stage === "REVIEW" && <span className="study-lesson-tag review">Cần ôn</span>}
+											{item.stage === "REVIEW" && <span className="study-lesson-tag review">{t("needsReview")}</span>}
 											{item.stage === "LEARNING" && item.cameraStatus === "PASSED" && (
-												<span className="study-lesson-tag camera-done">Đã luyện</span>
+												<span className="study-lesson-tag camera-done">{t("practiced")}</span>
 											)}
 										</button>
 									);
@@ -1551,8 +1562,8 @@ function TopicStudySession({
 										title={
 											!pageReadyForPractice
 												? requiredForProgress
-													? "Hoàn thành thực hành camera cho mọi bài trên trang để mở luyện tập"
-													: "Xem hết các bài trên trang để mở luyện tập"
+													? t("completeCameraPracticeForEvery")
+													: t("viewAllLessonsOnThis")
 												: undefined
 										}
 										className={`study-lesson study-practice-link ${practice ? "active" : ""}`}
@@ -1562,7 +1573,7 @@ function TopicStudySession({
 										}}
 									>
 										<Puzzle size={19} aria-hidden="true" />
-										<span>Luyện tập</span>
+										<span>{t("practice")}</span>
 									</button>
 								)}
 							</nav>
@@ -1583,11 +1594,11 @@ function TopicStudySession({
 								}}
 							/>
 							<p className="study-note">
-								Trang {page}/{data.pages} · {total} ký hiệu
+								{t("pageSigns", { page, pages: data.pages, total })}
 								<br />
 								{requiredForProgress
-									? `Hoàn thành thực hành camera (đạt từ ${scoreThresholdPoints}%) để mở bài kế. Hoàn thành luyện tập để ghi nhớ ký hiệu.`
-									: "Xem bài trước để mở bài kế. Hoàn thành luyện tập để ghi nhớ ký hiệu."}
+									? t("completeCameraPracticeReachTo", { points: scoreThresholdPoints })
+									: t("viewThePreviousLessonTo")}
 							</p>
 						</div>
 					</dialog>

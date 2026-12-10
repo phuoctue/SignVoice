@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
-import { usePagerLabels, useReviewCopy } from "../../../../../lib/i18n/learning-review-client";
+import { useReviewCopy } from "../../../../../lib/i18n/learning-review-client";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import {
@@ -56,7 +56,7 @@ export function SentenceMistakes({ revision }: { revision: number }) {
 		return () => controller.abort();
 	}, [request, accountId, page, revision, retry, copy, t]);
 	const data = state?.owner === accountId ? state.data : undefined;
-	const pagerLabels = usePagerLabels(data?.pagination.page ?? 1, Math.max(1, data?.pagination.totalPages ?? 1));
+
 	return (
 		<section
 			className="sentence-mistakes"
@@ -126,7 +126,6 @@ export function SentenceMistakes({ revision }: { revision: number }) {
 						pages={Math.max(1, data.pagination.totalPages)}
 						busy={loading}
 						change={setPage}
-						labels={pagerLabels}
 					/>
 					<p>
 						{t("smPageTotal", { page: data.pagination.page, pages: Math.max(1, data.pagination.totalPages), total: data.pagination.total })}

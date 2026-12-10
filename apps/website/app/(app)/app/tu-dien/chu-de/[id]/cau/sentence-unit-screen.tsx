@@ -74,6 +74,8 @@ import {
 	reloadAndPlayVideo,
 	type VideoPlaybackError,
 } from "../../../../../../../lib/video-playback";
+import { useT } from "../../../../../../../lib/i18n/client";
+import { useStudyLabel } from "../../../../../../../lib/i18n/study-label";
 import { LearningError, LearningRefresh } from "../../../learn-controls";
 import { decodeTopic, topicPageUrl } from "../../../learn-data";
 import type { StudyWord } from "../../../study-model";
@@ -120,6 +122,8 @@ function SentenceVideoPlayer({
 	src: string;
 	title: string;
 }) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const videoRef = useRef<HTMLVideoElement>(null);
 	const replayBtnRef = useRef<HTMLButtonElement>(null);
 	const retryBtnRef = useRef<HTMLButtonElement>(null);
@@ -148,7 +152,7 @@ function SentenceVideoPlayer({
 	function handleRateChange(nextRate: (typeof PLAYBACK_RATES)[number]) {
 		setRate(nextRate);
 		if (videoRef.current) videoRef.current.playbackRate = nextRate;
-		setStatusText(`Tốc độ phát ${nextRate}×.`);
+		setStatusText(t("playbackSpeed", { rate: nextRate }));
 	}
 
 	async function runPlayback({
@@ -165,7 +169,7 @@ function SentenceVideoPlayer({
 			forceReload || Boolean(error) || Boolean(video.error) || video.readyState === 0;
 		setRetrying(true);
 		setStatusText(
-			shouldReload ? "Đang tải lại video ký hiệu…" : "Đang phát lại video ký hiệu…",
+			shouldReload ? t("reloadingSignVideo") : t("replayingSignVideo"),
 		);
 		try {
 			await reloadAndPlayVideo(video, {
@@ -183,7 +187,7 @@ function SentenceVideoPlayer({
 			setError(null);
 			setRetrying(false);
 			setStatusText(
-				shouldReload ? "Đã tải lại video ký hiệu." : "Đang phát lại video ký hiệu.",
+				shouldReload ? t("signVideoReloaded") : t("replayingSignVideo2"),
 			);
 			if (restoreFocusToPlayer) {
 				window.requestAnimationFrame(() => {
@@ -215,9 +219,9 @@ function SentenceVideoPlayer({
 	const showMediaErrorState = Boolean(error && !retrying);
 
 	return (
-		<section className="sentence-media" aria-label={`Video ký hiệu: ${title}`}>
+		<section className="sentence-media" aria-label={t("signVideo", { title: title })}>
 			<div className={`sentence-video-stage${showMediaErrorState ? " is-error" : ""}`}>
-				<span className="sentence-media-tag">Video người ký thật</span>
+				<span className="sentence-media-tag">{t("videoOfARealSigner")}</span>
 				{/* biome-ignore lint/a11y/useMediaCaption: Sentence clips are visual VSL recordings; meaning is deliberately withheld before submission. */}
 				<video
 					ref={videoRef}
@@ -256,7 +260,7 @@ function SentenceVideoPlayer({
 							<AlertTriangle size={26} />
 						</span>
 						<span className="sentence-video-fallback-title">
-							Không phát được video ký hiệu
+							{t("couldnTPlayTheSign")}
 						</span>
 					</div>
 				)}
@@ -264,9 +268,9 @@ function SentenceVideoPlayer({
 
 			<div className="sentence-video-controls">
 				<fieldset className="sentence-speed-group">
-					<legend className="sr-only">Tốc độ phát video</legend>
+					<legend className="sr-only">{t("videoPlaybackSpeed")}</legend>
 					<span className="sentence-speed-label" aria-hidden="true">
-						Tốc độ:
+						{t("speed")}
 					</span>
 					{PLAYBACK_RATES.map((value) => (
 						<button
@@ -289,13 +293,13 @@ function SentenceVideoPlayer({
 						onClick={() =>
 							setLoop((prev) => {
 								const next = !prev;
-								setStatusText(next ? "Đã bật lặp lại video." : "Đã tắt lặp lại video.");
+								setStatusText(next ? t("videoLoopTurnedOn") : t("videoLoopTurnedOff"));
 								return next;
 							})
 						}
 					>
 						<Repeat size={14} aria-hidden="true" />
-						<span>Lặp lại</span>
+						<span>{t("loop")}</span>
 					</button>
 					<button
 						ref={replayBtnRef}
@@ -311,7 +315,7 @@ function SentenceVideoPlayer({
 						data-testid="sentence-video-replay-btn"
 					>
 						<RotateCcw size={14} aria-hidden="true" />
-						<span>{retrying ? "Đang tải…" : "Xem lại"}</span>
+						<span>{retrying ? t("loading") : t("watchAgain")}</span>
 					</button>
 				</div>
 			</div>
@@ -325,7 +329,7 @@ function SentenceVideoPlayer({
 				>
 					<div className="sentence-video-error-copy">
 						<AlertTriangle size={16} aria-hidden="true" />
-						<span>{error.message}</span>
+						<span>{label(error.message)}</span>
 					</div>
 					<button
 						ref={retryBtnRef}
@@ -341,7 +345,7 @@ function SentenceVideoPlayer({
 						data-testid="sentence-video-retry-btn"
 					>
 						<RotateCcw size={14} aria-hidden="true" />
-						<span>{retrying ? "Đang tải lại…" : "Thử tải lại"}</span>
+						<span>{retrying ? t("reloading") : t("tryReloading")}</span>
 					</button>
 				</div>
 			)}
@@ -367,6 +371,8 @@ function LockedSentencePanel({
 	unit: SentenceUnitItem;
 	topicContext?: TopicWordsContext;
 }) {
+	const t = useT("learningStudy");
+	const _label = useStudyLabel();
 	const missingCount = remainingWordsToUnlock(unit.unlock);
 	const fillPct =
 		unit.unlock.required > 0
@@ -394,13 +400,13 @@ function LockedSentencePanel({
 				<div className="sentence-locked-copy">
 					<h2 id="sentence-locked-heading">
 						{unit.lockReason === "CONTENT_UNAVAILABLE"
-							? "Bài học câu tạm thời chưa khả dụng"
-							: "Chưa mở khóa bài học câu này"}
+							? t("sentenceLessonTemporarilyUnavailable")
+							: t("thisSentenceLessonIsnT")}
 					</h2>
 					<p>
 						{unit.lockReason === "CONTENT_UNAVAILABLE"
-							? "Một số ký hiệu thành phần của câu này hiện chưa xuất bản đầy đủ nên hệ thống chưa thể mở khóa."
-							: `Cần ghi nhớ ít nhất ${unit.unlock.threshold}/${unit.unlock.required} từ thành phần (≥ 80%) để mở khóa ${unit.title}.`}
+							? t("someOfThisSentenceS")
+							: t("rememberAtLeastComponentWords", { threshold: unit.unlock.threshold, required: unit.unlock.required, title: unit.title })}
 					</p>
 				</div>
 			</div>
@@ -410,19 +416,18 @@ function LockedSentencePanel({
 					<div className="sentence-unlock-meter-wrap">
 						<div className="sentence-unlock-stats">
 							<span>
-								Đã nhớ{" "}
+								{t("remembered")}
 								<strong>
 									{unit.unlock.remembered}/{unit.unlock.required}
-								</strong>{" "}
-								từ thành phần
+								</strong>{t("componentWords")}
 							</span>
 							<span>
 								{missingCount > 0 ? (
 									<>
-										Còn thiếu <strong>{missingCount} từ</strong> để đạt mốc {unit.unlock.threshold} từ
+										{t("stillNeed")} <strong>{t("other7", { count: missingCount })}</strong> {t("toReachTheWordMark", { threshold: unit.unlock.threshold })}
 									</>
 								) : (
-									<>Đã đạt mốc {unit.unlock.threshold} từ</>
+									<>{t("reachedTheWordMark", { threshold: unit.unlock.threshold })}</>
 								)}
 							</span>
 						</div>
@@ -432,13 +437,13 @@ function LockedSentencePanel({
 							aria-valuenow={unit.unlock.remembered}
 							aria-valuemin={0}
 							aria-valuemax={unit.unlock.required || 1}
-							aria-label={`Đã nhớ ${unit.unlock.remembered} trên ${unit.unlock.required} từ thành phần, cần tối thiểu ${unit.unlock.threshold} từ để mở khóa`}
+							aria-label={t("rememberedOfComponentWordsAt", { remembered: unit.unlock.remembered, required: unit.unlock.required, threshold: unit.unlock.threshold })}
 						>
 							<span className="sentence-unlock-bar-fill" style={{ width: `${fillPct}%` }} />
 							<span
 								className="sentence-unlock-marker"
 								style={{ left: `${thresholdPct}%` }}
-								title={`Mốc mở khóa: ${unit.unlock.threshold}/${unit.unlock.required} từ (80%)`}
+								title={t("unlockMarkWords80", { threshold: unit.unlock.threshold, required: unit.unlock.required })}
 								aria-hidden="true"
 							/>
 						</div>
@@ -447,13 +452,13 @@ function LockedSentencePanel({
 					{topicContext && topicContext.learningWords.length > 0 && (
 						<div className="sentence-missing-words" data-testid="sentence-missing-words">
 							<h3>
-								Các từ chưa nhớ trong chủ đề
+								{t("wordsNotYetRememberedInTopic")}
 								{topicContext.learningTotal > topicContext.learningWords.length
-									? ` (hiển thị ${topicContext.learningWords.length}/${topicContext.learningTotal})`
+									? t("showing", { shown: topicContext.learningWords.length, total: topicContext.learningTotal })
 									: ` (${topicContext.learningWords.length})`}
 							</h3>
 							<p className="sentence-missing-note">
-								Chọn một từ bên dưới để học và hoàn thành luyện tập (trả lời đúng ngay lần đầu để chuyển sang “Đã nhớ”).
+								{t("chooseAWordBelowTo")}
 							</p>
 							<div className="sentence-missing-grid">
 								{topicContext.learningWords.map((word) => (
@@ -478,13 +483,13 @@ function LockedSentencePanel({
 					<AppLink href={practiceTopicHref} data-testid="sentence-locked-practice-cta">
 						<Play size={16} aria-hidden="true" />
 						<span>
-							{unit.lockReason === "WORDS_REQUIRED" ? "Luyện từ để mở khóa" : "Quay lại chủ đề"}
+							{unit.lockReason === "WORDS_REQUIRED" ? t("practiceWordsToUnlock") : t("backToTopic")}
 						</span>
 					</AppLink>
 				</Button>
 				{unit.lockReason === "WORDS_REQUIRED" && topicContext?.enrolled && (
 					<Button variant="outline" className="sentence-action-btn" asChild>
-						<AppLink href={topicHref(topicId)}>Xem danh sách từ</AppLink>
+						<AppLink href={topicHref(topicId)}>{t("seeWordList")}</AppLink>
 					</Button>
 				)}
 			</div>
@@ -513,6 +518,8 @@ function SentenceCompletionView({
 	onRestart: () => void;
 	onSelectUnit: (unitId: string) => void;
 }) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const lockedCount = data.summary.total - data.summary.unlocked;
 	const allUnderstood = data.summary.total > 0 && data.summary.meaningCorrect >= data.summary.total;
@@ -546,35 +553,35 @@ function SentenceCompletionView({
 				<h1 id="sentence-completion-heading" ref={headingRef} tabIndex={-1}>
 					{reviewOnly
 						? dailyGoalReached
-							? "Bạn đã đạt mục tiêu ôn hôm nay!"
-							: "Hoàn tất đợt ôn câu!"
+							? t("youVeReachedTodayS")
+							: t("reviewRoundComplete")
 						: allUnderstood
-							? "Hoàn thành phần học câu!"
-							: "Hoàn thành các câu đã mở khóa!"}
+							? t("sentenceLessonsComplete")
+							: t("unlockedSentencesComplete")}
 				</h1>
 				<p>
 					{reviewOnly ? (
 						dailyGoalReached && todaySummary ? (
-							`Tiến độ hôm nay đã đạt ${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0}. Bạn có thể tiếp tục ôn câu; đây là mục tiêu mềm, không phải giới hạn ngày.`
+							t("todaySProgressReachedYou", { done: todaySummary.reviewedToday ?? 0, limit: todaySummary.dailyLimit ?? 0 })
 						) : (
 							<>
-								Bạn đã hoàn tất đợt ôn gồm {data.units.length} câu
+								{t("reviewRoundFinished", { count: data.units.length })}
 								{remainingBeyondBatch > 0
-									? ` (tổng ${batchTotalDue} câu đến hạn; còn ${remainingBeyondBatch} câu ở đợt tiếp theo). `
+									? t("totalSentencesDueInThe", { total: batchTotalDue, remaining: remainingBeyondBatch })
 									: ". "}
 								{todaySummary &&
 								todaySummary.reviewedToday !== null &&
 								todaySummary.dailyLimit !== null
-									? `Tiến độ hôm nay: ${todaySummary.reviewedToday}/${todaySummary.dailyLimit} · Còn ${todaySummary.remaining ?? 0} lượt.`
-									: "Lịch ôn giãn cách cho câu được cập nhật độc lập với tiến độ từng từ."}
+									? t("todaySProgressLeft", { done: todaySummary.reviewedToday, limit: todaySummary.dailyLimit, remaining: todaySummary.remaining ?? 0 })
+									: t("sentenceSpacedRepetitionReviewsAre")}
 							</>
 						)
 					) : (
 						<>
-							{topicName ? `Chủ đề: ${topicName}. ` : ""}
+							{topicName ? t("topic2", { name: topicName }) : ""}
 							{lockedCount > 0
-								? `Bạn đã luyện xong các câu hiện mở khóa. Còn ${lockedCount} câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.`
-								: "Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ."}
+								? t("youVeFinishedTheSentences", { count: lockedCount })
+								: t("youVeFinishedEverySentence")}
 						</>
 					)}
 				</p>
@@ -589,20 +596,20 @@ function SentenceCompletionView({
 				>
 					<span>
 						{dailyGoalReached
-							? `Đã đạt mục tiêu ôn hôm nay: ${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0}`
+							? t("todaySReviewGoalReached", { done: todaySummary.reviewedToday ?? 0, limit: todaySummary.dailyLimit ?? 0 })
 							: todaySummary.reviewedToday !== null && todaySummary.dailyLimit !== null
-								? `Ôn hôm nay: ${todaySummary.reviewedToday}/${todaySummary.dailyLimit} · Còn ${todaySummary.remaining ?? 0} lượt`
-								: "Hàng đợi Ôn hôm nay chưa đầy đủ; mở Ôn hôm nay để tải lại."}
+								? t("todaySReviewLeft", { done: todaySummary.reviewedToday, limit: todaySummary.dailyLimit, remaining: todaySummary.remaining ?? 0 })
+								: t("theTodaySReviewQueue")}
 					</span>
 					{!dailyGoalReached && todayPlan?.canStartWordSession && (
-						<span>Còn {todaySummary.wordItemCount} từ đến hạn trong Ôn hôm nay</span>
+						<span>{t("otherDueInTodayS", { count: todaySummary.wordItemCount })}</span>
 					)}
 				</div>
 			)}
 
-			<dl className="sentence-completion-stats" aria-label="Thống kê bài học câu">
+			<dl className="sentence-completion-stats" aria-label={t("sentenceLessonStats")}>
 				<div className="sentence-stat-box is-accent">
-					<dt>{reviewOnly ? "Đúng trong phiên" : "Câu đã hiểu"}</dt>
+					<dt>{reviewOnly ? t("correctThisSession") : t("sentencesUnderstood")}</dt>
 					<dd>
 						{reviewOnly
 							? `${tally.correct}/${tally.answered}`
@@ -610,13 +617,13 @@ function SentenceCompletionView({
 					</dd>
 				</div>
 				<div className="sentence-stat-box">
-					<dt>Đúng ngay lần đầu (phiên này)</dt>
+					<dt>{t("correctOnFirstTryThis")}</dt>
 					<dd>
 						{tally.firstTryCorrect}/{tally.answered}
 					</dd>
 				</div>
 				<div className="sentence-stat-box">
-					<dt>{reviewOnly ? "Số câu đợt này" : "Câu đã mở khóa"}</dt>
+					<dt>{reviewOnly ? t("sentencesThisRound") : t("sentencesUnlocked")}</dt>
 					<dd>
 						{reviewOnly
 							? remainingBeyondBatch > 0
@@ -627,11 +634,11 @@ function SentenceCompletionView({
 				</div>
 			</dl>
 
-			<ul className="sentence-completion-list" aria-label="Trạng thái từng bài học câu">
+			<ul className="sentence-completion-list" aria-label={t("statusOfEachSentenceLesson")}>
 				{data.units.map((unit) => (
 					<li key={unit.id} className="sentence-completion-item">
 						<span>
-							<strong>{unit.title}</strong> · {SENTENCE_UNIT_TYPE_LABELS[unit.type]}
+							<strong>{unit.title}</strong> · {label(SENTENCE_UNIT_TYPE_LABELS[unit.type])}
 						</span>
 						{unit.locked ? (
 							<button
@@ -640,12 +647,12 @@ function SentenceCompletionView({
 								onClick={() => onSelectUnit(unit.id)}
 							>
 								<LockKeyhole size={13} aria-hidden="true" />
-								<span>Xem điều kiện mở</span>
+								<span>{t("seeUnlockRequirements")}</span>
 							</button>
 						) : unit.progress?.meaningCorrect ? (
 							<span className="sentence-pill tone-done">
 								<CheckCircle2 size={13} aria-hidden="true" />
-								Đã hiểu
+								{t("understood")}
 							</span>
 						) : (
 							<button
@@ -653,7 +660,7 @@ function SentenceCompletionView({
 								className="sentence-ctrl-btn"
 								onClick={() => onSelectUnit(unit.id)}
 							>
-								<span>Luyện tiếp</span>
+								<span>{t("keepPracticing")}</span>
 							</button>
 						)}
 					</li>
@@ -668,8 +675,8 @@ function SentenceCompletionView({
 								<ArrowLeft size={16} aria-hidden="true" />
 								<span>
 									{!dailyGoalReached && todayPlan?.canStartWordSession
-										? `Về Ôn hôm nay (${todaySummary?.wordItemCount ?? 0} từ còn lại)`
-										: "Về Ôn hôm nay"}
+										? t("backToTodaySReview", { count: todaySummary?.wordItemCount ?? 0 })
+										: t("backToTodaySReview2")}
 								</span>
 							</AppLink>
 						</Button>
@@ -683,8 +690,8 @@ function SentenceCompletionView({
 								<RotateCcw size={16} aria-hidden="true" />
 								<span>
 									{remainingBeyondBatch > 0
-										? `Ôn đợt câu tiếp theo (còn ${remainingBeyondBatch} câu)`
-										: "Tải đợt câu đến hạn tiếp theo"}
+										? t("reviewTheNextRoundOf", { count: remainingBeyondBatch })
+										: t("loadTheNextRoundOf")}
 								</span>
 							</Button>
 						)}
@@ -695,22 +702,22 @@ function SentenceCompletionView({
 							<Button className="sentence-action-btn" asChild>
 								<AppLink href={topicHref(topicId)}>
 									<BookOpen size={16} aria-hidden="true" />
-									<span>Học thêm từ để mở khóa câu còn lại</span>
+									<span>{t("learnMoreWordsToUnlock")}</span>
 								</AppLink>
 							</Button>
 						) : (
 							<Button className="sentence-action-btn" asChild>
-								<AppLink href={topicHref(topicId)}>Quay lại chủ đề</AppLink>
+								<AppLink href={topicHref(topicId)}>{t("backToTopic")}</AppLink>
 							</Button>
 						)}
 						{data.summary.unlocked > 0 && (
 							<Button variant="outline" className="sentence-action-btn" onClick={onRestart}>
 								<RotateCcw size={16} aria-hidden="true" />
-								<span>{reviewOnly ? "Ôn đợt câu tiếp theo" : "Luyện lại từ đầu"}</span>
+								<span>{reviewOnly ? t("reviewTheNextRoundOf2") : t("practiceAgainFromTheStart")}</span>
 							</Button>
 						)}
 						<Button variant="outline" className="sentence-action-btn" asChild>
-							<AppLink href="/app/tu-dien">Khám phá từ điển</AppLink>
+							<AppLink href="/app/tu-dien">{t("exploreTheDictionary")}</AppLink>
 						</Button>
 					</>
 				)}
@@ -732,6 +739,8 @@ function SentenceUnitScreen({
 	initialUnitId?: string;
 	initialContentVersion?: number;
 }) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const account = useAppAccount();
 	const request = account.request;
 	const accountKey = account.id ?? "default";
@@ -1189,7 +1198,7 @@ function SentenceUnitScreen({
 		if (isExerciseExpired(activeExercise)) {
 			setSubmitError({
 				kind: "expired",
-				message: "Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.",
+				message: t("thisQuestionRoundExpiredAfter"),
 				retryable: true,
 				restartExercise: true,
 			});
@@ -1199,7 +1208,7 @@ function SentenceUnitScreen({
 			exerciseId: activeExercise.exerciseId,
 			choiceId: selectedChoiceId,
 		});
-	}, [activeExercise, activeUnit, executeSubmit, selectedChoiceId, submitting, verdict]);
+	}, [activeExercise, activeUnit, executeSubmit, selectedChoiceId, submitting, verdict, t]);
 
 	const handleSubmitArrange = useCallback(() => {
 		if (!activeUnit || !activeExercise || activeExercise.type !== "ARRANGE_SIGNS") return;
@@ -1207,7 +1216,7 @@ function SentenceUnitScreen({
 		if (isExerciseExpired(activeExercise)) {
 			setSubmitError({
 				kind: "expired",
-				message: "Lượt câu hỏi đã quá hạn 30 phút. Hãy tạo lượt mới để tiếp tục.",
+				message: t("thisQuestionRoundExpiredAfter"),
 				retryable: true,
 				restartExercise: true,
 			});
@@ -1217,7 +1226,7 @@ function SentenceUnitScreen({
 			exerciseId: activeExercise.exerciseId,
 			entryIds: arrangedIds,
 		});
-	}, [activeExercise, activeUnit, arrangedIds, executeSubmit, submitting, verdict]);
+	}, [activeExercise, activeUnit, arrangedIds, executeSubmit, submitting, verdict, t]);
 
 	// Keyboard shortcuts 1–4 to pick meaning options and Enter to submit.
 	useEffect(() => {
@@ -1287,7 +1296,7 @@ function SentenceUnitScreen({
 		return map;
 	}, [activeExercise?.options]);
 
-	const topicName = topicContext?.name ?? "Chủ đề ký hiệu";
+	const topicName = topicContext?.name ?? t("signTopic");
 	const summary = data?.summary;
 	const videoSrc = activeExercise?.videoUrl ?? activeUnit?.videoUrl;
 	const returnToToday = fromTodayReview;
@@ -1308,7 +1317,7 @@ function SentenceUnitScreen({
 	return (
 		<div className="sentence-page" data-testid="sentence-unit-page">
 			<LearningRefresh
-				title={reviewOnly ? "Ôn tập câu" : "Câu của chủ đề"}
+				title={reviewOnly ? t("sentenceReview") : t("topicSentences")}
 				refresh={() => {
 					clearSessionOnNextLoad.current = true;
 					setReloadSeq((n) => n + 1);
@@ -1325,7 +1334,7 @@ function SentenceUnitScreen({
 				>
 					<ArrowLeft size={18} aria-hidden="true" />
 					<span className="sentence-back-name">
-						{returnToToday ? "Về Ôn hôm nay" : topicName}
+						{returnToToday ? t("backToTodaySReview2") : topicName}
 					</span>
 				</AppLink>
 				{summary && summary.total > 0 && (
@@ -1333,16 +1342,15 @@ function SentenceUnitScreen({
 						{reviewOnly ? (
 							<>
 								<span>
-									Đợt này{" "}
+									{t("thisBatch")}
 									<strong>
 										{summary.total}
 										{hasOverflowBeyondBatch ? `/${batchTotalDue}` : ""}
-									</strong>{" "}
-									câu
+									</strong>{t("sentences")}
 								</span>
 								<span aria-hidden="true">·</span>
 								<span>
-									Đã ôn phiên này{" "}
+									{t("reviewedThisSession")}
 									<strong>
 										{tally.correct}/{tally.answered}
 									</strong>
@@ -1351,15 +1359,14 @@ function SentenceUnitScreen({
 						) : (
 							<>
 								<span>
-									Đã hiểu{" "}
+									{t("understood")}
 									<strong>
 										{summary.meaningCorrect}/{summary.total}
-									</strong>{" "}
-									câu
+									</strong>{t("sentences")}
 								</span>
 								<span aria-hidden="true">·</span>
 								<span>
-									Mở khóa{" "}
+									{t("unlocked")}
 									<strong>
 										{summary.unlocked}/{summary.total}
 									</strong>
@@ -1380,15 +1387,15 @@ function SentenceUnitScreen({
 					<span>
 						{todaySummary
 							? dailyGoalReached
-								? `Ôn hôm nay: Đã đạt mục tiêu (${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0})`
+								? t("todaySReviewGoalReached2", { done: todaySummary.reviewedToday ?? 0, limit: todaySummary.dailyLimit ?? 0 })
 								: todaySummary.reviewedToday !== null && todaySummary.dailyLimit !== null
-									? `Ôn hôm nay: ${todaySummary.reviewedToday}/${todaySummary.dailyLimit} · Còn ${todaySummary.remaining ?? 0} lượt`
-									: "Ôn hôm nay · Đang dùng danh sách câu đến hạn"
-							: "Ôn tập câu theo lịch giãn cách"}
+									? t("todaySReviewLeft", { done: todaySummary.reviewedToday, limit: todaySummary.dailyLimit, remaining: todaySummary.remaining ?? 0 })
+									: t("todaySReviewUsingThe")
+							: t("sentenceReviewOnASpaced")}
 					</span>
 					{hasOverflowBeyondBatch && (
 						<span data-testid="sentence-batch-overflow-note">
-							Đợt này {data?.units.length ?? 0}/{batchTotalDue} câu đến hạn (tối đa {batchLimit} câu/đợt)
+							{t("thisBatchSentencesDueUp", { shown: data?.units.length ?? 0, total: batchTotalDue, limit: batchLimit })}
 						</span>
 					)}
 				</div>
@@ -1402,14 +1409,14 @@ function SentenceUnitScreen({
 				>
 					<strong>
 						{restoredFeedback.correct
-							? "Kết quả câu vừa ôn trước khi tải lại: Chính xác!"
-							: "Kết quả câu vừa ôn trước khi tải lại: Chưa đúng"}
+							? t("resultOfTheSentenceYou")
+							: t("resultOfTheSentenceYou2")}
 					</strong>
 					{restoredFeedback.vietnameseMeaning && (
-						<span>Nghĩa đúng: {restoredFeedback.vietnameseMeaning}</span>
+						<span>{t("correctMeaning", { meaning: restoredFeedback.vietnameseMeaning })}</span>
 					)}
 					{restoredFeedback.signGloss && (
-						<span>Mô tả ký hiệu: {restoredFeedback.signGloss}</span>
+						<span>{t("signDescription", { gloss: restoredFeedback.signGloss })}</span>
 					)}
 				</div>
 			)}
@@ -1421,21 +1428,21 @@ function SentenceUnitScreen({
 					max={summary.total}
 					aria-label={
 						reviewOnly
-							? `Đã ôn ${Math.min(summary.total, tally.answered)} trên ${summary.total} câu trong đợt này`
-							: `Đã hiểu ${summary.meaningCorrect} trên ${summary.total} bài học câu`
+							? t("reviewedOfSentencesInThis", { answered: Math.min(summary.total, tally.answered), total: summary.total })
+							: t("understoodOfSentenceLessons", { understood: summary.meaningCorrect, total: summary.total })
 					}
 				/>
 			)}
 
 			{loading && !data && (
-				<div className="sentence-panel" role="status" aria-label="Đang tải bài học câu" data-testid="sentence-loading">
+				<div className="sentence-panel" role="status" aria-label={t("loadingSentenceLessons")} data-testid="sentence-loading">
 					<span className="app-skeleton-line app-skeleton-title" />
 					<span className="app-skeleton-line app-skeleton-mid" />
 				</div>
 			)}
 
 			{loadError && !data && !loading && (
-				<LearningError message={loadError.message} retry={() => setReloadSeq((n) => n + 1)} />
+				<LearningError message={label(loadError.message)} retry={() => setReloadSeq((n) => n + 1)} />
 			)}
 
 			{data && data.units.length === 0 && !loading && (
@@ -1445,13 +1452,13 @@ function SentenceUnitScreen({
 					</span>
 					<h1>
 						{reviewOnly
-							? "Chưa có câu đến hạn ôn"
-							: "Chủ đề này chưa có bài học câu đã xuất bản"}
+							? t("noSentencesDueForReview")
+							: t("thisTopicHasNoPublished")}
 					</h1>
 					<p>
 						{reviewOnly
-							? "Không còn bài học câu nào đến hạn trong hàng đợi. Quay về Ôn hôm nay để xem tiến độ ngày và các từ cần ôn."
-							: "Các bài học câu chỉ xuất hiện khi đã có video người ký thật và được duyệt đầy đủ. Hãy tiếp tục học và ôn các từ trong chủ đề này trước nhé."}
+							? t("noSentenceLessonsAreDue")
+							: t("sentenceLessonsOnlyAppearOnce")}
 					</p>
 					<Button className="sentence-action-btn" asChild>
 						<AppLink
@@ -1464,7 +1471,7 @@ function SentenceUnitScreen({
 							}
 							data-testid="sentence-empty-back-btn"
 						>
-							{returnToToday ? "Về Ôn hôm nay" : "Quay lại danh sách từ"}
+							{returnToToday ? t("backToTodaySReview2") : t("backToTheWordList")}
 						</AppLink>
 					</Button>
 				</section>
@@ -1507,25 +1514,25 @@ function SentenceUnitScreen({
 							<h1 ref={unitHeadingRef} tabIndex={-1}>{activeUnit.title}</h1>
 							<div className="sentence-badges">
 								<span className="sentence-pill tone-type">
-									{SENTENCE_UNIT_TYPE_LABELS[activeUnit.type]}
+									{label(SENTENCE_UNIT_TYPE_LABELS[activeUnit.type])}
 								</span>
 								{activeUnit.locked ? (
 									<span className="sentence-pill tone-locked" data-testid="sentence-status-badge">
 										<LockKeyhole size={12} aria-hidden="true" />
-										Chưa mở khóa
+										{t("locked")}
 									</span>
 								) : activeUnit.progress?.meaningCorrect ? (
 									<span className="sentence-pill tone-done" data-testid="sentence-status-badge">
 										<CheckCircle2 size={12} aria-hidden="true" />
-										Đã hiểu
+										{t("understood")}
 									</span>
 								) : activeUnit.progress?.seen ? (
 									<span className="sentence-pill tone-neutral" data-testid="sentence-status-badge">
-										Đang học
+										{t("learning")}
 									</span>
 								) : (
 									<span className="sentence-pill tone-neutral" data-testid="sentence-status-badge">
-										Chưa học
+										{t("notStarted")}
 									</span>
 								)}
 							</div>
@@ -1537,7 +1544,7 @@ function SentenceUnitScreen({
 							<>
 								{activeUnit.availableExerciseTypes.length > 1 && (
 									<fieldset className="sentence-mode-bar">
-										<legend className="sr-only">Chọn dạng bài tập câu</legend>
+										<legend className="sr-only">{t("chooseASentenceExerciseType")}</legend>
 										{activeUnit.availableExerciseTypes.map((type) => (
 											<button
 												key={type}
@@ -1567,7 +1574,7 @@ function SentenceUnitScreen({
 												}}
 												data-testid={`sentence-mode-${type}`}
 											>
-												{SENTENCE_EXERCISE_TYPE_LABELS[type]}
+												{label(SENTENCE_EXERCISE_TYPE_LABELS[type])}
 											</button>
 										))}
 									</fieldset>
@@ -1583,16 +1590,15 @@ function SentenceUnitScreen({
 
 								{activeUnit.availableExerciseTypes.length === 0 && (
 									<section className="sentence-panel" role="status" data-testid="sentence-no-exercise">
-										<h2>Chưa thể tạo câu hỏi trắc nghiệm cho câu này</h2>
+										<h2>{t("canTCreateAMultiple")}</h2>
 										<p>
-											Chủ đề hiện chưa đủ 4 câu đã xuất bản có nghĩa khác nhau để tạo 4 lựa chọn hợp lệ. Bạn vẫn có thể xem
-											video người ký mẫu ở trên.
+											{t("thisTopicDoesnTHave")}
 										</p>
 									</section>
 								)}
 
 								{exerciseBusy && (
-									<section className="sentence-panel" role="status" aria-label="Đang tạo câu hỏi">
+									<section className="sentence-panel" role="status" aria-label={t("creatingQuestion")}>
 										<span className="app-skeleton-line app-skeleton-title" />
 										<span className="app-skeleton-line app-skeleton-mid" />
 									</section>
@@ -1600,7 +1606,7 @@ function SentenceUnitScreen({
 
 								{exerciseError && !exerciseBusy && (
 									<div className="sentence-alert" role="alert" data-testid="sentence-exercise-error">
-										<p>{exerciseError.message}</p>
+										<p>{label(exerciseError.message)}</p>
 										{exerciseError.retryable && (
 											<div className="sentence-alert-actions">
 												<Button
@@ -1609,7 +1615,7 @@ function SentenceUnitScreen({
 													className="sentence-action-btn"
 													onClick={() => void startFreshExercise(activeUnit, activeMode)}
 												>
-													Thử tạo lại câu hỏi
+													{t("tryCreatingTheQuestionAgain")}
 												</Button>
 											</div>
 										)}
@@ -1623,14 +1629,14 @@ function SentenceUnitScreen({
 										data-testid="sentence-watch-question"
 									>
 										<div className="sentence-question-head">
-											<h2 id="sentence-question-heading">Chọn nghĩa đúng của câu bạn vừa xem</h2>
+											<h2 id="sentence-question-heading">{t("chooseTheCorrectMeaningOf")}</h2>
 											<span className="sentence-kbd-hint" aria-hidden="true">
-												Phím 1–4 · Enter
+												{t("keys14Enter")}
 											</span>
 										</div>
 
 										<fieldset className="sentence-options-fieldset" disabled={submitting || !!verdict || !!pendingSubmission}>
-											<legend className="sr-only">Bốn lựa chọn nghĩa của câu ký hiệu</legend>
+											<legend className="sr-only">{t("fourMeaningChoicesForThe")}</legend>
 											<div className="sentence-options-grid">
 												{activeExercise.options.map((opt, idx) => {
 													const isSelected = selectedChoiceId === opt.id;
@@ -1660,7 +1666,7 @@ function SentenceUnitScreen({
 										{!verdict && !pendingSubmission && (
 											<div className="sentence-question-actions">
 												<span className="sentence-helper-note">
-													Mỗi lượt chỉ nộp một lần. Bạn có thể xem lại video chậm trước khi nộp.
+													{t("eachRoundCanOnlyBe")}
 												</span>
 												<Button
 													type="button"
@@ -1669,7 +1675,7 @@ function SentenceUnitScreen({
 													onClick={handleSubmitWatch}
 													data-testid="sentence-submit-btn"
 												>
-													{submitting ? "Đang chấm đáp án…" : "Kiểm tra đáp án"}
+													{submitting ? t("checkingYourAnswer") : t("checkAnswer")}
 												</Button>
 											</div>
 										)}
@@ -1683,9 +1689,9 @@ function SentenceUnitScreen({
 										data-testid="sentence-arrange-question"
 									>
 										<div className="sentence-question-head">
-											<h2 id="sentence-arrange-heading">Sắp xếp các ký hiệu theo đúng thứ tự</h2>
+											<h2 id="sentence-arrange-heading">{t("putTheSignsInThe")}</h2>
 											<span className="sentence-helper-note">
-												Đã xếp {arrangedIds.length}/{activeExercise.options.length} thẻ
+												{t("arrangedCards", { done: arrangedIds.length, total: activeExercise.options.length })}
 											</span>
 										</div>
 
@@ -1694,11 +1700,11 @@ function SentenceUnitScreen({
 												ref={arrangeSlotsRef}
 												tabIndex={-1}
 												className="sentence-arrange-slots"
-												aria-label="Thứ tự ký hiệu bạn đã chọn"
+												aria-label={t("theSignOrderYouChose")}
 											>
 												{arrangedIds.length === 0 ? (
 													<p className="sentence-arrange-placeholder">
-														Chọn các thẻ ký hiệu bên dưới để xếp thành câu hoàn chỉnh. Dùng nút mũi tên lên/xuống để đổi thứ tự.
+														{t("selectTheSignCardsBelow")}
 													</p>
 												) : (
 													arrangedIds.map((entryId, idx) => {
@@ -1721,10 +1727,10 @@ function SentenceUnitScreen({
 																		type="button"
 																		className="sentence-icon-btn"
 																		disabled={lockedControls || idx === 0}
-																		aria-label={`Di chuyển “${label}” lên trước`}
+																		aria-label={t("moveEarlier", { label: label })}
 																		onClick={() => {
 																			setArrangedIds((prev) => moveArrangedItem(prev, idx, -1));
-																			setArrangeAnnouncement(`Đã chuyển “${label}” lên vị trí ${idx}.`);
+																			setArrangeAnnouncement(t("movedToPosition", { label: label, position: idx }));
 																		}}
 																	>
 																		<ChevronUp size={16} aria-hidden="true" />
@@ -1733,10 +1739,10 @@ function SentenceUnitScreen({
 																		type="button"
 																		className="sentence-icon-btn"
 																		disabled={lockedControls || idx === arrangedIds.length - 1}
-																		aria-label={`Di chuyển “${label}” xuống sau`}
+																		aria-label={t("moveLater", { label: label })}
 																		onClick={() => {
 																			setArrangedIds((prev) => moveArrangedItem(prev, idx, 1));
-																			setArrangeAnnouncement(`Đã chuyển “${label}” xuống vị trí ${idx + 2}.`);
+																			setArrangeAnnouncement(t("movedToPosition2", { label: label, position: idx + 2 }));
 																		}}
 																	>
 																		<ChevronDown size={16} aria-hidden="true" />
@@ -1745,10 +1751,10 @@ function SentenceUnitScreen({
 																		type="button"
 																		className="sentence-icon-btn"
 																		disabled={lockedControls}
-																		aria-label={`Bỏ “${label}” khỏi thứ tự`}
+																		aria-label={t("removeFromTheOrder", { label: label })}
 																		onClick={() => {
 																			setArrangedIds((prev) => prev.filter((item) => item !== entryId));
-																			setArrangeAnnouncement(`Đã bỏ “${label}” khỏi thứ tự.`);
+																			setArrangeAnnouncement(t("removedFromTheOrder", { label: label }));
 																			window.requestAnimationFrame(() => arrangeSlotsRef.current?.focus());
 																		}}
 																	>
@@ -1762,7 +1768,7 @@ function SentenceUnitScreen({
 											</section>
 
 											<fieldset className="sentence-bank">
-												<legend className="sr-only">Các thẻ ký hiệu chưa xếp</legend>
+												<legend className="sr-only">{t("signCardsNotYetArranged")}</legend>
 												{activeExercise.options
 													.filter((opt) => !arrangedIds.includes(opt.id))
 													.map((opt) => (
@@ -1777,7 +1783,7 @@ function SentenceUnitScreen({
 																	(item) => item.id !== opt.id && !arrangedIds.includes(item.id),
 																);
 																setArrangedIds((prev) => [...prev, opt.id]);
-																setArrangeAnnouncement(`Đã thêm “${opt.text}” vào vị trí ${nextCount}.`);
+																setArrangeAnnouncement(t("addedAtPosition", { label: opt.text, position: nextCount }));
 																window.requestAnimationFrame(() => {
 																	if (typeof document !== "undefined" && typeof document.querySelector === "function") {
 																		const nextTarget = remainingAfter.length > 0
@@ -1815,11 +1821,11 @@ function SentenceUnitScreen({
 													disabled={arrangedIds.length === 0 || submitting}
 													onClick={() => {
 														setArrangedIds([]);
-														setArrangeAnnouncement("Đã xóa toàn bộ thứ tự để xếp lại.");
+														setArrangeAnnouncement(t("clearedTheWholeOrderSo"));
 														window.requestAnimationFrame(() => arrangeSlotsRef.current?.focus());
 													}}
 												>
-													Xếp lại
+													{t("rearrange")}
 												</Button>
 												<Button
 													type="button"
@@ -1828,7 +1834,7 @@ function SentenceUnitScreen({
 													onClick={handleSubmitArrange}
 													data-testid="sentence-arrange-submit-btn"
 												>
-													{submitting ? "Đang chấm thứ tự…" : "Kiểm tra thứ tự"}
+													{submitting ? t("checkingTheOrder") : t("checkOrder")}
 												</Button>
 											</div>
 										)}
@@ -1837,7 +1843,7 @@ function SentenceUnitScreen({
 
 								{submitError && (
 									<div className="sentence-alert" role="alert" data-testid="sentence-submit-error">
-										<p>{submitError.message}</p>
+										<p>{label(submitError.message)}</p>
 										<div className="sentence-alert-actions">
 											{pendingSubmission && activeExercise && (
 												<Button
@@ -1849,7 +1855,7 @@ function SentenceUnitScreen({
 													}
 													data-testid="sentence-retry-same-payload-btn"
 												>
-													Gửi lại đáp án vừa chọn
+													{t("resubmitTheAnswerYouChose")}
 												</Button>
 											)}
 											{(submitError.restartExercise || pendingSubmission) && (
@@ -1861,7 +1867,7 @@ function SentenceUnitScreen({
 													onClick={() => void startFreshExercise(activeUnit, activeMode)}
 													data-testid="sentence-new-exercise-btn"
 												>
-													Tạo lượt câu hỏi mới
+													{t("createANewQuestionRound")}
 												</Button>
 											)}
 										</div>
@@ -1882,12 +1888,12 @@ function SentenceUnitScreen({
 												{verdict.correct ? (
 													<>
 														<CheckCircle2 size={20} aria-hidden="true" />
-														Chính xác!
+														{t("correct")}
 													</>
 												) : (
 													<>
 														<AlertTriangle size={20} aria-hidden="true" />
-														Chưa đúng
+														{t("notQuite")}
 													</>
 												)}
 											</span>
@@ -1895,11 +1901,11 @@ function SentenceUnitScreen({
 											{isFirstTryCorrectVerdict(verdict) ? (
 												<span className="sentence-pill tone-done" data-testid="sentence-first-try-chip">
 													<Sparkles size={13} aria-hidden="true" />
-													Đúng ngay lần đầu
+													{t("correctOnTheFirstTry")}
 												</span>
 											) : (
 												<span className="sentence-pill tone-wrong" data-testid="sentence-first-try-chip">
-													Lần thử đầu chưa đạt
+													{t("firstTryNotPassed")}
 												</span>
 											)}
 										</div>
@@ -1909,14 +1915,14 @@ function SentenceUnitScreen({
 												{verdict.vietnameseMeaning && (
 													<div className="sentence-reveal-row">
 														<span className="sentence-reveal-label">
-															{verdict.correct ? "Nghĩa tiếng Việt" : "Nghĩa đúng"}
+															{verdict.correct ? t("vietnameseMeaning") : t("correctMeaning2")}
 														</span>
 														<span className="sentence-reveal-value">{verdict.vietnameseMeaning}</span>
 													</div>
 												)}
 												{verdict.signGloss && (
 													<div className="sentence-reveal-row">
-														<span className="sentence-reveal-label">Mô tả ký hiệu</span>
+														<span className="sentence-reveal-label">{t("signDescription2")}</span>
 														<span className="sentence-reveal-value">{verdict.signGloss}</span>
 													</div>
 												)}
@@ -1925,13 +1931,13 @@ function SentenceUnitScreen({
 
 										{verdict.replayed && (
 											<p className="sentence-feedback-note" data-testid="sentence-replayed-note">
-												Kết quả này đã được máy chủ ghi nhận từ lần gửi trước (không tính lặp lại).
+												{t("theServerAlreadyRecordedThis")}
 											</p>
 										)}
 
 										{!verdict.correct && (
 											<p className="sentence-feedback-note">
-												Mỗi lượt câu hỏi chỉ nộp một lần. Xem lại video rồi tạo lượt mới để thử lại với thứ tự đáp án mới.
+												{t("eachQuestionRoundCanOnly")}
 											</p>
 										)}
 
@@ -1945,7 +1951,7 @@ function SentenceUnitScreen({
 															onClick={() => selectUnit(nextUnlockedId)}
 															data-testid="sentence-next-unit-btn"
 														>
-															<span>Câu tiếp theo</span>
+															<span>{t("nextSentence")}</span>
 															<ArrowRight size={16} aria-hidden="true" />
 														</Button>
 													) : (
@@ -1957,8 +1963,8 @@ function SentenceUnitScreen({
 														>
 															<span>
 																{dailyGoalReached
-																	? "Xem tổng kết & về Ôn hôm nay"
-																	: "Xem tổng kết"}
+																	? t("seeSummaryGoToToday")
+																	: t("seeSummary")}
 															</span>
 															<ArrowRight size={16} aria-hidden="true" />
 														</Button>
@@ -1979,7 +1985,7 @@ function SentenceUnitScreen({
 														data-testid="sentence-retry-new-btn"
 													>
 														<RotateCcw size={15} aria-hidden="true" />
-														<span>Luyện lại câu này</span>
+														<span>{t("practiceThisSentenceAgain")}</span>
 													</Button>
 												</>
 											) : (
@@ -1999,7 +2005,7 @@ function SentenceUnitScreen({
 														data-testid="sentence-retry-new-btn"
 													>
 														<RotateCcw size={15} aria-hidden="true" />
-														<span>Thử lại với lượt mới</span>
+														<span>{t("tryAgainWithANew")}</span>
 													</Button>
 													{nextUnlockedId ? (
 														<Button
@@ -2009,7 +2015,7 @@ function SentenceUnitScreen({
 															onClick={() => selectUnit(nextUnlockedId)}
 															data-testid="sentence-next-unit-btn"
 														>
-															<span>Sang câu tiếp theo</span>
+															<span>{t("goToTheNextSentence")}</span>
 															<ArrowRight size={16} aria-hidden="true" />
 														</Button>
 													) : (
@@ -2022,8 +2028,8 @@ function SentenceUnitScreen({
 														>
 															<span>
 																{dailyGoalReached
-																	? "Xem tổng kết & về Ôn hôm nay"
-																	: "Xem tổng kết"}
+																	? t("seeSummaryGoToToday")
+																	: t("seeSummary")}
 															</span>
 														</Button>
 													)}
@@ -2050,8 +2056,8 @@ function SentenceUnitScreen({
 										` ${rawLicense!.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `,
 									));
 							const creditText = [
-								sourceLine ?? "",
-								includeLicense ? `Giấy phép: ${rawLicense}` : "",
+								sourceLine ? t("sourceLine", { source: sourceLine.slice("Nguồn: ".length) }) : "",
+								includeLicense ? t("licenseLine", { license: rawLicense ?? "" }) : "",
 							]
 								.filter(Boolean)
 								.join(" · ");
@@ -2064,7 +2070,7 @@ function SentenceUnitScreen({
 									{reviewNotice && (
 										<span className="sentence-publication-chip">
 											<AlertTriangle size={13} aria-hidden="true" />
-											<span>{reviewNotice}</span>
+											<span>{label(reviewNotice)}</span>
 										</span>
 									)}
 									{creditText && (
@@ -2077,7 +2083,7 @@ function SentenceUnitScreen({
 
 					<aside
 						className={`sentence-panel sentence-sidebar${mobileListOpen ? " is-open" : ""}`}
-						aria-label="Danh sách bài học câu"
+						aria-label={t("sentenceLessonList")}
 					>
 						<button
 							type="button"
@@ -2089,7 +2095,7 @@ function SentenceUnitScreen({
 							<span className="sentence-feedback-title">
 								<ListChecks size={17} aria-hidden="true" />
 								<span>
-									Danh sách câu ({data.summary.meaningCorrect}/{data.summary.total} đã hiểu)
+									{t("sentenceListUnderstood", { understood: data.summary.meaningCorrect, total: data.summary.total })}
 								</span>
 							</span>
 							<ChevronDown size={18} aria-hidden="true" />
@@ -2097,10 +2103,10 @@ function SentenceUnitScreen({
 
 						<div id={sidebarId} className="sentence-sidebar-body">
 							<div className="sentence-sidebar-head">
-								<h2>Câu của chủ đề</h2>
+								<h2>{t("topicSentences")}</h2>
 								<div className="sentence-sidebar-progress">
 									<span>
-										{data.summary.meaningCorrect}/{data.summary.total} câu đã hiểu
+										{t("sentencesUnderstood2", { understood: data.summary.meaningCorrect, total: data.summary.total })}
 									</span>
 									<strong>
 										{data.summary.total > 0
@@ -2111,7 +2117,7 @@ function SentenceUnitScreen({
 								</div>
 							</div>
 
-							<nav className="sentence-sidebar-nav" aria-label="Chọn bài học câu">
+							<nav className="sentence-sidebar-nav" aria-label={t("chooseASentenceLesson")}>
 								{data.units.map((unit) => {
 									const isCurrent = unit.id === activeUnit.id;
 									return (
@@ -2128,9 +2134,9 @@ function SentenceUnitScreen({
 											</span>
 											<span className="sentence-unit-name">{unit.title}</span>
 											{unit.locked ? (
-												<span className="sentence-unit-state is-locked">Khóa</span>
+												<span className="sentence-unit-state is-locked">{t("locked2")}</span>
 											) : unit.progress?.meaningCorrect ? (
-												<span className="sentence-unit-state is-done">Đã hiểu</span>
+												<span className="sentence-unit-state is-done">{t("understood")}</span>
 											) : null}
 										</button>
 									);
@@ -2146,7 +2152,7 @@ function SentenceUnitScreen({
 									data-testid="sentence-sidebar-summary-btn"
 								>
 									<Trophy size={15} aria-hidden="true" />
-									<span>Xem tổng kết</span>
+									<span>{t("seeSummary")}</span>
 								</Button>
 							)}
 						</div>

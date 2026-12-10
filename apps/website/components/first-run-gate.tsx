@@ -15,10 +15,49 @@ import {
 } from "../lib/first-run";
 import { AppLink } from "./app-link";
 import { useAppAccount } from "./app-session-guard";
+import { LearningStudyMessages } from "./learning-study-messages";
 import { Button } from "./ui-app/button";
 import "./first-run.css";
 
 const FirstRun = dynamic(() => import("./first-run").then((module) => module.FirstRun), { ssr: false });
+
+function NextActionBanner({ reason, dismiss }: { reason: FirstRunCloseReason; dismiss: () => void }) {
+  const t = useT("learningStudy");
+  return (
+    <section
+      className="first-run-next-banner"
+      aria-label={t("nextStepsAfterTheTour")}
+      data-testid="first-run-next-action"
+    >
+      <p className="first-run-next-banner-copy" role="status">
+        {reason === "complete"
+          ? t("youReReadyForYour")
+          : t("youSkippedTheTourYou")}
+      </p>
+      <div className="first-run-next-banner-actions">
+        <Button asChild className="first-run-next-cta">
+          <AppLink
+            href="/app/tu-dien"
+            data-testid="first-run-next-lesson"
+            onClick={() => dismiss()}
+          >
+            <BookOpen size={16} aria-hidden="true" />
+            <span>{t("chooseYourFirstLesson")}</span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </AppLink>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="first-run-next-dismiss"
+          onClick={() => dismiss()}
+        >
+          {t("close")}
+        </Button>
+      </div>
+    </section>
+  );
+}
 
 export function FirstRunGate() {
   const { id, isGuest } = useAppAccount();
@@ -80,40 +119,15 @@ export function FirstRunGate() {
 
   return (
     <>
-      {isOpen && <FirstRun key={id} close={handleClose} />}
+      {isOpen && (
+        <LearningStudyMessages>
+          <FirstRun key={id} close={handleClose} />
+        </LearningStudyMessages>
+      )}
       {activeNextAction && (
-        <section
-          className="first-run-next-banner"
-          aria-label="Bước tiếp theo sau hướng dẫn"
-          data-testid="first-run-next-action"
-        >
-          <p className="first-run-next-banner-copy" role="status">
-            {activeNextAction.reason === "complete"
-              ? "Đã sẵn sàng cho bài học đầu tiên. Chọn một chủ đề đang xuất bản để bắt đầu."
-              : "Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu học ngay mà không cần camera."}
-          </p>
-          <div className="first-run-next-banner-actions">
-            <Button asChild className="first-run-next-cta">
-              <AppLink
-                href="/app/tu-dien"
-                data-testid="first-run-next-lesson"
-                onClick={() => setNextAction(null)}
-              >
-                <BookOpen size={16} aria-hidden="true" />
-                <span>Chọn bài học đầu tiên</span>
-                <ArrowRight size={16} aria-hidden="true" />
-              </AppLink>
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              className="first-run-next-dismiss"
-              onClick={() => setNextAction(null)}
-            >
-              Đóng
-            </Button>
-          </div>
-        </section>
+        <LearningStudyMessages>
+          <NextActionBanner reason={activeNextAction.reason} dismiss={() => setNextAction(null)} />
+        </LearningStudyMessages>
       )}
     </>
   );
