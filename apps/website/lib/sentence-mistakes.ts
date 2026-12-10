@@ -1,5 +1,6 @@
 import { isObjectId } from "../app/(app)/app/tu-dien/library.ts";
 import { record } from "./auth-session.ts";
+import { type ReviewCopy, viCopy } from "./i18n/learning-review.ts";
 import type { SessionRequest, MistakePagination } from "./learning-mistakes.ts";
 
 export type SentenceMistakeItem = {
@@ -28,8 +29,7 @@ export type SentenceMistakesData = {
 	};
 	pagination: MistakePagination;
 };
-export const sentenceMistakeUnavailableMessage =
-	"Không còn khả dụng: câu đã thay đổi hoặc được lưu trữ. Hãy quay lại Sổ lỗi.";
+export const sentenceMistakeUnavailableMessage = viCopy.t("smUnavailableDefault");
 const integer = (v: unknown, min = 0): v is number =>
 	typeof v === "number" && Number.isSafeInteger(v) && v >= min;
 const isoDate = (v: unknown): v is string =>
@@ -143,18 +143,18 @@ export function sentenceMistakeTarget(
 	if (!unit) throw new Error(sentenceMistakeUnavailableMessage);
 	return unit.id;
 }
-export function sentenceUnavailableReason(reason: string | null) {
+export function sentenceUnavailableReason(reason: string | null, copy: ReviewCopy = viCopy) {
 	return reason === "VERSION_CHANGED"
-		? "Nội dung đã đổi phiên bản."
+		? copy.t("smReasonChanged")
 		: reason === "PROGRESS_RESET"
-			? "Tiến độ đã được đặt lại."
-			: "Câu hoặc chủ đề đã được lưu trữ hoặc ngừng xuất bản.";
+			? copy.t("smReasonReset")
+			: copy.t("smReasonArchived");
 }
 
-export function sentenceMistakeExerciseLabel(types: readonly string[]) {
+export function sentenceMistakeExerciseLabel(types: readonly string[], copy: ReviewCopy = viCopy) {
 	return [
-		types.includes("WATCH_AND_PICK_MEANING") ? "Hiểu nghĩa" : "",
-		types.includes("ARRANGE_SIGNS") ? "Sắp xếp" : "",
+		types.includes("WATCH_AND_PICK_MEANING") ? copy.t("smKindHint") : "",
+		types.includes("ARRANGE_SIGNS") ? copy.t("smKindArrange") : "",
 	]
 		.filter(Boolean)
 		.join(" · ");
