@@ -3,6 +3,7 @@
 import "./topic-polish.css";
 
 import {
+	ArrowRight,
 	BookOpen,
 	CalendarClock,
 	CheckCircle2,
@@ -27,6 +28,7 @@ import {
 import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
 import { useRouter } from "../../../../../../lib/i18n/app-navigation";
+import { useT } from "../../../../../../lib/i18n/client";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AppLink } from "../../../../../../components/app-link";
@@ -567,6 +569,7 @@ function ParentTopicView({
 	const [visibleCount, setVisibleCount] = useState(PARENT_PAGE_SIZE);
 	const childGrid = useRef<HTMLDivElement>(null);
 	const searchId = useId();
+	const t = useT("app");
 
 	const stats = useMemo(() => {
 		let totalWords = 0;
@@ -673,12 +676,24 @@ function ParentTopicView({
 					</div>
 
 					{stats.nextChild && (
-						<Button className="learn-action learn-topic-cta" asChild>
-							<AppLink href={topicHref(stats.nextChild.id)} title={`Học tiếp: ${stats.nextChild.shortTitle}`}>
-								<Play size={16} aria-hidden="true" />
-								<span className="learn-topic-cta-label">Học tiếp: {stats.nextChild.shortTitle}</span>
-							</AppLink>
-						</Button>
+						<div className="learn-parent-continue" data-testid="parent-continue-row">
+							<div className="learn-parent-continue-copy">
+								<span className="learn-parent-continue-kicker">{t("nextUpLabel")}</span>
+								<span className="learn-parent-continue-topic" title={stats.nextChild.shortTitle}>
+									{stats.nextChild.shortTitle}
+								</span>
+							</div>
+							<Button className="learn-action learn-topic-cta" asChild>
+								<AppLink
+									href={topicHref(stats.nextChild.id)}
+									aria-label={t("continueAccessibleTopicOnly", { topic: stats.nextChild.shortTitle })}
+									title={t("continueAccessibleTopicOnly", { topic: stats.nextChild.shortTitle })}
+								>
+									<span className="learn-topic-cta-label">{t("continueLearning")}</span>
+									<ArrowRight size={16} aria-hidden="true" />
+								</AppLink>
+							</Button>
+						</div>
 					)}
 				</div>
 

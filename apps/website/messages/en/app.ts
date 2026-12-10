@@ -347,6 +347,21 @@ const app = {
   "titles": "Titles",
   "avatarFrames": "Avatar frames",
   "avatars": "Avatars",
-  "voucherCode": "Voucher code"
+  "voucherCode": "Voucher code",
+  "continueLearning": "Continue",
+  "continueLessonMeta": "Lesson {lesson}",
+  "continueLessonWithWord": "Lesson {lesson} · {word}",
+  "continueAccessibleTopicLesson": "{topic}, lesson {lesson}",
+  "continueAccessibleTopicLessonWord": "{topic}, lesson {lesson} — {word}",
+  "continueAccessibleLesson": "lesson {lesson}",
+  "continueAccessibleLessonWord": "lesson {lesson} — {word}",
+  "continueAccessibleTopicOnly": "Continue: {topic}",
+  "exploreNewTopics": "Explore new topics",
+  "reviewDoneBadge": "Done for today",
+  "reviewDoneHeading": "You're caught up for today",
+  "reviewDoneContinueProgress": "No due words left. Continue your current topic ({remembered}/{total} words remembered).",
+  "reviewDoneContinueNext": "No due words left. You can continue your next lesson right away.",
+  "reviewDoneAllCaughtUp": "No due words left, and you've finished all lessons in your enrolled topics.",
+  "nextUpLabel": "Next up"
 };
 export default app;

@@ -347,6 +347,21 @@ const app = {
   "titles": "Danh hiệu",
   "avatarFrames": "Khung avatar",
   "avatars": "Ảnh đại diện",
-  "voucherCode": "Mã ưu đãi"
+  "voucherCode": "Mã ưu đãi",
+  "continueLearning": "Học tiếp",
+  "continueLessonMeta": "Bài {lesson}",
+  "continueLessonWithWord": "Bài {lesson} · {word}",
+  "continueAccessibleTopicLesson": "{topic}, bài {lesson}",
+  "continueAccessibleTopicLessonWord": "{topic}, bài {lesson} — {word}",
+  "continueAccessibleLesson": "bài {lesson}",
+  "continueAccessibleLessonWord": "bài {lesson} — {word}",
+  "continueAccessibleTopicOnly": "Học tiếp: {topic}",
+  "exploreNewTopics": "Khám phá chủ đề mới",
+  "reviewDoneBadge": "Đã hoàn tất hôm nay",
+  "reviewDoneHeading": "Bạn đã ôn xong hôm nay",
+  "reviewDoneContinueProgress": "Không còn từ đến hạn. Tiếp tục chủ đề đang học ({remembered}/{total} từ đã nhớ).",
+  "reviewDoneContinueNext": "Không còn từ đến hạn. Bạn có thể tiếp tục bài học tiếp theo ngay.",
+  "reviewDoneAllCaughtUp": "Không còn từ đến hạn và bạn đã học hết các bài trong chủ đề đang theo dõi.",
+  "nextUpLabel": "Bài tiếp theo"
 };
 export default app;

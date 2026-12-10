@@ -15,6 +15,7 @@ import {
 	RotateCcw,
 	WifiOff,
 } from "lucide-react";
+import { useT } from "../lib/i18n/client";
 import { sentenceReviewHref } from "../lib/sentence-api";
 import {
 	mistakesNotebookRoute,
@@ -226,6 +227,7 @@ export function HomeReviewCard({
 	starterTopic,
 	onOpenGuide,
 }: HomeReviewCardProps) {
+	const t = useT("app");
 	const queueSummary = reviewQueue ? summarizeReviewQueue(reviewQueue) : null;
 	const queueUnknown = queueSummary && (reviewQueue?.degraded === true ||
 		queueSummary.dueWords === null || queueSummary.dueSentences === null || queueSummary.dueTotal === null);
@@ -335,11 +337,35 @@ export function HomeReviewCard({
 	if (!model && !reviewQueue) return null;
 
 	const suggestion = model?.continueSuggestion ?? null;
-	const continueLabel = suggestion
-		? suggestion.topicName
-			? `Học tiếp: ${suggestion.topicName}, bài ${suggestion.lessonNumber}${suggestion.word ? ` — ${suggestion.word}` : ''}`
-			: `Học tiếp: bài ${suggestion.lessonNumber}`
-		: "Khám phá chủ đề mới";
+	const continueMeta = suggestion
+		? suggestion.word
+			? t("continueLessonWithWord", { lesson: suggestion.lessonNumber, word: suggestion.word })
+			: t("continueLessonMeta", { lesson: suggestion.lessonNumber })
+		: "";
+	const continueAccessibleSuffix = suggestion
+		? `: ${
+				suggestion.topicName
+					? suggestion.word
+						? t("continueAccessibleTopicLessonWord", {
+								topic: suggestion.topicName,
+								lesson: suggestion.lessonNumber,
+								word: suggestion.word,
+							})
+						: t("continueAccessibleTopicLesson", {
+								topic: suggestion.topicName,
+								lesson: suggestion.lessonNumber,
+							})
+					: suggestion.word
+						? t("continueAccessibleLessonWord", {
+								lesson: suggestion.lessonNumber,
+								word: suggestion.word,
+							})
+						: t("continueAccessibleLesson", { lesson: suggestion.lessonNumber })
+			}`
+		: "";
+	const continueAccessibleName = suggestion
+		? `${t("continueLearning")}${continueAccessibleSuffix}`
+		: t("exploreNewTopics");
 
 	const effectiveMode = resolveHomeReviewMode(model?.mode, queueSummary?.mode, reviewUnknown);
 
@@ -358,10 +384,12 @@ export function HomeReviewCard({
 			? reviewQueue.message
 			: suggestion
 				? suggestion.totalCount > 0
-					? `Không còn từ đến hạn. Tiếp tục chủ đề đang học (${suggestion.rememberedCount}/${suggestion.totalCount} từ đã nhớ).`
-					: "Không còn từ đến hạn. Bạn có thể tiếp tục bài học tiếp theo ngay."
-				: reviewQueue?.message ||
-					"Không còn từ đến hạn và bạn đã học hết các bài trong chủ đề đang theo dõi.";
+					? t("reviewDoneContinueProgress", {
+							remembered: suggestion.rememberedCount,
+							total: suggestion.totalCount,
+						})
+					: t("reviewDoneContinueNext")
+				: reviewQueue?.message || t("reviewDoneAllCaughtUp");
 
 	return (
 		<section
@@ -385,7 +413,7 @@ export function HomeReviewCard({
 							) : (
 								<BookOpen size={15} aria-hidden="true" />
 							)}
-							{effectiveMode === "new_learner" ? "Bắt đầu học" : "Ôn hôm nay"}
+							{effectiveMode === "new_learner" ? "Bắt đầu học" : t("reviewToday")}
 						</span>
 						{effectiveMode === "due" && estimatedMinutes > 0 && (
 							<span className="home-review-meta-pill" data-testid="home-review-minutes">
@@ -402,7 +430,7 @@ export function HomeReviewCard({
 							<span className="home-review-cadence">Lịch 1 · 3 · 7 · 14 · 30 ngày</span>
 						)}
 						{effectiveMode === "caught_up" && (
-							<span className="home-review-done-pill">Đã hoàn tất hôm nay</span>
+							<span className="home-review-done-pill">{t("reviewDoneBadge")}</span>
 						)}
 					</div>
 
@@ -494,24 +522,55 @@ export function HomeReviewCard({
 					{effectiveMode === "caught_up" && (
 						<>
 							<h2 id="home-review-heading" className="home-review-heading">
-								Bạn đã ôn xong hôm nay
+								{t("reviewDoneHeading")}
 							</h2>
 							<p className="home-review-desc">{queueDoneCopy}</p>
+							{suggestion && (
+								<div
+									className="home-review-continue"
+									data-testid="home-review-continue-context"
+								>
+									<span className="home-review-continue-icon" aria-hidden="true">
+										<BookOpen size={16} />
+									</span>
+									<div className="home-review-continue-copy">
+										{suggestion.topicName && (
+											<span
+												className="home-review-continue-topic"
+												title={suggestion.topicName}
+											>
+												{suggestion.topicName}
+											</span>
+										)}
+										<span className="home-review-continue-meta" title={continueMeta}>
+											{continueMeta}
+										</span>
+									</div>
+								</div>
+							)}
 							<div className="home-review-actions">
 								<Button asChild className="home-review-cta">
 									<AppLink
 										href={suggestion ? suggestion.href : "/app/tu-dien"}
 										data-testid="home-review-cta"
+										aria-label={suggestion ? continueAccessibleName : undefined}
+										title={suggestion ? continueAccessibleName : undefined}
 									>
-										<BookOpen size={16} aria-hidden="true" />
-										<span>{continueLabel}</span>
+										{suggestion ? (
+											<span>{t("continueLearning")}</span>
+										) : (
+											<>
+												<BookOpen size={16} aria-hidden="true" />
+												<span>{t("exploreNewTopics")}</span>
+											</>
+										)}
 										<ArrowRight size={16} aria-hidden="true" />
 									</AppLink>
 								</Button>
 								<Button asChild variant="outline" className="home-review-secondary-cta">
 									<AppLink href={mistakesNotebookRoute.next} data-testid="home-review-mistakes-link">
 										<BookMarked size={15} aria-hidden="true" />
-										Sổ lỗi
+										{t("mistakes")}
 									</AppLink>
 								</Button>
 							</div>

@@ -395,10 +395,12 @@ class AppButton extends StatelessWidget {
     this.busy = false,
     this.fill,
     this.maxWidth = 420,
+    this.semanticLabel,
   });
   final bool? fill;
   final double maxWidth;
   final String label;
+  final String? semanticLabel;
   final VoidCallback? onPressed;
   final IconData? icon;
   final Color? color;
@@ -463,7 +465,13 @@ class AppButton extends StatelessWidget {
     final button = FilledButton(
       onPressed: busy ? null : onPressed,
       style: style,
-      child: content,
+      child: semanticLabel == null
+          ? content
+          : Semantics(
+              label: semanticLabel,
+              excludeSemantics: true,
+              child: content,
+            ),
     );
     if (!compact &&
         context.findAncestorWidgetOfExactType<ActionGroup>() == null &&

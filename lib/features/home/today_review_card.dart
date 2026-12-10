@@ -271,6 +271,130 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     ),
   );
 
+  Widget _continueSection(
+    ColorScheme scheme, {
+    required bool primary,
+    required ButtonStyle style,
+  }) {
+    final row = continuation!;
+    final info = topic(row);
+    final topicName = '${info['name'] ?? ''}'.trim();
+    final stats = row['summary'] as Map? ?? {};
+    final remembered = count(stats, 'remembered');
+    final learning = count(stats, 'learning');
+    final total = count(stats, 'total');
+    final subtitle = total > 0
+        ? 'Đã nhớ $remembered/$total từ'
+        : learning > 0
+        ? '$learning từ đang học'
+        : null;
+    final semanticLabel = topicName.isEmpty
+        ? 'Học tiếp'
+        : 'Học tiếp: $topicName';
+    final buttonChild = Semantics(
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: const Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Flexible(
+            child: Text(
+              'Học tiếp',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          SizedBox(width: 6),
+          Icon(Icons.arrow_forward_rounded, size: 18),
+        ],
+      ),
+    );
+    void openTopic() => navigate('/learn/topic/${info['_id']}?study=1');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (topicName.isNotEmpty) ...[
+          Container(
+            key: const ValueKey('home-continue-context'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: scheme.outlineVariant),
+            ),
+            child: Row(
+              children: [
+                ExcludeSemantics(
+                  child: Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: scheme.primaryContainer,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.menu_book_outlined,
+                      size: 18,
+                      color: scheme.onPrimaryContainer,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        topicName,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          height: 1.35,
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                      if (subtitle != null) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.35,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+        ],
+        primary
+            ? FilledButton(
+                key: const ValueKey('home-continue-cta'),
+                style: style,
+                onPressed: openTopic,
+                child: buttonChild,
+              )
+            : OutlinedButton(
+                key: const ValueKey('home-continue-cta'),
+                style: style,
+                onPressed: openTopic,
+                child: buttonChild,
+              ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -463,12 +587,10 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             ),
             if (continuation != null) ...[
               const SizedBox(height: 10),
-              OutlinedButton(
+              _continueSection(
+                scheme,
+                primary: false,
                 style: secondaryButtonStyle,
-                onPressed: () => navigate(
-                  '/learn/topic/${topic(continuation!)['_id']}?study=1',
-                ),
-                child: Text('Học tiếp: ${topic(continuation!)['name']}'),
               ),
             ],
           ] else if (data != null && !reviewUnknown) ...[
@@ -478,20 +600,15 @@ class _TodayReviewCardState extends State<TodayReviewCard>
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 14),
-            FilledButton.icon(
-              style: buttonStyle,
-              onPressed: () => navigate(
-                continuation == null
-                    ? '/learn'
-                    : '/learn/topic/${topic(continuation!)['_id']}?study=1',
-              ),
-              icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: Text(
-                continuation == null
-                    ? 'Khám phá chủ đề mới'
-                    : 'Học tiếp: ${topic(continuation!)['name']}',
-              ),
-            ),
+            if (continuation == null)
+              FilledButton.icon(
+                style: buttonStyle,
+                onPressed: () => navigate('/learn'),
+                icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                label: const Text('Khám phá chủ đề mới'),
+              )
+            else
+              _continueSection(scheme, primary: true, style: buttonStyle),
           ],
           if (reviewUnknown) ...[
             const SizedBox(height: 12),

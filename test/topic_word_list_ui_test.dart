@@ -539,7 +539,33 @@ void main() {
     expect(find.text('Giao tiếp và câu hỏi'), findsWidgets);
     expect(find.text('19 chủ đề con'), findsOneWidget);
     expect(find.text('2/19 hoàn thành'), findsOneWidget);
-    expect(find.text('Học tiếp: Câu hỏi thường ngày 1'), findsOneWidget);
+    final parentContinueContext = find.byKey(
+      const ValueKey('parent-continue-context'),
+    );
+    expect(parentContinueContext, findsOneWidget);
+    expect(
+      find.descendant(
+        of: parentContinueContext,
+        matching: find.text('Bài tiếp theo'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: parentContinueContext,
+        matching: find.text('Câu hỏi thường ngày 1'),
+      ),
+      findsOneWidget,
+    );
+    final learnStart = find.byKey(const ValueKey('learn-start'));
+    expect(
+      find.descendant(of: learnStart, matching: find.text('Học tiếp')),
+      findsOneWidget,
+    );
+    expect(
+      find.bySemanticsLabel('Học tiếp: Câu hỏi thường ngày 1'),
+      findsOneWidget,
+    );
     expect(find.text('Cơ bản'), findsWidgets);
 
     // Search child topics without diacritics
