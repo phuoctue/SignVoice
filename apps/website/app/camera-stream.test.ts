@@ -2,9 +2,22 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
-import { isResting, openCameraStream } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera-stream.ts";
+import { isCameraSessionExpired, isResting, openCameraStream } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera-stream.ts";
 import { drawHands, readOpenCv, readServiceHands } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/hand-landmarks.ts";
 import { ApiError } from "../lib/app-session.ts";
+import { sessionExpired } from "../lib/auth-rules.ts";
+
+test("camera detects a 401 independently of translated messages and preserves local expiry", () => {
+  for (const message of ["Unauthorized", "Your session has expired.", "Phiên không hợp lệ"]) {
+    const error = new ApiError(401, "AUTH_SESSION_INVALID");
+    error.message = message;
+    assert.equal(isCameraSessionExpired(error), true);
+  }
+  assert.equal(isCameraSessionExpired(new Error(sessionExpired)), true);
+  for (const error of [new ApiError(403, "AUTH_FORBIDDEN"), new ApiError(500, "UNKNOWN"), new TypeError("offline"), null]) {
+    assert.equal(isCameraSessionExpired(error), false);
+  }
+});
 
 class FakeSocket extends EventTarget {
   readyState: 0 | 1 | 2 | 3 = 1;

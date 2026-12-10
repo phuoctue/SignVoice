@@ -1,7 +1,11 @@
 "use client";
+import { useLocale } from "next-intl";
+import { localePath, unprefixedPath } from "../lib/i18n/types";
+import { useT } from "../lib/i18n/client";
+
 
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname } from "../lib/i18n/app-navigation";
 import { createContext, type ReactNode, startTransition, useContext, useEffect, useState } from "react";
 import { purgeAppHistory } from "../lib/app-history";
 import { earlyReads } from "../lib/app-reads";
@@ -56,6 +60,8 @@ type View =
   | { status: "ready"; account: AppAccount; logout: () => Promise<void> };
 
 export function AppSessionGuard({ children }: { children: ReactNode }) {
+  const t = useT("app");
+  const locale = useLocale();
   const pathname = usePathname();
   const [view, setView] = useState<View>({ status: "loading" });
 
@@ -99,7 +105,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       clearDisplayPrefs();
       clearLearningCache();
       clearHints();
-      purgeAppHistory(destination);
+      purgeAppHistory(localePath(destination, locale));
     }
 
     function expireWith(reason: AuthNotice) {
@@ -115,7 +121,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       clearLearningCache();
       clearHints();
       await session.logout();
-      purgeAppHistory(destination);
+      purgeAppHistory(localePath(destination, locale));
     }
 
     function hide() {
@@ -140,7 +146,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       writeCommunicateDraft(null, "");
       clearDisplayPrefs();
       clearLearningCache();
-      purgeAppHistory("/");
+      purgeAppHistory(localePath("/", locale));
       return true;
     }
 
@@ -155,7 +161,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         hints = readSessionHints(window.localStorage);
         // Guests never send account reads, so an id of unknown type starts nothing early.
         early = isMemberHint(window.localStorage)
-          ? earlyReads(window.location.pathname, window.matchMedia(desktopQuery).matches) : [];
+          ? earlyReads(unprefixedPath(window.location.pathname), window.matchMedia(desktopQuery).matches) : [];
       } catch {
         setView({ status: "unavailable" });
         return;
@@ -198,7 +204,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       window.removeEventListener("pageshow", restorePage);
       window.removeEventListener("storage", checkHints);
     };
-  }, []);
+  }, [locale]);
 
   if (view.status === "ready") {
     return <AccountContext.Provider value={view.account}>
@@ -208,8 +214,8 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
   }
   if (view.status === "unavailable") {
     return <main data-testid="app-session-error">
-      <p role="status">Không thể xác minh phiên đăng nhập. Vui lòng thử lại.</p>
-      <button type="button" onClick={() => window.location.reload()}>Thử lại</button>
+      <p role="status">{t("unableToVerifyYourSessionPleaseTry")}</p>
+      <button type="button" onClick={() => window.location.reload()}>{t("tryAgain")}</button>
     </main>;
   }
   return <SessionPreview path={pathname} />;

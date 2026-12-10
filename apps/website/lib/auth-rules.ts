@@ -1,6 +1,6 @@
 ﻿import enAuth from "../messages/en/auth.ts";
 import viAuth from "../messages/vi/auth.ts";
-import type { Locale } from "./i18n/types.ts";
+import { localePath, pathLocale, unprefixedPath, type Locale } from "./i18n/types.ts";
 import { nextRoute } from "./legacy-routes.ts";
 
 const authCopy = { vi: viAuth, en: enAuth } as const;
@@ -51,6 +51,12 @@ export function validateAuth(mode: AuthMode, input: FormInput, locale: Locale = 
 
 const appPaths = new Set([
   "/app",
+  "/app/phan-thuong",
+  "/app/tu-dien/so-loi",
+  "/app/tu-dien/on-tap/hom-nay",
+  "/app/tu-dien/on-tap/cau",
+  "/app/quan-tri/phan-thuong",
+  "/app/quan-tri/hoc-tap",
   "/app/giao-tiep",
   "/app/giao-tiep/ky-hieu-thanh-giong-noi",
   "/app/giao-tiep/giong-noi-thanh-ky-hieu",
@@ -95,7 +101,10 @@ const appDetails = new RegExp(`^/app/(?:quan-tri/(?:bo-suu-tap|noi-dung|nguoi-du
 /** Returns an allowlisted Next path. Routes from Flutter links become their Next screen. */
 export function safeReturn(value: unknown): string | undefined {
   if (typeof value !== "string") return;
-  return appPaths.has(value) || appDetails.test(value) ? value : nextRoute(value);
+  const path = unprefixedPath(value);
+  const profileSection = /^\/app\/ho-so\?muc=(?:ho-so|phan-thuong|giong-doc|giao-dien|lich-hoc|dong-bo|quyen-rieng-tu|thong-tin|mat-khau|chinh-sua)$/;
+  const allowed = appPaths.has(path) || appDetails.test(path) || profileSection.test(path) ? path : nextRoute(path);
+  return allowed ? localePath(allowed, pathLocale(value)) : undefined;
 }
 
 export const sessionExpired = viAuth.noticeExpired;
@@ -127,11 +136,11 @@ export function authUrl(mode: AuthMode, returnTo: unknown, reason?: AuthNotice) 
   const query = new URLSearchParams();
   if (destination) query.set("returnTo", destination);
   if (reason && mode === "login") query.set("reason", reason);
-  return authPaths[mode] + (query.size ? `?${query}` : "");
+  return localePath(authPaths[mode], destination ? pathLocale(destination) : "vi") + (query.size ? `?${query}` : "");
 }
 
-export function signedInDestination(returnTo: unknown) {
-  return safeReturn(returnTo) ?? "/app";
+export function signedInDestination(returnTo: unknown, locale: Locale = "vi") {
+  return localePath(safeReturn(returnTo) ?? "/app", locale);
 }
 
 const errorKeys = {

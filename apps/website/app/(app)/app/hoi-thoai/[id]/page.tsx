@@ -1,7 +1,8 @@
 "use client";
 
 import { Copy, History as HistoryIcon, Trash2, Volume2 } from "lucide-react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams } from "next/navigation";
+import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";

@@ -1,4 +1,7 @@
 "use client";
+import { useAppLabel } from "../../../../lib/i18n/app-label";
+import { useT } from "../../../../lib/i18n/client";
+
 
 import { Award, BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
@@ -43,6 +46,8 @@ function readSection(value: string) {
 type View = { name: string; color: number; image?: string; line: string; synced: boolean; top?: ReactNode; renderProfile: (passwordStart: boolean) => ReactNode };
 
 function HubView({ name, color, image, line, synced, top, renderProfile }: View) {
+  const label = useAppLabel();
+  const t = useT("app");
   const { logout } = useAppAccount();
   const desktop = useDesktopLayout();
   const muc = useSearchParams().get("muc") ?? "";
@@ -83,40 +88,40 @@ function HubView({ name, color, image, line, synced, top, renderProfile }: View)
 
   const activeItem = items.find((item) => item.id === active);
   return <div className="account-page account-hub">
-    <AppHeaderContent title="Cá nhân & Cài đặt" />
+    <AppHeaderContent title={t("profileSettings")} />
     {top}
     <header className="account-hub-head">
-      <h2>Cá nhân &amp; Cài đặt</h2>
-      <p>Quản lý tài khoản, giọng đọc tiếng Việt, giao diện trợ năng và quyền riêng tư.</p>
+      <h2>{t("profileSettings")}</h2>
+      <p>{t("manageYourAccountVietnameseVoiceAccessibilityAnd")}</p>
     </header>
     <FirstRunReset />
-    <section className="account-hub-identity" aria-label="Tài khoản">
+    <section className="account-hub-identity" aria-label={t("account")}>
       <ProfileAvatar name={name} color={color} image={image} />
       <div className="account-hub-who">
-        <div className="account-hub-name"><h3>{name}</h3>{synced && <span className="account-badge">Đã đồng bộ</span>}</div>
+        <div className="account-hub-name"><h3>{name}</h3>{synced && <span className="account-badge">{t("synced")}</span>}</div>
         <p className="account-muted">{line}</p>
       </div>
     </section>
     <div className="account-split">
-      <nav className="account-menu" aria-label="Mục cài đặt">
+      <nav className="account-menu" aria-label={t("settingsSections")}>
         {items.map((item, index) => {
           const Icon = item.icon;
           const selected = active === item.id;
           return <div key={item.id} className="account-menu-item" data-selected={selected} style={{ order: index * 2 }}>
             <button type="button" id={`muc-${item.id}`} aria-expanded={selected} aria-controls={selected ? `panel-${item.id}` : undefined} onClick={() => choose(item.id)}>
               <span className="account-menu-icon"><Icon size={20} strokeWidth={1.85} aria-hidden="true" /></span>
-              <span className="account-menu-text"><strong>{item.title}</strong><small>{item.hint}</small></span>
+              <span className="account-menu-text"><strong>{label(item.title)}</strong><small>{label(item.hint)}</small></span>
               <ChevronRight className="account-menu-chevron" size={18} aria-hidden="true" />
             </button>
           </div>;
         })}
         <Button variant="ghost" className="account-danger" style={{ order: items.length * 2 + 2 }} onClick={() => void logout()}>
-          <LogOut size={20} strokeWidth={1.85} aria-hidden="true" />Đăng xuất
+          <LogOut size={20} strokeWidth={1.85} aria-hidden="true" />{t("signOut")}
         </Button>
       </nav>
       {/* One panel in one place: CSS puts it beside the list (desktop) or right under its item (mobile accordion), so a layout flip never remounts it. */}
       {activeItem && <section id={`panel-${activeItem.id}`} className="account-detail" style={{ order: items.indexOf(activeItem) * 2 + 1 }} aria-labelledby={desktop ? "account-detail-title" : `muc-${activeItem.id}`}>
-        <h3 id="account-detail-title">{activeItem.title}</h3>
+        <h3 id="account-detail-title">{label(activeItem.title)}</h3>
         {panel(activeItem.id)}
       </section>}
     </div>
@@ -124,6 +129,8 @@ function HubView({ name, color, image, line, synced, top, renderProfile }: View)
 }
 
 function AccountHub() {
+  const label = useAppLabel();
+  const t = useT("app");
   const { displayName, email } = useAppAccount();
   const profile = useLearningPage(profileRead, decodeProfile);
   const settings = useLearningPage(settingsRead, decodeAccountSettings);
@@ -136,8 +143,8 @@ function AccountHub() {
   const failed = profile.failed || settings.failed;
   return <HubView name={profile.data?.name ?? displayName} color={settings.data?.color ?? 0} image={profile.data?.avatar}
     synced={Boolean(profile.data) && !profile.failed}
-    line={`${profile.data?.email ?? email}${profile.data ? ` • ${profile.data.roleLabel}` : ""}`}
-    top={failed ? <LearningError message="Chưa tải được hồ sơ. Hãy thử lại." retry={reload} /> : undefined}
+    line={`${profile.data?.email ?? email}${profile.data ? ` • ${label(profile.data.roleLabel)}` : ""}`}
+    top={failed ? <LearningError message={t("unableToLoadYourProfilePleaseTry")} retry={reload} /> : undefined}
     renderProfile={(passwordStart) => profile.data && settings.data
       ? <ProfilePanel profile={profile.data} color={settings.data.color} passwordStart={passwordStart} />
       : failed ? null : <AccountLoading />} />;

@@ -1,2 +1,11 @@
 import "server-only";
 export { getLocale, getMessages, getTranslations as getT } from "next-intl/server";
+import type { Locale } from "./types";
+
+export async function getAppMessages(locale: Locale) {
+  const [app, errors] = await Promise.all([
+    import(`../../messages/${locale}/app.ts`).then(module => module.default),
+    import(`../../messages/${locale}/errors.ts`).then(module => module.default),
+  ]);
+  return { app, errors };
+}

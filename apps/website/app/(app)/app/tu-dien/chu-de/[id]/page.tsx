@@ -25,7 +25,8 @@ import {
 	X,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
+import { useRouter } from "../../../../../../lib/i18n/app-navigation";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AppLink } from "../../../../../../components/app-link";

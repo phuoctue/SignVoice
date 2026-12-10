@@ -1,4 +1,7 @@
 "use client";
+import { useAppLabel } from "../../../../lib/i18n/app-label";
+import { useT } from "../../../../lib/i18n/client";
+
 
 import { ChevronDown, Lock } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
@@ -25,6 +28,8 @@ export function CollapsibleAvatarPicker({
 	userName?: string;
 	fallbackColor?: string;
 }) {
+  const label = useAppLabel();
+  const t = useT("app");
 	const { request } = useAppAccount();
 	const rewards = useLearningPage("/api/v1/rewards", decodeExtendedRewards);
 	const cosmetics = useEquippedCosmetics();
@@ -94,7 +99,7 @@ export function CollapsibleAvatarPicker({
 			rewards.reload();
 			window.dispatchEvent(new Event("signvoice:rewards-equipped"));
 		} catch {
-			setError("Chưa đổi được ảnh đại diện. Hãy thử lại.");
+			setError(t("unableToChangeYourAvatarPleaseTry"));
 		} finally {
 			setBusy(false);
 		}
@@ -103,12 +108,12 @@ export function CollapsibleAvatarPicker({
 	const selectedName =
 		equippedGrant?.name ||
 		cosmetics.picture?.name ||
-		"Chưa chọn người bạn đồng hành";
+		t("noCompanionSelected");
 
 	return (
 		<section
 			className="a2-avatar-picker"
-			aria-label="Ảnh đại diện đã nhận"
+			aria-label={t("earnedAvatars")}
 			data-testid="collapsible-avatar-picker"
 		>
 			<button
@@ -127,17 +132,17 @@ export function CollapsibleAvatarPicker({
 					decorative
 				/>
 				<span className="a2-avatar-picker__heading">
-					<strong>Ảnh đại diện đã nhận</strong>
+					<strong>{t("earnedAvatars")}</strong>
 					<small>
 						{open
-							? "Chọn người bạn đồng hành từ thành tích học tập."
+							? t("chooseACompanionEarnedThroughYourLearning")
 							: hasSelectedAvatar
-								? `Đang dùng: ${selectedName}`
-								: "Chọn người bạn đồng hành từ thành tích học tập."}
+								? t("equippedName", { name: selectedName })
+								: t("chooseACompanionEarnedThroughYourLearning")}
 					</small>
 				</span>
 				<span className="a2-avatar-picker__count">
-					Đã nhận {earnedCount}/{totalCount}
+					{t("earned")} {earnedCount}/{totalCount}
 				</span>
 				<ChevronDown
 					size={18}
@@ -150,14 +155,14 @@ export function CollapsibleAvatarPicker({
 				<div id={panelId} className="a2-avatar-picker__body">
 					{rewards.failed ? (
 						<p role="status" className="a2-avatar-picker__status">
-							Chưa tải được ảnh.{" "}
+							{t("unableToLoadAvatars")}{" "}
 							<Button type="button" variant="outline" onClick={rewards.reload}>
-								Thử lại
+								{t("tryAgain")}
 							</Button>
 						</p>
 					) : !rewards.data ? (
 						<p role="status" className="a2-avatar-picker__status">
-							Đang tải bộ sưu tập ảnh đại diện…
+							{t("loadingAvatarCollection")}
 						</p>
 					) : (
 						<>
@@ -170,8 +175,8 @@ export function CollapsibleAvatarPicker({
 									const selected = grant?.equipped === true;
 									const requirement =
 										item.condition === "STREAK_DAYS"
-											? `Đạt chuỗi ${item.threshold} ngày`
-											: item.requirement || "Hoàn thành thành tích học tập";
+											? t("streakRequirement", { days: item.threshold })
+											: item.requirement || t("completeALearningAchievement");
 									const tier = resolveRewardTier({
 										tier: item.tier,
 										avatarKey: item.avatarKey,
@@ -187,11 +192,11 @@ export function CollapsibleAvatarPicker({
 											data-locked={locked ? "true" : "false"}
 											data-tier={tier}
 											aria-pressed={selected}
-											aria-label={`${item.name} · ${tierMeta.label} · ${
-												locked ? requirement : selected ? "Đang dùng" : "Đã nhận"
+											aria-label={`${item.name} · ${label(tierMeta.label)} · ${
+												locked ? requirement : selected ? t("equipped") : t("earned")
 											}`}
 											title={`${item.name} · ${
-												locked ? `Mở khóa: ${requirement}` : "Đã nhận"
+												locked ? t("unlockRequirement", { requirement: requirement }) : t("earned")
 											}`}
 											onClick={() => void selectAvatar(item.avatarKey || "")}
 										>
@@ -216,7 +221,7 @@ export function CollapsibleAvatarPicker({
 												className="a2-avatar-card__tier"
 												data-tier={tier}
 											>
-												{tierMeta.label}
+												{label(tierMeta.label)}
 											</span>
 										</button>
 									);
@@ -229,7 +234,7 @@ export function CollapsibleAvatarPicker({
 									disabled={busy || !hasSelectedAvatar}
 									onClick={() => void selectAvatar("")}
 								>
-									Dùng màu đại diện mặc định
+									{t("useTheDefaultAvatarColor")}
 								</Button>
 								{error && (
 									<p role="alert" className="a2-avatar-picker__error">

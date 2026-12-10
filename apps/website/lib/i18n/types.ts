@@ -1,3 +1,5 @@
+import type app from "../../messages/vi/app.ts";
+import type errors from "../../messages/vi/errors.ts";
 import type auth from "../../messages/vi/auth.ts";
 import type landing from "../../messages/vi/landing.ts";
 import type shell from "../../messages/vi/shell.ts";
@@ -10,7 +12,7 @@ export const LOCALE_CHANGE_EVENT = "signvoice:locale-change";
 declare module "next-intl" {
   interface AppConfig {
     Locale: Locale;
-    Messages: { shell: typeof shell; landing: typeof landing; auth: typeof auth; dictionary: typeof dictionary };
+    Messages: { app: typeof app; errors: typeof errors; shell: typeof shell; landing: typeof landing; auth: typeof auth; dictionary: typeof dictionary };
   }
 }
 
@@ -26,7 +28,7 @@ export function unprefixedPath(path: string) {
   return pathLocale(path) === "en" ? path.slice(3) || "/" : path;
 }
 
-/** Public routes keep their existing spelling; /app is translated in P2. */
+/** VI stays unprefixed; every English page uses /en. */
 export function localePath(href: string, locale: Locale): string {
   const url = new URL(href, "https://signvoice.invalid");
   if (!href.startsWith("/") || href.startsWith("//") || url.origin !== "https://signvoice.invalid" ||
@@ -34,9 +36,5 @@ export function localePath(href: string, locale: Locale): string {
     throw new Error("Invalid locale path");
   }
   const path = unprefixedPath(url.pathname);
-  if (path === "/app" || path.startsWith("/app/")) {
-    if (path !== url.pathname) throw new Error("English app routes are not available yet");
-    return href;
-  }
   return (locale === "en" ? `/en${path === "/" ? "" : path}` : path) + url.search + url.hash;
 }

@@ -1,4 +1,7 @@
 "use client";
+import { useLocale } from "next-intl";
+import { useT } from "../../../../../lib/i18n/client";
+
 
 import { Check } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -11,7 +14,6 @@ import { useLearningPage } from "../../tu-dien/use-learning-page";
 import { AccountLoading } from "../account-ui";
 import { Switch } from "../preferences";
 import {RetentionSettings} from '../../../../../components/learning-retention';
-import {QUIET_HOURS_COPY} from '../../../../../lib/learning-retention';
 import {BrowserReminderPermission} from '../../../../../components/browser-reminder-permission';
 
 type Reminder = { enabled: boolean; time: string; days: number[]; timezone: string };
@@ -31,6 +33,8 @@ function decodeReminder(value: unknown): Reminder | undefined {
 const same = (a: Reminder, b: Reminder) => a.enabled === b.enabled && a.time === b.time && a.days.join() === b.days.join();
 
 export function ReminderPanel() {
+  const t = useT("app");
+  const locale = useLocale();
   const { request } = useAppAccount();
   const page = useLearningPage("/api/v1/users/settings", decodeReminder);
   const [saved, setSaved] = useState<Reminder>();
@@ -43,10 +47,10 @@ export function ReminderPanel() {
 
   async function save() {
     if (!draft || saving) return;
-    if (draft.enabled && draft.days.length === 0) { setError("Chọn ít nhất một ngày học."); return; }
+    if (draft.enabled && draft.days.length === 0) { setError(t("chooseAtLeastOneStudyDay")); return; }
     const [hour, minute] = draft.time.split(":").map(Number);
-    if (!Number.isInteger(hour) || !Number.isInteger(minute)) { setError("Chọn giờ học hợp lệ."); return; }
-    if (draft.enabled && (hour < 8 || hour >= 22)) {setError('Chọn giờ học trong khoảng 08:00–21:59.'); return;}
+    if (!Number.isInteger(hour) || !Number.isInteger(minute)) { setError(t("chooseAValidStudyTime")); return; }
+    if (draft.enabled && (hour < 8 || hour >= 22)) {setError(t("chooseAStudyTimeBetween0800")); return;}
     setSaving(true);
     setError("");
     try {
@@ -54,9 +58,9 @@ export function ReminderPanel() {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || draft.timezone;
       const updated = await request("/api/v1/users/settings", decodeReminder, { method: "PATCH", body: { studyReminder: { enabled: draft.enabled, hour, minute, weekdays, timezone } } });
       if (updated) { setSaved(updated); setDraft(updated); }
-      notify.success("Đã lưu lịch học.");
+      notify.success(t("studyScheduleSaved"));
     } catch {
-      setError("Chưa lưu được. Hãy thử lại.");
+      setError(t("unableToSavePleaseTryAgain"));
     } finally {
       setSaving(false);
     }
@@ -65,30 +69,30 @@ export function ReminderPanel() {
   const toggle = (day: number) => setDraft((current) => current && { ...current, days: current.days.includes(day) ? current.days.filter((item) => item !== day) : [...current.days, day].sort() });
   return <div className="account-reminder">
     <RetentionSettings />
-    <section className="account-prefs retention-settings" aria-label="Cài đặt nhắc học">
-    <h3>Nhắc học theo lịch</h3>
-    <p className="account-muted">Chọn giờ và ngày học phù hợp với bạn.</p>
-    <details className="settings-details"><summary>Chi tiết</summary><p>{QUIET_HOURS_COPY}</p><BrowserReminderPermission /></details>
+    <section className="account-prefs retention-settings" aria-label={t("studyReminderSettings")}>
+    <h3>{t("scheduledStudyReminders")}</h3>
+    <p className="account-muted">{t("chooseTheStudyTimesAndDaysThat")}</p>
+    <details className="settings-details"><summary>{t("details")}</summary><p>{t("quietHours")}</p><BrowserReminderPermission /></details>
     {page.busy && <AccountLoading />}
-    {page.failed && <LearningError message="Chưa tải được lịch học. Hãy thử lại." retry={page.reload} />}
+    {page.failed && <LearningError message={t("unableToLoadYourStudySchedulePlease")} retry={page.reload} />}
     {draft && <div className="account-prefs">
-      <Switch id="reminder-enabled" label="Nhắc học theo lịch" hint="Lặp lại vào các ngày đã chọn." checked={draft.enabled} disabled={saving}
+      <Switch id="reminder-enabled" label={t("scheduledStudyReminders")} hint={t("repeatOnTheSelectedDays")} checked={draft.enabled} disabled={saving}
         change={(enabled) => setDraft({ ...draft, enabled })} />
       <label className="account-time-field" htmlFor="reminder-time">
-        <span className="account-field-label">Giờ học</span>
+        <span className="account-field-label">{t("studyTime")}</span>
         <input id="reminder-time" type="time" value={draft.time} disabled={saving || !draft.enabled} required
           onChange={(event) => setDraft({ ...draft, time: event.currentTarget.value })} />
       </label>
       <div className="account-field-group">
-        <span className="account-field-label">Lặp lại vào</span>
-        <fieldset className="account-day-grid" aria-label="Lặp lại vào">
+        <span className="account-field-label">{t("repeatOn")}</span>
+        <fieldset className="account-day-grid" aria-label={t("repeatOn")}>
           {allDays.map((day) => <button key={day} type="button" className="account-day-btn" aria-pressed={draft.days.includes(day)} disabled={saving || !draft.enabled}
-            onClick={() => toggle(day)}>{day === 7 ? "CN" : `T${day + 1}`}</button>)}
+            onClick={() => toggle(day)}>{new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" }).format(new Date(Date.UTC(2026, 0, 4 + day)))}</button>)}
         </fieldset>
       </div>
       {error && <p className="hub-error" role="alert">{error}</p>}
-      {changed && <p className="account-notice" role="status">Bạn có thay đổi chưa lưu. Bấm “Lưu cài đặt” để áp dụng lịch mới.</p>}
-      <Button type="button" className="account-full-btn" onClick={() => void save()} disabled={saving}><Check aria-hidden="true" />{saving ? "Đang lưu…" : "Lưu cài đặt"}</Button>
+      {changed && <p className="account-notice" role="status">{t("youHaveUnsavedChangesSelectSaveSettings")}</p>}
+      <Button type="button" className="account-full-btn" onClick={() => void save()} disabled={saving}><Check aria-hidden="true" />{saving ? t("saving") : t("saveSettings")}</Button>
     </div>}
     </section>
   </div>;

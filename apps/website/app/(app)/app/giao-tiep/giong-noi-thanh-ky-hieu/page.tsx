@@ -16,7 +16,7 @@ import {
 	Square,
 } from "lucide-react";
 import dynamic from "next/dynamic";
-import { usePathname } from "next/navigation";
+import { usePathname } from "../../../../../lib/i18n/app-navigation";
 import { Fragment, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";

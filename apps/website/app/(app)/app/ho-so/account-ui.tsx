@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../../../lib/i18n/client";
+
 
 import { AvatarWithFrame } from "../../../../components/avatar-with-frame";
 import { AvatarPicture, useMemberCosmetics } from "../../../../components/reward-cosmetics";
@@ -83,11 +85,13 @@ export function AccountTile({ label, icon, tone, href, onClick, disabled, expand
 }
 
 export function AccountLoading() {
-  return <div className="lib-progress" role="progressbar" aria-label="Đang tải" />;
+  const t = useT("app");
+  return <div className="lib-progress" role="progressbar" aria-label={t("loading")} />;
 }
 
 export function EarnedAvatarPicker(){
+  const t = useT("app");
  const {request}=useAppAccount();const rewards=useLearningPage('/api/v1/rewards',decodeRewards);const [busy,setBusy]=useState(false),[error,setError]=useState('');
- async function select(key:string){setBusy(true);setError('');try{await request('/api/v1/users/settings',record,{method:'PATCH',body:{avatarPicture:key}});rewards.reload();window.dispatchEvent(new Event('signvoice:rewards-equipped'));}catch{setError('Chưa đổi được ảnh đại diện. Hãy thử lại.');}finally{setBusy(false);}}
- return <section aria-label="Ảnh đại diện đã nhận"><h3>Ảnh đại diện đã nhận</h3><p>Chọn người bạn đồng hành từ thành tích học tập.</p>{rewards.failed?<p role="status">Chưa tải được ảnh. <button type="button" onClick={rewards.reload}>Thử lại</button></p>:<div className="reward-picture-grid">{rewards.data?.catalog?.filter(item=>item.kind==='AVATAR_PICTURE').map(item=>{const grant=rewards.data?.grants.find(g=>g.definitionId===item.id);const requirement=item.condition==='STREAK_DAYS'?`Đạt chuỗi ${item.threshold} ngày`:item.requirement || 'Hoàn thành mục tiêu học tập';const tier=['Thường','Hiếm','Sử thi','Huyền thoại'][Math.max(0,Math.min(3,Math.floor((Number(item.avatarKey?.slice(-2) || 1)-1)/6)))];return <button key={item.id} type="button" disabled={!grant||busy} data-locked={!grant} aria-label={`${item.name} · ${tier} · ${grant?'Đã nhận':requirement}`} title={`${item.name} · ${grant?'Đã nhận':requirement}`} aria-pressed={grant?.equipped===true} onClick={()=>void select(item.avatarKey || '')}><AvatarPicture avatarKey={item.avatarKey} name={item.name} size={48}/><span className="reward-picture-name">{item.name}</span><small className="reward-picture-tier">{tier}</small></button>;})}</div>}<button type="button" disabled={busy} onClick={()=>void select('')}>Dùng màu đại diện mặc định</button>{error&&<p role="status">{error}</p>}</section>;
+ async function select(key:string){setBusy(true);setError('');try{await request('/api/v1/users/settings',record,{method:'PATCH',body:{avatarPicture:key}});rewards.reload();window.dispatchEvent(new Event('signvoice:rewards-equipped'));}catch{setError(t("unableToChangeYourAvatarPleaseTry"));}finally{setBusy(false);}}
+ return <section aria-label={t("earnedAvatars")}><h3>{t("earnedAvatars")}</h3><p>{t("chooseACompanionEarnedThroughYourLearning")}</p>{rewards.failed?<p role="status">{t("unableToLoadAvatars")} <button type="button" onClick={rewards.reload}>{t("tryAgain")}</button></p>:<div className="reward-picture-grid">{rewards.data?.catalog?.filter(item=>item.kind==='AVATAR_PICTURE').map(item=>{const grant=rewards.data?.grants.find(g=>g.definitionId===item.id);const requirement=item.condition==='STREAK_DAYS'?t("streakRequirement", { days: item.threshold }):item.requirement || t("completeYourLearningGoal");const tier=[t("common"),t("rare"),t("epic"),t("legendary")][Math.max(0,Math.min(3,Math.floor((Number(item.avatarKey?.slice(-2) || 1)-1)/6)))];return <button key={item.id} type="button" disabled={!grant||busy} data-locked={!grant} aria-label={`${item.name} · ${tier} · ${grant?t("earned"):requirement}`} title={`${item.name} · ${grant?t("earned"):requirement}`} aria-pressed={grant?.equipped===true} onClick={()=>void select(item.avatarKey || '')}><AvatarPicture avatarKey={item.avatarKey} name={item.name} size={48}/><span className="reward-picture-name">{item.name}</span><small className="reward-picture-tier">{tier}</small></button>;})}</div>}<button type="button" disabled={busy} onClick={()=>void select('')}>{t("useTheDefaultAvatarColor")}</button>{error&&<p role="status">{error}</p>}</section>;
 }

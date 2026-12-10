@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../../../../lib/i18n/client";
+
 
 import { Volume2 } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -23,6 +25,7 @@ function Slider({ label, suffix = "", value, disabled, save }: {
 }
 
 export function VoicePanel() {
+  const t = useT("app");
   const state = usePreferences();
   const { data, saving, save } = state;
   const speech = typeof window !== "undefined" && "speechSynthesis" in window;
@@ -35,16 +38,16 @@ export function VoicePanel() {
   }
   return <PreferencesFrame state={state}>
     {data && <>
-      <Slider label="Tốc độ đọc" suffix="×" value={data.speed} disabled={saving} save={(speechSpeed) => void save({ speechSpeed })} />
-      <Slider label="Cao độ" value={data.pitch} disabled={saving} save={(speechPitch) => void save({ speechPitch })} />
+      <Slider label={t("speechRate")} suffix="×" value={data.speed} disabled={saving} save={(speechSpeed) => void save({ speechSpeed })} />
+      <Slider label={t("pitch")} value={data.pitch} disabled={saving} save={(speechPitch) => void save({ speechPitch })} />
       <div className="account-row-divider">
-        <Switch id="auto-speak" label="Tự động phát" hint="Tự đọc khi xác nhận câu" checked={data.autoSpeak} disabled={saving}
+        <Switch id="auto-speak" label={t("automaticPlayback")} hint={t("readAloudWhenConfirmingASentence")} checked={data.autoSpeak} disabled={saving}
           change={(autoSpeak) => void save({ autoSpeak })} />
       </div>
       <Button type="button" className="account-full-btn" onClick={preview} disabled={!speech}>
-        <Volume2 size={18} aria-hidden="true" />Nghe thử giọng đọc
+        <Volume2 size={18} aria-hidden="true" />{t("previewVoice")}
       </Button>
-      <p className="account-hint-note">Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.</p>
+      <p className="account-hint-note">{t("theVietnameseVoiceDependsOnYourBrowser")}</p>
     </>}
   </PreferencesFrame>;
 }

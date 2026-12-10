@@ -1,4 +1,7 @@
 "use client";
+import { useAppLabel } from "../../../../lib/i18n/app-label";
+import { useT } from "../../../../lib/i18n/client";
+
 
 import { Award, Check, Copy, Flame, Sparkles } from "lucide-react";
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
@@ -26,6 +29,7 @@ import {
 import "./profile-rewards.css";
 
 function VoucherStripItem({ grant }: { grant: ExtendedEarnedReward }) {
+  const t = useT("app");
 	const { request } = useAppAccount();
 	const [code, setCode] = useState("");
 	const [status, setStatus] = useState("");
@@ -45,7 +49,7 @@ function VoucherStripItem({ grant }: { grant: ExtendedEarnedReward }) {
 			);
 			setCode(result);
 		} catch {
-			setStatus("Chưa mở được mã. Hãy thử lại.");
+			setStatus(t("unableToRevealTheCodePleaseTry"));
 		} finally {
 			setBusy(false);
 		}
@@ -54,9 +58,9 @@ function VoucherStripItem({ grant }: { grant: ExtendedEarnedReward }) {
 	async function copy() {
 		try {
 			await navigator.clipboard.writeText(code);
-			setStatus("Đã sao chép.");
+			setStatus(t("copied"));
 		} catch {
-			setStatus("Chọn mã để sao chép thủ công.");
+			setStatus(t("selectTheCodeToCopyItManually"));
 		}
 	}
 
@@ -66,7 +70,7 @@ function VoucherStripItem({ grant }: { grant: ExtendedEarnedReward }) {
 			<div className="a2-voucher-card__meta">
 				<strong>{grant.name}</strong>
 				{grant.description && <p>{grant.description}</p>}
-				{earnedDate && <small>Đạt ngày {earnedDate}</small>}
+				{earnedDate && <small>{t("earnedOn")} {earnedDate}</small>}
 			</div>
 			<div className="a2-voucher-card__actions">
 				{code ? (
@@ -75,11 +79,11 @@ function VoucherStripItem({ grant }: { grant: ExtendedEarnedReward }) {
 						<Button
 							type="button"
 							variant="outline"
-							aria-label={`Sao chép mã ${grant.name}`}
+							aria-label={t("copyVoucherName", { name: grant.name })}
 							onClick={() => void copy()}
 						>
 							<Copy size={16} aria-hidden="true" />
-							Sao chép
+							{t("copy")}
 						</Button>
 					</>
 				) : (
@@ -89,7 +93,7 @@ function VoucherStripItem({ grant }: { grant: ExtendedEarnedReward }) {
 						disabled={busy}
 						onClick={() => void reveal()}
 					>
-						{busy ? "Đang mở…" : "Xem mã ưu đãi"}
+						{busy ? t("opening") : t("revealVoucherCode")}
 					</Button>
 				)}
 				{status && <p role="status">{status}</p>}
@@ -110,6 +114,8 @@ const emptyCopyByTab: Record<AchievementTabKey, string> = {
 };
 
 function AchievementsContent() {
+  const label = useAppLabel();
+  const t = useT("app");
 	const { request, displayName } = useAppAccount();
 	const page = useLearningPage("/api/v1/rewards", decodeExtendedRewards);
 	const cosmetics = useEquippedCosmetics();
@@ -128,11 +134,11 @@ function AchievementsContent() {
 
 	if (page.failed) {
 		return (
-			<section className="a2-rewards-shell" aria-label="Phần thưởng">
+			<section className="a2-rewards-shell" aria-label={t("rewards")}>
 				<div className="a2-rewards-state" role="alert">
-					<p>Chưa tải được phần thưởng.</p>
+					<p>{t("unableToLoadRewards")}</p>
 					<Button type="button" onClick={page.reload}>
-						Thử lại
+						{t("tryAgain")}
 					</Button>
 				</div>
 			</section>
@@ -140,17 +146,17 @@ function AchievementsContent() {
 	}
 	if (!data) {
 		return (
-			<section className="a2-rewards-shell" aria-label="Phần thưởng">
+			<section className="a2-rewards-shell" aria-label={t("rewards")}>
 				<p role="status" className="a2-rewards-loading">
-					Đang tải phần thưởng…
+					{t("loadingRewards")}
 				</p>
 			</section>
 		);
 	}
 	if (!data.enabled) {
 		return (
-			<section className="a2-rewards-shell" aria-label="Phần thưởng">
-				<p>Phần thưởng đang tạm tắt.</p>
+			<section className="a2-rewards-shell" aria-label={t("rewards")}>
+				<p>{t("rewardsAreTemporarilyUnavailable")}</p>
 			</section>
 		);
 	}
@@ -188,11 +194,11 @@ function AchievementsContent() {
 			window.dispatchEvent(new Event("signvoice:rewards-equipped"));
 			setStatusMessage(
 				nextEquipped
-					? `Đang dùng "${grant.name}" trên hồ sơ.`
-					: `Đã tháo "${grant.name}".`,
+					? t("equippedProfileName", { name: grant.name })
+					: t("unequippedName", { name: grant.name }),
 			);
 		} catch {
-			setErrorMessage("Chưa cập nhật được trang bị. Hãy thử lại.");
+			setErrorMessage(t("unableToUpdateYourEquippedItemsPlease"));
 		} finally {
 			setEquippingId(null);
 		}
@@ -206,7 +212,7 @@ function AchievementsContent() {
 					<AvatarWithFrame
 						avatarKey={cosmetics.picture?.avatarKey}
 						initial={userInitial}
-						name={displayName || "Người học"}
+						name={displayName || t("learner")}
 						frameStyle={cosmetics.frame?.frameStyle}
 						size={58}
 						decorative
@@ -215,17 +221,17 @@ function AchievementsContent() {
 						<div className="a2-rewards-summary__stats">
 							<span className="a2-stat-pill">
 								<Flame size={15} aria-hidden="true" />
-								Chuỗi {data.streakDays} ngày
+								{t("streak")} {data.streakDays} {t("days")}
 							</span>
 							<span className="a2-stat-pill">
 								<Award size={15} aria-hidden="true" />
-								{grants.length} thành tựu
+								{grants.length} {t("achievements")}
 							</span>
 						</div>
 						{cosmetics.title?.name && (
 							<p className="a2-rewards-summary__title">
 								<Sparkles size={13} aria-hidden="true" />
-								Danh hiệu: <strong>{cosmetics.title.name}</strong>
+								{t("title")} <strong>{cosmetics.title.name}</strong>
 							</p>
 						)}
 					</div>
@@ -251,19 +257,18 @@ function AchievementsContent() {
 			>
 				<div className="a2-section-head">
 					<div>
-						<h3 id="a2-achievements-heading">Thành tựu của bạn</h3>
+						<h3 id="a2-achievements-heading">{t("yourAchievements")}</h3>
 						<p>
-							Các phần thưởng đã mở khóa. Bạn có thể trang bị danh hiệu, khung
-							và ảnh đại diện trực tiếp tại đây.
+							{t("unlockedRewardsHelp")}
 						</p>
 					</div>
-					<span className="a2-count-badge">{grants.length} đã nhận</span>
+					<span className="a2-count-badge">{grants.length} {t("earned2")}</span>
 				</div>
 
 				<div
 					className="a2-tabs"
 					role="tablist"
-					aria-label="Phân loại thành tựu"
+					aria-label={t("achievementCategories")}
 				>
 					{ACHIEVEMENT_TABS.map((tab) => {
 						const count = grants.filter((g) => g.kind === tab.key).length;
@@ -282,7 +287,7 @@ function AchievementsContent() {
 									setActiveTab(tab.key);
 								}}
 							>
-								<span>{tab.label}</span>
+								<span>{label(tab.label)}</span>
 								<span className="a2-tab__count">{count}</span>
 							</button>
 						);
@@ -333,7 +338,7 @@ function AchievementsContent() {
 												{grant.equipped && (
 													<span className="a2-equipped-pill">
 														<Check size={12} aria-hidden="true" />
-														Đang dùng
+														{t("equipped")}
 													</span>
 												)}
 											</div>
@@ -349,7 +354,7 @@ function AchievementsContent() {
 											)}
 											{earnedDate && (
 												<small className="a2-achievement-card__date">
-													Đạt ngày {earnedDate}
+													{t("earnedOn")} {earnedDate}
 												</small>
 											)}
 										</div>
@@ -363,10 +368,10 @@ function AchievementsContent() {
 													onClick={() => void toggleEquip(grant)}
 												>
 													{isBusy
-														? "Đang lưu…"
+														? t("saving")
 														: grant.equipped
-															? "Tháo"
-															: "Dùng"}
+															? t("unequip")
+															: t("equip")}
 												</Button>
 											</div>
 										)}
@@ -375,13 +380,13 @@ function AchievementsContent() {
 							})}
 						</ul>
 					) : (
-						<p className="a2-empty-tab">{emptyCopyByTab[activeTab]}</p>
+						<p className="a2-empty-tab">{label(emptyCopyByTab[activeTab])}</p>
 					)}
 				</div>
 
 				{voucherGrants.length > 0 && (
 					<div className="a2-vouchers">
-						<h4>Mã ưu đãi đã nhận</h4>
+						<h4>{t("earnedVouchers")}</h4>
 						<ul className="a2-voucher-list">
 							{voucherGrants.map((grant) => (
 								<VoucherStripItem key={grant.id} grant={grant} />
@@ -399,10 +404,9 @@ function AchievementsContent() {
 			>
 				<div className="a2-section-head">
 					<div>
-						<h3 id="a2-roadmap-heading">Hành trình một năm</h3>
+						<h3 id="a2-roadmap-heading">{t("yourOneYearJourney")}</h3>
 						<p>
-							Mỗi mốc chuỗi ngày mở thêm huy hiệu, danh hiệu, khung và ảnh đại
-							diện.
+							{t("streakRewardsHelp")}
 						</p>
 					</div>
 				</div>
@@ -412,7 +416,7 @@ function AchievementsContent() {
 						<div
 							className="a2-progress-ring"
 							role="progressbar"
-							aria-label={`Tiến độ ${data.next.name}`}
+							aria-label={t("milestoneProgressName", { name: data.next.name })}
 							aria-valuemin={0}
 							aria-valuemax={data.next.threshold}
 							aria-valuenow={Math.min(data.streakDays, data.next.threshold)}
@@ -430,11 +434,11 @@ function AchievementsContent() {
 							<strong>{data.streakDays}</strong>
 						</div>
 						<div className="a2-next-milestone__info">
-							<span className="a2-next-milestone__eyebrow">Mốc tiếp theo</span>
+							<span className="a2-next-milestone__eyebrow">{t("nextMilestone")}</span>
 							<strong>{data.next.name}</strong>
 							<p>
-								Còn <strong>{nextRemaining} ngày</strong> (mục tiêu{" "}
-								{data.next.threshold} ngày liên tiếp)
+								{t("remaining")} <strong>{nextRemaining} {t("days")}</strong> {t("goal")}{" "}
+								{data.next.threshold} {t("daysInARow")}
 							</p>
 							<div className="a2-next-milestone__bar" aria-hidden="true">
 								<span style={{ width: `${Math.round(nextRatio * 100)}%` }} />
@@ -464,14 +468,14 @@ function AchievementsContent() {
 								>
 									<div className="a2-milestone-row__head">
 										<strong>
-											{days === 365 ? "1 năm · 365 ngày" : `${days} ngày`}
+											{days === 365 ? t("1Year365Days") : t("dayCount", { days })}
 										</strong>
 										<span className="a2-milestone-row__status">
 											{isEarned
-												? "Đã đạt"
+												? t("achieved")
 												: isNext
-													? `Còn ${Math.max(0, days - data.streakDays)} ngày`
-													: "Chưa mở khóa"}
+													? t("remainingDays", { days: Math.max(0, days - data.streakDays) })
+													: t("locked")}
 										</span>
 									</div>
 									<div className="a2-milestone-row__items">
@@ -508,9 +512,10 @@ function AchievementsContent() {
 }
 
 export function AchievementsPanel() {
+  const t = useT("app");
 	const account = useAppAccount();
 	return account.isGuest ? (
-		<p>Đăng nhập để nhận phần thưởng học tập.</p>
+		<p>{t("signInToEarnLearningRewards")}</p>
 	) : (
 		<AchievementsContent />
 	);

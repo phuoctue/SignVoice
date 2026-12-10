@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../../../../../lib/i18n/client";
+
 
 import { Camera, ChevronDown, LockKeyhole } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -16,6 +18,7 @@ import { PasswordForm } from "./password-form";
 type Profile = NonNullable<ReturnType<typeof decodeProfile>>;
 
 function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Profile; initialColor: number; passwordStart: boolean }) {
+  const t = useT("app");
   const { request } = useAppAccount();
   const cosmetics = useEquippedCosmetics();
   const [saved, setSaved] = useState(initial);
@@ -47,7 +50,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
       if (!raster) throw new Error("Invalid avatar");
       if (mounted.current) { setPreview(raster); setRemoveAvatar(false); }
     } catch {
-      if (mounted.current) setError("Chưa chọn được ảnh. Hãy chọn ảnh JPG, PNG hoặc WebP không quá 12 MB.");
+      if (mounted.current) setError(t("chooseAJPGPNGOrWebPImage"));
     } finally {
       if (mounted.current) setPicking(false);
     }
@@ -56,7 +59,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
   async function save() {
     if (controller.current || picking) return;
     if (name.trim().length < 2 || name.trim().length > 50) {
-      setError("Tên cần từ 2 đến 50 ký tự.");
+      setError(t("yourNameMustHave2To50"));
       return;
     }
     const action = new AbortController();
@@ -89,12 +92,12 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
         if (action.signal.aborted) return;
         setSavedColor(updated.color);
       }
-      if (!action.signal.aborted) notify.success("Đã lưu hồ sơ trên máy chủ.");
+      if (!action.signal.aborted) notify.success(t("profileSavedToTheServer"));
     } catch (failure) {
       const code = record(failure)?.code;
-      if (!action.signal.aborted) setError(profileSaved ? "Đã lưu hồ sơ. Chưa lưu được màu ảnh đại diện, hãy thử lại."
-        : code === "PASSWORD_PROOF_INVALID" ? "Mật khẩu hiện tại không đúng."
-        : code === "AUTH_EMAIL_ALREADY_EXISTS" ? "Email này đã được sử dụng." : "Không lưu được hồ sơ. Hãy thử lại.");
+      if (!action.signal.aborted) setError(profileSaved ? t("profileSavedUnableToSaveTheAvatar")
+        : code === "PASSWORD_PROOF_INVALID" ? t("yourCurrentPasswordIsIncorrect")
+        : code === "AUTH_EMAIL_ALREADY_EXISTS" ? t("thisEmailIsAlreadyInUse") : t("unableToSaveYourProfilePleaseTry"));
     } finally {
       if (!action.signal.aborted) { controller.current = null; setBusy(false); }
     }
@@ -104,7 +107,7 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
     <form className="account-form" aria-busy={busy || picking} onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <div className="account-avatar-tools">
         <div className="a2-profile-avatar-slot">
-          <button type="button" className="account-avatar-pick a2-profile-avatar-btn" aria-label={picking ? "Đang chọn ảnh…" : "Đổi ảnh đại diện"} disabled={busy || picking} onClick={() => fileInput.current?.click()}>
+          <button type="button" className="account-avatar-pick a2-profile-avatar-btn" aria-label={picking ? t("selectingImage") : t("changeAvatar")} disabled={busy || picking} onClick={() => fileInput.current?.click()}>
             <AvatarWithFrame
               avatarSrc={preview || (!cosmetics.picture?.avatarKey ? avatar : undefined)}
               avatarKey={!preview ? cosmetics.picture?.avatarKey : undefined}
@@ -128,31 +131,31 @@ function ProfileEditor({ initial, initialColor, passwordStart }: { initial: Prof
           }} />
         {(preview || avatar) && <Button variant="ghost" type="button" disabled={busy || picking} onClick={() => {
           setPreview(undefined); setAvatar(""); setRemoveAvatar(Boolean(saved.avatar));
-        }}>Bỏ ảnh đại diện</Button>}
-        {picking && <p role="status">Đang chuẩn bị ảnh đại diện…</p>}
-        <fieldset className="account-avatars"><legend className="sr-only">Màu ảnh đại diện</legend>
-          {avatarColors.map((value, index) => <button key={value} type="button" aria-label={`Màu đại diện ${index + 1}`}
-            aria-pressed={color === index} disabled={busy} onClick={() => {setColor(index);void request("/api/v1/users/settings",record,{method:"PATCH",body:{avatarPicture:""}}).then(()=>window.dispatchEvent(new Event("signvoice:rewards-equipped"))).catch(()=>notify.error("Chưa đổi được ảnh đại diện. Hãy thử lại."));}}>
+        }}>{t("removeAvatar")}</Button>}
+        {picking && <p role="status">{t("preparingAvatar")}</p>}
+        <fieldset className="account-avatars"><legend className="sr-only">{t("avatarColor")}</legend>
+          {avatarColors.map((value, index) => <button key={value} type="button" aria-label={t("avatarColorNumber", { number: index + 1 })}
+            aria-pressed={color === index} disabled={busy} onClick={() => {setColor(index);void request("/api/v1/users/settings",record,{method:"PATCH",body:{avatarPicture:""}}).then(()=>window.dispatchEvent(new Event("signvoice:rewards-equipped"))).catch(()=>notify.error(t("unableToChangeYourAvatarPleaseTry")));}}>
             <span style={{ backgroundColor: value }}>{color === index ? "✓" : ""}</span>
           </button>)}
         </fieldset>
       </div>
       <div className="account-fields">
-        <label><span>Họ và tên</span><input autoComplete="name" required minLength={2} maxLength={50} value={name} readOnly={busy} onChange={(event) => setName(event.currentTarget.value)} /></label>
+        <label><span>{t("fullName")}</span><input autoComplete="name" required minLength={2} maxLength={50} value={name} readOnly={busy} onChange={(event) => setName(event.currentTarget.value)} /></label>
         <label><span>Email</span><input type="email" autoComplete="email" required={local} maxLength={254} value={email} readOnly={busy || !local} aria-describedby={!local ? "profile-email-help" : undefined} onChange={(event) => setEmail(event.currentTarget.value)} /></label>
-        {!local && <p id="profile-email-help" className="account-note-inline">Email do nhà cung cấp đăng nhập quản lý.</p>}
-        {emailChanged && <label><span>Mật khẩu hiện tại để đổi email</span><input type="password" autoComplete="current-password" required maxLength={128}
+        {!local && <p id="profile-email-help" className="account-note-inline">{t("yourSignInProviderManagesThisEmail")}</p>}
+        {emailChanged && <label><span>{t("currentPasswordToChangeEmail")}</span><input type="password" autoComplete="current-password" required maxLength={128}
           value={password} readOnly={busy} onChange={(event) => setPassword(event.currentTarget.value)} /></label>}
       </div>
       {error && <p className="hub-error" role="alert">{error}</p>}
-      <Button type="submit" disabled={busy || picking}>{busy ? "Đang lưu…" : "Lưu thay đổi"}</Button>
+      <Button type="submit" disabled={busy || picking}>{busy ? t("saving") : t("saveChanges")}</Button>
     </form>
     <CollapsibleAvatarPicker userName={name} fallbackColor={avatarColors[color]} />
     {(local || saved.accountType === "GOOGLE") && <div className="account-security">
-      <h3>Đăng nhập &amp; bảo mật</h3>
+      <h3>{t("signInSecurity")}</h3>
       <Button type="button" variant="outline" className="account-security-toggle" aria-expanded={passwordOpen} aria-controls={passwordOpen ? "account-password-form" : undefined}
         onClick={() => setPasswordOpen((open) => !open)}>
-        <LockKeyhole aria-hidden="true" />{local ? "Đổi mật khẩu" : "Thiết lập mật khẩu"}<ChevronDown className="account-chevron" aria-hidden="true" />
+        <LockKeyhole aria-hidden="true" />{local ? t("changePassword") : t("setPassword")}<ChevronDown className="account-chevron" aria-hidden="true" />
       </Button>
       {passwordOpen && <div id="account-password-form"><PasswordForm accountType={saved.accountType} /></div>}
     </div>}

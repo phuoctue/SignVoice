@@ -1,4 +1,6 @@
 "use client";
+import { useT } from "../lib/i18n/client";
+
 
 import {RewardAchievements} from './reward-achievements';
 import { clsx } from "clsx";
@@ -28,6 +30,7 @@ type Inbox = { unread: number; total?: number; items?: Notice[]; failed?: boolea
 export const NotificationContext = createContext<Inbox | null>(null);
 
 export function useNotifications(): Inbox | null {
+  const t = useT("app");
   const { request, isGuest, id: accountId } = useAppAccount();
   const [inbox, setInbox] = useState<Inbox>({ unread: 0 });
   const [hidden, setHidden] = useState<Set<string>>(() => new Set());
@@ -119,8 +122,8 @@ export function useNotifications(): Inbox | null {
         revision.current++; reload();
       },
     });
-    notify.success("Đã xóa thông báo", {duration: 5000, action: {label: "Hoàn tác", onClick: staged.undo}});
-    void staged.done.catch(() => {if (!signal.aborted) notify.error("Chưa xóa được thông báo. Hãy thử lại.");})
+    notify.success(t("notificationDeleted"), {duration: 5000, action: {label: t("undo"), onClick: staged.undo}});
+    void staged.done.catch(() => {if (!signal.aborted) notify.error(t("unableToDeleteNotificationsPleaseTryAgain"));})
       .finally(() => {if (!signal.aborted) {writing.current = false; setDeleting(false);}});
   };
   const clear = async () => {
@@ -131,7 +134,7 @@ export function useNotifications(): Inbox | null {
       await request("/api/v1/users/notifications", record, {method: "DELETE", signal});
       if (!signal.aborted) {revision.current++; setInbox({unread: 0, total: 0, items: []}); reload();}
     } catch {
-      if (!signal.aborted) notify.error("Chưa xóa được thông báo. Hãy thử lại.");
+      if (!signal.aborted) notify.error(t("unableToDeleteNotificationsPleaseTryAgain"));
     } finally {
       if (!signal.aborted) {writing.current = false; setDeleting(false); setClearing(false);}
     }
@@ -144,6 +147,7 @@ export function useNotifications(): Inbox | null {
 
 /** The bell with its popover, placed inside a positioned header. */
 export function NotificationBell() {
+  const t = useT("app");
   const inbox = useContext(NotificationContext);
   const { request } = useAppAccount();
   const [open, setOpen] = useState(false);
@@ -162,7 +166,7 @@ export function NotificationBell() {
 
   if (!inbox) return null;
   const { unread, items, failed } = inbox;
-  const label = unread ? `Thông báo, ${unread} chưa đọc` : "Thông báo";
+  const label = unread ? t("notificationUnread", { unread: unread }) : t("notifications");
 
   function markRead({ id, read }: Notice) {
     if (read) return;
@@ -170,7 +174,7 @@ export function NotificationBell() {
     panel.current?.focus();
     request(`/api/v1/users/notifications/${id}`, record, { method: "PATCH", body: { read: true } })
       .then(() => window.dispatchEvent(new Event("signvoice:notifications-read")))
-      .catch(() => notify.error("Chưa đánh dấu được thông báo. Hãy thử lại."));
+      .catch(() => notify.error(t("unableToMarkTheNotificationAsRead")));
   }
 
   return (
@@ -197,18 +201,18 @@ export function NotificationBell() {
       </button>
 
       {open && (
-        <div ref={panel} role="dialog" aria-label="Thông báo" tabIndex={-1} className="app-notifications-panel" data-testid="app-notifications-panel">
+        <div ref={panel} role="dialog" aria-label={t("notifications")} tabIndex={-1} className="app-notifications-panel" data-testid="app-notifications-panel">
           <div className="app-notifications-head">
-            <h2>Thông báo</h2>
+            <h2>{t("notifications")}</h2>
             <DeleteAllNotifications count={inbox.total ?? items?.length ?? 0} disabled={inbox.deleting || !items} onConfirm={inbox.clear} onOpenChange={setConfirming} />
-            <button type="button" aria-label="Đóng thông báo" title="Đóng thông báo" onClick={() => close(true)}><X size={18} aria-hidden="true" /></button>
+            <button type="button" aria-label={t("closeNotifications")} title={t("closeNotifications")} onClick={() => close(true)}><X size={18} aria-hidden="true" /></button>
           </div>
           {items?.length ? (
             <ul>
               {items.slice(0, NOTIFICATION_PREVIEW).map((item) => {
                 const content = <>
                   <span className={clsx("app-notice-dot", item.read && "invisible")} aria-hidden="true" />
-                  <span><strong>{item.title}</strong><span className="app-notice-body">{item.body}</span>{!item.read && <span className="sr-only">Chưa đọc</span>}</span>
+                  <span><strong>{item.title}</strong><span className="app-notice-body">{item.body}</span>{!item.read && <span className="sr-only">{t("unread")}</span>}</span>
                 </>;
                 return (
                   <li key={item.id} className="notification-row">
@@ -219,15 +223,15 @@ export function NotificationBell() {
                       : item.read
                         ? <div className="app-notice">{content}</div>
                         : <button type="button" className="app-notice" onClick={() => markRead(item)}>{content}</button>}
-                    <button type="button" className="notification-delete" aria-label="Xóa thông báo" title="Xóa thông báo" disabled={inbox.deleting} onClick={() => {panel.current?.focus(); inbox.remove?.(item.id);}}><Trash2 size={18} aria-hidden="true" /></button>
+                    <button type="button" className="notification-delete" aria-label={t("deleteNotifications")} title={t("deleteNotifications")} disabled={inbox.deleting} onClick={() => {panel.current?.focus(); inbox.remove?.(item.id);}}><Trash2 size={18} aria-hidden="true" /></button>
                   </li>
                 );
               })}
             </ul>
           ) : (
-            <p role="status">{items ? "Chưa có thông báo." : failed ? "Chưa tải được thông báo. Hãy thử lại sau." : "Đang tải thông báo…"}</p>
+            <p role="status">{items ? t("noNotificationsYet") : failed ? t("unableToLoadNotificationsPleaseTryAgain") : t("loadingNotifications")}</p>
           )}
-          <AppLink href={notificationsRoute.next} className="app-notifications-all" onClick={() => close(false)}>Xem tất cả</AppLink>
+          <AppLink href={notificationsRoute.next} className="app-notifications-all" onClick={() => close(false)}>{t("viewAll")}</AppLink>
         </div>
       )}
     </div>

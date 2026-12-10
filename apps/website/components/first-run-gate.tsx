@@ -1,8 +1,9 @@
 "use client";
+import { useT } from "../lib/i18n/client";
 
 import { ArrowRight, BookOpen } from "lucide-react";
 import dynamic from "next/dynamic";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter } from "../lib/i18n/app-navigation";
 import { useEffect, useState } from "react";
 import {
   type FirstRunCloseReason,
@@ -119,6 +120,7 @@ export function FirstRunGate() {
 }
 
 export function FirstRunReset() {
+  const t = useT("app");
   const { id, isGuest } = useAppAccount();
   const [error, setError] = useState("");
   if (!id || isGuest) return null;
@@ -130,9 +132,9 @@ export function FirstRunReset() {
         setError("");
       } catch {
         window.dispatchEvent(new CustomEvent(onboardingEvent, { detail: { id, force: true } }));
-        setError("Chưa lưu được trạng thái hướng dẫn trên trình duyệt này, nhưng bạn vẫn có thể xem hướng dẫn và học bình thường.");
+        setError(t("onboardingPreferenceFailed"));
       }
-    }}>Xem lại hướng dẫn bắt đầu</Button>
+    }}>{t("restartOnboarding")}</Button>
     {error && <p role="alert">{error}</p>}
   </div>;
 }
