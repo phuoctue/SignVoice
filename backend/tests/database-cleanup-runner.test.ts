@@ -38,7 +38,7 @@ it('fixture', () => { ${['test', 'both'].includes(scenario) ? `throw new Error('
 `);
     }
     const result = spawnSync(process.execPath, [path.resolve('node_modules/vitest/vitest.mjs'), 'run', directory,
-      '--config', 'tests/database-cleanup.config.ts', '--maxWorkers=1', '--minWorkers=1', '--no-cache',
+      '--config', 'tests/database-cleanup.config.ts', '--maxWorkers=1', '--no-cache',
       '--sequence.shuffle', '--sequence.seed=42'],
     { encoding: 'utf8', timeout: 60000, env: { ...process.env,
       SESSION_CHAIN_CONTROL_DB: new URL(process.env.TEST_MONGODB_URI!).pathname.slice(1)
