@@ -1,3 +1,5 @@
+import { leftoverCopy } from "../../../../lib/i18n/leftover-copy.ts";
+import type { Locale } from "../../../../lib/i18n/types.ts";
 import { managedMedia } from "@signvoice/api-client/featured";
 import { record } from "../../../../lib/auth-session.ts";
 import { shortSourceLabel } from "../../../../lib/sign-source.ts";
@@ -57,15 +59,16 @@ export type PlaybackSequenceItem = {
 	imagePaths: string[];
 };
 
-export function validateSignSequenceInput(value: string): {
+export function validateSignSequenceInput(value: string, locale: Locale = "vi"): {
 	text?: string;
 	error?: string;
 } {
+  const c = leftoverCopy("communication", locale);
 	if (typeof value !== "string" || !value.trim()) {
-		return { error: "Vui lòng nhập văn bản tiếng Việt (không để trống)." };
+		return { error: c("pleaseEnterVietnameseTextThisFieldCannotBeEmpty") };
 	}
 	if (value.length > maxSignSequenceTextLength) {
-		return { error: "Văn bản phải có từ 1 đến 2.000 ký tự." };
+		return { error: c("textMustContain1To2000Characters") };
 	}
 	return { text: value };
 }
@@ -156,14 +159,16 @@ export function visibleSignSegments(
 
 export function buildPlaybackItems(
 	items: readonly SignSegmentItem[],
+  locale: Locale = "vi",
 ): PlaybackSequenceItem[] {
+  const c = leftoverCopy("communication", locale);
 	const result: PlaybackSequenceItem[] = [];
 	for (const item of items) {
 		if (item.type === "fingerspelling") {
 			for (const letter of item.letters) {
 				result.push({
 					type: "sign",
-					text: `${letter.text} · đánh vần “${item.text}”`,
+					text: c("fingerspelling", { letter: letter.text, word: item.text }),
 					word: letter.word,
 					videoPath: letter.videoPath,
 					posterPath: letter.posterPath,
@@ -209,19 +214,21 @@ export function segmentAttribution(item: SignSegmentItem): string | undefined {
 }
 
 /** Short state on the card; the full message is in its details. */
-export function segmentBadge(type: SignSegmentItem["type"]): string | undefined {
-	if (type === "fingerspelling") return "Đánh vần";
-	if (type === "ambiguous") return "Nhiều mẫu";
-	if (type === "missing_media") return "Chưa có hình";
-	if (type === "missing") return "Chưa có ký hiệu";
+export function segmentBadge(type: SignSegmentItem["type"], locale: Locale = "vi"): string | undefined {
+  const c = leftoverCopy("communication", locale);
+	if (type === "fingerspelling") return c("fingerspelling2");
+	if (type === "ambiguous") return c("multipleVariants");
+	if (type === "missing_media") return c("noImagesYet");
+	if (type === "missing") return c("noSignYet");
 }
 
-export function segmentStatusMessage(type: SignSegmentItem["type"]): string {
+export function segmentStatusMessage(type: SignSegmentItem["type"], locale: Locale = "vi"): string {
+  const c = leftoverCopy("communication", locale);
 	if (type === "ambiguous") {
-		return "Có nhiều mẫu cùng tên; cần duyệt biến thể trước khi hiển thị.";
+		return c("severalVariantsShareThisNameTheyNeedReviewBefore");
 	}
 	if (type === "missing_media") {
-		return "Mục từ chưa có ảnh/video dùng được.";
+		return c("thisEntryHasNoUsableImagesOrVideoYet");
 	}
-	return "Chưa có ký hiệu đã xuất bản cho đoạn này.";
+	return c("noPublishedSignIsAvailableForThisSegmentYet");
 }

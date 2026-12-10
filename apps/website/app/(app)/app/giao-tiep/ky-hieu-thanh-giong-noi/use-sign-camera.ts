@@ -1,3 +1,7 @@
+import { leftoverCopy } from "../../../../../lib/i18n/leftover-copy";
+import type { Locale } from "../../../../../lib/i18n/types";
+import { useLocale } from "next-intl";
+import { useT } from "../../../../../lib/i18n/client";
 import { acquireCamera, cameraFailure, releaseCamera } from "../../../../../lib/camera-access";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
@@ -23,11 +27,14 @@ function openCamera(target: CameraTarget, signal: AbortSignal) {
   }, signal);
 }
 
-function cameraError(error: unknown) {
-  return cameraFailure(error)?.message ?? "Hãy kiểm tra kết nối với camera rồi thử lại.";
+function cameraError(error: unknown, locale: Locale) {
+  const c = leftoverCopy("communication", locale);
+  return cameraFailure(error, locale)?.message ?? c("checkYourCameraConnectionAndTryAgain");
 }
 
 export function useSignCamera(showHands: boolean) {
+  const c = useT("communication");
+  const locale = useLocale();
   const { request, isGuest } = useAppAccount();
   const [phase, setPhase] = useState<CameraPhase>("permission");
   const [problem, setProblem] = useState<string | null>(null);
@@ -159,7 +166,7 @@ export function useSignCamera(showHands: boolean) {
     if (camera.current || document.hidden || status === "expired") return;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setBlocked(true);
-      setProblem("Hãy mở SignVoice bằng HTTPS trên trình duyệt có hỗ trợ camera.");
+      setProblem(c("openSignVoiceViaHTTPSInABrowserThatSupports"));
       return;
     }
     const controller = new AbortController();
@@ -181,7 +188,7 @@ export function useSignCamera(showHands: boolean) {
       if (!controller.signal.aborted) {
         stop();
         setBlocked(error instanceof Error && error.name === "NotAllowedError");
-        setProblem(cameraError(error));
+        setProblem(cameraError(error, locale));
       }
       return;
     }
@@ -194,16 +201,16 @@ export function useSignCamera(showHands: boolean) {
     if (!track || track.readyState === "ended") {
       releaseCamera(source);
       stop();
-      setProblem("Camera đã ngắt kết nối. Hãy kết nối lại camera rồi thử lại.");
+      setProblem(c("theCameraWasDisconnectedReconnectItAndTryAgain"));
       return;
     }
     stream.current = source;
     track.addEventListener("ended", () => {
       stop();
-      setProblem("Camera đã ngắt kết nối. Hãy kết nối lại camera rồi thử lại.");
+      setProblem(c("theCameraWasDisconnectedReconnectItAndTryAgain"));
     }, { signal: controller.signal });
     const { deviceId, facingMode, height, frameRate } = track.getSettings();
-    setQuality(height && frameRate ? `${height >= 720 ? "HD" : `${height}p`} • ${Math.round(frameRate)}fps` : "Camera đang bật");
+    setQuality(height && frameRate ? `${height >= 720 ? "HD" : `${height}p`} • ${Math.round(frameRate)}fps` : c("cameraIsOn"));
     setMirrored((facingMode ?? selected.facing) === "user");
     setPhase("preview");
     recognize(mode);

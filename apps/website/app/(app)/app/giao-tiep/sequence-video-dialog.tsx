@@ -1,3 +1,4 @@
+import { useT } from "../../../../lib/i18n/client";
 import { useRef, useState } from "react";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { ModalDialog } from "../tu-dien/library-controls";
@@ -14,6 +15,7 @@ export function SequenceVideoDialog({
 	playSequence: boolean;
 	onClose: () => void;
 }) {
+  const c = useT("communication");
 	const [index, setIndex] = useState(initialIndex);
 	const [videoError, setVideoError] = useState(false);
 	const videoRef = useRef<HTMLVideoElement>(null);
@@ -36,7 +38,7 @@ export function SequenceVideoDialog({
 			ariaLabel={
 				current
 					? `${index + 1}/${items.length}: ${current.text}`
-					: "Trình phát ký hiệu"
+					: c("signPlayer")
 			}
 			testId="sign-sequence-dialog"
 			panelClassName="comm-video-dialog"
@@ -50,7 +52,7 @@ export function SequenceVideoDialog({
 						<button
 							type="button"
 							className="comm-icon-btn"
-							aria-label="Đóng"
+							aria-label={c("close")}
 							onClick={onClose}
 						>
 							<MaterialIcon name="close" className="size-5" />
@@ -64,7 +66,7 @@ export function SequenceVideoDialog({
 								ref={videoRef}
 								src={videoPath}
 								poster={current.posterPath}
-								aria-label={`Video ký hiệu ${current.text}`}
+								aria-label={c("signVideo", { text: current.text })}
 								muted
 								autoPlay
 								playsInline
@@ -80,7 +82,7 @@ export function SequenceVideoDialog({
 							// biome-ignore lint/performance/noImgElement: Managed reference poster fallback.
 							<img
 								src={fallbackImage}
-								alt={`Ảnh ký hiệu ${current.text}`}
+								alt={c("signImage", { text: current.text })}
 							/>
 						) : (
 							<MaterialIcon name="sign_language_outlined" className="size-12" />
@@ -88,15 +90,11 @@ export function SequenceVideoDialog({
 					</div>
 
 					{!videoPath && (
-						<p className="comm-segment-msg" role="status">
-							Chưa có video cho đoạn này. Bấm tiếp để xem đoạn sau.
-						</p>
+						<p className="comm-segment-msg" role="status">{c("noVideoIsAvailableForThisSegmentPressNext")}</p>
 					)}
 
 					{videoError && (
-						<p className="comm-field-error" role="alert">
-							Không phát được video. Bạn có thể thử lại.
-						</p>
+						<p className="comm-field-error" role="alert">{c("unableToPlayTheVideoYouCanTryAgain")}</p>
 					)}
 
 					{videoPath && !videoError && (
@@ -105,16 +103,12 @@ export function SequenceVideoDialog({
 								type="button"
 								className="comm-btn conv-btn-outline"
 								onClick={() => void videoRef.current?.play()}
-							>
-								Phát
-							</button>
+							>{c("play")}</button>
 							<button
 								type="button"
 								className="comm-btn conv-btn-outline"
 								onClick={() => videoRef.current?.pause()}
-							>
-								Dừng
-							</button>
+							>{c("stop")}</button>
 							<button
 								type="button"
 								className="comm-btn conv-btn-outline"
@@ -124,9 +118,7 @@ export function SequenceVideoDialog({
 										void videoRef.current.play();
 									}
 								}}
-							>
-								Phát lại
-							</button>
+							>{c("replay")}</button>
 						</div>
 					)}
 
@@ -137,17 +129,13 @@ export function SequenceVideoDialog({
 								className="comm-btn conv-btn-outline"
 								disabled={index <= 0}
 								onClick={() => move(-1)}
-							>
-								Trước
-							</button>
+							>{c("previous")}</button>
 							<button
 								type="button"
 								className="comm-btn conv-btn-outline"
 								disabled={index >= items.length - 1}
 								onClick={() => move(1)}
-							>
-								Tiếp
-							</button>
+							>{c("next")}</button>
 						</div>
 						<div className="comm-font-tools">
 							{videoError && (
@@ -155,17 +143,13 @@ export function SequenceVideoDialog({
 									type="button"
 									className="comm-btn conv-btn-secondary"
 									onClick={() => setVideoError(false)}
-								>
-									Thử lại
-								</button>
+								>{c("tryAgain")}</button>
 							)}
 							<button
 								type="button"
 								className="comm-btn comm-btn-primary"
 								onClick={onClose}
-							>
-								Đóng
-							</button>
+							>{c("close")}</button>
 						</div>
 					</div>
 				</>

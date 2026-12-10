@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "../lib/i18n/client";
 import {useCallback, useContext, useEffect, useSyncExternalStore, type ContextType, type CSSProperties, type ReactNode} from 'react';
 import {AccountContext} from './app-session-guard';
 import {record} from '../lib/auth-session';
@@ -22,10 +23,11 @@ export function AvatarImage({src,size,fallback}:{src:string;size:number;fallback
   return image.failed ? fallback : <img key={image.attempt} src={src} alt="" width={size} height={size} onError={image.onError} />;
 }
 export function AvatarPicture({avatarKey,name='',size=56}:{avatarKey?:string;name?:string;size?:number}) {
+  const c = useT("rewards");
   const valid = !!avatarKey && /^avatar-(0[1-9]|1[0-9]|2[0-4])$/.test(avatarKey);
   const initials = name.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join('').toLocaleUpperCase('vi') || 'S';
   const fallback = <span className="reward-avatar-fallback" aria-hidden="true">{initials}</span>;
-  return <span className="reward-avatar-picture" role="img" aria-label={name || 'Ảnh đại diện phần thưởng'} style={{'--reward-picture-size':`${size}px`} as CSSProperties}>
+  return <span className="reward-avatar-picture" role="img" aria-label={name || c("rewardAvatar")} style={{'--reward-picture-size':`${size}px`} as CSSProperties}>
     {valid ? <AvatarImage src={`/avatars/${avatarKey}.svg`} size={size} fallback={fallback}/> : fallback}
   </span>;
 }
