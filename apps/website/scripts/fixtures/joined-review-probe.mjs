@@ -1,3 +1,4 @@
+import { i18nResolve } from "./i18n-stubs.mjs";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { registerHooks } from "node:module";
@@ -107,7 +108,7 @@ const compiled = new Map([
 
 const reviewCopyUrl = new URL("../../lib/i18n/learning-review.ts", import.meta.url).href;
 // The probe renders Vietnamese copy; the real client hook needs a next-intl provider.
-const reviewClientStub = `import {viCopy} from ${JSON.stringify(reviewCopyUrl)};export const useReviewCopy=()=>viCopy;export const usePagerLabels=()=>undefined;export const useTabLabels=()=>undefined;export const viTag=(c)=>c;export const strongTag=(c)=>c;`;
+const reviewClientStub = `import {viCopy} from ${JSON.stringify(reviewCopyUrl)};export const useReviewCopy=()=>viCopy;export const viTag=(c)=>c;export const strongTag=(c)=>c;`;
 
 const stubs = {
 	"dictionary-meaning": "VslDisclaimer",
@@ -129,6 +130,8 @@ globalThis.__n4Nav = {
 
 registerHooks({
 	resolve(s, c, next) {
+		const intl = i18nResolve(s);
+		if (intl) return intl;
 		const parent = decodeURIComponent(c.parentURL ?? "").toLowerCase();
 		if (compiled.has(parent)) {
 			if (s.endsWith("/app-session-guard"))

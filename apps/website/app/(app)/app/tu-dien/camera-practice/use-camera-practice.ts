@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cameraFailure } from "../../../../../lib/camera-access";
+import { useT } from "../../../../../lib/i18n/client";
+import { useStudyLabel } from "../../../../../lib/i18n/study-label";
 import { MODEL_LOAD_GUIDANCE_MS } from "./performance-guidance";
 import { cameraQualityTips } from "./quality-feedback";
 import {
@@ -204,6 +206,8 @@ export function useCameraPractice({
 	onAttemptConfirmed,
 	onPolicyStale,
 }: UseCameraPracticeArgs) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const hasTemplate = isSignTemplateAvailable(
 		signTemplate,
 		policy.allowedTemplateStatuses,
@@ -405,7 +409,7 @@ export function useCameraPractice({
 					setModelProgress(null);
 					setRecordingMs(0);
 					setPhase(hasTemplate ? "idle" : "no_template");
-					const note = "Camera đã tự động tắt khi bạn rời trang hoặc chuyển tab để bảo vệ quyền riêng tư.";
+					const note = t("cameraTurnedOffAutomaticallyWhen");
 					setPrivacyNotice(note);
 					setStatusAnnouncement(note);
 				}
@@ -429,7 +433,7 @@ export function useCameraPractice({
 			document.removeEventListener("visibilitychange", handleVisibility);
 			window.removeEventListener("pagehide", handleHiddenOrExit);
 		};
-	}, [clearCooldownTimer, hasTemplate, stopCapture]);
+	}, [clearCooldownTimer, hasTemplate, stopCapture, t]);
 
 	const sendAttemptPayload = useCallback(
 		async (pending: PendingSubmission) => {
@@ -440,7 +444,7 @@ export function useCameraPractice({
 			setPendingSubmission(pending);
 			setSubmitError(null);
 			setPhase("submitting");
-			setStatusAnnouncement("Đang gửi kết quả thực hành lên máy chủ…");
+			setStatusAnnouncement(t("sendingYourPracticeResultTo"));
 			try {
 				const verdict = await submitCameraAttempt(
 					request,
@@ -462,10 +466,10 @@ export function useCameraPractice({
 				});
 				setPhase("result");
 				const announce = verdict.passed
-					? `Đạt thực hành camera. Mức giống mẫu ${Math.round(pending.payload.score * 100)} trên 100.`
+					? t("cameraPracticePassedMatchTo", { score: Math.round(pending.payload.score * 100) })
 					: pending.unscorable
-						? "Chưa chấm được lượt thực hành này do chất lượng hình ảnh. Hãy xem gợi ý và thử lại."
-						: `Chưa khớp mẫu. Mức giống mẫu ${Math.round(pending.payload.score * 100)} trên 100. Hãy thử lại.`;
+						? t("couldnTScoreThisPractice")
+						: t("notAMatchYetMatch", { score: Math.round(pending.payload.score * 100) });
 				setStatusAnnouncement(announce);
 				onAttemptConfirmedRef.current(entryId, {
 					...verdict,
@@ -482,12 +486,12 @@ export function useCameraPractice({
 				if (info.kind === "rate_limited") startCooldown();
 				setSubmitError(info);
 				setPhase("submit_error");
-				setStatusAnnouncement(info.message);
+				setStatusAnnouncement(label(info.message));
 			} finally {
 				if (submitAbortRef.current === controller) submitAbortRef.current = null;
 			}
 		},
-		[entryId, request, startCooldown, topicId],
+		[entryId, request, startCooldown, topicId, label, t],
 	);
 
 	// Pre-check browser camera permission before click so blocked users see a calm guide immediately.
@@ -556,7 +560,7 @@ export function useCameraPractice({
 						setModelProgress(null);
 						setPhase("recording");
 						setStatusAnnouncement(
-							"Đang quay ký hiệu. Hãy thực hiện động tác theo mẫu.",
+							t("recordingTheSignPerformThe"),
 						);
 					}
 				},
@@ -584,7 +588,7 @@ export function useCameraPractice({
 								)
 							: null;
 					setModelProgress({
-						assetLabel: labelForModelAsset(progress.asset),
+						assetLabel: label(labelForModelAsset(progress.asset)),
 						percent,
 						loadedBytes: progress.loaded,
 						totalBytes: progress.total,
@@ -611,16 +615,16 @@ export function useCameraPractice({
 		})();
 		preparationRef.current = pending;
 		return pending;
-	}, [clearRecordingTimer, hasTemplate, signTemplate]);
+	}, [clearRecordingTimer, hasTemplate, signTemplate, t, label]);
 
 	useEffect(() => {
 		if (!hasTemplate) return;
 		void prepareCapture().catch((error) => {
 			if (!mountedRef.current || isAbortLike(error)) return;
 			setModelReady(false);
-			setCaptureError(classifyCaptureFailure(error).message);
+			setCaptureError(label(classifyCaptureFailure(error).message));
 		});
-	}, [hasTemplate, prepareCapture]);
+	}, [hasTemplate, prepareCapture, label]);
 
 	const openCamera = useCallback(async () => {
 		if (busyRef.current || !hasTemplate || lessonStaleRef.current) return;
@@ -636,7 +640,7 @@ export function useCameraPractice({
 		setModelProgress(null);
 		setPreviewWarmed(false);
 		setPhase("requesting");
-		setStatusAnnouncement("Đang xin quyền truy cập camera…");
+		setStatusAnnouncement(t("requestingCameraAccess"));
 
 		let session: CameraSession | null = null;
 		try {
@@ -653,7 +657,7 @@ export function useCameraPractice({
 			// Preparation runs alongside the permission prompt and preview, never covers the video.
 			void prepareCapture().catch((error) => {
 				if (mountedRef.current && !isAbortLike(error)) {
-					setCaptureError(classifyCaptureFailure(error).message);
+					setCaptureError(label(classifyCaptureFailure(error).message));
 					setPhase("error");
 					stopCapture();
 				}
@@ -672,7 +676,7 @@ export function useCameraPractice({
 			if (!mountedRef.current || previewSessionRef.current !== session) return;
 			setPreviewWarmed(true);
 			setStatusAnnouncement(
-				"Camera đã sẵn sàng. Đặt vai và hai tay trong khung rồi bấm bắt đầu quay.",
+				t("cameraIsReadyPlaceYour"),
 			);
 		} catch (error) {
 			session?.dispose();
@@ -681,16 +685,16 @@ export function useCameraPractice({
 			if (!mountedRef.current) return;
 			if (userCancelledRef.current || isAbortLike(error)) {
 				setPhase("idle");
-				setStatusAnnouncement("Đã hủy mở camera.");
+				setStatusAnnouncement(t("cameraOpeningCancelled"));
 				return;
 			}
 			const failure = classifyCaptureFailure(error);
 			if (failure.phase === "denied") setPermissionState("denied");
-			setCaptureError(failure.message);
+			setCaptureError(label(failure.message));
 			setPhase(failure.phase);
-			setStatusAnnouncement(failure.message);
+			setStatusAnnouncement(label(failure.message));
 		}
-	}, [hasTemplate, prepareCapture, stopCapture]);
+	}, [hasTemplate, prepareCapture, stopCapture, t, label]);
 
 	const runCaptureAttempt = useCallback(async () => {
 		if (!signTemplate || !isSignTemplateAvailable(signTemplate, policy.allowedTemplateStatuses)) return;
@@ -742,12 +746,12 @@ export function useCameraPractice({
 				templateVersion: signTemplate.version,
 				policy,
 			});
-			const tips = result.quality.usable ? mapCameraReasonsToVi(result.reasons) : cameraQualityTips(result.reasons);
+			const tips = (result.quality.usable ? mapCameraReasonsToVi(result.reasons) : cameraQualityTips(result.reasons)).map(label);
 			if (result.reasons.includes("LOW_FPS")) {
 				tips.splice(0, tips.length,
-					`Máy xử lý ~${result.quality.fps.toFixed(1)} khung/giây · chế độ ${delegateRef.current ?? "chưa xác định"}.`,
-					"Đóng bớt tab và ứng dụng nặng.",
-						"Bật tăng tốc đồ họa và giữ vai, hai tay trong vùng đủ sáng.");
+					t("yourDeviceProcessesFramesSecond", { fps: result.quality.fps.toFixed(1), mode: delegateRef.current ?? t("unspecified") }),
+					t("closeHeavyTabsAndApps"),
+						t("turnOnGraphicsAccelerationAnd"));
 			}
 			// Unusable captures are feedback, not scored attempts; never pollute the server's best score.
 			if (!result.quality.usable) {
@@ -756,7 +760,7 @@ export function useCameraPractice({
 				setCompleted({payload, rawAttempt: result, tips: tips.slice(0, 1), unscorable: true,
 					verdict: {passed: false, bypass: false, bestScore: null, unlocked: false}});
 				setPhase("result");
-				setStatusAnnouncement("Chưa chấm được lượt thực hành này. Hãy xem gợi ý và thử lại.");
+				setStatusAnnouncement(t("couldnTScoreThisPractice2"));
 				return;
 			}
 			await sendAttemptPayload({
@@ -779,16 +783,16 @@ export function useCameraPractice({
 				setModelProgress(null);
 				setRecordingMs(0);
 				setPhase("idle");
-				setStatusAnnouncement("Đã dừng lượt thực hành camera.");
+				setStatusAnnouncement(t("cameraPracticeAttemptStopped"));
 				return;
 			}
 			const failure = classifyCaptureFailure(error);
 			if (failure.phase === "denied") setPermissionState("denied");
 			setModelProgress(null);
 			setRecordingMs(0);
-			setCaptureError(failure.message);
+			setCaptureError(label(failure.message));
 			setPhase(failure.phase);
-			setStatusAnnouncement(failure.message);
+			setStatusAnnouncement(label(failure.message));
 		}
 	}, [
 		clearRecordingTimer,
@@ -799,7 +803,7 @@ export function useCameraPractice({
 		signTemplate,
 		prepareCapture,
 		durationPreference,
-		customDurationMs,
+		customDurationMs, t, label
 	]);
 
 	const startCountdownAndRecord = useCallback(() => {
@@ -809,12 +813,12 @@ export function useCameraPractice({
 		void captureRef.current?.warmPreview().catch((error) => {
 			if (!mountedRef.current || userCancelledRef.current || isAbortLike(error)) return;
 			stopCapture();
-			setCaptureError(classifyCaptureFailure(error).message);
+			setCaptureError(label(classifyCaptureFailure(error).message));
 			setPhase("error");
 		});
 		setCountdown(COUNTDOWN_SECONDS);
 		setPhase("countdown");
-		setStatusAnnouncement(`Chuẩn bị thực hiện ký hiệu: ${COUNTDOWN_SECONDS}`);
+		setStatusAnnouncement(t("getReadyToSign2", { seconds: COUNTDOWN_SECONDS }));
 		let remaining = COUNTDOWN_SECONDS;
 		clearCountdownTimer();
 		countdownTimerRef.current = setInterval(() => {
@@ -827,7 +831,7 @@ export function useCameraPractice({
 				void runCaptureAttempt();
 			}
 		}, COUNTDOWN_TICK_MS);
-	}, [clearCountdownTimer, runCaptureAttempt, modelReady, previewWarmed, stopCapture]);
+	}, [clearCountdownTimer, runCaptureAttempt, modelReady, previewWarmed, stopCapture, t, label]);
 
 	const cancelActive = useCallback(() => {
 		const previousPhase = phaseRef.current;
@@ -836,7 +840,7 @@ export function useCameraPractice({
 			clearCountdownTimer();
 			setPhase("preview");
 			setStatusAnnouncement(
-				"Đã hủy đếm ngược. Camera vẫn đang bật để bạn chuẩn bị lại.",
+				t("countdownCancelledTheCameraIs"),
 			);
 			return;
 		}
@@ -846,12 +850,12 @@ export function useCameraPractice({
 		setPhase(hasTemplate ? "idle" : "no_template");
 		setStatusAnnouncement(
 			previousPhase === "loading_model"
-				? "Đã hủy tải mô hình nhận diện."
+				? t("modelLoadingCancelled")
 				: previousPhase === "recording"
-					? "Đã dừng lượt quay. Bạn có thể bật camera để thử lại."
-					: "Đã tắt camera.",
+					? t("recordingStoppedYouCanTurn")
+					: t("cameraTurnedOff"),
 		);
-	}, [clearCountdownTimer, hasTemplate, stopCapture]);
+	}, [clearCountdownTimer, hasTemplate, stopCapture, t]);
 
 	const submitBypass = useCallback(
 		async (reason: CameraBypassReason) => {

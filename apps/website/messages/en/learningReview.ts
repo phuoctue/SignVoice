@@ -546,4 +546,11 @@ export default {
   smReasonReset: "Progress was reset.",
   smReasonArchived: "The sentence or topic was archived or unpublished.",
   smUnavailableDefault: "No longer available: the sentence changed or was archived. Go back to the Mistakes notebook.",
+  hrContinue: "Continue",
+  hrContinueLessonMeta: "Lesson {lesson}",
+  hrContinueLessonWithWord: "Lesson {lesson} · {word}",
+  hrContinueAccessibleTopicLesson: "{topic}, lesson {lesson}",
+  hrContinueAccessibleTopicLessonWord: "{topic}, lesson {lesson} — {word}",
+  hrContinueAccessibleLesson: "lesson {lesson}",
+  hrContinueAccessibleLessonWord: "lesson {lesson} — {word}",
 } satisfies Record<keyof typeof vi, string>;

@@ -20,7 +20,7 @@ import {
 } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
-import { strongTag, usePagerLabels, useReviewCopy, viTag } from "../../../../../lib/i18n/learning-review-client";
+import { strongTag, useReviewCopy, viTag } from "../../../../../lib/i18n/learning-review-client";
 import { serverText } from "../../../../../lib/i18n/learning-review";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
@@ -302,7 +302,6 @@ export function ReviewHub() {
 			})
 		: [];
 
-	const pagerLabels = usePagerLabels(overview?.page ?? 1, overview?.pages ?? 1);
 	const backHref = highlightedTopicId ? topicHref(highlightedTopicId) : studyingRoute.next;
 	const backLabel = highlightedTopicId ? t("rhBackTopic") : t("rhBackStudying");
 
@@ -493,7 +492,6 @@ export function ReviewHub() {
 						pages={overview.pages}
 						busy={loading || !!startingTopicId}
 						change={setPage}
-						labels={pagerLabels}
 					/>
 				</section>
 			)}

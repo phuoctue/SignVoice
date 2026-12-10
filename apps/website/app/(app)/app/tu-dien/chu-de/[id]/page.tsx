@@ -3,6 +3,7 @@
 import "./topic-polish.css";
 
 import {
+	ArrowRight,
 	BookOpen,
 	CalendarClock,
 	CheckCircle2,
@@ -26,7 +27,11 @@ import {
 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useParams, useSearchParams } from "next/navigation";
+import { StudyVslNote, StudyWordMeaning } from "../../../../../../components/study-word-meaning";
+import { useStudyLabel } from "../../../../../../lib/i18n/study-label";
+import type learningStudy from "../../../../../../messages/vi/learningStudy";
 import { useRouter } from "../../../../../../lib/i18n/app-navigation";
+import { useT } from "../../../../../../lib/i18n/client";
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { AppLink } from "../../../../../../components/app-link";
@@ -77,18 +82,24 @@ import { useLearningPage } from "../../use-learning-page";
 
 const WordPreview = dynamic(() => import("../../learn-preview").then((mod) => mod.WordPreview), { ssr: false });
 
-const TopicStudy = dynamic(() => import("../../topic-study"), {
-	ssr: false,
-	loading: () => (
-		<div className="app-learning-hub learn-topic" role="status" aria-label="Đang mở bài học">
+function OpeningLesson() {
+	const t = useT("learningStudy");
+	return (
+		<div className="app-learning-hub learn-topic" role="status" aria-label={t("openingLesson")}>
 			<div className="learn-topic-sticky-skeleton">
 				<span className="app-skeleton-line app-skeleton-title" />
 				<span className="app-skeleton-line app-skeleton-mid" />
 			</div>
 		</div>
-	),
+	);
+}
+
+const TopicStudy = dynamic(() => import("../../topic-study"), {
+	ssr: false,
+	loading: () => <OpeningLesson />,
 });
 
+type StudyKey = keyof typeof learningStudy;
 type BaseTopicData = NonNullable<ReturnType<typeof decodeTopic>>;
 type TopicData = BaseTopicData & { meta: TopicProgressMeta };
 type NextLesson = { id: string; number: number; word: string; page: number };
@@ -173,31 +184,33 @@ function isRowUnlocked(
 	return true;
 }
 
-function emptyCopy(stage: Stage, rememberedCount: number): { title: string; body: string } {
+type StudyT = (key: StudyKey, values?: Record<string, string | number>) => string;
+
+function emptyCopy(stage: Stage, rememberedCount: number, t: StudyT): { title: string; body: string } {
 	if (stage === "REVIEW") {
 		return {
-			title: "Chưa có từ nào đến hạn ôn tập",
+			title: t("noWordsDueForReview"),
 			body:
 				rememberedCount > 0
-					? `Bạn đã nhớ ${rememberedCount} từ và hôm nay chưa có từ nào đến lịch ôn lại. Các từ đã nhớ sẽ tự động quay lại đây sau vài ngày (3, 7, 14 hoặc 30 ngày) theo lịch lặp lại ngắt quãng.`
-					: "Các từ sẽ tự động xuất hiện ở đây sau vài ngày kể từ khi bạn đạt “Đã nhớ”. Hãy học ký hiệu và trả lời đúng ngay lần đầu trong phần luyện tập để bắt đầu lịch ôn tập.",
+					? t("youVeRememberedOtherAnd", { count: rememberedCount })
+					: t("wordsWillAppearHereAutomatically"),
 		};
 	}
 	if (stage === "LEARNING") {
 		return {
-			title: "Không còn từ chưa nhớ",
-			body: "Bạn đã ghi nhớ toàn bộ các bài học trong chủ đề này.",
+			title: t("noUnrememberedWordsLeft"),
+			body: t("youVeRememberedEveryLesson"),
 		};
 	}
 	if (stage === "REMEMBERED") {
 		return {
-			title: "Chưa có từ nào được ghi nhớ",
-			body: "Mở bài học và trả lời đúng ngay lần đầu trong phần luyện tập để ghi nhớ ký hiệu đầu tiên.",
+			title: t("noRememberedWordsYet"),
+			body: t("openALessonAndAnswer"),
 		};
 	}
 	return {
-		title: "Chủ đề chưa có ký hiệu",
-		body: "Chủ đề này hiện chưa có nội dung để học.",
+		title: t("thisTopicHasNoSigns"),
+		body: t("thisTopicHasNoContent"),
 	};
 }
 
@@ -244,6 +257,7 @@ function TopicPagination({
 	busy?: boolean;
 	change: (nextPage: number) => void;
 }) {
+	const t = useT("learningStudy");
 	const [jumpValue, setJumpValue] = useState(String(page));
 	const jumpInputId = useId();
 
@@ -268,7 +282,7 @@ function TopicPagination({
 	}
 
 	return (
-		<nav className="learn-pager" aria-label="Phân trang danh sách từ" data-testid="learn-pager">
+		<nav className="learn-pager" aria-label={t("wordListPagination")} data-testid="learn-pager">
 			<div className="learn-pager-controls">
 				<Button
 					variant="ghost"
@@ -277,7 +291,7 @@ function TopicPagination({
 					onClick={() => change(page - 1)}
 				>
 					<ChevronLeft size={16} aria-hidden="true" />
-					<span>Trang trước</span>
+					<span>{t("previousPage")}</span>
 				</Button>
 
 				<div className="learn-pager-numbers">
@@ -309,7 +323,7 @@ function TopicPagination({
 				</div>
 
 				<span className="learn-pager-compact-label" aria-live="polite">
-					Trang {page}/{pages}
+					{t("pageOf", { page, pages })}
 				</span>
 
 				<Button
@@ -318,14 +332,14 @@ function TopicPagination({
 					disabled={busy || page >= pages}
 					onClick={() => change(page + 1)}
 				>
-					<span>Trang sau</span>
+					<span>{t("nextPageLabel")}</span>
 					<ChevronRight size={16} aria-hidden="true" />
 				</Button>
 			</div>
 
 			{pages > 5 && (
 				<form className="learn-pager-jump" onSubmit={submitJump}>
-					<label htmlFor={jumpInputId}>Đến trang</label>
+					<label htmlFor={jumpInputId}>{t("goToPage")}</label>
 					<input
 						id={jumpInputId}
 						type="number"
@@ -337,7 +351,7 @@ function TopicPagination({
 						onChange={(event) => setJumpValue(event.currentTarget.value)}
 					/>
 					<button type="submit" className="learn-pager-jump-btn" disabled={busy}>
-						Đi
+						{t("go")}
 					</button>
 				</form>
 			)}
@@ -388,12 +402,14 @@ const TopicWordRow = memo(function TopicWordRow({
 	onOpen: () => void;
 	onPreview: () => void;
 }) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const definition = usableDefinition(word.definition);
 	const thumbSrc = word.posterPath ?? word.imagePaths[0];
 	const locked = enrolled && !unlocked;
 	const lockTitle = prevWordTitle
-		? `Hoàn thành bài “${prevWordTitle}” để mở khóa học. Bấm vào thẻ để xem nhanh ký hiệu.`
-		: "Hoàn thành bài trước để mở khóa học. Bấm vào thẻ để xem nhanh ký hiệu.";
+		? t("completeLessonToUnlockThis", { word: prevWordTitle })
+		: t("completeThePreviousLessonTo");
 
 	return (
 		<article
@@ -410,31 +426,31 @@ const TopicWordRow = memo(function TopicWordRow({
 							</span>
 						)}
 						<strong className="learn-word-title">{word.word}</strong>
-						{isNextLesson && <span className="learn-word-next-pill">Tiếp theo</span>}
+						{isNextLesson && <span className="learn-word-next-pill">{t("next")}</span>}
 					</span>
-					{definition && <span className="learn-word-def">{definition}</span>}
+					<StudyWordMeaning meaning={word.meaningEn} definition={definition} className="learn-word-def" />
 					{(showBadge || showLearningSubBadge || locked || !enrolled) && (
 						<span className="learn-word-meta">
 							{showBadge && (
 								<span className="learn-word-status" data-stage={displayStage}>
 									<StageGlyph stage={displayStage} />
-									{DISPLAY_STAGE_LABELS[displayStage]}
+									{label(DISPLAY_STAGE_LABELS[displayStage])}
 								</span>
 							)}
 							{!showBadge && showLearningSubBadge && (
 								<span className="learn-word-substatus" data-display-stage={displayStage}>
 									<StageGlyph stage={displayStage} />
-									{DISPLAY_STAGE_LABELS[displayStage]}
+									{label(DISPLAY_STAGE_LABELS[displayStage])}
 								</span>
 							)}
 							{locked && (
 								<span className="learn-word-lock" title={lockTitle}>
 									<LockKeyhole size={12} aria-hidden="true" />
-									Mở sau bài trước
-									<span className="learn-word-lock-preview">· Xem nhanh</span>
+									{t("unlocksAfterThePreviousLesson")}
+									<span className="learn-word-lock-preview">{t("quickViewInline")}</span>
 								</span>
 							)}
-							{!enrolled && <span className="learn-word-hint">Xem nhanh →</span>}
+							{!enrolled && <span className="learn-word-hint">{t("quickViewArrow")}</span>}
 						</span>
 					)}
 				</span>
@@ -446,8 +462,8 @@ const TopicWordRow = memo(function TopicWordRow({
 						<button
 							type="button"
 							className="learn-word-row-menu"
-							aria-label={`Tùy chọn cho ${word.word}`}
-							title="Tùy chọn"
+							aria-label={t("optionsFor", { word: word.word })}
+							title={t("options")}
 						>
 							<MoreHorizontal size={18} aria-hidden="true" />
 						</button>
@@ -455,12 +471,12 @@ const TopicWordRow = memo(function TopicWordRow({
 					<DropdownMenuContent align="end">
 						<DropdownMenuItem onSelect={onPreview}>
 							<Eye size={16} aria-hidden="true" />
-							Xem nhanh ký hiệu
+							{t("quickViewOfSign")}
 						</DropdownMenuItem>
 						<DropdownMenuItem asChild>
 							<AppLink href={learningHistoryHref(word.id)}>
 								<History size={16} aria-hidden="true" />
-								Lịch sử từ này
+								{t("historyForThisWord")}
 							</AppLink>
 						</DropdownMenuItem>
 					</DropdownMenuContent>
@@ -471,13 +487,14 @@ const TopicWordRow = memo(function TopicWordRow({
 });
 
 function TopicPositionBar({ position }: { position?: TopicPosition }) {
+	const t = useT("learningStudy");
 	if (!position) return null;
 	return (
 		<div className="learn-topic-position" data-testid="learn-topic-position">
 			<div className="learn-topic-position-left">
 				{position.parentId && (
-					<nav className="learn-breadcrumb" aria-label="Đường dẫn chủ đề" data-testid="learn-breadcrumb">
-						<AppLink href="/app/tu-dien">Từ điển</AppLink>
+					<nav className="learn-breadcrumb" aria-label={t("topicBreadcrumb")} data-testid="learn-breadcrumb">
+						<AppLink href="/app/tu-dien">{t("dictionary")}</AppLink>
 						<ChevronRight size={13} aria-hidden="true" />
 						<AppLink href={topicHref(position.parentId)}>{position.groupName}</AppLink>
 					</nav>
@@ -485,29 +502,29 @@ function TopicPositionBar({ position }: { position?: TopicPosition }) {
 				<span className="learn-topic-position-pill">
 					<Layers size={13} aria-hidden="true" />
 					{position.parentId
-						? `Chủ đề ${position.index}/${position.total}`
-						: `Chủ đề ${position.index}/${position.total} trong ${position.groupName}`}
+						? t("topic", { index: position.index, total: position.total })
+						: t("topicIn", { index: position.index, total: position.total, group: position.groupName })}
 				</span>
 			</div>
 			{(position.prev || position.next) && (
-				<nav className="learn-topic-siblings" aria-label="Chuyển nhanh chủ đề cùng nhóm">
+				<nav className="learn-topic-siblings" aria-label={t("quickJumpBetweenTopicsIn")}>
 					{position.prev && (
 						<AppLink
 							href={topicHref(position.prev.id)}
 							className="learn-sibling-link"
-							title={`Chủ đề trước: ${position.prev.name}`}
+							title={t("previousTopic", { name: position.prev.name })}
 						>
 							<ChevronLeft size={14} aria-hidden="true" />
-							<span>Trước</span>
+							<span>{t("previous")}</span>
 						</AppLink>
 					)}
 					{position.next && (
 						<AppLink
 							href={topicHref(position.next.id)}
 							className="learn-sibling-link"
-							title={`Chủ đề tiếp: ${position.next.name}`}
+							title={t("nextTopic", { name: position.next.name })}
 						>
-							<span>Tiếp</span>
+							<span>{t("next2")}</span>
 							<ChevronRight size={14} aria-hidden="true" />
 						</AppLink>
 					)}
@@ -562,6 +579,8 @@ function ParentTopicView({
 	progress?: ReadonlyMap<string, TopicProgressEntry>;
 	learners: number;
 }) {
+	const t = useT("learningStudy");
+	const appT = useT("app");
 	const [query, setQuery] = useState("");
 	const [statusFilter, setStatusFilter] = useState<ParentChildFilter>("ALL");
 	const [visibleCount, setVisibleCount] = useState(PARENT_PAGE_SIZE);
@@ -618,8 +637,8 @@ function ParentTopicView({
 	return (
 		<div className="learn-parent-view" data-testid="learn-parent-topic">
 			<header className="learn-parent-hero">
-				<nav className="learn-breadcrumb" aria-label="Đường dẫn chủ đề" data-testid="learn-breadcrumb">
-					<AppLink href="/app/tu-dien">Từ điển</AppLink>
+				<nav className="learn-breadcrumb" aria-label={t("topicBreadcrumb")} data-testid="learn-breadcrumb">
+					<AppLink href="/app/tu-dien">{t("dictionary")}</AppLink>
 					<ChevronRight size={13} aria-hidden="true" />
 					<span aria-current="page">{context.parent.name}</span>
 				</nav>
@@ -633,8 +652,7 @@ function ParentTopicView({
 								<span className="learn-topic-progress-text">
 									<strong>
 										{stats.rememberedWords}/{stats.totalWords}
-									</strong>{" "}
-									đã nhớ · {stats.percent}%
+									</strong>{t("remembered3", { percent: stats.percent })}
 								</span>
 							</div>
 							<div
@@ -643,7 +661,7 @@ function ParentTopicView({
 								aria-valuenow={stats.rememberedWords}
 								aria-valuemin={0}
 								aria-valuemax={stats.totalWords || 1}
-								aria-label={`Đã nhớ ${stats.rememberedWords} trên ${stats.totalWords} ký hiệu trong ${context.parent.name}`}
+								aria-label={t("rememberedOfSignsIn", { remembered: stats.rememberedWords, total: stats.totalWords, parent: context.parent.name })}
 							>
 								{stats.percent > 0 && (
 									<span className="learn-topic-meter-seg is-remembered" style={{ width: `${stats.percent}%` }} />
@@ -652,20 +670,20 @@ function ParentTopicView({
 							<p className="learn-parent-meta">
 								<span>
 									<Layers size={14} aria-hidden="true" />
-									{context.children.length} chủ đề con
+									{t("other3", { count: context.children.length })}
 								</span>
 								<span>
 									<BookOpen size={14} aria-hidden="true" />
-									{stats.totalWords} ký hiệu
+									{t("other4", { count: stats.totalWords })}
 								</span>
 								<span>
 									<CheckCircle2 size={14} aria-hidden="true" />
-									{stats.completedCount}/{context.children.length} hoàn thành
+									{t("completed", { done: stats.completedCount, total: context.children.length })}
 								</span>
 								{learners > 0 && (
 									<span>
 										<Users size={14} aria-hidden="true" />
-										{learners} người tham gia
+										{t("other5", { count: learners })}
 									</span>
 								)}
 							</p>
@@ -673,12 +691,24 @@ function ParentTopicView({
 					</div>
 
 					{stats.nextChild && (
-						<Button className="learn-action learn-topic-cta" asChild>
-							<AppLink href={topicHref(stats.nextChild.id)} title={`Học tiếp: ${stats.nextChild.shortTitle}`}>
-								<Play size={16} aria-hidden="true" />
-								<span className="learn-topic-cta-label">Học tiếp: {stats.nextChild.shortTitle}</span>
-							</AppLink>
-						</Button>
+						<div className="learn-parent-continue" data-testid="parent-continue-row">
+							<div className="learn-parent-continue-copy">
+								<span className="learn-parent-continue-kicker">{appT("nextUpLabel")}</span>
+								<span className="learn-parent-continue-topic" title={stats.nextChild.shortTitle}>
+									{stats.nextChild.shortTitle}
+								</span>
+							</div>
+							<Button className="learn-action learn-topic-cta" asChild>
+								<AppLink
+									href={topicHref(stats.nextChild.id)}
+									aria-label={appT("continueAccessibleTopicOnly", { topic: stats.nextChild.shortTitle })}
+									title={appT("continueAccessibleTopicOnly", { topic: stats.nextChild.shortTitle })}
+								>
+									<span className="learn-topic-cta-label">{appT("continueLearning")}</span>
+									<ArrowRight size={16} aria-hidden="true" />
+								</AppLink>
+							</Button>
+						</div>
 					)}
 				</div>
 
@@ -688,21 +718,20 @@ function ParentTopicView({
 			<div className="learn-topic-tools">
 				<div className="learn-topic-search">
 					<label htmlFor={searchId} className="sr-only">
-						Tìm chủ đề con trong {context.parent.name}
-					</label>
+						{t("searchSubtopicsIn", { parent: context.parent.name })}</label>
 					<Search size={16} aria-hidden="true" />
 					<input
 						id={searchId}
 						type="search"
 						value={query}
 						onChange={(event) => setQuery(event.currentTarget.value)}
-						placeholder={`Tìm trong ${context.children.length} chủ đề con...`}
+						placeholder={t("searchOther", { count: context.children.length })}
 					/>
 					{query && (
 						<button
 							type="button"
 							className="learn-topic-search-clear"
-							aria-label="Xóa từ khóa tìm chủ đề con"
+							aria-label={t("clearSubtopicSearch")}
 							onClick={() => setQuery("")}
 						>
 							<X size={15} aria-hidden="true" />
@@ -711,13 +740,13 @@ function ParentTopicView({
 				</div>
 
 				<fieldset className="learn-subfilter">
-					<legend className="sr-only">Lọc chủ đề con theo tiến độ</legend>
+					<legend className="sr-only">{t("filterSubtopicsByProgress")}</legend>
 					{(
 						[
-							["ALL", `Tất cả (${context.children.length})`],
-							["IN_PROGRESS", "Đang học"],
-							["UNSTARTED", "Chưa học"],
-							["DONE", `Hoàn thành (${stats.completedCount})`],
+							["ALL", t("all2", { count: context.children.length })],
+							["IN_PROGRESS", t("learning")],
+							["UNSTARTED", t("notStarted")],
+							["DONE", t("completed2", { count: stats.completedCount })],
 						] as const
 					).map(([value, label]) => (
 						<button
@@ -738,8 +767,8 @@ function ParentTopicView({
 					<span className="learn-topic-empty-icon" aria-hidden="true">
 						<Search size={24} />
 					</span>
-					<h3>Không tìm thấy chủ đề con phù hợp</h3>
-					<p>Thử từ khóa khác hoặc đặt lại bộ lọc để xem toàn bộ {context.children.length} chủ đề con.</p>
+					<h3>{t("noMatchingSubtopicsFound")}</h3>
+					<p>{t("tryAnotherKeywordOrReset", { count: context.children.length })}</p>
 					<Button
 						variant="outline"
 						className="learn-empty-action"
@@ -748,7 +777,7 @@ function ParentTopicView({
 							setStatusFilter("ALL");
 						}}
 					>
-						Xem tất cả chủ đề con
+						{t("showAllSubtopics")}
 					</Button>
 				</div>
 			) : (
@@ -779,28 +808,27 @@ function ParentTopicView({
 									<div className="learn-child-body">
 										<div className="learn-child-eyebrow">
 											<span className="hub-order-pill">
-												Chủ đề {child.orderIndex}/{context.children.length}
-											</span>
+												{t("topic", { index: child.orderIndex, total: context.children.length })}</span>
 											<span className="hub-difficulty-pill" data-level={child.difficulty}>
 												{child.difficulty}
 											</span>
-											{isRecommended && <span className="learn-word-next-pill">Tiếp theo</span>}
+											{isRecommended && <span className="learn-word-next-pill">{t("next")}</span>}
 										</div>
 										<h3>{child.shortTitle}</h3>
 										<div className="learn-child-stats">
-											<strong>{child.wordCount} từ</strong>
+											<strong>{t("other7", { count: child.wordCount })}</strong>
 											{isDone ? (
 												<span className="learn-word-status" data-stage="REMEMBERED">
 													<CheckCircle2 size={11} aria-hidden="true" />
-													Hoàn thành
+													{t("completed3")}
 												</span>
 											) : isStarted ? (
 												<span className="learn-word-status" data-stage="LEARNING">
-													Đang học
+													{t("learning")}
 												</span>
 											) : (
 												<span className="learn-word-status" data-stage="UNSEEN">
-													Chưa học
+													{t("notStarted")}
 												</span>
 											)}
 										</div>
@@ -808,11 +836,11 @@ function ParentTopicView({
 											<progress
 												max={total || 1}
 												value={remembered}
-												aria-label={`${child.shortTitle}: đã nhớ ${remembered}/${total} từ`}
+												aria-label={t("wordsRemembered2", { name: child.shortTitle, remembered: remembered, total: total })}
 											/>
 											<div className="hub-card-progress-meta">
 												<small>
-													Đã nhớ {remembered}/{total} từ
+													{t("wordsRemembered3", { remembered: remembered, total: total })}
 												</small>
 												<span className="hub-card-percent">{pct}%</span>
 											</div>
@@ -833,8 +861,7 @@ function ParentTopicView({
 								}}
 							>
 								<span>
-									Xem thêm {Math.min(PARENT_PAGE_SIZE, filteredChildren.length - visibleCount)} /{" "}
-									{filteredChildren.length - visibleCount} chủ đề con
+									{t("showMoreOfSubtopics", { shown: Math.min(PARENT_PAGE_SIZE, filteredChildren.length - visibleCount), remaining: filteredChildren.length - visibleCount })}
 								</span>
 								<ChevronDown size={14} aria-hidden="true" />
 							</button>
@@ -847,6 +874,8 @@ function ParentTopicView({
 }
 
 function Topic({ id }: { id: string }) {
+	const t = useT("learningStudy");
+	const label = useStudyLabel();
 	const { id: accountId, request } = useAppAccount();
 	const storageKey = seenStorageKey(accountId, id);
 	const [seenIds, setSeenIds] = useState(() => readSeenIds(storageKey));
@@ -1044,7 +1073,7 @@ function Topic({ id }: { id: string }) {
 	}
 
 	function start() {
-		void write("start", "Chưa mở được bài học. Hãy thử lại.", async (signal) => {
+		void write("start", t("couldnTOpenTheLesson"), async (signal) => {
 			if (!topicMeta?.enrolled) {
 				await request(`/api/v1/learning/topics/${id}/start`, record, { method: "POST", signal });
 			}
@@ -1071,12 +1100,12 @@ function Topic({ id }: { id: string }) {
 
 	const showQuizCta = WEB_REVIEW_QUIZ_READY && enrolled && (summary?.review ?? 0) > 0;
 	const primaryCtaLabel = (() => {
-		if (saving === "start") return "Đang mở…";
-		if (!enrolled) return "Bắt đầu học";
-		if (showQuizCta && summary) return `Ôn ${summary.review} từ đến hạn`;
-		if (nextLesson) return "Học tiếp";
-		if ((summary?.learning ?? 0) > 0) return "Tiếp tục học";
-		return "Xem lại bài học";
+		if (saving === "start") return t("opening");
+		if (!enrolled) return t("startLearning");
+		if (showQuizCta && summary) return t("reviewOther", { count: summary.review });
+		if (nextLesson) return t("learnNext");
+		if ((summary?.learning ?? 0) > 0) return t("continueLearning");
+		return t("reviewLesson");
 	})();
 
 	const offset = ((data?.page ?? page) - 1) * (data?.pageSize ?? 20);
@@ -1141,7 +1170,7 @@ function Topic({ id }: { id: string }) {
 	return (
 		<div className="app-learning-hub learn-topic" data-testid="learn-topic">
 			<LearningRefresh
-				title={isParentOverview ? categoryContext.parent.name : (topicMeta?.name ?? "Chủ đề ký hiệu")}
+				title={isParentOverview ? categoryContext.parent.name : (topicMeta?.name ?? t("signTopic"))}
 				refresh={reload}
 				busy={disabled}
 				toolbar={false}
@@ -1154,7 +1183,7 @@ function Topic({ id }: { id: string }) {
 			)}
 
 			{!topicMeta && !isParentOverview && busy && (
-				<div className="learn-topic-loading" role="status" aria-label="Đang tải chủ đề">
+				<div className="learn-topic-loading" role="status" aria-label={t("loadingTopic")}>
 					<div className="learn-topic-sticky-skeleton">
 						<span className="app-skeleton-line app-skeleton-title" />
 						<span className="app-skeleton-line app-skeleton-mid" />
@@ -1165,7 +1194,7 @@ function Topic({ id }: { id: string }) {
 
 			{failed && !topicMeta && !isParentOverview && (
 				<div className="learn-topic-error-state">
-					<LearningError message="Chưa tải được chủ đề. Hãy kiểm tra mạng và thử lại." retry={reload} />
+					<LearningError message={t("couldnTLoadTheTopic")} retry={reload} />
 				</div>
 			)}
 
@@ -1179,7 +1208,7 @@ function Topic({ id }: { id: string }) {
 
 			{!isParentOverview && topicMeta && !enrolled && data && (
 				<div className="learn-topic-unenrolled" data-testid="learn-topic-unenrolled">
-					<section className="learn-topic-intro-card" aria-label="Giới thiệu chủ đề">
+					<section className="learn-topic-intro-card" aria-label={t("aboutThisTopic")}>
 						{!!data.items.length && (
 							<LearningPhoto
 								src={data.items[0].posterPath ?? data.items[0].imagePaths[0]}
@@ -1193,16 +1222,16 @@ function Topic({ id }: { id: string }) {
 							<p className="learn-topic-intro-stats">
 								<span>
 									<BookOpen size={15} aria-hidden="true" />
-									{data.summary.total} ký hiệu
+									{t("other4", { count: data.summary.total })}
 								</span>
 								<span>
 									<Users size={15} aria-hidden="true" />
-									{data.learners} người đã tham gia
+									{t("other6", { count: data.learners })}
 								</span>
 							</p>
 							<p className="learn-topic-intro-desc">
 								{data.meta.description ??
-									"Học từng ký hiệu qua video mẫu và luyện tập nhận biết theo nhịp của bạn."}
+									t("learnEachSignWithSample")}
 							</p>
 							<Button
 								className="learn-action learn-topic-cta"
@@ -1210,7 +1239,7 @@ function Topic({ id }: { id: string }) {
 								onClick={start}
 							>
 								<Play size={17} aria-hidden="true" />
-								{saving === "start" ? "Đang mở…" : "Bắt đầu học"}
+								{saving === "start" ? t("opening") : t("startLearning")}
 							</Button>
 						</div>
 					</section>
@@ -1218,15 +1247,15 @@ function Topic({ id }: { id: string }) {
 					{data.items.length === 0 ? (
 						<div className="lib-empty learn-topic-empty" role="status">
 							<MaterialIcon name="auto_stories_rounded" className="size-12" />
-							<h3>Chủ đề chưa có ký hiệu</h3>
-							<p>Chủ đề này hiện chưa có nội dung để học.</p>
+							<h3>{t("thisTopicHasNoSigns")}</h3>
+							<p>{t("thisTopicHasNoContent")}</p>
 						</div>
 					) : (
-						<section className="learn-topic-preview-section" aria-label="Xem trước ký hiệu trong chủ đề">
+						<section className="learn-topic-preview-section" aria-label={t("previewSignsInThisTopic")}>
 							<div className="learn-topic-preview-head">
-								<h3>Xem trước ký hiệu</h3>
+								<h3>{t("previewSigns")}</h3>
 								<span>
-									Hiển thị {Math.min(UNENROLLED_PREVIEW_COUNT, data.items.length)} / {data.summary.total} từ
+									{t("showingWords", { shown: Math.min(UNENROLLED_PREVIEW_COUNT, data.items.length), total: data.summary.total })}
 								</span>
 							</div>
 							<div className="learn-word-list">
@@ -1248,7 +1277,7 @@ function Topic({ id }: { id: string }) {
 							</div>
 							{data.summary.total > UNENROLLED_PREVIEW_COUNT && (
 								<p className="learn-topic-preview-note">
-									Bấm “Bắt đầu học” để mở toàn bộ {data.summary.total} ký hiệu và lưu tiến độ học tập.
+									{t("selectStartLearningToOpen", { count: data.summary.total })}
 								</p>
 							)}
 						</section>
@@ -1270,8 +1299,7 @@ function Topic({ id }: { id: string }) {
 										<span className="learn-topic-progress-text">
 											<strong>
 												{summary.remembered}/{summary.total}
-											</strong>{" "}
-											đã nhớ · {percent}%
+											</strong>{t("remembered3", { percent: percent })}
 										</span>
 									</div>
 
@@ -1281,7 +1309,7 @@ function Topic({ id }: { id: string }) {
 										aria-valuenow={summary.remembered}
 										aria-valuemin={0}
 										aria-valuemax={summary.total || 1}
-										aria-label={`Đã nhớ ${summary.remembered} trên ${summary.total} ký hiệu (${percent}%)`}
+										aria-label={t("rememberedOfSigns", { remembered: summary.remembered, total: summary.total, percent: percent })}
 									>
 										{segmentPercentages.remembered > 0 && (
 											<span
@@ -1307,21 +1335,17 @@ function Topic({ id }: { id: string }) {
 										<p className="learn-topic-breakdown" data-testid="learn-topic-breakdown">
 											<span>
 												<i className="learn-dot is-unseen" aria-hidden="true" />
-												Chưa học {singlePageExactBreakdown.unseen}
-											</span>
+												{t("notStarted2", { count: singlePageExactBreakdown.unseen })}</span>
 											<span>
 												<i className="learn-dot is-learning" aria-hidden="true" />
-												Đang học {singlePageExactBreakdown.inProgress}
-											</span>
+												{t("learning2", { count: singlePageExactBreakdown.inProgress })}</span>
 											<span>
 												<i className="learn-dot is-remembered" aria-hidden="true" />
-												Đã nhớ {summary.remembered}
-											</span>
+												{t("remembered2", { count: summary.remembered })}</span>
 											{summary.review > 0 && (
 												<span>
 													<i className="learn-dot is-review" aria-hidden="true" />
-													Cần ôn {summary.review}
-												</span>
+													{t("needsReview2", { count: summary.review })}</span>
 											)}
 										</p>
 									)}
@@ -1339,8 +1363,8 @@ function Topic({ id }: { id: string }) {
 								<Button
 									className="learn-action learn-topic-cta"
 									disabled={disabled || summary.total === 0}
-									title={nextLesson ? `Bài ${nextLesson.number} – ${nextLesson.word}` : primaryCtaLabel}
-									aria-description={nextLesson ? `Bài ${nextLesson.number} – ${nextLesson.word}` : undefined}
+									title={nextLesson ? t("lesson3", { number: nextLesson.number, word: nextLesson.word }) : primaryCtaLabel}
+									aria-description={nextLesson ? t("lesson3", { number: nextLesson.number, word: nextLesson.word }) : undefined}
 									onClick={start}
 								>
 									<Play size={16} aria-hidden="true" />
@@ -1351,7 +1375,7 @@ function Topic({ id }: { id: string }) {
 
 						<div className="learn-stage-bar">
 							<fieldset className="learn-segmented" disabled={disabled} data-testid="learn-segmented">
-								<legend className="sr-only">Lọc từ theo trạng thái ghi nhớ</legend>
+								<legend className="sr-only">{t("filterWordsByMemoryStatus")}</legend>
 								{STAGE_ORDER.map((item) => (
 									<button
 										key={item}
@@ -1361,7 +1385,7 @@ function Topic({ id }: { id: string }) {
 										aria-pressed={stage === item}
 										onClick={() => filter(item)}
 									>
-										<span>{TOPIC_STAGE_LABELS[item]}</span>
+										<span>{label(TOPIC_STAGE_LABELS[item])}</span>
 										<span className="learn-seg-count">{stageCount(summary, item)}</span>
 									</button>
 								))}
@@ -1370,7 +1394,7 @@ function Topic({ id }: { id: string }) {
 							<div className="learn-stage-explain-row" data-testid="learn-stage-explain">
 								<p className="learn-stage-explain-text">
 									<Info size={14} aria-hidden="true" />
-									<span>{STAGE_EXPLANATIONS[stage]}</span>
+									<span>{label(STAGE_EXPLANATIONS[stage])}</span>
 								</p>
 								<button
 									type="button"
@@ -1380,7 +1404,7 @@ function Topic({ id }: { id: string }) {
 									onClick={() => setLegendOpen((open) => !open)}
 								>
 									<HelpCircle size={14} aria-hidden="true" />
-									<span>Chú thích trạng thái</span>
+									<span>{t("statusLegend")}</span>
 									<ChevronDown size={14} className={legendOpen ? "is-open" : undefined} aria-hidden="true" />
 								</button>
 							</div>
@@ -1392,43 +1416,42 @@ function Topic({ id }: { id: string }) {
 											<dt>
 												<span className="learn-word-status" data-stage={item.stage}>
 													<StageGlyph stage={item.stage} />
-													{item.label}
+													{label(item.label)}
 												</span>
 											</dt>
-											<dd>{item.desc}</dd>
+											<dd>{label(item.desc)}</dd>
 										</div>
 									))}
 								</dl>
 							)}
 						</div>
 
-						{busy && <div className="lib-progress learn-topic-bar" role="progressbar" aria-label="Đang tải danh sách từ" />}
+						{busy && <div className="lib-progress learn-topic-bar" role="progressbar" aria-label={t("loadingWordList")} />}
 					</header>
 
 					{failed && (
 						<div className="learn-topic-error-state">
-							<LearningError message="Chưa tải được danh sách từ. Hãy thử lại." retry={reload} />
+							<LearningError message={t("couldnTLoadTheWord")} retry={reload} />
 						</div>
 					)}
 
 					{stage === "REVIEW" && summary.review > 0 && (
-						<section className="learn-review-notice" aria-label="Thông tin ôn tập" data-testid="learn-review-notice">
+						<section className="learn-review-notice" aria-label={t("reviewInformation")} data-testid="learn-review-notice">
 							<div className="learn-review-notice-icon" aria-hidden="true">
 								{WEB_REVIEW_QUIZ_READY ? <Info size={20} /> : <Smartphone size={20} />}
 							</div>
 							<div className="learn-review-notice-body">
-								<h3>{summary.review} từ cần ôn tập</h3>
+								<h3>{t("otherToReview", { count: summary.review })}</h3>
 								{WEB_REVIEW_QUIZ_READY ? (
 									<>
-										<p>Xem ký hiệu, tự nhớ nghĩa và kiểm tra lại để cập nhật lịch ôn.</p>
+										<p>{t("reviewTheSignsRecallTheir")}</p>
 										<Button className="learn-action" asChild>
-											<AppLink href={`${reviewPlaceholderRoute.next}?topic=${id}`}>Bắt đầu quiz ôn tập</AppLink>
+											<AppLink href={`${reviewPlaceholderRoute.next}?topic=${id}`}>{t("startReviewQuiz")}</AppLink>
 										</Button>
 									</>
 								) : (
 									<p>
-										Bài kiểm tra ôn tập trên web đang được hoàn thiện. Bạn có thể mở ứng dụng SignVoice trên Android để ôn
-										các từ đến hạn, hoặc bấm từng từ bên dưới để xem lại ký hiệu.
+										{t("theWebReviewQuizIs")}
 									</p>
 								)}
 							</div>
@@ -1439,7 +1462,7 @@ function Topic({ id }: { id: string }) {
 						<div className="learn-topic-tools" data-testid="learn-topic-tools">
 							<div className="learn-topic-search">
 								<label htmlFor={searchId} className="sr-only">
-									Tìm ký hiệu trong chủ đề
+									{t("findSignsInThisTopic")}
 								</label>
 								<Search size={16} aria-hidden="true" />
 								<input
@@ -1448,14 +1471,14 @@ function Topic({ id }: { id: string }) {
 									value={wordQuery}
 									onChange={(event) => setWordQuery(event.currentTarget.value)}
 									placeholder={
-										data.pages > 1 ? `Lọc nhanh trên trang ${data.page}/${data.pages}...` : "Tìm từ hoặc nghĩa trong chủ đề..."
+										data.pages > 1 ? t("filterQuicklyOnPage", { page: data.page, pages: data.pages }) : t("searchWordsOrMeaningsIn")
 									}
 								/>
 								{wordQuery && (
 									<button
 										type="button"
 										className="learn-topic-search-clear"
-										aria-label="Xóa từ khóa tìm kiếm"
+										aria-label={t("clearSearch")}
 										onClick={() => setWordQuery("")}
 									>
 										<X size={15} aria-hidden="true" />
@@ -1465,18 +1488,16 @@ function Topic({ id }: { id: string }) {
 
 							{stage === "LEARNING" && (data.meta.unseen ?? pageLearningBreakdown.unseen) > 0 && (
 								<fieldset className="learn-subfilter">
-									<legend className="sr-only">Phân loại từ chưa nhớ</legend>
+									<legend className="sr-only">{t("sortWordsNotYetRemembered")}</legend>
 									{(
 										[
-											["ALL", `Tất cả (${hasUnseenSummary ? summary.learning : data.items.length})`],
-											["UNSEEN", `Chưa học (${data.meta.unseen ?? pageLearningBreakdown.unseen})`],
+											["ALL", t("all2", { count: hasUnseenSummary ? summary.learning : data.items.length })],
+											["UNSEEN", t("notStarted3", { count: data.meta.unseen ?? pageLearningBreakdown.unseen })],
 											[
 												"IN_PROGRESS",
-												`Đã mở (${
-													data.meta.unseen !== undefined
+												t("opened", { count: data.meta.unseen !== undefined
 														? Math.max(0, summary.learning - data.meta.unseen)
-														: pageLearningBreakdown.inProgress
-												})`,
+														: pageLearningBreakdown.inProgress }),
 											],
 										] as const
 									).map(([value, label]) => (
@@ -1497,8 +1518,7 @@ function Topic({ id }: { id: string }) {
 
 					{data && hasLocalFilter && data.items.length > 0 && (
 						<p className="learn-topic-filter-status" role="status">
-							Hiển thị {visibleItems.length}/{data.items.length} từ
-							{data.pages > 1 ? ` trên trang ${data.page}/${data.pages}` : " trong chủ đề"}.
+							{t("showingWords2", { visible: visibleItems.length, total: data.items.length, where: data.pages > 1 ? t("onPage", { page: data.page, pages: data.pages }) : t("inThisTopic") })}
 						</p>
 					)}
 
@@ -1517,22 +1537,22 @@ function Topic({ id }: { id: string }) {
 									<MaterialIcon name="check_circle_rounded" className="size-8" />
 								)}
 							</span>
-							<h3>{emptyCopy(stage, summary.remembered).title}</h3>
-							<p>{emptyCopy(stage, summary.remembered).body}</p>
+							<h3>{emptyCopy(stage, summary.remembered, t).title}</h3>
+							<p>{emptyCopy(stage, summary.remembered, t).body}</p>
 
 							{stage === "REVIEW" && (
-								<ol className="learn-srs-steps" aria-label="Cách lịch ôn tập hoạt động">
+								<ol className="learn-srs-steps" aria-label={t("howTheReviewScheduleWorks")}>
 									<li>
-										<strong>1. Học & luyện tập</strong>
-										<span>Trả lời đúng ngay lần đầu</span>
+										<strong>{t("1LearnPractice")}</strong>
+										<span>{t("answerCorrectlyOnTheFirst")}</span>
 									</li>
 									<li>
-										<strong>2. Đạt Đã nhớ</strong>
-										<span>Hệ thống tự xếp lịch ôn</span>
+										<strong>{t("2ReachRemembered")}</strong>
+										<span>{t("theSystemSchedulesYourReviews")}</span>
 									</li>
 									<li>
-										<strong>3. Tự động nhắc ôn</strong>
-										<span>Quay lại sau 3 → 7 → 14 → 30 ngày</span>
+										<strong>{t("3AutomaticReminders")}</strong>
+										<span>{t("comeBackAfter37")}</span>
 									</li>
 								</ol>
 							)}
@@ -1541,12 +1561,12 @@ function Topic({ id }: { id: string }) {
 								{stage === "REVIEW" && summary.learning > 0 && (
 									<Button className="learn-action learn-empty-action" disabled={disabled} onClick={start}>
 										<Play size={15} aria-hidden="true" />
-										Học tiếp từ mới
+										{t("learnNewWords")}
 									</Button>
 								)}
 								{stage !== "ALL" && (
 									<Button variant="outline" className="learn-empty-action" onClick={() => filter("ALL")}>
-										Xem tất cả từ
+										{t("seeAllWords")}
 									</Button>
 								)}
 							</div>
@@ -1558,11 +1578,11 @@ function Topic({ id }: { id: string }) {
 							<span className="learn-topic-empty-icon" aria-hidden="true">
 								<Search size={24} />
 							</span>
-							<h3>Không tìm thấy từ phù hợp</h3>
+							<h3>{t("noMatchingWordsFound")}</h3>
 							<p>
 								{data.pages > 1
-									? `Không có ký hiệu khớp trên trang ${data.page}/${data.pages}. Thử từ khóa khác hoặc chuyển trang.`
-									: "Thử từ khóa ngắn hơn hoặc xóa bộ lọc để xem lại toàn bộ danh sách."}
+									? t("noSignsMatchOnPage", { page: data.page, pages: data.pages })
+									: t("tryAShorterKeywordOr")}
 							</p>
 							<Button
 								variant="outline"
@@ -1572,13 +1592,14 @@ function Topic({ id }: { id: string }) {
 									setLearningSubFilter("ALL");
 								}}
 							>
-								Xóa bộ lọc
+								{t("clearFilter")}
 							</Button>
 						</div>
 					)}
 
 					{data && visibleItems.length > 0 && (
 						<>
+							<StudyVslNote />
 							<div className="learn-word-list" data-testid="learn-word-list" data-loading={busy || undefined}>
 								{visibleItems.map(({ word, index, unlocked, displayStage, prevWordTitle }) => (
 									<TopicWordRow
@@ -1609,12 +1630,13 @@ function Topic({ id }: { id: string }) {
 }
 
 export default function TopicPage() {
+	const t = useT("learningStudy");
 	const params = useParams<{ id: string }>();
 	const study = useSearchParams().get("study") === "1";
 	if (!isObjectId(params.id) || params.id.length !== 24) {
 		return (
 			<div className="lib-empty" role="alert">
-				<h1>Không tìm thấy chủ đề</h1>
+				<h1>{t("topicNotFound")}</h1>
 			</div>
 		);
 	}

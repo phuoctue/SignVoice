@@ -347,6 +347,21 @@ const app = {
   "titles": "Danh hiệu",
   "avatarFrames": "Khung avatar",
   "avatars": "Ảnh đại diện",
-  "voucherCode": "Mã ưu đãi"
+  "voucherCode": "Mã ưu đãi",
+  "learnTabExplore": "Khám phá",
+  "learnTabProgress": "Tiến độ",
+  "learnTabsNav": "Trung tâm học",
+  "learnTabsTracking": "Theo dõi học tập",
+  "progressSummaryLabel": "Tổng hợp tiến độ",
+  "learnStageLearning": "Đang học",
+  "learnStageRemembered": "Đã nhớ",
+  "learnStageReview": "Cần ôn",
+  "learnPagerLabel": "Phân trang học tập",
+  "learnPagerPrev": "Trang trước",
+  "learnPagerNext": "Trang sau",
+  "learnPagerPage": "Trang {page}/{pages}",
+  "continueLearning": "Học tiếp",
+  "continueAccessibleTopicOnly": "Học tiếp: {topic}",
+  "nextUpLabel": "Bài tiếp theo"
 };
 export default app;

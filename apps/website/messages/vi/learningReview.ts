@@ -544,4 +544,11 @@ export default {
   smReasonReset: "Tiến độ đã được đặt lại.",
   smReasonArchived: "Câu hoặc chủ đề đã được lưu trữ hoặc ngừng xuất bản.",
   smUnavailableDefault: "Không còn khả dụng: câu đã thay đổi hoặc được lưu trữ. Hãy quay lại Sổ lỗi.",
+  hrContinue: "Học tiếp",
+  hrContinueLessonMeta: "Bài {lesson}",
+  hrContinueLessonWithWord: "Bài {lesson} · {word}",
+  hrContinueAccessibleTopicLesson: "{topic}, bài {lesson}",
+  hrContinueAccessibleTopicLessonWord: "{topic}, bài {lesson} — {word}",
+  hrContinueAccessibleLesson: "bài {lesson}",
+  hrContinueAccessibleLessonWord: "bài {lesson} — {word}",
 } as const;

@@ -33,28 +33,27 @@ export function LearningRefresh({ refresh, busy, title, toolbar = true }: {
 export type Summary = { learning: number; remembered: number; review: number; total: number };
 
 export function ProgressSummary({ summary }: { summary?: Summary }) {
-  return <dl className="learn-summary" aria-label="Tổng hợp tiến độ">
-    {([["learning", "Đang học"], ["remembered", "Đã nhớ"], ["review", "Cần ôn"]] as const).map(([key, label]) =>
+  const t = useT("app");
+  return <dl className="learn-summary" aria-label={t("progressSummaryLabel")}>
+    {([["learning", "learnStageLearning"], ["remembered", "learnStageRemembered"], ["review", "learnStageReview"]] as const).map(([key, label]) =>
       <div key={key}>
-        <dt>{label}</dt>
-        <dd><strong>{summary?.[key] ?? 0}</strong><span>từ</span></dd>
+        <dt>{t(label)}</dt>
+        <dd><strong>{summary?.[key] ?? 0}</strong><span>{t("words")}</span></dd>
       </div>
     )}
   </dl>;
 }
 
-export type PagerLabels = { nav: string; previous: string; next: string; page: string };
-
-/** Callers in another locale pass translated labels; the defaults keep other screens unchanged. */
-export function LearningPager({ page, pages, busy, nextDisabled = false, change, children, labels }: {
-  page: number; pages: number; busy?: boolean; nextDisabled?: boolean; change: (page: number) => void; children?: ReactNode; labels?: PagerLabels;
+export function LearningPager({ page, pages, busy, nextDisabled = false, change, children }: {
+  page: number; pages: number; busy?: boolean; nextDisabled?: boolean; change: (page: number) => void; children?: ReactNode;
 }) {
+  const t = useT("app");
   if (pages <= 1) return null;
   return <>
-    <nav className="hub-pagination" aria-label={labels?.nav ?? "Phân trang học tập"}>
-      <Button variant="ghost" className="hub-text-button" disabled={busy || page <= 1} onClick={() => change(page - 1)}>{labels?.previous ?? "Trang trước"}</Button>
-      <span>{labels?.page ?? `Trang ${page}/${pages}`}</span>
-      <Button variant="ghost" className="hub-text-button" disabled={busy || nextDisabled || page >= pages} onClick={() => change(page + 1)}>{labels?.next ?? "Trang sau"}</Button>
+    <nav className="hub-pagination" aria-label={t("learnPagerLabel")}>
+      <Button variant="ghost" className="hub-text-button" disabled={busy || page <= 1} onClick={() => change(page - 1)}>{t("learnPagerPrev")}</Button>
+      <span>{t("learnPagerPage", { page, pages })}</span>
+      <Button variant="ghost" className="hub-text-button" disabled={busy || nextDisabled || page >= pages} onClick={() => change(page + 1)}>{t("learnPagerNext")}</Button>
     </nav>
     {children}
   </>;

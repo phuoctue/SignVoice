@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { record } from "../lib/auth-session";
+import { useT } from "../lib/i18n/client";
 import { finishOnboarding, type FirstRunCloseReason } from "../lib/first-run";
 import { useAppAccount } from "./app-session-guard";
 import { FirstRunHeroArt, RewardLadderArt } from "./first-run-art";
@@ -35,6 +36,7 @@ function GoalIcon({ tone }: { tone: GoalTone }) {
 }
 
 export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => void }) {
+  const t = useT("learningStudy");
   const { id, request } = useAppAccount();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -73,10 +75,10 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
 
   useEffect(() => {
     if (body.current) body.current.scrollTop = 0;
-    if (heading.current?.textContent === FIRST_RUN_STEPS[step].title) {
+    if (heading.current?.textContent === t(`step_${FIRST_RUN_STEPS[step].id}_title`)) {
       heading.current.focus();
     }
-  }, [step]);
+  }, [step, t]);
 
   function finish(reason: FirstRunCloseReason) {
     try {
@@ -141,7 +143,7 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
       if (alive.current && !controller.signal.aborted) setStep(1);
     } catch {
       if (alive.current) {
-        setError("Chưa lưu được mục tiêu. Hãy thử lại hoặc bỏ qua bước này.");
+        setError(t("couldnTSaveYourGoal"));
       }
     } finally {
       action.current = null;
@@ -153,19 +155,19 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
     if (cameraPending.current) return;
     cameraPending.current = true;
     setCameraReady(false);
-    setCamera("Đang chờ quyền camera…");
+    setCamera(t("waitingForCameraPermission"));
     try {
       // Permission only: stop every track immediately, including a late grant after skip.
       const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
       for (const track of stream.getTracks()) track.stop();
       if (alive.current) {
         setCameraReady(true);
-        setCamera("Camera đã sẵn sàng. Camera chỉ mở lại khi bạn bắt đầu luyện tập.");
+        setCamera(t("cameraIsReadyItOnly"));
       }
     } catch {
       if (alive.current) {
         setCameraReady(false);
-        setCamera("Chưa mở được camera. Bạn vẫn có thể xem video mẫu và luyện tập không dùng camera.");
+        setCamera(t("couldnTOpenTheCamera"));
       }
     } finally {
       cameraPending.current = false;
@@ -187,20 +189,20 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
       <header className="first-run-header">
         <div className="first-run-head-top">
           <p className="first-run-brand">
-            <span>Bắt đầu cùng SignVoice</span>
+            <span>{t("getStartedWithSignVoice")}</span>
             <span className="first-run-step-pill">
-              Bước {step + 1}/{FIRST_RUN_STEPS.length}
+              {t("stepPill", { current: step + 1, total: FIRST_RUN_STEPS.length })}
             </span>
           </p>
           <Button variant="ghost" className="first-run-skip" onClick={() => finish("skip")}>
-            Bỏ qua hướng dẫn
+            {t("skipTheTour")}
           </Button>
         </div>
         <div className="first-run-stepper">
           <div
             className="first-run-track"
             role="progressbar"
-            aria-label="Tiến độ hướng dẫn bắt đầu"
+            aria-label={t("gettingStartedProgress")}
             aria-valuemin={1}
             aria-valuemax={FIRST_RUN_STEPS.length}
             aria-valuenow={step + 1}
@@ -216,7 +218,7 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                 <span className="first-run-dot">
                   {index < step ? <Check size={12} strokeWidth={3} /> : index + 1}
                 </span>
-                <span className="first-run-dot-label">{item.shortLabel}</span>
+                <span className="first-run-dot-label">{t(`step_${item.id}_shortLabel`)}</span>
               </li>
             ))}
           </ol>
@@ -233,10 +235,10 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                 tabIndex={-1}
                 data-keyboard-focus={keyboardFocus ? "true" : "false"}
               >
-                {currentStep.title}
+                {t(`step_${currentStep.id}_title`)}
               </h2>
               <p id="first-run-subtitle" className="first-run-subtitle">
-                {currentStep.subtitle}
+                {t(`step_${currentStep.id}_subtitle`)}
               </p>
             </div>
             <div className="first-run-hero-art">
@@ -247,7 +249,7 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
           {step === 0 && (
             <>
               <fieldset className="first-run-goal-fieldset" disabled={saving}>
-                <legend className="first-run-section-label">Số từ mỗi ngày</legend>
+                <legend className="first-run-section-label">{t("wordsPerDay")}</legend>
                 <div className="first-run-goal-list">
                 {DAILY_GOAL_OPTIONS.map((option, index) => {
                   const selected = goal === index;
@@ -269,17 +271,17 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                       <span className="first-run-goal-text">
                         <span className="first-run-goal-title-row">
                           <span className="first-run-goal-title">
-                            {option.newWords} từ mới · {option.reviewWords} lượt ôn từ/câu
+                            {t("goalTitle", { newWords: option.newWords, reviewWords: option.reviewWords })}
                           </span>
-                          {option.recommended && <span className="first-run-rec-tag">Gợi ý</span>}
+                          {option.recommended && <span className="first-run-rec-tag">{t("suggested")}</span>}
                         </span>
                         <span className="first-run-goal-meta">
                           <span className="first-run-goal-estimate">
                             <Clock size={13} aria-hidden="true" />
-                            {option.estimate}
+                            {t(`goal${index as 0 | 1 | 2}_estimate`)}
                           </span>
                           <span aria-hidden="true">·</span>
-                          <span>{option.pace}</span>
+                          <span>{t(`goal${index as 0 | 1 | 2}_pace`)}</span>
                         </span>
                       </span>
                       <span className="first-run-goal-check" aria-hidden="true">
@@ -306,11 +308,9 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                     <ShieldCheck size={18} />
                   </span>
                   <div>
-                    <h3>Xử lý trực tiếp trên thiết bị</h3>
+                    <h3>{t("processedOnYourDevice")}</h3>
                     <p>
-                      Trong luyện tập bài học, hình ảnh được xử lý trên thiết bị để nhận diện các
-                      điểm chuyển động. Video camera không được tải lên; kết quả luyện tập được gửi
-                      để lưu tiến độ.
+                      {t("duringLessonPracticeImagesAre")}
                     </p>
                   </div>
                 </div>
@@ -319,9 +319,9 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                     <PlayCircle size={18} />
                   </span>
                   <div>
-                    <h3>Chủ động theo nhịp của bạn</h3>
+                    <h3>{t("atYourOwnPace")}</h3>
                     <p>
-                      Bạn có thể bỏ qua và xem video mẫu. Chỉ yêu cầu quyền khi bạn chọn bên dưới.
+                      {t("youCanSkipThisAnd")}
                     </p>
                   </div>
                 </div>
@@ -329,7 +329,7 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
               <div className="first-run-camera-panel">
                 <Button variant="outline" onClick={() => void allowCamera()}>
                   <Camera size={16} aria-hidden="true" />
-                  Cho phép camera
+                  {t("allowCamera")}
                 </Button>
                 <p
                   role="status"
@@ -347,23 +347,23 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                 <li>
                   <div className="first-run-tour-head">
                     <span className="first-run-tour-badge" aria-hidden="true">1</span>
-                    <strong>Bài học → Luyện tập</strong>
+                    <strong>{t("lessonsPractice")}</strong>
                   </div>
-                  <p>Chọn chủ đề, xem video mẫu rồi thử nhớ ký hiệu.</p>
+                  <p>{t("pickATopicWatchThe")}</p>
                 </li>
                 <li>
                   <div className="first-run-tour-head">
                     <span className="first-run-tour-badge" aria-hidden="true">2</span>
                     <strong>Camera</strong>
                   </div>
-                  <p>Khi sẵn sàng, bật camera trong bài luyện tập để đối chiếu động tác.</p>
+                  <p>{t("whenYouReReadyTurn")}</p>
                 </li>
                 <li>
                   <div className="first-run-tour-head">
                     <span className="first-run-tour-badge" aria-hidden="true">3</span>
-                    <strong>Ôn tập</strong>
+                    <strong>{t("review")}</strong>
                   </div>
-                  <p>Trở lại mỗi ngày để ôn những từ đã học và theo dõi tiến độ.</p>
+                  <p>{t("comeBackEachDayTo")}</p>
                 </li>
               </ol>
 
@@ -371,10 +371,10 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                 <div className="first-run-rewards-head">
                   <h3 id="first-run-rewards-heading" className="first-run-rewards-title">
                     <Trophy size={16} aria-hidden="true" />
-                    Phần thưởng khi học
+                    {t("rewardsForLearning")}
                   </h3>
                   <span className="first-run-rewards-kinds-chip">
-                    Mở khóa theo chuỗi ngày học
+                    {t("unlockThemWithAStudy")}
                   </span>
                 </div>
                 <ol className="first-run-ladder">
@@ -387,17 +387,17 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                       <RewardLadderArt item={item} />
                       <div className="first-run-ladder-copy">
                         <div className="first-run-ladder-top">
-                          <span className="first-run-ladder-milestone">{item.milestone}</span>
-                          <span className="first-run-ladder-kinds">{item.kinds}</span>
+                          <span className="first-run-ladder-milestone">{t(`reward${item.days}_milestone` as never)}</span>
+                          <span className="first-run-ladder-kinds">{t(`reward${item.days}_kinds` as never)}</span>
                         </div>
-                        <p className="first-run-ladder-desc">{item.copy}</p>
+                        <p className="first-run-ladder-desc">{t(`reward${item.days}_copy` as never)}</p>
                       </div>
                     </li>
                   ))}
                 </ol>
               </section>
               <p className="first-run-next-hint">
-                Tiếp theo: chọn một chủ đề đang xuất bản để xem video mẫu — bạn vẫn học được dù chưa bật camera.
+                {t("nextPickAPublishedTopic")}
               </p>
             </>
           )}
@@ -414,7 +414,7 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                 setError("");
               }}
             >
-              Quay lại
+              {t("back")}
             </Button>
           )}
           {step === 0 && (
@@ -425,7 +425,7 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                 setStep(1);
               }}
             >
-              Bỏ qua bước này
+              {t("skipThisStep")}
             </Button>
           )}
         </div>
@@ -434,7 +434,7 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
           disabled={step === 0 && saving}
           onClick={() => (step === 0 ? void saveGoal() : step === 1 ? setStep(2) : finish("complete"))}
         >
-          {step === 0 ? (saving ? "Đang lưu…" : "Lưu và tiếp tục") : step === 1 ? "Tiếp tục" : "Bắt đầu học"}
+          {step === 0 ? (saving ? t("saving") : t("saveAndContinue")) : step === 1 ? t("continue") : t("startLearning")}
         </Button>
       </footer>
     </dialog>

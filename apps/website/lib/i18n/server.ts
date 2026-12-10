@@ -9,3 +9,7 @@ export async function getAppMessages(locale: Locale) {
   ]);
   return { app, errors };
 }
+
+export async function getLearningStudyMessages(locale: Locale) {
+  return (await import(`../../messages/${locale}/learningStudy.ts`)).default;
+}

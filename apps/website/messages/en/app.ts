@@ -347,6 +347,21 @@ const app = {
   "titles": "Titles",
   "avatarFrames": "Avatar frames",
   "avatars": "Avatars",
-  "voucherCode": "Voucher code"
+  "voucherCode": "Voucher code",
+  "learnTabExplore": "Explore",
+  "learnTabProgress": "Progress",
+  "learnTabsNav": "Learning hub",
+  "learnTabsTracking": "Learning tracking",
+  "progressSummaryLabel": "Progress summary",
+  "learnStageLearning": "Learning",
+  "learnStageRemembered": "Remembered",
+  "learnStageReview": "Needs review",
+  "learnPagerLabel": "Learning pagination",
+  "learnPagerPrev": "Previous page",
+  "learnPagerNext": "Next page",
+  "learnPagerPage": "Page {page}/{pages}",
+  "continueLearning": "Continue",
+  "continueAccessibleTopicOnly": "Continue: {topic}",
+  "nextUpLabel": "Next up"
 };
 export default app;
