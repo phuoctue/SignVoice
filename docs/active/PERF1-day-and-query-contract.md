@@ -11,6 +11,15 @@ keeps its existing 90-day cap and counts the same eligible study/review sources.
 Review due times remain absolute instants (`nextReviewAt <= now`); today's review
 allowance and daily goals use the civil day above.
 
+W2 (2026-12-10): [sentence activity and soft goals](SENTENCE_REVIEW.md#w2--mục-tiêu-mềm-và-hoạt-động-ôn-câu-10122026)
+extend motivational streaks and review goals with durable SENTENCE_REVIEWED events.
+Completed server-graded word quiz sources (including historical camera results)
+remain eligible, deduplicated by word/day; queue uses the same sources as today,
+insights and retention. Sentence units are deduplicated separately by unit/day.
+Reward history/eligibility remain word-only; their existing calendar/checkpoints
+do not adopt sentence activity. Sentence reviews have no hard daily cap; 30 is a
+client batch size, and remaining is a planner target.
+
 Rewards use the same calendar helper. Existing reward checkpoints keep their
 persisted timezone, as before: rebucketing historical checkpoints after a settings
 change could duplicate or revoke earned rewards. No checkpoint/grant migration

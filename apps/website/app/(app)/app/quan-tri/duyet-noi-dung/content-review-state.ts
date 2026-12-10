@@ -1,4 +1,5 @@
 import {
+  isMeaningEnChanged,
 	type ContentReviewCounts,
 	type ContentReviewItem,
 	type ContentReviewPage,
@@ -226,6 +227,7 @@ export function isDraftDirty(
 ): boolean {
 	if (!item || !draft) return false;
 	return (
+    isMeaningEnChanged(item, draft) ||
 		draft.definition.trim() !== item.definition.trim() ||
 		draft.usageExample.trim() !== item.usageExample.trim() ||
 		draft.note.trim() !== item.editorialReview.note.trim() ||

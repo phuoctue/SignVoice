@@ -1288,6 +1288,30 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                                       ? initialize()
                                       : changePage(page),
                                 ),
+                                if (data == null && accountId != null)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 8),
+                                    child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: OutlinedButton.icon(
+                                        key: const ValueKey(
+                                          'lesson-error-open-offline',
+                                        ),
+                                        style: OutlinedButton.styleFrom(
+                                          minimumSize: const Size(48, 48),
+                                        ),
+                                        onPressed: () => openOfflineLibrary(
+                                          context,
+                                          topicId: widget.topicId,
+                                        ),
+                                        icon: const Icon(
+                                          Icons.download_for_offline_outlined,
+                                          size: 18,
+                                        ),
+                                        label: const Text('Mở học ngoại tuyến'),
+                                      ),
+                                    ),
+                                  ),
                               ],
                               if (widget.study &&
                                   !preparing &&

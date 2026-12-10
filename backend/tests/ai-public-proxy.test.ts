@@ -13,6 +13,7 @@ import WebSocket, { WebSocketServer } from 'ws';
 import { attachAiPublicProxy } from '../src/ai-public-proxy';
 import { requestLogger } from '../src/common/middlewares/requestLogger';
 import { env } from '../src/config/env';
+import {errorHandler} from '../src/common/middlewares/errorHandler';
 
 const authorizeTicket = trials.authorizeAiTicket;
 const servers: Server[] = [];
@@ -51,6 +52,7 @@ async function stack() {
   });
   const app = express();
   const proxy = attachAiPublicProxy(app, { target, publicOrigin: 'https://phone.conveyor.cloud', port: 3001 });
+  app.use(errorHandler);
   const server = createServer(app); proxy.attach(server);
   server.on('upgrade', req => {
     proxyRequests.push({ url: req.url, protocols: req.headers['sec-websocket-protocol'], rawHeaders: [...req.rawHeaders] });
@@ -81,6 +83,14 @@ async function expectForbidden(url: string, protocols?: string[]) {
 }
 
 describe('Public AI transport proxy', () => {
+  it('returns sanitized 413 JSON for oversized compose without forwarding it', async () => {
+    const {url, requests} = await stack();
+    const response = await fetch(url + '/sign-ai/v1/compose', {method: 'POST',
+      headers: {'content-type': 'application/json'}, body: JSON.stringify({text: 'x'.repeat(1024 * 1024)})});
+    expect(response.status).toBe(413);
+    expect(await response.json()).toMatchObject({success: false, error: {code: 'REQUEST_BODY_TOO_LARGE'}});
+    expect(requests).toHaveLength(0);
+  });
   it('treats an upstream connection reset as unavailable rather than a timeout', async () => {
     const target = await listen(createServer(req => req.socket.destroy()));
     const app = express();

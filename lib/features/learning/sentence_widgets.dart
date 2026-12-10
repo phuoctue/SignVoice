@@ -1258,12 +1258,11 @@ class SentenceCompletionView extends StatelessWidget {
     final allUnderstood =
         data.summary.total > 0 &&
         data.summary.meaningCorrect >= data.summary.total;
-    final dailyCapReached =
+    final dailyGoalReached =
         fromTodayReview && todayQueue != null && todayQueue!.remaining == 0;
     final batchTotalDue = data.totalDue ?? data.units.length;
     final remainingBeyondBatch = math.max(0, batchTotalDue - data.units.length);
     final hasMoreSentences =
-        !dailyCapReached &&
         (remainingBeyondBatch > 0 ||
             todayQueue?.canStartSentenceSession == true ||
             tally.answered > tally.correct);
@@ -1334,7 +1333,7 @@ class SentenceCompletionView extends StatelessWidget {
             header: true,
             child: Text(
               reviewOnly
-                  ? (dailyCapReached
+                  ? (dailyGoalReached
                         ? 'Bạn đã đạt mục tiêu ôn hôm nay!'
                         : 'Hoàn tất đợt ôn câu!')
                   : (allUnderstood
@@ -1347,8 +1346,8 @@ class SentenceCompletionView extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             reviewOnly
-                ? (dailyCapReached && todayQueue != null
-                      ? 'Tiến độ hôm nay đã đạt ${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0}. Quay về Ôn hôm nay để xem trạng thái hàng đợi mới nhất.'
+                ? (dailyGoalReached && todayQueue != null
+                      ? 'Tiến độ hôm nay đã đạt ${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0}. Bạn có thể tiếp tục ôn câu; đây là mục tiêu mềm, không phải giới hạn ngày.'
                       : 'Bạn đã hoàn tất đợt ôn gồm ${data.units.length} câu${remainingBeyondBatch > 0 ? ' (tổng $batchTotalDue câu đến hạn; còn $remainingBeyondBatch câu ở đợt tiếp theo).' : '.'}${todayQueue?.reviewedToday != null && todayQueue?.dailyLimit != null ? ' Tiến độ hôm nay: ${todayQueue!.reviewedToday}/${todayQueue!.dailyLimit} · Còn ${todayQueue!.remaining ?? 0} lượt.' : ' Lịch ôn giãn cách cho câu được cập nhật độc lập với tiến độ từng từ.'}')
                 : 'Chủ đề: $topicName. ${lockedCount > 0 ? 'Bạn đã luyện xong các câu hiện mở khóa. Còn $lockedCount câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.' : 'Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ.'}',
             textAlign: TextAlign.center,
@@ -1364,22 +1363,22 @@ class SentenceCompletionView extends StatelessWidget {
               key: const ValueKey('sentence-completion-today-status'),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: dailyCapReached
+                color: dailyGoalReached
                     ? scheme.errorContainer.withValues(alpha: .4)
                     : scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: dailyCapReached ? scheme.error : scheme.outlineVariant,
+                  color: dailyGoalReached ? scheme.error : scheme.outlineVariant,
                 ),
               ),
               child: Text(
-                dailyCapReached
+                dailyGoalReached
                     ? 'Đã đạt mục tiêu ôn hôm nay (${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0}).'
                     : 'Ôn hôm nay: ${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0} · Còn ${todayQueue!.remaining ?? 0} lượt${todayQueue!.canStartWordSession ? ' · Còn ${todayQueue!.wordItemCount} từ đến hạn' : ''}',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: dailyCapReached ? scheme.error : scheme.onSurface,
+                  color: dailyGoalReached ? scheme.error : scheme.onSurface,
                 ),
               ),
             ),
@@ -1508,7 +1507,7 @@ class SentenceCompletionView extends StatelessWidget {
                   onPressed: onBackToTopic,
                   icon: const Icon(Icons.arrow_back_rounded, size: 18),
                   label: Text(
-                    !dailyCapReached && todayQueue?.canStartWordSession == true
+                    !dailyGoalReached && todayQueue?.canStartWordSession == true
                         ? 'Về Ôn hôm nay (${todayQueue!.wordItemCount} từ còn lại)'
                         : 'Về Ôn hôm nay',
                   ),

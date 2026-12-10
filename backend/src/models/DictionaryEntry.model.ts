@@ -1,5 +1,6 @@
 import { Schema, model, Document, Types } from 'mongoose';
 import type { QueryFilter } from 'mongoose';
+import {MeaningEn, MEANING_SOURCES, MEANING_STATUSES, isPlainMeaning} from '../services/dictionary-meaning';
 import {REVIEW_STATUSES, RIGHTS_STATES, Provenance, EditorialReview, MediaRights} from '../services/editorial-metadata';
 
 /**
@@ -40,6 +41,7 @@ export interface IDictionaryEntry extends Document {
   referenceMissing?:boolean;
   aliases?: string[];
   definition: string; // Explanation
+  meaningEn?: MeaningEn;
   contentSource?: 'AI_DRAFT' | 'HUMAN' | null;
   contentReview?: { needsReview: boolean; reviewedAt?: Date; reviewedBy?: Types.ObjectId };
   provenance?: Provenance;
@@ -92,6 +94,12 @@ export interface IDictionaryEntry extends Document {
 const DictionaryEntrySchema = new Schema<IDictionaryEntry>(
   {
     instructionText: { type: String, trim: true, maxlength: 2000 },
+    meaningEn: {type: new Schema({
+      text: {type: String, required: true, trim: true, minlength: 1, maxlength: 300, validate: isPlainMeaning},
+      source: {type: String, required: true, enum: MEANING_SOURCES},
+      status: {type: String, required: true, enum: MEANING_STATUSES},
+      updatedAt: {type: Date, required: true}, updatedBy: {type: Schema.Types.ObjectId, ref: 'User'},
+    }, {_id: false}), default: undefined},
     learningGoal: { type: String, trim: true, maxlength: 2000 },
     socialUse: { type: String, trim: true, maxlength: 2000 },
     moderationDecision: {type: String, enum: ['APPROVED', 'REJECTED']},

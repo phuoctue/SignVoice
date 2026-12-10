@@ -962,6 +962,8 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                     : () => _startOrContinue(enrolled: data.enrolled),
               ),
             ),
+            if (accountId != null && total > 0)
+              TopicOfflineChip(topicId: widget.topicId, wordCount: total),
             if (childCtx != null || parsedHierarchy.explicitIndex != null) ...[
               const SizedBox(height: 4),
               Row(
@@ -1261,13 +1263,35 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
               children: [
                 Semantics(liveRegion: true, child: Notice(controller.error!)),
                 const SizedBox(height: 12),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(48, 48),
-                  ),
-                  onPressed: _initialize,
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Thử lại'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(48, 48),
+                      ),
+                      onPressed: _initialize,
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Thử lại'),
+                    ),
+                    if (accountId != null)
+                      OutlinedButton.icon(
+                        key: const ValueKey('topic-error-open-offline'),
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: () => openOfflineLibrary(
+                          context,
+                          topicId: widget.topicId,
+                        ),
+                        icon: const Icon(
+                          Icons.download_for_offline_outlined,
+                          size: 18,
+                        ),
+                        label: const Text('Mở học ngoại tuyến'),
+                      ),
+                  ],
                 ),
               ],
             ),

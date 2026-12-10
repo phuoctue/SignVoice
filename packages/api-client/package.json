@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./dictionary-meaning": {"types": "./src/dictionary-meaning.ts", "default": "./dist/dictionary-meaning.js"},
     ".": {
       "types": "./src/index.ts",
       "default": "./dist/index.js"

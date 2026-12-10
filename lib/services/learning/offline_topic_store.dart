@@ -37,6 +37,7 @@ class OfflineTopicStore extends ChangeNotifier {
     'topics': <String, dynamic>{},
     'assets': <String, dynamic>{},
     'queue': <dynamic>[],
+    'syncMeta': <String, dynamic>{},
   };
   Future<void>? _ready;
   Future<void> _writes = Future.value();
@@ -123,12 +124,14 @@ class OfflineTopicStore extends ChangeNotifier {
         if (_topics.isNotEmpty ||
             _queue.isNotEmpty ||
             _assets.isNotEmpty ||
+            _syncMeta.isNotEmpty ||
             _quarantined ||
             _preferences!.containsKey(quarantineKey)) {
           await _persist((data) {
             (data['topics'] as Map).clear();
             (data['queue'] as List).clear();
             (data['assets'] as Map).clear();
+            (data['syncMeta'] as Map?)?.clear();
           });
         }
         if (!await _preferences!.remove(quarantineKey)) {
@@ -234,6 +237,7 @@ class OfflineTopicStore extends ChangeNotifier {
           (data['topics'] as Map).clear();
           (data['queue'] as List).clear();
           (data['assets'] as Map).clear();
+          (data['syncMeta'] as Map?)?.clear();
         });
         await marker.delete();
         continue;
@@ -259,6 +263,7 @@ class OfflineTopicStore extends ChangeNotifier {
         }
         (data['topics'] as Map).removeWhere((_, t) => t['owner'] == owner);
         (data['queue'] as List).removeWhere((e) => e['owner'] == owner);
+        (data['syncMeta'] as Map?)?.remove(owner);
         for (final asset in (data['assets'] as Map).values) {
           if (asset['owner'] == owner) asset.remove('owner');
         }
@@ -276,8 +281,23 @@ class OfflineTopicStore extends ChangeNotifier {
   Map<String, dynamic> get _assets => _data['assets'] as Map<String, dynamic>;
   Map<String, dynamic> get _topics => _data['topics'] as Map<String, dynamic>;
   List<dynamic> get _queue => _data['queue'] as List<dynamic>;
+  Map<String, dynamic> get _syncMeta =>
+      (_data['syncMeta'] as Map<String, dynamic>?) ?? const <String, dynamic>{};
   int get usedBytes => _assets.values.fold(0, (n, a) => n + (a['size'] as int));
   bool containsAsset(String key) => _assets.containsKey(key);
+  bool hasTopic(String owner, String id) =>
+      _canRead(owner) && _topics.containsKey(_topicKey(owner, id));
+  int conflictCount(String owner) => _canRead(owner)
+      ? _queue
+            .where((e) => e['owner'] == owner && e['conflict'] == true)
+            .length
+      : 0;
+  DateTime? lastSyncedAt(String owner) {
+    if (!_canRead(owner)) return null;
+    final raw = _syncMeta[owner];
+    if (raw is! int || raw <= 0) return null;
+    return DateTime.fromMillisecondsSinceEpoch(raw);
+  }
   String _encode(String key) =>
       base64Url.encode(utf8.encode(key)).replaceAll('=', '');
   String _topicKey(String owner, String id) => '$owner:$id';
@@ -736,6 +756,8 @@ class OfflineTopicStore extends ChangeNotifier {
               (e) => e['owner'] == owner && e['id'] == event['id'],
             );
             retained['conflict'] = true;
+            retained['conflictStatus'] = error.statusCode;
+            retained['conflictAt'] = DateTime.now().millisecondsSinceEpoch;
           });
         }
         rethrow;
@@ -745,6 +767,8 @@ class OfflineTopicStore extends ChangeNotifier {
         (data['queue'] as List).removeWhere(
           (e) => e['owner'] == owner && e['id'] == event['id'],
         );
+        final meta = (data['syncMeta'] ??= <String, dynamic>{}) as Map;
+        meta[owner] = DateTime.now().millisecondsSinceEpoch;
       });
     }
   }

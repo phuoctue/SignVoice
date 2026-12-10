@@ -7,6 +7,7 @@ import { AuditLog, AuditAction } from '../models/AuditLog.model';
 import { AppError } from '../common/errors/AppError';
 import {validateManagedMedia} from './managed-media-validation.service';
 import {Checklist, editorialMetadata, emptyChecklist, MediaRights, REVIEW_STATUSES} from './editorial-metadata';
+import {meaningEnInput, MeaningEnInput} from './dictionary-meaning';
 type Actor = {id: Types.ObjectId; role: string; permissions: readonly string[]};
 const missing = () => new AppError('Không tìm thấy nội dung.', 404, 'NOT_FOUND');
 async function categories(session: ClientSession, ids: string[], requiredActive?: string) {
@@ -25,6 +26,9 @@ async function audit(session: ClientSession, actor: Actor, id: Types.ObjectId, a
   await AuditLog.create([{userId: actor.id, actorRole: actor.role, action, resourceType: 'DictionaryEntry', resourceId: id, details}], {session});
 }
 export async function writeContent(actor: Actor, body: Record<string, unknown>, id?: string, decision = false) {
+  body = {...body, ...(body.meaningEn === undefined ? {} : {
+    meaningEn: {...meaningEnInput.parse(body.meaningEn), updatedAt: new Date(), updatedBy: actor.id},
+  })};
   await validateManagedMedia(body);
   return mongoose.connection.transaction(async session => {
     const existing = id ? await DictionaryEntry.findById(id).session(session) : null;
@@ -46,7 +50,7 @@ export async function writeContent(actor: Actor, body: Record<string, unknown>, 
     const contentChanged = existing && reviewFields.some(key => body[key] !== undefined &&
       JSON.stringify(body[key]) !== JSON.stringify(existing.get(key)));
     const reviewInvalidated = Boolean(contentChanged && existing?.editorialReview?.status === 'APPROVED');
-    if (existing && contentChanged) {
+    if (existing && (contentChanged || body.meaningEn !== undefined)) {
       const metadata = editorialMetadata(existing);
       existing.provenance = metadata.provenance;
       existing.mediaRights = metadata.mediaRights;
@@ -100,7 +104,7 @@ export async function removeContent(actor: Actor, id: string) {
   });
 }
 
-export async function reviewContent(actor: Actor, id: string, body: {definition?: string; usageExample?: string; markReviewed?: boolean;
+export async function reviewContent(actor: Actor, id: string, body: {definition?: string; meaningEn?: MeaningEnInput; usageExample?: string; markReviewed?: boolean;
   expectedVersion?: number; status?: typeof REVIEW_STATUSES[number]; checklist?: Checklist; note?: string; mediaRights?: MediaRights}) {
   return mongoose.connection.transaction(async session => {
     const entry = await DictionaryEntry.findById(id).session(session);
@@ -116,6 +120,7 @@ export async function reviewContent(actor: Actor, id: string, body: {definition?
       throw new AppError('Content review changed. Reload before saving.', 409, 'CONTENT_REVIEW_CONFLICT');
     }
     const fields: string[] = [];
+    const meaningOnly = body.meaningEn !== undefined && Object.keys(body).every(key => ['meaningEn', 'expectedVersion'].includes(key));
     const changed = body.definition !== undefined && body.definition !== entry.definition ||
       body.usageExample !== undefined && body.usageExample !== entry.usageExample;
     const reviewInvalidated = changed && previous.status === 'APPROVED';
@@ -125,18 +130,24 @@ export async function reviewContent(actor: Actor, id: string, body: {definition?
     const status = body.markReviewed ? 'APPROVED' : body.status ?? (reviewInvalidated ? 'UNREVIEWED' : previous.status);
     const checklist = body.checklist ?? (reviewInvalidated ? emptyChecklist() : previous.checklist);
     const mediaRights = body.mediaRights ?? metadata.mediaRights;
-    if (status === 'APPROVED' && (!Object.values(checklist).every(Boolean) || !entry.videoUrl || entry.referenceMissing ||
+    if (!meaningOnly && status === 'APPROVED' && (!Object.values(checklist).every(Boolean) || !entry.videoUrl || entry.referenceMissing ||
         !['OWNER_APPROVED', 'CLEARED'].includes(mediaRights.state) || !mediaRights.evidenceRef?.trim())) {
       throw new AppError('Approval requires four checks, video and resolved rights with an evidence reference.', 422, 'CONTENT_REVIEW_INVALID');
     }
+    if (body.meaningEn !== undefined) {
+      entry.meaningEn = {...meaningEnInput.parse(body.meaningEn), updatedAt: new Date(), updatedBy: actor.id};
+      fields.push('meaningEn');
+    }
     if (body.definition !== undefined) { entry.definition = body.definition; fields.push('definition'); }
     if (body.usageExample !== undefined) { entry.usageExample = body.usageExample; fields.push('usageExample'); }
-    entry.contentSource = 'HUMAN';
-    entry.contentReview = {needsReview: false, reviewedAt: new Date(), reviewedBy: actor.id};
+    if (!meaningOnly) {
+      entry.contentSource = 'HUMAN';
+      entry.contentReview = {needsReview: false, reviewedAt: new Date(), reviewedBy: actor.id};
+    }
     entry.provenance = metadata.provenance;
     entry.mediaRights = mediaRights;
-    entry.editorialReview = {status, version: previous.version + 1, reviewerId: actor.id, reviewedAt: new Date(), checklist,
-      note: body.note ?? previous.note};
+    entry.editorialReview = meaningOnly ? {...previous, version: previous.version + 1} :
+      {status, version: previous.version + 1, reviewerId: actor.id, reviewedAt: new Date(), checklist, note: body.note ?? previous.note};
     entry.lastModifiedBy = actor.id;
     await entry.save({session});
     await AuditLog.create([{userId: actor.id, actorRole: actor.role, action: AuditAction.ENTRY_UPDATE,
