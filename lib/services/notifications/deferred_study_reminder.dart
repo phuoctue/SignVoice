@@ -6,24 +6,27 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_local_notifications/src/platform_specifics/android/method_channel_mappers.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../l10n/app_localizations.dart';
+
 /// Narrow bridge to the existing plugin, covered by the native-channel contract test.
 /// shortcut: tied to 22.3.3's native weekly wire format; recheck on plugin upgrades.
 Future<void> scheduleDeferredStudyReminder(
   int id,
   tz.TZDateTime date,
   bool exact,
+  AppLocalizations copy,
 ) {
-  const details = AndroidNotificationDetails(
+  final details = AndroidNotificationDetails(
     'signvoice_study',
-    'Nhắc học',
-    channelDescription: 'Lịch học do bạn lựa chọn',
+    copy.noticeStudyChannel,
+    channelDescription: copy.noticeStudyChannelDescription,
     icon: 'ic_stat_study',
     importance: Importance.high,
   );
   return const MethodChannel('dexterous.com/flutter/local_notifications')
       .invokeMethod<void>('zonedSchedule', {
-        'id': id, 'title': 'Đến giờ học ký hiệu',
-        'body': 'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.',
+        'id': id, 'title': copy.noticeReminderTitle,
+        'body': copy.noticeReminderBody,
         'payload': '/learn?tab=1',
         'scheduledDateTime': DateTime(
           date.year,

@@ -46,7 +46,7 @@ export function createMailTransport() {
   });
 }
 
-export async function sendPasswordResetEmail(email: string, token: string): Promise<void> {
+export async function sendPasswordResetEmail(email: string, token: string, language = 'vi'): Promise<void> {
   assertMailConfigured();
   const resetUrl = new URL(env.PASSWORD_RESET_ORIGIN);
   // The token is in the fragment, so HTTP requests and referrers do not expose it.
@@ -55,12 +55,16 @@ export async function sendPasswordResetEmail(email: string, token: string): Prom
   const appUrl = new URL('/auth/reset-password', env.PASSWORD_RESET_ORIGIN);
   appUrl.hash = 'token=' + token;
   const nativeLink = appUrl.toString();
+  const en = language === 'en';
+  const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[character]!));
   const message = {
     from: env.SMTP_FROM,
     to: email,
-    subject: 'Đặt lại mật khẩu SignVoice',
-    text: `Bạn đã yêu cầu đặt lại mật khẩu SignVoice.\n\nMở ứng dụng Android hoặc tiếp tục trên trình duyệt:\n${nativeLink}\n\nLiên kết trình duyệt trực tiếp:\n${link}\n\nLiên kết chỉ dùng được một lần và hết hạn sau 15 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.`,
-    html: `<p>Bạn đã yêu cầu đặt lại mật khẩu SignVoice.</p><p><a href="${nativeLink}">Đặt lại mật khẩu — mở SignVoice</a></p><p><a href="${link}">Tiếp tục trên trình duyệt</a></p><p>Liên kết có hiệu lực 15 phút, chỉ dùng một lần. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>`,
+    subject: en ? 'Reset your SignVoice password' : 'Đặt lại mật khẩu SignVoice',
+    text: en ? `You requested a SignVoice password reset.\n\nOpen the Android app or continue in your browser:\n${nativeLink}\n\nDirect browser link:\n${link}\n\nThis link can be used once and expires in 15 minutes. If you did not request this, ignore this email.`
+      : `Bạn đã yêu cầu đặt lại mật khẩu SignVoice.\n\nMở ứng dụng Android hoặc tiếp tục trên trình duyệt:\n${nativeLink}\n\nLiên kết trình duyệt trực tiếp:\n${link}\n\nLiên kết chỉ dùng được một lần và hết hạn sau 15 phút. Nếu bạn không yêu cầu, hãy bỏ qua email này.`,
+    html: en ? `<p>You requested a SignVoice password reset.</p><p><a href="${escapeHtml(nativeLink)}">Reset password — open SignVoice</a></p><p><a href="${escapeHtml(link)}">Continue in your browser</a></p><p>This link expires in 15 minutes and can be used once. If you did not request this, ignore this email.</p>`
+      : `<p>Bạn đã yêu cầu đặt lại mật khẩu SignVoice.</p><p><a href="${escapeHtml(nativeLink)}">Đặt lại mật khẩu — mở SignVoice</a></p><p><a href="${escapeHtml(link)}">Tiếp tục trên trình duyệt</a></p><p>Liên kết có hiệu lực 15 phút, chỉ dùng một lần. Nếu bạn không yêu cầu, hãy bỏ qua email này.</p>`,
   };
   if (env.MAIL_PROVIDER === 'smtp') {
     await createMailTransport().sendMail(message);

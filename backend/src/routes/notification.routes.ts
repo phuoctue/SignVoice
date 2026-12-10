@@ -11,6 +11,7 @@ import {UserSettings} from '../models/UserSettings.model';
 import {missing, userTransaction} from '../services/user-data.service';
 import {AppError} from '../common/errors/AppError';
 import {AuthSession} from '../models/AuthSession.model';
+import {notificationCopy} from '../services/notification-copy';
 
 export const notificationDeletionRouter = Router();
 const deleteLimit = rateLimit({windowMs: 60000, limit: 60, keyGenerator: req => String(req.user!.id),
@@ -45,7 +46,7 @@ router.post('/notifications/test', validate(z.object({body: z.object({}).strict(
         throw new AppError('Chờ 10 giây trước khi thử lại.', 429, 'PUSH_TEST_RATE_LIMIT');
       }
       return (await UserNotification.create([{userId: req.user!.id, key: `TEST:${randomUUID()}`, kind: 'TEST',
-        title: 'Kiểm tra thông báo SignVoice', body: 'Đây là thông báo kiểm tra. Bạn có thể xem lại trong mục chuông.', route: '/notifications',
+        ...notificationCopy(settings?.language).test, route: '/notifications',
         expiresAt: new Date(Date.now() + 30 * 86400000)}], {session}))[0];
     });
     await deliverNotificationBatch(undefined, req.user!.id);

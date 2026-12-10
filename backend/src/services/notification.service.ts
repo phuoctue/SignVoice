@@ -14,17 +14,18 @@ import {assertSessionChain, loadChainTransition} from './session-chain.service';
 import {AppError} from '../common/errors/AppError';
 import {authClock} from './auth-clock';
 import {learningRetention} from './learning-retention.service';
+import {notificationCopy} from './notification-copy';
 
 const day = 86400000;
-export function rewardNotificationValues(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, message = '') {
+export function rewardNotificationValues(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, message = '', language = 'vi') {
   return {
-    userId, key: `REWARD:${grantId}`, kind: 'REWARD', title: 'Bạn nhận được phần thưởng mới',
-    body: message || `Bạn đạt chuỗi ${streakDays} ngày - nhận ${name}.`, route: '/rewards', read: false,
+    userId, key: `REWARD:${grantId}`, kind: 'REWARD', ...notificationCopy(language).reward(streakDays, name, message), route: '/rewards', read: false,
     expiresAt: new Date(+now + 90 * day),
   };
 }
 export async function createRewardNotification(userId: Types.ObjectId, grantId: Types.ObjectId, streakDays: number, name: string, now: Date, session: ClientSession, message = '') {
-  await UserNotification.updateOne({userId, key: `REWARD:${grantId}`}, {$setOnInsert: rewardNotificationValues(userId, grantId, streakDays, name, now, message)}, {upsert: true, session});
+  const settings = await UserSettings.findOne({userId}).select('language').session(session).lean();
+  await UserNotification.updateOne({userId, key: `REWARD:${grantId}`}, {$setOnInsert: rewardNotificationValues(userId, grantId, streakDays, name, now, message, settings?.language)}, {upsert: true, session});
 }
 export async function deleteNotifications(userId: Types.ObjectId, id?: string) {
   return userTransaction(userId, async session => {
@@ -46,6 +47,7 @@ export async function deleteNotifications(userId: Types.ObjectId, id?: string) {
 export const pushConfigured = () => !!process.env.GOOGLE_APPLICATION_CREDENTIALS && !!process.env.FIREBASE_PROJECT_ID;
 export async function refreshNotifications(userId: Types.ObjectId, now = new Date()) {
   const [user, settings] = await Promise.all([User.findById(userId).lean(), UserSettings.findOne({userId}).lean()]);
+  const copy = notificationCopy(settings?.language);
     if (!user || user.status !== 'ACTIVE' || user.isGuest || user.deletionPendingAt) return;
   const progress = settings?.studyReminder?.enabled ? await learningRetention(userId, now) : null;
   const completed = progress?.dailyGoalCompleted;
@@ -58,8 +60,7 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
       const existing = await UserNotification.findOne({userId, kind: 'STUDY_REMINDER',
         key: {$regex: `^${due.key}(:|$)`}}).sort({key: 1}).session(session).lean();
       return UserNotification.updateOne(existing ? {_id: existing._id} : {userId, key: due.key}, {$set: {key: due.key}, $setOnInsert: {
-        userId, kind: 'STUDY_REMINDER', title: 'Đến giờ học ký hiệu',
-        body: 'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.',
+        userId, kind: 'STUDY_REMINDER', ...copy.reminder,
         route: '/learn?tab=1', read: false, expiresAt: new Date(Date.now() + 30 * day),
       }}, {upsert: true, session}).exec();
     });
@@ -80,14 +81,14 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
   if (settings?.notificationPreferences?.newWords !== false) {
     const since = new Date(Math.max(+new Date(user.createdAt), +now - day));
     const count = await DictionaryEntry.countDocuments({status: EntryStatus.PUBLISHED, categoryId: {$in: categoryIds}, publishedAt: {$gte: since, $lte: now}});
-    if (count) await write('NEW_WORDS', 'Có ký hiệu mới', `${count} từ mới trong từ điển đang chờ bạn khám phá.`, '/learn');
+    if (count) {const text = copy.newWords(count); await write('NEW_WORDS', text.title, text.body, '/learn');}
   }
   if (settings?.notificationPreferences?.favorites !== false) {
     const due = await WordProgress.find({userId, topicId: {$in: categoryIds}, $or: [
       {stage: 'REVIEW'}, {stage: 'REMEMBERED', nextReviewAt: {$ne: null, $lte: now}},
     ]}).select('entryId').lean();
     const count = due.length ? await DictionaryEntry.countDocuments({_id: {$in: due.map(item => item.entryId)}, status: EntryStatus.PUBLISHED}) : 0;
-    if (count) await write('REVIEW', 'Đến lúc ôn lại', `Bạn có ${count} từ cần ôn tập. Cùng củng cố ký hiệu đã học nhé.`, '/learn?tab=1');
+    if (count) {const text = copy.review(count); await write('REVIEW', text.title, text.body, '/learn?tab=1');}
   }
   return due?.key;
 }

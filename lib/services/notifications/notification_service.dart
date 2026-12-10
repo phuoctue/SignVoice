@@ -12,6 +12,7 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/app_state.dart';
+import '../../l10n/app_localizations.dart';
 import 'notification_background.dart';
 import 'push_notice.dart';
 import 'deferred_study_reminder.dart';
@@ -33,6 +34,7 @@ class NotificationService extends ChangeNotifier {
   DateTime? _inboxLoadedAt;
   int _inboxGeneration = 0;
   final AppState state;
+  AppLocalizations get _copy => lookupAppLocalizations(state.locale);
   final void Function(String route) onOpen;
   final _local = FlutterLocalNotificationsPlugin();
   bool get supported => defaultTargetPlatform == TargetPlatform.android;
@@ -117,7 +119,7 @@ class NotificationService extends ChangeNotifier {
       if (!_disposed &&
           generation == _inboxGeneration &&
           state.isCurrent(epoch)) {
-        inboxError = 'Chưa tải được thông báo. Hãy thử lại.';
+        inboxError = _copy.noticeInboxError;
       }
     } finally {
       if (!_disposed && generation == _inboxGeneration) {
@@ -292,10 +294,10 @@ class NotificationService extends ChangeNotifier {
           AndroidFlutterLocalNotificationsPlugin
         >()!;
     await android.createNotificationChannel(
-      const AndroidNotificationChannel(
+      AndroidNotificationChannel(
         'signvoice_updates',
-        'Thông báo SignVoice',
-        description: 'Từ mới và ôn tập ký hiệu',
+        _copy.noticeUpdatesChannel,
+        description: _copy.noticeUpdatesDescription,
         importance: Importance.defaultImportance,
       ),
     );
@@ -352,7 +354,7 @@ class NotificationService extends ChangeNotifier {
         })
         .catchError((Object _) {
           if (!_disposed && generation == _generation) {
-            pushError = 'Chưa đăng ký được push. Nhắc học trên máy vẫn hoạt động độc lập.';
+            pushError = _copy.noticePushRegisterError;
           }
         })
         .whenComplete(_notify);
@@ -373,7 +375,7 @@ class NotificationService extends ChangeNotifier {
           try {
             await state.service?.registerNotificationDevice(token, 'android');
           } catch (_) {
-            pushError = 'Chưa đăng ký được push. Hãy thử lại khi có mạng.';
+            pushError = _copy.noticePushRetryError;
             _notify();
           }
         }
@@ -389,8 +391,10 @@ class NotificationService extends ChangeNotifier {
             state.notificationsEnabled &&
             _owner == state.accountId) {
           unawaited(
-            showPushNotice(_local, notice).catchError((Object _) {
-              error = 'Chưa hiện được thông báo. Kiểm tra quyền của ứng dụng.';
+            showPushNotice(_local, notice, locale: state.locale).catchError((
+              Object _,
+            ) {
+              error = _copy.noticeDisplayError;
               _notify();
             }),
           );
@@ -415,8 +419,7 @@ class NotificationService extends ChangeNotifier {
       await _messages?.cancel();
       await _opened?.cancel();
       pushReady = false;
-      pushError =
-          'Chưa khởi tạo được push Firebase. Nhắc học trên máy vẫn dùng được.';
+      pushError = _copy.noticePushInitializeError;
     }
   }
 
@@ -453,7 +456,7 @@ class NotificationService extends ChangeNotifier {
     }
     if (!supported || !state.persisted || _disposed) return;
     final signature =
-        '${state.accountId}:${state.ready}:${state.guest}:${state.notificationsEnabled}:${jsonEncode(state.studyReminder.toJson())}';
+        '${state.accountId}:${state.ready}:${state.guest}:${state.notificationsEnabled}:${state.locale.languageCode}:${jsonEncode(state.studyReminder.toJson())}';
     if (signature == _signature) return;
     _signature = signature;
     final generation = ++_generation;
@@ -474,7 +477,7 @@ class NotificationService extends ChangeNotifier {
           if (previous != activeOwner) await _local.cancelAll();
         })
         .catchError((Object _) {
-          error = 'Chưa cập nhật được thông báo trên thiết bị.';
+          error = _copy.noticeUpdateError;
         });
     _queue = _queue.then((_) async {
       if (generation != _generation || _disposed) return;
@@ -551,6 +554,7 @@ class NotificationService extends ChangeNotifier {
         final plan = jsonEncode([
           'V68B-weekly',
           state.accountId,
+          state.locale.languageCode,
           reminder.toJson(),
           timezone,
           exact,
@@ -571,6 +575,8 @@ class NotificationService extends ChangeNotifier {
           // Follow the current device timezone when the user travels.
           for (final weekday in days) {
             if (generation != _generation || _disposed) return;
+            await _local.cancel(id: 7100 + weekday);
+            if (generation != _generation || _disposed) return;
             final now = tz.TZDateTime.now(tz.local);
             final date = reminder.nextForDay(
               weekday,
@@ -580,21 +586,24 @@ class NotificationService extends ChangeNotifier {
             final today =
                 '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
             if (completedDate == today && weekday == now.weekday) {
-              await _local.cancel(id: 7100 + weekday);
-              if (generation != _generation || _disposed) return;
-              await scheduleDeferredStudyReminder(7100 + weekday, date, exact);
+              await scheduleDeferredStudyReminder(
+                7100 + weekday,
+                date,
+                exact,
+                _copy,
+              );
               continue;
             }
             await _local.zonedSchedule(
               id: 7100 + weekday,
-              title: 'Đến giờ học ký hiệu',
-              body: 'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.',
+              title: _copy.noticeReminderTitle,
+              body: _copy.noticeReminderBody,
               scheduledDate: date,
-              notificationDetails: const NotificationDetails(
+              notificationDetails: NotificationDetails(
                 android: AndroidNotificationDetails(
                   'signvoice_study',
-                  'Nhắc học',
-                  channelDescription: 'Lịch học do bạn lựa chọn',
+                  _copy.noticeStudyChannel,
+                  channelDescription: _copy.noticeStudyChannelDescription,
                   icon: 'ic_stat_study',
                   importance: Importance.high,
                 ),
@@ -616,7 +625,7 @@ class NotificationService extends ChangeNotifier {
               .map((item) => item.id - 7100)
               .toSet();
           if (actual.length != days.length || !actual.containsAll(days)) {
-            throw StateError('Lịch chưa được cài trên máy.');
+            throw StateError(_copy.noticeScheduleMissing);
           }
           await preferences.setString('signvoice_alarm_plan', plan);
         }
@@ -634,7 +643,7 @@ class NotificationService extends ChangeNotifier {
               ..sort();
         nextReminder = upcoming.firstOrNull;
       } catch (_) {
-        error = 'Chưa cài được lịch nhắc trên điện thoại. Hãy kiểm tra quyền và thử lại.';
+        error = _copy.noticeScheduleError;
       } finally {
         if (generation == _generation && !_disposed) _enqueuePush(generation);
         _notify();
@@ -648,7 +657,7 @@ class NotificationService extends ChangeNotifier {
       try {
         await initialize();
       } catch (_) {
-        error = 'Chưa khởi tạo được thông báo trên máy này.';
+        error = _copy.noticeInitializeError;
       }
       _signature = null;
       refresh();
@@ -660,16 +669,16 @@ class NotificationService extends ChangeNotifier {
 
   Future<void> testReminder() async {
     if (!await requestPermission()) {
-      throw StateError('Hãy cho phép thông báo trong Cài đặt ứng dụng.');
+      throw StateError(_copy.noticePermissionRequired);
     }
     await _local.show(
       id: 7099,
-      title: 'Nhắc học SignVoice',
-      body: 'Thông báo trên thiết bị đã hoạt động. Cùng học ký hiệu nhé!',
-      notificationDetails: const NotificationDetails(
+      title: _copy.noticeTestTitle,
+      body: _copy.noticeTestBody,
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'signvoice_study',
-          'Nhắc học',
+          _copy.noticeStudyChannel,
           icon: 'ic_stat_study',
           importance: Importance.high,
         ),
@@ -680,18 +689,18 @@ class NotificationService extends ChangeNotifier {
 
   Future<void> testScheduledReminder() async {
     if (!await requestPermission(exactAlarm: true)) {
-      throw StateError('Hãy cho phép thông báo trong Cài đặt ứng dụng.');
+      throw StateError(_copy.noticePermissionRequired);
     }
     await _local.zonedSchedule(
       id: 7098,
-      title: 'Thử lịch nhắc học SignVoice',
-      body: 'Lịch nhắc trên điện thoại đã hoạt động.',
+      title: _copy.noticeScheduleTestTitle,
+      body: _copy.noticeScheduleTestBody,
       scheduledDate: tz.TZDateTime.now(tz.local)
           .add(const Duration(minutes: 1)),
-      notificationDetails: const NotificationDetails(
+      notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
           'signvoice_study',
-          'Nhắc học',
+          _copy.noticeStudyChannel,
           icon: 'ic_stat_study',
           importance: Importance.high,
         ),
@@ -704,7 +713,7 @@ class NotificationService extends ChangeNotifier {
     if (!(await _local.pendingNotificationRequests()).any(
       (item) => item.id == 7098,
     )) {
-      throw StateError('Chưa cài được lịch thử.');
+      throw StateError(_copy.noticeTestScheduleMissing);
     }
   }
 
