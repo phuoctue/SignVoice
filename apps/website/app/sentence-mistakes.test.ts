@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { shouldShowMistakesPager } from "../lib/learning-mistakes.ts";
 import {
 	decodeSentenceMistakes,
 	sentenceMistakeHref,
@@ -90,4 +91,11 @@ test("notebook target never falls back to another unit or content version", () =
 	assert.equal(sentenceMistakeTarget(units, unitId, 2), unitId);
 	assert.throws(() => sentenceMistakeTarget(units, unitId, 1));
 	assert.throws(() => sentenceMistakeTarget(units, "c".repeat(24), 1));
+});
+test("mistakes pager stays hidden when empty or single page", () => {
+	assert.equal(shouldShowMistakesPager({ total: 0, totalPages: 0 }), false);
+	assert.equal(shouldShowMistakesPager({ total: 0, totalPages: 1 }), false);
+	assert.equal(shouldShowMistakesPager({ total: 1, totalPages: 1 }), false);
+	assert.equal(shouldShowMistakesPager({ total: 20, totalPages: 1 }), false);
+	assert.equal(shouldShowMistakesPager({ total: 21, totalPages: 2 }), true);
 });
