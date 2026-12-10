@@ -13,7 +13,7 @@ const owner = "2123456789abcdef01234567";
 const other = "3123456789abcdef01234567";
 const prefix = "signvoice.home.learning.v1:";
 function fixture(id = JSON.stringify(owner)) {
-  const hints = new Map([["flutter.user_id", id], ["flutter.user_role", '\"USER\"']]);
+  const hints = new Map([["flutter.user_id", id], ["flutter.user_role", '"USER"']]);
   const entries = new Map([[prefix + owner, "private"], [prefix + other, "other"], ["signvoice.home.learning.v1", "legacy"], ["unrelated", "keep"]]);
   const target = Object.assign(new EventTarget(), {
     localStorage: { getItem: key => hints.get(key) ?? null },
@@ -24,7 +24,7 @@ function fixture(id = JSON.stringify(owner)) {
   vm.runInNewContext(script, { window: target });
   return { target, hints, entries };
 }
-for (const id of [null, "{", "123", '\"invalid\"', JSON.stringify(other), JSON.stringify(owner)]) {
+for (const id of [null, "{", "123", '"invalid"', JSON.stringify(other), JSON.stringify(owner)]) {
   test(`static script reconciles initial ownership: ${id}`, () => {
     const { entries } = fixture(id);
     assert.deepEqual([...entries], id === JSON.stringify(owner) ? [[prefix + owner, "private"], ["unrelated", "keep"]]
