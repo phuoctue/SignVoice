@@ -8,7 +8,8 @@
     "start": "node scripts/serve.mjs start",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint app components lib scripts next.config.mjs",
-    "pretest": "npm run build --workspace @signvoice/api-client",
+    "pretest": "npm run build --workspace @signvoice/api-client && node scripts/scan-vietnamese.mjs",
+    "test:i18n-literals": "node scripts/scan-vietnamese.mjs",
     "test": "node --conditions=react-server --test app/*.test.ts scripts/*.test.mjs",
     "test:e2e": "node e2e/e2e.cjs",
     "build": "next build"

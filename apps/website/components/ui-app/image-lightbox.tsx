@@ -1,5 +1,6 @@
 "use client";
 
+import { useT } from "../../lib/i18n/client";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -54,6 +55,7 @@ export function ImageLightbox({
 	onIndexChange,
 	returnFocusRef,
 }: ImageLightboxProps) {
+  const c = useT("communication");
 	const safeImages = useMemo(
 		() =>
 			images.flatMap((img) => {
@@ -183,8 +185,8 @@ export function ImageLightbox({
 
 	const countText = `${index + 1}/${safeImages.length}`;
 	const dialogLabel = title
-		? `Xem ảnh phóng to: ${title} (${countText})`
-		: `Xem ảnh phóng to (${countText})`;
+		? c("enlargedImage", { title: title, position: countText })
+		: c("enlargedImage2", { position: countText });
 
 	return createPortal(
 		<div ref={wrapperRef} className="app-ui-scope">
@@ -192,7 +194,7 @@ export function ImageLightbox({
 				<button
 					type="button"
 					className="img-lb-scrim-btn"
-					aria-label="Đóng trình xem ảnh"
+					aria-label={c("closeImageViewer")}
 					tabIndex={-1}
 					onClick={onClose}
 				/>
@@ -216,7 +218,7 @@ export function ImageLightbox({
 							ref={closeBtnRef}
 							type="button"
 							className="img-lb-close"
-							aria-label="Đóng trình xem ảnh"
+							aria-label={c("closeImageViewer")}
 							data-testid="lightbox-close"
 							onClick={onClose}
 						>
@@ -258,13 +260,13 @@ export function ImageLightbox({
 							<button
 								type="button"
 								className="img-lb-nav-btn"
-								aria-label="Ảnh trước"
+								aria-label={c("previousImage")}
 								data-testid="lightbox-prev"
 								disabled={index <= 0}
 								onClick={() => move(-1)}
 							>
 								<ChevronLeft size={18} aria-hidden="true" />
-								<span>Trước</span>
+								<span>{c("previous")}</span>
 							</button>
 						)}
 						<span
@@ -279,12 +281,12 @@ export function ImageLightbox({
 							<button
 								type="button"
 								className="img-lb-nav-btn"
-								aria-label="Ảnh sau"
+								aria-label={c("nextImage")}
 								data-testid="lightbox-next"
 								disabled={index >= safeImages.length - 1}
 								onClick={() => move(1)}
 							>
-								<span>Sau</span>
+								<span>{c("nextImageButton")}</span>
 								<ChevronRight size={18} aria-hidden="true" />
 							</button>
 						)}

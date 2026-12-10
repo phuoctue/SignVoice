@@ -1,5 +1,9 @@
 "use client";
+import { appErrorMessage } from "../../../../../lib/i18n/errors";
 
+
+import { useLocale } from "next-intl";
+import { useT } from "../../../../../lib/i18n/client";
 import { Copy, History as HistoryIcon, Trash2, Volume2 } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
@@ -19,6 +23,8 @@ import {
 import "../hoi-thoai.css";
 
 export default function ConversationDetailPage() {
+  const c = useT("conversation");
+  const locale = useLocale();
 	const params = useParams<{ id: string }>();
 	const id = typeof params?.id === "string" ? params.id : "";
 	const router = useRouter();
@@ -46,7 +52,7 @@ export default function ConversationDetailPage() {
 		try {
 			const data = await request(
 				`/api/v1/conversations/${id.toLowerCase()}`,
-				(raw) => decodeConversation(raw),
+				(raw) => decodeConversation(raw, Date.now(), locale),
 				{ signal: controller.signal },
 			);
 			if (controller.signal.aborted) return;
@@ -57,7 +63,7 @@ export default function ConversationDetailPage() {
 		} finally {
 			if (!controller.signal.aborted) setLoading(false);
 		}
-	}, [id, request]);
+	}, [id, request, locale]);
 
 	useEffect(() => {
 		void load();
@@ -72,7 +78,7 @@ export default function ConversationDetailPage() {
 	function handleSpeak() {
 		if (!item) return;
 		if (typeof window === "undefined" || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
-			notify.info("Trình duyệt hiện tại chưa hỗ trợ phát giọng nói tiếng Việt.");
+			notify.info(c("thisBrowserDoesNotSupportVietnameseSpeechPlayback"));
 			return;
 		}
 		if (speaking) {
@@ -87,13 +93,13 @@ export default function ConversationDetailPage() {
 			utterance.onend = () => setSpeaking(false);
 			utterance.onerror = () => {
 				setSpeaking(false);
-				notify.error("Không phát được giọng nói. Kiểm tra âm lượng và giọng đọc trên thiết bị.");
+				notify.error(c("unableToPlaySpeechCheckTheVolumeAndVoice"));
 			};
 			setSpeaking(true);
 			window.speechSynthesis.speak(utterance);
 		} catch {
 			setSpeaking(false);
-			notify.error("Không phát được giọng nói.");
+			notify.error(c("unableToPlaySpeech"));
 		}
 	}
 
@@ -101,9 +107,9 @@ export default function ConversationDetailPage() {
 		if (!item) return;
 		try {
 			await navigator.clipboard.writeText(item.content);
-			notify.success("Đã sao chép hội thoại.");
+			notify.success(c("conversationCopied"));
 		} catch {
-			notify.error("Không sao chép được hội thoại.");
+			notify.error(c("unableToCopyTheConversation"));
 		}
 	}
 
@@ -113,15 +119,15 @@ export default function ConversationDetailPage() {
 		try {
 			const updated = await request(
 				`/api/v1/conversations/${item.id}`,
-				(raw) => decodeConversation(raw),
+				(raw) => decodeConversation(raw, Date.now(), locale),
 				{
 					method: "PATCH",
 					body: { favorite: !item.favorite },
 				},
 			);
 			setItem(updated);
-		} catch {
-			notify.error("Không lưu được.");
+		} catch (error) {
+			notify.error(appErrorMessage(error, locale));
 		} finally {
 			setBusy(false);
 		}
@@ -140,39 +146,35 @@ export default function ConversationDetailPage() {
 			router.push("/app/hoi-thoai");
 		} catch {
 			setBusy(false);
-			notify.error("Không xóa được.");
+			notify.error(c("unableToDelete"));
 		}
 	}
 
 	return (
 		<div className="conv-page conv-detail-wrap" data-testid="conversation-detail">
-			<AppHeaderContent title="Chi tiết hội thoại" />
+			<AppHeaderContent title={c("conversationDetails")} />
 
 			{loading ? (
 				<div
 					className="lib-progress"
 					role="progressbar"
-					aria-label="Đang tải chi tiết hội thoại"
+					aria-label={c("loadingConversationDetails")}
 					data-testid="conversation-detail-loading"
 				/>
 			) : !item || loadError ? (
 				<div className="lib-empty" role="status" data-testid={`conversation-detail-${loadError === "missing" ? "missing" : "error"}`}>
 					<HistoryIcon size={56} aria-hidden="true" />
-					<h2>{loadError === "missing" ? "Không tìm thấy hội thoại" : "Không tải được hội thoại"}</h2>
-					<p>{loadError === "missing" ? "Bản ghi không tồn tại hoặc đã bị xóa." : "Vui lòng thử tải lại."}</p>
+					<h2>{loadError === "missing" ? c("conversationNotFound") : c("unableToLoadTheConversation")}</h2>
+					<p>{loadError === "missing" ? c("theRecordDoesNotExistOrHasBeenDeleted") : c("pleaseTryReloading")}</p>
 					<div className="conv-dialog-actions">
 						{loadError !== "missing" && (
 							<button
 								type="button"
 								className="conv-btn conv-btn-outline"
 								onClick={() => void load()}
-							>
-								Thử lại
-							</button>
+							>{c("tryAgain")}</button>
 						)}
-						<AppLink href="/app/hoi-thoai" className="conv-btn conv-btn-primary">
-							Quay lại danh sách
-						</AppLink>
+						<AppLink href="/app/hoi-thoai" className="conv-btn conv-btn-primary">{c("backToList")}</AppLink>
 					</div>
 				</div>
 			) : (
@@ -182,7 +184,8 @@ export default function ConversationDetailPage() {
 						<span>{item.label}</span>
 					</span>
 
-					<h2 className="conv-detail-content" data-testid="conversation-detail-content">
+					<h2 lang="vi"
+            className="conv-detail-content" data-testid="conversation-detail-content">
 						{item.content}
 					</h2>
 
@@ -200,7 +203,7 @@ export default function ConversationDetailPage() {
 							onClick={handleSpeak}
 						>
 							<Volume2 size={18} aria-hidden="true" />
-							<span>{speaking ? "Dừng đọc" : "Phát giọng nói"}</span>
+							<span>{speaking ? c("stopSpeech") : c("playSpeech")}</span>
 						</button>
 						<button
 							type="button"
@@ -208,7 +211,7 @@ export default function ConversationDetailPage() {
 							onClick={() => void handleCopy()}
 						>
 							<Copy size={18} aria-hidden="true" />
-							<span>Sao chép</span>
+							<span>{c("copy")}</span>
 						</button>
 						<button
 							type="button"
@@ -221,7 +224,7 @@ export default function ConversationDetailPage() {
 								name={item.favorite ? "favorite" : "favorite_border"}
 								className="size-[18px]"
 							/>
-							<span>{item.favorite ? "Bỏ yêu thích" : "Thêm yêu thích"}</span>
+							<span>{item.favorite ? c("removeFavorite") : c("addFavorite")}</span>
 						</button>
 					</div>
 
@@ -235,7 +238,7 @@ export default function ConversationDetailPage() {
 						onClick={() => setConfirmDelete(true)}
 					>
 						<Trash2 size={18} aria-hidden="true" />
-						<span>Xóa hội thoại</span>
+						<span>{c("deleteConversation")}</span>
 					</button>
 				</article>
 			)}
@@ -246,29 +249,25 @@ export default function ConversationDetailPage() {
 					if (!busy) setConfirmDelete(false);
 				}}
 				canClose={!busy}
-				ariaLabel="Xóa hội thoại?"
+				ariaLabel={c("deleteConversation2")}
 				testId="conversation-detail-delete-dialog"
 				panelClassName="conv-dialog"
 			>
-				<h2>Xóa hội thoại?</h2>
-				<p>Bản ghi này sẽ được xóa trên máy chủ.</p>
+				<h2>{c("deleteConversation2")}</h2>
+				<p>{c("thisRecordWillBeDeletedFromTheServer")}</p>
 				<div className="conv-dialog-actions">
 					<button
 						type="button"
 						className="conv-btn conv-btn-outline"
 						disabled={busy}
 						onClick={() => setConfirmDelete(false)}
-					>
-						Hủy
-					</button>
+					>{c("cancel")}</button>
 					<button
 						type="button"
 						className="conv-btn conv-btn-danger-solid"
 						disabled={busy}
 						onClick={() => void handleDelete()}
-					>
-						Xóa hội thoại
-					</button>
+					>{c("deleteConversation")}</button>
 				</div>
 			</ModalDialog>
 		</div>

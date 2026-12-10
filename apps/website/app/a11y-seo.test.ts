@@ -134,7 +134,7 @@ test("appTitle covers rewards and admin routes without falling back to bare Sign
   assert.equal(appTitle("/app/quan-tri/phan-thuong", true), "Quản trị phần thưởng");
 });
 
-test("a11y contracts remain intact on deletion dialog, rewards heading, and dictionary detail media", () => {
+test("a11y contracts remain intact on deletion dialog and dictionary detail media", () => {
   const websiteDir = path.resolve(import.meta.dirname, "..");
   const deletionSrc = fs.readFileSync(path.join(websiteDir, "components/permanent-account-deletion.tsx"), "utf8");
   assert.match(deletionSrc, /aria-invalid=/);
@@ -147,6 +147,5 @@ test("a11y contracts remain intact on deletion dialog, rewards heading, and dict
   assert.match(detailSrc, /definedTermJsonLd/);
   assert.match(detailSrc, /width=\{320\} height=\{180\}/);
 
-  const rewardsPageSrc = fs.readFileSync(path.join(websiteDir, "app/(app)/app/phan-thuong/page.tsx"), "utf8");
-  assert.match(rewardsPageSrc, /AppHeaderContent title="Phần thưởng"/);
+  // The localized rewards heading is checked by role in e2e/web-leftovers-i18n.cjs.
 });

@@ -1,3 +1,6 @@
+import viErrors from "../messages/vi/errors.ts";
+import enErrors from "../messages/en/errors.ts";
+import type { Locale } from "./i18n/types.ts";
 /** Release every track, including streams that arrive after navigation/cancellation. */
 export function releaseCamera(stream?: MediaStream | null, video?: HTMLVideoElement | null) {
 	for (const track of stream?.getTracks() ?? []) track.stop();
@@ -7,36 +10,37 @@ export function releaseCamera(stream?: MediaStream | null, video?: HTMLVideoElem
 	}
 }
 
-export function cameraFailure(error: unknown): {
+export function cameraFailure(error: unknown, locale: Locale = "vi"): {
 	phase: "denied" | "no_camera" | "camera_busy" | "unsupported" | "error";
 	message: string;
 } | undefined {
-	const name = error instanceof Error ? error.name : "";
+	const copy = locale === "en" ? enErrors : viErrors;
+  const name = error instanceof Error ? error.name : "";
 	switch (name) {
 		case "NotAllowedError":
 		case "PermissionDeniedError": {
 			const policy = (globalThis.document as Document & {featurePolicy?: {allowsFeature(name: string): boolean}} | undefined)?.featurePolicy;
 			return policy?.allowsFeature("camera") === false
-				? {phase:"error",message:"Trang đang chặn camera bằng chính sách truy cập. Hãy tải lại trang bài học rồi thử lại; nếu vẫn lỗi, liên hệ hỗ trợ SignVoice."}
-				: {phase:"denied",message:"Quyền camera đang bị chặn. Hãy cho phép camera trong cài đặt trang của trình duyệt và cài đặt thiết bị, rồi thử lại."};
+				? {phase:"error",message:copy.cameraPolicy}
+				: {phase:"denied",message:copy.cameraBlocked};
 		}
 		case "NotReadableError":
 		case "TrackStartError":
-			return {phase:"camera_busy",message:"Camera đang được dùng bởi ứng dụng/tab khác hoặc thiết bị chưa sẵn sàng. Hãy đóng ứng dụng khác đang dùng camera (Zoom, Teams, Meet…), đợi một lát rồi thử lại."};
+			return {phase:"camera_busy",message:copy.cameraBusy};
 		case "NotFoundError":
 		case "DevicesNotFoundError":
-			return {phase:"no_camera",message:"Không tìm thấy camera. Hãy kết nối hoặc bật camera rồi thử lại."};
+			return {phase:"no_camera",message:copy.cameraMissing};
 		case "OverconstrainedError":
 		case "ConstraintNotSatisfiedError":
-			return {phase:"error",message:"Camera không đáp ứng cấu hình hình ảnh đã yêu cầu. Đã thử cấu hình đơn giản hơn; hãy chọn camera khác hoặc kết nối lại rồi thử lại."};
+			return {phase:"error",message:copy.cameraConstraints};
 		case "AbortError":
-			return {phase:"error",message:"Thiết bị đã gián đoạn việc mở camera. Hãy đợi một lát rồi thử lại."};
+			return {phase:"error",message:copy.cameraInterrupted};
 		case "SecurityError":
-			return {phase:"error",message:"Trình duyệt đã vô hiệu hóa camera vì chính sách bảo mật. Hãy mở trang bằng HTTPS và kiểm tra chính sách trình duyệt hoặc liên hệ quản trị viên."};
+			return {phase:"error",message:copy.cameraSecurity};
 		case "InvalidStateError":
-			return {phase:"error",message:"Trang chưa ở trạng thái hoạt động để mở camera. Hãy quay lại tab bài học hoặc tải lại trang rồi thử lại."};
+			return {phase:"error",message:copy.cameraInactive};
 		case "TypeError":
-			return {phase:"unsupported",message:"Không thể yêu cầu camera trong trang này. Hãy mở SignVoice bằng HTTPS hoặc localhost trên trình duyệt hỗ trợ camera rồi thử lại."};
+			return {phase:"unsupported",message:copy.cameraUnsupported};
 		default: return undefined;
 	}
 }
