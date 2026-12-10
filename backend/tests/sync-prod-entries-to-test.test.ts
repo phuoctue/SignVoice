@@ -1,10 +1,11 @@
-import {afterAll, beforeAll, beforeEach, describe, expect, it} from 'vitest';
+import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createHash} from 'node:crypto';
 import {mkdtemp, rm, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {MongoClient, ObjectId, type Db} from 'mongodb';
-import {parseSyncArguments, validateSyncEnvironment, syncProdEntriesToTest, assertReadOnlyPrivileges} from '../scripts/sync-prod-entries-to-test';
+import {parseSyncArguments, validateSyncEnvironment, syncProdEntriesToTest, assertReadOnlyPrivileges,
+  createReadOnlySource, verifySourcePrivileges} from '../scripts/sync-prod-entries-to-test';
 
 let client: MongoClient, source: Db, target: Db, directory: string;
 const bytes = Buffer.from('fixture-video');
@@ -34,6 +35,57 @@ afterAll(async () => {
 const run = (apply = false) => syncProdEntriesToTest(source, target, {apply, targetMediaDir: directory});
 
 describe('production dictionary to test sync', () => {
+  it('blocks source writes, raw driver access and write-capable aggregation at runtime', async () => {
+    const guarded = createReadOnlySource(source);
+    const unsafe = guarded as unknown as Db;
+    const collection = unsafe.collection('dictionary_entries');
+    expect(() => collection.insertOne({word: 'Forbidden'})).toThrow(/read-only/i);
+    expect(() => unsafe.dropDatabase()).toThrow(/read-only/i);
+    expect(() => unsafe.client).toThrow(/read-only/i);
+    expect(() => Reflect.get(collection.find(), 'client')).toThrow(/read-only/i);
+    expect(() => unsafe.command({drop: 'dictionary_entries'})).toThrow(/read-only/i);
+    expect(() => unsafe.command({connectionStatus: 1, drop: 'dictionary_entries'})).toThrow(/read-only/i);
+    for (const pipeline of [[{$out: 'forbidden'}], [{$merge: 'forbidden'}],
+      [{$facet: {nested: [{$out: 'forbidden'}]}}]]) {
+      expect(() => collection.aggregate(pipeline)).toThrow(/read-only/i);
+    }
+    expect(await guarded.collection('dictionary_entries').find().toArray()).toHaveLength(1);
+    expect(await guarded.collection('dictionary_entries').aggregate([{$match: {word: 'Bố'}}]).toArray()).toHaveLength(1);
+    expect(await guarded.collection('dictionary_entries').countDocuments()).toBe(1);
+    expect(await guarded.listCollections().toArray()).toHaveLength(2);
+    expect(await guarded.command({connectionStatus: 1, showPrivileges: true})).toHaveProperty('authInfo');
+    expect(await source.collection('dictionary_entries').countDocuments()).toBe(1);
+  });
+
+  it('snapshots aggregation pipelines so callers cannot add writes after validation', async () => {
+    const guarded = createReadOnlySource(source);
+    const pipeline = [{$match: {word: 'Bố'}}] as import('mongodb').Document[];
+    const cursor = guarded.collection('dictionary_entries').aggregate(pipeline);
+    pipeline.push({$out: 'forbidden'});
+    expect(await cursor.toArray()).toHaveLength(1);
+    expect(await source.listCollections({name: 'forbidden'}).toArray()).toEqual([]);
+  });
+
+  it('refuses read-write credentials by default and allows an explicitly acknowledged dry-run', async () => {
+    const guarded = createReadOnlySource(source);
+    const command = vi.fn().mockResolvedValue({authInfo: {authenticatedUserPrivileges: [{actions: ['find', 'insert']}]}});
+    const credentials = {...guarded, command};
+    await expect(verifySourcePrivileges(credentials)).rejects.toThrow(/read-only/i);
+    const args = ['--source-env-file', 'prod.env', '--target-env-file', 'test.env', '--target-media-dir', directory];
+    expect(parseSyncArguments(args).sourceReadwriteAcknowledged).not.toBe(true);
+    const options = parseSyncArguments([...args, '--source-readwrite-acknowledged']);
+    expect(options.targetTemplateDir).toBeUndefined();
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await verifySourcePrivileges(credentials, options.sourceReadwriteAcknowledged);
+      expect(warning).toHaveBeenCalledWith(expect.stringMatching(/WARNING.*write.*acknowledged/i));
+      expect(await syncProdEntriesToTest(guarded, target, options)).toMatchObject({eligible: 1, inserted: 0});
+      expect(await target.listCollections().toArray()).toEqual([]);
+      command.mockRejectedValueOnce(new Error('privilege command failed'));
+      await expect(verifySourcePrivileges(credentials, true)).rejects.toThrow('privilege command failed');
+    } finally {warning.mockRestore();}
+  });
+
   it('dry-run plans missing categories and media without any writes to either database', async () => {
     const before = await source.collection('dictionary_entries').find().toArray();
     expect(await run()).toMatchObject({scanned: 1, missing: 1, eligible: 1, inserted: 0,

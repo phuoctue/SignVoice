@@ -4,12 +4,12 @@ import {readFile, stat} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {parse} from 'dotenv';
-import {MongoClient, ObjectId, type Db, type Document, type ClientSession} from 'mongodb';
+import {BSON, MongoClient, ObjectId, type Db, type Document, type ClientSession} from 'mongodb';
 import {validateProdMediaEnvironment} from './check-prod-dictionary-media';
 import {validateEditorialBackfillEnvironment} from './backfill-editorial-metadata';
 
 type Options = {apply: boolean; dryRun?: boolean; confirm?: string; sourceEnvFile?: string;
-  targetEnvFile?: string; targetMediaDir?: string; targetTemplateDir?: string};
+  targetEnvFile?: string; targetMediaDir?: string; targetTemplateDir?: string; sourceReadwriteAcknowledged?: boolean};
 export function parseSyncArguments(args: string[]) {
   const options: Options = {apply: false};
   const names = {'--source-env-file': 'sourceEnvFile', '--target-env-file': 'targetEnvFile',
@@ -17,6 +17,7 @@ export function parseSyncArguments(args: string[]) {
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--apply' && !options.apply) options.apply = true;
     else if (args[i] === '--dry-run' && !options.dryRun) options.dryRun = true;
+    else if (args[i] === '--source-readwrite-acknowledged' && !options.sourceReadwriteAcknowledged) options.sourceReadwriteAcknowledged = true;
     else {
       const key = Object.hasOwn(names, args[i]) ? names[args[i] as keyof typeof names] : undefined;
       const value = args[++i];
@@ -46,6 +47,62 @@ export function assertReadOnlyPrivileges(result: Document) {
   if (!Array.isArray(privileges) || !privileges.length || privileges.some(privilege =>
     !Array.isArray(privilege.actions) || privilege.actions.some((action: string) => !allowed.has(action)))) {
     throw new Error('Source credentials must have verifiable read-only effective privileges.');
+  }
+}
+
+type ReadCursor = {toArray(): Promise<Document[]>};
+type ReadOnlySource = {
+  databaseName: string;
+  collection(name: string): {
+    find(filter?: Document, options?: {maxTimeMS?: number}): ReadCursor;
+    aggregate(pipeline: Document[]): ReadCursor;
+    countDocuments(filter?: Document): Promise<number>;
+  };
+  listCollections(): ReadCursor;
+  command(command: Document): Promise<Document>;
+};
+
+/** Expose closures only: native collections/cursors also expose their writable client. */
+export function createReadOnlySource(database: ReadOnlySource): ReadOnlySource {
+  const refuse = (): never => {throw new Error('Source wrapper is read-only; operation refused.');};
+  const guard = <T extends object>(allowed: T): T => new Proxy(Object.freeze(allowed), {
+    get: (object, key) => Object.hasOwn(object, key) ? Reflect.get(object, key) : refuse(),
+  });
+  const cursor = (value: ReadCursor): ReadCursor => guard({toArray: () => value.toArray()});
+  const assertReadPipeline = (value: unknown): void => {
+    if (value && typeof value === 'object') {
+      for (const [key, nested] of Object.entries(value)) {
+        if (key === '$out' || key === '$merge') refuse();
+        assertReadPipeline(nested);
+      }
+    }
+  };
+  return guard({
+    databaseName: database.databaseName,
+    collection: (name: string) => guard({
+      find: (filter: Document = {}, options: {maxTimeMS?: number} = {}) => cursor(database.collection(name).find(filter, options)),
+      aggregate: (pipeline: Document[]) => {
+        const snapshot = BSON.deserialize(BSON.serialize({pipeline})).pipeline as Document[];
+        assertReadPipeline(snapshot);
+        return cursor(database.collection(name).aggregate(snapshot));
+      },
+      countDocuments: (filter: Document = {}) => database.collection(name).countDocuments(filter),
+    }),
+    listCollections: () => cursor(database.listCollections()),
+    command: (command: Document) => {
+      if (command.connectionStatus !== 1 || Object.keys(command).some(key => key !== 'connectionStatus' && key !== 'showPrivileges') ||
+          command.showPrivileges !== undefined && command.showPrivileges !== true) refuse();
+      return database.command({connectionStatus: 1, showPrivileges: true});
+    },
+  });
+}
+
+export async function verifySourcePrivileges(source: ReadOnlySource, acknowledged = false) {
+  const privileges = await source.command({connectionStatus: 1, showPrivileges: true});
+  try {assertReadOnlyPrivileges(privileges);}
+  catch (error) {
+    if (!acknowledged) throw error;
+    console.warn('WARNING: Source read-write or unverifiable privileges explicitly acknowledged; source wrapper still blocks writes.');
   }
 }
 
@@ -105,7 +162,8 @@ async function inspectMedia(entry: Document, options: SyncOptions) {
 }
 
 /** Source is used only for finds; all mutations and the audit summary share a target-only transaction. */
-export async function syncProdEntriesToTest(source: Db, target: Db, options: SyncOptions) {
+export async function syncProdEntriesToTest(sourceDatabase: ReadOnlySource, target: Db, options: SyncOptions) {
+  const source = createReadOnlySource(sourceDatabase);
   if (!/^signvoice_test(?:_|$)/.test(target.databaseName) || source.databaseName === target.databaseName) throw new Error('Unsafe sync target.');
   const sourceEntries = await source.collection('dictionary_entries').find({}, {maxTimeMS: 30000}).toArray();
   const sourceCategories = await source.collection('categories').find({}, {maxTimeMS: 30000}).toArray();
@@ -231,12 +289,13 @@ if (require.main === module) {
     const targetClient = new MongoClient(target.MONGODB_URI!, {serverSelectionTimeoutMS: 15000});
     try {
       await sourceClient.connect();
-      assertReadOnlyPrivileges(await sourceClient.db('signvoice').command({connectionStatus: 1, showPrivileges: true}));
+      const sourceDatabase = createReadOnlySource(sourceClient.db('signvoice'));
+      await verifySourcePrivileges(sourceDatabase, options.sourceReadwriteAcknowledged);
       await targetClient.connect();
-      console.log(JSON.stringify(await syncProdEntriesToTest(sourceClient.db('signvoice'), targetClient.db('signvoice_test'), options), null, 2));
+      console.log(JSON.stringify(await syncProdEntriesToTest(sourceDatabase, targetClient.db('signvoice_test'), options), null, 2));
     } finally {await sourceClient.close(); await targetClient.close();}
   }).catch(() => {
-    console.error('Dictionary sync refused or failed; verify pinned targets, read-only source credentials, test image artifacts and confirmation. Connection details hidden.');
+    console.error('Dictionary sync refused or failed; verify pinned targets, read-only source credentials (or explicit --source-readwrite-acknowledged), test image artifacts and confirmation. Connection details hidden.');
     process.exitCode = 1;
   });
 }
