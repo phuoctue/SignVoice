@@ -5,6 +5,8 @@ const errors = {
   busy: "The server is busy. Please try again in a few minutes.",
   expired: "Your session has expired. Please sign in again.",
   forbidden: "You do not have permission to do this.",
+  guestRestricted: "Please sign in with a personal account to do this.",
+  deletionPending: "Your account is pending permanent deletion. You can view your data or cancel the request in Privacy settings.",
   validation: "Please check the information you entered.",
   notFound: "The requested data was not found.",
   password: "Your current password is incorrect.",

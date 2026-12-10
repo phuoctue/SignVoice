@@ -27,7 +27,7 @@ export function useLocalePreferences() {
 }
 
 export function LocaleProvider({ locale, messages, children }: {
-  locale: Locale; messages: { shell: typeof shell; app: typeof import("../../messages/vi/app").default; errors: typeof import("../../messages/vi/errors").default }; children: ReactNode;
+  locale: Locale; messages: { shell: typeof shell }; children: ReactNode;
 }) {
   const router = useRouter();
   const path = usePathname();

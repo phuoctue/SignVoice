@@ -4,6 +4,8 @@ import type { Locale } from "./types.ts";
 
 const codes: Record<string, keyof typeof vi> = {
   AUTH_TOKEN_EXPIRED: "expired", TOKEN_EXPIRED: "expired", AUTH_REQUIRED: "expired",
+  AUTH_SESSION_INVALID: "expired", AUTH_TOKEN_INVALID: "expired", AUTH_TOKEN_MISSING: "expired",
+  AUTH_FORBIDDEN: "forbidden", AUTH_GUEST_RESTRICTED: "guestRestricted", ACCOUNT_DELETION_PENDING: "deletionPending",
   FORBIDDEN: "forbidden", PERMISSION_DENIED: "forbidden", VALIDATION_ERROR: "validation",
   NOT_FOUND: "notFound", PASSWORD_PROOF_INVALID: "password", AUTH_INVALID_CREDENTIALS: "password",
   AUTH_EMAIL_ALREADY_EXISTS: "emailExists", REAUTH_REQUIRED: "reauth", AUTH_REAUTHENTICATION_REQUIRED: "reauth",

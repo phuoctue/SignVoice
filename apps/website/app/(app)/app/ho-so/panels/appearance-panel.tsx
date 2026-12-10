@@ -36,7 +36,7 @@ export function AppearancePanel() {
     <fieldset className="account-field-group account-language" disabled={language.busy}>
       <legend className="account-field-label">{t("language")}</legend>
       <p className="account-hint-note">{t("languageHint")}</p>
-      {(["vi", "en"] as const).map(locale => <label key={locale}><input type="radio" name="account-language" value={locale} checked={language.locale === locale} onChange={() => void language.switchLocale(locale)} />{locale === "en" ? "English" : "Tiếng Việt"}</label>)}
+      {(["vi", "en"] as const).map(locale => <label key={locale} lang={locale}><input type="radio" name="account-language" value={locale} checked={language.locale === locale} onChange={() => void language.switchLocale(locale)} />{locale === "en" ? "English" : "Tiếng Việt"}</label>)}
     </fieldset>
     {data && <>
       <div className="account-field-group">

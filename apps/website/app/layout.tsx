@@ -66,6 +66,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <link rel="preload" href={bodyFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
       <link rel="preload" href={headingFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
     </head>
-    <body><LocaleProvider locale={locale} messages={{ shell: messages.shell, app: messages.app, errors: messages.errors }}><SessionLearningReconciler />{children}</LocaleProvider></body>
+    <body><LocaleProvider locale={locale} messages={{ shell: messages.shell }}><SessionLearningReconciler />{children}</LocaleProvider></body>
   </html>;
 }

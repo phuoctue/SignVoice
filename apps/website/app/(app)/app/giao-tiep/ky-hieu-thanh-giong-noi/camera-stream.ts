@@ -24,6 +24,10 @@ const restMs = 800;
 const timeoutMs = 10_000;
 const frameIntervalMs = 100;
 
+export function isCameraSessionExpired(error: unknown) {
+  return error instanceof ApiError ? error.status === 401 : error instanceof Error && error.message === sessionExpired;
+}
+
 /** Holds back a sign that was just added, until the hands lower or change, so one held pose does not come back. */
 export function isResting(rest: SignRest, label: string | null, now: number) {
   if (label === rest.label) rest.seen = now;
