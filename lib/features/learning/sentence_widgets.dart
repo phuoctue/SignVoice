@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -93,15 +95,24 @@ class TopicSentenceCard extends StatelessWidget {
     final success = sentenceSuccessColor(context);
     final fraction = (summary.meaningCorrect / summary.total).clamp(0.0, 1.0);
     final description = summary.unlocked == 0
-        ? 'Chưa mở khóa · Ghi nhớ ít nhất 80% số từ thành phần trong chủ đề để mở bài học câu.'
+        ? context.l10n.learnLockedRememberAtLeast80OfComponent
         : summary.meaningCorrect >= summary.total
-        ? 'Bạn đã hiểu toàn bộ ${summary.total} câu đã xuất bản trong chủ đề này.'
-        : 'Đã mở khóa ${summary.unlocked}/${summary.total} câu · Xem video người ký thật và chọn nghĩa đúng.';
+        ? context.l10n.learnYouUnderstoodAllP0PublishedSentencesIn(
+            summary.total,
+          )
+        : context.l10n.learnUnlockedP0P1SentencesWatchAReal(
+            summary.unlocked,
+            summary.total,
+          );
 
     return Semantics(
       container: true,
-      label:
-          'Câu của chủ đề: ${summary.meaningCorrect} trên ${summary.total} câu đã hiểu, đã mở khóa ${summary.unlocked} trên ${summary.total} câu',
+      label: context.l10n.learnTopicSentencesUnderstoodP0OfP1Unlocked(
+        summary.meaningCorrect,
+        summary.total,
+        summary.unlocked,
+        summary.total,
+      ),
       child: AppCard(
         key: const ValueKey('topic-sentence-card'),
         padding: const EdgeInsets.all(16),
@@ -118,17 +129,24 @@ class TopicSentenceCard extends StatelessWidget {
                   children: [
                     Semantics(
                       header: true,
-                      child: const Heading('Câu của chủ đề', size: 17),
+                      child: Heading(
+                        context.l10n.learnTopicSentences,
+                        size: 17,
+                      ),
                     ),
                     if (summary.due > 0)
                       SentenceStatusPill(
-                        label: '${summary.due} câu cần ôn',
+                        label: context.l10n.learnP0SentencesToReview(
+                          summary.due,
+                        ),
                         color: sentenceWarningColor(context),
                       ),
                     SentenceStatusPill(
                       key: const ValueKey('topic-sentence-progress-pill'),
-                      label:
-                          '${summary.meaningCorrect}/${summary.total} câu đã hiểu',
+                      label: context.l10n.learnP0P1SentencesUnderstood(
+                        summary.meaningCorrect,
+                        summary.total,
+                      ),
                       color: summary.meaningCorrect > 0
                           ? success
                           : scheme.onSurfaceVariant,
@@ -146,8 +164,11 @@ class TopicSentenceCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Semantics(
-                  label:
-                      'Tiến độ bài học câu: đã hiểu ${summary.meaningCorrect} trên ${summary.total} câu',
+                  label: context.l10n
+                      .learnSentenceLessonProgressUnderstoodP0OfP1(
+                        summary.meaningCorrect,
+                        summary.total,
+                      ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(8),
                     child: LinearProgressIndicator(
@@ -178,7 +199,11 @@ class TopicSentenceCard extends StatelessWidget {
               ),
               onPressed: busy ? null : onStart,
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: Text(summary.due > 0 ? 'Ôn câu' : 'Học câu'),
+              label: Text(
+                summary.due > 0
+                    ? context.l10n.learnReviewSentences
+                    : context.l10n.learnStudySentences,
+              ),
             );
 
             final leadingIcon = Container(
@@ -276,7 +301,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
         text.contains('codec') ||
         text.contains('format') ||
         text.contains('media_err_decode')) {
-      return 'Không giải mã được video ký hiệu. Hãy bấm “Thử tải lại” hoặc thử thiết bị khác.';
+      return context.l10n.learnUnableToDecodeTheSignVideoTapVariant2;
     }
     if (text.contains('socket') ||
         text.contains('network') ||
@@ -284,9 +309,9 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
         text.contains('http') ||
         text.contains('connection') ||
         text.contains('host')) {
-      return 'Không tải được video ký hiệu do lỗi kết nối mạng. Hãy kiểm tra mạng rồi bấm “Thử tải lại”.';
+      return context.l10n.learnANetworkErrorPreventedLoadingTheSign;
     }
-    return 'Không phát được video ký hiệu. Vui lòng kiểm tra kết nối rồi bấm “Thử tải lại”.';
+    return context.l10n.learnUnableToPlayTheSignVideoCheck;
   }
 
   @override
@@ -429,7 +454,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
       _retrying = keepExistingError;
       if (!keepExistingError) _error = null;
       _statusAnnouncement = keepExistingError
-          ? 'Đang tải lại video ký hiệu...'
+          ? context.l10n.learnReloadingSignVideo
           : null;
     });
     VideoPlayerController? created;
@@ -463,7 +488,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
       }
       _error = null;
       if (keepExistingError) {
-        _statusAnnouncement = 'Đã tải lại video ký hiệu.';
+        _statusAnnouncement = context.l10n.learnSignVideoReloaded;
       }
     } catch (err) {
       if (mounted && gen == _generation) {
@@ -502,8 +527,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
     } catch (_) {
       if (mounted) {
         setState(
-          () => _error =
-              'Thiết bị chưa đổi được tốc độ. Bạn vẫn có thể xem ở tốc độ hiện tại.',
+          () => _error = context.l10n.learnUnableToChangePlaybackSpeedYouCan,
         );
       }
     }
@@ -561,9 +585,9 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
   }
 
   String _formatRate(double value) => switch (value) {
-    0.5 => '0.5×',
-    0.75 => '0.75×',
-    _ => '1×',
+    0.5 => context.l10n.learn05Variant2,
+    0.75 => context.l10n.learn075,
+    _ => context.l10n.learn1,
   };
 
   @override
@@ -578,7 +602,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
 
     return Semantics(
       container: true,
-      label: 'Video ký hiệu ${widget.title}',
+      label: context.l10n.learnSignVideoForP0(widget.title),
       child: AppCard(
         key: const ValueKey('sentence-video-player'),
         padding: const EdgeInsets.all(14),
@@ -610,7 +634,9 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                     : 720,
                                 child: SignVideoSurface(
                                   _controller!,
-                                  label: 'Video ký hiệu ${widget.title}',
+                                  label: context.l10n.learnSignVideoForP0(
+                                    widget.title,
+                                  ),
                                 ),
                               ),
                             ),
@@ -629,8 +655,8 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                     color: Colors.white.withValues(alpha: .22),
                                   ),
                                 ),
-                                child: const Text(
-                                  'Video người ký thật',
+                                child: Text(
+                                  context.l10n.learnRealSignerSVideo,
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 11,
@@ -665,8 +691,8 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                   color: Colors.white.withValues(alpha: .22),
                                 ),
                               ),
-                              child: const Text(
-                                'Video người ký thật',
+                              child: Text(
+                                context.l10n.learnRealSignerSVideo,
                                 style: TextStyle(
                                   color: Colors.white,
                                   fontSize: 11,
@@ -683,8 +709,10 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                 if (_loading)
                                   Semantics(
                                     label: _retrying
-                                        ? 'Đang tải lại video ký hiệu'
-                                        : 'Đang tải video ký hiệu',
+                                        ? context
+                                              .l10n
+                                              .learnReloadingSignVideoVariant2
+                                        : context.l10n.learnLoadingSignVideo,
                                     child: const CircularProgressIndicator(
                                       color: Colors.white,
                                     ),
@@ -693,8 +721,12 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                   Semantics(
                                     button: true,
                                     label: _error != null
-                                        ? 'Thử tải lại video ${widget.title}'
-                                        : 'Phát video ${widget.title}',
+                                        ? context.l10n.learnReloadVideoP0(
+                                            widget.title,
+                                          )
+                                        : context.l10n.learnPlayVideoP0(
+                                            widget.title,
+                                          ),
                                     child: InkWell(
                                       onTap: _error != null
                                           ? _retry
@@ -704,16 +736,20 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                         width: 64,
                                         height: 64,
                                         decoration: BoxDecoration(
-                                          color: (_error != null
-                                                  ? const Color(0xFFEF4444)
-                                                  : Colors.white)
-                                              .withValues(alpha: .18),
+                                          color:
+                                              (_error != null
+                                                      ? const Color(0xFFEF4444)
+                                                      : Colors.white)
+                                                  .withValues(alpha: .18),
                                           shape: BoxShape.circle,
                                           border: Border.all(
-                                            color: (_error != null
-                                                    ? const Color(0xFFFCA5A5)
-                                                    : Colors.white)
-                                                .withValues(alpha: .5),
+                                            color:
+                                                (_error != null
+                                                        ? const Color(
+                                                            0xFFFCA5A5,
+                                                          )
+                                                        : Colors.white)
+                                                    .withValues(alpha: .5),
                                           ),
                                         ),
                                         child: Icon(
@@ -730,11 +766,15 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                                 Text(
                                   _loading
                                       ? (_retrying
-                                            ? 'Đang tải lại video người ký...'
-                                            : 'Đang tải video người ký...')
+                                            ? context
+                                                  .l10n
+                                                  .learnReloadingSignerSVideo
+                                            : context
+                                                  .l10n
+                                                  .learnLoadingSignerSVideo)
                                       : _error != null
-                                      ? 'Không phát được video ký hiệu'
-                                      : 'Chạm để xem video ký hiệu',
+                                      ? context.l10n.learnUnableToPlaySignVideo
+                                      : context.l10n.learnTapToWatchSignVideo,
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     color: Color(0xFFE2E8F0),
@@ -768,10 +808,10 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                   ),
                   label: Text(
                     _loading
-                        ? 'Đang tải...'
+                        ? context.l10n.learnLoading
                         : playing
-                        ? 'Tạm dừng'
-                        : 'Phát video',
+                        ? context.l10n.learnPause
+                        : context.l10n.learnPlayVideo,
                   ),
                 ),
                 OutlinedButton.icon(
@@ -781,7 +821,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                   ),
                   onPressed: _loading ? null : _replay,
                   icon: const Icon(Icons.replay_rounded, size: 18),
-                  label: const Text('Xem lại'),
+                  label: Text(context.l10n.learnWatchAgain),
                 ),
                 FilterChip(
                   key: const ValueKey('sentence-loop-toggle'),
@@ -791,7 +831,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                     size: 16,
                     color: _loop ? scheme.primary : scheme.onSurfaceVariant,
                   ),
-                  label: const Text('Lặp lại'),
+                  label: Text(context.l10n.learnLoop),
                   selected: _loop,
                   onSelected: _loading ? null : (_) => _toggleLoop(),
                 ),
@@ -804,7 +844,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
-                  'Tốc độ:',
+                  context.l10n.learnSpeed,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -816,7 +856,7 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                     key: ValueKey('sentence-speed-$rate'),
                     materialTapTargetSize: MaterialTapTargetSize.padded,
                     label: Text(_formatRate(rate)),
-                    tooltip: 'Tốc độ ${_formatRate(rate)}',
+                    tooltip: context.l10n.learnSpeedP0(_formatRate(rate)),
                     selected: _rate == rate,
                     onSelected: _loading ? null : (_) => _setRate(rate),
                   ),
@@ -878,7 +918,9 @@ class _SentenceVideoPlayerState extends State<SentenceVideoPlayer>
                           onPressed: _loading ? null : _retry,
                           icon: const Icon(Icons.refresh_rounded, size: 18),
                           label: Text(
-                            _retrying ? 'Đang tải lại...' : 'Thử tải lại',
+                            _retrying
+                                ? context.l10n.learnReloading
+                                : context.l10n.learnReload,
                           ),
                         ),
                       ),
@@ -963,16 +1005,24 @@ class LockedSentencePanel extends StatelessWidget {
                       header: true,
                       child: Heading(
                         isUnavailable
-                            ? 'Bài học câu tạm thời chưa khả dụng'
-                            : 'Chưa mở khóa bài học câu này',
+                            ? context
+                                  .l10n
+                                  .learnSentenceLessonTemporarilyUnavailable
+                            : context.l10n.learnThisSentenceLessonIsLocked,
                         size: 18,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
                       isUnavailable
-                          ? 'Một số ký hiệu thành phần của câu này hiện chưa xuất bản đầy đủ nên hệ thống chưa thể mở khóa.'
-                          : 'Cần ghi nhớ ít nhất ${unit.unlock.threshold}/${unit.unlock.requiredCount} từ thành phần (≥ 80%) để mở khóa ${unit.title}.',
+                          ? context
+                                .l10n
+                                .learnSomeComponentSignsInThisSentenceAre
+                          : context.l10n.learnRememberAtLeastP0P1ComponentWords(
+                              unit.unlock.threshold,
+                              unit.unlock.requiredCount,
+                              unit.title,
+                            ),
                       style: TextStyle(
                         fontSize: 14,
                         height: 1.45,
@@ -1003,7 +1053,7 @@ class LockedSentencePanel extends StatelessWidget {
                     children: [
                       Text.rich(
                         TextSpan(
-                          text: 'Đã nhớ ',
+                          text: context.l10n.learnRememberedVariant2,
                           style: TextStyle(
                             fontSize: 13,
                             color: scheme.onSurfaceVariant,
@@ -1017,7 +1067,7 @@ class LockedSentencePanel extends StatelessWidget {
                                 color: scheme.onSurface,
                               ),
                             ),
-                            const TextSpan(text: ' từ thành phần'),
+                            TextSpan(text: context.l10n.learnComponentWords),
                           ],
                         ),
                       ),
@@ -1029,23 +1079,27 @@ class LockedSentencePanel extends StatelessWidget {
                           ),
                           children: missingCount > 0
                               ? [
-                                  const TextSpan(text: 'Còn thiếu '),
+                                  TextSpan(text: context.l10n.learnStillNeed),
                                   TextSpan(
-                                    text: '$missingCount từ',
+                                    text: context.l10n.learnP0Words(
+                                      missingCount,
+                                    ),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w800,
                                       color: scheme.onSurface,
                                     ),
                                   ),
                                   TextSpan(
-                                    text:
-                                        ' để đạt mốc ${unit.unlock.threshold} từ',
+                                    text: context.l10n.learnToReachP0Words(
+                                      unit.unlock.threshold,
+                                    ),
                                   ),
                                 ]
                               : [
                                   TextSpan(
-                                    text:
-                                        'Đã đạt mốc ${unit.unlock.threshold} từ',
+                                    text: context.l10n.learnReachedP0Words(
+                                      unit.unlock.threshold,
+                                    ),
                                     style: TextStyle(
                                       fontWeight: FontWeight.w700,
                                       color: sentenceSuccessColor(context),
@@ -1058,8 +1112,11 @@ class LockedSentencePanel extends StatelessWidget {
                   ),
                   const SizedBox(height: 10),
                   Semantics(
-                    label:
-                        'Đã nhớ ${unit.unlock.remembered} trên ${unit.unlock.requiredCount} từ thành phần, cần tối thiểu ${unit.unlock.threshold} từ để mở khóa',
+                    label: context.l10n.learnRememberedP0OfP1ComponentWordsAt(
+                      unit.unlock.remembered,
+                      unit.unlock.requiredCount,
+                      unit.unlock.threshold,
+                    ),
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final w = constraints.maxWidth;
@@ -1117,8 +1174,14 @@ class LockedSentencePanel extends StatelessWidget {
                 children: [
                   Text(
                     learningTotal > learningWords.length
-                        ? 'Các từ chưa nhớ trong chủ đề (hiển thị ${learningWords.length}/$learningTotal)'
-                        : 'Các từ chưa nhớ trong chủ đề (${learningWords.length})',
+                        ? context.l10n.learnWordsNotYetRememberedInThisTopic(
+                            learningWords.length,
+                            learningTotal,
+                          )
+                        : context.l10n
+                              .learnWordsNotYetRememberedInThisTopicVariant2(
+                                learningWords.length,
+                              ),
                     style: const TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w700,
@@ -1126,7 +1189,7 @@ class LockedSentencePanel extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Chọn một từ bên dưới để học và hoàn thành luyện tập (trả lời đúng ngay lần đầu để chuyển sang “Đã nhớ”).',
+                    context.l10n.learnChooseAWordBelowToStudyAnd,
                     style: TextStyle(
                       fontSize: 13,
                       height: 1.4,
@@ -1180,7 +1243,9 @@ class LockedSentencePanel extends StatelessWidget {
                   size: 20,
                 ),
                 label: Text(
-                  isUnavailable ? 'Quay lại chủ đề' : 'Luyện từ để mở khóa',
+                  isUnavailable
+                      ? context.l10n.learnReturnToTopic
+                      : context.l10n.learnPractiseWordsToUnlock,
                 ),
               ),
               if (!isUnavailable && enrolled)
@@ -1193,7 +1258,7 @@ class LockedSentencePanel extends StatelessWidget {
                     ),
                   ),
                   onPressed: onOpenWordList,
-                  child: const Text('Xem danh sách từ'),
+                  child: Text(context.l10n.learnViewWordList),
                 ),
             ],
           ),
@@ -1264,8 +1329,8 @@ class SentenceCompletionView extends StatelessWidget {
     final remainingBeyondBatch = math.max(0, batchTotalDue - data.units.length);
     final hasMoreSentences =
         (remainingBeyondBatch > 0 ||
-            todayQueue?.canStartSentenceSession == true ||
-            tally.answered > tally.correct);
+        todayQueue?.canStartSentenceSession == true ||
+        tally.answered > tally.correct);
 
     Widget statBox({
       required String label,
@@ -1334,11 +1399,11 @@ class SentenceCompletionView extends StatelessWidget {
             child: Text(
               reviewOnly
                   ? (dailyGoalReached
-                        ? 'Bạn đã đạt mục tiêu ôn hôm nay!'
-                        : 'Hoàn tất đợt ôn câu!')
+                        ? context.l10n.learnYouReachedTodaySReviewGoal
+                        : context.l10n.learnSentenceReviewBatchComplete)
                   : (allUnderstood
-                        ? 'Hoàn thành phần học câu!'
-                        : 'Hoàn thành các câu đã mở khóa!'),
+                        ? context.l10n.learnSentenceStudyComplete
+                        : context.l10n.learnUnlockedSentencesComplete),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
@@ -1347,9 +1412,40 @@ class SentenceCompletionView extends StatelessWidget {
           Text(
             reviewOnly
                 ? (dailyGoalReached && todayQueue != null
-                      ? 'Tiến độ hôm nay đã đạt ${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0}. Bạn có thể tiếp tục ôn câu; đây là mục tiêu mềm, không phải giới hạn ngày.'
-                      : 'Bạn đã hoàn tất đợt ôn gồm ${data.units.length} câu${remainingBeyondBatch > 0 ? ' (tổng $batchTotalDue câu đến hạn; còn $remainingBeyondBatch câu ở đợt tiếp theo).' : '.'}${todayQueue?.reviewedToday != null && todayQueue?.dailyLimit != null ? ' Tiến độ hôm nay: ${todayQueue!.reviewedToday}/${todayQueue!.dailyLimit} · Còn ${todayQueue!.remaining ?? 0} lượt.' : ' Lịch ôn giãn cách cho câu được cập nhật độc lập với tiến độ từng từ.'}')
-                : 'Chủ đề: $topicName. ${lockedCount > 0 ? 'Bạn đã luyện xong các câu hiện mở khóa. Còn $lockedCount câu đang khóa chờ bạn ghi nhớ thêm từ trong chủ đề.' : 'Bạn đã hoàn tất toàn bộ bài học câu trong chủ đề này. Lịch ôn tập ngắt quãng cho câu được theo dõi độc lập với tiến độ từng từ.'}',
+                      ? context.l10n.learnTodaySProgressReachedP0P1You(
+                          todayQueue!.reviewedToday ?? 0,
+                          todayQueue!.dailyLimit ?? 0,
+                        )
+                      : context.l10n.learnYouCompletedABatchOfP0Sentences(
+                          data.units.length,
+                          remainingBeyondBatch > 0
+                              ? context.l10n.learnP0SentencesDueInTotalP1Left(
+                                  batchTotalDue,
+                                  remainingBeyondBatch,
+                                )
+                              : '.',
+                          todayQueue?.reviewedToday != null &&
+                                  todayQueue?.dailyLimit != null
+                              ? context.l10n.learnTodaySProgressP0P1P2Attempts2(
+                                  todayQueue!.reviewedToday!,
+                                  todayQueue!.dailyLimit!,
+                                  todayQueue!.remaining ?? 0,
+                                )
+                              : context
+                                    .l10n
+                                    .learnSentenceSpacedReviewIsUpdatedIndependentlyOf,
+                        ))
+                : context.l10n.learnTopicP0P1Variant2(
+                    topicName,
+                    lockedCount > 0
+                        ? context.l10n
+                              .learnYouPractisedAllUnlockedSentencesP0Sentences(
+                                lockedCount,
+                              )
+                        : context
+                              .l10n
+                              .learnYouCompletedAllSentenceLessonsInThis,
+                  ),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 14,
@@ -1368,13 +1464,27 @@ class SentenceCompletionView extends StatelessWidget {
                     : scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: dailyGoalReached ? scheme.error : scheme.outlineVariant,
+                  color: dailyGoalReached
+                      ? scheme.error
+                      : scheme.outlineVariant,
                 ),
               ),
               child: Text(
                 dailyGoalReached
-                    ? 'Đã đạt mục tiêu ôn hôm nay (${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0}).'
-                    : 'Ôn hôm nay: ${todayQueue!.reviewedToday ?? 0}/${todayQueue!.dailyLimit ?? 0} · Còn ${todayQueue!.remaining ?? 0} lượt${todayQueue!.canStartWordSession ? ' · Còn ${todayQueue!.wordItemCount} từ đến hạn' : ''}',
+                    ? context.l10n.learnTodaySReviewGoalReachedP0P1Variant2(
+                        todayQueue!.reviewedToday ?? 0,
+                        todayQueue!.dailyLimit ?? 0,
+                      )
+                    : context.l10n.learnTodaySReviewP0P1P2AttemptsVariant2(
+                        todayQueue!.reviewedToday ?? 0,
+                        todayQueue!.dailyLimit ?? 0,
+                        todayQueue!.remaining ?? 0,
+                        todayQueue!.canStartWordSession
+                            ? context.l10n.learnP0WordsStillDue(
+                                todayQueue!.wordItemCount,
+                              )
+                            : '',
+                      ),
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -1388,18 +1498,22 @@ class SentenceCompletionView extends StatelessWidget {
             builder: (context, constraints) {
               final stats = [
                 statBox(
-                  label: reviewOnly ? 'Đúng trong phiên' : 'Câu đã hiểu',
+                  label: reviewOnly
+                      ? context.l10n.learnCorrectInThisSession
+                      : context.l10n.learnSentencesUnderstood,
                   value: reviewOnly
                       ? '${tally.correct}/${tally.answered}'
                       : '${data.summary.meaningCorrect}/${data.summary.total}',
                   accent: true,
                 ),
                 statBox(
-                  label: 'Đúng ngay lần đầu (phiên này)',
+                  label: context.l10n.learnCorrectOnFirstAttemptThisSession,
                   value: '${tally.firstTryCorrect}/${tally.answered}',
                 ),
                 statBox(
-                  label: reviewOnly ? 'Số câu đợt này' : 'Câu đã mở khóa',
+                  label: reviewOnly
+                      ? context.l10n.learnSentencesInThisBatch
+                      : context.l10n.learnUnlockedSentences,
                   value: reviewOnly
                       ? (remainingBeyondBatch > 0
                             ? '${data.units.length}/$batchTotalDue'
@@ -1469,11 +1583,11 @@ class SentenceCompletionView extends StatelessWidget {
                       ),
                       onPressed: () => onSelectUnit(unit.id),
                       icon: const Icon(Icons.lock_outline_rounded, size: 16),
-                      label: const Text('Xem điều kiện mở'),
+                      label: Text(context.l10n.learnViewUnlockRequirements),
                     )
                   else if (unit.progress?.meaningCorrect == true)
                     SentenceStatusPill(
-                      label: 'Đã hiểu',
+                      label: context.l10n.learnUnderstood,
                       color: success,
                       icon: Icons.check_circle_outline_rounded,
                     )
@@ -1483,7 +1597,7 @@ class SentenceCompletionView extends StatelessWidget {
                         minimumSize: const Size(48, 48),
                       ),
                       onPressed: () => onSelectUnit(unit.id),
-                      child: const Text('Luyện tiếp'),
+                      child: Text(context.l10n.learnKeepPractising),
                     ),
                 ],
               ),
@@ -1508,8 +1622,10 @@ class SentenceCompletionView extends StatelessWidget {
                   icon: const Icon(Icons.arrow_back_rounded, size: 18),
                   label: Text(
                     !dailyGoalReached && todayQueue?.canStartWordSession == true
-                        ? 'Về Ôn hôm nay (${todayQueue!.wordItemCount} từ còn lại)'
-                        : 'Về Ôn hôm nay',
+                        ? context.l10n.learnBackToTodaySReviewP0Words(
+                            todayQueue!.wordItemCount,
+                          )
+                        : context.l10n.learnBackToTodaySReview,
                   ),
                 ),
                 if (hasMoreSentences)
@@ -1526,8 +1642,11 @@ class SentenceCompletionView extends StatelessWidget {
                     icon: const Icon(Icons.replay_rounded, size: 18),
                     label: Text(
                       remainingBeyondBatch > 0
-                          ? 'Ôn đợt câu tiếp theo (còn $remainingBeyondBatch câu)'
-                          : 'Tải đợt câu tiếp theo',
+                          ? context.l10n
+                                .learnReviewNextSentenceBatchP0SentencesLeft(
+                                  remainingBeyondBatch,
+                                )
+                          : context.l10n.learnLoadNextSentenceBatch,
                     ),
                   ),
               ] else ...[
@@ -1549,8 +1668,10 @@ class SentenceCompletionView extends StatelessWidget {
                   ),
                   label: Text(
                     lockedCount > 0
-                        ? 'Học thêm từ để mở khóa câu còn lại'
-                        : 'Quay lại chủ đề',
+                        ? context
+                              .l10n
+                              .learnLearnMoreWordsToUnlockRemainingSentences
+                        : context.l10n.learnReturnToTopic,
                   ),
                 ),
                 if (data.summary.unlocked > 0)
@@ -1566,7 +1687,9 @@ class SentenceCompletionView extends StatelessWidget {
                     onPressed: onRestart,
                     icon: const Icon(Icons.replay_rounded, size: 18),
                     label: Text(
-                      reviewOnly ? 'Ôn đợt câu tiếp theo' : 'Luyện lại từ đầu',
+                      reviewOnly
+                          ? context.l10n.learnReviewNextSentenceBatch
+                          : context.l10n.learnPractiseAgainFromTheStart,
                     ),
                   ),
                 OutlinedButton(
@@ -1578,7 +1701,7 @@ class SentenceCompletionView extends StatelessWidget {
                     ),
                   ),
                   onPressed: onExploreDictionary,
-                  child: const Text('Khám phá từ điển'),
+                  child: Text(context.l10n.learnExploreDictionary),
                 ),
               ],
             ],
@@ -1598,20 +1721,21 @@ class SentencePublicationNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final warning = sentenceWarningColor(context);
-    final credits = [unit.attribution, unit.source]
-        .whereType<String>()
-        .where((part) => part.isNotEmpty)
-        .join(' · ');
+    final credits = [
+      unit.attribution,
+      unit.source,
+    ].whereType<String>().where((part) => part.isNotEmpty).join(' · ');
     final rawLicense = unit.license?.trim();
     final includeLicense =
         rawLicense != null &&
         rawLicense.isNotEmpty &&
-        !' ${credits.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ')} '.contains(
-          ' ${rawLicense.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim()} ',
-        );
+        !' ${credits.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ')} '
+            .contains(
+              ' ${rawLicense.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim()} ',
+            );
     final creditText = [
-      if (credits.isNotEmpty) 'Nguồn: $credits',
-      if (includeLicense) 'Giấy phép: $rawLicense',
+      if (credits.isNotEmpty) context.l10n.learnSourceP0(credits),
+      if (includeLicense) context.l10n.learnLicenceP0(rawLicense),
     ].join(' · ');
     final needsReview = unit.reviewStatus == 'NEEDS_EXPERT_REVIEW';
     if (!needsReview && creditText.isEmpty) return const SizedBox.shrink();
@@ -1630,7 +1754,7 @@ class SentencePublicationNotice extends StatelessWidget {
         children: [
           if (needsReview)
             SentenceStatusPill(
-              label: 'Nghĩa tham khảo, đang chờ biên tập',
+              label: context.l10n.learnReferenceMeaningAwaitingEditorialReview,
               color: warning,
               icon: Icons.info_outline_rounded,
             ),

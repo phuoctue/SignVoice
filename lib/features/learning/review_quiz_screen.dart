@@ -1,4 +1,5 @@
-import '../../services/api/user_error.dart';
+import '../../l10n/l10n.dart';
+import 'learning_localizations.dart';
 import '../../core/navigation.dart';
 
 import 'dart:async';
@@ -93,7 +94,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       confirmed = saved.isEmpty ? null : saved;
     } catch (e) {
       if (mounted) {
-        error = e is ApiException ? userError(e) : 'Chưa tải được bài ôn tập.';
+        error = e is ApiException
+            ? learningError(context, e)
+            : context.l10n.learnUnableToLoadReview;
       }
     } finally {
       if (mounted) setState(() => loading = false);
@@ -143,13 +146,17 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         await socket.sink.close();
         return;
       }
+      final copy = context.l10n;
       subscription = socket.stream.listen(
         (data) {
           if (mounted && generation == cameraGeneration) _onMessage(data);
         },
-        onError: (_) => _cameraFailure('Mất kết nối dịch vụ nhận diện.'),
+        onError: (_) =>
+            _cameraFailure(copy.learnRecognitionServiceConnectionLost),
         onDone: () {
-          if (cameraReady) _cameraFailure('Dịch vụ nhận diện đã ngắt kết nối.');
+          if (cameraReady) {
+            _cameraFailure(copy.learnTheRecognitionServiceDisconnected);
+          }
         },
       );
       socket.sink.add(
@@ -175,9 +182,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       if (!mounted || generation != cameraGeneration) return;
       watchdog = Timer.periodic(const Duration(seconds: 2), (_) {
         if (clock.elapsedMilliseconds - lastResponse > 15000) {
-          _cameraFailure(
-            'AI chưa trả kết quả từ camera trong 15 giây. Hãy thử kết nối lại.',
-          );
+          _cameraFailure(context.l10n.learnAIDidNotReturnACameraResult);
         }
       });
       if (mounted) setState(() => startingCamera = false);
@@ -192,8 +197,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                     ? e.message
                     : mediaAccessError(e.toString()).message)
               : (e is ApiException
-                    ? userError(e)
-                    : 'Camera đã mở nhưng chưa kết nối được dịch vụ nhận diện. Hãy thử kết nối lại.');
+                    ? learningError(context, e)
+                    : context.l10n.learnTheCameraIsOpenButRecognitionIs);
         });
       }
     }
@@ -229,7 +234,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       final message = jsonDecode(data as String) as Map<String, dynamic>;
       if (message['type'] == 'error') {
         _cameraFailure(
-          message['message']?.toString() ?? 'Dịch vụ nhận diện gặp lỗi.',
+          message['message']?.toString() ??
+              context.l10n.learnTheRecognitionServiceEncounteredAnError,
         );
       } else if (message['type'] == 'ready') {
         liveObservations = message['live_word_observations'] == true;
@@ -278,7 +284,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       }
     } catch (_) {
       _cameraFailure(
-        'Phản hồi nhận diện không hợp lệ. Hãy kết nối lại camera.',
+        context.l10n.learnInvalidRecognitionResponseReconnectTheCamera,
       );
     }
   }
@@ -382,8 +388,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       if (mounted) {
         setState(
           () => error = e is ApiException
-              ? userError(e)
-              : 'Chưa lưu được kết quả camera.',
+              ? learningError(context, e)
+              : context.l10n.learnUnableToSaveTheCameraResult,
         );
       }
     } finally {
@@ -400,8 +406,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       if (mounted) {
         setState(
           () => error = e is ApiException
-              ? userError(e)
-              : 'Chưa hoàn tất được bài ôn tập.',
+              ? learningError(context, e)
+              : context.l10n.learnUnableToFinishReview,
         );
       }
     }
@@ -421,8 +427,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                     color: const Color(0xFF111827),
                     child: _CameraPlaceholder(
                       message: confirmed == null
-                          ? 'Bật camera và chờ AI nhận diện ký hiệu trước khi lưu.'
-                          : 'Đã ghi nhận: $confirmed. Bạn có thể lưu kết quả.',
+                          ? context.l10n.learnTurnOnTheCameraAndWaitFor
+                          : context.l10n.learnRecognizedP0YouCanSaveTheResult(
+                              confirmed!,
+                            ),
                     ),
                   ),
           ),
@@ -430,7 +438,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         const SizedBox(height: 12),
         if (!previewReady)
           AppButton(
-            'Mở camera nhận diện',
+            context.l10n.learnOpenRecognitionCamera,
             icon: Icons.camera_alt_outlined,
             busy: startingCamera || stoppingCamera,
             onPressed: startingCamera || stoppingCamera ? null : _startCamera,
@@ -449,7 +457,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        cameraReady ? 'AI đã kết nối' : 'Đang kết nối AI',
+                        cameraReady
+                            ? context.l10n.learnAIConnected
+                            : context.l10n.learnConnectingToAI,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 4),
@@ -457,12 +467,20 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                         cameraReady
                             ? (confirmed == null
                                   ? (hands == null
-                                        ? 'Đang chờ khung hình đầu tiên từ camera...'
+                                        ? context
+                                              .l10n
+                                              .learnWaitingForTheFirstCameraFrame
                                         : hands == 0
-                                        ? 'Chưa thấy tay. Đưa trọn tay và mặt vào khung hình.'
-                                        : 'Đã thấy $hands tay. Làm trọn ký hiệu “${question['word']}”, rồi hạ tay để kết thúc động tác.')
-                                  : 'Nhận diện: $confirmed')
-                            : 'Camera đã bật. Đang chờ dịch vụ nhận diện...',
+                                        ? context
+                                              .l10n
+                                              .learnNoHandsDetectedKeepYourFullHands
+                                        : context.l10n
+                                              .learnDetectedP0HandsCompleteTheSignP1(
+                                                hands!,
+                                                question['word'],
+                                              ))
+                                  : context.l10n.learnRecognizedP0(confirmed!))
+                            : context.l10n.learnCameraIsOnWaitingForRecognition,
                       ),
                     ],
                   ),
@@ -473,7 +491,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         if (camera != null || startingCamera || stoppingCamera) ...[
           const SizedBox(height: 10),
           AppButton(
-            'Dừng camera',
+            context.l10n.learnStopCamera,
             icon: Icons.stop_circle_outlined,
             outlined: true,
             busy: stoppingCamera,
@@ -486,7 +504,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
           TextButton.icon(
             onPressed: _startCamera,
             icon: const Icon(Icons.refresh),
-            label: const Text('Thử kết nối lại'),
+            label: Text(context.l10n.learnReconnect),
           ),
         ],
       ],
@@ -496,17 +514,15 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   Widget resultView(LearningRecord result) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      const Heading('Kết quả ôn tập', size: 24),
+      Heading(context.l10n.learnReviewResults, size: 24),
       const SizedBox(height: 12),
-      const SignVoiceBadge('Đánh giá bằng nhận diện ký hiệu'),
+      SignVoiceBadge(context.l10n.learnAssessedBySignRecognition),
       const SizedBox(height: 16),
-      Heading('${result['score']} / 10 điểm', size: 28),
+      Heading(context.l10n.learnP010Points(result['score']), size: 28),
       const SizedBox(height: 12),
       BodyText('${result['feedback']}'),
       const SizedBox(height: 12),
-      const Notice(
-        'Từng ký hiệu camera nhận diện đúng được tính 10 điểm và chuyển sang Đã nhớ. Các từ chưa khớp vẫn ở mục Cần ôn.',
-      ),
+      Notice(context.l10n.learnEachCorrectlyRecognizedSignEarns10Points),
       const SizedBox(height: 16),
       for (final item in (result['items'] as List? ?? []))
         Padding(
@@ -518,22 +534,30 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                 Heading('${item['word']} · ${item['score']}/10', size: 18),
                 const SizedBox(height: 8),
                 BodyText(
-                  'Camera nhận diện: ${'${item['recognizedLabel'] ?? ''}'.isEmpty ? 'Chưa nhận diện (bỏ qua)' : item['recognizedLabel']}',
+                  context.l10n.learnCameraRecognizedP0(
+                    '${item['recognizedLabel'] ?? ''}'.isEmpty
+                        ? context.l10n.learnNotRecognizedSkipped
+                        : item['recognizedLabel'],
+                  ),
                 ),
                 const SizedBox(height: 8),
                 BodyText('${item['feedback']}'),
                 const SizedBox(height: 10),
                 Text(
                   item['applied'] == true
-                      ? 'Trạng thái: ${learningLabels[item['stage']]}'
-                      : 'Tiến độ đã đổi trong lúc làm bài; giữ trạng thái mới nhất.',
+                      ? context.l10n.learnStatusP0(
+                          learningLabelsFor(context)[item['stage']] ?? '',
+                        )
+                      : context
+                            .l10n
+                            .learnProgressChangedDuringTheReviewTheLatest,
                 ),
               ],
             ),
           ),
         ),
       AppButton(
-        'Về chủ đề',
+        context.l10n.learnBackToTopic,
         icon: Icons.arrow_back,
         onPressed: () {
           replaceAppRoute(context, '/learn/topic/${quiz!['topicId']}?study=1');
@@ -563,7 +587,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
           ...question['aliases'] as List? ?? [],
         ].any((word) => normalize('$word') == normalize(recognized));
     return AppPage(
-      title: 'Quiz ôn tập',
+      title: context.l10n.learnReviewQuiz,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -574,14 +598,17 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               TextButton.icon(
                 onPressed: load,
                 icon: const Icon(Icons.refresh),
-                label: const Text('Thử lại'),
+                label: Text(context.l10n.retry),
               ),
             const SizedBox(height: 12),
           ],
           if (!loading && result is Map)
             resultView(LearningRecord.from(result))
           else if (!loading && question != null) ...[
-            Heading('Câu ${index + 1} / ${list.length}', size: 21),
+            Heading(
+              context.l10n.learnQuestionP0P1(index + 1, list.length),
+              size: 21,
+            ),
             const SizedBox(height: 12),
             LinearProgressIndicator(value: (index + 1) / list.length),
             const SizedBox(height: 20),
@@ -591,7 +618,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             const SizedBox(height: 8),
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text('Xem video hoặc ảnh mẫu'),
+              title: Text(context.l10n.learnViewSampleVideoOrImages),
               children: [
                 LearningWordContent(
                   question,
@@ -606,8 +633,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             if (recognized != null) ...[
               SignVoiceBadge(
                 matches
-                    ? 'Đúng ký hiệu “${question['word']}”'
-                    : 'Chưa khớp: AI nhận diện “$recognized”',
+                    ? context.l10n.learnMatchedSignP0(question['word'])
+                    : context.l10n.learnNotMatchedAIRecognizedP0(recognized),
                 color: matches
                     ? const Color(0xFF15803D)
                     : const Color(0xFFB45309),
@@ -615,16 +642,16 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
               TextButton.icon(
                 onPressed: busy ? null : _retrySign,
                 icon: const Icon(Icons.replay),
-                label: const Text('Làm lại ký hiệu'),
+                label: Text(context.l10n.learnTryTheSignAgain),
               ),
               const SizedBox(height: 12),
             ],
-            const BodyText(
-              'Xem mẫu rồi mở camera và thực hiện ký hiệu. Khi AI hiện kết quả nhận diện, bạn có thể dừng camera và lưu. Video mẫu không phải kết quả camera.',
-            ),
+            BodyText(context.l10n.learnWatchTheSampleThenSignWithThe),
             const SizedBox(height: 16),
             AppButton(
-              index == list.length - 1 ? 'Lưu & hoàn tất' : 'Lưu & câu tiếp',
+              index == list.length - 1
+                  ? context.l10n.learnSaveFinish
+                  : context.l10n.learnSaveNextQuestion,
               icon: index == list.length - 1
                   ? Icons.check
                   : Icons.arrow_forward,
@@ -638,7 +665,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                 onPressed: busy || stoppingCamera
                     ? null
                     : () => _recordAndAdvance(skip: true),
-                child: const Text('Bỏ qua — giữ từ này ở Cần ôn'),
+                child: Text(context.l10n.learnSkipKeepThisWordInNeedsReview),
               ),
             if (index > 0)
               TextButton.icon(
@@ -653,7 +680,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                         if (mounted) setState(() => busy = false);
                       },
                 icon: const Icon(Icons.arrow_back),
-                label: const Text('Câu trước'),
+                label: Text(context.l10n.learnPreviousQuestion),
               ),
           ],
         ],

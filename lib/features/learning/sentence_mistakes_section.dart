@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../services/learning/learning_service.dart';
@@ -47,7 +49,9 @@ class _SentenceMistakesSectionState extends State<SentenceMistakesSection> {
       }
     } catch (_) {
       if (mounted && ticket == request) {
-        setState(() => error = 'Chưa tải được lỗi câu. Hãy thử lại.');
+        setState(
+          () => error = context.l10n.learnUnableToLoadSentenceMistakesPleaseTry,
+        );
       }
     } finally {
       if (mounted && ticket == request) setState(() => loading = false);
@@ -68,35 +72,42 @@ class _SentenceMistakesSectionState extends State<SentenceMistakesSection> {
   }
 
   String reason(Object? value) => value == 'VERSION_CHANGED'
-      ? 'Nội dung đã đổi phiên bản.'
+      ? context.l10n.learnTheContentVersionChanged
       : value == 'PROGRESS_RESET'
-      ? 'Tiến độ đã được đặt lại.'
-      : 'Câu hoặc chủ đề đã được lưu trữ hoặc ngừng xuất bản.';
+      ? context.l10n.learnProgressHasBeenReset
+      : context.l10n.learnTheSentenceOrTopicWasArchivedOr;
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 24),
-      Text('Lỗi câu · 7 ngày', style: Theme.of(context).textTheme.titleLarge),
-      const SizedBox(height: 8),
-      const Text(
-        'Chỉ gồm đáp án do máy chủ chấm trong 7 ngày gần nhất. Các lượt cũ tự hết hạn; đây không phải lịch sử đầy đủ.',
+      Text(
+        context.l10n.learnSentenceMistakes7Days,
+        style: Theme.of(context).textTheme.titleLarge,
       ),
+      const SizedBox(height: 8),
+      Text(context.l10n.learnOnlyServerScoredAnswersFromTheLast),
       const SizedBox(height: 12),
       if (loading)
-        const Center(
-          child: CircularProgressIndicator(semanticsLabel: 'Đang tải lỗi câu'),
+        Center(
+          child: CircularProgressIndicator(
+            semanticsLabel: context.l10n.learnLoadingSentenceMistakes,
+          ),
         ),
       if (error != null) NotebookError(message: error!, onRetry: load),
       if (data != null) ...[
         Semantics(
           liveRegion: true,
           child: Text(
-            '${data!.unresolved} câu cần ôn · ${data!.resolved} đã khắc phục · ${data!.unavailable} không còn khả dụng',
+            context.l10n.learnP0SentencesNeedReviewP1ResolvedP2(
+              data!.unresolved,
+              data!.resolved,
+              data!.unavailable,
+            ),
           ),
         ),
         if (data!.pagination.total == 0)
-          const Text('Chưa có lỗi câu trong 7 ngày gần nhất.'),
+          Text(context.l10n.learnNoSentenceMistakesInTheLast7),
         for (final row in data!.items)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -123,31 +134,36 @@ class _SentenceMistakesSectionState extends State<SentenceMistakesSection> {
                         if ((row['exerciseTypes'] as List).contains(
                           'WATCH_AND_PICK_MEANING',
                         ))
-                          'Hiểu nghĩa',
+                          context.l10n.learnUnderstandMeaning,
                         if ((row['exerciseTypes'] as List).contains(
                           'ARRANGE_SIGNS',
                         ))
-                          'Sắp xếp',
+                          context.l10n.learnSort,
                       ].join(' · '),
                     ),
                     Text(
-                      'Phiên bản ${row['contentVersion']}',
+                      context.l10n.learnVersionP0(row['contentVersion']),
                       style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
                     Text(
                       row['available'] != true
-                          ? 'Không còn khả dụng'
+                          ? context.l10n.learnUnavailable
                           : row['resolved'] == true
-                          ? 'Đã khắc phục'
-                          : 'Cần ôn thêm',
+                          ? context.l10n.learnResolved
+                          : context.l10n.learnNeedsMoreReview,
                     ),
-                    Text('Sai ${row['misses']}/${row['attempts']} lượt'),
+                    Text(
+                      context.l10n.learnIncorrectP0P1Attempts(
+                        row['misses'],
+                        row['attempts'],
+                      ),
+                    ),
                     if (row['available'] == true)
                       FilledButton(
                         style: notebookButtonStyle,
                         onPressed: () => practice(row),
-                        child: const Text('Luyện lại câu'),
+                        child: Text(context.l10n.learnPractiseSentenceAgain),
                       )
                     else
                       Text(reason(row['unavailableReason'])),
@@ -165,11 +181,11 @@ class _SentenceMistakesSectionState extends State<SentenceMistakesSection> {
               load();
             },
           ),
-        Text('${data!.pagination.total} mục câu trong 7 ngày'),
+        Text(context.l10n.learnP0SentenceItemsIn7Days(data!.pagination.total)),
         TextButton(
           style: notebookButtonStyle,
           onPressed: load,
-          child: const Text('Làm mới lỗi câu'),
+          child: Text(context.l10n.learnRefreshSentenceMistakes),
         ),
       ],
     ],
