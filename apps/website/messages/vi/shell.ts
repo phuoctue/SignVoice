@@ -37,5 +37,6 @@ export default {
   privacy: "Quyền riêng tư",
   dataDeletion: "Xóa dữ liệu",
   tagline: "SignVoice · Học ngôn ngữ ký hiệu Việt Nam.",
+  siteDescription: "Tra cứu từ điển, xem video mẫu và luyện giao tiếp ngôn ngữ ký hiệu Việt Nam cùng SignVoice.",
   videoSources: "Nguồn video tham khảo: QIPEDC, KhangCN/Video_VSL (Apache 2.0) và namwu/ViSignLanguage-Video (CC BY 4.0).",
 } as const;

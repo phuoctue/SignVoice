@@ -1,3 +1,5 @@
+import type auth from "../../messages/vi/auth.ts";
+import type landing from "../../messages/vi/landing.ts";
 import type shell from "../../messages/vi/shell.ts";
 import type dictionary from "../../messages/vi/dictionary.ts";
 
@@ -8,7 +10,7 @@ export const LOCALE_CHANGE_EVENT = "signvoice:locale-change";
 declare module "next-intl" {
   interface AppConfig {
     Locale: Locale;
-    Messages: { shell: typeof shell; dictionary: typeof dictionary };
+    Messages: { shell: typeof shell; landing: typeof landing; auth: typeof auth; dictionary: typeof dictionary };
   }
 }
 

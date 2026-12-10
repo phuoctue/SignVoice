@@ -1,15 +1,20 @@
 "use client";
 
+import { useLocale } from "next-intl";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { browserRequest } from "../lib/auth-api";
-import { EyeIcon } from "./auth-shell";
 import { authPaths } from "../lib/auth-rules";
 import { record } from "../lib/auth-session";
+import { useT } from "../lib/i18n/client";
+import { localePath } from "../lib/i18n/types";
 import { resetMessage, resetToken, validateNewPassword } from "../lib/reset-password";
+import { EyeIcon } from "./auth-shell";
 
 type Status = "checking" | "invalid" | "form" | "done";
 
 export function ResetPasswordShell() {
+  const locale = useLocale();
+  const t = useT("auth");
   const [status, setStatus] = useState<Status>("checking");
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
@@ -31,7 +36,7 @@ export function ResetPasswordShell() {
     if (busy || !token.current) return;
     const fields = new FormData(event.currentTarget);
     const password = String(fields.get("password") ?? "");
-    const found = validateNewPassword(password, String(fields.get("confirmation") ?? ""));
+    const found = validateNewPassword(password, String(fields.get("confirmation") ?? ""), locale);
     setErrors(found);
     setMessage("");
     if (found.password || found.confirmation) {
@@ -52,14 +57,14 @@ export function ResetPasswordShell() {
         setStatus("done");
       } else {
         const code = record(payload?.error)?.code;
-        setMessage(resetMessage(response.status, typeof code === "string" ? code : undefined, response.headers.get("Retry-After")));
+        setMessage(resetMessage(response.status, typeof code === "string" ? code : undefined, response.headers.get("Retry-After"), locale));
         if (response.status === 400 && code !== "VALIDATION_ERROR") {
           token.current = undefined;
           setStatus("invalid");
         }
       }
     } catch {
-      setMessage(resetMessage(0));
+      setMessage(resetMessage(0, undefined, undefined, locale));
     } finally {
       setBusy(false);
     }
@@ -75,7 +80,7 @@ export function ResetPasswordShell() {
           onChange={() => setErrors((current) => ({ ...current, [name]: undefined }))} />
         {name === "password" && (
           <button type="button" className="auth-eye-btn" aria-pressed={visible} disabled={busy}
-            aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"} onClick={() => setVisible(!visible)}>
+            aria-label={visible ? t("hidePassword") : t("showPassword")} onClick={() => setVisible(!visible)}>
             <EyeIcon open={visible} />
           </button>
         )}
@@ -99,36 +104,36 @@ export function ResetPasswordShell() {
                   )}
                 </svg>
               </span>
-              <h1 id="auth-heading">{status === "done" ? "Đã đổi mật khẩu" : "Tạo mật khẩu mới"}</h1>
+              <h1 id="auth-heading">{status === "done" ? t("resetHeadingDone") : t("resetHeadingForm")}</h1>
             </div>
-            {status === "checking" && <p className="auth-subtitle" role="status">Đang kiểm tra liên kết…</p>}
+            {status === "checking" && <p className="auth-subtitle" role="status">{t("resetChecking")}</p>}
             {status === "done" && (
               <>
                 <p className="auth-alert auth-alert-success" role="status" data-testid="reset-done">
-                  Các phiên đăng nhập cũ đã được thu hồi. Hãy đăng nhập bằng mật khẩu mới.
+                  {t("resetDoneNotice")}
                 </p>
-                <a className="button primary auth-submit" href={authPaths.login}>Quay lại đăng nhập</a>
+                <a className="button primary auth-submit" href={localePath(authPaths.login, locale)}>{t("resetBackToLogin")}</a>
               </>
             )}
             {status === "invalid" && (
               <>
                 <p className="auth-alert auth-alert-error" role="alert" data-testid="reset-invalid">
-                  {message || "Liên kết không hợp lệ. Vui lòng yêu cầu liên kết mới."}
+                  {message || t("resetInvalidLink")}
                 </p>
-                <a className="button primary auth-submit" href={authPaths.forgot}>Yêu cầu liên kết mới</a>
+                <a className="button primary auth-submit" href={localePath(authPaths.forgot, locale)}>{t("resetRequestNewLink")}</a>
               </>
             )}
             {status === "form" && (
               <form ref={form} className="auth-form" noValidate onSubmit={submit} aria-busy={busy}>
-                <p className="auth-subtitle">Mật khẩu cần 8–128 ký tự, có ít nhất một chữ cái và một chữ số.</p>
-                {field("password", "Mật khẩu mới")}
-                {field("confirmation", "Nhập lại mật khẩu mới")}
+                <p className="auth-subtitle">{t("resetPolicyHint")}</p>
+                {field("password", t("resetNewPasswordLabel"))}
+                {field("confirmation", t("resetConfirmPasswordLabel"))}
                 {message && <p className="auth-alert auth-alert-error" role="alert">{message}</p>}
                 <button type="submit" className="button primary auth-submit" disabled={busy}>
                   {busy && <span className="auth-spinner" aria-hidden="true" />}
-                  <span>{busy ? "Đang lưu..." : "Lưu mật khẩu mới"}</span>
+                  <span>{busy ? t("resetSaving") : t("resetSubmit")}</span>
                 </button>
-                <a className="auth-link auth-forgot-back" href={authPaths.forgot}>Yêu cầu liên kết mới</a>
+                <a className="auth-link auth-forgot-back" href={localePath(authPaths.forgot, locale)}>{t("resetRequestNewLink")}</a>
               </form>
             )}
           </div>
