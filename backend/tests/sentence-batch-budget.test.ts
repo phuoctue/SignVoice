@@ -12,6 +12,8 @@ import {sentenceReviewDue} from '../src/services/sentence-learning.service';
 let userId: Types.ObjectId;
 beforeAll(async () => {
   await connectDatabase(); const app = await createApp();
+  // Automatic index DDL can retry transactions and inflate the measured reads.
+  await Promise.all(Object.values(mongoose.models).map(model => model.init()));
   const guest = await legacyGuestResponse();
   userId = new Types.ObjectId(guest.body.data.user.id);
   const topics = await Category.create(Array.from({length: 8}, (_, i) => ({name: `Batch ${i}`, slug: `batch-${i}`, status: 'ACTIVE'})));

@@ -1,12 +1,12 @@
 import type { File, VitestRunnerImportSource } from '@vitest/runner';
 import { updateTask } from '@vitest/runner';
 import { processError } from '@vitest/utils/error';
-import { VitestTestRunner } from 'vitest/runners';
+import { TestRunner } from 'vitest';
 import { cleanupFileDatabases } from './database-cleanup';
 
 type OwnedDatabases = Readonly<{ uri: string; control: string; fileId: string }>;
 
-export default class DatabaseCleanupRunner extends VitestTestRunner {
+export default class DatabaseCleanupRunner extends TestRunner {
   private pending?: OwnedDatabases;
   private readonly owned = new Map<string, OwnedDatabases>();
 
@@ -22,7 +22,7 @@ export default class DatabaseCleanupRunner extends VitestTestRunner {
     return module;
   }
 
-  // Vitest 1.6 calls this after runFiles, even when collection or suite hooks failed.
+  // Runs after all files, even when collection or suite hooks failed.
   override async onAfterRunFiles(files: File[] = []): Promise<void> {
     try {
       for (const file of files) {
@@ -36,7 +36,7 @@ export default class DatabaseCleanupRunner extends VitestTestRunner {
           file.result ??= { state: 'fail' };
           file.result.state = 'fail';
           (file.result.errors ??= []).push(processError(error));
-          updateTask(file, this);
+          updateTask('suite-finished', file, this);
         }
       }
     } finally {

@@ -404,7 +404,7 @@ export async function refreshTokens(
   let payload;
   try {
     payload = verifyRefreshToken(refreshToken);
-  } catch (error) {
+  } catch {
     throw new AppError(
       'Invalid or expired refresh token',
       401,

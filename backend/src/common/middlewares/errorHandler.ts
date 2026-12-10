@@ -18,7 +18,7 @@ export function errorHandler(
   // Default error response
   let statusCode = 500;
   let errorCode: string = ErrorCodes.INTERNAL_SERVER_ERROR;
-  let message = 'An unexpected error occurred';
+  let message: string;
   const isMongoError = err instanceof mongo.MongoError || err instanceof MongooseError ||
     err.syscall === 'querySrv' || err.syscall === 'queryTxt';
 

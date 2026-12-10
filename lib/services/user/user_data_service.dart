@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../api/api_client.dart';
 import '../api/api_exception.dart';
 
@@ -161,8 +163,14 @@ class UserDataService {
   Future<bool> revokeSession(String id) async =>
       (await api.delete('/users/sessions/$id'))['data']['revokedCurrent'] ==
       true;
-  Future<UserRecord> exportData() async =>
-      record((await api.get('/users/data/export'))['data']);
+  Future<UserRecord> exportData({Future<void>? abortTrigger}) async => record(
+    (await api.get(
+      '/users/data/export',
+      // Server streaming budget is 60s; allow time for the final bytes.
+      timeout: const Duration(seconds: 65),
+      abortTrigger: abortTrigger ?? Completer<void>().future,
+    ))['data'],
+  );
   Future<void> clearData() async {
     await api.delete('/users/data', body: {'confirm': true});
   }
