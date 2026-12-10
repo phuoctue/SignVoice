@@ -43,7 +43,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const _LegalSection(
             title: 'Dữ liệu SignVoice xử lý',
             body:
-                'Khi đăng nhập bằng Facebook hoặc Google, SignVoice nhận mã định danh tài khoản, tên và email nếu nhà cung cấp trả về. '
+                'SignVoice đã ngừng đăng nhập Facebook. Dữ liệu tài khoản cũ được giữ nguyên; nếu chưa có mật khẩu và chưa liên kết Google, hãy liên hệ email hỗ trợ trên bản web /privacy để xác minh quyền sở hữu. Khi đăng nhập bằng Google, SignVoice nhận mã định danh tài khoản, tên và email nếu nhà cung cấp trả về. '
                 'Đăng nhập bằng email sử dụng email, tên và mật khẩu được băm. '
                 'Hệ thống lưu hồ sơ, cài đặt, phiên đăng nhập và dữ liệu hội thoại/mục yêu thích khi bạn sử dụng chức năng lưu trên máy chủ.',
           ),
@@ -75,11 +75,11 @@ class PrivacyPolicyScreen extends StatelessWidget {
             title: 'Quyền và xóa dữ liệu',
             body:
                 'Bạn có thể từ chối quyền camera/microphone, thu hồi phiên đăng nhập, xóa lịch sử hội thoại hoặc yêu cầu xóa vĩnh viễn tài khoản. '
-                'Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản và xác thực bằng mật khẩu hiện tại hoặc đăng nhập Google/Facebook trong vòng 10 phút. '
+                'Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản và xác thực bằng mật khẩu hiện tại hoặc đăng nhập Google trong vòng 10 phút. '
                 'Yêu cầu có 7 ngày chờ. Trong thời gian chờ tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu; các phiên khác bị thu hồi. Đăng nhập lại để xem ngày xóa và hủy. '
                 'Thời hạn xóa bản sao lưu chưa được người vận hành xác nhận. '
                 'Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung và hạn dùng thử giữ mã băm thiết bị, thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng; các mã không còn liên kết với hồ sơ đã xóa. '
-                'Việc xóa tài khoản SignVoice không xóa tài khoản Google hoặc Facebook của bạn.',
+                'Việc xóa tài khoản SignVoice không xóa tài khoản Google của bạn.',
           ),
           const SizedBox(height: 16),
           IconTile(
@@ -127,7 +127,7 @@ class DataDeletionGuideScreen extends StatelessWidget {
             body:
                 '1. Đăng nhập tài khoản SignVoice cần xóa.\n'
                 '2. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản.\n'
-                '3. Nhập mật khẩu hiện tại hoặc đăng nhập lại Google/Facebook trong 10 phút, nhập XÓA và xác nhận yêu cầu xóa sau 7 ngày.',
+                '3. Nhập mật khẩu hiện tại hoặc đăng nhập lại Google trong 10 phút, nhập XÓA và xác nhận yêu cầu xóa sau 7 ngày.',
           ),
           const SizedBox(height: 16),
           const _LegalSection(

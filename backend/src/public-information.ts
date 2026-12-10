@@ -913,7 +913,7 @@ const PAGES: Record<PageConfig['route'], PageConfig> = {
         <ul class="prose-list">
           <li><strong>Không lưu bản ghi camera hay microphone:</strong> phần luyện tập ký hiệu qua camera xử lý trực tiếp trên thiết bị của bạn; dịch vụ AI camera phía máy chủ hiện đang tắt. Ứng dụng không lưu video camera hay bản ghi âm giọng nói lên máy chủ. Khi bạn dùng nhận dạng giọng nói, âm thanh được xử lý bởi dịch vụ nhận dạng của thiết bị hoặc trình duyệt; chỉ nội dung văn bản bạn chủ động lưu mới xuất hiện trong dữ liệu hội thoại.</li>
           <li><strong>Không dùng cookie quảng cáo hoặc theo dõi hành vi:</strong> SignVoice không gắn bộ theo dõi quảng cáo bên thứ ba và không bán dữ liệu cá nhân. Hệ thống chỉ dùng cookie/bộ nhớ cục bộ kỹ thuật cần thiết cho phiên đăng nhập, trạng thái OAuth và tùy chọn hiển thị.</li>
-          <li><strong>Không cung cấp đăng nhập Facebook:</strong> SignVoice hiện chỉ hỗ trợ đăng nhập bằng email/mật khẩu hoặc tài khoản Google.</li>
+          <li><strong>Không cung cấp đăng nhập Facebook:</strong> SignVoice hiện chỉ hỗ trợ đăng nhập bằng email/mật khẩu hoặc tài khoản Google. Dữ liệu tài khoản Facebook cũ được giữ nguyên. Nếu đã có mật khẩu hoặc đã liên kết Google, hãy dùng phương thức đó; nếu trước đây chỉ dùng Facebook, liên hệ email hỗ trợ trên trang này để xác minh quyền sở hữu. Không tạo tài khoản khác để thay thế hoặc gửi mật khẩu, mã OTP hay token cho bộ phận hỗ trợ.</li>
           <li><strong>Không còn chế độ dùng thử cho khách (guest trial):</strong> bạn có thể đọc và tra cứu từ điển công khai không cần đăng nhập; các chức năng lưu tiến độ, bộ sưu tập và hội thoại yêu cầu tài khoản.</li>
         </ul>
       </section>

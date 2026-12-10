@@ -1,5 +1,7 @@
 # Hồ sơ phát hành Facebook Login — SignVoice
 
+> Historical record: Facebook login was retired by owner decision on 2026-12-10. Do not follow the Facebook activation instructions below; current behavior and legacy account recovery are documented in [OAuth setup](../active/OAUTH_SETUP.md).
+
 Trạng thái: **website đã có HTTPS công khai; Facebook Login chưa được Meta phát hành**. Không đánh dấu đã xác minh doanh nghiệp hoặc đã xét duyệt nếu Meta chưa xác nhận.
 
 Người vận hành do chủ dự án xác nhận: **Trí**. Email hỗ trợ công khai: **trivo2k0@gmail.com**.

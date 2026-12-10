@@ -18,7 +18,7 @@ const forgotSubtitle = "Nhập email đã đăng ký để nhận liên kết đ
 const collectionReturnKey = "signvoice.collection-return";
 const TRANSITION_DURATION_MS = 650;
 
-type Provider = "google" | "facebook";
+type Provider = "google";
 type AuthShellProps = { initialMode: AuthMode; returnTo?: string; initialNotice?: string; oauthResult?: string };
 
 /** Evaluates Flutter Curves.easeInOutCubic / CSS cubic-bezier(0.645, 0.045, 0.355, 1). */
@@ -48,18 +48,6 @@ function GoogleMark() {
       <path fill="#34A853" d="M12 22c2.7 0 4.96-.9 6.62-2.42l-3.24-2.51c-.89.6-2.03.95-3.38.95-2.6 0-4.81-1.76-5.6-4.13H3.05v2.59C4.7 19.76 8.09 22 12 22Z" />
       <path fill="#FBBC05" d="M6.4 13.89A5.99 5.99 0 0 1 6.09 12c0-.65.11-1.29.31-1.89V7.52H3.05A9.97 9.97 0 0 0 2 12c0 1.61.38 3.13 1.05 4.48l3.35-2.59Z" />
       <path fill="#EA4335" d="M12 5.98c1.47 0 2.79.51 3.82 1.51l2.87-2.87C16.96 3.01 14.7 2 12 2 8.09 2 4.7 4.24 3.05 7.52l3.35 2.59C7.19 7.74 9.4 5.98 12 5.98Z" />
-    </svg>
-  );
-}
-
-function FacebookMark() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="10" fill="#1877F2" />
-      <path
-        fill="#FFFFFF"
-        d="M15.65 15.11 16.09 12.22h-2.77v-1.88c0-.79.39-1.56 1.63-1.56h1.26V6.32s-1.14-.19-2.24-.19c-2.29 0-3.78 1.39-3.78 3.9v2.19H7.65v2.89h2.54v6.99a10.2 10.2 0 0 0 3.13 0v-6.99h2.33Z"
-      />
     </svg>
   );
 }
@@ -452,8 +440,8 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
               <>
                 <div className="auth-providers">
                   <div className="auth-provider-row">
-                    {(["google", "facebook"] as const).map((provider) => {
-                      const name = provider === "google" ? "Google" : "Facebook";
+                    {(["google"] as const).map((provider) => {
+                      const name = "Google";
                       const label = `Tiếp tục với ${name}`;
                       const unavailable = providers?.[provider] === false;
                       const unavailableText = `${name} hiện chưa sẵn sàng.`;
@@ -469,7 +457,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                             data-testid={`auth-${provider}`}
                             onClick={() => startOAuth(provider)}
                           >
-                            {provider === "google" ? <GoogleMark /> : <FacebookMark />}
+                            <GoogleMark />
                           </button>
                           {unavailable && (
                             <span id={`auth-${provider}-unavailable`} className="sr-only">
@@ -482,7 +470,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                   </div>
                   {providerError && (
                     <p role="status" className="auth-provider-error">
-                      Đăng nhập Google/Facebook tạm thời chưa sẵn sàng. Bạn vẫn có thể dùng email.
+                      Đăng nhập Google tạm thời chưa sẵn sàng. Bạn vẫn có thể dùng email.
                     </p>
                   )}
                 </div>

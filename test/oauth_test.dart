@@ -26,7 +26,7 @@ void main() {
             expect(request.url.path, '/api/v1/auth/oauth/providers');
             providerRequests++;
             return http.Response(
-              '{"success":true,"data":{"google":true,"facebook":false}}',
+              '{"success":true,"data":{"google":true}}',
               200,
             );
           }),
@@ -51,16 +51,7 @@ void main() {
           return;
         }
         expect(find.text('Tiếp tục với Google'), findsOneWidget);
-        expect(find.text('Tiếp tục với Facebook'), findsOneWidget);
-        await tester.ensureVisible(find.text('Tiếp tục với Facebook'));
-        await tester.tap(find.text('Tiếp tục với Facebook'));
-        await tester.pumpAndSettle();
-        expect(
-          find.text(
-            'Ứng dụng hiện hỗ trợ đăng nhập Google và email. Vui lòng chọn một trong hai.',
-          ),
-          findsOneWidget,
-        );
+        expect(find.text('Tiếp tục với Facebook'), findsNothing);
         expect(auth.isAuthenticated, isFalse);
         await dismissTestToasts(tester);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -206,7 +197,7 @@ void main() {
         client: MockClient((req) async {
           expect(req.url.path, '/api/v1/auth/oauth/providers');
           return http.Response(
-            '{"success":true,"data":{"google":false,"facebook":false}}',
+            '{"success":true,"data":{"google":false}}',
             200,
           );
         }),
@@ -214,7 +205,6 @@ void main() {
       final service = AuthService(apiClient: api, tokenStorage: store);
       expect(await service.oauthProviders(), {
         'google': false,
-        'facebook': false,
       });
       expect(store.accessToken, isNull);
       api.dispose();

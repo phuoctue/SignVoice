@@ -180,11 +180,7 @@ async function runMatrixChecks(browser, site, onWidthDone) {
               assert.equal(await page.locator(".auth-subtitle").count(), 0, `unexpected subtitle on ${route}`);
               assert.equal(await page.locator(".auth-brand-name").count(), 0, `unexpected SignVoice text in switch panel on ${route}`);
               assert.doesNotMatch(await page.locator(".auth-switch-panel").innerText(), /SignVoice/);
-              const fbUnavailable = page.locator("#auth-facebook-unavailable");
-              if ((await fbUnavailable.count()) > 0) {
-                const box = await fbUnavailable.boundingBox();
-                assert.ok(box && box.width <= 2 && box.height <= 2, "Facebook unavailable note must be sr-only, not a visible line");
-              }
+              assert.equal(await page.getByTestId("auth-facebook").count(), 0);
 
               const modeTabs = page.getByTestId("auth-mode-tabs");
               const tabLogin = page.getByTestId("auth-tab-login");
@@ -391,7 +387,7 @@ async function runOAuthBackCheck(browser, site) {
     const providerUrl = "http://oauth-provider.test/authorize";
     const userId = "1123456789abcdef01234567";
     await page.route(site + "/api/v1/auth/oauth/providers", (route) =>
-      route.fulfill({ json: { success: true, data: { google: true, facebook: false } } }));
+      route.fulfill({ json: { success: true, data: { google: true } } }));
     await page.route(site + "/api/v1/auth/oauth/google/start", (route) =>
       route.fulfill({ status: 302, headers: { location: providerUrl } }));
     await page.route(providerUrl, (route) =>

@@ -7,7 +7,7 @@ import { connectDatabase, disconnectDatabase } from '../src/config/database';
 import { env } from '../src/config/env';
 import { oauthConfig } from '../src/config/oauth';
 import { OAuthState } from '../src/models/OAuthState.model';
-import { User, AccountStatus } from '../src/models/User.model';
+import { User, AccountStatus, AccountType } from '../src/models/User.model';
 import { UserSettings } from '../src/models/UserSettings.model';
 import { AuthSession } from '../src/models/AuthSession.model';
 import { AuditLog } from '../src/models/AuditLog.model';
@@ -22,10 +22,9 @@ const states: string[] = [];
 beforeAll(async () => { await connectDatabase(); await User.init(); await OAuthState.init(); app = await createApp(); });
 beforeEach(() => {
   env.GOOGLE_CLIENT_ID = 'google-test'; env.GOOGLE_CLIENT_SECRET = 'google-secret';
-  env.FACEBOOK_APP_ID = 'facebook-test'; env.FACEBOOK_APP_SECRET = 'facebook-secret';
-  env.FACEBOOK_GRAPH_API_VERSION = 'v25.0'; env.OAUTH_BACKEND_ORIGIN = 'http://localhost:3000';
+  env.OAUTH_BACKEND_ORIGIN = 'http://localhost:3000';
   env.OAUTH_FRONTEND_ORIGIN = 'http://localhost:8080'; env.NODE_ENV = 'test';
-  env.OAUTH_STATE_TTL_SECONDS = 600; env.GOOGLE_CALLBACK_URL = ''; env.FACEBOOK_CALLBACK_URL = '';
+  env.OAUTH_STATE_TTL_SECONDS = 600; env.GOOGLE_CALLBACK_URL = '';
   env.CORS_ALLOWED_ORIGINS = ['http://localhost:8080'];
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); Object.assign(env, original); });
@@ -59,9 +58,9 @@ const callback = (s: { state: string; cookie: string }, provider = 'google') =>
 
 describe('OAuth configuration and browser-bound state', () => {
   it('reports only availability flags and leaves password/guest login working without credentials', async () => {
-    env.GOOGLE_CLIENT_ID = ''; env.FACEBOOK_APP_ID = '';
+    env.GOOGLE_CLIENT_ID = '';
     const response = await request(app).get('/api/v1/auth/oauth/providers').expect(200);
-    expect(response.body.data).toEqual({ google: false, facebook: false });
+    expect(response.body.data).toEqual({ google: false });
     expect((await request(app).get('/api/v1/auth/oauth/google/start').expect(503)).body.error.code).toBe('OAUTH_DISABLED');
     const email = `${prefix}@example.com`, password = 'OAuthTest123';
     const registered = await request(app).post('/api/v1/auth/register').send({ email, password, displayName: prefix }).expect(201);
@@ -88,10 +87,9 @@ describe('OAuth configuration and browser-bound state', () => {
     expect(url.searchParams.get('code_challenge_method')).toBe('S256');
     expect(url.searchParams.get('code_challenge')).toMatch(/^[\w-]{43}$/);
   });
-  it('rejects missing state, mismatched browser, provider mismatch, expired and replayed state', async () => {
+  it('rejects missing state, mismatched browser, expired and replayed state', async () => {
     const s = await start();
-    for (const req of [callback(s), request(app).get('/api/v1/auth/oauth/google/callback').query({ state: s.state, code: 'code' }),
-      callback(s, 'facebook').query({ state: s.state, code: 'code' })]) {
+    for (const req of [callback(s), request(app).get('/api/v1/auth/oauth/google/callback').query({ state: s.state, code: 'code' })]) {
       const response = await req.expect(303); expect(response.headers.location).toContain('OAUTH_STATE_INVALID');
     }
     await OAuthState.updateOne({ stateHash: digest(s.state) }, { expiresAt: new Date(0) });
@@ -109,6 +107,27 @@ describe('OAuth configuration and browser-bound state', () => {
 });
 
 describe('OAuth identity verification and real session handoff', () => {
+  it('keeps a Facebook-only account and explains how to recover access', async () => {
+    const email = `${prefix}-legacy@example.com`;
+    const user = await User.create({ email, displayName: prefix, accountType: AccountType.FACEBOOK,
+      facebookProvider: { providerId: `${prefix}-legacy` } });
+    ids.push(user.id);
+    const response = await request(app).post('/api/v1/auth/login').send({ email, password: 'AnyPassword123' }).expect(400);
+    expect(response.body.error.message).toContain('/privacy');
+    expect(response.body.error.message).toContain('xác minh quyền sở hữu');
+    const stored = await User.findById(user.id);
+    expect(stored?.facebookProvider?.providerId).toBe(`${prefix}-legacy`);
+    expect(stored?.status).toBe(AccountStatus.ACTIVE);
+  });
+  it.each(['start', 'callback'])('rejects retired Facebook %s without a redirect or provider call', async action => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const response = await request(app).get(`/api/v1/auth/oauth/facebook/${action}`).expect(404);
+    expect(response.body.error.code).toBe('OAUTH_PROVIDER_UNKNOWN');
+    expect(response.headers.location).toBeUndefined();
+    expect(response.headers['set-cookie']).toBeUndefined();
+    expect(fetch).not.toHaveBeenCalled();
+  });
   it.each([{ aud: 'wrong' }, { iss: 'evil' }, { nonce: 'wrong' }, { exp: 1 }, { email_verified: false }, { sub: '' }])('rejects invalid Google claims %j', async overrides => {
     google('nonce', overrides);
     await expect(exchangeIdentity('google', oauthConfig('google'), 'code', 'nonce', 'verifier')).rejects.toMatchObject({ code: 'OAUTH_IDENTITY_INVALID' });
@@ -144,28 +163,6 @@ describe('OAuth identity verification and real session handoff', () => {
     const user = await User.create({ displayName: prefix, accountType: 'GOOGLE', googleProvider: { providerId: subject }, status: AccountStatus.SUSPENDED });
     ids.push(user.id); google(s.nonce, { sub: subject });
     expect((await callback(s).query({ state: s.state, code: 'code' })).headers.location).toContain('USER_DISABLED');
-  });
-  it.each([{ app_id: 'wrong' }, { is_valid: false }, { user_id: 'wrong' }, { expires_at: 1 }, { data_access_expires_at: 1 }])('rejects invalid Facebook token metadata %j', async overrides => {
-    const now = Math.floor(Date.now() / 1000) + 600;
-    const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'fb-token', token_type: 'bearer' })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { app_id: env.FACEBOOK_APP_ID, is_valid: true, type: 'USER',
-        user_id: 'subject', expires_at: now, data_access_expires_at: now, ...overrides } })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'subject', name: prefix })));
-    vi.stubGlobal('fetch', fetch);
-    await expect(exchangeIdentity('facebook', oauthConfig('facebook'), 'code', 'nonce', 'verifier')).rejects.toMatchObject({ code: 'OAUTH_IDENTITY_INVALID' });
-  });
-  it('verifies Facebook identity and uses appsecret_proof without persisting provider tokens', async () => {
-    const s = await start('facebook'), subject = `${prefix}-facebook`, now = Math.floor(Date.now() / 1000) + 600;
-    const fetch = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'private-fb-token', token_type: 'bearer' })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ data: { app_id: env.FACEBOOK_APP_ID, is_valid: true, type: 'USER',
-        user_id: subject, expires_at: now, data_access_expires_at: now } })))
-      .mockResolvedValueOnce(new Response(JSON.stringify({ id: subject, name: prefix })));
-    vi.stubGlobal('fetch', fetch);
-    const response = await callback(s, 'facebook').query({ state: s.state, code: 'code' }).expect(303);
-    expect(response.headers.location).not.toContain('error');
-    expect(fetch.mock.calls[2][0]).toContain('appsecret_proof=');
-    const user = await User.findOne({ 'facebookProvider.providerId': subject });
-    expect(user).toBeTruthy(); expect(JSON.stringify(user)).not.toContain('private-fb-token');
   });
   it('changes local passwords only after proof and revokes existing access/refresh sessions', async () => {
     const email = `${prefix}-password@example.com`, password = 'PasswordTest123';

@@ -186,7 +186,9 @@ export async function loginUser(
   // Verify password
   if (!user.passwordHash) {
     throw new AppError(
-      'Password not set for this account',
+      user.accountType === AccountType.FACEBOOK
+        ? 'Đăng nhập Facebook đã ngừng hỗ trợ. Tài khoản được giữ nguyên; hãy dùng Google nếu đã liên kết hoặc xem /privacy để liên hệ hỗ trợ xác minh quyền sở hữu.'
+        : 'Password not set for this account',
       400,
       ErrorCodes.BAD_REQUEST
     );

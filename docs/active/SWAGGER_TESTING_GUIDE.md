@@ -652,7 +652,7 @@ npm run docs:validate
    - Không thể test video recognition thực tế
 
 2. **OAuth Login:**
-   - Google/Facebook login chưa được cấu hình
+   - Google login chưa được cấu hình
    - Chỉ test được email/password và guest login
 
 3. **Email Verification:**

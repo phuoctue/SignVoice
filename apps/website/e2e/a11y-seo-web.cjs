@@ -79,7 +79,7 @@ async function installMocks(context, isAdmin) {
     const p = new URL(route.request().url()).pathname;
     if (p.endsWith("/auth/refresh")) return respond(route, { accessToken: "fixture-token" });
     if (p.endsWith("/auth/me")) return respond(route, { id: userId, displayName: isAdmin ? "Quản trị viên" : "Người học", email: "fixture@example.invalid", role: isAdmin ? "ADMIN" : "USER", permissions: perms, accountType: "LOCAL", isGuest: false });
-    if (p.endsWith("/auth/oauth/providers")) return respond(route, { google: true, facebook: false });
+    if (p.endsWith("/auth/oauth/providers")) return respond(route, { google: true });
     if (p === "/api/v1/users/profile") return respond(route, { id: userId, displayName: "Người học", email: "fixture@example.invalid", role: isAdmin ? "ADMIN" : "USER", accountType: "LOCAL", hasPassword: true });
     if (p === "/api/v1/users/settings") return respond(route, { notificationEnabled: true, dailyGoal: 10 });
     if (p === "/api/v1/users/me/deletion-request") return respond(route, { pending: false, status: "NONE" });
@@ -128,7 +128,7 @@ const routes = [
         await context.addInitScript((t) => localStorage.setItem("signvoice-theme", t), theme);
         if (spec.auth) await installMocks(context, !!spec.admin);
         else {
-          await context.route("**/api/v1/auth/oauth/providers", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { google: true, facebook: false } }) }));
+          await context.route("**/api/v1/auth/oauth/providers", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ success: true, data: { google: true } }) }));
           await context.route("**/sign-media/**", (r) => r.fulfill({ status: 200, contentType: r.request().url().endsWith(".mp4") ? "video/mp4" : "image/jpeg", body: r.request().url().endsWith(".mp4") ? signMp4 : signJpg }));
         }
         const page = await context.newPage();
