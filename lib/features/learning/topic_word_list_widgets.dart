@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -236,7 +238,7 @@ class TopicStatusChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = stageToneColor(context, stage);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final label = labelOverride ?? displayStageLabels[stage]!;
+    final label = labelOverride ?? displayStageLabels(context)[stage]!;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
@@ -287,7 +289,7 @@ class TopicDifficultyBadge extends StatelessWidget {
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
-        difficultyLabel(difficulty),
+        difficultyLabel(difficulty, context: context),
         style: TextStyle(
           fontSize: 11,
           fontWeight: FontWeight.w700,
@@ -342,11 +344,11 @@ class TopicBreadcrumbBar extends StatelessWidget {
           children: [
             Semantics(
               button: true,
-              label: 'Quay lại danh sách chủ đề Từ điển',
+              label: context.l10n.learnBackToDictionaryTopics,
               child: TextButton(
                 style: linkStyle,
                 onPressed: onOpenDictionary,
-                child: const Text('Từ điển'),
+                child: Text(context.l10n.learnDictionary),
               ),
             ),
             if (parentName != null) ...[
@@ -358,7 +360,7 @@ class TopicBreadcrumbBar extends StatelessWidget {
               if (onOpenParent != null)
                 Semantics(
                   button: true,
-                  label: 'Mở nhóm chủ đề $parentName',
+                  label: context.l10n.learnOpenTopicGroupP0(parentName!),
                   child: TextButton(
                     style: linkStyle,
                     onPressed: onOpenParent,
@@ -441,8 +443,8 @@ class TopicBreadcrumbBar extends StatelessWidget {
                   Semantics(
                     button: true,
                     label: prevName != null
-                        ? 'Chủ đề trước: $prevName'
-                        : 'Chủ đề trước',
+                        ? context.l10n.learnPreviousTopicP0(prevName!)
+                        : context.l10n.learnPreviousTopic,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(48, 48),
@@ -450,25 +452,25 @@ class TopicBreadcrumbBar extends StatelessWidget {
                       ),
                       onPressed: onPrev,
                       icon: const Icon(Icons.chevron_left, size: 18),
-                      label: const Text('Trước'),
+                      label: Text(context.l10n.learnPrevious),
                     ),
                   ),
                 if (onNext != null)
                   Semantics(
                     button: true,
                     label: nextName != null
-                        ? 'Chủ đề tiếp: $nextName'
-                        : 'Chủ đề tiếp',
+                        ? context.l10n.learnNextTopicP0(nextName!)
+                        : context.l10n.learnNextTopic,
                     child: OutlinedButton(
                       style: OutlinedButton.styleFrom(
                         minimumSize: const Size(48, 48),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                       ),
                       onPressed: onNext,
-                      child: const Row(
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('Tiếp'),
+                          Text(context.l10n.learnNextVariant2),
                           SizedBox(width: 4),
                           Icon(Icons.chevron_right, size: 18),
                         ],
@@ -504,7 +506,7 @@ class TopicStageLegendPanel extends StatelessWidget {
         Semantics(
           button: true,
           expanded: expanded,
-          label: 'Chú thích trạng thái từ học',
+          label: context.l10n.learnLearningWordStatusLegend,
           child: TextButton.icon(
             key: const ValueKey('topic-stage-legend-toggle'),
             style: TextButton.styleFrom(
@@ -519,9 +521,9 @@ class TopicStageLegendPanel extends StatelessWidget {
             label: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Flexible(
+                Flexible(
                   child: Text(
-                    'Chú thích trạng thái',
+                    context.l10n.learnStatusLegend,
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
@@ -551,16 +553,16 @@ class TopicStageLegendPanel extends StatelessWidget {
                   explanation!,
                   const SizedBox(height: 12),
                 ],
-                for (var i = 0; i < stageLegendItems.length; i++) ...[
+                for (var i = 0; i < stageLegendItems(context).length; i++) ...[
                   if (i > 0) const SizedBox(height: 10),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TopicStatusChip(stageLegendItems[i].stage),
+                      TopicStatusChip(stageLegendItems(context)[i].stage),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          stageLegendItems[i].description,
+                          stageLegendItems(context)[i].description,
                           style: TextStyle(
                             fontSize: 13,
                             height: 1.45,
@@ -596,14 +598,14 @@ class TopicReviewEmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final reviewTone = stageToneColor(context, WordDisplayStage.review);
-    final steps = const [
-      (number: '1', label: 'Học & luyện tập'),
-      (number: '2', label: 'Đạt “Đã nhớ”'),
-      (number: '3', label: 'Tự động nhắc ôn'),
+    final steps = [
+      (number: '1', label: context.l10n.learnStudyPractise),
+      (number: '2', label: context.l10n.learnReachRemembered),
+      (number: '3', label: context.l10n.learnAutomaticReviewReminders),
     ];
     final body = rememberedCount > 0
-        ? 'Bạn đã nhớ $rememberedCount từ và hôm nay chưa có từ nào đến lịch ôn lại. Các từ đã nhớ sẽ tự động quay lại đây sau vài ngày (3 → 7 → 14 → 30 ngày) theo lịch lặp lại ngắt quãng.'
-        : 'Các từ sẽ tự động xuất hiện ở đây sau vài ngày kể từ khi bạn đạt “Đã nhớ”. Hãy học ký hiệu và trả lời đúng ngay lần đầu trong phần luyện tập để bắt đầu lịch ôn tập.';
+        ? context.l10n.learnYouRememberedP0WordsAndNoneAre(rememberedCount)
+        : context.l10n.learnWordsAppearHereAutomaticallyAFewDays;
 
     return AppCard(
       key: const ValueKey('topic-review-empty'),
@@ -627,7 +629,11 @@ class TopicReviewEmptyState extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const Heading('Không còn từ trong mục này', size: 18, center: true),
+          Heading(
+            context.l10n.learnNoWordsLeftInThisSection,
+            size: 18,
+            center: true,
+          ),
           const SizedBox(height: 6),
           BodyText(body, center: true),
           const SizedBox(height: 16),
@@ -689,7 +695,7 @@ class TopicReviewEmptyState extends StatelessWidget {
                 ),
                 onPressed: onContinueLearning,
                 icon: const Icon(Icons.play_arrow_rounded),
-                label: const Text('Học tiếp từ mới'),
+                label: Text(context.l10n.learnContinueWithNewWords),
               ),
               OutlinedButton.icon(
                 style: OutlinedButton.styleFrom(
@@ -701,7 +707,7 @@ class TopicReviewEmptyState extends StatelessWidget {
                 ),
                 onPressed: onViewAllWords,
                 icon: const Icon(Icons.list_alt_outlined),
-                label: const Text('Xem tất cả từ'),
+                label: Text(context.l10n.learnViewAllWords),
               ),
             ],
           ),

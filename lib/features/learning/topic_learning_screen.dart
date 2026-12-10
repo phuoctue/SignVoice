@@ -1,5 +1,6 @@
+import '../../l10n/l10n.dart';
 import '../../services/learning/study_cursor.dart';
-import '../../services/api/user_error.dart';
+import 'learning_localizations.dart';
 
 import 'dart:async';
 import 'dart:math';
@@ -156,7 +157,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         setState(() {
           cameraPolicy = null;
           cameraPolicyError =
-              'Chưa tải được chính sách camera. Hãy kiểm tra mạng và thử lại.';
+              context.l10n.learnUnableToLoadCameraPolicyCheckYour;
         });
       }
     }
@@ -579,7 +580,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           }
           updates.addAll({
             for (final row in reply.updated)
-              if (learningLabels.containsKey(row['stage']))
+              if (learningLabelsFor(context).containsKey(row['stage']))
                 '${row['entryId']}': row['stage'] as String,
           });
           controller.applyPracticeStages(updates);
@@ -605,7 +606,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       if (mounted) {
         setState(
           () => practiceError =
-              'Chưa chuẩn bị được bài luyện tập. Hãy kiểm tra mạng và thử lại.',
+              context.l10n.learnUnableToPreparePracticeCheckYourConnection,
         );
       }
     } finally {
@@ -628,8 +629,8 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         toast(
           context,
           e is ApiException
-              ? userError(e)
-              : 'Chưa bắt đầu được chủ đề. Hãy thử lại.',
+              ? learningError(context, e)
+              : context.l10n.learnUnableToStartTopicPleaseTryAgain,
         );
       }
     } finally {
@@ -656,10 +657,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           resumeRecall =
               choice && e is ApiException && e.code == 'QUIZ_UPDATED';
           quizError = resumeRecall
-              ? 'Chủ đề có bài tự nhớ nghĩa đang làm. Hãy hoàn tất bài đó để bắt đầu bài chọn đáp án.'
+              ? context.l10n.learnThisTopicHasAnUnfinishedRecallReview
               : e is ApiException
-              ? userError(e)
-              : 'Chưa mở được bài ôn tập. Hãy thử lại.';
+              ? learningError(context, e)
+              : context.l10n.learnUnableToOpenReviewPleaseTryAgain;
         });
       }
     } finally {
@@ -698,7 +699,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                 ],
                 if (controller.data?.enrolled == true) ...[
                   const SizedBox(height: 6),
-                  Text(learningLabels[word['stage']] ?? 'Đang học'),
+                  Text(
+                    learningLabelsFor(context)[word['stage']] ??
+                        context.l10n.learnLearning,
+                  ),
                 ],
               ],
             ),
@@ -711,13 +715,18 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
 
   List<Widget> topicView(LearningPage data) => [
     BodyText(
-      '${data.summary['total'] ?? data.total} từ · ${data.topic['learnerCount'] ?? 0} người đã tham gia',
+      context.l10n.learnP0WordsP1LearnersEnrolled(
+        data.summary['total'] ?? data.total,
+        data.topic['learnerCount'] ?? 0,
+      ),
     ),
     const SizedBox(height: 12),
-    const BodyText('Xem từng bài, sau đó luyện tập với video và nghĩa của từ.'),
+    BodyText(context.l10n.learnViewEachLessonThenPractiseWithVideos),
     const SizedBox(height: 12),
     AppButton(
-      data.enrolled ? 'Tiếp tục học' : 'Bắt đầu học',
+      data.enrolled
+          ? context.l10n.learnContinueLearning
+          : context.l10n.learnStartLearning,
       key: const ValueKey('learn-start'),
       icon: Icons.play_arrow_rounded,
       onPressed: busy || (data.summary['total'] ?? data.total) == 0
@@ -744,12 +753,12 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     if (data.enrolled && stage == 'REVIEW' && data.items.isNotEmpty) ...[
       const SizedBox(height: 12),
       AppButton(
-        'Tự nhớ nghĩa',
+        context.l10n.learnRecallMeaning,
         onPressed: busy ? null : () => openQuiz(choice: false),
       ),
       const SizedBox(height: 8),
       AppButton(
-        'Xem video và chọn đáp án',
+        context.l10n.learnWatchVideoAndChooseAnAnswer,
         secondary: true,
         onPressed: busy ? null : () => openQuiz(choice: true),
       ),
@@ -759,15 +768,15 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         if (resumeRecall)
           TextButton(
             onPressed: busy ? null : () => openQuiz(choice: false),
-            child: const Text('Tiếp tục bài tự nhớ nghĩa'),
+            child: Text(context.l10n.learnContinueRecallReview),
           ),
       ],
     ],
     const SizedBox(height: 16),
     if (data.items.isEmpty)
-      const EmptyView(
-        title: 'Không còn từ trong mục này',
-        description: 'Chọn bộ lọc khác để tiếp tục học hoặc ôn tập.',
+      EmptyView(
+        title: context.l10n.learnNoWordsLeftInThisSection,
+        description: context.l10n.learnChooseAnotherFilterToKeepLearningOr,
       ),
     for (final word in data.items) ...[
       wordCard(word),
@@ -813,29 +822,31 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final String statusHint;
 
     if (hasPracticeSession) {
-      primaryLabel = 'Tiếp tục luyện tập';
+      primaryLabel = context.l10n.learnContinuePractice;
       primaryIcon = Icons.play_arrow_rounded;
       onPrimary = busy || !canPractice(data) ? null : () => openPractice(data);
-      statusHint = 'Bạn có phiên luyện tập chưa hoàn tất.';
+      statusHint = context.l10n.learnYouHaveAnUnfinishedPracticeSession;
     } else if (!_inCameraStep && needsCamera) {
-      primaryLabel = 'Bài tiếp theo';
+      primaryLabel = context.l10n.learnNextLesson;
       primaryIcon = Icons.videocam_outlined;
       onPrimary = busy || !wordUnlocked ? null : () => nextLesson(data, index);
-      statusHint = 'Đạt từ $thresholdPct% để mở bài tiếp theo';
+      statusHint = context.l10n.learnReachP0ToUnlockTheNextLesson(thresholdPct);
     } else if (readyForPractice) {
-      primaryLabel = 'Sang luyện tập';
+      primaryLabel = context.l10n.learnGoToPractice;
       primaryIcon = Icons.quiz_outlined;
       onPrimary = busy || !advanceReady ? null : () => nextLesson(data, index);
       statusHint = advanceReady
-          ? 'Đã sẵn sàng luyện tập cuối nhóm để ghi nhớ từ.'
-          : 'Đạt từ $thresholdPct% để mở luyện tập.';
+          ? context.l10n.learnReadyForEndOfGroupPracticeTo
+          : context.l10n.learnReachP0ToUnlockPractice(thresholdPct);
     } else {
-      primaryLabel = 'Bài tiếp theo';
+      primaryLabel = context.l10n.learnNextLesson;
       primaryIcon = Icons.arrow_forward_rounded;
       onPrimary = busy || !advanceReady ? null : () => nextLesson(data, index);
       statusHint = advanceReady
-          ? 'Đã sẵn sàng chuyển sang bài tiếp theo.'
-          : 'Đạt từ $thresholdPct% để mở bài tiếp theo.';
+          ? context.l10n.learnReadyToMoveToTheNextLesson
+          : context.l10n.learnReachP0ToUnlockTheNextLessonVariant2(
+              thresholdPct,
+            );
     }
 
     return LessonBottomActionBar(
@@ -863,9 +874,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final words = data.items;
     if (words.isEmpty) {
       return [
-        const EmptyView(
-          title: 'Chưa có bài học',
-          description: 'Hãy quay lại khi chủ đề có thêm từ.',
+        EmptyView(
+          title: context.l10n.learnNoLessonsYet,
+          description: context.l10n.learnComeBackWhenThisTopicHasMore,
         ),
       ];
     }
@@ -876,9 +887,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final last = index == words.length - 1;
     final seenWord = isSeen(word);
     final hasCamera = _hasCameraPath(word);
-    final label = learningLabels[word['stage']] ?? 'Đang học';
+    final label =
+        learningLabelsFor(context)[word['stage']] ?? context.l10n.learnLearning;
     final stageText = seenWord && word['stage'] == 'LEARNING'
-        ? 'Đã xem'
+        ? context.l10n.learnViewed
         : label;
     final stageTone = switch (word['stage']) {
       'REMEMBERED' => 'remembered',
@@ -886,10 +898,16 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       _ => seenWord ? 'seen' : 'info',
     };
     final stepLabel = !hasCamera
-        ? (word['cameraExempt'] == true ? 'Xem mẫu' : 'Xem mẫu')
+        ? (word['cameraExempt'] == true
+              ? context.l10n.learnViewSample
+              : context.l10n.learnViewSample)
         : _inCameraStep
-        ? (cameraDone(word) ? 'Đã đạt camera' : 'Bước 2/2 · Thực hành camera')
-        : (cameraDone(word) ? 'Đã đạt camera' : 'Bước 1/2 · Xem video');
+        ? (cameraDone(word)
+              ? context.l10n.learnCameraPassed
+              : context.l10n.learnStep22CameraPractice)
+        : (cameraDone(word)
+              ? context.l10n.learnCameraPassed
+              : context.l10n.learnStep12WatchVideo);
     final stepTone = !hasCamera
         ? 'info'
         : cameraDone(word)
@@ -907,11 +925,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
 
     return [
       if (hasPracticeSession) ...[
-        const Notice('Bạn có phiên luyện tập chưa hoàn tất.'),
+        Notice(context.l10n.learnYouHaveAnUnfinishedPracticeSession),
         if (finished) ...[
           const SizedBox(height: 8),
           AppButton(
-            'Tiếp tục luyện tập',
+            context.l10n.learnContinuePractice,
             onPressed: busy || !canPractice(data)
                 ? null
                 : () => openPractice(data),
@@ -922,7 +940,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       if (finished)
         Semantics(
           liveRegion: true,
-          child: const Notice('Bạn đã xem hết các bài trong chủ đề.'),
+          child: Notice(context.l10n.learnYouViewedAllLessonsInThisTopic),
         )
       else ...[
         LessonHeaderBar(
@@ -945,15 +963,18 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             style: const ButtonStyle(
               minimumSize: WidgetStatePropertyAll(Size(48, 48)),
             ),
-            segments: const [
+            segments: [
               ButtonSegment(
                 value: false,
                 label: Text(
-                  'Xem lại video mẫu',
+                  context.l10n.learnReviewSampleVideo,
                   key: ValueKey('lesson-back-to-video'),
                 ),
               ),
-              ButtonSegment(value: true, label: Text('Thực hành camera')),
+              ButtonSegment(
+                value: true,
+                label: Text(context.l10n.learnCameraPractice),
+              ),
             ],
             selected: {_inCameraStep},
             onSelectionChanged: busy || !unlocked(words, index)
@@ -1035,17 +1056,17 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                 await reloadPage();
               }
             },
-            child: const Text('Tải lại chính sách camera'),
+            child: Text(context.l10n.learnReloadCameraPolicy),
           ),
         ] else if (cameraPolicy == null) ...[
           const SizedBox(height: 10),
-          const Notice('Đang tải chính sách camera…'),
+          Notice(context.l10n.learnLoadingCameraPolicy),
         ] else if (!hasCamera) ...[
           const SizedBox(height: 10),
           Text(
             word['cameraExempt'] == true
-                ? 'Từ này không cần thực hành camera.'
-                : 'Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.',
+                ? context.l10n.learnThisWordDoesNotRequireCameraPractice
+                : context.l10n.learnNoCameraSampleIsAvailableForThis,
             key: const ValueKey('camera-skip-note'),
             style: TextStyle(
               fontSize: 13,
@@ -1056,12 +1077,12 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         if (!unlocked(words, index) &&
             cameraPolicy?.requiredForProgress == true) ...[
           const SizedBox(height: 8),
-          const Notice('Bài này chưa mở. Hãy hoàn thành các bài trước.'),
+          Notice(context.l10n.learnThisLessonIsLockedCompleteEarlierLessons),
           if (page > 1)
             TextButton(
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: () => changePage(page - 1),
-              child: const Text('Nhóm bài trước'),
+              child: Text(context.l10n.learnPreviousLessonGroup),
             ),
         ],
         if (practiceError case final message?) ...[
@@ -1084,7 +1105,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                         scrollToTop();
                       },
                 icon: const Icon(Icons.videocam_outlined, size: 18),
-                label: const Text('Luyện lại camera'),
+                label: Text(context.l10n.learnPractiseCameraAgain),
               ),
             if ((data.summary['review'] as num? ?? 0) > 0)
               TextButton(
@@ -1092,7 +1113,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                 onPressed: busy
                     ? null
                     : () => replaceAppRoute(context, '$topicPath?stage=REVIEW'),
-                child: const Text('Cần ôn'),
+                child: Text(context.l10n.learnNeedsReview),
               ),
             if (allSeen && !hasPracticeSession && !last)
               TextButton(
@@ -1100,7 +1121,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                 onPressed: busy || !canPractice(data)
                     ? null
                     : () => openPractice(data),
-                child: const Text('Luyện tập'),
+                child: Text(context.l10n.learnPractice),
               ),
           ],
         ),
@@ -1116,7 +1137,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                 onPressed: busy || !canPractice(data)
                     ? null
                     : () => openPractice(data),
-                child: const Text('Luyện tập'),
+                child: Text(context.l10n.learnPractice),
               ),
           ],
         ),
@@ -1153,11 +1174,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (context.l10n.localeName == 'en')
+            Text(context.l10n.learnVietnameseContent),
           if (onClose != null)
             Align(
               alignment: Alignment.centerRight,
               child: IconButton(
-                tooltip: 'Đóng danh sách bài',
+                tooltip: context.l10n.learnCloseLessonList,
                 onPressed: onClose,
                 icon: const Icon(Icons.close),
               ),
@@ -1190,7 +1213,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   Future<void> openLessonSidebar(LearningPage data) => showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Đóng danh sách bài',
+    barrierLabel: context.l10n.learnCloseLessonList,
     pageBuilder: (panelContext, _, _) => Align(
       alignment: Alignment.centerRight,
       child: SizedBox(
@@ -1227,13 +1250,15 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         : insets;
 
     return AppPage(
-      title: '${data?.topic['name'] ?? 'Chủ đề ký hiệu'}',
+      title: context.l10n.learnP0(
+        data?.topic['name'] ?? context.l10n.learnSignTopic,
+      ),
       contentMaxWidth: wide && widget.study ? 1160 : 720,
       actions: [
         if (showLessons && !wide)
           IconButton(
             key: const ValueKey('lesson-list-button'),
-            tooltip: 'Danh sách bài',
+            tooltip: context.l10n.learnLessonList,
             icon: const Icon(Icons.format_list_numbered),
             onPressed: busy ? null : () => openLessonSidebar(data),
           ),
@@ -1242,7 +1267,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           wordCount: controller.data?.total ?? 0,
         ),
         IconButton(
-          tooltip: 'Làm mới',
+          tooltip: context.l10n.refresh,
           onPressed: preparing || controller.loading || busy
               ? null
               : () async {
@@ -1282,7 +1307,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                               else if (controller.error
                                   case final message?) ...[
                                 LoadErrorNotice(
-                                  error: message,
+                                  error: learningMessage(context, message),
                                   cached: data != null,
                                   onRetry: () => data == null
                                       ? initialize()
@@ -1308,7 +1333,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                                           Icons.download_for_offline_outlined,
                                           size: 18,
                                         ),
-                                        label: const Text('Mở học ngoại tuyến'),
+                                        label: Text(
+                                          context.l10n.learnOpenOfflineLearning,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1324,8 +1351,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                                     children: [
                                       Text(
                                         cursorSync.conflict != null
-                                            ? 'Vị trí đã thay đổi trên thiết bị khác'
-                                            : cursorSync.status,
+                                            ? context
+                                                  .l10n
+                                                  .learnYourPositionChangedOnAnotherDevice
+                                            : learningMessage(
+                                                context,
+                                                cursorSync.status,
+                                              ),
                                       ),
                                       if (cursorSync.conflict != null)
                                         Wrap(
@@ -1370,8 +1402,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                                                   );
                                                 }
                                               },
-                                              child: const Text(
-                                                'Dùng vị trí đã lưu',
+                                              child: Text(
+                                                context
+                                                    .l10n
+                                                    .learnUseSavedPosition,
                                               ),
                                             ),
                                             TextButton(
@@ -1384,8 +1418,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                                                   scheduleCursor(selectedId!);
                                                 }
                                               },
-                                              child: const Text(
-                                                'Tiếp tục từ đây',
+                                              child: Text(
+                                                context
+                                                    .l10n
+                                                    .learnContinueFromHere,
                                               ),
                                             ),
                                           ],
@@ -1402,7 +1438,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                                               scheduleCursor(selectedId!);
                                             }
                                           },
-                                          child: const Text('Thử đồng bộ lại'),
+                                          child: Text(
+                                            context.l10n.learnRetrySync,
+                                          ),
                                         ),
                                     ],
                                   ),

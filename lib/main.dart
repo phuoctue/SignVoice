@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'app.dart';
+import 'core/app_state.dart';
+import 'services/user/user_data_service.dart';
 import 'services/user/guest_preferences.dart';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -14,5 +16,7 @@ Future<void> main() async {
     FirebaseMessaging.onBackgroundMessage(handleBackgroundPush);
   }
   await GuestPreferences.restore();
-  runApp(const SignVoiceApp(enableLibraryUpdates: true));
+  final state = AppState(service: StartupUserDataService());
+  await state.restoreLocale();
+  runApp(SignVoiceApp(state: state, enableLibraryUpdates: true));
 }

@@ -1,9 +1,9 @@
+import '../../l10n/l10n.dart';
 import 'camera_practice/coach.dart';
 
 import 'package:flutter/material.dart';
 
 import '../../services/api/api_client.dart';
-import '../../services/api/user_error.dart';
 
 typedef SupportLoader = Future<Map<String, dynamic>> Function(
   String path,
@@ -19,8 +19,10 @@ Future<Map<String, dynamic>> loadLearningSupport(
   return Map<String, dynamic>.from(response['data'] as Map);
 }
 
-String supportTip(List<String> reasons) => reasons.contains('LOW_FPS')
-    ? 'Tốc độ khung hình thấp; hãy đóng bớt ứng dụng và tăng ánh sáng phía trước.'
+String supportTip(List<String> reasons, {BuildContext? context}) =>
+    reasons.contains('LOW_FPS')
+    ? (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+          .learnFrameRateIsLowCloseOtherApps
     : reasons.any(
         (r) => [
           'HAND_GAP',
@@ -29,15 +31,17 @@ String supportTip(List<String> reasons) => reasons.contains('LOW_FPS')
           'NO_HANDS',
         ].contains(r),
       )
-    ? 'Hãy giữ tay trong khung hình suốt động tác rồi thử lại.'
-    : 'Hãy xem lại video mẫu ở tốc độ chậm rồi thử lại.';
-const tutorSuggestions = <String, String>{
-  'difference': 'Khác từ cùng chủ đề chỗ nào?',
-  'example': 'Cho ví dụ câu dùng từ này',
-  'memory': 'Mẹo nhớ ký hiệu này',
-  'usage': 'Từ này dùng khi nào?',
-  'related': 'Từ trái nghĩa hoặc gần nghĩa?',
-  'quick': 'Ghi nhớ trong 30 giây bằng cách nào?',
+    ? (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+          .learnKeepYourHandsInTheFrameThroughout
+    : (context?.l10n ?? lookupAppLocalizations(const Locale('vi')))
+          .learnReviewTheSampleVideoSlowlyThenTry;
+Map<String, String> tutorSuggestions(AppLocalizations copy) => <String, String>{
+  'difference': copy.learnHowIsItDifferentFromWordsIn,
+  'example': copy.learnGiveAnExampleSentenceUsingThisWord,
+  'memory': copy.learnTipsToRememberThisSign,
+  'usage': copy.learnWhenIsThisWordUsed,
+  'related': copy.learnRelatedOrOppositeWords,
+  'quick': copy.learnHowCanIRememberItIn30,
 };
 
 class LearningAttemptAdvice extends StatefulWidget {
@@ -81,7 +85,9 @@ class _LearningAttemptAdviceState extends State<LearningAttemptAdvice> {
         .catchError(
           (_) => <String, dynamic>{
             'text': widget.components?.isNotEmpty != true
-                ? supportTip(widget.reasons)
+                ? mounted
+                      ? supportTip(widget.reasons, context: context)
+                      : supportTip(widget.reasons)
                 : componentAdvice(
                     widget.components!,
                     previous: widget.previousComponents,
@@ -106,17 +112,19 @@ class _LearningAttemptAdviceState extends State<LearningAttemptAdvice> {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'Lời khuyên',
+                Text(
+                  context.l10n.learnAdvice,
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 if (data == null)
-                  const LinearProgressIndicator(
-                    semanticsLabel: 'Đang chuẩn bị lời khuyên',
+                  LinearProgressIndicator(
+                    semanticsLabel: context.l10n.learnPreparingAdvice,
                   )
                 else ...[
                   Text(
-                    data['source'] == 'ai' ? 'AI' : 'Gợi ý theo dữ liệu',
+                    data['source'] == 'ai'
+                        ? 'AI'
+                        : context.l10n.learnDataBasedSuggestions,
                     style: Theme.of(context).textTheme.labelSmall,
                   ),
                   Text('${data['text']}'),
@@ -163,15 +171,16 @@ class _SignTutorButtonState extends State<SignTutorButton> {
   Widget build(BuildContext context) => FloatingActionButton(
     heroTag: null,
     shape: const CircleBorder(),
-    tooltip: 'Hỏi trợ lý',
+    tooltip: context.l10n.learnAskAssistant,
     child: const Icon(Icons.chat_bubble_outline_rounded),
     onPressed: () {
+      conversation.copy = context.l10n;
       final size = MediaQuery.sizeOf(context);
       if (size.width >= 840) {
         showGeneralDialog<void>(
           context: context,
           barrierDismissible: true,
-          barrierLabel: 'Đóng trợ lý',
+          barrierLabel: context.l10n.learnCloseAssistant,
           pageBuilder: (context, _, _) => Align(
             alignment: Alignment.centerRight,
             child: SizedBox(
@@ -225,6 +234,7 @@ class _TutorMessage {
 class _TutorConversation extends ChangeNotifier {
   _TutorConversation(this.widget);
   final SignTutorButton widget;
+  AppLocalizations copy = lookupAppLocalizations(const Locale('vi'));
   final messages = <_TutorMessage>[];
   bool busy = false, _disposed = false;
 
@@ -241,7 +251,7 @@ class _TutorConversation extends ChangeNotifier {
     } else {
       messages.add(
         _TutorMessage(
-          '${body['question'] ?? tutorSuggestions[body['suggested']]}',
+          '${body['question'] ?? tutorSuggestions(copy)[body['suggested']]}',
           user: true,
         ),
       );
@@ -264,10 +274,7 @@ class _TutorConversation extends ChangeNotifier {
             _fallback(body),
             source: 'rules',
             retryBody: body,
-            error: userError(
-              error,
-              fallback: 'Chưa kết nối được trợ lý. Bạn có thể thử lại.',
-            ),
+            error: copy.learnUnableToConnectToTheAssistantYou,
           ),
         );
       }
@@ -309,8 +316,8 @@ class _TutorConversation extends ChangeNotifier {
         widget.example.trim().isNotEmpty
             ? widget.example
             : meaning.isNotEmpty
-            ? 'Từ điển chưa lưu câu ví dụ. Để luyện nghĩa, hoàn thành câu: “$word” có nghĩa là $meaning'
-            : 'Chưa có câu ví dụ; hãy nhờ giáo viên cung cấp một câu đúng ngữ cảnh.',
+            ? copy.learnNoExampleSentenceIsSavedToPractise(word, meaning)
+            : copy.learnNoExampleSentenceYetAskYourTeacher,
       'difference' =>
         widget.siblings.isNotEmpty
             ? [
@@ -319,14 +326,24 @@ class _TutorConversation extends ChangeNotifier {
                     .take(2)
                     .map((r) => '“${r['word']}”: ${r['definition']}'),
               ].join(' ')
-            : 'Chưa tải được nghĩa từ cùng chủ đề để so sánh. ${meaning.isNotEmpty ? '“$word”: $meaning' : 'Hãy mở từ điển để đối chiếu nghĩa.'}',
-      'memory' =>
-        'Gắn “$word” với ${widget.topic.isNotEmpty ? 'chủ đề ${widget.topic}' : 'một tình huống quen thuộc'}. ${meaning.isNotEmpty ? 'Tự nhắc: $meaning ' : ''}Xem mẫu, luyện với camera rồi ôn lại vào ngày mai.',
-      'related' =>
-        'Chưa tải được từ gần nghĩa hoặc trái nghĩa của “$word”. Hãy đối chiếu trong từ điển; cùng chủ đề không có nghĩa là đồng nghĩa.',
-      'quick' =>
-        'Trong 30 giây: đọc nghĩa “$word” (10 giây), xem mẫu (10 giây), che mẫu và nhớ lại (10 giây). Ôn lại vào ngày mai.',
-      _ => meaning.isNotEmpty ? '“$word” dùng với nghĩa: $meaning' : 'Chưa tìm thấy dữ liệu khớp câu hỏi; hãy mở từ điển hoặc xem video mẫu.',
+            : copy.learnUnableToLoadMeaningsFromThisTopic(
+                meaning.isNotEmpty
+                    ? '“$word”: $meaning'
+                    : 'Hãy mở từ điển để đối chiếu nghĩa.',
+              ),
+      'memory' => copy.learnAssociateP0WithP1P2WatchThe(
+        word,
+        widget.topic.isNotEmpty
+            ? 'chủ đề ${widget.topic}'
+            : 'một tình huống quen thuộc',
+        meaning.isNotEmpty ? 'Tự nhắc: $meaning ' : '',
+      ),
+      'related' => copy.learnUnableToLoadRelatedOrOppositeWords(word),
+      'quick' => copy.learnIn30SecondsReadTheMeaningOf(word),
+      _ =>
+        meaning.isNotEmpty
+            ? copy.learnP0IsUsedToMeanP1(word, meaning)
+            : copy.learnNoMatchingInformationFoundOpenTheDictionary,
     };
   }
 }
@@ -414,7 +431,9 @@ class _TutorSheetState extends State<_TutorSheet> {
               if (!message.user) ...[
                 const SizedBox(height: 6),
                 Text(
-                  message.source == 'ai' ? 'Nguồn: AI' : 'Nguồn: từ điển',
+                  message.source == 'ai'
+                      ? context.l10n.learnSourceAI
+                      : context.l10n.learnSourceDictionary,
                   style: Theme.of(context).textTheme.labelSmall,
                 ),
               ],
@@ -426,7 +445,7 @@ class _TutorSheetState extends State<_TutorSheet> {
                   onPressed: chat.busy
                       ? null
                       : () => chat.ask(message.retryBody!, retry: message),
-                  child: const Text('Thử lại'),
+                  child: Text(context.l10n.retry),
                 ),
               ],
             ],
@@ -446,12 +465,12 @@ class _TutorSheetState extends State<_TutorSheet> {
           children: [
             Expanded(
               child: Text(
-                'Hỏi về “${chat.widget.word}”',
+                context.l10n.learnAskAboutP0(chat.widget.word),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
             ),
             IconButton(
-              tooltip: 'Đóng trợ lý',
+              tooltip: context.l10n.learnCloseAssistant,
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.close),
             ),
@@ -464,11 +483,9 @@ class _TutorSheetState extends State<_TutorSheet> {
             reverse: true,
             children: [
               if (chat.messages.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text(
-                    'Bạn muốn hỏi gì về từ đang học? Trợ lý trả lời theo từ điển; hãy xem video mẫu để quan sát động tác.',
-                  ),
+                  child: Text(context.l10n.learnWhatWouldYouLikeToKnowAbout),
                 ),
               for (final message in chat.messages) _bubble(message),
               if (chat.busy)
@@ -476,10 +493,10 @@ class _TutorSheetState extends State<_TutorSheet> {
                   alignment: Alignment.centerLeft,
                   child: Semantics(
                     liveRegion: true,
-                    child: const Padding(
+                    child: Padding(
                       key: ValueKey('tutor-typing'),
                       padding: EdgeInsets.all(12),
-                      child: Text('Trợ lý đang trả lời…'),
+                      child: Text(context.l10n.learnTheAssistantIsAnswering),
                     ),
                   ),
                 ),
@@ -491,7 +508,7 @@ class _TutorSheetState extends State<_TutorSheet> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              for (final item in tutorSuggestions.entries)
+              for (final item in tutorSuggestions(context.l10n).entries)
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ActionChip(
@@ -518,8 +535,8 @@ class _TutorSheetState extends State<_TutorSheet> {
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(
-                  labelText: 'Câu hỏi về từ đang học',
+                decoration: InputDecoration(
+                  labelText: context.l10n.learnQuestionAboutThisWord,
                   border: OutlineInputBorder(),
                   counterStyle: TextStyle(fontSize: 11),
                 ),
@@ -527,7 +544,7 @@ class _TutorSheetState extends State<_TutorSheet> {
             ),
             const SizedBox(width: 8),
             IconButton.filled(
-              tooltip: 'Gửi câu hỏi',
+              tooltip: context.l10n.learnSendQuestion,
               style: IconButton.styleFrom(shape: const CircleBorder()),
               constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
               onPressed: chat.busy || question.text.trim().isEmpty

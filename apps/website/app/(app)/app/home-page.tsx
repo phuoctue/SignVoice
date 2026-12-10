@@ -1,5 +1,8 @@
 "use client";
 
+import type homeMessages from "../../../messages/vi/home";
+import { useLocale } from "next-intl";
+import { useT } from "../../../lib/i18n/client";
 import dynamic from "next/dynamic";
 import {
 	type FeaturedEntry,
@@ -17,7 +20,7 @@ import {
 	type MaterialIconName,
 } from "../../../components/ui-app/material-icon";
 import { conversationsRead, popularRead } from "../../../lib/app-reads";
-import { appIntros, signCollectionsRoute, speechToSignPath, topicHref } from "../../../lib/app-routes";
+import { signCollectionsRoute, speechToSignPath, topicHref } from "../../../lib/app-routes";
 import { record } from "../../../lib/auth-session";
 import {
 	pickStarterTopic,
@@ -51,8 +54,6 @@ const Activity = dynamic(() => import("./learning-summary").then((module) => mod
 const DailyGoals = dynamic(() => import("./learning-summary").then((module) => module.DailyGoals));
 
 type Request = ReturnType<typeof useAppAccount>["request"];
-const dictionaryError = "Chưa tải được từ điển.";
-const historyError = "Không thể tải dữ liệu. Vui lòng thử lại.";
 const idPattern = /^[a-f\d]{24}$/i;
 const date = lazyDateFormat({
 	day: "2-digit",
@@ -69,26 +70,26 @@ const day = lazyDateFormat({
 	month: "2-digit",
 });
 
-const tools = [
+const getTools = (c: (key: keyof typeof homeMessages) => string) => [
 	{
-		title: "Ký hiệu thành giọng nói",
-		description: "Mở camera để nhận diện và chuyển ký hiệu thành lời nói.",
-		mobileDescription: "Chuyển ký hiệu tay thành văn bản và lời nói.",
-		action: "Bắt đầu nhận diện",
+		title: c("signToSpeech"),
+		description: c("openTheCameraToRecognizeSignsAndConvertThem"),
+		mobileDescription: c("convertHandSignsToTextAndSpeech"),
+		action: c("startRecognition"),
 		route: "/app/giao-tiep/ky-hieu-thanh-giong-noi",
 		icon: "back_hand_outlined",
 	},
 	{
-		title: "Giọng nói thành ký hiệu",
-		description: "Nói hoặc nhập nội dung để xem video ký hiệu.",
-		mobileDescription: "Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.",
-		action: "Nói hoặc nhập văn bản",
+		title: c("speechToSign"),
+		description: c("speakOrTypeTextToSeeSignVideos"),
+		mobileDescription: c("speakOrTypeTextToSeeSignImagesAnd"),
+		action: c("speakOrTypeText"),
 		route: speechToSignPath,
 		icon: "mic_none",
 	},
 	{
-		title: "Bộ sưu tập của bạn",
-		description: "Gom ký hiệu theo tình huống và ôn tập theo cách của bạn.",
+		title: c("yourCollections"),
+		description: c("groupSignsBySituationAndReviewThemYourWay"),
 		route: signCollectionsRoute.next,
 		icon: "collections_bookmark_outlined",
 	},
@@ -488,6 +489,7 @@ function DashboardHeading({
 	starterTopic: StarterTopicOption | null;
 	onOpenGuide?: () => void;
 }) {
+  const c = useT("home");
 	const { t, locale } = useReviewCopy();
 	const focusTarget = useRef<HTMLElement>(null);
 	const insights = learning.data?.insights;
@@ -529,10 +531,9 @@ function DashboardHeading({
 			<div className="home-intro">
 				<div>
 					<p>{date(locale).format(now)}</p>
-					<h1>
-						Xin chào, <span data-testid="app-display-name">{name}</span>
+					<h1>{c("hello")} <span data-testid="app-display-name">{name}</span>
 					</h1>
-					<p>Mỗi ký hiệu mới là một cách để kết nối.</p>
+					<p>{c("everyNewSignIsAWayToConnect")}</p>
 				</div>
 				<Button asChild className="home-continue">
 					<AppLink
@@ -547,12 +548,12 @@ function DashboardHeading({
 					>
 						<MaterialIcon name="school_outlined" className="size-[18px]" />
 						{topicId
-							? "Tiếp tục học"
+							? c("continueLearning")
 							: learning.reviewModel?.mode === "new_learner"
 								? starterTopic
-									? "Bắt đầu bài đầu tiên"
-									: "Chọn bài học đầu tiên"
-								: "Khám phá bài học"}
+									? c("startTheFirstLesson")
+									: c("chooseYourFirstLesson")
+								: c("exploreLessons")}
 					</AppLink>
 				</Button>
 			</div>
@@ -647,9 +648,10 @@ function DashboardHeading({
 }
 
 function Shortcuts() {
+  const c = useT("home");
 	return (
 			<div className="home-shortcuts" data-testid="home-shortcuts">
-				{tools.map(({ title, description, route, icon }) => (
+				{getTools(c).map(({ title, description, route, icon }) => (
 					<AppLink
 						href={route}
 						className="home-card home-shortcut"
@@ -658,8 +660,7 @@ function Shortcuts() {
 						<MaterialIcon name={icon} className="home-icon size-7" />
 						<h2>{title}</h2>
 						<p>{description}</p>
-						<span className="home-tool-action">
-							Mở công cụ{" "}
+						<span className="home-tool-action">{c("openTool")}{" "}
 							<MaterialIcon name="arrow_forward" className="size-[18px]" />
 						</span>
 					</AppLink>
@@ -683,15 +684,16 @@ function MobileGreeting({
 	starterTopic: StarterTopicOption | null;
 	onOpenGuide?: () => void;
 }) {
+  const c = useT("home");
 	const hour = new Date().getHours();
 	return (
 		<>
 			<p>
 				{hour < 12
-					? "Chào buổi sáng,"
+					? c("goodMorning")
 					: hour < 18
-						? "Chào buổi chiều,"
-						: "Chào buổi tối,"}
+						? c("goodAfternoon")
+						: c("goodEvening")}
 			</p>
 			<h1>
 				<span data-testid="app-display-name">{name}</span>
@@ -719,10 +721,10 @@ function MobileGreeting({
 				</div>
 			)}
 			<h2 className="home-mobile-prompt">
-				{appIntros.home}
+				{c("howWouldYouLikeToCommunicateToday")}
 			</h2>
 			<div className="home-features" data-testid="home-features">
-				{[tools[0], tools[1]].map(
+				{[getTools(c)[0], getTools(c)[1]].map(
 					({ title, mobileDescription, icon, route, action }) => (
 						<article className="home-feature" key={route}>
 							<MaterialIcon name={icon} className="home-feature-watermark" />
@@ -741,6 +743,7 @@ function MobileGreeting({
 }
 
 function DictionaryTile({ entry }: { entry: FeaturedEntry }) {
+  const c = useT("home");
 	const [status, setStatus] = useState(entry.posterPath ? "loading" : "missing");
 	return (
 		<AppLink
@@ -764,7 +767,7 @@ function DictionaryTile({ entry }: { entry: FeaturedEntry }) {
 				{status !== "ready" && (
 					<>
 						<MaterialIcon name="sign_language_outlined" className="size-8" />
-						<small>{status === "loading" ? "Đang tải ảnh" : "Chưa có ảnh"}</small>
+						<small>{status === "loading" ? c("loadingImage") : c("noImageYet")}</small>
 					</>
 				)}
 			</span>
@@ -774,7 +777,8 @@ function DictionaryTile({ entry }: { entry: FeaturedEntry }) {
 }
 
 function Dictionary() {
-	const dictionary = useHomeRead(readDictionary, dictionaryError);
+  const c = useT("home");
+	const dictionary = useHomeRead(readDictionary, c("unableToLoadTheDictionary"));
 	const focusTarget = useRef<HTMLElement>(null);
 	return (
 		<section
@@ -785,17 +789,17 @@ function Dictionary() {
 			ref={focusTarget}
 		>
 			<div className="home-section-title">
-				<h2 id="home-dictionary-title">Từ điển ký hiệu</h2>
+				<h2 id="home-dictionary-title">{c("signDictionary")}</h2>
 				<Button asChild variant="ghost" className="home-text-button">
-					<AppLink href="/app/tu-dien">Mở từ điển</AppLink>
+					<AppLink href="/app/tu-dien">{c("openDictionary")}</AppLink>
 				</Button>
 			</div>
 			<div className="sr-only" role="status">
-				{dictionary.busy ? "Đang tải từ điển" : ""}
+				{dictionary.busy ? c("loadingDictionary") : ""}
 			</div>
 			{dictionary.busy ? (
 				<div className="p-4">
-					<Progress label="Đang tải từ điển" testId="home-dictionary-loading" />
+					<Progress label={c("loadingDictionary")} testId="home-dictionary-loading" />
 				</div>
 			) : dictionary.error ? (
 				<div className="home-error" data-testid="home-dictionary-error">
@@ -812,23 +816,26 @@ function Dictionary() {
 					))}
 				</div>
 			) : (
-				<p role="status">Chưa có ký hiệu được xuất bản.</p>
+				<p role="status">{c("noSignsHaveBeenPublishedYet")}</p>
 			)}
 		</section>
 	);
 }
 
+function RecentHistory({ desktop }: { desktop: boolean }) {
+  const c = useT("home");
+  const locale = useLocale();
 const conversationKinds: Record<
 	string,
 	{ label: string; icon: MaterialIconName }
 > = {
-	SIGN_TO_SPEECH: { label: "Ký hiệu → Giọng nói", icon: "back_hand_outlined" },
-	SPEECH_TO_TEXT: { label: "Giọng nói → Ký hiệu", icon: "mic_none" },
-	TEXT: { label: "Văn bản", icon: "text_fields" },
+	SIGN_TO_SPEECH: { label: c("signSpeech"), icon: "back_hand_outlined" },
+	SPEECH_TO_TEXT: { label: c("speechSign"), icon: "mic_none" },
+	TEXT: { label: c("text"), icon: "text_fields" },
 };
 
-function RecentHistory({ desktop }: { desktop: boolean }) {
-	const { data, busy, error, load } = useHomeRead(readHistory, historyError);
+
+	const { data, busy, error, load } = useHomeRead(readHistory, c("unableToLoadDataPleaseTryAgain"));
 	const focusTarget = useRef<HTMLElement>(null);
 	const items = data?.slice(0, desktop ? 3 : 2) ?? [];
 	return (
@@ -840,14 +847,14 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 			ref={focusTarget}
 		>
 			<div className="home-section-title">
-				<h2 id="home-history-title">Hội thoại gần đây</h2>
+				<h2 id="home-history-title">{c("recentConversations")}</h2>
 				<Button asChild variant="ghost" className="home-text-button">
-					<AppLink href="/app/hoi-thoai">Xem lịch sử hội thoại</AppLink>
+					<AppLink href="/app/hoi-thoai">{c("viewConversationHistory")}</AppLink>
 				</Button>
 			</div>
 			{busy ? (
 				<div className="home-card">
-					<Progress label="Đang tải lịch sử hội thoại" testId="home-history-loading" />
+					<Progress label={c("loadingConversationHistory")} testId="home-history-loading" />
 				</div>
 			) : error ? (
 				<div className="home-card home-error" data-testid="home-history-error">
@@ -860,15 +867,15 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 			) : items.length === 0 ? (
 				<div className="home-card" data-testid="home-history-empty">
 					{desktop ? (
-						"Các hội thoại bạn lưu sẽ xuất hiện tại đây."
+						c("yourSavedConversationsWillAppearHere")
 					) : (
 						<div className="home-history-empty">
 							<MaterialIcon
 								name="history"
 								className="size-[58px]"
 							/>
-							<h3>Chưa có lịch sử hội thoại</h3>
-							<p>Lưu kết quả phiên dịch để xem lại tại đây.</p>
+							<h3>{c("noConversationHistoryYet")}</h3>
+							<p>{c("saveCommunicationResultsToViewThemHere")}</p>
 						</div>
 					)}
 				</div>
@@ -883,8 +890,8 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 									: conversationKinds.TEXT;
 						const stamp =
 							Date.now() - createdAt.getTime() < 60_000
-								? "Vừa xong"
-								: `${time().format(createdAt)} • ${day().format(createdAt)}`;
+								? c("justNow")
+								: `${time(locale).format(createdAt)} • ${day(locale).format(createdAt)}`;
 						return (
 							<AppLink
 								className="home-card home-conversation"
@@ -912,7 +919,7 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 									)}
 								</span>
 								<strong>
-									{desktop && !content ? "Hội thoại chưa có nội dung" : content}
+									{desktop && !content ? c("thisConversationHasNoContentYet") : content}
 								</strong>
 								<time dateTime={createdAt.toISOString()}>{stamp}</time>
 							</AppLink>

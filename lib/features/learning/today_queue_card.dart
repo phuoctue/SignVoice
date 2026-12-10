@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../services/learning/learning_service.dart';
@@ -102,7 +104,7 @@ class _TodayQueueCardState extends State<TodayQueueCard>
         style: notebookButtonStyle,
         onPressed: load,
         icon: const Icon(Icons.refresh),
-        label: const Text('Thử lại lịch ôn'),
+        label: Text(context.l10n.learnRetryReviewSchedule),
       );
     }
     final data = queue;
@@ -115,29 +117,40 @@ class _TodayQueueCardState extends State<TodayQueueCard>
           Semantics(
             header: true,
             child: Text(
-              'Ôn hôm nay',
+              context.l10n.learnTodaySReview,
               style: Theme.of(context).textTheme.titleLarge,
             ),
           ),
           const SizedBox(height: 8),
           if (loading)
-            const Center(
+            Center(
               child: CircularProgressIndicator(
-                semanticsLabel: 'Đang tải lịch ôn',
+                semanticsLabel: context.l10n.learnLoadingReviewSchedule,
               ),
             )
           else if (data != null) ...[
             if (data.total != null)
               Text(
-                '${data.total} từ và câu đến hạn · Khoảng ${data.estimatedMinutes} phút',
+                context.l10n.learnP0WordsAndSentencesDueAboutP1(
+                  data.total!,
+                  data.estimatedMinutes.toString(),
+                ),
               )
             else
-              Text('${data.words} từ đến hạn · Chưa cập nhật được số câu'),
+              Text(
+                context.l10n.learnP0WordsDueSentenceCountUnavailable(
+                  data.words!,
+                ),
+              ),
             const SizedBox(height: 8),
             if (data.stubborn > 0)
               Align(
                 alignment: Alignment.centerLeft,
-                child: Chip(label: Text('${data.stubborn} từ cần ôn thêm')),
+                child: Chip(
+                  label: Text(
+                    context.l10n.learnP0WordsNeedMoreReview(data.stubborn),
+                  ),
+                ),
               ),
             if (data.items.isEmpty || data.degraded)
               Semantics(liveRegion: true, child: Text(data.message)),
@@ -145,14 +158,14 @@ class _TodayQueueCardState extends State<TodayQueueCard>
               TextButton(
                 style: notebookButtonStyle,
                 onPressed: load,
-                child: const Text('Cập nhật lịch ôn'),
+                child: Text(context.l10n.learnUpdateReviewSchedule),
               ),
             const SizedBox(height: 8),
             FilledButton(
               style: notebookButtonStyle,
               key: const ValueKey('today-queue-start'),
               onPressed: data.items.isEmpty ? null : () => open(false),
-              child: const Text('Chọn lượt ôn'),
+              child: Text(context.l10n.learnChooseReviewSession),
             ),
           ],
           const SizedBox(height: 8),
@@ -160,7 +173,7 @@ class _TodayQueueCardState extends State<TodayQueueCard>
             style: notebookButtonStyle,
             onPressed: () => open(true),
             icon: const Icon(Icons.book_outlined),
-            label: const Text('Sổ lỗi'),
+            label: Text(context.l10n.learnMistakesNotebook),
           ),
         ],
       ),

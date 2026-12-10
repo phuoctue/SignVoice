@@ -1,3 +1,6 @@
+import viErrors from "../messages/vi/errors.ts";
+import enErrors from "../messages/en/errors.ts";
+import type { Locale } from "./i18n/types.ts";
 import { maxSignSequenceTextLength } from "../app/(app)/app/giao-tiep/sign-sequence-data.ts";
 
 export type SpeechFailure = "denied" | "no-speech" | "no-mic" | "network" | "other";
@@ -12,13 +15,17 @@ export function speechFailure(code: string): SpeechFailure | undefined {
   return "other";
 }
 
-export const speechFailureMessages: Record<SpeechFailure, string> = {
-  denied: "Chưa truy cập được microphone. Hãy bấm biểu tượng ổ khóa cạnh địa chỉ trang, mở Cài đặt trang web, chọn Microphone → Cho phép, rồi bấm Thử lại.",
-  "no-speech": "Chưa nghe thấy giọng nói. Hãy nói gần microphone hơn rồi thử lại.",
-  "no-mic": "Không tìm thấy microphone. Hãy kiểm tra thiết bị rồi thử lại, hoặc nhập văn bản ở khung bên dưới.",
-  network: "Nhận dạng giọng nói cần kết nối Internet. Hãy kiểm tra mạng rồi thử lại.",
-  other: "Không nhận dạng được giọng nói. Hãy thử lại hoặc nhập văn bản ở khung bên dưới.",
+export function getSpeechFailureMessages(locale: Locale = "vi"): Record<SpeechFailure, string> {
+const copy = locale === "en" ? enErrors : viErrors;
+return {
+  denied: copy.speechDenied,
+  "no-speech": copy.speechNoSpeech,
+  "no-mic": copy.speechNoMic,
+  network: copy.speechNetwork,
+  other: copy.speechOther,
 };
+}
+export const speechFailureMessages = getSpeechFailureMessages();
 
 // Joins the text typed before listening with what was heard, capped at the sequence limit.
 export function mergeSpeech(base: string, heard: string) {

@@ -1,3 +1,4 @@
+import {decodeLearningMeaningEn, type MeaningEn} from "@signvoice/api-client/dictionary-meaning";
 import {
 	decodeReviewQuiz,
 	type ReviewQuizData,
@@ -25,6 +26,7 @@ export const SENTENCE_REVIEW_TODAY_HREF = "/app/tu-dien/on-tap/cau?source=today"
 
 export type ReviewQueueWordItem = {
 	type: "WORD";
+	meaningEn?: MeaningEn;
 	entryId: string;
 	topicId: string;
 	topicTitle: string;
@@ -114,6 +116,7 @@ function decodeQueueItem(value: unknown): ReviewQueueItem | undefined {
 		if (!isObjectId(raw.entryId)) return undefined;
 		return {
 			type: "WORD",
+			meaningEn: decodeLearningMeaningEn(raw.meaningEn),
 			entryId: raw.entryId.toLowerCase(),
 			topicId: raw.topicId.toLowerCase(),
 			topicTitle: raw.topicTitle.trim(),

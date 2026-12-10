@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -13,11 +15,49 @@ import '../../services/media/sign_video_source.dart';
 import '../../services/media/video_source.dart';
 import '../../services/media/managed_media.dart';
 import 'learning_copy.dart';
+import 'learning_notebook_models.dart';
 
+/// Only approved, validated English metadata is shown in the English UI.
+class LearningMeaning extends StatelessWidget {
+  const LearningMeaning(this.word, {super.key});
+  final LearningRecord word;
+
+  @override
+  Widget build(BuildContext context) {
+    final english = context.l10n.localeName == 'en';
+    final meaning = decodeLearningMeaningEn(word['meaningEn']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        BodyText(
+          english
+              ? (meaning?['text'] as String? ??
+                    context.l10n.learnEnglishMeaningUnavailable)
+              : '${word['definition'] ?? ''}',
+        ),
+        if (english) ...[
+          const SizedBox(height: 6),
+          Text(
+            context.l10n.learnVslDisclaimer,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+// Collections retain their existing Vietnamese UI until the remaining i18n task.
 const learningLabels = {
   'LEARNING': 'Đang học',
   'REMEMBERED': 'Đã nhớ',
   'REVIEW': 'Cần ôn',
+};
+
+Map<String, String> learningLabelsFor(BuildContext context) => {
+  'LEARNING': context.l10n.learnLearning,
+  'REMEMBERED': context.l10n.learnRemembered,
+  'REVIEW': context.l10n.learnNeedsReview,
 };
 const learningColors = {
   'LEARNING': Color(0xFF2563EB),
@@ -35,7 +75,7 @@ class AiDraftBadge extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Text(
-        'Nghĩa tham khảo (soạn bằng AI, đang chờ biên tập)',
+        context.l10n.learnReferenceMeaningAIDraftAwaitingEditorialReview,
         style: Theme.of(context).textTheme.bodySmall,
       ),
     );
@@ -85,7 +125,7 @@ class _SignPhotoState extends State<SignPhoto> {
         if (image == null) return child;
         return Semantics(
           image: true,
-          label: 'Ảnh ký hiệu $word',
+          label: context.l10n.learnSignImageForP0(word),
           child: Center(
             child: AspectRatio(
               aspectRatio: image.width / image.height,
@@ -96,10 +136,12 @@ class _SignPhotoState extends State<SignPhoto> {
       };
     }
     Widget fallback({bool loading = false}) {
-      final message = loading ? 'Đang tải ảnh' : 'Chưa có ảnh';
+      final message = loading
+          ? context.l10n.learnLoadingImage
+          : context.l10n.learnNoImageYet;
       return Semantics(
         image: true,
-        label: '$message ký hiệu $word',
+        label: context.l10n.learnP0SignP1(message, word),
         child: Tooltip(
           message: message,
           child: ExcludeSemantics(
@@ -147,7 +189,7 @@ class _SignPhotoState extends State<SignPhoto> {
           _inlineBytes ??= base64Decode(url.split(',').last),
           fit: fit,
           cacheWidth: decodeWidth,
-          semanticLabel: 'Ảnh ký hiệu $word',
+          semanticLabel: context.l10n.learnSignImageForP0(word),
           excludeFromSemantics: frameOverlay != null,
           frameBuilder: frameBuilder,
           errorBuilder: (_, _, _) => fallback(),
@@ -162,7 +204,7 @@ class _SignPhotoState extends State<SignPhoto> {
         fit: fit,
         cacheWidth: decodeWidth,
         gaplessPlayback: true,
-        semanticLabel: 'Ảnh ký hiệu $word',
+        semanticLabel: context.l10n.learnSignImageForP0(word),
         excludeFromSemantics: frameOverlay != null,
         frameBuilder: frameBuilder,
         errorBuilder: (_, _, _) => fallback(),
@@ -184,7 +226,7 @@ class _SignPhotoState extends State<SignPhoto> {
           fit: fit,
           cacheWidth: decodeWidth,
           gaplessPlayback: true,
-          semanticLabel: 'Ảnh ký hiệu $word',
+          semanticLabel: context.l10n.learnSignImageForP0(word),
           excludeFromSemantics: frameOverlay != null,
           frameBuilder: frameBuilder,
           errorBuilder: (_, _, _) => fallback(),
@@ -208,14 +250,10 @@ class _SignPhotoState extends State<SignPhoto> {
 }
 
 class LearningLoadingSkeleton extends StatelessWidget {
-  const LearningLoadingSkeleton({
-    super.key,
-    this.rows = 3,
-    this.label = 'Đang tải nội dung…',
-  });
+  const LearningLoadingSkeleton({super.key, this.rows = 3, this.label});
 
   final int rows;
-  final String label;
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -223,7 +261,7 @@ class LearningLoadingSkeleton extends StatelessWidget {
     final barColor = scheme.surfaceContainerHighest;
     final subtleBar = scheme.surfaceContainerHigh;
     return Semantics(
-      label: label,
+      label: label ?? context.l10n.learnLoadingContent,
       child: ExcludeSemantics(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -296,7 +334,7 @@ class LearningPager extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         IconButton.outlined(
-          tooltip: 'Trang trước',
+          tooltip: context.l10n.learnPreviousPage,
           onPressed: !busy && page > 1 ? () => onPage(page - 1) : null,
           icon: const Icon(Icons.chevron_left),
         ),
@@ -325,7 +363,10 @@ class StageFilters extends StatelessWidget {
     spacing: 6,
     runSpacing: 4,
     children: [
-      for (final entry in {'ALL': 'Tất cả', ...learningLabels}.entries)
+      for (final entry in {
+        'ALL': context.l10n.learnAll,
+        ...learningLabelsFor(context),
+      }.entries)
         ChoiceChip(
           label: Text(entry.value),
           selected: value == entry.key,
@@ -344,9 +385,9 @@ class LearningSummary extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       for (final entry in {
-        'learning': 'Đang học',
-        'remembered': 'Đã nhớ',
-        'review': 'Cần ôn',
+        'learning': context.l10n.learnLearning,
+        'remembered': context.l10n.learnRemembered,
+        'review': context.l10n.learnNeedsReview,
       }.entries)
         Expanded(
           child: Padding(
@@ -366,7 +407,10 @@ class LearningSummary extends StatelessWidget {
               child: Column(
                 children: [
                   Text(
-                    '${summary[entry.key] ?? 0}${compact ? ' từ' : ''}',
+                    context.l10n.learnP0P1(
+                      summary[entry.key] ?? 0,
+                      compact ? context.l10n.learnWords2 : '',
+                    ),
                     style: TextStyle(
                       fontSize: compact ? 20 : 26,
                       fontWeight: FontWeight.w800,
@@ -378,7 +422,10 @@ class LearningSummary extends StatelessWidget {
                     style: const TextStyle(fontSize: 13),
                   ),
                   if (!compact)
-                    const Text('từ', style: TextStyle(fontSize: 12)),
+                    Text(
+                      context.l10n.learnWords,
+                      style: TextStyle(fontSize: 12),
+                    ),
                 ],
               ),
             ),
@@ -450,7 +497,7 @@ class _LearningWordContentState extends State<LearningWordContent>
     if (text.contains('decode') ||
         text.contains('codec') ||
         text.contains('format')) {
-      return 'Không giải mã được video ký hiệu. Hãy bấm “Thử tải lại” hoặc xem chuỗi ảnh bên dưới.';
+      return context.l10n.learnUnableToDecodeTheSignVideoTap;
     }
     if (text.contains('socket') ||
         text.contains('network') ||
@@ -458,9 +505,9 @@ class _LearningWordContentState extends State<LearningWordContent>
         text.contains('http') ||
         text.contains('connection') ||
         text.contains('host')) {
-      return 'Không tải được video do lỗi kết nối mạng. Hãy kiểm tra mạng rồi bấm “Thử tải lại”.';
+      return context.l10n.learnANetworkErrorPreventedLoadingTheVideo;
     }
-    return 'Chưa tải được video. Hãy bấm “Thử tải lại” hoặc xem chuỗi ảnh bên dưới.';
+    return context.l10n.learnUnableToLoadTheVideoTapReload;
   }
 
   void _onVideoTick() {
@@ -653,7 +700,8 @@ class _LearningWordContentState extends State<LearningWordContent>
     } catch (_) {
       if (mounted && generation == _generation) {
         setState(
-          () => _videoError = 'Thiết bị chưa đổi được tốc độ. Bạn vẫn có thể xem ở tốc độ hiện tại.',
+          () =>
+              _videoError = context.l10n.learnUnableToChangePlaybackSpeedYouCan,
         );
       }
     }
@@ -759,9 +807,9 @@ class _LearningWordContentState extends State<LearningWordContent>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (word['mediaUnavailable'] == true)
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(bottom: 12),
-            child: Notice('Chưa có ảnh/video mẫu để xem cho từ này.'),
+            child: Notice(context.l10n.learnNoSampleImagesOrVideoAreAvailable),
           ),
         if (ready && _showVideo)
           ClipRRect(
@@ -775,8 +823,8 @@ class _LearningWordContentState extends State<LearningWordContent>
                     SignVideoSurface(
                       _video!,
                       label: widget.showMeaning
-                          ? 'Video ký hiệu $name'
-                          : 'Video ký hiệu câu hỏi',
+                          ? context.l10n.learnSignVideoForP0(name)
+                          : context.l10n.learnQuestionSignVideo,
                       onRetry: _retryVideo,
                     ),
                   ),
@@ -787,7 +835,7 @@ class _LearningWordContentState extends State<LearningWordContent>
         else
           SignPhoto(
             image as String?,
-            word: widget.showMeaning ? name : 'câu hỏi',
+            word: widget.showMeaning ? name : context.l10n.learnQuestion,
             height: widget.previewHeight,
             frameOverlay: _photoOverlay,
           ),
@@ -802,10 +850,10 @@ class _LearningWordContentState extends State<LearningWordContent>
             ),
             label: Text(
               _loadingVideo
-                  ? 'Đang tải video...'
+                  ? context.l10n.learnLoadingVideo
                   : _video?.value.isPlaying == true
-                  ? 'Tạm dừng video'
-                  : 'Xem video ký hiệu',
+                  ? context.l10n.learnPauseVideo
+                  : context.l10n.learnWatchSignVideo,
             ),
           ),
         ],
@@ -830,7 +878,9 @@ class _LearningWordContentState extends State<LearningWordContent>
                     onPressed: _loadingVideo ? null : _retryVideo,
                     icon: const Icon(Icons.refresh_rounded, size: 18),
                     label: Text(
-                      _retryingVideo ? 'Đang tải lại...' : 'Thử tải lại',
+                      _retryingVideo
+                          ? context.l10n.learnReloading
+                          : context.l10n.learnReload,
                     ),
                   ),
                 ),
@@ -848,14 +898,16 @@ class _LearningWordContentState extends State<LearningWordContent>
                 onPressed: _loadingVideo ? null : _replay,
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 icon: const Icon(Icons.replay),
-                label: const Text('Xem lại'),
+                label: Text(context.l10n.learnWatchAgain),
               ),
               for (final speed in [.5, 1.0])
                 ChoiceChip(
-                  label: Text(speed == .5 ? '0,5×' : '1×'),
+                  label: Text(
+                    speed == .5 ? context.l10n.learn05 : context.l10n.learn1,
+                  ),
                   tooltip: speed == .5
-                      ? 'Phát chậm một nửa'
-                      : 'Tốc độ bình thường',
+                      ? context.l10n.learnPlayAtHalfSpeed
+                      : context.l10n.learnNormalSpeed,
                   selected: _speed == speed,
                   onSelected: _loadingVideo ? null : (_) => _speedTo(speed),
                 ),
@@ -864,7 +916,10 @@ class _LearningWordContentState extends State<LearningWordContent>
         if (widget.showFrames && images.length > 1) ...[
           const SizedBox(height: 8),
           Text(
-            'Thứ tự động tác · Ảnh ${_frame + 1}/${images.length}',
+            context.l10n.learnMovementSequenceImageP0P1(
+              _frame + 1,
+              images.length,
+            ),
             style: Theme.of(context).textTheme.labelMedium,
           ),
           const SizedBox(height: 6),
@@ -881,7 +936,7 @@ class _LearningWordContentState extends State<LearningWordContent>
                       child: Semantics(
                         button: true,
                         selected: _frame == i && !_showVideo,
-                        label: 'Xem ảnh ${i + 1}',
+                        label: context.l10n.learnViewImageP0(i + 1),
                         child: InkWell(
                           onTap: () {
                             _video?.pause();
@@ -905,8 +960,8 @@ class _LearningWordContentState extends State<LearningWordContent>
                               width: 66,
                               height: 68,
                               word: widget.showMeaning
-                                  ? '$name, bước ${i + 1}'
-                                  : 'câu hỏi, bước ${i + 1}',
+                                  ? context.l10n.learnP0StepP1(name, i + 1)
+                                  : context.l10n.learnQuestionStepP0(i + 1),
                               frameOverlay: _photoOverlay,
                             ),
                           ),
@@ -920,14 +975,15 @@ class _LearningWordContentState extends State<LearningWordContent>
         ],
         if (widget.showMeaning) ...[
           const SizedBox(height: 18),
-          if (hasLearningDefinition('${word['definition'] ?? ''}')) ...[
-            const Heading('Ý nghĩa', size: 17),
+          if (context.l10n.localeName == 'en' ||
+              hasLearningDefinition('${word['definition'] ?? ''}')) ...[
+            Heading(context.l10n.learnMeaning, size: 17),
             const SizedBox(height: 6),
-            BodyText('${word['definition']}'),
+            LearningMeaning(word),
           ],
           if ('${word['usageExample'] ?? ''}'.trim().isNotEmpty) ...[
             const SizedBox(height: 18),
-            const Heading('Ví dụ sử dụng', size: 17),
+            Heading(context.l10n.learnUsageExampleVietnamese, size: 17),
             const SizedBox(height: 6),
             BodyText('“${word['usageExample']}”'),
           ],
@@ -937,7 +993,7 @@ class _LearningWordContentState extends State<LearningWordContent>
           if ('${word['notes'] ?? ''}'.isNotEmpty)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: const Text('Nguồn & ghi chú'),
+              title: Text(context.l10n.learnSourceNotesVietnamese),
               children: [
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
@@ -960,7 +1016,7 @@ Future<void> showLearningWord(BuildContext context, LearningRecord word) async {
         appBar: AppBar(
           title: Text('${word['word']}'),
           leading: IconButton(
-            tooltip: 'Đóng',
+            tooltip: context.l10n.learnClose,
             onPressed: () => Navigator.pop(context),
             icon: const Icon(Icons.close),
           ),

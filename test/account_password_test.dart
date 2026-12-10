@@ -116,7 +116,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(service.calls, 1);
       expect(auth.isAuthenticated, isTrue);
-      expect(find.text('Chưa tạo được mật khẩu. Hãy thử lại.'), findsOneWidget);
+      expect(find.text('Chưa thực hiện được yêu cầu. Vui lòng thử lại.'), findsOneWidget);
       service.fail = false;
       await tester.ensureVisible(submit);
       await tester.tap(submit);
@@ -264,7 +264,7 @@ void main() {
       await tester.enterText(fields.at(2), 'NewPassword123');
       await tester.tap(find.text('Lưu mật khẩu mới'));
       await tester.pumpAndSettle();
-      expect(find.text('Mật khẩu hiện tại không đúng.'), findsOneWidget);
+      expect(find.text('Chưa thực hiện được yêu cầu. Vui lòng thử lại.'), findsOneWidget);
       expect(auth.isAuthenticated, isTrue);
       await tester.enterText(fields.at(0), 'CurrentPassword123');
       await tester.ensureVisible(find.text('Lưu mật khẩu mới'));

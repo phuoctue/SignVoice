@@ -1,3 +1,4 @@
+import {decodeLearningMeaningEn, type MeaningEn} from "@signvoice/api-client/dictionary-meaning";
 import { managedMedia, picture } from "@signvoice/api-client/featured";
 import { isObjectId, videoMediaPattern } from "../app/(app)/app/tu-dien/library.ts";
 import { ApiError, type ApiPath, type createAppSession } from "./app-session.ts";
@@ -29,6 +30,7 @@ export type MistakeWordItem = {
 	lastWrongAt: string | null;
 	lastReviewedAt: string | null;
 	definition: string;
+	meaningEn?: MeaningEn;
 	usageExample: string;
 	notes: string;
 	videoPath?: string;
@@ -105,6 +107,7 @@ function decodeMistakeItem(value: unknown): MistakeWordItem | undefined {
 		latestMatched: typeof raw.latestMatched === "boolean" ? raw.latestMatched : raw.resolved,
 		lastWrongAt: raw.lastWrongAt,
 		lastReviewedAt: raw.lastReviewedAt,
+		meaningEn: decodeLearningMeaningEn(raw.meaningEn),
 		definition: typeof raw.definition === "string" ? raw.definition.trim() : "",
 		usageExample: typeof raw.usageExample === "string" ? raw.usageExample.trim() : "",
 		notes: typeof raw.notes === "string" ? raw.notes.trim() : "",

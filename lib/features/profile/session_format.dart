@@ -3,10 +3,11 @@ import 'package:intl/intl.dart';
 String maskSessionIp(String? raw) {
   // A proxied request may store a comma-separated forwarded list; the first
   // entry is the client address.
-  final value = (raw ?? '').split(',').first.trim().replaceFirst(
-    RegExp(r'^::ffff:', caseSensitive: false),
-    '',
-  );
+  final value = (raw ?? '')
+      .split(',')
+      .first
+      .trim()
+      .replaceFirst(RegExp(r'^::ffff:', caseSensitive: false), '');
   if (RegExp(r'^(?:\d{1,3}\.){3}xxx$').hasMatch(value) &&
       value.split('.').take(3).every((part) => int.parse(part) <= 255)) {
     return value;
@@ -67,10 +68,14 @@ String formatDeviceLabel(String? raw) {
 }
 
 /// Formats an ISO timestamp into readable local date and 24-hour time.
-String formatSessionTime(String? raw) {
+String formatSessionTime(String? raw, {String locale = 'vi'}) {
   final value = (raw ?? '').trim();
   if (value.isEmpty) return '';
   final parsed = DateTime.tryParse(value);
   if (parsed == null) return value;
-  return DateFormat('dd/MM/yyyy · HH:mm').format(parsed.toLocal());
+  final date = parsed.toLocal();
+  if (locale == 'vi') {
+    return DateFormat('dd/MM/yyyy · HH:mm', locale).format(date);
+  }
+  return DateFormat.yMd(locale).add_Hm().format(date);
 }

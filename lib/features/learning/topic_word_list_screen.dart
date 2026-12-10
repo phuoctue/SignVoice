@@ -1,4 +1,6 @@
-import '../../services/api/user_error.dart';
+import '../../l10n/l10n.dart';
+import 'learning_localizations.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -46,7 +48,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
   final _searchController = TextEditingController();
   final _seen = <String>{};
 
-  late String stage = topicStageLabels.containsKey(widget.initialStage)
+  late String stage = topicStageOrder.contains(widget.initialStage)
       ? widget.initialStage
       : 'ALL';
   String _searchQuery = '';
@@ -225,8 +227,8 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         toast(
           context,
           e is ApiException
-              ? userError(e)
-              : 'Chưa bắt đầu được chủ đề. Hãy thử lại.',
+              ? learningError(context, e)
+              : context.l10n.learnUnableToStartTopicPleaseTryAgain,
         );
       }
     } finally {
@@ -253,10 +255,10 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           _resumeRecall =
               choice && e is ApiException && e.code == 'QUIZ_UPDATED';
           _quizError = _resumeRecall
-              ? 'Chủ đề có bài tự nhớ nghĩa đang làm. Hãy hoàn tất bài đó để bắt đầu bài chọn đáp án.'
+              ? context.l10n.learnThisTopicHasAnUnfinishedRecallReview
               : e is ApiException
-              ? userError(e)
-              : 'Chưa mở được bài ôn tập. Hãy thử lại.';
+              ? learningError(context, e)
+              : context.l10n.learnUnableToOpenReviewPleaseTryAgain;
         });
       }
     } finally {
@@ -334,7 +336,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             suffixIcon: _searchQuery.isEmpty
                 ? null
                 : IconButton(
-                    tooltip: 'Xóa tìm kiếm',
+                    tooltip: context.l10n.learnClearSearch,
                     constraints: const BoxConstraints(
                       minWidth: 48,
                       minHeight: 48,
@@ -403,8 +405,13 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                 children: [
                   TopicProgressRing(
                     fraction: fraction,
-                    semanticsLabel:
-                        'Tiến độ nhóm chủ đề ${ctx.parent.name}: $rememberedWords trên $totalWords từ đã nhớ, $percent phần trăm',
+                    semanticsLabel: context.l10n
+                        .learnTopicGroupProgressP0RememberedP1Of(
+                          ctx.parent.name,
+                          rememberedWords,
+                          totalWords,
+                          percent,
+                        ),
                   ),
                   const SizedBox(width: 14),
                   Expanded(
@@ -417,7 +424,11 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          '$rememberedWords/$totalWords đã nhớ · $percent%',
+                          context.l10n.learnP0P1RememberedP2(
+                            rememberedWords,
+                            totalWords,
+                            percent,
+                          ),
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -440,21 +451,24 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                 runSpacing: 6,
                 children: [
                   Text(
-                    '${children.length} chủ đề con',
+                    context.l10n.learnP0Subtopics(children.length),
                     style: TextStyle(
                       fontSize: 13,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                   Text(
-                    '$totalWords ký hiệu',
+                    context.l10n.learnP0Signs(totalWords),
                     style: TextStyle(
                       fontSize: 13,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
                   Text(
-                    '$completedCount/${children.length} hoàn thành',
+                    context.l10n.learnP0P1Complete(
+                      completedCount,
+                      children.length,
+                    ),
                     style: TextStyle(
                       fontSize: 13,
                       color: scheme.onSurfaceVariant,
@@ -503,7 +517,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Bài tiếp theo',
+                              context.l10n.learnNextLesson,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -531,10 +545,12 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                 ),
                 const SizedBox(height: 10),
                 AppButton(
-                  'Học tiếp',
+                  context.l10n.learnContinueLearningVariant2,
                   key: const ValueKey('learn-start'),
                   icon: Icons.arrow_forward_rounded,
-                  semanticLabel: 'Học tiếp: ${nextChild.shortTitle}',
+                  semanticLabel: context.l10n.learnContinueLearningP0(
+                    nextChild.shortTitle,
+                  ),
                   busy: _busy,
                   onPressed: _busy
                       ? null
@@ -549,8 +565,8 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         ),
         const SizedBox(height: 14),
         _buildSearchField(
-          hint: 'Tìm trong ${children.length} chủ đề con...',
-          label: 'Tìm chủ đề con',
+          hint: context.l10n.learnSearchP0Subtopics(children.length),
+          label: context.l10n.learnSearchSubtopics,
         ),
         const SizedBox(height: 10),
         Wrap(
@@ -559,28 +575,28 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           children: [
             ChoiceChip(
               materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: Text('Tất cả (${children.length})'),
+              label: Text(context.l10n.learnAllP0(children.length)),
               selected: _parentFilter == _ParentChildFilter.all,
               onSelected: (_) =>
                   setState(() => _parentFilter = _ParentChildFilter.all),
             ),
             ChoiceChip(
               materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: const Text('Đang học'),
+              label: Text(context.l10n.learnLearning),
               selected: _parentFilter == _ParentChildFilter.learning,
               onSelected: (_) =>
                   setState(() => _parentFilter = _ParentChildFilter.learning),
             ),
             ChoiceChip(
               materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: const Text('Chưa học'),
+              label: Text(context.l10n.learnNotStudied),
               selected: _parentFilter == _ParentChildFilter.unseen,
               onSelected: (_) =>
                   setState(() => _parentFilter = _ParentChildFilter.unseen),
             ),
             ChoiceChip(
               materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: Text('Hoàn thành ($completedCount)'),
+              label: Text(context.l10n.learnCompleteP0(completedCount)),
               selected: _parentFilter == _ParentChildFilter.completed,
               onSelected: (_) =>
                   setState(() => _parentFilter = _ParentChildFilter.completed),
@@ -590,8 +606,8 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         const SizedBox(height: 14),
         if (filtered.isEmpty)
           EmptyView(
-            title: 'Không tìm thấy chủ đề con phù hợp',
-            description: 'Thử xóa từ khóa hoặc chuyển sang bộ lọc Tất cả.',
+            title: context.l10n.learnNoMatchingSubtopicsFound,
+            description: context.l10n.learnClearTheSearchOrSelectAll,
             icon: Icons.search_off_outlined,
             action: OutlinedButton(
               style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -602,7 +618,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                   _parentFilter = _ParentChildFilter.all;
                 });
               },
-              child: const Text('Xem tất cả chủ đề con'),
+              child: Text(context.l10n.learnViewAllSubtopics),
             ),
           )
         else
@@ -632,15 +648,23 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         ? WordDisplayStage.learning
         : WordDisplayStage.unseen;
     final statusLabel = child.completed
-        ? 'Hoàn thành'
+        ? context.l10n.learnComplete
         : child.enrolled
-        ? 'Đang học'
-        : 'Chưa học';
+        ? context.l10n.learnLearning
+        : context.l10n.learnNotStudied;
 
     return Semantics(
       button: true,
-      label:
-          'Chủ đề ${child.orderIndex} trên ${child.groupSize}, ${child.shortTitle}, ${difficultyLabel(child.difficulty)}, $total từ, $statusLabel, đã nhớ $remembered trên $total từ',
+      label: context.l10n.learnTopicP0OfP1P2P3P4Variant2(
+        child.orderIndex,
+        child.groupSize,
+        child.shortTitle,
+        difficultyLabel(child.difficulty, context: context),
+        total,
+        statusLabel,
+        remembered,
+        total,
+      ),
       child: AppCard(
         key: ValueKey('parent-child-${child.id}'),
         padding: const EdgeInsets.all(14),
@@ -676,7 +700,10 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            'Chủ đề ${child.orderIndex}/${child.groupSize}',
+                            context.l10n.learnTopicP0P1(
+                              child.orderIndex,
+                              child.groupSize,
+                            ),
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -685,7 +712,10 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                           ),
                           TopicDifficultyBadge(child.difficulty),
                           if (isNext)
-                            SignVoiceBadge('Tiếp theo', color: scheme.primary),
+                            SignVoiceBadge(
+                              context.l10n.learnNext,
+                              color: scheme.primary,
+                            ),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -703,7 +733,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '$total từ',
+                            context.l10n.learnP0Words(total),
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
@@ -735,7 +765,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
               children: [
                 Flexible(
                   child: Text(
-                    'Đã nhớ $remembered/$total từ',
+                    context.l10n.learnRememberedP0P1Words(remembered, total),
                     style: TextStyle(
                       fontSize: 12,
                       color: scheme.onSurfaceVariant,
@@ -771,13 +801,21 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     final displayStage = deriveWordDisplayStage(word, _seen);
     final numberText = number.toString().padLeft(2, '0');
     final hasDef = hasLearningDefinition(word['definition'] as String?);
-    final stageDesc = enrolled ? ', ${displayStageLabels[displayStage]}' : '';
-    final lockDesc = locked ? ', mở sau bài trước, chạm để xem nhanh' : '';
+    final stageDesc = enrolled
+        ? ', ${displayStageLabels(context)[displayStage]}'
+        : '';
+    final lockDesc = locked
+        ? context.l10n.learnUnlocksAfterThePreviousLessonTapTo
+        : '';
 
     return Semantics(
       button: true,
-      label:
-          'Bài $number, $name$stageDesc$lockDesc. Chạm để xem chi tiết ký hiệu',
+      label: context.l10n.learnLessonP0P1P2P3TapFor(
+        number,
+        name,
+        stageDesc,
+        lockDesc,
+      ),
       child: AppCard(
         key: ValueKey('learning-word-$id'),
         padding: const EdgeInsets.all(12),
@@ -822,7 +860,10 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                           ),
                         ),
                         if (isNext)
-                          SignVoiceBadge('Tiếp theo', color: scheme.primary),
+                          SignVoiceBadge(
+                            context.l10n.learnNext,
+                            color: scheme.primary,
+                          ),
                       ],
                     ),
                     if (hasDef) ...[
@@ -859,7 +900,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   child: Text(
-                                    'Mở sau bài trước · Xem nhanh',
+                                    context
+                                        .l10n
+                                        .learnUnlocksAfterThePreviousLessonPreview,
                                     style: TextStyle(
                                       fontSize: 12,
                                       color: scheme.onSurfaceVariant,
@@ -884,7 +927,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
 
   List<Widget> _buildTopicBody(LearningPage data) {
     final scheme = Theme.of(context).colorScheme;
-    final topicName = '${data.topic['name'] ?? 'Chủ đề ký hiệu'}';
+    final topicName = context.l10n.learnP0(
+      data.topic['name'] ?? context.l10n.learnSignTopic,
+    );
     final total = (data.summary['total'] as num? ?? data.total).toInt();
     final remembered = (data.summary['remembered'] as num? ?? 0).toInt();
     final learners = (data.topic['learnerCount'] as num? ?? 0).toInt();
@@ -922,7 +967,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             : topicName);
 
     final nextLesson = data.enrolled ? _nextLesson(data) : null;
-    final ctaLabel = !data.enrolled ? 'Bắt đầu học' : 'Học tiếp';
+    final ctaLabel = !data.enrolled
+        ? context.l10n.learnStartLearning
+        : context.l10n.learnContinueLearningVariant2;
 
     final offset = (_page - 1) * data.pageSize;
     final indexedWords = <(int, LearningRecord)>[];
@@ -963,8 +1010,12 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                 TopicProgressRing(
                   fraction: data.enrolled ? fraction : 0,
                   semanticsLabel: data.enrolled
-                      ? 'Tiến độ chủ đề: $remembered trên $total từ đã nhớ, $percent phần trăm'
-                      : 'Chưa bắt đầu chủ đề, $total ký hiệu',
+                      ? context.l10n.learnTopicProgressRememberedP0OfP1Words(
+                          remembered,
+                          total,
+                          percent,
+                        )
+                      : context.l10n.learnTopicNotStartedP0Signs(total),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -984,8 +1035,15 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                       const SizedBox(height: 4),
                       Text(
                         data.enrolled
-                            ? '$remembered/$total đã nhớ · $percent%'
-                            : '$total từ · $learners người đã tham gia',
+                            ? context.l10n.learnP0P1RememberedP2(
+                                remembered,
+                                total,
+                                percent,
+                              )
+                            : context.l10n.learnP0WordsP1LearnersEnrolled(
+                                total,
+                                learners,
+                              ),
                         style: TextStyle(
                           fontSize: 13,
                           color: scheme.onSurfaceVariant,
@@ -1006,14 +1064,17 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                   ? stageToneColor(context, WordDisplayStage.remembered)
                   : scheme.primary,
               backgroundColor: scheme.outlineVariant.withValues(alpha: .45),
-              semanticsLabel: 'Tiến độ ghi nhớ',
+              semanticsLabel: context.l10n.learnRecallProgress,
               semanticsValue: '$percent%',
             ),
             const SizedBox(height: 12),
             Tooltip(
               message: nextLesson == null
                   ? ctaLabel
-                  : 'Bài ${nextLesson.number} – ${nextLesson.word}',
+                  : context.l10n.learnLessonsP0P1(
+                      nextLesson.number,
+                      nextLesson.word,
+                    ),
               child: AppButton(
                 ctaLabel,
                 key: const ValueKey('learn-start'),
@@ -1034,8 +1095,14 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                   Expanded(
                     child: Text(
                       childCtx != null
-                          ? 'Chủ đề ${childCtx.index}/${childCtx.total}'
-                          : 'Chủ đề ${parsedHierarchy.explicitIndex}/${parsedHierarchy.explicitTotal}',
+                          ? context.l10n.learnTopicP0P1(
+                              childCtx.index,
+                              childCtx.total,
+                            )
+                          : context.l10n.learnTopicP0P1(
+                              parsedHierarchy.explicitIndex.toString(),
+                              parsedHierarchy.explicitTotal.toString(),
+                            ),
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onSurfaceVariant,
@@ -1052,9 +1119,11 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                         : () => _openSiblingTopic(childCtx!.prev!.id),
                     child: Semantics(
                       label: childCtx?.prev == null
-                          ? 'Chủ đề trước'
-                          : 'Chủ đề trước: ${childCtx!.prev!.name}',
-                      child: const Text('Trước'),
+                          ? context.l10n.learnPreviousTopic
+                          : context.l10n.learnPreviousTopicP0(
+                              childCtx!.prev!.name,
+                            ),
+                      child: Text(context.l10n.learnPrevious),
                     ),
                   ),
                   TextButton(
@@ -1067,9 +1136,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                         : () => _openSiblingTopic(childCtx!.next!.id),
                     child: Semantics(
                       label: childCtx?.next == null
-                          ? 'Chủ đề tiếp'
-                          : 'Chủ đề tiếp: ${childCtx!.next!.name}',
-                      child: const Text('Tiếp'),
+                          ? context.l10n.learnNextTopic
+                          : context.l10n.learnNextTopicP0(childCtx!.next!.name),
+                      child: Text(context.l10n.learnNextVariant2),
                     ),
                   ),
                 ],
@@ -1117,15 +1186,17 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                             onPressed: _busy ? null : () => _selectStage(key),
                             child: Semantics(
                               selected: stage == key,
-                              label:
-                                  '${topicStageLabels[key]}, ${_stageCount(data, key)} từ',
+                              label: context.l10n.learnP0P1WordsVariant2(
+                                topicStageLabels(context)[key]!,
+                                _stageCount(data, key),
+                              ),
                               child: ExcludeSemantics(
                                 child: Column(
                                   mainAxisSize: MainAxisSize.min,
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     Text(
-                                      topicStageLabels[key]!,
+                                      topicStageLabels(context)[key]!,
                                       textAlign: TextAlign.center,
                                       style: const TextStyle(
                                         fontSize: 12,
@@ -1158,8 +1229,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                   setState(() => _legendExpanded = !_legendExpanded),
               explanation: Text(
                 data.enrolled
-                    ? stageExplanations[stage] ?? stageExplanations['ALL']!
-                    : 'Xem từng bài, sau đó luyện tập với video và nghĩa của từ.',
+                    ? stageExplanations(context)[stage] ??
+                          stageExplanations(context)['ALL']!
+                    : context.l10n.learnViewEachLessonThenPractiseWithVideos,
                 key: ValueKey('stage-explanation-$stage'),
                 style: TextStyle(
                   fontSize: 13,
@@ -1174,12 +1246,12 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
       if (data.enrolled && stage == 'REVIEW' && data.items.isNotEmpty) ...[
         const SizedBox(height: 12),
         AppButton(
-          'Tự nhớ nghĩa',
+          context.l10n.learnRecallMeaning,
           onPressed: _busy ? null : () => _openQuiz(choice: false),
         ),
         const SizedBox(height: 8),
         AppButton(
-          'Xem video và chọn đáp án',
+          context.l10n.learnWatchVideoAndChooseAnAnswer,
           secondary: true,
           onPressed: _busy ? null : () => _openQuiz(choice: true),
         ),
@@ -1190,7 +1262,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             TextButton(
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
               onPressed: _busy ? null : () => _openQuiz(choice: false),
-              child: const Text('Tiếp tục bài tự nhớ nghĩa'),
+              child: Text(context.l10n.learnContinueRecallReview),
             ),
         ],
       ],
@@ -1198,15 +1270,18 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         const SizedBox(height: 14),
         _buildSearchField(
           hint: data.pages > 1
-              ? 'Lọc nhanh trên trang $_page/${data.pages}...'
-              : 'Tìm ký hiệu trong chủ đề...',
-          label: 'Tìm kiếm từ trong chủ đề',
+              ? context.l10n.learnFilterPageP0P1(_page, data.pages)
+              : context.l10n.learnSearchSignsInTopic,
+          label: context.l10n.learnSearchWordsInTopic,
         ),
         if (_searchQuery.trim().isNotEmpty && data.pages > 1)
           Padding(
             padding: const EdgeInsets.only(top: 6),
             child: Text(
-              'Đang lọc trên trang $_page/${data.pages}. Chuyển trang để tìm thêm.',
+              context.l10n.learnFilteringPageP0P1ChangePageTo(
+                _page,
+                data.pages,
+              ),
               style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
             ),
           ),
@@ -1218,21 +1293,25 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             children: [
               ChoiceChip(
                 materialTapTargetSize: MaterialTapTargetSize.padded,
-                label: Text('Tất cả ($learningAllCount)'),
+                label: Text(context.l10n.learnAllP0(learningAllCount)),
                 selected: _learningSubFilter == _LearningSubFilter.all,
                 onSelected: (_) =>
                     _selectLearningSubFilter(_LearningSubFilter.all),
               ),
               ChoiceChip(
                 materialTapTargetSize: MaterialTapTargetSize.padded,
-                label: Text('Chưa học ($learningUnseenCount)'),
+                label: Text(
+                  context.l10n.learnNotStudiedP0(learningUnseenCount),
+                ),
                 selected: _learningSubFilter == _LearningSubFilter.unseen,
                 onSelected: (_) =>
                     _selectLearningSubFilter(_LearningSubFilter.unseen),
               ),
               ChoiceChip(
                 materialTapTargetSize: MaterialTapTargetSize.padded,
-                label: Text('Đã mở ($learningInProgressCount)'),
+                label: Text(
+                  context.l10n.learnOpenedP0(learningInProgressCount),
+                ),
                 selected: _learningSubFilter == _LearningSubFilter.inProgress,
                 onSelected: (_) =>
                     _selectLearningSubFilter(_LearningSubFilter.inProgress),
@@ -1250,14 +1329,15 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                     _startOrContinue(enrolled: data.enrolled),
                 onViewAllWords: () => _selectStage('ALL'),
               )
-            : const EmptyView(
-                title: 'Không còn từ trong mục này',
-                description: 'Chọn bộ lọc khác để tiếp tục học hoặc ôn tập.',
+            : EmptyView(
+                title: context.l10n.learnNoWordsLeftInThisSection,
+                description:
+                    context.l10n.learnChooseAnotherFilterToKeepLearningOr,
               )
       else if (indexedWords.isEmpty)
         EmptyView(
-          title: 'Không tìm thấy ký hiệu phù hợp',
-          description: 'Thử từ khóa khác hoặc xóa bộ lọc đang chọn.',
+          title: context.l10n.learnNoMatchingSignsFound,
+          description: context.l10n.learnTryAnotherKeywordOrClearTheSelected,
           icon: Icons.search_off_outlined,
           action: OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
@@ -1268,7 +1348,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                 _learningSubFilter = _LearningSubFilter.all;
               });
             },
-            child: const Text('Xóa bộ lọc'),
+            child: Text(context.l10n.learnClearFilters),
           ),
         )
       else
@@ -1304,7 +1384,9 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
       ParentTopicContext(:final parent) => parent.name,
       ChildTopicContext(:final current) =>
         '${data?.topic['name'] ?? current.name}',
-      null => '${data?.topic['name'] ?? 'Chủ đề ký hiệu'}',
+      null => context.l10n.learnP0(
+        data?.topic['name'] ?? context.l10n.learnSignTopic,
+      ),
     };
 
     Widget body;
@@ -1324,7 +1406,10 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Semantics(liveRegion: true, child: Notice(controller.error!)),
+                Semantics(
+                  liveRegion: true,
+                  child: Notice(learningMessage(context, controller.error!)),
+                ),
                 const SizedBox(height: 12),
                 Wrap(
                   spacing: 8,
@@ -1336,7 +1421,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                       ),
                       onPressed: _initialize,
                       icon: const Icon(Icons.refresh, size: 18),
-                      label: const Text('Thử lại'),
+                      label: Text(context.l10n.retry),
                     ),
                     if (accountId != null)
                       OutlinedButton.icon(
@@ -1352,7 +1437,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                           Icons.download_for_offline_outlined,
                           size: 18,
                         ),
-                        label: const Text('Mở học ngoại tuyến'),
+                        label: Text(context.l10n.learnOpenOfflineLearning),
                       ),
                   ],
                 ),
@@ -1374,7 +1459,11 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         controller: _scroll,
         slivers: learningSlivers([
           if (controller.error != null)
-            LoadErrorNotice(error: controller.error!, cached: true, onRetry: _refresh),
+            LoadErrorNotice(
+              error: learningMessage(context, controller.error!),
+              cached: true,
+              onRetry: _refresh,
+            ),
           if (controller.loading)
             const Padding(
               padding: EdgeInsets.only(bottom: 12),
@@ -1386,10 +1475,10 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     } else {
       body = ListView(
         padding: pageInsets(context),
-        children: const [
+        children: [
           EmptyView(
-            title: 'Chưa có dữ liệu chủ đề',
-            description: 'Hãy thử tải lại sau ít phút.',
+            title: context.l10n.learnNoTopicDataYet,
+            description: context.l10n.learnTryReloadingInAFewMinutes,
           ),
         ],
       );
@@ -1404,7 +1493,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           wordCount: controller.data?.total ?? 0,
         ),
         IconButton(
-          tooltip: 'Làm mới',
+          tooltip: context.l10n.refresh,
           onPressed: controller.loading || _busy ? null : _refresh,
           icon: const Icon(Icons.refresh),
         ),

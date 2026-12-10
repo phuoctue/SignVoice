@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_state.dart';
@@ -21,7 +23,9 @@ class RetentionSummary extends StatelessWidget {
     final done = (weekly['done'] as num? ?? 0).toInt();
     final target = (weekly['target'] as num? ?? 35).toInt();
     final ratio = target > 0 ? (done / target).clamp(0.0, 1.0) : 0.0;
-    final unit = weekly['unit'] == 'minutes' ? 'phút' : 'từ';
+    final unit = weekly['unit'] == 'minutes'
+        ? context.l10n.learnMinutes
+        : context.l10n.learnWords;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -36,7 +40,11 @@ class RetentionSummary extends StatelessWidget {
                   SizedBox.expand(
                     child: CircularProgressIndicator(
                       value: ratio,
-                      semanticsLabel: 'Mục tiêu tuần: $done/$target $unit',
+                      semanticsLabel: context.l10n.learnWeeklyGoalP0P1P2(
+                        done,
+                        target,
+                        unit,
+                      ),
                       semanticsValue: '${(ratio * 100).round()}%',
                     ),
                   ),
@@ -55,12 +63,17 @@ class RetentionSummary extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Mục tiêu tuần',
+                  Text(
+                    context.l10n.learnWeeklyGoal,
                     style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   Text(
-                    '$done/$target $unit · Chuỗi ${streak['days'] ?? 0} ngày',
+                    context.l10n.learnP0P1P2P3DayStreak(
+                      done,
+                      target,
+                      unit,
+                      streak['days'] ?? 0,
+                    ),
                   ),
                 ],
               ),
@@ -69,7 +82,7 @@ class RetentionSummary extends StatelessWidget {
               TextButton(
                 onPressed: onEdit,
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                child: const Text('Sửa'),
+                child: Text(context.l10n.learnEditVariant2),
               ),
           ],
         ),
@@ -79,12 +92,12 @@ class RetentionSummary extends StatelessWidget {
             child: Semantics(
               liveRegion: true,
               child: Text(
-                'Bạn đã học liên tiếp ${streak['milestone']} ngày. Mỗi lần học đều là một bước tiến!',
+                context.l10n.learnYouStudiedForP0DaysInA(streak['milestone']),
                 style: const TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
           ),
-        if (ratio == 1) const Text('Bạn đã hoàn thành mục tiêu tuần!'),
+        if (ratio == 1) Text(context.l10n.learnYouCompletedYourWeeklyGoal),
       ],
     );
   }
@@ -126,7 +139,9 @@ class _RetentionSettingsState extends State<RetentionSettings> {
       });
     } catch (_) {
       if (mounted && state.isCurrent(epoch)) {
-        setState(() => message = 'Chưa tải được mục tiêu tuần. Hãy thử lại.');
+        setState(
+          () => message = context.l10n.learnUnableToLoadTheWeeklyGoalPlease,
+        );
       }
     }
   }
@@ -134,7 +149,7 @@ class _RetentionSettingsState extends State<RetentionSettings> {
   Future<void> save() async {
     final amount = int.tryParse(target.text);
     if (amount == null || amount < 1 || amount > 2000) {
-      setState(() => message = 'Chọn mục tiêu từ 1 đến 2000.');
+      setState(() => message = context.l10n.learnChooseAGoalFrom1To2000);
       return;
     }
     final state = AppScope.of(context),
@@ -148,11 +163,11 @@ class _RetentionSettingsState extends State<RetentionSettings> {
       if (!mounted || !state.isCurrent(epoch)) return;
       await load();
       if (mounted && state.isCurrent(epoch)) {
-        setState(() => message = 'Đã lưu mục tiêu tuần.');
+        setState(() => message = context.l10n.learnWeeklyGoalSaved);
       }
     } catch (_) {
       if (mounted && state.isCurrent(epoch)) {
-        setState(() => message = 'Chưa lưu được. Hãy thử lại.');
+        setState(() => message = context.l10n.learnUnableToSavePleaseTryAgain);
       }
     } finally {
       if (mounted) setState(() => busy = false);
@@ -175,12 +190,18 @@ class _RetentionSettingsState extends State<RetentionSettings> {
           const SizedBox(height: 16),
           DropdownButtonFormField<String>(
             initialValue: unit,
-            decoration: const InputDecoration(
-              labelText: 'Đơn vị mục tiêu tuần',
+            decoration: InputDecoration(
+              labelText: context.l10n.learnWeeklyGoalUnit,
             ),
-            items: const [
-              DropdownMenuItem(value: 'words', child: Text('Từ')),
-              DropdownMenuItem(value: 'minutes', child: Text('Phút')),
+            items: [
+              DropdownMenuItem(
+                value: 'words',
+                child: Text(context.l10n.learnWordsVariant2),
+              ),
+              DropdownMenuItem(
+                value: 'minutes',
+                child: Text(context.l10n.learnMinutesVariant2),
+              ),
             ],
             onChanged: busy ? null : (value) => setState(() => unit = value!),
           ),
@@ -189,29 +210,36 @@ class _RetentionSettingsState extends State<RetentionSettings> {
             controller: target,
             enabled: !busy,
             keyboardType: TextInputType.number,
-            decoration: const InputDecoration(
-              labelText: 'Mục tiêu tuần',
-              helperText: 'Từ 1 đến 2000',
+            decoration: InputDecoration(
+              labelText: context.l10n.learnWeeklyGoal,
+              helperText: context.l10n.learnFrom1To2000,
             ),
           ),
           const SizedBox(height: 12),
           FilledButton(
             onPressed: busy ? null : save,
-            child: Text(busy ? 'Đang lưu…' : 'Lưu mục tiêu tuần'),
+            child: Text(
+              busy
+                  ? context.l10n.learnSaving
+                  : context.l10n.learnSaveWeeklyGoal,
+            ),
           ),
         ] else
-          TextButton(onPressed: load, child: const Text('Tải mục tiêu tuần')),
+          TextButton(
+            onPressed: load,
+            child: Text(context.l10n.learnLoadWeeklyGoal),
+          ),
         if (message != null) Semantics(liveRegion: true, child: Text(message!)),
         const SizedBox(height: 12),
-        const Text('Chọn số từ hoặc phút học mỗi tuần.'),
-        const ExpansionTile(
+        Text(context.l10n.learnChooseAWeeklyNumberOfWordsOr),
+        ExpansionTile(
           tilePadding: EdgeInsets.zero,
-          title: Text('Chi tiết'),
+          title: Text(context.l10n.learnDetails),
           leading: Icon(Icons.info_outline),
           children: [
-            Text(weeklyMinutesCopy),
+            Text(context.l10n.learnTheWeekRunsFromMondayToSunday),
             SizedBox(height: 8),
-            Text(retentionRules),
+            Text(context.l10n.learnADayStudyingWordsOrReviewingWords),
           ],
         ),
       ],

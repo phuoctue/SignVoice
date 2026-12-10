@@ -1,8 +1,10 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../services/api/user_error.dart';
+import 'learning_localizations.dart';
 import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'learning_notebook_models.dart';
@@ -68,7 +70,9 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
       setState(() => queue = data);
     } catch (_) {
       if (mounted && ticket == request) {
-        setState(() => error = 'Chưa tải được lịch ôn. Hãy thử lại.');
+        setState(
+          () => error = context.l10n.learnUnableToLoadTheReviewSchedulePlease,
+        );
       }
     } finally {
       if (mounted && ticket == request) setState(() => loading = false);
@@ -105,9 +109,10 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
     } catch (e) {
       if (mounted) {
         setState(
-          () => startError = userError(
+          () => startError = learningError(
+            context,
             e,
-            fallback: 'Chưa mở được lượt ôn. Hãy cập nhật lịch ôn và thử lại.',
+            fallback: context.l10n.learnUnableToOpenReviewUpdateTheSchedule,
           ),
         );
       }
@@ -183,7 +188,9 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
     final progressText = reviewed != null && limit != null
         ? '$reviewed/$limit'
         : '—';
-    final remainingText = remaining != null ? '$remaining lượt' : '—';
+    final remainingText = remaining != null
+        ? context.l10n.learnP0Attempts(remaining)
+        : '—';
     final capReached = remaining == 0;
 
     final stepWords = data.estimateWordQuestions(minutes);
@@ -195,7 +202,7 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(data.message),
+          Text(reviewQueueMessage(context, data)),
           const SizedBox(height: 12),
           LayoutBuilder(
             builder: (context, constraints) {
@@ -203,23 +210,23 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
               final tiles = [
                 _buildStatTile(
                   context,
-                  label: 'Từ đến hạn',
+                  label: context.l10n.learnWordsDue,
                   value: data.words == null ? '—' : '${data.words}',
                 ),
                 _buildStatTile(
                   context,
-                  label: 'Câu đến hạn',
+                  label: context.l10n.learnSentencesDue,
                   value: data.sentences == null ? '—' : '${data.sentences}',
                 ),
                 _buildStatTile(
                   context,
-                  label: 'Tiến độ ngày',
+                  label: context.l10n.learnDailyProgress,
                   value: progressText,
                   highlightWarn: capReached,
                 ),
                 _buildStatTile(
                   context,
-                  label: 'Còn lại hôm nay',
+                  label: context.l10n.learnRemainingToday,
                   value: remainingText,
                   highlightWarn: capReached,
                 ),
@@ -266,7 +273,9 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                 border: Border.all(color: scheme.outlineVariant),
               ),
               child: Text(
-                '${data.stubborn} từ hay sai được ưu tiên ôn trước',
+                context.l10n.learnP0FrequentlyMissedWordsArePrioritisedFor(
+                  data.stubborn,
+                ),
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -279,7 +288,7 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
             const SizedBox(height: 12),
             OutlinedButton(
               onPressed: starting ? null : () => openSentenceBatch(),
-              child: const Text('Tiếp tục ôn câu (mục tiêu mềm)'),
+              child: Text(context.l10n.learnContinueSentenceReviewFlexibleGoal),
             ),
           ],
           if (data.isMixed || data.isWordsOnly || data.isSentencesOnly) ...[
@@ -300,11 +309,21 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                   Text(
                     data.isMixed
                         ? stepSentences > 0
-                            ? 'Lộ trình gộp hôm nay: Bước 1 ôn từ ($stepWords) · Bước 2 ôn câu ($stepSentences)'
-                            : 'Lộ trình gộp hôm nay: Bước 1 ôn từ ($stepWords) · Hết mục tiêu sau bước 1'
+                              ? context.l10n.learnTodaySCombinedPlanStep1Review(
+                                  stepWords,
+                                  stepSentences,
+                                )
+                              : context.l10n
+                                    .learnTodaySCombinedPlanStep1ReviewVariant2(
+                                      stepWords,
+                                    )
                         : data.isSentencesOnly
-                        ? 'Lộ trình hôm nay: Ôn ${data.sentenceBatchCount} câu đến hạn'
-                        : 'Lộ trình hôm nay: Ôn $stepWords từ đến hạn',
+                        ? context.l10n.learnTodaySPlanReviewP0DueSentences(
+                            data.sentenceBatchCount,
+                          )
+                        : context.l10n.learnTodaySPlanReviewP0DueWords(
+                            stepWords,
+                          ),
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
@@ -314,8 +333,10 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                   const SizedBox(height: 4),
                   Text(
                     data.isMixed
-                        ? 'Từ và câu dùng chung mục tiêu ngày. Xong lượt ôn từ, bạn có thể chuyển thẳng sang ôn câu hoặc về hàng đợi mới nhất.'
-                        : 'Hoàn tất lượt ôn sẽ cập nhật ngay phần còn lại trong mục tiêu hôm nay.',
+                        ? context.l10n.learnWordsAndSentencesShareTheDailyGoal
+                        : context
+                              .l10n
+                              .learnFinishingAReviewImmediatelyUpdatesWhatRemains,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: scheme.onSurfaceVariant,
@@ -326,7 +347,10 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                     const SizedBox(height: 4),
                     Text(
                       key: const ValueKey('today-review-sentence-cap-note'),
-                      'Hiện có ${data.totalDueSentences} câu đến hạn. Mỗi đợt tối đa ${ReviewQueue.sentenceBatchLimit} câu; mục tiêu ngày là mục tiêu mềm, bạn có thể tiếp tục ôn câu ở đợt sau.',
+                      context.l10n.learnThereAreP0SentencesDueEachBatch(
+                        data.totalDueSentences,
+                        ReviewQueue.sentenceBatchLimit,
+                      ),
                       style: TextStyle(
                         fontSize: 12.5,
                         color: scheme.onSurfaceVariant,
@@ -351,14 +375,14 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
         : data.items.where((item) => item['type'] == 'SENTENCE').toList();
 
     return AppPage(
-      title: 'Ôn hôm nay',
+      title: context.l10n.learnTodaySReview,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (loading)
-            const Center(
+            Center(
               child: CircularProgressIndicator(
-                semanticsLabel: 'Đang tải lịch ôn',
+                semanticsLabel: context.l10n.learnLoadingReviewSchedule,
               ),
             )
           else if (error != null)
@@ -369,12 +393,14 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
               TextButton(
                 style: notebookButtonStyle,
                 onPressed: starting ? null : load,
-                child: const Text('Cập nhật lịch ôn'),
+                child: Text(context.l10n.learnUpdateReviewSchedule),
               ),
             if (data.canStartWordSession) ...[
               const SizedBox(height: 16),
               Text(
-                data.isMixed ? 'Bước 1 · Thời lượng ôn từ' : 'Thời lượng',
+                data.isMixed
+                    ? context.l10n.learnStep1WordReviewDuration
+                    : context.l10n.learnDuration,
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
@@ -384,7 +410,7 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                 children: [
                   for (final value in [5, 10, 15])
                     ChoiceChip(
-                      label: Text('$value phút'),
+                      label: Text(context.l10n.learnP0Minutes(value)),
                       selected: minutes == value,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       materialTapTargetSize: MaterialTapTargetSize.padded,
@@ -395,15 +421,18 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                 ],
               ),
               const SizedBox(height: 16),
-              Text('Hình thức', style: Theme.of(context).textTheme.titleMedium),
+              Text(
+                context.l10n.learnFormat,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
               const SizedBox(height: 8),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
                 children: [
                   for (final value in [
-                    ('RECALL', 'Tự nhớ nghĩa'),
-                    ('VIDEO_CHOICE', 'Chọn nghĩa đúng'),
+                    ('RECALL', context.l10n.learnRecallMeaning),
+                    ('VIDEO_CHOICE', context.l10n.learnChooseCorrectMeaning),
                   ])
                     ChoiceChip(
                       label: Text(value.$2),
@@ -420,20 +449,33 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
               Text(
                 key: const ValueKey('today-review-format-note'),
                 formatRemembered
-                    ? 'Đang dùng hình thức bạn đã chọn trước đó (${format == 'RECALL' ? 'Tự nhớ nghĩa' : 'Chọn nghĩa đúng'}). Lựa chọn mới sẽ được nhớ cho lần ôn sau.'
-                    : 'Mặc định trên điện thoại là Tự nhớ nghĩa (luyện nhớ chủ động). Bạn có thể đổi sang Chọn nghĩa đúng và lựa chọn sẽ được nhớ.',
-                style: TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant),
+                    ? context.l10n.learnUsingYourPreviousFormatP0YourNew(
+                        format == 'RECALL'
+                            ? context.l10n.learnRecallMeaning
+                            : context.l10n.learnChooseCorrectMeaning,
+                      )
+                    : context.l10n.learnTheMobileDefaultIsRecallMeaningFor,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
               const SizedBox(height: 10),
               Text(
-                'Lượt này ước tính tối đa ${data.estimateWordQuestions(minutes)} từ (tối đa 20 từ/lượt và trong mục tiêu còn lại hôm nay).',
+                context.l10n.learnThisSessionHasUpToP0Words(
+                  data.estimateWordQuestions(minutes),
+                ),
               ),
               const SizedBox(height: 16),
               FilledButton(
                 key: const ValueKey('today-review-start-btn'),
                 style: notebookButtonStyle,
                 onPressed: starting ? null : start,
-                child: Text(starting ? 'Đang mở lượt ôn…' : 'Bắt đầu ôn'),
+                child: Text(
+                  starting
+                      ? context.l10n.learnOpeningReview
+                      : context.l10n.learnStartReview,
+                ),
               ),
             ],
             if (startError != null) ...[
@@ -442,15 +484,19 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
               TextButton(
                 style: notebookButtonStyle,
                 onPressed: starting ? null : load,
-                child: const Text('Cập nhật lịch ôn'),
+                child: Text(context.l10n.learnUpdateReviewSchedule),
               ),
             ],
             if (data.canStartSentenceSession) ...[
               const SizedBox(height: 20),
               Text(
                 data.isMixed
-                    ? 'Bước 2 · Ôn câu đến hạn (${data.sentenceStepCount(minutes)})'
-                    : 'Ôn câu đến hạn (${data.sentenceBatchCount})',
+                    ? context.l10n.learnStep2ReviewDueSentencesP0(
+                        data.sentenceStepCount(minutes),
+                      )
+                    : context.l10n.learnReviewDueSentencesP0(
+                        data.sentenceBatchCount,
+                      ),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 10),
@@ -460,7 +506,11 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                   style: notebookButtonStyle,
                   onPressed: starting ? null : () => openSentenceBatch(),
                   icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                  label: Text('Ôn câu đến hạn (${data.sentenceBatchCount} câu)'),
+                  label: Text(
+                    context.l10n.learnReviewDueSentencesP0Sentences(
+                      data.sentenceBatchCount,
+                    ),
+                  ),
                 )
               else
                 OutlinedButton.icon(
@@ -468,7 +518,11 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                   style: notebookButtonStyle,
                   onPressed: starting ? null : () => openSentenceBatch(),
                   icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                  label: Text('Ôn ngay ${data.sentenceBatchCount} câu đến hạn'),
+                  label: Text(
+                    context.l10n.learnReviewP0DueSentencesNow(
+                      data.sentenceBatchCount,
+                    ),
+                  ),
                 ),
               for (final item in sentenceItems) ...[
                 const SizedBox(height: 10),
@@ -479,7 +533,12 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                       : () => openSentenceBatch(
                           initialUnitId: item['unitId'] as String?,
                         ),
-                  child: Text('Ôn câu: ${item['word']} · ${item['topicTitle']}'),
+                  child: Text(
+                    context.l10n.learnSentenceReviewP0P1(
+                      item['word'],
+                      item['topicTitle'],
+                    ),
+                  ),
                 ),
               ],
             ],

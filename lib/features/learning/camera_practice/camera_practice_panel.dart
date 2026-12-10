@@ -1,3 +1,5 @@
+import '../../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -19,24 +21,21 @@ import 'camera_practice_visuals.dart';
 import 'landmark_frame.dart';
 import 'native_landmark_source.dart';
 
-const _tips = {
-  'NO_HANDS': 'Đưa hai tay vào khung hình.',
-  'FROZEN_INPUT': 'Hãy thực hiện ký hiệu tự nhiên theo mẫu.',
-  'TOO_SHORT': 'Chuyển động quá ngắn - làm đủ động tác; thử Tùy chỉnh thời gian dài hơn.',
-  'LOW_FPS': 'Đóng bớt ứng dụng và tăng ánh sáng phía trước.',
-  'POSE_COVERAGE': 'Giữ vai và thân trên trong khung.',
-  'HAND_COVERAGE': 'Mẫu cần tay chưa được nhận diện đủ - giữ các tay như mẫu trong khung suốt động tác.',
-  'HAND_GAP':
-      'Tay rời khung hoặc bị che giữa động tác - giữ tay liên tục trong khung.',
-  'FACE_COVERAGE': 'Đặt camera ngang mắt để thấy rõ mặt.',
-  'REVERSED_PHASE': 'Xem lại hướng di chuyển ở tốc độ 0,5×.',
-  'MISSING_PHASE': 'Thiếu nhịp đầu hoặc cuối - xem lại mẫu và thử Tùy chỉnh thời gian dài hơn.',
-  'NO_USABLE_POSE':
-      'Chưa thấy rõ vai và thân trên - lùi máy và tăng ánh sáng phía trước.',
-  'NO_USABLE_HANDS':
-      'Chưa thấy rõ bàn tay - đưa tay vào vùng sáng và tránh che khuất.',
-  'INSUFFICIENT_MOTION': 'Thể hiện rõ biên độ chuyển động như mẫu.',
-  'TEMPLATE_UNUSABLE': 'Mẫu chưa đủ điều kiện. Hãy tải lại bài học.',
+Map<String, String> _tips(BuildContext context) => {
+  'NO_HANDS': context.l10n.learnKeepBothHandsInTheFrame,
+  'FROZEN_INPUT': context.l10n.learnPerformTheSignNaturallyFollowingTheSample,
+  'TOO_SHORT': context.l10n.learnTheMotionWasTooShortCompleteThe,
+  'LOW_FPS': context.l10n.learnCloseOtherAppsAndImproveTheLighting,
+  'POSE_COVERAGE': context.l10n.learnKeepYourShouldersAndUpperBodyIn,
+  'HAND_COVERAGE': context.l10n.learnTheHandsRequiredByTheSampleWere,
+  'HAND_GAP': context.l10n.learnAHandLeftTheFrameOrWas,
+  'FACE_COVERAGE': context.l10n.learnPlaceTheCameraAtEyeLevelSo,
+  'REVERSED_PHASE': context.l10n.learnWatchTheDirectionOfMovementAgainAt,
+  'MISSING_PHASE': context.l10n.learnTheStartOrEndWasMissingReview,
+  'NO_USABLE_POSE': context.l10n.learnYourShouldersAndUpperBodyAreUnclear,
+  'NO_USABLE_HANDS': context.l10n.learnYourHandsAreUnclearMoveThemInto,
+  'INSUFFICIENT_MOTION': context.l10n.learnMatchTheFullRangeOfMotionIn,
+  'TEMPLATE_UNUSABLE': context.l10n.learnTheSampleIsNotUsableYetReload,
 };
 
 class CameraPracticePanel extends StatefulWidget {
@@ -228,26 +227,31 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   String get status => switch (c.phase) {
     CameraPracticePhase.idle =>
       c.hasTemplate
-          ? 'Xem mẫu rồi thực hành bằng camera.'
-          : 'Chưa có mẫu đối chiếu khả dụng.',
+          ? context.l10n.learnWatchTheSampleThenPractiseWithThe
+          : context.l10n.learnNoComparisonSampleIsAvailableYet,
     CameraPracticePhase.permission =>
-      'Đang xin quyền camera. Không sử dụng micro.',
-    CameraPracticePhase.loading => 'Đang chuẩn bị mẫu và bộ xử lý trên máy…',
+      context.l10n.learnRequestingCameraAccessTheMicrophoneIsNot,
+    CameraPracticePhase.loading =>
+      context.l10n.learnPreparingTheSampleAndOnDeviceProcessor,
     CameraPracticePhase.ready =>
-      'Giữ mặt, vai và hai tay trong khung rồi bắt đầu.',
-    CameraPracticePhase.countdown => 'Chuẩn bị: ${c.countdown}',
+      context.l10n.learnKeepYourFaceShouldersAndBothHands,
+    CameraPracticePhase.countdown => context.l10n.learnGetReadyP0(c.countdown),
     CameraPracticePhase.recording =>
-      'Đang thu ký hiệu. Làm đủ động tác rồi hạ tay.',
-    CameraPracticePhase.scoring => 'Đang chấm và chờ xác nhận từ máy chủ…',
-    CameraPracticePhase.error => c.error ?? 'Hãy thử lại.',
+      context.l10n.learnRecordingYourSignCompleteTheMovementThen,
+    CameraPracticePhase.scoring =>
+      context.l10n.learnScoringAndWaitingForServerConfirmation,
+    CameraPracticePhase.error =>
+      context.l10n.localeName == 'en'
+          ? context.l10n.learnUnableToCompleteCameraPractice
+          : c.error ?? context.l10n.learnPleaseTryAgain,
     CameraPracticePhase.result =>
       c.verdict?.passed == true
-          ? 'Đạt thực hành camera.'
+          ? context.l10n.learnCameraPracticePassed
           : c.reasons.contains('LOW_FPS')
-          ? 'Lượt này chưa phản ánh chính xác động tác của bạn.'
+          ? context.l10n.learnThisAttemptMayNotAccuratelyReflectYour
           : c.match?.quality.usable == true
-          ? 'Chưa khớp mẫu. Bạn có thể thử lại.'
-          : 'Chưa đủ dữ liệu để chấm.',
+          ? context.l10n.learnTheSampleDidNotMatchYetYou
+          : context.l10n.learnNotEnoughDataToScore,
   };
 
   String get announcement {
@@ -256,108 +260,103 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     final score = c.match?.quality.usable != true
         ? ''
         : bestScore == null
-        ? 'Chưa có điểm xác nhận.'
-        : 'Điểm cao nhất ${(bestScore * 100).round()} trên 100.';
+        ? context.l10n.learnNoConfirmedScoreYet
+        : context.l10n.learnBestScoreP0OutOf100((bestScore * 100).round());
     final tip = c.verdict?.passed == true
-        ? 'Bạn có thể luyện thêm bất cứ lúc nào.'
-        : (c.reasons.isEmpty ? null : _tips[c.reasons.first]) ??
-              'Giữ tay, vai trong khung và xem lại mẫu chậm.';
+        ? context.l10n.learnYouCanPractiseMoreAtAnyTime
+        : (c.reasons.isEmpty ? null : _tips(context)[c.reasons.first]) ??
+              context.l10n.learnKeepYourHandsAndShouldersInThe;
     return [status, if (score.isNotEmpty) score, tip].join(' ');
   }
 
-  Widget _buildPerformanceGuidance(bool active) =>
-      ValueListenableBuilder<LandmarkFrame?>(
-        valueListenable: c.preview,
-        builder: (context, frame, _) {
-          final live =
-              c.phase == CameraPracticePhase.ready ||
-              c.phase == CameraPracticePhase.countdown ||
-              c.phase == CameraPracticePhase.recording;
-          final lowFps =
-              (c.phase == CameraPracticePhase.result &&
-                  c.verdict?.passed != true &&
-                  c.reasons.contains('LOW_FPS')) ||
-              (live &&
-                  frame != null &&
-                  frame.fps.isFinite &&
-                  frame.fps > 0 &&
-                  frame.fps < 8);
-          if ((!lowFps && !_loadingSlow) ||
-              c.phase == CameraPracticePhase.result ||
-              c.phase == CameraPracticePhase.scoring ||
-              c.pending != null) {
-            return const SizedBox.shrink();
-          }
-          final scheme = Theme.of(context).colorScheme;
-          return Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: AppCard(
-              key: const ValueKey('camera-performance-guide'),
-              color: scheme.surfaceContainerLow,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      lowFps
-                          ? 'Thiết bị đang xử lý khung hình chậm. Lượt này chưa phản ánh chính xác động tác của bạn.'
-                          : 'Mô hình đang cần thêm thời gian để chuẩn bị. Bạn có thể chờ thêm hoặc thử lại.',
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text('• Đóng bớt tab và ứng dụng đang dùng camera.'),
-                  const Text(
-                    '• Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.',
-                  ),
-                  const Text(
-                    '• Nếu vẫn chậm, khởi động lại ứng dụng rồi thử lại.',
-                  ),
-                  if (widget.policy.requiredForProgress) ...[
-                    const SizedBox(height: 8),
-                    const Text(
-                      'Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.',
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  OutlinedButton.icon(
-                    key: const ValueKey('camera-performance-retry'),
-                    style: OutlinedButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                    ),
-                    onPressed: active
-                        ? () async {
-                            if (_retryingPerformance ||
-                                (c.phase == CameraPracticePhase.loading &&
-                                    !_loadingSlow) ||
-                                c.pending != null ||
-                                c.phase == CameraPracticePhase.scoring) {
-                              return;
-                            }
-                            _retryingPerformance = true;
-                            final controller = c;
-                            try {
-                              await controller.cancel();
-                              if (mounted &&
-                                  c == controller &&
-                                  widget.active &&
-                                  foreground) {
-                                unawaited(controller.prepare());
-                              }
-                            } finally {
-                              _retryingPerformance = false;
-                            }
-                          }
-                        : null,
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Thử lại'),
-                  ),
-                ],
+  Widget _buildPerformanceGuidance(
+    bool active,
+  ) => ValueListenableBuilder<LandmarkFrame?>(
+    valueListenable: c.preview,
+    builder: (context, frame, _) {
+      final live =
+          c.phase == CameraPracticePhase.ready ||
+          c.phase == CameraPracticePhase.countdown ||
+          c.phase == CameraPracticePhase.recording;
+      final lowFps =
+          (c.phase == CameraPracticePhase.result &&
+              c.verdict?.passed != true &&
+              c.reasons.contains('LOW_FPS')) ||
+          (live &&
+              frame != null &&
+              frame.fps.isFinite &&
+              frame.fps > 0 &&
+              frame.fps < 8);
+      if ((!lowFps && !_loadingSlow) ||
+          c.phase == CameraPracticePhase.result ||
+          c.phase == CameraPracticePhase.scoring ||
+          c.pending != null) {
+        return const SizedBox.shrink();
+      }
+      final scheme = Theme.of(context).colorScheme;
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: AppCard(
+          key: const ValueKey('camera-performance-guide'),
+          color: scheme.surfaceContainerLow,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  lowFps
+                      ? context.l10n.learnYourDeviceIsProcessingFramesSlowlyThis
+                      : context.l10n.learnTheModelNeedsMoreTimeToPrepare,
+                ),
               ),
-            ),
-          );
-        },
+              const SizedBox(height: 8),
+              Text(context.l10n.learnCloseOtherTabsAndAppsUsingThe),
+              Text(context.l10n.learnChooseAWellLitPlaceSoThe),
+              Text(context.l10n.learnIfItIsStillSlowRestartThe),
+              if (widget.policy.requiredForProgress) ...[
+                const SizedBox(height: 8),
+                Text(context.l10n.learnPassCameraPracticeToContinueThisLesson),
+              ],
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey('camera-performance-retry'),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                ),
+                onPressed: active
+                    ? () async {
+                        if (_retryingPerformance ||
+                            (c.phase == CameraPracticePhase.loading &&
+                                !_loadingSlow) ||
+                            c.pending != null ||
+                            c.phase == CameraPracticePhase.scoring) {
+                          return;
+                        }
+                        _retryingPerformance = true;
+                        final controller = c;
+                        try {
+                          await controller.cancel();
+                          if (mounted &&
+                              c == controller &&
+                              widget.active &&
+                              foreground) {
+                            unawaited(controller.prepare());
+                          }
+                        } finally {
+                          _retryingPerformance = false;
+                        }
+                      }
+                    : null,
+                icon: const Icon(Icons.refresh),
+                label: Text(context.l10n.retry),
+              ),
+            ],
+          ),
+        ),
       );
+    },
+  );
 
   double? _effectiveBestScore() {
     // An unscorable attempt must not display a previous numeric result.
@@ -388,11 +387,13 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
         code == 'camera_busy' ||
         code == 'unsupported';
     final title = switch (code) {
-      'permission_denied' => 'Chưa được cấp quyền camera',
-      'no_camera' => 'Không tìm thấy camera',
-      'camera_busy' => 'Camera đang bận ở ứng dụng khác',
-      'unsupported' => 'Thiết bị chưa hỗ trợ xử lý camera',
-      _ => 'Chưa thực hiện được lượt camera',
+      'permission_denied' =>
+        context.l10n.learnCameraPermissionHasNotBeenGranted,
+      'no_camera' => context.l10n.learnNoCameraFound,
+      'camera_busy' => context.l10n.learnAnotherAppIsUsingTheCamera,
+      'unsupported' =>
+        context.l10n.learnThisDeviceDoesNotSupportCameraProcessing,
+      _ => context.l10n.learnUnableToCompleteCameraPractice,
     };
     final bg = isCalmInfo
         ? scheme.surfaceContainerLow
@@ -464,12 +465,14 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                           if (!context.mounted) return;
                           toast(
                             context,
-                            'Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.',
+                            context
+                                .l10n
+                                .learnUnableToOpenSettingsOpenYourDevice,
                           );
                         }
                       },
                       icon: const Icon(Icons.settings),
-                      label: const Text('Mở Cài đặt'),
+                      label: Text(context.l10n.learnOpenSettings),
                     ),
                 ],
               ),
@@ -487,8 +490,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Text(
         exempt
-            ? 'Từ này không cần thực hành camera.'
-            : 'Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.',
+            ? context.l10n.learnThisWordDoesNotRequireCameraPractice
+            : context.l10n.learnNoCameraSampleIsAvailableForThis,
         style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
       ),
     );
@@ -507,17 +510,31 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     ].contains(c.phase);
 
     final (phaseBadge, badgeColor) = switch (c.phase) {
-      CameraPracticePhase.ready => ('Sẵn sàng', palette.passFg),
+      CameraPracticePhase.ready => (context.l10n.learnReady, palette.passFg),
       CameraPracticePhase.countdown => (
-        'Chuẩn bị ${c.countdown}',
+        context.l10n.learnGetReadyP0Variant2(c.countdown),
         palette.retryFg,
       ),
-      CameraPracticePhase.recording => ('Đang quay', const Color(0xFFF87171)),
-      CameraPracticePhase.permission => ('Xin quyền camera', palette.infoFg),
-      CameraPracticePhase.loading => ('Đang chuẩn bị…', palette.infoFg),
-      CameraPracticePhase.scoring => ('Đang chấm…', palette.infoFg),
+      CameraPracticePhase.recording => (
+        context.l10n.learnRecording,
+        const Color(0xFFF87171),
+      ),
+      CameraPracticePhase.permission => (
+        context.l10n.learnRequestingCameraAccess,
+        palette.infoFg,
+      ),
+      CameraPracticePhase.loading => (
+        context.l10n.learnPreparing,
+        palette.infoFg,
+      ),
+      CameraPracticePhase.scoring => (
+        context.l10n.learnScoring,
+        palette.infoFg,
+      ),
       _ => (
-        c.hasTemplate ? 'Sẵn sàng bật camera' : 'Thiếu mẫu',
+        c.hasTemplate
+            ? context.l10n.learnReadyToTurnOnTheCamera
+            : context.l10n.learnSampleMissing,
         c.hasTemplate ? palette.infoFg : palette.retryFg,
       ),
     };
@@ -528,7 +545,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       stageBody = RepaintBoundary(
         child: Semantics(
           image: true,
-          label: 'Xem trước điểm tay và tư thế trực tiếp, không lưu hình ảnh',
+          label: context.l10n.learnLiveHandAndPoseLandmarksPreviewImages,
           child: ExcludeSemantics(
             child: ValueListenableBuilder<LandmarkFrame?>(
               valueListenable: c.preview,
@@ -542,11 +559,13 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       palette.poseColor,
                     ),
                     child: frame == null
-                        ? const Center(
+                        ? Center(
                             child: Padding(
                               padding: EdgeInsets.symmetric(horizontal: 24),
                               child: Text(
-                                'Đang chờ điểm tay và tư thế…',
+                                context
+                                    .l10n
+                                    .learnWaitingForHandAndPoseLandmarks,
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
                                   color: Color(0xFFCBD5E1),
@@ -568,7 +587,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                         child: CircularProgressIndicator(
                           value: c.recordingProgress,
                           strokeWidth: 4,
-                          semanticsLabel: 'Tiến độ ghi hình',
+                          semanticsLabel: context.l10n.learnRecordingProgress,
                           backgroundColor: Colors.white24,
                           color: palette.infoFg,
                         ),
@@ -678,9 +697,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 Text(
                   c.hasTemplate
                       ? (wordName.isNotEmpty
-                            ? 'Sẵn sàng thực hành “$wordName”'
-                            : 'Sẵn sàng thực hành bằng camera')
-                      : 'Từ này chưa có mẫu đối chiếu',
+                            ? context.l10n.learnReadyToPractiseP0(wordName)
+                            : context.l10n.learnReadyForCameraPractice)
+                      : context.l10n.learnThisWordHasNoComparisonSampleYet,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 15,
@@ -691,8 +710,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 const SizedBox(height: 6),
                 Text(
                   c.hasTemplate
-                      ? 'Đặt đầu, hai vai và hai tay trong khung; ngồi lùi ra để thấy cả hai tay.'
-                      : 'Chưa có mẫu camera cho từ này — bạn có thể đi tiếp.',
+                      ? context.l10n.learnKeepYourHeadShouldersAndBothHands
+                      : context.l10n.learnNoCameraSampleIsAvailableForThis,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 12.5,
@@ -726,10 +745,10 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                     ),
                   ),
           bottomOverlay: liveCamera
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.only(right: 56),
                   child: Text(
-                    'Đặt đầu, hai vai và hai tay trong khung; ngồi lùi ra để thấy cả hai tay.',
+                    context.l10n.learnKeepYourHeadShouldersAndBothHands,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white,
@@ -739,7 +758,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   ),
                 )
               : null,
-          targetLabel: 'Ký hiệu · Đạt ≥ $thresholdPct%',
+          targetLabel: context.l10n.learnSignPassAtP0(thresholdPct),
           phaseBadge: phaseBadge,
           phaseBadgeColor: badgeColor,
           child: stageBody,
@@ -759,9 +778,13 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     final lowFps = c.reasons.contains('LOW_FPS');
     final delegate = c.source is NativeLandmarkSource
         ? (c.source as NativeLandmarkSource).delegate
-        : 'chưa xác định';
+        : context.l10n.learnUnknown;
     final tips = c.reasons
-        .map((r) => _tips[r] ?? 'Giữ tay, vai trong khung và xem lại mẫu chậm.')
+        .map(
+          (r) =>
+              _tips(context)[r] ??
+              context.l10n.learnKeepYourHandsAndShouldersInThe,
+        )
         .toSet()
         .toList();
     return Container(
@@ -779,14 +802,17 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
         children: [
           if (lowFps) ...[
             Text(
-              'Chưa chấm được lượt này',
+              context.l10n.learnUnableToScoreThisAttempt,
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
             Semantics(
               liveRegion: true,
               child: Text(
-                'Máy xử lý ~${(c.match?.quality.fps ?? 0).toStringAsFixed(1)} khung/giây · chế độ $delegate.',
+                context.l10n.learnProcessingP0FramesSecondP1Mode(
+                  (c.match?.quality.fps ?? 0).toStringAsFixed(1),
+                  delegate,
+                ),
               ),
             ),
           ],
@@ -805,12 +831,18 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               spacing: 8,
               runSpacing: 4,
               children: [
-                Chip(label: Text(usable ? 'Ghi hình rõ' : 'Chưa đủ dữ liệu')),
+                Chip(
+                  label: Text(
+                    usable
+                        ? context.l10n.learnClearRecording
+                        : context.l10n.learnNotEnoughData,
+                  ),
+                ),
                 Chip(
                   label: Text(
                     bestScore == null
-                        ? 'Chưa có điểm'
-                        : 'Cao nhất ${(bestScore * 100).round()}%',
+                        ? context.l10n.learnNoScoreYet
+                        : context.l10n.learnBestP0((bestScore * 100).round()),
                   ),
                 ),
               ],
@@ -818,9 +850,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
           if (c.match?.components.isNotEmpty == true) ...[
             const SizedBox(height: 8),
             for (final item in [
-              ('handShape', 'Dạng tay'),
-              ('pathShape', 'Đường chuyển động'),
-              ('tempo', 'Nhịp độ'),
+              ('handShape', context.l10n.learnHandShape),
+              ('pathShape', context.l10n.learnMovementPath),
+              ('tempo', context.l10n.learnTiming),
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 8),
@@ -845,7 +877,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       value: (c.match!.components[item.$1] as num)
                           .toDouble()
                           .clamp(0, 1),
-                      semanticsLabel: '${item.$2} (phần trăm)',
+                      semanticsLabel: context.l10n.learnP0Percent(item.$2),
                       semanticsValue:
                           '${((c.match!.components[item.$1] as num) * 100).round()}',
                       minHeight: 6,
@@ -866,11 +898,15 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: () => setState(() => _showAllHints = !_showAllHints),
-                child: Text(_showAllHints ? 'Thu gọn' : 'Xem thêm'),
+                child: Text(
+                  _showAllHints
+                      ? context.l10n.learnShowLess
+                      : context.l10n.learnShowMore,
+                ),
               ),
           ],
           if (!usable && c.unscorableStreak >= 2)
-            const Text('Đứng cách camera ~1 m, đủ sáng, hai tay trong khung'),
+            Text(context.l10n.learnStayAbout1MFromTheCamera),
           const SizedBox(height: 8),
           _buildActions(
             widget.active && foreground,
@@ -885,7 +921,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     VoidCallback? action;
     String? label;
     if (c.templateStale) {
-      label = 'Tải lại bài học';
+      label = context.l10n.learnReloadLesson;
       action = active
           ? () {
               if (widget.onReload != null) {
@@ -899,17 +935,19 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
             }
           : null;
     } else if (c.phase == CameraPracticePhase.ready) {
-      label = 'Bắt đầu · đếm ngược 3–2–1';
+      label = context.l10n.learnStartCountdown321;
       action = active ? c.record : null;
     } else if (c.pending != null) {
-      label = c.waiting ? 'Vui lòng chờ…' : 'Gửi lại kết quả cùng lượt';
+      label = c.waiting
+          ? context.l10n.learnPleaseWait
+          : context.l10n.learnResendThisAttemptSResult;
       action = enabled && !c.waiting ? c.retrySubmission : null;
     } else if (!c.busy) {
       label = c.phase == CameraPracticePhase.idle
-          ? 'Thực hành bằng camera'
+          ? context.l10n.learnPractiseWithCamera
           : c.phase == CameraPracticePhase.result
-          ? 'Thử lại'
-          : 'Thử lại bằng camera';
+          ? context.l10n.retry
+          : context.l10n.learnRetryWithCamera;
       action = enabled && c.hasTemplate ? c.prepare : null;
     }
     return Row(
@@ -948,9 +986,12 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
               ),
               onPressed: () => c.cancel(),
-              child: const FittedBox(
+              child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text('Hủy và tắt camera', maxLines: 1),
+                child: Text(
+                  context.l10n.learnCancelAndTurnOffCamera,
+                  maxLines: 1,
+                ),
               ),
             ),
           ),
@@ -973,9 +1014,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 child: Text(
                   c.phase == CameraPracticePhase.result
                       ? c.unscorableStreak >= 2
-                            ? 'Xem mẫu rồi thử lại'
-                            : 'Xem lại mẫu'
-                      : 'Xem lại video mẫu',
+                            ? context.l10n.learnWatchTheSampleAndRetry
+                            : context.l10n.learnReviewSample
+                      : context.l10n.learnReviewSampleVideo,
                   maxLines: 1,
                 ),
               ),
@@ -1044,14 +1085,19 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                         Semantics(
                           header: true,
                           child: Text(
-                            'Thực hành camera',
+                            context.l10n.learnCameraPractice,
                             style: Theme.of(context).textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w800),
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${wordName.isNotEmpty ? 'Ký hiệu “$wordName” · ' : ''}Đạt từ $thresholdPct%',
+                          context.l10n.learnP0PassAtP1(
+                            wordName.isNotEmpty
+                                ? context.l10n.learnSignP0(wordName)
+                                : '',
+                            thresholdPct,
+                          ),
                           style: TextStyle(
                             fontSize: 13,
                             color: scheme.onSurfaceVariant,
@@ -1062,7 +1108,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   ),
                   if (alreadyPassed)
                     CameraBadgePill(
-                      text: 'Đã đạt',
+                      text: context.l10n.learnPassed,
                       color: palette.passFg,
                       icon: Icons.check_circle_outline,
                     ),
@@ -1079,7 +1125,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Video chỉ xử lý trên máy bạn',
+                      context.l10n.learnVideoIsProcessedOnlyOnYourDevice,
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onSurfaceVariant,
@@ -1111,7 +1157,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
-                          'Bạn đã đạt thực hành camera cho từ này và có thể luyện thêm bất cứ lúc nào.',
+                          context.l10n.learnYouPassedCameraPracticeForThisWord,
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w600,
@@ -1166,7 +1212,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 CameraScoreThresholdMeter(
                   threshold: widget.policy.scoreThreshold,
                   isRetry: true,
-                  liveHint: 'Kết quả lượt vừa rồi đang chờ gửi lên máy chủ',
+                  liveHint: context.l10n.learnTheLastResultIsWaitingToBe,
                 ),
               ],
               if ((c.phase == CameraPracticePhase.result ||
@@ -1184,7 +1230,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 _buildActions(active, enabled),
               const SizedBox(height: 8),
               Text(
-                'Thời lượng ghi hình',
+                context.l10n.learnRecordingDuration,
                 style: Theme.of(context).textTheme.labelMedium,
               ),
               Padding(
@@ -1199,11 +1245,11 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                     keyboardType: const TextInputType.numberWithOptions(
                       decimal: true,
                     ),
-                    decoration: const InputDecoration(
-                      labelText: 'Tùy chỉnh',
-                      helperText: '2–8 giây',
+                    decoration: InputDecoration(
+                      labelText: context.l10n.learnCustom,
+                      helperText: context.l10n.learn28Seconds,
                       suffix: Text(
-                        'giây',
+                        context.l10n.learnSeconds,
                         key: ValueKey('camera-duration-seconds'),
                       ),
                       border: OutlineInputBorder(),
@@ -1217,7 +1263,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                               !seconds.isFinite ||
                               seconds < 2 ||
                               seconds > 8
-                          ? 'Nhập 2–8 giây'
+                          ? context.l10n.learnEnter28Seconds
                           : null;
                     },
                     autovalidateMode: AutovalidateMode.onUserInteraction,
@@ -1401,7 +1447,7 @@ class _SlowSampleState extends State<_SlowSample> {
       }
     } catch (_) {
       if (mounted) {
-        error = 'Chưa tải được mẫu chậm. Hãy kiểm tra mạng rồi thử lại.';
+        error = context.l10n.learnUnableToLoadTheSlowSampleCheck;
         await video?.dispose();
         video = null;
         source?.dispose();
@@ -1449,10 +1495,10 @@ class _SlowSampleState extends State<_SlowSample> {
         ),
         label: Text(
           loading
-              ? 'Đang tải video mẫu…'
+              ? context.l10n.learnLoadingSampleVideo
               : video?.value.isPlaying == true
-              ? 'Tạm dừng mẫu 0,5×'
-              : 'Xem video mẫu chậm 0,5×',
+              ? context.l10n.learnPause05Sample
+              : context.l10n.learnWatchSampleAt05Speed,
         ),
       ),
       if (error != null) ...[

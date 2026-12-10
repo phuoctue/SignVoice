@@ -17,9 +17,9 @@ test("admin catalogs render every message without ICU errors or lost parameters"
     const errors: Error[] = [];
     const t = createTranslator({ locale, messages: { admin: messages }, namespace: "admin", onError: error => errors.push(error) });
     for (const [key, message] of Object.entries(messages)) {
-      const values = Object.fromEntries([...message.matchAll(/\{(v\d+)\}/g)].map(match => [match[1], `VALUE_${match[1]}`]));
+      const values = Object.fromEntries([...message.matchAll(/\{\s*(\w+)\s*[,}]/g)].map(match => [match[1], /^(v\d+|name)$/.test(match[1]) ? `VALUE_${match[1]}` : 2]));
       const rendered = t(key as keyof typeof messages, values);
-      for (const value of Object.values(values)) assert.ok(rendered.includes(value), `${locale}:${key}`);
+      for (const value of Object.values(values)) assert.ok(rendered.includes(String(value)), `${locale}:${key}`);
     }
     assert.deepEqual(errors, []);
   }

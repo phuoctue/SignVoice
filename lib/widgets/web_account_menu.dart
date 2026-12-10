@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,10 +16,10 @@ class WebAccountMenu extends StatelessWidget {
     final auth = context.watch<AuthProvider>();
     final guest = auth.user?.isGuest == true;
     final name = guest
-        ? 'Khách'
+        ? context.l10n.guest
         : state.name.isNotEmpty
         ? state.name
-        : auth.user?.displayName ?? 'Tài khoản';
+        : auth.user?.displayName ?? context.l10n.account;
     final url = state.ready ? state.avatarUrl : auth.user?.avatarUrl ?? '';
     final scheme = Theme.of(context).colorScheme;
     Widget avatar(double radius) => UserAvatar(
@@ -60,7 +61,7 @@ class WebAccountMenu extends StatelessWidget {
           ? const EdgeInsets.symmetric(horizontal: 8)
           : const EdgeInsets.only(left: 8, right: 16),
       child: PopupMenuButton<String>(
-        tooltip: sidebar ? 'Tài khoản trên thanh điều hướng' : 'Menu tài khoản',
+        tooltip: sidebar ? context.l10n.sidebarAccount : context.l10n.accountMenu,
         position: PopupMenuPosition.under,
         offset: sidebar ? const Offset(0, -8) : const Offset(0, 8),
         constraints: BoxConstraints(
@@ -121,21 +122,21 @@ class WebAccountMenu extends StatelessWidget {
           if (!sidebar) const PopupMenuDivider(),
           item(
             '/profile',
-            guest ? 'Dữ liệu khách và thời hạn' : 'Hồ sơ',
+            guest ? context.l10n.guestData : context.l10n.profilePage,
             Icons.person_outline,
           ),
           if (!sidebar) ...[
             if (!guest)
-              item('/study-reminder', 'Lịch học', Icons.event_note_outlined),
-            item('S27', 'Cài đặt giọng nói', Icons.headphones_outlined),
+              item('/study-reminder', context.l10n.studySchedule, Icons.event_note_outlined),
+            item('S27', context.l10n.voiceSettings, Icons.headphones_outlined),
             item(
               'S28',
-              'Giao diện & Trợ năng',
+              context.l10n.appearance,
               Icons.accessibility_new_outlined,
             ),
           ],
           const PopupMenuDivider(),
-          item('logout', 'Đăng xuất', Icons.logout, danger: true),
+          item('logout', context.l10n.logout, Icons.logout, danger: true),
         ],
         icon: sidebar ? null : avatar(18),
         iconSize: 36,

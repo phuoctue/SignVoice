@@ -44,7 +44,7 @@ export function mistakeStages(userId: Types.ObjectId, days: number, now: Date, t
     {$match: {'enrollment.0': {$exists: true}}},
     {$project: {entryId: {$toString: '$_id'}, attempts: 1, misses: 1, lastWrongAt: 1, lastReviewedAt: 1,
       resolved: {$eq: ['$lastScore', 10]}, latestMatched: {$eq: ['$lastScore', 10]},
-      missRate: {$multiply: [{$divide: ['$misses', '$attempts']}, 100]}, word: '$entry.word', definition: '$entry.definition',
+      missRate: {$multiply: [{$divide: ['$misses', '$attempts']}, 100]}, word: '$entry.word', definition: '$entry.definition', meaningEn: '$entry.meaningEn',
       usageExample: '$entry.usageExample', notes: '$entry.notes', thumbnailUrl: '$entry.thumbnailUrl', imageUrls: '$entry.imageUrls',
       videoUrl: '$entry.videoUrl', topicId: '$entry.categoryId', topicName: '$topic.name'}},
     {$sort: {...(days === 90 ? {resolved: 1 as const} : {}), misses: -1, missRate: -1, lastReviewedAt: -1, _id: 1}},

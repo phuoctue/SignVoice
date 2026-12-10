@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 
@@ -26,7 +28,7 @@ class _DeviceMirror implements QuizMirror {
   @override
   Future<void> initialize() async {
     final devices = await availableCameras();
-    if (devices.isEmpty) throw StateError('Không tìm thấy camera.');
+    if (devices.isEmpty) throw StateError('NO_CAMERA');
     if (_closed) return;
     final device =
         devices
@@ -124,7 +126,7 @@ class _QuizPracticeSheetState extends State<QuizPracticeSheet>
         setState(
           () => error = e is CameraException
               ? mediaAccessError(e.code).message
-              : 'Chưa mở được camera. Bạn vẫn có thể xem mẫu và ôn tiếp.',
+              : context.l10n.learnUnableToOpenTheCameraYouCan,
         );
       }
     }
@@ -156,9 +158,11 @@ class _QuizPracticeSheetState extends State<QuizPracticeSheet>
           padding: const EdgeInsets.fromLTRB(20, 8, 8, 8),
           child: Row(
             children: [
-              const Expanded(child: Heading('Tự thực hành', size: 21)),
+              Expanded(
+                child: Heading(context.l10n.learnSelfPractice, size: 21),
+              ),
               IconButton(
-                tooltip: 'Đóng tự thực hành',
+                tooltip: context.l10n.learnCloseSelfPractice,
                 onPressed: () => Navigator.pop(context),
                 icon: const Icon(Icons.close),
               ),
@@ -173,8 +177,8 @@ class _QuizPracticeSheetState extends State<QuizPracticeSheet>
               children: [
                 Heading('${widget.word['word']}', size: 20),
                 const SizedBox(height: 8),
-                const BodyText(
-                  'So sánh động tác của bạn với mẫu. Phần này không chấm điểm và không ghi hình.',
+                BodyText(
+                  context.l10n.learnCompareYourMovementsWithTheSampleThis,
                 ),
                 const SizedBox(height: 16),
                 LearningWordContent(
@@ -187,7 +191,7 @@ class _QuizPracticeSheetState extends State<QuizPracticeSheet>
                 ),
                 const SizedBox(height: 16),
                 if (ready && mirror != null) ...[
-                  const Heading('Camera của bạn', size: 17),
+                  Heading(context.l10n.learnYourCamera, size: 17),
                   const SizedBox(height: 8),
                   LayoutBuilder(
                     builder: (context, constraints) {
@@ -210,14 +214,14 @@ class _QuizPracticeSheetState extends State<QuizPracticeSheet>
                   ),
                   const SizedBox(height: 12),
                   AppButton(
-                    'Tắt camera',
+                    context.l10n.learnTurnOffCamera,
                     outlined: true,
                     icon: Icons.videocam_off_outlined,
                     onPressed: busy ? null : () => stop(),
                   ),
                 ] else
                   AppButton(
-                    'Mở camera để soi động tác',
+                    context.l10n.learnOpenCameraToCheckYourMovements,
                     icon: Icons.videocam_outlined,
                     busy: busy,
                     onPressed: busy ? null : start,

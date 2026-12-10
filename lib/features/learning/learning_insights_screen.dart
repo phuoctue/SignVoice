@@ -1,4 +1,5 @@
-import '../../services/api/user_error.dart';
+import '../../l10n/l10n.dart';
+import 'learning_localizations.dart';
 import '../../core/navigation.dart';
 
 import 'package:flutter/material.dart';
@@ -81,8 +82,8 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
       if (mounted && current == request) {
         setState(() {
           final message = e is ApiException
-              ? userError(e)
-              : 'Chưa tải được thống kê. Hãy thử lại.';
+              ? learningError(context, e)
+              : context.l10n.learnUnableToLoadStatisticsPleaseTryAgain;
           if (silent && data != null) {
             syncError = message;
           } else {
@@ -125,7 +126,7 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
         onSave: (fresh, review) async {
           if (!mounted || context.read<AuthProvider>().user?.id != owner) {
             throw ApiException(
-              message: 'Tài khoản đã thay đổi. Hãy mở lại mục tiêu.',
+              message: context.l10n.learnYourAccountChangedReopenYourGoals,
             );
           }
           await activeService.saveGoals(newWords: fresh, reviewWords: review);
@@ -153,10 +154,10 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
       LearningRecord.from(result?['weakWords'] as Map? ?? {}),
     );
     return AppPage(
-      title: 'Thống kê & mục tiêu',
+      title: context.l10n.learnStatisticsGoals,
       actions: [
         IconButton(
-          tooltip: 'Làm mới',
+          tooltip: context.l10n.refresh,
           onPressed: loading ? null : load,
           icon: const Icon(Icons.refresh),
         ),
@@ -164,16 +165,18 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (context.l10n.localeName == 'en')
+            Text(context.l10n.learnVietnameseContent),
           if (isDesktopLayout(context)) ...[
             const LearningTabs(selected: 3),
             const SizedBox(height: 24),
           ],
-          const BodyText('Hoạt động học tập theo giờ Việt Nam (UTC+7).'),
+          BodyText(context.l10n.learnLearningActivityUsesVietnamTimeUTC7),
           const SizedBox(height: 16),
           if (loading) const LinearProgressIndicator(),
           if (error != null) ...[
             Notice(error!),
-            TextButton(onPressed: load, child: const Text('Thử lại')),
+            TextButton(onPressed: load, child: Text(context.l10n.retry)),
           ],
           if (!loading && error == null && result != null) ...[
             LearningDailyGoals(
@@ -188,7 +191,7 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Heading('Hoạt động học và ôn', size: 21),
+                  Heading(context.l10n.learnStudyAndReviewActivity, size: 21),
                   const SizedBox(height: 12),
                   DecoratedBox(
                     decoration: BoxDecoration(
@@ -207,7 +210,7 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
                             for (final range in [7, 30])
                               DropdownMenuItem(
                                 value: range,
-                                child: Text('$range ngày'),
+                                child: Text(context.l10n.learnP0Days(range)),
                               ),
                           ],
                           onChanged: (value) {
@@ -228,35 +231,32 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
                     onDaySelected: showDay,
                   ),
                   const SizedBox(height: 12),
-                  const BodyText(
-                    'Học: số từ tự đánh giá. Ôn: số từ trong quiz camera đã hoàn tất. Mỗi từ chỉ tính một lần mỗi ngày trong từng nhóm; lịch sử cũ chỉ có trạng thái không được coi là một lượt học.',
+                  BodyText(
+                    context.l10n.learnStudyCountsSelfAssessedWordsReviewCounts,
                   ),
                 ],
               ),
             ),
             const SizedBox(height: 22),
-            const Heading('Từ cần củng cố', size: 22),
+            Heading(context.l10n.learnWordsToStrengthen, size: 22),
             const SizedBox(height: 8),
-            const BodyText(
-              'Sau khi nộp quiz camera, các từ từng nhận diện chưa khớp sẽ xuất hiện ở đây.',
-            ),
-            const ExpansionTile(
+            BodyText(context.l10n.learnAfterSubmittingACameraQuizWordsThat),
+            ExpansionTile(
               tilePadding: EdgeInsets.zero,
-              title: Text('Mục củng cố hoạt động thế nào?'),
+              title: Text(context.l10n.learnHowDoesWordReinforcementWork),
               children: [
-                BodyText(
-                  '1. Vào chủ đề đã học, chọn bộ lọc Cần ôn → Bắt đầu quiz ôn tập. Nếu chưa có từ ôn, chọn Cần ôn ở từ đang học cần luyện.\n2. Làm ký hiệu bằng camera, ghi nhận kết quả từng từ rồi nộp quiz.\n3. Các từ chưa khớp được xếp theo số lượt cần luyện trong 30 ngày.\nNếu lần gần nhất đã khớp, từ vẫn có thể còn trong danh sách do các lượt chưa khớp trước đó. Xem lại mẫu hoặc mở chủ đề để luyện tiếp.',
-                ),
+                BodyText(context.l10n.learn1OpenAStudiedTopicSelectNeeds),
               ],
             ),
             const SizedBox(height: 12),
             if (weak.items.isEmpty)
               EmptyView(
-                title: 'Chưa có từ cần củng cố',
-                description: 'Chưa có quiz camera đã nộp hoặc chưa có từ nhận diện chưa khớp trong 30 ngày. Hãy vào Đang học → chủ đề → Cần ôn để bắt đầu.',
+                title: context.l10n.learnNoWordsToStrengthenYet,
+                description:
+                    context.l10n.learnNoSubmittedCameraQuizzesOrUnmatchedWords,
                 icon: Icons.task_alt,
                 action: AppButton(
-                  'Mở chủ đề đang học',
+                  context.l10n.learnOpenTopicsInProgress,
                   icon: Icons.school_outlined,
                   onPressed: () => open('/learn?tab=1'),
                 ),
@@ -270,20 +270,26 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
                     children: [
                       Heading('${word['word']}', size: 19),
                       BodyText('${word['topicName']}'),
+                      if (context.l10n.localeName == 'en')
+                        LearningMeaning(word),
                       const SizedBox(height: 8),
                       BodyText(
-                        '${word['misses']} / ${word['attempts']} lượt chưa khớp (${word['missRate']}%)',
+                        context.l10n.learnP0P1UnmatchedAttemptsP2(
+                          word['misses'],
+                          word['attempts'],
+                          word['missRate'],
+                        ),
                       ),
                       BodyText(
                         word['latestMatched'] == true
-                            ? 'Lần gần nhất: đã khớp'
-                            : 'Lần gần nhất: chưa khớp',
+                            ? context.l10n.learnLatestAttemptMatched
+                            : context.l10n.learnLatestAttemptDidNotMatch,
                       ),
                       const SizedBox(height: 8),
                       SignVoiceBadge(
                         word['latestMatched'] == true
-                            ? 'Đã khớp gần nhất'
-                            : 'Nên luyện thêm',
+                            ? context.l10n.learnMatchedOnLatestAttempt
+                            : context.l10n.learnMorePracticeRecommended,
                         color: word['latestMatched'] == true
                             ? lessonToneColor(context, 'pass')
                             : lessonToneColor(context, 'retry'),
@@ -293,12 +299,12 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
                         children: [
                           TextButton(
                             onPressed: () => showLearningWord(context, word),
-                            child: const Text('Xem ký hiệu'),
+                            child: Text(context.l10n.learnViewSign),
                           ),
                           TextButton(
                             onPressed: () =>
                                 open('/learn/topic/${word['topicId']}?study=1'),
-                            child: const Text('Mở chủ đề'),
+                            child: Text(context.l10n.learnOpenTopic),
                           ),
                         ],
                       ),
@@ -317,7 +323,7 @@ class _LearningInsightsScreenState extends State<LearningInsightsScreen>
               ),
             if (weak.total > 0)
               Text(
-                '${weak.total} từ · 10 từ/trang',
+                context.l10n.learnP0Words10WordsPage(weak.total),
                 textAlign: TextAlign.center,
               ),
           ],
@@ -355,7 +361,7 @@ class _GoalDialogState extends State<_GoalDialog> {
   String? validate(String? value, int max) {
     final count = int.tryParse(value ?? '');
     return count == null || count < 1 || count > max
-        ? 'Nhập số nguyên từ 1 đến $max.'
+        ? context.l10n.learnEnterAWholeNumberFrom1To(max)
         : null;
   }
 
@@ -372,8 +378,8 @@ class _GoalDialogState extends State<_GoalDialog> {
       if (mounted) {
         setState(
           () => error = e is ApiException
-              ? userError(e)
-              : 'Chưa lưu được mục tiêu. Hãy thử lại.',
+              ? learningError(context, e)
+              : context.l10n.learnUnableToSaveGoalsPleaseTryAgain,
         );
       }
     } finally {
@@ -385,7 +391,7 @@ class _GoalDialogState extends State<_GoalDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !saving,
     child: AlertDialog(
-      title: const Text('Mục tiêu mỗi ngày'),
+      title: Text(context.l10n.learnDailyGoals),
       content: SingleChildScrollView(
         child: Form(
           key: form,
@@ -396,7 +402,9 @@ class _GoalDialogState extends State<_GoalDialog> {
                 controller: fresh,
                 enabled: !saving,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Từ mới/ngày'),
+                decoration: InputDecoration(
+                  labelText: context.l10n.learnNewWordsDay,
+                ),
                 validator: (v) => validate(v, 100),
               ),
               const SizedBox(height: 12),
@@ -404,7 +412,9 @@ class _GoalDialogState extends State<_GoalDialog> {
                 controller: review,
                 enabled: !saving,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Lượt ôn từ/câu mỗi ngày'),
+                decoration: InputDecoration(
+                  labelText: context.l10n.learnWordSentenceReviewsPerDay,
+                ),
                 validator: (v) => validate(v, 200),
               ),
               if (error != null) ...[
@@ -418,11 +428,11 @@ class _GoalDialogState extends State<_GoalDialog> {
       actions: [
         TextButton(
           onPressed: saving ? null : () => Navigator.pop(context),
-          child: const Text('Hủy'),
+          child: Text(context.l10n.cancel),
         ),
         TextButton(
           onPressed: saving ? null : save,
-          child: Text(saving ? 'Đang lưu...' : 'Lưu'),
+          child: Text(saving ? context.l10n.saving : context.l10n.save),
         ),
       ],
     ),

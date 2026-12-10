@@ -241,7 +241,9 @@ export async function grantRewardsBulk(rewardIds: Types.ObjectId[], userIds: Typ
         }
         await RewardGrant.insertMany(grants, {session});
         await AuditLog.insertMany(grants.map(grantAuditValues), {session});
-        await UserNotification.insertMany(grants.map(grant => rewardNotificationValues(grant.userId, grant._id, grant.streakDays, grant.name, now, grant.message)), {session});
+        const languages = new Map((await UserSettings.find({userId: {$in: grants.map(grant => grant.userId)}})
+          .select('userId language').session(session).lean()).map(settings => [String(settings.userId), settings.language]));
+        await UserNotification.insertMany(grants.map(grant => rewardNotificationValues(grant.userId, grant._id, grant.streakDays, grant.name, now, grant.message, languages.get(String(grant.userId)))), {session});
       }
       result.granted = grants.length;
       return result;

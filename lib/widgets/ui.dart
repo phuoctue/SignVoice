@@ -1,3 +1,4 @@
+import '../l10n/l10n.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -111,15 +112,15 @@ class AppPage extends StatelessWidget {
       parentLabel,
       parentPath,
     ) = uri.path == '/sign-to-speech' || uri.path == '/speech-to-sign'
-        ? ('Giao tiếp', '/communicate')
+        ? (context.l10n.communication, '/communicate')
         : uri.path.startsWith('/conversations/')
-        ? ('Hội thoại', '/history')
+        ? (context.l10n.conversations, '/history')
         : (uri.path.startsWith('/profile/') ||
               uri.path == '/study-reminder' ||
               uri.path == '/notifications')
-        ? ('Hồ sơ', '/profile')
+        ? (context.l10n.profilePage, '/profile')
         : uri.path.startsWith('/admin/')
-        ? ('Quản trị', '/admin')
+        ? (context.l10n.admin, '/admin')
         : ('', '');
     Widget footerBar() => Align(
       heightFactor: 1,
@@ -172,7 +173,7 @@ class AppPage extends StatelessWidget {
                   TextButton.icon(
                     onPressed: action.onPressed,
                     icon: const Icon(Icons.refresh, size: 18),
-                    label: Text(action.tooltip ?? 'Làm mới'),
+                    label: Text(action.tooltip ?? context.l10n.refresh),
                   ),
               ],
             ),
@@ -221,7 +222,7 @@ class AppPage extends StatelessWidget {
         automaticallyImplyLeading: false,
         leading: showBack && (!desktop || !isRootPage(context))
             ? IconButton(
-                tooltip: 'Quay lại',
+                tooltip: context.l10n.back,
                 onPressed: backEnabled
                     ? onBack ?? () => backOrHome(context)
                     : null,
@@ -352,30 +353,30 @@ class AppNavigationBar extends StatelessWidget {
         }
       },
       destinations: [
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.home_outlined),
           selectedIcon: Icon(Icons.home),
-          label: 'Trang chủ',
+          label: context.l10n.home,
         ),
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.school_outlined),
           selectedIcon: Icon(Icons.school_rounded),
-          label: 'Học tập',
+          label: context.l10n.learning,
         ),
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.history),
-          label: 'Lịch sử',
+          label: context.l10n.history,
         ),
-        const NavigationDestination(
+        NavigationDestination(
           icon: Icon(Icons.person_outline),
           selectedIcon: Icon(Icons.person),
-          label: 'Cá nhân',
+          label: context.l10n.profile,
         ),
         if (canManage)
-          const NavigationDestination(
+          NavigationDestination(
             icon: Icon(Icons.admin_panel_settings_outlined),
             selectedIcon: Icon(Icons.admin_panel_settings),
-            label: 'Quản trị',
+            label: context.l10n.admin,
           ),
       ],
     );
@@ -1003,11 +1004,11 @@ Future<String?> editText(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext),
-          child: const Text('Hủy'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialogContext, controller.text.trim()),
-          child: const Text('Lưu'),
+          child: Text(context.l10n.save),
         ),
       ],
     ),
@@ -1023,8 +1024,8 @@ Future<bool> confirm(
   required String title,
   required String message,
   bool destructive = false,
-  String confirmLabel = 'Xác nhận',
-  String cancelLabel = 'Hủy',
+  String? confirmLabel,
+  String? cancelLabel,
 }) async =>
     await showDialog<bool>(
       context: context,
@@ -1034,7 +1035,7 @@ Future<bool> confirm(
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(cancelLabel),
+            child: Text(cancelLabel ?? context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -1044,7 +1045,7 @@ Future<bool> confirm(
                     foregroundColor: Theme.of(context).colorScheme.onError,
                   )
                 : null,
-            child: Text(confirmLabel),
+            child: Text(confirmLabel ?? context.l10n.confirm),
           ),
         ],
       ),

@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -67,12 +69,12 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
       RegExp(r'^[^.!?…]+[.!?…]?').firstMatch(text)?.group(0)?.trim() ?? '';
 
   (String, IconData) _actionStyle(String kind) => switch (kind) {
-    'review' => ('Ôn đúng lúc', Icons.history_rounded),
-    'practice' => ('Luyện ký hiệu', Icons.videocam_outlined),
-    'lesson' => ('Tiếp tục bài học', Icons.menu_book_rounded),
-    'goal' => ('Mục tiêu của bạn', Icons.flag_outlined),
-    'explore' => ('Khám phá chủ đề', Icons.explore_outlined),
-    _ => ('Nhìn lại tiến độ', Icons.insights_rounded),
+    'review' => (context.l10n.learnReviewOnTime, Icons.history_rounded),
+    'practice' => (context.l10n.learnPractiseSigns, Icons.videocam_outlined),
+    'lesson' => (context.l10n.learnContinueLesson, Icons.menu_book_rounded),
+    'goal' => (context.l10n.learnYourGoals, Icons.flag_outlined),
+    'explore' => (context.l10n.learnExploreTopics, Icons.explore_outlined),
+    _ => (context.l10n.learnViewProgress, Icons.insights_rounded),
   };
 
   @override
@@ -94,14 +96,16 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
       trend,
       RegExp(r'\b\d+ từ đến hạn').firstMatch(text)?.group(0),
     ].whereType<String>().toList();
-    if (stats.length < 3) stats.add('${actions.length} gợi ý');
+    if (stats.length < 3) {
+      stats.add(context.l10n.learnP0Suggestions(actions.length));
+    }
     if (stats.length < 2) {
       final review = actions.where((a) => a['kind'] == 'review').firstOrNull;
       final lesson = actions.where((a) => a['kind'] == 'lesson').firstOrNull;
       if (review?['count'] != null) {
-        stats.add('${review!['count']} từ cần ôn');
+        stats.add(context.l10n.learnP0WordsToReview(review!['count']));
       } else if (lesson?['lesson'] != null) {
-        stats.add('Bài ${lesson!['lesson']}');
+        stats.add(context.l10n.learnLessonP0(lesson!['lesson']));
       } else {
         final goalAction = actions
             .where((a) => a['kind'] == 'goal')
@@ -179,18 +183,21 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Trợ lý học tập',
+                              context.l10n.learnLearningAssistant,
                               style: theme.textTheme.titleSmall?.copyWith(
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
                               loading
-                                  ? 'Đang chuẩn bị kế hoạch học…'
+                                  ? context.l10n.learnPreparingYourLearningPlan
                                   : actions
                                         .map(
                                           (a) => a['kind'] == 'review'
-                                              ? 'Ôn ${a['count'] ?? ''} từ đến hạn'
+                                              ? context.l10n
+                                                    .learnReviewP0DueWords(
+                                                      a['count'] ?? '',
+                                                    )
                                               : RegExp(
                                                       r'còn \d+ từ[^.!]*',
                                                       caseSensitive: false,
@@ -231,13 +238,13 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
                           Expanded(
                             child: Text(
                               weekly['source'] == 'ai'
-                                  ? 'Nhận xét có AI hỗ trợ'
-                                  : 'Tổng hợp từ dữ liệu học tập',
+                                  ? context.l10n.learnAIAssistedFeedback
+                                  : context.l10n.learnSummaryOfYourLearningData,
                               style: small,
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Cập nhật',
+                            tooltip: context.l10n.learnUpdate,
                             onPressed: loading ? null : _load,
                             icon: const Icon(Icons.refresh_rounded),
                           ),
@@ -250,7 +257,10 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
                           child: Column(
                             children: [
                               // Keep a readable status alongside the decorative skeleton.
-                              Text('Đang chuẩn bị kế hoạch học…', style: small),
+                              Text(
+                                context.l10n.learnPreparingYourLearningPlan,
+                                style: small,
+                              ),
                               for (var i = 0; i < 3; i++)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
@@ -290,7 +300,9 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Chưa tải được trợ lý học tập. Hãy thử lại.',
+                                context
+                                    .l10n
+                                    .learnUnableToLoadTheLearningAssistantPlease,
                                 style: small,
                               ),
                               TextButton(
@@ -298,13 +310,13 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
                                 ),
-                                child: const Text('Thử lại'),
+                                child: Text(context.l10n.retry),
                               ),
                             ],
                           ),
                         ),
                       if (!loading && !failed && data != null) ...[
-                        heading('Hôm nay nên làm'),
+                        heading(context.l10n.learnTodaySPlan),
                         if (complete)
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 8),
@@ -319,7 +331,7 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Hôm nay bạn đã hoàn thành mục tiêu!',
+                                    context.l10n.learnYouCompletedTodaySGoals,
                                     style: theme.textTheme.bodyMedium,
                                   ),
                                 ),
@@ -418,7 +430,7 @@ class _LearningAssistantCardState extends State<LearningAssistantCard> {
                           ),
                         ],
                         const Divider(height: 16),
-                        heading('Tuần này'),
+                        heading(context.l10n.learnThisWeek),
                         const SizedBox(height: 6),
                         Text(summary, style: small),
                         const SizedBox(height: 10),
