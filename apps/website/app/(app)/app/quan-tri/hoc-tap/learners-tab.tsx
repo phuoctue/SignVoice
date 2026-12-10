@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+
 import {
 	BookOpen,
 	ChevronLeft,
@@ -57,6 +59,7 @@ function LearnerDetailDrawer({
 	canManage: boolean;
 	onChanged: () => Promise<void>;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const [detail, setDetail] = useState<LearningLearnerDetail | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -102,7 +105,7 @@ function LearnerDetailDrawer({
 					setError(
 						mapLearningAdminError(
 							err,
-							"Không thể tải tiến độ chi tiết của học viên.",
+							adminT("couldnTLoadDetailedLearnerProgress"),
 						),
 					);
 				}
@@ -110,7 +113,7 @@ function LearnerDetailDrawer({
 				if (!controller.signal.aborted) setLoading(false);
 			}
 		},
-		[client],
+		[client, adminT],
 	);
 
 	useEffect(() => {
@@ -143,7 +146,7 @@ function LearnerDetailDrawer({
 		} catch (err) {
 			const message = mapLearningAdminError(
 				err,
-				"Không thể lưu thay đổi tiến độ. Vui lòng thử lại.",
+				adminT("couldnTSaveProgressChangesTryAgain"),
 			);
 			setFeedback({ message, error: true });
 			notify.error(message);
@@ -167,8 +170,8 @@ function LearnerDetailDrawer({
 			canClose={!busy}
 			ariaLabel={
 				resetTarget
-					? "Xác nhận học lại của học viên"
-					: `Tiến độ học tập của ${activeLearner.displayName}`
+					? adminT("confirmLearnerRestart")
+					: adminT("learningProgressForValue", { v0: String(activeLearner.displayName) })
 			}
 			testId="learning-learner-drawer"
 			panelClassName="la-drawer qt-page"
@@ -198,7 +201,7 @@ function LearnerDetailDrawer({
 							});
 							setBackupId(result.backupId);
 							closeReset();
-						}, "Đã đặt lại tiến độ. Bản sao lưu được giữ 30 ngày.")
+						}, adminT("progressResetABackupIsKeptFor30"))
 					}
 				/>
 			) : (
@@ -214,7 +217,7 @@ function LearnerDetailDrawer({
 							<div className="la-learner-text">
 								<h2>{activeLearner.displayName}</h2>
 								<span className="la-learner-email">
-									{activeLearner.email ?? "Chưa cập nhật email"}
+									{activeLearner.email ?? adminT("noEmailProvided")}
 								</span>
 							</div>
 						</div>
@@ -222,7 +225,7 @@ function LearnerDetailDrawer({
 							ref={closeBtnRef}
 							type="button"
 							className="qt-icon-btn"
-							aria-label="Đóng chi tiết học viên"
+							aria-label={adminT("closeLearnerDetails")}
 							data-testid="learning-drawer-close"
 							disabled={busy}
 							onClick={onClose}
@@ -233,15 +236,14 @@ function LearnerDetailDrawer({
 					{canManage && (
 						<>
 							<details className="la-student-menu">
-								<summary>Thao tác học viên</summary>
+								<summary>{adminT("learnerActions")}</summary>
 								<button
 									className="qt-btn qt-btn-danger"
 									type="button"
 									disabled={busy}
 									onClick={() => showReset({})}
 								>
-									Học lại từ đầu
-								</button>
+									{adminT("startOver")}</button>
 							</details>
 							<StudentEnrollmentPicker
 								client={client}
@@ -252,11 +254,8 @@ function LearnerDetailDrawer({
 							{backupId && (
 								<div className="la-student-form">
 									<p>
-										Mã sao lưu:{" "}
-										<code className="la-student-backup-id">{backupId}</code> (30
-										ngày). Chỉ khôi phục khi chưa có tiến độ mới trong phạm vi
-										đã xóa.
-									</p>
+										{adminT("backupId")}{" "}
+										<code className="la-student-backup-id">{backupId}</code> {" "}{adminT("30DaysRestoreOnlyIfNoNewProgress")}</p>
 									<button
 										className="qt-btn qt-btn-outline"
 										type="button"
@@ -265,52 +264,50 @@ function LearnerDetailDrawer({
 											void action(async () => {
 												await client.student.restore(learner.userId, backupId);
 												setBackupId(null);
-											}, "Đã khôi phục tiến độ từ bản sao lưu.")
+											}, adminT("progressRestoredFromBackup"))
 										}
 									>
-										Khôi phục bản sao lưu vừa tạo
-									</button>
+										{adminT("restoreTheBackupJustCreated")}</button>
 								</div>
 							)}
 						</>
 					)}
-					{error && detail && <p role="alert">{error}</p>}
+					{error && detail && <p role="alert">{adminLabel(error)}</p>}
 
-					<section className="la-drawer-summary" aria-label="Tóm tắt học viên">
+					<section className="la-drawer-summary" aria-label={adminT("learnerSummary")}>
 						<div className="la-drawer-stat">
-							<span className="la-drawer-stat-label">Từ đã nhớ</span>
+							<span className="la-drawer-stat-label">{adminT("wordsRemembered")}</span>
 							<span className="la-drawer-stat-val">
 								{formatNumber(activeLearner.wordsRemembered)}
 							</span>
 						</div>
 						<div className="la-drawer-stat">
-							<span className="la-drawer-stat-label">Chuỗi ngày</span>
+							<span className="la-drawer-stat-label">{adminT("dayStreak")}</span>
 							<span className="la-drawer-stat-val">
-								{formatNumber(activeLearner.streak)} ngày
-							</span>
+								{formatNumber(activeLearner.streak)} {" "}{adminT("days")}</span>
 						</div>
 						<div className="la-drawer-stat">
-							<span className="la-drawer-stat-label">Chủ đề hoàn thành</span>
+							<span className="la-drawer-stat-label">{adminT("topicsCompleted")}</span>
 							<span className="la-drawer-stat-val">
 								{formatNumber(activeLearner.topicsCompleted)}
 							</span>
 						</div>
 						<div className="la-drawer-stat">
-							<span className="la-drawer-stat-label">Hoạt động gần nhất</span>
+							<span className="la-drawer-stat-label">{adminT("latestActivity")}</span>
 							<span className="la-drawer-stat-val">
-								{formatVietnameseDateTime(activeLearner.lastActiveAt)}
+								{adminLabel(formatVietnameseDateTime(activeLearner.lastActiveAt))}
 							</span>
 						</div>
 					</section>
 
 					<div className="flex flex-col gap-3">
-						<h3 className="la-drawer-section-title">Tiến độ theo chủ đề</h3>
+						<h3 className="la-drawer-section-title">{adminT("progressByTopic")}</h3>
 
 						{loading && !detail ? (
 							<ListSkeleton
 								variant="rows"
 								count={3}
-								label="Đang tải tiến độ từng chủ đề…"
+								label={adminT("loadingTopicProgress")}
 							/>
 						) : error && !detail ? (
 							<div
@@ -322,7 +319,7 @@ function LearnerDetailDrawer({
 										name="info_outline"
 										className="size-5 shrink-0"
 									/>
-									<span>{error}</span>
+									<span>{adminLabel(error)}</span>
 								</div>
 								<button
 									type="button"
@@ -330,7 +327,7 @@ function LearnerDetailDrawer({
 									onClick={() => void loadDetail(learner.userId)}
 								>
 									<RefreshCw size={15} aria-hidden="true" />
-									<span>Thử lại</span>
+									<span>{adminT("tryAgain")}</span>
 								</button>
 							</div>
 						) : !detail || detail.topics.length === 0 ? (
@@ -340,8 +337,8 @@ function LearnerDetailDrawer({
 									className="qt-empty-icon"
 									aria-hidden="true"
 								/>
-								<h3>Chưa có tiến độ chủ đề</h3>
-								<p>Học viên này chưa ghi nhận lượt học nào trong các chủ đề.</p>
+								<h3>{adminT("noTopicProgressYet")}</h3>
+								<p>{adminT("thisLearnerHasnTRecordedAnyTopicLearning")}</p>
 							</div>
 						) : (
 							<div
@@ -358,7 +355,7 @@ function LearnerDetailDrawer({
 										>
 											<div className="la-drawer-topic-top">
 												<span className="la-drawer-topic-title">
-													{topic.title}
+													<span lang="vi">{topic.title}</span>
 												</span>
 												<AdminBadge
 													variant={
@@ -370,7 +367,7 @@ function LearnerDetailDrawer({
 													}
 												>
 													{topic.completed
-														? "Hoàn thành"
+														? adminT("complete")
 														: topic.status === "HIDDEN"
 															? formatTopicStatusLabel(topic.status)
 															: `${pct}%`}
@@ -380,7 +377,7 @@ function LearnerDetailDrawer({
 											<div
 												className="la-bar-track"
 												role="progressbar"
-												aria-label={`Tiến độ ${topic.title}`}
+												aria-label={adminT("progressForValue", { v0: String(topic.title) })}
 												aria-valuenow={pct}
 												aria-valuemin={0}
 												aria-valuemax={100}
@@ -393,13 +390,12 @@ function LearnerDetailDrawer({
 
 											<div className="la-drawer-topic-breakdown">
 												<span>
-													Đã nhớ: {formatNumber(topic.remembered)}/
-													{formatNumber(topic.wordCount)} từ
-												</span>
-												<span>Đang học: {formatNumber(topic.learning)}</span>
-												<span>Ôn tập: {formatNumber(topic.review)}</span>
+													{adminT("remembered667")}{" "}{formatNumber(topic.remembered)}/
+													{formatNumber(topic.wordCount)} {" "}{adminT("words668")}</span>
+												<span>{adminT("learning669")}{" "}{formatNumber(topic.learning)}</span>
+												<span>{adminT("review")}{" "}{formatNumber(topic.review)}</span>
 												<span>
-													Đạt camera: {formatNumber(topic.cameraPassed)}
+													{adminT("cameraPassed")}{" "}{formatNumber(topic.cameraPassed)}
 												</span>
 											</div>
 											<StudentTopicControls
@@ -432,6 +428,7 @@ export function LearnersTab({
 	canManage?: boolean;
 	refreshSignal: number;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const [searchInput, setSearchInput] = useState("");
 	const [search, setSearch] = useState("");
 	const [page, setPage] = useState(1);
@@ -470,7 +467,7 @@ export function LearnersTab({
 			setError(
 				mapLearningAdminError(
 					err,
-					"Không thể tải danh sách học viên. Vui lòng thử lại.",
+					adminT("couldnTLoadLearnersTryAgain"),
 				),
 			);
 		} finally {
@@ -478,7 +475,7 @@ export function LearnersTab({
 				setLoading(false);
 			}
 		}
-	}, [client, search, page]);
+	}, [client, search, page, adminT]);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: refreshSignal triggers reload when parent clicks Refresh.
 	useEffect(() => {
@@ -504,7 +501,7 @@ export function LearnersTab({
 	return (
 		<div className="flex flex-col gap-4" data-testid="learning-learners-panel">
 			<div className="la-toolbar">
-				<search className="la-toolbar-search" aria-label="Tìm kiếm học viên">
+				<search className="la-toolbar-search" aria-label={adminT("searchLearners")}>
 					<form className="qt-search-form" onSubmit={handleSearchSubmit}>
 						<Search
 							size={18}
@@ -512,13 +509,12 @@ export function LearnersTab({
 							aria-hidden="true"
 						/>
 						<label htmlFor={searchId} className="sr-only">
-							Tìm kiếm học viên theo tên hoặc email
-						</label>
+							{adminT("searchLearnersByNameOrEmail")}</label>
 						<input
 							id={searchId}
 							type="search"
 							className="qt-search-input"
-							placeholder="Tìm kiếm học viên theo tên hoặc email..."
+							placeholder={adminT("searchLearnersByNameOrEmail675")}
 							value={searchInput}
 							maxLength={100}
 							data-testid="learning-learners-search"
@@ -528,7 +524,7 @@ export function LearnersTab({
 							<button
 								type="button"
 								className="qt-search-btn"
-								aria-label="Xóa từ khóa tìm kiếm"
+								aria-label={adminT("clearSearch")}
 								onClick={() => {
 									setSearchInput("");
 									setSearch("");
@@ -543,16 +539,14 @@ export function LearnersTab({
 							className="qt-btn qt-btn-outline qt-btn-sm"
 							data-testid="learning-learners-search-submit"
 						>
-							Tìm
-						</button>
+							{adminT("search273")}</button>
 					</form>
 				</search>
 
 				{data && (
 					<div className="la-toolbar-right">
 						<AdminBadge variant="neutral">
-							{formatNumber(total)} học viên
-						</AdminBadge>
+							{formatNumber(total)} {" "}{adminT("learners676")}</AdminBadge>
 					</div>
 				)}
 			</div>
@@ -561,13 +555,13 @@ export function LearnersTab({
 				<ListSkeleton
 					variant="rows"
 					count={5}
-					label="Đang tải danh sách học viên…"
+					label={adminT("loadingLearners")}
 				/>
 			) : error && !data ? (
 				<div className="qt-error-card" data-testid="learning-learners-error">
 					<div className="qt-error-msg" role="alert">
 						<MaterialIcon name="info_outline" className="size-5 shrink-0" />
-						<span>{error}</span>
+						<span>{adminLabel(error)}</span>
 					</div>
 					<button
 						type="button"
@@ -575,17 +569,17 @@ export function LearnersTab({
 						onClick={() => void loadLearners()}
 					>
 						<RefreshCw size={15} aria-hidden="true" />
-						<span>Thử lại</span>
+						<span>{adminT("tryAgain")}</span>
 					</button>
 				</div>
 			) : items.length === 0 ? (
 				<div className="qt-empty-box" data-testid="learning-learners-empty">
 					<Users size={32} className="qt-empty-icon" aria-hidden="true" />
-					<h3>Không tìm thấy học viên</h3>
+					<h3>{adminT("noLearnersFound")}</h3>
 					<p>
 						{search
-							? "Không có học viên nào khớp với tên hoặc email bạn vừa nhập."
-							: "Chưa có học viên nào đăng ký chủ đề học tập."}
+							? adminT("noLearnersMatchTheNameOrEmailYou")
+							: adminT("noLearnersHaveEnrolledInLearningTopicsYet")}
 					</p>
 					{search && (
 						<button
@@ -597,8 +591,7 @@ export function LearnersTab({
 								setPage(1);
 							}}
 						>
-							Xóa từ khóa
-						</button>
+							{adminT("clearSearch681")}</button>
 					)}
 				</div>
 			) : (
@@ -608,7 +601,7 @@ export function LearnersTab({
 							<div
 								className="qt-progress"
 								role="progressbar"
-								aria-label="Đang cập nhật danh sách học viên"
+								aria-label={adminT("updatingLearners")}
 							/>
 						</div>
 					)}
@@ -619,12 +612,12 @@ export function LearnersTab({
 							<table className="qt-table" data-testid="learning-learners-table">
 								<thead>
 									<tr>
-										<th>Học viên</th>
-										<th className="qt-col-right">Từ đã nhớ</th>
-										<th>Chuỗi ngày</th>
-										<th className="qt-col-right">Chủ đề hoàn thành</th>
-										<th>Hoạt động gần nhất</th>
-										<th className="qt-col-right">Chi tiết</th>
+										<th>{adminT("learners")}</th>
+										<th className="qt-col-right">{adminT("wordsRemembered")}</th>
+										<th>{adminT("dayStreak")}</th>
+										<th className="qt-col-right">{adminT("topicsCompleted")}</th>
+										<th>{adminT("latestActivity")}</th>
+										<th className="qt-col-right">{adminT("details")}</th>
 									</tr>
 								</thead>
 								<tbody>
@@ -649,7 +642,7 @@ export function LearnersTab({
 																{learner.displayName}
 															</span>
 															<span className="la-learner-email">
-																{learner.email ?? "Chưa cập nhật email"}
+																{learner.email ?? adminT("noEmailProvided")}
 															</span>
 														</div>
 													</div>
@@ -662,14 +655,14 @@ export function LearnersTab({
 														className={`la-streak-pill${learner.streak === 0 ? " la-streak-pill-zero" : ""}`}
 													>
 														<Flame size={14} aria-hidden="true" />
-														<span>{formatNumber(learner.streak)} ngày</span>
+														<span>{formatNumber(learner.streak)} {" "}{adminT("days")}</span>
 													</span>
 												</td>
 												<td className="qt-col-right la-num-cell">
 													{formatNumber(learner.topicsCompleted)}
 												</td>
 												<td className="qt-cell-muted">
-													{formatVietnameseDateTime(learner.lastActiveAt)}
+													{adminLabel(formatVietnameseDateTime(learner.lastActiveAt))}
 												</td>
 												<td className="qt-col-right">
 													<button
@@ -678,7 +671,7 @@ export function LearnersTab({
 														data-testid={`learner-detail-btn-${learner.userId}`}
 														onClick={() => setSelectedLearner(learner)}
 													>
-														<span>Xem tiến độ</span>
+														<span>{adminT("viewProgress")}</span>
 													</button>
 												</td>
 											</tr>
@@ -713,7 +706,7 @@ export function LearnersTab({
 													{learner.displayName}
 												</h3>
 												<span className="la-learner-email">
-													{learner.email ?? "Chưa cập nhật email"}
+													{learner.email ?? adminT("noEmailProvided")}
 												</span>
 											</div>
 										</div>
@@ -721,29 +714,28 @@ export function LearnersTab({
 											className={`la-streak-pill${learner.streak === 0 ? " la-streak-pill-zero" : ""}`}
 										>
 											<Flame size={14} aria-hidden="true" />
-											<span>{formatNumber(learner.streak)} ngày</span>
+											<span>{formatNumber(learner.streak)} {" "}{adminT("days")}</span>
 										</span>
 									</div>
 
 									<div className="la-card-metrics la-card-metrics-2">
 										<div className="la-metric-item">
-											<span className="la-metric-label">Từ đã nhớ</span>
+											<span className="la-metric-label">{adminT("wordsRemembered")}</span>
 											<span className="la-metric-value">
 												{formatNumber(learner.wordsRemembered)}
 											</span>
 										</div>
 										<div className="la-metric-item">
-											<span className="la-metric-label">Chủ đề hoàn thành</span>
+											<span className="la-metric-label">{adminT("topicsCompleted")}</span>
 											<span className="la-metric-value">
 												{formatNumber(learner.topicsCompleted)}
 											</span>
 										</div>
 										<div className="la-metric-item col-span-2">
 											<span className="la-metric-label">
-												Hoạt động gần nhất
-											</span>
+												{adminT("latestActivity")}</span>
 											<span className="la-metric-value">
-												{formatVietnameseDateTime(learner.lastActiveAt)}
+												{adminLabel(formatVietnameseDateTime(learner.lastActiveAt))}
 											</span>
 										</div>
 									</div>
@@ -753,7 +745,7 @@ export function LearnersTab({
 										className="qt-btn qt-btn-outline w-full"
 										onClick={() => setSelectedLearner(learner)}
 									>
-										<span>Xem tiến độ từng chủ đề</span>
+										<span>{adminT("viewProgressByTopic")}</span>
 									</button>
 								</article>
 							);
@@ -762,8 +754,7 @@ export function LearnersTab({
 
 					<div className="qt-pager" data-testid="learning-learners-pager">
 						<span className="qt-pager-info">
-							Hiển thị {rangeStart}–{rangeEnd} trên {formatNumber(total)} học
-							viên · Trang {page}/{totalPages}
+							{adminT("showing")}{" "}{rangeStart}–{rangeEnd} {" "}{adminT("of")}{" "}{formatNumber(total)} {" "}{adminT("learnersPage")}{" "}{page}/{totalPages}
 						</span>
 						<div className="qt-pager-btns">
 							<button
@@ -773,7 +764,7 @@ export function LearnersTab({
 								onClick={() => setPage((p) => Math.max(1, p - 1))}
 							>
 								<ChevronLeft size={16} aria-hidden="true" />
-								<span>Trước</span>
+								<span>{adminT("previous")}</span>
 							</button>
 							<button
 								type="button"
@@ -781,7 +772,7 @@ export function LearnersTab({
 								disabled={page >= totalPages || loading}
 								onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
 							>
-								<span>Sau</span>
+								<span>{adminT("nextLabel")}</span>
 								<ChevronRight size={16} aria-hidden="true" />
 							</button>
 						</div>

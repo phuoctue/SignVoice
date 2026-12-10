@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { LearningAdminClient } from "./learning-admin-api";
 import type {
@@ -38,6 +40,7 @@ export function StudentResetPanel({
 	onCancel: () => void;
 	onSubmit: (typed: string, includeRewards: boolean) => void;
 }) {
+	const { t: adminT } = useAdminCopy();
 	const [typed, setTyped] = useState(""),
 		[includeRewards, setIncludeRewards] = useState(false);
 	const cancel = useRef<HTMLButtonElement>(null),
@@ -56,17 +59,15 @@ export function StudentResetPanel({
 			aria-busy={busy}
 		>
 			<h2>
-				{target.topicId ? `Học lại chủ đề: ${target.title}` : "Học lại từ đầu"}
+				{target.topicId ? adminT("restartTopicValue", { v0: String(target.title) }) : adminT("startOver")}
 			</h2>
 			<p>
 				{target.topicId
-					? "Xóa đăng ký, tiến độ từ, lịch sử từ và các lượt ôn/luyện có chứa từ của chủ đề này. Lượt ôn/luyện trộn nhiều chủ đề cũng bị xóa toàn bộ. Giữ tiến độ câu và dữ liệu chủ đề khác; số liệu ngày/chuỗi ngày sẽ được tính lại."
-					: "Xóa mọi đăng ký chủ đề, tiến độ từ/câu, lịch ôn, bài ôn, bài tập câu, lượt luyện/camera và lịch sử học. Mục tiêu ngày, tuần và chuỗi ngày trở về 0; giữ cấu hình mục tiêu và nhắc học."}
+					? adminT("deleteEnrollmentWordProgressWordHistoryAndReview")
+					: adminT("deleteAllTopicEnrollmentsWordSentenceProgressReview")}
 			</p>
 			<p>
-				Giữ tài khoản, từ/bộ sưu tập cá nhân, yêu thích, thông báo và phần
-				thưởng đã nhận (trừ khi chọn xóa phần thưởng bên dưới).
-			</p>
+				{adminT("keepTheAccountPersonalWordsCollectionsFavouritesNotifications")}</p>
 			{!target.topicId && (
 				<label className="la-student-check">
 					<input
@@ -75,16 +76,13 @@ export function StudentResetPanel({
 						disabled={busy}
 						onChange={(event) => setIncludeRewards(event.target.checked)}
 					/>{" "}
-					Xóa cả phần thưởng đã nhận của học viên
-				</label>
+					{adminT("alsoDeleteThisLearnerSEarnedRewards")}</label>
 			)}
 			<p>
-				Bản sao lưu được giữ 30 ngày. Chỉ khôi phục khi phạm vi này chưa có tiến
-				độ mới. Mã voucher đã cấp và hạn mức đã dùng không được trả lại.
-			</p>
+				{adminT("aBackupIsKeptFor30DaysRestore")}</p>
 			<label htmlFor={inputId}>
-				Nhập đúng email học viên:{" "}
-				<strong>{email ?? "Chưa có email — không thể xác nhận"}</strong>
+				{adminT("enterTheLearnerSExactEmail")}{" "}
+				<strong>{email ?? adminT("noEmailConfirmationUnavailable")}</strong>
 			</label>
 			<input
 				id={inputId}
@@ -97,8 +95,7 @@ export function StudentResetPanel({
 				aria-describedby={`${inputId}-hint`}
 			/>
 			<p id={`${inputId}-hint`}>
-				Thao tác chỉ áp dụng cho học viên đang mở. Email phải khớp chính xác.
-			</p>
+				{adminT("thisAppliesOnlyToTheLearnerCurrentlyOpen")}</p>
 			<div className="la-student-actions">
 				<button
 					ref={cancel}
@@ -107,14 +104,13 @@ export function StudentResetPanel({
 					disabled={busy}
 					onClick={onCancel}
 				>
-					Hủy
-				</button>
+					{adminT("cancel")}</button>
 				<button
 					type="submit"
 					className="qt-btn qt-btn-danger"
 					disabled={!canConfirmReset(email, typed, busy)}
 				>
-					{busy ? "Đang xử lý…" : "Xác nhận học lại"}
+					{busy ? adminT("processing") : adminT("confirmRestart")}
 				</button>
 			</div>
 		</form>
@@ -134,6 +130,7 @@ function WordEditor({
 	save: (stage: WordStage, step: string, date: string) => void;
 	remove: () => void;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const [stage, setStage] = useState<WordStage>(word.stage ?? "LEARNING");
 	const [step, setStep] = useState(String(word.reviewStep)),
 		[date, setDate] = useState(localReviewDate(word.nextReviewAt));
@@ -141,8 +138,8 @@ function WordEditor({
 	const id = useId();
 	return (
 		<li className="la-student-word">
-			<strong>{word.word}</strong>
-			<span>{word.stage ? stageLabels[word.stage] : "Chưa học"}</span>
+			<strong><span lang="vi">{word.word}</span></strong>
+			<span>{adminLabel(word.stage ? stageLabels[word.stage] : "Chưa học")}</span>
 			{canManage && (
 				<>
 					<form
@@ -152,7 +149,7 @@ function WordEditor({
 							save(stage, step, date);
 						}}
 					>
-						<label htmlFor={`${id}-stage`}>Trạng thái</label>
+						<label htmlFor={`${id}-stage`}>{adminT("status")}</label>
 						<select
 							id={`${id}-stage`}
 							className="qt-input"
@@ -162,14 +159,13 @@ function WordEditor({
 						>
 							{wordStages.map((value) => (
 								<option key={value} value={value}>
-									{stageLabels[value]}
+									{adminLabel(stageLabels[value])}
 								</option>
 							))}
 						</select>
 						<div className="la-student-fields">
 							<label>
-								Bước ôn (0–4)
-								<input
+								{adminT("reviewStep04")}<input
 									className="qt-input"
 									type="number"
 									min="0"
@@ -180,8 +176,7 @@ function WordEditor({
 								/>
 							</label>
 							<label>
-								Lần ôn tiếp (giờ máy)
-								<input
+								{adminT("nextReviewLocalDeviceTime")}<input
 									className="qt-input"
 									type="datetime-local"
 									value={date}
@@ -196,16 +191,14 @@ function WordEditor({
 								type="submit"
 								disabled={busy}
 							>
-								Lưu tiến độ
-							</button>
+								{adminT("saveProgress")}</button>
 							<button
 								className="qt-btn qt-btn-outline qt-btn-sm"
 								type="button"
 								disabled={busy}
 								onClick={() => save("REMEMBERED", "0", "")}
 							>
-								Đánh dấu đã nhớ
-							</button>
+								{adminT("markAsRemembered")}</button>
 							{word.stage && (
 								<button
 									className="qt-btn qt-btn-outline qt-btn-sm"
@@ -213,18 +206,15 @@ function WordEditor({
 									disabled={busy}
 									onClick={() => setConfirmDelete(true)}
 								>
-									Xóa tiến độ từ
-								</button>
+									{adminT("deleteWordProgress")}</button>
 							)}
 						</div>
 					</form>
 					{confirmDelete && (
 						<fieldset>
-							<legend>Xác nhận xóa tiến độ {word.word}</legend>
+							<legend>{adminT("confirmProgressDeletion")}{" "}<span lang="vi">{word.word}</span></legend>
 							<p>
-								Xóa tiến độ và các lượt ôn/luyện đang mở có từ này; giữ lịch sử
-								đã hoàn thành?
-							</p>
+								{adminT("deleteProgressAndOpenReviewPracticeAttemptsContaining")}</p>
 							<div className="la-student-actions">
 								<button
 									className="qt-btn qt-btn-outline qt-btn-sm"
@@ -232,16 +222,14 @@ function WordEditor({
 									disabled={busy}
 									onClick={() => setConfirmDelete(false)}
 								>
-									Hủy xóa
-								</button>
+									{adminT("cancelDeletion")}</button>
 								<button
 									className="qt-btn qt-btn-danger qt-btn-sm"
 									type="button"
 									disabled={busy}
 									onClick={remove}
 								>
-									Xác nhận xóa từ
-								</button>
+									{adminT("confirmWordDeletion")}</button>
 							</div>
 						</fieldset>
 					)}
@@ -268,6 +256,7 @@ export function StudentTopicControls({
 	action: StudentAction;
 	onReset: (target: ResetTarget) => void;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const [expanded, setExpanded] = useState(false),
 		[page, setPage] = useState(1);
 	const [words, setWords] = useState<StudentWords | null>(null),
@@ -281,11 +270,11 @@ export function StudentTopicControls({
 		try {
 			setWords(await client.student.words(userId, topic.topicId, page));
 		} catch (err) {
-			setError(mapLearningAdminError(err, "Không tải được danh sách từ."));
+			setError(mapLearningAdminError(err, adminT("couldnTLoadTheWordList")));
 		} finally {
 			setLoading(false);
 		}
-	}, [client, userId, topic.topicId, page]);
+	}, [client, userId, topic.topicId, page, adminT]);
 	useEffect(() => {
 		if (expanded) void load();
 	}, [expanded, load]);
@@ -306,7 +295,7 @@ export function StudentTopicControls({
 					aria-controls={listId}
 					onClick={() => setExpanded((value) => !value)}
 				>
-					{expanded ? "Ẩn danh sách từ" : "Xem / sửa từng từ"}
+					{expanded ? adminT("hideWordList") : adminT("viewEditIndividualWords")}
 				</button>
 				{canManage && (
 					<>
@@ -318,8 +307,7 @@ export function StudentTopicControls({
 								onReset({ topicId: topic.topicId, title: topic.title })
 							}
 						>
-							Học lại chủ đề
-						</button>
+							{adminT("restartTopic")}</button>
 						<button
 							className="qt-btn qt-btn-outline qt-btn-sm"
 							type="button"
@@ -333,12 +321,12 @@ export function StudentTopicControls({
 											!topic.enrolledAt,
 										),
 									topic.enrolledAt
-										? "Đã hủy đăng ký chủ đề. Tiến độ được giữ."
-										: "Đã đăng ký chủ đề.",
+										? adminT("unenrolledFromTopicProgressIsKept")
+										: adminT("enrolledInTopic"),
 								)
 							}
 						>
-							{topic.enrolledAt ? "Hủy đăng ký chủ đề" : "Đăng ký chủ đề"}
+							{topic.enrolledAt ? adminT("unenrollFromTopic") : adminT("enrollInTopic")}
 						</button>
 					</>
 				)}
@@ -346,25 +334,24 @@ export function StudentTopicControls({
 			{expanded && (
 				<section
 					id={listId}
-					aria-label={`Từ trong chủ đề ${topic.title}`}
+					aria-label={adminT("wordsInValue", { v0: String(topic.title) })}
 					aria-busy={loading}
 				>
 					{loading ? (
-						<p role="status">Đang tải từ…</p>
+						<p role="status">{adminT("loadingWords")}</p>
 					) : error ? (
 						<div role="alert">
-							<p>{error}</p>
+							<p>{adminLabel(error)}</p>
 							<button
 								type="button"
 								className="qt-btn qt-btn-outline"
 								onClick={() => void load()}
 							>
-								Thử lại
-							</button>
+								{adminT("tryAgain")}</button>
 						</div>
 					) : (
 						<>
-							{!words?.items.length && <p>Chủ đề chưa có từ đã xuất bản.</p>}
+							{!words?.items.length && <p>{adminT("thisTopicHasNoPublishedWordsYet")}</p>}
 							<ul className="la-student-words">
 								{words?.items.map((word) => (
 									<WordEditor
@@ -380,30 +367,29 @@ export function StudentTopicControls({
 														word.entryId,
 														wordPatch(stage, step, date),
 													),
-												"Đã lưu tiến độ từ.",
+												adminT("wordProgressSaved"),
 											)
 										}
 										remove={() =>
 											void change(
 												() => client.student.deleteWord(userId, word.entryId),
-												"Đã xóa tiến độ từ.",
+												adminT("wordProgressDeleted"),
 											)
 										}
 									/>
 								))}
 							</ul>
 							{words && words.total > words.limit && (
-								<nav className="la-student-actions" aria-label="Phân trang từ">
+								<nav className="la-student-actions" aria-label={adminT("wordPagination")}>
 									<button
 										type="button"
 										className="qt-btn qt-btn-outline"
 										disabled={busy || page === 1}
 										onClick={() => setPage((value) => value - 1)}
 									>
-										Trang trước
-									</button>
+										{adminT("previousPage")}</button>
 									<span>
-										Trang {page}/{Math.ceil(words.total / words.limit)}
+										{adminT("pageLabel")}{page}/{Math.ceil(words.total / words.limit)}
 									</span>
 									<button
 										type="button"
@@ -411,8 +397,7 @@ export function StudentTopicControls({
 										disabled={busy || page * words.limit >= words.total}
 										onClick={() => setPage((value) => value + 1)}
 									>
-										Trang sau
-									</button>
+										{adminT("nextPageLabel")}</button>
 								</nav>
 							)}
 						</>
@@ -434,6 +419,7 @@ export function StudentEnrollmentPicker({
 	busy: boolean;
 	action: StudentAction;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const [open, setOpen] = useState(false),
 		[data, setData] = useState<LearningTopicListPage | null>(null),
 		[selected, setSelected] = useState("");
@@ -458,13 +444,13 @@ export function StudentEnrollmentPicker({
 			})
 			.catch((err) => {
 				if (!controller.signal.aborted)
-					setError(mapLearningAdminError(err, "Không tải được chủ đề."));
+					setError(mapLearningAdminError(err, adminT("couldnTLoadTopics")));
 			})
 			.finally(() => {
 				if (!controller.signal.aborted) setLoading(false);
 			});
 		return () => controller.abort();
-	}, [client, open, query, page]);
+	}, [client, open, query, page, adminT]);
 	return (
 		<div className="la-student-form">
 			<button
@@ -475,12 +461,11 @@ export function StudentEnrollmentPicker({
 				aria-controls={id}
 				onClick={() => setOpen((value) => !value)}
 			>
-				Thêm đăng ký chủ đề
-			</button>
+				{adminT("addTopicEnrollment")}</button>
 			{open && (
 				<section
 					id={id}
-					aria-label="Chọn chủ đề đăng ký"
+					aria-label={adminT("selectATopicToEnrollIn")}
 					className="la-student-form"
 				>
 					<form
@@ -492,8 +477,7 @@ export function StudentEnrollmentPicker({
 						}}
 					>
 						<label>
-							Tìm chủ đề
-							<input
+							{adminT("searchTopics")}<input
 								className="qt-input"
 								value={search}
 								onChange={(event) => setSearch(event.target.value)}
@@ -504,30 +488,28 @@ export function StudentEnrollmentPicker({
 							className="qt-btn qt-btn-outline"
 							disabled={loading}
 						>
-							Tìm
-						</button>
+							{adminT("search273")}</button>
 					</form>
 					{loading ? (
-						<p role="status">Đang tải chủ đề…</p>
+						<p role="status">{adminT("loadingTopics")}</p>
 					) : error ? (
-						<p role="alert">{error}</p>
+						<p role="alert">{adminLabel(error)}</p>
 					) : (
 						<>
 							<label>
-								Chủ đề
-								<select
+								{adminT("topic")}<select
 									className="qt-input"
 									value={selected}
 									onChange={(event) => setSelected(event.target.value)}
 								>
 									{data?.items.map((topic: LearningAdminTopic) => (
 										<option key={topic.id} value={topic.id}>
-											{topic.title}
+											<span lang="vi">{topic.title}</span>
 										</option>
 									))}
 								</select>
 							</label>
-							{!data?.items.length && <p>Không tìm thấy chủ đề.</p>}
+							{!data?.items.length && <p>{adminT("noTopicsFound")}</p>}
 							<div className="la-student-actions">
 								<button
 									type="button"
@@ -536,28 +518,25 @@ export function StudentEnrollmentPicker({
 									onClick={() =>
 										void action(
 											() => client.student.enroll(userId, selected, true),
-											"Đã đăng ký chủ đề.",
+											adminT("enrolledInTopic"),
 										)
 									}
 								>
-									Đăng ký chủ đề
-								</button>
+									{adminT("enrollInTopic")}</button>
 								<button
 									type="button"
 									className="qt-btn qt-btn-outline"
 									disabled={page === 1 || busy}
 									onClick={() => setPage((value) => value - 1)}
 								>
-									Trước
-								</button>
+									{adminT("previous")}</button>
 								<button
 									type="button"
 									className="qt-btn qt-btn-outline"
 									disabled={!data || page * data.limit >= data.total || busy}
 									onClick={() => setPage((value) => value + 1)}
 								>
-									Sau
-								</button>
+									{adminT("nextLabel")}</button>
 							</div>
 						</>
 					)}
