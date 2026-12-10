@@ -12,12 +12,10 @@ import {
 import {
   applyContrastPreference,
   applyFontSizePreference,
-  applyMotionPreference,
   applyThemePreference,
   CONTRAST_KEY,
   FONT_SIZE_KEY,
   isMotionReduced,
-  MOTION_KEY,
   readDisplaySettings,
   THEME_KEY,
 } from "../lib/display-prefs.ts";
@@ -55,6 +53,7 @@ function runBootstrap({
   session = {},
   prefersReducedMotion = false,
   throwSessionStorage = false,
+  throwLocalRemoval = false,
 }: {
   pathname: string;
   search?: string;
@@ -62,8 +61,10 @@ function runBootstrap({
   session?: Record<string, string>;
   prefersReducedMotion?: boolean;
   throwSessionStorage?: boolean;
+  throwLocalRemoval?: boolean;
 }) {
   const localStorage = createMemoryStorage(local);
+  if (throwLocalRemoval) localStorage.removeItem = () => { throw new Error("blocked"); };
   const sessionStorage = throwSessionStorage
     ? {
         getItem: () => { throw new Error("blocked"); },
@@ -155,26 +156,44 @@ test("layout bootstrap script applies theme, scale, contrast, motion, and first-
   assert.equal(reducedOs.dataset.intro, undefined);
   assert.equal(reducedOs.session.size, 0);
 
-  // Stored signvoice-motion=reduce sets data-motion and disables intro.
+  // The legacy motion key is cleared and never overrides the operating system.
   const reducedSetting = runBootstrap({
     pathname: "/",
     local: {
       [THEME_KEY]: "dark",
       [FONT_SIZE_KEY]: "18",
       [CONTRAST_KEY]: "high",
-      [MOTION_KEY]: "reduce",
+      "signvoice-motion": "reduce",
     },
   });
   assert.equal(reducedSetting.dataset.theme, "dark");
   assert.equal(reducedSetting.styles.get("--app-font-scale"), "1.125");
   assert.equal(reducedSetting.dataset.contrast, "high");
-  assert.equal(reducedSetting.dataset.motion, "reduce");
-  assert.equal(reducedSetting.dataset.intro, undefined);
+  assert.equal(reducedSetting.dataset.motion, undefined);
+  assert.equal(reducedSetting.dataset.intro, "home");
+  assert.equal(reducedSetting.local.get("signvoice-motion"), undefined);
 
   // Auto theme leaves data-theme unset; throwing sessionStorage skips intro safely.
   const autoBlocked = runBootstrap({ pathname: "/", throwSessionStorage: true });
   assert.equal(autoBlocked.dataset.theme, undefined);
   assert.equal(autoBlocked.dataset.intro, undefined);
+});
+
+test("OS motion wins across every legacy preference and storage-removal failure; switching locale never replays intro", () => {
+  for (const reduced of [false, true]) for (const old of ["reduce", "auto", undefined]) for (const blocked of [false, true]) {
+    const result = runBootstrap({
+      pathname: "/en",
+      prefersReducedMotion: reduced,
+      local: old ? { "signvoice-motion": old } : {},
+      throwLocalRemoval: blocked,
+    });
+    assert.equal(result.dataset.motion, undefined);
+    assert.equal(result.dataset.intro, reduced ? undefined : "home");
+    if (!blocked) assert.equal(result.local.has("signvoice-motion"), false);
+  }
+  const switched = runBootstrap({ pathname: "/en", session: { [INTRO_KEYS.home]: "1" } });
+  assert.equal(switched.dataset.intro, undefined);
+  assert.equal(resolveIntroScope("/en/dang-nhap"), "login");
 });
 
 test("display preference helpers persist and clear storage keys cleanly", (t) => {
@@ -216,7 +235,6 @@ test("display preference helpers persist and clear storage keys cleanly", (t) =>
     theme: "auto",
     fontSize: "16",
     contrast: "standard",
-    motion: "auto",
   });
 
   applyThemePreference("dark", store);
@@ -243,37 +261,32 @@ test("display preference helpers persist and clear storage keys cleanly", (t) =>
   assert.equal(store.getItem(CONTRAST_KEY), null);
   assert.equal(dataset.contrast, undefined);
 
-  applyMotionPreference("reduce", store);
-  assert.equal(store.getItem(MOTION_KEY), "reduce");
-  assert.equal(dataset.motion, "reduce");
-  assert.equal(isMotionReduced(), true);
-
-  applyMotionPreference("auto", store);
-  assert.equal(store.getItem(MOTION_KEY), null);
-  assert.equal(dataset.motion, undefined);
+  dataset.motion = "reduce";
   assert.equal(isMotionReduced(), false);
   assert.ok(dispatched.includes("signvoice:theme-change"));
   assert.ok(dispatched.includes("signvoice:display-prefs-change"));
 });
 
-test("DisplaySettings popover uses semantic fieldsets/radios without language or login rows", () => {
+test("DisplaySettings keeps accessible fieldsets and replaces user motion with working language radios", () => {
   const src = readFileSync(new URL("../components/ui/display-settings.tsx", import.meta.url), "utf8");
-  assert.match(src, /aria-label="Cài đặt hiển thị"/);
+  assert.match(src, /aria-label=\{t\("settingsTitle"\)\}/);
   assert.match(src, /aria-expanded=\{open\}/);
   assert.match(src, /aria-controls=\{panelId\}/);
-  assert.match(src, /<legend>Giao diện<\/legend>/);
-  assert.match(src, /<legend>Cỡ chữ<\/legend>/);
-  assert.match(src, /<legend>Tương phản<\/legend>/);
-  assert.match(src, /<legend>Chuyển động<\/legend>/);
+  assert.match(src, /t\("theme"\)/);
+  assert.match(src, /t\("fontSize"\)/);
+  assert.match(src, /t\("contrast"\)/);
+  assert.match(src, /t\("language"\)/);
   assert.match(src, /type="radio"/);
-  assert.doesNotMatch(src, /Ngôn ngữ|Tiếng Anh|Đăng nhập/);
+  assert.match(src, /English/);
+  assert.match(src, /Tiếng Việt/);
+  assert.doesNotMatch(src, /MotionPreference|motionOptions|applyMotionPreference/);
 
   const nav = readFileSync(new URL("../components/ui/site-navigation.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(nav, /theme-toggle|ThemeToggle/);
 
   const siteFrame = readFileSync(new URL("../components/ui/site-frame.tsx", import.meta.url), "utf8");
   assert.match(siteFrame, /<DisplaySettings \/>/);
-  assert.match(siteFrame, /<a className="mast-login" href="\/dang-nhap">Đăng nhập<\/a>/);
+  assert.match(siteFrame, /t\("login"\)/);
 
   const authLayout = readFileSync(new URL("./(auth)/layout.tsx", import.meta.url), "utf8");
   assert.match(authLayout, /<DisplaySettings \/>/);
@@ -300,7 +313,8 @@ test("BrandIntro and landing styles keep CSP nonce, fallback safety, and image r
   assert.match(introCss, /brand-intro-word-sheen/);
   assert.match(introCss, /:root\[data-intro-reveal="home"\]/);
   assert.match(introCss, /:root\[data-intro="handoff"\] \.brand-handoff/);
-  assert.match(introCss, /:root\[data-motion="reduce"\] \.brand-intro/);
+  assert.doesNotMatch(introCss, /data-motion/);
+  assert.match(introCss, /prefers-reduced-motion: reduce/);
 
   const globalsCss = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
   assert.match(globalsCss, /img\[data-reveal="waiting"\]/);
@@ -351,11 +365,11 @@ test("signed-in /dang-nhap triggers branded hand-off without replaying full intr
   // Reduced motion while signed in still sets handoff so CSS renders static handoff with zero form flash.
   const signedInReduced = runBootstrap({
     pathname: "/dang-nhap",
-    local: { "flutter.user_role": '"USER"', [MOTION_KEY]: "reduce" },
+    local: { "flutter.user_role": '"USER"', "signvoice-motion": "reduce" },
     prefersReducedMotion: true,
   });
   assert.equal(signedInReduced.dataset.intro, "handoff");
-  assert.equal(signedInReduced.dataset.motion, "reduce");
+  assert.equal(signedInReduced.dataset.motion, undefined);
 
   // OAuth callback bypasses handoff even if a stale role hint exists.
   const oauthCallback = runBootstrap({

@@ -26,6 +26,8 @@
     "db:create-indexes:prod": "node --require tsx/cjs -- scripts/create-prod-indexes.ts",
     "db:backfill-editorial:prod": "tsx -- scripts/backfill-editorial-metadata.ts --target production",
     "db:backfill-editorial:test": "tsx -- scripts/backfill-editorial-metadata.ts --target test",
+    "db:import-meaning-en:test": "tsx -- scripts/import-meaning-en.ts --target test",
+    "db:import-meaning-en:prod": "tsx -- scripts/import-meaning-en.ts --target production",
     "db:approve-all-editorial:prod": "tsx -- scripts/approve-all-editorial.ts --target production",
     "db:approve-all-editorial:test": "tsx -- scripts/approve-all-editorial.ts --target test",
     "db:reset-learning:prod": "tsx -- scripts/reset-user-learning.ts --target production",

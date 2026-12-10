@@ -269,7 +269,7 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
                       <span className="first-run-goal-text">
                         <span className="first-run-goal-title-row">
                           <span className="first-run-goal-title">
-                            {option.newWords} từ mới · {option.reviewWords} từ ôn
+                            {option.newWords} từ mới · {option.reviewWords} lượt ôn từ/câu
                           </span>
                           {option.recommended && <span className="first-run-rec-tag">Gợi ý</span>}
                         </span>

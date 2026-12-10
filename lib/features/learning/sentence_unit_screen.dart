@@ -87,7 +87,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
   final _submittedExerciseIds = <String>{};
   ReviewQueue? _todayQueue;
 
-  bool get _dailyCapReached =>
+  bool get _dailyGoalReached =>
       widget.fromTodayReview &&
       _todayQueue != null &&
       _todayQueue!.remaining == 0;
@@ -185,7 +185,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           ? _refreshTodayQueue()
           : Future<ReviewQueue?>.value(null);
       final result = await resultFuture;
-      final queueData = await queueFuture;
+      await queueFuture;
       _completedReviews.clear();
       _sessionVerdicts.clear();
       _submittedExerciseIds.clear();
@@ -231,11 +231,6 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           !nextUnit.availableExerciseTypes.contains(nextMode)) {
         nextMode = nextUnit.availableExerciseTypes.first;
       }
-      final hitDailyCap =
-          widget.fromTodayReview &&
-          queueData != null &&
-          queueData.remaining == 0 &&
-          result.units.isNotEmpty;
       setState(() {
         if (!silent) {
           _exerciseCache.clear();
@@ -245,7 +240,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           _pendingSubmission = null;
           _selectedChoiceId = '';
           _arrangedIds = const [];
-          _showCompletion = hitDailyCap;
+          _showCompletion = false;
         }
         _data = result;
         _activeUnitId = nextUnitId;
@@ -656,12 +651,12 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
               key: const ValueKey('sentence-today-context'),
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
               decoration: BoxDecoration(
-                color: _dailyCapReached
+                color: _dailyGoalReached
                     ? scheme.errorContainer.withValues(alpha: .4)
                     : scheme.surfaceContainerLow,
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(
-                  color: _dailyCapReached
+                  color: _dailyGoalReached
                       ? scheme.error
                       : scheme.outlineVariant,
                 ),
@@ -671,7 +666,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                 children: [
                   if (todayQueue != null)
                     Text(
-                      _dailyCapReached
+                      _dailyGoalReached
                           ? 'Ôn hôm nay: Đã đạt mục tiêu (${todayQueue.reviewedToday ?? 0}/${todayQueue.dailyLimit ?? 0})'
                           : todayQueue.reviewedToday != null &&
                                 todayQueue.dailyLimit != null
@@ -680,7 +675,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
-                        color: _dailyCapReached
+                        color: _dailyGoalReached
                             ? scheme.error
                             : scheme.onSurface,
                       ),
@@ -1480,7 +1475,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
               runSpacing: 10,
               children: verdict.correct
                   ? [
-                      if (nextId != null && !_dailyCapReached)
+                      if (nextId != null)
                         FilledButton.icon(
                           key: const ValueKey('sentence-next-unit-btn'),
                           style: FilledButton.styleFrom(
@@ -1500,7 +1495,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                               setState(() => _showCompletion = true),
                           icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                           label: Text(
-                            _dailyCapReached
+                            _dailyGoalReached
                                 ? 'Xem tổng kết & về Ôn hôm nay'
                                 : 'Xem tổng kết',
                           ),
@@ -1533,7 +1528,6 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                         ),
                         onPressed:
                             _exerciseBusy ||
-                                _dailyCapReached ||
                                 (widget.reviewOnly &&
                                     _completedReviews.containsKey(unit.id))
                             ? null
@@ -1546,7 +1540,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                         icon: const Icon(Icons.replay_rounded, size: 18),
                         label: const Text('Thử lại với lượt mới'),
                       ),
-                      if (nextId != null && !_dailyCapReached)
+                      if (nextId != null)
                         OutlinedButton.icon(
                           key: const ValueKey('sentence-next-unit-btn'),
                           style: OutlinedButton.styleFrom(
@@ -1565,7 +1559,7 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
                           onPressed: () =>
                               setState(() => _showCompletion = true),
                           child: Text(
-                            _dailyCapReached
+                            _dailyGoalReached
                                 ? 'Xem tổng kết & về Ôn hôm nay'
                                 : 'Xem tổng kết',
                           ),

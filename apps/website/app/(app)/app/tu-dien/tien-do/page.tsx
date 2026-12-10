@@ -69,7 +69,7 @@ function ActivityDay({ date, close }: { date: string; close: () => void }) {
           <span className="lib-badge">{kind === "learned" ? row.isNew === true ? "Từ mới" : learned
             : row.matched === true ? "Lần gần nhất: đã khớp" : "Lần gần nhất: chưa khớp"}</span>
           {!Number.isNaN(occurred.getTime()) && <p>Ghi nhận gần nhất lúc {clock.format(occurred)}</p>}
-          {kind === "reviewed" && count(row.attempts) > 1 && <p>{count(row.attempts)} lượt quiz trong ngày, tính 1 từ ôn.</p>}
+          {kind === "reviewed" && count(row.attempts) > 1 && <p>{count(row.attempts)} lượt quiz trong ngày, tính 1 lượt ôn từ/câu.</p>}
           <AppLink href={learningHistoryHref(row.entryId)} onClick={close} className="lib-text-btn">Lịch sử từ</AppLink>
         </article>;
       })}
@@ -95,7 +95,7 @@ function GoalForm({ goals, close, saved }: { goals?: Record<string, unknown>; cl
     const newWords = goalNumber(fresh.trim(), 100);
     const reviewWords = goalNumber(review.trim(), 200);
     if (!newWords || !reviewWords) {
-      setError(!newWords ? "Từ mới/ngày phải là số nguyên từ 1 đến 100." : "Từ ôn/ngày phải là số nguyên từ 1 đến 200.");
+      setError(!newWords ? "Từ mới/ngày phải là số nguyên từ 1 đến 100." : "Lượt ôn từ/câu mỗi ngày phải là số nguyên từ 1 đến 200.");
       return;
     }
     const controller = new AbortController();
@@ -127,7 +127,7 @@ function GoalForm({ goals, close, saved }: { goals?: Record<string, unknown>; cl
     <h2>Mục tiêu mỗi ngày</h2>
     <form onSubmit={(event) => { event.preventDefault(); void save(); }}>
       <label>Từ mới/ngày <input inputMode="numeric" value={fresh} disabled={saving} onChange={(event) => setFresh(event.currentTarget.value)} /></label>
-      <label>Từ ôn/ngày <input inputMode="numeric" value={review} disabled={saving} onChange={(event) => setReview(event.currentTarget.value)} /></label>
+      <label>Lượt ôn từ/câu mỗi ngày <input inputMode="numeric" value={review} disabled={saving} onChange={(event) => setReview(event.currentTarget.value)} /></label>
       {error && <p className="hub-error" role="alert">{error}</p>}
       <div className="learn-dialog-actions">
         <Button variant="ghost" type="button" disabled={saving} onClick={close}>Hủy</Button>

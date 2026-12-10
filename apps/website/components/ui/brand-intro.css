@@ -53,8 +53,8 @@
   animation: brand-intro-fallback 0.5s ease 9s 1 normal both;
 }
 
-:root[data-intro="home"]:not([data-motion="reduce"]):not([data-intro-stage="reveal"]) .site-header .brand,
-:root[data-intro="login"]:not([data-motion="reduce"]):not([data-intro-stage="reveal"]) .site-header .brand {
+:root[data-intro="home"]:not([data-intro-stage="reveal"]) .site-header .brand,
+:root[data-intro="login"]:not([data-intro-stage="reveal"]) .site-header .brand {
   opacity: 0;
   animation: brand-intro-brand-fallback 0.3s ease 9s 1 normal both;
 }
@@ -69,32 +69,32 @@
 }
 
 /* Staggered hero and auth rise-in after hand-off reveal */
-:root[data-intro-reveal="home"]:not([data-motion="reduce"]) .hero-copy .eyebrow {
+:root[data-intro-reveal="home"] .hero-copy .eyebrow {
   animation: brand-intro-stagger-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) 0ms 1 normal both;
 }
-:root[data-intro-reveal="home"]:not([data-motion="reduce"]) .hero-copy h1 {
+:root[data-intro-reveal="home"] .hero-copy h1 {
   animation: brand-intro-stagger-rise 540ms cubic-bezier(0.22, 1, 0.36, 1) 70ms 1 normal both;
 }
-:root[data-intro-reveal="home"]:not([data-motion="reduce"]) .hero-copy .intro {
+:root[data-intro-reveal="home"] .hero-copy .intro {
   animation: brand-intro-stagger-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) 140ms 1 normal both;
 }
-:root[data-intro-reveal="home"]:not([data-motion="reduce"]) .hero-copy .actions {
+:root[data-intro-reveal="home"] .hero-copy .actions {
   animation: brand-intro-stagger-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) 205ms 1 normal both;
 }
-:root[data-intro-reveal="home"]:not([data-motion="reduce"]) .hero-stage {
+:root[data-intro-reveal="home"] .hero-stage {
   animation: brand-intro-stagger-rise 580ms cubic-bezier(0.22, 1, 0.36, 1) 265ms 1 normal both;
 }
-:root[data-intro-reveal="login"]:not([data-motion="reduce"]) .auth-card {
+:root[data-intro-reveal="login"] .auth-card {
   animation: brand-intro-stagger-rise 500ms cubic-bezier(0.22, 1, 0.36, 1) 40ms 1 normal both;
 }
 
 /* Hold hero children and auth card still until hand-off reveal */
-:root[data-intro="home"]:not([data-motion="reduce"]):not([data-intro-stage="reveal"]) .hero-copy .eyebrow,
-:root[data-intro="home"]:not([data-motion="reduce"]):not([data-intro-stage="reveal"]) .hero-copy h1,
-:root[data-intro="home"]:not([data-motion="reduce"]):not([data-intro-stage="reveal"]) .hero-copy .intro,
-:root[data-intro="home"]:not([data-motion="reduce"]):not([data-intro-stage="reveal"]) .hero-copy .actions,
-:root[data-intro="home"]:not([data-motion="reduce"]):not([data-intro-stage="reveal"]) .hero-stage,
-:root[data-intro="login"]:not([data-motion="reduce"]):not([data-intro-stage="reveal"]) .auth-card {
+:root[data-intro="home"]:not([data-intro-stage="reveal"]) .hero-copy .eyebrow,
+:root[data-intro="home"]:not([data-intro-stage="reveal"]) .hero-copy h1,
+:root[data-intro="home"]:not([data-intro-stage="reveal"]) .hero-copy .intro,
+:root[data-intro="home"]:not([data-intro-stage="reveal"]) .hero-copy .actions,
+:root[data-intro="home"]:not([data-intro-stage="reveal"]) .hero-stage,
+:root[data-intro="login"]:not([data-intro-stage="reveal"]) .auth-card {
   opacity: 0;
   transform: translate3d(0, 18px, 0);
   animation: brand-intro-content-fallback 0.35s ease 9s 1 normal both;
@@ -702,26 +702,4 @@
   .brand-handoff-bar {
     transform: scaleX(1);
   }
-}
-
-:root[data-motion="reduce"] .brand-intro {
-  display: none;
-}
-
-:root[data-motion="reduce"] .brand-handoff-aura,
-:root[data-motion="reduce"] .brand-handoff-mark,
-:root[data-motion="reduce"] .brand-handoff-ring,
-:root[data-motion="reduce"] .brand-handoff-greeting,
-:root[data-motion="reduce"] .brand-handoff-status,
-:root[data-motion="reduce"] .brand-handoff-track,
-:root[data-motion="reduce"] .brand-handoff-bar {
-  animation: none;
-}
-
-:root[data-motion="reduce"] .brand-handoff-ring {
-  opacity: 0;
-}
-
-:root[data-motion="reduce"] .brand-handoff-bar {
-  transform: scaleX(1);
 }

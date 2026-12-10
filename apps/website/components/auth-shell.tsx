@@ -9,6 +9,8 @@ import {
 import { clearSessionHint, hasSessionHint, publishSession, record, rememberDisplayName } from "../lib/auth-session";
 import { isMotionReduced } from "../lib/display-prefs";
 import { INTRO_TIMINGS } from "../lib/intro-session";
+import { useLocale } from "next-intl";
+import { localePath } from "../lib/i18n/types";
 
 const headings = { login: "Đăng nhập", register: "Tạo tài khoản", forgot: "Quên mật khẩu?" };
 const panelTitles: Record<AuthMode, string> = {
@@ -78,6 +80,8 @@ function BrandHandMark() {
 }
 
 export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResult }: AuthShellProps) {
+  const locale = useLocale();
+  const authLink = useCallback((...args: Parameters<typeof authUrl>) => localePath(authUrl(...args), locale), [locale]);
   const [mode, setMode] = useState<AuthMode>(initialMode);
   const [displayMode, setDisplayMode] = useState<AuthMode>(initialMode);
   const [moving, setMoving] = useState(false);
@@ -161,7 +165,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       if (oauthResult !== undefined && window.sessionStorage.getItem(oauthReturnKey) === (returnTo ?? "")) {
         clearHandoffState();
         window.sessionStorage.removeItem(oauthReturnKey);
-        window.history.replaceState(null, "", authUrl("login", returnTo));
+        window.history.replaceState(null, "", authLink("login", returnTo));
         void completeOAuth(oauthResult);
       } else if (hasSessionHint(window.localStorage)) {
         const destination = signedInDestination(returnTo);
@@ -215,7 +219,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       if (!controller.signal.aborted) setProviderError(true);
     });
     return () => controller.abort();
-  }, [initialMode, oauthResult, returnTo]);
+  }, [initialMode, oauthResult, returnTo, authLink]);
 
   useEffect(() => {
     const clearForm = () => {
@@ -239,8 +243,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
       const scaled = rootSize / 16 >= 1.6;
       setTextScaled(scaled);
       const desktop = window.innerWidth >= 900 && !scaled;
-      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-        document.documentElement.dataset.motion === "reduce";
+      const reduced = isMotionReduced();
       if (frameRef.current && (!desktop || reduced)) stopTransition(modeRef.current);
     };
     checkViewportAndMotion();
@@ -263,8 +266,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
   function runTransition(next: "login" | "register") {
     const rootSize = Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
     const desktop = window.innerWidth >= 900 && rootSize / 16 < 1.6;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
-      document.documentElement.dataset.motion === "reduce";
+    const reduced = isMotionReduced();
     if (!desktop || reduced) {
       stopTransition(next);
       return;
@@ -325,7 +327,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
 
   function switchMode(next: "login" | "register") {
     if (next === mode && !moving) return;
-    window.history.replaceState(null, "", authUrl(next, returnTo));
+    window.history.replaceState(null, "", authLink(next, returnTo));
     document.title = `${headings[next]} | SignVoice`;
     setMode(next);
     setErrors({});
@@ -645,7 +647,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
 
               {displayMode === "login" && (
                 <div className="auth-forgot-row">
-                  <a className="auth-link" href={authUrl("forgot", returnTo)}>Quên mật khẩu?</a>
+                  <a className="auth-link" href={authLink("forgot", returnTo)}>Quên mật khẩu?</a>
                 </div>
               )}
 
@@ -659,7 +661,7 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
             </form>
 
             {isForgot ? (
-              <a className="auth-link auth-forgot-back" href={authUrl("login", returnTo)}>Về trang đăng nhập</a>
+              <a className="auth-link auth-forgot-back" href={authLink("login", returnTo)}>Về trang đăng nhập</a>
             ) : (
                 <p className="auth-mobile-text-switch">
                   <span>{showingRegistration ? "Đã có tài khoản?" : "Chưa có tài khoản?"}</span>{" "}

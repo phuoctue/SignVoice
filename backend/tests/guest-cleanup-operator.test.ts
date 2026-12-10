@@ -105,6 +105,8 @@ it('dry-run counts the categories and deletion documents without writing, includ
   await User.updateOne({_id: permanent.user.id}, {$set: {isGuest: false, guestConvertedAt: now}});
   await mongoose.connection.collection('guest_retention_activation').insertOne({_id: 'legacy-retention' as any, activatedAt: expired});
   await Conversation.create({userId: ordinary.user.id, content: 'must never appear', direction: 'TEXT'});
+  await mongoose.connection.collection('learning_events').insertOne({userId: new Types.ObjectId(ordinary.user.id),
+    kind: 'SENTENCE_REVIEWED', entryId: null, unitId: new Types.ObjectId(), contentVersion: 1, createdAt: now});
   const collectionId = new Types.ObjectId();
   await mongoose.connection.collection('learning_sign_collections').insertOne({_id: collectionId, userId: new Types.ObjectId(ordinary.user.id)});
   await mongoose.connection.collection('collection_reports').insertOne({collectionId, userId: new Types.ObjectId(permanent.user.id)});
@@ -126,6 +128,7 @@ it('dry-run counts the categories and deletion documents without writing, includ
   expect(commands.filter(c => ['insert', 'update', 'delete', 'findAndModify', 'create', 'createIndexes', 'drop', 'dropDatabase'].includes(c))).toEqual([]);
   expect(result.counts).toEqual({ordinary_expired: 1, legacy_unknown: 1, synthetic_exempt: 1, converted_permanent_skipped: 1, not_due: 0});
   expect(result.documents.conversations).toBe(1);
+  expect(result.documents.learning_events).toBe(1);
   expect(result.documents.collection_reports).toBe(1);
   expect(result.documents.users).toBe(2);
   expect(result.list.find(r => r.userId === legacy.user.id)?.deadline).toBe(new Date(+expired + 7 * day).toISOString());

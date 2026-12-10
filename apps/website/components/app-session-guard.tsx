@@ -15,6 +15,7 @@ import { SessionPreview } from "./app-session-preview";
 import { AppShell, desktopQuery } from "./app-shell";
 import { FirstRunGate } from "./first-run-gate";
 import {AccountDeletionBanner} from './account-deletion-banner';
+import { AccountLocaleSync } from "./account-locale-sync";
 
 const RewardCelebrationHost = dynamic(
   () => import("../app/(app)/app/ho-so/celebration-dialog").then((module) => module.RewardCelebrationHost),
@@ -200,6 +201,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
 
   if (view.status === "ready") {
     return <AccountContext.Provider value={view.account}>
+      <AccountLocaleSync />
       <AppShell onLogout={view.logout}><AccountDeletionBanner /><FirstRunGate />{children}<RewardCelebrationHost /></AppShell>
     </AccountContext.Provider>;
   }

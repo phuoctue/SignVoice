@@ -22,9 +22,10 @@ test('export writes only sanitized dictionary fields and never overwrites an own
     assert.equal(name, 'dictionary_entries');
     return {find(filter, options) {
       assert.deepEqual(filter, {});
-      assert.deepEqual(options.projection, {_id: 0, word: 1, status: 1, categoryId: 1});
+      assert.deepEqual(options.projection, {_id: 1, word: 1, status: 1, categoryId: 1, meaningEn: 1});
       return {async *[Symbol.asyncIterator]() {
-        yield {word: 'xin chào', status: 'PUBLISHED', categoryId: '0123456789abcdef01234567', password: 'private'};
+        yield {_id: '0123456789abcdef01234568', word: 'xin chào', status: 'PUBLISHED', categoryId: '0123456789abcdef01234567', password: 'private',
+          meaningEn: {text: 'Hello', source: 'EDITOR', status: 'APPROVED', updatedAt: new Date('2026-12-10T00:00:00Z'), updatedBy: 'private'}};
         yield {word: 'https://secret.example/token\nchào', status: null, categoryId: 'not-an-id'};
       }, async close() {closed++;}};
     }};
@@ -34,7 +35,8 @@ test('export writes only sanitized dictionary fields and never overwrites an own
     assert.equal(await exportDictionaryWords(db, out), 2);
     const original = await readFile(out, 'utf8');
     assert.deepEqual(JSON.parse(original), [
-      {word: 'xin chào', status: 'PUBLISHED', categoryId: '0123456789abcdef01234567'},
+      {entryId: '0123456789abcdef01234568', word: 'xin chào', status: 'PUBLISHED', categoryId: '0123456789abcdef01234567',
+        meaningEn: {text: 'Hello', source: 'EDITOR', status: 'APPROVED', updatedAt: '2026-12-10T00:00:00.000Z'}},
       {word: '[redacted] chào', status: '', categoryId: ''},
     ]);
     await assert.rejects(exportDictionaryWords(db, out), {code: 'EEXIST'});

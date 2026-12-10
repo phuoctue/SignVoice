@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import vi from "../messages/vi/shell.ts";
+import en from "../messages/en/shell.ts";
+// The same core factory re-exported by next-intl, without client React modules in Node's react-server condition.
+import { createTranslator } from "use-intl/core";
+
+function checkMessages(base: Record<string, string>, translated: Record<string, string>) {
+  assert.deepEqual(Object.keys(translated).sort(), Object.keys(base).sort(), "message keys must match");
+  const params = (text: string) => [...text.matchAll(/\{\s*(\w+)\s*[,}]/g)].map(m => m[1]).sort();
+  for (const key of Object.keys(base)) {
+    assert.ok(translated[key].trim(), `${key} must not be empty`);
+    assert.deepEqual(params(translated[key]), params(base[key]), `${key} parameters must match`);
+  }
+}
+
+test("shell has complete VI/EN keys and named parameters", () => checkMessages(vi, en));
+test("completeness rejects intentionally missing, extra, empty and mismatched keys", () => {
+  const { settingsTitle: _missing, ...missing } = en;
+  assert.throws(() => checkMessages(vi, missing), /message keys/);
+  assert.throws(() => checkMessages(vi, { ...en, extra: "extra" }), /message keys/);
+  assert.throws(() => checkMessages(vi, { ...en, settingsTitle: " " }), /empty/);
+  assert.throws(() => checkMessages({ greeting: "Hi {name}" }, { greeting: "Hi {person}" }), /parameters/);
+});
+test("next-intl renders ICU zero, singular, plural and large numbers without losing placeholders", () => {
+  const t = createTranslator({ locale: "en", messages: { count: "{count, plural, =0 {None} one {# item} other {# items}}" } });
+  assert.deepEqual([0, 1, 2, 1000].map(count => t("count", { count })), ["None", "1 item", "2 items", "1,000 items"]);
+  const accents: Record<string, string> = { a: "à", e: "é", i: "ï", o: "ö", u: "ü" };
+  const pseudo = Object.fromEntries(Object.entries(en).map(([key, value]) => {
+    const text = value.replace(/\{[^}]*\}|[aeiou]/gi, token => token.startsWith("{") ? token : accents[token.toLowerCase()]);
+    return [key, `[${text}${"·".repeat(Math.max(0, Math.round(value.length * 0.35) - 2))}]`];
+  }));
+  checkMessages(en, pseudo);
+  assert.ok(pseudo.settingsTitle.length > en.settingsTitle.length * 1.3);
+  assert.ok(pseudo.settingsTitle.length <= en.settingsTitle.length * 1.4);
+  const greeting = "[Hééllo {name}, wéélcome!]";
+  checkMessages({ greeting: "Hello {name}, welcome!" }, { greeting });
+  assert.equal(createTranslator({ locale: "en", messages: { greeting } })("greeting", { name: "Lan" }), "[Hééllo Lan, wéélcome!]");
+});

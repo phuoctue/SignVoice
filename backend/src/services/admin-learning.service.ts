@@ -181,6 +181,10 @@ async function learnerStreaks(ids: Types.ObjectId[], now: Date) {
     {$match: {userId: {$in: ids}, entryId: {$ne: null}, createdAt: {$gte: since, $lte: now},
       $or: [{kind: 'SELF_RATED'}, {kind: 'PRACTICE', applied: true}]}},
     {$project: {userId: 1, date: mongoLearningDay('$createdAt', timezone)}},
+    {$unionWith: {coll: LearningEvent.collection.name, pipeline: [
+      {$match: {userId: {$in: ids}, kind: 'SENTENCE_REVIEWED', unitId: {$type: 'objectId'}, createdAt: {$gte: since, $lte: now}}},
+      {$project: {userId: 1, date: mongoLearningDay('$createdAt', timezone)}},
+    ]}},
     {$unionWith: {coll: ReviewQuiz.collection.name, pipeline: [
       {$match: {userId: {$in: ids}, status: 'COMPLETED', completedAt: {$gte: since, $lte: now},
         'result.source': {$in: ['sign-ai-camera', 'video-choice', 'video-recall']},

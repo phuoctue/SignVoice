@@ -546,7 +546,7 @@ main { overflow-wrap: anywhere; }
 }
 :where(img[data-reveal="waiting"]) { opacity: 0; }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="reduce"]) :where(img[data-reveal="shown"]) {
+  :root :where(img[data-reveal="shown"]) {
     animation: 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0s 1 normal backwards running image-in;
   }
 }
@@ -558,18 +558,4 @@ main { overflow-wrap: anywhere; }
   html { scroll-behavior: auto; }
   .button, .entry { transition-property: background-color, color, border-color; }
   :where(img[data-reveal="waiting"]) { opacity: 1; }
-}
-:root[data-motion="reduce"] {
-  scroll-behavior: auto;
-}
-:root[data-motion="reduce"] :where(img[data-reveal="waiting"]) {
-  opacity: 1;
-}
-:root[data-motion="reduce"] .button,
-:root[data-motion="reduce"] .entry,
-:root[data-motion="reduce"] .step,
-:root[data-motion="reduce"] .feature,
-:root[data-motion="reduce"] .use-case {
-  transition-property: background-color, color, border-color;
-  transform: none;
 }

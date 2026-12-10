@@ -1,6 +1,7 @@
 import type { ApiPath, createAppSession } from "./app-session.ts";
 import { record } from "./auth-session.ts";
 import { normalizePreviewMediaUrl } from "./preview-media-url.ts";
+import {decodeMeaningEn, validateMeaningText, type MeaningEn, type MeaningEnInput} from "@signvoice/api-client/dictionary-meaning";
 
 export type SessionRequest = ReturnType<typeof createAppSession>["request"];
 
@@ -95,6 +96,7 @@ export type MediaRightsInfo = {
 };
 
 export type ContentReviewItem = {
+  meaningEn?: MeaningEn;
 	id: string;
 	word: string;
 	definition: string;
@@ -166,6 +168,7 @@ export type ContentReviewQuery = {
 };
 
 export type ReviewContentPayload = {
+  meaningEn?: MeaningEnInput;
 	expectedVersion?: number;
 	definition?: string;
 	usageExample?: string;
@@ -180,6 +183,7 @@ export type ReviewContentPayload = {
 };
 
 export type EditorialDraft = {
+  meaningEn?: MeaningEnInput;
 	definition: string;
 	usageExample: string;
 	checklist: ReviewChecklist;
@@ -188,6 +192,7 @@ export type EditorialDraft = {
 };
 
 export type ReviewFieldErrors = {
+  meaningEn?: string;
 	definition?: string;
 	usageExample?: string;
 	note?: string;
@@ -242,6 +247,7 @@ export function emptyReviewChecklist(): ReviewChecklist {
 
 export function createEditorialDraft(item: ContentReviewItem): EditorialDraft {
 	return {
+    meaningEn: item.meaningEn ? {text: item.meaningEn.text, source: item.meaningEn.source, status: item.meaningEn.status} : {text: "", source: "EDITOR", status: "DRAFT"},
 		definition: item.definition,
 		usageExample: item.usageExample,
 		checklist: { ...item.editorialReview.checklist },
@@ -513,6 +519,7 @@ export function decodeContentReviewItem(value: unknown): ContentReviewItem | nul
 		word:
 			typeof row.word === "string" && row.word.trim() ? row.word.trim() : "Mục từ",
 		definition: typeof row.definition === "string" ? row.definition : "",
+    meaningEn: decodeMeaningEn(row.meaningEn),
 		usageExample: typeof row.usageExample === "string" ? row.usageExample : "",
 		notes: typeof row.notes === "string" ? row.notes : "",
 		status:
@@ -651,6 +658,7 @@ export function validateEvidenceRef(raw: string): string | undefined {
 }
 
 export function validateReviewFields(input: {
+  meaningEn?: MeaningEnInput;
 	definition: string;
 	usageExample: string;
 	note?: string;
@@ -672,6 +680,7 @@ export function validateReviewFields(input: {
 		evidenceRef: (input.evidenceRef ?? "").trim(),
 	};
 	const errors: ReviewFieldErrors = {};
+  if (input.meaningEn?.text) errors.meaningEn = validateMeaningText(input.meaningEn.text);
 	const defError = validateReviewDefinition(trimmed.definition);
 	if (defError) errors.definition = defError;
 	const exError = validateReviewUsageExample(trimmed.usageExample);
@@ -683,6 +692,7 @@ export function validateReviewFields(input: {
 	return {
 		errors,
 		valid:
+      !errors.meaningEn &&
 			!errors.definition &&
 			!errors.usageExample &&
 			!errors.note &&
@@ -743,6 +753,7 @@ export function evaluateApprovalReadiness(
 		});
 	}
 	const fieldCheck = validateReviewFields({
+    meaningEn: draft.meaningEn,
 		definition: draft.definition,
 		usageExample: draft.usageExample,
 		note: draft.note,
@@ -763,8 +774,8 @@ export function evaluateApprovalReadiness(
 export function buildEditorialPatchBody(
 	original: Pick<
 		ContentReviewItem,
-		"definition" | "usageExample" | "editorialReview"
-	>,
+		"definition" | "usageExample" | "editorialReview" | "meaningEn"
+	> & Partial<Pick<ContentReviewItem, "mediaRights">>,
 	draft: EditorialDraft,
 	targetStatus: EditorialReviewStatus,
 ): ReviewContentPayload {
@@ -795,7 +806,23 @@ export function buildEditorialPatchBody(
 	if (nextEx !== original.usageExample.trim()) {
 		body.usageExample = nextEx;
 	}
+  if (draft.meaningEn && isMeaningEnChanged(original, draft)) {
+    body.meaningEn = {...draft.meaningEn, text: draft.meaningEn.text.trim()};
+    if (body.definition === undefined && body.usageExample === undefined && nextNote === original.editorialReview.note.trim() &&
+      JSON.stringify(draft.checklist) === JSON.stringify(original.editorialReview.checklist) &&
+      original.mediaRights && draft.mediaRights.state === original.mediaRights.state &&
+      nextEvidence === original.mediaRights.evidenceRef.trim() &&
+      (targetStatus === original.editorialReview.status || targetStatus === "UNREVIEWED")) {
+      return {expectedVersion: original.editorialReview.version, meaningEn: body.meaningEn};
+    }
+  }
 	return body;
+}
+
+export function isMeaningEnChanged(original: {meaningEn?: MeaningEnInput}, draft: {meaningEn?: MeaningEnInput}) {
+  if (!draft.meaningEn || !original.meaningEn && !draft.meaningEn.text.trim()) return false;
+  return draft.meaningEn.text.trim() !== (original.meaningEn?.text.trim() ?? "") ||
+    draft.meaningEn.source !== original.meaningEn?.source || draft.meaningEn.status !== original.meaningEn?.status;
 }
 
 /** Compatibility helper preserved for legacy callers/tests. */

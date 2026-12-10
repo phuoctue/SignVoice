@@ -48,14 +48,38 @@ class RelatedWord {
   Map<String, dynamic> toJson() => _$RelatedWordToJson(this);
 }
 
-/// Dictionary entry model
+/// English explanation of a Vietnamese dictionary word, with its review metadata.
 @JsonSerializable()
+class DictionaryMeaningEn {
+  final String text;
+  final String source;
+  final String status;
+  final DateTime updatedAt;
+  @JsonKey(includeIfNull: false)
+  final String? updatedBy;
+
+  DictionaryMeaningEn({
+    required this.text,
+    required this.source,
+    required this.status,
+    required this.updatedAt,
+    this.updatedBy,
+  });
+
+  factory DictionaryMeaningEn.fromJson(Map<String, dynamic> json) =>
+      _$DictionaryMeaningEnFromJson(json);
+  Map<String, dynamic> toJson() => _$DictionaryMeaningEnToJson(this);
+}
+
+/// Dictionary entry model
+@JsonSerializable(explicitToJson: true)
 class DictionaryEntryModel {
   @JsonKey(name: '_id')
   final String id;
 
   final String word;
   final String definition;
+  final DictionaryMeaningEn? meaningEn;
 
   final String videoUrl;
   final String? thumbnailUrl;
@@ -87,6 +111,7 @@ class DictionaryEntryModel {
     required this.id,
     required this.word,
     required this.definition,
+    this.meaningEn,
     required this.videoUrl,
     this.thumbnailUrl,
     this.imageUrls,
@@ -139,6 +164,7 @@ class DictionaryEntryModel {
     String? id,
     String? word,
     String? definition,
+    DictionaryMeaningEn? meaningEn,
     String? videoUrl,
     String? thumbnailUrl,
     List<String>? imageUrls,
@@ -163,6 +189,7 @@ class DictionaryEntryModel {
       id: id ?? this.id,
       word: word ?? this.word,
       definition: definition ?? this.definition,
+      meaningEn: meaningEn ?? this.meaningEn,
       videoUrl: videoUrl ?? this.videoUrl,
       thumbnailUrl: thumbnailUrl ?? this.thumbnailUrl,
       imageUrls: imageUrls ?? this.imageUrls,

@@ -275,6 +275,13 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
               ),
             ),
           ],
+          if (remaining == 0 && data.totalDueSentences > 0) ...[
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: starting ? null : () => openSentenceBatch(),
+              child: const Text('Tiếp tục ôn câu (mục tiêu mềm)'),
+            ),
+          ],
           if (data.isMixed || data.isWordsOnly || data.isSentencesOnly) ...[
             const SizedBox(height: 12),
             Container(
@@ -319,7 +326,7 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                     const SizedBox(height: 4),
                     Text(
                       key: const ValueKey('today-review-sentence-cap-note'),
-                      'Hiện có ${data.totalDueSentences} câu đến hạn. Mỗi đợt tối đa ${ReviewQueue.sentenceBatchLimit} câu và nằm trong mục tiêu còn lại hôm nay; câu còn lại tiếp tục ở đợt sau.',
+                      'Hiện có ${data.totalDueSentences} câu đến hạn. Mỗi đợt tối đa ${ReviewQueue.sentenceBatchLimit} câu; mục tiêu ngày là mục tiêu mềm, bạn có thể tiếp tục ôn câu ở đợt sau.',
                       style: TextStyle(
                         fontSize: 12.5,
                         color: scheme.onSurfaceVariant,

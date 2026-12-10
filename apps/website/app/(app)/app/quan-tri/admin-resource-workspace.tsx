@@ -1,4 +1,6 @@
 "use client";
+import {EnglishMeaningFields} from "../../../../components/english-meaning-fields";
+import {decodeMeaningEn} from "@signvoice/api-client/dictionary-meaning";
 
 import {
 	AlignLeft,
@@ -1196,6 +1198,9 @@ export function AdminResourceEditor({
 		password: "",
 		word: String(existing.word ?? ""),
 		definition: String(existing.definition ?? ""),
+    meaningEnText: decodeMeaningEn(existing.meaningEn)?.text ?? "",
+    meaningEnSource: decodeMeaningEn(existing.meaningEn)?.source ?? "EDITOR",
+    meaningEnStatus: decodeMeaningEn(existing.meaningEn)?.status ?? "DRAFT",
 		videoUrl: String(existing.videoUrl ?? ""),
 		thumbnailUrl: String(existing.thumbnailUrl ?? ""),
 		usageExample: String(existing.usageExample ?? ""),
@@ -1225,6 +1230,7 @@ export function AdminResourceEditor({
 			: [],
 	}));
 
+  const initialEditorFields = useRef(fields);
 	const [options, setOptions] = useState<AdminRecord[]>([]);
 	const [optionsReady, setOptionsReady] = useState(
 		!["users", "dictionary", "categories"].includes(resource),
@@ -1428,6 +1434,7 @@ export function AdminResourceEditor({
 					...prev,
 					word: "",
 					definition: "",
+          meaningEnText: "", meaningEnSource: "EDITOR", meaningEnStatus: "DRAFT",
 					videoUrl: "",
 					thumbnailUrl: "",
 					usageExample: "", instructionText: "", learningGoal: "", socialUse: "",
@@ -1467,6 +1474,7 @@ export function AdminResourceEditor({
 			editing,
 			isGuest,
 			ownAccount,
+      initialFields: initialEditorFields.current,
 		});
 		if (Object.keys(validated.errors).length > 0 || !validated.body) {
 			setFieldErrors(validated.errors);
@@ -1820,6 +1828,8 @@ export function AdminResourceEditor({
 									required: true,
 									hint: "Giải thích rõ nghĩa của ký hiệu (tối thiểu 5 ký tự)",
 								})}
+                <EnglishMeaningFields value={{text: fields.meaningEnText ?? "", source: fields.meaningEnSource ?? "EDITOR", status: fields.meaningEnStatus ?? "DRAFT"}}
+                  disabled={saving} onChange={value => setFields(prev => ({...prev, meaningEnText: value.text, meaningEnSource: value.source, meaningEnStatus: value.status}))} />
 							</AdminSection>
 
 							<AdminSection

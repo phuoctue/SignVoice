@@ -3,20 +3,17 @@ import { record } from "./auth-session.ts";
 export const THEME_KEY = "signvoice-theme";
 export const FONT_SIZE_KEY = "signvoice-font-size";
 export const CONTRAST_KEY = "signvoice-contrast";
-export const MOTION_KEY = "signvoice-motion";
 export const THEME_CHANGE_EVENT = "signvoice:theme-change";
 export const DISPLAY_PREFS_EVENT = "signvoice:display-prefs-change";
 
 export type ThemePreference = "light" | "dark" | "auto";
 export type FontSizeChoice = "16" | "18";
 export type ContrastPreference = "standard" | "high";
-export type MotionPreference = "auto" | "reduce";
 
 export interface DisplaySettingsState {
   theme: ThemePreference;
   fontSize: FontSizeChoice;
   contrast: ContrastPreference;
-  motion: MotionPreference;
 }
 
 let changes = 0;
@@ -33,10 +30,6 @@ export function parseThemePreference(raw: string | null): ThemePreference {
 
 export function parseContrastPreference(raw: string | null): ContrastPreference {
   return raw === "high" ? "high" : "standard";
-}
-
-export function parseMotionPreference(raw: string | null): MotionPreference {
-  return raw === "reduce" ? "reduce" : "auto";
 }
 
 export function decodeDisplayPrefs(row: Record<string, unknown>) {
@@ -74,10 +67,9 @@ export function readDisplaySettings(store?: Pick<Storage, "getItem">): DisplaySe
       theme: parseThemePreference(source?.getItem(THEME_KEY) ?? null),
       fontSize: size !== null && size >= 18 ? "18" : "16",
       contrast: parseContrastPreference(source?.getItem(CONTRAST_KEY) ?? null),
-      motion: parseMotionPreference(source?.getItem(MOTION_KEY) ?? null),
     };
   } catch {
-    return { theme: "auto", fontSize: "16", contrast: "standard", motion: "auto" };
+    return { theme: "auto", fontSize: "16", contrast: "standard" };
   }
 }
 
@@ -141,29 +133,7 @@ export function applyContrastPreference(
   dispatchPrefEvent(DISPLAY_PREFS_EVENT);
 }
 
-export function applyMotionPreference(
-  motion: MotionPreference,
-  store?: Pick<Storage, "setItem" | "removeItem">,
-) {
-  if (typeof document !== "undefined") {
-    const root = document.documentElement;
-    if (motion === "reduce") root.dataset.motion = "reduce";
-    else delete root.dataset.motion;
-  }
-  try {
-    const target = store ?? (typeof window !== "undefined" ? window.localStorage : undefined);
-    if (motion === "reduce") target?.setItem(MOTION_KEY, "reduce");
-    else target?.removeItem(MOTION_KEY);
-  } catch {
-    /* The current page still updates. */
-  }
-  dispatchPrefEvent(DISPLAY_PREFS_EVENT);
-}
-
 export function isMotionReduced(): boolean {
-  if (typeof document !== "undefined" && document.documentElement.dataset.motion === "reduce") {
-    return true;
-  }
   if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
@@ -189,14 +159,14 @@ export function applyDisplayPrefs(fontSize: number, highContrast: boolean) {
 
 export function syncDisplayPrefsFromStorage() {
   const root = document.documentElement;
+  delete root.dataset.motion;
+  try { window.localStorage.removeItem("signvoice-motion"); } catch { /* Legacy preference is best effort. */ }
   try {
     const size = parseFontSize(window.localStorage.getItem(FONT_SIZE_KEY));
     if (size !== null) root.style.setProperty("--app-font-scale", String(size / 16));
     else root.style.removeProperty("--app-font-scale");
     if (window.localStorage.getItem(CONTRAST_KEY) === "high") root.dataset.contrast = "high";
     else delete root.dataset.contrast;
-    if (window.localStorage.getItem(MOTION_KEY) === "reduce") root.dataset.motion = "reduce";
-    else delete root.dataset.motion;
   } catch {
     /* Keep defaults when localStorage is unavailable. */
   }

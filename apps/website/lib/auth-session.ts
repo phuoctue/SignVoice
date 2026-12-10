@@ -98,6 +98,7 @@ export function readDisplayNameHint(
 }
 
 export function clearSessionHint(store: BrowserPreferences) {
+  try { window.sessionStorage.removeItem("signvoice:pending-locale"); } catch { /* Pending locale belongs to the old session. */ }
   clearLearningCache();
   clearDisplayNameHint();
   try {

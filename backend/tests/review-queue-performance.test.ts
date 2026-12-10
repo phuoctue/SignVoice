@@ -45,7 +45,7 @@ it('measures review queue and day queries on 10k/100k local events, quizzes and 
       const rows = Array.from({length: Math.min(5000, size - offset)}, (_, j) => offset + j);
       await LearningEvent.collection.insertMany(rows.map(i => ({userId, topicId, entryId: entries[i % 200], kind: 'PRACTICE', score: i % 5 ? 10 : 0, createdAt: old})));
       await ReviewQuiz.collection.insertMany(rows.map(i => ({userId, topicId, kind: 'VIDEO_CHOICE', status: 'COMPLETED', questions: [],
-        createdAt: old, completedAt: i % 100 === 0 ? now : old, result: {items: [{entryId: String(entries[0])}]}})));
+        createdAt: old, completedAt: i % 100 === 0 ? now : old, result: {source: 'video-choice', items: [{entryId: String(entries[0]), score: 10}]}})));
       await SentenceExercise.collection.insertMany(rows.map(i => ({userId, unitId: entries[i % 200], mode: i % 2 ? 'LEARN' : 'REVIEW',
         answeredAt: i % 100 === 0 ? now : old, purgeAt: new Date('2099-01-01')})));
     }
