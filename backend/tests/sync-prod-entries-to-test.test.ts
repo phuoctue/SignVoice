@@ -1,6 +1,6 @@
 import {afterAll, beforeAll, beforeEach, describe, expect, it, vi} from 'vitest';
 import {createHash} from 'node:crypto';
-import {mkdtemp, rm, writeFile} from 'node:fs/promises';
+import {mkdir, mkdtemp, rm, writeFile} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import {MongoClient, ObjectId, type Db} from 'mongodb';
@@ -8,7 +8,7 @@ import {parseSyncArguments, validateSyncEnvironment, syncProdEntriesToTest, asse
   createReadOnlySource, verifySourcePrivileges} from '../scripts/sync-prod-entries-to-test';
 
 let client: MongoClient, source: Db, target: Db, directory: string;
-const bytes = Buffer.from('fixture-video');
+const bytes = Buffer.from('000000186674797069736f6d0000020069736f6d6d703432', 'hex');
 const hash = createHash('sha256').update(bytes).digest('hex');
 const categoryId = new ObjectId();
 const category = {_id: categoryId, name: 'Gia đình', slug: 'gia-dinh', status: 'ACTIVE', sortOrder: 1};
@@ -97,6 +97,34 @@ describe('production dictionary to test sync', () => {
     expect(await source.collection('dictionary_entries').find().toArray()).toEqual(before);
     expect(await source.collection('audit_logs').countDocuments()).toBe(0);
   });
+
+  it('accepts a legacy recipe ID with a valid MP4 header and preserves its URL', async () => {
+    const filename = `${'a'.repeat(64)}.mp4`;
+    await writeFile(path.join(directory, filename), bytes);
+    await source.collection('dictionary_entries').updateOne({}, {$set: {videoUrl: `/sign-media/${filename}`}});
+    expect(await run(true)).toMatchObject({inserted: 1, mediaSkipped: 0, media: expect.arrayContaining([
+      expect.objectContaining({field: 'videoUrl', available: true, reason: 'available:legacy-recipe-id'}),
+    ])});
+    expect((await target.collection('dictionary_entries').findOne())?.videoUrl).toBe(`/sign-media/${filename}`);
+  });
+
+  it.each(['missing', 'empty', 'directory', 'non-video', 'truncated-ftyp', 'invalid-ftyp-size', 'digest-matching-non-video'])(
+    'rejects %s MP4 artifacts without inserting entries', async kind => {
+      let filename = `${'c'.repeat(64)}.mp4`;
+      const invalid = Buffer.from('not a video');
+      if (kind === 'digest-matching-non-video') filename = `${createHash('sha256').update(invalid).digest('hex')}.mp4`;
+      const file = path.join(directory, filename);
+      await rm(file, {recursive: true, force: true});
+      if (kind === 'directory') await mkdir(file);
+      else if (kind !== 'missing') await writeFile(file, kind === 'empty' ? Buffer.alloc(0)
+        : kind === 'truncated-ftyp' ? bytes.subarray(0, 12)
+        : kind === 'invalid-ftyp-size' ? Buffer.from('000000096674797069736f6d0000020069736f6d6d703432', 'hex') : invalid);
+      await source.collection('dictionary_entries').updateOne({}, {$set: {videoUrl: `/sign-media/${filename}`}});
+      expect(await run(true)).toMatchObject({inserted: 0, mediaSkipped: 1, media: expect.arrayContaining([
+        expect.objectContaining({field: 'videoUrl', available: false}),
+      ])});
+      expect(await target.collection('dictionary_entries').countDocuments()).toBe(0);
+    });
 
   it('copies all content, maps categories/topics by name and inserts zero on rerun', async () => {
     const targetId = new ObjectId();
