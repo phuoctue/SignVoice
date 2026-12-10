@@ -1,3 +1,4 @@
+import {decodeLearningMeaningEn, type MeaningEn} from "@signvoice/api-client/dictionary-meaning";
 import { managedMedia, picture } from "@signvoice/api-client/featured";
 import { ApiError } from "../../../../../lib/app-session.ts";
 import { sessionExpired } from "../../../../../lib/auth-rules.ts";
@@ -32,6 +33,7 @@ export type QuizRecallResponse = {
 	assessment: RecallAssessment | null;
 	correctAnswer: string;
 	definition: string;
+	meaningEn?: MeaningEn;
 	usageExample: string;
 };
 
@@ -62,6 +64,7 @@ export type QuizResultItem = {
 	usedHint?: boolean;
 	selfAssessment?: RecallAssessment | null;
 	definition: string;
+	meaningEn?: MeaningEn;
 	usageExample: string;
 	score: number;
 	feedback: string;
@@ -177,6 +180,7 @@ function decodeRecallResponse(value: unknown): QuizRecallResponse | null {
 		assessment: decodeRecallAssessment(item.assessment),
 		correctAnswer: safeText(item.correctAnswer),
 		definition: safeText(item.definition),
+		meaningEn: decodeLearningMeaningEn(item.meaningEn),
 		usageExample: safeText(item.usageExample),
 	};
 }
@@ -237,6 +241,7 @@ function decodeResultItem(value: unknown): QuizResultItem | undefined {
 		...(typeof item.usedHint === "boolean" ? { usedHint: item.usedHint } : {}),
 		...(item.selfAssessment !== undefined ? { selfAssessment: decodeRecallAssessment(item.selfAssessment) } : {}),
 		definition: safeText(item.definition),
+		meaningEn: decodeLearningMeaningEn(item.meaningEn),
 		usageExample: safeText(item.usageExample),
 		score: safeNumber(item.score),
 		feedback: safeText(item.feedback),

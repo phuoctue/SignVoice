@@ -358,7 +358,20 @@ class LearningService {
       '/learning/insights',
       queryParameters: {'days': '$days', 'page': '$page'},
     );
-    return LearningRecord.from(response['data'] as Map);
+    final data = LearningRecord.from(response['data'] as Map);
+    final weak = data['weakWords'];
+    if (weak is Map && weak['items'] is List) {
+      data['weakWords'] = {
+        ...weak,
+        'items': (weak['items'] as List)
+            .map(
+              (raw) =>
+                  decodeLearningWordMeaning(LearningRecord.from(raw as Map)),
+            )
+            .toList(),
+      };
+    }
+    return data;
   }
 
   Future<LearningRecord> todayProgress() async {
@@ -598,7 +611,9 @@ class LearningService {
       body: {'format': choice ? 'VIDEO_CHOICE' : 'VIDEO_RECALL'},
     );
     _client.checkSession(epoch);
-    final quiz = LearningRecord.from(response['data'] as Map);
+    final quiz = decodeQuizMeanings(
+      LearningRecord.from(response['data'] as Map),
+    );
     _quizHandoff.clear();
     _quizHandoff['${quiz['_id']}'] = (quiz: quiz, saved: DateTime.now());
     return LearningRecord.from(quiz);
@@ -886,7 +901,9 @@ class LearningService {
     final epoch = _client.sessionEpoch;
     final response = await _client.post('/sign-collections/$id/quiz', body: {});
     _client.checkSession(epoch);
-    final quiz = LearningRecord.from(response['data'] as Map);
+    final quiz = decodeQuizMeanings(
+      LearningRecord.from(response['data'] as Map),
+    );
     _quizHandoff.clear();
     _quizHandoff['${quiz['_id']}'] = (quiz: quiz, saved: DateTime.now());
     return quiz;
@@ -903,7 +920,7 @@ class LearningService {
       return LearningRecord.from(initial.quiz);
     }
     final response = await _client.get('/learning/quizzes/$id');
-    return LearningRecord.from(response['data'] as Map);
+    return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
 
   Future<LearningRecord> saveQuizAnswers(
@@ -914,7 +931,7 @@ class LearningService {
       '/learning/quizzes/$id/answers',
       body: {'answers': answers},
     );
-    return LearningRecord.from(response['data'] as Map);
+    return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
 
   Future<LearningRecord> saveQuizCapture(
@@ -926,7 +943,7 @@ class LearningService {
       '/learning/quizzes/$id/captures',
       body: {'entryId': entryId, 'recognizedLabel': recognizedLabel},
     );
-    return LearningRecord.from(response['data'] as Map);
+    return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
 
   Future<LearningRecord> quizHint(String id, String entryId) async {
@@ -934,7 +951,7 @@ class LearningService {
       '/learning/quizzes/$id/hint',
       body: {'entryId': entryId},
     );
-    return LearningRecord.from(response['data'] as Map);
+    return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
 
   Future<LearningRecord> checkQuizAnswer(
@@ -947,7 +964,7 @@ class LearningService {
       '/learning/quizzes/$id/check',
       body: {'entryId': entryId, 'answer': answer, 'skip': skip},
     );
-    return LearningRecord.from(response['data'] as Map);
+    return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
 
   Future<LearningRecord> assessQuizAnswer(
@@ -959,7 +976,7 @@ class LearningService {
       '/learning/quizzes/$id/assessment',
       body: {'entryId': entryId, 'assessment': assessment},
     );
-    return LearningRecord.from(response['data'] as Map);
+    return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
 
   Future<LearningRecord> submitQuiz(String id) async {
@@ -968,7 +985,7 @@ class LearningService {
       body: {},
     );
     invalidatePages();
-    return LearningRecord.from(response['data'] as Map);
+    return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
 
   Future<LearningRecord> coach() => _advice('coach');

@@ -1,6 +1,8 @@
 import type vi from "../vi/learningReview.ts";
 
 export default {
+  englishMeaningLabel: "English meaning",
+  englishMeaningUnavailable: "English meaning unavailable",
   retry: "Try again",
   errSessionExpired: "Your session has expired. Please sign in again.",
   close: "Close",

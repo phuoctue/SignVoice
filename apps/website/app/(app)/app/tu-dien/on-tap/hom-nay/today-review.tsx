@@ -20,6 +20,7 @@ import { strongTag, useReviewCopy } from "../../../../../../lib/i18n/learning-re
 import { serverText } from "../../../../../../lib/i18n/learning-review";
 import { useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../../components/app-link";
+import {ReviewWordMeaning} from "../../../../../../components/review-word-meaning";
 import { VslDisclaimer } from "../../../../../../components/ui/dictionary-meaning";
 import { useAppAccount } from "../../../../../../components/app-session-guard";
 import { Button } from "../../../../../../components/ui-app/button";
@@ -594,6 +595,7 @@ export function TodayReviewScreen() {
 							<li key={item.entryId} className="today-review-queue-item">
 								<div className="today-review-queue-copy">
 									<strong lang="vi">{item.word}</strong>
+									<ReviewWordMeaning meaning={item.meaningEn} />
 									<span lang="vi">{item.topicTitle}</span>
 								</div>
 								<div className="today-review-item-chips">
