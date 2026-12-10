@@ -430,7 +430,7 @@
 .app-skeleton-mid { width: 76%; }
 .app-skeleton-short { width: 32%; }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-motion="reduce"]) .app-skeleton-line {
+  .app-skeleton-line {
     animation: app-skeleton-pulse 1.5s ease-in-out infinite;
   }
 }

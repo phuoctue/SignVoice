@@ -4,6 +4,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { record } from "../../../../lib/auth-session";
 import { decodeDisplayPrefs } from "../../../../lib/display-prefs";
+import { parseLocale } from "../../../../lib/i18n/types";
 import { notify } from "../../../../lib/notify";
 import { LearningError } from "../tu-dien/learn-controls";
 import { useLearningPage } from "../tu-dien/use-learning-page";
@@ -18,6 +19,7 @@ export function decodePreferences(value: unknown) {
   if (!row) return;
   return {
     theme: typeof row.theme === "string" && themes.has(row.theme) ? row.theme : "SYSTEM",
+    language: parseLocale(row.language),
     ...decodeDisplayPrefs(row),
     speed: num(row.speechSpeed, 0.5, 2, 1), pitch: num(row.speechPitch, 0.5, 2, 1), autoSpeak: row.autoSpeak === true,
   };

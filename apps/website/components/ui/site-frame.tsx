@@ -1,25 +1,30 @@
 import type { ReactNode } from "react";
 import { DisplaySettings, SiteNavigation } from "./site-navigation";
+import { getLocale, getT } from "../../lib/i18n/server";
+import { localePath, type Locale } from "../../lib/i18n/types";
 
-function Brand() {
-  return <a className="brand" href="/">
+function Brand({ locale }: { locale: Locale }) {
+  return <a className="brand" href={localePath("/", locale)}>
     {/* biome-ignore lint/performance/noImgElement: A tiny local SVG already fits its delivery format. */}
     <img src="/website-assets/signvoice-mark.svg" width={38} height={38} alt="" /><span>SignVoice</span>
   </a>;
 }
 
-export function SiteFrame({ children, current, mainId = "noi-dung" }: {
+export async function SiteFrame({ children, current, mainId = "noi-dung" }: {
   children: ReactNode; current?: "home" | "dictionary" | "detail"; mainId?: string;
 }) {
+  const locale = await getLocale();
+  const t = await getT("shell");
+  const href = (path: string) => localePath(path, locale);
   return <>
-    <a className="skip" href={`#${mainId}`}>Đến nội dung chính</a>
+    <a className="skip" href={`#${mainId}`}>{t("skipContent")}</a>
     <header className="site-header">
       <div className="wrap mast">
-        <Brand />
+        <Brand locale={locale} />
         <SiteNavigation current={current} />
         <div className="mast-actions">
           <DisplaySettings />
-          <a className="mast-login" href="/dang-nhap">Đăng nhập</a>
+          <a className="mast-login" href={href("/dang-nhap")}>{t("login")}</a>
         </div>
       </div>
     </header>
@@ -27,27 +32,27 @@ export function SiteFrame({ children, current, mainId = "noi-dung" }: {
     <footer className="site-footer">
       <div className="wrap footer-inner">
         <div className="footer-brand">
-          <Brand />
-          <p>Tra cứu từ vựng, quan sát động tác và luyện giao tiếp ngôn ngữ ký hiệu Việt Nam.</p>
+          <Brand locale={locale} />
+          <p>{t("footerDescription")}</p>
         </div>
-        <nav className="footer-links" aria-label="Liên kết cuối trang">
+        <nav className="footer-links" aria-label={t("footerLinks")}>
           <div>
-            <h2>Khám phá</h2>
-            <a href="/tu-dien">Từ điển ký hiệu</a>
-            <a href="/#cach-bat-dau">Cách bắt đầu</a>
-            <a href="/dang-ky">Đăng ký tài khoản</a>
+            <h2>{t("explore")}</h2>
+            <a href={href("/tu-dien")}>{t("signDictionary")}</a>
+            <a href={href("/#cach-bat-dau")}>{t("gettingStarted")}</a>
+            <a href={href("/dang-ky")}>{t("register")}</a>
           </div>
           <div>
-            <h2>Hỗ trợ &amp; dữ liệu</h2>
-            <a href="/#hoi-dap">Câu hỏi thường gặp</a>
-            <a href="/privacy">Quyền riêng tư và liên hệ</a>
-            <a href="/data-deletion">Xóa dữ liệu</a>
+            <h2>{t("supportData")}</h2>
+            <a href={href("/#hoi-dap")}>{t("frequentlyAsked")}</a>
+            <a href={href("/privacy")}>{t("privacyContact")}</a>
+            <a href={href("/data-deletion")}>{t("dataDeletion")}</a>
           </div>
         </nav>
       </div>
       <div className="wrap footer-bottom">
-        <p>SignVoice · Học ngôn ngữ ký hiệu Việt Nam.</p>
-        <p className="footer-sources">Nguồn video tham khảo: QIPEDC, KhangCN/Video_VSL (Apache 2.0) và namwu/ViSignLanguage-Video (CC BY 4.0).</p>
+        <p>{t("tagline")}</p>
+        <p className="footer-sources">{t("videoSources")}</p>
       </div>
     </footer>
   </>;

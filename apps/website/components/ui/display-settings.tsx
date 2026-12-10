@@ -4,46 +4,39 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   applyContrastPreference,
   applyFontSizePreference,
-  applyMotionPreference,
   applyThemePreference,
   type ContrastPreference,
   DISPLAY_PREFS_EVENT,
   type DisplaySettingsState,
   type FontSizeChoice,
-  type MotionPreference,
   readDisplaySettings,
   THEME_CHANGE_EVENT,
   type ThemePreference,
 } from "../../lib/display-prefs";
 import { Icon } from "./icon";
+import { useLocalePreferences, useT } from "../../lib/i18n/client";
 import "./display-settings.css";
 
 const defaultSettings: DisplaySettingsState = {
   theme: "auto",
   fontSize: "16",
   contrast: "standard",
-  motion: "auto",
 };
 
-const themeOptions: readonly { value: ThemePreference; label: string; icon: "sun" | "moon" | "monitor" }[] = [
-  { value: "light", label: "Sáng", icon: "sun" },
-  { value: "dark", label: "Tối", icon: "moon" },
-  { value: "auto", label: "Tự động", icon: "monitor" },
+const themeOptions: readonly { value: ThemePreference; label: "light" | "dark" | "automatic"; icon: "sun" | "moon" | "monitor" }[] = [
+  { value: "light", label: "light", icon: "sun" },
+  { value: "dark", label: "dark", icon: "moon" },
+  { value: "auto", label: "automatic", icon: "monitor" },
 ];
 
-const fontSizeOptions: readonly { value: FontSizeChoice; label: string; previewClass: string }[] = [
-  { value: "16", label: "Tiêu chuẩn", previewClass: "settings-text-standard" },
-  { value: "18", label: "Lớn", previewClass: "settings-text-large" },
+const fontSizeOptions: readonly { value: FontSizeChoice; label: "standard" | "large"; previewClass: string }[] = [
+  { value: "16", label: "standard", previewClass: "settings-text-standard" },
+  { value: "18", label: "large", previewClass: "settings-text-large" },
 ];
 
-const contrastOptions: readonly { value: ContrastPreference; label: string }[] = [
-  { value: "standard", label: "Tiêu chuẩn" },
-  { value: "high", label: "Cao" },
-];
-
-const motionOptions: readonly { value: MotionPreference; label: string }[] = [
-  { value: "auto", label: "Tự động" },
-  { value: "reduce", label: "Giảm" },
+const contrastOptions: readonly { value: ContrastPreference; label: "standard" | "high" }[] = [
+  { value: "standard", label: "standard" },
+  { value: "high", label: "high" },
 ];
 
 function SlidersIcon() {
@@ -60,6 +53,8 @@ function SlidersIcon() {
 }
 
 export function DisplaySettings() {
+  const t = useT("shell");
+  const { locale, switchLocale, busy, error } = useLocalePreferences();
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<DisplaySettingsState>(defaultSettings);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -119,18 +114,13 @@ export function DisplaySettings() {
     applyContrastPreference(value);
   };
 
-  const onMotionChange = (value: MotionPreference) => {
-    setPrefs((prev) => ({ ...prev, motion: value }));
-    applyMotionPreference(value);
-  };
-
   return (
     <div className="settings-control" ref={containerRef}>
       <button
         ref={buttonRef}
         type="button"
         className="mast-icon settings-toggle"
-        aria-label="Cài đặt hiển thị"
+        aria-label={t("settingsTitle")}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((prev) => !prev)}
@@ -145,10 +135,10 @@ export function DisplaySettings() {
         aria-labelledby={titleId}
         hidden={!open}
       >
-        <p id={titleId} className="settings-title">Cài đặt</p>
+        <p id={titleId} className="settings-title">{t("settingsTitle")}</p>
 
         <fieldset className="settings-group">
-          <legend>Giao diện</legend>
+          <legend>{t("theme")}</legend>
           <div className="settings-segment settings-theme">
             {themeOptions.map((option) => (
               <label key={option.value}>
@@ -161,7 +151,7 @@ export function DisplaySettings() {
                 />
                 <span>
                   <Icon name={option.icon} />
-                  {option.label}
+                  {t(option.label)}
                 </span>
               </label>
             ))}
@@ -169,7 +159,7 @@ export function DisplaySettings() {
         </fieldset>
 
         <fieldset className="settings-group">
-          <legend>Cỡ chữ</legend>
+          <legend>{t("fontSize")}</legend>
           <div className="settings-segment settings-text">
             {fontSizeOptions.map((option) => (
               <label key={option.value}>
@@ -182,7 +172,7 @@ export function DisplaySettings() {
                 />
                 <span>
                   <span className={`settings-text-sample ${option.previewClass}`} aria-hidden="true">Aa</span>
-                  {option.label}
+                  {t(option.label)}
                 </span>
               </label>
             ))}
@@ -190,7 +180,7 @@ export function DisplaySettings() {
         </fieldset>
 
         <fieldset className="settings-group">
-          <legend>Tương phản</legend>
+          <legend>{t("contrast")}</legend>
           <div className="settings-segment">
             {contrastOptions.map((option) => (
               <label key={option.value}>
@@ -201,29 +191,30 @@ export function DisplaySettings() {
                   checked={prefs.contrast === option.value}
                   onChange={() => onContrastChange(option.value)}
                 />
-                <span>{option.label}</span>
+                <span>{t(option.label)}</span>
               </label>
             ))}
           </div>
         </fieldset>
 
-        <fieldset className="settings-group">
-          <legend>Chuyển động</legend>
+        <fieldset className="settings-group" disabled={busy}>
+          <legend>{t("language")}</legend>
           <div className="settings-segment">
-            {motionOptions.map((option) => (
-              <label key={option.value}>
+            {([ ["en", "English"], ["vi", "Tiếng Việt"] ] as const).map(([value, label]) => (
+              <label key={value} lang={value}>
                 <input
                   type="radio"
-                  name={`${uid}-motion`}
-                  value={option.value}
-                  checked={prefs.motion === option.value}
-                  onChange={() => onMotionChange(option.value)}
+                  name={`${uid}-language`}
+                  value={value}
+                  checked={locale === value}
+                  onChange={() => { void switchLocale(value); }}
                 />
-                <span>{option.label}</span>
+                <span>{label}</span>
               </label>
             ))}
           </div>
         </fieldset>
+        {error && <p role="status">{t(error)}</p>}
       </div>
     </div>
   );
