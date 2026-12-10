@@ -24,6 +24,13 @@ export const mobileRoutes: readonly AppRoute[] = [
 ];
 
 export const profileRoute = mobileRoutes[3];
+// TEST-line only: recorders with demo:record also get "Quay demo" in the mobile bottom bar (kept Vietnamese in /en too).
+export function visibleMobileRoutes(permissions: readonly string[] = []): readonly AppRoute[] {
+  if (!permissions.includes("demo:record")) return mobileRoutes;
+  const demo = desktopRoutes.find(route => route.id === "demo")!;
+  return [...mobileRoutes.slice(0, 2), demo, ...mobileRoutes.slice(2)];
+}
+
 export const profileEditPath = "/app/ho-so/chinh-sua";
 export const passwordPath = "/app/ho-so/mat-khau";
 export const privacyPath = "/app/ho-so/quyen-rieng-tu";

@@ -13,7 +13,7 @@ import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElem
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
 import { insightsRead } from "../lib/app-reads";
-import { appTitle, collectionHref, visibleDesktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mistakesNotebookRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, todayReviewRoute, topicPath } from "../lib/app-routes";
+import { appTitle, collectionHref, visibleDesktopRoutes, dictionaryBrowseRoute, favoritesRoute, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mistakesNotebookRoute, visibleMobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, todayReviewRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record, rememberDisplayName } from "../lib/auth-session";
 import { backLabelForPath, safeFromPath } from "../lib/back-target";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
@@ -239,6 +239,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null);
   const staff = showStaffLink();
   const routes = visibleDesktopRoutes(account.permissions);
+  const bottomRoutes = staff ? [...visibleMobileRoutes(account.permissions), staffRoute] : visibleMobileRoutes(account.permissions);
 
   useEffect(() => {
     syncDisplayPrefsFromStorage();
@@ -442,8 +443,8 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
           data-testid="app-nav"
           className="app-bottom-nav sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
         >
-          <ul className={staff ? "grid-cols-5" : "grid-cols-4"}>
-            {(staff ? [...mobileRoutes, staffRoute] : mobileRoutes).map((route) => {
+          <ul className={bottomRoutes.length === 6 ? "grid-cols-6" : bottomRoutes.length === 5 ? "grid-cols-5" : "grid-cols-4"}>
+            {bottomRoutes.map((route) => {
               const href = route.next;
               const Icon = routeIcons[route.id];
               return (
