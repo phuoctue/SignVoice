@@ -1,0 +1,16 @@
+{
+  "watchId": "qa-backup",
+  "monitorSince": "2026-12-01T00:00:00Z",
+  "gitlabUrl": "https://gitlab.example.invalid",
+  "projectId": "17",
+  "ref": "dev",
+  "jobName": "db-backup",
+  "statusFile": "status.json",
+  "stateFile": "adapter-state.json",
+  "sinkFile": "adapter-alerts.jsonl",
+  "timeoutMs": 15000,
+  "collectionTimeoutMs": 60000,
+  "maxPages": 20,
+  "maxArtifactBytes": 1073741824,
+  "artifactOrigins": []
+}
