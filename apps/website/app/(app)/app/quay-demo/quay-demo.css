@@ -68,4 +68,6 @@
   .demo-search-row { align-items: stretch; }
   .demo-search-row input[type="search"] { width: 100%; }
   .demo-toolbar .demo-actions { margin-left: 0; }
+  /* Phones: use the full panel width for the camera/sample frames instead of capping by frame height. */
+  .demo-preview, .demo-sample-preview { max-width: none; width: calc(100% + 16px); margin-inline: -8px; }
 }
