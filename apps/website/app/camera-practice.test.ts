@@ -6,6 +6,8 @@ import {
 	BYPASS_REASON_COPY,
 	cameraPracticeMode,
 	buildBypassAttemptPayload,
+	CAMERA_SCORER_VERSION,
+	DEFAULT_CAMERA_POLICY,
 	buildScoredAttemptPayload,
 	CAMERA_BYPASS_REASONS,
 	CAMERA_REASONS,
@@ -273,6 +275,12 @@ test("payload builders and submitCameraAttempt enforce D4 strict contract", asyn
 		policy: GATE_ON_POLICY,
 	});
 	assert.equal(bypass.outcome, "BYPASS");
+	// CAMSF: the payload names the scorer compiled into this bundle, not the one the server's policy announces, so a stale bundle gets the 409 "reload".
+	assert.equal(GATE_ON_POLICY.scorerVersion, "landmark-dtw-v1");
+	assert.equal(scored.scorerVersion, CAMERA_SCORER_VERSION);
+	assert.equal(bypass.scorerVersion, CAMERA_SCORER_VERSION);
+	assert.notEqual(bypass.scorerVersion, GATE_ON_POLICY.scorerVersion);
+	assert.equal(DEFAULT_CAMERA_POLICY.scorerVersion, CAMERA_SCORER_VERSION);
 	assert.equal(bypass.bypassReason, "NO_TEMPLATE");
 	assert.equal(bypass.templateVersion, "none");
 	assert.equal(bypass.score, 0);

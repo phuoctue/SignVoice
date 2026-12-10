@@ -429,6 +429,13 @@ describe('camera evidence and server lesson gate', () => {
     vi.stubEnv('CAMERA_PASS_SCORE', '0.95');
     expect((await post().expect(200)).body.data.passed).toBe(false);
   });
+  it('defaults to the v2 scorer, so a client still compiled with landmark-dtw-v1 gets the 409 reload path', async () => {
+    vi.stubEnv('CAMERA_SCORER_VERSION', '');
+    expect((await request(app).get('/api/v1/learning/camera-policy').set('Authorization', auth).expect(200)).body.data.scorerVersion).toBe('landmark-dtw-v2');
+    expect((await post({ scorerVersion: 'landmark-dtw-v1' }).expect(409)).body.error.code).toBe('CAMERA_SCORER_MISMATCH');
+    expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(0);
+    await post({ scorerVersion: 'landmark-dtw-v2' }).expect(200);
+  });
   it('rejects missing mandatory fields and non-finite numbers before any database write', async () => {
     for (const field of ['attemptId', 'entryId', 'score', 'quality', 'templateVersion', 'scorerVersion', 'durationMs', 'outcome']) {
       const input: Record<string, unknown> = body(); delete input[field];

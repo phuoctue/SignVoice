@@ -3797,7 +3797,7 @@ paths:
                     properties:
                       enabled: { type: boolean, default: false }
                       requiredForProgress: { type: boolean, default: false }
-                      scorerVersion: { type: string, default: landmark-dtw-v1, pattern: '^[A-Za-z0-9._:-]{1,64}$' }
+                      scorerVersion: { type: string, default: landmark-dtw-v2, pattern: '^[A-Za-z0-9._:-]{1,64}$' }
                       thresholds:
                         type: object
                         required: [score, quality]

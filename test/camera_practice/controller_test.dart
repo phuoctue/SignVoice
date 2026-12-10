@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_controller.dart';
 import 'package:sign_voice/features/learning/camera_practice/landmark_frame.dart';
+import 'package:sign_voice/features/learning/camera_practice/matcher.dart' show cameraScorerVersion;
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/features/learning/camera_practice/template.dart';
@@ -157,6 +158,9 @@ void main() {
         c = makeController(service, source);
     await Future.wait([c.bypass('ACCESSIBILITY'), c.bypass('ACCESSIBILITY')]);
     expect(service.bodies.length, 1);
+    // CAMSF: the submission names the scorer compiled into this build, not the server policy's, so an old build gets the 409 reload.
+    expect(policy.scorerVersion, 'landmark-dtw-v1');
+    expect(service.bodies.single['scorerVersion'], cameraScorerVersion);
     service.offline = false;
     await c.retrySubmission();
     expect(service.bodies.last, service.bodies.first);
@@ -210,6 +214,7 @@ void main() {
     expect(c.verdict?.passed, isFalse);
     expect(c.verdict?.unlocked, isFalse);
     expect(service.bodies.single['outcome'], 'PASS');
+    expect(service.bodies.single['scorerVersion'], cameraScorerVersion);
     expect(service.bodies.single.keys, isNot(contains('hands')));
     expect(c.preview.value, isNull);
     c.dispose();

@@ -136,6 +136,44 @@ add('one-handed chào: lowered hand, no pose at all', 'chaoLoweredNoPose', 'chao
 add('one-handed chào: frozen hand with detector jitter', 'chaoFrozen', 'chao');
 add('one-handed chào: only the resting hand, shoulders lost in half the frames', 'chaoRestingHalfShoulders', 'chao');
 add('two-handed bạn khỏe không with the owner chào clip is another sign', 'chaoLeft', 'correct');
+// CAMSF: a held static sign (the template barely moves) passes at a fair hand shape when the pose proves the height and the hand is held; each rule fails alone.
+let heldSeed = 7;
+const heldGauss = () => {
+  heldSeed = (heldSeed * 1103515245 + 12345) & 0x7fffffff;
+  const u = (heldSeed + 1) / 0x80000000;
+  heldSeed = (heldSeed * 1103515245 + 12345) & 0x7fffffff;
+  return Math.sqrt(-2 * Math.log(u)) * Math.cos((2 * Math.PI * heldSeed) / 0x80000000);
+};
+const heldSign = (tpl, fingerError, dy = 0, { durationMs, blind } = {}) => {
+  const clip = matcher.decodeTemplate(tpl);
+  const offset = Array.from({ length: 126 }, () => fingerError * heldGauss());
+  const features = Float64Array.from(clip.features);
+  const mask = clip.mask.slice();
+  for (let t = 0; t < clip.frames; t++) {
+    for (let d = 0; d < 126; d++) features[t * 134 + d] += offset[d];
+    for (let d = 127; d < 130; d += 2) features[t * 134 + d] += dy * .65;
+    if (blind) mask[t * 134 + 130] = mask[t * 134 + 131] = 0;
+  }
+  const stretch = (durationMs ?? clip.capture.durationMs) / clip.capture.durationMs;
+  return { ...clip, features, mask, timestampsMs: clip.timestampsMs.map(x => x * stretch),
+    capture: { ...clip.capture, durationMs: clip.capture.durationMs * stretch, poseCoverage: blind ? 0 : clip.capture.poseCoverage } };
+};
+for (const [key, id] of [['staticZero', '0 (số không)']]) {
+  const tpl = await matcher.adaptD1Template([...fixture('V139-additional-templates.json'), ...fixture('V104-occlusion-templates.json')].find(item => item.words.join() === id).packed, review);
+  templates[key] = tpl;
+  for (const [suffix, label, query] of [
+    ['Fair', 'held at a fair shape', heldSign(tpl, .03)],
+    ['High', 'held too high', heldSign(tpl, .03, -.4)],
+    ['Low', 'held too low', heldSign(tpl, .03, .4)],
+    ['Flash', 'a flash, not a hold', heldSign(tpl, .03, 0, { durationMs: 500 })],
+    ['Blind', 'no pose, the height cannot be proven', heldSign(tpl, .03, 0, { blind: true })],
+    ['Wrong', 'a hand that does not look like the sign', heldSign(tpl, .12)],
+    ['Perfect', 'perfect shape, short', heldSign(tpl, 0, 0, { durationMs: 500 })],
+  ]) {
+    queries[`${key}${suffix}`] = query;
+    add(`static ${id}: ${label}`, `${key}${suffix}`, key);
+  }
+}
 const chaoReference = matcher.decodeTemplate(chao);
 const chaoActive = matcher.activeHandSlot(chaoReference);
 const chaoKeptObserved = matcher.keepHand(chaoReference, chaoActive);

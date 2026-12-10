@@ -393,7 +393,7 @@ class CameraPracticeController extends ChangeNotifier {
         'quality': quality,
         'reasons': reasons,
         'templateVersion': templateRef!.version,
-        'scorerVersion': policy.scorerVersion,
+        'scorerVersion': cameraScorerVersion,
         'durationMs': segment.durationMs.round().clamp(0, 120000),
         'outcome':
             usable &&
@@ -434,7 +434,7 @@ class CameraPracticeController extends ChangeNotifier {
       'quality': 0.0,
       'reasons': <String>[],
       'templateVersion': templateRef?.version ?? 'none',
-      'scorerVersion': policy.scorerVersion,
+      'scorerVersion': cameraScorerVersion,
       'durationMs': 0,
       'outcome': 'BYPASS',
       'bypassReason': reason,

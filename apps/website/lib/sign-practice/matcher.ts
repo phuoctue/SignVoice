@@ -1,4 +1,4 @@
-import { assessQuality, referenceHandNearFace } from "./quality.ts";
+import { assessQuality, motionEnergy, referenceHandNearFace } from "./quality.ts";
 import type {
 	D1Template,
 	MatchOptions,
@@ -38,6 +38,13 @@ const ONE_HAND_MAX_HEIGHT_OFFSET = .3;
 const ONE_HAND_ACTIVE_MOTION = .08;
 const ONE_HAND_STILL_SHAPE = .9;
 const ONE_HAND_STILL_REF = .05;
+/**
+ * A static sign (the WHOLE template barely moves: numbers, letters, held shapes; a still phase of a moving sign does not count) has no raise to prove intent. If the pose proves the height (within the usual band),
+ * the hand is held for ONE_HAND_STATIC_HOLD_MS and the shape is fair (real learners score .8-.85), that is enough; CAMSF sweep of the 65 static templates:
+ * of the 56 static one-handed templates, holds at shape .82 pass 89% (was 53%), wrong static signs 4.4% (4.1% at .90), resting/frozen/lowered hands 0; below .80 a flat hand frozen at forehead height starts to pass.
+ */
+const ONE_HAND_STATIC_SHAPE = .8;
+const ONE_HAND_STATIC_HOLD_MS = 600;
 const ONE_HAND_MIN_MOTION_RATIO = .5;
 /** Height needs frames in which the pose model saw the person (elsewhere the extractor anchors the hand to itself and hides how high it is); with too few, only a near-perfect shape may stand in for it. */
 const ONE_HAND_MIN_POSE_FRAMES = 3;
@@ -741,17 +748,18 @@ export function matchSign(
 		return result(Infinity, unusable, ["INVALID_INPUT"], scale);
 	const active = activeHandSlot(reference);
 	if (active === null) return matchOriented(query, reference, template, options, scale, run);
-	// One-handed sign: only the active hand is evidence, and the learner may use either hand (left-handed signers, mirrored cameras).
+	// One-handed sign: only the active hand is evidence, and the learner may use either hand (left-handed signers, mirrored cameras). This deliberately ignores template.allowMirror (false on every packed template).
 	const keptObserved = keepHand(reference, active);
 	const kept = fillHandGaps(keptObserved, active);
 	// First-to-last displacement of a cropped one-handed window says little about the sign: shape, path and tempo already carry direction.
 	const oneHandOptions: MatchOptions = { ...options, quality: { ...options.quality, minPhaseCoverage: 0, minDirectionCosine: -1 } };
 	const clean = (r: MatchResult) => r.quality.usable && r.reasons.length === 0;
+	const staticSign = motionEnergy(keptObserved) < ONE_HAND_ACTIVE_MOTION;
 	let best: MatchResult | undefined;
 	for (const attempt of [query, mirrorClip(query)]) {
 		const own = keepHand(attempt, active);
 		// Dropouts are bridged for the comparison only, in the same frames the template's were; quality still sees the observations.
-		const current = matchOriented(trimToHand(own, active), kept, template, oneHandOptions, scale, run, active, keptObserved, trimToHand(fillHandGaps(own, active), active));
+		const current = matchOriented(trimToHand(own, active), kept, template, oneHandOptions, scale, run, active, keptObserved, trimToHand(fillHandGaps(own, active), active), staticSign);
 		if (!best || (clean(current) && !clean(best)) || (clean(current) === clean(best) && current.score > best.score)) best = current;
 	}
 	// Either hand is valid, so a missing hand is reported through visibility, never as "bring both hands".
@@ -769,6 +777,7 @@ export function matchOriented(
 	hand: 0 | 1 | null = null,
 	observed = reference,
 	bridged = query,
+	staticSign = false,
 ): MatchResult {
 	const oneHand = hand !== null;
 	// Compare like with like: a seated learner never shows the rest poses, so the reference's rest frames are not required.
@@ -776,13 +785,13 @@ export function matchOriented(
 	const full = hasRestPose(query, oneHand ? SIGNING_SPACE_Y : REST_WRIST_Y) || query.capture.durationMs >= .8 * reference.capture.durationMs;
 	const windows = oneHand ? handWindows(reference, !full) : full ? null : signingWindows(reference);
 	const floor = oneHand ? ONE_HAND_MIN_SHAPE : 0;
-	if (!windows?.length) return scoreAgainst(query, reference, template, options, scale, run, MIN_JOINT_EVIDENCE, floor, observed, hand, bridged);
+	if (!windows?.length) return scoreAgainst(query, reference, template, options, scale, run, MIN_JOINT_EVIDENCE, floor, observed, hand, bridged, staticSign);
 	// One repetition or the whole span: the attempt follows the best-matching one.
 	let best: MatchResult | undefined;
 	for (const window of windows) {
 		const still = windowMotion(reference, window[0], window[1]) < STILL_WINDOW_MOTION;
 		const cropped = cropReference(reference, window);
-		const current = scoreAgainst(query, cropped, template, options, scale, run, MIN_CROPPED_JOINT_EVIDENCE, Math.max(floor, still ? STILL_WINDOW_MIN_SHAPE : 0), observed === reference ? cropped : cropReference(observed, window), hand, bridged);
+		const current = scoreAgainst(query, cropped, template, options, scale, run, MIN_CROPPED_JOINT_EVIDENCE, Math.max(floor, still ? STILL_WINDOW_MIN_SHAPE : 0), observed === reference ? cropped : cropReference(observed, window), hand, bridged, staticSign);
 		if (!best || current.score > best.score) best = current;
 	}
 	return best!;
@@ -820,6 +829,7 @@ function scoreAgainst(
 	observed = reference,
 	hand: 0 | 1 | null = null,
 	bridged = query,
+	staticSign = false,
 ): MatchResult {
 	const oneHand = hand !== null;
 	const pair = comparisonFrame(query, reference);
@@ -855,7 +865,8 @@ function scoreAgainst(
 	for (let t = 0; t < query.frames; t++) posedFrames += query.mask[t * 134 + 130];
 	const activity = oneHand && query.capture.poseCoverage < .8 && posedFrames >= ONE_HAND_MIN_POSE_FRAMES ? posedMotionEnergy(query) : quality.motion;
 	const still = oneHand && activity < ONE_HAND_ACTIVE_MOTION, height = components.heightOffset, blind = oneHand && height === undefined;
-	if (components.handShape < (still || blind ? Math.max(shapeFloor, ONE_HAND_STILL_SHAPE) : shapeFloor)) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
+	const heldStatic = still && !blind && staticSign && query.capture.durationMs >= ONE_HAND_STATIC_HOLD_MS;
+	if (components.handShape < (heldStatic ? Math.max(shapeFloor, ONE_HAND_STATIC_SHAPE) : still || blind ? Math.max(shapeFloor, ONE_HAND_STILL_SHAPE) : shapeFloor)) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
 	if (oneHand) {
 		// A hand held far below (or above) where the sign is made is not the sign.
 		if (height !== undefined && Math.abs(height) > ONE_HAND_MAX_HEIGHT_OFFSET) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);

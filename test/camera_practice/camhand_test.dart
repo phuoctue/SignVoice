@@ -147,4 +147,21 @@ void main() {
     expect(result.passed(.5), isFalse);
     expect(result.components['missingHand'], isNotNull);
   });
+
+  test(
+    'CAMSF a held static sign passes at a fair shape; height, hold and pose each matter',
+    () {
+      final template = templateFrom(vectors['templates']['staticZero']);
+      MatchResult run(String suffix) =>
+          matchSign(query('staticZero$suffix'), template);
+      final fair = run('Fair');
+      expect(fair.passed(.5), isTrue);
+      expect(fair.components['handShape'], inInclusiveRange(.8, .9));
+      for (final suffix in ['High', 'Low', 'Flash', 'Blind', 'Wrong']) {
+        expect(run(suffix).passed(.5), isFalse, reason: suffix);
+      }
+      // A perfect shape needs none of it.
+      expect(run('Perfect').passed(.5), isTrue);
+    },
+  );
 }
