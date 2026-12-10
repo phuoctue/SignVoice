@@ -5,6 +5,7 @@ import {
 import { isObjectId } from "../app/(app)/app/tu-dien/library.ts";
 import { ApiError, type ApiPath, type createAppSession } from "./app-session.ts";
 import { sessionExpired } from "./auth-rules.ts";
+import { type ReviewCopy, serverText, viCopy } from "./i18n/learning-review.ts";
 import { record } from "./auth-session.ts";
 
 export type SessionRequest = ReturnType<typeof createAppSession>["request"];
@@ -413,29 +414,30 @@ function safeApiMessage(value: string | undefined): string | undefined {
 	return trimmed;
 }
 
-export function mapReviewQueueError(error: unknown, fallback: string): string {
-	if (error instanceof Error && error.message === sessionExpired) return sessionExpired;
+export function mapReviewQueueError(error: unknown, fallback: string, copy: ReviewCopy = viCopy): string {
+	const expired = copy.locale === "vi" ? sessionExpired : copy.t("errSessionExpired");
+	if (error instanceof Error && error.message === sessionExpired) return expired;
 	if (error instanceof ApiError) {
-		if (error.status === 401) return sessionExpired;
-		if (error.status === 429) return "Bạn thao tác hơi nhanh. Vui lòng đợi vài giây rồi thử lại.";
+		if (error.status === 401) return expired;
+		if (error.status === 429) return copy.t("errRateLimit");
 		switch (error.code) {
 			case "EMPTY_REVIEW":
-				return "Bạn đã ôn xong hôm nay hoặc chưa có từ nào đến hạn.";
+				return copy.t("rqErrNothingDue");
 			case "REVIEW_DAILY_LIMIT":
-				return "Bạn đã đạt mục tiêu ôn tập hôm nay. Hãy mở lại Ôn hôm nay để xem trạng thái mới nhất.";
+				return copy.t("rqErrDailyLimit");
 			case "QUIZ_MEDIA_UNAVAILABLE":
-				return "Chưa đủ video cho chế độ Chọn video. Hãy thử chuyển sang chế độ Nhớ lại.";
+				return copy.t("rqErrMediaUnavailable");
 			case "REVIEW_QUEUE_UNAVAILABLE":
-				return "Tạm thời chưa tải được hàng đợi ôn tập hôm nay. Vui lòng thử lại.";
+				return copy.t("rqErrQueueUnavailable");
 			case "GUEST_TRIAL_EXPIRED":
 			case "GUEST_DATA_EXPIRED":
-				return "Phiên dùng thử đã hết hạn. Hãy đăng ký hoặc đăng nhập để tiếp tục ôn tập.";
+				return copy.t("rqErrGuestExpired");
 			case "INVALID_LEARNING_INPUT":
-				return "Lựa chọn thời lượng hoặc hình thức ôn chưa hợp lệ. Hãy chọn lại và thử lại.";
+				return copy.t("rqErrInvalidChoice");
 			default: {
-				const msg = safeApiMessage(error.serverMessage);
+				const msg = serverText(copy, safeApiMessage(error.serverMessage));
 				if (msg) return msg;
-				if (error.status >= 500) return "Máy chủ đang bận hoặc mất kết nối. Vui lòng thử lại.";
+				if (error.status >= 500) return copy.t("rqErrServerBusy");
 			}
 		}
 	}

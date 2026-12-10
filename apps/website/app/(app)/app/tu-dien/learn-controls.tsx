@@ -43,15 +43,18 @@ export function ProgressSummary({ summary }: { summary?: Summary }) {
   </dl>;
 }
 
-export function LearningPager({ page, pages, busy, nextDisabled = false, change, children }: {
-  page: number; pages: number; busy?: boolean; nextDisabled?: boolean; change: (page: number) => void; children?: ReactNode;
+export type PagerLabels = { nav: string; previous: string; next: string; page: string };
+
+/** Callers in another locale pass translated labels; the defaults keep other screens unchanged. */
+export function LearningPager({ page, pages, busy, nextDisabled = false, change, children, labels }: {
+  page: number; pages: number; busy?: boolean; nextDisabled?: boolean; change: (page: number) => void; children?: ReactNode; labels?: PagerLabels;
 }) {
   if (pages <= 1) return null;
   return <>
-    <nav className="hub-pagination" aria-label="Phân trang học tập">
-      <Button variant="ghost" className="hub-text-button" disabled={busy || page <= 1} onClick={() => change(page - 1)}>Trang trước</Button>
-      <span>Trang {page}/{pages}</span>
-      <Button variant="ghost" className="hub-text-button" disabled={busy || nextDisabled || page >= pages} onClick={() => change(page + 1)}>Trang sau</Button>
+    <nav className="hub-pagination" aria-label={labels?.nav ?? "Phân trang học tập"}>
+      <Button variant="ghost" className="hub-text-button" disabled={busy || page <= 1} onClick={() => change(page - 1)}>{labels?.previous ?? "Trang trước"}</Button>
+      <span>{labels?.page ?? `Trang ${page}/${pages}`}</span>
+      <Button variant="ghost" className="hub-text-button" disabled={busy || nextDisabled || page >= pages} onClick={() => change(page + 1)}>{labels?.next ?? "Trang sau"}</Button>
     </nav>
     {children}
   </>;

@@ -6,6 +6,8 @@ import {
 	type MaterialIconName,
 } from "../../../components/ui-app/material-icon";
 import { learningInsightsRoute } from "../../../lib/app-routes";
+import { useReviewCopy } from "../../../lib/i18n/learning-review-client";
+import type { ReviewCopy } from "../../../lib/i18n/learning-review";
 import { lazyDateFormat } from "../../../lib/lazy-date-format";
 // These blocks also render outside Home, so they bring their own styles.
 import "./home.css";
@@ -25,9 +27,14 @@ function count(data: LearningRecord | undefined, key: string) {
 		: 0;
 }
 
-function dateLabel(value: unknown, short = false) {
+const enDay = { full: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" }),
+	short: new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }) };
+
+/** Calendar days arrive as YYYY-MM-DD; Vietnamese keeps day/month/year and English spells the month. */
+export function dateLabel(value: unknown, copy: Pick<ReviewCopy, "locale" | "t">, short = false) {
 	if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value))
-		return "Chưa có ngày";
+		return copy.t("noDate");
+	if (copy.locale === "en") return enDay[short ? "short" : "full"].format(new Date(`${value}T00:00:00Z`));
 	return value
 		.split("-")
 		.reverse()
@@ -50,6 +57,7 @@ function Goal({
 	completedLabel: string;
 	icon: MaterialIconName;
 }) {
+	const { t } = useReviewCopy();
 	const complete = target > 0 && done >= target;
 	const ratio = target > 0 ? Math.min(1, done / target) : 0;
 	return (
@@ -67,7 +75,7 @@ function Goal({
 				<span style={{ width: `${ratio * 100}%` }} />
 			</div>
 			<strong>
-				{complete ? completedLabel : `Còn ${target - done} từ để hoàn thành`}
+				{complete ? completedLabel : t("gRemaining", { count: target - done })}
 			</strong>
 		</div>
 	);
@@ -86,6 +94,8 @@ export function DailyGoals({
 	loadedAt?: Date;
 	onEdit?: () => void;
 }) {
+	const copy = useReviewCopy();
+	const { t } = copy;
 	const fresh = count(today, "newWords");
 	const review = count(today, "reviewed");
 	const freshTarget = count(goals, "newWords");
@@ -103,39 +113,38 @@ export function DailyGoals({
 		>
 			<div className="home-section-title">
 				<div>
-					<h2 id="home-goals-title">Mục tiêu hôm nay</h2>
+					<h2 id="home-goals-title">{t("gTitle")}</h2>
 					{today?.date && typeof today.date === "string" ? (
-						<p>{dateLabel(today.date)}</p>
+						<p>{dateLabel(today.date, copy)}</p>
 					) : null}
 				</div>
 				{onEdit ? <Button variant="ghost" className="home-text-button" onClick={onEdit}>
-					<MaterialIcon name="tune_rounded" className="size-[18px]" /> Đổi mục tiêu
+					<MaterialIcon name="tune_rounded" className="size-[18px]" /> {t("gEdit")}
 				</Button> : <Button asChild variant="ghost" className="home-text-button">
 					<AppLink href={learningInsightsRoute.next}>
-						<MaterialIcon name="tune_rounded" className="size-[18px]" /> Xem
-						&amp; đổi mục tiêu
+						<MaterialIcon name="tune_rounded" className="size-[18px]" /> {t("gViewEdit")}
 					</AppLink>
 				</Button>}
 			</div>
 			<Goal
 				done={fresh}
 				target={freshTarget}
-				label="Đã học"
-				suffix="từ mới"
-				completedLabel="Hoàn thành mục tiêu học"
+				label={t("gLearned")}
+				suffix={t("gNewWordsSuffix")}
+				completedLabel={t("gLearnDone")}
 				icon="auto_stories_rounded"
 			/>
 			<Goal
 				done={review}
 				target={reviewTarget}
-				label="Đã ôn"
-				suffix="từ/câu"
-				completedLabel="Hoàn thành mục tiêu ôn"
+				label={t("gReviewed")}
+				suffix={t("gReviewSuffix")}
+				completedLabel={t("gReviewDone")}
 				icon="replay_rounded"
 			/>
 			{complete && (
 				<p className="home-goals-complete">
-					Bạn đã hoàn thành cả hai mục tiêu hôm nay!
+					{t("gBothDone")}
 				</p>
 			)}
 			<div className="home-synced">
@@ -144,27 +153,24 @@ export function DailyGoals({
 					className="home-icon size-4"
 				/>
 				<span>
-					{error ? "Đang giữ số liệu lần cập nhật trước" : "Đã cập nhật"}
+					{error ? t("gKeepPrevious") : t("gUpdated")}
 				</span>
 				{loadedAt && (
 					<time dateTime={loadedAt.toISOString()}>
-						· {syncTime().format(loadedAt)}
+						· {syncTime(copy.locale).format(loadedAt)}
 					</time>
 				)}
 			</div>
 			{error && (
 				<div className="home-notice">
 					<MaterialIcon name="info_outline" className="size-[19px]" />
-					{error}
+					{t("homeLearningError")}
 				</div>
 			)}
 			<details>
-				<summary>Cách tính mục tiêu</summary>
+				<summary>{t("gHow")}</summary>
 				<p>
-					Từ mới là lần đầu ghi nhận tiến độ của từ. Mục tiêu ôn cộng từ trong quiz
-					chọn video/nhớ lại/camera đã được máy chủ ghi nhận và câu trong chế độ ôn đã được chấm, mỗi từ hoặc câu tính
-					một lần trong ngày, kể cả trả lời sai. Ôn câu là mục tiêu mềm; có thể ôn tiếp
-					sau khi đạt. Chi tiết từng ngày bên dưới chỉ liệt kê từ.
+					{t("gHowBody")}
 				</p>
 			</details>
 		</section>
@@ -172,6 +178,8 @@ export function DailyGoals({
 }
 
 export function LearningActivityChart({ days, onOpen }: { days: LearningRecord[]; onOpen?: (date: unknown) => void }) {
+	const copy = useReviewCopy();
+	const { t } = copy;
 	const [selected, setSelected] = useState<number>();
 	const columns = useRef<HTMLDivElement>(null);
 	useEffect(() => {
@@ -189,13 +197,13 @@ export function LearningActivityChart({ days, onOpen }: { days: LearningRecord[]
 	return (
 		<div className="home-chart">
 			<div className="home-chart-legend">
-				<span>Học</span>
-				<span>Ôn</span>
+				<span>{t("gLearnedShort")}</span>
+				<span>{t("gReviewedShort")}</span>
 			</div>
 			<div className="home-chart-columns" ref={columns}>
 				{days.map((day, index) => {
-					const fullDate = dateLabel(day.date);
-					const shortDate = dateLabel(day.date, true);
+					const fullDate = dateLabel(day.date, copy);
+					const shortDate = dateLabel(day.date, copy, true);
 					const learned = count(day, "learned");
 					const reviewed = count(day, "reviewed");
 					return (
@@ -205,7 +213,7 @@ export function LearningActivityChart({ days, onOpen }: { days: LearningRecord[]
 							type="button"
 							onClick={() => { setSelected(index); onOpen?.(day.date); }}
 							aria-pressed={index === active}
-							title={`${fullDate}: học ${learned}, ôn ${reviewed}`}
+							title={t("gChartTitle", { date: fullDate, learned, reviewed })}
 						>
 							<span className="home-chart-values" aria-hidden="true">
 								<span>
@@ -226,7 +234,7 @@ export function LearningActivityChart({ days, onOpen }: { days: LearningRecord[]
 							<span>
 								{shortDate}
 								<span className="sr-only">
-									{fullDate !== shortDate ? ` (${fullDate})` : ""}: học {learned} từ, ôn {reviewed} từ/câu
+									{fullDate !== shortDate ? ` (${fullDate})` : ""}{t("gChartSr", { learned, reviewed })}
 								</span>
 							</span>
 						</button>
@@ -234,30 +242,30 @@ export function LearningActivityChart({ days, onOpen }: { days: LearningRecord[]
 				})}
 			</div>
 			<p role="status">
-				Ngày {dateLabel(chosen.date)}: học {count(chosen, "learned")} từ · ôn{" "}
-				{count(chosen, "reviewed")} từ/câu
+				{t("gChartStatus", { date: dateLabel(chosen.date, copy), learned: count(chosen, "learned"), reviewed: count(chosen, "reviewed") })}
 			</p>
-			<p>Rê chuột hoặc nhấp cột để xem từng ngày.</p>
+			<p>{t("gChartHint")}</p>
 		</div>
 	);
 }
 
 export function Activity({ days }: { days: LearningRecord[] }) {
+	const { t } = useReviewCopy();
 	return (
 		<section
 			className="home-card home-activity"
 			data-testid="home-activity"
 			aria-labelledby="home-activity-title"
 		>
-			<h2 id="home-activity-title">Hoạt động 7 ngày</h2>
-			<p>Số từ mới và từ/câu đã ôn mỗi ngày</p>
+			<h2 id="home-activity-title">{t("gActivityTitle")}</h2>
+			<p>{t("gActivitySub")}</p>
 			{days.length ? (
 				<LearningActivityChart days={days} />
 			) : (
-				<p className="home-activity-empty">Chưa có hoạt động trong kỳ.</p>
+				<p className="home-activity-empty">{t("gNoActivity")}</p>
 			)}
 			<Button asChild variant="ghost" className="home-text-button">
-				<AppLink href={learningInsightsRoute.next}>Xem tiến độ chi tiết</AppLink>
+				<AppLink href={learningInsightsRoute.next}>{t("gDetailLink")}</AppLink>
 			</Button>
 		</section>
 	);

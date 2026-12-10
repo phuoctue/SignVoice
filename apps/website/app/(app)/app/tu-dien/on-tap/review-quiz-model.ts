@@ -1,6 +1,7 @@
 import { managedMedia, picture } from "@signvoice/api-client/featured";
 import { ApiError } from "../../../../../lib/app-session.ts";
 import { sessionExpired } from "../../../../../lib/auth-rules.ts";
+import { type ReviewCopy, serverText, viCopy } from "../../../../../lib/i18n/learning-review.ts";
 import { record } from "../../../../../lib/auth-session.ts";
 import { type AnswerMask, type AnswerMaskKind, usableDefinition } from "../../../../../lib/learning-text.ts";
 import { isObjectId, videoMediaPattern } from "../library.ts";
@@ -439,26 +440,26 @@ export function summarizeResultBuckets(result: QuizResult): {
 	return { solid, assisted, review };
 }
 
-export function ladderStatusLabel(item: QuizResultItem, nowMs = Date.now()): string {
+export function ladderStatusLabel(item: QuizResultItem, nowMs = Date.now(), copy: ReviewCopy = viCopy): string {
 	const outcome = classifyResultItem(item);
 	if (outcome === "solid") {
 		if (item.nextReviewAt) {
 			const targetMs = Date.parse(item.nextReviewAt);
 			if (Number.isFinite(targetMs)) {
 				const days = Math.max(1, Math.round((targetMs - nowMs) / 86_400_000));
-				return `Vững · Ôn lại sau ${days} ngày`;
+				return copy.t("qLadderSolidDays", { days });
 			}
 		}
 		if (item.reviewStep !== undefined) {
 			const clamped = Math.min(REVIEW_LADDER_DAYS.length - 1, Math.max(0, Math.trunc(item.reviewStep)));
-			return `Vững · Ôn lại sau ${REVIEW_LADDER_DAYS[clamped]} ngày`;
+			return copy.t("qLadderSolidDays", { days: REVIEW_LADDER_DAYS[clamped] });
 		}
-		return "Vững · Tăng bậc lịch ôn (1/3/7/14/30 ngày)";
+		return copy.t("qLadderSolid");
 	}
 	if (outcome === "assisted") {
-		return "Có hỗ trợ · Giữ ở Cần ôn để củng cố";
+		return copy.t("qLadderAssisted");
 	}
-	return "Lùi bậc ôn · Giữ ở Cần ôn";
+	return copy.t("qLadderReview");
 }
 
 export function itemNeedsCameraPractice(item: QuizResultItem): boolean {
@@ -508,53 +509,55 @@ function safeApiMessage(value: string | undefined): string | undefined {
 	return trimmed;
 }
 
-export function quizErrorMessage(error: unknown, fallback: string): string {
-	if (isSessionExpiredError(error)) return sessionExpired;
+const quizErrorKeys = {
+	EMPTY_REVIEW: "qErrEmptyReview",
+	REVIEW_DAILY_LIMIT: "qErrDailyLimit",
+	REVIEW_QUEUE_UNAVAILABLE: "qErrQueueUnavailable",
+	NOT_ENROLLED: "qErrNotEnrolled",
+	QUIZ_MEDIA_UNAVAILABLE: "qErrMediaUnavailable",
+	QUIZ_UPDATED: "qErrUpdated",
+	QUIZ_NOT_FOUND: "qErrNotFound",
+	QUIZ_COMPLETED: "qErrCompleted",
+	QUIZ_GRADING: "qErrGrading",
+	QUIZ_INCOMPLETE: "qErrIncomplete",
+	QUIZ_ANSWER_CHECKED: "qErrAnswerChecked",
+	QUIZ_EMPTY_ANSWER: "qErrEmptyAnswer",
+	QUIZ_NOT_CHECKED: "qErrNotChecked",
+	QUIZ_UNAVAILABLE: "qErrUnavailable",
+	CAMERA_REQUIRED: "qErrCameraRequired",
+	GUEST_TRIAL_EXPIRED: "qErrGuestExpired",
+	GUEST_DATA_EXPIRED: "qErrGuestExpired",
+} as const;
+
+export function quizErrorMessage(error: unknown, fallback: string, copy: ReviewCopy = viCopy): string {
+	if (isSessionExpiredError(error)) return copy.locale === "vi" ? sessionExpired : copy.t("errSessionExpired");
 	if (error instanceof ApiError) {
-		if (error.status === 429) return "Bạn thao tác hơi nhanh. Vui lòng đợi vài giây rồi thử lại.";
-		switch (error.code) {
-			case "EMPTY_REVIEW":
-				return "Chủ đề này hiện không còn từ nào đến hạn ôn tập.";
-			case "REVIEW_DAILY_LIMIT":
-				return "Bạn đã đạt mục tiêu ôn tập hôm nay. Hãy mở lại Ôn hôm nay để xem tiến độ mới nhất.";
-			case "REVIEW_QUEUE_UNAVAILABLE":
-				return "Tạm thời chưa tải được hàng đợi ôn hôm nay. Hãy thử lại sau ít giây.";
-			case "NOT_ENROLLED":
-				return "Bạn cần bắt đầu học chủ đề này trước khi làm bài ôn tập.";
-			case "QUIZ_MEDIA_UNAVAILABLE":
-				return "Chưa đủ mẫu ký hiệu cho chế độ này. Bạn có thể chuyển sang chế độ Gõ lại nghĩa hoặc học thêm từ khác.";
-			case "QUIZ_UPDATED":
-				return "Chủ đề đang có lượt ôn tự nhớ nghĩa chưa hoàn tất. Hãy tiếp tục lượt đó trước khi đổi chế độ.";
-			case "QUIZ_NOT_FOUND":
-				return "Không tìm thấy bài ôn tập này hoặc bài đã hết hiệu lực.";
-			case "QUIZ_COMPLETED":
-				return "Lượt ôn này đã hoàn tất và đã lưu kết quả.";
-			case "QUIZ_GRADING":
-				return "Hệ thống đang chấm và lưu kết quả. Hãy đợi vài giây rồi thử lại.";
-			case "QUIZ_INCOMPLETE":
-				return "Hãy hoàn thành tất cả các câu trước khi nộp bài.";
-			case "QUIZ_ANSWER_CHECKED":
-				return "Câu này đã được đối chiếu và giữ nguyên kết quả lần đầu.";
-			case "QUIZ_EMPTY_ANSWER":
-				return "Hãy nhập nghĩa bạn nhớ hoặc chọn “Chưa nhớ”.";
-			case "QUIZ_NOT_CHECKED":
-				return "Hãy kiểm tra câu trả lời trước khi tự đối chiếu.";
-			case "QUIZ_UNAVAILABLE":
-				return "Lượt ôn này không còn khả dụng. Hãy mở lượt ôn mới.";
-			case "CAMERA_REQUIRED":
-				return "Cần hoàn thành thực hành camera cho từ trong bài trước khi cập nhật tiến độ.";
-			case "GUEST_TRIAL_EXPIRED":
-			case "GUEST_DATA_EXPIRED":
-				return "Phiên dùng thử đã hết hạn. Hãy đăng ký hoặc đăng nhập để tiếp tục ôn tập.";
-			default: {
-				const apiMessage = safeApiMessage(error.serverMessage);
-				if (apiMessage) return apiMessage;
-				if (error.status >= 500) return "Máy chủ đang bận hoặc mất kết nối. Hãy thử lại.";
-				if (typeof error.code === "string" && error.code.trim()) {
-					return `${fallback} (Mã lỗi: ${error.code.trim()})`;
-				}
-			}
+		if (error.status === 429) return copy.t("errRateLimit");
+		const key = typeof error.code === "string" && Object.hasOwn(quizErrorKeys, error.code)
+			? quizErrorKeys[error.code as keyof typeof quizErrorKeys] : undefined;
+		if (key) return copy.t(key);
+		const apiMessage = serverText(copy, safeApiMessage(error.serverMessage));
+		if (apiMessage) return apiMessage;
+		if (error.status >= 500) return copy.t("errServerBusy");
+		if (typeof error.code === "string" && error.code.trim()) {
+			return copy.t("errWithCode", { fallback, code: error.code.trim() });
 		}
 	}
 	return fallback;
+}
+
+const serverPrompts = { "Ký hiệu này có nghĩa là gì?": "qPromptMeaning", "Ký hiệu trong video hoặc chuỗi ảnh có nghĩa là gì?": "qPromptMeaningVideo" } as const;
+const serverFeedback = {
+	"Bạn tự nhớ đúng nghĩa ký hiệu.": "qFbRecallGood",
+	"Từ đã dùng gợi ý hoặc đối chiếu được giữ ở Ôn tập để củng cố.": "qFbRecallAssisted",
+	"Bạn đã chọn đúng nghĩa của ký hiệu.": "qFbChoiceGood",
+	"Chưa đúng. Hãy xem lại mẫu ký hiệu và đáp án.": "qFbChoiceBad",
+} as const;
+
+/** The server writes fixed Vietnamese prompts; known ones are translated and unknown ones keep lang="vi". */
+export function localizedServerText(text: string, kind: "prompt" | "feedback", copy: ReviewCopy = viCopy): { text: string; lang?: "vi" } {
+	if (copy.locale === "vi") return { text };
+	const keys: Record<string, Parameters<ReviewCopy["t"]>[0]> = kind === "prompt" ? serverPrompts : serverFeedback;
+	const key = Object.hasOwn(keys, text) ? keys[text] : undefined;
+	return key ? { text: copy.t(key) } : { text, lang: "vi" };
 }

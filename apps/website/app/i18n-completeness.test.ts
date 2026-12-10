@@ -5,6 +5,8 @@ import enErrors from "../messages/en/errors.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import viDictionary from "../messages/vi/dictionary.ts";
+import viLearningReview from "../messages/vi/learningReview.ts";
+import enLearningReview from "../messages/en/learningReview.ts";
 import enDictionary from "../messages/en/dictionary.ts";
 // The same core factory re-exported by next-intl, without client React modules in Node's react-server condition.
 import { createTranslator } from "use-intl/core";
@@ -33,6 +35,7 @@ test("shell, landing, auth and dictionary namespaces have complete VI/EN keys, p
   checkMessages(viLanding, enLanding);
   checkMessages(viAuth, enAuth);
   checkMessages(viDictionary, enDictionary);
+  checkMessages(viLearningReview, enLearningReview);
 });
 
 test("completeness rejects intentionally missing, extra, empty, mismatched params, and mismatched tags", () => {
@@ -53,7 +56,7 @@ test("next-intl renders ICU zero, singular, plural and large numbers without los
       token.startsWith("{") || token.startsWith("<") ? token : accents[token.toLowerCase()]);
     return [key, `[${text}${"·".repeat(Math.max(0, Math.round(value.length * 0.35) - 2))}]`];
   }));
-  for (const catalog of [enShell, enLanding, enAuth, enDictionary, enApp, enErrors]) {
+  for (const catalog of [enShell, enLanding, enAuth, enDictionary, enApp, enErrors, enLearningReview]) {
     const pseudo = toPseudo(catalog);
     checkMessages(catalog, pseudo);
   }
