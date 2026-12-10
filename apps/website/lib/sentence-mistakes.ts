@@ -6,6 +6,8 @@ export type SentenceMistakeItem = {
 	unitId: string;
 	topicId: string | null;
 	title: string;
+	topicName: string;
+	exerciseTypes: string[];
 	contentVersion: number;
 	available: boolean;
 	unavailableReason: string | null;
@@ -74,6 +76,13 @@ export function decodeSentenceMistakes(
 			!isObjectId(row.unitId) ||
 			(row.topicId !== null && !isObjectId(row.topicId)) ||
 			typeof row.title !== "string" ||
+			typeof row.topicName !== "string" ||
+			!Array.isArray(row.exerciseTypes) ||
+			row.exerciseTypes.length === 0 ||
+			new Set(row.exerciseTypes).size !== row.exerciseTypes.length ||
+			!row.exerciseTypes.every((type) =>
+				["WATCH_AND_PICK_MEANING", "ARRANGE_SIGNS"].includes(type),
+			) ||
 			!integer(row.contentVersion, 1) ||
 			typeof row.available !== "boolean" ||
 			typeof row.resolved !== "boolean" ||
@@ -140,4 +149,13 @@ export function sentenceUnavailableReason(reason: string | null) {
 		: reason === "PROGRESS_RESET"
 			? "Tiến độ đã được đặt lại."
 			: "Câu hoặc chủ đề đã được lưu trữ hoặc ngừng xuất bản.";
+}
+
+export function sentenceMistakeExerciseLabel(types: readonly string[]) {
+	return [
+		types.includes("WATCH_AND_PICK_MEANING") ? "Hiểu nghĩa" : "",
+		types.includes("ARRANGE_SIGNS") ? "Sắp xếp" : "",
+	]
+		.filter(Boolean)
+		.join(" · ");
 }

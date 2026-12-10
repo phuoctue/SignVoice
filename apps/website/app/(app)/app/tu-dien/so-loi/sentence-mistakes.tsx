@@ -11,6 +11,7 @@ import {
 import {
 	fetchSentenceMistakes,
 	sentenceMistakeHref,
+	sentenceMistakeExerciseLabel,
 	sentenceUnavailableReason,
 	type SentenceMistakesData,
 } from "../../../../../lib/sentence-mistakes";
@@ -91,9 +92,14 @@ export function SentenceMistakes({ revision }: { revision: number }) {
 									className={`mistakes-card${item.available ? "" : " sentence-mistake-unavailable"}`}
 								>
 									<div className="mistakes-card-body">
-										<h3>
-											{item.title} · phiên bản {item.contentVersion}
+										<h3 className="sentence-mistake-title" title={item.title}>
+											{item.title}
 										</h3>
+										<p className="sentence-mistake-topic">{item.topicName}</p>
+										<p>{sentenceMistakeExerciseLabel(item.exerciseTypes)}</p>
+										<small className="sentence-mistake-version">
+											Phiên bản {item.contentVersion}
+										</small>
 										<p>
 											{!item.available
 												? "Không còn khả dụng"

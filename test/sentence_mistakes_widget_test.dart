@@ -13,7 +13,8 @@ import 'package:sign_voice/services/learning/sentence_service.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'sentence_fixtures.dart';
-import 'sentence_mistakes_test.dart' show sentenceMistakesFixture;
+import 'sentence_mistakes_test.dart'
+    show sentenceMistakesFixture, sentenceMistakeText;
 import 'sign_video_dialog_test.dart' show FakeSignPlayer;
 import 'v47_learning_performance_test.dart' show loadV47Fonts;
 
@@ -89,6 +90,11 @@ void main() {
     expect(find.text('Không còn khả dụng'), findsOneWidget);
     expect(find.text('Nội dung đã đổi phiên bản.'), findsOneWidget);
     expect(find.text('Luyện lại câu'), findsOneWidget);
+    expect(find.text('Giao tiếp hằng ngày'), findsOneWidget);
+    expect(find.text('Hiểu nghĩa · Sắp xếp'), findsNWidgets(2));
+    final title = tester.widget<Text>(find.text(sentenceMistakeText));
+    expect(title.maxLines, 2);
+    expect(title.overflow, TextOverflow.ellipsis);
     expect(tester.takeException(), isNull);
     if (const bool.fromEnvironment('W3_CAPTURE')) {
       await tester.runAsync(() async {

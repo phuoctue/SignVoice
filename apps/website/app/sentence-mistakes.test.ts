@@ -4,6 +4,7 @@ import {
 	decodeSentenceMistakes,
 	sentenceMistakeHref,
 	sentenceMistakeTarget,
+	sentenceMistakeExerciseLabel,
 } from "../lib/sentence-mistakes.ts";
 
 const unitId = "a".repeat(24),
@@ -13,6 +14,8 @@ const item = {
 	topicId,
 	contentVersion: 2,
 	title: "Bài tập câu",
+	topicName: "Giao tiếp hằng ngày",
+	exerciseTypes: ["WATCH_AND_PICK_MEANING", "ARRANGE_SIGNS"],
 	available: true,
 	unavailableReason: null,
 	resolved: false,
@@ -62,6 +65,22 @@ test("strict sentence notebook decoder includes unavailable rows outside actiona
 		sentenceMistakeHref(item),
 		`/app/tu-dien/chu-de/${topicId}/cau?unit=${unitId}&version=2`,
 	);
+});
+test("sentence labels require a topic and recognized distinct exercise types", () => {
+	assert.equal(sentenceMistakeExerciseLabel(['WATCH_AND_PICK_MEANING']), 'Hiểu nghĩa');
+	assert.equal(sentenceMistakeExerciseLabel(['ARRANGE_SIGNS']), 'Sắp xếp');
+	assert.equal(sentenceMistakeExerciseLabel(['ARRANGE_SIGNS', 'WATCH_AND_PICK_MEANING']), 'Hiểu nghĩa · Sắp xếp');
+	for (const patch of [
+		{ topicName: undefined },
+		{ exerciseTypes: [] },
+		{ exerciseTypes: ["CAMERA"] },
+		{ exerciseTypes: ["ARRANGE_SIGNS", "ARRANGE_SIGNS"] },
+	]) {
+		assert.equal(
+			decodeSentenceMistakes({ ...data, items: [{ ...item, ...patch }] }),
+			undefined,
+		);
+	}
 });
 test("notebook target never falls back to another unit or content version", () => {
 	const units = [

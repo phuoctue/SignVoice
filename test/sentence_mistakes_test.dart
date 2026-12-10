@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/learning_notebook_models.dart';
 
+const sentenceMistakeText =
+    'Xin chào, bạn khỏe không? Tôi rất vui được gặp bạn hôm nay.';
+
 Map<String, dynamic> sentenceMistakesFixture() => {
   'windowDays': 7,
   'counts': {'total': 1, 'resolved': 0, 'unresolved': 1, 'unavailable': 1},
@@ -10,7 +13,11 @@ Map<String, dynamic> sentenceMistakesFixture() => {
       {
         'unitId': 'aaaaaaaaaaaaaaaaaaaaaaaa',
         'topicId': 'bbbbbbbbbbbbbbbbbbbbbbbb',
-        'title': 'Bài tập câu',
+        'title': available ? sentenceMistakeText : 'Câu không còn khả dụng',
+        'topicName': available
+            ? 'Giao tiếp hằng ngày'
+            : 'Chủ đề không còn khả dụng',
+        'exerciseTypes': ['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS'],
         'contentVersion': available ? 2 : 1,
         'available': available,
         'unavailableReason': available ? null : 'VERSION_CHANGED',
@@ -23,6 +30,22 @@ Map<String, dynamic> sentenceMistakesFixture() => {
   ],
 };
 void main() {
+  test('sentence labels reject missing topic or invalid exercise types', () {
+    for (final patch in [
+      {'topicName': null},
+      {'exerciseTypes': <String>[]},
+      {
+        'exerciseTypes': ['CAMERA'],
+      },
+      {
+        'exerciseTypes': ['ARRANGE_SIGNS', 'ARRANGE_SIGNS'],
+      },
+    ]) {
+      final json = sentenceMistakesFixture();
+      (json['items'] as List).first.addAll(patch);
+      expect(() => SentenceMistakesPage.decode(json), throwsFormatException);
+    }
+  });
   test(
     'sentence mistakes validate seven-day counts and version availability',
     () {

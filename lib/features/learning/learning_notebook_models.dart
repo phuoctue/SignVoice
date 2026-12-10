@@ -242,6 +242,16 @@ class SentenceMistakesPage {
           NotebookJson.id(row['unitId']);
           if (row['topicId'] != null) NotebookJson.id(row['topicId']);
           NotebookJson.text(row['title']);
+          NotebookJson.text(row['topicName']);
+          final types = NotebookJson.list(row['exerciseTypes']);
+          if (types.isEmpty ||
+              types.toSet().length != types.length ||
+              types.any(
+                (type) =>
+                    !['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS'].contains(type),
+              )) {
+            NotebookJson.invalid();
+          }
           NotebookJson.integer(row['contentVersion'], min: 1);
           NotebookJson.boolean(row['resolved']);
           final available = NotebookJson.boolean(row['available']);

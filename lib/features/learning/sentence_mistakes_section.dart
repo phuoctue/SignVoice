@@ -112,8 +112,27 @@ class _SentenceMistakesSectionState extends State<SentenceMistakesSection> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Text(
-                      '${row['title']} · phiên bản ${row['contentVersion']}',
+                      row['title'] as String,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(row['topicName'] as String),
+                    Text(
+                      [
+                        if ((row['exerciseTypes'] as List).contains(
+                          'WATCH_AND_PICK_MEANING',
+                        ))
+                          'Hiểu nghĩa',
+                        if ((row['exerciseTypes'] as List).contains(
+                          'ARRANGE_SIGNS',
+                        ))
+                          'Sắp xếp',
+                      ].join(' · '),
+                    ),
+                    Text(
+                      'Phiên bản ${row['contentVersion']}',
+                      style: Theme.of(context).textTheme.bodySmall,
                     ),
                     const SizedBox(height: 8),
                     Text(
