@@ -90,6 +90,8 @@ export const adminContentReviewListSchema = z.object({query: z.object({
   pageSize: z.string().regex(/^[1-9]\d*$/).transform(Number).pipe(z.number().int().max(50)).optional(),
   cursor: z.string().min(1).max(1000).optional(),
   reviewStatus: z.enum(REVIEW_STATUSES).optional(),
+  meaningEnStatus: z.enum(['DRAFT', 'APPROVED']).optional(),
+  meaningEnSource: z.enum(['AI_DRAFT', 'EDITOR', 'IMPORT']).optional(),
   rights: z.enum(RIGHTS_STATES).optional(),
   source: z.enum(ORIGINAL_SOURCES).optional(),
   sort: z.enum(['priority', 'updatedAt']).default('priority'),

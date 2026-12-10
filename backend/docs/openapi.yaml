@@ -6051,6 +6051,14 @@ paths:
           name: reviewStatus
           schema: {type: string, enum: [UNREVIEWED, CHANGES_REQUESTED, APPROVED]}
         - in: query
+          name: meaningEnStatus
+          description: English text approval status, independent of Vietnamese editorial review. Entries without matching English metadata are excluded.
+          schema: {type: string, enum: [DRAFT, APPROVED]}
+        - in: query
+          name: meaningEnSource
+          description: English meaning provenance, independent of contentSource. Combined with other filters before pagination and included in cursor scope.
+          schema: {type: string, enum: [AI_DRAFT, EDITOR, IMPORT]}
+        - in: query
           name: rights
           schema: {type: string, enum: [UNKNOWN, OWNER_APPROVED, CLEARED, RESTRICTED]}
         - in: query

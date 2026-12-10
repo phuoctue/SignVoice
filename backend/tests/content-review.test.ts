@@ -50,6 +50,36 @@ beforeAll(async () => {
 afterAll(disconnectDatabase);
 
 describe('dictionary content review', () => {
+  it('filters English drafts independently of Vietnamese review and fences cursors when English filters change', async () => {
+    const base = {definition: 'Vietnamese definition.', videoUrl: 'https://example.test/sign.mp4', categoryId: category,
+      createdBy: actor, status: 'PUBLISHED', editorialReview: {status: 'APPROVED', version: 0, checklist}};
+    const entries = await DictionaryEntry.create([
+      {...base, word: 'EN filter AI', meaningEn: {text: 'Hello', status: 'DRAFT', source: 'AI_DRAFT', updatedAt: new Date()}},
+      {...base, word: 'EN filter editor', meaningEn: {text: 'Greeting', status: 'DRAFT', source: 'EDITOR', updatedAt: new Date()}},
+      {...base, word: 'EN filter approved', meaningEn: {text: 'Welcome', status: 'APPROVED', source: 'AI_DRAFT', updatedAt: new Date()}},
+      {...base, word: 'EN filter absent'},
+    ]);
+    try {
+      const read = (query: Record<string, string | number>) => request(app).get(queue).set(auth()).query({search: 'EN filter', ...query});
+      const page = (await read({meaningEnStatus: 'DRAFT', pageSize: 1}).expect(200)).body.data;
+      expect(page.pagination.total).toBe(2);
+      expect(page.items[0].meaningEn.status).toBe('DRAFT');
+      expect(page.nextCursor).toBeTruthy();
+      await read({meaningEnStatus: 'APPROVED', pageSize: 1, cursor: page.nextCursor}).expect(400);
+      await read({meaningEnStatus: 'DRAFT', meaningEnSource: 'AI_DRAFT', pageSize: 1, cursor: page.nextCursor}).expect(400);
+      const aiPage = (await read({meaningEnStatus: 'DRAFT', meaningEnSource: 'AI_DRAFT'}).expect(200)).body.data;
+      expect(aiPage.items.map((row: {_id: string}) => row._id)).toEqual([String(entries[0]._id)]);
+      expect(aiPage.pagination.total).toBe(1);
+      await read({meaningEnStatus: 'AI_DRAFT'}).expect(400);
+      await read({meaningEnSource: 'HUMAN'}).expect(400);
+      await request(app).patch(content(String(entries[0]._id))).set(auth()).send({expectedVersion: 0,
+        meaningEn: {text: 'A polite greeting', source: 'EDITOR', status: 'APPROVED'}}).expect(200);
+      expect((await read({meaningEnStatus: 'DRAFT', meaningEnSource: 'AI_DRAFT'}).expect(200)).body.data.items).toEqual([]);
+      expect((await DictionaryEntry.findById(entries[0]._id))?.editorialReview?.status).toBe('APPROVED');
+    } finally {
+      await DictionaryEntry.deleteMany({_id: {$in: entries.map(row => row._id)}});
+    }
+  });
   it('edits English meaning independently, exposes it and rejects unsafe or spoofed metadata', async () => {
     const entry = await DictionaryEntry.create({word: 'Nghĩa tiếng Anh', definition: 'Nghĩa tiếng Việt.',
       videoUrl: 'https://example.test/sign.mp4', categoryId: category, createdBy: actor, status: 'PUBLISHED',
