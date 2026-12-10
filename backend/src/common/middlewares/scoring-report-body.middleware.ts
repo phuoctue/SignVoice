@@ -2,7 +2,7 @@ import express, {Request, Response, NextFunction} from 'express';
 import {AppError} from '../errors/AppError';
 
 const json = express.json({limit: '4kb'});
-/** Run before the general camera upload parser, which intentionally allows large bodies. */
+/** Run before the general API parser to retain the smaller report budget. */
 export function scoringReportBody(req: Request, res: Response, next: NextFunction) {
   if (['POST', 'PATCH'].includes(req.method) && !req.is('application/json')) {
     return next(new AppError('Báo cáo cần dữ liệu JSON.', 400, 'INVALID_SCORING_REPORT'));

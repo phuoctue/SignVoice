@@ -9,7 +9,7 @@ import { Error as MongooseError, mongo } from 'mongoose';
  * Must be registered LAST in middleware chain
  */
 export function errorHandler(
-  err: Error & {code?: unknown; statusCode?: unknown; keyPattern?: Record<string, unknown>; syscall?: string},
+  err: Error & {code?: unknown; statusCode?: unknown; status?: unknown; type?: unknown; keyPattern?: Record<string, unknown>; syscall?: string},
   req: Request,
   res: Response,
   _next: NextFunction
@@ -21,9 +21,11 @@ export function errorHandler(
   let message: string;
   const isMongoError = err instanceof mongo.MongoError || err instanceof MongooseError ||
     err.syscall === 'querySrv' || err.syscall === 'queryTxt';
+  const isBodyTooLarge = err.status === 413 && ['entity.too.large', 'parameters.too.many'].includes(String(err.type));
+  const isOversized = isBodyTooLarge || (err instanceof AppError && err.statusCode === 413);
 
   // Log error for debugging (but don't expose to client)
-  if (isMongoError) {
+  if (isMongoError || isOversized) {
     console.error('❌ Error:', err.name);
   } else if (env.isDevelopment) {
     console.error('❌ Error:', err);
@@ -38,7 +40,12 @@ export function errorHandler(
   }
 
   // Handle known application errors
-  if (err instanceof AppError) {
+  if (isBodyTooLarge) {
+    statusCode = 413;
+    errorCode = 'REQUEST_BODY_TOO_LARGE';
+    message = 'Dữ liệu gửi lên quá lớn. Vui lòng giảm dung lượng và thử lại.';
+  }
+  else if (err instanceof AppError) {
     statusCode = err.statusCode;
     errorCode = err.code;
     message = err.message;
@@ -105,7 +112,7 @@ export function errorHandler(
       code: errorCode,
       message: message,
     },
-    ...(env.isDevelopment && !isMongoError && { stack: err.stack }),
+    ...(env.isDevelopment && !isMongoError && !isOversized && { stack: err.stack }),
     requestId: req.id, // Added by request ID middleware
   });
 }
