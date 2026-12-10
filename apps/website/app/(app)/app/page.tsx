@@ -19,6 +19,12 @@ import {
 import { conversationsRead, popularRead } from "../../../lib/app-reads";
 import { appIntros, signCollectionsRoute, speechToSignPath, topicHref } from "../../../lib/app-routes";
 import { record } from "../../../lib/auth-session";
+import {
+	pickStarterTopic,
+	requestOpenOnboarding,
+	type StarterTopicOption,
+} from "../../../lib/first-run";
+import { decodeTopicPage } from "./tu-dien/learning-hub";
 import { lazyDateFormat } from "../../../lib/lazy-date-format";
 import {
 	fetchReviewQueue,
@@ -441,14 +447,42 @@ function Retry({ onRetry }: { onRetry: () => void }) {
 	);
 }
 
+function useStarterTopic(enabled: boolean): StarterTopicOption | null {
+	const { id: accountId, request } = useAppAccount();
+	const [state, setState] = useState<{ accountId: string | null; topic: StarterTopicOption | null }>({
+		accountId: null,
+		topic: null,
+	});
+
+	useEffect(() => {
+		if (!enabled || !accountId) return;
+		const controller = new AbortController();
+		void request("/api/v1/learning/topics?page=1", decodeTopicPage, { signal: controller.signal })
+			.then((page) => {
+				if (controller.signal.aborted) return;
+				setState({ accountId, topic: pickStarterTopic(page.items) });
+			})
+			.catch(() => {
+				/* Optional first-lesson suggestion never blocks Home. */
+			});
+		return () => controller.abort();
+	}, [accountId, enabled, request]);
+
+	return enabled && state.accountId === accountId ? state.topic : null;
+}
+
 function DashboardHeading({
 	name,
 	learning,
 	reviewQueue,
+	starterTopic,
+	onOpenGuide,
 }: {
 	name: string;
 	learning: LearningHomeState;
 	reviewQueue: ReviewQueueState;
+	starterTopic: StarterTopicOption | null;
+	onOpenGuide?: () => void;
 }) {
 	const focusTarget = useRef<HTMLElement>(null);
 	const insights = learning.data?.insights;
@@ -500,12 +534,20 @@ function DashboardHeading({
 						href={
 							typeof topicId === "string" && idPattern.test(topicId)
 								? topicHref(topicId, true)
-								: "/app/tu-dien"
+								: learning.reviewModel?.mode === "new_learner" && starterTopic
+									? topicHref(starterTopic.id)
+									: "/app/tu-dien"
 						}
 						data-testid="home-continue"
 					>
 						<MaterialIcon name="school_outlined" className="size-[18px]" />
-						{topicId ? "Tiếp tục học" : "Khám phá bài học"}
+						{topicId
+							? "Tiếp tục học"
+							: learning.reviewModel?.mode === "new_learner"
+								? starterTopic
+									? "Bắt đầu bài đầu tiên"
+									: "Chọn bài học đầu tiên"
+								: "Khám phá bài học"}
 					</AppLink>
 				</Button>
 			</div>
@@ -539,6 +581,8 @@ function DashboardHeading({
 					reviewQueueBusy={reviewQueue.busy}
 					reviewQueueError={reviewQueue.error}
 					onRetryReviewQueue={() => void reviewQueue.load()}
+					starterTopic={starterTopic}
+					onOpenGuide={onOpenGuide}
 				/>
 				{learning.busy && !learning.data && (
 					<div
@@ -624,11 +668,15 @@ function MobileGreeting({
 	learning,
 	reviewQueue,
 	showReviewCard,
+	starterTopic,
+	onOpenGuide,
 }: {
 	name: string;
 	learning: LearningHomeState;
 	reviewQueue: ReviewQueueState;
 	showReviewCard: boolean;
+	starterTopic: StarterTopicOption | null;
+	onOpenGuide?: () => void;
 }) {
 	const hour = new Date().getHours();
 	return (
@@ -660,6 +708,8 @@ function MobileGreeting({
 						reviewQueueBusy={reviewQueue.busy}
 						reviewQueueError={reviewQueue.error}
 						onRetryReviewQueue={() => void reviewQueue.load()}
+						starterTopic={starterTopic}
+						onOpenGuide={onOpenGuide}
 					/>
 				</div>
 			)}
@@ -870,16 +920,31 @@ function RecentHistory({ desktop }: { desktop: boolean }) {
 }
 
 export default function AppHome() {
-	const { displayName } = useAppAccount();
+	const { id, isGuest, displayName } = useAppAccount();
 	const desktop = useDesktopLayout();
 	const learning = useLearningHome(true);
 	const reviewQueue = useReviewQueue(true);
+	const starterTopic = useStarterTopic(learning.reviewModel?.mode === "new_learner");
+	const onOpenGuide = id && !isGuest ? () => requestOpenOnboarding(id) : undefined;
 	return (
 		<div className="app-home" data-testid="app-home">
 			{desktop ? (
-				<DashboardHeading name={displayName} learning={learning} reviewQueue={reviewQueue} />
+				<DashboardHeading
+					name={displayName}
+					learning={learning}
+					reviewQueue={reviewQueue}
+					starterTopic={starterTopic}
+					onOpenGuide={onOpenGuide}
+				/>
 			) : (
-				<MobileGreeting name={displayName} learning={learning} reviewQueue={reviewQueue} showReviewCard={true} />
+				<MobileGreeting
+					name={displayName}
+					learning={learning}
+					reviewQueue={reviewQueue}
+					showReviewCard={true}
+					starterTopic={starterTopic}
+					onOpenGuide={onOpenGuide}
+				/>
 			)}
 			<Dictionary />
 			<RecentHistory desktop={desktop} />

@@ -8,6 +8,7 @@ import {
 	CalendarDays,
 	CheckCircle2,
 	Clock,
+	Compass,
 	Flame,
 	Play,
 	RefreshCw,
@@ -19,7 +20,12 @@ import {
 	mistakesNotebookRoute,
 	reviewPlaceholderRoute,
 	todayReviewRoute,
+	topicHref,
 } from "../lib/app-routes";
+import {
+	resolveHomeReviewMode,
+	type StarterTopicOption,
+} from "../lib/first-run";
 import {
 	type ReviewQueueData,
 	summarizeReviewQueue,
@@ -40,6 +46,8 @@ export type HomeReviewCardProps = {
 	reviewQueueBusy?: boolean;
 	reviewQueueError?: string;
 	onRetryReviewQueue?: () => void;
+	starterTopic?: StarterTopicOption | null;
+	onOpenGuide?: () => void;
 };
 
 function liveSummaryText({
@@ -54,7 +62,13 @@ function liveSummaryText({
 		if (summary.mode === "degraded") {
 			return "Ôn hôm nay: tạm thời chưa tải đủ hàng đợi ôn tập.";
 		}
-		if (summary.mode === "caught_up" || summary.mode === "limit_reached") {
+		if (summary.mode === "limit_reached") {
+			return "Ôn hôm nay: Bạn đã ôn xong hôm nay.";
+		}
+		if (summary.mode === "caught_up") {
+			if (model?.mode === "new_learner") {
+				return "Bắt đầu học: sẵn sàng chọn chủ đề đầu tiên.";
+			}
 			return "Ôn hôm nay: Bạn đã ôn xong hôm nay.";
 		}
 		const total = summary.dueTotal ?? summary.wordItemCount + summary.sentenceItemCount;
@@ -209,13 +223,17 @@ export function HomeReviewCard({
 	reviewQueueBusy = false,
 	reviewQueueError,
 	onRetryReviewQueue,
+	starterTopic,
+	onOpenGuide,
 }: HomeReviewCardProps) {
 	const queueSummary = reviewQueue ? summarizeReviewQueue(reviewQueue) : null;
 	const queueUnknown = queueSummary && (reviewQueue?.degraded === true ||
 		queueSummary.dueWords === null || queueSummary.dueSentences === null || queueSummary.dueTotal === null);
-	const reviewUnknown = queueSummary
-		? queueUnknown || queueSummary.mode === "degraded" || !!reviewQueueError || offline
-		: model?.reviewUnknown || model?.mode === "unknown" || !!reviewQueueError || !!error || offline || staleFromCache;
+	const reviewUnknown = Boolean(
+		queueSummary
+			? queueUnknown || queueSummary.mode === "degraded" || !!reviewQueueError || offline
+			: model?.reviewUnknown || model?.mode === "unknown" || !!reviewQueueError || !!error || offline || staleFromCache,
+	);
 	const liveText = reviewUnknown ? "Ôn hôm nay: chưa tải đủ lịch ôn tập." : liveSummaryText({ model, busy, error, offline, reviewQueue });
 
 	if (busy && !model && !reviewQueue) {
@@ -323,14 +341,7 @@ export function HomeReviewCard({
 			: `Học tiếp: bài ${suggestion.lessonNumber}`
 		: "Khám phá chủ đề mới";
 
-	const fallbackMode = queueSummary
-		? queueSummary.mode === "due"
-			? "due"
-			: queueSummary.mode === "degraded"
-				? (model?.mode ?? "unknown")
-				: "caught_up"
-		: (model?.mode ?? "unknown");
-	const effectiveMode = reviewUnknown && fallbackMode !== "due" ? "unknown" : fallbackMode;
+	const effectiveMode = resolveHomeReviewMode(model?.mode, queueSummary?.mode, reviewUnknown);
 
 	const displayDueWords =
 		queueSummary && queueSummary.dueWords !== null
@@ -374,7 +385,7 @@ export function HomeReviewCard({
 							) : (
 								<BookOpen size={15} aria-hidden="true" />
 							)}
-							Ôn hôm nay
+							{effectiveMode === "new_learner" ? "Bắt đầu học" : "Ôn hôm nay"}
 						</span>
 						{effectiveMode === "due" && estimatedMinutes > 0 && (
 							<span className="home-review-meta-pill" data-testid="home-review-minutes">
@@ -513,7 +524,7 @@ export function HomeReviewCard({
 								Bắt đầu học chủ đề đầu tiên
 							</h2>
 							<p className="home-review-desc">
-								Học từng nhóm 10 ký hiệu ngắn gọn. Sau khi ghi nhớ, hệ thống tự nhắc ôn lại vào ngày 1, 3, 7, 14 và 30.
+								Chọn một chủ đề đang xuất bản để xem video mẫu và luyện ký hiệu đầu tiên — có thể học không cần camera.
 							</p>
 							<div className="home-review-actions">
 								<Button asChild className="home-review-cta">
@@ -523,12 +534,29 @@ export function HomeReviewCard({
 										<ArrowRight size={16} aria-hidden="true" />
 									</AppLink>
 								</Button>
-								<Button asChild variant="outline" className="home-review-secondary-cta">
-									<AppLink href={mistakesNotebookRoute.next} data-testid="home-review-mistakes-link">
-										<BookMarked size={15} aria-hidden="true" />
-										Sổ lỗi
-									</AppLink>
-								</Button>
+								{starterTopic && (
+									<Button asChild variant="outline" className="home-review-secondary-cta">
+										<AppLink
+											href={topicHref(starterTopic.id)}
+											data-testid="home-first-lesson-direct"
+										>
+											<Play size={15} aria-hidden="true" />
+											Học ngay: {starterTopic.name} ({starterTopic.wordCount} từ)
+										</AppLink>
+									</Button>
+								)}
+								{onOpenGuide && (
+									<Button
+										type="button"
+										variant="ghost"
+										className="home-review-secondary-cta"
+										data-testid="home-open-guide"
+										onClick={onOpenGuide}
+									>
+										<Compass size={15} aria-hidden="true" />
+										Xem hướng dẫn nhanh
+									</Button>
+								)}
 							</div>
 						</>
 					)}

@@ -13,7 +13,7 @@ import {
 } from "lucide-react";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { record } from "../lib/auth-session";
-import { finishOnboarding } from "../lib/first-run";
+import { finishOnboarding, type FirstRunCloseReason } from "../lib/first-run";
 import { useAppAccount } from "./app-session-guard";
 import { FirstRunHeroArt, RewardLadderArt } from "./first-run-art";
 import {
@@ -34,7 +34,7 @@ function GoalIcon({ tone }: { tone: GoalTone }) {
   return <Zap size={20} aria-hidden="true" />;
 }
 
-export function FirstRun({ close }: { close: () => void }) {
+export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => void }) {
   const { id, request } = useAppAccount();
   const dialog = useRef<HTMLDialogElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -78,7 +78,7 @@ export function FirstRun({ close }: { close: () => void }) {
     }
   }, [step]);
 
-  function finish() {
+  function finish(reason: FirstRunCloseReason) {
     try {
       if (id) finishOnboarding(window.localStorage, id);
     } catch {
@@ -86,7 +86,7 @@ export function FirstRun({ close }: { close: () => void }) {
     }
     alive.current = false;
     action.current?.abort();
-    close();
+    close(reason);
   }
 
   function handleDialogKeyDown(event: KeyboardEvent<HTMLDialogElement>) {
@@ -180,7 +180,7 @@ export function FirstRun({ close }: { close: () => void }) {
       aria-describedby="first-run-subtitle"
       onCancel={(event) => {
         event.preventDefault();
-        finish();
+        finish("skip");
       }}
       onKeyDown={handleDialogKeyDown}
     >
@@ -192,7 +192,7 @@ export function FirstRun({ close }: { close: () => void }) {
               Bước {step + 1}/{FIRST_RUN_STEPS.length}
             </span>
           </p>
-          <Button variant="ghost" className="first-run-skip" onClick={finish}>
+          <Button variant="ghost" className="first-run-skip" onClick={() => finish("skip")}>
             Bỏ qua hướng dẫn
           </Button>
         </div>
@@ -396,6 +396,9 @@ export function FirstRun({ close }: { close: () => void }) {
                   ))}
                 </ol>
               </section>
+              <p className="first-run-next-hint">
+                Tiếp theo: chọn một chủ đề đang xuất bản để xem video mẫu — bạn vẫn học được dù chưa bật camera.
+              </p>
             </>
           )}
         </div>
@@ -429,7 +432,7 @@ export function FirstRun({ close }: { close: () => void }) {
         <Button
           className="first-run-primary-btn"
           disabled={step === 0 && saving}
-          onClick={() => (step === 0 ? void saveGoal() : step === 1 ? setStep(2) : finish())}
+          onClick={() => (step === 0 ? void saveGoal() : step === 1 ? setStep(2) : finish("complete"))}
         >
           {step === 0 ? (saving ? "Đang lưu…" : "Lưu và tiếp tục") : step === 1 ? "Tiếp tục" : "Bắt đầu học"}
         </Button>

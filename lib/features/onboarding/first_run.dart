@@ -5,15 +5,21 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../../core/navigation.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/learning/first_run_store.dart';
 import '../../services/learning/learning_service.dart';
 
 export '../../services/learning/first_run_store.dart';
 
+enum FirstRunCloseReason { complete, skip }
+
 Future<void> openFirstRun(
   BuildContext context, {
   bool automatic = false,
+  VoidCallback? onStartFirstLesson,
+  VoidCallback? onSkipped,
+  Future<SharedPreferences> Function()? loadPrefs,
 }) async {
   final auth = context.read<AuthProvider>();
   final id = auth.user?.id;
@@ -21,16 +27,18 @@ Future<void> openFirstRun(
     return;
   }
   final service = context.read<LearningService>();
-  SharedPreferences prefs;
+  SharedPreferences? prefs;
   try {
-    prefs = await SharedPreferences.getInstance();
+    prefs = await (loadPrefs ?? SharedPreferences.getInstance)();
     if (automatic && !needsFirstRun(prefs, id)) return;
     if (!automatic) await prefs.setString(firstRunKey(id), 'pending');
   } catch (_) {
-    return;
+    if (automatic) return;
+    /* Manual open remains usable even when local storage is blocked. */
   }
   if (!context.mounted || auth.user?.id != id) return;
   var closing = false;
+  FirstRunCloseReason? closeReason;
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
@@ -46,22 +54,56 @@ Future<void> openFirstRun(
           });
           return const SizedBox.shrink();
         }
+        Future<void> finish(FirstRunCloseReason reason) async {
+          if (closing) return;
+          closing = true;
+          closeReason = reason;
+          try {
+            await prefs?.setString(firstRunKey(id), 'done');
+          } catch (_) {
+            /* Skip remains available if local storage is blocked. */
+          }
+          if (dialogContext.mounted) Navigator.of(dialogContext).pop();
+        }
+
         return FirstRunDialog(
           saveGoal: (fresh, review) =>
               service.saveGoals(newWords: fresh, reviewWords: review),
           requestCamera: _requestCamera,
-          close: () async {
-            if (closing) return;
-            closing = true;
-            try {
-              await prefs.setString(firstRunKey(id), 'done');
-            } catch (_) {
-              /* Skip remains available if local storage is blocked. */
-            }
-            if (dialogContext.mounted) Navigator.of(dialogContext).pop();
-          },
+          close: () => finish(FirstRunCloseReason.skip),
+          onComplete: () => finish(FirstRunCloseReason.complete),
         );
       },
+    ),
+  );
+  if (!context.mounted || auth.user?.id != id || closeReason == null) return;
+  if (closeReason == FirstRunCloseReason.complete) {
+    if (onStartFirstLesson != null) {
+      onStartFirstLesson();
+    } else {
+      await pushAppRoute(context, '/learn');
+    }
+    return;
+  }
+  if (onSkipped != null) {
+    onSkipped();
+    return;
+  }
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  messenger?.hideCurrentSnackBar();
+  messenger?.showSnackBar(
+    SnackBar(
+      content: const Text(
+        'Bạn vẫn có thể chọn bài học đầu tiên ngay mà không cần camera.',
+      ),
+      action: SnackBarAction(
+        label: 'Chọn bài học',
+        onPressed: () {
+          if (context.mounted && auth.user?.id == id) {
+            pushAppRoute(context, '/learn');
+          }
+        },
+      ),
     ),
   );
 }
@@ -134,10 +176,12 @@ class FirstRunDialog extends StatefulWidget {
     required this.saveGoal,
     required this.requestCamera,
     required this.close,
+    this.onComplete,
   });
   final Future<void> Function(int fresh, int review) saveGoal;
   final Future<void> Function() requestCamera;
   final Future<void> Function() close;
+  final Future<void> Function()? onComplete;
   @override
   State<FirstRunDialog> createState() => _FirstRunDialogState();
 }
@@ -1108,6 +1152,24 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
             ],
           ),
         ),
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            color: elevatedBg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: scheme.outlineVariant.withValues(alpha: 0.7),
+            ),
+          ),
+          child: Text(
+            'Tiếp theo: chọn một chủ đề đang xuất bản để xem video mẫu — bạn vẫn học được dù chưa bật camera.',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.onSurfaceVariant,
+              height: 1.4,
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1219,7 +1281,7 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
                 ? save()
                 : step == 1
                 ? next(2)
-                : widget.close(),
+                : (widget.onComplete ?? widget.close)(),
       child: Text(
         step == 0
             ? saving
