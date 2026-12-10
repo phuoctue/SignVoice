@@ -38,6 +38,7 @@ import { useAppAccount } from "../../../../components/app-session-guard";
 import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
 import { record } from "../../../../lib/auth-session";
 import { ApiError } from "../../../../lib/app-session";
+import { useT } from "../../../../lib/i18n/client";
 import { notify } from "../../../../lib/notify";
 import { useLearningPage } from "../tu-dien/use-learning-page";
 import { AdminAccessDenied, AdminBadge, AdminSection } from "./admin-ui";
@@ -45,25 +46,28 @@ import { decodeAdminAuth } from "./quan-tri-data";
 import {
 	buildDefinitionPayload,
 	bulkGrantFeedback,
+	countRewardsByKind,
 	decodeBulkGrantResult,
 	mergeManualSelection,
+	pickerKindOptions,
 	rewardToastOptions,
 	createEmptyRewardDraft,
 	decodeDefinitions,
 	decodeGrants,
 	decodeStats,
 	filterDefinitions,
+	formatRequirementMessage,
 	formatRequirementText,
 	GRANT_STATUS_META,
 	longestStreakMilestone,
-	MANUAL_REASON_PRESETS,
-	MANUAL_REASON_SEGMENTS,
-	type ManualReasonSegment,
+	REWARD_KIND_MESSAGE_KEYS,
 	REWARD_KINDS,
+	REWARD_TIER_MESSAGE_KEYS,
 	REWARD_TIERS,
 	type RewardDefinitionItem,
 	type RewardKind,
 	type RewardStudentItem,
+	type RewardTier,
 	resolveGrantActorDisplay,
 	resolveGrantLearnerDisplay,
 	resolveGrantReasonDisplay,
@@ -103,6 +107,7 @@ function formatDateTimeParts(iso: string): { date: string; time: string } {
 
 function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 	const { request } = useAppAccount();
+	const t = useT("admin");
 	const definitions = useLearningPage("/api/v1/admin/rewards", decodeDefinitions);
 	const stats = useLearningPage("/api/v1/admin/rewards/stats", decodeStats);
 
@@ -133,13 +138,25 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 	// Manual grant / revoke state
 	const [manualRewardIds, setManualRewardIds] = useState<string[]>([]);
 	const [manualRewardSearch, setManualRewardSearch] = useState("");
+	const [manualRewardKind, setManualRewardKind] = useState<"" | RewardKind>("");
 	const [manualStudentIds, setManualStudentIds] = useState<string[]>([]);
 	const [studentSearchKey, setStudentSearchKey] = useState(0);
 	const studentPickerRef = useRef<HTMLFieldSetElement>(null);
 	const [selectionMessage, setSelectionMessage] = useState("");
-	const [reasonSegment, setReasonSegment] =
-		useState<ManualReasonSegment>("Thưởng thêm");
-	const [reason, setReason] = useState<string>("Thưởng thêm");
+	const reasonPresets = useMemo(
+		() => [
+			{ id: "bonus", label: t("manualReasonPresetBonus") },
+			{ id: "systemFix", label: t("manualReasonPresetSystemFix") },
+			{ id: "event", label: t("manualReasonPresetEvent") },
+		] as const,
+		[t],
+	);
+	const [reasonSegment, setReasonSegment] = useState<
+		"bonus" | "systemFix" | "event" | "other"
+	>("bonus");
+	const [reason, setReason] = useState<string>(() =>
+		t("manualReasonPresetBonus"),
+	);
 	const reasonInputRef = useRef<HTMLInputElement>(null);
 	const [revokeModalOpen, setRevokeModalOpen] = useState(false);
 	const [revokeId, setRevokeId] = useState("");
@@ -217,18 +234,65 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		[allDefinitions],
 	);
 
-	const filteredManualRewards = filterDefinitions(activeDefinitions, {
-		kind: "",
-		search: manualRewardSearch,
-		tier: "",
-		status: "active",
-	});
+	const localizedKindLabel = useCallback(
+		(kind?: RewardKind | string): string => {
+			if (kind && kind in REWARD_KIND_MESSAGE_KEYS) {
+				return t(REWARD_KIND_MESSAGE_KEYS[kind as RewardKind]);
+			}
+			return t("rewardKindFallback");
+		},
+		[t],
+	);
+
+	const localizedTierLabel = useCallback(
+		(tier: RewardTier): string => t(REWARD_TIER_MESSAGE_KEYS[tier]),
+		[t],
+	);
+
+	const manualExtraSearchText = useCallback(
+		(item: RewardDefinitionItem) =>
+			`${localizedKindLabel(item.kind)} ${localizedTierLabel(item.tier)} ${formatRequirementMessage(item.criteria, t, item.description)}`,
+		[localizedKindLabel, localizedTierLabel, t],
+	);
+
+	const manualPickerKinds = useMemo(
+		() => pickerKindOptions(activeDefinitions),
+		[activeDefinitions],
+	);
+
+	const manualSearchMatches = useMemo(
+		() =>
+			filterDefinitions(
+				activeDefinitions,
+				{
+					kind: "",
+					search: manualRewardSearch,
+					tier: "",
+					status: "active",
+				},
+				manualExtraSearchText,
+			),
+		[activeDefinitions, manualRewardSearch, manualExtraSearchText],
+	);
+
+	const manualKindCounts = useMemo(
+		() => countRewardsByKind(manualSearchMatches),
+		[manualSearchMatches],
+	);
+
+	const filteredManualRewards = useMemo(
+		() =>
+			manualRewardKind
+				? manualSearchMatches.filter((item) => item.kind === manualRewardKind)
+				: manualSearchMatches,
+		[manualSearchMatches, manualRewardKind],
+	);
 
 	function selectManualRewards(ids: string[]) {
 		const next = mergeManualSelection(manualRewardIds, ids, 20);
 		setManualRewardIds(next.ids);
 		setSelectionMessage(
-			next.limited ? "Mỗi lần có thể chọn tối đa 20 phần thưởng." : "",
+			next.limited ? t("manualRewardLimitReached", { max: 20 }) : "",
 		);
 	}
 
@@ -238,9 +302,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		const next = mergeManualSelection(manualStudentIds, [value._id], 50);
 		setManualStudentIds(next.ids);
 		setSelectionMessage(
-			next.limited
-				? "Bạn đã chọn 50 học viên. Hãy cấp lượt này trước khi chọn thêm."
-				: "",
+			next.limited ? t("manualStudentLimitReached", { max: 50 }) : "",
 		);
 		setStudentSearchKey((key) => key + 1);
 		setRevokeId("");
@@ -398,17 +460,18 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		});
 	}
 
-	function handleSelectReasonSegment(segment: ManualReasonSegment) {
+	function handleSelectReasonSegment(
+		segment: "bonus" | "systemFix" | "event" | "other",
+	) {
 		setReasonSegment(segment);
-		if (segment === "Khác") {
-			if (
-				(MANUAL_REASON_PRESETS as readonly string[]).includes(reason.trim())
-			) {
+		if (segment === "other") {
+			if (reasonPresets.some((preset) => preset.label === reason.trim())) {
 				setReason("");
 			}
 			requestAnimationFrame(() => reasonInputRef.current?.focus());
 		} else {
-			setReason(segment);
+			const match = reasonPresets.find((preset) => preset.id === segment);
+			if (match) setReason(match.label);
 		}
 	}
 
@@ -440,6 +503,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 				setManualRewardIds([]);
 				setManualStudentIds([]);
 				setManualRewardSearch("");
+				setManualRewardKind("");
 				setSelectionMessage("");
 				setStudentSearchKey((key) => key + 1);
 			}
@@ -984,97 +1048,230 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						<span className="text-primary" aria-hidden="true">
 							<Gift size={20} />
 						</span>
-						<h2 id="ra-manual-title">Cấp / thu hồi thủ công</h2>
+						<h2 id="ra-manual-title">{t("manualGrantTitle")}</h2>
 					</div>
-					<p className="qt-section-desc">
-						Cấp thưởng trực tiếp cho học viên theo sự kiện, hỗ trợ lỗi hệ thống
-						hoặc thu hồi lượt cấp không hợp lệ.
-					</p>
+					<p className="qt-section-desc">{t("manualGrantDesc")}</p>
 
 					<div className="ra-manual-grid">
 						<fieldset className="ra-multi-rewards" disabled={busy}>
 							<legend className="ra-field-label">
-								1 · Chọn phần thưởng ({manualRewardIds.length}/20)
+								{t("manualStep1Legend", {
+									selected: manualRewardIds.length,
+									max: 20,
+								})}
 							</legend>
 							<label className="ra-field">
-								<span className="sr-only">Tìm phần thưởng để cấp</span>
-								<input
-									className="ra-input"
-									value={manualRewardSearch}
-									onChange={(event) =>
-										setManualRewardSearch(event.target.value)
-									}
-									placeholder="Tìm phần thưởng…"
-								/>
+								<span className="sr-only">
+									{t("manualRewardSearchLabel")}
+								</span>
+								<div className="ra-input-wrap">
+									<Search
+										size={16}
+										className="ra-input-icon"
+										aria-hidden="true"
+									/>
+									<input
+										type="search"
+										className="ra-input ra-input-with-icon"
+										value={manualRewardSearch}
+										onChange={(event) =>
+											setManualRewardSearch(event.target.value)
+										}
+										placeholder={t("manualRewardSearchPlaceholder")}
+									/>
+									{manualRewardSearch && (
+										<button
+											type="button"
+											className="ra-input-clear"
+											aria-label={t("manualRewardSearchClear")}
+											onClick={() => setManualRewardSearch("")}
+										>
+											<X size={15} aria-hidden="true" />
+										</button>
+									)}
+								</div>
 							</label>
-							<div className="ra-multi-tools">
+							<fieldset
+								className="ra-picker-kind-chips"
+								data-testid="manual-reward-kind-filters"
+							>
+								<legend className="sr-only">
+									{t("manualRewardKindFilterLegend")}
+								</legend>
 								<button
 									type="button"
-									className="qt-btn qt-btn-outline qt-btn-sm"
-									onClick={() =>
-										selectManualRewards(
-											filteredManualRewards.map((item) => item._id),
-										)
-									}
+									className={`ra-picker-kind-chip${manualRewardKind === "" ? " is-active" : ""}`}
+									aria-pressed={manualRewardKind === ""}
+									data-kind="ALL"
+									disabled={busy}
+									onClick={() => setManualRewardKind("")}
 								>
-									Chọn tất cả đang lọc
+									<span>{t("rewardKindAll")}</span>
+									<span className="ra-tab-count">
+										{manualSearchMatches.length}
+									</span>
 								</button>
-								<button
-									type="button"
-									className="qt-btn qt-btn-ghost qt-btn-sm"
-									onClick={() => {
-										setManualRewardIds([]);
-										setSelectionMessage("");
-									}}
-								>
-									Bỏ chọn
-								</button>
-							</div>
-							<div className="ra-reward-checklist">
-								{filteredManualRewards.map((item) => (
-									<label key={item._id} className="ra-reward-check-row">
-										<input
-											type="checkbox"
-											checked={manualRewardIds.includes(item._id)}
-											onChange={(event) => {
-												if (event.target.checked)
-													selectManualRewards([item._id]);
-												else {
-													setManualRewardIds((ids) =>
-														ids.filter((id) => id !== item._id),
-													);
-													setSelectionMessage("");
-												}
-											}}
-										/>
-										<span>{item.name}</span>
-									</label>
+								{manualPickerKinds.map((kind) => (
+									<button
+										key={kind}
+										type="button"
+										className={`ra-picker-kind-chip${manualRewardKind === kind ? " is-active" : ""}`}
+										aria-pressed={manualRewardKind === kind}
+										data-kind={kind}
+										disabled={busy}
+										onClick={() => setManualRewardKind(kind)}
+									>
+										<span>{localizedKindLabel(kind)}</span>
+										<span className="ra-tab-count">
+											{manualKindCounts.get(kind) ?? 0}
+										</span>
+									</button>
 								))}
+							</fieldset>
+							<div className="ra-multi-tools">
+								<div className="ra-multi-tools-actions">
+									<button
+										type="button"
+										className="qt-btn qt-btn-outline qt-btn-sm"
+										disabled={busy || filteredManualRewards.length === 0}
+										onClick={() =>
+											selectManualRewards(
+												filteredManualRewards.map((item) => item._id),
+											)
+										}
+									>
+										{t("manualSelectAllFiltered")}
+									</button>
+									<button
+										type="button"
+										className="qt-btn qt-btn-outline qt-btn-sm"
+										disabled={busy || manualRewardIds.length === 0}
+										onClick={() => {
+											setManualRewardIds([]);
+											setSelectionMessage("");
+										}}
+									>
+										{t("manualClearSelection")}
+									</button>
+								</div>
+								<span className="ra-picker-count">
+									{t("manualFilteredCount", {
+										count: filteredManualRewards.length,
+									})}
+								</span>
+							</div>
+							<div
+								className="ra-reward-checklist"
+								data-testid="manual-reward-checklist"
+							>
+								{filteredManualRewards.map((item) => {
+									const isChecked = manualRewardIds.includes(item._id);
+									const milestone = formatRequirementMessage(
+										item.criteria,
+										t,
+										item.description,
+									);
+									const kindLabel = localizedKindLabel(item.kind);
+									const tierLabel = localizedTierLabel(item.tier);
+									return (
+										<label
+											key={item._id}
+											className={`ra-reward-check-row${isChecked ? " is-checked" : ""}`}
+											data-kind={item.kind}
+										>
+											<input
+												type="checkbox"
+												checked={isChecked}
+												onChange={(event) => {
+													if (event.target.checked)
+														selectManualRewards([item._id]);
+													else {
+														setManualRewardIds((ids) =>
+															ids.filter((id) => id !== item._id),
+														);
+														setSelectionMessage("");
+													}
+												}}
+											/>
+											<RewardVisual
+												kind={item.kind}
+												icon={item.icon}
+												frameStyle={item.frameStyle}
+												avatarKey={item.avatarKey}
+												tier={item.tier}
+												size="sm"
+											/>
+											<span className="ra-reward-check-copy">
+												<span className="ra-reward-check-top">
+													<span className="ra-reward-check-name">
+														{item.name}
+													</span>
+													<TierBadge tier={item.tier} label={tierLabel} />
+												</span>
+												<span className="ra-reward-check-caption">
+													<span className="ra-reward-check-kind">
+														{kindLabel}
+													</span>
+													<span
+														className="ra-reward-check-sep"
+														aria-hidden="true"
+													>
+														·
+													</span>
+													<span className="ra-reward-check-milestone">
+														{milestone}
+													</span>
+												</span>
+											</span>
+										</label>
+									);
+								})}
 								{!filteredManualRewards.length && (
-									<p>Không có phần thưởng phù hợp.</p>
+									<div className="ra-picker-empty">
+										<p>{t("manualNoMatchingRewards")}</p>
+										{(manualRewardKind || manualRewardSearch.trim()) && (
+											<button
+												type="button"
+												className="qt-btn qt-btn-outline qt-btn-sm"
+												onClick={() => {
+													setManualRewardKind("");
+													setManualRewardSearch("");
+												}}
+											>
+												<FilterX size={15} aria-hidden="true" />
+												{t("manualResetRewardFilters")}
+											</button>
+										)}
+									</div>
 								)}
 							</div>
 							<ul
 								className="ra-selection-chips"
-								aria-label="Phần thưởng đã chọn"
+								aria-label={t("manualSelectedRewardsLabel")}
 							>
-								{manualRewardIds.map((id) => (
-									<li key={id}>
-										<span>{definitionById.get(id)?.name || "Phần thưởng"}</span>
-										<button
-											type="button"
-											aria-label={`Bỏ phần thưởng ${definitionById.get(id)?.name || "đã chọn"}`}
-											onClick={() => {
-												setManualRewardIds((ids) =>
-													ids.filter((value) => value !== id),
-												);
-												setSelectionMessage("");
-											}}
-										>
-											<X size={16} aria-hidden="true" />
-										</button>
-									</li>
-								))}
+								{manualRewardIds.map((id) => {
+									const item = definitionById.get(id);
+									return (
+										<li key={id}>
+											<span>{item?.name || t("rewardKindFallback")}</span>
+											<button
+												type="button"
+												aria-label={t("manualRemoveRewardAria", {
+													name:
+														item?.name || t("manualSelectedFallbackName"),
+												})}
+												onClick={() => {
+													setManualRewardIds((ids) =>
+														ids.filter((value) => value !== id),
+													);
+													setSelectionMessage("");
+												}}
+											>
+												<X size={16} aria-hidden="true" />
+											</button>
+										</li>
+									);
+								})}
 							</ul>
 						</fieldset>
 						<fieldset
@@ -1083,16 +1280,22 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							disabled={busy}
 						>
 							<legend className="ra-field-label">
-								2 · Chọn người nhận ({manualStudentIds.length}/50)
+								{t("manualStep2Legend", {
+									selected: manualStudentIds.length,
+									max: 50,
+								})}
 							</legend>
 							<StudentSearchCombobox
 								key={studentSearchKey}
-								label="Tìm để thêm học viên"
-								placeholder="Tìm học viên theo tên hoặc email…"
+								label={t("manualStudentSearchLabel")}
+								placeholder={t("manualStudentSearchPlaceholder")}
 								onSelect={selectManualStudent}
 								onResults={rememberStudents}
 							/>
-							<ul className="ra-selection-chips" aria-label="Học viên đã chọn">
+							<ul
+								className="ra-selection-chips"
+								aria-label={t("manualSelectedStudentsLabel")}
+							>
 								{manualStudentIds.map((id) => {
 									const selected = knownStudents.get(id);
 									return (
@@ -1103,7 +1306,11 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 											</span>
 											<button
 												type="button"
-												aria-label={`Bỏ học viên ${selected?.displayName || "đã chọn"}`}
+												aria-label={t("manualRemoveStudentAria", {
+													name:
+														selected?.displayName ||
+														t("manualSelectedFallbackName"),
+												})}
 												onClick={() => {
 													setManualStudentIds((ids) =>
 														ids.filter((value) => value !== id),
@@ -1118,17 +1325,15 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 									);
 								})}
 							</ul>
-							<p className="qt-section-desc">
-								Tối đa 50 học viên mỗi lần. Để thu hồi, chọn một học viên rồi
-								chọn lượt cấp.
-							</p>
+							<p className="qt-section-desc">{t("manualStudentLimitHint")}</p>
 						</fieldset>
 					</div>
 					<p role="status" className="ra-selection-summary">
-						Sẽ cấp {manualRewardIds.length} phần thưởng cho{" "}
-						{manualStudentIds.length} học viên ({manualRewardIds.length}×
-						{manualStudentIds.length} ={" "}
-						{manualRewardIds.length * manualStudentIds.length} lượt)
+						{t("manualSelectionSummary", {
+							rewards: manualRewardIds.length,
+							students: manualStudentIds.length,
+							total: manualRewardIds.length * manualStudentIds.length,
+						})}
 					</p>
 					{selectionMessage && (
 						<p role="status" className="ra-selection-limit">
@@ -1137,24 +1342,33 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					)}
 
 					<div className="ra-reason-block">
-						<span className="ra-field-label">3 · Lý do cấp / thu hồi</span>
+						<span className="ra-field-label">{t("manualStep3Legend")}</span>
 						<fieldset className="ra-segmented">
-							<legend className="sr-only">Chọn lý do</legend>
-							{MANUAL_REASON_SEGMENTS.map((segment) => (
+							<legend className="sr-only">{t("manualReasonLegend")}</legend>
+							{reasonPresets.map((preset) => (
 								<button
-									key={segment}
+									key={preset.id}
 									type="button"
-									className={`ra-segment-btn${reasonSegment === segment ? " is-active" : ""}`}
-									aria-pressed={reasonSegment === segment}
+									className={`ra-segment-btn${reasonSegment === preset.id ? " is-active" : ""}`}
+									aria-pressed={reasonSegment === preset.id}
 									disabled={busy}
-									onClick={() => handleSelectReasonSegment(segment)}
+									onClick={() => handleSelectReasonSegment(preset.id)}
 								>
-									{segment}
+									{preset.label}
 								</button>
 							))}
+							<button
+								type="button"
+								className={`ra-segment-btn${reasonSegment === "other" ? " is-active" : ""}`}
+								aria-pressed={reasonSegment === "other"}
+								disabled={busy}
+								onClick={() => handleSelectReasonSegment("other")}
+							>
+								{t("manualReasonPresetOther")}
+							</button>
 						</fieldset>
 						<label className="ra-field">
-							<span className="sr-only">Chi tiết lý do</span>
+							<span className="sr-only">{t("manualReasonDetailLabel")}</span>
 							<input
 								ref={reasonInputRef}
 								className="ra-input"
@@ -1163,17 +1377,12 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								onChange={(event) => {
 									const next = event.target.value;
 									setReason(next);
-									if (
-										(MANUAL_REASON_PRESETS as readonly string[]).includes(
-											next.trim(),
-										)
-									) {
-										setReasonSegment(next.trim() as ManualReasonSegment);
-									} else {
-										setReasonSegment("Khác");
-									}
+									const matchedPreset = reasonPresets.find(
+										(preset) => preset.label === next.trim(),
+									);
+									setReasonSegment(matchedPreset ? matchedPreset.id : "other");
 								}}
-								placeholder="Nhập lý do chi tiết (tối thiểu 3 ký tự)…"
+								placeholder={t("manualReasonDetailPlaceholder")}
 							/>
 						</label>
 					</div>
@@ -1199,7 +1408,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							) : (
 								<Gift size={16} aria-hidden="true" />
 							)}
-							{busy ? "Đang cấp..." : "Cấp phần thưởng"}
+							{busy ? t("manualGrantSubmitting") : t("manualGrantSubmit")}
 						</button>
 						<button
 							type="button"
@@ -1211,7 +1420,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							}}
 						>
 							<RotateCcw size={16} aria-hidden="true" />
-							Thu hồi
+							{t("manualRevokeAction")}
 						</button>
 					</div>
 				</section>

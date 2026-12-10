@@ -933,39 +933,171 @@
 }
 
 .ra-multi-rewards {
+	display: flex;
+	flex-direction: column;
+	gap: 10px;
 	min-width: 0;
 	margin: 0;
 	padding: 0;
 	border: 0;
 }
+.ra-multi-rewards > legend {
+	margin-bottom: 6px;
+}
+.ra-picker-kind-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	border: 0;
+	min-width: 0;
+}
+.ra-picker-kind-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	min-height: var(--touch-min, 44px);
+	padding: 0 11px;
+	border-radius: 999px;
+	border: 1px solid var(--ui-border);
+	background: var(--ui-card);
+	color: var(--ui-muted-foreground);
+	font-size: 0.8125rem;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+.ra-picker-kind-chip:hover:not(.is-active):not(:disabled) {
+	background: var(--qt-surface-muted);
+	color: var(--ui-foreground);
+}
+.ra-picker-kind-chip.is-active {
+	border-color: var(--qt-brand-solid);
+	background: var(--qt-brand-solid);
+	color: #ffffff;
+}
+.ra-picker-kind-chip.is-active .ra-tab-count {
+	background: rgba(255, 255, 255, 0.22);
+	color: #ffffff;
+}
+.ra-picker-kind-chip:disabled {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
 .ra-multi-tools {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
 	gap: 8px;
-	margin-block: 8px;
+}
+.ra-multi-tools-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+.ra-picker-count {
+	font-size: 0.78125rem;
+	font-weight: 600;
+	color: var(--ui-muted-foreground);
 }
 .ra-reward-checklist {
-	max-height: 240px;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	max-height: 320px;
 	overflow-y: auto;
-	border: 1px solid var(--border);
-	border-radius: 10px;
-	padding: 4px;
+	border: 1px solid var(--ui-border);
+	border-radius: 12px;
+	background: var(--ui-card);
+	padding: 6px;
 }
 .ra-reward-check-row {
 	display: flex;
 	align-items: center;
 	gap: 10px;
-	min-height: 48px;
-	padding: 8px;
+	flex-shrink: 0;
+	min-height: 58px;
+	padding: 8px 10px;
+	border-radius: 10px;
+	border: 1px solid transparent;
+	background: transparent;
+	color: var(--ui-card-foreground);
 	cursor: pointer;
+	transition: background-color 120ms ease, border-color 120ms ease;
 }
-.ra-reward-check-row span {
-	overflow-wrap: anywhere;
+.ra-reward-check-row:hover {
+	background: var(--qt-surface-muted);
+}
+.ra-reward-check-row.is-checked {
+	background: var(--qt-accent-blue-bg);
+	border-color: var(--qt-accent-blue-bd);
 }
 .ra-reward-check-row input {
 	width: 18px;
 	height: 18px;
 	flex-shrink: 0;
+	accent-color: var(--qt-brand-solid);
+}
+.ra-reward-check-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+	min-width: 0;
+	flex: 1;
+}
+.ra-reward-check-top {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 4px 8px;
+	min-width: 0;
+}
+.ra-reward-check-name {
+	font-size: 0.875rem;
+	font-weight: 700;
+	line-height: 1.3;
+	color: var(--ui-card-foreground);
+	overflow-wrap: anywhere;
+}
+.ra-reward-check-caption {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 4px 6px;
+	font-size: 0.78125rem;
+	line-height: 1.35;
+	color: var(--ui-muted-foreground);
+}
+.ra-reward-check-kind {
+	font-weight: 600;
+	color: var(--ui-foreground);
+	white-space: nowrap;
+}
+.ra-reward-check-sep {
+	color: var(--ui-muted-foreground);
+}
+.ra-reward-check-milestone {
+	color: var(--ui-muted-foreground);
+	overflow-wrap: anywhere;
+}
+.ra-picker-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	gap: 10px;
+	padding: 24px 12px;
+	text-align: center;
+	color: var(--ui-muted-foreground);
+	font-size: 0.84375rem;
+}
+.ra-picker-empty p {
+	margin: 0;
 }
 .ra-selection-chips {
 	display: flex;
@@ -1896,6 +2028,8 @@
 		animation: none;
 	}
 	.ra-kind-tab,
+	.ra-picker-kind-chip,
+	.ra-reward-check-row,
 	.ra-reward-card,
 	.ra-switch-track,
 	.ra-switch-thumb,

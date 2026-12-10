@@ -13,3 +13,7 @@ export async function getAppMessages(locale: Locale) {
 export async function getLearningStudyMessages(locale: Locale) {
   return (await import(`../../messages/${locale}/learningStudy.ts`)).default;
 }
+
+export async function getAdminMessages(locale: Locale) {
+  return (await import(`../../messages/${locale}/admin.ts`)).default;
+}

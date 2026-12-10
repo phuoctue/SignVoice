@@ -1,0 +1,71 @@
+const admin = {
+  // Reward kinds
+  rewardKindAll: "Tất cả",
+  rewardKindBadge: "Huy hiệu",
+  rewardKindTitle: "Danh hiệu",
+  rewardKindAvatarFrame: "Khung avatar",
+  rewardKindAvatarPicture: "Ảnh đại diện",
+  rewardKindVoucherCode: "Mã ưu đãi",
+  rewardKindFallback: "Phần thưởng",
+
+  // Reward tiers
+  rewardTierCommon: "Phổ thông",
+  rewardTierRare: "Hiếm",
+  rewardTierEpic: "Sử thi",
+  rewardTierLegend: "Huyền thoại",
+
+  // Reward milestone / criteria captions
+  rewardCriteriaStreakDays: "Chuỗi {count} ngày",
+  rewardCriteriaStreakDefault: "Chuỗi ngày học",
+  rewardCriteriaDailyGoalSingle: "Đạt mục tiêu ngày",
+  rewardCriteriaDailyGoalMulti: "Đạt {count} mục tiêu ngày",
+  rewardCriteriaWeeklyGoalSingle: "Đạt mục tiêu tuần",
+  rewardCriteriaWeeklyGoalMulti: "Đạt {count} mục tiêu tuần",
+  rewardCriteriaFirstLesson: "Bài học đầu tiên",
+  rewardCriteriaTopicCompletedSingle: "Hoàn thành 1 chủ đề",
+  rewardCriteriaTopicCompletedMulti: "Hoàn thành {count} chủ đề",
+  rewardCriteriaWordsRemembered: "Nhớ {count} từ vựng",
+  rewardCriteriaWordsDefault: "Ghi nhớ từ vựng",
+  rewardCriteriaDefault: "Điều kiện học tập",
+
+  // Manual grant / revoke section
+  manualGrantTitle: "Cấp / thu hồi thủ công",
+  manualGrantDesc: "Cấp thưởng trực tiếp cho học viên theo sự kiện, hỗ trợ lỗi hệ thống hoặc thu hồi lượt cấp không hợp lệ.",
+  manualStep1Legend: "1 · Chọn phần thưởng ({selected}/{max})",
+  manualRewardSearchLabel: "Tìm phần thưởng để cấp",
+  manualRewardSearchPlaceholder: "Tìm tên, loại hoặc mốc…",
+  manualRewardSearchClear: "Xóa từ khóa tìm phần thưởng",
+  manualRewardKindFilterLegend: "Lọc phần thưởng theo loại",
+  manualSelectAllFiltered: "Chọn tất cả đang lọc",
+  manualClearSelection: "Bỏ chọn",
+  manualFilteredCount: "{count, plural, =0 {0 phần thưởng khớp} other {# phần thưởng khớp}}",
+  manualNoMatchingRewards: "Không có phần thưởng phù hợp với bộ lọc hiện tại.",
+  manualResetRewardFilters: "Xóa bộ lọc",
+  manualSelectedRewardsLabel: "Phần thưởng đã chọn",
+  manualRemoveRewardAria: "Bỏ phần thưởng {name}",
+  manualSelectedFallbackName: "đã chọn",
+  manualRewardLimitReached: "Mỗi lần có thể chọn tối đa {max} phần thưởng.",
+
+  manualStep2Legend: "2 · Chọn người nhận ({selected}/{max})",
+  manualStudentSearchLabel: "Tìm để thêm học viên",
+  manualStudentSearchPlaceholder: "Tìm học viên theo tên hoặc email…",
+  manualSelectedStudentsLabel: "Học viên đã chọn",
+  manualRemoveStudentAria: "Bỏ học viên {name}",
+  manualStudentLimitHint: "Tối đa 50 học viên mỗi lần. Để thu hồi, chọn một học viên rồi chọn lượt cấp.",
+  manualStudentLimitReached: "Bạn đã chọn {max} học viên. Hãy cấp lượt này trước khi chọn thêm.",
+  manualSelectionSummary: "Sẽ cấp {rewards} phần thưởng cho {students} học viên ({rewards}×{students} = {total} lượt)",
+
+  manualStep3Legend: "3 · Lý do cấp / thu hồi",
+  manualReasonLegend: "Chọn lý do",
+  manualReasonPresetBonus: "Thưởng thêm",
+  manualReasonPresetSystemFix: "Bù lỗi hệ thống",
+  manualReasonPresetEvent: "Sự kiện",
+  manualReasonPresetOther: "Khác",
+  manualReasonDetailLabel: "Chi tiết lý do",
+  manualReasonDetailPlaceholder: "Nhập lý do chi tiết (tối thiểu 3 ký tự)…",
+  manualGrantSubmit: "Cấp phần thưởng",
+  manualGrantSubmitting: "Đang cấp...",
+  manualRevokeAction: "Thu hồi",
+};
+
+export default admin;

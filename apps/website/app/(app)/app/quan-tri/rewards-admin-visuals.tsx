@@ -78,10 +78,18 @@ function SafeSvgImage({
 	);
 }
 
-export function TierBadge({ tier }: { tier?: RewardTier | string }) {
+export function TierBadge({
+	tier,
+	label,
+}: {
+	tier?: RewardTier | string;
+	label?: string;
+}) {
 	const meta = rewardTierMeta(tier);
 	return (
-		<span className={`ra-tier-badge ra-tier-${meta.tone}`}>{meta.label}</span>
+		<span className={`ra-tier-badge ra-tier-${meta.tone}`}>
+			{label ?? meta.label}
+		</span>
 	);
 }
 

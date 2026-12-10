@@ -103,6 +103,38 @@ export const REWARD_KINDS: readonly { value: RewardKind; label: string }[] = [
 	{ value: "VOUCHER_CODE", label: "Mã ưu đãi" },
 ];
 
+export const REWARD_PICKER_DEFAULT_KINDS: readonly RewardKind[] = [
+	"BADGE",
+	"TITLE",
+	"AVATAR_FRAME",
+	"AVATAR_PICTURE",
+];
+
+export const REWARD_KIND_MESSAGE_KEYS: Record<
+	RewardKind,
+	| "rewardKindBadge"
+	| "rewardKindTitle"
+	| "rewardKindAvatarFrame"
+	| "rewardKindAvatarPicture"
+	| "rewardKindVoucherCode"
+> = {
+	BADGE: "rewardKindBadge",
+	TITLE: "rewardKindTitle",
+	AVATAR_FRAME: "rewardKindAvatarFrame",
+	AVATAR_PICTURE: "rewardKindAvatarPicture",
+	VOUCHER_CODE: "rewardKindVoucherCode",
+};
+
+export const REWARD_TIER_MESSAGE_KEYS: Record<
+	RewardTier,
+	"rewardTierCommon" | "rewardTierRare" | "rewardTierEpic" | "rewardTierLegend"
+> = {
+	COMMON: "rewardTierCommon",
+	RARE: "rewardTierRare",
+	EPIC: "rewardTierEpic",
+	LEGEND: "rewardTierLegend",
+};
+
 const EXPOSED_KIND_SET = new Set<string>(REWARD_KINDS.map((item) => item.value));
 
 export const REWARD_TIERS: readonly {
@@ -246,6 +278,76 @@ function parseTier(
 		return raw;
 	}
 	return inferRewardTier(criteriaType, threshold);
+}
+
+export type RequirementMessageKey =
+	| "rewardCriteriaStreakDays"
+	| "rewardCriteriaStreakDefault"
+	| "rewardCriteriaDailyGoalSingle"
+	| "rewardCriteriaDailyGoalMulti"
+	| "rewardCriteriaWeeklyGoalSingle"
+	| "rewardCriteriaWeeklyGoalMulti"
+	| "rewardCriteriaFirstLesson"
+	| "rewardCriteriaTopicCompletedSingle"
+	| "rewardCriteriaTopicCompletedMulti"
+	| "rewardCriteriaWordsRemembered"
+	| "rewardCriteriaWordsDefault"
+	| "rewardCriteriaDefault";
+
+export function formatRequirementMessage(
+	criteria: { type?: string; threshold?: number } | undefined,
+	t: (key: RequirementMessageKey, values?: { count: number }) => string,
+	fallbackDescription?: string,
+): string {
+	const type = criteria?.type || "STREAK_DAYS";
+	const threshold = Number(criteria?.threshold ?? 0);
+	switch (type) {
+		case "STREAK_DAYS":
+			return threshold > 0
+				? t("rewardCriteriaStreakDays", { count: threshold })
+				: t("rewardCriteriaStreakDefault");
+		case "DAILY_GOAL":
+			return threshold <= 1
+				? t("rewardCriteriaDailyGoalSingle")
+				: t("rewardCriteriaDailyGoalMulti", { count: threshold });
+		case "WEEKLY_GOAL":
+			return threshold <= 1
+				? t("rewardCriteriaWeeklyGoalSingle")
+				: t("rewardCriteriaWeeklyGoalMulti", { count: threshold });
+		case "FIRST_LESSON":
+			return t("rewardCriteriaFirstLesson");
+		case "TOPIC_COMPLETED":
+			return threshold <= 1
+				? t("rewardCriteriaTopicCompletedSingle")
+				: t("rewardCriteriaTopicCompletedMulti", { count: threshold });
+		case "WORDS_REMEMBERED":
+			return threshold > 0
+				? t("rewardCriteriaWordsRemembered", { count: threshold })
+				: t("rewardCriteriaWordsDefault");
+		default:
+			return fallbackDescription?.trim() || t("rewardCriteriaDefault");
+	}
+}
+
+export function countRewardsByKind(
+	items: readonly RewardDefinitionItem[],
+): Map<RewardKind, number> {
+	const counts = new Map<RewardKind, number>();
+	for (const item of items) {
+		if (!isExposedRewardKind(item.kind)) continue;
+		counts.set(item.kind, (counts.get(item.kind) ?? 0) + 1);
+	}
+	return counts;
+}
+
+export function pickerKindOptions(
+	items: readonly RewardDefinitionItem[],
+): RewardKind[] {
+	const kinds: RewardKind[] = [...REWARD_PICKER_DEFAULT_KINDS];
+	if (items.some((item) => item.kind === "VOUCHER_CODE")) {
+		kinds.push("VOUCHER_CODE");
+	}
+	return kinds;
 }
 
 export function formatRequirementText(
@@ -514,6 +616,7 @@ export function filterDefinitions(
 		tier: string;
 		status: "" | "active" | "inactive";
 	},
+	extraSearchText?: (item: RewardDefinitionItem) => string,
 ): RewardDefinitionItem[] {
 	const query = normalizeSearch(filters.search);
 	return items
@@ -524,8 +627,9 @@ export function filterDefinitions(
 			if (filters.status === "active" && !item.active) return false;
 			if (filters.status === "inactive" && item.active) return false;
 			if (query) {
+				const extra = extraSearchText ? ` ${extraSearchText(item)}` : "";
 				const haystack = normalizeSearch(
-					`${item.name} ${item.description} ${formatRequirementText(item.criteria, item.description)}`,
+					`${item.name} ${item.description} ${formatRequirementText(item.criteria, item.description)}${extra}`,
 				);
 				if (!haystack.includes(query)) return false;
 			}

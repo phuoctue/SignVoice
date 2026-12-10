@@ -12,9 +12,11 @@ import enLearningReview from "../messages/en/learningReview.ts";
 import enDictionary from "../messages/en/dictionary.ts";
 // The same core factory re-exported by next-intl, without client React modules in Node's react-server condition.
 import { createTranslator } from "use-intl/core";
+import enAdmin from "../messages/en/admin.ts";
 import enAuth from "../messages/en/auth.ts";
 import enLanding from "../messages/en/landing.ts";
 import enShell from "../messages/en/shell.ts";
+import viAdmin from "../messages/vi/admin.ts";
 import viAuth from "../messages/vi/auth.ts";
 import viLanding from "../messages/vi/landing.ts";
 import viShell from "../messages/vi/shell.ts";
@@ -39,6 +41,7 @@ test("all namespaces have complete VI/EN keys, parameters, and rich tags", () =>
   checkMessages(viAuth, enAuth);
   checkMessages(viDictionary, enDictionary);
   checkMessages(viLearningReview, enLearningReview);
+  checkMessages(viAdmin, enAdmin);
 });
 
 test("completeness rejects intentionally missing, extra, empty, mismatched params, and mismatched tags", () => {
@@ -59,7 +62,7 @@ test("next-intl renders ICU zero, singular, plural and large numbers without los
       token.startsWith("{") || token.startsWith("<") ? token : accents[token.toLowerCase()]);
     return [key, `[${text}${"·".repeat(Math.max(0, Math.round(value.length * 0.35) - 2))}]`];
   }));
-  for (const catalog of [enShell, enLanding, enAuth, enDictionary, enApp, enErrors, enLearningReview, enLearningStudy]) {
+  for (const catalog of [enShell, enLanding, enAuth, enDictionary, enApp, enErrors, enLearningReview, enLearningStudy, enAdmin]) {
     const pseudo = toPseudo(catalog);
     checkMessages(catalog, pseudo);
   }
