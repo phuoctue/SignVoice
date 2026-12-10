@@ -4222,5 +4222,1302 @@
   "learnPositionSaved": "Đã lưu vị trí",
   "learnLoadingContent": "Đang tải nội dung…",
   "learnQueueChooseDuration": "Chọn thời lượng để ôn các từ và câu đến hạn.",
-  "learnQueueNoDueItems": "Chưa có từ hoặc câu đến hạn ôn tập."
+  "learnQueueNoDueItems": "Chưa có từ hoặc câu đến hạn ôn tập.",
+  "restUnableToLoadAvatars": "Chưa tải được ảnh đại diện.",
+  "restUnableToLoadNotificationsPleaseRetry": "Chưa tải được thông báo. Hãy thử lại.",
+  "restAYearOfLearning": "Hành trình một năm",
+  "restP0P1WordsPerSessionUpTo10": "{p0}: {p1} từ/lượt · tối đa 10 từ.",
+  "@restP0P1WordsPerSessionUpTo10": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restSignSavedToCollection": "Đã lưu ký hiệu vào bộ sưu tập.",
+  "restUnableToOpenTheReviewPleaseRetry": "Chưa mở được bài ôn. Hãy thử lại.",
+  "restChooseACollectionToSaveTheSign": "Chọn bộ để lưu ký hiệu",
+  "restEnableSharing": "Bật chia sẻ",
+  "restEnableNotificationsInAppSettings": "Hãy bật quyền thông báo trong Cài đặt ứng dụng.",
+  "restUnableToEquipPleaseRetry": "Chưa trang bị được. Hãy thử lại.",
+  "restContentIsTooLongCopyJustTheCollection": "Nội dung quá dài. Hãy sao chép riêng liên kết của bộ.",
+  "restAllTopics": "Tất cả chủ đề",
+  "restCheckDeviceScheduleAgain": "Kiểm tra lại lịch trên máy",
+  "restTextCopied": "Đã sao chép văn bản.",
+  "restP024Earned": "đã nhận {p0}/24",
+  "@restP024Earned": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restAddSigns": "Thêm ký hiệu",
+  "restExplorePublicCollections": "Khám phá bộ công khai",
+  "restSearchPublicCollections": "Tìm bộ công khai",
+  "restSending": "Đang gửi...",
+  "restUnableToPlayVideoYouCanRetry": "Không phát được video. Bạn có thể thử lại.",
+  "restPublicInExplore": "Công khai trong khám phá",
+  "restSwitchToDarkMode": "Chuyển sang giao diện tối",
+  "restP0SentencesDueForReview": "{p0} câu đến hạn ôn tập",
+  "@restP0SentencesDueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restCanceling": "Đang hủy…",
+  "restP0WordsDueForReview": "{p0} từ đến hạn ôn tập",
+  "@restP0WordsDueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restEquipNow": "Đeo ngay",
+  "restPhoneNotifications": "Thông báo trên điện thoại",
+  "restNextImage": "Ảnh tiếp",
+  "restOtherDevice": "Thiết bị khác",
+  "restPublicSigns": "Ký hiệu công khai",
+  "restEarned": "đã nhận",
+  "restExistingPersonalWords": "Từ riêng đã có",
+  "restP0DaysAgo": "{p0} ngày trước",
+  "@restP0DaysAgo": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restSelectUpTo200WordsAtATime": "Tối đa 200 từ mỗi lần chọn.",
+  "restLearnEveryDayToEarnYourFirstReward": "Học đều mỗi ngày để nhận phần thưởng đầu tiên.",
+  "restLoadMore": "Tải thêm",
+  "restRemoveFavorite": "Bỏ yêu thích",
+  "restAddWordsToCollection": "Thêm từ vào bộ",
+  "restStopPreview": "Dừng xem trước",
+  "restP0P1MilestonesUnlocked": "{p0}/{p1} mốc đã mở",
+  "@restP0P1MilestonesUnlocked": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restText": "Văn bản",
+  "restChangeAvatar": "Đổi ảnh đại diện",
+  "restChooseAToolYourCameraAndMicrophoneTurn": "Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.",
+  "restShareCodeP0": "Mã chia sẻ {p0}",
+  "@restShareCodeP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0ImageP1": "{p0}, ảnh {p1}",
+  "@restP0ImageP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0MoreNewRewards": "Còn {p0} phần thưởng mới",
+  "@restP0MoreNewRewards": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restSaveToMyCollections": "Lưu vào bộ sưu tập của tôi",
+  "restP0MinutesAgo": "{p0} phút trước",
+  "@restP0MinutesAgo": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restUnableToEnableNotificationsPleaseRetry": "Chưa bật được thông báo. Hãy thử lại.",
+  "restExampleCommunicationAtTheDoctorS": "Ví dụ: Giao tiếp khi đi khám",
+  "restAllowNotifications": "Cho phép thông báo",
+  "restTheAccountHasChanged": "Tài khoản đã thay đổi.",
+  "restConversationNotFound": "Không tìm thấy hội thoại",
+  "restDataIsUsedToAuthenticateYouProvideFeatures": "Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google và Meta xử lý đăng nhập theo chính sách của họ.",
+  "restSpeakOrTypeVietnameseThenTapTranslateTo": "Nói hoặc nhập văn bản rồi nhấn “Dịch” để xem ký hiệu.",
+  "restViewFingerspelling": "Xem đánh vần",
+  "restResubmitContentForReview": "Gửi lại nội dung để kiểm tra?",
+  "restDeleteAllP0NotificationsThisCannotBeUndone": "Xóa toàn bộ {p0} thông báo? Không thể hoàn tác.",
+  "@restDeleteAllP0NotificationsThisCannotBeUndone": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restWonderful": "Tuyệt vời",
+  "restPreviewCollection": "Xem trước bộ",
+  "restConversationDetails": "Chi tiết hội thoại",
+  "restTheStudyRemindersCategoryIsDisabledInYour": "Mục “Nhắc học” đang bị tắt trong cài đặt thông báo của điện thoại.",
+  "restSignVoiceNoLongerSupportsFacebookSignInExisting": "SignVoice đã ngừng đăng nhập Facebook. Dữ liệu tài khoản cũ được giữ nguyên; nếu chưa có mật khẩu và chưa liên kết Google, hãy liên hệ email hỗ trợ trên bản web /privacy để xác minh quyền sở hữu. Khi đăng nhập bằng Google, SignVoice nhận mã định danh tài khoản, tên và email nếu nhà cung cấp trả về. Đăng nhập bằng email sử dụng email, tên và mật khẩu được băm. Hệ thống lưu hồ sơ, cài đặt, phiên đăng nhập và dữ liệu hội thoại/mục yêu thích khi bạn sử dụng chức năng lưu trên máy chủ.",
+  "restP0LetterP1": "{p0} (chữ {p1})",
+  "@restP0LetterP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restGettingStartedP0": "Khởi đầu · {p0}",
+  "@restGettingStartedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0P1Characters": "{p0}/{p1} ký tự",
+  "@restP0P1Characters": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restOpenIfRemindersAreMissing": "Mở khi chưa nhận được lời nhắc",
+  "restDeleteAllConversations": "Xóa tất cả hội thoại",
+  "restMicrophoneOff": "Micro chưa bật",
+  "restWaitingForSignUpdates": "Đang chờ cập nhật ký hiệu",
+  "restTextSavedToConversationHistory": "Đã lưu văn bản vào lịch sử hội thoại.",
+  "restPasteFromClipboard": "Dán từ bộ nhớ",
+  "restDeleteConversation": "Xóa hội thoại",
+  "restYouCanDenyCameraMicrophoneAccessRevokeSign": "Bạn có thể từ chối quyền camera/microphone, thu hồi phiên đăng nhập, xóa lịch sử hội thoại hoặc yêu cầu xóa vĩnh viễn tài khoản. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản và xác thực bằng mật khẩu hiện tại hoặc đăng nhập Google trong vòng 10 phút. Yêu cầu có 7 ngày chờ. Trong thời gian chờ tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu; các phiên khác bị thu hồi. Đăng nhập lại để xem ngày xóa và hủy. Thời hạn xóa bản sao lưu chưa được người vận hành xác nhận. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung và hạn dùng thử giữ mã băm thiết bị, thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng; các mã không còn liên kết với hồ sơ đã xóa. Việc xóa tài khoản SignVoice không xóa tài khoản Google của bạn.",
+  "restChooseAStudyTimeToBuildADaily": "Chọn giờ học để duy trì thói quen mỗi ngày.",
+  "restDeletedDataAndSupport": "Dữ liệu bị xóa và hỗ trợ",
+  "restQRCodeOpensTheSharedCollection": "Mã QR mở bộ sưu tập được chia sẻ",
+  "restNothingCapturedYet": "Chưa ghi nhận được",
+  "restYourStudySchedule": "Lịch học của bạn",
+  "restUnread": "Chưa đọc",
+  "restImagesShowBasicLettersToneMarksAreRetained": "Ảnh thể hiện chữ cái cơ bản; dấu thanh được giữ trong văn bản.",
+  "restYouMustSignInAgainWithin10Minutes": "Bạn cần đăng nhập lại trong vòng 10 phút để xác thực quyền sở hữu tài khoản.",
+  "restWatchMovement": "Xem động tác",
+  "restShowInPublicExplore": "Hiện trong khám phá công khai",
+  "restManage": "Quản lý",
+  "restSwitchToLightMode": "Chuyển sang giao diện sáng",
+  "restSignInSecurity": "Đăng nhập & bảo mật",
+  "restOpenProfile": "Mở trang cá nhân",
+  "restP0LetSLearnForAFewMinutes": "{p0}. Cùng học vài phút nhé.",
+  "@restP0LetSLearnForAFewMinutes": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restPlay": "Phát",
+  "restKeepPrivate": "Để riêng tư",
+  "restSignVideoP0": "Video ký hiệu {p0}",
+  "@restSignVideoP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restDataSignVoiceProcesses": "Dữ liệu SignVoice xử lý",
+  "restPersonal": "Cá nhân",
+  "restCreateACollectionToSaveThisSign": "Tạo một bộ để lưu ký hiệu này.",
+  "restPasting": "Đang dán…",
+  "restFirebaseAcceptedTheSendRequestCheckYourDevice": "Firebase đã nhận yêu cầu gửi. Kiểm tra thông báo trên máy.",
+  "restBeyondAYearP0": "Vượt mốc năm · {p0}",
+  "@restBeyondAYearP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRefreshReviews": "Cập nhật lịch ôn",
+  "restPhoneNotificationsAreNotAllowed": "Chưa cho phép thông báo trên điện thoại.",
+  "restRefreshPublicCollections": "Làm mới bộ công khai",
+  "restYouReAllCaughtUp": "Bạn đã ôn đủ lúc này!",
+  "restTextMustContain12000Characters": "Văn bản phải có từ 1 đến 2.000 ký tự.",
+  "restIncreaseTextSize": "Tăng cỡ chữ",
+  "restDeleteCollection": "Xóa bộ",
+  "restViewInSequence": "Xem lần lượt",
+  "restSharedCollection": "Bộ được chia sẻ",
+  "restPhoneNotificationsAreAvailableInTheAndroidApp": "Thông báo trên màn hình điện thoại dùng trong ứng dụng Android. Bạn vẫn có thể xem thông báo tại đây.",
+  "restNotificationSavedTheServerIsWaitingToRetry": "Đã lưu thông báo; máy chủ đang chờ gửi lại.",
+  "restSignInSessions": "Phiên đăng nhập",
+  "restP0SignsP1Saves": "{p0} ký hiệu · {p1} lượt lưu",
+  "@restP0SignsP1Saves": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restDeleteNotification": "Xóa thông báo",
+  "restSaveFavoriteSigns": "Lưu ký hiệu yêu thích",
+  "restDisableHighContrast": "Tắt tương phản cao",
+  "restPurposeAndProcessors": "Mục đích và bên xử lý",
+  "restTranscriptReceived": "Đã nhận bản chép lời",
+  "restCancelExport": "Hủy xuất dữ liệu",
+  "restOtherSessionsAreRevokedDuringThe7Day": "Các phiên khác bị thu hồi. Trong 7 ngày chờ, tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu trên thông báo ngày xóa. Đăng nhập lại và chọn Hủy yêu cầu trước khi hệ thống thực hiện xóa để mở khóa tài khoản. Sau ngày hẹn, tác vụ xóa chạy khi máy chủ khởi động và mỗi 6 giờ khi hoạt động; máy chủ ngủ hoặc lỗi có thể làm chậm việc xóa.",
+  "restAfter7DaysYourProfileSettingsSessionsLearning": "Sau 7 ngày, hồ sơ, cài đặt, phiên đăng nhập, tiến độ và lịch sử học, hội thoại, yêu thích, từ và bộ sưu tập cá nhân, ghi chú, thông báo và phần thưởng sẽ bị xóa vĩnh viễn. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Không thể khôi phục sau khi đã xóa.",
+  "restOnlyYouCanSeeThisNoteEvenWhen": "Chỉ bạn nhìn thấy ghi chú này, kể cả khi chia sẻ bộ.",
+  "restForExampleDoctorSVisitOrEverydayCommunication": "Ví dụ: “Đi khám bệnh” hoặc “Giao tiếp hằng ngày”. Bạn có thể chọn từ có sẵn trong từ điển.",
+  "restPrivateNote": "Ghi chú riêng",
+  "restViewReward": "Xem phần thưởng",
+  "restTwoWayCommunicationInVietnameseSignLanguageFor": "Hỗ trợ giao tiếp hai chiều bằng ngôn ngữ ký hiệu tiếng Việt giữa người điếc, khiếm thính và người nghe.",
+  "restRevokeSession": "Thu hồi phiên?",
+  "restNoUngroupedPersonalWords": "Chưa có từ riêng chưa xếp bộ",
+  "rest1SignInToTheSignVoiceAccountYou": "1. Đăng nhập tài khoản SignVoice cần xóa.\n2. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản.\n3. Nhập mật khẩu hiện tại hoặc đăng nhập lại Google trong 10 phút, nhập XÓA và xác nhận yêu cầu xóa sau 7 ngày.",
+  "restShareLinkOrCode": "Liên kết hoặc mã chia sẻ",
+  "restNotificationPermissionNeeded": "Cần bật quyền thông báo",
+  "restNoPublicCollectionsYet": "Chưa có bộ công khai",
+  "restCurrentPasswordToChangeEmail": "Mật khẩu hiện tại để đổi email",
+  "restIncludesProgressAndSentenceExercisesLargeExportsMay": "Gồm tiến độ và bài tập câu. Dữ liệu lớn có thể mất thời gian; hãy thử lại nếu bị gián đoạn.",
+  "restHideQRCode": "Ẩn mã QR",
+  "restNoSignsFound": "Không tìm thấy ký hiệu",
+  "restIllustrativeSigns": "Kết quả ký hiệu minh họa",
+  "restCollectionCover": "Ảnh đại diện bộ",
+  "restSignInToSaveCollection": "Đăng nhập để lưu bộ",
+  "restUnableToLoadReviewsRetryWhenConnected": "Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.",
+  "restUnableToSaveNotificationSettingsPleaseRetry": "Chưa lưu được cài đặt thông báo. Hãy thử lại.",
+  "restTheWordsMayHaveBeenRemovedFromThe": "Các từ có thể đã được gỡ khỏi thư viện.",
+  "restViewDataDeletionInstructions": "Xem hướng dẫn xóa dữ liệu",
+  "restMultipleSignsHaveTheSameNameVariantsMust": "Có nhiều mẫu cùng tên; cần duyệt biến thể trước khi hiển thị.",
+  "restTryADifferentNameOrSpelling": "Thử tên hoặc cách gọi khác.",
+  "restGuestTrial": "Phiên dùng thử của khách",
+  "restUpdating": "Đang cập nhật…",
+  "restTranscript": "Bản chép lời",
+  "restThisCollectionIsBlockedOthersCannotOpenIts": "Bộ đang bị chặn. Liên kết và QR không thể mở cho người khác. Hãy xem lý do ở trang bộ và gửi lại sau khi chỉnh sửa.",
+  "restThisDevice": "Thiết bị hiện tại",
+  "restPublicCollections": "Bộ sưu tập công khai",
+  "restNoVideoForThisSegmentTapNextTo": "Chưa có video cho đoạn này. Bấm tiếp để xem đoạn sau.",
+  "restMarkAsRead": "Đánh dấu đã đọc",
+  "restStudyTime": "Giờ học",
+  "restTestPushNotification": "Thử thông báo đẩy",
+  "restLoadingNotifications": "Đang tải thông báo",
+  "restReplay": "Phát lại",
+  "restChecking": "Đang kiểm tra…",
+  "restSignUp": "Đăng ký",
+  "restChooseAnExistingCollectionOrCreateOne": "Chọn một bộ có sẵn hoặc tạo bộ mới.",
+  "restDiscardSelection": "Bỏ lựa chọn",
+  "restYourRightsAndDataDeletion": "Quyền và xóa dữ liệu",
+  "restSpeechSign": "Giọng nói → Ký hiệu",
+  "restTodaySGoalP0P1P2": "Mục tiêu hôm nay: {p0}/{p1} {p2}",
+  "@restTodaySGoalP0P1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restViewTheQuickGuide": "Xem hướng dẫn nhanh",
+  "restReceiveUpdates": "Nhận cập nhật",
+  "restLetPeopleFindThisCollectionInSignVoiceTurning": "Để mọi người tìm bộ trong SignVoice. Tắt mục này vẫn giữ liên kết riêng.",
+  "restNewWordsAndReviewRemindersWillAppearHere": "Từ mới và lời nhắc ôn tập sẽ xuất hiện tại đây.",
+  "restRewardsAreTemporarilyDisabled": "Phần thưởng đang tạm tắt.",
+  "restNoSignVideoYet": "Chưa có video ký hiệu",
+  "restDataDeletedYouAreStillSignedIn": "Đã xóa dữ liệu. Tài khoản vẫn đăng nhập.",
+  "restUnableToCompleteThisActionCheckNotificationPermissions": "Chưa thực hiện được. Hãy kiểm tra quyền thông báo và thử lại.",
+  "restAddAtLeastOneLibraryWordForOthers": "Thêm ít nhất một từ thư viện để người khác có nội dung xem. Từ riêng vẫn chỉ thuộc tài khoản của bạn.",
+  "restShareCollection": "Chia sẻ bộ",
+  "restPreviousImage": "Ảnh trước",
+  "restSpeakOrTypeVietnameseToSeeTheCorresponding": "Nói hoặc nhập văn bản để xem ký hiệu tương ứng.",
+  "restAchievementP0": "Chinh phục · {p0}",
+  "@restAchievementP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSignsFollowWordsPhrasesInTheTextThis": "Ký hiệu theo từ/cụm từ trong văn bản. Chưa phải bản dịch ngữ pháp ngôn ngữ ký hiệu.",
+  "restRecentlyPublished": "Mới xuất bản",
+  "restUseNow": "Dùng ngay",
+  "restImageP0P1SwipeToFollowTheMovement": "Ảnh {p0}/{p1} · Vuốt để xem thứ tự động tác",
+  "@restImageP0P1SwipeToFollowTheMovement": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRemoveSignFromCollection": "Bỏ ký hiệu khỏi bộ?",
+  "restPrivacyPolicy": "Chính sách quyền riêng tư",
+  "restCameraAndMicrophone": "Camera và microphone",
+  "restUnableToOpenNotificationPleaseRetry": "Chưa mở được thông báo. Hãy thử lại.",
+  "restDeletePersonalWord": "Xóa từ riêng",
+  "restNextReminder": "Lần nhắc tiếp theo",
+  "restDecreaseTextSize": "Giảm cỡ chữ",
+  "restNameAZ": "Tên: A–Z",
+  "restClaimViewRewards": "Nhận / Xem phần thưởng",
+  "restExactRemindersAreNotAllowedAndroidMayDelay": "Chưa cho phép nhắc đúng giờ. Android có thể trì hoãn lịch đã đặt.",
+  "restFindingSigns": "Đang tìm ký hiệu…",
+  "restFavorites": "Yêu thích",
+  "restPleaseSpeakClearlyInVietnamese": "Hãy nói rõ ràng bằng tiếng Việt",
+  "restExactReminderPermissionChecked": "Đã kiểm tra quyền nhắc đúng giờ.",
+  "restPreviewImagesWatchTheVideoToFollowThe": "Ảnh xem trước; xem video để theo dõi động tác.",
+  "restFingerspellP0": "Đánh vần {p0}",
+  "@restFingerspellP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restDescriptionOptional": "Mô tả (không bắt buộc)",
+  "restLinkGoogle": "Liên kết Google",
+  "restExplore": "Khám phá",
+  "restPreviouslyLoadedDataMayBeOutOfDate": "Dữ liệu lần tải trước, có thể chưa cập nhật.",
+  "restTapTranslateToSeeSigns": "Nhấn “Dịch” để xem ký hiệu.",
+  "restSubmittedAwaitingReview": "Đã gửi · Chờ kiểm tra",
+  "restCollections": "Bộ sưu tập",
+  "restCheckIfRemindersStopWhenTheScreenIs": "Kiểm tra nếu mất nhắc khi tắt màn hình",
+  "restSessionRevoked": "Đã thu hồi phiên đăng nhập.",
+  "restP0P1Milestones": "{p0}/{p1} mốc",
+  "@restP0P1Milestones": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restP0P1P2Rewards": "{p0}, {p1}, {p2} phần thưởng",
+  "@restP0P1P2Rewards": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "int"
+      }
+    }
+  },
+  "restCodeCopied": "Đã sao chép mã.",
+  "restRevoke": "Thu hồi",
+  "restSaturday": "Thứ Bảy",
+  "restManageCollection": "Quản lý bộ",
+  "restAddToCollection": "Thêm vào bộ sưu tập",
+  "restThisCollectionIsEmpty": "Bộ sưu tập đang trống",
+  "restUndo": "Hoàn tác",
+  "restNotificationsAreNotAllowedEnableThemInApp": "Chưa có quyền thông báo. Hãy bật trong Cài đặt ứng dụng rồi thử lại.",
+  "restEnterAVietnameseWord": "Nhập từ tiếng Việt",
+  "restScheduledStudyReminders": "Nhắc học theo lịch",
+  "restP0HoursAgo": "{p0} giờ trước",
+  "@restP0HoursAgo": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restUnableToChooseAnImagePleaseRetry": "Chưa chọn được ảnh. Hãy thử lại.",
+  "restP0P1P2SignsP3": "{p0}–{p1} / {p2} ký hiệu{p3}",
+  "@restP0P1P2SignsP3": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "int",
+        "format": "decimalPattern"
+      },
+      "p3": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restDataDeletionInstructions": "Hướng dẫn xóa dữ liệu",
+  "restPublishCollectionInExplore": "Đăng bộ lên khám phá?",
+  "restNoActiveSessions": "Không có phiên hoạt động.",
+  "restJustNow": "Vừa xong",
+  "restExploreANewTopic": "Khám phá chủ đề mới",
+  "restUnableToSubmitReportPleaseRetry": "Chưa gửi được báo cáo. Hãy thử lại.",
+  "restConversationHistoryDeleted": "Đã xóa lịch sử hội thoại.",
+  "restEveryLearningSessionIsAStepForward": "Mỗi lần học đều là một bước tiến.",
+  "restTodaySReminderTimeHasPassedTheApp": "Giờ nhắc hôm nay đã qua. Ứng dụng sẽ nhắc vào ngày kế tiếp trong lịch.",
+  "restKeepEditing": "Chỉnh sửa tiếp",
+  "restYourNote": "Ghi chú của bạn",
+  "restNoNotificationsYet": "Chưa có thông báo",
+  "restAddNote": "Thêm ghi chú",
+  "restThursday": "Thứ Năm",
+  "restDuringThe7DayWaitingPeriodOtherSessions": "Trong 7 ngày chờ, các phiên khác bị thu hồi. Tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu. Đăng nhập lại để hủy trước khi hệ thống thực hiện xóa.",
+  "restDeleteData": "Xóa dữ liệu",
+  "restTranslate": "Dịch",
+  "restReviewThisCollection": "Ôn bộ này",
+  "restIssueToReport": "Vấn đề cần báo cáo",
+  "restAllowSignVoiceToRunInTheBackgroundIn": "Cho phép SignVoice hoạt động nền trong cài đặt pin.",
+  "restSignCollections": "Bộ sưu tập ký hiệu",
+  "restWednesday": "Thứ Tư",
+  "restDisableShareCode": "Tắt mã chia sẻ",
+  "restSendTheCurrentNameCoverImageDescriptionAnd": "Gửi tên, ảnh đại diện, mô tả và các từ thư viện hiện tại cho quản trị. Từ riêng, ghi chú và tiến độ không được gửi. Bộ vẫn giữ trạng thái hiện tại trong lúc chờ.",
+  "restNoAchievementsOfThisTypeYetKeepLearning": "Chưa có thành tựu loại này. Tiếp tục học để mở khóa.",
+  "restStudyScheduleSaved": "Đã lưu lịch học.",
+  "restProfileSavedToTheServer": "Đã lưu hồ sơ trên máy chủ.",
+  "restHowWouldYouLikeToCommunicate": "Bạn muốn giao tiếp theo cách nào?",
+  "restPreviewVideoP0": "Xem trước video {p0}",
+  "@restPreviewVideoP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restNoDetailedInstructionsForThisSignYet": "Chưa có hướng dẫn chi tiết cho ký hiệu này.",
+  "restTestReminderIn1Minute": "Thử nhắc sau 1 phút",
+  "restReason": "Lý do",
+  "restDescribeTheIssueUsingAtLeast5Characters": "Mô tả vấn đề bằng ít nhất 5 ký tự.",
+  "restCreatePersonalWord": "Tạo từ riêng",
+  "restEditCollection": "Chỉnh sửa bộ",
+  "restPopular": "Phổ biến",
+  "restTermsOfUse": "Điều khoản sử dụng",
+  "restUnableToMarkNotificationPleaseRetry": "Chưa đánh dấu được thông báo. Hãy thử lại.",
+  "restUnableToSavePleaseRetry": "Chưa lưu được. Hãy thử lại.",
+  "restYourSpeechOrTextAppearsHere": "Lời nói hoặc văn bản của bạn hiện ở đây.",
+  "restRemoveFromCollection": "Bỏ khỏi bộ",
+  "restDictionaryWordsNotesAndProgressAreKeptPersonal": "Các từ trong từ điển, ghi chú và tiến độ vẫn được giữ. Từ riêng sẽ được giữ trong danh sách chưa xếp bộ để bạn thêm lại vào bộ khác.",
+  "restDeselect": "Bỏ chọn",
+  "restSignP0TopicP1": "Ký hiệu: {p0}, chủ đề {p1}",
+  "@restSignP0TopicP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSignDetails": "Chi tiết ký hiệu",
+  "restP0PublicSigns": "{p0} ký hiệu công khai",
+  "@restP0PublicSigns": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restOpenSignVideo": "Mở video ký hiệu",
+  "restThisDeletesAllP0ConversationsInYourAccount": "Thao tác này xóa tất cả {p0} hội thoại trong tài khoản, kể cả các trang khác. Không thể hoàn tác.",
+  "@restThisDeletesAllP0ConversationsInYourAccount": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restReturnToTheAppAfterCheckingSettings": "Quay lại ứng dụng sau khi kiểm tra cài đặt.",
+  "restNoWordsToLookUp": "Không có từ để tra ký hiệu.",
+  "restAboutTheApp": "Thông tin ứng dụng",
+  "restTodaySReview": "Ôn tập hôm nay",
+  "restKeepChoosing": "Chọn tiếp",
+  "restGoodMorning": "Chào buổi sáng,",
+  "restOpenWebsite": "Mở bản web",
+  "restAbout": "Trang giới thiệu",
+  "restReportContent": "Báo cáo nội dung",
+  "restUnableToRevealCodePleaseRetry": "Chưa mở được mã. Hãy thử lại.",
+  "restTopics": "Chủ đề",
+  "restManageConversations": "Quản lý hội thoại",
+  "restUseDefaultAvatarColor": "Dùng màu đại diện mặc định",
+  "restP0ReachedP1OfP2Milestones": "{p0}, đã đạt {p1} trên {p2} mốc",
+  "@restP0ReachedP1OfP2Milestones": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "int"
+      }
+    }
+  },
+  "restPermissionsHelp": "Quyền & hỗ trợ",
+  "restYouHaveUnsavedChangesTapSaveSettingsTo": "Bạn có thay đổi chưa lưu. Bấm “Lưu cài đặt” để áp dụng lịch mới.",
+  "restDeleting": "Đang xóa…",
+  "restEditPersonalWord": "Chỉnh sửa từ riêng",
+  "restYouCanStillFindThisSignInThe": "Bạn vẫn tìm được ký hiệu này trong từ điển.",
+  "restSpeakAloud": "Phát giọng nói",
+  "restStartWithAFewFamiliarSigns": "Bắt đầu với vài ký hiệu quen thuộc.",
+  "restPressToSearch": "Phím / để tìm kiếm",
+  "restP0ItemsPageP1P2": "{p0} mục · Trang {p1}/{p2}",
+  "@restP0ItemsPageP1P2": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "Object?"
+      },
+      "p2": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restContinueP0": "Học tiếp: {p0}",
+  "@restContinueP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0PersonalWordsOnlyYouCanSeeThem": "{p0} từ riêng · chỉ bạn nhìn thấy",
+  "@restP0PersonalWordsOnlyYouCanSeeThem": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restP0FingerspellP1": "{p0} · đánh vần “{p1}”",
+  "@restP0FingerspellP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restAddYourFirstSign": "Thêm ký hiệu đầu tiên",
+  "restPersonalWordOnlyYouCanSeeIt": "Từ riêng · chỉ bạn thấy",
+  "restAdditionalDetails": "Mô tả thêm",
+  "restLater": "Để sau",
+  "restLoadingReviews": "Đang tải lịch ôn…",
+  "restThisConversationWillBeRemovedFromHistory": "Hội thoại này sẽ được xóa khỏi lịch sử.",
+  "restExploreLessons": "Khám phá bài học",
+  "restAllConversationsForThisAccountWillBeDeleted": "Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.",
+  "restP0P1Days": "{p0}–{p1} ngày",
+  "@restP0P1Days": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restConversationCopied": "Đã sao chép hội thoại.",
+  "restReload": "Tải lại",
+  "restNoDictionaryEntrySelected": "Chưa chọn mục từ điển.",
+  "restClearFiltersToDeleteAll": "Bỏ bộ lọc để xóa tất cả",
+  "restTestNotificationSentToYourPhone": "Đã gửi thông báo thử trên điện thoại.",
+  "restIPP0": "IP: {p0}",
+  "@restIPP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restEnabling": "Đang bật…",
+  "restSpeechImages": "Giọng nói → Hình ảnh",
+  "restSaveSettings": "Lưu cài đặt",
+  "restTryAShorterNameOrADifferentSpelling": "Thử tên ngắn hơn hoặc cách gọi khác.",
+  "restP0P1YouRetainAllYourDataAnd": "{p0}. {p1} Bạn vẫn giữ toàn bộ dữ liệu và có thể chỉnh sửa bộ.",
+  "@restP0P1YouRetainAllYourDataAnd": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restThisEntryHasNoUsableImagesOrVideo": "Mục từ chưa có ảnh/video dùng được.",
+  "restCurrent": "Hiện tại",
+  "restDeleteFavoritesConversationsLookupHistoryLearningProgressNotes": "Xóa yêu thích, hội thoại, lịch sử tra cứu, tiến độ học, ghi chú, bộ sưu tập, thông báo và cài đặt. Không thể hoàn tác. Tài khoản và đăng nhập được giữ; phần thưởng trọn đời được giữ để tránh cấp trùng.",
+  "restCommunityCollectionsWillAppearHereExploreThePublic": "Các bộ được cộng đồng chia sẻ sẽ xuất hiện tại đây. Bạn có thể khám phá từ điển công khai trong lúc chờ bộ mới.",
+  "restChooseFromLibrary": "Chọn từ thư viện",
+  "restExportPersonalData": "Xuất dữ liệu cá nhân",
+  "restUnableToDeleteNotificationPleaseRetry": "Chưa xóa được thông báo. Hãy thử lại.",
+  "restTheseWordsHaveNotBeenAddedToThe": "Các từ này chưa được thêm vào bộ.",
+  "restCloseNotification": "Đóng thông báo",
+  "restTestReminderScheduledFor1MinuteFromNow": "Đã hẹn nhắc thử sau 1 phút. Bạn có thể tắt màn hình để kiểm tra.",
+  "restUnableToOpenSharingUseCopyLinkAnd": "Chưa mở được trình chia sẻ. Dùng “Sao chép liên kết” rồi dán vào Zalo hoặc tin nhắn.",
+  "restUnableToReadTheClipboardPressAndHold": "Không đọc được bộ nhớ sao chép. Nhấn giữ trong ô để dán.",
+  "restChooseLibraryWordsImagesAndVideosAreShared": "Chọn từ từ thư viện. Ảnh và video được dùng chung, không cần tải lên lại.",
+  "restDeleteAllP0Conversations": "Xóa toàn bộ {p0} hội thoại?",
+  "@restDeleteAllP0Conversations": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restWaiting": "Đang chờ",
+  "restEditNote": "Sửa ghi chú",
+  "restCreateCollection": "Tạo bộ sưu tập",
+  "restLinkCopied": "Đã sao chép liên kết.",
+  "restSaveToTheAppSDocumentsFolderOn": "Lưu vào Documents của ứng dụng trên thiết bị",
+  "restRequestDeletionAfter7Days": "Yêu cầu xóa sau 7 ngày",
+  "restTranslating": "Đang dịch…",
+  "restCopyCode": "Sao chép mã",
+  "restNameZA": "Tên: Z–A",
+  "restUnableToChangeAvatarPleaseRetry": "Chưa đổi được ảnh. Hãy thử lại.",
+  "restShowQRCode": "Hiện mã QR",
+  "restConversationActions": "Thao tác hội thoại",
+  "restSaveThisConversation": "Lưu hội thoại này",
+  "restNoFavoriteSignsYet": "Chưa có ký hiệu yêu thích",
+  "restStatsGoals": "Thống kê & mục tiêu",
+  "restSpeakAgain": "Nói lại",
+  "restLoadMoreConversations": "Tải thêm hội thoại",
+  "restUseTheCameraToRecognizeSignsAndTurn": "Dùng camera nhận diện ký hiệu và chuyển thành lời nói.",
+  "restOnlyYouCanSeePersonalWordsPreviouslyCreated": "Từ riêng chỉ bạn nhìn thấy. Các từ đã tạo trước đây vẫn nằm trong “Thêm từ riêng đã có”.",
+  "restSaveCollection": "Lưu bộ",
+  "restP0P1WordsRemembered": "Đã nhớ {p0}/{p1} từ",
+  "@restP0P1WordsRemembered": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restNameMustBe250Characters": "Tên cần từ 2 đến 50 ký tự.",
+  "restSearchSigns": "Tìm kiếm ký hiệu",
+  "restChooseAnIssueReportsAreReviewedAndDo": "Chọn vấn đề bạn gặp. Báo cáo được gửi để kiểm tra, không tự động chặn bộ. Danh tính của bạn không hiện cho nhân viên.",
+  "restChooseAStudyTimeBetween0800And": "Chọn giờ học trong khoảng 08:00–21:59.",
+  "restPerseveranceP0": "Bền bỉ · {p0}",
+  "@restPerseveranceP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRemoveAvatar": "Bỏ ảnh đại diện",
+  "restOpeningReview": "Đang mở bài ôn…",
+  "restShareViaApp": "Chia sẻ qua ứng dụng",
+  "restAchieved": "đã đạt",
+  "restYouEarnedP0Rewards": "Bạn đã nhận {p0} phần thưởng!",
+  "@restYouEarnedP0Rewards": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restTapTheHeartToSaveSignsHere": "Nhấn vào trái tim để lưu ký hiệu tại đây.",
+  "restDeleteLearningAndPersonalData": "Xóa dữ liệu học tập và cá nhân",
+  "restDataActionsRequireAServerConnection": "Các thao tác dữ liệu cần kết nối backend.",
+  "restRewardIllustrationP0": "Minh họa phần thưởng {p0}",
+  "@restRewardIllustrationP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restCompletedP0P1Milestones": "Đã hoàn thành {p0}/{p1} mốc",
+  "@restCompletedP0P1Milestones": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "rest1Year365Days": "1 năm · 365 ngày",
+  "restSunday": "Chủ nhật",
+  "restSigns": "Ký hiệu",
+  "restTuesday": "Thứ Ba",
+  "restTestScheduledAndroidMayDelayItBecauseExact": "Đã hẹn thử. Android có thể nhắc trễ vì chưa cho phép nhắc đúng giờ.",
+  "restStudyReminderAtP0P1": "Nhắc học lúc {p0}:{p1}",
+  "@restStudyReminderAtP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restDeviceScheduleCheckedAgain": "Đã kiểm tra lại lịch trên điện thoại.",
+  "restCheckWhetherYourPhoneDisplaysNotifications": "Kiểm tra điện thoại có hiển thị thông báo",
+  "restPleaseEnterYourCurrentPassword": "Vui lòng nhập mật khẩu hiện tại.",
+  "restPublicNavigation": "Điều hướng công khai",
+  "restRepeatOn": "Lặp lại vào",
+  "restReturnToTheCollectionAndChooseAddWords": "Quay lại bộ và chọn Thêm từ → Tạo từ riêng.",
+  "restFindCollectionsPeopleHaveChosenToSharePopularity": "Tìm bộ được mọi người chủ động chia sẻ. Phổ biến dựa trên lượt lưu trong 30 ngày qua. Xem trước và lưu một bản riêng để học theo cách của bạn.",
+  "restStartRecognition": "Bắt đầu nhận diện",
+  "restRemoveFavoriteP0": "Bỏ yêu thích {p0}",
+  "@restRemoveFavoriteP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restLinkingGoogle": "Đang liên kết Google…",
+  "restReloadNote": "Tải lại ghi chú",
+  "restCancelRequest": "Hủy yêu cầu",
+  "restDeleteHistory": "Xóa lịch sử?",
+  "restTestNotificationNow": "Thử thông báo ngay",
+  "restLearnNowP0P1Words": "Học ngay: {p0} ({p1} từ)",
+  "@restLearnNowP0P1Words": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restUnableToCopySelectAndCopyTheCode": "Không sao chép được. Bạn có thể chọn và sao chép mã bên dưới.",
+  "restLoadingSignExample": "Đang tải mẫu ký hiệu",
+  "restExampleXinChOCMNVietnamese": "Ví dụ: Xin chào, cảm ơn",
+  "restTurnOnMicrophone": "Bật micro",
+  "restThePersonalWordAndItsImagesWillBe": "Từ riêng và ảnh của từ sẽ bị xóa khỏi tài khoản. Thao tác này không thể hoàn tác.",
+  "restLoadPrivateImage": "Tải ảnh riêng",
+  "restShareCode": "Mã chia sẻ",
+  "restChoosingImage": "Đang chọn ảnh...",
+  "restProgress": "Tiến độ",
+  "restThisRecordWillBeDeletedFromTheServer": "Bản ghi này sẽ được xóa trên máy chủ.",
+  "restEnterACollectionName": "Nhập tên bộ sưu tập.",
+  "restOpeningLibrary": "Đang mở thư viện…",
+  "restChooseAStudyTimeAndDaysThatSuit": "Chọn giờ và ngày học phù hợp với bạn.",
+  "restCommunicate": "Giao tiếp",
+  "restYouHaveNoCollectionsYet": "Bạn chưa có bộ sưu tập",
+  "restBatteryAndBackgroundActivity": "Pin và hoạt động nền",
+  "restSubmitForReview": "Gửi kiểm tra",
+  "restAllowed": "Đã cho phép",
+  "restAddP0Signs": "Thêm {p0} ký hiệu",
+  "@restAddP0Signs": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restIHaveACodeOrLink": "Tôi có mã hoặc liên kết",
+  "restNoPublishedSignsForThisSegmentYet": "Chưa có ký hiệu đã xuất bản cho đoạn này.",
+  "restViewSigns": "Xem ký hiệu",
+  "restP0SignsP1DueForReview": "{p0} ký hiệu · {p1} cần ôn",
+  "@restP0SignsP1DueForReview": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restThisDeviceWillNeedToSignInAgain": "Thiết bị này sẽ phải đăng nhập lại.",
+  "restUnableToSendPushCheckYourConnectionAnd": "Chưa gửi được push. Hãy kiểm tra mạng và đăng ký thiết bị.",
+  "restNotificationDeleted": "Đã xóa thông báo",
+  "restRequestPermanentDeletionInSignVoice": "Yêu cầu xóa vĩnh viễn trong SignVoice",
+  "restStartWithASmallCollection": "Bắt đầu với một bộ nhỏ",
+  "restUnableToLoadRewardsPleaseRetry": "Chưa tải được phần thưởng. Hãy thử lại.",
+  "restP0Earned": "{p0} đã nhận",
+  "@restP0Earned": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restHelloWelcomeToSignVoice": "Xin chào, chào mừng bạn đến với SignVoice",
+  "restImportCollection": "Nhận bộ sưu tập",
+  "restFullScreen": "Toàn màn hình",
+  "restSearchConversations": "Tìm kiếm hội thoại...",
+  "restViewAll": "Xem tất cả",
+  "restNoPublishedSignsYet": "Chưa có ký hiệu được xuất bản.",
+  "restMonday": "Thứ Hai",
+  "restResubmitForReview": "Gửi lại để kiểm tra",
+  "restSeeMovementsClearlyAndExploreWordsByTopic": "Xem rõ động tác, khám phá từ theo chủ đề.",
+  "restCreateSignInPassword": "Tạo mật khẩu đăng nhập",
+  "restToday": "Hôm nay",
+  "restLearningSpace": "Không gian học",
+  "restSignSpeech": "Ký hiệu → Giọng nói",
+  "restNoCodeOrLinkInTheClipboard": "Chưa có mã hoặc liên kết trong bộ nhớ sao chép.",
+  "restUnableToLoadSignsYourTextHasBeen": "Không tải được ký hiệu. Văn bản của bạn vẫn được giữ nguyên.",
+  "restListening": "Đang nghe giọng nói…",
+  "restExample": "Ví dụ",
+  "restFingerspellingFallback": "Đánh vần thay thế",
+  "restScanWithAnotherPhoneSCameraToOpen": "Dùng camera điện thoại khác quét mã để mở bộ.",
+  "restEnlargeP0ImageP1": "Phóng to {p0}, ảnh {p1}",
+  "@restEnlargeP0ImageP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSearchSignsInCollection": "Tìm ký hiệu trong bộ",
+  "restSaveNote": "Lưu ghi chú",
+  "restYouReceiveAnIndependentCopyOfTheLibrary": "Bạn nhận một bản độc lập gồm các từ thư viện. Từ riêng, ghi chú và tiến độ của người chia sẻ không được sao chép.",
+  "restNoMatchingCollections": "Chưa tìm thấy bộ phù hợp",
+  "restSomeReviewsCouldNotBeLoaded": "Chưa tải đủ lịch ôn tập.",
+  "restSpeakOrType": "Nói hoặc nhập văn bản",
+  "restYourProfileSettingsSessionsConversationsFavoritesLookupHistory": "Hồ sơ, cài đặt, phiên đăng nhập, hội thoại, yêu thích, lịch sử tra cứu, tiến độ và lịch sử học, từ và bộ sưu tập cá nhân, ghi chú, thông báo, phần thưởng và snapshot khôi phục sẽ bị xóa vĩnh viễn. Chỉ giữ dấu vết kiểm toán đã ẩn danh. Nếu không đăng nhập được, xem email hỗ trợ trên trang web /data-deletion qua nút Mở bản web bên dưới. Cung cấp tên tài khoản và phương thức đăng nhập để người vận hành xác minh quyền sở hữu và xác nhận phạm vi xử lý trước khi thực hiện. Không gửi mật khẩu, mã OTP hoặc mã truy cập. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung; hạn dùng thử độc lập giữ mã băm thiết bị và thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng. Các mã không còn liên kết với hồ sơ đã xóa. Nhật ký vận hành dạng file và bản sao lưu cần được người vận hành xác nhận cách xử lý riêng.",
+  "restReportReceivedStaffWillReviewTheContent": "Đã ghi nhận báo cáo. Nhân viên sẽ kiểm tra nội dung.",
+  "restMilestoneProgressP0": "Tiến độ mốc {p0}",
+  "@restMilestoneProgressP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restCategory": "Danh mục",
+  "restTheScheduledDate": "ngày đã hẹn",
+  "restGroupSignsBySituationAndReviewYourWay": "Gom ký hiệu theo tình huống và ôn theo cách của bạn.",
+  "restCloseImportDialog": "Đóng hộp nhận bộ",
+  "restPasteHere": "Dán vào đây",
+  "restSelectAtLeastOneStudyDay": "Chọn ít nhất một ngày học.",
+  "restAMilestoneToBeProudOf": "Một dấu mốc đáng tự hào",
+  "restShareTheCoverImageAndLibraryWordsYour": "Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.",
+  "restEnableHighContrast": "Bật tương phản cao",
+  "restPleaseEnterADescription": "Vui lòng nhập mô tả.",
+  "restReviewP0Sentences": "Ôn {p0} câu",
+  "@restReviewP0Sentences": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restSignDictionary": "Từ điển ký hiệu",
+  "restSpeech": "Giọng nói",
+  "restEveryoneCanFindTheNameCoverImageDescription": "Mọi người sẽ tìm được tên, ảnh đại diện, mô tả và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ không được chia sẻ. Bạn có thể gỡ bộ bất cứ lúc nào.",
+  "restP0DaysToGo": "Còn {p0} ngày",
+  "@restP0DaysToGo": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restGoToPage": "Đến trang",
+  "restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck": "SignVoice hỗ trợ giao tiếp và tham khảo ngôn ngữ ký hiệu. Hãy kiểm tra lại kết quả nhận diện trước khi sử dụng trong giao tiếp quan trọng.",
+  "restTheAppRequestsPermissionOnlyWhenYouUse": "Ứng dụng chỉ yêu cầu quyền khi bạn sử dụng chức năng tương ứng. Khung hình camera được gửi tới dịch vụ AI của SignVoice để nhận diện và không chủ động lưu video. Giọng nói được xử lý qua dịch vụ nhận dạng của thiết bị hoặc trình duyệt; văn bản bạn chọn lưu có thể được giữ trong lịch sử hội thoại.",
+  "restGoogleLinked": "Đã liên kết Google",
+  "restYourAccountWillBePermanentlyDeletedOnP0": "Tài khoản sẽ bị xóa vĩnh viễn vào {p0} (còn {p1} ngày). Tài khoản chỉ có thể xem dữ liệu hoặc hủy yêu cầu.",
+  "@restYourAccountWillBePermanentlyDeletedOnP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restStopPreviewP0": "Dừng xem trước {p0}",
+  "@restStopPreviewP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restCloseThisWindowAndOpenTheSignAgain": "Đóng cửa sổ này và mở lại mẫu để xem phiên bản mới.",
+  "restRepeatOnSelectedDays": "Lặp lại vào các ngày đã chọn.",
+  "restSaveJSONFile": "Lưu tệp JSON",
+  "restSaveContentFromACommunicationSessionToView": "Lưu nội dung từ một phiên giao tiếp để xem lại tại đây.",
+  "restDeleteAll": "Xóa tất cả",
+  "restSearchCollections": "Tìm bộ sưu tập",
+  "restDiscardSelectedWords": "Bỏ các từ đang chọn?",
+  "restCollectionResubmittedForReview": "Đã gửi lại bộ để kiểm tra.",
+  "restSignsYouHaveSaved": "Các mẫu ký hiệu bạn đã lưu.",
+  "restChooseAnIssueToReview": "Chọn vấn đề cần kiểm tra.",
+  "restP0WordsInProgress": "{p0} từ đang học",
+  "@restP0WordsInProgress": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restFavoriteP0": "Yêu thích {p0}",
+  "@restFavoriteP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUseACollectionLinkOrA32Character": "Dùng liên kết bộ sưu tập hoặc mã chia sẻ gồm 32 ký tự.",
+  "restOptionsForSignP0": "Tùy chọn ký hiệu {p0}",
+  "@restOptionsForSignP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restExploreTheDictionary": "Khám phá từ điển",
+  "restAdding": "Đang thêm…",
+  "restStop": "Dừng",
+  "restLoadingVideo": "Đang tải video…",
+  "restOpenNavigation": "Mở điều hướng",
+  "restAddFavorite": "Thêm yêu thích",
+  "restRefreshCollection": "Làm mới bộ",
+  "restSetStudySchedule": "Đặt lịch học",
+  "restPasteALinkOrCodeYouReceivedTo": "Dán liên kết hoặc mã bạn nhận để xem trước bộ của người khác.",
+  "restWordSentenceReviews": "lượt ôn từ/câu",
+  "restInUse": "Đang dùng",
+  "restSubmitting": "Đang gửi…",
+  "restChooseUngroupedPersonalWordsIncludingWordsYouCreated": "Chọn từ riêng chưa xếp bộ, bao gồm những từ bạn đã tạo trước đây. Ảnh và nội dung được giữ nguyên.",
+  "restClaim": "Nhận",
+  "restLastActiveP0": "Hoạt động gần nhất: {p0}",
+  "@restLastActiveP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restP0P1": "{p0}, {p1}",
+  "@restP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSignInToEarnLearningRewards": "Đăng nhập để nhận phần thưởng học tập.",
+  "restDeleteP0Conversations": "Xóa {p0} hội thoại",
+  "@restDeleteP0Conversations": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restGoogleLinkedYouCanUseGoogleToSign": "Đã liên kết Google. Bạn có thể đăng nhập bằng Google từ lần sau.",
+  "restEnterVietnameseTextToTranslateIntoSigns": "Nhập văn bản để dịch sang ký hiệu",
+  "restCollectionName": "Tên bộ",
+  "restShareASignVoiceCollection": "Chia sẻ bộ sưu tập SignVoice",
+  "restRead": "Đã đọc",
+  "restPleaseEnterVietnameseTextItCannotBeEmpty": "Vui lòng nhập văn bản tiếng Việt (không để trống).",
+  "restVersion100": "Phiên bản 1.0.0",
+  "restSignInToSaveFavoriteSignsAndView": "Đăng nhập để lưu ký hiệu yêu thích và xem lại trên các thiết bị của bạn.",
+  "restSavingCollection": "Đang lưu bộ…",
+  "restCopyLink": "Sao chép liên kết",
+  "restDeleteConversationHistory": "Xóa lịch sử hội thoại",
+  "restYouEarnedANewReward": "Bạn nhận được phần thưởng mới",
+  "restGuestsCanBrowseThePublicCatalogAndTry": "Khách được xem kho công khai và dùng thử phiên dịch trong thời hạn quy định. Bản ghi hạn dùng không chứa ảnh camera, âm thanh, hội thoại hay email. Tạo tài khoản để lưu hội thoại, yêu thích và đồng bộ dữ liệu.",
+  "restTurnHandSignsIntoTextAndSpeech": "Chuyển ký hiệu tay thành văn bản và lời nói.",
+  "restGoodEvening": "Chào buổi tối,",
+  "restNewSignsAndReviewSuggestionsStudySchedulesAre": "Ký hiệu mới và gợi ý ôn tập. Lịch học được đặt riêng.",
+  "restReportCollection": "Báo cáo bộ sưu tập",
+  "restWatchTheVideoAndChooseTheCorrectMeaning": "Xem video và chọn nghĩa đúng.",
+  "restViewSignExample": "Xem mẫu ký hiệu",
+  "restUnableToPlayVideoYouCanStillView": "Chưa phát được video. Bạn vẫn xem được ảnh ký hiệu.",
+  "rest7DayWaitingPeriodAndCancellation": "7 ngày chờ và cách hủy",
+  "restMemoryTipsContextOrConfusingWords": "Cách nhớ, ngữ cảnh hoặc từ hay nhầm",
+  "restPublish": "Đăng công khai",
+  "restChooseYourFirstLesson": "Chọn bài học đầu tiên",
+  "restUnableToUpdateYourGoalsAndLearningStreak": "Chưa cập nhật được mục tiêu và chuỗi ngày học.",
+  "restP0CollectionsLoaded": "Đã tải {p0} bộ",
+  "@restP0CollectionsLoaded": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restFriday": "Thứ Sáu",
+  "restThisSignWasJustUpdated": "Ký hiệu vừa được cập nhật",
+  "restCopied": "Đã sao chép.",
+  "restSpeakOrTypeVietnameseToSeeSignImages": "Nói hoặc nhập văn bản để xem ảnh và video ký hiệu.",
+  "restGoodAfternoon": "Chào buổi chiều,",
+  "restIncludesP0OfYourPersonalWords": "Gồm {p0} từ riêng của bạn",
+  "@restIncludesP0OfYourPersonalWords": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restYourAchievements": "Thành tựu của bạn",
+  "restSaveChanges": "Lưu thay đổi",
+  "restEarnedAvatars": "Ảnh đại diện đã nhận",
+  "restExactReminders": "Nhắc đúng giờ",
+  "restNoAvailableWordsInThisCollection": "Bộ chưa có từ khả dụng",
+  "restUnableToSaveRewardPleaseRetry": "Chưa lưu được phần thưởng. Hãy thử lại.",
+  "restAlreadyInCollection": "Đã có trong bộ",
+  "restSignInWithAPermanentAccountToSubmit": "Đăng nhập tài khoản chính thức để gửi báo cáo.",
+  "restTypeXAToConfirm": "Nhập XÓA để xác nhận",
+  "restSharedByLink": "Chia sẻ bằng liên kết",
+  "restAddExistingPersonalWord": "Thêm từ riêng đã có",
+  "restAddWords": "Thêm từ",
+  "restAddCoverImage": "Thêm ảnh đại diện",
+  "restSubmitReport": "Gửi báo cáo",
+  "restChooseAPublishedTopicToWatchExampleVideos": "Chọn một chủ đề đang xuất bản để xem video mẫu — có thể học không cần camera.",
+  "restTryADifferentKeywordOrTopic": "Thử từ khóa hoặc chủ đề khác.",
+  "restYouSkippedTheTourYouCanStillStart": "Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera.",
+  "restSelectTheCodeToCopyItManually": "Chọn mã để sao chép thủ công.",
+  "restLearnTheP0CollectionOnSignVoiceP1": "Cùng học bộ “{p0}” trên SignVoice:\n{p1}",
+  "@restLearnTheP0CollectionOnSignVoiceP1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restClear": "Nhập lại",
+  "restTryAShorterNameOrDifferentKeyword": "Thử tên ngắn hơn hoặc từ khóa khác.",
+  "restPermanentlyDeleteAccount": "Xóa vĩnh viễn tài khoản",
+  "restAvatarColorP0": "Màu đại diện {p0}",
+  "@restAvatarColorP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restNewest": "Mới nhất",
+  "restSavedRemindersMayBeDelayedBecauseExactAlarms": "Đã lưu. Hệ thống có thể nhắc trễ vì chưa cho phép báo thức chính xác.",
+  "restTapAddWordsToChooseLibrarySignsOr": "Bấm Thêm từ để chọn ký hiệu thư viện hoặc tạo từ riêng có ảnh, video và ví dụ của bạn.",
+  "restHowToSign": "Hướng dẫn thực hiện",
+  "restNotAllowedRemindersMayBeDelayed": "Chưa cho phép · có thể nhắc trễ",
+  "restNoMatchingConversations": "Chưa có hội thoại phù hợp",
+  "restEquip": "Trang bị",
+  "restCopy": "Sao chép",
+  "restTapToRemove": "Nhấn để tháo",
+  "restCompleteALessonTodayToStartANew": "Hoàn thành 1 bài học hôm nay để bắt đầu chuỗi mới.",
+  "restCompleteALessonTodayToLightUpYour": "Hoàn thành 1 bài học hôm nay để thắp sáng chuỗi đầu tiên.",
+  "restRevealVoucher": "Xem mã ưu đãi",
+  "restP0MoreDaysToEarnP1": "Còn {p0} ngày để nhận {p1}",
+  "@restP0MoreDaysToEarnP1": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restProgressP0": "Tiến độ {p0}",
+  "@restProgressP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUsingP0TapToRemove": "Đang dùng {p0}, nhấn để tháo",
+  "@restUsingP0TapToRemove": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restLearningStreak": "Chuỗi học",
+  "restEquipP0": "Trang bị {p0}",
+  "@restEquipP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restDays": "ngày",
+  "restWonderfulYouReBuildingASteadyLearningHabit": "Tuyệt vời, bạn đang duy trì thói quen học rất đều!",
+  "restEarnedP0": "Đã nhận {p0}",
+  "@restEarnedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restRare": "Hiếm",
+  "restEpic": "Sử thi",
+  "restLegendary": "Huyền thoại",
+  "restCommon": "Thường",
+  "restBadges": "Huy hiệu",
+  "restTitles": "Danh hiệu",
+  "restPictures": "Ảnh",
+  "restInappropriateContent": "Nội dung không phù hợp",
+  "restIncorrectOrMisleadingContent": "Nội dung sai hoặc gây hiểu nhầm",
+  "restAdvertisingOrSpam": "Quảng cáo, spam",
+  "restCopyrightViolation": "Vi phạm bản quyền",
+  "restOtherIssue": "Vấn đề khác",
+  "restIncorrectContent": "Nội dung chưa chính xác",
+  "restIncorrectSignVideo": "Video ký hiệu chưa chính xác",
+  "restOtherReason": "Lý do khác",
+  "restUnableToAccessTheMicrophoneOpenAndroidSettings": "Chưa truy cập được microphone. Mở Cài đặt Android → Ứng dụng → SignVoice → Thông tin ứng dụng → Quyền → Microphone, chọn Cho phép rồi thử lại.",
+  "restUnableToSaveProfile": "Không lưu được hồ sơ.",
+  "restUnableToDeleteData": "Không xóa được dữ liệu.",
+  "restUnableToDeleteHistory": "Chưa xóa được lịch sử.",
+  "restAvatarFrames": "Khung",
+  "restCachedData": "Đang hiển thị dữ liệu đã lưu",
+  "restUnknown": "Không xác định",
+  "restKeepLearningToUnlock": "Tiếp tục học để mở khóa",
+  "restCongratulationsOnYourNewReward": "Chúc mừng bạn đã nhận phần thưởng mới!",
+  "restLocked": "chưa mở khóa",
+  "restPreview": "Xem trước",
+  "restUnableToLinkGoogle": "Không liên kết được Google.",
+  "restUnableToSaveChanges": "Không lưu được thay đổi.",
+  "restThisRecordDoesNotExistOrHasBeen": "Bản ghi không tồn tại hoặc đã bị xóa.",
+  "restUnableToSave": "Không lưu được.",
+  "restUnableToDelete": "Không xóa được.",
+  "restUnableToSaveFavorite": "Không lưu được yêu thích.",
+  "restThisEntryWasDeletedOrIsNoLonger": "Mục từ đã bị xóa hoặc không còn được xuất bản.",
+  "restUnableToSaveStudySchedule": "Chưa lưu được lịch học.",
+  "restUnableToSaveConversation": "Không lưu được hội thoại.",
+  "restSharingIsBlockedForThisCollection": "Bộ đang bị chặn chia sẻ",
+  "restThisCollectionIsHiddenFromExplore": "Bộ đang ẩn khỏi khám phá",
+  "restNextMilestoneInP0Days": "mốc tiếp theo, còn {p0} ngày",
+  "@restNextMilestoneInP0Days": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "restImageP0": "Ảnh {p0}",
+  "@restImageP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restJsonFileSavedP0": "Đã lưu tệp JSON: {p0}",
+  "@restJsonFileSavedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restJsonSharingOpenedChooseAnAppToShare": "Đã mở bảng chia sẻ file JSON. Chọn ứng dụng để chia sẻ hoặc lưu dữ liệu.",
+  "restDiscardUnsavedChanges": "Bỏ thay đổi chưa lưu?",
+  "restYourPersonalWordHasUnsavedChanges": "Nội dung đang nhập cho từ riêng chưa được lưu.",
+  "restKeepWriting": "Viết tiếp",
+  "restDiscardChanges": "Bỏ thay đổi",
+  "restImageMustBeSmallerThan1MbChoose": "Ảnh cần nhỏ hơn 1 MB. Hãy chọn ảnh nhỏ hơn.",
+  "restChooseAJpgPngOrWebpImage": "Hãy chọn ảnh JPG, PNG hoặc WebP.",
+  "restUnableToSaveWordPleaseRetry": "Chưa lưu được từ. Vui lòng thử lại.",
+  "restCreatePersonalWordInCollection": "Tạo từ riêng trong bộ",
+  "restCreateYourOwnLearningCardsOnlyYourAccount": "Tạo thẻ học theo cách của bạn. Chỉ tài khoản của bạn nhìn thấy những từ này.",
+  "restWordOrPhrase": "Từ hoặc cụm từ *",
+  "restExampleXinChOVietnamese": "Ví dụ: Xin chào",
+  "restEnterAWordYouWantToLearn": "Nhập từ bạn muốn học.",
+  "restMeaning": "Ý nghĩa *",
+  "restAddAMeaningToHelpWithReview": "Thêm ý nghĩa để dễ ôn tập.",
+  "restRemoveImage": "Bỏ ảnh",
+  "restAddSignImage": "Thêm ảnh ký hiệu",
+  "restChangeImage": "Đổi ảnh",
+  "restExampleSentenceOptional": "Câu ví dụ (không bắt buộc)",
+  "restHttpsVideoLinkOptional": "Link video HTTPS (không bắt buộc)",
+  "restEnterALinkStartingWithHttps": "Nhập link bắt đầu bằng https://",
+  "restMemoryTipsReferenceSource": "Mẹo ghi nhớ / nguồn tham khảo",
+  "restSaveWord": "Lưu từ",
+  "restProfileHistoryDeleteError": "Không xóa được lịch sử.",
+  "restProfileImageError": "Không chọn được ảnh. Hãy thử lại.",
+  "restSearchCollectionSigns": "Tìm ký hiệu",
+  "restAddToCollectionShort": "Thêm vào bộ",
+  "restPreviewReceivedCollection": "Xem trước bộ sưu tập",
+  "restShareCollectionDialog": "Chia sẻ bộ sưu tập",
+  "restRewardAvatarPicture": "Ảnh đại diện",
+  "restRewardVoucher": "Mã ưu đãi",
+  "restConfirmDeleteLearningAndPersonalData": "Xóa dữ liệu học tập và cá nhân?",
+  "restStreakProgressDays": "{p0}/{p1} ngày",
+  "@restStreakProgressDays": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "restConfirmDeleteConversation": "Xóa hội thoại?",
+  "restConfirmDeleteCollection": "Xóa bộ sưu tập?",
+  "restConfirmDeletePersonalWord": "Xóa từ riêng?",
+  "restRewardAvatarFrame": "Khung avatar",
+  "restMicrophonePermissionRecovery": "Chưa truy cập được microphone. Hãy cho phép microphone trong cài đặt trình duyệt hoặc thiết bị rồi thử lại.",
+  "restStreakDayUnit": "{count, plural, other{ngày}}",
+  "@restStreakDayUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restChooseImageSmallerThanKb": "Chọn ảnh nhỏ hơn {size} KB.",
+  "restSpeechNetworkError": "Không kết nối được dịch vụ nhận dạng giọng nói. Kiểm tra Internet rồi thử lại.",
+  "restSpeechNoSpeechError": "Chưa nghe rõ lời nói. Bấm microphone để thử lại.",
+  "restSpeechNotAvailableError": "Nhận dạng giọng nói chưa được hỗ trợ. Kiểm tra thiết bị rồi thử lại.",
+  "restSpeechRecognitionError": "Chưa nhận dạng được giọng nói. Kiểm tra microphone và thử lại.",
+  "@restChooseImageSmallerThanKb": {
+    "placeholders": {
+      "size": {
+        "type": "int"
+      }
+    }
+  }
 }

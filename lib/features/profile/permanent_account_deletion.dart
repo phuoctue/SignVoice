@@ -1,9 +1,12 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 import '../../core/app_state.dart';
-import '../../services/api/user_error.dart';
+import '../../l10n/localized_error.dart';
 
 class PermanentDeletionDialog extends StatefulWidget {
   const PermanentDeletionDialog({
@@ -34,18 +37,16 @@ class _PermanentDeletionDialogState extends State<PermanentDeletionDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !busy,
     child: AlertDialog(
-      title: const Text('Xóa vĩnh viễn tài khoản'),
+      title: Text(context.l10n.restPermanentlyDeleteAccount),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              'Sau 7 ngày, hồ sơ, cài đặt, phiên đăng nhập, tiến độ và lịch sử học, hội thoại, yêu thích, từ và bộ sưu tập cá nhân, ghi chú, thông báo và phần thưởng sẽ bị xóa vĩnh viễn. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Không thể khôi phục sau khi đã xóa.',
+            Text(
+              context.l10n.restAfter7DaysYourProfileSettingsSessionsLearning,
             ),
             const SizedBox(height: 12),
-            const Text(
-              'Trong 7 ngày chờ, các phiên khác bị thu hồi. Tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu. Đăng nhập lại để hủy trước khi hệ thống thực hiện xóa.',
-            ),
+            Text(context.l10n.restDuringThe7DayWaitingPeriodOtherSessions),
             const SizedBox(height: 12),
             if (widget.local)
               TextField(
@@ -53,21 +54,19 @@ class _PermanentDeletionDialogState extends State<PermanentDeletionDialog> {
                 obscureText: true,
                 enabled: !busy,
                 autofillHints: const [AutofillHints.password],
-                decoration: const InputDecoration(
-                  labelText: 'Mật khẩu hiện tại',
+                decoration: InputDecoration(
+                  labelText: context.l10n.currentPassword,
                 ),
               )
             else
-              const Text(
-                'Bạn cần đăng nhập lại trong vòng 10 phút để xác thực quyền sở hữu tài khoản.',
-              ),
+              Text(context.l10n.restYouMustSignInAgainWithin10Minutes),
             const SizedBox(height: 12),
             TextField(
               controller: confirmation,
               enabled: !busy,
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Nhập XÓA để xác nhận',
+              decoration: InputDecoration(
+                labelText: context.l10n.restTypeXAToConfirm,
               ),
             ),
             if (error != null)
@@ -85,14 +84,17 @@ class _PermanentDeletionDialogState extends State<PermanentDeletionDialog> {
         TextButton(
           autofocus: true,
           onPressed: busy ? null : () => Navigator.pop(context),
-          child: const Text('Hủy'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: busy || confirmation.text != 'XÓA'
               ? null
               : () async {
                   if (widget.local && password.text.isEmpty) {
-                    setState(() => error = 'Vui lòng nhập mật khẩu hiện tại.');
+                    setState(
+                      () => error =
+                          context.l10n.restPleaseEnterYourCurrentPassword,
+                    );
                     return;
                   }
                   setState(() {
@@ -106,12 +108,16 @@ class _PermanentDeletionDialogState extends State<PermanentDeletionDialog> {
                     if (mounted) {
                       setState(() {
                         busy = false;
-                        error = userError(failure);
+                        error = localizedUserError(context, failure);
                       });
                     }
                   }
                 },
-          child: Text(busy ? 'Đang gửi…' : 'Yêu cầu xóa sau 7 ngày'),
+          child: Text(
+            busy
+                ? context.l10n.restSubmitting
+                : context.l10n.restRequestDeletionAfter7Days,
+          ),
         ),
       ],
     ),
@@ -164,7 +170,9 @@ class _DeletionStatusBannerState extends State<DeletionStatusBanner> {
     final remaining = (status['remainingSeconds'] as num?)?.toDouble() ?? 0;
     final days = (remaining / 86400).ceil();
     final when = date == null
-        ? 'ngày đã hẹn'
+        ? context.l10n.restTheScheduledDate
+        : context.l10n.localeName == 'en'
+        ? DateFormat.yMd(context.l10n.localeName).add_Hm().format(date)
         : '${date.day}/${date.month}/${date.year} ${date.hour}:${date.minute.toString().padLeft(2, '0')}';
     return Material(
       color: Theme.of(context).colorScheme.secondaryContainer,
@@ -178,7 +186,10 @@ class _DeletionStatusBannerState extends State<DeletionStatusBanner> {
               Semantics(
                 liveRegion: true,
                 child: Text(
-                  'Tài khoản sẽ bị xóa vĩnh viễn vào $when (còn $days ngày). Tài khoản chỉ có thể xem dữ liệu hoặc hủy yêu cầu.',
+                  context.l10n.restYourAccountWillBePermanentlyDeletedOnP0(
+                    when,
+                    days,
+                  ),
                 ),
               ),
               if (error != null)
@@ -200,13 +211,20 @@ class _DeletionStatusBannerState extends State<DeletionStatusBanner> {
                           }
                         } catch (failure) {
                           if (mounted) {
-                            setState(() => error = userError(failure));
+                            setState(
+                              () =>
+                                  error = localizedUserError(context, failure),
+                            );
                           }
                         } finally {
                           if (mounted) setState(() => busy = false);
                         }
                       },
-                child: Text(busy ? 'Đang hủy…' : 'Hủy yêu cầu'),
+                child: Text(
+                  busy
+                      ? context.l10n.restCanceling
+                      : context.l10n.restCancelRequest,
+                ),
               ),
             ],
           ),

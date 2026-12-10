@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import '../l10n/l10n.dart';
+
 import 'package:provider/provider.dart';
 
 import '../core/navigation.dart';
@@ -26,7 +28,7 @@ Future<void> showNotificationInbox(BuildContext context) async {
   await showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: 'Đóng thông báo',
+    barrierLabel: context.l10n.restCloseNotification,
     barrierColor: Colors.transparent,
     transitionDuration: MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
@@ -106,7 +108,7 @@ class _NotificationBellState extends State<NotificationBell>
         final action = await showDialog<String>(
           context: context,
           builder: (context) => AlertDialog(
-            title: const Text('Bạn nhận được phần thưởng mới'),
+            title: Text(context.l10n.restYouEarnedANewReward),
             content: Semantics(
               liveRegion: true,
               child: Column(
@@ -124,7 +126,7 @@ class _NotificationBellState extends State<NotificationBell>
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(context, 'view'),
-                child: const Text('Xem phần thưởng'),
+                child: Text(context.l10n.restViewReward),
               ),
               if ([
                 'AVATAR_PICTURE',
@@ -133,11 +135,11 @@ class _NotificationBellState extends State<NotificationBell>
               ].contains(grant['kind']))
                 TextButton(
                   onPressed: () => Navigator.pop(context, 'equip'),
-                  child: const Text('Đeo ngay'),
+                  child: Text(context.l10n.restEquipNow),
                 ),
               TextButton(
                 onPressed: () => Navigator.pop(context, 'seen'),
-                child: const Text('Nhận'),
+                child: Text(context.l10n.restClaim),
               ),
             ],
           ),
@@ -164,9 +166,9 @@ class _NotificationBellState extends State<NotificationBell>
       if (grants.length > 3 && mounted && state.isCurrent(owner)) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Còn ${grants.length - 3} phần thưởng mới'),
+            content: Text(context.l10n.restP0MoreNewRewards(grants.length - 3)),
             action: SnackBarAction(
-              label: 'Xem tất cả',
+              label: context.l10n.restViewAll,
               onPressed: () => pushAppRoute(context, '/rewards'),
             ),
           ),
@@ -219,10 +221,10 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
     final date = DateTime.tryParse('${item['createdAt']}');
     if (date == null) return '';
     final age = DateTime.now().difference(date);
-    if (age.inMinutes < 1) return 'Vừa xong';
-    if (age.inHours < 1) return '${age.inMinutes} phút trước';
-    if (age.inDays < 1) return '${age.inHours} giờ trước';
-    return '${age.inDays} ngày trước';
+    if (age.inMinutes < 1) return context.l10n.restJustNow;
+    if (age.inHours < 1) return context.l10n.restP0MinutesAgo(age.inMinutes);
+    if (age.inDays < 1) return context.l10n.restP0HoursAgo(age.inHours);
+    return context.l10n.restP0DaysAgo(age.inDays);
   }
 
   Future<void> markAll() async {
@@ -237,7 +239,8 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
       if (!await inbox.markRead(item)) {
         if (mounted) {
           setState(
-            () => readError = 'Chưa đánh dấu được thông báo. Hãy thử lại.',
+            () => readError =
+                context.l10n.restUnableToMarkNotificationPleaseRetry,
           );
         }
         break;
@@ -258,7 +261,9 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
     if (!mounted) return;
     setState(() => marking = false);
     if (!read) {
-      setState(() => readError = 'Chưa đánh dấu được thông báo. Hãy thử lại.');
+      setState(
+        () => readError = context.l10n.restUnableToMarkNotificationPleaseRetry,
+      );
       return;
     }
     final route = item['route'];
@@ -281,7 +286,7 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
     );
     return Semantics(
       namesRoute: true,
-      label: 'Thông báo',
+      label: context.l10n.notifications,
       child: Material(
         elevation: 12,
         color: colors.surface,
@@ -302,7 +307,7 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                   children: [
                     Expanded(
                       child: Text(
-                        'Thông báo',
+                        context.l10n.notifications,
                         style: theme.textTheme.titleSmall,
                       ),
                     ),
@@ -315,11 +320,11 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                                 inbox.unreadCount == 0
                             ? null
                             : markAll,
-                        child: const Text('Đánh dấu đã đọc'),
+                        child: Text(context.l10n.restMarkAsRead),
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Đóng thông báo',
+                      tooltip: context.l10n.restCloseNotification,
                       constraints: const BoxConstraints(
                         minWidth: 48,
                         minHeight: 48,
@@ -339,13 +344,13 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                           inbox.inbox.isEmpty
                       ? null
                       : () => clearInboxNotifications(context),
-                  child: const Text('Xóa tất cả'),
+                  child: Text(context.l10n.restDeleteAll),
                 ),
               ),
               const Divider(height: 1),
               if (inbox.inboxLoading)
-                const LinearProgressIndicator(
-                  semanticsLabel: 'Đang tải thông báo',
+                LinearProgressIndicator(
+                  semanticsLabel: context.l10n.restLoadingNotifications,
                 ),
               Flexible(
                 child: ListView(
@@ -367,7 +372,7 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                             TextButton(
                               style: buttonStyle,
                               onPressed: () => inbox.loadInbox(force: true),
-                              child: const Text('Thử lại'),
+                              child: Text(context.l10n.retry),
                             ),
                           ],
                         ),
@@ -386,10 +391,10 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                     if (!inbox.inboxLoading &&
                         inbox.inboxError == null &&
                         inbox.inbox.isEmpty)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.all(24),
                         child: Text(
-                          'Chưa có thông báo',
+                          context.l10n.restNoNotificationsYet,
                           textAlign: TextAlign.center,
                         ),
                       ),
@@ -449,7 +454,7 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                                   ),
                                 ),
                                 IconButton(
-                                  tooltip: 'Xóa thông báo',
+                                  tooltip: context.l10n.restDeleteNotification,
                                   constraints: const BoxConstraints(
                                     minWidth: 48,
                                     minHeight: 48,
@@ -469,8 +474,8 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                                 const SizedBox(width: 8),
                                 Semantics(
                                   label: item['read'] == true
-                                      ? 'Đã đọc'
-                                      : 'Chưa đọc',
+                                      ? context.l10n.restRead
+                                      : context.l10n.restUnread,
                                   child: SizedBox(
                                     width: 8,
                                     height: 16,
@@ -504,7 +509,7 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                   navigator.pop();
                   navigator.pushNamed('/notifications');
                 },
-                child: const Text('Xem tất cả'),
+                child: Text(context.l10n.restViewAll),
               ),
             ],
           ),

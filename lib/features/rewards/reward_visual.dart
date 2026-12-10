@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -36,7 +38,9 @@ class RewardVisual extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     image: true,
-    label: 'Minh họa phần thưởng ${item['name'] ?? 'mới'}',
+    label: context.l10n.restRewardIllustrationP0(
+      item['name'] ?? context.l10n.rewards,
+    ),
     excludeSemantics: true,
     child: _visual(context),
   );
@@ -104,14 +108,18 @@ class RewardTierChip extends StatelessWidget {
         vertical: compact ? 2 : 4,
       ),
       decoration: BoxDecoration(
-        color: glow.withValues(alpha: brightness == Brightness.dark ? .16 : .18),
+        color: glow.withValues(
+          alpha: brightness == Brightness.dark ? .16 : .18,
+        ),
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-          color: accent.withValues(alpha: brightness == Brightness.dark ? .45 : .3),
+          color: accent.withValues(
+            alpha: brightness == Brightness.dark ? .45 : .3,
+          ),
         ),
       ),
       child: Text(
-        rewardTiers[tier] ?? 'Thường',
+        rewardTierLabel(context, tier),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: TextStyle(
@@ -124,3 +132,19 @@ class RewardTierChip extends StatelessWidget {
     );
   }
 }
+
+String rewardTierLabel(BuildContext context, Object? tier) => switch (tier) {
+  'RARE' => context.l10n.restRare,
+  'EPIC' => context.l10n.restEpic,
+  'LEGEND' => context.l10n.restLegendary,
+  _ => context.l10n.restCommon,
+};
+
+String? rewardKindLabel(BuildContext context, Object? kind) => switch (kind) {
+  'AVATAR_FRAME' => context.l10n.restRewardAvatarFrame,
+  'AVATAR_PICTURE' => context.l10n.restRewardAvatarPicture,
+  'BADGE' => context.l10n.restBadges,
+  'TITLE' => context.l10n.restTitles,
+  'VOUCHER_CODE' => context.l10n.restRewardVoucher,
+  _ => null,
+};

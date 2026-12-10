@@ -3,6 +3,14 @@ import 'dart:typed_data';
 
 import 'package:image_picker/image_picker.dart';
 
+enum AvatarPickerFailure { tooLarge, unsupportedFormat }
+
+class AvatarPickerException implements Exception {
+  const AvatarPickerException(this.failure, {this.maxBytes});
+  final AvatarPickerFailure failure;
+  final int? maxBytes;
+}
+
 class AvatarSelection {
   const AvatarSelection(this.bytes, this.mime);
   final Uint8List bytes;
@@ -22,7 +30,10 @@ Future<AvatarSelection?> pickAvatarImage({
   );
   if (file == null) return null;
   if (await file.length() > maxBytes) {
-    throw StateError('Chọn ảnh nhỏ hơn ${maxBytes ~/ 1024} KB.');
+    throw AvatarPickerException(
+      AvatarPickerFailure.tooLarge,
+      maxBytes: maxBytes,
+    );
   }
   final bytes = await file.readAsBytes();
   final mime = bytes.length >= 12 && bytes[0] == 137 && bytes[1] == 80
@@ -33,6 +44,8 @@ Future<AvatarSelection?> pickAvatarImage({
             ascii.decode(bytes.sublist(8, 12), allowInvalid: true) == 'WEBP'
       ? 'webp'
       : null;
-  if (mime == null) throw StateError('Chọn ảnh JPG, PNG hoặc WebP.');
+  if (mime == null) {
+    throw const AvatarPickerException(AvatarPickerFailure.unsupportedFormat);
+  }
   return AvatarSelection(bytes, mime);
 }

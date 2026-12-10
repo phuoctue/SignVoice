@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -52,7 +54,7 @@ class PublicCatalogPage extends StatelessWidget {
                           PopupMenuButton<String>(
                             position: PopupMenuPosition.under,
                             offset: const Offset(0, 8),
-                            tooltip: 'Mở điều hướng',
+                            tooltip: context.l10n.restOpenNavigation,
                             icon: const Icon(Icons.menu),
                             onSelected: (path) {
                               if (path == 'theme' && state != null) {
@@ -71,17 +73,17 @@ class PublicCatalogPage extends StatelessWidget {
                               }
                             },
                             itemBuilder: (_) => [
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'S01',
-                                child: Text('Trang giới thiệu'),
+                                child: Text(context.l10n.restAbout),
                               ),
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: 'S22',
-                                child: Text('Từ điển ký hiệu'),
+                                child: Text(context.l10n.restSignDictionary),
                               ),
-                              const PopupMenuItem(
+                              PopupMenuItem(
                                 value: '/collections/discover',
-                                child: Text('Bộ sưu tập công khai'),
+                                child: Text(context.l10n.restPublicCollections),
                               ),
                               if (state != null) ...[
                                 const PopupMenuDivider(),
@@ -89,16 +91,16 @@ class PublicCatalogPage extends StatelessWidget {
                                   value: 'theme',
                                   child: Text(
                                     dark
-                                        ? 'Chuyển sang giao diện sáng'
-                                        : 'Chuyển sang giao diện tối',
+                                        ? context.l10n.restSwitchToLightMode
+                                        : context.l10n.restSwitchToDarkMode,
                                   ),
                                 ),
                                 PopupMenuItem(
                                   value: 'contrast',
                                   child: Text(
                                     state.highContrast
-                                        ? 'Tắt tương phản cao'
-                                        : 'Bật tương phản cao',
+                                        ? context.l10n.restDisableHighContrast
+                                        : context.l10n.restEnableHighContrast,
                                   ),
                                 ),
                               ],
@@ -118,7 +120,7 @@ class PublicCatalogPage extends StatelessWidget {
                                   horizontal: 6,
                                 ),
                               ),
-                              child: const Text('Đăng nhập'),
+                              child: Text(context.l10n.signIn),
                             ),
                             FilledButton(
                               onPressed: () => openRoot(context, 'S06'),
@@ -129,7 +131,7 @@ class PublicCatalogPage extends StatelessWidget {
                                 ),
                                 shape: const StadiumBorder(),
                               ),
-                              child: const Text('Đăng ký'),
+                              child: Text(context.l10n.restSignUp),
                             ),
                           ],
                         ],
@@ -154,7 +156,7 @@ class PublicCatalogPage extends StatelessWidget {
                                 style: TextButton.styleFrom(
                                   minimumSize: const Size(48, 48),
                                 ),
-                                child: const Text('Từ điển ký hiệu'),
+                                child: Text(context.l10n.restSignDictionary),
                               ),
                               TextButton(
                                 style: TextButton.styleFrom(
@@ -162,7 +164,7 @@ class PublicCatalogPage extends StatelessWidget {
                                 ),
                                 onPressed: () =>
                                     openRoot(context, '/collections/discover'),
-                                child: const Text('Bộ sưu tập công khai'),
+                                child: Text(context.l10n.restPublicCollections),
                               ),
                             ],
                           ),
@@ -173,21 +175,25 @@ class PublicCatalogPage extends StatelessWidget {
                           children: [
                             if (!wide)
                               PopupMenuButton<String>(
-                                tooltip: 'Điều hướng công khai',
+                                tooltip: context.l10n.restPublicNavigation,
                                 icon: const Icon(Icons.menu),
                                 onSelected: (path) => openRoot(context, path),
-                                itemBuilder: (_) => const [
+                                itemBuilder: (_) => [
                                   PopupMenuItem(
                                     value: 'S01',
-                                    child: Text('Trang giới thiệu'),
+                                    child: Text(context.l10n.restAbout),
                                   ),
                                   PopupMenuItem(
                                     value: 'S22',
-                                    child: Text('Từ điển ký hiệu'),
+                                    child: Text(
+                                      context.l10n.restSignDictionary,
+                                    ),
                                   ),
                                   PopupMenuItem(
                                     value: '/collections/discover',
-                                    child: Text('Bộ sưu tập công khai'),
+                                    child: Text(
+                                      context.l10n.restPublicCollections,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -198,8 +204,8 @@ class PublicCatalogPage extends StatelessWidget {
                                   minHeight: 48,
                                 ),
                                 tooltip: dark
-                                    ? 'Chuyển sang giao diện sáng'
-                                    : 'Chuyển sang giao diện tối',
+                                    ? context.l10n.restSwitchToLightMode
+                                    : context.l10n.restSwitchToDarkMode,
                                 onPressed: () => state.update(
                                   () => state.themeMode = dark
                                       ? ThemeMode.light
@@ -217,8 +223,8 @@ class PublicCatalogPage extends StatelessWidget {
                                   minHeight: 48,
                                 ),
                                 tooltip: state.highContrast
-                                    ? 'Tắt tương phản cao'
-                                    : 'Bật tương phản cao',
+                                    ? context.l10n.restDisableHighContrast
+                                    : context.l10n.restEnableHighContrast,
                                 onPressed: () => state.update(
                                   () =>
                                       state.highContrast = !state.highContrast,
@@ -229,7 +235,7 @@ class PublicCatalogPage extends StatelessWidget {
                             if (auth.isAuthenticated) ...[
                               TextButton(
                                 onPressed: () => openRoot(context, '/learn'),
-                                child: const Text('Không gian học'),
+                                child: Text(context.l10n.restLearningSpace),
                               ),
                               const WebAccountMenu(),
                             ] else ...[
@@ -239,7 +245,7 @@ class PublicCatalogPage extends StatelessWidget {
                                   shape: const StadiumBorder(),
                                 ),
                                 onPressed: () => openRoot(context, 'S05'),
-                                child: const Text('Đăng nhập'),
+                                child: Text(context.l10n.signIn),
                               ),
                               FilledButton(
                                 style: FilledButton.styleFrom(
@@ -247,7 +253,7 @@ class PublicCatalogPage extends StatelessWidget {
                                   shape: const StadiumBorder(),
                                 ),
                                 onPressed: () => openRoot(context, 'S06'),
-                                child: const Text('Đăng ký'),
+                                child: Text(context.l10n.restSignUp),
                               ),
                             ],
                           ],
@@ -275,7 +281,7 @@ class PublicCatalogPage extends StatelessWidget {
                     }
                   },
                   icon: const Icon(Icons.arrow_back),
-                  label: const Text('Quay lại'),
+                  label: Text(context.l10n.back),
                 ),
               ),
             ),

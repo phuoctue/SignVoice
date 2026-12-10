@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -51,7 +53,9 @@ class _RewardsScreenState extends State<RewardsScreen> {
       });
     } catch (_) {
       if (mounted && state.isCurrent(owner)) {
-        setState(() => message = 'Chưa tải được phần thưởng. Hãy thử lại.');
+        setState(
+          () => message = context.l10n.restUnableToLoadRewardsPleaseRetry,
+        );
       }
     }
   }
@@ -72,7 +76,9 @@ class _RewardsScreenState extends State<RewardsScreen> {
       if (code is String) setState(() => codes[id] = code);
     } catch (_) {
       if (mounted && state.isCurrent(owner)) {
-        setState(() => message = 'Chưa mở được mã. Hãy thử lại.');
+        setState(
+          () => message = context.l10n.restUnableToRevealCodePleaseRetry,
+        );
       }
     } finally {
       if (mounted && state.isCurrent(owner)) setState(() => busy = false);
@@ -93,7 +99,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
       await state.loadRewardEquipment();
     } catch (_) {
       if (mounted && state.isCurrent(owner)) {
-        setState(() => message = 'Chưa trang bị được. Hãy thử lại.');
+        setState(() => message = context.l10n.restUnableToEquipPleaseRetry);
       }
     } finally {
       if (mounted && state.isCurrent(owner)) setState(() => busy = false);
@@ -105,11 +111,13 @@ class _RewardsScreenState extends State<RewardsScreen> {
     try {
       await Clipboard.setData(ClipboardData(text: code));
       if (mounted && state.isCurrent(owner)) {
-        setState(() => message = 'Đã sao chép.');
+        setState(() => message = context.l10n.restCopied);
       }
     } catch (_) {
       if (mounted && state.isCurrent(owner)) {
-        setState(() => message = 'Chọn mã để sao chép thủ công.');
+        setState(
+          () => message = context.l10n.restSelectTheCodeToCopyItManually,
+        );
       }
     }
   }
@@ -137,7 +145,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
       });
     } catch (_) {
       if (mounted && state.isCurrent(owner)) {
-        setState(() => message = 'Chưa lưu được. Hãy thử lại.');
+        setState(() => message = context.l10n.restUnableToSavePleaseRetry);
       }
     } finally {
       if (mounted && state.isCurrent(owner)) setState(() => busy = false);
@@ -150,7 +158,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
     final canManage =
         context.watch<AuthProvider>().can('rewards:write') && !state.guest;
     return AppPage(
-      title: 'Phần thưởng',
+      title: context.l10n.rewards,
       actions: [
         if (canManage)
           TextButton(
@@ -158,7 +166,9 @@ class _RewardsScreenState extends State<RewardsScreen> {
               setState(() => managing = !managing);
               if (!managing) load();
             },
-            child: Text(managing ? 'Cá nhân' : 'Quản lý'),
+            child: Text(
+              managing ? context.l10n.restPersonal : context.l10n.restManage,
+            ),
           ),
       ],
       child: RewardCelebrationHost(
@@ -169,7 +179,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
               const RewardManagementPanel()
             else ...[
               if (state.guest)
-                const Text('Đăng nhập để nhận phần thưởng học tập.')
+                Text(context.l10n.restSignInToEarnLearningRewards)
               else if (data != null)
                 RewardsView(
                   data: data!,
@@ -189,7 +199,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
                   alignment: Alignment.centerLeft,
                   child: TextButton(
                     onPressed: busy ? null : load,
-                    child: const Text('Tải lại'),
+                    child: Text(context.l10n.restReload),
                   ),
                 ),
               ],
@@ -221,7 +231,9 @@ class RewardsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (data['enabled'] != true) return const Text('Phần thưởng đang tạm tắt.');
+    if (data['enabled'] != true) {
+      return Text(context.l10n.restRewardsAreTemporarilyDisabled);
+    }
     final days = (data['streakDays'] as num? ?? 0).toInt();
     final next = data['next'] as Map?;
     final threshold = (next?['threshold'] as num? ?? 0).toInt();
@@ -260,7 +272,7 @@ class RewardsView extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                'Thành tựu của bạn',
+                context.l10n.restYourAchievements,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontWeight: FontWeight.w800,
                 ),
@@ -277,7 +289,7 @@ class RewardsView extends StatelessWidget {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  '${grants.length} đã nhận',
+                  context.l10n.restP0Earned(grants.length),
                   style: theme.textTheme.labelMedium?.copyWith(
                     color: scheme.onPrimaryContainer,
                     fontWeight: FontWeight.w700,
@@ -306,7 +318,7 @@ class RewardsView extends StatelessWidget {
                 runSpacing: 6,
                 children: [
                   Text(
-                    'Bạn đã nhận $fresh phần thưởng!',
+                    context.l10n.restYouEarnedP0Rewards(fresh),
                     style: theme.textTheme.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -317,7 +329,7 @@ class RewardsView extends StatelessWidget {
                       shape: const StadiumBorder(),
                     ),
                     onPressed: busy ? null : onSeen,
-                    child: const Text('Nhận / Xem phần thưởng'),
+                    child: Text(context.l10n.restClaimViewRewards),
                   ),
                 ],
               ),
@@ -349,7 +361,7 @@ class RewardsView extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'Học đều mỗi ngày để nhận phần thưởng đầu tiên.',
+              context.l10n.restLearnEveryDayToEarnYourFirstReward,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),
@@ -385,11 +397,11 @@ class _AchievementTabs extends StatefulWidget {
 
 class _AchievementTabsState extends State<_AchievementTabs> {
   String? selected;
-  static const kinds = {
-    'BADGE': 'Huy hiệu',
-    'TITLE': 'Danh hiệu',
-    'AVATAR_FRAME': 'Khung',
-    'AVATAR_PICTURE': 'Ảnh',
+  Map<String, String> get kinds => {
+    'BADGE': context.l10n.restBadges,
+    'TITLE': context.l10n.restTitles,
+    'AVATAR_FRAME': context.l10n.restAvatarFrames,
+    'AVATAR_PICTURE': context.l10n.restPictures,
   };
 
   @override
@@ -461,10 +473,9 @@ class _AchievementTabsState extends State<_AchievementTabs> {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
-              'Chưa có thành tựu loại này. Tiếp tục học để mở khóa.',
-              style: Theme.of(
-                context,
-              ).textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              context.l10n.restNoAchievementsOfThisTypeYetKeepLearning,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),
         widget.builder(filtered),

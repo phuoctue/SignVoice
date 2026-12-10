@@ -1,6 +1,8 @@
+import '../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
-import '../services/api/user_error.dart';
+import '../l10n/localized_error.dart';
 import 'ui.dart';
 
 class LoadErrorNotice extends StatelessWidget {
@@ -20,10 +22,15 @@ class LoadErrorNotice extends StatelessWidget {
       Semantics(
         liveRegion: true,
         child: Notice(
-          '${userError(error)}${cached ? ' Đang hiển thị dữ liệu đã lưu' : ''}',
+          context.l10n.learnP0P1(
+            error is String
+                ? error as String
+                : localizedUserError(context, error),
+            cached ? ' ${context.l10n.restCachedData}' : '',
+          ),
         ),
       ),
-      TextButton(onPressed: onRetry, child: const Text('Thử lại')),
+      TextButton(onPressed: onRetry, child: Text(context.l10n.retry)),
     ],
   );
 }

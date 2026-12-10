@@ -1,3 +1,6 @@
+import '../../l10n/localized_error.dart';
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -15,7 +18,34 @@ import 'sign_sequence_panel.dart';
 const _maxSpeechTextLength = 2000;
 const _tealAction = Color(0xFF0F766E);
 
-String microphoneRecoveryMessage(String error) {
+String microphoneRecoveryMessage(String error, {String locale = 'vi'}) {
+  final copy = lookupAppLocalizations(Locale(locale));
+  if (locale == 'en') {
+    final message = error.toLowerCase();
+    if (message.contains('không kết nối được dịch vụ') ||
+        message.contains('network')) {
+      return copy.restSpeechNetworkError;
+    }
+    if (message.contains('chưa nghe rõ') ||
+        message.contains('no_match') ||
+        message.contains('speech_timeout') ||
+        message.contains('no-speech')) {
+      return copy.restSpeechNoSpeechError;
+    }
+    if (message.contains('chưa được hỗ trợ') ||
+        message.contains('not-available')) {
+      return copy.restSpeechNotAvailableError;
+    }
+    if (message.contains('quyền') ||
+        message.contains('cho phép') ||
+        message.contains('permission') ||
+        message.contains('not-allowed')) {
+      return defaultTargetPlatform == TargetPlatform.android
+          ? copy.restUnableToAccessTheMicrophoneOpenAndroidSettings
+          : copy.restMicrophonePermissionRecovery;
+    }
+    return copy.restSpeechRecognitionError;
+  }
   if (defaultTargetPlatform == TargetPlatform.android) {
     final message = error.toLowerCase();
     if (message.contains('cài đặt trang web') ||
@@ -59,10 +89,8 @@ class SpeechCaptureScreen extends StatelessWidget {
   final SequenceLoader sequenceLoader;
 
   @override
-  Widget build(BuildContext context) => _SpeechToSignWorkspace(
-    input: input,
-    sequenceLoader: sequenceLoader,
-  );
+  Widget build(BuildContext context) =>
+      _SpeechToSignWorkspace(input: input, sequenceLoader: sequenceLoader);
 }
 
 class TranscriptScreen extends StatefulWidget {
@@ -112,24 +140,24 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
               child: Row(
                 children: [
                   IconButton(
-                    tooltip: 'Đóng',
+                    tooltip: context.l10n.learnClose,
                     onPressed: () => backOrHome(context),
                     icon: const Icon(Icons.close, color: Colors.white),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Toàn màn hình',
+                      context.l10n.restFullScreen,
                       textAlign: TextAlign.center,
                       style: TextStyle(color: Colors.white70),
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Giảm cỡ chữ',
+                    tooltip: context.l10n.restDecreaseTextSize,
                     onPressed: () => _changeFullscreenSize(-6),
                     icon: const Icon(Icons.remove, color: Colors.white),
                   ),
                   IconButton(
-                    tooltip: 'Tăng cỡ chữ',
+                    tooltip: context.l10n.restIncreaseTextSize,
                     onPressed: () => _changeFullscreenSize(6),
                     icon: const Icon(Icons.add, color: Colors.white),
                   ),
@@ -156,7 +184,7 @@ class _TranscriptScreenState extends State<TranscriptScreen> {
             Padding(
               padding: const EdgeInsets.all(24),
               child: AppButton(
-                'Quay lại',
+                context.l10n.back,
                 outlined: true,
                 color: Colors.white,
                 onPressed: () => backOrHome(context),
@@ -251,9 +279,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
 
   void _onSpeechChanged() {
     if (!mounted) return;
-    final state = context
-        .getInheritedWidgetOfExactType<AppScope>()
-        ?.notifier;
+    final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
     final heard = _input.text.trim();
     if (heard.isNotEmpty) {
       _heardSpeech = true;
@@ -308,9 +334,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
       _transcript.text = value;
       _transcript.selection = TextSelection.collapsed(offset: value.length);
     }
-    final state = context
-        .getInheritedWidgetOfExactType<AppScope>()
-        ?.notifier;
+    final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
     state?.update(() {
       state.transcript = value;
       if (direction != null) state.transcriptDirection = direction;
@@ -322,10 +346,10 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
 
   String? _validateText(String value) {
     if (value.trim().isEmpty) {
-      return 'Vui lòng nhập văn bản tiếng Việt (không để trống).';
+      return context.l10n.restPleaseEnterVietnameseTextItCannotBeEmpty;
     }
     if (value.length > _maxSpeechTextLength) {
-      return 'Văn bản phải có từ 1 đến 2.000 ký tự.';
+      return context.l10n.restTextMustContain12000Characters;
     }
     return null;
   }
@@ -344,9 +368,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
       _quickInput.clear();
       _setTranscript(quick, direction: ConversationDirection.text);
     } else {
-      final state = context
-          .getInheritedWidgetOfExactType<AppScope>()
-          ?.notifier;
+      final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
       state?.update(() => state.transcript = source.trim());
     }
     setState(() {
@@ -364,7 +386,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
       return;
     }
     await Clipboard.setData(ClipboardData(text: _transcript.text.trim()));
-    if (mounted) toast(context, 'Đã sao chép văn bản.');
+    if (mounted) toast(context, context.l10n.restTextCopied);
   }
 
   Future<void> _saveHistory() async {
@@ -374,9 +396,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
       _transcriptFocus.requestFocus();
       return;
     }
-    final state = context
-        .getInheritedWidgetOfExactType<AppScope>()
-        ?.notifier;
+    final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
     if (state == null) return;
     if (state.guest) {
       openScreen(context, 'S06');
@@ -394,9 +414,13 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
       if (!mounted) return;
       if (success) {
         setState(() => _savedHistory = true);
-        toast(context, 'Đã lưu văn bản vào lịch sử hội thoại.');
+        toast(context, context.l10n.restTextSavedToConversationHistory);
       } else {
-        toast(context, state.error ?? 'Không lưu được hội thoại.');
+        toast(
+          context,
+          localizedStoredError(context.l10n, state.error) ??
+              context.l10n.restUnableToSaveConversation,
+        );
       }
     } finally {
       if (mounted) setState(() => _savingHistory = false);
@@ -418,9 +442,8 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
     });
   }
 
-  void _changeFontSize(double delta) => setState(
-    () => _fontSize = (_fontSize + delta).clamp(16, 40).toDouble(),
-  );
+  void _changeFontSize(double delta) =>
+      setState(() => _fontSize = (_fontSize + delta).clamp(16, 40).toDouble());
 
   @override
   void dispose() {
@@ -443,21 +466,21 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
     final transcribed =
         _heardSpeech && !_input.listening && text.trim().isNotEmpty;
     final micTitle = _input.listening
-        ? 'Đang nghe giọng nói…'
+        ? context.l10n.restListening
         : retrying
-        ? 'Chưa ghi nhận được'
+        ? context.l10n.restNothingCapturedYet
         : transcribed
-        ? 'Đã nhận bản chép lời'
-        : 'Micro chưa bật';
+        ? context.l10n.restTranscriptReceived
+        : context.l10n.restMicrophoneOff;
     final micButtonLabel = _input.busy
-        ? 'Đang chờ'
+        ? context.l10n.restWaiting
         : _input.listening
-        ? 'Dừng'
+        ? context.l10n.restStop
         : retrying
-        ? 'Thử lại'
+        ? context.l10n.retry
         : transcribed
-        ? 'Nói lại'
-        : 'Bật micro';
+        ? context.l10n.restSpeakAgain
+        : context.l10n.restTurnOnMicrophone;
     final visibleCount = _segments
         ?.where((s) => s['type'] != 'punctuation')
         .length;
@@ -467,8 +490,80 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
         _segments != null ||
         _fieldError != null;
 
+    final micStatus = Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: (_input.listening ? AppColors.red : AppColors.teal)
+                .withValues(alpha: 0.18),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            _input.listening ? Icons.mic : Icons.mic_none,
+            size: 20,
+            color: _input.listening ? AppColors.red : AppColors.teal,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                micTitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+              if (_input.listening)
+                Text(
+                  context.l10n.restPleaseSpeakClearlyInVietnamese,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final micToggle = FilledButton.icon(
+      key: const ValueKey('speech-mic-toggle'),
+      style: FilledButton.styleFrom(
+        backgroundColor: _input.listening ? AppColors.red : _tealAction,
+        foregroundColor: Colors.white,
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      onPressed: _input.busy ? null : _toggleMic,
+      icon: _input.busy
+          ? const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: Colors.white,
+              ),
+            )
+          : Icon(_input.listening ? Icons.stop : Icons.mic, size: 16),
+      label: Text(
+        micButtonLabel,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+      ),
+    );
     return AppPage(
-      title: 'Giao tiếp',
+      title: context.l10n.restCommunicate,
       contentMaxWidth: 960,
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
       child: Column(
@@ -489,106 +584,39 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
             key: const ValueKey('speech-mic-panel'),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: dark
-                  ? const Color(0xFF0E2C33)
-                  : const Color(0xFFF0FDFA),
+              color: dark ? const Color(0xFF0E2C33) : const Color(0xFFF0FDFA),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: (_input.listening ? AppColors.red : AppColors.teal)
                     .withValues(alpha: 0.45),
               ),
             ),
-            child: Row(
-              children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: (_input.listening ? AppColors.red : AppColors.teal)
-                        .withValues(alpha: 0.18),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    _input.listening ? Icons.mic : Icons.mic_none,
-                    size: 20,
-                    color: _input.listening ? AppColors.red : AppColors.teal,
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        micTitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                      if (_input.listening)
-                        Text(
-                          'Hãy nói rõ ràng bằng tiếng Việt',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                FilledButton.icon(
-                  key: const ValueKey('speech-mic-toggle'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _input.listening
-                        ? AppColors.red
-                        : _tealAction,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 40),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 8,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  onPressed: _input.busy ? null : _toggleMic,
-                  icon: _input.busy
-                      ? const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
-                        )
-                      : Icon(
-                          _input.listening ? Icons.stop : Icons.mic,
-                          size: 16,
-                        ),
-                  label: Text(
-                    micButtonLabel,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                if (constraints.maxWidth < 420 &&
+                    MediaQuery.textScalerOf(context).scale(1) > 1.4) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [micStatus, const SizedBox(height: 8), micToggle],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: micStatus),
+                    const SizedBox(width: 8),
+                    micToggle,
+                  ],
+                );
+              },
             ),
           ),
           if (_input.error != null) ...[
             const SizedBox(height: 8),
             Notice(
-              microphoneRecoveryMessage(_input.error!),
+              microphoneRecoveryMessage(
+                _input.error!,
+                locale: context.l10n.localeName,
+              ),
               color: AppColors.red,
               icon: Icons.warning_amber_outlined,
             ),
@@ -601,7 +629,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Nhập văn bản để dịch sang ký hiệu',
+                  context.l10n.restEnterVietnameseTextToTranslateIntoSigns,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
@@ -624,8 +652,8 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                           setState(() {});
                         },
                         onSubmitted: (_) => unawaited(_translate()),
-                        decoration: const InputDecoration(
-                          hintText: 'Ví dụ: Xin chào, cảm ơn',
+                        decoration: InputDecoration(
+                          hintText: context.l10n.restExampleXinChOCMNVietnamese,
                           isDense: true,
                           contentPadding: EdgeInsets.symmetric(
                             horizontal: 12,
@@ -654,7 +682,9 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                           : _translate,
                       icon: const Icon(Icons.send_outlined, size: 16),
                       label: Text(
-                        _loadingSequence ? 'Đang dịch…' : 'Dịch',
+                        _loadingSequence
+                            ? context.l10n.restTranslating
+                            : context.l10n.restTranslate,
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ),
@@ -668,7 +698,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                   runSpacing: 4,
                   children: [
                     Text(
-                      'Bản chép lời',
+                      context.l10n.restTranscript,
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -679,29 +709,29 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         _CompactToolIcon(
-                          tooltip: 'Giảm cỡ chữ',
+                          tooltip: context.l10n.restDecreaseTextSize,
                           icon: Icons.remove,
                           onPressed: () => _changeFontSize(-4),
                         ),
                         _CompactToolIcon(
-                          tooltip: 'Tăng cỡ chữ',
+                          tooltip: context.l10n.restIncreaseTextSize,
                           icon: Icons.add,
                           onPressed: () => _changeFontSize(4),
                         ),
                         _CompactToolIcon(
-                          tooltip: 'Sao chép',
+                          tooltip: context.l10n.restCopy,
                           icon: Icons.copy_outlined,
                           onPressed: text.trim().isEmpty ? null : _copyText,
                         ),
                         _CompactToolIcon(
-                          tooltip: 'Toàn màn hình',
+                          tooltip: context.l10n.restFullScreen,
                           icon: Icons.fullscreen,
                           onPressed: text.trim().isEmpty
                               ? null
                               : () => openScreen(context, 'S19'),
                         ),
                         _CompactToolIcon(
-                          tooltip: 'Nhập lại',
+                          tooltip: context.l10n.restClear,
                           icon: Icons.refresh,
                           onPressed: _input.listening || !hasAnyInput
                               ? null
@@ -727,7 +757,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                     fontWeight: FontWeight.w600,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Lời nói hoặc văn bản của bạn hiện ở đây.',
+                    hintText: context.l10n.restYourSpeechOrTextAppearsHere,
                     isDense: true,
                     contentPadding: const EdgeInsets.all(12),
                     errorText: _fieldError,
@@ -743,25 +773,26 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                   },
                 ),
                 const SizedBox(height: 6),
-                Row(
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child:
-                          text.trim().isNotEmpty &&
-                              text.trim() != _lookedUp &&
-                              !_input.listening &&
-                              !_loadingSequence
-                          ? Text(
-                              'Nhấn “Dịch” để xem ký hiệu.',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: scheme.onSurfaceVariant,
-                              ),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
+                    text.trim().isNotEmpty &&
+                            text.trim() != _lookedUp &&
+                            !_input.listening &&
+                            !_loadingSequence
+                        ? Text(
+                            context.l10n.restTapTranslateToSeeSigns,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
                     Text(
-                      '${text.length}/$_maxSpeechTextLength ký tự',
+                      context.l10n.restP0P1Characters(
+                        text.length,
+                        _maxSpeechTextLength,
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onSurfaceVariant,
@@ -783,13 +814,15 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                       : _saveHistory,
                   icon: const Icon(Icons.bookmark_added_outlined, size: 18),
                   label: Text(
-                    _savingHistory ? 'Đang lưu…' : 'Lưu hội thoại này',
+                    _savingHistory
+                        ? context.l10n.learnSaving
+                        : context.l10n.restSaveThisConversation,
                   ),
                 ),
                 if (_savedHistory) ...[
                   const SizedBox(height: 8),
-                  const Notice(
-                    'Đã lưu văn bản vào lịch sử hội thoại.',
+                  Notice(
+                    context.l10n.restTextSavedToConversationHistory,
                     color: AppColors.green,
                     icon: Icons.check_circle_outline,
                   ),
@@ -806,9 +839,9 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
               children: [
                 Row(
                   children: [
-                    const Expanded(
+                    Expanded(
                       child: Text(
-                        'Kết quả ký hiệu minh họa',
+                        context.l10n.restIllustrativeSigns,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
@@ -817,7 +850,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                     ),
                     if (visibleCount != null && visibleCount > 0)
                       SignVoiceBadge(
-                        '$visibleCount ký hiệu',
+                        context.l10n.learnP0Signs(visibleCount),
                         color: AppColors.teal,
                       ),
                   ],

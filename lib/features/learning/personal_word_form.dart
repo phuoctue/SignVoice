@@ -1,4 +1,6 @@
-import '../../services/api/user_error.dart';
+import '../../l10n/l10n.dart';
+import '../../l10n/localized_error.dart';
+
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -92,18 +94,18 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
               context: context,
               builder: (context) => AlertDialog(
                 scrollable: true,
-                title: const Text('Bỏ thay đổi chưa lưu?'),
-                content: const Text(
-                  'Nội dung đang nhập cho từ riêng chưa được lưu.',
+                title: Text(context.l10n.restDiscardUnsavedChanges),
+                content: Text(
+                  context.l10n.restYourPersonalWordHasUnsavedChanges,
                 ),
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.pop(context, false),
-                    child: const Text('Viết tiếp'),
+                    child: Text(context.l10n.restKeepWriting),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.pop(context, true),
-                    child: const Text('Bỏ thay đổi'),
+                    child: Text(context.l10n.restDiscardChanges),
                   ),
                 ],
               ),
@@ -125,6 +127,7 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
   }
 
   Future<void> pick() async {
+    final copy = context.l10n;
     if (saving || picking) return;
     setState(() {
       picking = true;
@@ -140,7 +143,7 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
       if (file == null) return;
       final bytes = await file.readAsBytes();
       if (bytes.length > 1000000) {
-        throw StateError('Ảnh cần nhỏ hơn 1 MB. Hãy chọn ảnh nhỏ hơn.');
+        throw StateError(copy.restImageMustBeSmallerThan1MbChoose);
       }
       final type = bytes.length > 12 && bytes[0] == 0x89 && bytes[1] == 0x50
           ? 'png'
@@ -150,7 +153,7 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
                 ascii.decode(bytes.sublist(8, 12), allowInvalid: true) == 'WEBP'
           ? 'webp'
           : null;
-      if (type == null) throw StateError('Hãy chọn ảnh JPG, PNG hoặc WebP.');
+      if (type == null) throw StateError(copy.restChooseAJpgPngOrWebpImage);
       if (mounted) {
         setState(
           () => image = 'data:image/$type;base64,${base64Encode(bytes)}',
@@ -161,7 +164,7 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
         setState(
           () => error = e is StateError
               ? e.message
-              : 'Chưa chọn được ảnh. Hãy thử lại.',
+              : context.l10n.restUnableToChooseAnImagePleaseRetry,
         );
       }
     } finally {
@@ -198,8 +201,8 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
       if (mounted) {
         setState(
           () => error = e is ApiException
-              ? userError(e)
-              : 'Chưa lưu được từ. Vui lòng thử lại.',
+              ? localizedUserError(context, e)
+              : context.l10n.restUnableToSaveWordPleaseRetry,
         );
       }
     } finally {
@@ -220,11 +223,11 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
         appBar: AppBar(
           title: Text(
             widget.word == null
-                ? 'Tạo từ riêng trong bộ'
-                : 'Chỉnh sửa từ riêng',
+                ? context.l10n.restCreatePersonalWordInCollection
+                : context.l10n.restEditPersonalWord,
           ),
           leading: IconButton(
-            tooltip: 'Đóng',
+            tooltip: context.l10n.learnClose,
             onPressed: saving || picking ? null : leave,
             icon: const Icon(Icons.close),
           ),
@@ -241,20 +244,20 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const BodyText(
-                  'Tạo thẻ học theo cách của bạn. Chỉ tài khoản của bạn nhìn thấy những từ này.',
+                BodyText(
+                  context.l10n.restCreateYourOwnLearningCardsOnlyYourAccount,
                 ),
                 const SizedBox(height: 18),
                 TextFormField(
                   controller: name,
                   readOnly: saving || picking,
                   maxLength: 100,
-                  decoration: const InputDecoration(
-                    labelText: 'Từ hoặc cụm từ *',
-                    hintText: 'Ví dụ: Xin chào',
+                  decoration: InputDecoration(
+                    labelText: context.l10n.restWordOrPhrase,
+                    hintText: context.l10n.restExampleXinChOVietnamese,
                   ),
                   validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Nhập từ bạn muốn học.'
+                      ? context.l10n.restEnterAWordYouWantToLearn
                       : null,
                 ),
                 const SizedBox(height: 8),
@@ -264,9 +267,11 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
                   minLines: 2,
                   maxLines: 4,
                   maxLength: 2000,
-                  decoration: const InputDecoration(labelText: 'Ý nghĩa *'),
+                  decoration: InputDecoration(
+                    labelText: context.l10n.restMeaning,
+                  ),
                   validator: (v) => v == null || v.trim().isEmpty
-                      ? 'Thêm ý nghĩa để dễ ôn tập.'
+                      ? context.l10n.restAddAMeaningToHelpWithReview
                       : null,
                 ),
                 const SizedBox(height: 8),
@@ -277,7 +282,7 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
                         ? null
                         : () => setState(() => image = ''),
                     icon: const Icon(Icons.close),
-                    label: const Text('Bỏ ảnh'),
+                    label: Text(context.l10n.restRemoveImage),
                   ),
                 ],
                 OutlinedButton.icon(
@@ -285,10 +290,10 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
                   icon: const Icon(Icons.add_photo_alternate_outlined),
                   label: Text(
                     picking
-                        ? 'Đang chọn ảnh...'
+                        ? context.l10n.restChoosingImage
                         : image.isEmpty
-                        ? 'Thêm ảnh ký hiệu'
-                        : 'Đổi ảnh',
+                        ? context.l10n.restAddSignImage
+                        : context.l10n.restChangeImage,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -298,8 +303,8 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
                   maxLength: 1000,
                   minLines: 1,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Câu ví dụ (không bắt buộc)',
+                  decoration: InputDecoration(
+                    labelText: context.l10n.restExampleSentenceOptional,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -308,15 +313,15 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
                   readOnly: saving || picking,
                   maxLength: 2000,
                   keyboardType: TextInputType.url,
-                  decoration: const InputDecoration(
-                    labelText: 'Link video HTTPS (không bắt buộc)',
+                  decoration: InputDecoration(
+                    labelText: context.l10n.restHttpsVideoLinkOptional,
                   ),
                   validator: (v) {
                     if (v == null || v.trim().isEmpty) return null;
                     final url = Uri.tryParse(v.trim());
                     return url?.scheme == 'https' && url!.host.isNotEmpty
                         ? null
-                        : 'Nhập link bắt đầu bằng https://';
+                        : context.l10n.restEnterALinkStartingWithHttps;
                   },
                 ),
                 const SizedBox(height: 8),
@@ -326,8 +331,8 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
                   maxLength: 2000,
                   minLines: 2,
                   maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Mẹo ghi nhớ / nguồn tham khảo',
+                  decoration: InputDecoration(
+                    labelText: context.l10n.restMemoryTipsReferenceSource,
                   ),
                 ),
                 if (error != null)
@@ -336,7 +341,7 @@ class _PersonalWordFormState extends State<PersonalWordForm> {
                     child: Notice(error!),
                   ),
                 AppButton(
-                  'Lưu từ',
+                  context.l10n.restSaveWord,
                   key: const ValueKey('personal-word-save'),
                   icon: Icons.check,
                   busy: saving,

@@ -76,7 +76,6 @@ import {
 	willArchiveOnDelete,
 } from "./rewards-admin-data";
 import {
-	RewardCombobox,
 	RewardEditorDrawer,
 	RewardVisual,
 	StudentSearchCombobox,

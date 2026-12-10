@@ -30,9 +30,10 @@ test("CAMSCORE reference rest poses are optional: a correct seated attempt is no
 	// Before: shape .35 path .46 visibility .53 and the endpoint/gap diagnostics capped the score at 49.
 	assert.equal(result.quality.usable, true);
 	assert.deepEqual(result.reasons, []);
-	assert.ok(result.quality.scoreCap! > 0.5, JSON.stringify(result.quality));
-	assert.ok(result.components!.visibility >= 0.8, `hands visible in the signing frames: ${result.components!.visibility}`);
-	assert.equal(result.components!.missingHand, undefined);
+	assert.ok(result.quality.scoreCap !== undefined && result.quality.scoreCap > 0.5, JSON.stringify(result.quality));
+	assert.ok(result.components);
+	assert.ok(result.components.visibility >= 0.8, `hands visible in the signing frames: ${result.components.visibility}`);
+	assert.equal(result.components.missingHand, undefined);
 	assert.equal(result.passed(0.5), true, JSON.stringify(result));
 });
 
@@ -45,7 +46,9 @@ test("CAMSCORE signing windows isolate each repetition and ignore tracking dropo
 	assert.ok(cropped.capture.durationMs < reference.capture.durationMs / 2);
 	// A template whose first frames are merely undetected (not rest poses) must stay untouched.
 	const fixtures = fixture("V104-occlusion-templates.json") as { words: string[]; packed: never }[];
-	const plain = decodeTemplate(await adaptD1Template(fixtures.find((x) => x.words.includes("ẩm mốc"))!.packed, review));
+	const mold = fixtures.find((x) => x.words.includes("ẩm mốc"));
+	assert.ok(mold);
+	const plain = decodeTemplate(await adaptD1Template(mold.packed, review));
 	assert.equal(signingWindows(plain), null);
 	assert.equal(hasRestPose(extractClip(owner.frames, owner.aspect, "right", 32)), false);
 });
@@ -80,11 +83,16 @@ const speed = JSON.parse(readFileSync(new URL("../scripts/fixtures/V115-speed-co
 	targets: { id: string; impostors: string[] }[];
 };
 const speedTemplates = new Map(await Promise.all(speed.corpus.map(async ({ id, packed }) => [id, await adaptD1Template(packed, review)] as const)));
+function speedTemplate(id: string) {
+	const value = speedTemplates.get(id);
+	assert.ok(value, `Missing speed fixture: ${id}`);
+	return value;
+}
 
 test("CAMFIX2 a cropped reference needs stronger evidence: still two-hand poses no longer match any look-alike", () => {
 	const target = speed.targets[0];
-	const reference = decodeTemplate(speedTemplates.get(target.id)!);
-	const windows = signingWindows(reference)!;
+	const reference = decodeTemplate(speedTemplate(target.id));
+	const windows = signingWindows(reference);
 	assert.deepEqual(windows, [[7, 21]]);
 	assert.ok(windowMotion(reference, 7, 21) < 0.15, "target sign is a still pose");
 	assert.ok(windowMotion(decodeTemplate(template), 3, 29) > 0.3, "owner template moves");
@@ -92,21 +100,22 @@ test("CAMFIX2 a cropped reference needs stronger evidence: still two-hand poses 
 	for (const source of target.impostors)
 		for (const rate of speeds)
 			for (const variant of variants) {
-				const result = speedEvaluate(speedAttempt(speedTemplates.get(source)!, rate, variant), speedTemplates.get(target.id)!);
+				const result = speedEvaluate(speedAttempt(speedTemplate(source), rate, variant), speedTemplate(target.id));
 				assert.equal(result.passed, false, `${source.slice(0, 8)} ${rate} ${variant} scored ${result.score}`);
 				checked++;
 			}
 	assert.equal(checked, 3 * speeds.length * variants.length);
 	// Hand shape .55 with a perfect still path used to reach the .69 phase cap: a still window now demands shape >= .6.
-	const still = speedEvaluate(speedAttempt(speedTemplates.get(target.impostors[2])!, 2, "uniform"), speedTemplates.get(target.id)!);
+	const still = speedEvaluate(speedAttempt(speedTemplate(target.impostors[2]), 2, "uniform"), speedTemplate(target.id));
 	assert.ok(still.score <= 0.49 + 1e-9, String(still.score));
 });
 
 test("CAMFIX2 weak shape/path joint evidence against a cropped reference is capped below the pass bar", () => {
 	const target = speed.targets[0];
-	const query = speedAttempt(speedTemplates.get(target.impostors[0])!, 1, "fast-start").query as NormalizedClip;
-	const result = matchSign(query, speedTemplates.get(target.id)!);
-	assert.ok(Math.sqrt(result.components!.handShape * result.components!.pathShape) < 0.45);
+	const query = speedAttempt(speedTemplate(target.impostors[0]), 1, "fast-start").query as NormalizedClip;
+	const result = matchSign(query, speedTemplate(target.id));
+	assert.ok(result.components);
+	assert.ok(Math.sqrt(result.components.handShape * result.components.pathShape) < 0.45);
 	assert.ok(result.score <= 0.49 + 1e-9, JSON.stringify(result.components));
 });
 

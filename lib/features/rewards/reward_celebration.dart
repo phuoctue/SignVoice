@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_state.dart';
@@ -91,7 +93,7 @@ class _RewardCelebrationHostState extends State<RewardCelebrationHost> {
       }
     } catch (_) {
       if (valid()) {
-        setState(() => error = 'Chưa lưu được phần thưởng. Hãy thử lại.');
+        setState(() => error = context.l10n.restUnableToSaveRewardPleaseRetry);
       }
     } finally {
       running = false;
@@ -157,7 +159,7 @@ class RewardCelebrationDialog extends StatelessWidget {
           borderRadius: BorderRadius.circular(28),
           side: BorderSide(color: color),
         ),
-        title: const Text('Một dấu mốc đáng tự hào'),
+        title: Text(context.l10n.restAMilestoneToBeProudOf),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -194,7 +196,10 @@ class RewardCelebrationDialog extends StatelessWidget {
             Semantics(
               liveRegion: true,
               child: Text(
-                '${item['message'] ?? 'Chúc mừng bạn đã nhận phần thưởng mới!'}',
+                context.l10n.learnP0(
+                  item['message'] ??
+                      context.l10n.restCongratulationsOnYourNewReward,
+                ),
                 textAlign: TextAlign.center,
               ),
             ),
@@ -208,11 +213,11 @@ class RewardCelebrationDialog extends StatelessWidget {
           ].contains(item['kind']))
             OutlinedButton(
               onPressed: () => Navigator.pop(context, 'equip'),
-              child: const Text('Dùng ngay'),
+              child: Text(context.l10n.restUseNow),
             ),
           FilledButton(
             onPressed: () => Navigator.pop(context, 'seen'),
-            child: const Text('Tuyệt vời'),
+            child: Text(context.l10n.restWonderful),
           ),
         ],
       ),

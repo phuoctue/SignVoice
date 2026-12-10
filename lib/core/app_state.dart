@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/user/user_data_service.dart';
@@ -31,9 +32,15 @@ class Conversation {
     ConversationDirection.speechToText => 'Giọng nói → Ký hiệu',
     ConversationDirection.text => 'Văn bản',
   };
-  String get time {
+  String get time => timeForLocale('vi');
+
+  String timeForLocale(String locale) {
     final now = DateTime.now();
     if (now.difference(createdAt).inSeconds < 60) return 'Vừa xong';
+    if (locale == 'en') {
+      return '${DateFormat.Hm(locale).format(createdAt)} • '
+          '${DateFormat.yMd(locale).format(createdAt)}';
+    }
     String two(int n) => n.toString().padLeft(2, '0');
     return '${two(createdAt.hour)}:${two(createdAt.minute)} • '
         '${two(createdAt.day)}/${two(createdAt.month)}';
