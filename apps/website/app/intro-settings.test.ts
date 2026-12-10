@@ -3,6 +3,13 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import vm from "node:vm";
 import {
+  clearDisplayNameHint,
+  clearSessionHint,
+  publishSession,
+  readDisplayNameHint,
+  rememberDisplayName,
+} from "../lib/auth-session.ts";
+import {
   applyContrastPreference,
   applyFontSizePreference,
   applyMotionPreference,
@@ -17,8 +24,11 @@ import {
 import {
   consumeIntroForPath,
   INTRO_KEYS,
+  INTRO_TIMINGS,
+  isOAuthCallbackSearch,
   resolveIntroScope,
   shouldPlayIntro,
+  shouldPlayLoginHandoff,
 } from "../lib/intro-session.ts";
 
 function createMemoryStorage(initial?: Record<string, string>) {
@@ -40,12 +50,14 @@ function extractThemeScript(): string {
 
 function runBootstrap({
   pathname,
+  search = "",
   local = {},
   session = {},
   prefersReducedMotion = false,
   throwSessionStorage = false,
 }: {
   pathname: string;
+  search?: string;
   local?: Record<string, string>;
   session?: Record<string, string>;
   prefersReducedMotion?: boolean;
@@ -73,7 +85,7 @@ function runBootstrap({
     },
     localStorage,
     sessionStorage,
-    location: { pathname },
+    location: { pathname, search },
     matchMedia: (query: string) => ({
       matches: query.includes("prefers-reduced-motion: reduce") ? prefersReducedMotion : false,
     }),
@@ -276,13 +288,124 @@ test("BrandIntro and landing styles keep CSP nonce, fallback safety, and image r
   const introSrc = readFileSync(new URL("../components/ui/brand-intro.tsx", import.meta.url), "utf8");
   assert.match(introSrc, /aria-hidden="true"/);
   assert.match(introSrc, /event\.key === "Escape"/);
+  assert.match(introSrc, /Đang vào SignVoice…/);
+  assert.match(introSrc, /brand-handoff/);
+  const landmarkRows = introSrc.match(/^\s*\[\d+,\s*\d+,\s*-?\d+,\s*-?\d+,\s*\d+(?:\.\d+)?,\s*\d+,\s*(?:true|false)\],$/gm) ?? [];
+  assert.equal(landmarkRows.length, 21, "intro should render 21 hand-landmark converging dots");
 
   const introCss = readFileSync(new URL("../components/ui/brand-intro.css", import.meta.url), "utf8");
-  assert.match(introCss, /brand-intro-fallback/);
+  assert.match(introCss, /brand-intro-fallback\s+0\.5s\s+ease\s+9s/);
+  assert.match(introCss, /brand-intro-brand-fallback\s+0\.3s\s+ease\s+9s/);
+  assert.match(introCss, /brand-intro-aura/);
+  assert.match(introCss, /brand-intro-word-sheen/);
+  assert.match(introCss, /:root\[data-intro-reveal="home"\]/);
+  assert.match(introCss, /:root\[data-intro="handoff"\] \.brand-handoff/);
   assert.match(introCss, /:root\[data-motion="reduce"\] \.brand-intro/);
 
   const globalsCss = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
   assert.match(globalsCss, /img\[data-reveal="waiting"\]/);
   assert.match(globalsCss, /img\[data-reveal="shown"\]/);
   assert.match(globalsCss, /blur\(8px\)/);
+});
+
+test("INTRO2 timings match 3.4-3.8s total choreography and 1.0-1.4s signed-in hand-off", () => {
+  assert.equal(INTRO_TIMINGS.assemblyMs, 1400);
+  assert.equal(INTRO_TIMINGS.holdMs, 350);
+  assert.equal(INTRO_TIMINGS.wordmarkStartMs, INTRO_TIMINGS.assemblyMs + INTRO_TIMINGS.holdMs);
+  assert.equal(INTRO_TIMINGS.wordmarkMs, 900);
+  assert.equal(INTRO_TIMINGS.flipStartMs, INTRO_TIMINGS.wordmarkStartMs + INTRO_TIMINGS.wordmarkMs);
+  assert.equal(INTRO_TIMINGS.flipDurationMs, 800);
+  const totalMs = INTRO_TIMINGS.flipStartMs + INTRO_TIMINGS.flipDurationMs + INTRO_TIMINGS.veilFadeMs;
+  assert.ok(totalMs >= 3400 && totalMs <= 3800, `Expected total intro ${totalMs}ms within 3400-3800ms`);
+  assert.equal(INTRO_TIMINGS.fallbackSeconds, 9);
+  assert.ok(INTRO_TIMINGS.handoffMs >= 1000 && INTRO_TIMINGS.handoffMs <= 1400);
+});
+
+test("signed-in /dang-nhap triggers branded hand-off without replaying full intro or flashing login form", () => {
+  assert.equal(isOAuthCallbackSearch(""), false);
+  assert.equal(isOAuthCallbackSearch("?returnTo=/app"), false);
+  assert.equal(isOAuthCallbackSearch("?oauth=ok"), true);
+  assert.equal(isOAuthCallbackSearch("?returnTo=/app&oauth=ok"), true);
+
+  assert.equal(shouldPlayLoginHandoff("/dang-nhap", true), true);
+  assert.equal(shouldPlayLoginHandoff("/dang-nhap", false), false);
+  assert.equal(shouldPlayLoginHandoff("/dang-nhap", true, "?oauth=ok"), false);
+  assert.equal(shouldPlayLoginHandoff("/", true), false);
+
+  // First visit to /dang-nhap while signed in enters handoff and does not mark login intro seen.
+  const signedInFirst = runBootstrap({
+    pathname: "/dang-nhap",
+    local: { "flutter.user_role": '"USER"' },
+  });
+  assert.equal(signedInFirst.dataset.intro, "handoff");
+  assert.equal(signedInFirst.session.get(INTRO_KEYS.login), undefined);
+
+  // Second visit while signed in still uses handoff (never replays full intro, never flashes form).
+  const signedInRepeat = runBootstrap({
+    pathname: "/dang-nhap",
+    local: { "flutter.user_role": '"USER"' },
+    session: { [INTRO_KEYS.login]: "1" },
+  });
+  assert.equal(signedInRepeat.dataset.intro, "handoff");
+
+  // Reduced motion while signed in still sets handoff so CSS renders static handoff with zero form flash.
+  const signedInReduced = runBootstrap({
+    pathname: "/dang-nhap",
+    local: { "flutter.user_role": '"USER"', [MOTION_KEY]: "reduce" },
+    prefersReducedMotion: true,
+  });
+  assert.equal(signedInReduced.dataset.intro, "handoff");
+  assert.equal(signedInReduced.dataset.motion, "reduce");
+
+  // OAuth callback bypasses handoff even if a stale role hint exists.
+  const oauthCallback = runBootstrap({
+    pathname: "/dang-nhap",
+    search: "?oauth=ok",
+    local: { "flutter.user_role": '"USER"' },
+    session: { [INTRO_KEYS.login]: "1" },
+  });
+  assert.equal(oauthCallback.dataset.intro, undefined);
+
+  // Signed-in user visiting "/" still gets normal first-visit home intro.
+  const signedInHome = runBootstrap({
+    pathname: "/",
+    local: { "flutter.user_role": '"USER"' },
+  });
+  assert.equal(signedInHome.dataset.intro, "home");
+});
+
+test("tab-scoped display name hint binds strictly to active user_id and clears on sign-out", (t) => {
+  const local = createMemoryStorage();
+  const session = createMemoryStorage();
+  const prevWin = Object.getOwnPropertyDescriptor(globalThis, "window");
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { sessionStorage: session },
+  });
+  t.after(() => {
+    if (prevWin) Object.defineProperty(globalThis, "window", prevWin);
+    else Reflect.deleteProperty(globalThis, "window");
+  });
+
+  const userA = "a".repeat(24);
+  const userB = "b".repeat(24);
+  assert.equal(publishSession(local, { id: userA, role: "USER" }), true);
+  rememberDisplayName(local, userA, "  Minh Anh  ", session);
+  assert.equal(readDisplayNameHint(local, session), "Minh Anh");
+
+  // Mismatched user id never reads another account's display name.
+  local.setItem("flutter.user_id", JSON.stringify(userB));
+  assert.equal(readDisplayNameHint(local, session), null);
+
+  // Restore userA, then clearSessionHint wipes display name hint too.
+  local.setItem("flutter.user_id", JSON.stringify(userA));
+  assert.equal(readDisplayNameHint(local, session), "Minh Anh");
+  clearSessionHint(local);
+  assert.equal(readDisplayNameHint(local, session), null);
+
+  // Direct clearDisplayNameHint clears safely.
+  assert.equal(publishSession(local, { id: userA, role: "USER" }), true);
+  rememberDisplayName(local, userA, "Lan", session);
+  clearDisplayNameHint(session);
+  assert.equal(readDisplayNameHint(local, session), null);
 });
