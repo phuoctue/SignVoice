@@ -8016,17 +8016,77 @@ abstract class AppLocalizations {
   /// **'{p0} câu đến hạn ôn tập'**
   String restP0SentencesDueForReview(Object? p0);
 
+  /// No description provided for @restCanceling.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang hủy…'**
+  String get restCanceling;
+
   /// No description provided for @restP0WordsDueForReview.
   ///
   /// In vi, this message translates to:
   /// **'{p0} từ đến hạn ôn tập'**
   String restP0WordsDueForReview(Object? p0);
 
+  /// No description provided for @restOtherDevice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết bị khác'**
+  String get restOtherDevice;
+
+  /// No description provided for @restChangeAvatar.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi ảnh đại diện'**
+  String get restChangeAvatar;
+
   /// No description provided for @restChooseAToolYourCameraAndMicrophoneTurn.
   ///
   /// In vi, this message translates to:
   /// **'Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.'**
   String get restChooseAToolYourCameraAndMicrophoneTurn;
+
+  /// No description provided for @restTheAccountHasChanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản đã thay đổi.'**
+  String get restTheAccountHasChanged;
+
+  /// No description provided for @restDataIsUsedToAuthenticateYouProvideFeatures.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google và Meta xử lý đăng nhập theo chính sách của họ.'**
+  String get restDataIsUsedToAuthenticateYouProvideFeatures;
+
+  /// No description provided for @restSignVoiceNoLongerSupportsFacebookSignInExisting.
+  ///
+  /// In vi, this message translates to:
+  /// **'SignVoice đã ngừng đăng nhập Facebook. Dữ liệu tài khoản cũ được giữ nguyên; nếu chưa có mật khẩu và chưa liên kết Google, hãy liên hệ email hỗ trợ trên bản web /privacy để xác minh quyền sở hữu. Khi đăng nhập bằng Google, SignVoice nhận mã định danh tài khoản, tên và email nếu nhà cung cấp trả về. Đăng nhập bằng email sử dụng email, tên và mật khẩu được băm. Hệ thống lưu hồ sơ, cài đặt, phiên đăng nhập và dữ liệu hội thoại/mục yêu thích khi bạn sử dụng chức năng lưu trên máy chủ.'**
+  String get restSignVoiceNoLongerSupportsFacebookSignInExisting;
+
+  /// No description provided for @restYouCanDenyCameraMicrophoneAccessRevokeSign.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn có thể từ chối quyền camera/microphone, thu hồi phiên đăng nhập, xóa lịch sử hội thoại hoặc yêu cầu xóa vĩnh viễn tài khoản. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản và xác thực bằng mật khẩu hiện tại hoặc đăng nhập Google trong vòng 10 phút. Yêu cầu có 7 ngày chờ. Trong thời gian chờ tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu; các phiên khác bị thu hồi. Đăng nhập lại để xem ngày xóa và hủy. Thời hạn xóa bản sao lưu chưa được người vận hành xác nhận. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung và hạn dùng thử giữ mã băm thiết bị, thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng; các mã không còn liên kết với hồ sơ đã xóa. Việc xóa tài khoản SignVoice không xóa tài khoản Google của bạn.'**
+  String get restYouCanDenyCameraMicrophoneAccessRevokeSign;
+
+  /// No description provided for @restDeletedDataAndSupport.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dữ liệu bị xóa và hỗ trợ'**
+  String get restDeletedDataAndSupport;
+
+  /// No description provided for @restYouMustSignInAgainWithin10Minutes.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn cần đăng nhập lại trong vòng 10 phút để xác thực quyền sở hữu tài khoản.'**
+  String get restYouMustSignInAgainWithin10Minutes;
+
+  /// No description provided for @restSignInSecurity.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng nhập & bảo mật'**
+  String get restSignInSecurity;
 
   /// No description provided for @restOpenProfile.
   ///
@@ -8040,6 +8100,12 @@ abstract class AppLocalizations {
   /// **'{p0}. Cùng học vài phút nhé.'**
   String restP0LetSLearnForAFewMinutes(Object? p0);
 
+  /// No description provided for @restDataSignVoiceProcesses.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dữ liệu SignVoice xử lý'**
+  String get restDataSignVoiceProcesses;
+
   /// No description provided for @restRefreshReviews.
   ///
   /// In vi, this message translates to:
@@ -8052,11 +8118,95 @@ abstract class AppLocalizations {
   /// **'Bạn đã ôn đủ lúc này!'**
   String get restYouReAllCaughtUp;
 
+  /// No description provided for @restSignInSessions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên đăng nhập'**
+  String get restSignInSessions;
+
+  /// No description provided for @restPurposeAndProcessors.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục đích và bên xử lý'**
+  String get restPurposeAndProcessors;
+
+  /// No description provided for @restCancelExport.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hủy xuất dữ liệu'**
+  String get restCancelExport;
+
+  /// No description provided for @restOtherSessionsAreRevokedDuringThe7Day.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các phiên khác bị thu hồi. Trong 7 ngày chờ, tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu trên thông báo ngày xóa. Đăng nhập lại và chọn Hủy yêu cầu trước khi hệ thống thực hiện xóa để mở khóa tài khoản. Sau ngày hẹn, tác vụ xóa chạy khi máy chủ khởi động và mỗi 6 giờ khi hoạt động; máy chủ ngủ hoặc lỗi có thể làm chậm việc xóa.'**
+  String get restOtherSessionsAreRevokedDuringThe7Day;
+
+  /// No description provided for @restAfter7DaysYourProfileSettingsSessionsLearning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sau 7 ngày, hồ sơ, cài đặt, phiên đăng nhập, tiến độ và lịch sử học, hội thoại, yêu thích, từ và bộ sưu tập cá nhân, ghi chú, thông báo và phần thưởng sẽ bị xóa vĩnh viễn. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Không thể khôi phục sau khi đã xóa.'**
+  String get restAfter7DaysYourProfileSettingsSessionsLearning;
+
+  /// No description provided for @restTwoWayCommunicationInVietnameseSignLanguageFor.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hỗ trợ giao tiếp hai chiều bằng ngôn ngữ ký hiệu tiếng Việt giữa người điếc, khiếm thính và người nghe.'**
+  String get restTwoWayCommunicationInVietnameseSignLanguageFor;
+
+  /// No description provided for @restRevokeSession.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu hồi phiên?'**
+  String get restRevokeSession;
+
+  /// No description provided for @rest1SignInToTheSignVoiceAccountYou.
+  ///
+  /// In vi, this message translates to:
+  /// **'1. Đăng nhập tài khoản SignVoice cần xóa.\n2. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản.\n3. Nhập mật khẩu hiện tại hoặc đăng nhập lại Google trong 10 phút, nhập XÓA và xác nhận yêu cầu xóa sau 7 ngày.'**
+  String get rest1SignInToTheSignVoiceAccountYou;
+
+  /// No description provided for @restCurrentPasswordToChangeEmail.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mật khẩu hiện tại để đổi email'**
+  String get restCurrentPasswordToChangeEmail;
+
+  /// No description provided for @restIncludesProgressAndSentenceExercisesLargeExportsMay.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gồm tiến độ và bài tập câu. Dữ liệu lớn có thể mất thời gian; hãy thử lại nếu bị gián đoạn.'**
+  String get restIncludesProgressAndSentenceExercisesLargeExportsMay;
+
   /// No description provided for @restUnableToLoadReviewsRetryWhenConnected.
   ///
   /// In vi, this message translates to:
   /// **'Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.'**
   String get restUnableToLoadReviewsRetryWhenConnected;
+
+  /// No description provided for @restViewDataDeletionInstructions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem hướng dẫn xóa dữ liệu'**
+  String get restViewDataDeletionInstructions;
+
+  /// No description provided for @restGuestTrial.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên dùng thử của khách'**
+  String get restGuestTrial;
+
+  /// No description provided for @restThisDevice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết bị hiện tại'**
+  String get restThisDevice;
+
+  /// No description provided for @restYourRightsAndDataDeletion.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quyền và xóa dữ liệu'**
+  String get restYourRightsAndDataDeletion;
 
   /// No description provided for @restSpeechSign.
   ///
@@ -8076,11 +8226,35 @@ abstract class AppLocalizations {
   /// **'Xem hướng dẫn nhanh'**
   String get restViewTheQuickGuide;
 
+  /// No description provided for @restDataDeletedYouAreStillSignedIn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xóa dữ liệu. Tài khoản vẫn đăng nhập.'**
+  String get restDataDeletedYouAreStillSignedIn;
+
   /// No description provided for @restSpeakOrTypeVietnameseToSeeTheCorresponding.
   ///
   /// In vi, this message translates to:
   /// **'Nói hoặc nhập văn bản để xem ký hiệu tương ứng.'**
   String get restSpeakOrTypeVietnameseToSeeTheCorresponding;
+
+  /// No description provided for @restPrivacyPolicy.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chính sách quyền riêng tư'**
+  String get restPrivacyPolicy;
+
+  /// No description provided for @restCameraAndMicrophone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Camera và microphone'**
+  String get restCameraAndMicrophone;
+
+  /// No description provided for @restLinkGoogle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Liên kết Google'**
+  String get restLinkGoogle;
 
   /// No description provided for @restPreviouslyLoadedDataMayBeOutOfDate.
   ///
@@ -8088,11 +8262,41 @@ abstract class AppLocalizations {
   /// **'Dữ liệu lần tải trước, có thể chưa cập nhật.'**
   String get restPreviouslyLoadedDataMayBeOutOfDate;
 
+  /// No description provided for @restSessionRevoked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã thu hồi phiên đăng nhập.'**
+  String get restSessionRevoked;
+
+  /// No description provided for @restRevoke.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu hồi'**
+  String get restRevoke;
+
+  /// No description provided for @restDataDeletionInstructions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hướng dẫn xóa dữ liệu'**
+  String get restDataDeletionInstructions;
+
+  /// No description provided for @restNoActiveSessions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có phiên hoạt động.'**
+  String get restNoActiveSessions;
+
   /// No description provided for @restExploreANewTopic.
   ///
   /// In vi, this message translates to:
   /// **'Khám phá chủ đề mới'**
   String get restExploreANewTopic;
+
+  /// No description provided for @restConversationHistoryDeleted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xóa lịch sử hội thoại.'**
+  String get restConversationHistoryDeleted;
 
   /// No description provided for @restEveryLearningSessionIsAStepForward.
   ///
@@ -8100,11 +8304,41 @@ abstract class AppLocalizations {
   /// **'Mỗi lần học đều là một bước tiến.'**
   String get restEveryLearningSessionIsAStepForward;
 
+  /// No description provided for @restDuringThe7DayWaitingPeriodOtherSessions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trong 7 ngày chờ, các phiên khác bị thu hồi. Tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu. Đăng nhập lại để hủy trước khi hệ thống thực hiện xóa.'**
+  String get restDuringThe7DayWaitingPeriodOtherSessions;
+
+  /// No description provided for @restDeleteData.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa dữ liệu'**
+  String get restDeleteData;
+
+  /// No description provided for @restProfileSavedToTheServer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu hồ sơ trên máy chủ.'**
+  String get restProfileSavedToTheServer;
+
   /// No description provided for @restHowWouldYouLikeToCommunicate.
   ///
   /// In vi, this message translates to:
   /// **'Bạn muốn giao tiếp theo cách nào?'**
   String get restHowWouldYouLikeToCommunicate;
+
+  /// No description provided for @restTermsOfUse.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điều khoản sử dụng'**
+  String get restTermsOfUse;
+
+  /// No description provided for @restAboutTheApp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thông tin ứng dụng'**
+  String get restAboutTheApp;
 
   /// No description provided for @restTodaySReview.
   ///
@@ -8117,6 +8351,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chào buổi sáng,'**
   String get restGoodMorning;
+
+  /// No description provided for @restOpenWebsite.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở bản web'**
+  String get restOpenWebsite;
+
+  /// No description provided for @restDeleting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang xóa…'**
+  String get restDeleting;
 
   /// No description provided for @restStartWithAFewFamiliarSigns.
   ///
@@ -8136,11 +8382,53 @@ abstract class AppLocalizations {
   /// **'Đang tải lịch ôn…'**
   String get restLoadingReviews;
 
+  /// No description provided for @restAllConversationsForThisAccountWillBeDeleted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.'**
+  String get restAllConversationsForThisAccountWillBeDeleted;
+
+  /// No description provided for @restIPP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'IP: {p0}'**
+  String restIPP0(Object? p0);
+
   /// No description provided for @restSpeechImages.
   ///
   /// In vi, this message translates to:
   /// **'Giọng nói → Hình ảnh'**
   String get restSpeechImages;
+
+  /// No description provided for @restCurrent.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hiện tại'**
+  String get restCurrent;
+
+  /// No description provided for @restDeleteFavoritesConversationsLookupHistoryLearningProgressNotes.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa yêu thích, hội thoại, lịch sử tra cứu, tiến độ học, ghi chú, bộ sưu tập, thông báo và cài đặt. Không thể hoàn tác. Tài khoản và đăng nhập được giữ; phần thưởng trọn đời được giữ để tránh cấp trùng.'**
+  String get restDeleteFavoritesConversationsLookupHistoryLearningProgressNotes;
+
+  /// No description provided for @restExportPersonalData.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xuất dữ liệu cá nhân'**
+  String get restExportPersonalData;
+
+  /// No description provided for @restSaveToTheAppSDocumentsFolderOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu vào Documents của ứng dụng trên thiết bị'**
+  String get restSaveToTheAppSDocumentsFolderOn;
+
+  /// No description provided for @restRequestDeletionAfter7Days.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu xóa sau 7 ngày'**
+  String get restRequestDeletionAfter7Days;
 
   /// No description provided for @restStatsGoals.
   ///
@@ -8160,11 +8448,41 @@ abstract class AppLocalizations {
   /// **'Đã nhớ {p0}/{p1} từ'**
   String restP0P1WordsRemembered(Object? p0, Object? p1);
 
+  /// No description provided for @restNameMustBe250Characters.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên cần từ 2 đến 50 ký tự.'**
+  String get restNameMustBe250Characters;
+
+  /// No description provided for @restRemoveAvatar.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ ảnh đại diện'**
+  String get restRemoveAvatar;
+
   /// No description provided for @restOpeningReview.
   ///
   /// In vi, this message translates to:
   /// **'Đang mở bài ôn…'**
   String get restOpeningReview;
+
+  /// No description provided for @restDeleteLearningAndPersonalData.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa dữ liệu học tập và cá nhân'**
+  String get restDeleteLearningAndPersonalData;
+
+  /// No description provided for @restDataActionsRequireAServerConnection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các thao tác dữ liệu cần kết nối backend.'**
+  String get restDataActionsRequireAServerConnection;
+
+  /// No description provided for @restPleaseEnterYourCurrentPassword.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập mật khẩu hiện tại.'**
+  String get restPleaseEnterYourCurrentPassword;
 
   /// No description provided for @restStartRecognition.
   ///
@@ -8172,17 +8490,59 @@ abstract class AppLocalizations {
   /// **'Bắt đầu nhận diện'**
   String get restStartRecognition;
 
+  /// No description provided for @restLinkingGoogle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang liên kết Google…'**
+  String get restLinkingGoogle;
+
+  /// No description provided for @restCancelRequest.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hủy yêu cầu'**
+  String get restCancelRequest;
+
+  /// No description provided for @restDeleteHistory.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa lịch sử?'**
+  String get restDeleteHistory;
+
   /// No description provided for @restLearnNowP0P1Words.
   ///
   /// In vi, this message translates to:
   /// **'Học ngay: {p0} ({p1} từ)'**
   String restLearnNowP0P1Words(Object? p0, Object? p1);
 
+  /// No description provided for @restChoosingImage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chọn ảnh...'**
+  String get restChoosingImage;
+
   /// No description provided for @restCommunicate.
   ///
   /// In vi, this message translates to:
   /// **'Giao tiếp'**
   String get restCommunicate;
+
+  /// No description provided for @restThisDeviceWillNeedToSignInAgain.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết bị này sẽ phải đăng nhập lại.'**
+  String get restThisDeviceWillNeedToSignInAgain;
+
+  /// No description provided for @restRequestPermanentDeletionInSignVoice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu xóa vĩnh viễn trong SignVoice'**
+  String get restRequestPermanentDeletionInSignVoice;
+
+  /// No description provided for @restHelloWelcomeToSignVoice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xin chào, chào mừng bạn đến với SignVoice'**
+  String get restHelloWelcomeToSignVoice;
 
   /// No description provided for @restViewAll.
   ///
@@ -8195,6 +8555,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chưa có ký hiệu được xuất bản.'**
   String get restNoPublishedSignsYet;
+
+  /// No description provided for @restCreateSignInPassword.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tạo mật khẩu đăng nhập'**
+  String get restCreateSignInPassword;
 
   /// No description provided for @restToday.
   ///
@@ -8220,11 +8586,53 @@ abstract class AppLocalizations {
   /// **'Nói hoặc nhập văn bản'**
   String get restSpeakOrType;
 
+  /// No description provided for @restYourProfileSettingsSessionsConversationsFavoritesLookupHistory.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hồ sơ, cài đặt, phiên đăng nhập, hội thoại, yêu thích, lịch sử tra cứu, tiến độ và lịch sử học, từ và bộ sưu tập cá nhân, ghi chú, thông báo, phần thưởng và snapshot khôi phục sẽ bị xóa vĩnh viễn. Chỉ giữ dấu vết kiểm toán đã ẩn danh. Nếu không đăng nhập được, xem email hỗ trợ trên trang web /data-deletion qua nút Mở bản web bên dưới. Cung cấp tên tài khoản và phương thức đăng nhập để người vận hành xác minh quyền sở hữu và xác nhận phạm vi xử lý trước khi thực hiện. Không gửi mật khẩu, mã OTP hoặc mã truy cập. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung; hạn dùng thử độc lập giữ mã băm thiết bị và thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng. Các mã không còn liên kết với hồ sơ đã xóa. Nhật ký vận hành dạng file và bản sao lưu cần được người vận hành xác nhận cách xử lý riêng.'**
+  String get restYourProfileSettingsSessionsConversationsFavoritesLookupHistory;
+
+  /// No description provided for @restTheScheduledDate.
+  ///
+  /// In vi, this message translates to:
+  /// **'ngày đã hẹn'**
+  String get restTheScheduledDate;
+
   /// No description provided for @restReviewP0Sentences.
   ///
   /// In vi, this message translates to:
   /// **'Ôn {p0} câu'**
   String restReviewP0Sentences(Object? p0);
+
+  /// No description provided for @restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck.
+  ///
+  /// In vi, this message translates to:
+  /// **'SignVoice hỗ trợ giao tiếp và tham khảo ngôn ngữ ký hiệu. Hãy kiểm tra lại kết quả nhận diện trước khi sử dụng trong giao tiếp quan trọng.'**
+  String get restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck;
+
+  /// No description provided for @restTheAppRequestsPermissionOnlyWhenYouUse.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ứng dụng chỉ yêu cầu quyền khi bạn sử dụng chức năng tương ứng. Khung hình camera được gửi tới dịch vụ AI của SignVoice để nhận diện và không chủ động lưu video. Giọng nói được xử lý qua dịch vụ nhận dạng của thiết bị hoặc trình duyệt; văn bản bạn chọn lưu có thể được giữ trong lịch sử hội thoại.'**
+  String get restTheAppRequestsPermissionOnlyWhenYouUse;
+
+  /// No description provided for @restGoogleLinked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã liên kết Google'**
+  String get restGoogleLinked;
+
+  /// No description provided for @restYourAccountWillBePermanentlyDeletedOnP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tài khoản sẽ bị xóa vĩnh viễn vào {p0} (còn {p1} ngày). Tài khoản chỉ có thể xem dữ liệu hoặc hủy yêu cầu.'**
+  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, Object? p1);
+
+  /// No description provided for @restSaveJSONFile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu tệp JSON'**
+  String get restSaveJSONFile;
 
   /// No description provided for @restP0WordsInProgress.
   ///
@@ -8244,6 +8652,42 @@ abstract class AppLocalizations {
   /// **'lượt ôn từ/câu'**
   String get restWordSentenceReviews;
 
+  /// No description provided for @restSubmitting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang gửi…'**
+  String get restSubmitting;
+
+  /// No description provided for @restLastActiveP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoạt động gần nhất: {p0}'**
+  String restLastActiveP0(Object? p0);
+
+  /// No description provided for @restGoogleLinkedYouCanUseGoogleToSign.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã liên kết Google. Bạn có thể đăng nhập bằng Google từ lần sau.'**
+  String get restGoogleLinkedYouCanUseGoogleToSign;
+
+  /// No description provided for @restVersion100.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên bản 1.0.0'**
+  String get restVersion100;
+
+  /// No description provided for @restDeleteConversationHistory.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa lịch sử hội thoại'**
+  String get restDeleteConversationHistory;
+
+  /// No description provided for @restGuestsCanBrowseThePublicCatalogAndTry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khách được xem kho công khai và dùng thử phiên dịch trong thời hạn quy định. Bản ghi hạn dùng không chứa ảnh camera, âm thanh, hội thoại hay email. Tạo tài khoản để lưu hội thoại, yêu thích và đồng bộ dữ liệu.'**
+  String get restGuestsCanBrowseThePublicCatalogAndTry;
+
   /// No description provided for @restTurnHandSignsIntoTextAndSpeech.
   ///
   /// In vi, this message translates to:
@@ -8261,6 +8705,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Xem video và chọn nghĩa đúng.'**
   String get restWatchTheVideoAndChooseTheCorrectMeaning;
+
+  /// No description provided for @rest7DayWaitingPeriodAndCancellation.
+  ///
+  /// In vi, this message translates to:
+  /// **'7 ngày chờ và cách hủy'**
+  String get rest7DayWaitingPeriodAndCancellation;
 
   /// No description provided for @restChooseYourFirstLesson.
   ///
@@ -8286,6 +8736,18 @@ abstract class AppLocalizations {
   /// **'Chào buổi chiều,'**
   String get restGoodAfternoon;
 
+  /// No description provided for @restSaveChanges.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu thay đổi'**
+  String get restSaveChanges;
+
+  /// No description provided for @restTypeXAToConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập XÓA để xác nhận'**
+  String get restTypeXAToConfirm;
+
   /// No description provided for @restChooseAPublishedTopicToWatchExampleVideos.
   ///
   /// In vi, this message translates to:
@@ -8297,6 +8759,78 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera.'**
   String get restYouSkippedTheTourYouCanStillStart;
+
+  /// No description provided for @restPermanentlyDeleteAccount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa vĩnh viễn tài khoản'**
+  String get restPermanentlyDeleteAccount;
+
+  /// No description provided for @restAvatarColorP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'Màu đại diện {p0}'**
+  String restAvatarColorP0(Object? p0);
+
+  /// No description provided for @restUnableToSaveProfile.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không lưu được hồ sơ.'**
+  String get restUnableToSaveProfile;
+
+  /// No description provided for @restUnableToDeleteData.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không xóa được dữ liệu.'**
+  String get restUnableToDeleteData;
+
+  /// No description provided for @restCachedData.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang hiển thị dữ liệu đã lưu'**
+  String get restCachedData;
+
+  /// No description provided for @restUnknown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không xác định'**
+  String get restUnknown;
+
+  /// No description provided for @restUnableToLinkGoogle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không liên kết được Google.'**
+  String get restUnableToLinkGoogle;
+
+  /// No description provided for @restJsonFileSavedP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu tệp JSON: {p0}'**
+  String restJsonFileSavedP0(Object? p0);
+
+  /// No description provided for @restJsonSharingOpenedChooseAnAppToShare.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã mở bảng chia sẻ file JSON. Chọn ứng dụng để chia sẻ hoặc lưu dữ liệu.'**
+  String get restJsonSharingOpenedChooseAnAppToShare;
+
+  /// No description provided for @restProfileHistoryDeleteError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không xóa được lịch sử.'**
+  String get restProfileHistoryDeleteError;
+
+  /// No description provided for @restProfileImageError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không chọn được ảnh. Hãy thử lại.'**
+  String get restProfileImageError;
+
+  /// No description provided for @restConfirmDeleteLearningAndPersonalData.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa dữ liệu học tập và cá nhân?'**
+  String get restConfirmDeleteLearningAndPersonalData;
 }
 
 class _AppLocalizationsDelegate

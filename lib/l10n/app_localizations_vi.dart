@@ -4949,13 +4949,47 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restCanceling => 'Đang hủy…';
+
+  @override
   String restP0WordsDueForReview(Object? p0) {
     return '$p0 từ đến hạn ôn tập';
   }
 
   @override
+  String get restOtherDevice => 'Thiết bị khác';
+
+  @override
+  String get restChangeAvatar => 'Đổi ảnh đại diện';
+
+  @override
   String get restChooseAToolYourCameraAndMicrophoneTurn =>
       'Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.';
+
+  @override
+  String get restTheAccountHasChanged => 'Tài khoản đã thay đổi.';
+
+  @override
+  String get restDataIsUsedToAuthenticateYouProvideFeatures =>
+      'Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google và Meta xử lý đăng nhập theo chính sách của họ.';
+
+  @override
+  String get restSignVoiceNoLongerSupportsFacebookSignInExisting =>
+      'SignVoice đã ngừng đăng nhập Facebook. Dữ liệu tài khoản cũ được giữ nguyên; nếu chưa có mật khẩu và chưa liên kết Google, hãy liên hệ email hỗ trợ trên bản web /privacy để xác minh quyền sở hữu. Khi đăng nhập bằng Google, SignVoice nhận mã định danh tài khoản, tên và email nếu nhà cung cấp trả về. Đăng nhập bằng email sử dụng email, tên và mật khẩu được băm. Hệ thống lưu hồ sơ, cài đặt, phiên đăng nhập và dữ liệu hội thoại/mục yêu thích khi bạn sử dụng chức năng lưu trên máy chủ.';
+
+  @override
+  String get restYouCanDenyCameraMicrophoneAccessRevokeSign =>
+      'Bạn có thể từ chối quyền camera/microphone, thu hồi phiên đăng nhập, xóa lịch sử hội thoại hoặc yêu cầu xóa vĩnh viễn tài khoản. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản và xác thực bằng mật khẩu hiện tại hoặc đăng nhập Google trong vòng 10 phút. Yêu cầu có 7 ngày chờ. Trong thời gian chờ tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu; các phiên khác bị thu hồi. Đăng nhập lại để xem ngày xóa và hủy. Thời hạn xóa bản sao lưu chưa được người vận hành xác nhận. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung và hạn dùng thử giữ mã băm thiết bị, thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng; các mã không còn liên kết với hồ sơ đã xóa. Việc xóa tài khoản SignVoice không xóa tài khoản Google của bạn.';
+
+  @override
+  String get restDeletedDataAndSupport => 'Dữ liệu bị xóa và hỗ trợ';
+
+  @override
+  String get restYouMustSignInAgainWithin10Minutes =>
+      'Bạn cần đăng nhập lại trong vòng 10 phút để xác thực quyền sở hữu tài khoản.';
+
+  @override
+  String get restSignInSecurity => 'Đăng nhập & bảo mật';
 
   @override
   String get restOpenProfile => 'Mở trang cá nhân';
@@ -4966,14 +5000,65 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restDataSignVoiceProcesses => 'Dữ liệu SignVoice xử lý';
+
+  @override
   String get restRefreshReviews => 'Cập nhật lịch ôn';
 
   @override
   String get restYouReAllCaughtUp => 'Bạn đã ôn đủ lúc này!';
 
   @override
+  String get restSignInSessions => 'Phiên đăng nhập';
+
+  @override
+  String get restPurposeAndProcessors => 'Mục đích và bên xử lý';
+
+  @override
+  String get restCancelExport => 'Hủy xuất dữ liệu';
+
+  @override
+  String get restOtherSessionsAreRevokedDuringThe7Day =>
+      'Các phiên khác bị thu hồi. Trong 7 ngày chờ, tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu trên thông báo ngày xóa. Đăng nhập lại và chọn Hủy yêu cầu trước khi hệ thống thực hiện xóa để mở khóa tài khoản. Sau ngày hẹn, tác vụ xóa chạy khi máy chủ khởi động và mỗi 6 giờ khi hoạt động; máy chủ ngủ hoặc lỗi có thể làm chậm việc xóa.';
+
+  @override
+  String get restAfter7DaysYourProfileSettingsSessionsLearning =>
+      'Sau 7 ngày, hồ sơ, cài đặt, phiên đăng nhập, tiến độ và lịch sử học, hội thoại, yêu thích, từ và bộ sưu tập cá nhân, ghi chú, thông báo và phần thưởng sẽ bị xóa vĩnh viễn. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Không thể khôi phục sau khi đã xóa.';
+
+  @override
+  String get restTwoWayCommunicationInVietnameseSignLanguageFor =>
+      'Hỗ trợ giao tiếp hai chiều bằng ngôn ngữ ký hiệu tiếng Việt giữa người điếc, khiếm thính và người nghe.';
+
+  @override
+  String get restRevokeSession => 'Thu hồi phiên?';
+
+  @override
+  String get rest1SignInToTheSignVoiceAccountYou =>
+      '1. Đăng nhập tài khoản SignVoice cần xóa.\n2. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản.\n3. Nhập mật khẩu hiện tại hoặc đăng nhập lại Google trong 10 phút, nhập XÓA và xác nhận yêu cầu xóa sau 7 ngày.';
+
+  @override
+  String get restCurrentPasswordToChangeEmail =>
+      'Mật khẩu hiện tại để đổi email';
+
+  @override
+  String get restIncludesProgressAndSentenceExercisesLargeExportsMay =>
+      'Gồm tiến độ và bài tập câu. Dữ liệu lớn có thể mất thời gian; hãy thử lại nếu bị gián đoạn.';
+
+  @override
   String get restUnableToLoadReviewsRetryWhenConnected =>
       'Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.';
+
+  @override
+  String get restViewDataDeletionInstructions => 'Xem hướng dẫn xóa dữ liệu';
+
+  @override
+  String get restGuestTrial => 'Phiên dùng thử của khách';
+
+  @override
+  String get restThisDevice => 'Thiết bị hiện tại';
+
+  @override
+  String get restYourRightsAndDataDeletion => 'Quyền và xóa dữ liệu';
 
   @override
   String get restSpeechSign => 'Giọng nói → Ký hiệu';
@@ -4987,29 +5072,79 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restViewTheQuickGuide => 'Xem hướng dẫn nhanh';
 
   @override
+  String get restDataDeletedYouAreStillSignedIn =>
+      'Đã xóa dữ liệu. Tài khoản vẫn đăng nhập.';
+
+  @override
   String get restSpeakOrTypeVietnameseToSeeTheCorresponding =>
       'Nói hoặc nhập văn bản để xem ký hiệu tương ứng.';
+
+  @override
+  String get restPrivacyPolicy => 'Chính sách quyền riêng tư';
+
+  @override
+  String get restCameraAndMicrophone => 'Camera và microphone';
+
+  @override
+  String get restLinkGoogle => 'Liên kết Google';
 
   @override
   String get restPreviouslyLoadedDataMayBeOutOfDate =>
       'Dữ liệu lần tải trước, có thể chưa cập nhật.';
 
   @override
+  String get restSessionRevoked => 'Đã thu hồi phiên đăng nhập.';
+
+  @override
+  String get restRevoke => 'Thu hồi';
+
+  @override
+  String get restDataDeletionInstructions => 'Hướng dẫn xóa dữ liệu';
+
+  @override
+  String get restNoActiveSessions => 'Không có phiên hoạt động.';
+
+  @override
   String get restExploreANewTopic => 'Khám phá chủ đề mới';
+
+  @override
+  String get restConversationHistoryDeleted => 'Đã xóa lịch sử hội thoại.';
 
   @override
   String get restEveryLearningSessionIsAStepForward =>
       'Mỗi lần học đều là một bước tiến.';
 
   @override
+  String get restDuringThe7DayWaitingPeriodOtherSessions =>
+      'Trong 7 ngày chờ, các phiên khác bị thu hồi. Tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu. Đăng nhập lại để hủy trước khi hệ thống thực hiện xóa.';
+
+  @override
+  String get restDeleteData => 'Xóa dữ liệu';
+
+  @override
+  String get restProfileSavedToTheServer => 'Đã lưu hồ sơ trên máy chủ.';
+
+  @override
   String get restHowWouldYouLikeToCommunicate =>
       'Bạn muốn giao tiếp theo cách nào?';
+
+  @override
+  String get restTermsOfUse => 'Điều khoản sử dụng';
+
+  @override
+  String get restAboutTheApp => 'Thông tin ứng dụng';
 
   @override
   String get restTodaySReview => 'Ôn tập hôm nay';
 
   @override
   String get restGoodMorning => 'Chào buổi sáng,';
+
+  @override
+  String get restOpenWebsite => 'Mở bản web';
+
+  @override
+  String get restDeleting => 'Đang xóa…';
 
   @override
   String get restStartWithAFewFamiliarSigns =>
@@ -5024,7 +5159,34 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restLoadingReviews => 'Đang tải lịch ôn…';
 
   @override
+  String get restAllConversationsForThisAccountWillBeDeleted =>
+      'Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.';
+
+  @override
+  String restIPP0(Object? p0) {
+    return 'IP: $p0';
+  }
+
+  @override
   String get restSpeechImages => 'Giọng nói → Hình ảnh';
+
+  @override
+  String get restCurrent => 'Hiện tại';
+
+  @override
+  String
+  get restDeleteFavoritesConversationsLookupHistoryLearningProgressNotes =>
+      'Xóa yêu thích, hội thoại, lịch sử tra cứu, tiến độ học, ghi chú, bộ sưu tập, thông báo và cài đặt. Không thể hoàn tác. Tài khoản và đăng nhập được giữ; phần thưởng trọn đời được giữ để tránh cấp trùng.';
+
+  @override
+  String get restExportPersonalData => 'Xuất dữ liệu cá nhân';
+
+  @override
+  String get restSaveToTheAppSDocumentsFolderOn =>
+      'Lưu vào Documents của ứng dụng trên thiết bị';
+
+  @override
+  String get restRequestDeletionAfter7Days => 'Yêu cầu xóa sau 7 ngày';
 
   @override
   String get restStatsGoals => 'Thống kê & mục tiêu';
@@ -5039,10 +5201,37 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restNameMustBe250Characters => 'Tên cần từ 2 đến 50 ký tự.';
+
+  @override
+  String get restRemoveAvatar => 'Bỏ ảnh đại diện';
+
+  @override
   String get restOpeningReview => 'Đang mở bài ôn…';
 
   @override
+  String get restDeleteLearningAndPersonalData =>
+      'Xóa dữ liệu học tập và cá nhân';
+
+  @override
+  String get restDataActionsRequireAServerConnection =>
+      'Các thao tác dữ liệu cần kết nối backend.';
+
+  @override
+  String get restPleaseEnterYourCurrentPassword =>
+      'Vui lòng nhập mật khẩu hiện tại.';
+
+  @override
   String get restStartRecognition => 'Bắt đầu nhận diện';
+
+  @override
+  String get restLinkingGoogle => 'Đang liên kết Google…';
+
+  @override
+  String get restCancelRequest => 'Hủy yêu cầu';
+
+  @override
+  String get restDeleteHistory => 'Xóa lịch sử?';
 
   @override
   String restLearnNowP0P1Words(Object? p0, Object? p1) {
@@ -5050,13 +5239,31 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restChoosingImage => 'Đang chọn ảnh...';
+
+  @override
   String get restCommunicate => 'Giao tiếp';
+
+  @override
+  String get restThisDeviceWillNeedToSignInAgain =>
+      'Thiết bị này sẽ phải đăng nhập lại.';
+
+  @override
+  String get restRequestPermanentDeletionInSignVoice =>
+      'Yêu cầu xóa vĩnh viễn trong SignVoice';
+
+  @override
+  String get restHelloWelcomeToSignVoice =>
+      'Xin chào, chào mừng bạn đến với SignVoice';
 
   @override
   String get restViewAll => 'Xem tất cả';
 
   @override
   String get restNoPublishedSignsYet => 'Chưa có ký hiệu được xuất bản.';
+
+  @override
+  String get restCreateSignInPassword => 'Tạo mật khẩu đăng nhập';
 
   @override
   String get restToday => 'Hôm nay';
@@ -5071,9 +5278,36 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSpeakOrType => 'Nói hoặc nhập văn bản';
 
   @override
+  String
+  get restYourProfileSettingsSessionsConversationsFavoritesLookupHistory =>
+      'Hồ sơ, cài đặt, phiên đăng nhập, hội thoại, yêu thích, lịch sử tra cứu, tiến độ và lịch sử học, từ và bộ sưu tập cá nhân, ghi chú, thông báo, phần thưởng và snapshot khôi phục sẽ bị xóa vĩnh viễn. Chỉ giữ dấu vết kiểm toán đã ẩn danh. Nếu không đăng nhập được, xem email hỗ trợ trên trang web /data-deletion qua nút Mở bản web bên dưới. Cung cấp tên tài khoản và phương thức đăng nhập để người vận hành xác minh quyền sở hữu và xác nhận phạm vi xử lý trước khi thực hiện. Không gửi mật khẩu, mã OTP hoặc mã truy cập. Nội dung từ điển công khai được giữ và gỡ tên tác giả. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung; hạn dùng thử độc lập giữ mã băm thiết bị và thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng. Các mã không còn liên kết với hồ sơ đã xóa. Nhật ký vận hành dạng file và bản sao lưu cần được người vận hành xác nhận cách xử lý riêng.';
+
+  @override
+  String get restTheScheduledDate => 'ngày đã hẹn';
+
+  @override
   String restReviewP0Sentences(Object? p0) {
     return 'Ôn $p0 câu';
   }
+
+  @override
+  String get restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck =>
+      'SignVoice hỗ trợ giao tiếp và tham khảo ngôn ngữ ký hiệu. Hãy kiểm tra lại kết quả nhận diện trước khi sử dụng trong giao tiếp quan trọng.';
+
+  @override
+  String get restTheAppRequestsPermissionOnlyWhenYouUse =>
+      'Ứng dụng chỉ yêu cầu quyền khi bạn sử dụng chức năng tương ứng. Khung hình camera được gửi tới dịch vụ AI của SignVoice để nhận diện và không chủ động lưu video. Giọng nói được xử lý qua dịch vụ nhận dạng của thiết bị hoặc trình duyệt; văn bản bạn chọn lưu có thể được giữ trong lịch sử hội thoại.';
+
+  @override
+  String get restGoogleLinked => 'Đã liên kết Google';
+
+  @override
+  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, Object? p1) {
+    return 'Tài khoản sẽ bị xóa vĩnh viễn vào $p0 (còn $p1 ngày). Tài khoản chỉ có thể xem dữ liệu hoặc hủy yêu cầu.';
+  }
+
+  @override
+  String get restSaveJSONFile => 'Lưu tệp JSON';
 
   @override
   String restP0WordsInProgress(Object? p0) {
@@ -5087,6 +5321,28 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restWordSentenceReviews => 'lượt ôn từ/câu';
 
   @override
+  String get restSubmitting => 'Đang gửi…';
+
+  @override
+  String restLastActiveP0(Object? p0) {
+    return 'Hoạt động gần nhất: $p0';
+  }
+
+  @override
+  String get restGoogleLinkedYouCanUseGoogleToSign =>
+      'Đã liên kết Google. Bạn có thể đăng nhập bằng Google từ lần sau.';
+
+  @override
+  String get restVersion100 => 'Phiên bản 1.0.0';
+
+  @override
+  String get restDeleteConversationHistory => 'Xóa lịch sử hội thoại';
+
+  @override
+  String get restGuestsCanBrowseThePublicCatalogAndTry =>
+      'Khách được xem kho công khai và dùng thử phiên dịch trong thời hạn quy định. Bản ghi hạn dùng không chứa ảnh camera, âm thanh, hội thoại hay email. Tạo tài khoản để lưu hội thoại, yêu thích và đồng bộ dữ liệu.';
+
+  @override
   String get restTurnHandSignsIntoTextAndSpeech =>
       'Chuyển ký hiệu tay thành văn bản và lời nói.';
 
@@ -5096,6 +5352,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restWatchTheVideoAndChooseTheCorrectMeaning =>
       'Xem video và chọn nghĩa đúng.';
+
+  @override
+  String get rest7DayWaitingPeriodAndCancellation => '7 ngày chờ và cách hủy';
 
   @override
   String get restChooseYourFirstLesson => 'Chọn bài học đầu tiên';
@@ -5112,10 +5371,58 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restGoodAfternoon => 'Chào buổi chiều,';
 
   @override
+  String get restSaveChanges => 'Lưu thay đổi';
+
+  @override
+  String get restTypeXAToConfirm => 'Nhập XÓA để xác nhận';
+
+  @override
   String get restChooseAPublishedTopicToWatchExampleVideos =>
       'Chọn một chủ đề đang xuất bản để xem video mẫu — có thể học không cần camera.';
 
   @override
   String get restYouSkippedTheTourYouCanStillStart =>
       'Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera.';
+
+  @override
+  String get restPermanentlyDeleteAccount => 'Xóa vĩnh viễn tài khoản';
+
+  @override
+  String restAvatarColorP0(Object? p0) {
+    return 'Màu đại diện $p0';
+  }
+
+  @override
+  String get restUnableToSaveProfile => 'Không lưu được hồ sơ.';
+
+  @override
+  String get restUnableToDeleteData => 'Không xóa được dữ liệu.';
+
+  @override
+  String get restCachedData => 'Đang hiển thị dữ liệu đã lưu';
+
+  @override
+  String get restUnknown => 'Không xác định';
+
+  @override
+  String get restUnableToLinkGoogle => 'Không liên kết được Google.';
+
+  @override
+  String restJsonFileSavedP0(Object? p0) {
+    return 'Đã lưu tệp JSON: $p0';
+  }
+
+  @override
+  String get restJsonSharingOpenedChooseAnAppToShare =>
+      'Đã mở bảng chia sẻ file JSON. Chọn ứng dụng để chia sẻ hoặc lưu dữ liệu.';
+
+  @override
+  String get restProfileHistoryDeleteError => 'Không xóa được lịch sử.';
+
+  @override
+  String get restProfileImageError => 'Không chọn được ảnh. Hãy thử lại.';
+
+  @override
+  String get restConfirmDeleteLearningAndPersonalData =>
+      'Xóa dữ liệu học tập và cá nhân?';
 }

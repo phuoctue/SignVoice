@@ -3664,6 +3664,7 @@
       }
     }
   },
+  "restCanceling": "Canceling…",
   "restP0WordsDueForReview": "{p0} words due for review",
   "@restP0WordsDueForReview": {
     "placeholders": {
@@ -3672,7 +3673,16 @@
       }
     }
   },
+  "restOtherDevice": "Other device",
+  "restChangeAvatar": "Change avatar",
   "restChooseAToolYourCameraAndMicrophoneTurn": "Choose a tool. Your camera and microphone turn on only with your permission.",
+  "restTheAccountHasChanged": "The account has changed.",
+  "restDataIsUsedToAuthenticateYouProvideFeatures": "Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.",
+  "restSignVoiceNoLongerSupportsFacebookSignInExisting": "SignVoice no longer supports Facebook sign-in. Existing account data is retained. If you have no password or linked Google account, contact the support email on the web /privacy page to verify ownership. Google sign-in provides an account identifier, name and email when available. Email sign-in uses your email, name and a hashed password. The system stores your profile, settings, sign-in sessions and conversations/favorites when you use server storage.",
+  "restYouCanDenyCameraMicrophoneAccessRevokeSign": "You can deny camera/microphone access, revoke sign-in sessions, delete conversation history or request permanent account deletion. Go to Profile → Privacy → Permanently delete account and verify with your current password or Google sign-in within 10 minutes. Requests have a 7-day waiting period. During this period the account can only view data or cancel the request; other sessions are revoked. Sign in again to view the deletion date or cancel. Backup deletion timelines have not been confirmed by the operator. The append-only audit ledger retains technical identifiers without names, emails or content; trial allowance records retain a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. Deleting your SignVoice account does not delete your Google account.",
+  "restDeletedDataAndSupport": "Deleted data and support",
+  "restYouMustSignInAgainWithin10Minutes": "You must sign in again within 10 minutes to verify account ownership.",
+  "restSignInSecurity": "Sign-in & security",
   "restOpenProfile": "Open profile",
   "restP0LetSLearnForAFewMinutes": "{p0}. Let’s learn for a few minutes.",
   "@restP0LetSLearnForAFewMinutes": {
@@ -3682,9 +3692,24 @@
       }
     }
   },
+  "restDataSignVoiceProcesses": "Data SignVoice processes",
   "restRefreshReviews": "Refresh reviews",
   "restYouReAllCaughtUp": "You’re all caught up!",
+  "restSignInSessions": "Sign-in sessions",
+  "restPurposeAndProcessors": "Purpose and processors",
+  "restCancelExport": "Cancel export",
+  "restOtherSessionsAreRevokedDuringThe7Day": "Other sessions are revoked. During the 7-day waiting period the account can only view data or cancel the request from the deletion notice. Sign in and cancel before deletion is performed to unlock your account. After the scheduled date, the deletion job runs at server startup and every 6 hours while the server is active. Server sleep or errors may delay deletion.",
+  "restAfter7DaysYourProfileSettingsSessionsLearning": "After 7 days, your profile, settings, sessions, learning progress and history, conversations, favorites, personal words and collections, notes, notifications and rewards will be permanently deleted. Public dictionary content is retained with the author’s name removed. Deleted data cannot be recovered.",
+  "restTwoWayCommunicationInVietnameseSignLanguageFor": "Two-way communication in Vietnamese Sign Language for deaf, hard-of-hearing and hearing people.",
+  "restRevokeSession": "Revoke session?",
+  "rest1SignInToTheSignVoiceAccountYou": "1. Sign in to the SignVoice account you want to delete.\n2. Go to Profile → Privacy → Permanently delete account.\n3. Enter your current password or sign in with Google again within 10 minutes, type XÓA and confirm deletion after 7 days.",
+  "restCurrentPasswordToChangeEmail": "Current password to change email",
+  "restIncludesProgressAndSentenceExercisesLargeExportsMay": "Includes progress and sentence exercises. Large exports may take time; retry if interrupted.",
   "restUnableToLoadReviewsRetryWhenConnected": "Unable to load reviews. Retry when connected.",
+  "restViewDataDeletionInstructions": "View data deletion instructions",
+  "restGuestTrial": "Guest trial",
+  "restThisDevice": "This device",
+  "restYourRightsAndDataDeletion": "Your rights and data deletion",
   "restSpeechSign": "Speech → Sign",
   "restTodaySGoalP0P1P2": "Today’s goal: {p0}/{p1} {p2}",
   "@restTodaySGoalP0P1P2": {
@@ -3701,13 +3726,29 @@
     }
   },
   "restViewTheQuickGuide": "View the quick guide",
+  "restDataDeletedYouAreStillSignedIn": "Data deleted. You are still signed in.",
   "restSpeakOrTypeVietnameseToSeeTheCorresponding": "Speak or type Vietnamese to see the corresponding signs.",
+  "restPrivacyPolicy": "Privacy policy",
+  "restCameraAndMicrophone": "Camera and microphone",
+  "restLinkGoogle": "Link Google",
   "restPreviouslyLoadedDataMayBeOutOfDate": "Previously loaded data may be out of date.",
+  "restSessionRevoked": "Session revoked.",
+  "restRevoke": "Revoke",
+  "restDataDeletionInstructions": "Data deletion instructions",
+  "restNoActiveSessions": "No active sessions.",
   "restExploreANewTopic": "Explore a new topic",
+  "restConversationHistoryDeleted": "Conversation history deleted.",
   "restEveryLearningSessionIsAStepForward": "Every learning session is a step forward.",
+  "restDuringThe7DayWaitingPeriodOtherSessions": "During the 7-day waiting period, other sessions are revoked. The account can only view data or cancel the request. Sign in again to cancel before deletion is performed.",
+  "restDeleteData": "Delete data",
+  "restProfileSavedToTheServer": "Profile saved to the server.",
   "restHowWouldYouLikeToCommunicate": "How would you like to communicate?",
+  "restTermsOfUse": "Terms of use",
+  "restAboutTheApp": "About the app",
   "restTodaySReview": "Today’s review",
   "restGoodMorning": "Good morning,",
+  "restOpenWebsite": "Open website",
+  "restDeleting": "Deleting…",
   "restStartWithAFewFamiliarSigns": "Start with a few familiar signs.",
   "restContinueP0": "Continue: {p0}",
   "@restContinueP0": {
@@ -3718,7 +3759,21 @@
     }
   },
   "restLoadingReviews": "Loading reviews…",
+  "restAllConversationsForThisAccountWillBeDeleted": "All conversations for this account will be deleted from the server. Other data will be kept.",
+  "restIPP0": "IP: {p0}",
+  "@restIPP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restSpeechImages": "Speech → Images",
+  "restCurrent": "Current",
+  "restDeleteFavoritesConversationsLookupHistoryLearningProgressNotes": "Delete favorites, conversations, lookup history, learning progress, notes, collections, notifications and settings. This cannot be undone. Your account and sign-in remain; lifetime rewards are kept to prevent duplicate grants.",
+  "restExportPersonalData": "Export personal data",
+  "restSaveToTheAppSDocumentsFolderOn": "Save to the app’s Documents folder on this device",
+  "restRequestDeletionAfter7Days": "Request deletion after 7 days",
   "restStatsGoals": "Stats & goals",
   "restUseTheCameraToRecognizeSignsAndTurn": "Use the camera to recognize signs and turn them into speech.",
   "restP0P1WordsRemembered": "{p0}/{p1} words remembered",
@@ -3732,8 +3787,16 @@
       }
     }
   },
+  "restNameMustBe250Characters": "Name must be 2–50 characters.",
+  "restRemoveAvatar": "Remove avatar",
   "restOpeningReview": "Opening review…",
+  "restDeleteLearningAndPersonalData": "Delete learning and personal data",
+  "restDataActionsRequireAServerConnection": "Data actions require a server connection.",
+  "restPleaseEnterYourCurrentPassword": "Please enter your current password.",
   "restStartRecognition": "Start recognition",
+  "restLinkingGoogle": "Linking Google…",
+  "restCancelRequest": "Cancel request",
+  "restDeleteHistory": "Delete history?",
   "restLearnNowP0P1Words": "Learn now: {p0} ({p1} words)",
   "@restLearnNowP0P1Words": {
     "placeholders": {
@@ -3745,13 +3808,20 @@
       }
     }
   },
+  "restChoosingImage": "Choosing image…",
   "restCommunicate": "Communicate",
+  "restThisDeviceWillNeedToSignInAgain": "This device will need to sign in again.",
+  "restRequestPermanentDeletionInSignVoice": "Request permanent deletion in SignVoice",
+  "restHelloWelcomeToSignVoice": "Hello, welcome to SignVoice",
   "restViewAll": "View all",
   "restNoPublishedSignsYet": "No published signs yet.",
+  "restCreateSignInPassword": "Create sign-in password",
   "restToday": "Today",
   "restSignSpeech": "Sign → Speech",
   "restSomeReviewsCouldNotBeLoaded": "Some reviews could not be loaded.",
   "restSpeakOrType": "Speak or type",
+  "restYourProfileSettingsSessionsConversationsFavoritesLookupHistory": "Your profile, settings, sessions, conversations, favorites, lookup history, learning progress and history, personal words and collections, notes, notifications, rewards and recovery snapshots will be permanently deleted. Only anonymized audit traces are retained. If you cannot sign in, find the support email on the web /data-deletion page using Open website below. Provide your account name and sign-in method so the operator can verify ownership and confirm the scope before proceeding. Do not send passwords, OTPs or access tokens. Public dictionary content is retained with the author’s name removed. The append-only audit ledger retains technical identifiers without names, emails or content; the independent trial allowance record retains a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. The operator must separately confirm how file-based operational logs and backups are handled.",
+  "restTheScheduledDate": "the scheduled date",
   "restReviewP0Sentences": "Review {p0} sentences",
   "@restReviewP0Sentences": {
     "placeholders": {
@@ -3760,6 +3830,21 @@
       }
     }
   },
+  "restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck": "SignVoice supports communication and sign language reference. Check recognition results before using them in important conversations.",
+  "restTheAppRequestsPermissionOnlyWhenYouUse": "The app requests permission only when you use the relevant feature. Camera frames are sent to SignVoice’s AI service for recognition; the app does not deliberately record video. Speech is processed by your device or browser’s speech recognition service. Text you choose to save may remain in conversation history.",
+  "restGoogleLinked": "Google linked",
+  "restYourAccountWillBePermanentlyDeletedOnP0": "Your account will be permanently deleted on {p0} ({p1} days remaining). You can only view data or cancel the request.",
+  "@restYourAccountWillBePermanentlyDeletedOnP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restSaveJSONFile": "Save JSON file",
   "restP0WordsInProgress": "{p0} words in progress",
   "@restP0WordsInProgress": {
     "placeholders": {
@@ -3770,13 +3855,55 @@
   },
   "restExploreTheDictionary": "Explore the dictionary",
   "restWordSentenceReviews": "word/sentence reviews",
+  "restSubmitting": "Submitting…",
+  "restLastActiveP0": "Last active: {p0}",
+  "@restLastActiveP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restGoogleLinkedYouCanUseGoogleToSign": "Google linked. You can use Google to sign in next time.",
+  "restVersion100": "Version 1.0.0",
+  "restDeleteConversationHistory": "Delete conversation history",
+  "restGuestsCanBrowseThePublicCatalogAndTry": "Guests can browse the public catalog and try translation for a limited time. The trial allowance record contains no camera images, audio, conversations or email. Create an account to save conversations, favorites and sync data.",
   "restTurnHandSignsIntoTextAndSpeech": "Turn hand signs into text and speech.",
   "restGoodEvening": "Good evening,",
   "restWatchTheVideoAndChooseTheCorrectMeaning": "Watch the video and choose the correct meaning.",
+  "rest7DayWaitingPeriodAndCancellation": "7-day waiting period and cancellation",
   "restChooseYourFirstLesson": "Choose your first lesson",
   "restUnableToUpdateYourGoalsAndLearningStreak": "Unable to update your goals and learning streak.",
   "restSpeakOrTypeVietnameseToSeeSignImages": "Speak or type Vietnamese to see sign images and videos.",
   "restGoodAfternoon": "Good afternoon,",
+  "restSaveChanges": "Save changes",
+  "restTypeXAToConfirm": "Type XÓA to confirm",
   "restChooseAPublishedTopicToWatchExampleVideos": "Choose a published topic to watch example videos. You can learn without a camera.",
-  "restYouSkippedTheTourYouCanStillStart": "You skipped the tour. You can still start your first lesson without a camera."
+  "restYouSkippedTheTourYouCanStillStart": "You skipped the tour. You can still start your first lesson without a camera.",
+  "restPermanentlyDeleteAccount": "Permanently delete account",
+  "restAvatarColorP0": "Avatar color {p0}",
+  "@restAvatarColorP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUnableToSaveProfile": "Unable to save profile.",
+  "restUnableToDeleteData": "Unable to delete data.",
+  "restCachedData": "Showing cached data",
+  "restUnknown": "Unknown",
+  "restUnableToLinkGoogle": "Unable to link Google.",
+  "restJsonFileSavedP0": "JSON file saved: {p0}",
+  "@restJsonFileSavedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restJsonSharingOpenedChooseAnAppToShare": "JSON sharing opened. Choose an app to share or save the data.",
+  "restProfileHistoryDeleteError": "Unable to delete history.",
+  "restProfileImageError": "Unable to choose an image. Please retry.",
+  "restConfirmDeleteLearningAndPersonalData": "Delete learning and personal data?"
 }

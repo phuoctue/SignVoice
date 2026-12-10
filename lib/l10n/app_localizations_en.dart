@@ -4965,13 +4965,47 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restCanceling => 'Canceling…';
+
+  @override
   String restP0WordsDueForReview(Object? p0) {
     return '$p0 words due for review';
   }
 
   @override
+  String get restOtherDevice => 'Other device';
+
+  @override
+  String get restChangeAvatar => 'Change avatar';
+
+  @override
   String get restChooseAToolYourCameraAndMicrophoneTurn =>
       'Choose a tool. Your camera and microphone turn on only with your permission.';
+
+  @override
+  String get restTheAccountHasChanged => 'The account has changed.';
+
+  @override
+  String get restDataIsUsedToAuthenticateYouProvideFeatures =>
+      'Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.';
+
+  @override
+  String get restSignVoiceNoLongerSupportsFacebookSignInExisting =>
+      'SignVoice no longer supports Facebook sign-in. Existing account data is retained. If you have no password or linked Google account, contact the support email on the web /privacy page to verify ownership. Google sign-in provides an account identifier, name and email when available. Email sign-in uses your email, name and a hashed password. The system stores your profile, settings, sign-in sessions and conversations/favorites when you use server storage.';
+
+  @override
+  String get restYouCanDenyCameraMicrophoneAccessRevokeSign =>
+      'You can deny camera/microphone access, revoke sign-in sessions, delete conversation history or request permanent account deletion. Go to Profile → Privacy → Permanently delete account and verify with your current password or Google sign-in within 10 minutes. Requests have a 7-day waiting period. During this period the account can only view data or cancel the request; other sessions are revoked. Sign in again to view the deletion date or cancel. Backup deletion timelines have not been confirmed by the operator. The append-only audit ledger retains technical identifiers without names, emails or content; trial allowance records retain a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. Deleting your SignVoice account does not delete your Google account.';
+
+  @override
+  String get restDeletedDataAndSupport => 'Deleted data and support';
+
+  @override
+  String get restYouMustSignInAgainWithin10Minutes =>
+      'You must sign in again within 10 minutes to verify account ownership.';
+
+  @override
+  String get restSignInSecurity => 'Sign-in & security';
 
   @override
   String get restOpenProfile => 'Open profile';
@@ -4982,14 +5016,66 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restDataSignVoiceProcesses => 'Data SignVoice processes';
+
+  @override
   String get restRefreshReviews => 'Refresh reviews';
 
   @override
   String get restYouReAllCaughtUp => 'You’re all caught up!';
 
   @override
+  String get restSignInSessions => 'Sign-in sessions';
+
+  @override
+  String get restPurposeAndProcessors => 'Purpose and processors';
+
+  @override
+  String get restCancelExport => 'Cancel export';
+
+  @override
+  String get restOtherSessionsAreRevokedDuringThe7Day =>
+      'Other sessions are revoked. During the 7-day waiting period the account can only view data or cancel the request from the deletion notice. Sign in and cancel before deletion is performed to unlock your account. After the scheduled date, the deletion job runs at server startup and every 6 hours while the server is active. Server sleep or errors may delay deletion.';
+
+  @override
+  String get restAfter7DaysYourProfileSettingsSessionsLearning =>
+      'After 7 days, your profile, settings, sessions, learning progress and history, conversations, favorites, personal words and collections, notes, notifications and rewards will be permanently deleted. Public dictionary content is retained with the author’s name removed. Deleted data cannot be recovered.';
+
+  @override
+  String get restTwoWayCommunicationInVietnameseSignLanguageFor =>
+      'Two-way communication in Vietnamese Sign Language for deaf, hard-of-hearing and hearing people.';
+
+  @override
+  String get restRevokeSession => 'Revoke session?';
+
+  @override
+  String get rest1SignInToTheSignVoiceAccountYou =>
+      '1. Sign in to the SignVoice account you want to delete.\n2. Go to Profile → Privacy → Permanently delete account.\n3. Enter your current password or sign in with Google again within 10 minutes, type XÓA and confirm deletion after 7 days.';
+
+  @override
+  String get restCurrentPasswordToChangeEmail =>
+      'Current password to change email';
+
+  @override
+  String get restIncludesProgressAndSentenceExercisesLargeExportsMay =>
+      'Includes progress and sentence exercises. Large exports may take time; retry if interrupted.';
+
+  @override
   String get restUnableToLoadReviewsRetryWhenConnected =>
       'Unable to load reviews. Retry when connected.';
+
+  @override
+  String get restViewDataDeletionInstructions =>
+      'View data deletion instructions';
+
+  @override
+  String get restGuestTrial => 'Guest trial';
+
+  @override
+  String get restThisDevice => 'This device';
+
+  @override
+  String get restYourRightsAndDataDeletion => 'Your rights and data deletion';
 
   @override
   String get restSpeechSign => 'Speech → Sign';
@@ -5003,29 +5089,79 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restViewTheQuickGuide => 'View the quick guide';
 
   @override
+  String get restDataDeletedYouAreStillSignedIn =>
+      'Data deleted. You are still signed in.';
+
+  @override
   String get restSpeakOrTypeVietnameseToSeeTheCorresponding =>
       'Speak or type Vietnamese to see the corresponding signs.';
+
+  @override
+  String get restPrivacyPolicy => 'Privacy policy';
+
+  @override
+  String get restCameraAndMicrophone => 'Camera and microphone';
+
+  @override
+  String get restLinkGoogle => 'Link Google';
 
   @override
   String get restPreviouslyLoadedDataMayBeOutOfDate =>
       'Previously loaded data may be out of date.';
 
   @override
+  String get restSessionRevoked => 'Session revoked.';
+
+  @override
+  String get restRevoke => 'Revoke';
+
+  @override
+  String get restDataDeletionInstructions => 'Data deletion instructions';
+
+  @override
+  String get restNoActiveSessions => 'No active sessions.';
+
+  @override
   String get restExploreANewTopic => 'Explore a new topic';
+
+  @override
+  String get restConversationHistoryDeleted => 'Conversation history deleted.';
 
   @override
   String get restEveryLearningSessionIsAStepForward =>
       'Every learning session is a step forward.';
 
   @override
+  String get restDuringThe7DayWaitingPeriodOtherSessions =>
+      'During the 7-day waiting period, other sessions are revoked. The account can only view data or cancel the request. Sign in again to cancel before deletion is performed.';
+
+  @override
+  String get restDeleteData => 'Delete data';
+
+  @override
+  String get restProfileSavedToTheServer => 'Profile saved to the server.';
+
+  @override
   String get restHowWouldYouLikeToCommunicate =>
       'How would you like to communicate?';
+
+  @override
+  String get restTermsOfUse => 'Terms of use';
+
+  @override
+  String get restAboutTheApp => 'About the app';
 
   @override
   String get restTodaySReview => 'Today’s review';
 
   @override
   String get restGoodMorning => 'Good morning,';
+
+  @override
+  String get restOpenWebsite => 'Open website';
+
+  @override
+  String get restDeleting => 'Deleting…';
 
   @override
   String get restStartWithAFewFamiliarSigns =>
@@ -5040,7 +5176,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restLoadingReviews => 'Loading reviews…';
 
   @override
+  String get restAllConversationsForThisAccountWillBeDeleted =>
+      'All conversations for this account will be deleted from the server. Other data will be kept.';
+
+  @override
+  String restIPP0(Object? p0) {
+    return 'IP: $p0';
+  }
+
+  @override
   String get restSpeechImages => 'Speech → Images';
+
+  @override
+  String get restCurrent => 'Current';
+
+  @override
+  String
+  get restDeleteFavoritesConversationsLookupHistoryLearningProgressNotes =>
+      'Delete favorites, conversations, lookup history, learning progress, notes, collections, notifications and settings. This cannot be undone. Your account and sign-in remain; lifetime rewards are kept to prevent duplicate grants.';
+
+  @override
+  String get restExportPersonalData => 'Export personal data';
+
+  @override
+  String get restSaveToTheAppSDocumentsFolderOn =>
+      'Save to the app’s Documents folder on this device';
+
+  @override
+  String get restRequestDeletionAfter7Days => 'Request deletion after 7 days';
 
   @override
   String get restStatsGoals => 'Stats & goals';
@@ -5055,10 +5218,37 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restNameMustBe250Characters => 'Name must be 2–50 characters.';
+
+  @override
+  String get restRemoveAvatar => 'Remove avatar';
+
+  @override
   String get restOpeningReview => 'Opening review…';
 
   @override
+  String get restDeleteLearningAndPersonalData =>
+      'Delete learning and personal data';
+
+  @override
+  String get restDataActionsRequireAServerConnection =>
+      'Data actions require a server connection.';
+
+  @override
+  String get restPleaseEnterYourCurrentPassword =>
+      'Please enter your current password.';
+
+  @override
   String get restStartRecognition => 'Start recognition';
+
+  @override
+  String get restLinkingGoogle => 'Linking Google…';
+
+  @override
+  String get restCancelRequest => 'Cancel request';
+
+  @override
+  String get restDeleteHistory => 'Delete history?';
 
   @override
   String restLearnNowP0P1Words(Object? p0, Object? p1) {
@@ -5066,13 +5256,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restChoosingImage => 'Choosing image…';
+
+  @override
   String get restCommunicate => 'Communicate';
+
+  @override
+  String get restThisDeviceWillNeedToSignInAgain =>
+      'This device will need to sign in again.';
+
+  @override
+  String get restRequestPermanentDeletionInSignVoice =>
+      'Request permanent deletion in SignVoice';
+
+  @override
+  String get restHelloWelcomeToSignVoice => 'Hello, welcome to SignVoice';
 
   @override
   String get restViewAll => 'View all';
 
   @override
   String get restNoPublishedSignsYet => 'No published signs yet.';
+
+  @override
+  String get restCreateSignInPassword => 'Create sign-in password';
 
   @override
   String get restToday => 'Today';
@@ -5088,9 +5295,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restSpeakOrType => 'Speak or type';
 
   @override
+  String
+  get restYourProfileSettingsSessionsConversationsFavoritesLookupHistory =>
+      'Your profile, settings, sessions, conversations, favorites, lookup history, learning progress and history, personal words and collections, notes, notifications, rewards and recovery snapshots will be permanently deleted. Only anonymized audit traces are retained. If you cannot sign in, find the support email on the web /data-deletion page using Open website below. Provide your account name and sign-in method so the operator can verify ownership and confirm the scope before proceeding. Do not send passwords, OTPs or access tokens. Public dictionary content is retained with the author’s name removed. The append-only audit ledger retains technical identifiers without names, emails or content; the independent trial allowance record retains a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. The operator must separately confirm how file-based operational logs and backups are handled.';
+
+  @override
+  String get restTheScheduledDate => 'the scheduled date';
+
+  @override
   String restReviewP0Sentences(Object? p0) {
     return 'Review $p0 sentences';
   }
+
+  @override
+  String get restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck =>
+      'SignVoice supports communication and sign language reference. Check recognition results before using them in important conversations.';
+
+  @override
+  String get restTheAppRequestsPermissionOnlyWhenYouUse =>
+      'The app requests permission only when you use the relevant feature. Camera frames are sent to SignVoice’s AI service for recognition; the app does not deliberately record video. Speech is processed by your device or browser’s speech recognition service. Text you choose to save may remain in conversation history.';
+
+  @override
+  String get restGoogleLinked => 'Google linked';
+
+  @override
+  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, Object? p1) {
+    return 'Your account will be permanently deleted on $p0 ($p1 days remaining). You can only view data or cancel the request.';
+  }
+
+  @override
+  String get restSaveJSONFile => 'Save JSON file';
 
   @override
   String restP0WordsInProgress(Object? p0) {
@@ -5104,6 +5338,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restWordSentenceReviews => 'word/sentence reviews';
 
   @override
+  String get restSubmitting => 'Submitting…';
+
+  @override
+  String restLastActiveP0(Object? p0) {
+    return 'Last active: $p0';
+  }
+
+  @override
+  String get restGoogleLinkedYouCanUseGoogleToSign =>
+      'Google linked. You can use Google to sign in next time.';
+
+  @override
+  String get restVersion100 => 'Version 1.0.0';
+
+  @override
+  String get restDeleteConversationHistory => 'Delete conversation history';
+
+  @override
+  String get restGuestsCanBrowseThePublicCatalogAndTry =>
+      'Guests can browse the public catalog and try translation for a limited time. The trial allowance record contains no camera images, audio, conversations or email. Create an account to save conversations, favorites and sync data.';
+
+  @override
   String get restTurnHandSignsIntoTextAndSpeech =>
       'Turn hand signs into text and speech.';
 
@@ -5113,6 +5369,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restWatchTheVideoAndChooseTheCorrectMeaning =>
       'Watch the video and choose the correct meaning.';
+
+  @override
+  String get rest7DayWaitingPeriodAndCancellation =>
+      '7-day waiting period and cancellation';
 
   @override
   String get restChooseYourFirstLesson => 'Choose your first lesson';
@@ -5129,10 +5389,59 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restGoodAfternoon => 'Good afternoon,';
 
   @override
+  String get restSaveChanges => 'Save changes';
+
+  @override
+  String get restTypeXAToConfirm => 'Type XÓA to confirm';
+
+  @override
   String get restChooseAPublishedTopicToWatchExampleVideos =>
       'Choose a published topic to watch example videos. You can learn without a camera.';
 
   @override
   String get restYouSkippedTheTourYouCanStillStart =>
       'You skipped the tour. You can still start your first lesson without a camera.';
+
+  @override
+  String get restPermanentlyDeleteAccount => 'Permanently delete account';
+
+  @override
+  String restAvatarColorP0(Object? p0) {
+    return 'Avatar color $p0';
+  }
+
+  @override
+  String get restUnableToSaveProfile => 'Unable to save profile.';
+
+  @override
+  String get restUnableToDeleteData => 'Unable to delete data.';
+
+  @override
+  String get restCachedData => 'Showing cached data';
+
+  @override
+  String get restUnknown => 'Unknown';
+
+  @override
+  String get restUnableToLinkGoogle => 'Unable to link Google.';
+
+  @override
+  String restJsonFileSavedP0(Object? p0) {
+    return 'JSON file saved: $p0';
+  }
+
+  @override
+  String get restJsonSharingOpenedChooseAnAppToShare =>
+      'JSON sharing opened. Choose an app to share or save the data.';
+
+  @override
+  String get restProfileHistoryDeleteError => 'Unable to delete history.';
+
+  @override
+  String get restProfileImageError =>
+      'Unable to choose an image. Please retry.';
+
+  @override
+  String get restConfirmDeleteLearningAndPersonalData =>
+      'Delete learning and personal data?';
 }

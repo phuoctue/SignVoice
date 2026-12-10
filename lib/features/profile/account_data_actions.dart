@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import 'dart:convert';
@@ -14,7 +16,7 @@ import 'session_format.dart';
 import 'account_data_reset_dialog.dart';
 import 'permanent_account_deletion.dart';
 import '../../services/user/data_export.dart';
-import '../../services/api/user_error.dart';
+import '../../l10n/localized_error.dart';
 import '../../widgets/load_error_notice.dart';
 
 class AccountDataActions extends StatefulWidget {
@@ -73,7 +75,15 @@ class _AccountDataActionsState extends State<AccountDataActions> {
         content,
       );
       if (mounted && state.isCurrent(epoch) && !abort.isCompleted) {
-        setState(() => message = result);
+        setState(
+          () => message = context.l10n.localeName != 'en'
+              ? result
+              : result.startsWith('Đã lưu tệp JSON: ')
+              ? context.l10n.restJsonFileSavedP0(
+                  result.substring('Đã lưu tệp JSON: '.length),
+                )
+              : context.l10n.restJsonSharingOpenedChooseAnAppToShare,
+        );
       }
     } catch (_) {
       if (!abort.isCompleted) rethrow;
@@ -101,7 +111,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
       await task(state, epoch);
     } catch (failure) {
       if (mounted && state.isCurrent(epoch)) {
-        setState(() => error = userError(failure));
+        setState(() => error = localizedUserError(context, failure));
       }
     } finally {
       if (mounted && state.isCurrent(epoch)) setState(() => busy = false);
@@ -137,9 +147,10 @@ class _AccountDataActionsState extends State<AccountDataActions> {
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final copy = context.l10n;
     final scheme = Theme.of(context).colorScheme;
     if (state.service == null) {
-      return const Notice('Các thao tác dữ liệu cần kết nối backend.');
+      return Notice(context.l10n.restDataActionsRequireAServerConnection);
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -150,7 +161,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
             TextButton(
               onPressed: _cancelExport,
               style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              child: const Text('Hủy xuất dữ liệu'),
+              child: Text(context.l10n.restCancelExport),
             ),
           const SizedBox(height: 12),
         ],
@@ -176,8 +187,8 @@ class _AccountDataActionsState extends State<AccountDataActions> {
         ),
         IconTile(
           icon: Icons.save_alt,
-          title: 'Lưu tệp JSON',
-          subtitle: 'Lưu vào Documents của ứng dụng trên thiết bị',
+          title: context.l10n.restSaveJSONFile,
+          subtitle: context.l10n.restSaveToTheAppSDocumentsFolderOn,
           onTap: busy
               ? null
               : () => _run((state, epoch) async {
@@ -186,8 +197,10 @@ class _AccountDataActionsState extends State<AccountDataActions> {
         ),
         IconTile(
           icon: Icons.download_outlined,
-          title: 'Xuất dữ liệu cá nhân',
-          subtitle: 'Gồm tiến độ và bài tập câu. Dữ liệu lớn có thể mất thời gian; hãy thử lại nếu bị gián đoạn.',
+          title: context.l10n.restExportPersonalData,
+          subtitle: context
+              .l10n
+              .restIncludesProgressAndSentenceExercisesLargeExportsMay,
           onTap: busy
               ? null
               : () => _run((state, epoch) async {
@@ -197,7 +210,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
         const SizedBox(height: 8),
         IconTile(
           icon: Icons.delete_outline,
-          title: 'Xóa dữ liệu học tập và cá nhân',
+          title: context.l10n.restDeleteLearningAndPersonalData,
           color: AppColors.red,
           onTap: busy
               ? null
@@ -209,11 +222,14 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                     builder: (_) => AccountDataResetDialog(
                       submit: () async {
                         if (!state.isCurrent(epoch)) {
-                          throw StateError('Tài khoản đã thay đổi.');
+                          throw StateError(
+                            context.l10n.restTheAccountHasChanged,
+                          );
                         }
                         if (!await state.clearPersistedData()) {
                           throw StateError(
-                            state.error ?? 'Không xóa được dữ liệu.',
+                            localizedStoredError(copy, state.error) ??
+                                copy.restUnableToDeleteData,
                           );
                         }
                       },
@@ -221,8 +237,8 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                   );
                   if (mounted && state.isCurrent(epoch) && deleted == true) {
                     setState(
-                      () =>
-                          message = 'Đã xóa dữ liệu. Tài khoản vẫn đăng nhập.',
+                      () => message =
+                          context.l10n.restDataDeletedYouAreStillSignedIn,
                     );
                   }
                 },
@@ -230,9 +246,9 @@ class _AccountDataActionsState extends State<AccountDataActions> {
         if (sessionsOpen) ...[
           const SizedBox(height: 8),
           if (sessions == null || sessions!.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-              child: BodyText('Không có phiên hoạt động.'),
+              child: BodyText(context.l10n.restNoActiveSessions),
             )
           else
             for (var i = 0; i < sessions!.length; i++) ...[
@@ -246,8 +262,8 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                   if (!await _confirm(
                     state,
                     epoch,
-                    'Thu hồi phiên?',
-                    'Thiết bị này sẽ phải đăng nhập lại.',
+                    context.l10n.restRevokeSession,
+                    context.l10n.restThisDeviceWillNeedToSignInAgain,
                   )) {
                     return;
                   }
@@ -265,7 +281,7 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                     if (context.mounted && state.isCurrent(epoch)) {
                       setState(() {
                         sessions = result;
-                        message = 'Đã thu hồi phiên đăng nhập.';
+                        message = context.l10n.restSessionRevoked;
                       });
                     }
                   }
@@ -276,30 +292,38 @@ class _AccountDataActionsState extends State<AccountDataActions> {
         const SizedBox(height: 8),
         IconTile(
           icon: Icons.history,
-          title: 'Xóa lịch sử hội thoại',
+          title: context.l10n.restDeleteConversationHistory,
           onTap: busy
               ? null
               : () => _run((state, epoch) async {
                   if (!await _confirm(
                     state,
                     epoch,
-                    'Xóa lịch sử?',
-                    'Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.',
+                    context.l10n.restDeleteHistory,
+                    context
+                        .l10n
+                        .restAllConversationsForThisAccountWillBeDeleted,
                   )) {
                     return;
                   }
                   if (!await state.clearHistory()) {
-                    throw StateError(state.error ?? 'Không xóa được lịch sử.');
+                    throw StateError(
+                      localizedStoredError(copy, state.error) ??
+                          copy.restProfileHistoryDeleteError,
+                    );
                   }
                   if (context.mounted && state.isCurrent(epoch)) {
-                    setState(() => message = 'Đã xóa lịch sử hội thoại.');
+                    setState(
+                      () =>
+                          message = context.l10n.restConversationHistoryDeleted,
+                    );
                   }
                 }),
         ),
         const SizedBox(height: 8),
         IconTile(
           icon: Icons.person_remove_outlined,
-          title: 'Xóa vĩnh viễn tài khoản',
+          title: context.l10n.restPermanentlyDeleteAccount,
           color: AppColors.red,
           onTap: busy
               ? null
@@ -311,7 +335,9 @@ class _AccountDataActionsState extends State<AccountDataActions> {
                       local: state.accountType == 'LOCAL',
                       submit: (password) async {
                         if (!state.isCurrent(epoch)) {
-                          throw StateError('Tài khoản đã thay đổi.');
+                          throw StateError(
+                            context.l10n.restTheAccountHasChanged,
+                          );
                         }
                         final status = await state.service!.requestDeletion(
                           password: password,
@@ -358,8 +384,8 @@ class _SessionsToggleTile extends StatelessWidget {
           ),
           child: const Icon(Icons.devices_outlined, color: AppColors.blue),
         ),
-        title: const Text(
-          'Phiên đăng nhập',
+        title: Text(
+          context.l10n.restSignInSessions,
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
         trailing: Icon(
@@ -388,13 +414,20 @@ class _SessionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final isCurrent = session['current'] == true;
-    final deviceLabel = formatDeviceLabel(session['deviceInfo']?.toString());
-    final timeLabel = formatSessionTime(session['lastUsedAt']?.toString(),
-        locale: Localizations.localeOf(context).languageCode);
+    final deviceLabel = formatDeviceLabel(
+      session['deviceInfo']?.toString(),
+      locale: context.l10n.localeName,
+    );
+    final timeLabel = formatSessionTime(
+      session['lastUsedAt']?.toString(),
+      locale: Localizations.localeOf(context).languageCode,
+    );
     final maskedIp = maskSessionIp(session['ipAddress']?.toString());
     final subtitleText = timeLabel.isNotEmpty
         ? timeLabel
-        : (isCurrent ? 'Thiết bị hiện tại' : 'Thiết bị khác');
+        : (isCurrent
+              ? context.l10n.restThisDevice
+              : context.l10n.restOtherDevice);
 
     return AppCard(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -422,19 +455,24 @@ class _SessionCard extends StatelessWidget {
                       ),
                     ),
                     if (isCurrent)
-                      const SignVoiceBadge('Hiện tại', color: AppColors.green),
+                      SignVoiceBadge(
+                        context.l10n.restCurrent,
+                        color: AppColors.green,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Hoạt động gần nhất: $subtitleText',
+                  context.l10n.restLastActiveP0(subtitleText),
                   style: TextStyle(
                     fontSize: 12,
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
                 Text(
-                  'IP: ${maskedIp.isEmpty ? 'Không xác định' : maskedIp}',
+                  context.l10n.restIPP0(
+                    maskedIp.isEmpty ? context.l10n.restUnknown : maskedIp,
+                  ),
                   style: TextStyle(
                     fontSize: 12,
                     color: scheme.onSurfaceVariant,
@@ -459,7 +497,7 @@ class _SessionCard extends StatelessWidget {
                 fontWeight: FontWeight.w600,
               ),
             ),
-            child: const Text('Thu hồi'),
+            child: Text(context.l10n.restRevoke),
           ),
         ],
       ),
