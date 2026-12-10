@@ -1,10 +1,13 @@
-import {afterAll, beforeAll, expect, it} from 'vitest';
+import {afterAll, beforeAll, expect, it, vi} from 'vitest';
 import mongoose from 'mongoose';
 import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {checkDictionaryMedia, parseMediaArguments, validateProdMediaEnvironment, writeMediaReport} from '../scripts/check-prod-dictionary-media';
+import {SUBPROCESS_TEST_TIMEOUT_MS, SUBPROCESS_TIMEOUT_MS} from './load-tolerance';
+// Cold tsx/PowerShell children are slow only when the machine is busy; the timeout is a hang guard.
+vi.setConfig({testTimeout: SUBPROCESS_TEST_TIMEOUT_MS});
 
 const prodUri = 'mongodb+srv://fixture:private-password@cluster0.mkxvifd.mongodb.net/signvoice';
 const video = `${'a'.repeat(64)}.mp4`;
@@ -122,7 +125,7 @@ it.each(['absolute', 'relative'])('CLI reads only the explicit %s env file and h
   const file = kind === 'absolute' ? envFile : path.relative(process.cwd(), envFile);
   const result = spawnSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--', 'scripts/check-prod-dictionary-media.ts',
     '--env-file', file, '--out', path.join(directory, 'not-written.json')], {
-    encoding: 'utf8', timeout: 15000, env: {...process.env, MONGODB_URI: prodUri},
+    encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS, env: {...process.env, MONGODB_URI: prodUri},
   });
   expect(result.status).toBe(1);
   expect(result.stdout + result.stderr).toContain('refused or failed');

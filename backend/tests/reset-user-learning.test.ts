@@ -5,6 +5,9 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
 import {parseResetArguments, resetUserLearning, validateResetEnvironment} from '../scripts/reset-user-learning';
+import {SUBPROCESS_TEST_TIMEOUT_MS, SUBPROCESS_TIMEOUT_MS} from './load-tolerance';
+// Cold tsx/PowerShell children are slow only when the machine is busy; the timeout is a hang guard.
+vi.setConfig({testTimeout: SUBPROCESS_TEST_TIMEOUT_MS});
 
 const userId = new mongoose.Types.ObjectId('6ac9a5a26cc3f4ac0dd51b8e');
 const otherId = new mongoose.Types.ObjectId();
@@ -181,7 +184,7 @@ it('CLI refuses an explicit unsafe env file without exposing paths, credentials 
   const file = path.join(directory, 'private-fixture.env');
   await writeFile(file, `MONGODB_URI=${prodUri}?tls=false\n`);
   const result = spawnSync(process.execPath, ['node_modules/tsx/dist/cli.mjs', '--', 'scripts/reset-user-learning.ts',
-    ...args, '--env-file', file], {encoding: 'utf8', timeout: 15000});
+    ...args, '--env-file', file], {encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS});
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(/refused/i);
   expect(result.stdout + result.stderr).not.toMatch(/mongodb|private|fixture|reset-learning-/);

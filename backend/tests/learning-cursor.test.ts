@@ -93,9 +93,13 @@ it('has an owner-specific write limit independent of other learning endpoints', 
   const learner = await legacyGuestResponse();
   const token = `Bearer ${learner.body.data.tokens.accessToken}`;
   await TopicEnrollment.create({userId: learner.body.data.user.id, topicId});
-  for (let i = 0; i < 60; i++) await request(app).patch(url()).set('Authorization', token)
-    .send({entryId: ids[0], expectedVersion: i ? 1 : 0}).expect(200);
-  await request(app).patch(url()).set('Authorization', token).send({entryId: ids[0], expectedVersion: 1}).expect(429);
+  // The limiter window is one minute of wall time; freeze Date so 60 slow requests on a loaded machine stay in it.
+  vi.useFakeTimers({toFake: ['Date'], now: Date.now()});
+  try {
+    for (let i = 0; i < 60; i++) await request(app).patch(url()).set('Authorization', token)
+      .send({entryId: ids[0], expectedVersion: i ? 1 : 0}).expect(200);
+    await request(app).patch(url()).set('Authorization', token).send({entryId: ids[0], expectedVersion: 1}).expect(429);
+  } finally {vi.useRealTimers();}
   await request(app).get(url()).set('Authorization', token).expect(200);
   await request(app).patch(url()).set('Authorization', auth).send({entryId: ids[0], expectedVersion: 0}).expect(200);
 }, 60000);

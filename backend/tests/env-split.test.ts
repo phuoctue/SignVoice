@@ -5,6 +5,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
+import {SUBPROCESS_TEST_TIMEOUT_MS, SUBPROCESS_TIMEOUT_MS} from './load-tolerance';
+// Cold tsx/PowerShell children are slow only when the machine is busy; the timeout is a hang guard.
+vi.setConfig({testTimeout: SUBPROCESS_TEST_TIMEOUT_MS});
 
 const originalEnv = { ...process.env };
 const backendRoot = path.resolve(__dirname, '..');
@@ -277,7 +280,7 @@ describe('production launchers (no server execution)', () => {
       '}',
     ].join('\n'));
     const result = spawnSync('powershell.exe', ['-NoProfile', '-File', probe],
-      { cwd: scratch, encoding: 'utf8', timeout: 15000 });
+      { cwd: scratch, encoding: 'utf8', timeout: SUBPROCESS_TIMEOUT_MS });
     expect(result.status).toBe(1);
     expect(result.stdout + result.stderr).toMatch(noTunnel ? /Missing backend\/\.env\./ : /Missing.*production/);
     const lookups: string[] = JSON.parse(result.stdout.match(/^LOOKUPS=(.*)$/m)![1]);

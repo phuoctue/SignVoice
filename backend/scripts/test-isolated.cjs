@@ -94,7 +94,8 @@ async function finish(code) {
     }
   }
 }
-const deadline = setTimeout(() => { console.error('Isolated tests exceeded 1800 seconds'); void finish(1); }, 1800000);
+// Hang guard only: a loaded machine needs several times the ~20 minute quiet-machine runtime.
+const deadline = setTimeout(() => { console.error('Isolated tests exceeded 7200 seconds'); void finish(1); }, 7200000);
 for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => { void finish(1); });
 (async () => {
   await db.start();

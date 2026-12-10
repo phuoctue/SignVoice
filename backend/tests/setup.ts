@@ -1,6 +1,7 @@
 // Executed before application imports. Never fall back to the user's normal database.
 import { randomUUID } from 'node:crypto';
 import path from 'node:path';
+import mongoose from 'mongoose';
 
 const testUri = process.env.TEST_MONGODB_URI;
 if (!testUri) throw new Error('Tests require explicit TEST_MONGODB_URI targeting signvoice_test_*');
@@ -28,3 +29,13 @@ process.env.JWT_REFRESH_SECRET = 'isolated-test-refresh-secret-at-least-32-chars
 
 // Capture ownership now: individual tests may later replace environment values.
 export const fileDatabases = Object.freeze({ uri: parsed.toString(), control: `${control}_${fileId}`, fileId });
+
+// Automatic index/collection DDL is fire-and-forget after connect(). Under CPU load it overlaps with
+// transactions and timed sections (WriteConflict/catalog-change 500s, inflated query counts, budgets).
+// Settle it inside connect() so every test file starts from a quiescent database.
+const connect = mongoose.connect.bind(mongoose);
+mongoose.connect = (async (...args: Parameters<typeof mongoose.connect>) => {
+  const connected = await connect(...args);
+  await Promise.all(Object.values(mongoose.models).map(model => model.init().catch(() => undefined)));
+  return connected;
+}) as typeof mongoose.connect;
