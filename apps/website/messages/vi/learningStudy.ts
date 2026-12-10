@@ -897,6 +897,9 @@ const learningStudy = {
   "signPhotoAlt": "Ký hiệu {word}",
   "videoOfWord": "Video {word}",
   "nextLesson": "Bài tiếp theo",
-  "goToPractice": "Sang luyện tập"
+  "goToPractice": "Sang luyện tập",
+  "nextPageLabel": "Trang sau",
+  "quickViewInline": "· Xem nhanh",
+  "quickViewArrow": "Xem nhanh →"
 };
 export default learningStudy;

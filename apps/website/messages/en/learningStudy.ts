@@ -897,6 +897,9 @@ const learningStudy = {
   "signPhotoAlt": "Sign {word}",
   "videoOfWord": "Video {word}",
   "nextLesson": "Next lesson",
-  "goToPractice": "Go to practice"
+  "goToPractice": "Go to practice",
+  "nextPageLabel": "Next page",
+  "quickViewInline": "· Quick view",
+  "quickViewArrow": "Quick view →"
 };
 export default learningStudy;

@@ -322,7 +322,7 @@ function TopicPagination({
 				</div>
 
 				<span className="learn-pager-compact-label" aria-live="polite">
-					Trang {page}/{pages}
+					{t("pageOf", { page, pages })}
 				</span>
 
 				<Button
@@ -331,7 +331,7 @@ function TopicPagination({
 					disabled={busy || page >= pages}
 					onClick={() => change(page + 1)}
 				>
-					<span>Trang sau</span>
+					<span>{t("nextPageLabel")}</span>
 					<ChevronRight size={16} aria-hidden="true" />
 				</Button>
 			</div>
@@ -446,10 +446,10 @@ const TopicWordRow = memo(function TopicWordRow({
 								<span className="learn-word-lock" title={lockTitle}>
 									<LockKeyhole size={12} aria-hidden="true" />
 									{t("unlocksAfterThePreviousLesson")}
-									<span className="learn-word-lock-preview">· Xem nhanh</span>
+									<span className="learn-word-lock-preview">{t("quickViewInline")}</span>
 								</span>
 							)}
-							{!enrolled && <span className="learn-word-hint">Xem nhanh →</span>}
+							{!enrolled && <span className="learn-word-hint">{t("quickViewArrow")}</span>}
 						</span>
 					)}
 				</span>
