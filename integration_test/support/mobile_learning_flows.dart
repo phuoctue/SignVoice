@@ -21,7 +21,6 @@ class MobileAuthService extends FakeAuthService {
   @override
   Future<Map<String, bool>> oauthProviders() async => {
     'google': false,
-    'facebook': false,
   };
 }
 

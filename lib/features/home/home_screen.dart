@@ -26,6 +26,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Timer? _dictionaryWarmup;
   String? _reviewQueueOwner;
   bool _reviewQueueKnown = false;
+  String? _newLearnerOwner;
+  bool _isNewLearner = false;
+  String? _postTourBannerOwner;
   @override
   void initState() {
     super.initState();
@@ -36,7 +39,21 @@ class _HomeScreenState extends State<HomeScreen> {
         AppScope.of(context).loadHistory(search: '');
       }
       if (!mounted) return;
-      unawaited(openFirstRun(context, automatic: true));
+      final auth = context.read<AuthProvider>();
+      final owner = '${auth.user?.id}:${auth.accountEpoch}';
+      unawaited(
+        openFirstRun(
+          context,
+          automatic: true,
+          onSkipped: () {
+            if (!mounted) return;
+            final current = context.read<AuthProvider>();
+            if ('${current.user?.id}:${current.accountEpoch}' == owner) {
+              setState(() => _postTourBannerOwner = owner);
+            }
+          },
+        ),
+      );
       _dictionaryWarmup = Timer(const Duration(seconds: 1), () async {
         if (!mounted) return;
         final auth = context.read<AuthProvider>();
@@ -61,6 +78,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final state = AppScope.of(context);
     final auth = context.watch<AuthProvider>();
     final reviewOwner = '${auth.user?.id}:${auth.accountEpoch}';
+    final queueKnownForOwner =
+        _reviewQueueOwner == reviewOwner && _reviewQueueKnown;
+    final hideEmptyQueue =
+        queueKnownForOwner &&
+        _newLearnerOwner == reviewOwner &&
+        _isNewLearner;
     final name = state.guest ? 'Khách' : state.name;
     final hour = DateTime.now().hour;
     final greeting = hour < 12
@@ -98,26 +121,88 @@ class _HomeScreenState extends State<HomeScreen> {
           Heading(name, size: 20),
           const SizedBox(height: 2),
           BodyText('${greeting.replaceAll(',', '')}. Cùng học vài phút nhé.'),
+          if (_postTourBannerOwner == reviewOwner) ...[
+            const SizedBox(height: 12),
+            AppCard(
+              key: const ValueKey('home-first-run-next-action'),
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Semantics(
+                    liveRegion: true,
+                    child: const Text(
+                      'Bạn đã bỏ qua hướng dẫn — vẫn có thể bắt đầu bài học đầu tiên ngay mà không cần camera.',
+                      style: TextStyle(fontSize: 13.5, height: 1.4),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton.icon(
+                        key: const ValueKey('home-first-run-next-cta'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: () {
+                          setState(() => _postTourBannerOwner = null);
+                          pushAppRoute(context, '/learn');
+                        },
+                        icon: const Icon(Icons.menu_book_outlined, size: 18),
+                        label: const Text('Chọn bài học đầu tiên'),
+                      ),
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                        ),
+                        onPressed: () =>
+                            setState(() => _postTourBannerOwner = null),
+                        child: const Text('Đóng'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
-          TodayQueueCard(
-            key: ValueKey('home-queue:${auth.user?.id}:${auth.accountEpoch}'),
-            service: context.read<LearningService>(),
-            enabled: auth.isAuthenticated && auth.user?.isGuest == false,
-            onAvailabilityChanged: (known) {
-              if (!mounted) return;
-              setState(() {
-                _reviewQueueOwner = reviewOwner;
-                _reviewQueueKnown = known;
-              });
-            },
+          Visibility(
+            visible: !hideEmptyQueue,
+            maintainState: true,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TodayQueueCard(
+                key: ValueKey('home-queue:${auth.user?.id}:${auth.accountEpoch}'),
+                service: context.read<LearningService>(),
+                enabled: auth.isAuthenticated && auth.user?.isGuest == false,
+                onAvailabilityChanged: (known) {
+                  if (!mounted) return;
+                  setState(() {
+                    _reviewQueueOwner = reviewOwner;
+                    _reviewQueueKnown = known;
+                  });
+                },
+              ),
+            ),
           ),
-          const SizedBox(height: 12),
           TodayReviewCard(
             key: ValueKey('home-review:${auth.user?.id}:${auth.accountEpoch}'),
             service: context.read<LearningService>(),
             enabled: auth.isAuthenticated && auth.user?.isGuest == false,
-            queueUnknown:
-                _reviewQueueOwner != reviewOwner || !_reviewQueueKnown,
+            queueUnknown: !queueKnownForOwner,
+            onNewLearnerChanged: (isNewLearner) {
+              if (!mounted) return;
+              if (_newLearnerOwner == reviewOwner &&
+                  _isNewLearner == isNewLearner) {
+                return;
+              }
+              setState(() {
+                _newLearnerOwner = reviewOwner;
+                _isNewLearner = isNewLearner;
+              });
+            },
           ),
           const SizedBox(height: 24),
           const Heading('Giao tiếp', size: 18),

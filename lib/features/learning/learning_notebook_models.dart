@@ -222,6 +222,62 @@ Future<void> writePreferredReviewFormat(String format) async {
   }
 }
 
+class SentenceMistakesPage {
+  SentenceMistakesPage.decode(Object? value) {
+    final json = NotebookJson.object(value);
+    if (json['windowDays'] != 7) NotebookJson.invalid();
+    final counts = NotebookJson.object(json['counts']);
+    total = NotebookJson.integer(counts['total']);
+    resolved = NotebookJson.integer(counts['resolved']);
+    unresolved = NotebookJson.integer(counts['unresolved']);
+    unavailable = NotebookJson.integer(counts['unavailable']);
+    pagination = NotebookPagination.decode(json['pagination']);
+    if (total != resolved + unresolved ||
+        pagination.total != total + unavailable) {
+      NotebookJson.invalid();
+    }
+    items = NotebookJson.list(json['items'])
+        .map((raw) {
+          final row = Map<String, dynamic>.from(NotebookJson.object(raw));
+          NotebookJson.id(row['unitId']);
+          if (row['topicId'] != null) NotebookJson.id(row['topicId']);
+          NotebookJson.text(row['title']);
+          NotebookJson.text(row['topicName']);
+          final types = NotebookJson.list(row['exerciseTypes']);
+          if (types.isEmpty ||
+              types.toSet().length != types.length ||
+              types.any(
+                (type) =>
+                    !['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS'].contains(type),
+              )) {
+            NotebookJson.invalid();
+          }
+          NotebookJson.integer(row['contentVersion'], min: 1);
+          NotebookJson.boolean(row['resolved']);
+          final available = NotebookJson.boolean(row['available']);
+          if (available
+              ? row['unavailableReason'] != null || row['topicId'] == null
+              : ![
+                  'VERSION_CHANGED',
+                  'CONTENT_UNAVAILABLE',
+                  'PROGRESS_RESET',
+                ].contains(row['unavailableReason'])) {
+            NotebookJson.invalid();
+          }
+          final attempts = NotebookJson.integer(row['attempts'], min: 1);
+          NotebookJson.integer(row['misses'], min: 1, max: attempts);
+          NotebookJson.date(row['lastWrongAt']);
+          NotebookJson.date(row['lastReviewedAt']);
+          return row;
+        })
+        .toList(growable: false);
+    if (items.length > pagination.pageSize) NotebookJson.invalid();
+  }
+  late final List<Map<String, dynamic>> items;
+  late final int total, resolved, unresolved, unavailable;
+  late final NotebookPagination pagination;
+}
+
 class MistakesPage {
   MistakesPage.decode(Object? value) {
     final json = NotebookJson.object(value),

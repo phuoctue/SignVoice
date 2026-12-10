@@ -3,7 +3,7 @@ import { Schema, model } from 'mongoose';
 const schema = new Schema({
   stateHash: { type: String, required: true, unique: true },
   browserHash: { type: String, required: true },
-  provider: { type: String, enum: ['google', 'facebook'], required: true },
+  provider: { type: String, enum: ['google'], required: true },
   callback: { type: String, required: true },
   completion: { type: String, required: true },
   nonce: { type: String, required: true },

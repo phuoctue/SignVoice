@@ -113,14 +113,10 @@ export const env = {
   // OAuth (optional for now)
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID || '',
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET || '',
-  FACEBOOK_APP_ID: process.env.FACEBOOK_APP_ID || '',
-  FACEBOOK_APP_SECRET: process.env.FACEBOOK_APP_SECRET || '',
   OAUTH_BACKEND_ORIGIN: process.env.OAUTH_BACKEND_ORIGIN || '',
   OAUTH_FRONTEND_ORIGIN: process.env.OAUTH_FRONTEND_ORIGIN || '',
   GOOGLE_CALLBACK_URL: process.env.GOOGLE_CALLBACK_URL || '',
 
-  FACEBOOK_CALLBACK_URL: process.env.FACEBOOK_CALLBACK_URL || '',
-  FACEBOOK_GRAPH_API_VERSION: process.env.FACEBOOK_GRAPH_API_VERSION || '',
   OAUTH_STATE_TTL_SECONDS: Number(process.env.OAUTH_STATE_TTL_SECONDS || '600'),
 
   // Logging

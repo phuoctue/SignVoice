@@ -14,6 +14,7 @@ const backend = createRequire(path.join(root, 'backend/package.json'));
 const systemEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
   /^(SYSTEMROOT|SYSTEMDRIVE|WINDIR|COMSPEC|PATH|PATHEXT|TEMP|TMP|USERPROFILE|LOCALAPPDATA|APPDATA|HOME|FLUTTER_ROOT|PROGRAMFILES|PROGRAMFILES\(X86\)|PROGRAMW6432)$/i.test(key)));
 const playwrightPath = process.env.W3_PLAYWRIGHT || 'playwright';
+const axePath = process.env.W3_AXE;
 const chromePath = process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const output = path.resolve(process.env.W3_OUTPUT_DIR || path.join(root, 'output/playwright/resume'));
 fs.mkdirSync(output, {recursive: true});
@@ -54,6 +55,7 @@ async function runFlutter(config, apiOrigin) {
     JWT_ACCESS_SECRET: 'local-resume-access-secret-at-least-32-characters',
     JWT_REFRESH_SECRET: 'local-resume-refresh-secret-at-least-32-characters',
     MONGOMS_RUNTIME_DOWNLOAD: 'false', MONGOMS_VERSION: '7.0.24', SESSION_CHAIN_MODE: 'compat',
+    PRIVACY_OPERATOR_NAME: 'Local QA operator', SUPPORT_EMAIL: 'qa@example.invalid', MAIL_PROVIDER: 'none',
     SESSION_CHAIN_CONTROL_DB: 'signvoice_test_resume_control', SESSION_CHAIN_CONTROL_COLLECTION: 'transitions'};
   const {MongoMemoryReplSet} = backend('mongodb-memory-server-core');
   mongo = await MongoMemoryReplSet.create({instanceOpts: [{ip: '127.0.0.1', args: ['--wiredTigerCacheSizeGB', '0.25']}],
@@ -163,6 +165,12 @@ async function runFlutter(config, apiOrigin) {
   assert.equal(initialRequests.filter(r => new URL(r.path, site).searchParams.get('page') === '2').length, 1);
   check('web resumes entry21 with exactly one target-page read', {pages: initialRequests.map(r => new URL(r.path, site).searchParams.get('page'))});
   await page.screenshot({path: path.join(output, 'entry21.png')});
+  if (process.argv.includes('--w13')) {
+    await require('./w13-a11y.cjs')({page, context, site, nextPort, topicId, ids, api, showWord, check, output, mongoose, axePath});
+    assert.deepEqual(pageErrors, []);
+    complete = true;
+    return;
+  }
   await runFlutter({topicId, ids, accessToken: a.tokens.accessToken, otherAccessToken: b.tokens.accessToken}, site);
   check('Flutter real API receives entry21, saves entry22/version2; offline retry, stale409 and owner/session isolation');
   await page.reload();

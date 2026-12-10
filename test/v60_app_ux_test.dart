@@ -36,7 +36,7 @@ class RetryOAuthService extends FakeAuthService {
   @override
   Future<Map<String, bool>> oauthProviders() async {
     if (++reads == 1) throw const FormatException('fixture unavailable');
-    return {'google': true, 'facebook': false};
+    return {'google': true};
   }
 }
 

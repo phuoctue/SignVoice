@@ -69,6 +69,11 @@ export function TodayReviewScreen() {
 	const headingRef = useRef<HTMLHeadingElement>(null);
 
 	useEffect(() => {
+		const frame = window.requestAnimationFrame(() => headingRef.current?.focus());
+		return () => window.cancelAnimationFrame(frame);
+	}, []);
+
+	useEffect(() => {
 		const pref = readPreferredReviewFormat(accountKey);
 		setFormat(pref.format);
 		setFormatRemembered(pref.remembered);

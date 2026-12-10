@@ -25,7 +25,7 @@ Thay đổi chưa commit trong máy không nằm trong bản sao từ GitHub. C�
 
 ## Tách cấu hình và dữ liệu vận hành
 
-- Dùng MongoDB, tài khoản admin, SMTP/Gmail, Google/Facebook OAuth, JWT secrets và tài khoản tunnel do anh quản lý.
+- Dùng MongoDB, tài khoản admin, SMTP/Gmail, Google OAuth, JWT secrets và tài khoản tunnel do anh quản lý.
 - Kiểm tra hostname/repository/model-download URL nào còn trỏ tới dịch vụ của người khác trong cấu hình và tài liệu.
 - Media, model AI, `.env`, công cụ và dữ liệu runtime bị Git bỏ qua cần được chuẩn bị/sao chép riêng theo tài liệu setup. Không đưa credentials vào repository mới.
 - Nếu dùng Git LFS, cần chuyển cả các LFS objects theo hướng dẫn GitHub; một bản sao chỉ có pointer chưa chứa dữ liệu LFS.

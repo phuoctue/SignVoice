@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../services/admin/admin_workspace_service.dart';
+import '../../services/learning/first_run_store.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
@@ -924,12 +925,55 @@ class _LearningHubState extends State<LearningHub> {
     );
   }
 
+  StarterTopicSuggestion? _starterTopic(
+    bool treeMode,
+    List<TopicGroup> treeGroups,
+  ) {
+    if (widget.personalOnly ||
+        tab != 0 ||
+        query.isNotEmpty ||
+        _treeSearch.isNotEmpty) {
+      return null;
+    }
+    if (treeMode) {
+      final anyEnrolled = treeGroups.any(
+        (group) => group.items.any((item) => item.enrolled || item.remembered > 0),
+      );
+      if (anyEnrolled) return null;
+      for (final group in treeGroups) {
+        for (final item in group.items) {
+          if (item.id.isNotEmpty && item.name.isNotEmpty && item.effectiveTotal > 0) {
+            return StarterTopicSuggestion(
+              id: item.id,
+              name: item.name,
+              wordCount: item.effectiveTotal,
+            );
+          }
+        }
+      }
+      return null;
+    }
+    final items = data?.items;
+    if (items == null || items.isEmpty) return null;
+    if (items.any((item) => item['enrolled'] == true)) return null;
+    final cachedProgress = service.cachedPage('progress', {
+      'page': '1',
+      'stage': 'ALL',
+    });
+    if ((cachedProgress?.summary['total'] as num? ?? 0) > 0 ||
+        (cachedProgress?.summary['sentenceReview'] as num? ?? 0) > 0) {
+      return null;
+    }
+    return pickStarterTopicRecord(items);
+  }
+
   @override
   Widget build(BuildContext context) {
     final treeMode = _useCategoryTree;
     final treeGroups = treeMode
         ? buildCategoryTree(_categoryNodes, progress: _progressByTopicId)
         : const <TopicGroup>[];
+    final starterTopic = _starterTopic(treeMode, treeGroups);
     final totalSubTopics = treeGroups.fold<int>(
       0,
       (sum, g) => sum + g.items.length,
@@ -1037,9 +1081,66 @@ class _LearningHubState extends State<LearningHub> {
         key: PageStorageKey('learning-hub-$tab'),
         slivers: learningSlivers([
           if (!widget.personalOnly) LearningTabs(selected: tab),
-          if (!widget.personalOnly && tab == 0) ...[
+          if (!widget.personalOnly && tab == 0 && starterTopic == null) ...[
             const SizedBox(height: 12),
             TodayQueueCard(service: service),
+          ],
+          if (!widget.personalOnly && tab == 0 && starterTopic != null) ...[
+            const SizedBox(height: 12),
+            AppCard(
+              key: const ValueKey('hub-first-lesson-card'),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Gợi ý bài học đầu tiên',
+                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Bắt đầu với: ${starterTopic.name}',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${starterTopic.wordCount} ký hiệu · Học không cần camera',
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                                  ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        key: const ValueKey('hub-first-lesson-cta'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(48, 48),
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                        ),
+                        onPressed: () => openTopic(starterTopic.id),
+                        child: const Text('Bắt đầu'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
           const SizedBox(height: 12),
           Heading(

@@ -1,11 +1,9 @@
-# Google/Facebook OAuth setup
-
-> **Historical setup, superseded for operations on 2026-12-10.** Use the [current Google runbook](OPERATIONS_RUNBOOK.md#google-oauth-testing--production) and [snapshot](CONTRACT_SNAPSHOT_20261210.md#các-hướng-dẫn-đã-superseded-và-trạng-thái-sản-phẩm). New guest creation is removed; email/password remains. Facebook instructions below are retained history, not activation guidance: at dbea8731 the backend still accepts provider `facebook`, exposes availability and retains conditional UI buttons, so complete Facebook retirement is **not implemented at this SHA**. Do not infer production provider availability or enable credentials from this guide.
+# Google OAuth setup
 
 This implementation supports the Next.js **web** app in the same browser that starts login,
 and Google sign-in on **Android** through Credential Manager.
 It uses Node.js + Express + TypeScript and the existing SignVoice JWT/AuthSession database.
-Live Google/Meta account sign-in still requires verification on the target device.
+Live Google account sign-in still requires verification on the target device.
 Android sends a Google ID token to the server for verification and receives normal SignVoice
 sessions. The Android flow does not use browser cookies or a Conveyor callback.
 
@@ -36,11 +34,7 @@ Put these only in `backend/.env`, then restart the backend. Never put secrets in
 | `OAUTH_FRONTEND_ORIGIN` | Exact browser frontend origin; local `http://localhost:8080`, public same HTTPS origin as backend |
 | `GOOGLE_CLIENT_ID` | Web application OAuth client ID from Google Cloud |
 | `GOOGLE_CLIENT_SECRET` | That web client's secret, server only |
-| `FACEBOOK_APP_ID` | Meta app ID |
-| `FACEBOOK_APP_SECRET` | Meta app secret, server only |
-| `FACEBOOK_GRAPH_API_VERSION` | Explicit supported version from your Meta app dashboard (for example `v25.0`; verify availability in your app) |
 | `GOOGLE_CALLBACK_URL` | Optional; otherwise backend origin + `/api/v1/auth/oauth/google/callback` |
-| `FACEBOOK_CALLBACK_URL` | Optional; otherwise backend origin + `/api/v1/auth/oauth/facebook/callback` |
 | `OAUTH_STATE_TTL_SECONDS` | Optional integer 60–900; default `600` |
 | `WEB_ORIGIN` | Browser origin for normal app configuration |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated exact allowed browser origins; include `OAUTH_FRONTEND_ORIGIN` |
@@ -48,9 +42,9 @@ Put these only in `backend/.env`, then restart the backend. Never put secrets in
 
 Existing `MONGODB_URI`, distinct strong `JWT_ACCESS_SECRET`/`JWT_REFRESH_SECRET`, `PORT`,
 `NODE_ENV` remain required by the normal backend. Provider credentials
-may all be blank: backend starts and email/password, password reset and guest still work.
+may all be blank: backend starts and email/password remains available; password reset requires configured mail.
 An incomplete provider is disabled; unsafe configured URLs produce `OAUTH_CONFIGURATION_INVALID`
-on its start endpoint. Availability returns only `google`/`facebook` booleans.
+on its start endpoint. Availability returns only a `google` boolean.
 
 HTTP is permitted only for loopback hosts (`localhost`, `127.0.0.1`, `[::1]`) outside production.
 Use the same hostname/scheme for local FE and BE, with different ports permitted. For public
@@ -74,11 +68,7 @@ NEXT_PROXY_ORIGIN=http://127.0.0.1:3003
 OAUTH_STATE_TTL_SECONDS=600
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-FACEBOOK_APP_ID=
-FACEBOOK_APP_SECRET=
-FACEBOOK_GRAPH_API_VERSION=
 GOOGLE_CALLBACK_URL=
-FACEBOOK_CALLBACK_URL=
 ```
 
 Run `npm install` then `npm run dev` in `backend`. From the project directory, after `npm ci` and
@@ -92,7 +82,7 @@ If you start the processes yourself, point Conveyor at the backend port, enable 
 `CORS_ALLOWED_ORIGINS` to the exact same current `https://YOUR-HOST.conveyor.cloud` origin.
 Use `NODE_ENV=production` for public deployment. Secure cookies are also used whenever the
 configured backend/public origin is HTTPS, even during development. If Conveyor changes its
-hostname, update environment variables **and both provider consoles**, then restart the backend.
+hostname, update environment variables **and the Google console**, then restart the backend.
 
 ## Provider consoles
 
@@ -110,33 +100,15 @@ Google permits localhost HTTP for development. Use separate development/producti
 if you want independent consent/configuration. This server redirect flow does not use a
 browser Google SDK or client-side secret.
 
-Meta: create an app with Facebook Login for web, configure app domains/site URL, and add the
-exact **Valid OAuth Redirect URI**:
-
-```text
-https://YOUR-HOST.conveyor.cloud/api/v1/auth/oauth/facebook/callback
-```
-
-Keep the app in development mode initially and use an accepted app administrator/developer/
-tester role or an app test user when Meta offers test users for your app type. Ordinary
-non-role users may be blocked until the app is live and the required business/app review,
-privacy policy and deletion requirements are met. Request only `public_profile,email`.
-Some accounts decline or have no email: identity uses Meta's validated app-scoped user ID,
-and the SignVoice account may have no email. Never invent an email address.
-The backend permits HTTP localhost in development; Meta's app type/dashboard may still
-require HTTPS/strict redirect settings. Use the Conveyor HTTPS callback to test Meta when
-localhost is rejected. Do not disable HTTPS or redirect validation to work around provider policy.
-
 ## Flow and safety
 
 ```text
-Login form: email/password (existing) | Google | Facebook | guest (existing)
-  provider unavailable -> setup explanation, email/guest remain usable
+Login form: email/password (existing) | Google
+  provider unavailable -> setup explanation, email remains usable
   provider available -> same-tab browser redirect to backend /oauth/:provider/start
     -> HttpOnly SameSite=Lax cookie + random state/nonce + short-lived DB record
     -> provider consent -> fixed callback consumes browser/provider-bound state atomically
     -> exchange code server-side; verify Google signature/audience/issuer/expiry/nonce/email
-       or Meta debug_token app/user/expiry + /me ID with appsecret_proof
     -> unique provider subject; matching local email yields explicit collision error
     -> active account + settings + real access/refresh AuthSession records
     -> HttpOnly refresh cookie -> configured /#/oauth-complete (no URL tokens)
@@ -148,11 +120,11 @@ State has a 10-minute default lifetime, binds the browser/provider/configured ca
 completion destination, and is consumed on denial and success. Google uses S256 PKCE.
 Provider access/refresh tokens are never saved in User, logged, or returned to Flutter.
 Suspended/deleted identities cannot authenticate. Existing email accounts are never linked
-solely because a social email matches; authenticated linking is a separate future feature.
+solely because a social email matches; Android authenticated Google linking is available for eligible email accounts.
 The login form keeps input on a failed attempt; callback errors show a safe explanation and
 a return-to-login button. Desktop uses the existing centered card, mobile uses the full width.
 
-Unique sparse indexes `oauth_google_subject_unique`, `oauth_facebook_subject_unique` and unique
+Unique sparse indexes `oauth_google_subject_unique` and unique
 email index enforce concurrent registration constraints. Existing MongoDB deployments must
 have these indexes ready before enabling providers. MongoDB 5+ can retain older nonunique
 subject indexes alongside these named unique indexes. If an old `email_1` index is nonunique,
@@ -162,15 +134,14 @@ must be resolved before provider login is enabled.
 
 ## Verification
 
-Without credentials, request `GET /api/v1/auth/oauth/providers` and expect both false;
-`GET /api/v1/auth/oauth/google/start` returns 503 `OAUTH_DISABLED`. Verify email login and
-guest creation still work. A plain `GET .../callback?code=test` cannot sign in: no valid
+Without credentials, request `GET /api/v1/auth/oauth/providers` and expect `{success: true, data: {google: false}}`;
+`GET /api/v1/auth/oauth/google/start` returns 503 `OAUTH_DISABLED`. Verify email login still works. A plain `GET .../callback?code=test` cannot sign in: no valid
 browser state/cookie exists. `POST .../oauth/complete` without trusted Origin returns 403;
 with origin but no refresh cookie returns 401.
 
 After filling credentials and restarting:
 
-1. Open the matching frontend origin, choose Google or Facebook, and approve using a test user.
+1. Open the matching frontend origin, choose Google, and approve using a test user.
 2. Confirm callback exact-match registration; successful login ends at the app home with the
    provider account, and reloading restores a normal rotating SignVoice session.
 3. Check Network: callback redirects never contain app/provider tokens; state cookie is
@@ -183,16 +154,41 @@ After filling credentials and restarting:
 Automated `backend/tests/oauth.test.ts` replaces only provider fetch/Google verification
 boundaries while using real routes, Mongo state/users/settings/sessions and JWT middleware.
 It covers configuration, state/replay/denial, invalid identities, account collisions,
-inactive users, cookie handoff/rotation, and email/guest compatibility.
+inactive users, cookie handoff/rotation, and email compatibility.
 Use `TEST_MONGODB_URI` pointing to a dedicated `signvoice_test_*` database and test JWT secrets,
 then `npm test -- tests/oauth.test.ts tests/auth.test.ts tests/auth-security.test.ts`.
 `test/oauth_test.dart` tests session bootstrap and callback error UI. These checks do not
 replace a live provider consent test after you register your own apps.
 
-Sources: [Google OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect),
-[Google ID token verification](https://developers.google.com/identity/sign-in/web/backend-auth),
-[Meta manual login flow](https://developers.facebook.com/docs/facebook-login/guides/advanced/manual-flow/),
-[Meta token debugging](https://developers.facebook.com/docs/facebook-login/guides/access-tokens/debugging-and-error-handling/),
-[Meta securing Graph requests](https://developers.facebook.com/docs/graph-api/securing-requests/).
-Meta pages returned access/rate-limit errors to the research tool during implementation;
-recheck the current app dashboard and those official policies before live deployment.
+## Facebook retirement and legacy accounts (2026-12-10)
+
+Facebook login has been removed by owner decision. `/api/v1/auth/oauth/facebook/start`
+and `/api/v1/auth/oauth/facebook/callback` return 404 `OAUTH_PROVIDER_UNKNOWN`, without
+redirects, cookies or provider calls. Discovery contains only `google`; the shared Google
+completion page remains. Facebook credentials and Graph API configuration are no longer read.
+Remove old Facebook secrets from deployment settings during the owner-controlled rollout;
+this change does not modify provider dashboards or deployment settings.
+
+Storage inventory from source (no live database was queried): existing `users` documents may
+have `accountType: FACEBOOK` and `facebookProvider {providerId, email, displayName, photoUrl}`.
+The email field is optional. Provider tokens are not stored. `googleProvider` and
+`passwordHash` may also exist. The legacy enum, provider data, validation and sparse unique
+index remain for compatibility, including Flutter deserialization and admin write protection.
+No users, learning data, sessions or provider fields are deleted; no migration is needed.
+
+- A stored password continues to work with the account's email.
+- An already linked Google subject continues to identify the same account.
+- A matching Google email alone never links or merges an old account. Do not create a
+  replacement account expecting learning data to transfer.
+- A Facebook-only account without another credential remains intact. Login and the public
+  `/privacy` page explain that Facebook has retired and direct the user to the configured
+  support email for ownership verification. This includes accounts with no email; automatic
+  recovery cannot establish ownership for them. Never request a password, OTP or token.
+- Password reset remains limited to active LOCAL accounts with configured mail. It does
+  not silently convert or reset a Facebook/Google account. Any recovery/linking or data
+  migration beyond this message needs a separate owner-approved task.
+
+Use the [current Google operations runbook](OPERATIONS_RUNBOOK.md#google-oauth-testing--production)
+for production rollout. Automated verification uses disposable local MongoDB only:
+`npm test -- tests/oauth.test.ts tests/native-google.test.ts tests/google-password.test.ts tests/password-reset.test.ts`.
+Device consent, mail delivery and the configured support mailbox still require owner acceptance.

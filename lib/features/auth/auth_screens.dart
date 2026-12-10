@@ -311,7 +311,7 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (_) {
       if (mounted) {
         setState(
-          () => oauthError = 'Không tải được trạng thái Google/Facebook. Đăng nhập email vẫn khả dụng.',
+          () => oauthError = 'Không tải được trạng thái Google. Đăng nhập email vẫn khả dụng.',
         );
       }
     }
@@ -608,13 +608,6 @@ class _AuthScreenState extends State<AuthScreen> {
               outlined: true,
               icon: Icons.account_circle_outlined,
               onPressed: busy ? null : () => socialLogin('google'),
-            ),
-            const SizedBox(height: 12),
-            AppButton(
-              'Tiếp tục với Facebook',
-              outlined: true,
-              icon: Icons.facebook,
-              onPressed: busy ? null : () => socialLogin('facebook'),
             ),
           ],
           if (!registering) ...[

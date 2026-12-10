@@ -23,7 +23,7 @@ Index bắt buộc ngoài `_id`: `reward_definitions`: unique sparse `seedKey`, 
 | `NEXT_PROXY_ENABLED`, `NEXT_PROXY_ORIGIN`, `API_INTERNAL_ORIGIN` | Backend ↔ Next nội bộ | T: launcher tính; M: origin loopback/cổng riêng theo topology thật |
 | `PUBLIC_ORIGIN`, `WEB_ORIGIN`, `CORS_ALLOWED_ORIGINS`, `TRUST_PROXY` | Origin public, CORS, số hop/IP proxy tin cậy | T/M riêng theo domain/proxy; không dùng wildcard hoặc trust toàn bộ |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `JWT_ACCESS_EXPIRES_IN`, `JWT_REFRESH_EXPIRES_IN` | Ký và thời hạn phiên | T/M backend riêng; hai secret khác nhau, tối thiểu 32 ký tự |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL`, `FACEBOOK_APP_ID`, `FACEBOOK_APP_SECRET`, `FACEBOOK_CALLBACK_URL`, `FACEBOOK_GRAPH_API_VERSION` | OAuth provider/callback | T/M backend riêng và provider console tương ứng; không cần thì giữ provider chưa cấu hình |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_CALLBACK_URL` | OAuth provider/callback | T/M backend riêng và provider console tương ứng; không cần thì giữ provider chưa cấu hình |
 | `OAUTH_BACKEND_ORIGIN`, `OAUTH_FRONTEND_ORIGIN`, `OAUTH_STATE_TTL_SECONDS` | Redirect và hạn state | T launcher tính origins; M theo domain chính |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM`, `PASSWORD_RESET_ORIGIN` | Gửi email/reset link | T/M backend với mail account/origin riêng; test chưa cấu hình SMTP thì không coi reset email đã nghiệm thu |
 | `CAMERA_GATE_ENABLED`, `CAMERA_PASS_SCORE`, `CAMERA_QUALITY_THRESHOLD`, `CAMERA_SCORER_VERSION` | Policy camera server | T/M backend; xem mặc định hiện tại bên dưới, không dùng tên ngưỡng cũ |

@@ -71,7 +71,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           (user?.accountType != AccountType.local && !creating) ||
               user?.isGuest == true
           ? const Notice(
-              'Tài khoản Google/Facebook quản lý mật khẩu tại nhà cung cấp đăng nhập. Tài khoản dùng thử cần tạo tài khoản email trước.',
+              'Tài khoản Google quản lý mật khẩu tại Google. Nếu trước đây chỉ dùng Facebook, xem trang Quyền riêng tư để liên hệ hỗ trợ xác minh quyền sở hữu. Tài khoản dùng thử cần tạo tài khoản email trước.',
             )
           : Form(
               key: form,
