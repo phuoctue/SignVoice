@@ -106,15 +106,11 @@ function renderProdEnvironment(source) {
   const callbacks = {};
   for (const [provider, idKey, secretKey, callbackKey] of [
     ['google', 'GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET', 'GOOGLE_CALLBACK_URL'],
-    ['facebook', 'FACEBOOK_APP_ID', 'FACEBOOK_APP_SECRET', 'FACEBOOK_CALLBACK_URL'],
   ]) {
     if (Boolean(source[idKey]) !== Boolean(source[secretKey])) fail(source[idKey] ? secretKey : idKey, 'cần đủ cặp thông tin OAuth.');
     const callback = `${publicOrigin}/api/v1/auth/oauth/${provider}/callback`;
     if (source[callbackKey] && source[callbackKey] !== callback) fail(callbackKey, 'phải là callback https đúng PUBLIC_ORIGIN và đường dẫn provider.');
     callbacks[callbackKey] = source[callbackKey] || callback;
-  }
-  if (source.FACEBOOK_APP_ID && !/^v\d+\.\d+$/.test(source.FACEBOOK_GRAPH_API_VERSION || '')) {
-    fail('FACEBOOK_GRAPH_API_VERSION', 'cần phiên bản Graph API hợp lệ khi bật Facebook.');
   }
   const ttl = Number(source.OAUTH_STATE_TTL_SECONDS || '600');
   if (!Number.isInteger(ttl) || ttl < 60 || ttl > 900) fail('OAUTH_STATE_TTL_SECONDS', 'phải trong khoảng 60–900 giây.');

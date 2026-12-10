@@ -65,7 +65,7 @@ npm run dev
 
 Compose mở MongoDB **chỉ trên 127.0.0.1:27017**, tự tạo replica set `rs0`; URI mẫu đã khớp cấu hình này. Đây là database phát triển local, không dùng cấu hình không xác thực này cho máy chủ public. Nếu đã có MongoDB trên cổng 27017, dùng instance replica set đang có và sửa URI; không chạy thêm container trùng cổng. MongoDB Atlas cũng dùng được khi điền URI riêng và cho phép IP máy của bạn.
 
-Kiểm tra `http://localhost:3000/api-docs`. SMTP và Google/Facebook OAuth là tùy chọn; cần thông tin riêng nếu bật các chức năng đó. Không commit `.env`.
+Kiểm tra `http://localhost:3000/api-docs`. SMTP và Google OAuth là tùy chọn; cần thông tin riêng nếu bật các chức năng đó. Không commit `.env`.
 
 ## 4. Web Next.js
 

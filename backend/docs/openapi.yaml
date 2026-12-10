@@ -30,7 +30,7 @@ info:
     ## Giới hạn
 
     - **AI Recognition**: Gateway /sign-ai chuyển tiếp tới service AI riêng; inference yêu cầu xác thực và phiên thử còn hạn với khách. WebSocket dùng ticket ngắn hạn từ /api/v1/ai/stream-ticket.
-    - **OAuth**: Google/Facebook web authorization-code login; provider flags are disabled until server credentials/origins are configured. See docs/active/OAUTH_SETUP.md.
+    - **OAuth**: Google web authorization-code login; provider flags are disabled until server credentials/origins are configured. See docs/active/OAUTH_SETUP.md.
     - **Email**: Xác thực email chưa được kích hoạt
 
   contact:
@@ -495,6 +495,7 @@ components:
         accountType:
           type: string
           enum: [ LOCAL, GOOGLE, FACEBOOK, GUEST ]
+          description: FACEBOOK is a legacy stored account type only; Facebook login is retired.
           example: "LOCAL"
         avatarUrl:
           type: string
@@ -2278,11 +2279,10 @@ paths:
                   success: { type: boolean }
                   data:
                     type: object
-                    required: [ google, facebook ]
+                    required: [ google ]
                     additionalProperties: false
                     properties:
                       google: { type: boolean }
-                      facebook: { type: boolean }
   /api/v1/auth/oauth/{provider}/start:
     get:
       tags: [ Authentication ]
@@ -2292,7 +2292,7 @@ paths:
         - name: provider
           in: path
           required: true
-          schema: { type: string, enum: [ google, facebook ] }
+          schema: { type: string, enum: [ google ] }
       responses:
         '302':
           {
@@ -2309,11 +2309,10 @@ paths:
   /api/v1/auth/oauth/{provider}/callback:
     get:
       tags: [ Authentication ]
-      summary: Fixed Google/Facebook callback; atomically consume browser-bound state
+      summary: Fixed Google callback; atomically consume browser-bound state
         and verify identity server-side
       description: >-
-        Concrete registered callbacks are /api/v1/auth/oauth/google/callback and
-        /api/v1/auth/oauth/facebook/callback. Creates normal persisted JWT
+        The registered callback is /api/v1/auth/oauth/google/callback. Creates normal persisted JWT
         sessions, sets HttpOnly refresh cookie, and redirects only to configured
         frontend /#/oauth-complete. Redirects carry no tokens, only an
         allowlisted error code on failure.
@@ -2321,7 +2320,7 @@ paths:
         - name: provider
           in: path
           required: true
-          schema: { type: string, enum: [ google, facebook ] }
+          schema: { type: string, enum: [ google ] }
         - name: state
           in: query
           schema: { type: string }
@@ -2333,6 +2332,7 @@ paths:
           schema: { type: string }
       responses:
         '303': { description: Success or sanitized OAuth error to configured frontend }
+        '404': { description: Unknown or retired provider }
         '503': { description: Provider configuration unavailable }
   /api/v1/auth/oauth/complete:
     post:

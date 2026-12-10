@@ -156,7 +156,7 @@ Hai JWT secret phải khác nhau, mỗi chuỗi ít nhất 32 ký tự; không d
 node -e "console.log(require('node:crypto').randomBytes(48).toString('hex'))"
 ```
 
-SMTP và Google/Facebook OAuth là cấu hình tùy chọn, cần thông tin riêng nếu dùng. Với thiết lập ban đầu này, dùng đăng nhập email/mật khẩu. Không chép secret, SMTP hoặc tài khoản của máy phát triển sang máy nhận.
+SMTP và Google OAuth là cấu hình tùy chọn, cần thông tin riêng nếu dùng. Với thiết lập ban đầu này, dùng đăng nhập email/mật khẩu. Không chép secret, SMTP hoặc tài khoản của máy phát triển sang máy nhận.
 
 ## 5. Cài và bật LM Studio
 

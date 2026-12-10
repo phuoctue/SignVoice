@@ -133,7 +133,6 @@ function Set-LaunchEnvironment {
     $env:WEB_ORIGIN = $PublicOrigin; $env:CORS_ALLOWED_ORIGINS = $PublicOrigin
     $env:OAUTH_BACKEND_ORIGIN = $PublicOrigin; $env:OAUTH_FRONTEND_ORIGIN = $PublicOrigin
     $env:GOOGLE_CALLBACK_URL = "$PublicOrigin/api/v1/auth/oauth/google/callback"
-    $env:FACEBOOK_CALLBACK_URL = "$PublicOrigin/api/v1/auth/oauth/facebook/callback"
     $env:PASSWORD_RESET_ORIGIN = $PublicOrigin
     $env:AI_PUBLIC_PROXY = if ($SkipAi) { 'false' } else { 'true' }
     $env:AI_PROXY_TARGET = "http://127.0.0.1:$AiPort"
@@ -162,7 +161,7 @@ $managedWebsite = $null
 $savedEnvironment = @{}
 foreach ($key in @('PORT','NODE_ENV','SIGNVOICE_ENV_FILE','PUBLIC_ORIGIN','AI_PUBLIC_PROXY','AI_PROXY_TARGET','LOG_LEVEL',
     'WEB_ORIGIN','CORS_ALLOWED_ORIGINS','OAUTH_BACKEND_ORIGIN','OAUTH_FRONTEND_ORIGIN',
-    'GOOGLE_CALLBACK_URL','FACEBOOK_CALLBACK_URL','PASSWORD_RESET_ORIGIN','TRUST_PROXY',
+    'GOOGLE_CALLBACK_URL','PASSWORD_RESET_ORIGIN','TRUST_PROXY',
     'NEXT_PROXY_ENABLED','NEXT_PROXY_ORIGIN','API_INTERNAL_ORIGIN','WEBSITE_CANONICAL_ORIGIN','MONGODB_URI',
     'SIGNVOICE_LOCAL_ATLAS',
     'SESSION_CHAIN_MODE','SESSION_CHAIN_CONTROL_DB','SESSION_CHAIN_CONTROL_COLLECTION')) {

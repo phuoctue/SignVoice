@@ -54,9 +54,6 @@ services:
         sync: false
       - key: GOOGLE_CALLBACK_URL
         sync: false
-      # Facebook login is disabled in production (owner decision 2026-12-08).
-      # To enable: add FACEBOOK_APP_ID, FACEBOOK_APP_SECRET, FACEBOOK_CALLBACK_URL and
-      # FACEBOOK_GRAPH_API_VERSION (vNN.N) in the Dashboard, then deploy.
       # First deploy on an empty database seeded the rewards catalog once on 2026-12-08; keep "false" now.
       - key: PRODUCTION_REWARD_SEED
         value: "false"

@@ -1,5 +1,7 @@
 # Non-AI delivery plan
 
+> Historical plan: Facebook login was retired on 2026-12-10. Current Google configuration and legacy account recovery are documented in [OAuth setup](../active/OAUTH_SETUP.md).
+
 The user authorized completing all non-AI flows and adding Google/Facebook OAuth.
 Implementation and review follow [the delivery contract](../active/NON_AI_DELIVERY.md).
 

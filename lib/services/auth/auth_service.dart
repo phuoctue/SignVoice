@@ -76,12 +76,11 @@ class AuthService {
       requiresAuth: false,
     );
     final data = response['data'];
-    if (data is! Map || data['google'] is! bool || data['facebook'] is! bool) {
+    if (data is! Map || data['google'] is! bool) {
       throw const FormatException('Invalid OAuth provider response');
     }
     return {
       'google': data['google'] as bool,
-      'facebook': data['facebook'] as bool,
     };
   }
 
