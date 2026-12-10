@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+
 import { RotateCcw } from "lucide-react";
 import { computeTextDiff } from "../../../../../lib/content-review-api";
 
@@ -14,15 +16,16 @@ export function ReviewDiffView({
 	after: string;
 	testId?: string;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	if (before.trim() === after.trim()) return null;
 	const segments = computeTextDiff(before, after);
 	return (
 		<div className="cr-diff-box" data-testid={testId}>
 			<div className="cr-diff-head">
-				<span className="cr-diff-title">So sánh thay đổi · {label}</span>
+				<span className="cr-diff-title">{adminT("compareChanges")}{" "}{adminLabel(label)}</span>
 				<span className="cr-diff-legend" aria-hidden="true">
-					<span className="cr-diff-pill is-remove">- Bản cũ</span>
-					<span className="cr-diff-pill is-add">+ Bản mới</span>
+					<span className="cr-diff-pill is-remove">{adminT("previousVersion")}</span>
+					<span className="cr-diff-pill is-add">{adminT("newVersion")}</span>
 				</span>
 			</div>
 			<p className="cr-diff-content">
@@ -31,20 +34,20 @@ export function ReviewDiffView({
 					if (segment.type === "remove") {
 						return (
 							<del key={key} className="cr-diff-remove">
-								<span className="sr-only">Đã bỏ: </span>
-								{segment.text}
+								<span className="sr-only">{adminT("removed")}{" "}</span>
+								<span lang="vi">{segment.text}</span>
 							</del>
 						);
 					}
 					if (segment.type === "add") {
 						return (
 							<ins key={key} className="cr-diff-add">
-								<span className="sr-only">Đã thêm: </span>
-								{segment.text}
+								<span className="sr-only">{adminT("added566")}{" "}</span>
+								<span lang="vi">{segment.text}</span>
 							</ins>
 						);
 					}
-					return <span key={key}>{segment.text}</span>;
+					return <span key={key}><span lang="vi">{segment.text}</span></span>;
 				})}
 			</p>
 		</div>
@@ -66,6 +69,7 @@ export function ReviewDiffSummary({
 	canEdit: boolean;
 	onResetText: () => void;
 }) {
+	const { t: adminT } = useAdminCopy();
 	const defChanged = originalDefinition.trim() !== draftDefinition.trim();
 	const exChanged = originalUsageExample.trim() !== draftUsageExample.trim();
 	if (!defChanged && !exChanged) return null;
@@ -73,11 +77,11 @@ export function ReviewDiffSummary({
 	return (
 		<section
 			className="cr-diff-panel"
-			aria-label="So sánh văn bản đang sửa với bản hiện tại"
+			aria-label={adminT("compareYourEditsWithTheCurrentText")}
 			data-testid="review-diff-panel"
 		>
 			<div className="cr-diff-panel-head">
-				<h3>Thay đổi so với bản hiện tại</h3>
+				<h3>{adminT("changesFromCurrentVersion")}</h3>
 				{canEdit && (
 					<button
 						type="button"
@@ -86,13 +90,13 @@ export function ReviewDiffSummary({
 						data-testid="review-reset-text-btn"
 					>
 						<RotateCcw size={14} aria-hidden="true" />
-						<span>Khôi phục gốc</span>
+						<span>{adminT("restoreOriginal")}</span>
 					</button>
 				)}
 			</div>
 			{defChanged && (
 				<ReviewDiffView
-					label="Định nghĩa"
+					label={adminT("definition")}
 					before={originalDefinition}
 					after={draftDefinition}
 					testId="review-diff-definition"
@@ -100,7 +104,7 @@ export function ReviewDiffSummary({
 			)}
 			{exChanged && (
 				<ReviewDiffView
-					label="Ví dụ sử dụng"
+					label={adminT("usageExample")}
 					before={originalUsageExample}
 					after={draftUsageExample}
 					testId="review-diff-example"

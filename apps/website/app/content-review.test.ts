@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import adminVi from "../messages/vi/admin.ts";
 import {
 	contentReviewReducer,
 	createInitialQueueState,
@@ -685,9 +686,12 @@ test("component contract covers queue tabs, video speed/loop, diff, 409 dialog, 
 	assert.match(workspaceSrc, /review-save-draft-btn/);
 	assert.match(workspaceSrc, /review-request-changes-btn/);
 	assert.match(workspaceSrc, /review-approve-btn/);
-	assert.match(workspaceSrc, /Lưu nháp/);
-	assert.match(workspaceSrc, /Yêu cầu sửa/);
-	assert.match(workspaceSrc, /Duyệt/);
+	assert.match(workspaceSrc, /adminT\("saveDraft"\)/);
+	assert.equal(adminVi.saveDraft, "Lưu nháp");
+	assert.match(workspaceSrc, /adminT\("changesRequested"\)/);
+	assert.equal(adminVi.changesRequested, "Yêu cầu sửa");
+	assert.match(workspaceSrc, /adminT\("approve"\)/);
+	assert.equal(adminVi.approve, "Duyệt");
 	assert.match(workspaceSrc, /ArrowDown/);
 	assert.match(workspaceSrc, /ArrowUp/);
 	assert.match(workspaceSrc, /event\.code === "Space"/);
@@ -706,7 +710,8 @@ test("component contract covers queue tabs, video speed/loop, diff, 409 dialog, 
 		new URL("./(app)/app/quan-tri/duyet-noi-dung/review-conflict-dialog.tsx", import.meta.url),
 		"utf8",
 	);
-	assert.match(conflictSrc, /Có người vừa cập nhật mục này/);
+	assert.match(conflictSrc, /adminT\("someoneJustUpdatedThisEntry"\)/);
+	assert.equal(adminVi.someoneJustUpdatedThisEntry, "Có người vừa cập nhật mục này");
 	assert.match(conflictSrc, /review-conflict-reload-btn/);
 	assert.match(conflictSrc, /review-conflict-reapply-btn/);
 	assert.match(conflictSrc, /review-conflict-discard-btn/);
@@ -717,7 +722,8 @@ test("component contract covers queue tabs, video speed/loop, diff, 409 dialog, 
 	);
 	assert.match(diffSrc, /<del/);
 	assert.match(diffSrc, /<ins/);
-	assert.match(diffSrc, /Khôi phục gốc/);
+	assert.match(diffSrc, /adminT\("restoreOriginal"\)/);
+	assert.equal(adminVi.restoreOriginal, "Khôi phục gốc");
 });
 
 test("decodes contentSource on public dictionary entries for learner transparency label", () => {

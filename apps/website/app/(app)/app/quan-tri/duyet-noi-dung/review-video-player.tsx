@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+
 import {
 	AlertTriangle,
 	Film,
@@ -45,6 +47,7 @@ export function ReviewVideoPlayer({
 	playerRef?: RefObject<ReviewVideoPlayerHandle | null>;
 	onStatusAnnounce?: (message: string) => void;
 }) {
+	const { t: adminT } = useAdminCopy();
 	const videoElRef = useRef<HTMLVideoElement | null>(null);
 	const [playing, setPlaying] = useState(false);
 	const [speed, setSpeed] = useState<(typeof SPEED_OPTIONS)[number]>(1);
@@ -71,19 +74,19 @@ export function ReviewVideoPlayer({
 				.then(() => {
 					setPlaying(true);
 					setLoadFailed(false);
-					onStatusAnnounce?.(`Đang phát video cho từ "${word}".`);
+					onStatusAnnounce?.(adminT("playingVideoForValue", { v0: String(word) }));
 				})
 				.catch(() => {
 					setPlaying(false);
 					setLoadFailed(true);
-					onStatusAnnounce?.(`Không phát được video cho từ "${word}".`);
+					onStatusAnnounce?.(adminT("couldnTPlayVideoForValue", { v0: String(word) }));
 				});
 		} else {
 			el.pause();
 			setPlaying(false);
-			onStatusAnnounce?.(`Đã tạm dừng video cho từ "${word}".`);
+			onStatusAnnounce?.(adminT("pausedVideoForValue", { v0: String(word) }));
 		}
-	}, [hasPlayableVideo, onStatusAnnounce, word]);
+	}, [hasPlayableVideo, onStatusAnnounce, word, adminT]);
 
 	useImperativeHandle(
 		playerRef,
@@ -104,13 +107,11 @@ export function ReviewVideoPlayer({
 				<div>
 					<p className="cr-video-missing-title">
 						{referenceMissing
-							? "Video tham chiếu đang bị thiếu (referenceMissing)"
-							: "Mục từ chưa có video ký hiệu"}
+							? adminT("referenceVideoIsMissingReferencemissing")
+							: adminT("thisEntryHasNoSignVideo")}
 					</p>
 					<p className="cr-video-missing-desc">
-						Cần bổ sung video hợp lệ trước khi có thể chọn Duyệt. Bạn vẫn có thể
-						Lưu nháp hoặc Yêu cầu sửa.
-					</p>
+						{adminT("addAValidVideoBeforeApprovingYouCan")}</p>
 				</div>
 			</div>
 		);
@@ -119,7 +120,7 @@ export function ReviewVideoPlayer({
 	return (
 		<section
 			className="cr-player-card"
-			aria-label={`Trình phát video đối chiếu cho từ ${word}`}
+			aria-label={adminT("comparisonVideoPlayerForValue", { v0: String(word) })}
 			data-testid="review-video-player"
 		>
 			<div className="cr-player-stage">
@@ -132,7 +133,7 @@ export function ReviewVideoPlayer({
 					loop={loop}
 					playsInline
 					preload="metadata"
-					aria-label={`Video ký hiệu mẫu cho từ ${word}`}
+					aria-label={adminT("sampleSignVideoForValue", { v0: String(word) })}
 					onClick={togglePlay}
 					onLoadedMetadata={({ currentTarget }) => {
 						currentTarget.playbackRate = speed;
@@ -164,18 +165,18 @@ export function ReviewVideoPlayer({
 						className="qt-btn qt-btn-primary qt-btn-sm cr-player-play-btn"
 						onClick={togglePlay}
 						aria-pressed={playing}
-						aria-label={playing ? "Tạm dừng video" : "Phát video"}
+						aria-label={playing ? adminT("pauseVideo") : adminT("playVideo")}
 						data-testid="review-video-play-btn"
 					>
 						{playing ? (
 							<>
 								<Pause size={16} aria-hidden="true" />
-								<span>Tạm dừng</span>
+								<span>{adminT("pause")}</span>
 							</>
 						) : (
 							<>
 								<Play size={16} aria-hidden="true" />
-								<span>Phát</span>
+								<span>{adminT("play")}</span>
 							</>
 						)}
 					</button>
@@ -183,7 +184,7 @@ export function ReviewVideoPlayer({
 					<input
 						type="range"
 						className="cr-player-range"
-						aria-label="Vị trí phát video"
+						aria-label={adminT("videoPosition")}
 						min={0}
 						max={duration > 0 ? duration : 1}
 						step={0.05}
@@ -206,10 +207,10 @@ export function ReviewVideoPlayer({
 
 				<div className="cr-player-options">
 					<fieldset className="cr-speed-group">
-						<legend className="sr-only">Tốc độ phát video</legend>
+						<legend className="sr-only">{adminT("videoPlaybackSpeed")}</legend>
 						<span className="cr-player-opt-label" aria-hidden="true">
 							<Film size={14} />
-							<span>Tốc độ</span>
+							<span>{adminT("speed")}</span>
 						</span>
 						{SPEED_OPTIONS.map((rate) => (
 							<button
@@ -223,7 +224,7 @@ export function ReviewVideoPlayer({
 									if (videoElRef.current) {
 										videoElRef.current.playbackRate = rate;
 									}
-									onStatusAnnounce?.(`Tốc độ phát video: ${rate}x.`);
+									onStatusAnnounce?.(adminT("videoPlaybackSpeedValueX", { v0: String(rate) }));
 								}}
 							>
 								{rate}x
@@ -240,14 +241,14 @@ export function ReviewVideoPlayer({
 							setLoop((prev) => {
 								const next = !prev;
 								onStatusAnnounce?.(
-									next ? "Đã bật lặp lại video." : "Đã tắt lặp lại video.",
+									next ? adminT("videoLoopingEnabled") : adminT("videoLoopingDisabled"),
 								);
 								return next;
 							});
 						}}
 					>
 						<Repeat size={15} aria-hidden="true" />
-						<span>{loop ? "Lặp lại: Bật" : "Lặp lại: Tắt"}</span>
+						<span>{loop ? adminT("loopOn") : adminT("loopOff")}</span>
 					</button>
 				</div>
 			</div>
@@ -255,7 +256,7 @@ export function ReviewVideoPlayer({
 			{loadFailed && (
 				<p className="cr-player-error" role="alert" data-testid="review-video-error">
 					<AlertTriangle size={16} aria-hidden="true" />
-					<span>Không phát được tệp video này. Kiểm tra lại đường dẫn media trước khi duyệt.</span>
+					<span>{adminT("couldnTPlayThisVideoFileCheckThe")}</span>
 				</p>
 			)}
 		</section>
