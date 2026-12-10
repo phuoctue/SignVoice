@@ -20,8 +20,8 @@ test('F7 captured complete and partial HTTP payloads pass the F5 session client'
   try{assert.equal((await session.restore(true)).status,'ready');const stats=await session.request('/api/v1/admin/stats',decodeAdminStats);assert.equal(stats.contentTotal,4);assert.equal(stats.sessionsActive,6);assert.equal(buildDashboardStatCards(decodeAdminAuth({role:'ADMIN'}),stats).length,4);}finally{session.close();}
  }
 });
-test('F7 stalled transport expires before decoding any stats payload',async(t)=>{
- t.mock.timers.enable({apis:['setTimeout']});let decoded=false;
+test('F7 stalled transport expires before decoding any stats payload',{timeout:10000},async(t)=>{
+ t.mock.timers.enable({apis:['setTimeout','Date']});let decoded=false;
  const session=createAppSession(()=>assert.fail(),async(input,init)=>{
   if(String(input).endsWith('/refresh'))return Response.json({success:true,data:{accessToken:'fixture'}});
   if(String(input).endsWith('/me'))return Response.json({success:true,data:{id:'a'.repeat(24),displayName:'F7 QA',isGuest:false}});

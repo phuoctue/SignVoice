@@ -26,6 +26,7 @@ import { useAppAccount } from "../../../../components/app-session-guard";
 import {
 	AppAccountMenu,
 	AppDictionaryLink,
+	AppLanguageSwitch,
 	useDesktopLayout,
 } from "../../../../components/app-shell";
 import { AdminBadge, ModalDialog } from "./admin-ui";
@@ -366,6 +367,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 						)}
 					</div>
 					<div className="app-header-actions">
+						<AppLanguageSwitch />
 						<AppDictionaryLink />
 						<NotificationBell />
 						<AppAccountMenu />

@@ -484,7 +484,6 @@
 }
 
 @media (max-width: 899px) {
-	.conv-toolbar,
 	.conv-table-card {
 		display: none;
 	}

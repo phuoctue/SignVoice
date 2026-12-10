@@ -7,6 +7,7 @@ import { AvatarWithFrame } from "./avatar-with-frame";
 import { useMemberCosmetics } from "./reward-cosmetics";
 import type { ReactElement } from "react";
 import type { accountMenuLinks } from "../lib/app-account-menu";
+import { AppLanguageSwitch } from "./app-language-switch";
 import { AppLink } from "./app-link";
 import {
   DropdownMenu,
@@ -95,6 +96,10 @@ export function AccountMenu({
                 <span>{t("appearanceAccessibility")}</span>
               </AppLink>
             </DropdownMenuItem>
+            <div className="app-account-lang-overflow" data-testid="app-account-language-overflow">
+              <span className="app-account-lang-label">{t("language")}</span>
+              <AppLanguageSwitch className="app-lang-switch-menu" testId="app-language-switch-menu" />
+            </div>
           </>
         )}
         <DropdownMenuSeparator />

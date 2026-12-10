@@ -65,7 +65,7 @@ export default function NotificationsPage() {
   const reload = () => { settings.reload(); inbox.reload(); };
   const enabled = settings.data?.notifications;
   return <div className="account-page account-inbox" aria-busy={pending}>
-    <LearningRefresh title={t("notifications")} refresh={reload} busy={inbox.busy || settings.busy || pending} toolbar={false} />
+    <LearningRefresh title={t("notifications")} refresh={reload} busy={inbox.busy || settings.busy || pending} />
     <div className="account-switch-row">
       <label htmlFor="inbox-updates">{t("receiveUpdates")} <small id="inbox-updates-help">{t("newSignsAndReviewSuggestionsStudyReminders")}</small></label>
       <input type="checkbox" role="switch" id="inbox-updates" aria-describedby="inbox-updates-help"

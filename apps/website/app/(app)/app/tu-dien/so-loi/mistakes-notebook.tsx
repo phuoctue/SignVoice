@@ -34,6 +34,7 @@ import {
 	type MistakesFilter,
 	type MistakesListData,
 	type MistakeWordItem,
+	shouldShowMistakesPager,
 	startMistakesPractice,
 	toggleMistakeSelection,
 } from "../../../../../lib/learning-mistakes";
@@ -310,72 +311,74 @@ export function MistakesNotebookScreen() {
 				)}
 			</section>
 
-			<div className="mistakes-toolbar">
-				<fieldset className="mistakes-filters" aria-label={t("mkFilterAria")}>
-					<button
-						type="button"
-						className="mistakes-filter-btn"
-						aria-pressed={filter === "unresolved"}
-						data-testid="mistakes-filter-unresolved"
-						onClick={() => {
-							setFilter("unresolved");
-							if (page !== 1) setPage(1);
-						}}
-					>
-						{t("mkFilterUnresolved")}
-						{data ? ` (${data.counts.unresolved})` : ""}
-					</button>
-					<button
-						type="button"
-						className="mistakes-filter-btn"
-						aria-pressed={filter === "all"}
-						data-testid="mistakes-filter-all"
-						onClick={() => setFilter("all")}
-					>
-						{t("mkFilterAll")}
-						{data ? ` (${data.counts.total})` : ""}
-					</button>
-				</fieldset>
+			{data && data.counts.total > 0 && (
+				<div className="mistakes-toolbar">
+					<fieldset className="mistakes-filters" aria-label={t("mkFilterAria")}>
+						<button
+							type="button"
+							className="mistakes-filter-btn"
+							aria-pressed={filter === "unresolved"}
+							data-testid="mistakes-filter-unresolved"
+							onClick={() => {
+								setFilter("unresolved");
+								if (page !== 1) setPage(1);
+							}}
+						>
+							{t("mkFilterUnresolved")}
+							{` (${data.counts.unresolved})`}
+						</button>
+						<button
+							type="button"
+							className="mistakes-filter-btn"
+							aria-pressed={filter === "all"}
+							data-testid="mistakes-filter-all"
+							onClick={() => setFilter("all")}
+						>
+							{t("mkFilterAll")}
+							{` (${data.counts.total})`}
+						</button>
+					</fieldset>
 
-				<div className="mistakes-practice-controls">
-					{visibleItems.length > 0 && (
+					<div className="mistakes-practice-controls">
+						{visibleItems.length > 0 && (
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								disabled={startingPractice}
+								onClick={handleToggleSelectPage}
+							>
+								{allVisibleSelected ? t("mkUnselectPage") : t("mkSelectPage")}
+							</Button>
+						)}
+						{selectedIds.length > 0 && (
+							<Button
+								type="button"
+								variant="ghost"
+								size="sm"
+								disabled={startingPractice}
+								onClick={() => setSelectedIds([])}
+							>
+								{t("mkUnselect", { count: selectedIds.length })}
+							</Button>
+						)}
 						<Button
 							type="button"
-							variant="ghost"
-							size="sm"
-							disabled={startingPractice}
-							onClick={handleToggleSelectPage}
+							className="mistakes-practice-btn"
+							disabled={startingPractice || loading || !canStartPractice}
+							onClick={() => void handleStartPractice()}
+							data-testid="mistakes-practice-btn"
 						>
-							{allVisibleSelected ? t("mkUnselectPage") : t("mkSelectPage")}
+							<Play size={16} aria-hidden="true" />
+							{startingPractice
+								? t("mkCreating")
+								: selectedIds.length > 0
+									? t("mkPracticeSelected", { count: selectedIds.length })
+									: t("mkPractice")}
 						</Button>
-					)}
-					{selectedIds.length > 0 && (
-						<Button
-							type="button"
-							variant="ghost"
-							size="sm"
-							disabled={startingPractice}
-							onClick={() => setSelectedIds([])}
-						>
-							{t("mkUnselect", { count: selectedIds.length })}
-						</Button>
-					)}
-					<Button
-						type="button"
-						className="mistakes-practice-btn"
-						disabled={startingPractice || loading || !canStartPractice}
-						onClick={() => void handleStartPractice()}
-						data-testid="mistakes-practice-btn"
-					>
-						<Play size={16} aria-hidden="true" />
-						{startingPractice
-							? t("mkCreating")
-							: selectedIds.length > 0
-								? t("mkPracticeSelected", { count: selectedIds.length })
-								: t("mkPractice")}
-					</Button>
+					</div>
 				</div>
-			</div>
+			)}
 
 			{selectedIds.length > 0 && (
 				<p className="mistakes-selection-hint" role="status">
@@ -419,7 +422,9 @@ export function MistakesNotebookScreen() {
 
 			{!loading && !loadError && data && data.counts.total === 0 && (
 				<section className="review-empty-card" role="status" data-testid="mistakes-empty">
-					<CheckCircle2 size={44} aria-hidden="true" />
+					<span className="mistakes-empty-icon" aria-hidden="true">
+						<CheckCircle2 size={26} />
+					</span>
 					<h2>{t("mkEmptyTitle")}</h2>
 					<p>
 						{t("mkEmptyBody", { days: data.windowDays })}
@@ -443,7 +448,9 @@ export function MistakesNotebookScreen() {
 
 			{!loading && !loadError && data && data.counts.total > 0 && visibleItems.length === 0 && (
 				<section className="review-empty-card" role="status" data-testid="mistakes-filter-empty">
-					<CheckCircle2 size={40} aria-hidden="true" />
+					<span className="mistakes-empty-icon" aria-hidden="true">
+						<CheckCircle2 size={24} />
+					</span>
 					<h2>
 						{data.counts.unresolved === 0 ? t("mkAllResolvedTitle") : t("mkNoneOnPageTitle")}
 					</h2>
@@ -544,15 +551,19 @@ export function MistakesNotebookScreen() {
 						})}
 					</div>
 
-					<LearningPager
-						page={data.pagination.page}
-						pages={totalPages}
-						busy={loading || startingPractice}
-						change={setPage}
-					/>
-					<p className="hub-pagination-total">
-						{t("mkPageTotal", { page: data.pagination.page, pages: totalPages, total: data.pagination.total, days: data.windowDays })}
-					</p>
+					{shouldShowMistakesPager(data.pagination) && (
+						<>
+							<LearningPager
+								page={data.pagination.page}
+								pages={totalPages}
+								busy={loading || startingPractice}
+								change={setPage}
+							/>
+							<p className="hub-pagination-total">
+								{t("mkPageTotal", { page: data.pagination.page, pages: totalPages, total: data.pagination.total, days: data.windowDays })}
+							</p>
+						</>
+					)}
 				</>
 			)}
 

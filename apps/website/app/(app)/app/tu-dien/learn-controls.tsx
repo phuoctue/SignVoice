@@ -16,14 +16,9 @@ export function LearningRefresh({ refresh, busy, title, toolbar = true }: {
 }) {
   const t = useT("app");
   return <>
-    <AppHeaderContent title={title} actions={
-      <button type="button" className={`app-header-action hub-refresh-mobile${toolbar ? "" : " learn-refresh-all"}`}
-        title={t("refresh")} aria-label={t("refresh")} disabled={busy} onClick={refresh}>
-        <MaterialIcon name="refresh" className="size-6" />
-      </button>
-    } />
+    {title && <AppHeaderContent title={title} />}
     {toolbar && <div className="hub-toolbar">
-      <Button variant="ghost" className="hub-text-button" onClick={refresh} disabled={busy}>
+      <Button variant="ghost" className="hub-text-button" onClick={refresh} disabled={busy} data-testid="page-refresh">
         <MaterialIcon name="refresh" className="size-[18px]" />{t("refresh")}
       </Button>
     </div>}
