@@ -21,6 +21,12 @@ Due GET dùng chung giới hạn 30 request/phút/user với start/answer. Các 
 
 ## Client
 
+### Sổ lỗi câu (W3)
+
+`GET /api/v1/learning/mistakes/sentences?page=1&pageSize=20` bổ sung phần **Lỗi câu · 7 ngày** trên web/Flutter, giữ nguyên sổ từ 90 ngày. Đây là projection chỉ đọc của receipts server-graded chưa purge: không thêm history/schema và không nhận camera self-report. Nhóm unit/version, khắc phục khi mọi dạng bài từng sai trong cửa sổ có đáp án cuối đúng. Counts luyện tập loại mục unavailable; pagination vẫn gồm các mục này. Reset/export tiếp tục dùng cleanup/export SentenceExercise hiện có, không có kho dữ liệu phụ.
+
+Version cũ, archived/ngừng xuất bản, thiếu từ thành phần hay progress đã reset hiện “Không còn khả dụng” và lý do, không nút luyện. Nhãn câu trung tính không lộ nghĩa/gloss/đáp án. Luyện lại dùng LEARN hiện có, không cần đợi lịch due và không cấp thưởng từ projection. Web deep link `.../cau?unit=<id>&version=<n>`; Flutter truyền initialUnitId/initialContentVersion. Hai client kiểm đúng unit/version trước chọn bài và khi nhận exercise, không fallback sang câu khác khi stale. Cửa sổ hiển thị không phải lịch sử đầy đủ: TTL7 ngày tính từ receipt có thể làm dữ liệu biến mất trước answeredAt+7 ngày.
+
 Web: thẻ ôn trang chủ đọc sentenceReview, link `/app/tu-dien/on-tap/cau`; thẻ câu chủ đề có badge `N câu cần ôn` dẫn `.../cau?review=1`. Tách component sentence-unit-screen.tsx để hai route tái sử dụng. Flutter: learning hub tab tiến độ có nút ôn câu; thẻ câu chủ đề dẫn chế độ review khi có due; route `/learn/sentence-review` hoặc `/learn/topic/:id?sentences=1&review=1` dùng SentenceUnitScreen. Nhãn và lỗi bằng tiếng Việt.
 
 Mỗi phiên lấy tối đa 30 câu; giữ batch và feedback sau chấm, lưu feedback câu đã ôn trong phiên để không tự khởi tạo lại khi chọn về câu cũ. Nút làm lại sau câu review đúng bị vô hiệu hóa; sai có thể tạo lượt mới. Kết thúc chọn học lại sẽ tải batch due tiếp theo, kể cả câu còn sai. Làm mới và xung đột tiến độ tải danh sách authoritative mới. Tổng due có thể lớn hơn batch; chưa thêm cursor hoặc quiz trộn câu/từ ngoài yêu cầu tối thiểu.

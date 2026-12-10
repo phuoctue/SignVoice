@@ -10,6 +10,10 @@ for (const mode of [
 	"keyboard",
 	"review",
 	"review-context",
+	"notebook-exact",
+	"notebook-stale",
+	"notebook-removed",
+	"notebook-race",
 ])
 	test(`sentence production view: ${mode}`, () => {
 		const result = spawnSync(

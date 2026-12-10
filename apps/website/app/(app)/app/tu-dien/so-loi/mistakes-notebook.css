@@ -311,3 +311,9 @@
     transition: none;
   }
 }
+.sentence-mistakes { margin-block: 2rem; }
+.sentence-mistakes .mistakes-card { grid-template-columns: minmax(0, 1fr); }
+.mistakes-page .sentence-mistakes h2 { margin-block-end: 0.75rem; }
+.mistakes-page .sentence-mistakes p { margin-block: 0.75rem; }
+.sentence-mistake-unavailable { background: var(--surface); color: var(--muted); }
+.sentence-mistakes h3 { overflow-wrap: anywhere; }
