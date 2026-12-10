@@ -1,3 +1,5 @@
+import '../../l10n/localized_error.dart';
+import '../../l10n/l10n.dart';
 import '../../core/navigation.dart';
 
 import 'package:flutter/material.dart';
@@ -50,7 +52,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
     } catch (_) {
       if (mounted && generation == loadGeneration) {
-        setState(() => error = 'Chưa tải được thông báo. Hãy thử lại.');
+        setState(
+          () => error = context.l10n.restUnableToLoadNotificationsPleaseRetry,
+        );
       }
     } finally {
       if (mounted && generation == loadGeneration) {
@@ -73,7 +77,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         await pushAppRoute(context, route as String);
       }
     } catch (_) {
-      if (mounted) toast(context, 'Chưa mở được thông báo. Hãy thử lại.');
+      if (mounted) {
+        toast(context, context.l10n.restUnableToOpenNotificationPleaseRetry);
+      }
     }
   }
 
@@ -88,10 +94,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     }
     inboxRevision = device.inboxRevision;
     return AppPage(
-      title: 'Thông báo',
+      title: context.l10n.notifications,
       actions: [
         IconButton(
-          tooltip: 'Tải lại',
+          tooltip: context.l10n.restReload,
           onPressed: loading ? null : load,
           icon: const Icon(Icons.refresh),
         ),
@@ -105,12 +111,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Heading('Lịch học của bạn', size: 18),
+                Heading(context.l10n.restYourStudySchedule, size: 18),
                 const SizedBox(height: 8),
                 BodyText(
                   state.studyReminder.enabled && state.notificationsEnabled
-                      ? 'Nhắc học lúc ${state.studyReminder.hour.toString().padLeft(2, '0')}:${state.studyReminder.minute.toString().padLeft(2, '0')}'
-                      : 'Chọn giờ học để duy trì thói quen mỗi ngày.',
+                      ? context.l10n.restStudyReminderAtP0P1(
+                          state.studyReminder.hour.toString().padLeft(2, '0'),
+                          state.studyReminder.minute.toString().padLeft(2, '0'),
+                        )
+                      : context.l10n.restChooseAStudyTimeToBuildADaily,
                 ),
                 if (device.supported &&
                     state.studyReminder.enabled &&
@@ -119,19 +128,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 TextButton.icon(
                   onPressed: () => pushAppRoute(context, '/study-reminder'),
                   icon: const Icon(Icons.schedule),
-                  label: const Text('Đặt lịch học'),
+                  label: Text(context.l10n.restSetStudySchedule),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
           if (!device.supported)
-            const Notice(
-              'Thông báo trên màn hình điện thoại dùng trong ứng dụng Android. Bạn vẫn có thể xem thông báo tại đây.',
+            Notice(
+              context.l10n.restPhoneNotificationsAreAvailableInTheAndroidApp,
             ),
           if (device.supported && !device.permissionGranted)
             AppButton(
-              'Cho phép thông báo',
+              context.l10n.restAllowNotifications,
               icon: Icons.notifications_active_outlined,
               onPressed: () async {
                 try {
@@ -140,12 +149,15 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   if (context.mounted && !allowed) {
                     toast(
                       context,
-                      'Hãy bật quyền thông báo trong Cài đặt ứng dụng.',
+                      context.l10n.restEnableNotificationsInAppSettings,
                     );
                   }
                 } catch (_) {
                   if (context.mounted) {
-                    toast(context, 'Chưa bật được thông báo. Hãy thử lại.');
+                    toast(
+                      context,
+                      context.l10n.restUnableToEnableNotificationsPleaseRetry,
+                    );
                   }
                 }
               },
@@ -155,7 +167,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (device.supported && device.permissionGranted)
             TextButton.icon(
               icon: const Icon(Icons.send_outlined),
-              label: Text(testingPush ? 'Đang gửi...' : 'Thử thông báo đẩy'),
+              label: Text(
+                testingPush
+                    ? context.l10n.restSending
+                    : context.l10n.restTestPushNotification,
+              ),
               onPressed: testingPush
                   ? null
                   : () async {
@@ -167,8 +183,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           toast(
                             context,
                             result?['sent'] == true
-                                ? 'Firebase đã nhận yêu cầu gửi. Kiểm tra thông báo trên máy.'
-                                : 'Đã lưu thông báo; máy chủ đang chờ gửi lại.',
+                                ? context
+                                      .l10n
+                                      .restFirebaseAcceptedTheSendRequestCheckYourDevice
+                                : context
+                                      .l10n
+                                      .restNotificationSavedTheServerIsWaitingToRetry,
                           );
                         }
                         await load();
@@ -176,7 +196,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         if (context.mounted) {
                           toast(
                             context,
-                            'Chưa gửi được push. Hãy kiểm tra mạng và đăng ký thiết bị.',
+                            context
+                                .l10n
+                                .restUnableToSendPushCheckYourConnectionAnd,
                           );
                         }
                       } finally {
@@ -186,16 +208,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             ),
           const SizedBox(height: 12),
           if (loading)
-            const LinearProgressIndicator(semanticsLabel: 'Đang tải thông báo'),
+            LinearProgressIndicator(
+              semanticsLabel: context.l10n.restLoadingNotifications,
+            ),
           if (error != null) ...[
             Notice(error!),
-            AppButton('Thử lại', outlined: true, onPressed: load),
+            AppButton(context.l10n.retry, outlined: true, onPressed: load),
           ] else if (!loading && items.isEmpty)
             EmptyView(
-              title: 'Chưa có thông báo',
-              description: 'Từ mới và lời nhắc ôn tập sẽ xuất hiện tại đây.',
+              title: context.l10n.restNoNotificationsYet,
+              description:
+                  context.l10n.restNewWordsAndReviewRemindersWillAppearHere,
               action: AppButton(
-                'Khám phá bài học',
+                context.l10n.restExploreLessons,
                 onPressed: () => pushAppRoute(context, '/learn'),
               ),
             ),
@@ -205,7 +230,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               onPressed: loading || device.deleting || items.isEmpty
                   ? null
                   : () => clearInboxNotifications(context),
-              child: const Text('Xóa tất cả'),
+              child: Text(context.l10n.restDeleteAll),
             ),
           ),
           for (final item in items)
@@ -239,14 +264,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                           BodyText('${item['body']}'),
                           const SizedBox(height: 6),
                           Text(
-                            item['read'] == true ? 'Đã đọc' : 'Chưa đọc',
+                            item['read'] == true
+                                ? context.l10n.restRead
+                                : context.l10n.restUnread,
                             style: Theme.of(context).textTheme.labelSmall,
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      tooltip: 'Xóa thông báo',
+                      tooltip: context.l10n.restDeleteNotification,
                       constraints: const BoxConstraints(
                         minWidth: 48,
                         minHeight: 48,
@@ -301,16 +328,17 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
   Future<void> save() async {
     if (saving) return;
     if (enabled && (time.hour < 8 || time.hour >= 22)) {
-      setState(() => error = 'Chọn giờ học trong khoảng 08:00–21:59.');
+      setState(() => error = context.l10n.restChooseAStudyTimeBetween0800And);
       return;
     }
     if (enabled && days.isEmpty) {
-      setState(() => error = 'Chọn ít nhất một ngày học.');
+      setState(() => error = context.l10n.restSelectAtLeastOneStudyDay);
       return;
     }
     final state = AppScope.of(context),
         epoch = AppScope.of(context).accountEpoch;
     final device = context.read<NotificationService>();
+    final copy = context.l10n;
     setState(() {
       saving = true;
       error = null;
@@ -320,9 +348,7 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
           state.notificationsEnabled &&
           device.supported &&
           !await device.requestPermission(exactAlarm: enabled)) {
-        throw StateError(
-          'Chưa có quyền thông báo. Hãy bật trong Cài đặt ứng dụng rồi thử lại.',
-        );
+        throw StateError(copy.restNotificationsAreNotAllowedEnableThemInApp);
       }
       if (state.persisted && !state.isCurrent(epoch)) return;
       final success = await state.saveSettings({
@@ -336,7 +362,12 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
         ).toJson(),
       });
       if (!mounted || (state.persisted && !state.isCurrent(epoch))) return;
-      if (!success) throw StateError(state.error ?? 'Chưa lưu được lịch học.');
+      if (!success) {
+        throw StateError(
+          localizedStoredError(context.l10n, state.error) ??
+              context.l10n.restUnableToSaveStudySchedule,
+        );
+      }
       await device.retry();
       if (mounted) {
         toast(
@@ -346,8 +377,10 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
                       state.notificationsEnabled &&
                       enabled &&
                       !device.exact
-                  ? 'Đã lưu. Hệ thống có thể nhắc trễ vì chưa cho phép báo thức chính xác.'
-                  : 'Đã lưu lịch học.'),
+                  ? context
+                        .l10n
+                        .restSavedRemindersMayBeDelayedBecauseExactAlarms
+                  : context.l10n.restStudyScheduleSaved),
         );
       }
     } catch (failure) {
@@ -355,7 +388,7 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
         setState(
           () => error = failure is StateError
               ? failure.message
-              : 'Chưa lưu được. Hãy thử lại.',
+              : context.l10n.restUnableToSavePleaseRetry,
         );
       }
     } finally {
@@ -369,7 +402,7 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
     final desktop = isDesktopLayout(context);
     final scheme = Theme.of(context).colorScheme;
     final saveAction = AppButton(
-      'Lưu cài đặt',
+      context.l10n.restSaveSettings,
       icon: Icons.check,
       fill: true,
       busy: saving,
@@ -380,7 +413,7 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
     return PopScope(
       canPop: !saving,
       child: AppPage(
-        title: 'Lịch nhắc học',
+        title: context.l10n.reminder,
         contentMaxWidth: 780,
         padding: const EdgeInsets.all(16),
         footer: desktop ? null : saveAction,
@@ -392,23 +425,23 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Chọn giờ và ngày học phù hợp với bạn.'),
-                  const ExpansionTile(
+                  Text(context.l10n.restChooseAStudyTimeAndDaysThatSuit),
+                  ExpansionTile(
                     tilePadding: EdgeInsets.zero,
                     leading: Icon(Icons.info_outline),
-                    title: Text('Chi tiết'),
+                    title: Text(context.l10n.learnDetails),
                     children: [Text(quietHoursCopy)],
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text(
-                      'Nhắc học theo lịch',
+                    title: Text(
+                      context.l10n.restScheduledStudyReminders,
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    subtitle: const Text('Lặp lại vào các ngày đã chọn.'),
+                    subtitle: Text(context.l10n.restRepeatOnSelectedDays),
                     value: enabled,
                     onChanged: saving
                         ? null
@@ -416,7 +449,7 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
                   ),
                   const SizedBox(height: 12),
                   Text(
-                    'Giờ học',
+                    context.l10n.restStudyTime,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -478,7 +511,7 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Lặp lại vào',
+                    context.l10n.restRepeatOn,
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -493,7 +526,19 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
                         if (day > 1) const SizedBox(width: 4),
                         Expanded(
                           child: _WeekdayButton(
-                            label: day == 7 ? 'CN' : 'T${day + 1}',
+                            label: context.l10n.localeName == 'en'
+                                ? const [
+                                    'M',
+                                    'T',
+                                    'W',
+                                    'T',
+                                    'F',
+                                    'S',
+                                    'S',
+                                  ][day - 1]
+                                : day == 7
+                                ? 'CN'
+                                : 'T${day + 1}',
                             selected: days.contains(day),
                             enabled: !saving && enabled,
                             onTap: () => setState(() {
@@ -512,8 +557,8 @@ class _StudyReminderScreenState extends State<StudyReminderScreen> {
                   ],
                   if (hasChanges) ...[
                     const SizedBox(height: 12),
-                    const Notice(
-                      'Bạn có thay đổi chưa lưu. Bấm “Lưu cài đặt” để áp dụng lịch mới.',
+                    Notice(
+                      context.l10n.restYouHaveUnsavedChangesTapSaveSettingsTo,
                     ),
                   ],
                   if (device.supported &&
@@ -632,7 +677,9 @@ class _ReminderDeviceStatusState extends State<ReminderDeviceStatus> {
       if (mounted) {
         toast(
           context,
-          'Chưa thực hiện được. Hãy kiểm tra quyền thông báo và thử lại.',
+          context
+              .l10n
+              .restUnableToCompleteThisActionCheckNotificationPermissions,
         );
       }
     } finally {
@@ -650,14 +697,14 @@ class _ReminderDeviceStatusState extends State<ReminderDeviceStatus> {
         (now.hour * 60 + now.minute >= reminder.hour * 60 + reminder.minute) &&
         next != null &&
         !DateUtils.isSameDay(next, now);
-    const weekdays = [
-      'Thứ Hai',
-      'Thứ Ba',
-      'Thứ Tư',
-      'Thứ Năm',
-      'Thứ Sáu',
-      'Thứ Bảy',
-      'Chủ nhật',
+    final weekdays = [
+      context.l10n.restMonday,
+      context.l10n.restTuesday,
+      context.l10n.restWednesday,
+      context.l10n.restThursday,
+      context.l10n.restFriday,
+      context.l10n.restSaturday,
+      context.l10n.restSunday,
     ];
     final allowed = widget.enabled && !busy;
     return Column(
@@ -665,15 +712,11 @@ class _ReminderDeviceStatusState extends State<ReminderDeviceStatus> {
       children: [
         const SizedBox(height: 8),
         if (!device.permissionGranted)
-          const Notice('Chưa cho phép thông báo trên điện thoại.'),
+          Notice(context.l10n.restPhoneNotificationsAreNotAllowed),
         if (device.reminderChannelBlocked)
-          const Notice(
-            'Mục “Nhắc học” đang bị tắt trong cài đặt thông báo của điện thoại.',
-          ),
+          Notice(context.l10n.restTheStudyRemindersCategoryIsDisabledInYour),
         if (device.permissionGranted && !device.exact)
-          const Notice(
-            'Chưa cho phép nhắc đúng giờ. Android có thể trì hoãn lịch đã đặt.',
-          ),
+          Notice(context.l10n.restExactRemindersAreNotAllowedAndroidMayDelay),
         if (device.error != null) Notice(device.error!),
         if (widget.showSchedule &&
             device.scheduledReminderCount > 0 &&
@@ -682,13 +725,13 @@ class _ReminderDeviceStatusState extends State<ReminderDeviceStatus> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Row(
+                Row(
                   children: [
                     Icon(Icons.event_available_outlined, size: 20),
                     SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Lần nhắc tiếp theo',
+                        context.l10n.restNextReminder,
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                     ),
@@ -706,10 +749,10 @@ class _ReminderDeviceStatusState extends State<ReminderDeviceStatus> {
                   '${weekdays[next.weekday - 1]}, ${next.day.toString().padLeft(2, '0')}/${next.month.toString().padLeft(2, '0')}',
                 ),
                 if (passedToday)
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 8),
                     child: Text(
-                      'Giờ nhắc hôm nay đã qua. Ứng dụng sẽ nhắc vào ngày kế tiếp trong lịch.',
+                      context.l10n.restTodaySReminderTimeHasPassedTheApp,
                       style: TextStyle(fontSize: 13),
                     ),
                   ),
@@ -723,85 +766,95 @@ class _ReminderDeviceStatusState extends State<ReminderDeviceStatus> {
                 ? () => run(
                     device.testScheduledReminder,
                     device.exact
-                        ? 'Đã hẹn nhắc thử sau 1 phút. Bạn có thể tắt màn hình để kiểm tra.'
-                        : 'Đã hẹn thử. Android có thể nhắc trễ vì chưa cho phép nhắc đúng giờ.',
+                        ? context
+                              .l10n
+                              .restTestReminderScheduledFor1MinuteFromNow
+                        : context
+                              .l10n
+                              .restTestScheduledAndroidMayDelayItBecauseExact,
                   )
                 : null,
             icon: const Icon(Icons.timer_outlined),
-            label: Text(busy ? 'Đang kiểm tra…' : 'Thử nhắc sau 1 phút'),
+            label: Text(
+              busy
+                  ? context.l10n.restChecking
+                  : context.l10n.restTestReminderIn1Minute,
+            ),
           ),
           const SizedBox(height: 12),
           ExpansionTile(
             key: const ValueKey('reminder-support'),
             tilePadding: EdgeInsets.zero,
             leading: const Icon(Icons.settings_outlined),
-            title: const Text('Quyền & hỗ trợ'),
-            subtitle: const Text('Mở khi chưa nhận được lời nhắc'),
+            title: Text(context.l10n.restPermissionsHelp),
+            subtitle: Text(context.l10n.restOpenIfRemindersAreMissing),
             children: [
               ListTile(
                 leading: const Icon(Icons.notifications_outlined),
-                title: const Text('Thông báo trên điện thoại'),
+                title: Text(context.l10n.restPhoneNotifications),
                 subtitle: Text(
                   device.permissionGranted && !device.reminderChannelBlocked
-                      ? 'Đã cho phép'
-                      : 'Cần bật quyền thông báo',
+                      ? context.l10n.restAllowed
+                      : context.l10n.restNotificationPermissionNeeded,
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: allowed
                     ? () => run(
                         () => device.openDeviceSettings(),
-                        'Quay lại ứng dụng sau khi kiểm tra cài đặt.',
+                        context.l10n.restReturnToTheAppAfterCheckingSettings,
                       )
                     : null,
               ),
               ListTile(
                 leading: const Icon(Icons.alarm_outlined),
-                title: const Text('Nhắc đúng giờ'),
+                title: Text(context.l10n.restExactReminders),
                 subtitle: Text(
                   device.exact
-                      ? 'Đã cho phép'
-                      : 'Chưa cho phép · có thể nhắc trễ',
+                      ? context.l10n.restAllowed
+                      : context.l10n.restNotAllowedRemindersMayBeDelayed,
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: allowed
                     ? () => run(() async {
                         await device.requestPermission(exactAlarm: true);
                         await device.retry();
-                      }, 'Đã kiểm tra quyền nhắc đúng giờ.')
+                      }, context.l10n.restExactReminderPermissionChecked)
                     : null,
               ),
               ListTile(
                 leading: const Icon(Icons.battery_saver_outlined),
-                title: const Text('Pin và hoạt động nền'),
-                subtitle: const Text('Kiểm tra nếu mất nhắc khi tắt màn hình'),
+                title: Text(context.l10n.restBatteryAndBackgroundActivity),
+                subtitle: Text(
+                  context.l10n.restCheckIfRemindersStopWhenTheScreenIs,
+                ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: allowed
                     ? () => run(
                         () => device.openDeviceSettings(battery: true),
-                        'Cho phép SignVoice hoạt động nền trong cài đặt pin.',
+                        context.l10n.restAllowSignVoiceToRunInTheBackgroundIn,
                       )
                     : null,
               ),
               ListTile(
                 leading: const Icon(Icons.sync),
-                title: const Text('Kiểm tra lại lịch trên máy'),
+                title: Text(context.l10n.restCheckDeviceScheduleAgain),
                 onTap: allowed
                     ? () => run(
                         device.retry,
-                        'Đã kiểm tra lại lịch trên điện thoại.',
+                        context.l10n.restDeviceScheduleCheckedAgain,
                       )
                     : null,
               ),
               ListTile(
                 leading: const Icon(Icons.send_outlined),
-                title: const Text('Thử thông báo ngay'),
-                subtitle: const Text(
-                  'Kiểm tra điện thoại có hiển thị thông báo',
+                title: Text(context.l10n.restTestNotificationNow),
+                subtitle: Text(
+                  context.l10n.restCheckWhetherYourPhoneDisplaysNotifications,
                 ),
                 onTap: allowed
                     ? () => run(
                         device.testReminder,
-                        'Đã gửi thông báo thử trên điện thoại.',
+                        context.l10n.restTestNotificationSentToYourPhone,
                       )
                     : null,
               ),

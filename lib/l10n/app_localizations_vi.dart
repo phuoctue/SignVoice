@@ -4938,6 +4938,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restUnableToLoadAvatars => 'Chưa tải được ảnh đại diện.';
 
   @override
+  String get restUnableToLoadNotificationsPleaseRetry =>
+      'Chưa tải được thông báo. Hãy thử lại.';
+
+  @override
   String get restAYearOfLearning => 'Hành trình một năm';
 
   @override
@@ -4959,6 +4963,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restEnableSharing => 'Bật chia sẻ';
 
   @override
+  String get restEnableNotificationsInAppSettings =>
+      'Hãy bật quyền thông báo trong Cài đặt ứng dụng.';
+
+  @override
   String get restUnableToEquipPleaseRetry => 'Chưa trang bị được. Hãy thử lại.';
 
   @override
@@ -4967,6 +4975,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restAllTopics => 'Tất cả chủ đề';
+
+  @override
+  String get restCheckDeviceScheduleAgain => 'Kiểm tra lại lịch trên máy';
 
   @override
   String restP024Earned(Object? p0) {
@@ -4981,6 +4992,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restSearchPublicCollections => 'Tìm bộ công khai';
+
+  @override
+  String get restSending => 'Đang gửi...';
 
   @override
   String get restPublicInExplore => 'Công khai trong khám phá';
@@ -5002,6 +5016,12 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restEquipNow => 'Đeo ngay';
+
+  @override
+  String get restPhoneNotifications => 'Thông báo trên điện thoại';
+
+  @override
   String get restOtherDevice => 'Thiết bị khác';
 
   @override
@@ -5012,6 +5032,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restExistingPersonalWords => 'Từ riêng đã có';
+
+  @override
+  String restP0DaysAgo(Object? p0) {
+    return '$p0 ngày trước';
+  }
 
   @override
   String get restSelectUpTo200WordsAtATime => 'Tối đa 200 từ mỗi lần chọn.';
@@ -5053,11 +5078,28 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String restP0MoreNewRewards(Object? p0) {
+    return 'Còn $p0 phần thưởng mới';
+  }
+
+  @override
   String get restSaveToMyCollections => 'Lưu vào bộ sưu tập của tôi';
+
+  @override
+  String restP0MinutesAgo(Object? p0) {
+    return '$p0 phút trước';
+  }
+
+  @override
+  String get restUnableToEnableNotificationsPleaseRetry =>
+      'Chưa bật được thông báo. Hãy thử lại.';
 
   @override
   String get restExampleCommunicationAtTheDoctorS =>
       'Ví dụ: Giao tiếp khi đi khám';
+
+  @override
+  String get restAllowNotifications => 'Cho phép thông báo';
 
   @override
   String get restTheAccountHasChanged => 'Tài khoản đã thay đổi.';
@@ -5073,6 +5115,11 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restResubmitContentForReview => 'Gửi lại nội dung để kiểm tra?';
 
   @override
+  String restDeleteAllP0NotificationsThisCannotBeUndone(Object? p0) {
+    return 'Xóa toàn bộ $p0 thông báo? Không thể hoàn tác.';
+  }
+
+  @override
   String get restWonderful => 'Tuyệt vời';
 
   @override
@@ -5082,6 +5129,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restConversationDetails => 'Chi tiết hội thoại';
 
   @override
+  String get restTheStudyRemindersCategoryIsDisabledInYour =>
+      'Mục “Nhắc học” đang bị tắt trong cài đặt thông báo của điện thoại.';
+
+  @override
   String get restSignVoiceNoLongerSupportsFacebookSignInExisting =>
       'SignVoice đã ngừng đăng nhập Facebook. Dữ liệu tài khoản cũ được giữ nguyên; nếu chưa có mật khẩu và chưa liên kết Google, hãy liên hệ email hỗ trợ trên bản web /privacy để xác minh quyền sở hữu. Khi đăng nhập bằng Google, SignVoice nhận mã định danh tài khoản, tên và email nếu nhà cung cấp trả về. Đăng nhập bằng email sử dụng email, tên và mật khẩu được băm. Hệ thống lưu hồ sơ, cài đặt, phiên đăng nhập và dữ liệu hội thoại/mục yêu thích khi bạn sử dụng chức năng lưu trên máy chủ.';
 
@@ -5089,6 +5140,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String restGettingStartedP0(Object? p0) {
     return 'Khởi đầu · $p0';
   }
+
+  @override
+  String get restOpenIfRemindersAreMissing => 'Mở khi chưa nhận được lời nhắc';
 
   @override
   String get restDeleteAllConversations => 'Xóa tất cả hội thoại';
@@ -5107,11 +5161,21 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bạn có thể từ chối quyền camera/microphone, thu hồi phiên đăng nhập, xóa lịch sử hội thoại hoặc yêu cầu xóa vĩnh viễn tài khoản. Vào Cá nhân → Quyền riêng tư → Xóa vĩnh viễn tài khoản và xác thực bằng mật khẩu hiện tại hoặc đăng nhập Google trong vòng 10 phút. Yêu cầu có 7 ngày chờ. Trong thời gian chờ tài khoản chỉ có thể xem dữ liệu hoặc Hủy yêu cầu; các phiên khác bị thu hồi. Đăng nhập lại để xem ngày xóa và hủy. Thời hạn xóa bản sao lưu chưa được người vận hành xác nhận. Ledger kiểm toán chỉ ghi thêm giữ mã kỹ thuật không mang tên/email/nội dung và hạn dùng thử giữ mã băm thiết bị, thời điểm để bảo toàn tính toàn vẹn và chống lạm dụng; các mã không còn liên kết với hồ sơ đã xóa. Việc xóa tài khoản SignVoice không xóa tài khoản Google của bạn.';
 
   @override
+  String get restChooseAStudyTimeToBuildADaily =>
+      'Chọn giờ học để duy trì thói quen mỗi ngày.';
+
+  @override
   String get restDeletedDataAndSupport => 'Dữ liệu bị xóa và hỗ trợ';
 
   @override
   String get restQRCodeOpensTheSharedCollection =>
       'Mã QR mở bộ sưu tập được chia sẻ';
+
+  @override
+  String get restYourStudySchedule => 'Lịch học của bạn';
+
+  @override
+  String get restUnread => 'Chưa đọc';
 
   @override
   String get restYouMustSignInAgainWithin10Minutes =>
@@ -5159,12 +5223,20 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restPasting => 'Đang dán…';
 
   @override
+  String get restFirebaseAcceptedTheSendRequestCheckYourDevice =>
+      'Firebase đã nhận yêu cầu gửi. Kiểm tra thông báo trên máy.';
+
+  @override
   String restBeyondAYearP0(Object? p0) {
     return 'Vượt mốc năm · $p0';
   }
 
   @override
   String get restRefreshReviews => 'Cập nhật lịch ôn';
+
+  @override
+  String get restPhoneNotificationsAreNotAllowed =>
+      'Chưa cho phép thông báo trên điện thoại.';
 
   @override
   String get restRefreshPublicCollections => 'Làm mới bộ công khai';
@@ -5179,12 +5251,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSharedCollection => 'Bộ được chia sẻ';
 
   @override
+  String get restPhoneNotificationsAreAvailableInTheAndroidApp =>
+      'Thông báo trên màn hình điện thoại dùng trong ứng dụng Android. Bạn vẫn có thể xem thông báo tại đây.';
+
+  @override
+  String get restNotificationSavedTheServerIsWaitingToRetry =>
+      'Đã lưu thông báo; máy chủ đang chờ gửi lại.';
+
+  @override
   String get restSignInSessions => 'Phiên đăng nhập';
 
   @override
   String restP0SignsP1Saves(Object? p0, Object? p1) {
     return '$p0 ký hiệu · $p1 lượt lưu';
   }
+
+  @override
+  String get restDeleteNotification => 'Xóa thông báo';
 
   @override
   String get restSaveFavoriteSigns => 'Lưu ký hiệu yêu thích';
@@ -5218,6 +5301,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restPrivateNote => 'Ghi chú riêng';
 
   @override
+  String get restViewReward => 'Xem phần thưởng';
+
+  @override
   String get restTwoWayCommunicationInVietnameseSignLanguageFor =>
       'Hỗ trợ giao tiếp hai chiều bằng ngôn ngữ ký hiệu tiếng Việt giữa người điếc, khiếm thính và người nghe.';
 
@@ -5233,6 +5319,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restShareLinkOrCode => 'Liên kết hoặc mã chia sẻ';
+
+  @override
+  String get restNotificationPermissionNeeded => 'Cần bật quyền thông báo';
 
   @override
   String get restNoPublicCollectionsYet => 'Chưa có bộ công khai';
@@ -5262,6 +5351,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chưa tải được lịch ôn. Hãy thử lại khi có kết nối.';
 
   @override
+  String get restUnableToSaveNotificationSettingsPleaseRetry =>
+      'Chưa lưu được cài đặt thông báo. Hãy thử lại.';
+
+  @override
   String get restTheWordsMayHaveBeenRemovedFromThe =>
       'Các từ có thể đã được gỡ khỏi thư viện.';
 
@@ -5288,6 +5381,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restPublicCollections => 'Bộ sưu tập công khai';
 
   @override
+  String get restMarkAsRead => 'Đánh dấu đã đọc';
+
+  @override
+  String get restStudyTime => 'Giờ học';
+
+  @override
+  String get restTestPushNotification => 'Thử thông báo đẩy';
+
+  @override
+  String get restLoadingNotifications => 'Đang tải thông báo';
+
+  @override
+  String get restChecking => 'Đang kiểm tra…';
+
+  @override
   String get restSignUp => 'Đăng ký';
 
   @override
@@ -5312,8 +5420,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restViewTheQuickGuide => 'Xem hướng dẫn nhanh';
 
   @override
+  String get restReceiveUpdates => 'Nhận cập nhật';
+
+  @override
   String get restLetPeopleFindThisCollectionInSignVoiceTurning =>
       'Để mọi người tìm bộ trong SignVoice. Tắt mục này vẫn giữ liên kết riêng.';
+
+  @override
+  String get restNewWordsAndReviewRemindersWillAppearHere =>
+      'Từ mới và lời nhắc ôn tập sẽ xuất hiện tại đây.';
 
   @override
   String get restRewardsAreTemporarilyDisabled => 'Phần thưởng đang tạm tắt.';
@@ -5324,6 +5439,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restDataDeletedYouAreStillSignedIn =>
       'Đã xóa dữ liệu. Tài khoản vẫn đăng nhập.';
+
+  @override
+  String get restUnableToCompleteThisActionCheckNotificationPermissions =>
+      'Chưa thực hiện được. Hãy kiểm tra quyền thông báo và thử lại.';
 
   @override
   String get restAddAtLeastOneLibraryWordForOthers =>
@@ -5357,7 +5476,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restCameraAndMicrophone => 'Camera và microphone';
 
   @override
+  String get restUnableToOpenNotificationPleaseRetry =>
+      'Chưa mở được thông báo. Hãy thử lại.';
+
+  @override
   String get restDeletePersonalWord => 'Xóa từ riêng';
+
+  @override
+  String get restNextReminder => 'Lần nhắc tiếp theo';
 
   @override
   String get restNameAZ => 'Tên: A–Z';
@@ -5366,7 +5492,15 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restClaimViewRewards => 'Nhận / Xem phần thưởng';
 
   @override
+  String get restExactRemindersAreNotAllowedAndroidMayDelay =>
+      'Chưa cho phép nhắc đúng giờ. Android có thể trì hoãn lịch đã đặt.';
+
+  @override
   String get restFavorites => 'Yêu thích';
+
+  @override
+  String get restExactReminderPermissionChecked =>
+      'Đã kiểm tra quyền nhắc đúng giờ.';
 
   @override
   String get restDescriptionOptional => 'Mô tả (không bắt buộc)';
@@ -5388,6 +5522,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restCollections => 'Bộ sưu tập';
 
   @override
+  String get restCheckIfRemindersStopWhenTheScreenIs =>
+      'Kiểm tra nếu mất nhắc khi tắt màn hình';
+
+  @override
   String get restSessionRevoked => 'Đã thu hồi phiên đăng nhập.';
 
   @override
@@ -5407,6 +5545,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restRevoke => 'Thu hồi';
 
   @override
+  String get restSaturday => 'Thứ Bảy';
+
+  @override
   String get restManageCollection => 'Quản lý bộ';
 
   @override
@@ -5416,7 +5557,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restThisCollectionIsEmpty => 'Bộ sưu tập đang trống';
 
   @override
+  String get restUndo => 'Hoàn tác';
+
+  @override
+  String get restNotificationsAreNotAllowedEnableThemInApp =>
+      'Chưa có quyền thông báo. Hãy bật trong Cài đặt ứng dụng rồi thử lại.';
+
+  @override
   String get restEnterAVietnameseWord => 'Nhập từ tiếng Việt';
+
+  @override
+  String get restScheduledStudyReminders => 'Nhắc học theo lịch';
+
+  @override
+  String restP0HoursAgo(Object? p0) {
+    return '$p0 giờ trước';
+  }
 
   @override
   String get restUnableToChooseAnImagePleaseRetry =>
@@ -5454,13 +5610,23 @@ class AppLocalizationsVi extends AppLocalizations {
       'Mỗi lần học đều là một bước tiến.';
 
   @override
+  String get restTodaySReminderTimeHasPassedTheApp =>
+      'Giờ nhắc hôm nay đã qua. Ứng dụng sẽ nhắc vào ngày kế tiếp trong lịch.';
+
+  @override
   String get restKeepEditing => 'Chỉnh sửa tiếp';
 
   @override
   String get restYourNote => 'Ghi chú của bạn';
 
   @override
+  String get restNoNotificationsYet => 'Chưa có thông báo';
+
+  @override
   String get restAddNote => 'Thêm ghi chú';
+
+  @override
+  String get restThursday => 'Thứ Năm';
 
   @override
   String get restDuringThe7DayWaitingPeriodOtherSessions =>
@@ -5476,7 +5642,14 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restIssueToReport => 'Vấn đề cần báo cáo';
 
   @override
+  String get restAllowSignVoiceToRunInTheBackgroundIn =>
+      'Cho phép SignVoice hoạt động nền trong cài đặt pin.';
+
+  @override
   String get restSignCollections => 'Bộ sưu tập ký hiệu';
+
+  @override
+  String get restWednesday => 'Thứ Tư';
 
   @override
   String get restDisableShareCode => 'Tắt mã chia sẻ';
@@ -5488,6 +5661,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restNoAchievementsOfThisTypeYetKeepLearning =>
       'Chưa có thành tựu loại này. Tiếp tục học để mở khóa.';
+
+  @override
+  String get restStudyScheduleSaved => 'Đã lưu lịch học.';
 
   @override
   String get restProfileSavedToTheServer => 'Đã lưu hồ sơ trên máy chủ.';
@@ -5504,6 +5680,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restNoDetailedInstructionsForThisSignYet =>
       'Chưa có hướng dẫn chi tiết cho ký hiệu này.';
+
+  @override
+  String get restTestReminderIn1Minute => 'Thử nhắc sau 1 phút';
 
   @override
   String get restReason => 'Lý do';
@@ -5523,6 +5702,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restTermsOfUse => 'Điều khoản sử dụng';
+
+  @override
+  String get restUnableToMarkNotificationPleaseRetry =>
+      'Chưa đánh dấu được thông báo. Hãy thử lại.';
 
   @override
   String get restUnableToSavePleaseRetry => 'Chưa lưu được. Hãy thử lại.';
@@ -5557,6 +5740,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String restThisDeletesAllP0ConversationsInYourAccount(Object? p0) {
     return 'Thao tác này xóa tất cả $p0 hội thoại trong tài khoản, kể cả các trang khác. Không thể hoàn tác.';
   }
+
+  @override
+  String get restReturnToTheAppAfterCheckingSettings =>
+      'Quay lại ứng dụng sau khi kiểm tra cài đặt.';
 
   @override
   String get restAboutTheApp => 'Thông tin ứng dụng';
@@ -5596,6 +5783,13 @@ class AppLocalizationsVi extends AppLocalizations {
   String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, Object? p2) {
     return '$p0, đã đạt $p1 trên $p2 mốc';
   }
+
+  @override
+  String get restPermissionsHelp => 'Quyền & hỗ trợ';
+
+  @override
+  String get restYouHaveUnsavedChangesTapSaveSettingsTo =>
+      'Bạn có thay đổi chưa lưu. Bấm “Lưu cài đặt” để áp dụng lịch mới.';
 
   @override
   String get restDeleting => 'Đang xóa…';
@@ -5652,6 +5846,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hội thoại này sẽ được xóa khỏi lịch sử.';
 
   @override
+  String get restExploreLessons => 'Khám phá bài học';
+
+  @override
   String get restAllConversationsForThisAccountWillBeDeleted =>
       'Chỉ toàn bộ hội thoại của tài khoản này bị xóa trên máy chủ; các dữ liệu khác được giữ nguyên.';
 
@@ -5673,6 +5870,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restClearFiltersToDeleteAll => 'Bỏ bộ lọc để xóa tất cả';
 
   @override
+  String get restTestNotificationSentToYourPhone =>
+      'Đã gửi thông báo thử trên điện thoại.';
+
+  @override
   String restIPP0(Object? p0) {
     return 'IP: $p0';
   }
@@ -5682,6 +5883,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restSpeechImages => 'Giọng nói → Hình ảnh';
+
+  @override
+  String get restSaveSettings => 'Lưu cài đặt';
 
   @override
   String get restTryAShorterNameOrADifferentSpelling =>
@@ -5711,8 +5915,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restExportPersonalData => 'Xuất dữ liệu cá nhân';
 
   @override
+  String get restUnableToDeleteNotificationPleaseRetry =>
+      'Chưa xóa được thông báo. Hãy thử lại.';
+
+  @override
   String get restTheseWordsHaveNotBeenAddedToThe =>
       'Các từ này chưa được thêm vào bộ.';
+
+  @override
+  String get restCloseNotification => 'Đóng thông báo';
+
+  @override
+  String get restTestReminderScheduledFor1MinuteFromNow =>
+      'Đã hẹn nhắc thử sau 1 phút. Bạn có thể tắt màn hình để kiểm tra.';
 
   @override
   String get restUnableToOpenSharingUseCopyLinkAnd =>
@@ -5799,6 +6014,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chọn vấn đề bạn gặp. Báo cáo được gửi để kiểm tra, không tự động chặn bộ. Danh tính của bạn không hiện cho nhân viên.';
 
   @override
+  String get restChooseAStudyTimeBetween0800And =>
+      'Chọn giờ học trong khoảng 08:00–21:59.';
+
+  @override
   String restPerseveranceP0(Object? p0) {
     return 'Bền bỉ · $p0';
   }
@@ -5846,7 +6065,30 @@ class AppLocalizationsVi extends AppLocalizations {
   String get rest1Year365Days => '1 năm · 365 ngày';
 
   @override
+  String get restSunday => 'Chủ nhật';
+
+  @override
   String get restSigns => 'Ký hiệu';
+
+  @override
+  String get restTuesday => 'Thứ Ba';
+
+  @override
+  String get restTestScheduledAndroidMayDelayItBecauseExact =>
+      'Đã hẹn thử. Android có thể nhắc trễ vì chưa cho phép nhắc đúng giờ.';
+
+  @override
+  String restStudyReminderAtP0P1(Object? p0, Object? p1) {
+    return 'Nhắc học lúc $p0:$p1';
+  }
+
+  @override
+  String get restDeviceScheduleCheckedAgain =>
+      'Đã kiểm tra lại lịch trên điện thoại.';
+
+  @override
+  String get restCheckWhetherYourPhoneDisplaysNotifications =>
+      'Kiểm tra điện thoại có hiển thị thông báo';
 
   @override
   String get restPleaseEnterYourCurrentPassword =>
@@ -5854,6 +6096,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restPublicNavigation => 'Điều hướng công khai';
+
+  @override
+  String get restRepeatOn => 'Lặp lại vào';
 
   @override
   String get restReturnToTheCollectionAndChooseAddWords =>
@@ -5882,6 +6127,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restDeleteHistory => 'Xóa lịch sử?';
+
+  @override
+  String get restTestNotificationNow => 'Thử thông báo ngay';
 
   @override
   String restLearnNowP0P1Words(Object? p0, Object? p1) {
@@ -5922,13 +6170,23 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restOpeningLibrary => 'Đang mở thư viện…';
 
   @override
+  String get restChooseAStudyTimeAndDaysThatSuit =>
+      'Chọn giờ và ngày học phù hợp với bạn.';
+
+  @override
   String get restCommunicate => 'Giao tiếp';
 
   @override
   String get restYouHaveNoCollectionsYet => 'Bạn chưa có bộ sưu tập';
 
   @override
+  String get restBatteryAndBackgroundActivity => 'Pin và hoạt động nền';
+
+  @override
   String get restSubmitForReview => 'Gửi kiểm tra';
+
+  @override
+  String get restAllowed => 'Đã cho phép';
 
   @override
   String restAddP0Signs(Object? p0) {
@@ -5946,6 +6204,13 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restThisDeviceWillNeedToSignInAgain =>
       'Thiết bị này sẽ phải đăng nhập lại.';
+
+  @override
+  String get restUnableToSendPushCheckYourConnectionAnd =>
+      'Chưa gửi được push. Hãy kiểm tra mạng và đăng ký thiết bị.';
+
+  @override
+  String get restNotificationDeleted => 'Đã xóa thông báo';
 
   @override
   String get restRequestPermanentDeletionInSignVoice =>
@@ -5978,6 +6243,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restNoPublishedSignsYet => 'Chưa có ký hiệu được xuất bản.';
+
+  @override
+  String get restMonday => 'Thứ Hai';
 
   @override
   String get restResubmitForReview => 'Gửi lại để kiểm tra';
@@ -6059,6 +6327,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restPasteHere => 'Dán vào đây';
 
   @override
+  String get restSelectAtLeastOneStudyDay => 'Chọn ít nhất một ngày học.';
+
+  @override
   String get restAMilestoneToBeProudOf => 'Một dấu mốc đáng tự hào';
 
   @override
@@ -6116,11 +6387,17 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restRepeatOnSelectedDays => 'Lặp lại vào các ngày đã chọn.';
+
+  @override
   String get restSaveJSONFile => 'Lưu tệp JSON';
 
   @override
   String get restSaveContentFromACommunicationSessionToView =>
       'Lưu nội dung từ một phiên giao tiếp để xem lại tại đây.';
+
+  @override
+  String get restDeleteAll => 'Xóa tất cả';
 
   @override
   String get restSearchCollections => 'Tìm bộ sưu tập';
@@ -6172,6 +6449,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restRefreshCollection => 'Làm mới bộ';
 
   @override
+  String get restSetStudySchedule => 'Đặt lịch học';
+
+  @override
   String get restPasteALinkOrCodeYouReceivedTo =>
       'Dán liên kết hoặc mã bạn nhận để xem trước bộ của người khác.';
 
@@ -6187,6 +6467,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restChooseUngroupedPersonalWordsIncludingWordsYouCreated =>
       'Chọn từ riêng chưa xếp bộ, bao gồm những từ bạn đã tạo trước đây. Ảnh và nội dung được giữ nguyên.';
+
+  @override
+  String get restClaim => 'Nhận';
 
   @override
   String restLastActiveP0(Object? p0) {
@@ -6218,6 +6501,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restShareASignVoiceCollection => 'Chia sẻ bộ sưu tập SignVoice';
 
   @override
+  String get restRead => 'Đã đọc';
+
+  @override
   String get restVersion100 => 'Phiên bản 1.0.0';
 
   @override
@@ -6234,6 +6520,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restDeleteConversationHistory => 'Xóa lịch sử hội thoại';
 
   @override
+  String get restYouEarnedANewReward => 'Bạn nhận được phần thưởng mới';
+
+  @override
   String get restGuestsCanBrowseThePublicCatalogAndTry =>
       'Khách được xem kho công khai và dùng thử phiên dịch trong thời hạn quy định. Bản ghi hạn dùng không chứa ảnh camera, âm thanh, hội thoại hay email. Tạo tài khoản để lưu hội thoại, yêu thích và đồng bộ dữ liệu.';
 
@@ -6243,6 +6532,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restGoodEvening => 'Chào buổi tối,';
+
+  @override
+  String get restNewSignsAndReviewSuggestionsStudySchedulesAre =>
+      'Ký hiệu mới và gợi ý ôn tập. Lịch học được đặt riêng.';
 
   @override
   String get restReportCollection => 'Báo cáo bộ sưu tập';
@@ -6281,6 +6574,9 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
+  String get restFriday => 'Thứ Sáu';
+
+  @override
   String get restCopied => 'Đã sao chép.';
 
   @override
@@ -6303,6 +6599,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restEarnedAvatars => 'Ảnh đại diện đã nhận';
+
+  @override
+  String get restExactReminders => 'Nhắc đúng giờ';
 
   @override
   String get restNoAvailableWordsInThisCollection => 'Bộ chưa có từ khả dụng';
@@ -6372,11 +6671,19 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restNewest => 'Mới nhất';
 
   @override
+  String get restSavedRemindersMayBeDelayedBecauseExactAlarms =>
+      'Đã lưu. Hệ thống có thể nhắc trễ vì chưa cho phép báo thức chính xác.';
+
+  @override
   String get restTapAddWordsToChooseLibrarySignsOr =>
       'Bấm Thêm từ để chọn ký hiệu thư viện hoặc tạo từ riêng có ảnh, video và ví dụ của bạn.';
 
   @override
   String get restHowToSign => 'Hướng dẫn thực hiện';
+
+  @override
+  String get restNotAllowedRemindersMayBeDelayed =>
+      'Chưa cho phép · có thể nhắc trễ';
 
   @override
   String get restNoMatchingConversations => 'Chưa có hội thoại phù hợp';
@@ -6535,6 +6842,9 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restThisEntryWasDeletedOrIsNoLonger =>
       'Mục từ đã bị xóa hoặc không còn được xuất bản.';
+
+  @override
+  String get restUnableToSaveStudySchedule => 'Chưa lưu được lịch học.';
 
   @override
   String get restSharingIsBlockedForThisCollection => 'Bộ đang bị chặn chia sẻ';

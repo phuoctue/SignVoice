@@ -3645,6 +3645,7 @@
   "learnQueueChooseDuration": "Choose a duration to review due words and sentences.",
   "learnQueueNoDueItems": "No words or sentences are due for review.",
   "restUnableToLoadAvatars": "Unable to load avatars.",
+  "restUnableToLoadNotificationsPleaseRetry": "Unable to load notifications. Please retry.",
   "restAYearOfLearning": "A year of learning",
   "restP0P1WordsPerSessionUpTo10": "{p0}: {p1} words per session · up to 10 words.",
   "@restP0P1WordsPerSessionUpTo10": {
@@ -3661,9 +3662,11 @@
   "restUnableToOpenTheReviewPleaseRetry": "Unable to open the review. Please retry.",
   "restChooseACollectionToSaveTheSign": "Choose a collection to save the sign",
   "restEnableSharing": "Enable sharing",
+  "restEnableNotificationsInAppSettings": "Enable notifications in app settings.",
   "restUnableToEquipPleaseRetry": "Unable to equip. Please retry.",
   "restContentIsTooLongCopyJustTheCollection": "Content is too long. Copy just the collection link.",
   "restAllTopics": "All topics",
+  "restCheckDeviceScheduleAgain": "Check device schedule again",
   "restP024Earned": "{p0}/24 earned",
   "@restP024Earned": {
     "placeholders": {
@@ -3675,6 +3678,7 @@
   "restAddSigns": "Add signs",
   "restExplorePublicCollections": "Explore public collections",
   "restSearchPublicCollections": "Search public collections",
+  "restSending": "Sending…",
   "restPublicInExplore": "Public in Explore",
   "restSwitchToDarkMode": "Switch to dark mode",
   "restP0SentencesDueForReview": "{p0} sentences due for review",
@@ -3694,10 +3698,20 @@
       }
     }
   },
+  "restEquipNow": "Equip now",
+  "restPhoneNotifications": "Phone notifications",
   "restOtherDevice": "Other device",
   "restPublicSigns": "Public signs",
   "restEarned": "earned",
   "restExistingPersonalWords": "Existing personal words",
+  "restP0DaysAgo": "{p0} days ago",
+  "@restP0DaysAgo": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restSelectUpTo200WordsAtATime": "Select up to 200 words at a time.",
   "restLearnEveryDayToEarnYourFirstReward": "Learn every day to earn your first reward.",
   "restLoadMore": "Load more",
@@ -3726,15 +3740,42 @@
       }
     }
   },
+  "restP0MoreNewRewards": "{p0} more new rewards",
+  "@restP0MoreNewRewards": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restSaveToMyCollections": "Save to my collections",
+  "restP0MinutesAgo": "{p0} minutes ago",
+  "@restP0MinutesAgo": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restUnableToEnableNotificationsPleaseRetry": "Unable to enable notifications. Please retry.",
   "restExampleCommunicationAtTheDoctorS": "Example: Communication at the doctor’s",
+  "restAllowNotifications": "Allow notifications",
   "restTheAccountHasChanged": "The account has changed.",
   "restConversationNotFound": "Conversation not found",
   "restDataIsUsedToAuthenticateYouProvideFeatures": "Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.",
   "restResubmitContentForReview": "Resubmit content for review?",
+  "restDeleteAllP0NotificationsThisCannotBeUndone": "Delete all {p0} notifications? This cannot be undone.",
+  "@restDeleteAllP0NotificationsThisCannotBeUndone": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restWonderful": "Wonderful",
   "restPreviewCollection": "Preview collection",
   "restConversationDetails": "Conversation details",
+  "restTheStudyRemindersCategoryIsDisabledInYour": "The “Study reminders” category is disabled in your phone’s notification settings.",
   "restSignVoiceNoLongerSupportsFacebookSignInExisting": "SignVoice no longer supports Facebook sign-in. Existing account data is retained. If you have no password or linked Google account, contact the support email on the web /privacy page to verify ownership. Google sign-in provides an account identifier, name and email when available. Email sign-in uses your email, name and a hashed password. The system stores your profile, settings, sign-in sessions and conversations/favorites when you use server storage.",
   "restGettingStartedP0": "Getting started · {p0}",
   "@restGettingStartedP0": {
@@ -3744,13 +3785,17 @@
       }
     }
   },
+  "restOpenIfRemindersAreMissing": "Open if reminders are missing",
   "restDeleteAllConversations": "Delete all conversations",
   "restWaitingForSignUpdates": "Waiting for sign updates",
   "restPasteFromClipboard": "Paste from clipboard",
   "restDeleteConversation": "Delete conversation",
   "restYouCanDenyCameraMicrophoneAccessRevokeSign": "You can deny camera/microphone access, revoke sign-in sessions, delete conversation history or request permanent account deletion. Go to Profile → Privacy → Permanently delete account and verify with your current password or Google sign-in within 10 minutes. Requests have a 7-day waiting period. During this period the account can only view data or cancel the request; other sessions are revoked. Sign in again to view the deletion date or cancel. Backup deletion timelines have not been confirmed by the operator. The append-only audit ledger retains technical identifiers without names, emails or content; trial allowance records retain a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. Deleting your SignVoice account does not delete your Google account.",
+  "restChooseAStudyTimeToBuildADaily": "Choose a study time to build a daily habit.",
   "restDeletedDataAndSupport": "Deleted data and support",
   "restQRCodeOpensTheSharedCollection": "QR code opens the shared collection",
+  "restYourStudySchedule": "Your study schedule",
+  "restUnread": "Unread",
   "restYouMustSignInAgainWithin10Minutes": "You must sign in again within 10 minutes to verify account ownership.",
   "restShowInPublicExplore": "Show in public Explore",
   "restManage": "Manage",
@@ -3778,6 +3823,7 @@
   "restPersonal": "Personal",
   "restCreateACollectionToSaveThisSign": "Create a collection to save this sign.",
   "restPasting": "Pasting…",
+  "restFirebaseAcceptedTheSendRequestCheckYourDevice": "Firebase accepted the send request. Check your device for the notification.",
   "restBeyondAYearP0": "Beyond a year · {p0}",
   "@restBeyondAYearP0": {
     "placeholders": {
@@ -3787,10 +3833,13 @@
     }
   },
   "restRefreshReviews": "Refresh reviews",
+  "restPhoneNotificationsAreNotAllowed": "Phone notifications are not allowed.",
   "restRefreshPublicCollections": "Refresh public collections",
   "restYouReAllCaughtUp": "You’re all caught up!",
   "restDeleteCollection": "Delete collection",
   "restSharedCollection": "Shared collection",
+  "restPhoneNotificationsAreAvailableInTheAndroidApp": "Phone notifications are available in the Android app. You can still view notifications here.",
+  "restNotificationSavedTheServerIsWaitingToRetry": "Notification saved; the server is waiting to retry delivery.",
   "restSignInSessions": "Sign-in sessions",
   "restP0SignsP1Saves": "{p0} signs · {p1} saves",
   "@restP0SignsP1Saves": {
@@ -3803,6 +3852,7 @@
       }
     }
   },
+  "restDeleteNotification": "Delete notification",
   "restSaveFavoriteSigns": "Save favorite signs",
   "restDisableHighContrast": "Disable high contrast",
   "restPurposeAndProcessors": "Purpose and processors",
@@ -3812,11 +3862,13 @@
   "restOnlyYouCanSeeThisNoteEvenWhen": "Only you can see this note, even when sharing the collection.",
   "restForExampleDoctorSVisitOrEverydayCommunication": "For example, “Doctor’s visit” or “Everyday communication”. Choose words from the dictionary.",
   "restPrivateNote": "Private note",
+  "restViewReward": "View reward",
   "restTwoWayCommunicationInVietnameseSignLanguageFor": "Two-way communication in Vietnamese Sign Language for deaf, hard-of-hearing and hearing people.",
   "restRevokeSession": "Revoke session?",
   "restNoUngroupedPersonalWords": "No ungrouped personal words",
   "rest1SignInToTheSignVoiceAccountYou": "1. Sign in to the SignVoice account you want to delete.\n2. Go to Profile → Privacy → Permanently delete account.\n3. Enter your current password or sign in with Google again within 10 minutes, type XÓA and confirm deletion after 7 days.",
   "restShareLinkOrCode": "Share link or code",
+  "restNotificationPermissionNeeded": "Notification permission needed",
   "restNoPublicCollectionsYet": "No public collections yet",
   "restCurrentPasswordToChangeEmail": "Current password to change email",
   "restIncludesProgressAndSentenceExercisesLargeExportsMay": "Includes progress and sentence exercises. Large exports may take time; retry if interrupted.",
@@ -3825,6 +3877,7 @@
   "restCollectionCover": "Collection cover",
   "restSignInToSaveCollection": "Sign in to save collection",
   "restUnableToLoadReviewsRetryWhenConnected": "Unable to load reviews. Retry when connected.",
+  "restUnableToSaveNotificationSettingsPleaseRetry": "Unable to save notification settings. Please retry.",
   "restTheWordsMayHaveBeenRemovedFromThe": "The words may have been removed from the library.",
   "restViewDataDeletionInstructions": "View data deletion instructions",
   "restTryADifferentNameOrSpelling": "Try a different name or spelling.",
@@ -3833,6 +3886,11 @@
   "restThisCollectionIsBlockedOthersCannotOpenIts": "This collection is blocked. Others cannot open its link or QR code. Check the reason on the collection page, edit and resubmit.",
   "restThisDevice": "This device",
   "restPublicCollections": "Public collections",
+  "restMarkAsRead": "Mark as read",
+  "restStudyTime": "Study time",
+  "restTestPushNotification": "Test push notification",
+  "restLoadingNotifications": "Loading notifications",
+  "restChecking": "Checking…",
   "restSignUp": "Sign up",
   "restChooseAnExistingCollectionOrCreateOne": "Choose an existing collection or create one.",
   "restDiscardSelection": "Discard selection",
@@ -3853,10 +3911,13 @@
     }
   },
   "restViewTheQuickGuide": "View the quick guide",
+  "restReceiveUpdates": "Receive updates",
   "restLetPeopleFindThisCollectionInSignVoiceTurning": "Let people find this collection in SignVoice. Turning this off keeps the private link active.",
+  "restNewWordsAndReviewRemindersWillAppearHere": "New words and review reminders will appear here.",
   "restRewardsAreTemporarilyDisabled": "Rewards are temporarily disabled.",
   "restNoSignVideoYet": "No sign video yet",
   "restDataDeletedYouAreStillSignedIn": "Data deleted. You are still signed in.",
+  "restUnableToCompleteThisActionCheckNotificationPermissions": "Unable to complete this action. Check notification permissions and retry.",
   "restAddAtLeastOneLibraryWordForOthers": "Add at least one library word for others to view. Personal words remain private to your account.",
   "restShareCollection": "Share collection",
   "restSpeakOrTypeVietnameseToSeeTheCorresponding": "Speak or type Vietnamese to see the corresponding signs.",
@@ -3873,16 +3934,21 @@
   "restRemoveSignFromCollection": "Remove sign from collection?",
   "restPrivacyPolicy": "Privacy policy",
   "restCameraAndMicrophone": "Camera and microphone",
+  "restUnableToOpenNotificationPleaseRetry": "Unable to open notification. Please retry.",
   "restDeletePersonalWord": "Delete personal word",
+  "restNextReminder": "Next reminder",
   "restNameAZ": "Name: A–Z",
   "restClaimViewRewards": "Claim / View rewards",
+  "restExactRemindersAreNotAllowedAndroidMayDelay": "Exact reminders are not allowed. Android may delay your schedule.",
   "restFavorites": "Favorites",
+  "restExactReminderPermissionChecked": "Exact reminder permission checked.",
   "restDescriptionOptional": "Description (optional)",
   "restLinkGoogle": "Link Google",
   "restExplore": "Explore",
   "restPreviouslyLoadedDataMayBeOutOfDate": "Previously loaded data may be out of date.",
   "restSubmittedAwaitingReview": "Submitted · Awaiting review",
   "restCollections": "Collections",
+  "restCheckIfRemindersStopWhenTheScreenIs": "Check if reminders stop when the screen is off",
   "restSessionRevoked": "Session revoked.",
   "restP0P1Milestones": "{p0}/{p1} milestones",
   "@restP0P1Milestones": {
@@ -3911,10 +3977,22 @@
   },
   "restCodeCopied": "Code copied.",
   "restRevoke": "Revoke",
+  "restSaturday": "Saturday",
   "restManageCollection": "Manage collection",
   "restAddToCollection": "Add to collection",
   "restThisCollectionIsEmpty": "This collection is empty",
+  "restUndo": "Undo",
+  "restNotificationsAreNotAllowedEnableThemInApp": "Notifications are not allowed. Enable them in app settings and retry.",
   "restEnterAVietnameseWord": "Enter a Vietnamese word",
+  "restScheduledStudyReminders": "Scheduled study reminders",
+  "restP0HoursAgo": "{p0} hours ago",
+  "@restP0HoursAgo": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      }
+    }
+  },
   "restUnableToChooseAnImagePleaseRetry": "Unable to choose an image. Please retry.",
   "restP0P1P2SignsP3": "{p0}–{p1} / {p2} signs{p3}",
   "@restP0P1P2SignsP3": {
@@ -3941,17 +4019,23 @@
   "restUnableToSubmitReportPleaseRetry": "Unable to submit report. Please retry.",
   "restConversationHistoryDeleted": "Conversation history deleted.",
   "restEveryLearningSessionIsAStepForward": "Every learning session is a step forward.",
+  "restTodaySReminderTimeHasPassedTheApp": "Today’s reminder time has passed. The app will remind you on the next scheduled day.",
   "restKeepEditing": "Keep editing",
   "restYourNote": "Your note",
+  "restNoNotificationsYet": "No notifications yet",
   "restAddNote": "Add note",
+  "restThursday": "Thursday",
   "restDuringThe7DayWaitingPeriodOtherSessions": "During the 7-day waiting period, other sessions are revoked. The account can only view data or cancel the request. Sign in again to cancel before deletion is performed.",
   "restDeleteData": "Delete data",
   "restReviewThisCollection": "Review this collection",
   "restIssueToReport": "Issue to report",
+  "restAllowSignVoiceToRunInTheBackgroundIn": "Allow SignVoice to run in the background in battery settings.",
   "restSignCollections": "Sign collections",
+  "restWednesday": "Wednesday",
   "restDisableShareCode": "Disable share code",
   "restSendTheCurrentNameCoverImageDescriptionAnd": "Send the current name, cover image, description and library words to moderators. Personal words, notes and progress are not sent. The collection keeps its current status while waiting.",
   "restNoAchievementsOfThisTypeYetKeepLearning": "No achievements of this type yet. Keep learning to unlock them.",
+  "restStudyScheduleSaved": "Study schedule saved.",
   "restProfileSavedToTheServer": "Profile saved to the server.",
   "restHowWouldYouLikeToCommunicate": "How would you like to communicate?",
   "restPreviewVideoP0": "Preview video: {p0}",
@@ -3963,12 +4047,14 @@
     }
   },
   "restNoDetailedInstructionsForThisSignYet": "No detailed instructions for this sign yet.",
+  "restTestReminderIn1Minute": "Test reminder in 1 minute",
   "restReason": "Reason",
   "restDescribeTheIssueUsingAtLeast5Characters": "Describe the issue using at least 5 characters.",
   "restCreatePersonalWord": "Create personal word",
   "restEditCollection": "Edit collection",
   "restPopular": "Popular",
   "restTermsOfUse": "Terms of use",
+  "restUnableToMarkNotificationPleaseRetry": "Unable to mark notification. Please retry.",
   "restUnableToSavePleaseRetry": "Unable to save. Please retry.",
   "restRemoveFromCollection": "Remove from collection",
   "restDictionaryWordsNotesAndProgressAreKeptPersonal": "Dictionary words, notes and progress are kept. Personal words remain in the ungrouped list so you can add them to another collection.",
@@ -4002,6 +4088,7 @@
       }
     }
   },
+  "restReturnToTheAppAfterCheckingSettings": "Return to the app after checking settings.",
   "restAboutTheApp": "About the app",
   "restTodaySReview": "Today’s review",
   "restKeepChoosing": "Keep choosing",
@@ -4027,6 +4114,8 @@
       }
     }
   },
+  "restPermissionsHelp": "Permissions & help",
+  "restYouHaveUnsavedChangesTapSaveSettingsTo": "You have unsaved changes. Tap “Save settings” to apply the new schedule.",
   "restDeleting": "Deleting…",
   "restEditPersonalWord": "Edit personal word",
   "restYouCanStillFindThisSignInThe": "You can still find this sign in the dictionary.",
@@ -4069,6 +4158,7 @@
   "restLater": "Later",
   "restLoadingReviews": "Loading reviews…",
   "restThisConversationWillBeRemovedFromHistory": "This conversation will be removed from history.",
+  "restExploreLessons": "Explore lessons",
   "restAllConversationsForThisAccountWillBeDeleted": "All conversations for this account will be deleted from the server. Other data will be kept.",
   "restP0P1Days": "{p0}–{p1} days",
   "@restP0P1Days": {
@@ -4085,6 +4175,7 @@
   "restReload": "Reload",
   "restNoDictionaryEntrySelected": "No dictionary entry selected.",
   "restClearFiltersToDeleteAll": "Clear filters to delete all",
+  "restTestNotificationSentToYourPhone": "Test notification sent to your phone.",
   "restIPP0": "IP: {p0}",
   "@restIPP0": {
     "placeholders": {
@@ -4095,6 +4186,7 @@
   },
   "restEnabling": "Enabling…",
   "restSpeechImages": "Speech → Images",
+  "restSaveSettings": "Save settings",
   "restTryAShorterNameOrADifferentSpelling": "Try a shorter name or a different spelling.",
   "restP0P1YouRetainAllYourDataAnd": "{p0}. {p1} You retain all your data and can edit the collection.",
   "@restP0P1YouRetainAllYourDataAnd": {
@@ -4112,7 +4204,10 @@
   "restCommunityCollectionsWillAppearHereExploreThePublic": "Community collections will appear here. Explore the public dictionary while waiting for new collections.",
   "restChooseFromLibrary": "Choose from library",
   "restExportPersonalData": "Export personal data",
+  "restUnableToDeleteNotificationPleaseRetry": "Unable to delete notification. Please retry.",
   "restTheseWordsHaveNotBeenAddedToThe": "These words have not been added to the collection.",
+  "restCloseNotification": "Close notification",
+  "restTestReminderScheduledFor1MinuteFromNow": "Test reminder scheduled for 1 minute from now. You can turn off the screen to check it.",
   "restUnableToOpenSharingUseCopyLinkAnd": "Unable to open sharing. Use “Copy link” and paste into Zalo or a message.",
   "restUnableToReadTheClipboardPressAndHold": "Unable to read the clipboard. Press and hold the field to paste.",
   "restChooseLibraryWordsImagesAndVideosAreShared": "Choose library words. Images and videos are shared; no upload is needed.",
@@ -4154,6 +4249,7 @@
   "restNameMustBe250Characters": "Name must be 2–50 characters.",
   "restSearchSigns": "Search signs",
   "restChooseAnIssueReportsAreReviewedAndDo": "Choose an issue. Reports are reviewed and do not automatically block collections. Your identity is not shown to staff.",
+  "restChooseAStudyTimeBetween0800And": "Choose a study time between 08:00 and 21:59.",
   "restPerseveranceP0": "Perseverance · {p0}",
   "@restPerseveranceP0": {
     "placeholders": {
@@ -4197,9 +4293,26 @@
     }
   },
   "rest1Year365Days": "1 year · 365 days",
+  "restSunday": "Sunday",
   "restSigns": "Signs",
+  "restTuesday": "Tuesday",
+  "restTestScheduledAndroidMayDelayItBecauseExact": "Test scheduled. Android may delay it because exact reminders are not allowed.",
+  "restStudyReminderAtP0P1": "Study reminder at {p0}:{p1}",
+  "@restStudyReminderAtP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "Object?"
+      },
+      "p1": {
+        "type": "Object?"
+      }
+    }
+  },
+  "restDeviceScheduleCheckedAgain": "Device schedule checked again.",
+  "restCheckWhetherYourPhoneDisplaysNotifications": "Check whether your phone displays notifications",
   "restPleaseEnterYourCurrentPassword": "Please enter your current password.",
   "restPublicNavigation": "Public navigation",
+  "restRepeatOn": "Repeat on",
   "restReturnToTheCollectionAndChooseAddWords": "Return to the collection and choose Add words → Create personal word.",
   "restFindCollectionsPeopleHaveChosenToSharePopularity": "Find collections people have chosen to share. Popularity is based on saves in the past 30 days. Preview and save your own copy to learn your way.",
   "restStartRecognition": "Start recognition",
@@ -4215,6 +4328,7 @@
   "restReloadNote": "Reload note",
   "restCancelRequest": "Cancel request",
   "restDeleteHistory": "Delete history?",
+  "restTestNotificationNow": "Test notification now",
   "restLearnNowP0P1Words": "Learn now: {p0} ({p1} words)",
   "@restLearnNowP0P1Words": {
     "placeholders": {
@@ -4236,9 +4350,12 @@
   "restThisRecordWillBeDeletedFromTheServer": "This record will be deleted from the server.",
   "restEnterACollectionName": "Enter a collection name.",
   "restOpeningLibrary": "Opening library…",
+  "restChooseAStudyTimeAndDaysThatSuit": "Choose a study time and days that suit you.",
   "restCommunicate": "Communicate",
   "restYouHaveNoCollectionsYet": "You have no collections yet",
+  "restBatteryAndBackgroundActivity": "Battery and background activity",
   "restSubmitForReview": "Submit for review",
+  "restAllowed": "Allowed",
   "restAddP0Signs": "Add {p0} signs",
   "@restAddP0Signs": {
     "placeholders": {
@@ -4260,6 +4377,8 @@
     }
   },
   "restThisDeviceWillNeedToSignInAgain": "This device will need to sign in again.",
+  "restUnableToSendPushCheckYourConnectionAnd": "Unable to send push. Check your connection and device registration.",
+  "restNotificationDeleted": "Notification deleted",
   "restRequestPermanentDeletionInSignVoice": "Request permanent deletion in SignVoice",
   "restStartWithASmallCollection": "Start with a small collection",
   "restUnableToLoadRewardsPleaseRetry": "Unable to load rewards. Please retry.",
@@ -4276,6 +4395,7 @@
   "restSearchConversations": "Search conversations…",
   "restViewAll": "View all",
   "restNoPublishedSignsYet": "No published signs yet.",
+  "restMonday": "Monday",
   "restResubmitForReview": "Resubmit for review",
   "restSeeMovementsClearlyAndExploreWordsByTopic": "See movements clearly and explore words by topic.",
   "restCreateSignInPassword": "Create sign-in password",
@@ -4306,6 +4426,7 @@
   "restGroupSignsBySituationAndReviewYourWay": "Group signs by situation and review your way.",
   "restCloseImportDialog": "Close import dialog",
   "restPasteHere": "Paste here",
+  "restSelectAtLeastOneStudyDay": "Select at least one study day.",
   "restAMilestoneToBeProudOf": "A milestone to be proud of",
   "restShareTheCoverImageAndLibraryWordsYour": "Share the cover image and library words. Your personal words, notes and progress are not shared.",
   "restEnableHighContrast": "Enable high contrast",
@@ -4352,8 +4473,10 @@
       }
     }
   },
+  "restRepeatOnSelectedDays": "Repeat on selected days.",
   "restSaveJSONFile": "Save JSON file",
   "restSaveContentFromACommunicationSessionToView": "Save content from a communication session to view it here.",
+  "restDeleteAll": "Delete all",
   "restSearchCollections": "Search collections",
   "restDiscardSelectedWords": "Discard selected words?",
   "restCollectionResubmittedForReview": "Collection resubmitted for review.",
@@ -4389,11 +4512,13 @@
   "restOpenNavigation": "Open navigation",
   "restAddFavorite": "Add favorite",
   "restRefreshCollection": "Refresh collection",
+  "restSetStudySchedule": "Set study schedule",
   "restPasteALinkOrCodeYouReceivedTo": "Paste a link or code you received to preview someone’s collection.",
   "restWordSentenceReviews": "word/sentence reviews",
   "restInUse": "In use",
   "restSubmitting": "Submitting…",
   "restChooseUngroupedPersonalWordsIncludingWordsYouCreated": "Choose ungrouped personal words, including words you created earlier. Images and content are kept.",
+  "restClaim": "Claim",
   "restLastActiveP0": "Last active: {p0}",
   "@restLastActiveP0": {
     "placeholders": {
@@ -4425,14 +4550,17 @@
   "restGoogleLinkedYouCanUseGoogleToSign": "Google linked. You can use Google to sign in next time.",
   "restCollectionName": "Collection name",
   "restShareASignVoiceCollection": "Share a SignVoice collection",
+  "restRead": "Read",
   "restVersion100": "Version 1.0.0",
   "restSignInToSaveFavoriteSignsAndView": "Sign in to save favorite signs and view them across your devices.",
   "restSavingCollection": "Saving collection…",
   "restCopyLink": "Copy link",
   "restDeleteConversationHistory": "Delete conversation history",
+  "restYouEarnedANewReward": "You earned a new reward",
   "restGuestsCanBrowseThePublicCatalogAndTry": "Guests can browse the public catalog and try translation for a limited time. The trial allowance record contains no camera images, audio, conversations or email. Create an account to save conversations, favorites and sync data.",
   "restTurnHandSignsIntoTextAndSpeech": "Turn hand signs into text and speech.",
   "restGoodEvening": "Good evening,",
+  "restNewSignsAndReviewSuggestionsStudySchedulesAre": "New signs and review suggestions. Study schedules are set separately.",
   "restReportCollection": "Report collection",
   "restWatchTheVideoAndChooseTheCorrectMeaning": "Watch the video and choose the correct meaning.",
   "restViewSignExample": "View sign example",
@@ -4450,6 +4578,7 @@
       }
     }
   },
+  "restFriday": "Friday",
   "restCopied": "Copied.",
   "restSpeakOrTypeVietnameseToSeeSignImages": "Speak or type Vietnamese to see sign images and videos.",
   "restGoodAfternoon": "Good afternoon,",
@@ -4464,6 +4593,7 @@
   "restYourAchievements": "Your achievements",
   "restSaveChanges": "Save changes",
   "restEarnedAvatars": "Earned avatars",
+  "restExactReminders": "Exact reminders",
   "restNoAvailableWordsInThisCollection": "No available words in this collection",
   "restUnableToSaveRewardPleaseRetry": "Unable to save reward. Please retry.",
   "restAlreadyInCollection": "Already in collection",
@@ -4500,8 +4630,10 @@
     }
   },
   "restNewest": "Newest",
+  "restSavedRemindersMayBeDelayedBecauseExactAlarms": "Saved. Reminders may be delayed because exact alarms are not allowed.",
   "restTapAddWordsToChooseLibrarySignsOr": "Tap Add words to choose library signs or create personal words with your own images, videos and examples.",
   "restHowToSign": "How to sign",
+  "restNotAllowedRemindersMayBeDelayed": "Not allowed · reminders may be delayed",
   "restNoMatchingConversations": "No matching conversations",
   "restEquip": "Equip",
   "restCopy": "Copy",
@@ -4587,6 +4719,7 @@
   "restUnableToDelete": "Unable to delete.",
   "restUnableToSaveFavorite": "Unable to save favorite.",
   "restThisEntryWasDeletedOrIsNoLonger": "This entry was deleted or is no longer published.",
+  "restUnableToSaveStudySchedule": "Unable to save study schedule.",
   "restSharingIsBlockedForThisCollection": "Sharing is blocked for this collection",
   "restThisCollectionIsHiddenFromExplore": "This collection is hidden from Explore",
   "restNextMilestoneInP0Days": "next milestone in {p0} days",

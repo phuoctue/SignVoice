@@ -4954,6 +4954,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restUnableToLoadAvatars => 'Unable to load avatars.';
 
   @override
+  String get restUnableToLoadNotificationsPleaseRetry =>
+      'Unable to load notifications. Please retry.';
+
+  @override
   String get restAYearOfLearning => 'A year of learning';
 
   @override
@@ -4976,6 +4980,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restEnableSharing => 'Enable sharing';
 
   @override
+  String get restEnableNotificationsInAppSettings =>
+      'Enable notifications in app settings.';
+
+  @override
   String get restUnableToEquipPleaseRetry => 'Unable to equip. Please retry.';
 
   @override
@@ -4984,6 +4992,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restAllTopics => 'All topics';
+
+  @override
+  String get restCheckDeviceScheduleAgain => 'Check device schedule again';
 
   @override
   String restP024Earned(Object? p0) {
@@ -4998,6 +5009,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restSearchPublicCollections => 'Search public collections';
+
+  @override
+  String get restSending => 'Sending…';
 
   @override
   String get restPublicInExplore => 'Public in Explore';
@@ -5019,6 +5033,12 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restEquipNow => 'Equip now';
+
+  @override
+  String get restPhoneNotifications => 'Phone notifications';
+
+  @override
   String get restOtherDevice => 'Other device';
 
   @override
@@ -5029,6 +5049,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restExistingPersonalWords => 'Existing personal words';
+
+  @override
+  String restP0DaysAgo(Object? p0) {
+    return '$p0 days ago';
+  }
 
   @override
   String get restSelectUpTo200WordsAtATime =>
@@ -5071,11 +5096,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String restP0MoreNewRewards(Object? p0) {
+    return '$p0 more new rewards';
+  }
+
+  @override
   String get restSaveToMyCollections => 'Save to my collections';
+
+  @override
+  String restP0MinutesAgo(Object? p0) {
+    return '$p0 minutes ago';
+  }
+
+  @override
+  String get restUnableToEnableNotificationsPleaseRetry =>
+      'Unable to enable notifications. Please retry.';
 
   @override
   String get restExampleCommunicationAtTheDoctorS =>
       'Example: Communication at the doctor’s';
+
+  @override
+  String get restAllowNotifications => 'Allow notifications';
 
   @override
   String get restTheAccountHasChanged => 'The account has changed.';
@@ -5091,6 +5133,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restResubmitContentForReview => 'Resubmit content for review?';
 
   @override
+  String restDeleteAllP0NotificationsThisCannotBeUndone(Object? p0) {
+    return 'Delete all $p0 notifications? This cannot be undone.';
+  }
+
+  @override
   String get restWonderful => 'Wonderful';
 
   @override
@@ -5100,6 +5147,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restConversationDetails => 'Conversation details';
 
   @override
+  String get restTheStudyRemindersCategoryIsDisabledInYour =>
+      'The “Study reminders” category is disabled in your phone’s notification settings.';
+
+  @override
   String get restSignVoiceNoLongerSupportsFacebookSignInExisting =>
       'SignVoice no longer supports Facebook sign-in. Existing account data is retained. If you have no password or linked Google account, contact the support email on the web /privacy page to verify ownership. Google sign-in provides an account identifier, name and email when available. Email sign-in uses your email, name and a hashed password. The system stores your profile, settings, sign-in sessions and conversations/favorites when you use server storage.';
 
@@ -5107,6 +5158,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String restGettingStartedP0(Object? p0) {
     return 'Getting started · $p0';
   }
+
+  @override
+  String get restOpenIfRemindersAreMissing => 'Open if reminders are missing';
 
   @override
   String get restDeleteAllConversations => 'Delete all conversations';
@@ -5125,11 +5179,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'You can deny camera/microphone access, revoke sign-in sessions, delete conversation history or request permanent account deletion. Go to Profile → Privacy → Permanently delete account and verify with your current password or Google sign-in within 10 minutes. Requests have a 7-day waiting period. During this period the account can only view data or cancel the request; other sessions are revoked. Sign in again to view the deletion date or cancel. Backup deletion timelines have not been confirmed by the operator. The append-only audit ledger retains technical identifiers without names, emails or content; trial allowance records retain a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. Deleting your SignVoice account does not delete your Google account.';
 
   @override
+  String get restChooseAStudyTimeToBuildADaily =>
+      'Choose a study time to build a daily habit.';
+
+  @override
   String get restDeletedDataAndSupport => 'Deleted data and support';
 
   @override
   String get restQRCodeOpensTheSharedCollection =>
       'QR code opens the shared collection';
+
+  @override
+  String get restYourStudySchedule => 'Your study schedule';
+
+  @override
+  String get restUnread => 'Unread';
 
   @override
   String get restYouMustSignInAgainWithin10Minutes =>
@@ -5177,12 +5241,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restPasting => 'Pasting…';
 
   @override
+  String get restFirebaseAcceptedTheSendRequestCheckYourDevice =>
+      'Firebase accepted the send request. Check your device for the notification.';
+
+  @override
   String restBeyondAYearP0(Object? p0) {
     return 'Beyond a year · $p0';
   }
 
   @override
   String get restRefreshReviews => 'Refresh reviews';
+
+  @override
+  String get restPhoneNotificationsAreNotAllowed =>
+      'Phone notifications are not allowed.';
 
   @override
   String get restRefreshPublicCollections => 'Refresh public collections';
@@ -5197,12 +5269,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restSharedCollection => 'Shared collection';
 
   @override
+  String get restPhoneNotificationsAreAvailableInTheAndroidApp =>
+      'Phone notifications are available in the Android app. You can still view notifications here.';
+
+  @override
+  String get restNotificationSavedTheServerIsWaitingToRetry =>
+      'Notification saved; the server is waiting to retry delivery.';
+
+  @override
   String get restSignInSessions => 'Sign-in sessions';
 
   @override
   String restP0SignsP1Saves(Object? p0, Object? p1) {
     return '$p0 signs · $p1 saves';
   }
+
+  @override
+  String get restDeleteNotification => 'Delete notification';
 
   @override
   String get restSaveFavoriteSigns => 'Save favorite signs';
@@ -5236,6 +5319,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restPrivateNote => 'Private note';
 
   @override
+  String get restViewReward => 'View reward';
+
+  @override
   String get restTwoWayCommunicationInVietnameseSignLanguageFor =>
       'Two-way communication in Vietnamese Sign Language for deaf, hard-of-hearing and hearing people.';
 
@@ -5251,6 +5337,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restShareLinkOrCode => 'Share link or code';
+
+  @override
+  String get restNotificationPermissionNeeded =>
+      'Notification permission needed';
 
   @override
   String get restNoPublicCollectionsYet => 'No public collections yet';
@@ -5278,6 +5368,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restUnableToLoadReviewsRetryWhenConnected =>
       'Unable to load reviews. Retry when connected.';
+
+  @override
+  String get restUnableToSaveNotificationSettingsPleaseRetry =>
+      'Unable to save notification settings. Please retry.';
 
   @override
   String get restTheWordsMayHaveBeenRemovedFromThe =>
@@ -5308,6 +5402,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restPublicCollections => 'Public collections';
 
   @override
+  String get restMarkAsRead => 'Mark as read';
+
+  @override
+  String get restStudyTime => 'Study time';
+
+  @override
+  String get restTestPushNotification => 'Test push notification';
+
+  @override
+  String get restLoadingNotifications => 'Loading notifications';
+
+  @override
+  String get restChecking => 'Checking…';
+
+  @override
   String get restSignUp => 'Sign up';
 
   @override
@@ -5332,8 +5441,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restViewTheQuickGuide => 'View the quick guide';
 
   @override
+  String get restReceiveUpdates => 'Receive updates';
+
+  @override
   String get restLetPeopleFindThisCollectionInSignVoiceTurning =>
       'Let people find this collection in SignVoice. Turning this off keeps the private link active.';
+
+  @override
+  String get restNewWordsAndReviewRemindersWillAppearHere =>
+      'New words and review reminders will appear here.';
 
   @override
   String get restRewardsAreTemporarilyDisabled =>
@@ -5345,6 +5461,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restDataDeletedYouAreStillSignedIn =>
       'Data deleted. You are still signed in.';
+
+  @override
+  String get restUnableToCompleteThisActionCheckNotificationPermissions =>
+      'Unable to complete this action. Check notification permissions and retry.';
 
   @override
   String get restAddAtLeastOneLibraryWordForOthers =>
@@ -5378,7 +5498,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restCameraAndMicrophone => 'Camera and microphone';
 
   @override
+  String get restUnableToOpenNotificationPleaseRetry =>
+      'Unable to open notification. Please retry.';
+
+  @override
   String get restDeletePersonalWord => 'Delete personal word';
+
+  @override
+  String get restNextReminder => 'Next reminder';
 
   @override
   String get restNameAZ => 'Name: A–Z';
@@ -5387,7 +5514,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restClaimViewRewards => 'Claim / View rewards';
 
   @override
+  String get restExactRemindersAreNotAllowedAndroidMayDelay =>
+      'Exact reminders are not allowed. Android may delay your schedule.';
+
+  @override
   String get restFavorites => 'Favorites';
+
+  @override
+  String get restExactReminderPermissionChecked =>
+      'Exact reminder permission checked.';
 
   @override
   String get restDescriptionOptional => 'Description (optional)';
@@ -5409,6 +5544,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restCollections => 'Collections';
 
   @override
+  String get restCheckIfRemindersStopWhenTheScreenIs =>
+      'Check if reminders stop when the screen is off';
+
+  @override
   String get restSessionRevoked => 'Session revoked.';
 
   @override
@@ -5428,6 +5567,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restRevoke => 'Revoke';
 
   @override
+  String get restSaturday => 'Saturday';
+
+  @override
   String get restManageCollection => 'Manage collection';
 
   @override
@@ -5437,7 +5579,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restThisCollectionIsEmpty => 'This collection is empty';
 
   @override
+  String get restUndo => 'Undo';
+
+  @override
+  String get restNotificationsAreNotAllowedEnableThemInApp =>
+      'Notifications are not allowed. Enable them in app settings and retry.';
+
+  @override
   String get restEnterAVietnameseWord => 'Enter a Vietnamese word';
+
+  @override
+  String get restScheduledStudyReminders => 'Scheduled study reminders';
+
+  @override
+  String restP0HoursAgo(Object? p0) {
+    return '$p0 hours ago';
+  }
 
   @override
   String get restUnableToChooseAnImagePleaseRetry =>
@@ -5475,13 +5632,23 @@ class AppLocalizationsEn extends AppLocalizations {
       'Every learning session is a step forward.';
 
   @override
+  String get restTodaySReminderTimeHasPassedTheApp =>
+      'Today’s reminder time has passed. The app will remind you on the next scheduled day.';
+
+  @override
   String get restKeepEditing => 'Keep editing';
 
   @override
   String get restYourNote => 'Your note';
 
   @override
+  String get restNoNotificationsYet => 'No notifications yet';
+
+  @override
   String get restAddNote => 'Add note';
+
+  @override
+  String get restThursday => 'Thursday';
 
   @override
   String get restDuringThe7DayWaitingPeriodOtherSessions =>
@@ -5497,7 +5664,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restIssueToReport => 'Issue to report';
 
   @override
+  String get restAllowSignVoiceToRunInTheBackgroundIn =>
+      'Allow SignVoice to run in the background in battery settings.';
+
+  @override
   String get restSignCollections => 'Sign collections';
+
+  @override
+  String get restWednesday => 'Wednesday';
 
   @override
   String get restDisableShareCode => 'Disable share code';
@@ -5509,6 +5683,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restNoAchievementsOfThisTypeYetKeepLearning =>
       'No achievements of this type yet. Keep learning to unlock them.';
+
+  @override
+  String get restStudyScheduleSaved => 'Study schedule saved.';
 
   @override
   String get restProfileSavedToTheServer => 'Profile saved to the server.';
@@ -5525,6 +5702,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restNoDetailedInstructionsForThisSignYet =>
       'No detailed instructions for this sign yet.';
+
+  @override
+  String get restTestReminderIn1Minute => 'Test reminder in 1 minute';
 
   @override
   String get restReason => 'Reason';
@@ -5544,6 +5724,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restTermsOfUse => 'Terms of use';
+
+  @override
+  String get restUnableToMarkNotificationPleaseRetry =>
+      'Unable to mark notification. Please retry.';
 
   @override
   String get restUnableToSavePleaseRetry => 'Unable to save. Please retry.';
@@ -5578,6 +5762,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String restThisDeletesAllP0ConversationsInYourAccount(Object? p0) {
     return 'This deletes all $p0 conversations in your account, including other pages. This cannot be undone.';
   }
+
+  @override
+  String get restReturnToTheAppAfterCheckingSettings =>
+      'Return to the app after checking settings.';
 
   @override
   String get restAboutTheApp => 'About the app';
@@ -5617,6 +5805,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, Object? p2) {
     return '$p0, reached $p1 of $p2 milestones';
   }
+
+  @override
+  String get restPermissionsHelp => 'Permissions & help';
+
+  @override
+  String get restYouHaveUnsavedChangesTapSaveSettingsTo =>
+      'You have unsaved changes. Tap “Save settings” to apply the new schedule.';
 
   @override
   String get restDeleting => 'Deleting…';
@@ -5674,6 +5869,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'This conversation will be removed from history.';
 
   @override
+  String get restExploreLessons => 'Explore lessons';
+
+  @override
   String get restAllConversationsForThisAccountWillBeDeleted =>
       'All conversations for this account will be deleted from the server. Other data will be kept.';
 
@@ -5695,6 +5893,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restClearFiltersToDeleteAll => 'Clear filters to delete all';
 
   @override
+  String get restTestNotificationSentToYourPhone =>
+      'Test notification sent to your phone.';
+
+  @override
   String restIPP0(Object? p0) {
     return 'IP: $p0';
   }
@@ -5704,6 +5906,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restSpeechImages => 'Speech → Images';
+
+  @override
+  String get restSaveSettings => 'Save settings';
 
   @override
   String get restTryAShorterNameOrADifferentSpelling =>
@@ -5733,8 +5938,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restExportPersonalData => 'Export personal data';
 
   @override
+  String get restUnableToDeleteNotificationPleaseRetry =>
+      'Unable to delete notification. Please retry.';
+
+  @override
   String get restTheseWordsHaveNotBeenAddedToThe =>
       'These words have not been added to the collection.';
+
+  @override
+  String get restCloseNotification => 'Close notification';
+
+  @override
+  String get restTestReminderScheduledFor1MinuteFromNow =>
+      'Test reminder scheduled for 1 minute from now. You can turn off the screen to check it.';
 
   @override
   String get restUnableToOpenSharingUseCopyLinkAnd =>
@@ -5821,6 +6037,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose an issue. Reports are reviewed and do not automatically block collections. Your identity is not shown to staff.';
 
   @override
+  String get restChooseAStudyTimeBetween0800And =>
+      'Choose a study time between 08:00 and 21:59.';
+
+  @override
   String restPerseveranceP0(Object? p0) {
     return 'Perseverance · $p0';
   }
@@ -5868,7 +6088,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String get rest1Year365Days => '1 year · 365 days';
 
   @override
+  String get restSunday => 'Sunday';
+
+  @override
   String get restSigns => 'Signs';
+
+  @override
+  String get restTuesday => 'Tuesday';
+
+  @override
+  String get restTestScheduledAndroidMayDelayItBecauseExact =>
+      'Test scheduled. Android may delay it because exact reminders are not allowed.';
+
+  @override
+  String restStudyReminderAtP0P1(Object? p0, Object? p1) {
+    return 'Study reminder at $p0:$p1';
+  }
+
+  @override
+  String get restDeviceScheduleCheckedAgain => 'Device schedule checked again.';
+
+  @override
+  String get restCheckWhetherYourPhoneDisplaysNotifications =>
+      'Check whether your phone displays notifications';
 
   @override
   String get restPleaseEnterYourCurrentPassword =>
@@ -5876,6 +6118,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restPublicNavigation => 'Public navigation';
+
+  @override
+  String get restRepeatOn => 'Repeat on';
 
   @override
   String get restReturnToTheCollectionAndChooseAddWords =>
@@ -5904,6 +6149,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restDeleteHistory => 'Delete history?';
+
+  @override
+  String get restTestNotificationNow => 'Test notification now';
 
   @override
   String restLearnNowP0P1Words(Object? p0, Object? p1) {
@@ -5944,13 +6192,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restOpeningLibrary => 'Opening library…';
 
   @override
+  String get restChooseAStudyTimeAndDaysThatSuit =>
+      'Choose a study time and days that suit you.';
+
+  @override
   String get restCommunicate => 'Communicate';
 
   @override
   String get restYouHaveNoCollectionsYet => 'You have no collections yet';
 
   @override
+  String get restBatteryAndBackgroundActivity =>
+      'Battery and background activity';
+
+  @override
   String get restSubmitForReview => 'Submit for review';
+
+  @override
+  String get restAllowed => 'Allowed';
 
   @override
   String restAddP0Signs(Object? p0) {
@@ -5968,6 +6227,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restThisDeviceWillNeedToSignInAgain =>
       'This device will need to sign in again.';
+
+  @override
+  String get restUnableToSendPushCheckYourConnectionAnd =>
+      'Unable to send push. Check your connection and device registration.';
+
+  @override
+  String get restNotificationDeleted => 'Notification deleted';
 
   @override
   String get restRequestPermanentDeletionInSignVoice =>
@@ -5999,6 +6265,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restNoPublishedSignsYet => 'No published signs yet.';
+
+  @override
+  String get restMonday => 'Monday';
 
   @override
   String get restResubmitForReview => 'Resubmit for review';
@@ -6081,6 +6350,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restPasteHere => 'Paste here';
 
   @override
+  String get restSelectAtLeastOneStudyDay => 'Select at least one study day.';
+
+  @override
   String get restAMilestoneToBeProudOf => 'A milestone to be proud of';
 
   @override
@@ -6138,11 +6410,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restRepeatOnSelectedDays => 'Repeat on selected days.';
+
+  @override
   String get restSaveJSONFile => 'Save JSON file';
 
   @override
   String get restSaveContentFromACommunicationSessionToView =>
       'Save content from a communication session to view it here.';
+
+  @override
+  String get restDeleteAll => 'Delete all';
 
   @override
   String get restSearchCollections => 'Search collections';
@@ -6195,6 +6473,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restRefreshCollection => 'Refresh collection';
 
   @override
+  String get restSetStudySchedule => 'Set study schedule';
+
+  @override
   String get restPasteALinkOrCodeYouReceivedTo =>
       'Paste a link or code you received to preview someone’s collection.';
 
@@ -6210,6 +6491,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restChooseUngroupedPersonalWordsIncludingWordsYouCreated =>
       'Choose ungrouped personal words, including words you created earlier. Images and content are kept.';
+
+  @override
+  String get restClaim => 'Claim';
 
   @override
   String restLastActiveP0(Object? p0) {
@@ -6241,6 +6525,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restShareASignVoiceCollection => 'Share a SignVoice collection';
 
   @override
+  String get restRead => 'Read';
+
+  @override
   String get restVersion100 => 'Version 1.0.0';
 
   @override
@@ -6257,6 +6544,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restDeleteConversationHistory => 'Delete conversation history';
 
   @override
+  String get restYouEarnedANewReward => 'You earned a new reward';
+
+  @override
   String get restGuestsCanBrowseThePublicCatalogAndTry =>
       'Guests can browse the public catalog and try translation for a limited time. The trial allowance record contains no camera images, audio, conversations or email. Create an account to save conversations, favorites and sync data.';
 
@@ -6266,6 +6556,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restGoodEvening => 'Good evening,';
+
+  @override
+  String get restNewSignsAndReviewSuggestionsStudySchedulesAre =>
+      'New signs and review suggestions. Study schedules are set separately.';
 
   @override
   String get restReportCollection => 'Report collection';
@@ -6305,6 +6599,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restFriday => 'Friday';
+
+  @override
   String get restCopied => 'Copied.';
 
   @override
@@ -6327,6 +6624,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restEarnedAvatars => 'Earned avatars';
+
+  @override
+  String get restExactReminders => 'Exact reminders';
 
   @override
   String get restNoAvailableWordsInThisCollection =>
@@ -6398,11 +6698,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restNewest => 'Newest';
 
   @override
+  String get restSavedRemindersMayBeDelayedBecauseExactAlarms =>
+      'Saved. Reminders may be delayed because exact alarms are not allowed.';
+
+  @override
   String get restTapAddWordsToChooseLibrarySignsOr =>
       'Tap Add words to choose library signs or create personal words with your own images, videos and examples.';
 
   @override
   String get restHowToSign => 'How to sign';
+
+  @override
+  String get restNotAllowedRemindersMayBeDelayed =>
+      'Not allowed · reminders may be delayed';
 
   @override
   String get restNoMatchingConversations => 'No matching conversations';
@@ -6561,6 +6869,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restThisEntryWasDeletedOrIsNoLonger =>
       'This entry was deleted or is no longer published.';
+
+  @override
+  String get restUnableToSaveStudySchedule => 'Unable to save study schedule.';
 
   @override
   String get restSharingIsBlockedForThisCollection =>
