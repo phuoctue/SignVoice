@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import vi from "../messages/vi/shell.ts";
 import en from "../messages/en/shell.ts";
+import viDictionary from "../messages/vi/dictionary.ts";
+import enDictionary from "../messages/en/dictionary.ts";
 // The same core factory re-exported by next-intl, without client React modules in Node's react-server condition.
 import { createTranslator } from "use-intl/core";
 
@@ -15,6 +17,7 @@ function checkMessages(base: Record<string, string>, translated: Record<string, 
 }
 
 test("shell has complete VI/EN keys and named parameters", () => checkMessages(vi, en));
+test("dictionary has complete VI/EN keys and named parameters", () => checkMessages(viDictionary, enDictionary));
 test("completeness rejects intentionally missing, extra, empty and mismatched keys", () => {
   const { settingsTitle: _missing, ...missing } = en;
   assert.throws(() => checkMessages(vi, missing), /message keys/);

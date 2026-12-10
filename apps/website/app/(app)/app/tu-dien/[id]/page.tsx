@@ -9,25 +9,28 @@ import {
 	Play,
 	X,
 } from "lucide-react";
+import { useLocale } from "next-intl";
 import Link from "next/link";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { ContentReportButton } from "../../../../../components/content-report-button";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import {
+	EnglishMeaningSection,
+	VslDisclaimer,
+} from "../../../../../components/ui/dictionary-meaning";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { guestConvertPath, saveToCollectionHref } from "../../../../../lib/app-routes";
 import {
-	backLabelForPath,
 	defaultDictionaryBackPath,
 	hasSameOriginHistory,
 	safeFromPath,
 } from "../../../../../lib/back-target";
-import {
-	AI_DRAFT_TRANSPARENCY_LABEL,
-	isAiDraftContent,
-} from "../../../../../lib/content-review-api";
+import { isAiDraftContent } from "../../../../../lib/content-review-api";
+import { backTargetKey } from "../../../../../lib/dictionary-meaning";
 import { dictionaryId, splitEntryNotes } from "../../../../../lib/dictionary-query";
+import { useT } from "../../../../../lib/i18n/client";
 import { notify } from "../../../../../lib/notify";
 import { shortSourceLabel } from "../../../../../lib/sign-source";
 import { rememberCollectionOrigin } from "../bo-suu-tap/collection-return";
@@ -43,6 +46,8 @@ import { ModalDialog } from "../library-controls";
 import "./detail-media.css";
 
 function DictionaryDetailContent() {
+	const locale = useLocale();
+	const t = useT("dictionary");
 	const params = useParams<{ id?: string }>();
 	const searchParams = useSearchParams();
 	const entryId = dictionaryId(params?.id);
@@ -52,7 +57,7 @@ function DictionaryDetailContent() {
 	const router = useRouter();
 
 	const fromTarget = safeFromPath(searchParams.get("from"));
-	const backLabel = backLabelForPath(fromTarget);
+	const backLabel = t(backTargetKey(fromTarget));
 
 	const [entry, setEntry] = useState<LibraryEntry | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -95,7 +100,7 @@ function DictionaryDetailContent() {
 
 		if (!entryId) {
 			setLoading(false);
-			setError("Chưa chọn mục từ điển.");
+			setError(t("noEntrySelected"));
 			return;
 		}
 
@@ -114,14 +119,14 @@ function DictionaryDetailContent() {
 				signal: controller.signal,
 			});
 			if (!response.ok) {
-				throw new Error("Không tải được mục từ điển.");
+				throw new Error(t("appLoadFailed"));
 			}
 			const loaded = decodeLibraryDetail(
 				await response.json().catch(() => null),
-				"Danh mục",
+				t("fallbackCategory"),
 			);
 			if (!loaded) {
-				throw new Error("Không tải được mục từ điển.");
+				throw new Error(t("appLoadFailed"));
 			}
 			if (controller.signal.aborted) return;
 			setEntry(loaded);
@@ -155,10 +160,10 @@ function DictionaryDetailContent() {
 			}
 		} catch {
 			if (controller.signal.aborted) return;
-			setError("Không tải được mục từ điển.");
+			setError(t("appLoadFailed"));
 			setLoading(false);
 		}
-	}, [entryId, isGuest, request]);
+	}, [entryId, isGuest, request, t]);
 
 	useEffect(() => {
 		noteSeqRef.current++;
@@ -289,7 +294,7 @@ function DictionaryDetailContent() {
 				setFavorite(next);
 			}
 		} catch {
-			notify.error("Không lưu được yêu thích.");
+			notify.error(t("favoriteSaveFailed"));
 		} finally {
 			setSavingFavorite(false);
 		}
@@ -316,10 +321,10 @@ function DictionaryDetailContent() {
 			setNoteLoading(false);
 		} catch {
 			if (controller.signal.aborted || seq !== noteSeqRef.current) return;
-			setNoteLoadError("Chưa tải được ghi chú. Hãy thử lại.");
+			setNoteLoadError(t("noteLoadFailed"));
 			setNoteLoading(false);
 		}
-	}, [entry, request]);
+	}, [entry, request, t]);
 
 	function openNoteDialog() {
 		setNoteOpen(true);
@@ -358,9 +363,9 @@ function DictionaryDetailContent() {
 			});
 			setNoteSaving(false);
 			resetAndCloseNoteDialog();
-			notify.success("Đã lưu ghi chú.");
+			notify.success(t("noteSaved"));
 		} catch {
-			setNoteSaveError("Chưa lưu được ghi chú. Hãy thử lại.");
+			setNoteSaveError(t("noteSaveFailed"));
 			setNoteSaving(false);
 		}
 	}
@@ -368,9 +373,9 @@ function DictionaryDetailContent() {
 	if (loading) {
 		return (
 			<div className="app-library" data-testid="library-detail-loading">
-				<div className="lib-progress" role="progressbar" aria-label="Đang tải ký hiệu" />
+				<div className="lib-progress" role="progressbar" aria-label={t("loadingDetail")} />
 				<p className="mt-4 text-sm text-muted-foreground" role="status">
-					Đang tải ký hiệu…
+					{t("loadingDetail")}
 				</p>
 			</div>
 		);
@@ -381,22 +386,22 @@ function DictionaryDetailContent() {
 			<div className="app-library" data-testid="library-detail-error">
 				<div className="lib-empty">
 					<MaterialIcon name="search" className="size-[58px]" />
-					<h1>Không tìm thấy ký hiệu</h1>
-					<p>{error ?? "Mục từ đã bị xóa hoặc không còn được xuất bản."}</p>
+					<h1>{t("notFoundHeading")}</h1>
+					<p>{error ?? t("appEntryUnavailable")}</p>
 					<div className="mt-6 flex flex-wrap justify-center gap-3">
 						<button
 							type="button"
 							className="lib-text-btn"
 							onClick={() => void load()}
 						>
-							Thử lại
+							{t("retry")}
 						</button>
 						<Link
 							href={fromTarget ?? defaultDictionaryBackPath}
 							prefetch={false}
 							className="lib-text-btn"
 						>
-							Quay lại {backLabel}
+							{t("backTo", { target: backLabel })}
 						</Link>
 					</div>
 				</div>
@@ -407,6 +412,11 @@ function DictionaryDetailContent() {
 	const currentPicture = pictures[imageIndex];
 	const { guidance } = splitEntryNotes(entry.notes);
 	const sourceLabel = shortSourceLabel(entry.notes);
+	const meaningLabels = {
+		label: t("englishMeaningLabel"),
+		machineTranslated: t("machineTranslated"),
+		unavailable: t("englishMeaningUnavailable"),
+	};
 
 	return (
 		<div className="app-library lib-detail" data-testid="library-detail">
@@ -420,7 +430,7 @@ function DictionaryDetailContent() {
 					onClick={handleBack}
 				>
 					<ArrowLeft size={17} aria-hidden="true" />
-					<span>Quay lại {backLabel}</span>
+					<span>{t("backTo", { target: backLabel })}</span>
 				</button>
 
 				<div className="lib-detail-actions">
@@ -439,7 +449,7 @@ function DictionaryDetailContent() {
 							aria-hidden="true"
 							fill={favorite ? "currentColor" : "none"}
 						/>
-						<span>{favorite ? "Bỏ yêu thích" : "Yêu thích"}</span>
+						<span>{favorite ? t("unfavorite") : t("favorite")}</span>
 					</button>
 					<Link
 						href={saveToCollectionHref(entry.id)}
@@ -449,7 +459,7 @@ function DictionaryDetailContent() {
 						data-testid="detail-collection-link"
 					>
 						<BookmarkPlus size={17} aria-hidden="true" />
-						<span>Thêm vào bộ sưu tập</span>
+						<span>{t("addToCollection")}</span>
 					</Link>
 					<button
 						ref={noteTriggerRef}
@@ -459,18 +469,23 @@ function DictionaryDetailContent() {
 						onClick={openNoteDialog}
 					>
 						<NotebookPen size={17} aria-hidden="true" />
-						<span>Ghi chú riêng</span>
+						<span>{t("personalNote")}</span>
 					</button>
 				</div>
 			</div>
 
 			<div className="lib-detail-head">
-				<span className="lib-badge">{entry.categoryName}</span>
-				<p className="lib-detail-word">{entry.word}</p>
+				<span className="lib-badge" lang="vi">{entry.categoryName}</span>
+				{locale === "en" && (
+					<span className="lib-detail-term-eyebrow">{t("vietnameseTermLabel")}</span>
+				)}
+				<p className="lib-detail-word" lang="vi">{entry.word}</p>
 			</div>
 
+			<VslDisclaimer locale={locale} variant="app" />
+
 			<div className="lib-detail-grid">
-				<section className="lib-detail-card lib-media-card" aria-label="Hình ảnh và video ký hiệu">
+				<section className="lib-detail-card lib-media-card" aria-label={t("mediaSectionLabel")}>
 					{showingVideo && entry.videoPath ? (
 						<div className="lib-gallery-box lib-media-video-wrap" data-testid="detail-inline-video-wrap">
 							{/* biome-ignore lint/a11y/useMediaCaption: The approved DTO has no caption track; movement guidance is displayed beside the video. */}
@@ -480,7 +495,7 @@ function DictionaryDetailContent() {
 								data-testid="detail-inline-video"
 								src={entry.videoPath}
 								poster={entry.posterPath}
-								aria-label={`Video ký hiệu ${entry.word}`}
+								aria-label={t("signVideoAria", { word: entry.word })}
 								controls
 								autoPlay
 								playsInline
@@ -509,7 +524,7 @@ function DictionaryDetailContent() {
 								// biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
 								<img
 									src={currentPicture}
-									alt={`Ảnh ký hiệu ${entry.word}, ảnh ${imageIndex + 1}`}
+									alt={t("photoAlt", { word: entry.word, index: imageIndex + 1 })}
 									data-testid="detail-gallery-image"
 								/>
 							) : (
@@ -520,7 +535,7 @@ function DictionaryDetailContent() {
 
 					{videoError && showingVideo && (
 						<p className="lib-video-error" role="alert">
-							Không phát được video. Vui lòng thử lại hoặc xem ảnh ký hiệu.
+							{t("videoPlaybackError")}
 						</p>
 					)}
 
@@ -530,19 +545,19 @@ function DictionaryDetailContent() {
 								<button
 									type="button"
 									className="lib-icon-action"
-									aria-label="Ảnh trước"
+									aria-label={t("previousImage")}
 									disabled={imageIndex === 0}
 									onClick={() => setImageIndex((prev) => Math.max(0, prev - 1))}
 								>
 									<MaterialIcon name="chevron_left" className="size-5" />
 								</button>
 								<span>
-									Ảnh {imageIndex + 1}/{pictures.length}
+									{t("imageCounter", { current: imageIndex + 1, total: pictures.length })}
 								</span>
 								<button
 									type="button"
 									className="lib-icon-action"
-									aria-label="Ảnh tiếp"
+									aria-label={t("nextImage")}
 									disabled={imageIndex === pictures.length - 1}
 									onClick={() =>
 										setImageIndex((prev) => Math.min(pictures.length - 1, prev + 1))
@@ -558,7 +573,7 @@ function DictionaryDetailContent() {
 										type="button"
 										className="lib-step-thumb-btn"
 										aria-current={idx === imageIndex ? "true" : undefined}
-										aria-label={`Xem ảnh ${idx + 1} của ${entry.word}`}
+										aria-label={t("viewImageAria", { index: idx + 1, word: entry.word })}
 										data-testid="detail-step-thumb"
 										onClick={() => setImageIndex(idx)}
 									>
@@ -570,7 +585,7 @@ function DictionaryDetailContent() {
 											loading="lazy"
 											decoding="async"
 										/>
-										<span>Ảnh {idx + 1}</span>
+										<span>{t("imageThumbLabel", { index: idx + 1 })}</span>
 									</button>
 								))}
 							</div>
@@ -586,7 +601,7 @@ function DictionaryDetailContent() {
 								onClick={closeInlineVideo}
 							>
 								<X size={18} aria-hidden="true" />
-								<span>Đóng video</span>
+								<span>{t("closeVideo")}</span>
 							</button>
 						) : (
 							<button
@@ -599,7 +614,7 @@ function DictionaryDetailContent() {
 							>
 								<Play size={18} aria-hidden="true" />
 								<span>
-									{entry.videoPath ? "Mở video ký hiệu" : "Chưa có video ký hiệu"}
+									{entry.videoPath ? t("openVideo") : t("noVideoYet")}
 								</span>
 							</button>
 						)}
@@ -608,22 +623,40 @@ function DictionaryDetailContent() {
 
 				<div className="lib-info-col">
 					<div className="lib-detail-card lib-info-card">
-						<section className="lib-detail-section">
-							<h2>Ý nghĩa</h2>
-							<p>{entry.definition}</p>
-						</section>
+						{locale === "en" && (
+							<EnglishMeaningSection
+								meaning={entry.meaningEn}
+								locale={locale}
+								variant="app"
+								labels={meaningLabels}
+							/>
+						)}
 
 						<section className="lib-detail-section">
-							<h2>Hướng dẫn thực hiện</h2>
-							<p>
-								{guidance || "Chưa có hướng dẫn chi tiết cho ký hiệu này."}
+							<h2>{t("appMeaningLabel")}</h2>
+							<p lang="vi">{entry.definition}</p>
+						</section>
+
+						{locale === "vi" && (
+							<EnglishMeaningSection
+								meaning={entry.meaningEn}
+								locale={locale}
+								variant="app"
+								labels={meaningLabels}
+							/>
+						)}
+
+						<section className="lib-detail-section">
+							<h2>{t("howToSign")}</h2>
+							<p lang={guidance ? "vi" : undefined}>
+								{guidance || t("noGuidance")}
 							</p>
 						</section>
 
 						{entry.usageExample.trim() && (
 							<section className="lib-detail-section">
-								<h2>Ví dụ</h2>
-								<blockquote className="lib-detail-example">
+								<h2>{t("appExampleLabel")}</h2>
+								<blockquote className="lib-detail-example" lang="vi">
 									{entry.usageExample}
 								</blockquote>
 							</section>
@@ -636,7 +669,7 @@ function DictionaryDetailContent() {
 								data-testid="detail-ai-draft-notice"
 							>
 								<Info size={14} className="shrink-0" aria-hidden="true" />
-								<span>{AI_DRAFT_TRANSPARENCY_LABEL}</span>
+								<span>{t("aiDraftNotice")}</span>
 							</p>
 						)}
 					</div>
@@ -654,27 +687,27 @@ function DictionaryDetailContent() {
 				onClose={closeNoteDialog}
 				canClose={!noteSaving}
 				dismissOnBackdrop={false}
-				ariaLabel="Ghi chú của bạn"
+				ariaLabel={t("noteDialogTitle")}
 				testId="detail-note-dialog"
 				panelClassName="lib-video-dialog"
 				returnFocusRef={noteTriggerRef}
 			>
-				<h2 className="text-lg font-bold">Ghi chú của bạn</h2>
+				<h2 className="text-lg font-bold">{t("noteDialogTitle")}</h2>
 				<p className="text-sm text-muted-foreground">
-					Chỉ bạn nhìn thấy ghi chú này, kể cả khi chia sẻ bộ.
+					{t("noteDialogHint")}
 				</p>
 				{noteLoading && (
 					<div
 						className="lib-progress"
 						role="progressbar"
-						aria-label="Đang tải ghi chú"
+						aria-label={t("noteLoading")}
 					/>
 				)}
 				<textarea
 					ref={noteTextareaRef}
 					className="lib-note-textarea"
-					aria-label="Cách nhớ, ngữ cảnh hoặc từ hay nhầm"
-					placeholder="Cách nhớ, ngữ cảnh hoặc từ hay nhầm"
+					aria-label={t("notePlaceholder")}
+					placeholder={t("notePlaceholder")}
 					maxLength={2000}
 					disabled={noteLoading || noteSaving || !noteReady}
 					value={noteText}
@@ -692,7 +725,7 @@ function DictionaryDetailContent() {
 								className="lib-text-btn"
 								onClick={() => void loadNote()}
 							>
-								Tải lại ghi chú
+								{t("reloadNote")}
 							</button>
 						)}
 					</div>
@@ -704,7 +737,7 @@ function DictionaryDetailContent() {
 						disabled={noteSaving}
 						onClick={closeNoteDialog}
 					>
-						Hủy
+						{t("cancel")}
 					</button>
 					<button
 						type="button"
@@ -712,7 +745,7 @@ function DictionaryDetailContent() {
 						disabled={noteSaving || noteLoading || !noteReady || Boolean(noteLoadError)}
 						onClick={() => void saveNote()}
 					>
-						{noteSaving ? "Đang lưu…" : "Lưu ghi chú"}
+						{noteSaving ? t("saving") : t("saveNote")}
 					</button>
 				</div>
 			</ModalDialog>
@@ -721,11 +754,12 @@ function DictionaryDetailContent() {
 }
 
 export default function AppDictionaryDetailPage() {
+	const t = useT("dictionary");
 	return (
 		<Suspense
 			fallback={
 				<div className="app-library" data-testid="library-detail-loading">
-					<div className="lib-progress" role="progressbar" aria-label="Đang tải ký hiệu" />
+					<div className="lib-progress" role="progressbar" aria-label={t("loadingDetail")} />
 				</div>
 			}
 		>

@@ -15,19 +15,32 @@ export const mediaSources = [
   },
 ] as const;
 
-export function MediaCredit({ notes, licensePaths }: { notes?: string; licensePaths: readonly string[] }) {
+export function MediaCredit({
+  notes,
+  licensePaths,
+  labels,
+}: {
+  notes?: string;
+  licensePaths: readonly string[];
+  labels?: { sourceDataset: string; licenseLabel: string; licenseTextLabel: string };
+}) {
   const source = mediaSources.find(({ prefix }) => notes?.startsWith(prefix));
   if (!source && licensePaths.length === 0) return null;
+  const copy = labels ?? {
+    sourceDataset: "Bộ dữ liệu gốc:",
+    licenseLabel: "Giấy phép",
+    licenseTextLabel: "Văn bản giấy phép:",
+  };
   return <>
     {source && (
       <p className="source-note">
-        Bộ dữ liệu gốc: <a href={source.sourceUrl}>{source.name}</a> · Giấy phép{" "}
+        {copy.sourceDataset} <a href={source.sourceUrl}>{source.name}</a> · {copy.licenseLabel}{" "}
         <a href={source.url}>{source.license}</a>.
       </p>
     )}
     {!source && licensePaths.map((path) => (
       <p className="source-note" key={path}>
-        Văn bản giấy phép: <a href={path}>{path}</a>
+        {copy.licenseTextLabel} <a href={path}>{path}</a>
       </p>
     ))}
   </>;

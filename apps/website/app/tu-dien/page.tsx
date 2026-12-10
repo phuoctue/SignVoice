@@ -1,6 +1,8 @@
 import type { DictionaryPage } from "@signvoice/api-client";
+import { NextIntlClientProvider } from "next-intl";
 import { redirect } from "next/navigation";
 import { ActionLink } from "../../components/ui/action-link";
+import { VslDisclaimer } from "../../components/ui/dictionary-meaning";
 import { DictionaryRetry } from "../../components/ui/dictionary-state";
 import { EntryCards } from "../../components/ui/entry-cards";
 import { Arrow } from "../../components/ui/icon";
@@ -8,6 +10,8 @@ import { SiteFrame } from "../../components/ui/site-frame";
 import {
   type CatalogQuery, dictionaryHref, dictionaryPath, maxPage, pageSize, readDictionaryQuery, readPageCount, type SearchParams,
 } from "../../lib/dictionary-query";
+import { getLocale, getMessages, getT } from "../../lib/i18n/server";
+import { type Locale, localePath } from "../../lib/i18n/types";
 import { loadCatalogDefaultPage, pageDictionary } from "../../lib/public-dictionary";
 import { pageMetadata, serializeJsonLd, websiteJsonLd } from "../../lib/site-metadata";
 import { CatalogPageLink, CatalogToolbar } from "./catalog-toolbar";
@@ -16,17 +20,28 @@ export const dynamic = "force-dynamic";
 type CatalogProps = { searchParams: Promise<SearchParams> };
 
 export async function generateMetadata({ searchParams }: CatalogProps) {
-  const href = dictionaryHref(readDictionaryQuery(await searchParams));
-  return pageMetadata(href, "Từ điển ký hiệu | SignVoice",
-    "Tìm mục từ, duyệt theo chủ đề, đọc nghĩa và xem video ký hiệu công khai khi có.", href !== dictionaryPath);
+  const [locale, t, raw] = await Promise.all([getLocale(), getT("dictionary"), searchParams]);
+  const href = dictionaryHref(readDictionaryQuery(raw));
+  return pageMetadata(
+    localePath(href, locale),
+    t("metaTitle"),
+    t("metaDescription"),
+    href !== dictionaryPath,
+  );
 }
 
 export default async function Catalog({ searchParams }: CatalogProps) {
-  const raw = await searchParams;
+  const [locale, t, messages, raw] = await Promise.all([
+    getLocale(),
+    getT("dictionary"),
+    getMessages(),
+    searchParams,
+  ]);
   const query = readDictionaryQuery(raw);
   const href = dictionaryHref(query);
+  const localizedHref = localePath(href, locale);
   const canonicalParams = new URL(href, "http://localhost").searchParams;
-  if (Object.entries(raw).some(([key, value]) => value !== canonicalParams.get(key))) redirect(href);
+  if (Object.entries(raw).some(([key, value]) => value !== canonicalParams.get(key))) redirect(localizedHref);
 
   const { page, ...filters } = query;
   const clampedPage = Math.min(page, maxPage);
@@ -49,41 +64,53 @@ export default async function Catalog({ searchParams }: CatalogProps) {
     <section className="catalog-intro">
       <div className="wrap">
         <div className="split catalog-heading">
-          <div><h1>Từ điển ký hiệu</h1>
-            <p className="intro">Tra từ trong đời sống, theo chủ đề hoặc bằng tên mục từ.</p></div>
-          <ActionLink href="/dang-ky" arrow="out">Đăng ký tài khoản</ActionLink>
+          <div><h1>{t("heading")}</h1>
+            <p className="intro">{t("intro")}</p></div>
+          <ActionLink href={localePath("/dang-ky", locale)} arrow="out">{t("registerAccount")}</ActionLink>
         </div>
-        <CatalogToolbar query={query} categories={categories} total={result?.pagination.total} />
+        <VslDisclaimer locale={locale} />
+        <NextIntlClientProvider
+          locale={locale}
+          messages={{ dictionary: messages.dictionary }}
+          timeZone="Asia/Ho_Chi_Minh"
+        >
+          <CatalogToolbar query={query} categories={categories} total={result?.pagination.total} />
+        </NextIntlClientProvider>
       </div>
     </section>
     <section className="wrap results" aria-labelledby="results-title">
-      <CatalogResults query={query} result={result} />
+      <CatalogResults query={query} result={result} locale={locale} t={t} />
     </section>
   </SiteFrame></div>;
 }
 
-function CatalogResults({ query, result }: { query: CatalogQuery; result: DictionaryPage | null }) {
+function CatalogResults({ query, result, locale, t }: {
+  query: CatalogQuery;
+  result: DictionaryPage | null;
+  locale: Locale;
+  t: Awaited<ReturnType<typeof getT<"dictionary">>>;
+}) {
   const { page } = query;
-  const href = dictionaryHref(query);
+  const href = localePath(dictionaryHref(query), locale);
   const totalPages = result ? readPageCount(result.pagination) : 0;
   const outOfRange = page > Math.max(1, totalPages);
   const filtered = Boolean(query.search || query.categoryId || query.sort);
 
   return <>
     <div className="section-head result-head">
-      <h2 id="results-title">Kết quả tra cứu</h2>
+      <h2 id="results-title">{t("resultsHeading")}</h2>
     </div>
-    {!result ? <DictionaryRetry href={href} title="Không tải được kết quả" /> :
-      outOfRange ? <div className="notice"><p>Trang này không có kết quả.</p>
-      <CatalogPageLink href={dictionaryHref(query, 1)}>Về trang 1</CatalogPageLink></div> :
-      result.entries.length ? <EntryCards entries={result.entries} prioritizeFirstRow /> :
+    {!result ? <DictionaryRetry href={href} title={t("loadResultsFailed")} retryLabel={t("retry")} /> :
+      outOfRange ? <div className="notice"><p>{t("pageEmpty")}</p>
+      <CatalogPageLink href={localePath(dictionaryHref(query, 1), locale)}>{t("backToPageOne")}</CatalogPageLink></div> :
+      result.entries.length ? <EntryCards entries={result.entries} prioritizeFirstRow locale={locale} /> :
         <div className="notice">{filtered ? <>
-          <p>Không tìm thấy mục từ phù hợp.</p><p>Thử từ khác hoặc xóa bộ lọc.</p>
-        </> : <p>Chưa có mục từ công khai.</p>}</div>}
-    {!outOfRange && totalPages > 1 && <nav className="pagination" aria-label="Phân trang">
-      <p>Trang {page} / {totalPages}</p>
-      {page > 1 && <CatalogPageLink className="button secondary" href={dictionaryHref(query, page - 1)}>Trang trước <Arrow name="previous" /></CatalogPageLink>}
-      {page < totalPages && <CatalogPageLink className="button secondary" href={dictionaryHref(query, page + 1)}>Trang sau <Arrow name="next" /></CatalogPageLink>}
+          <p>{t("noMatchesTitle")}</p><p>{t("noMatchesHint")}</p>
+        </> : <p>{t("noPublicEntries")}</p>}</div>}
+    {!outOfRange && totalPages > 1 && <nav className="pagination" aria-label={t("paginationLabel")}>
+      <p>{t("pageOf", { page, totalPages })}</p>
+      {page > 1 && <CatalogPageLink className="button secondary" href={localePath(dictionaryHref(query, page - 1), locale)}>{t("previousPage")} <Arrow name="previous" /></CatalogPageLink>}
+      {page < totalPages && <CatalogPageLink className="button secondary" href={localePath(dictionaryHref(query, page + 1), locale)}>{t("nextPage")} <Arrow name="next" /></CatalogPageLink>}
     </nav>}
   </>;
 }
