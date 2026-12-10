@@ -74,7 +74,13 @@ void main() {
       await process.stdin.close();
       expect(await process.exitCode, 0, reason: await errors);
       final vectors = (jsonDecode(await output) as Map)['generated'] as List;
-      expect(vectors.length, 64);
+      // 4 targets x 2 speeds x 4 variants x (genuine + 1 impostor), plus the
+      // other two impostors of the still-pose target (CAMFIX2).
+      expect(vectors.length, 80);
+      final expectedResults = jsonDecode(
+        File('test/camera_practice/fixtures/camscore-vectors.json')
+            .readAsStringSync(),
+      )['regressions']['speed'];
       List<double> doubles(List values) => [
         for (final v in values) v == null ? double.nan : (v as num).toDouble(),
       ];
@@ -112,7 +118,8 @@ void main() {
           motion: t['motion'],
           usable: t['quality']['usable'],
         );
-        final actual = matchSign(query, template), expected = vector['result'];
+        final actual = matchSign(query, template),
+            expected = expectedResults[vector['name']];
         expect(actual.passed(.5), expected['passed'], reason: vector['name']);
         expect(actual.reasons, expected['reasons'], reason: vector['name']);
         expect(

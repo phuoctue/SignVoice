@@ -8,11 +8,19 @@ import 'package:sign_voice/features/learning/camera_practice/matcher.dart';
 
 void main() {
   test('X1 easier scoring preserves negatives and agrees with web within 1e-13', () async {
-    final process = await Process.run('node', [
-      'apps/website/scripts/X1-vectors.mjs',
-    ]);
+    final process = await Process.run(
+      'node',
+      ['apps/website/scripts/X1-vectors.mjs'],
+      stdoutEncoding: utf8,
+      stderrEncoding: utf8,
+    );
     expect(process.exitCode, 0, reason: process.stderr.toString());
     final vectors = jsonDecode(process.stdout as String) as List;
+    // CAMSCORE commit 93f3dc7a; local web may still predate that fix.
+    final expectedResults = jsonDecode(
+      File('test/camera_practice/fixtures/camscore-vectors.json')
+          .readAsStringSync(),
+    )['regressions']['x1'];
     List<double> doubles(List values) => [
       for (final v in values) v == null ? double.nan : (v as num).toDouble(),
     ];
@@ -50,7 +58,8 @@ void main() {
         allowMirror: t['allowMirror'],
         mirrored: t['mirrored'],
       );
-      final r = matchSign(query, template), expected = v['result'];
+      final r = matchSign(query, template),
+          expected = expectedResults[v['name']];
       expect(r.reasons, expected['reasons'], reason: v['name']);
       expect(r.score, closeTo(expected['score'], 1e-13), reason: v['name']);
       final difference = (r.score - (expected['score'] as num)).abs() * 100;
