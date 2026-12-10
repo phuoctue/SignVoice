@@ -184,6 +184,12 @@ export function buildMistakesListUrl(
 	return `/api/v1/learning/mistakes?page=${safePage}&pageSize=${safeSize}`;
 }
 
+export function shouldShowMistakesPager(
+	pagination: Pick<MistakePagination, "total" | "totalPages">,
+): boolean {
+	return pagination.total > 0 && pagination.totalPages > 1;
+}
+
 export function filterMistakeItems(
 	items: readonly MistakeWordItem[],
 	filter: MistakesFilter,
