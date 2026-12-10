@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../lib/i18n/admin-client";
+
 import {
 	AlertCircle,
 	Archive,
@@ -102,6 +104,7 @@ function formatDateTimeParts(iso: string): { date: string; time: string } {
 }
 
 function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request } = useAppAccount();
 	const definitions = useLearningPage("/api/v1/admin/rewards", decodeDefinitions);
 	const stats = useLearningPage("/api/v1/admin/rewards/stats", decodeStats);
@@ -183,9 +186,9 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		const { role, ...options } = rewardToastOptions(messageTone);
 		notify(messageTone, "", {
 			...options,
-			description: <span role={role}>{message}</span>,
+			description: <span role={role}>{adminLabel(message)}</span>,
 		});
-	}, [message, messageTone]);
+	}, [message, messageTone, adminLabel]);
 
 	const studentGrants = useLearningPage(
 		`/api/v1/admin/rewards/grants?user=${user || "000000000000000000000000"}`,
@@ -228,7 +231,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		const next = mergeManualSelection(manualRewardIds, ids, 20);
 		setManualRewardIds(next.ids);
 		setSelectionMessage(
-			next.limited ? "Mỗi lần có thể chọn tối đa 20 phần thưởng." : "",
+			next.limited ? adminT("selectUpTo20RewardsAtATime") : "",
 		);
 	}
 
@@ -239,7 +242,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 		setManualStudentIds(next.ids);
 		setSelectionMessage(
 			next.limited
-				? "Bạn đã chọn 50 học viên. Hãy cấp lượt này trước khi chọn thêm."
+				? adminT("youVeSelected50LearnersGrantThisBatch")
 				: "",
 		);
 		setStudentSearchKey((key) => key + 1);
@@ -354,7 +357,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 			if (typeof saved._id !== "string") throw new Error("Invalid reward");
 			closeEditor();
 			setMessageTone("success");
-			setMessage("Đã lưu phần thưởng.");
+			setMessage(adminT("rewardSaved"));
 			setPreview(undefined);
 		});
 	}
@@ -372,8 +375,8 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 			setMessageTone("success");
 			setMessage(
 				!item.active
-					? `Đã bật phần thưởng "${item.name}".`
-					: `Đã tắt phần thưởng "${item.name}".`,
+					? adminT("enabledValue", { v0: String(item.name) })
+					: adminT("disabledValue", { v0: String(item.name) }),
 			);
 		});
 	}
@@ -392,8 +395,8 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 			setMessageTone("success");
 			setMessage(
 				result.deleted === true
-					? `Đã xóa vĩnh viễn "${target.name}".`
-					: `Đã lưu trữ "${target.name}" (lượt cấp cũ của học viên vẫn được giữ nguyên).`,
+					? adminT("permanentlyDeletedValue", { v0: String(target.name) })
+					: adminT("archivedValueLearnersPreviousGrantsAreKept", { v0: String(target.name) }),
 			);
 		});
 	}
@@ -433,7 +436,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					},
 				},
 			);
-			const feedback = bulkGrantFeedback(result, manualStudentIds.length);
+			const feedback = bulkGrantFeedback(result, manualStudentIds.length, adminLabel);
 			setMessageTone(feedback.tone);
 			setMessage(feedback.message);
 			if (!result.failed.length) {
@@ -457,7 +460,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 			setRevokeId("");
 			setRevokeModalOpen(false);
 			setMessageTone("success");
-			setMessage("Đã thu hồi phần thưởng.");
+			setMessage(adminT("rewardRevoked"));
 		});
 	}
 
@@ -501,8 +504,8 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 			setMessageTone("success");
 			setMessage(
 				result.truncated
-					? "Đã xuất 5.000 dòng đầu. Lọc ngày để xuất phần còn lại."
-					: "Đã xuất CSV lịch sử cấp thưởng.",
+					? adminT("exportedTheFirst5000RowsFilterBy")
+					: adminT("rewardGrantHistoryExportedAsCsv"),
 			);
 		});
 	}
@@ -559,11 +562,9 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 			{/* 1. Header + Primary CTA */}
 			<header className="qt-page-header">
 				<div className="qt-page-heading">
-					<h1>Phần thưởng học tập</h1>
+					<h1>{adminT("learningRewards")}</h1>
 					<p>
-						Quản lý danh mục phần thưởng, cấp phát thủ công và theo dõi lịch sử
-						nhận thưởng.
-					</p>
+						{adminT("manageTheRewardCatalogGrantRewardsManuallyAnd")}</p>
 				</div>
 				<div className="qt-page-actions ra-header-actions">
 					<button
@@ -573,8 +574,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						onClick={reloadAll}
 					>
 						<RefreshCw size={16} aria-hidden="true" />
-						Làm mới
-					</button>
+						{adminT("refresh")}</button>
 					{canWrite && (
 						<button
 							type="button"
@@ -593,8 +593,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							}
 						>
 							<Plus size={18} aria-hidden="true" />
-							Thêm phần thưởng
-						</button>
+							{adminT("addReward")}</button>
 					)}
 				</div>
 			</header>
@@ -604,9 +603,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 				<div className="qt-notice-box" role="status">
 					<Info size={18} aria-hidden="true" />
 					<span>
-						Cấp thưởng tự động đang tắt. Các phần thưởng vẫn có thể chỉnh sửa và
-						cấp thủ công.
-					</span>
+						{adminT("automaticRewardsAreOffYouCanStillEdit")}</span>
 				</div>
 			)}
 
@@ -616,11 +613,11 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					role="status"
 					aria-live="polite"
 				>
-					<span>{message}</span>
+					<span>{adminLabel(message)}</span>
 					<button
 						type="button"
 						className="ra-toast-close"
-						aria-label="Ẩn thông báo"
+						aria-label={adminT("dismissNotice")}
 						onClick={() => setMessage("")}
 					>
 						<X size={16} aria-hidden="true" />
@@ -632,25 +629,23 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 				<div className="qt-error-card" role="alert">
 					<span className="qt-error-msg">
 						<AlertCircle size={18} aria-hidden="true" />
-						Chưa tải đủ dữ liệu phần thưởng.
-					</span>
+						{adminT("someRewardDataCouldnTLoad")}</span>
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={reloadAll}
 					>
-						Thử lại
-					</button>
+						{adminT("tryAgain")}</button>
 				</div>
 			)}
 
 			{/* 4 Stat Cards */}
 			{definitions.busy && !definitions.data && stats.busy && !stats.data ? (
-				<ListSkeleton variant="stats" count={4} label="Đang tải tổng quan…" />
+				<ListSkeleton variant="stats" count={4} label={adminT("loadingOverview")} />
 			) : (
 				<section
 					className="ra-stats-grid"
-					aria-label="Tổng quan phần thưởng"
+					aria-label={adminT("rewardsOverview")}
 					data-testid="rewards-stat-cards"
 				>
 					<article className="ra-stat-card">
@@ -658,12 +653,12 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							<span className="qt-kpi-icon qt-kpi-icon-users" aria-hidden="true">
 								<Award size={20} />
 							</span>
-							<span className="ra-stat-label">Phần thưởng</span>
+							<span className="ra-stat-label">{adminT("rewards")}</span>
 						</div>
 						<strong className="ra-stat-value">
 							{definitions.data ? allDefinitions.length : "—"}
 						</strong>
-						<span className="ra-stat-hint">Danh mục đang quản lý</span>
+						<span className="ra-stat-hint">{adminT("catalogEntriesManaged")}</span>
 					</article>
 
 					<article className="ra-stat-card">
@@ -674,12 +669,12 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							>
 								<CheckCircle2 size={20} />
 							</span>
-							<span className="ra-stat-label">Đang bật</span>
+							<span className="ra-stat-label">{adminT("enabled")}</span>
 						</div>
 						<strong className="ra-stat-value">
 							{definitions.data ? activeCount : "—"}
 						</strong>
-						<span className="ra-stat-hint">Hiển thị &amp; xét thưởng</span>
+						<span className="ra-stat-hint">{adminT("visibilityEligibility")}</span>
 					</article>
 
 					<article className="ra-stat-card">
@@ -690,12 +685,12 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							>
 								<Sparkles size={20} />
 							</span>
-							<span className="ra-stat-label">Lượt cấp 7 ngày</span>
+							<span className="ra-stat-label">{adminT("grantsIn7Days")}</span>
 						</div>
 						<strong className="ra-stat-value">
 							{stats.data ? stats.data.grantedThisWeek : "—"}
 						</strong>
-						<span className="ra-stat-hint">Trong 7 ngày gần nhất</span>
+						<span className="ra-stat-hint">{adminT("overTheLast7Days")}</span>
 					</article>
 
 					<article className="ra-stat-card">
@@ -706,20 +701,20 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							>
 								<Flame size={20} />
 							</span>
-							<span className="ra-stat-label">Mốc dài nhất</span>
+							<span className="ra-stat-label">{adminT("longestMilestone")}</span>
 						</div>
 						<strong className="ra-stat-value">
-							{definitions.data ? longestStreakMilestone(allDefinitions) : "—"}
+							{definitions.data ? adminLabel(longestStreakMilestone(allDefinitions)) : "—"}
 						</strong>
-						<span className="ra-stat-hint">Chuỗi ngày liên tiếp cao nhất</span>
+						<span className="ra-stat-hint">{adminT("longestConsecutiveDayStreak")}</span>
 					</article>
 				</section>
 			)}
 
 			{/* 2. Catalogue Section */}
 			<AdminSection
-				title="Danh mục phần thưởng"
-				description="Phân loại theo huy hiệu, danh hiệu, khung avatar, ảnh đại diện và mã ưu đãi."
+				title={adminT("rewardCatalog")}
+				description={adminT("browseBadgesTitlesAvatarFramesAvatarsAndVouchers")}
 				icon={<Award size={20} aria-hidden="true" />}
 			>
 				<div className="ra-catalog-controls">
@@ -727,7 +722,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						className="ra-kind-tabs"
 						data-testid="rewards-kind-tabs"
 					>
-						<legend className="sr-only">Lọc theo loại phần thưởng</legend>
+						<legend className="sr-only">{adminT("filterByRewardType")}</legend>
 						<button
 							type="button"
 							className={`ra-kind-tab${kindFilter === "" ? " is-active" : ""}`}
@@ -735,7 +730,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							disabled={busy}
 							onClick={() => setKindFilter("")}
 						>
-							<span>Tất cả</span>
+							<span>{adminT("all")}</span>
 							<span className="ra-tab-count">{allDefinitions.length}</span>
 						</button>
 						{REWARD_KINDS.map((kind) => (
@@ -747,7 +742,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								disabled={busy}
 								onClick={() => setKindFilter(kind.value)}
 							>
-								<span>{kind.label}</span>
+								<span>{adminLabel(kind.label)}</span>
 								<span className="ra-tab-count">
 									{kindCounts.get(kind.value) ?? 0}
 								</span>
@@ -761,8 +756,8 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							<input
 								type="search"
 								className="ra-input ra-input-with-icon"
-								placeholder="Tìm theo tên, mô tả hoặc điều kiện…"
-								aria-label="Tìm kiếm phần thưởng"
+								placeholder={adminT("searchByNameDescriptionOrRequirement")}
+								aria-label={adminT("searchRewards")}
 								value={searchText}
 								onChange={(event) => setSearchText(event.target.value)}
 							/>
@@ -770,21 +765,21 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 
 						<select
 							className="ra-input ra-filter-select"
-							aria-label="Lọc theo hạng"
+							aria-label={adminT("filterByTier")}
 							value={tierFilter}
 							onChange={(event) => setTierFilter(event.target.value)}
 						>
-							<option value="">Tất cả hạng</option>
+							<option value="">{adminT("allTiers")}</option>
 							{REWARD_TIERS.map((tier) => (
 								<option key={tier.value} value={tier.value}>
-									{tier.label}
+									{adminLabel(tier.label)}
 								</option>
 							))}
 						</select>
 
 						<select
 							className="ra-input ra-filter-select"
-							aria-label="Lọc theo trạng thái"
+							aria-label={adminT("filterByStatus")}
 							value={statusFilter}
 							onChange={(event) =>
 								setStatusFilter(
@@ -792,9 +787,9 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								)
 							}
 						>
-							<option value="">Tất cả trạng thái</option>
-							<option value="active">Đang bật</option>
-							<option value="inactive">Đã tắt</option>
+							<option value="">{adminT("allStatuses")}</option>
+							<option value="active">{adminT("enabled")}</option>
+							<option value="inactive">{adminT("disabled")}</option>
 						</select>
 
 						{hasCatalogueFilters && (
@@ -809,8 +804,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								}}
 							>
 								<FilterX size={15} aria-hidden="true" />
-								Xóa lọc
-							</button>
+								{adminT("clearFilters1127")}</button>
 						)}
 					</div>
 				</div>
@@ -819,31 +813,30 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					<ListSkeleton
 						variant="cards"
 						count={6}
-						label="Đang tải danh mục phần thưởng…"
+						label={adminT("loadingRewardCatalog")}
 					/>
 				) : definitions.failed ? (
 					<div className="ra-empty-state">
 						<AlertCircle size={32} aria-hidden="true" />
-						<p>Chưa tải được danh sách phần thưởng.</p>
+						<p>{adminT("couldnTLoadRewards")}</p>
 						<button
 							type="button"
 							className="qt-btn qt-btn-outline qt-btn-sm"
 							onClick={definitions.reload}
 						>
-							Thử lại
-						</button>
+							{adminT("tryAgain")}</button>
 					</div>
 				) : allDefinitions.length === 0 ? (
 					<div className="ra-empty-state">
 						<Award size={36} aria-hidden="true" />
-						<strong>Chưa có phần thưởng.</strong>
-						<p>Thêm phần thưởng đầu tiên để ghi nhận tiến độ học tập.</p>
+						<strong>{adminT("noRewardsYet")}</strong>
+						<p>{adminT("addYourFirstRewardToRecogniseLearningProgress")}</p>
 					</div>
 				) : filteredDefinitions.length === 0 ? (
 					<div className="ra-empty-state">
 						<Search size={32} aria-hidden="true" />
-						<strong>Không tìm thấy phần thưởng phù hợp.</strong>
-						<p>Thử đổi từ khóa tìm kiếm hoặc đặt lại bộ lọc.</p>
+						<strong>{adminT("noMatchingRewards")}</strong>
+						<p>{adminT("tryAnotherSearchOrResetTheFilters")}</p>
 						<button
 							type="button"
 							className="qt-btn qt-btn-outline qt-btn-sm"
@@ -854,8 +847,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								setStatusFilter("");
 							}}
 						>
-							Xóa bộ lọc
-						</button>
+							{adminT("clearFilters")}</button>
 					</div>
 				) : (
 					<ul
@@ -882,7 +874,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 											<div className="ra-card-badges">
 												<TierBadge tier={item.tier} />
 												<span className="ra-kind-pill">
-													{rewardKindLabel(item.kind)}
+													{adminLabel(rewardKindLabel(item.kind))}
 												</span>
 											</div>
 											<h3 className="ra-card-title">{item.name}</h3>
@@ -891,10 +883,10 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 
 									<div className="ra-card-meta">
 										<span className="ra-req-chip">
-											{formatRequirementText(item.criteria, item.description)}
+											{adminLabel(formatRequirementText(item.criteria, item.description))}
 										</span>
 										<span className="ra-grant-count">
-											Đã cấp <strong>{item.grantedCount}</strong>
+											{adminT("granted")}{" "}<strong>{item.grantedCount}</strong>
 											{item.maxGrants !== null ? ` / ${item.maxGrants}` : ""}
 										</span>
 									</div>
@@ -908,7 +900,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 											type="button"
 											role="switch"
 											aria-checked={item.active}
-											aria-label={`Bật ${item.name}`}
+											aria-label={adminT("enableValue", { v0: String(item.name) })}
 											disabled={!canWrite || busy}
 											className={`ra-switch${item.active ? " is-on" : ""}`}
 											onClick={() => void handleToggleActive(item)}
@@ -917,7 +909,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 												<span className="ra-switch-thumb" />
 											</span>
 											<span className="ra-switch-text">
-												{item.active ? "Đang bật" : "Đã tắt"}
+												{item.active ? adminT("enabled") : adminT("disabled")}
 											</span>
 										</button>
 
@@ -935,13 +927,11 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 												{canWrite ? (
 													<>
 														<Edit3 size={15} aria-hidden="true" />
-														Chỉnh sửa
-													</>
+														{adminT("edit87")}</>
 												) : (
 													<>
 														<Eye size={15} aria-hidden="true" />
-														Xem
-													</>
+														{adminT("viewLabel")}</>
 												)}
 											</button>
 											{canWrite && (
@@ -949,11 +939,11 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 													type="button"
 													className="qt-btn qt-btn-danger-outline qt-btn-sm ra-delete-btn"
 													disabled={busy}
-													aria-label={`${willArchive ? "Lưu trữ" : "Xóa"} ${item.name}`}
+													aria-label={`${willArchive ? adminT("archived") : adminT("delete")} ${item.name}`}
 													title={
 														willArchive
-															? "Lưu trữ phần thưởng"
-															: "Xóa vĩnh viễn phần thưởng"
+															? adminT("archiveReward")
+															: adminT("permanentlyDeleteReward")
 													}
 													onClick={() => setDeleteTarget(item)}
 												>
@@ -984,27 +974,25 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						<span className="text-primary" aria-hidden="true">
 							<Gift size={20} />
 						</span>
-						<h2 id="ra-manual-title">Cấp / thu hồi thủ công</h2>
+						<h2 id="ra-manual-title">{adminT("manualGrantsRevocations")}</h2>
 					</div>
 					<p className="qt-section-desc">
-						Cấp thưởng trực tiếp cho học viên theo sự kiện, hỗ trợ lỗi hệ thống
-						hoặc thu hồi lượt cấp không hợp lệ.
-					</p>
+						{adminT("grantRewardsDirectlyForEventsOrSystemIssues")}</p>
 
 					<div className="ra-manual-grid">
 						<fieldset className="ra-multi-rewards" disabled={busy}>
 							<legend className="ra-field-label">
-								1 · Chọn phần thưởng ({manualRewardIds.length}/20)
+								{adminT("1ChooseRewards")}{manualRewardIds.length}/20)
 							</legend>
 							<label className="ra-field">
-								<span className="sr-only">Tìm phần thưởng để cấp</span>
+								<span className="sr-only">{adminT("searchRewardsToGrant")}</span>
 								<input
 									className="ra-input"
 									value={manualRewardSearch}
 									onChange={(event) =>
 										setManualRewardSearch(event.target.value)
 									}
-									placeholder="Tìm phần thưởng…"
+									placeholder={adminT("searchRewards1141")}
 								/>
 							</label>
 							<div className="ra-multi-tools">
@@ -1017,8 +1005,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 										)
 									}
 								>
-									Chọn tất cả đang lọc
-								</button>
+									{adminT("selectAllFiltered")}</button>
 								<button
 									type="button"
 									className="qt-btn qt-btn-ghost qt-btn-sm"
@@ -1027,8 +1014,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 										setSelectionMessage("");
 									}}
 								>
-									Bỏ chọn
-								</button>
+									{adminT("deselect")}</button>
 							</div>
 							<div className="ra-reward-checklist">
 								{filteredManualRewards.map((item) => (
@@ -1051,19 +1037,19 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 									</label>
 								))}
 								{!filteredManualRewards.length && (
-									<p>Không có phần thưởng phù hợp.</p>
+									<p>{adminT("noMatchingRewards1144")}</p>
 								)}
 							</div>
 							<ul
 								className="ra-selection-chips"
-								aria-label="Phần thưởng đã chọn"
+								aria-label={adminT("selectedRewards")}
 							>
 								{manualRewardIds.map((id) => (
 									<li key={id}>
-										<span>{definitionById.get(id)?.name || "Phần thưởng"}</span>
+										<span>{definitionById.get(id)?.name || adminT("rewards")}</span>
 										<button
 											type="button"
-											aria-label={`Bỏ phần thưởng ${definitionById.get(id)?.name || "đã chọn"}`}
+											aria-label={adminT("removeRewardValue", { v0: String(definitionById.get(id)?.name || "đã chọn") })}
 											onClick={() => {
 												setManualRewardIds((ids) =>
 													ids.filter((value) => value !== id),
@@ -1083,16 +1069,16 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							disabled={busy}
 						>
 							<legend className="ra-field-label">
-								2 · Chọn người nhận ({manualStudentIds.length}/50)
+								{adminT("2ChooseRecipients")}{manualStudentIds.length}/50)
 							</legend>
 							<StudentSearchCombobox
 								key={studentSearchKey}
-								label="Tìm để thêm học viên"
-								placeholder="Tìm học viên theo tên hoặc email…"
+								label={adminT("searchToAddLearners")}
+								placeholder={adminT("searchLearnersByNameOrEmail1149")}
 								onSelect={selectManualStudent}
 								onResults={rememberStudents}
 							/>
-							<ul className="ra-selection-chips" aria-label="Học viên đã chọn">
+							<ul className="ra-selection-chips" aria-label={adminT("selectedLearners")}>
 								{manualStudentIds.map((id) => {
 									const selected = knownStudents.get(id);
 									return (
@@ -1103,7 +1089,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 											</span>
 											<button
 												type="button"
-												aria-label={`Bỏ học viên ${selected?.displayName || "đã chọn"}`}
+												aria-label={adminT("removeLearnerValue", { v0: String(selected?.displayName || "đã chọn") })}
 												onClick={() => {
 													setManualStudentIds((ids) =>
 														ids.filter((value) => value !== id),
@@ -1119,27 +1105,23 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								})}
 							</ul>
 							<p className="qt-section-desc">
-								Tối đa 50 học viên mỗi lần. Để thu hồi, chọn một học viên rồi
-								chọn lượt cấp.
-							</p>
+								{adminT("upTo50LearnersPerBatchToRevoke")}</p>
 						</fieldset>
 					</div>
 					<p role="status" className="ra-selection-summary">
-						Sẽ cấp {manualRewardIds.length} phần thưởng cho{" "}
-						{manualStudentIds.length} học viên ({manualRewardIds.length}×
-						{manualStudentIds.length} ={" "}
-						{manualRewardIds.length * manualStudentIds.length} lượt)
-					</p>
+						{adminT("willGrant")}{" "}{manualRewardIds.length} {" "}{adminT("rewardsTo")}{" "}
+						{manualStudentIds.length} {" "}{adminT("learners617")}{manualRewardIds.length}{adminT("label")}{manualStudentIds.length} ={" "}
+						{manualRewardIds.length * manualStudentIds.length} {" "}{adminT("grants")}</p>
 					{selectionMessage && (
 						<p role="status" className="ra-selection-limit">
-							{selectionMessage}
+							{adminLabel(selectionMessage)}
 						</p>
 					)}
 
 					<div className="ra-reason-block">
-						<span className="ra-field-label">3 · Lý do cấp / thu hồi</span>
+						<span className="ra-field-label">{adminT("3GrantRevocationReason")}</span>
 						<fieldset className="ra-segmented">
-							<legend className="sr-only">Chọn lý do</legend>
+							<legend className="sr-only">{adminT("selectReason")}</legend>
 							{MANUAL_REASON_SEGMENTS.map((segment) => (
 								<button
 									key={segment}
@@ -1149,12 +1131,12 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 									disabled={busy}
 									onClick={() => handleSelectReasonSegment(segment)}
 								>
-									{segment}
+									{adminLabel(segment)}
 								</button>
 							))}
 						</fieldset>
 						<label className="ra-field">
-							<span className="sr-only">Chi tiết lý do</span>
+							<span className="sr-only">{adminT("reasonDetails")}</span>
 							<input
 								ref={reasonInputRef}
 								className="ra-input"
@@ -1173,7 +1155,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 										setReasonSegment("Khác");
 									}
 								}}
-								placeholder="Nhập lý do chi tiết (tối thiểu 3 ký tự)…"
+								placeholder={adminT("enterADetailedReasonAtLeast3Characters")}
 							/>
 						</label>
 					</div>
@@ -1199,7 +1181,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							) : (
 								<Gift size={16} aria-hidden="true" />
 							)}
-							{busy ? "Đang cấp..." : "Cấp phần thưởng"}
+							{busy ? adminT("granting") : adminT("grantRewards")}
 						</button>
 						<button
 							type="button"
@@ -1211,8 +1193,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							}}
 						>
 							<RotateCcw size={16} aria-hidden="true" />
-							Thu hồi
-						</button>
+							{adminT("revoke")}</button>
 					</div>
 				</section>
 			)}
@@ -1228,7 +1209,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						<span className="text-primary" aria-hidden="true">
 							<History size={20} />
 						</span>
-						<h2 id="ra-history-title">Lịch sử cấp thưởng</h2>
+						<h2 id="ra-history-title">{adminT("grantHistory")}</h2>
 					</div>
 					<button
 						type="button"
@@ -1237,13 +1218,12 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						onClick={() => void handleExportCsv()}
 					>
 						<Download size={16} aria-hidden="true" />
-						Xuất CSV
-					</button>
+						{adminT("exportCsv")}</button>
 				</div>
 
 				<form className="ra-history-toolbar" onSubmit={applyHistoryFilter}>
 					<label className="ra-field">
-						<span className="ra-field-label">Phần thưởng</span>
+						<span className="ra-field-label">{adminT("rewards")}</span>
 						<select
 							className="ra-input"
 							value={filter.reward}
@@ -1251,7 +1231,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								setFilter((prev) => ({ ...prev, reward: event.target.value }))
 							}
 						>
-							<option value="">Tất cả phần thưởng</option>
+							<option value="">{adminT("allRewards")}</option>
 							{allDefinitions.map((item) => (
 								<option key={item._id} value={item._id}>
 									{item.name}
@@ -1261,8 +1241,8 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					</label>
 
 					<StudentSearchCombobox
-						label="Học viên"
-						placeholder="Tên hoặc email…"
+						label={adminT("learners")}
+						placeholder={adminT("nameOrEmail")}
 						selectedStudent={historyStudent}
 						onSelect={(value) => {
 							setHistoryStudent(value);
@@ -1273,7 +1253,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					/>
 
 					<label className="ra-field">
-						<span className="ra-field-label">Trạng thái</span>
+						<span className="ra-field-label">{adminT("status")}</span>
 						<select
 							className="ra-input"
 							value={filter.status}
@@ -1281,15 +1261,15 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								setFilter((prev) => ({ ...prev, status: event.target.value }))
 							}
 						>
-							<option value="">Tất cả</option>
-							<option value="GRANTED">Đã cấp</option>
-							<option value="CLAIMED">Đã mở mã</option>
-							<option value="REVOKED">Đã thu hồi</option>
+							<option value="">{adminT("all")}</option>
+							<option value="GRANTED">{adminT("granted")}</option>
+							<option value="CLAIMED">{adminT("codeRevealed")}</option>
+							<option value="REVOKED">{adminT("revoked")}</option>
 						</select>
 					</label>
 
 					<label className="ra-field">
-						<span className="ra-field-label">Từ ngày</span>
+						<span className="ra-field-label">{adminT("fromDate")}</span>
 						<input
 							type="date"
 							className="ra-input"
@@ -1301,7 +1281,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					</label>
 
 					<label className="ra-field">
-						<span className="ra-field-label">Đến ngày</span>
+						<span className="ra-field-label">{adminT("toDate")}</span>
 						<input
 							type="date"
 							className="ra-input"
@@ -1314,8 +1294,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 
 					<div className="ra-history-filter-btns">
 						<button type="submit" className="qt-btn qt-btn-primary qt-btn-sm">
-							Lọc
-						</button>
+							{adminT("filter")}</button>
 						{hasHistoryFilters && (
 							<button
 								type="button"
@@ -1332,41 +1311,40 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					<ListSkeleton
 						variant="rows"
 						count={4}
-						label="Đang tải lịch sử cấp thưởng…"
+						label={adminT("loadingGrantHistory")}
 					/>
 				) : grants.failed ? (
 					<div className="ra-empty-state">
 						<AlertCircle size={28} aria-hidden="true" />
-						<p>Chưa tải được lịch sử cấp thưởng.</p>
+						<p>{adminT("couldnTLoadGrantHistory")}</p>
 						<button
 							type="button"
 							className="qt-btn qt-btn-outline qt-btn-sm"
 							onClick={grants.reload}
 						>
-							Thử lại
-						</button>
+							{adminT("tryAgain")}</button>
 					</div>
 				) : visibleHistoryRows.length === 0 ? (
 					<div className="ra-empty-state">
 						<History size={32} aria-hidden="true" />
 						<strong>
 							{grants.data?.total === 0
-								? "Chưa có lượt cấp thưởng nào."
-								: "Không có lượt cấp khớp trạng thái đang chọn."}
+								? adminT("noRewardGrantsYet")
+								: adminT("noGrantsMatchTheSelectedStatus")}
 						</strong>
-						<p>{grants.data?.total ?? 0} lượt cấp</p>
+						<p>{grants.data?.total ?? 0} {" "}{adminT("grants1175")}</p>
 					</div>
 				) : (
 					<div className="ra-table-wrap">
 						<table className="qt-table ra-history-table">
 							<thead>
 								<tr>
-									<th>Thời gian</th>
-									<th>Học viên</th>
-									<th>Phần thưởng</th>
-									<th>Lý do</th>
-									<th>Trạng thái</th>
-									<th>Người cấp</th>
+									<th>{adminT("time")}</th>
+									<th>{adminT("learners")}</th>
+									<th>{adminT("rewards")}</th>
+									<th>{adminT("reason")}</th>
+									<th>{adminT("status")}</th>
+									<th>{adminT("grantedBy")}</th>
 								</tr>
 							</thead>
 							<tbody>
@@ -1386,13 +1364,13 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 
 									return (
 										<tr key={grant._id}>
-											<td data-label="Thời gian" className="ra-cell-time">
+											<td data-label={adminT("time")} className="ra-cell-time">
 												<div className="ra-time-stack">
 													<strong>{dt.date}</strong>
 													<span>{dt.time}</span>
 												</div>
 											</td>
-											<td data-label="Học viên">
+											<td data-label={adminT("learners")}>
 												<div className="ra-cell-learner">
 													<span
 														className="ra-student-avatar ra-student-avatar-sm"
@@ -1424,10 +1402,10 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 															className="ra-copy-id-btn"
 															title={
 																copiedId === learner.rawId
-																	? "Đã sao chép mã tham chiếu"
-																	: `Sao chép mã học viên (${learner.rawId})`
+																	? adminT("referenceIdCopied")
+																	: adminT("copyLearnerIdValue", { v0: String(learner.rawId) })
 															}
-															aria-label="Sao chép mã học viên"
+															aria-label={adminT("copyLearnerId")}
 															onClick={() => copyRawId(learner.rawId)}
 														>
 															<Copy size={13} aria-hidden="true" />
@@ -1435,7 +1413,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 													)}
 												</div>
 											</td>
-											<td data-label="Phần thưởng">
+											<td data-label={adminT("rewards")}>
 												<div className="ra-cell-reward">
 													<RewardVisual
 														kind={grant.kind || def?.kind}
@@ -1448,20 +1426,20 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 													<div className="ra-cell-reward-copy">
 														<strong>{grant.name}</strong>
 														<small>
-															{rewardKindLabel(grant.kind || def?.kind)}
+															{adminLabel(rewardKindLabel(grant.kind || def?.kind))}
 														</small>
 													</div>
 												</div>
 											</td>
-											<td data-label="Lý do" className="ra-cell-reason">
+											<td data-label={adminT("reason")} className="ra-cell-reason">
 												{reasonText}
 											</td>
-											<td data-label="Trạng thái">
+											<td data-label={adminT("status")}>
 												<AdminBadge variant={statusMeta.variant}>
-													{statusMeta.label}
+													{adminLabel(statusMeta.label)}
 												</AdminBadge>
 											</td>
-											<td data-label="Người cấp" className="ra-cell-actor">
+											<td data-label={adminT("grantedBy")} className="ra-cell-actor">
 												{actor}
 											</td>
 										</tr>
@@ -1474,7 +1452,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 
 				<div className="ra-pagination-bar">
 					<span className="ra-pagination-total">
-						{grants.data ? `${grants.data.total} lượt cấp` : "—"}
+						{grants.data ? adminT("valueGrants", { v0: String(grants.data.total) }) : "—"}
 					</span>
 					<div className="ra-pagination-controls">
 						<button
@@ -1484,10 +1462,9 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							onClick={() => setPage((prev) => Math.max(1, prev - 1))}
 						>
 							<ChevronLeft size={16} aria-hidden="true" />
-							Trước
-						</button>
+							{adminT("previous")}</button>
 						<span className="ra-page-indicator">
-							Trang {page} / {totalGrantPages}
+							{adminT("pageLabel")}{page} / {totalGrantPages}
 						</span>
 						<button
 							type="button"
@@ -1497,8 +1474,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							}
 							onClick={() => setPage((prev) => prev + 1)}
 						>
-							Sau
-							<ChevronRight size={16} aria-hidden="true" />
+							{adminT("nextLabel")}<ChevronRight size={16} aria-hidden="true" />
 						</button>
 					</div>
 				</div>
@@ -1506,22 +1482,22 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 
 			{/* Compact Statistics */}
 			<AdminSection
-				title="Thống kê chuỗi học tập"
+				title={adminT("learningStreakStatistics")}
 				description={
 					!stats.busy && !stats.failed && stats.data
-						? `Chuỗi gần nhất của ${stats.data.evaluated} học viên đã được kiểm tra; cập nhật khi học và qua tác vụ mỗi ngày.`
+						? adminT("latestStreaksForValueCheckedLearnersUpdatedDuring", { v0: String(stats.data.evaluated) })
 						: undefined
 				}
 				icon={<BarChart3 size={20} aria-hidden="true" />}
 			>
 				{stats.busy && !stats.data ? (
-					<ListSkeleton variant="rows" count={3} label="Đang tải thống kê…" />
+					<ListSkeleton variant="rows" count={3} label={adminT("loadingStatistics")} />
 				) : stats.failed ? (
-					<p className="ra-muted-copy">Chưa tải được thống kê phần thưởng.</p>
+					<p className="ra-muted-copy">{adminT("couldnTLoadRewardStatistics")}</p>
 				) : (
 					<div className="ra-stats-panels">
 						<div className="ra-stats-subcard">
-							<h3>Lượt cấp theo phần thưởng</h3>
+							<h3>{adminT("grantsByReward")}</h3>
 							{stats.data?.byReward.length ? (
 								<ul className="ra-bar-list">
 									{stats.data.byReward.map((row) => {
@@ -1537,7 +1513,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 											<li key={`${row._id.definitionId}:${row._id.status}`}>
 												<div className="ra-bar-row-head">
 													<span>
-														{def?.name || "Phần thưởng"} · {statusLabel}
+														{def?.name || adminT("rewards")} · {adminLabel(statusLabel)}
 													</span>
 													<strong>{row.count}</strong>
 												</div>
@@ -1549,12 +1525,12 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 									})}
 								</ul>
 							) : (
-								<p className="ra-muted-copy">Chưa có dữ liệu lượt cấp.</p>
+								<p className="ra-muted-copy">{adminT("noGrantDataYet")}</p>
 							)}
 						</div>
 
 						<div className="ra-stats-subcard">
-							<h3>Phân bố chuỗi hiện tại</h3>
+							<h3>{adminT("currentStreakDistribution")}</h3>
 							{stats.data?.distribution.length ? (
 								<ul className="ra-bar-list">
 									{stats.data.distribution.map((row) => {
@@ -1566,8 +1542,8 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 											<li key={String(row._id)}>
 												<div className="ra-bar-row-head">
 													<span>
-														{STREAK_BUCKET_LABELS[String(row._id)] ??
-															`${row._id} ngày`}
+														{adminLabel(STREAK_BUCKET_LABELS[String(row._id)] ??
+															`${row._id} ngày`)}
 													</span>
 													<strong>{row.count}</strong>
 												</div>
@@ -1579,7 +1555,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 									})}
 								</ul>
 							) : (
-								<p className="ra-muted-copy">Chưa có dữ liệu phân bố chuỗi.</p>
+								<p className="ra-muted-copy">{adminT("noStreakDistributionDataYet")}</p>
 							)}
 						</div>
 					</div>
@@ -1643,7 +1619,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						setCodes("");
 						setMessageTone("success");
 						setMessage(
-							`Đã thêm ${result.added} mã, bỏ qua ${result.duplicates} mã trùng.`,
+							adminT("addedValueCodesSkippedValueDuplicates", { v0: String(result.added), v1: String(result.duplicates) }),
 						);
 					})
 				}
@@ -1656,7 +1632,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						type="button"
 						className="ra-backdrop-dismiss"
 						tabIndex={-1}
-						aria-label="Đóng hộp thoại"
+						aria-label={adminT("closeDialog")}
 						disabled={busy}
 						onClick={() => setDeleteTarget(null)}
 					/>
@@ -1669,13 +1645,13 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						<div className="ra-confirm-head">
 							<h3 id="ra-delete-title">
 								{willArchiveOnDelete(deleteTarget)
-									? "Lưu trữ phần thưởng?"
-									: "Xóa vĩnh viễn phần thưởng?"}
+									? adminT("archiveReward1193")
+									: adminT("permanentlyDeleteReward1194")}
 							</h3>
 							<button
 								type="button"
 								className="qt-icon-btn"
-								aria-label="Đóng hộp thoại"
+								aria-label={adminT("closeDialog")}
 								disabled={busy}
 								onClick={() => setDeleteTarget(null)}
 							>
@@ -1694,15 +1670,14 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							<div>
 								<strong>{deleteTarget.name}</strong>
 								<small>
-									{rewardKindLabel(deleteTarget.kind)} · Đã cấp{" "}
-									{deleteTarget.grantedCount} lượt
-								</small>
+									{adminLabel(rewardKindLabel(deleteTarget.kind))} {" "}{adminT("granted1195")}{" "}
+									{deleteTarget.grantedCount} {" "}{adminT("attempts")}</small>
 							</div>
 						</div>
 						<p className="ra-confirm-copy">
 							{willArchiveOnDelete(deleteTarget)
-								? "Phần thưởng này đã từng được cấp hoặc thuộc danh mục hệ thống nên sẽ được tắt và lưu trữ thay vì xóa hẳn. Lượt cấp cũ của học viên vẫn được giữ nguyên."
-								: "Phần thưởng chưa từng được cấp nên sẽ bị xóa hẳn khỏi hệ thống cùng kho mã chưa dùng (nếu có). Hành động này không thể hoàn tác."}
+								? adminT("thisRewardHasBeenGrantedBeforeOrBelongs")
+								: adminT("thisRewardHasNeverBeenGrantedSoIt")}
 						</p>
 						<div className="ra-confirm-actions">
 							<button
@@ -1711,15 +1686,14 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								disabled={busy}
 								onClick={() => setDeleteTarget(null)}
 							>
-								Hủy
-							</button>
+								{adminT("cancel")}</button>
 							<button
 								type="button"
 								className="qt-btn qt-btn-danger"
 								disabled={busy}
 								onClick={() => void handleConfirmDelete()}
 							>
-								{willArchiveOnDelete(deleteTarget) ? "Lưu trữ" : "Xóa vĩnh viễn"}
+								{willArchiveOnDelete(deleteTarget) ? adminT("archived") : adminT("permanentlyDelete")}
 							</button>
 						</div>
 					</div>
@@ -1733,7 +1707,7 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						type="button"
 						className="ra-backdrop-dismiss"
 						tabIndex={-1}
-						aria-label="Đóng hộp thoại thu hồi"
+						aria-label={adminT("closeRevocationDialog")}
 						disabled={busy}
 						onClick={() => setRevokeModalOpen(false)}
 					/>
@@ -1745,12 +1719,12 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 					>
 						<div className="ra-confirm-head">
 							<h3 id="ra-revoke-title">
-								Thu hồi phần thưởng của {student.displayName}
+								{adminT("revokeRewardFrom")}{" "}{student.displayName}
 							</h3>
 							<button
 								type="button"
 								className="qt-icon-btn"
-								aria-label="Đóng hộp thoại thu hồi"
+								aria-label={adminT("closeRevocationDialog")}
 								disabled={busy}
 								onClick={() => setRevokeModalOpen(false)}
 							>
@@ -1758,14 +1732,11 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							</button>
 						</div>
 						<p className="ra-confirm-copy">
-							Thu hồi không hoàn lại kho mã hoặc lượt cấp. Lý do thu hồi sẽ được
-							lưu vào nhật ký quản trị.
-						</p>
+							{adminT("revocationDoesnTRestoreVoucherStockOrGrant")}</p>
 
 						<label className="ra-field">
 							<span className="ra-field-label">
-								Chọn lượt cấp cần thu hồi
-							</span>
+								{adminT("selectAGrantToRevoke")}</span>
 							<select
 								className="ra-input"
 								value={revokeId}
@@ -1773,10 +1744,10 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 							>
 								<option value="">
 									{studentGrants.busy
-										? "Đang tải lượt cấp…"
+										? adminT("loadingGrants")
 										: revocableGrants.length === 0
-											? "Học viên chưa có lượt cấp nào có thể thu hồi"
-											: "Chọn lượt cấp cần thu hồi…"}
+											? adminT("thisLearnerHasNoGrantsThatCanBe")
+											: adminT("selectAGrantToRevoke1205")}
 								</option>
 								{revocableGrants.map((grant) => (
 									<option key={grant._id} value={grant._id}>
@@ -1788,13 +1759,13 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 						</label>
 
 						<label className="ra-field">
-							<span className="ra-field-label">Lý do thu hồi</span>
+							<span className="ra-field-label">{adminT("revocationReason")}</span>
 							<input
 								className="ra-input"
 								maxLength={500}
 								value={reason}
 								onChange={(event) => setReason(event.target.value)}
-								placeholder="Nhập lý do thu hồi (tối thiểu 3 ký tự)…"
+								placeholder={adminT("enterARevocationReasonAtLeast3Characters")}
 							/>
 						</label>
 
@@ -1805,16 +1776,14 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 								disabled={busy}
 								onClick={() => setRevokeModalOpen(false)}
 							>
-								Hủy
-							</button>
+								{adminT("cancel")}</button>
 							<button
 								type="button"
 								className="qt-btn qt-btn-danger"
 								disabled={busy || !revokeId || reason.trim().length < 3}
 								onClick={() => void handleConfirmRevoke()}
 							>
-								Xác nhận thu hồi
-							</button>
+								{adminT("confirmRevocation")}</button>
 						</div>
 					</div>
 				</div>
@@ -1824,19 +1793,19 @@ function RewardsWorkspace({ canWrite }: { canWrite: boolean }) {
 }
 
 export function RewardsAdmin() {
+	const { t: adminT } = useAdminCopy();
 	const auth = useLearningPage("/api/v1/auth/me", decodeAdminAuth);
 	if (auth.failed) {
 		return (
 			<div className="qt-page">
 				<div className="qt-error-card" role="alert">
-					<span className="qt-error-msg">Chưa xác minh được quyền.</span>
+					<span className="qt-error-msg">{adminT("couldnTVerifyPermissions")}</span>
 					<button
 						type="button"
 						className="qt-btn qt-btn-outline qt-btn-sm"
 						onClick={auth.reload}
 					>
-						Thử lại
-					</button>
+						{adminT("tryAgain")}</button>
 				</div>
 			</div>
 		);
@@ -1844,7 +1813,7 @@ export function RewardsAdmin() {
 	if (!auth.data) {
 		return (
 			<div className="qt-page">
-				<ListSkeleton variant="stats" count={4} label="Đang xác minh quyền…" />
+				<ListSkeleton variant="stats" count={4} label={adminT("checkingPermissions1210")} />
 			</div>
 		);
 	}
@@ -1852,7 +1821,7 @@ export function RewardsAdmin() {
 		return (
 			<AdminAccessDenied
 				testId="rewards-access-denied"
-				routeLabel="Phần thưởng"
+				routeLabel={adminT("rewards")}
 				canBackOverview
 			/>
 		);

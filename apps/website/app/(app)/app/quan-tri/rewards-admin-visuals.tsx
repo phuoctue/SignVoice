@@ -1,5 +1,7 @@
 "use client";
 
+import { useAdminCopy } from "../../../../lib/i18n/admin-client";
+
 import {
 	Award,
 	Check,
@@ -79,9 +81,10 @@ function SafeSvgImage({
 }
 
 export function TierBadge({ tier }: { tier?: RewardTier | string }) {
+	const { label: adminLabel } = useAdminCopy();
 	const meta = rewardTierMeta(tier);
 	return (
-		<span className={`ra-tier-badge ra-tier-${meta.tone}`}>{meta.label}</span>
+		<span className={`ra-tier-badge ra-tier-${meta.tone}`}>{adminLabel(meta.label)}</span>
 	);
 }
 
@@ -229,6 +232,7 @@ export function StudentSearchCombobox({
 	onSelect: (student: RewardStudentItem | null) => void;
 	onResults?: (students: RewardStudentItem[]) => void;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const { request } = useAppAccount();
 	const [text, setText] = useState("");
 	const [items, setItems] = useState<RewardStudentItem[]>([]);
@@ -240,9 +244,9 @@ export function StudentSearchCombobox({
 
 	useEffect(() => {
 		if (!selectedStudent) return;
-		setText(`${selectedStudent.displayName} · ${selectedStudent.email}`);
+		setText(adminT("valueValue", { v0: String(selectedStudent.displayName), v1: String(selectedStudent.email) }));
 		setLocked(true);
-	}, [selectedStudent]);
+	}, [selectedStudent, adminT]);
 
 	useEffect(() => {
 		if (locked || text.trim().length < 2) {
@@ -252,7 +256,7 @@ export function StudentSearchCombobox({
 		}
 		const abort = new AbortController();
 		const timer = setTimeout(() => {
-			setStatus("Đang tìm học viên…");
+			setStatus(adminT("searchingLearners"));
 			void request(
 				`/api/v1/admin/rewards/students?q=${encodeURIComponent(text.trim())}`,
 				decodeStudentSearch,
@@ -262,11 +266,11 @@ export function StudentSearchCombobox({
 					if (abort.signal.aborted) return;
 					setItems(rows);
 					onResults?.(rows);
-					setStatus(rows.length ? "" : "Không tìm thấy học viên phù hợp.");
+					setStatus(rows.length ? "" : adminT("noMatchingLearnersFound"));
 				})
 				.catch(() => {
 					if (!abort.signal.aborted) {
-						setStatus("Chưa tìm được học viên. Hãy thử lại.");
+						setStatus(adminT("couldnTFindLearnersTryAgain"));
 					}
 				});
 		}, 220);
@@ -274,10 +278,10 @@ export function StudentSearchCombobox({
 			clearTimeout(timer);
 			abort.abort();
 		};
-	}, [text, locked, request, onResults]);
+	}, [text, locked, request, onResults, adminT]);
 
 	function choose(student: RewardStudentItem) {
-		setText(`${student.displayName} · ${student.email}`);
+		setText(adminT("valueValue", { v0: String(student.displayName), v1: String(student.email) }));
 		setLocked(true);
 		setItems([]);
 		setActiveIndex(-1);
@@ -296,7 +300,7 @@ export function StudentSearchCombobox({
 	return (
 		<div className="ra-combobox">
 			<label className="ra-field-label" htmlFor={inputId}>
-				{label}
+				{adminLabel(label)}
 			</label>
 			<div className="ra-input-wrap">
 				<Search size={16} className="ra-input-icon" aria-hidden="true" />
@@ -311,7 +315,7 @@ export function StudentSearchCombobox({
 					}
 					className="ra-input ra-input-with-icon"
 					value={text}
-					placeholder={placeholder}
+					placeholder={adminLabel(placeholder)}
 					maxLength={254}
 					autoComplete="off"
 					onChange={(event) => {
@@ -339,7 +343,7 @@ export function StudentSearchCombobox({
 					<button
 						type="button"
 						className="ra-input-clear"
-						aria-label="Xóa học viên đã chọn"
+						aria-label={adminT("clearSelectedLearner")}
 						onClick={clearSelection}
 					>
 						<X size={15} aria-hidden="true" />
@@ -351,7 +355,7 @@ export function StudentSearchCombobox({
 					id={listId}
 					className="ra-combobox-menu"
 					role="listbox"
-					aria-label="Kết quả học viên"
+					aria-label={adminT("learnerResults")}
 				>
 					{items.map((student, index) => (
 						<button
@@ -402,6 +406,7 @@ export function RewardCombobox({
 	disabled?: boolean;
 	label?: string;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const [open, setOpen] = useState(false);
 	const [query, setQuery] = useState("");
 	const [activeIndex, setActiveIndex] = useState(0);
@@ -452,7 +457,7 @@ export function RewardCombobox({
 	return (
 		<div className="ra-combobox" ref={rootRef}>
 			<label className="ra-field-label" htmlFor={triggerId}>
-				{label}
+				{adminLabel(label)}
 			</label>
 			<button
 				id={triggerId}
@@ -478,15 +483,14 @@ export function RewardCombobox({
 						<span className="ra-reward-picker-copy">
 							<strong>{selected.name}</strong>
 							<small>
-								{rewardKindLabel(selected.kind)} ·{" "}
-								{formatRequirementText(selected.criteria, selected.description)}
+								{adminLabel(rewardKindLabel(selected.kind))} ·{" "}
+								{adminLabel(formatRequirementText(selected.criteria, selected.description))}
 							</small>
 						</span>
 					</span>
 				) : (
 					<span className="ra-reward-picker-placeholder">
-						Chọn phần thưởng đang bật…
-					</span>
+						{adminT("selectAnEnabledReward")}</span>
 				)}
 				<ChevronDown size={18} className="ra-chevron" aria-hidden="true" />
 			</button>
@@ -499,8 +503,8 @@ export function RewardCombobox({
 							ref={inputRef}
 							type="search"
 							className="ra-input ra-input-with-icon"
-							placeholder="Lọc nhanh phần thưởng…"
-							aria-label="Lọc nhanh phần thưởng"
+							placeholder={adminT("filterRewards")}
+							aria-label={adminT("filterRewards1033")}
 							value={query}
 							onChange={(event) => {
 								setQuery(event.target.value);
@@ -528,13 +532,12 @@ export function RewardCombobox({
 					<div
 						id={listId}
 						role="listbox"
-						aria-label="Danh sách phần thưởng đang bật"
+						aria-label={adminT("enabledRewards")}
 						className="ra-reward-menu-list"
 					>
 						{filtered.length === 0 ? (
 							<p className="ra-menu-empty">
-								Không có phần thưởng đang bật phù hợp.
-							</p>
+								{adminT("noMatchingEnabledRewards")}</p>
 						) : (
 							filtered.map((item, index) => {
 								const isSelected = item._id === value;
@@ -558,8 +561,8 @@ export function RewardCombobox({
 										<span className="ra-combobox-option-copy">
 											<strong>{item.name}</strong>
 											<small>
-												{rewardKindLabel(item.kind)} ·{" "}
-												{formatRequirementText(item.criteria, item.description)}
+												{adminLabel(rewardKindLabel(item.kind))} ·{" "}
+												{adminLabel(formatRequirementText(item.criteria, item.description))}
 											</small>
 										</span>
 										<TierBadge tier={item.tier} />
@@ -615,6 +618,7 @@ export function RewardEditorDrawer({
 	onCheckPool: () => void;
 	onImportCodes: () => void;
 }) {
+	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const drawerRef = useRef<HTMLDivElement>(null);
 	const titleId = useId();
 	const invalidDates = Boolean(
@@ -645,7 +649,7 @@ export function RewardEditorDrawer({
 	const liveSampleMessage = renderCongratulationPreview(draft.message, {
 		ten: "Minh Anh",
 		ngay: draft.criteria.threshold,
-		phan_thuong: draft.name || "Tên phần thưởng",
+		phan_thuong: draft.name || adminT("rewardName"),
 	});
 
 	function appendToken(token: string) {
@@ -680,7 +684,7 @@ export function RewardEditorDrawer({
 				type="button"
 				className="ra-backdrop-dismiss"
 				tabIndex={-1}
-				aria-label="Đóng bảng chỉnh sửa"
+				aria-label={adminT("closeEditor")}
 				disabled={busy}
 				onClick={onClose}
 			/>
@@ -704,20 +708,20 @@ export function RewardEditorDrawer({
 						<h2 id={titleId}>
 							{draft._id
 								? canWrite
-									? "Chỉnh sửa phần thưởng"
-									: "Chi tiết phần thưởng"
-								: "Thêm phần thưởng mới"}
+									? adminT("editReward")
+									: adminT("rewardDetails")
+								: adminT("addNewReward")}
 						</h2>
 						<p className="ra-drawer-sub">
-							{draft._id
+							{adminLabel(draft._id
 								? `${rewardKindLabel(draft.kind)} · Đã cấp ${draft.grantedCount} lượt`
-								: "Thiết lập hình ảnh, hạng, điều kiện và lời chúc mừng."}
+								: "Thiết lập hình ảnh, hạng, điều kiện và lời chúc mừng.")}
 						</p>
 					</div>
 					<button
 						type="button"
 						className="qt-icon-btn"
-						aria-label="Đóng bảng chỉnh sửa"
+						aria-label={adminT("closeEditor")}
 						disabled={busy}
 						onClick={onClose}
 					>
@@ -732,7 +736,7 @@ export function RewardEditorDrawer({
 					<div className="ra-drawer-body">
 						<section
 							className="ra-live-preview"
-							aria-label="Xem trước phần thưởng"
+							aria-label={adminT("rewardPreview")}
 						>
 							<div className="ra-live-preview-top">
 								<RewardVisual
@@ -747,25 +751,24 @@ export function RewardEditorDrawer({
 									<div className="ra-live-preview-badges">
 										<TierBadge tier={draft.tier} />
 										<span className="ra-kind-pill">
-											{rewardKindLabel(draft.kind)}
+											{adminLabel(rewardKindLabel(draft.kind))}
 										</span>
 										<span
 											className={`ra-status-dot ${draft.active ? "is-on" : "is-off"}`}
 										>
-											{draft.active ? "Đang bật" : "Đã tắt"}
+											{draft.active ? adminT("enabled") : adminT("disabled")}
 										</span>
 									</div>
-									<h3>{draft.name.trim() || "Tên phần thưởng"}</h3>
+									<h3>{draft.name.trim() || adminT("rewardName")}</h3>
 									<p className="ra-live-preview-req">
-										{formatRequirementText(draft.criteria, draft.description)}
+										{adminLabel(formatRequirementText(draft.criteria, draft.description))}
 									</p>
 								</div>
 							</div>
 							<div className="ra-live-message-sample">
 								<span className="ra-live-message-kicker">
 									<Sparkles size={14} aria-hidden="true" />
-									Mẫu lời chúc khi học viên nhận thưởng
-								</span>
+									{adminT("messageTemplateForRewardRecipients")}</span>
 								<p>{liveSampleMessage}</p>
 							</div>
 						</section>
@@ -773,20 +776,20 @@ export function RewardEditorDrawer({
 						<fieldset disabled={!canWrite || busy} className="ra-form-fieldset">
 							<div className="ra-form-grid-2">
 								<label className="ra-field ra-field-span-2">
-									<span className="ra-field-label">Tên phần thưởng</span>
+									<span className="ra-field-label">{adminT("rewardName")}</span>
 									<input
 										name="reward-name"
 										className="ra-input"
 										required
 										maxLength={100}
-										placeholder="Ví dụ: Hạt mầm đầu tiên"
+										placeholder={adminT("eGHTMMUTi")}
 										value={draft.name}
 										onChange={(event) => onChange("name", event.target.value)}
 									/>
 								</label>
 
 								<label className="ra-field">
-									<span className="ra-field-label">Loại</span>
+									<span className="ra-field-label">{adminT("type")}</span>
 									<select
 										className="ra-input"
 										value={draft.kind}
@@ -797,14 +800,14 @@ export function RewardEditorDrawer({
 									>
 										{REWARD_KINDS.map((kind) => (
 											<option key={kind.value} value={kind.value}>
-												{kind.label}
+												{adminLabel(kind.label)}
 											</option>
 										))}
 									</select>
 								</label>
 
 								<label className="ra-field">
-									<span className="ra-field-label">Hạng</span>
+									<span className="ra-field-label">{adminT("tier")}</span>
 									<select
 										className="ra-input"
 										value={draft.tier}
@@ -814,18 +817,18 @@ export function RewardEditorDrawer({
 									>
 										{REWARD_TIERS.map((tier) => (
 											<option key={tier.value} value={tier.value}>
-												{tier.label}
+												{adminLabel(tier.label)}
 											</option>
 										))}
 									</select>
 								</label>
 
 								<label className="ra-field ra-field-span-2">
-									<span className="ra-field-label">Mô tả</span>
+									<span className="ra-field-label">{adminT("description")}</span>
 									<textarea
 										className="ra-input ra-textarea"
 										maxLength={500}
-										placeholder="Mô tả ngắn gọn ý nghĩa hoặc cách nhận phần thưởng."
+										placeholder={adminT("brieflyDescribeTheRewardOrHowToEarn")}
 										value={draft.description}
 										onChange={(event) =>
 											onChange("description", event.target.value)
@@ -839,8 +842,7 @@ export function RewardEditorDrawer({
 											className="ra-field-label"
 											htmlFor="ra-congrats-input"
 										>
-											Lời chúc mừng
-										</label>
+											{adminT("congratulationsMessage")}</label>
 										<span className="ra-char-count">
 											{(draft.message || "").length}/160
 										</span>
@@ -857,8 +859,7 @@ export function RewardEditorDrawer({
 									/>
 									<div className="ra-token-bar">
 										<small className="ra-field-hint">
-											Biến tự động:
-										</small>
+											{adminT("automaticVariables")}</small>
 										{(["{ten}", "{phan_thuong}", "{ngay}"] as const).map(
 											(token) => (
 												<button
@@ -878,11 +879,9 @@ export function RewardEditorDrawer({
 							{draft.kind === "AVATAR_FRAME" && (
 								<fieldset className="ra-picker-block">
 									<legend className="ra-field-label">
-										Kiểu khung avatar (16 mẫu SVG)
-									</legend>
+										{adminT("avatarFrameStyle16SvgDesigns")}</legend>
 									<small className="ra-field-hint">
-										Khung hiển thị quanh ảnh đại diện mà không cắt viền trang trí.
-									</small>
+										{adminT("theFrameAppearsAroundTheAvatarWithoutCropping")}</small>
 									<div className="ra-frame-grid">
 										{REWARD_FRAME_OPTIONS.map((style) => {
 											const active =
@@ -892,7 +891,7 @@ export function RewardEditorDrawer({
 													key={style.key}
 													type="button"
 													className={`ra-frame-tile${active ? " is-selected" : ""}`}
-													aria-label={style.label}
+													aria-label={adminLabel(style.label)}
 													aria-pressed={active}
 													onClick={() => onChange("frameStyle", style.key)}
 												>
@@ -901,7 +900,7 @@ export function RewardEditorDrawer({
 														frameStyle={style.key}
 														size="md"
 													/>
-													<span>{style.label}</span>
+													<span>{adminLabel(style.label)}</span>
 												</button>
 											);
 										})}
@@ -912,8 +911,7 @@ export function RewardEditorDrawer({
 							{draft.kind === "AVATAR_PICTURE" && (
 								<fieldset className="ra-picker-block">
 									<legend className="ra-field-label">
-										Ảnh đại diện (24 mẫu)
-									</legend>
+										{adminT("avatar24Designs")}</legend>
 									<div className="ra-avatar-grid">
 										{REWARD_AVATAR_KEYS.map((key) => {
 											const active = (draft.avatarKey || "avatar-01") === key;
@@ -944,12 +942,10 @@ export function RewardEditorDrawer({
 								draft.kind === "VOUCHER_CODE") && (
 								<fieldset className="ra-picker-block">
 									<legend className="ra-field-label">
-										Biểu tượng huy hiệu (badge-01 đến badge-24)
-									</legend>
+										{adminT("badgeIconBadge01ToBadge24")}</legend>
 									<small className="ra-field-hint">
-										Chọn biểu tượng SVG theo hạng.
-										{!isBadgeSvgIcon(draft.icon) && draft.icon
-											? ` Đang dùng biểu tượng dự phòng: ${draft.icon}`
+										{adminT("chooseAnSvgIconByTier")}{!isBadgeSvgIcon(draft.icon) && draft.icon
+											? adminT("usingFallbackIconValue", { v0: String(draft.icon) })
 											: ""}
 									</small>
 									<div className="ra-badge-grid">
@@ -980,7 +976,7 @@ export function RewardEditorDrawer({
 
 							<div className="ra-form-grid-2">
 								<label className="ra-field">
-									<span className="ra-field-label">Điều kiện đạt thưởng</span>
+									<span className="ra-field-label">{adminT("rewardRequirements")}</span>
 									<select
 										className="ra-input"
 										value={draft.criteria.type}
@@ -997,14 +993,14 @@ export function RewardEditorDrawer({
 									>
 										{REWARD_CRITERIA_OPTIONS.map((option) => (
 											<option key={option.value} value={option.value}>
-												{option.label}
+												{adminLabel(option.label)}
 											</option>
 										))}
 									</select>
 								</label>
 
 								<label className="ra-field">
-									<span className="ra-field-label">Ngưỡng đạt</span>
+									<span className="ra-field-label">{adminT("threshold")}</span>
 									<input
 										className="ra-input"
 										required
@@ -1036,10 +1032,9 @@ export function RewardEditorDrawer({
 										}
 									/>
 									<span>
-										<strong>Một lần mỗi người</strong>
+										<strong>{adminT("oncePerPerson")}</strong>
 										<small>
-											Bỏ chọn để cho phép nhận lại theo từng chuỗi ngày mới.
-										</small>
+											{adminT("uncheckToAllowEarningItAgainForEach")}</small>
 									</span>
 								</label>
 
@@ -1052,10 +1047,9 @@ export function RewardEditorDrawer({
 										}
 									/>
 									<span>
-										<strong>Bật phần thưởng</strong>
+										<strong>{adminT("enableReward")}</strong>
 										<small>
-											Hiển thị cho học viên và áp dụng khi xét thưởng tự động.
-										</small>
+											{adminT("showToLearnersAndIncludeInAutomaticReward")}</small>
 									</span>
 								</label>
 							</div>
@@ -1069,18 +1063,17 @@ export function RewardEditorDrawer({
 										invalidDates,
 								)}
 							>
-								<summary>Nâng cao (giới hạn &amp; thời hạn hiệu lực)</summary>
+								<summary>{adminT("advancedLimitsValidityPeriod")}</summary>
 								<div className="ra-advanced-body">
 									<label className="ra-field ra-field-span-2">
 										<span className="ra-field-label">
-											Tổng lượt cấp tối đa
-										</span>
+											{adminT("maximumTotalGrants")}</span>
 										<input
 											className="ra-input"
 											type="number"
 											min={0}
 											step={1}
-											placeholder="Không giới hạn"
+											placeholder={adminT("unlimited")}
 											value={draft.maxGrants ?? ""}
 											onChange={(event) =>
 												onChange(
@@ -1094,7 +1087,7 @@ export function RewardEditorDrawer({
 									</label>
 
 									<label className="ra-field">
-										<span className="ra-field-label">Hiệu lực từ</span>
+										<span className="ra-field-label">{adminT("validFrom")}</span>
 										<input
 											className="ra-input"
 											type="datetime-local"
@@ -1109,12 +1102,11 @@ export function RewardEditorDrawer({
 											}
 										/>
 										<small className="ra-field-hint">
-											Để trống nếu không giới hạn.
-										</small>
+											{adminT("leaveBlankForNoLimit")}</small>
 									</label>
 
 									<label className="ra-field">
-										<span className="ra-field-label">Hiệu lực đến</span>
+										<span className="ra-field-label">{adminT("validUntil")}</span>
 										<input
 											className="ra-input"
 											type="datetime-local"
@@ -1129,14 +1121,12 @@ export function RewardEditorDrawer({
 											}
 										/>
 										<small className="ra-field-hint">
-											Để trống nếu không giới hạn.
-										</small>
+											{adminT("leaveBlankForNoLimit")}</small>
 									</label>
 								</div>
 								{invalidDates && (
 									<p className="qt-field-error ra-date-error" role="alert">
-										Ngày kết thúc phải sau ngày bắt đầu.
-									</p>
+										{adminT("endDateMustBeAfterStartDate")}</p>
 								)}
 							</details>
 						</fieldset>
@@ -1144,9 +1134,9 @@ export function RewardEditorDrawer({
 						{draft._id && (
 							<section
 								className="ra-drawer-tools"
-								aria-label="Công cụ kiểm tra và kho mã"
+								aria-label={adminT("previewToolsAndVoucherStock")}
 							>
-								<h3>Kiểm tra nhanh</h3>
+								<h3>{adminT("quickCheck")}</h3>
 								<div className="ra-tool-row">
 									<button
 										type="button"
@@ -1155,8 +1145,7 @@ export function RewardEditorDrawer({
 										onClick={onPreview}
 									>
 										<Eye size={16} aria-hidden="true" />
-										Xem trước khi bật
-									</button>
+										{adminT("previewBeforeEnabling")}</button>
 									{draft.kind === "VOUCHER_CODE" && (
 										<button
 											type="button"
@@ -1165,43 +1154,35 @@ export function RewardEditorDrawer({
 											onClick={onCheckPool}
 										>
 											<KeyRound size={16} aria-hidden="true" />
-											Kiểm tra kho mã
-										</button>
+											{adminT("checkVoucherStock")}</button>
 									)}
 								</div>
 								<small className="ra-field-hint">
-									Lưu cấu hình trước khi xem trước. Không tạo lượt cấp khi xem
-									trước.
-								</small>
+									{adminT("saveTheConfigurationBeforePreviewingAPreviewDoesn")}</small>
 								{preview !== undefined && (
 									<p
 										className="ra-tool-status"
 										role="status"
 										aria-atomic="true"
 									>
-										Nếu bật, {preview.exact ? "" : "ít nhất "}
-										{preview.count} người sẽ nhận ngay khi được kiểm tra.
-										{!preview.exact && (
+										{adminT("ifEnabled")}{" "}{preview.exact ? "" : adminT("atLeast")}
+										{preview.count} {" "}{adminT("peopleWillReceiveItWhenChecked")}{!preview.exact && (
 											<>
 												{" "}
-												Đã kiểm tra {preview.sampled} tài khoản; kết quả một
-												phần, chưa phải tổng toàn hệ thống.
-											</>
+												{adminT("checked")}{" "}{preview.sampled} {" "}{adminT("accountsTheseArePartialResultsNotASystem")}</>
 										)}
 									</p>
 								)}
 								{pool !== undefined && (
 									<p className="ra-tool-status" role="status">
-										•••••••• · Còn {pool} mã chưa cấp
-									</p>
+										{adminT("remaining")}{" "}{pool} {" "}{adminT("unassignedCodes")}</p>
 								)}
 
 								{draft.kind === "VOUCHER_CODE" && canWrite && (
 									<div className="ra-voucher-import">
 										<label className="ra-field">
 											<span className="ra-field-label">
-												Mã ưu đãi (mỗi dòng một mã)
-											</span>
+												{adminT("voucherCodesOnePerLine")}</span>
 											<textarea
 												className="ra-input ra-textarea"
 												value={codes}
@@ -1217,8 +1198,7 @@ export function RewardEditorDrawer({
 											onClick={onImportCodes}
 										>
 											<Upload size={16} aria-hidden="true" />
-											Nhập mã
-										</button>
+											{adminT("importCodes")}</button>
 									</div>
 								)}
 							</section>
@@ -1232,15 +1212,14 @@ export function RewardEditorDrawer({
 							disabled={busy}
 							onClick={onClose}
 						>
-							Hủy
-						</button>
+							{adminT("cancel")}</button>
 						{canWrite && (
 							<button
 								type="submit"
 								className="qt-btn qt-btn-primary"
 								disabled={busy || invalidDates}
 							>
-								{busy ? "Đang lưu…" : "Lưu phần thưởng"}
+								{busy ? adminT("saving1086") : adminT("saveReward")}
 							</button>
 						)}
 					</div>
