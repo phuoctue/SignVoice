@@ -6,6 +6,7 @@ import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import { WordProgress } from '../models/Learning.model';
 import { SentenceUnit } from '../models/SentenceUnit.model';
 import { SentenceExercise, SentenceProgress } from '../models/SentenceProgress.model';
+import {LearningEvent} from '../models/LearningEvent.model';
 import { userTransaction } from './user-data.service';
 import { FIRST_REMEMBER_STEP, nextReviewAt, stepAfterCorrect, stepAfterWrong } from './learning-schedule.service';
 import {sentencePublicationFilter as visible} from './sentence-publication.service';
@@ -280,7 +281,15 @@ export async function answerSentence(userId: Types.ObjectId, id: Types.ObjectId,
     await SentenceProgress.updateOne({ _id: p._id }, { $inc: { attempts: 1, firstTryCorrect: correct ? 1 : 0 },
       $set: { seen: true, [exercise.type === 'WATCH_AND_PICK_MEANING' ? 'meaningCorrect' : 'orderCorrect']: correct,
         ...(schedules ? {stage: correct ? 'REMEMBERED' : 'REVIEW', reviewStep, nextReviewAt: correct ? nextReviewAt(reviewStep) : null} : {}) } }, { session });
-    await SentenceExercise.updateOne({ _id: exercise._id }, { $set: { submission, correct, answeredAt: new Date() } }, { session });
+    const answeredAt = new Date();
+    await SentenceExercise.updateOne({ _id: exercise._id }, { $set: { submission, correct, answeredAt } }, { session });
+    // The account transaction and answeredAt replay fence persist this activity exactly once.
+    if (exercise.mode === 'REVIEW') {
+      const topic = await Category.findById(unit.topicId).select('name').session(session);
+      await LearningEvent.create([{userId, topicId: unit.topicId, topicName: topic!.name,
+        kind: 'SENTENCE_REVIEWED', entryId: null, unitId: id, contentVersion: exercise.contentVersion,
+        score: correct ? 10 : 0, createdAt: answeredAt}], {session});
+    }
     // Constituent SRS hook: intentionally never promote/demote every word from a sentence result.
     return { correct, firstTry: true, replayed: false, vietnameseMeaning: unit.vietnameseMeaning,
       signGloss: unit.signGloss?.trim() || 'Chưa có mô tả ký hiệu.' };

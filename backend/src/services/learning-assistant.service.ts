@@ -12,6 +12,7 @@ import {progressStages, TOPIC_PAGE_SIZE, withLearningAssets} from './learning.se
 import {cameraPolicy, lessonUnlocks} from './camera-practice.service';
 import {learningDay, learningDayRange, mongoLearningDay, shiftLearningDay} from './learning-day';
 import {LEARNING_READ_OPTIONS} from './learning-query';
+import {sentenceActivityUnion} from './sentence-review-activity';
 
 interface AssistantWord {id:string; topicId:string; word:string; stage:string; unlocked:boolean; lesson:number; page:number; score?:number; attempts:number}
 interface Stats {done:number; previous:number; target:number; unit:'words'|'minutes'; due:number; remembered:number; total:number; cameraAttempts:number}
@@ -96,8 +97,9 @@ export async function learningAssistant(userId:Types.ObjectId) {
         {$unwind:'$result.items'},{$match:{'result.items.entryId':{$type:'string'},'result.items.score':{$in:[0,10]}}},
         {$project:{date:day('$completedAt'),entry:'$result.items.entryId',minute:minute('$completedAt')}},
       ]}},
+      sentenceActivityUnion(userId,since,now,timeZone),
       {$group:{_id:'$date',words:{$addToSet:'$entry'},minutes:{$addToSet:'$minute'}}},
-      {$project:{_id:0,date:'$_id',words:{$size:'$words'},minutes:{$size:'$minutes'}}},
+      {$project:{_id:0,date:'$_id',words:{$size:{$setDifference:['$words',[null]]}},minutes:{$size:'$minutes'}}},
     ]).option(LEARNING_READ_OPTIONS),
     LearningEvent.findOne({userId}).sort({createdAt:-1,_id:-1}).select('_id createdAt').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).lean(),
     ReviewQuiz.findOne({userId}).sort({updatedAt:-1,_id:-1}).select('_id updatedAt').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).lean(),

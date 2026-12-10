@@ -518,7 +518,7 @@ if (scenario === "words-only-format-memory") {
 	assert.equal(link?.props?.href, "/app/tu-dien/on-tap/cau?source=today");
 	assert.match(text(link), /Ôn tiếp câu đến hạn/);
 	console.log(JSON.stringify({ ok: true }));
-} else if (scenario === "sentence-reload-no-double-submit-and-cap") {
+} else if (["sentence-reload-no-double-submit-and-cap", "sentence-wrong-soft-goal"].includes(scenario)) {
 	let answerCalls = 0;
 	let remaining = 2;
 	let reviewedToday = 8;
@@ -595,7 +595,7 @@ if (scenario === "words-only-format-memory") {
 			}
 			assert.equal(options?.method, "POST");
 			return decode({
-				correct: true,
+				correct: scenario !== "sentence-wrong-soft-goal" || path.includes(UNIT_1),
 				firstTry: true,
 				replayed: false,
 				vietnameseMeaning: "Xin chào, bạn khỏe không?",
@@ -645,13 +645,20 @@ if (scenario === "words-only-format-memory") {
 	await settle();
 	assert.equal(answerCalls, 2);
 	assert.match(text(byTestId("sentence-today-context")), /Đã đạt mục tiêu \(10\/10\)/);
+	if (scenario === "sentence-wrong-soft-goal") {
+		assert.equal(byTestId("sentence-retry-new-btn")?.props?.disabled, false, "a wrong sentence stays retryable after the soft goal");
+	}
 	assert.ok(byTestId("sentence-finish-btn"));
 	byTestId("sentence-finish-btn").props.onClick();
 	await settle();
 	assert.ok(byTestId("sentence-completion"));
-	assert.equal(byTestId("sentence-next-batch-btn"), undefined, "daily cap reached hides next batch");
+	assert.ok(byTestId("sentence-next-batch-btn"), "a soft daily goal keeps the next batch available");
 	const backToday = find(byTestId("sentence-return-today-btn"), (n) => n.type === "AppLink");
 	assert.equal(backToday?.props?.href, "/app/tu-dien/on-tap/hom-nay");
+	byTestId("sentence-next-batch-btn").props.onClick();
+	await settle();
+	assert.equal(byTestId("sentence-completion"), undefined, "remaining zero must not force completion on reload");
+	assert.equal(answerCalls, 2, "continuing a batch must not submit an answer");
 	console.log(JSON.stringify({ ok: true }));
 } else {
 	throw new Error(`Unknown scenario: ${scenario}`);

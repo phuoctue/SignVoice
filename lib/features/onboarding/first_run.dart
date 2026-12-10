@@ -790,7 +790,7 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
       selected: selected,
       inMutuallyExclusiveGroup: true,
       label:
-          '${option.newWords} từ mới, ${option.reviewWords} từ ôn, ${option.estimate}${option.recommended ? ', Gợi ý' : ''}',
+          '${option.newWords} từ mới, ${option.reviewWords} lượt ôn từ/câu, ${option.estimate}${option.recommended ? ', Gợi ý' : ''}',
       child: Material(
         color: Colors.transparent,
         child: InkWell(
@@ -836,7 +836,7 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            '${option.newWords} từ mới · ${option.reviewWords} từ ôn',
+                            '${option.newWords} từ mới · ${option.reviewWords} lượt ôn từ/câu',
                             style: theme.textTheme.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
                             ),
