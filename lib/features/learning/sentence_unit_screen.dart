@@ -30,12 +30,14 @@ class SentenceUnitScreen extends StatefulWidget {
     this.reviewOnly = false,
     this.fromTodayReview = false,
     this.initialUnitId,
+    this.initialContentVersion,
   });
 
   final String topicId;
   final bool reviewOnly;
   final bool fromTodayReview;
   final String? initialUnitId;
+  final int? initialContentVersion;
 
   @override
   State<SentenceUnitScreen> createState() => _SentenceUnitScreenState();
@@ -188,6 +190,24 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
       _sessionVerdicts.clear();
       _submittedExerciseIds.clear();
       if (!mounted || gen != _loadGen) return;
+      if (widget.initialContentVersion != null &&
+          !result.units.any(
+            (u) =>
+                u.id == widget.initialUnitId &&
+                u.contentVersion == widget.initialContentVersion,
+          )) {
+        setState(() {
+          _data = null;
+          _activeUnitId = null;
+          _loading = false;
+          _loadError = const SentenceErrorInfo(
+            kind: SentenceErrorKind.contentChanged,
+            message: 'Không còn khả dụng: câu đã thay đổi hoặc được lưu trữ. Hãy quay lại Sổ lỗi.',
+            retryable: false,
+          );
+        });
+        return;
+      }
       final nextUnitId =
           _activeUnitId != null &&
               result.units.any((u) => u.id == _activeUnitId)
@@ -305,6 +325,19 @@ class _SentenceUnitScreenState extends State<SentenceUnitScreen> {
           ? await _service.startReviewExercise(unit.id, mode)
           : await _service.startExercise(unit.id, mode);
       if (!mounted || gen != _exerciseGen) return;
+      if (widget.initialUnitId == created.unitId &&
+          widget.initialContentVersion != null &&
+          created.contentVersion != widget.initialContentVersion) {
+        setState(() {
+          _exerciseBusy = false;
+          _exerciseError = const SentenceErrorInfo(
+            kind: SentenceErrorKind.contentChanged,
+            message: 'Không còn khả dụng: câu đã đổi phiên bản. Hãy quay lại Sổ lỗi.',
+            retryable: false,
+          );
+        });
+        return;
+      }
       setState(() {
         _exerciseCache[key] = created;
         _exerciseBusy = false;

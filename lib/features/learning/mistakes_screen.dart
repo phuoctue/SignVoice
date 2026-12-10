@@ -7,6 +7,7 @@ import '../../widgets/ui.dart';
 import 'learning_notebook_models.dart';
 import 'notebook_widgets.dart';
 import 'topic_practice_screen.dart';
+import 'sentence_mistakes_section.dart';
 
 class MistakesScreen extends StatefulWidget {
   const MistakesScreen({super.key, required this.service});
@@ -195,6 +196,7 @@ class _MistakesScreenState extends State<MistakesScreen> {
                   },
           ),
         ],
+        SentenceMistakesSection(service: widget.service),
       ],
     ),
   );

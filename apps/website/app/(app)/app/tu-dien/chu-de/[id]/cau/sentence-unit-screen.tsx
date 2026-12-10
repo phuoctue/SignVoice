@@ -1,4 +1,5 @@
 "use client";
+import { sentenceMistakeTarget, sentenceMistakeUnavailableMessage } from "../../../../../../../lib/sentence-mistakes";
 
 import {
 	AlertTriangle,
@@ -723,10 +724,14 @@ function SentenceUnitScreen({
 	topicId: requestedTopicId = "",
 	reviewOnly = false,
 	fromTodayReview = false,
+	initialUnitId,
+	initialContentVersion,
 }: {
 	topicId?: string;
 	reviewOnly?: boolean;
 	fromTodayReview?: boolean;
+	initialUnitId?: string;
+	initialContentVersion?: number;
 }) {
 	const account = useAppAccount();
 	const request = account.request;
@@ -877,13 +882,16 @@ function SentenceUnitScreen({
 					setTally(snapshot.tally);
 				}
 
+				if (initialUnitId !== undefined || initialContentVersion !== undefined) {
+					sentenceMistakeTarget(result.units, initialUnitId ?? "", initialContentVersion ?? 0);
+				}
 				setData(result);
 				const nextUnitId =
 					snapshot?.activeUnitId && result.units.some((u) => u.id === snapshot.activeUnitId)
 						? snapshot.activeUnitId
 						: activeUnitId && result.units.some((u) => u.id === activeUnitId)
 							? activeUnitId
-							: pickInitialSentenceUnitId(result.units);
+							: initialUnitId ?? pickInitialSentenceUnitId(result.units);
 				setActiveUnitId(nextUnitId);
 
 				if (snapshot && reviewOnly) {
@@ -906,12 +914,14 @@ function SentenceUnitScreen({
 				}
 			} catch (error: unknown) {
 				if (signal?.aborted) return;
-				if (!silent) setLoadError(classifySentenceError(error));
+				if (!silent) setLoadError(error instanceof Error && error.message === sentenceMistakeUnavailableMessage
+					? {kind: "content_changed", message: error.message, retryable: false}
+					: classifySentenceError(error));
 			} finally {
 				if (!signal?.aborted && !silent) setLoading(false);
 			}
 		},
-		[activeUnitId, fromTodayReview, refreshTodayQueue, request, requestedTopicId, reviewOnly, sessionKey],
+		[activeUnitId, fromTodayReview, refreshTodayQueue, request, requestedTopicId, reviewOnly, sessionKey, initialUnitId, initialContentVersion],
 	);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reloadSeq triggers explicit user retry/refresh; activeUnitId should not re-trigger GET.
@@ -989,6 +999,9 @@ function SentenceUnitScreen({
 					reviewOnly,
 				);
 				if (controller.signal.aborted) return;
+				if (initialUnitId === created.unitId && initialContentVersion !== undefined) {
+					sentenceMistakeTarget([{id: created.unitId, contentVersion: created.contentVersion}], initialUnitId, initialContentVersion);
+				}
 				setExerciseCache((prev) => ({ ...prev, [key]: created }));
 				// Reflect server-recorded seen=true in local summary/unit state without waiting for another GET.
 				setData((prev) => {
@@ -1016,7 +1029,9 @@ function SentenceUnitScreen({
 				});
 			} catch (error: unknown) {
 				if (controller.signal.aborted) return;
-				const info = classifySentenceError(error);
+				const info: SentenceErrorInfo = error instanceof Error && error.message === sentenceMistakeUnavailableMessage
+					? {kind: "content_changed", message: error.message, retryable: false}
+					: classifySentenceError(error);
 				setExerciseError(info);
 				if (info.reloadUnits) {
 					void loadUnits(undefined, !reviewOnly);
@@ -1028,7 +1043,7 @@ function SentenceUnitScreen({
 				}
 			}
 		},
-		[loadUnits, request, reviewOnly],
+		[loadUnits, request, reviewOnly, initialUnitId, initialContentVersion],
 	);
 
 	// Auto-load an exercise for the selected unlocked unit if we don't already have an unexpired one cached.
