@@ -328,6 +328,18 @@
   color: var(--ui-destructive-text);
 }
 
+.lib-notice-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lib-notice-hint {
+  color: var(--ui-muted-foreground);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .lib-empty {
   display: grid;
   justify-items: center;

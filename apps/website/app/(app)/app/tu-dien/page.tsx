@@ -19,7 +19,7 @@ import { Button } from "../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
 import { appIntros, favoritesRoute, topicHref } from "../../../../lib/app-routes";
 import { pickStarterTopic } from "../../../../lib/first-run";
-import { LearningTabs } from "./learn-controls";
+import { LearningError, LearningTabs } from "./learn-controls";
 import { useOnlineRetry } from "../../../../lib/use-online-retry";
 import {
 	buildCategoryTree,
@@ -578,12 +578,11 @@ export default function LearningHub() {
 				{failed && topics && <p role="status">Đang hiển thị kết quả trước đó{loadedSearch ? ` · “${loadedSearch}”` : ""}</p>}
 				{showLoading && <ListSkeleton variant="topics" />}
 				{failed && (
-					<div className="hub-error">
-						<p role="alert">{topics ? "Chưa làm mới được chủ đề. Đang hiển thị danh sách đã tải." : "Chưa tải được chủ đề. Hãy thử lại."}</p>
-						<Button variant="ghost" className="hub-text-button" onClick={refresh} disabled={busy}>
-							Thử lại
-						</Button>
-					</div>
+					<LearningError
+						message={topics ? "Chưa làm mới được chủ đề. Đang hiển thị danh sách đã tải." : "Chưa tải được chủ đề. Hãy thử lại."}
+						retry={refresh}
+						busy={busy}
+					/>
 				)}
 				{showResultsReady && totalTopicCount === 0 && (
 					<div className="lib-empty" role="status">

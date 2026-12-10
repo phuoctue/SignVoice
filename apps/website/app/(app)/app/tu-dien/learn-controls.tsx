@@ -1,10 +1,11 @@
 "use client";
 
-import { AlertCircle, RefreshCw } from "lucide-react";
-import type { ReactNode } from "react";
+import { AlertCircle, RefreshCw, WifiOff } from "lucide-react";
+import { type ReactNode, useEffect, useState } from "react";
 import { AppHeaderContent } from "../../../../components/app-shell";
 import { Button } from "../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
+import { webNetworkEmptyHint } from "../../../../lib/network-copy";
 
 export { LearningTabs } from "../../../../components/learning-tabs";
 
@@ -53,16 +54,29 @@ export function LearningPager({ page, pages, busy, nextDisabled = false, change,
   </>;
 }
 
-export function LearningError({ message, retry }: { message: string; retry: () => void }) {
-  return <div className="hub-error hub-error-card">
+export function LearningError({ message, retry, busy = false }: { message: string; retry: () => void; busy?: boolean }) {
+  const [isOffline, setIsOffline] = useState(false);
+
+  useEffect(() => {
+    const syncStatus = () => setIsOffline(typeof navigator !== "undefined" && navigator.onLine === false);
+    syncStatus();
+    window.addEventListener("offline", syncStatus);
+    window.addEventListener("online", syncStatus);
+    return () => {
+      window.removeEventListener("offline", syncStatus);
+      window.removeEventListener("online", syncStatus);
+    };
+  }, []);
+
+  return <div className="hub-error hub-error-card" data-offline={isOffline ? "true" : "false"}>
     <span className="hub-error-icon" aria-hidden="true">
-      <AlertCircle size={22} />
+      {isOffline ? <WifiOff size={22} /> : <AlertCircle size={22} />}
     </span>
     <div className="hub-error-copy">
       <p role="alert">{message}</p>
-      <span className="hub-error-hint">Kiểm tra kết nối mạng rồi bấm “Thử lại”.</span>
+      <span className="hub-error-hint">{webNetworkEmptyHint(isOffline)}</span>
     </div>
-    <Button variant="outline" className="hub-error-retry" onClick={retry}>
+    <Button variant="outline" className="hub-error-retry" onClick={retry} disabled={busy}>
       <RefreshCw size={15} aria-hidden="true" />
       Thử lại
     </Button>

@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/learning/first_run_store.dart';
 import '../../services/learning/learning_service.dart';
@@ -13,6 +14,7 @@ import '../../widgets/ui.dart';
 import 'learning_page_controller.dart';
 import 'learning_card_sliver.dart';
 import 'learning_widgets.dart';
+import 'offline_topic_screen.dart';
 import 'topic_lesson_widgets.dart';
 import 'personal_word_form.dart';
 import 'learning_assistant_card.dart';
@@ -1008,11 +1010,14 @@ class _LearningHubState extends State<LearningHub> {
                   _expandedGroups.addAll(treeGroups.map((g) => g.key));
                 }
               });
+            } else if (value == 'offline') {
+              openOfflineLibrary(context);
             } else {
               pushAppRoute(context, value);
             }
           },
           itemBuilder: (_) {
+            final signedIn = context.read<AuthProvider?>()?.user?.id != null;
             final collapsed = treeGroups.every(
               (g) => _expandedGroups.contains(g.key),
             );
@@ -1041,6 +1046,17 @@ class _LearningHubState extends State<LearningHub> {
                   child: row(
                     collapsed ? Icons.unfold_less : Icons.unfold_more,
                     collapsed ? 'Thu gọn tất cả' : 'Mở rộng tất cả',
+                  ),
+                ),
+                const PopupMenuDivider(height: 1),
+              ],
+              if (signedIn) ...[
+                PopupMenuItem(
+                  value: 'offline',
+                  height: 48,
+                  child: row(
+                    Icons.download_for_offline_outlined,
+                    'Học ngoại tuyến',
                   ),
                 ),
                 const PopupMenuDivider(height: 1),
@@ -1081,6 +1097,7 @@ class _LearningHubState extends State<LearningHub> {
         key: PageStorageKey('learning-hub-$tab'),
         slivers: learningSlivers([
           if (!widget.personalOnly) LearningTabs(selected: tab),
+          if (!widget.personalOnly) const OfflineDiscoveryBanner(),
           if (!widget.personalOnly && tab == 0 && starterTopic == null) ...[
             const SizedBox(height: 12),
             TodayQueueCard(service: service),
@@ -1234,9 +1251,31 @@ class _LearningHubState extends State<LearningHub> {
                     : 'Chưa tải được nội dung. Hãy thử lại.',
               ),
             ),
-            TextButton(
-              onPressed: loading ? null : () => load(force: true),
-              child: const Text('Thử lại'),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: loading ? null : () => load(force: true),
+                  child: const Text('Thử lại'),
+                ),
+                if (context.read<AuthProvider?>()?.user?.id != null)
+                  OutlinedButton.icon(
+                    key: const ValueKey('hub-error-open-offline'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                    ),
+                    onPressed: () => openOfflineLibrary(context),
+                    icon: const Icon(
+                      Icons.download_for_offline_outlined,
+                      size: 18,
+                    ),
+                    label: const Text('Mở học ngoại tuyến'),
+                  ),
+              ],
             ),
           ],
           if (treeMode) ...[
