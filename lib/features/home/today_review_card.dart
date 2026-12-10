@@ -335,7 +335,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
                 ),
                 const SizedBox(width: 20),
                 dailyProgress(
-                  'từ ôn',
+                  'lượt ôn từ/câu',
                   count(today, 'reviewed'),
                   count(goals, 'reviewWords'),
                 ),

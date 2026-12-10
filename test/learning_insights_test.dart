@@ -158,7 +158,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Đã ôn 3/10 từ'), findsOneWidget);
+      expect(find.text('Đã ôn 3/10 từ/câu'), findsOneWidget);
       service.newDone = 5;
       service.reviewDone = 10;
       await tester.pump(const Duration(seconds: 5));
@@ -167,10 +167,10 @@ void main() {
       expect(service.requests.length, 1);
       await tester.tap(find.byTooltip('Làm mới'));
       await tester.pumpAndSettle();
-      expect(find.text('Đã ôn 10/10 từ'), findsOneWidget);
+      expect(find.text('Đã ôn 10/10 từ/câu'), findsOneWidget);
       expect(find.text('Hoàn thành mục tiêu ôn'), findsOneWidget);
       expect(
-        tester.widget<Text>(find.text('Đã ôn 10/10 từ')).style!.color,
+        tester.widget<Text>(find.text('Đã ôn 10/10 từ/câu')).style!.color,
         const Color(0xFF166534),
       );
       expect(
@@ -213,7 +213,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-    expect(find.text('Đã ôn 210/200 từ'), findsOneWidget);
+    expect(find.text('Đã ôn 210/200 từ/câu'), findsOneWidget);
   });
   testWidgets('tapping a chart day opens studied and reviewed word lists', (
     tester,
@@ -445,10 +445,10 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('Ngày 25/10/2026: học 2 từ · ôn 3 từ'), findsOneWidget);
+      expect(find.text('Ngày 25/10/2026: học 2 từ · ôn 3 từ/câu'), findsOneWidget);
       await tester.tap(find.byTooltip('2026-10-24: học 0, ôn 0'));
       await tester.pumpAndSettle();
-      expect(find.text('Ngày 24/10/2026: học 0 từ · ôn 0 từ'), findsOneWidget);
+      expect(find.text('Ngày 24/10/2026: học 0 từ · ôn 0 từ/câu'), findsOneWidget);
     },
   );
 
@@ -473,7 +473,7 @@ void main() {
       await tester.tap(find.text('Thống kê & mục tiêu'));
       await tester.pumpAndSettle();
       expect(find.text('Đã học 1/5 từ mới'), findsOneWidget);
-      expect(find.text('Đã ôn 3/10 từ'), findsOneWidget);
+      expect(find.text('Đã ôn 3/10 từ/câu'), findsOneWidget);
       await tester.ensureVisible(find.byType(DropdownButton<int>));
       await tester.tap(find.byType(DropdownButton<int>));
       await tester.pumpAndSettle();

@@ -13,6 +13,7 @@ for (const scenario of [
 	"mixed-over-30",
 	"word-completion-to-sentences",
 	"sentence-reload-no-double-submit-and-cap",
+	"sentence-wrong-soft-goal",
 ]) {
 	test(`N4 joined review flow probe: ${scenario}`, () => {
 		const result = spawnSync(process.execPath, [probe, scenario], {

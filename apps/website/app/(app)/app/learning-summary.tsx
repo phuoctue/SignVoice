@@ -129,7 +129,7 @@ export function DailyGoals({
 				done={review}
 				target={reviewTarget}
 				label="Đã ôn"
-				suffix="từ"
+				suffix="từ/câu"
 				completedLabel="Hoàn thành mục tiêu ôn"
 				icon="replay_rounded"
 			/>
@@ -161,9 +161,10 @@ export function DailyGoals({
 			<details>
 				<summary>Cách tính mục tiêu</summary>
 				<p>
-					Từ mới là lần đầu ghi nhận tiến độ của từ. Từ ôn là các từ trong quiz
-					camera đã nộp, mỗi từ tính một lần trong ngày. Nhận diện chưa khớp vẫn
-					là một lượt thực hành, không tự coi là đã nhớ.
+					Từ mới là lần đầu ghi nhận tiến độ của từ. Mục tiêu ôn cộng từ trong quiz
+					chọn video/nhớ lại/camera đã được máy chủ ghi nhận và câu trong chế độ ôn đã được chấm, mỗi từ hoặc câu tính
+					một lần trong ngày, kể cả trả lời sai. Ôn câu là mục tiêu mềm; có thể ôn tiếp
+					sau khi đạt. Chi tiết từng ngày bên dưới chỉ liệt kê từ.
 				</p>
 			</details>
 		</section>
@@ -225,7 +226,7 @@ export function LearningActivityChart({ days, onOpen }: { days: LearningRecord[]
 							<span>
 								{shortDate}
 								<span className="sr-only">
-									{fullDate !== shortDate ? ` (${fullDate})` : ""}: học {learned} từ, ôn {reviewed} từ
+									{fullDate !== shortDate ? ` (${fullDate})` : ""}: học {learned} từ, ôn {reviewed} từ/câu
 								</span>
 							</span>
 						</button>
@@ -234,7 +235,7 @@ export function LearningActivityChart({ days, onOpen }: { days: LearningRecord[]
 			</div>
 			<p role="status">
 				Ngày {dateLabel(chosen.date)}: học {count(chosen, "learned")} từ · ôn{" "}
-				{count(chosen, "reviewed")} từ
+				{count(chosen, "reviewed")} từ/câu
 			</p>
 			<p>Rê chuột hoặc nhấp cột để xem từng ngày.</p>
 		</div>
@@ -249,7 +250,7 @@ export function Activity({ days }: { days: LearningRecord[] }) {
 			aria-labelledby="home-activity-title"
 		>
 			<h2 id="home-activity-title">Hoạt động 7 ngày</h2>
-			<p>Số từ mới và từ đã ôn mỗi ngày</p>
+			<p>Số từ mới và từ/câu đã ôn mỗi ngày</p>
 			{days.length ? (
 				<LearningActivityChart days={days} />
 			) : (

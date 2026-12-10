@@ -198,7 +198,7 @@ function StreakAndGoalsAside({ model }: { model: HomeReviewViewModel }) {
 						·
 					</span>
 					<span>
-						Ôn{" "}
+						Ôn từ/câu{" "}
 						<strong>
 							{goals.reviewedDone}/{goals.reviewedTarget}
 						</strong>
