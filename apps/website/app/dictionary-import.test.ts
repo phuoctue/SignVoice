@@ -30,6 +30,21 @@ const sampleContext: ValidationContext = {
 	origin: "https://signvoice.example",
 };
 
+test("imports and exports optional English meaning columns with safe defaults and validation", () => {
+  const headers = ["word", "definition", "category", "videoUrl", "meaningEn", "meaningEnSource", "meaningEnStatus"];
+  const parsed = parseAndValidateMatrix([headers, ["Chào", "Lời chào hỏi.", "Đời sống", "/sign-media/chao.mp4", "Hello", "", ""]], sampleContext);
+  assert.ok(parsed.ok);
+  assert.deepEqual(parsed.rows[0].payload?.meaningEn, {text: "Hello", source: "IMPORT", status: "DRAFT"});
+  const roundTrip = parseAndValidateMatrix(parseCsvText(buildErrorReportCsv(parsed.rows)), sampleContext);
+  assert.ok(roundTrip.ok);
+  assert.deepEqual(roundTrip.rows[0].payload?.meaningEn, {text: "Hello", source: "IMPORT", status: "DRAFT"});
+  for (const text of ["<b>Hello</b>", "x".repeat(301), "=SUM(A1)"]) {
+    const bad = parseAndValidateMatrix([headers, ["Chào", "Lời chào hỏi.", "Đời sống", "/sign-media/chao.mp4", text, "IMPORT", "DRAFT"]], sampleContext);
+    assert.ok(bad.ok);
+    assert.equal(bad.rows[0].payload, null);
+  }
+});
+
 async function readTemplate(bytes: Uint8Array, sheet = 1) {
 	const rows = await readSheet(Buffer.from(bytes), sheet, { trim: true });
 	return rows.map((row) => row.map((c) => cellToPlainString(c)));

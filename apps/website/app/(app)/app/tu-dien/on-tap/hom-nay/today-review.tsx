@@ -156,7 +156,7 @@ export function TodayReviewScreen() {
 		summary && summary.reviewedToday !== null && summary.dailyLimit !== null
 			? summary.remaining === 0
 				? `Đã đạt mục tiêu hôm nay (${summary.reviewedToday}/${summary.dailyLimit})`
-				: `Đã ôn ${summary.reviewedToday}/${summary.dailyLimit} · Còn ${summary.remaining} lượt hôm nay`
+				: `Đã ôn ${summary.reviewedToday}/${summary.dailyLimit} · Còn ${summary.remaining} lượt để đạt mục tiêu`
 			: null;
 
 	return (
@@ -309,7 +309,7 @@ export function TodayReviewScreen() {
 							</ol>
 							<p className="today-review-plan-note">
 								{plan.flowKind === "mixed"
-									? "Từ và câu dùng chung mục tiêu ngày. Hoàn tất lượt ôn từ sẽ hiện nút chuyển thẳng sang ôn câu hoặc quay lại hàng đợi mới nhất."
+									? "Từ và câu dùng chung mục tiêu ngày. Với câu, đây là mục tiêu mềm; bạn có thể tiếp tục ôn sau khi đạt. Hoàn tất lượt ôn từ sẽ hiện nút chuyển thẳng sang ôn câu hoặc quay lại hàng đợi mới nhất."
 									: plan.flowKind === "sentences_only"
 										? "Hôm nay chỉ còn bài học câu đến hạn. Hoàn tất đợt ôn sẽ quay về hàng đợi mới nhất theo mục tiêu ngày."
 										: "Hôm nay chỉ có từ đến hạn. Hoàn tất lượt ôn sẽ cập nhật ngay phần còn lại trong mục tiêu ngày."}
@@ -404,6 +404,9 @@ export function TodayReviewScreen() {
 						</p>
 					)}
 					<div className="review-empty-actions">
+						{(summary.dueSentences ?? 0) > 0 && <Button variant="outline" asChild>
+							<AppLink href={SENTENCE_REVIEW_TODAY_HREF}>Tiếp tục ôn câu (mục tiêu mềm)</AppLink>
+						</Button>}
 						<Button asChild>
 							<AppLink href={studyingRoute.next}>
 								<BookOpen size={16} aria-hidden="true" />
@@ -430,7 +433,7 @@ export function TodayReviewScreen() {
 							{plan.flowKind === "mixed" ? "Bước 1 · Ôn từ đến hạn" : "Thiết lập lượt ôn từ"}
 						</h2>
 						{summary.remaining !== null && (
-							<span className="today-review-chip">Còn {summary.remaining} lượt hôm nay</span>
+							<span className="today-review-chip">Còn {summary.remaining} lượt để đạt mục tiêu</span>
 						)}
 					</div>
 

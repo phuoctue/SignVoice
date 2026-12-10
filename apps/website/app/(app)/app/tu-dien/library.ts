@@ -1,4 +1,6 @@
 import { managedMedia, picture } from "@signvoice/api-client/featured";
+import {decodeMeaningEn, type MeaningEn} from "@signvoice/api-client/dictionary-meaning";
+export {vslDisclaimer} from "@signvoice/api-client/dictionary-meaning";
 import { record } from "../../../../lib/auth-session.ts";
 
 export const libraryPageSize = 20;
@@ -32,6 +34,7 @@ export type LibraryEntry = {
 	word: string;
 	categoryName: string;
 	definition: string;
+  meaningEn?: MeaningEn;
 	usageExample: string;
 	learningGoal?: string;
 	socialUse?: string;
@@ -145,6 +148,7 @@ export function decodeLibraryEntry(
 		cameraExempt: item.cameraExempt === true,
 		categoryName,
 		definition: typeof item.definition === "string" ? item.definition : "",
+    meaningEn: decodeMeaningEn(item.meaningEn),
 		usageExample: typeof item.usageExample === "string" ? item.usageExample : "",
 		...(typeof item.learningGoal === "string" && item.learningGoal.trim() ? {learningGoal: item.learningGoal.trim()} : {}),
 		...(typeof item.socialUse === "string" && item.socialUse.trim() ? {socialUse: item.socialUse.trim()} : {}),

@@ -257,12 +257,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.text('3 từ mới · 5 từ ôn'), findsOneWidget);
+      expect(find.text('3 từ mới · 5 lượt ôn từ/câu'), findsOneWidget);
       expect(find.text('Khoảng 5 phút/ngày'), findsOneWidget);
       expect(find.text('Gợi ý'), findsOneWidget);
 
-      await tester.ensureVisible(find.text('3 từ mới · 5 từ ôn'));
-      await tester.tap(find.text('3 từ mới · 5 từ ôn'));
+      await tester.ensureVisible(find.text('3 từ mới · 5 lượt ôn từ/câu'));
+      await tester.tap(find.text('3 từ mới · 5 lượt ôn từ/câu'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Lưu và tiếp tục'));
       await tester.tap(find.text('Lưu và tiếp tục'));

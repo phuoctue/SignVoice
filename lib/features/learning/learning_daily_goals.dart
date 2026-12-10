@@ -74,7 +74,7 @@ class LearningDailyGoals extends StatelessWidget {
             done: review,
             target: reviewTarget,
             label: 'Đã ôn',
-            suffix: 'từ',
+            suffix: 'từ/câu',
             completedLabel: 'Hoàn thành mục tiêu ôn',
             icon: Icons.replay_rounded,
           ),
@@ -136,7 +136,7 @@ class LearningDailyGoals extends StatelessWidget {
             title: Text('Cách tính mục tiêu'),
             children: [
               BodyText(
-                'Từ mới là lần đầu ghi nhận tiến độ của từ. Từ ôn là các từ trong quiz camera đã nộp, mỗi từ tính một lần trong ngày. Nhận diện chưa khớp vẫn là một lượt thực hành, không tự coi là đã nhớ.',
+                'Từ mới là lần đầu ghi nhận tiến độ của từ. Mục tiêu ôn cộng từ trong quiz chọn video/nhớ lại/camera đã được máy chủ ghi nhận và câu trong chế độ ôn đã được chấm, mỗi từ hoặc câu tính một lần trong ngày, kể cả trả lời sai. Ôn câu là mục tiêu mềm; có thể ôn tiếp sau khi đạt. Chi tiết từng ngày chỉ liệt kê từ.',
               ),
             ],
           ),

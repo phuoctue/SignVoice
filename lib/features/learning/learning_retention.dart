@@ -4,7 +4,7 @@ import '../../core/app_state.dart';
 import '../../widgets/ui.dart';
 
 const retentionRules =
-    'Một ngày có học hoặc ôn được tính vào chuỗi. Hôm nay chưa học vẫn giữ chuỗi đến hết ngày; nghỉ trọn một ngày thì bắt đầu lại. Không có đóng băng chuỗi.';
+    'Một ngày học từ hoặc ôn từ/câu được tính vào chuỗi. Ôn câu không tính vào điều kiện nhận thưởng; phần thưởng vẫn dựa trên hoạt động từ. Hôm nay chưa học vẫn giữ chuỗi đến hết ngày; nghỉ trọn một ngày thì bắt đầu lại. Không có đóng băng chuỗi.';
 const weeklyMinutesCopy =
     'Tuần từ thứ Hai đến Chủ nhật. Phút học là số phút có hoạt động được máy chủ ghi nhận, không phải thời gian mở ứng dụng.';
 const quietHoursCopy =

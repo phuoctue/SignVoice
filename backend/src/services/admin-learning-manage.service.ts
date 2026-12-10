@@ -49,7 +49,7 @@ async function resetFilters(userId: Types.ObjectId, input: LearningReset, sessio
   return {
     [TopicEnrollment.collection.name]: {userId, topicId},
     [WordProgress.collection.name]: {userId, $or: [{topicId}, {entryId: {$in: ids}}]},
-    [LearningEvent.collection.name]: {userId, $or: [{topicId}, {entryId: {$in: ids}}]},
+    [LearningEvent.collection.name]: {userId, kind: {$ne: 'SENTENCE_REVIEWED'}, $or: [{topicId}, {entryId: {$in: ids}}]},
     // Mixed attempts are indivisible receipts: invalidate the entire attempt, never other owners.
     [ReviewQuiz.collection.name]: {userId, $or: [{topicId}, {'questions.entryId': {$in: strings}}]},
     [PracticeSession.collection.name]: {userId, $or: [{topicId}, {'questions.targetEntryId': {$in: ids}}]},

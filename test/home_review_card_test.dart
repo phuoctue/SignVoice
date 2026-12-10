@@ -251,7 +251,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await showCard(tester, HomeLearningService());
     expect(find.text('Hôm nay'), findsOneWidget);
-    expect(find.text('1/10 từ ôn'), findsOneWidget);
+    expect(find.text('1/10 lượt ôn từ/câu'), findsOneWidget);
     expect(find.text('Từ điển').hitTestable(), findsOneWidget);
     expect(find.text('Lịch sử').hitTestable(), findsOneWidget);
     expect(find.text('Thống kê & mục tiêu').hitTestable(), findsOneWidget);

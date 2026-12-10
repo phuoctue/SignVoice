@@ -1,4 +1,5 @@
 import { isCameraExempt } from './camera-exemption';
+import {publicMeaningEn} from './dictionary-meaning';
 import { Types } from 'mongoose';
 import { DictionaryEntry, DifficultyLevel, EntryStatus, IDictionaryEntry } from '../models/DictionaryEntry.model';
 import {Category, CategoryStatus} from '../models/Category.model';
@@ -17,6 +18,7 @@ export function publicDictionaryEntry(entry: DictionaryDocument) {
     _id: item._id,
     word: item.word,
     definition: item.definition,
+    meaningEn: publicMeaningEn(item.meaningEn),
     contentSource: item.contentSource ?? null,
     categoryId: category && {_id: category._id, name: category.name, slug: category.slug, icon: category.icon},
     difficulty: item.difficulty,

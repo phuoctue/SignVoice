@@ -1,4 +1,6 @@
 "use client";
+import {EnglishMeaningFields} from "../../../../components/english-meaning-fields";
+import type {MeaningEnInput} from "@signvoice/api-client/dictionary-meaning";
 
 import {
 	AlertTriangle,
@@ -1003,6 +1005,8 @@ export function DictionaryImportModal({
 										}
 									/>
 								</label>
+                <EnglishMeaningFields value={{text: draftFields.meaningEn ?? "", source: (draftFields.meaningEnSource || "IMPORT") as MeaningEnInput["source"], status: (draftFields.meaningEnStatus || "DRAFT") as MeaningEnInput["status"]}}
+                  onChange={value => setDraftFields(prev => prev ? {...prev, meaningEn: value.text, meaningEnSource: value.source, meaningEnStatus: value.status} : prev)} />
 								<div className="qt-field">
 									<AdminSelectField
 										label="Danh mục"

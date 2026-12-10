@@ -518,13 +518,12 @@ function SentenceCompletionView({
 	const allUnderstood = data.summary.total > 0 && data.summary.meaningCorrect >= data.summary.total;
 	const todayPlan = todayQueue ? buildTodayReviewPlan(todayQueue) : null;
 	const todaySummary = todayPlan?.summary ?? null;
-	const dailyCapReached = Boolean(
+	const dailyGoalReached = Boolean(
 		fromTodayReview && todaySummary && todaySummary.remaining === 0,
 	);
 	const batchTotalDue = data.totalDue ?? data.units.length;
 	const remainingBeyondBatch = Math.max(0, batchTotalDue - data.units.length);
 	const hasMoreSentences =
-		!dailyCapReached &&
 		(remainingBeyondBatch > 0 ||
 			Boolean(todayPlan?.canStartSentenceSession) ||
 			tally.answered > tally.correct);
@@ -546,7 +545,7 @@ function SentenceCompletionView({
 				</span>
 				<h1 id="sentence-completion-heading" ref={headingRef} tabIndex={-1}>
 					{reviewOnly
-						? dailyCapReached
+						? dailyGoalReached
 							? "Bạn đã đạt mục tiêu ôn hôm nay!"
 							: "Hoàn tất đợt ôn câu!"
 						: allUnderstood
@@ -555,8 +554,8 @@ function SentenceCompletionView({
 				</h1>
 				<p>
 					{reviewOnly ? (
-						dailyCapReached && todaySummary ? (
-							`Tiến độ hôm nay đã đạt ${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0}. Quay về Ôn hôm nay để xem trạng thái hàng đợi mới nhất.`
+						dailyGoalReached && todaySummary ? (
+							`Tiến độ hôm nay đã đạt ${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0}. Bạn có thể tiếp tục ôn câu; đây là mục tiêu mềm, không phải giới hạn ngày.`
 						) : (
 							<>
 								Bạn đã hoàn tất đợt ôn gồm {data.units.length} câu
@@ -584,18 +583,18 @@ function SentenceCompletionView({
 			{reviewOnly && todaySummary && (
 				<div
 					className="sentence-today-context"
-					data-tone={dailyCapReached ? "cap" : undefined}
+					data-tone={dailyGoalReached ? "cap" : undefined}
 					data-testid="sentence-completion-today-status"
 					role="status"
 				>
 					<span>
-						{dailyCapReached
-							? `Đã đạt giới hạn mục tiêu hôm nay: ${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0}`
+						{dailyGoalReached
+							? `Đã đạt mục tiêu ôn hôm nay: ${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0}`
 							: todaySummary.reviewedToday !== null && todaySummary.dailyLimit !== null
 								? `Ôn hôm nay: ${todaySummary.reviewedToday}/${todaySummary.dailyLimit} · Còn ${todaySummary.remaining ?? 0} lượt`
 								: "Hàng đợi Ôn hôm nay chưa đầy đủ; mở Ôn hôm nay để tải lại."}
 					</span>
-					{!dailyCapReached && todayPlan?.canStartWordSession && (
+					{!dailyGoalReached && todayPlan?.canStartWordSession && (
 						<span>Còn {todaySummary.wordItemCount} từ đến hạn trong Ôn hôm nay</span>
 					)}
 				</div>
@@ -668,7 +667,7 @@ function SentenceCompletionView({
 							<AppLink href={todayReviewRoute.next}>
 								<ArrowLeft size={16} aria-hidden="true" />
 								<span>
-									{!dailyCapReached && todayPlan?.canStartWordSession
+									{!dailyGoalReached && todayPlan?.canStartWordSession
 										? `Về Ôn hôm nay (${todaySummary?.wordItemCount ?? 0} từ còn lại)`
 										: "Về Ôn hôm nay"}
 								</span>
@@ -845,7 +844,7 @@ function SentenceUnitScreen({
 			}
 			try {
 				if (reviewOnly && silent) return;
-				const [result, queueData] = await Promise.all([
+				const [result] = await Promise.all([
 					reviewOnly
 						? fetchSentenceReviewDue(
 								request,
@@ -904,13 +903,6 @@ function SentenceUnitScreen({
 					if (snapshot.showCompletion && result.units.length > 0) {
 						setShowCompletion(true);
 					}
-				} else if (
-					fromTodayReview &&
-					queueData &&
-					queueData.counts.remaining === 0 &&
-					result.units.length > 0
-				) {
-					setShowCompletion(true);
 				}
 			} catch (error: unknown) {
 				if (signal?.aborted) return;
@@ -1300,7 +1292,7 @@ function SentenceUnitScreen({
 	const videoSrc = activeExercise?.videoUrl ?? activeUnit?.videoUrl;
 	const returnToToday = fromTodayReview;
 	const todaySummary = todayQueue ? buildTodayReviewPlan(todayQueue).summary : null;
-	const dailyCapReached = Boolean(
+	const dailyGoalReached = Boolean(
 		fromTodayReview && todaySummary && todaySummary.remaining === 0,
 	);
 	const batchTotalDue = data?.totalDue ?? data?.units.length ?? 0;
@@ -1381,13 +1373,13 @@ function SentenceUnitScreen({
 			{reviewOnly && (fromTodayReview || hasOverflowBeyondBatch) && (
 				<div
 					className="sentence-today-context"
-					data-tone={dailyCapReached ? "cap" : undefined}
+					data-tone={dailyGoalReached ? "cap" : undefined}
 					data-testid="sentence-today-context"
 					role="status"
 				>
 					<span>
 						{todaySummary
-							? dailyCapReached
+							? dailyGoalReached
 								? `Ôn hôm nay: Đã đạt mục tiêu (${todaySummary.reviewedToday ?? 0}/${todaySummary.dailyLimit ?? 0})`
 								: todaySummary.reviewedToday !== null && todaySummary.dailyLimit !== null
 									? `Ôn hôm nay: ${todaySummary.reviewedToday}/${todaySummary.dailyLimit} · Còn ${todaySummary.remaining ?? 0} lượt`
@@ -1946,7 +1938,7 @@ function SentenceUnitScreen({
 										<div className="sentence-feedback-actions">
 											{verdict.correct ? (
 												<>
-													{nextUnlockedId && !dailyCapReached ? (
+													{nextUnlockedId ? (
 														<Button
 															type="button"
 															className="sentence-action-btn"
@@ -1964,7 +1956,7 @@ function SentenceUnitScreen({
 															data-testid="sentence-finish-btn"
 														>
 															<span>
-																{dailyCapReached
+																{dailyGoalReached
 																	? "Xem tổng kết & về Ôn hôm nay"
 																	: "Xem tổng kết"}
 															</span>
@@ -1997,7 +1989,6 @@ function SentenceUnitScreen({
 														className="sentence-action-btn"
 														disabled={
 															exerciseBusy ||
-															dailyCapReached ||
 															(reviewOnly &&
 																completedReviews.current.has(activeUnit.id))
 														}
@@ -2010,7 +2001,7 @@ function SentenceUnitScreen({
 														<RotateCcw size={15} aria-hidden="true" />
 														<span>Thử lại với lượt mới</span>
 													</Button>
-													{nextUnlockedId && !dailyCapReached ? (
+													{nextUnlockedId ? (
 														<Button
 															type="button"
 															variant="outline"
@@ -2030,7 +2021,7 @@ function SentenceUnitScreen({
 															data-testid="sentence-finish-btn"
 														>
 															<span>
-																{dailyCapReached
+																{dailyGoalReached
 																	? "Xem tổng kết & về Ôn hôm nay"
 																	: "Xem tổng kết"}
 															</span>

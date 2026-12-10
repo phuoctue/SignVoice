@@ -41,14 +41,14 @@ export async function learningHistory(userId: Types.ObjectId, page: number, sear
   const candidates = skip + limit + 1;
   const [rows, eventCount, legacyCount] = await Promise.all([
     LearningEvent.aggregate<HistoryRow>([
-      {$match: {$and: [owner, searchMatch, before]}}, {$sort: order}, {$limit: candidates},
+      {$match: {$and: [owner, searchMatch, before, {kind: {$ne: 'SENTENCE_REVIEWED'}}]}}, {$sort: order}, {$limit: candidates},
       {$project: {userId: 0, __v: 0, 'camera.fingerprint': 0}},
       {$unionWith: {coll: WordProgress.collection.name, pipeline: [
         ...legacy(true, true), {$sort: order}, {$limit: candidates},
       ]}},
       {$sort: order}, {$skip: skip}, {$limit: limit + 1},
     ]).option(LEARNING_READ_OPTIONS),
-    LearningEvent.countDocuments({$and: [owner, searchMatch]}).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS),
+    LearningEvent.countDocuments({$and: [owner, searchMatch, {kind: {$ne: 'SENTENCE_REVIEWED'}}]}).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS),
     WordProgress.aggregate<{total: number}>([...legacy(false), {$count: 'total'}]).option(LEARNING_READ_OPTIONS),
   ]);
   const total = eventCount + (legacyCount[0]?.total || 0), items = rows.slice(0, limit);

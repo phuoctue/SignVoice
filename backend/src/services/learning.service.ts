@@ -1,4 +1,5 @@
 import {sentenceReviewCount} from './sentence-learning.service';
+import {publicMeaningEn, MeaningEn} from './dictionary-meaning';
 import { isCameraExempt } from './camera-exemption';
 import { PipelineStage, Types } from 'mongoose';
 import {Category, CategoryStatus} from '../models/Category.model';
@@ -24,7 +25,7 @@ export function regexLiteral(value: string) { return value.replace(/[.*+?^${}()|
 export function pagination(page: number, total: number, pageSize = PAGE_SIZE) {
   return { page, pageSize, total, pages: Math.max(1, Math.ceil(total / pageSize)) };
 }
-const projectedEntry = { word: 1, aliases: 1, definition: 1, categoryId: 1, thumbnailUrl: 1, imageUrls: 1, videoUrl: 1, usageExample: 1, instructionText: 1, learningGoal: 1, socialUse: 1, notes: 1, contentSource: 1 };
+const projectedEntry = { word: 1, aliases: 1, definition: 1, meaningEn: 1, categoryId: 1, thumbnailUrl: 1, imageUrls: 1, videoUrl: 1, usageExample: 1, instructionText: 1, learningGoal: 1, socialUse: 1, notes: 1, contentSource: 1 };
 const mediaRoot = path.resolve(__dirname, '../../../.runtime/sign-library-media');
 const preparedFiles = new AsyncLocalStorage<Map<string, boolean>>();
 let lastMediaWarningAt = 0;
@@ -132,7 +133,7 @@ export function withAvailableMedia(word: Record<string, unknown>) {
   const videoUrl = availableMedia(word.videoUrl);
   const thumbnailUrl = availableTopicImage(word);
   const imageUrls = Array.isArray(word.imageUrls) ? word.imageUrls.map(availableMedia).filter(Boolean) : [];
-  return { ...word, videoUrl, thumbnailUrl, imageUrls, signTemplate: signTemplateForVideo(word.videoUrl), cameraExempt: isCameraExempt(word),
+  return { ...word, meaningEn: publicMeaningEn(word.meaningEn as MeaningEn | undefined), videoUrl, thumbnailUrl, imageUrls, signTemplate: signTemplateForVideo(word.videoUrl), cameraExempt: isCameraExempt(word),
     mediaUnavailable: !videoUrl && !thumbnailUrl && !imageUrls.length };
 }
 

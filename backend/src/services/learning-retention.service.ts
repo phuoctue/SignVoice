@@ -2,6 +2,7 @@ import {Types} from 'mongoose';
 import {LearningEvent} from '../models/LearningEvent.model';
 import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {UserSettings} from '../models/UserSettings.model';
+import {sentenceActivityStages} from './sentence-review-activity';
 import {learningDay as retentionDay, learningTimezone as retentionTimezone, shiftLearningDay as shift, mongoLearningDay} from './learning-day';
 export {learningDay as retentionDay, learningTimezone as retentionTimezone, DEFAULT_LEARNING_TIMEZONE as DEFAULT_RETENTION_TIMEZONE} from './learning-day';
 
@@ -9,7 +10,7 @@ const DAY = 86400000;
 /** History read per request. Streaks longer than this are reported with capped:true instead of scanning all history. */
 export const RETENTION_WINDOW_DAYS = 400;
 export type WeeklyGoal = {unit: 'words' | 'minutes'; target: number};
-type Activity = {date: string; words: number; minutes: number; newWords?: number; reviewed?: number};
+type Activity = {date: string; words: number; minutes: number; newWords?: number; reviewed?: number; sentences?: number};
 
 /** Calendar days, no freezes: yesterday survives until today's end; a full missed day resets. */
 export function retentionSummary(rows: Activity[], now: Date, timeZone: string, goal: WeeklyGoal) {
@@ -18,7 +19,7 @@ export function retentionSummary(rows: Activity[], now: Date, timeZone: string, 
   // One day before the window is kept only to tell a streak that truly starts at the window edge from one that is truncated.
   const beforeWindow = shift(windowStart, -1);
   const byDate = new Map(rows.filter(row => row.date <= date && row.date >= beforeWindow).map(row => [row.date, row]));
-  const active = (day: string) => (byDate.get(day)?.words || 0) > 0;
+  const active = (day: string) => (byDate.get(day)?.words || 0) + (byDate.get(day)?.sentences || 0) > 0;
   const windowDays = [...byDate.keys()].filter(day => day >= windowStart).length;
   const studiedToday = active(date);
   let cursor = studiedToday ? date : shift(date, -1), days = 0;
@@ -61,8 +62,8 @@ export function rewardStreaks(rows: Activity[]) {
 export async function learningRewardRetention(userId: Types.ObjectId, now: Date) {
   return (await import('./reward-history.service')).rewardHistoryPage(userId, now);
 }
-export const learningGoalMetrics = (userId: Types.ObjectId, now: Date) => computeRetention(userId,now,false);
-async function computeRetention(userId: Types.ObjectId, now: Date, evaluate = true) {
+export const learningGoalMetrics = (userId: Types.ObjectId, now: Date) => computeRetention(userId,now,false,false);
+async function computeRetention(userId: Types.ObjectId, now: Date, evaluate = true, includeSentences = true) {
   const settings = await UserSettings.findOne({userId}).select('studyReminder.timezone weeklyGoal learningGoals').maxTimeMS(1000).lean();
   const timeZone = retentionTimezone(settings?.studyReminder?.timezone);
   const day = (field: string) => mongoLearningDay(field, timeZone);
@@ -79,8 +80,13 @@ async function computeRetention(userId: Types.ObjectId, now: Date, evaluate = tr
       {$project: {date: day('$completedAt'), entry: '$result.items.entryId', minute: minute('$completedAt'),
         reviewEntry: '$result.items.entryId', newEntry: {$literal: null}}},
     ]}},
-    {$group: {_id: '$date', words: {$addToSet: '$entry'}, minutes: {$addToSet: '$minute'}, newWords: {$addToSet: '$newEntry'}, reviewed: {$addToSet: '$reviewEntry'}}},
-    {$project: {_id: 0, date: '$_id', words: {$size: '$words'}, minutes: {$size: '$minutes'},
+    ...(includeSentences ? [{$unionWith: {coll: LearningEvent.collection.name, pipeline: [
+      ...sentenceActivityStages(userId, since, now, timeZone),
+      {$set: {entry: null, newEntry: null, reviewEntry: {$concat: ['sentence:', '$sentence']}}},
+    ]}}] : []),
+    {$group: {_id: '$date', words: {$addToSet: '$entry'}, sentences: {$addToSet: '$sentence'}, minutes: {$addToSet: '$minute'}, newWords: {$addToSet: '$newEntry'}, reviewed: {$addToSet: '$reviewEntry'}}},
+    {$project: {_id: 0, date: '$_id', words: {$size: {$setDifference: ['$words', [null]]}},
+      sentences: {$size: {$setDifference: ['$sentences', [null]]}}, minutes: {$size: '$minutes'},
       newWords: {$size: {$setDifference: ['$newWords', [null]]}}, reviewed: {$size: {$setDifference: ['$reviewed', [null]]}}}},
   ]).option({maxTimeMS:1000});
   const result = retentionSummary(rows, now, timeZone, settings?.weeklyGoal || {unit: 'words', target: 35});

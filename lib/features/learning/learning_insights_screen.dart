@@ -404,7 +404,7 @@ class _GoalDialogState extends State<_GoalDialog> {
                 controller: review,
                 enabled: !saving,
                 keyboardType: TextInputType.number,
-                decoration: const InputDecoration(labelText: 'Từ ôn/ngày'),
+                decoration: const InputDecoration(labelText: 'Lượt ôn từ/câu mỗi ngày'),
                 validator: (v) => validate(v, 200),
               ),
               if (error != null) ...[
