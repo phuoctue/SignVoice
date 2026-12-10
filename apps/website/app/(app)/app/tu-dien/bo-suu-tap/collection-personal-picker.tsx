@@ -9,6 +9,7 @@ import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { collectionHref } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
+import { useT } from "../../../../../lib/i18n/client";
 import { notify } from "../../../../../lib/notify";
 import { LearningError, LearningPager } from "../learn-controls";
 import { ModalDialog } from "../library-controls";
@@ -19,6 +20,7 @@ import { CollectionPhoto } from "./collection-editor";
 import "./collection-detail.css";
 
 export function CollectionPersonalPicker({ id }: { id: string }) {
+  const t = useT("appDictionary");
   const router = useRouter();
   const { request } = useAppAccount();
   const [search, setSearch] = useState("");
@@ -62,7 +64,7 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
         signal: controller.signal,
       });
       if (!controller.signal.aborted) {
-        notify.success("Đã thêm từ riêng vào bộ sưu tập.");
+        notify.success(t("personalAttachedToast"));
         router.replace(collectionHref(id));
       }
     } catch (failure) {
@@ -70,10 +72,10 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
       if (!controller.signal.aborted) {
         setError(
           errCode === "COLLECTION_WORD_LIMIT"
-            ? "Mỗi bộ tối đa 200 từ. Hãy bớt từ đang chọn."
+            ? t("collectionWordLimitError")
             : errCode === "PERSONAL_WORD_NOT_FOUND"
-              ? "Một số từ riêng không còn trong danh sách chưa xếp bộ. Hãy tải lại danh sách."
-              : "Chưa thêm được từ riêng. Lựa chọn của bạn vẫn được giữ.",
+              ? t("personalMissingError")
+              : t("personalAttachFailed"),
         );
       }
     } finally {
@@ -87,7 +89,7 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
   return (
     <div className="app-learning-hub collection-picker" data-testid="collection-personal-picker" aria-busy={busy || saving}>
       <AppHeaderContent
-        title="Từ riêng đã có"
+        title={t("existingPersonalWordsTitle")}
         actions={
           <Button
             variant="ghost"
@@ -95,7 +97,7 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
             disabled={saving || !selected.size}
             onClick={() => setSelected(new Set())}
           >
-            Bỏ chọn
+            {t("clearSelection")}
           </Button>
         }
       />
@@ -109,16 +111,16 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
           onClick={handleBack}
         >
           <ArrowLeft size={18} aria-hidden="true" />
-          <span>Quay lại bộ sưu tập</span>
+          <span>{t("backToCollection")}</span>
         </button>
       </div>
 
       <p>
-        Chọn từ riêng chưa xếp bộ, bao gồm những từ bạn đã tạo trước đây. Ảnh và nội dung được giữ nguyên.
+        {t("existingPersonalIntro")}
       </p>
 
       <CollectionSearch
-        label="Tìm ký hiệu"
+        label={t("searchSignsShort")}
         search={search}
         change={(value) => {
           if (value === search && page === 1) reload();
@@ -127,17 +129,17 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
         }}
       />
 
-      {busy && <div className="lib-progress" role="progressbar" aria-label="Đang tải từ riêng chưa xếp bộ" />}
-      {failed && <LearningError message="Chưa tải được danh sách từ riêng. Hãy thử lại." retry={reload} />}
+      {busy && <div className="lib-progress" role="progressbar" aria-label={t("loadingPersonalWordsAria")} />}
+      {failed && <LearningError message={t("personalWordsLoadFailed")} retry={reload} />}
 
       {!busy && !failed && data?.items.length === 0 && (
         <div className="lib-empty" role="status" data-testid="personal-picker-empty">
           <MaterialIcon name="collections_bookmark_outlined" className="size-[58px]" />
-          <h3>{search ? "Không tìm thấy ký hiệu" : "Chưa có từ riêng chưa xếp bộ"}</h3>
+          <h3>{search ? t("browseEmptyTitle") : t("noUnassignedPersonalTitle")}</h3>
           <p>
             {search
-              ? "Thử tên ngắn hơn hoặc cách gọi khác."
-              : "Quay lại bộ và chọn Thêm từ → Tạo từ riêng."}
+              ? t("personalSearchEmptyHint")
+              : t("noUnassignedPersonalHint")}
           </p>
         </div>
       )}
@@ -175,7 +177,7 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
       {data && (
         <LearningPager page={data.page} pages={data.pages} busy={busy || saving} change={setPage}>
           <p className="hub-pagination-total">
-            {data.total} mục · Trang {data.page}/{data.pages}
+            {t("pagerTotal", { total: data.total, page: data.page, pages: data.pages })}
           </p>
         </LearningPager>
       )}
@@ -189,7 +191,7 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
       <div className="collection-picker-footer">
         <Button disabled={saving || !selected.size} data-testid="personal-picker-save" onClick={() => void save()}>
           <MaterialIcon name="playlist_add" className="size-5" />
-          {saving ? "Đang thêm…" : `Thêm ${selected.size} ký hiệu`}
+          {saving ? t("addingStatus") : t("addSelectedSigns", { count: selected.size })}
         </Button>
       </div>
 
@@ -197,18 +199,18 @@ export function CollectionPersonalPicker({ id }: { id: string }) {
         <ModalDialog
           open
           onClose={() => setConfirmLeave(false)}
-          ariaLabel="Bỏ các từ đang chọn?"
+          ariaLabel={t("leaveSelectionTitle")}
           testId="personal-picker-leave-dialog"
           panelClassName="learn-goal-form collection-editor"
         >
-          <h2>Bỏ các từ đang chọn?</h2>
-          <p>Các từ này chưa được thêm vào bộ.</p>
+          <h2>{t("leaveSelectionTitle")}</h2>
+          <p>{t("leaveSelectionBody")}</p>
           <div className="learn-dialog-actions">
             <Button variant="ghost" type="button" onClick={() => setConfirmLeave(false)}>
-              Chọn tiếp
+              {t("keepSelecting")}
             </Button>
             <Button type="button" onClick={() => router.replace(collectionHref(id))}>
-              Bỏ lựa chọn
+              {t("discardSelection")}
             </Button>
           </div>
         </ModalDialog>

@@ -1,10 +1,13 @@
 "use client";
 
 import { Copy, Link2, Share2 } from "lucide-react";
+import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { record } from "../../../../../lib/auth-session";
+import { useT } from "../../../../../lib/i18n/client";
+import { localePath } from "../../../../../lib/i18n/types";
 import { notify } from "../../../../../lib/notify";
 import { ModalDialog } from "../library-controls";
 import { type decodeCollectionMetadata, decodeCollectionSharing, publicCollectionHref } from "./collection-data";
@@ -12,6 +15,8 @@ import { type decodeCollectionMetadata, decodeCollectionSharing, publicCollectio
 type Collection = NonNullable<ReturnType<typeof decodeCollectionMetadata>>;
 
 export function CollectionShare({ collection, close }: { collection: Collection; close: () => void }) {
+  const locale = useLocale();
+  const t = useT("appDictionary");
   const { request } = useAppAccount();
   const [settings, setSettings] = useState(collection);
   const [pending, setPending] = useState(false);
@@ -41,74 +46,74 @@ export function CollectionShare({ collection, close }: { collection: Collection;
     } catch (failure) {
       const code = record(failure)?.code;
       if (!controller.signal.aborted) setError(code === "COLLECTION_MODERATION_BLOCKED"
-        ? "Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra."
-        : code === "COLLECTION_EMPTY" ? "Thêm ít nhất một ký hiệu công khai trước khi đăng bộ."
-        : "Chưa cập nhật được chia sẻ. Hãy thử lại.");
+        ? t("shareModerationBlockedError")
+        : code === "COLLECTION_EMPTY" ? t("shareEmptyError")
+        : t("shareUpdateFailed"));
     } finally {
       if (!controller.signal.aborted) { action.current = null; setPending(false); }
     }
   }
 
   function shareUrl() {
-    return `${window.location.origin}${publicCollectionHref(code ?? "")}`;
+    return `${window.location.origin}${localePath(publicCollectionHref(code ?? ""), locale)}`;
   }
 
   async function copy(link: boolean) {
     try {
       await navigator.clipboard.writeText(link ? shareUrl() : code ?? "");
-      notify.success(link ? "Đã sao chép liên kết." : "Đã sao chép mã.");
+      notify.success(link ? t("linkCopied") : t("codeCopied"));
     } catch {
-      setError("Chưa sao chép được. Bạn có thể chọn và sao chép mã bên dưới.");
+      setError(t("copyFailed"));
     }
   }
 
   async function share() {
     try {
-      await navigator.share({ title: "Chia sẻ bộ sưu tập SignVoice", text: `Cùng học bộ “${collection.name}” trên SignVoice.`, url: shareUrl() });
+      await navigator.share({ title: t("webShareTitle"), text: t("webShareText", { name: collection.name }), url: shareUrl() });
     } catch (error) {
-      if (!(error instanceof DOMException && error.name === "AbortError")) setError("Chưa mở được trình chia sẻ. Hãy dùng Sao chép liên kết.");
+      if (!(error instanceof DOMException && error.name === "AbortError")) setError(t("webShareFailed"));
     }
   }
 
-  const title = confirm ? "Đăng bộ lên khám phá?" : "Chia sẻ bộ sưu tập";
+  const title = confirm ? t("publishDiscoveryTitle") : t("shareDialogTitle");
   return <ModalDialog key={title} open ariaLabel={title} canClose={!pending} dismissOnBackdrop={false}
     panelClassName="learn-goal-form collection-editor collection-share" onClose={confirm ? () => setConfirm(false) : close}>
     <h2>{title}</h2>
     {confirm ? <>
-      <p>Mọi người sẽ tìm được tên, ảnh đại diện, mô tả và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ không được chia sẻ. Bạn có thể gỡ bộ bất cứ lúc nào.</p>
+      <p>{t("publishDiscoveryBody")}</p>
       {error && <p className="hub-error" role="alert">{error}</p>}
       <div className="learn-dialog-actions">
-        <Button variant="ghost" disabled={pending} onClick={() => { setConfirm(false); setError(""); }}>Để riêng tư</Button>
-        <Button disabled={pending} onClick={() => void update("discovery", true)}>{pending ? "Đang đăng…" : "Đăng công khai"}</Button>
+        <Button variant="ghost" disabled={pending} onClick={() => { setConfirm(false); setError(""); }}>{t("keepPrivate")}</Button>
+        <Button disabled={pending} onClick={() => void update("discovery", true)}>{pending ? t("publishing") : t("publishPublic")}</Button>
       </div>
     </> : <>
-      <p>Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.</p>
-      {blocked && <p className="hub-error">Bộ đang bị chặn. Liên kết không thể mở cho người khác. Hãy chỉnh sửa và gửi lại để kiểm tra.</p>}
-      {collection.libraryCount === 0 && <p>Thêm ít nhất một từ thư viện để người khác có nội dung xem.</p>}
+      <p>{t("shareDialogIntro")}</p>
+      {blocked && <p className="hub-error">{t("shareBlockedWarning")}</p>}
+      {collection.libraryCount === 0 && <p>{t("shareEmptyWarning")}</p>}
       <div className="collection-panel-actions">
         {code ? <>
           {typeof navigator !== "undefined" && typeof navigator.share === "function" && <Button disabled={pending || !canShare} onClick={() => void share()}>
-            <Share2 aria-hidden="true" />Chia sẻ qua ứng dụng
+            <Share2 aria-hidden="true" />{t("shareViaApp")}
           </Button>}
-          <Button variant="outline" disabled={pending || blocked} onClick={() => void copy(true)}><Link2 aria-hidden="true" />Sao chép liên kết</Button>
-          {!blocked && <details><summary>Mã chia sẻ</summary><code>{code}</code></details>}
-          <Button variant="outline" disabled={pending || blocked} onClick={() => void copy(false)}><Copy aria-hidden="true" />Sao chép mã</Button>
-          <Button variant="outline" className="collection-danger" disabled={pending} onClick={() => void update("share", false)}>Tắt mã chia sẻ</Button>
-        </> : <Button disabled={pending || !canShare} onClick={() => void update("share", true)}><Share2 aria-hidden="true" />Bật chia sẻ</Button>}
+          <Button variant="outline" disabled={pending || blocked} onClick={() => void copy(true)}><Link2 aria-hidden="true" />{t("copyLink")}</Button>
+          {!blocked && <details><summary>{t("shareCodeSummary")}</summary><code>{code}</code></details>}
+          <Button variant="outline" disabled={pending || blocked} onClick={() => void copy(false)}><Copy aria-hidden="true" />{t("copyCode")}</Button>
+          <Button variant="outline" className="collection-danger" disabled={pending} onClick={() => void update("share", false)}>{t("disableShareCode")}</Button>
+        </> : <Button disabled={pending || !canShare} onClick={() => void update("share", true)}><Share2 aria-hidden="true" />{t("enableSharing")}</Button>}
       </div>
       <div className="collection-share-setting">
-        <label htmlFor="collection-discoverable">Hiện trong khám phá công khai</label>
+        <label htmlFor="collection-discoverable">{t("discoverableSwitchLabel")}</label>
         <input id="collection-discoverable" type="checkbox" role="switch" checked={settings.discovery} aria-checked={settings.discovery}
           aria-describedby="collection-discoverable-hint" disabled={pending || ((!canShare || restricted) && !settings.discovery)}
           onChange={(event) => {
             if (event.currentTarget.checked) { setError(""); setConfirm(true); }
             else void update("discovery", false);
           }} />
-        <p id="collection-discoverable-hint">Để mọi người tìm bộ trong SignVoice. Tắt mục này vẫn giữ liên kết riêng.</p>
+        <p id="collection-discoverable-hint">{t("discoverableSwitchHint")}</p>
       </div>
-      {pending && <p role="status">Đang cập nhật…</p>}
+      {pending && <p role="status">{t("updatingStatus")}</p>}
       {error && <p className="hub-error" role="alert">{error}</p>}
-      <div className="learn-dialog-actions"><Button variant="ghost" onClick={close} disabled={pending}>Đóng</Button></div>
+      <div className="learn-dialog-actions"><Button variant="ghost" onClick={close} disabled={pending}>{t("close")}</Button></div>
     </>}
   </ModalDialog>;
 }

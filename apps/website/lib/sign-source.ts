@@ -1,15 +1,17 @@
-const knownSources: ReadonlyArray<{ pattern: RegExp; label: string }> = [
+import type { Locale } from "./i18n/types.ts";
+
+const knownSources: ReadonlyArray<{ pattern: RegExp; name: string }> = [
 	{
 		pattern: /\bQIPEDC\b|Từ điển trong dataset do người vận hành cung cấp/giu,
-		label: "Nguồn: QIPEDC",
+		name: "QIPEDC",
 	},
 	{
 		pattern: /namwu\/ViSignLanguage(?:-[a-z0-9_-]+)?/gi,
-		label: "Nguồn: namwu/ViSignLanguage",
+		name: "namwu/ViSignLanguage",
 	},
 	{
 		pattern: /KhangCN\/Video_VSL/gi,
-		label: "Nguồn: KhangCN/Video_VSL",
+		name: "KhangCN/Video_VSL",
 	},
 ];
 
@@ -19,7 +21,7 @@ const metadataBoundary =
 const forbiddenOutput =
 	/sha256|https?:\/\/|\/sign-media\/|giấy phép|h\.?264|nhãn theo nguồn|[a-f\d]{32,}/iu;
 
-function cleanFallbackSource(raw: string): string | undefined {
+function cleanFallbackSource(raw: string, prefix: string): string | undefined {
 	const match = /\bNguồn:\s*(.+)/iu.exec(raw);
 	if (!match?.[1]) return undefined;
 	let value = match[1]
@@ -32,15 +34,16 @@ function cleanFallbackSource(raw: string): string | undefined {
 		.replace(/^[\s.,;:\-–—]+|[\s.,;:\-–—]+$/g, "")
 		.replace(/\s+/g, " ");
 	if (!value || forbiddenOutput.test(value)) return undefined;
-	return `Nguồn: ${value}`;
+	return `${prefix}: ${value}`;
 }
 
 /**
  * Collapses verbose dataset/license/SHA256 attribution strings into short,
- * deduplicated "Nguồn: ..." lines safe for learner-facing display.
+ * deduplicated "Nguồn: ..." / "Source: ..." lines safe for learner-facing display.
  */
-export function shortSourceLabel(raw?: string | null): string {
+export function shortSourceLabel(raw?: string | null, locale: Locale = "vi"): string {
 	if (typeof raw !== "string" || !raw.trim()) return "";
+	const prefix = locale === "en" ? "Source" : "Nguồn";
 
 	const labels = new Set<string>();
 	for (const line of raw.split(/\r?\n+/u)) {
@@ -48,10 +51,10 @@ export function shortSourceLabel(raw?: string | null): string {
 		if (!trimmed) continue;
 
 		const hits: Array<{ index: number; label: string }> = [];
-		for (const { pattern, label } of knownSources) {
+		for (const { pattern, name } of knownSources) {
 			pattern.lastIndex = 0;
 			const match = pattern.exec(trimmed);
-			if (match) hits.push({ index: match.index, label });
+			if (match) hits.push({ index: match.index, label: `${prefix}: ${name}` });
 		}
 
 		if (hits.length > 0) {
@@ -60,7 +63,7 @@ export function shortSourceLabel(raw?: string | null): string {
 			continue;
 		}
 
-		const fallback = cleanFallbackSource(trimmed);
+		const fallback = cleanFallbackSource(trimmed, prefix);
 		if (fallback) labels.add(fallback);
 	}
 

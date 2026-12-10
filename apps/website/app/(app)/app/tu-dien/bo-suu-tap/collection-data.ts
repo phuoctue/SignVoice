@@ -1,7 +1,12 @@
 import { managedMedia, picture } from "@signvoice/api-client/featured";
 import { record } from "../../../../../lib/auth-session.ts";
+import type { Locale } from "../../../../../lib/i18n/types.ts";
+import enAppDictionary from "../../../../../messages/en/appDictionary.ts";
+import viAppDictionary from "../../../../../messages/vi/appDictionary.ts";
 import { count, pagination, text } from "../learn-data.ts";
 import { decodeLibraryEntry, isObjectId } from "../library.ts";
+
+const appDictCopy = { vi: viAppDictionary, en: enAppDictionary } as const;
 
 const avatarPattern = /^data:image\/(?:jpeg|png|webp);base64,(?:[a-zA-Z\d+/]{4}){3,24576}(?:[a-zA-Z\d+/]{2}==|[a-zA-Z\d+/]{3}=)?$/;
 const codePattern = /^[a-f\d]{32}$/;
@@ -221,20 +226,21 @@ export type PersonalWordFormInput = {
   videoUrl: string;
 };
 
-export function validatePersonalWord(input: PersonalWordFormInput) {
+export function validatePersonalWord(input: PersonalWordFormInput, locale: Locale = "vi") {
+  const copy = appDictCopy[locale];
   const errors: Partial<Record<keyof PersonalWordFormInput, string>> = {};
   const word = input.word.trim();
   const definition = input.definition.trim();
   const usageExample = input.usageExample.trim();
   const notes = input.notes.trim();
   const videoUrl = input.videoUrl.trim();
-  if (!word) errors.word = "Nhập từ bạn muốn học.";
-  else if (word.length > 100) errors.word = "Từ hoặc cụm từ tối đa 100 ký tự.";
-  if (!definition) errors.definition = "Thêm ý nghĩa để dễ ôn tập.";
-  else if (definition.length > 2000) errors.definition = "Ý nghĩa tối đa 2000 ký tự.";
-  if (usageExample.length > 1000) errors.usageExample = "Câu ví dụ tối đa 1000 ký tự.";
-  if (notes.length > 2000) errors.notes = "Mẹo ghi nhớ tối đa 2000 ký tự.";
-  if (videoUrl && !safeHttpsUrl(videoUrl)) errors.videoUrl = "Nhập link bắt đầu bằng https://";
+  if (!word) errors.word = copy.validationWordRequired;
+  else if (word.length > 100) errors.word = copy.validationWordMax;
+  if (!definition) errors.definition = copy.validationDefinitionRequired;
+  else if (definition.length > 2000) errors.definition = copy.validationDefinitionMax;
+  if (usageExample.length > 1000) errors.usageExample = copy.validationExampleMax;
+  if (notes.length > 2000) errors.notes = copy.validationNotesMax;
+  if (videoUrl && !safeHttpsUrl(videoUrl)) errors.videoUrl = copy.validationVideoHttps;
   if (Object.keys(errors).length) return { errors };
   return {
     errors,
@@ -249,16 +255,17 @@ export function validatePersonalWord(input: PersonalWordFormInput) {
   };
 }
 
-export function validateReportForm(category: string, details: string) {
+export function validateReportForm(category: string, details: string, locale: Locale = "vi") {
+  const copy = appDictCopy[locale];
   const errors: { category?: string; details?: string } = {};
   if (!Object.hasOwn(reportCategoryLabels, category)) {
-    errors.category = "Chọn vấn đề cần kiểm tra.";
+    errors.category = copy.validationReportCategory;
   }
   const trimmed = details.trim();
   if (category === "OTHER" && trimmed.length < 5) {
-    errors.details = "Mô tả vấn đề bằng ít nhất 5 ký tự.";
+    errors.details = copy.validationReportDetailsMin;
   } else if (trimmed.length > 1000) {
-    errors.details = "Mô tả tối đa 1000 ký tự.";
+    errors.details = copy.validationReportDetailsMax;
   }
   if (Object.keys(errors).length) return { errors };
   return { errors, body: { category, details: trimmed } };
@@ -273,6 +280,6 @@ export function sharedCode(input: string) {
   const path = url.hash.startsWith("#/") ? url.hash.slice(1).split("?")[0] : url.pathname;
   const legacy = /^\/collections\/shared\/([a-f\d]{32})$/.exec(path);
   if (legacy?.[0] === path) return legacy[1];
-  const next = /^(?:\/app\/tu-dien)?\/bo-suu-tap\/chia-se\/([a-f\d]{32})$/.exec(path);
+  const next = /^(?:\/en)?(?:\/app\/tu-dien)?\/bo-suu-tap\/chia-se\/([a-f\d]{32})$/.exec(path);
   if (next?.[0] === path) return next[1];
 }

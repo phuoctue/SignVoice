@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
+import { useT } from "../../../../../lib/i18n/client";
 import { notify } from "../../../../../lib/notify";
 import { ModalDialog } from "../library-controls";
 import { collectionAvatar, collectionId, type decodeCollectionMetadata, decodeCollections } from "./collection-data";
@@ -71,6 +72,7 @@ export async function resizeAvatar(file: File, maxDimension = 128) {
 export function CollectionEditor({ close, saved, collection }: {
   close: () => void; saved: (id: string) => void; collection?: NonNullable<ReturnType<typeof decodeCollectionMetadata>>;
 }) {
+  const t = useT("appDictionary");
   const { request } = useAppAccount();
   const [name, setName] = useState(collection?.name ?? "");
   const [description, setDescription] = useState(collection?.description ?? "");
@@ -106,7 +108,7 @@ export function CollectionEditor({ close, saved, collection }: {
 
   function save() {
     if (!name.trim()) {
-      setError("Nhập tên bộ sưu tập.");
+      setError(t("collectionNameRequired"));
       return;
     }
     void run(async (signal) => {
@@ -122,7 +124,7 @@ export function CollectionEditor({ close, saved, collection }: {
         );
         if (signal.aborted) return;
         if (candidates.items.some((row) => row.name === body.name) || candidates.pages > 1) {
-          setError("Tên này có thể đã được lưu. Hãy kiểm tra danh sách hoặc dùng tên khác.");
+          setError(t("collectionNameMaybeSaved"));
           return;
         }
       }
@@ -130,10 +132,10 @@ export function CollectionEditor({ close, saved, collection }: {
       const id = await request("/api/v1/sign-collections", collectionId, { method: "POST", body, signal });
       uncertainNames.current.delete(body.name);
       if (!signal.aborted) saved(id);
-    }, collection ? "Chưa lưu được bộ sưu tập. Hãy thử lại." : "Chưa xác nhận được bộ sưu tập đã tạo. Hãy kiểm tra danh sách trước khi thử lại.");
+    }, collection ? t("collectionSaveFailed") : t("collectionCreateUnconfirmed"));
   }
 
-  const title = collection ? "Chỉnh sửa bộ" : "Tạo bộ sưu tập";
+  const title = collection ? t("editCollectionTitle") : t("createCollection");
   return <ModalDialog open onClose={close} canClose={!busy} dismissOnBackdrop={false}
     ariaLabel={title} panelClassName="learn-goal-form collection-editor">
     <h2>{title}</h2>
@@ -147,30 +149,30 @@ export function CollectionEditor({ close, saved, collection }: {
             const image = await resizeAvatar(file);
             if (!image) throw new Error("Invalid avatar");
             if (!signal.aborted) { setAvatar(image); setAvatarChanged(true); }
-          }, "Chưa chọn được ảnh. Hãy chọn ảnh JPG, PNG hoặc WebP không quá 12 MB.");
+          }, t("collectionAvatarError"));
         }} />
       <Button variant="outline" type="button" disabled={busy} onClick={() => fileInput.current?.click()}>
-        <ImagePlus aria-hidden="true" />{avatar ? "Đổi ảnh đại diện" : "Thêm ảnh đại diện"}
+        <ImagePlus aria-hidden="true" />{avatar ? t("changeAvatar") : t("addAvatar")}
       </Button>
       {avatar && <Button variant="outline" type="button" disabled={busy} onClick={() => { setAvatar(undefined); setAvatarChanged(true); }}>
-        <X aria-hidden="true" />Bỏ ảnh đại diện
+        <X aria-hidden="true" />{t("removeAvatar")}
       </Button>}
       <label className="collection-outlined-field">
-        <span className="collection-field-label">Tên bộ</span>
-        <input placeholder="Ví dụ: Giao tiếp khi đi khám" maxLength={80} value={name} readOnly={busy}
+        <span className="collection-field-label">{t("collectionNameLabel")}</span>
+        <input placeholder={t("collectionNamePlaceholder")} maxLength={80} value={name} readOnly={busy}
           onChange={(event) => setName(event.currentTarget.value)} />
         <span className="collection-field-count" aria-hidden="true">{name.length}/80</span>
       </label>
       <label className="collection-outlined-field">
-        <span className="collection-field-label">Mô tả (không bắt buộc)</span>
+        <span className="collection-field-label">{t("collectionDescriptionLabel")}</span>
         <textarea maxLength={500} rows={3} value={description} readOnly={busy}
           onChange={(event) => setDescription(event.currentTarget.value)} />
         <span className="collection-field-count" aria-hidden="true">{description.length}/500</span>
       </label>
       {error && <p className="hub-error" role="alert">{error}</p>}
       <div className="learn-dialog-actions">
-        <Button variant="ghost" className="collection-cancel" type="button" disabled={busy} onClick={close}>Hủy</Button>
-        <Button type="submit" disabled={busy}>{busy ? "Đang xử lý…" : "Lưu bộ"}</Button>
+        <Button variant="ghost" className="collection-cancel" type="button" disabled={busy} onClick={close}>{t("cancel")}</Button>
+        <Button type="submit" disabled={busy}>{busy ? t("processing") : t("saveCollection")}</Button>
       </div>
     </form>
   </ModalDialog>;
