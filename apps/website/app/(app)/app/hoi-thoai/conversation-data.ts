@@ -1,3 +1,5 @@
+import { leftoverCopy } from "../../../../lib/i18n/leftover-copy.ts";
+import type { Locale } from "../../../../lib/i18n/types.ts";
 import type { MaterialIconName } from "../../../../components/ui-app/material-icon";
 import { record } from "../../../../lib/auth-session.ts";
 import { lazyDateFormat } from "../../../../lib/lazy-date-format.ts";
@@ -46,43 +48,49 @@ const timeFormat = lazyDateFormat({
 	hourCycle: "h23",
 });
 
-export const conversationFilters: readonly {
+export function getConversationFilters(locale: Locale = "vi") {
+const c = leftoverCopy("conversation", locale);
+const filters: readonly {
 	id: ConversationFilter;
 	label: string;
 }[] = [
-	{ id: "ALL", label: "Tất cả" },
-	{ id: "SIGN_TO_SPEECH", label: "Ký hiệu" },
-	{ id: "SPEECH_TO_TEXT", label: "Giọng nói" },
-	{ id: "TEXT", label: "Văn bản" },
-	{ id: "FAVORITE", label: "Yêu thích" },
-];
+	{ id: "ALL", label: c("all") },
+	{ id: "SIGN_TO_SPEECH", label: c("sign") },
+	{ id: "SPEECH_TO_TEXT", label: c("speech") },
+	{ id: "TEXT", label: c("text") },
+	{ id: "FAVORITE", label: c("favorite") },
+ ];
+return filters;
+}
+export const conversationFilters = getConversationFilters();
 
 export function isConversationId(value: unknown): value is string {
 	return typeof value === "string" && objectIdPattern.test(value);
 }
 
-export function directionMeta(direction: unknown): {
+export function directionMeta(direction: unknown, locale: Locale = "vi"): {
 	direction: ConversationDirection;
 	label: string;
 	icon: MaterialIconName;
 } {
+  const c = leftoverCopy("conversation", locale);
 	if (direction === "SIGN_TO_SPEECH") {
 		return {
 			direction: "SIGN_TO_SPEECH",
-			label: "Ký hiệu → Giọng nói",
+			label: c("signSpeech"),
 			icon: "back_hand_outlined",
 		};
 	}
 	if (direction === "SPEECH_TO_TEXT") {
 		return {
 			direction: "SPEECH_TO_TEXT",
-			label: "Giọng nói → Ký hiệu",
+			label: c("speechSign"),
 			icon: "mic_none",
 		};
 	}
 	return {
 		direction: "TEXT",
-		label: "Văn bản",
+		label: c("text"),
 		icon: "text_fields",
 	};
 }
@@ -90,24 +98,28 @@ export function directionMeta(direction: unknown): {
 export function formatRelativeConversationTime(
 	createdAt: Date,
 	nowMs = Date.now(),
+  locale: Locale = "vi",
 ): string {
-	if (nowMs - createdAt.getTime() < 60_000) return "Vừa xong";
-	return `${timeFormat().format(createdAt)} • ${dayMonthFormat().format(createdAt)}`;
+  const c = leftoverCopy("conversation", locale);
+	if (nowMs - createdAt.getTime() < 60_000) return c("justNow");
+	return `${timeFormat(locale).format(createdAt)} • ${dayMonthFormat(locale).format(createdAt)}`;
 }
 
-export function formatTableConversationTime(createdAt: Date): string {
-	return `${fullDateFormat().format(createdAt)} ${timeFormat().format(createdAt)}`;
+export function formatTableConversationTime(createdAt: Date, locale: Locale = "vi"): string {
+	return `${fullDateFormat(locale).format(createdAt)} ${timeFormat(locale).format(createdAt)}`;
 }
 
-export function formatShortConversationContent(content: string): string {
+export function formatShortConversationContent(content: string, locale: Locale = "vi"): string {
+  const c = leftoverCopy("conversation", locale);
 	return Array.from(content.trim()).length < 4
-		? `Hội thoại ngắn: ${content}`
+		? c("shortConversation", { content: content })
 		: content;
 }
 
 export function decodeConversation(
 	value: unknown,
 	nowMs = Date.now(),
+  locale: Locale = "vi",
 ): ConversationItem | undefined {
 	const item = record(value);
 	if (
@@ -121,7 +133,7 @@ export function decodeConversation(
 	const timestamp = Date.parse(item.createdAt);
 	if (!Number.isFinite(timestamp)) return;
 	const createdAt = new Date(timestamp);
-	const meta = directionMeta(item.direction);
+	const meta = directionMeta(item.direction, locale);
 	return {
 		id: item._id.toLowerCase(),
 		content: item.content,
@@ -130,21 +142,22 @@ export function decodeConversation(
 		icon: meta.icon,
 		favorite: item.favorite === true,
 		createdAt,
-		shortContent: formatShortConversationContent(item.content),
-		relativeTime: formatRelativeConversationTime(createdAt, nowMs),
-		tableTime: formatTableConversationTime(createdAt),
+		shortContent: formatShortConversationContent(item.content, locale),
+		relativeTime: formatRelativeConversationTime(createdAt, nowMs, locale),
+		tableTime: formatTableConversationTime(createdAt, locale),
 	};
 }
 
 export function decodeConversationPage(
 	value: unknown,
 	nowMs = Date.now(),
+  locale: Locale = "vi",
 ): ConversationPage | undefined {
 	const data = record(value);
 	if (!data || !Array.isArray(data.items)) return;
 	const items: ConversationItem[] = [];
 	for (const raw of data.items) {
-		const decoded = decodeConversation(raw, nowMs);
+		const decoded = decodeConversation(raw, nowMs, locale);
 		if (!decoded) return;
 		items.push(decoded);
 	}

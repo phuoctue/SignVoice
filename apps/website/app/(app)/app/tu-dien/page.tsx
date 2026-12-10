@@ -1,5 +1,7 @@
 "use client";
 
+import { useT } from "../../../../lib/i18n/client";
+import homeMessages from "../../../../messages/vi/home";
 import {
 	ArrowRight,
 	CheckCircle2,
@@ -17,7 +19,7 @@ import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../components/ui-app/material-icon";
-import { appIntros, favoritesRoute, topicHref } from "../../../../lib/app-routes";
+import { favoritesRoute, topicHref } from "../../../../lib/app-routes";
 import { pickStarterTopic } from "../../../../lib/first-run";
 import { LearningError, LearningTabs } from "./learn-controls";
 import { useOnlineRetry } from "../../../../lib/use-online-retry";
@@ -106,6 +108,12 @@ const TopicCard = memo(function TopicCard({
 	counts?: TopicProgressEntry;
 	compactTree?: boolean;
 }) {
+  const c = useT("home");
+  const difficulty = {
+    [homeMessages.basic]: c("basic"),
+    [homeMessages.intermediate]: c("intermediate"),
+    [homeMessages.advanced]: c("advanced"),
+  }[card.difficulty];
 	const { topic } = card;
 	const total = counts?.total ?? topic.wordCount;
 	const remembered = counts?.remembered ?? 0;
@@ -131,26 +139,21 @@ const TopicCard = memo(function TopicCard({
 				<div className="learn-child-body">
 					<div className="learn-child-eyebrow">
 						{showGroupOrder && (
-							<span className="hub-order-pill">
-								Chủ đề {card.orderIndex}/{card.groupSize}
+							<span className="hub-order-pill">{c("topic")} {card.orderIndex}/{card.groupSize}
 							</span>
 						)}
 						<span className="hub-difficulty-pill" data-level={card.difficulty}>
-							{card.difficulty}
+							{difficulty}
 						</span>
 					</div>
-					<h3>{showGroupOrder ? card.shortTitle : topic.name}</h3>
+					<h3 lang="vi">{showGroupOrder ? card.shortTitle : topic.name}</h3>
 					<div className="learn-child-stats">
-						<strong>{topic.wordCount} từ</strong>
+						<strong>{topic.wordCount} {c("words")}</strong>
 						{isComplete ? (
 							<span className="learn-word-status" data-stage="REMEMBERED">
-								<CheckCircle2 size={11} aria-hidden="true" />
-								Hoàn thành
-							</span>
+								<CheckCircle2 size={11} aria-hidden="true" />{c("complete")}</span>
 						) : topic.enrolled ? (
-							<span className="learn-word-status" data-stage="LEARNING">
-								Đang học
-							</span>
+							<span className="learn-word-status" data-stage="LEARNING">{c("studying")}</span>
 						) : null}
 					</div>
 					{(
@@ -158,12 +161,10 @@ const TopicCard = memo(function TopicCard({
 							<progress
 								max={1}
 								value={counts?.fraction ?? 0}
-								aria-label={`Đã nhớ ${counts?.remembered ?? 0}/${counts?.total ?? 0} từ`}
+								aria-label={c("rememberedWords", { remembered: counts?.remembered ?? 0, total: counts?.total ?? 0 })}
 							/>
 							<div className="hub-card-progress-meta">
-								<small>
-									Đã nhớ {counts?.remembered ?? 0}/{counts?.total ?? 0} từ
-								</small>
+								<small>{c("remembered")} {counts?.remembered ?? 0}/{counts?.total ?? 0} {c("words")}</small>
 								<span className="hub-card-percent">{percent}%</span>
 							</div>
 						</div>
@@ -185,43 +186,37 @@ const TopicCard = memo(function TopicCard({
 			<div className="hub-card-body">
 				<div className="hub-card-eyebrow">
 					{showGroupOrder && (
-						<span className="hub-order-pill">
-							Chủ đề {card.orderIndex}/{card.groupSize}
+						<span className="hub-order-pill">{c("topic")} {card.orderIndex}/{card.groupSize}
 						</span>
 					)}
 					<span className="hub-difficulty-pill" data-level={card.difficulty}>
-						{card.difficulty}
+						{difficulty}
 					</span>
 				</div>
 				<h2>{topic.name}</h2>
 				<div className="hub-card-stats">
-					<strong>{topic.wordCount} từ</strong>
+					<strong>{topic.wordCount} {c("words")}</strong>
 					{topic.learnerCount > 0 && (
 						<p className="hub-learners">
 							<UsersRound size={15} aria-hidden="true" />
-							{topic.learnerCount} người đã tham gia
-						</p>
+							{topic.learnerCount} {c("learnersEnrolled")}</p>
 					)}
 				</div>
 				{isComplete ? (
 					<span className="lib-badge hub-badge-complete">
-						<CheckCircle2 size={12} aria-hidden="true" />
-						Hoàn thành
-					</span>
+						<CheckCircle2 size={12} aria-hidden="true" />{c("complete")}</span>
 				) : (
-					topic.enrolled && <span className="lib-badge">Đang học</span>
+					topic.enrolled && <span className="lib-badge">{c("studying")}</span>
 				)}
 				{(
 					<div className="hub-card-progress" style={{ visibility: counts ? undefined : "hidden" }} aria-hidden={!counts || undefined}>
 						<progress
 							max={1}
 							value={counts?.fraction ?? 0}
-							aria-label={`Đã nhớ ${counts?.remembered ?? 0}/${counts?.total ?? 0} từ`}
+							aria-label={c("rememberedWords", { remembered: counts?.remembered ?? 0, total: counts?.total ?? 0 })}
 						/>
 						<div className="hub-card-progress-meta">
-							<small>
-								Đã nhớ {counts?.remembered ?? 0}/{counts?.total ?? 0} từ
-							</small>
+							<small>{c("remembered")} {counts?.remembered ?? 0}/{counts?.total ?? 0} {c("words")}</small>
 							<span className="hub-card-percent">{percent}%</span>
 						</div>
 					</div>
@@ -232,6 +227,7 @@ const TopicCard = memo(function TopicCard({
 });
 
 export default function LearningHub() {
+  const c = useT("home");
 	const { request } = useAppAccount();
 	const [search, setSearch] = useState("");
 	const [query, setQuery] = useState({ search: "", page: 1 });
@@ -430,24 +426,22 @@ export default function LearningHub() {
 		<div className="app-learning-hub" data-testid="learning-hub">
 			<LearningTabs selected={0} mobileSecondary />
 			<div className="hub-page-heading">
-				<h1>{appIntros.dictionaryTitle}</h1>
+				<h1>{c("learnSignsByTopic")}</h1>
 				<div className="hub-page-actions">
 					<Button asChild variant="ghost" className="hub-text-button hub-mobile-favorites">
 						<AppLink href={favoritesRoute.next}>
 							<Heart aria-hidden="true" />
-							{favoritesRoute.label}
+							{c("favoriteSigns")}
 						</AppLink>
 					</Button>
 					<Button variant="ghost" className="hub-text-button" onClick={refresh} disabled={busy}>
-						<RefreshCw aria-hidden="true" />
-						Làm mới
-					</Button>
+						<RefreshCw aria-hidden="true" />{c("refresh")}</Button>
 				</div>
 			</div>
 			<p className="hub-intro">
 				{hasParentChildTree
-					? `Khám phá ${totalTopicCount} chủ đề nhỏ trong ${allGroups.length} nhóm lớn — mỗi chủ đề khoảng 10–15 ký hiệu để dễ học mỗi ngày.`
-					: appIntros.dictionary}
+					? c("exploreTopicsInGroupsEachTopicHasAbout10", { topics: totalTopicCount, groups: allGroups.length })
+					: c("chooseAFamiliarTopicWatchImagesAndVideosAnd")}
 			</p>
 			<search>
 				<form
@@ -460,8 +454,8 @@ export default function LearningHub() {
 					<MaterialIcon name="search" className="size-6" />
 					<input
 						type="search"
-						placeholder="Tìm chủ đề bạn quan tâm..."
-						aria-label="Tìm chủ đề bạn quan tâm"
+						placeholder={c("searchTopics")}
+						aria-label={c("searchTopics2")}
 						value={search}
 						onChange={(event) => {
 							const value = event.currentTarget.value;
@@ -470,7 +464,7 @@ export default function LearningHub() {
 							debounce.current = window.setTimeout(() => submit(value), 350);
 						}}
 					/>
-					<button type="submit" title="Tìm kiếm" aria-label="Tìm kiếm" className="app-header-action">
+					<button type="submit" title={c("search")} aria-label={c("search")} className="app-header-action">
 						<MaterialIcon name="arrow_forward" className="size-6" />
 					</button>
 				</form>
@@ -491,14 +485,14 @@ export default function LearningHub() {
 				<div className="hub-filter-bar" data-testid="hub-filter-bar">
 					{hasNamedGroups && (
 						<fieldset className="hub-group-chips" onFocus={(event) => event.target.scrollIntoView({ block: "nearest", inline: "nearest" })}>
-							<legend className="sr-only">Lọc theo nhóm chủ đề</legend>
+							<legend className="sr-only">{c("filterByTopicGroup")}</legend>
 							<button
 								type="button"
 								className="hub-filter-chip"
 								aria-pressed={selectedGroup === "ALL"}
 								onClick={() => setSelectedGroup("ALL")}
 							>
-								<span>Tất cả nhóm</span>
+								<span>{c("allGroups")}</span>
 								<span className="hub-filter-count">{totalTopicCount}</span>
 							</button>
 							{allGroups.map((group) => (
@@ -519,12 +513,12 @@ export default function LearningHub() {
 					<div className="hub-filter-right">
 						{hasStatusMix && (
 							<fieldset className="hub-status-chips">
-								<legend className="sr-only">Lọc theo trạng thái tham gia</legend>
+								<legend className="sr-only">{c("filterByEnrollmentStatus")}</legend>
 								{(
 									[
-										["ALL", "Tất cả"],
-										["ENROLLED", "Đang học"],
-										["UNSTARTED", "Chưa bắt đầu"],
+										["ALL", c("all")],
+										["ENROLLED", c("studying")],
+										["UNSTARTED", c("notStarted")],
 									] as const
 								).map(([value, label]) => (
 									<button
@@ -542,7 +536,7 @@ export default function LearningHub() {
 
 						{hasParentChildTree && visibleGroups.length > 1 && selectedGroup === "ALL" && !normalizedSearch && (
 							<button type="button" className="hub-group-toggle" onClick={toggleAllGroups}>
-								<span>{allTreeExpanded ? "Thu gọn tất cả" : "Mở rộng tất cả"}</span>
+								<span>{allTreeExpanded ? c("collapseAll") : c("expandAll")}</span>
 								<ChevronDown size={14} className={allTreeExpanded ? "is-open" : undefined} aria-hidden="true" />
 							</button>
 						)}
@@ -551,7 +545,7 @@ export default function LearningHub() {
 			)}
 
 			<p className="sr-only" role="status">
-				{busy ? "Đang tải chủ đề" : ""}
+				{busy ? c("loadingTopics") : ""}
 			</p>
 			{starterTopic && (
 				<section
@@ -560,26 +554,25 @@ export default function LearningHub() {
 					data-testid="hub-first-lesson"
 				>
 					<div className="hub-first-lesson-copy">
-						<span className="hub-first-lesson-eyebrow">Gợi ý bài học đầu tiên</span>
-						<h2 id="hub-first-lesson-title" className="hub-first-lesson-title">Bắt đầu với chủ đề: {starterTopic.name}</h2>
+						<span className="hub-first-lesson-eyebrow">{c("suggestedFirstLesson")}</span>
+						<h2 id="hub-first-lesson-title" className="hub-first-lesson-title">{c("startWithThisTopic")} {starterTopic.name}</h2>
 						<p>
-							{starterTopic.wordCount} ký hiệu · Xem video mẫu và luyện tập ngay, có thể học không cần camera.
-						</p>
+							{starterTopic.wordCount} {c("signsWatchSampleVideosAndPracticeYouCanLearn")}</p>
 					</div>
 					<Button asChild className="hub-first-lesson-cta">
 						<AppLink href={topicHref(starterTopic.id)} data-testid="hub-first-lesson-cta">
-							<span>Mở bài học đầu tiên</span>
+							<span>{c("openFirstLesson")}</span>
 							<ArrowRight size={16} aria-hidden="true" />
 						</AppLink>
 					</Button>
 				</section>
 			)}
-			<section className="hub-results" aria-label="Chủ đề" aria-busy={showLoading}>
-				{failed && topics && <p role="status">Đang hiển thị kết quả trước đó{loadedSearch ? ` · “${loadedSearch}”` : ""}</p>}
+			<section className="hub-results" aria-label={c("topic")} aria-busy={showLoading}>
+				{failed && topics && <p role="status">{c("showingPreviousResults")}{loadedSearch ? ` · “${loadedSearch}”` : ""}</p>}
 				{showLoading && <ListSkeleton variant="topics" />}
 				{failed && (
 					<LearningError
-						message={topics ? "Chưa làm mới được chủ đề. Đang hiển thị danh sách đã tải." : "Chưa tải được chủ đề. Hãy thử lại."}
+						message={topics ? c("unableToRefreshTopicsShowingThePreviouslyLoadedList") : c("unableToLoadTopicsPleaseTryAgain")}
 						retry={refresh}
 						busy={busy}
 					/>
@@ -587,19 +580,19 @@ export default function LearningHub() {
 				{showResultsReady && totalTopicCount === 0 && (
 					<div className="lib-empty" role="status">
 						<MaterialIcon name="auto_stories_rounded" className="size-[58px]" />
-						<h2>{query.search ? "Chưa tìm thấy kết quả" : "Chưa có chủ đề"}</h2>
+						<h2>{query.search ? c("noResultsFound") : c("noTopicsYet")}</h2>
 						<p>
 							{query.search
-								? "Thử từ khóa ngắn hơn hoặc tìm tên chủ đề khác."
-								: "Các chủ đề có từ đã xuất bản sẽ xuất hiện tại đây."}
+								? c("tryAShorterSearchOrAnotherTopicName")
+								: c("topicsWithPublishedSignsWillAppearHere")}
 						</p>
 					</div>
 				)}
 				{showResultsReady && totalTopicCount > 0 && visibleGroups.length === 0 && (
 					<div className="lib-empty" role="status">
 						<MaterialIcon name="auto_stories_rounded" className="size-12" />
-						<h2>Chưa tìm thấy kết quả</h2>
-						<p>Thử từ khóa ngắn hơn hoặc xóa bộ lọc để xem toàn bộ chủ đề.</p>
+						<h2>{c("noResultsFound")}</h2>
+						<p>{c("tryAShorterSearchOrClearFiltersToSee")}</p>
 						<Button
 							variant="outline"
 							className="learn-empty-action"
@@ -609,9 +602,7 @@ export default function LearningHub() {
 								setSelectedGroup("ALL");
 								setStatusFilter("ALL");
 							}}
-						>
-							Xem tất cả chủ đề
-						</Button>
+						>{c("viewAllTopics")}</Button>
 					</div>
 				)}
 				{showResultsReady && visibleGroups.length > 0 && (
@@ -631,7 +622,7 @@ export default function LearningHub() {
 									<section
 										key={group.key}
 										className={`hub-group${hasParentChildTree ? " is-tree-node" : ""}`}
-										aria-label={`Nhóm chủ đề ${group.label}`}
+										aria-label={c("topicGroup", { name: group.label })}
 										data-testid={hasParentChildTree ? "hub-tree-parent" : "hub-group"}
 									>
 										<header className="hub-group-head">
@@ -655,8 +646,7 @@ export default function LearningHub() {
 													</h2>
 												)}
 												<span className="hub-group-count">
-													{group.items.length} {hasParentChildTree ? "chủ đề con" : "chủ đề"} · {group.totalWords} từ
-												</span>
+													{group.items.length} {hasParentChildTree ? c("subtopics") : c("topics")} · {group.totalWords} {c("words")}</span>
 											</div>
 											<div className="hub-group-right">
 												{group.rememberedWords > 0 && (
@@ -664,10 +654,10 @@ export default function LearningHub() {
 														<progress
 															max={1}
 															value={groupFraction}
-															aria-label={`Nhóm ${group.label}: đã nhớ ${group.rememberedWords}/${group.totalWords} từ`}
+															aria-label={c("groupRememberedWords", { name: group.label, remembered: group.rememberedWords, total: group.totalWords })}
 														/>
 														<span>
-															{group.rememberedWords}/{group.totalWords} đã nhớ · {groupPercent}%
+															{group.rememberedWords}/{group.totalWords} {c("remembered2")} {groupPercent}%
 														</span>
 													</div>
 												)}
@@ -675,9 +665,9 @@ export default function LearningHub() {
 													<AppLink
 														href={topicHref(group.parentId)}
 														className="hub-parent-link"
-														title={`Mở trang nhóm ${group.label}`}
+														title={c("openGroup", { name: group.label })}
 													>
-														<span>Mở nhóm</span>
+														<span>{c("openGroup2")}</span>
 														<ArrowRight size={14} aria-hidden="true" />
 													</AppLink>
 												)}
@@ -689,7 +679,7 @@ export default function LearningHub() {
 														aria-controls={panelId}
 														onClick={() => toggleGroup(group.key)}
 													>
-														<span>{expanded ? "Thu gọn" : "Mở rộng"}</span>
+														<span>{expanded ? c("collapse") : c("expand")}</span>
 														<ChevronDown size={15} className={expanded ? "is-open" : undefined} aria-hidden="true" />
 													</button>
 												)}
@@ -735,15 +725,13 @@ export default function LearningHub() {
 																	panel?.querySelectorAll<HTMLAnchorElement>(".hub-tree-children > a")[currentCap]?.focus();
 																}}
 															>
-																<span>
-																	Xem thêm {nextReveal}
-																	{remainingCount > nextReveal ? ` / ${remainingCount}` : ""} chủ đề con
-																</span>
+																<span>{c("showMore")} {nextReveal}
+																	{remainingCount > nextReveal ? ` / ${remainingCount}` : ""} {c("subtopics")}</span>
 																<ChevronDown size={14} aria-hidden="true" />
 															</button>
 															{group.parentId && (
 																<AppLink href={topicHref(group.parentId)} className="hub-parent-link">
-																	<span>Mở toàn bộ nhóm ({group.items.length})</span>
+																	<span>{c("openFullGroup")}{group.items.length})</span>
 																	<ArrowRight size={14} aria-hidden="true" />
 																</AppLink>
 															)}
@@ -771,7 +759,7 @@ export default function LearningHub() {
 				)}
 				{!hasParentChildTree && results && results.pages > 1 && (
 					<>
-						<nav className="hub-pagination learn-pager-controls" aria-label="Trang chủ đề">
+						<nav className="hub-pagination learn-pager-controls" aria-label={c("topicPages")}>
 							<Button
 								variant="ghost"
 								className="hub-text-button learn-pager-nav"
@@ -779,7 +767,7 @@ export default function LearningHub() {
 								onClick={() => submit(query.search, results.page - 1)}
 							>
 								<ChevronLeft size={16} aria-hidden="true" />
-								<span>Trang trước</span>
+								<span>{c("previousPage")}</span>
 							</Button>
 							<div className="learn-pager-numbers">
 								{pageNumbers.map((num, idx) => {
@@ -796,7 +784,7 @@ export default function LearningHub() {
 												type="button"
 												className="learn-pager-num"
 												aria-current={num === results.page ? "page" : undefined}
-												aria-label={`Trang ${num}`}
+												aria-label={c("pageNumber", { page: num })}
 												onClick={() => {
 													if (num !== results.page) submit(query.search, num);
 												}}
@@ -808,7 +796,7 @@ export default function LearningHub() {
 								})}
 							</div>
 							<span className="learn-pager-compact-label">
-								Trang {results.page}/{results.pages}
+								{c("pageOf", { page: results.page, pages: results.pages })}
 							</span>
 							<Button
 								variant="ghost"
@@ -816,11 +804,11 @@ export default function LearningHub() {
 								disabled={results.page >= results.pages}
 								onClick={() => submit(query.search, results.page + 1)}
 							>
-								<span>Trang sau</span>
+								<span>{c("nextPage")}</span>
 								<ChevronRight size={16} aria-hidden="true" />
 							</Button>
 						</nav>
-						<p className="hub-pagination-total">{results.total} chủ đề · 10 chủ đề/trang</p>
+						<p className="hub-pagination-total">{results.total} {c("topics10TopicsPerPage")}</p>
 					</>
 				)}
 			</section>
