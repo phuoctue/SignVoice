@@ -153,12 +153,14 @@ test("app header language switch appears on every /app page except learning hub 
 
   const switchSrc = readFileSync(new URL("../components/app-language-switch.tsx", import.meta.url), "utf8");
   assert.match(switchSrc, /useLocalePreferences/);
-  assert.match(switchSrc, /<fieldset\b/);
-  assert.match(switchSrc, /aria-label=\{t\("headerLanguageSwitchLabel"\)\}/);
-  assert.match(switchSrc, /lang=\{option\.value\}/);
-  assert.match(switchSrc, /aria-pressed=\{active\}/);
-  assert.match(switchSrc, /value: "en", short: "EN"/);
-  assert.match(switchSrc, /value: "vi", short: "VI"/);
+  // One toggle button: shows the current language and switches to the other one.
+  assert.match(switchSrc, /<button\b/);
+  assert.doesNotMatch(switchSrc, /<fieldset\b/);
+  assert.match(switchSrc, /t\("headerLanguageSwitchLabel"\)/);
+  assert.match(switchSrc, /lang=\{locale\}/);
+  assert.match(switchSrc, /switchLocale\(next\)/);
+  assert.match(switchSrc, /en: \{ short: "EN"/);
+  assert.match(switchSrc, /vi: \{ short: "VI"/);
 
   const shellSrc = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
   assert.match(shellSrc, /hasHeaderFavoritesAction\(path\)/);

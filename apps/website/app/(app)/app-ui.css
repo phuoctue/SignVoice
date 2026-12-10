@@ -258,63 +258,21 @@
   opacity: .45;
 }
 
-.app-ui-scope .app-lang-switch {
-  display: inline-flex;
+.app-ui-scope .app-lang-toggle {
+  gap: 4px;
   min-width: 0;
-  margin: 0;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 2px;
-  padding: 2px;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-control);
-  background: var(--ui-chip);
+  padding: 0 10px;
+  font: 700 0.75rem/1 var(--font);
+  letter-spacing: 0.04em;
 }
-
-.app-ui-scope .app-lang-option {
-  display: inline-flex;
-  min-width: 34px;
-  min-height: 38px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  padding: 0 8px;
-  border: 0;
-  border-radius: calc(var(--ui-radius-control) - 3px);
-  background: transparent;
-  color: var(--ui-muted-foreground);
-  font: 600 0.75rem/1 var(--font);
-  letter-spacing: 0.03em;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.app-ui-scope .app-lang-option:hover:not(:disabled):not([aria-pressed="true"]) {
-  background: color-mix(in srgb, var(--ui-foreground) 7%, transparent);
-  color: var(--ui-foreground);
-}
-
-.app-ui-scope .app-lang-option[aria-pressed="true"] {
-  background: var(--ui-primary);
-  color: var(--ui-primary-foreground);
-  font-weight: 700;
-}
-
-.app-ui-scope .app-lang-option:disabled {
-  opacity: 0.55;
-  cursor: default;
-}
-
-:root[data-contrast="high"] .app-ui-scope .app-lang-switch {
-  border-color: var(--ui-input);
-}
+.app-ui-scope .app-lang-toggle svg { flex-shrink: 0; opacity: .8; }
 
 .app-account-lang-overflow {
   display: none;
 }
 
 @container (max-width: 21.5em) {
-  .app-header-actions .app-lang-switch {
+  .app-header-actions .app-lang-toggle {
     display: none;
   }
 }
