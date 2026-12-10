@@ -153,6 +153,8 @@ export function ContentReviewWorkspace() {
 	const categoryFieldId = useId();
 	const rightsFilterId = useId();
 	const statusFilterId = useId();
+  const meaningStatusFilterId = useId();
+  const meaningSourceFilterId = useId();
 	const sortFieldId = useId();
 	const defFieldId = useId();
 	const exFieldId = useId();
@@ -220,6 +222,8 @@ export function ContentReviewWorkspace() {
 			category: state.category || undefined,
 			search: state.search || undefined,
 			rights: state.rightsFilter || undefined,
+      meaningEnStatus: state.meaningEnStatus || undefined,
+      meaningEnSource: state.meaningEnSource || undefined,
 			reviewStatus:
 				state.tab === "all" && state.reviewStatusFilter
 					? state.reviewStatusFilter
@@ -234,6 +238,8 @@ export function ContentReviewWorkspace() {
 		[
 			state.category,
 			state.rightsFilter,
+      state.meaningEnStatus,
+      state.meaningEnSource,
 			state.reviewStatusFilter,
 			state.search,
 			state.sort,
@@ -723,7 +729,7 @@ export function ContentReviewWorkspace() {
 		state.category.length > 0 ||
 		state.search.length > 0 ||
 		state.rightsFilter.length > 0 ||
-		state.reviewStatusFilter.length > 0;
+		state.reviewStatusFilter.length > 0 || state.meaningEnStatus.length > 0 || state.meaningEnSource.length > 0;
 
 	const isClientTierTab = state.tab === "reported" || state.tab === "hardWord";
 	const evidenceSafeUrl = selectedItem
@@ -914,6 +920,27 @@ export function ContentReviewWorkspace() {
 							</div>
 
 							<div className="cr-filter-subrow">
+                <div className="cr-filter-group">
+                  <label htmlFor={meaningStatusFilterId} className="cr-filter-label">{adminT("englishMeaningStatusLabel")}</label>
+                  <select id={meaningStatusFilterId} className="cr-select" value={state.meaningEnStatus}
+                    data-testid="review-meaning-en-status-filter" onChange={(event) => dispatch({type: "SET_MEANING_EN_FILTER",
+                      field: "meaningEnStatus", value: event.currentTarget.value as "" | "DRAFT" | "APPROVED"})}>
+                    <option value="">{adminT("allStatuses")}</option>
+                    <option value="DRAFT">{adminT("englishMeaningStatusDraft")}</option>
+                    <option value="APPROVED">{adminT("englishMeaningStatusApproved")}</option>
+                  </select>
+                </div>
+                <div className="cr-filter-group">
+                  <label htmlFor={meaningSourceFilterId} className="cr-filter-label">{adminT("englishMeaningSource")}</label>
+                  <select id={meaningSourceFilterId} className="cr-select" value={state.meaningEnSource}
+                    data-testid="review-meaning-en-source-filter" onChange={(event) => dispatch({type: "SET_MEANING_EN_FILTER",
+                      field: "meaningEnSource", value: event.currentTarget.value as "" | "AI_DRAFT" | "EDITOR" | "IMPORT"})}>
+                    <option value="">{adminT("all")}</option>
+                    <option value="AI_DRAFT">AI (AI_DRAFT)</option>
+                    <option value="EDITOR">{adminT("englishMeaningSourceEditor")}</option>
+                    <option value="IMPORT">{adminT("englishMeaningSourceImport")}</option>
+                  </select>
+                </div>
 								<div className="cr-filter-group">
 									<label htmlFor={rightsFilterId} className="cr-filter-label">
 										{adminT("mediaRights")}</label>

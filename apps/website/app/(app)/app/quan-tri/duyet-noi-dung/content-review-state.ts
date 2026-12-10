@@ -28,6 +28,8 @@ export type ConflictState = {
 };
 
 export type ContentReviewQueueState = {
+  meaningEnStatus: "" | "DRAFT" | "APPROVED";
+  meaningEnSource: "" | "AI_DRAFT" | "EDITOR" | "IMPORT";
 	tab: ContentReviewQueueTab;
 	category: string;
 	searchInput: string;
@@ -53,6 +55,8 @@ export type ContentReviewQueueState = {
 };
 
 export type ContentReviewQueueAction =
+  | {type: "SET_MEANING_EN_FILTER"; field: "meaningEnStatus"; value: ContentReviewQueueState["meaningEnStatus"]}
+  | {type: "SET_MEANING_EN_FILTER"; field: "meaningEnSource"; value: ContentReviewQueueState["meaningEnSource"]}
 	| { type: "SET_TAB"; tab: ContentReviewQueueTab }
 	| { type: "SET_CATEGORY"; category: string }
 	| { type: "SET_SEARCH_INPUT"; value: string }
@@ -121,6 +125,8 @@ export function createInitialQueueState(
 		search: "",
 		rightsFilter: "",
 		reviewStatusFilter: "",
+    meaningEnStatus: "",
+    meaningEnSource: "",
 		sort: "priority",
 		items: [],
 		nextCursor: null,
@@ -301,6 +307,9 @@ export function contentReviewReducer(
 				conflict: null,
 			};
 		}
+    case "SET_MEANING_EN_FILTER":
+      return {...state, [action.field]: action.value, nextCursor: null, hasMore: false,
+        loadError: null, loadMoreError: null, saveError: null, conflict: null};
 		case "SET_RIGHTS_FILTER":
 			return {
 				...state,
@@ -338,6 +347,8 @@ export function contentReviewReducer(
 		case "RESET_FILTERS":
 			return {
 				...state,
+        meaningEnStatus: "",
+        meaningEnSource: "",
 				tab: "unreviewed",
 				category: "",
 				searchInput: "",

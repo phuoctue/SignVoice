@@ -79,6 +79,22 @@ test("REVFIX normalizes local media previews and rejects unsafe paths before URL
 	assert.equal(entry?.thumbnailUrl, "/sign-media/x.jpg");
 });
 
+test("English queue filters serialize, clear cursors and reset independently", () => {
+  const url = buildContentReviewUrl({tab: "all", meaningEnStatus: "DRAFT", meaningEnSource: "AI_DRAFT"});
+  assert.equal(new URL(url, "https://example.test").searchParams.get("meaningEnStatus"), "DRAFT");
+  assert.equal(new URL(url, "https://example.test").searchParams.get("meaningEnSource"), "AI_DRAFT");
+  let state: ReturnType<typeof createInitialQueueState> = {...createInitialQueueState("all"), nextCursor: "stale", hasMore: true};
+  state = contentReviewReducer(state, {type: "SET_MEANING_EN_FILTER", field: "meaningEnStatus", value: "DRAFT"});
+  assert.equal(state.nextCursor, null);
+  assert.equal(state.hasMore, false);
+  state = contentReviewReducer(state, {type: "SET_MEANING_EN_FILTER", field: "meaningEnSource", value: "AI_DRAFT"});
+  assert.equal(state.meaningEnStatus, "DRAFT");
+  assert.equal(state.meaningEnSource, "AI_DRAFT");
+  state = contentReviewReducer(state, {type: "RESET_FILTERS"});
+  assert.equal(state.meaningEnStatus, "");
+  assert.equal(state.meaningEnSource, "");
+});
+
 test("REVFIX shows priority badges only when distinct from editorial status", () => {
 	assert.equal(shouldShowPriorityReason("UNREVIEWED", "UNREVIEWED"), false);
 	for (const reason of ["REPORTED", "HARD_WORD", "UNKNOWN_SOURCE", "OTHER"] as const) {

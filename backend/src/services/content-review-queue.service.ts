@@ -9,7 +9,8 @@ import {realLearnerStages} from './admin-learning.service';
 import {editorialMetadataStages} from './editorial-metadata';
 
 type Query = {page?: number; limit?: number; pageSize?: number; cursor?: string; sort?: string;
-  category?: string; search?: string; contentSource?: string; needsReview?: string; reviewStatus?: string; rights?: string; source?: string};
+  category?: string; search?: string; contentSource?: string; needsReview?: string; reviewStatus?: string; rights?: string; source?: string;
+  meaningEnStatus?: string; meaningEnSource?: string};
 const invalidCursor = () => new AppError('Invalid cursor or changed queue filters.', 400, 'VALIDATION_ERROR');
 type Cursor = {v: number; scope: string; id: string; key: number | string};
 function readCursor(value: string, scope: string, sort: string): Cursor {
@@ -24,14 +25,16 @@ function readCursor(value: string, scope: string, sort: string): Cursor {
 }
 
 export async function contentReviewQueue(query: Query) {
-  const {category, search, contentSource, needsReview, reviewStatus, rights, source} = query;
+  const {category, search, contentSource, needsReview, reviewStatus, rights, source, meaningEnStatus, meaningEnSource} = query;
   const sort = query.sort ?? 'priority';
   const page = query.page ?? 1, limit = query.pageSize ?? query.limit ?? 20;
-  const scope = createHash('sha256').update(JSON.stringify({category, search, contentSource, needsReview, reviewStatus, rights, source, sort})).digest('hex');
+  const scope = createHash('sha256').update(JSON.stringify({category, search, contentSource, needsReview, reviewStatus, rights, source, sort, meaningEnStatus, meaningEnSource})).digest('hex');
   const cursor = query.cursor ? readCursor(query.cursor, scope, sort) : undefined;
   if (cursor && page !== 1) throw invalidCursor();
   const filter: Record<string, unknown> = {};
   if (category) filter.categoryId = new Types.ObjectId(category);
+  if (meaningEnStatus) filter['meaningEn.status'] = meaningEnStatus;
+  if (meaningEnSource) filter['meaningEn.source'] = meaningEnSource;
   if (search) filter.word = {$regex: literalSearch(search), $options: 'i'};
   if (contentSource) filter.contentSource = contentSource === 'UNKNOWN' ? null : contentSource;
   if (needsReview) filter['contentReview.needsReview'] = needsReview === 'true' ? true : {$ne: true};

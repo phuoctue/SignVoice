@@ -10,6 +10,15 @@ Website CSV/XLSX import accepts optional `meaningEn`, `meaningEnSource`, `meanin
 
 ## Owner-run import
 
+The admin content-review queue accepts optional `meaningEnStatus=DRAFT|APPROVED` and
+`meaningEnSource=AI_DRAFT|EDITOR|IMPORT`. Filters combine with AND, exclude entries
+without matching English metadata, apply before pagination/counts and bind the cursor.
+Invalid enums or a cursor from different filters return 400; existing read permissions
+remain required. These are independent of Vietnamese editorial status/content source.
+In the review page choose the All tab, English status Draft and English source AI;
+edit the English text/source/status fields and Save draft to save English approval
+without approving Vietnamese content. English approval requires an expert decision.
+
 Run from `backend/`, with a private environment file and JSON input. These commands are examples for an owner; they have not been run against either real database.
 
 ```powershell
