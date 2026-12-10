@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -74,7 +76,7 @@ String? _cleanFallbackSource(String raw) {
 
 /// Collapses verbose dataset/license/SHA256 attribution strings into short,
 /// deduplicated "Nguồn: ..." lines safe for learner-facing display.
-String shortSourceLabel(String? raw) {
+String shortSourceLabel(String? raw, {String locale = 'vi'}) {
   if (raw == null || raw.trim().isEmpty) return '';
   final labels = <String>{};
   for (final line in raw.split(RegExp(r'\r?\n+'))) {
@@ -95,7 +97,14 @@ String shortSourceLabel(String? raw) {
     final fallback = _cleanFallbackSource(trimmed);
     if (fallback != null) labels.add(fallback);
   }
-  return labels.join('\n');
+  final copy = lookupAppLocalizations(Locale(locale));
+  return labels
+      .map(
+        (label) => locale == 'en'
+            ? copy.learnSourceP0(label.replaceFirst('Nguồn: ', ''))
+            : label,
+      )
+      .join('\n');
 }
 
 Future<Map<String, dynamic>> loadSignSequence(String text) async {
@@ -230,7 +239,10 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
             for (final letter in item['letters'] as List)
               {
                 ...Map<String, dynamic>.from(letter),
-                'text': '${letter['text']} · đánh vần “${item['text']}”',
+                'text': context.l10n.restP0FingerspellP1(
+                  letter['text'],
+                  item['text'],
+                ),
               }
           else
             item,
@@ -283,8 +295,7 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
     } catch (_) {
       if (mounted && version == request) {
         setState(
-          () => error =
-              'Không tải được ký hiệu. Văn bản của bạn vẫn được giữ nguyên.',
+          () => error = context.l10n.restUnableToLoadSignsYourTextHasBeen,
         );
       }
     } finally {
@@ -304,7 +315,9 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
       children: [
         if (widget.showTriggerButton)
           AppButton(
-            loading ? 'Đang tìm ký hiệu…' : 'Xem ký hiệu',
+            loading
+                ? context.l10n.restFindingSigns
+                : context.l10n.restViewSigns,
             icon: Icons.sign_language_outlined,
             onPressed: loading || widget.text.trim().isEmpty ? null : load,
           ),
@@ -326,13 +339,16 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                         ? null
                         : () => load(overrideText: widget.text),
                     icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Thử lại'),
+                    label: Text(context.l10n.retry),
                   ),
                 ],
               ],
             ),
           ),
-        if (items == null && !loading && error == null && !widget.showTriggerButton)
+        if (items == null &&
+            !loading &&
+            error == null &&
+            !widget.showTriggerButton)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),
             child: Column(
@@ -344,7 +360,7 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Nói hoặc nhập văn bản rồi nhấn “Dịch” để xem ký hiệu.',
+                  context.l10n.restSpeakOrTypeVietnameseThenTapTranslateTo,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 13,
@@ -356,9 +372,9 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
           ),
         if (items != null) ...[
           if (items.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(vertical: 8),
-              child: Text('Không có từ để tra ký hiệu.'),
+              child: Text(context.l10n.restNoWordsToLookUp),
             ),
           if (items.isNotEmpty) ...[
             OutlinedButton.icon(
@@ -371,17 +387,16 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                 ),
               ),
               icon: const Icon(Icons.playlist_play),
-              label: const Text('Xem lần lượt'),
+              label: Text(context.l10n.restViewInSequence),
             ),
             const SizedBox(height: 4),
             for (var i = 0; i < items.length; i++) _card(items[i], i, items),
             Padding(
               padding: const EdgeInsets.only(top: 8),
               child: Text(
-                'Ký hiệu theo từ/cụm từ trong văn bản. Chưa phải bản dịch ngữ pháp ngôn ngữ ký hiệu.',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+                context.l10n.restSignsFollowWordsPhrasesInTheTextThis,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: scheme.onSurfaceVariant),
               ),
             ),
           ],
@@ -423,12 +438,14 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
               .toSet()
               .join('\n')
         : item['attribution'] as String?;
-    final shortSource = shortSourceLabel(rawAttribution);
+    final shortSource = shortSourceLabel(
+      rawAttribution,
+      locale: context.l10n.localeName,
+    );
     final message = switch (item['type']) {
-      'ambiguous' =>
-        'Có nhiều mẫu cùng tên; cần duyệt biến thể trước khi hiển thị.',
-      'missing_media' => 'Mục từ chưa có ảnh/video dùng được.',
-      _ => 'Chưa có ký hiệu đã xuất bản cho đoạn này.',
+      'ambiguous' => context.l10n.restMultipleSignsHaveTheSameNameVariantsMust,
+      'missing_media' => context.l10n.restThisEntryHasNoUsableImagesOrVideo,
+      _ => context.l10n.restNoPublishedSignsForThisSegmentYet,
     };
     final scheme = Theme.of(context).colorScheme;
     return Card(
@@ -449,8 +466,8 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
               ),
             if (spelling) ...[
               const SizedBox(height: 6),
-              const Text(
-                'Đánh vần thay thế',
+              Text(
+                context.l10n.restFingerspellingFallback,
                 style: TextStyle(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 4),
@@ -461,16 +478,19 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                   for (final letter in letters)
                     Chip(
                       label: Text(
-                        '${letter['text']} (chữ ${'${letter['word']}'.toUpperCase()})',
+                        context.l10n.restP0LetterP1(
+                          letter['text'],
+                          '${letter['word']}'.toUpperCase(),
+                        ),
                       ),
                     ),
                 ],
               ),
               if (item['hasTone'] == true)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: Text(
-                    'Ảnh thể hiện chữ cái cơ bản; dấu thanh được giữ trong văn bản.',
+                    context.l10n.restImagesShowBasicLettersToneMarksAreRetained,
                   ),
                 ),
             ],
@@ -480,7 +500,7 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                 key: ValueKey(pictures.join('|')),
                 urls: pictures,
                 word: spelling
-                    ? 'Đánh vần ${item['text']}'
+                    ? context.l10n.restFingerspellP0(item['text'])
                     : '${item['word'] ?? item['text']}',
                 initialIndex: thumbnail != null && pictures.contains(thumbnail)
                     ? pictures.indexOf(thumbnail)
@@ -488,10 +508,10 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                 enableZoom: true,
               ),
               if (images.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(top: 4),
                   child: Text(
-                    'Ảnh xem trước; xem video để theo dõi động tác.',
+                    context.l10n.restPreviewImagesWatchTheVideoToFollowThe,
                   ),
                 ),
             ],
@@ -503,7 +523,11 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                 alignment: Alignment.centerLeft,
                 child: TextButton.icon(
                   icon: const Icon(Icons.play_circle_outline),
-                  label: Text(spelling ? 'Xem đánh vần' : 'Xem động tác'),
+                  label: Text(
+                    spelling
+                        ? context.l10n.restViewFingerspelling
+                        : context.l10n.restWatchMovement,
+                  ),
                   onPressed: () => showDialog<void>(
                     context: context,
                     builder: (_) => SignVideoDialog(
@@ -526,9 +550,8 @@ class _SignSequencePanelState extends State<SignSequencePanel> {
                   key: ValueKey('segment-source-$index'),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
+                  style: Theme.of(context).textTheme.bodySmall
+                      ?.copyWith(color: scheme.onSurfaceVariant),
                 ),
               ),
           ],
@@ -608,14 +631,14 @@ class _SignReferenceImagesState extends State<SignReferenceImages> {
                 final photo = SignPhoto(
                   widget.urls[i],
                   key: ValueKey(widget.urls[i]),
-                  word: '${widget.word}, ảnh ${i + 1}',
+                  word: context.l10n.restP0ImageP1(widget.word, i + 1),
                   height: 240,
                   fit: BoxFit.contain,
                 );
                 if (!widget.enableZoom) return photo;
                 return Semantics(
                   button: true,
-                  label: 'Phóng to ${widget.word}, ảnh ${i + 1}',
+                  label: context.l10n.restEnlargeP0ImageP1(widget.word, i + 1),
                   child: InkWell(
                     key: ValueKey('sign-image-zoom-$i'),
                     borderRadius: BorderRadius.circular(12),
@@ -653,7 +676,7 @@ class _SignReferenceImagesState extends State<SignReferenceImages> {
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               IconButton(
-                tooltip: 'Ảnh trước',
+                tooltip: context.l10n.restPreviousImage,
                 onPressed: index == 0
                     ? null
                     : () => pages.jumpToPage(index - 1),
@@ -661,12 +684,15 @@ class _SignReferenceImagesState extends State<SignReferenceImages> {
               ),
               Flexible(
                 child: Text(
-                  'Ảnh ${index + 1}/${widget.urls.length} · Vuốt để xem thứ tự động tác',
+                  context.l10n.restImageP0P1SwipeToFollowTheMovement(
+                    index + 1,
+                    widget.urls.length,
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ),
               IconButton(
-                tooltip: 'Ảnh tiếp',
+                tooltip: context.l10n.restNextImage,
                 onPressed: index == widget.urls.length - 1
                     ? null
                     : () => pages.jumpToPage(index + 1),
@@ -709,7 +735,10 @@ class _SignReferenceImagesState extends State<SignReferenceImages> {
                         children: [
                           SignPhoto(
                             widget.urls[i],
-                            word: '${widget.word}, ảnh ${i + 1}',
+                            word: context.l10n.restP0ImageP1(
+                              widget.word,
+                              i + 1,
+                            ),
                             height: 68,
                             width: 86,
                             fit: BoxFit.cover,
@@ -721,7 +750,7 @@ class _SignReferenceImagesState extends State<SignReferenceImages> {
                               color: Colors.black.withValues(alpha: 0.62),
                               padding: const EdgeInsets.symmetric(vertical: 2),
                               child: Text(
-                                'Ảnh ${i + 1}',
+                                context.l10n.restImageP0(i + 1),
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
                                   color: Colors.white,
@@ -813,7 +842,7 @@ class _SignImageLightboxState extends State<SignImageLightbox> {
                           ),
                         ),
                         Text(
-                          'Ảnh ${_index + 1}',
+                          context.l10n.restImageP0(_index + 1),
                           style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 13,
@@ -824,7 +853,7 @@ class _SignImageLightboxState extends State<SignImageLightbox> {
                   ),
                   IconButton(
                     key: const ValueKey('lightbox-close'),
-                    tooltip: 'Đóng',
+                    tooltip: context.l10n.learnClose,
                     onPressed: () => Navigator.of(context).pop(_index),
                     icon: const Icon(Icons.close, color: Colors.white),
                   ),
@@ -846,7 +875,7 @@ class _SignImageLightboxState extends State<SignImageLightbox> {
                       child: SignPhoto(
                         widget.urls[i],
                         key: ValueKey('lightbox-photo-$i'),
-                        word: '${widget.word}, ảnh ${i + 1}',
+                        word: context.l10n.restP0ImageP1(widget.word, i + 1),
                         height: MediaQuery.sizeOf(context).height * 0.65,
                         fit: BoxFit.contain,
                       ),
@@ -872,7 +901,7 @@ class _SignImageLightboxState extends State<SignImageLightbox> {
                       ),
                       onPressed: _index > 0 ? () => _move(-1) : null,
                       icon: const Icon(Icons.chevron_left, size: 18),
-                      label: const Text('Trước'),
+                      label: Text(context.l10n.learnPrevious),
                     ),
                   Expanded(
                     child: Text(
@@ -985,7 +1014,7 @@ class _SignVideoDialogState extends State<SignVideoDialog>
       _prefetch.warm(const []);
       setState(() {
         loading = false;
-        error = 'Chưa có video cho đoạn này. Bấm tiếp để xem đoạn sau.';
+        error = context.l10n.restNoVideoForThisSegmentTapNextTo;
       });
       return;
     }
@@ -1024,7 +1053,7 @@ class _SignVideoDialogState extends State<SignVideoDialog>
             error == null) {
           setState(() {
             loading = false;
-            error = 'Không phát được video. Bạn có thể thử lại.';
+            error = context.l10n.restUnableToPlayVideoYouCanRetry;
           });
           return;
         }
@@ -1057,7 +1086,7 @@ class _SignVideoDialogState extends State<SignVideoDialog>
         _playback = null;
         setState(() {
           loading = false;
-          error = 'Không phát được video. Bạn có thể thử lại.';
+          error = context.l10n.restUnableToPlayVideoYouCanRetry;
         });
       }
     }
@@ -1092,14 +1121,12 @@ class _SignVideoDialogState extends State<SignVideoDialog>
   @override
   Widget build(BuildContext context) => libraryStale
       ? AlertDialog(
-          title: const Text('Ký hiệu vừa được cập nhật'),
-          content: const Text(
-            'Đóng cửa sổ này và mở lại mẫu để xem phiên bản mới.',
-          ),
+          title: Text(context.l10n.restThisSignWasJustUpdated),
+          content: Text(context.l10n.restCloseThisWindowAndOpenTheSignAgain),
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Đóng'),
+              child: Text(context.l10n.learnClose),
             ),
           ],
         )
@@ -1139,7 +1166,7 @@ class _SignVideoDialogState extends State<SignVideoDialog>
                                 height: MediaQuery.sizeOf(context).height * .35,
                               ),
                               if (loading)
-                                const Align(
+                                Align(
                                   alignment: Alignment.bottomCenter,
                                   child: Card(
                                     child: Padding(
@@ -1155,7 +1182,7 @@ class _SignVideoDialogState extends State<SignVideoDialog>
                                             ),
                                           ),
                                           SizedBox(width: 10),
-                                          Text('Đang tải video…'),
+                                          Text(context.l10n.restLoadingVideo),
                                         ],
                                       ),
                                     ),
@@ -1175,18 +1202,18 @@ class _SignVideoDialogState extends State<SignVideoDialog>
                     children: [
                       TextButton(
                         onPressed: () => controller!.play(),
-                        child: const Text('Phát'),
+                        child: Text(context.l10n.restPlay),
                       ),
                       TextButton(
                         onPressed: () => controller!.pause(),
-                        child: const Text('Dừng'),
+                        child: Text(context.l10n.restStop),
                       ),
                       TextButton(
                         onPressed: () async {
                           await controller!.seekTo(Duration.zero);
                           await controller!.play();
                         },
-                        child: const Text('Phát lại'),
+                        child: Text(context.l10n.restReplay),
                       ),
                     ],
                   ),
@@ -1197,11 +1224,11 @@ class _SignVideoDialogState extends State<SignVideoDialog>
           actions: [
             TextButton(
               onPressed: index > 0 ? () => move(-1) : null,
-              child: const Text('Trước'),
+              child: Text(context.l10n.learnPrevious),
             ),
             TextButton(
               onPressed: index < widget.items.length - 1 ? () => move(1) : null,
-              child: const Text('Tiếp'),
+              child: Text(context.l10n.learnNextVariant2),
             ),
             if (error != null)
               TextButton(
@@ -1212,11 +1239,11 @@ class _SignVideoDialogState extends State<SignVideoDialog>
                   });
                   open();
                 },
-                child: const Text('Thử lại'),
+                child: Text(context.l10n.retry),
               ),
             TextButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('Đóng'),
+              child: Text(context.l10n.learnClose),
             ),
           ],
         );

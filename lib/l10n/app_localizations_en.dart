@@ -4997,6 +4997,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restCheckDeviceScheduleAgain => 'Check device schedule again';
 
   @override
+  String get restTextCopied => 'Text copied.';
+
+  @override
   String restP024Earned(Object? p0) {
     return '$p0/24 earned';
   }
@@ -5012,6 +5015,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restSending => 'Sending…';
+
+  @override
+  String get restUnableToPlayVideoYouCanRetry =>
+      'Unable to play video. You can retry.';
 
   @override
   String get restPublicInExplore => 'Public in Explore';
@@ -5037,6 +5044,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restPhoneNotifications => 'Phone notifications';
+
+  @override
+  String get restNextImage => 'Next image';
 
   @override
   String get restOtherDevice => 'Other device';
@@ -5096,6 +5106,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String restP0ImageP1(Object? p0, Object? p1) {
+    return '$p0, image $p1';
+  }
+
+  @override
   String restP0MoreNewRewards(Object? p0) {
     return '$p0 more new rewards';
   }
@@ -5130,6 +5145,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.';
 
   @override
+  String get restSpeakOrTypeVietnameseThenTapTranslateTo =>
+      'Speak or type Vietnamese, then tap “Translate” to see signs.';
+
+  @override
+  String get restViewFingerspelling => 'View fingerspelling';
+
+  @override
   String get restResubmitContentForReview => 'Resubmit content for review?';
 
   @override
@@ -5155,8 +5177,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'SignVoice no longer supports Facebook sign-in. Existing account data is retained. If you have no password or linked Google account, contact the support email on the web /privacy page to verify ownership. Google sign-in provides an account identifier, name and email when available. Email sign-in uses your email, name and a hashed password. The system stores your profile, settings, sign-in sessions and conversations/favorites when you use server storage.';
 
   @override
+  String restP0LetterP1(Object? p0, Object? p1) {
+    return '$p0 (letter $p1)';
+  }
+
+  @override
   String restGettingStartedP0(Object? p0) {
     return 'Getting started · $p0';
+  }
+
+  @override
+  String restP0P1Characters(Object? p0, Object? p1) {
+    return '$p0/$p1 characters';
   }
 
   @override
@@ -5166,7 +5198,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restDeleteAllConversations => 'Delete all conversations';
 
   @override
+  String get restMicrophoneOff => 'Microphone off';
+
+  @override
   String get restWaitingForSignUpdates => 'Waiting for sign updates';
+
+  @override
+  String get restTextSavedToConversationHistory =>
+      'Text saved to conversation history.';
 
   @override
   String get restPasteFromClipboard => 'Paste from clipboard';
@@ -5190,14 +5229,24 @@ class AppLocalizationsEn extends AppLocalizations {
       'QR code opens the shared collection';
 
   @override
+  String get restNothingCapturedYet => 'Nothing captured yet';
+
+  @override
   String get restYourStudySchedule => 'Your study schedule';
 
   @override
   String get restUnread => 'Unread';
 
   @override
+  String get restImagesShowBasicLettersToneMarksAreRetained =>
+      'Images show basic letters; tone marks are retained in the text.';
+
+  @override
   String get restYouMustSignInAgainWithin10Minutes =>
       'You must sign in again within 10 minutes to verify account ownership.';
+
+  @override
+  String get restWatchMovement => 'Watch movement';
 
   @override
   String get restShowInPublicExplore => 'Show in public Explore';
@@ -5218,6 +5267,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String restP0LetSLearnForAFewMinutes(Object? p0) {
     return '$p0. Let’s learn for a few minutes.';
   }
+
+  @override
+  String get restPlay => 'Play';
 
   @override
   String get restKeepPrivate => 'Keep private';
@@ -5263,7 +5315,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restYouReAllCaughtUp => 'You’re all caught up!';
 
   @override
+  String get restTextMustContain12000Characters =>
+      'Text must contain 1–2,000 characters.';
+
+  @override
+  String get restIncreaseTextSize => 'Increase text size';
+
+  @override
   String get restDeleteCollection => 'Delete collection';
+
+  @override
+  String get restViewInSequence => 'View in sequence';
 
   @override
   String get restSharedCollection => 'Shared collection';
@@ -5295,6 +5357,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restPurposeAndProcessors => 'Purpose and processors';
+
+  @override
+  String get restTranscriptReceived => 'Transcript received';
 
   @override
   String get restCancelExport => 'Cancel export';
@@ -5360,6 +5425,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restNoSignsFound => 'No signs found';
 
   @override
+  String get restIllustrativeSigns => 'Illustrative signs';
+
+  @override
   String get restCollectionCover => 'Collection cover';
 
   @override
@@ -5382,6 +5450,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'View data deletion instructions';
 
   @override
+  String get restMultipleSignsHaveTheSameNameVariantsMust =>
+      'Multiple signs have the same name; variants must be reviewed before display.';
+
+  @override
   String get restTryADifferentNameOrSpelling =>
       'Try a different name or spelling.';
 
@@ -5390,6 +5462,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restUpdating => 'Updating…';
+
+  @override
+  String get restTranscript => 'Transcript';
 
   @override
   String get restThisCollectionIsBlockedOthersCannotOpenIts =>
@@ -5402,6 +5477,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restPublicCollections => 'Public collections';
 
   @override
+  String get restNoVideoForThisSegmentTapNextTo =>
+      'No video for this segment. Tap next to view the following segment.';
+
+  @override
   String get restMarkAsRead => 'Mark as read';
 
   @override
@@ -5412,6 +5491,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restLoadingNotifications => 'Loading notifications';
+
+  @override
+  String get restReplay => 'Replay';
 
   @override
   String get restChecking => 'Checking…';
@@ -5474,6 +5556,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restShareCollection => 'Share collection';
 
   @override
+  String get restPreviousImage => 'Previous image';
+
+  @override
   String get restSpeakOrTypeVietnameseToSeeTheCorresponding =>
       'Speak or type Vietnamese to see the corresponding signs.';
 
@@ -5483,10 +5568,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restSignsFollowWordsPhrasesInTheTextThis =>
+      'Signs follow words/phrases in the text. This is not a grammatical sign language translation.';
+
+  @override
   String get restRecentlyPublished => 'Recently published';
 
   @override
   String get restUseNow => 'Use now';
+
+  @override
+  String restImageP0P1SwipeToFollowTheMovement(Object? p0, Object? p1) {
+    return 'Image $p0/$p1 · Swipe to follow the movement';
+  }
 
   @override
   String get restRemoveSignFromCollection => 'Remove sign from collection?';
@@ -5508,6 +5602,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restNextReminder => 'Next reminder';
 
   @override
+  String get restDecreaseTextSize => 'Decrease text size';
+
+  @override
   String get restNameAZ => 'Name: A–Z';
 
   @override
@@ -5518,11 +5615,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Exact reminders are not allowed. Android may delay your schedule.';
 
   @override
+  String get restFindingSigns => 'Finding signs…';
+
+  @override
   String get restFavorites => 'Favorites';
+
+  @override
+  String get restPleaseSpeakClearlyInVietnamese =>
+      'Please speak clearly in Vietnamese';
 
   @override
   String get restExactReminderPermissionChecked =>
       'Exact reminder permission checked.';
+
+  @override
+  String get restPreviewImagesWatchTheVideoToFollowThe =>
+      'Preview images; watch the video to follow the movement.';
+
+  @override
+  String restFingerspellP0(Object? p0) {
+    return 'Fingerspell $p0';
+  }
 
   @override
   String get restDescriptionOptional => 'Description (optional)';
@@ -5536,6 +5649,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restPreviouslyLoadedDataMayBeOutOfDate =>
       'Previously loaded data may be out of date.';
+
+  @override
+  String get restTapTranslateToSeeSigns => 'Tap “Translate” to see signs.';
 
   @override
   String get restSubmittedAwaitingReview => 'Submitted · Awaiting review';
@@ -5658,6 +5774,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restDeleteData => 'Delete data';
 
   @override
+  String get restTranslate => 'Translate';
+
+  @override
   String get restReviewThisCollection => 'Review this collection';
 
   @override
@@ -5733,6 +5852,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restUnableToSavePleaseRetry => 'Unable to save. Please retry.';
 
   @override
+  String get restYourSpeechOrTextAppearsHere =>
+      'Your speech or text appears here.';
+
+  @override
   String get restRemoveFromCollection => 'Remove from collection';
 
   @override
@@ -5766,6 +5889,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restReturnToTheAppAfterCheckingSettings =>
       'Return to the app after checking settings.';
+
+  @override
+  String get restNoWordsToLookUp => 'No words to look up.';
 
   @override
   String get restAboutTheApp => 'About the app';
@@ -5849,6 +5975,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String restP0FingerspellP1(Object? p0, Object? p1) {
+    return '$p0 · fingerspell “$p1”';
+  }
+
+  @override
   String get restAddYourFirstSign => 'Add your first sign';
 
   @override
@@ -5920,6 +6051,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restThisEntryHasNoUsableImagesOrVideo =>
+      'This entry has no usable images or video.';
+
+  @override
   String get restCurrent => 'Current';
 
   @override
@@ -5970,6 +6105,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restWaiting => 'Waiting';
+
+  @override
   String get restEditNote => 'Edit note';
 
   @override
@@ -5984,6 +6122,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restRequestDeletionAfter7Days => 'Request deletion after 7 days';
+
+  @override
+  String get restTranslating => 'Translating…';
 
   @override
   String get restCopyCode => 'Copy code';
@@ -6002,10 +6143,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restConversationActions => 'Conversation actions';
 
   @override
+  String get restSaveThisConversation => 'Save this conversation';
+
+  @override
   String get restNoFavoriteSignsYet => 'No favorite signs yet';
 
   @override
   String get restStatsGoals => 'Stats & goals';
+
+  @override
+  String get restSpeakAgain => 'Speak again';
 
   @override
   String get restLoadMoreConversations => 'Load more conversations';
@@ -6166,6 +6313,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restLoadingSignExample => 'Loading sign example';
 
   @override
+  String get restExampleXinChOCMNVietnamese =>
+      'Example: Xin chào, cảm ơn (Vietnamese)';
+
+  @override
+  String get restTurnOnMicrophone => 'Turn on microphone';
+
+  @override
   String get restThePersonalWordAndItsImagesWillBe =>
       'The personal word and its images will be deleted from your account. This cannot be undone.';
 
@@ -6220,6 +6374,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restIHaveACodeOrLink => 'I have a code or link';
 
   @override
+  String get restNoPublishedSignsForThisSegmentYet =>
+      'No published signs for this segment yet.';
+
+  @override
+  String get restViewSigns => 'View signs';
+
+  @override
   String restP0SignsP1DueForReview(Object? p0, Object? p1) {
     return '$p0 signs · $p1 due for review';
   }
@@ -6258,6 +6419,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restImportCollection => 'Import collection';
 
   @override
+  String get restFullScreen => 'Full screen';
+
+  @override
   String get restSearchConversations => 'Search conversations…';
 
   @override
@@ -6293,11 +6457,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'No code or link in the clipboard.';
 
   @override
+  String get restUnableToLoadSignsYourTextHasBeen =>
+      'Unable to load signs. Your text has been kept.';
+
+  @override
+  String get restListening => 'Listening…';
+
+  @override
   String get restExample => 'Example';
+
+  @override
+  String get restFingerspellingFallback => 'Fingerspelling fallback';
 
   @override
   String get restScanWithAnotherPhoneSCameraToOpen =>
       'Scan with another phone’s camera to open the collection.';
+
+  @override
+  String restEnlargeP0ImageP1(Object? p0, Object? p1) {
+    return 'Enlarge $p0, image $p1';
+  }
 
   @override
   String get restSearchSignsInCollection => 'Search signs in collection';
@@ -6410,6 +6589,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get restCloseThisWindowAndOpenTheSignAgain =>
+      'Close this window and open the sign again to view the new version.';
+
+  @override
   String get restRepeatOnSelectedDays => 'Repeat on selected days.';
 
   @override
@@ -6462,6 +6645,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restAdding => 'Adding…';
+
+  @override
+  String get restStop => 'Stop';
+
+  @override
+  String get restLoadingVideo => 'Loading video…';
 
   @override
   String get restOpenNavigation => 'Open navigation';
@@ -6519,6 +6708,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Google linked. You can use Google to sign in next time.';
 
   @override
+  String get restEnterVietnameseTextToTranslateIntoSigns =>
+      'Enter Vietnamese text to translate into signs';
+
+  @override
   String get restCollectionName => 'Collection name';
 
   @override
@@ -6526,6 +6719,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restRead => 'Read';
+
+  @override
+  String get restPleaseEnterVietnameseTextItCannotBeEmpty =>
+      'Please enter Vietnamese text; it cannot be empty.';
 
   @override
   String get restVersion100 => 'Version 1.0.0';
@@ -6600,6 +6797,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restFriday => 'Friday';
+
+  @override
+  String get restThisSignWasJustUpdated => 'This sign was just updated';
 
   @override
   String get restCopied => 'Copied.';
@@ -6681,6 +6881,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String restLearnTheP0CollectionOnSignVoiceP1(Object? p0, Object? p1) {
     return 'Learn the “$p0” collection on SignVoice:\n$p1';
   }
+
+  @override
+  String get restClear => 'Clear';
 
   @override
   String get restTryAShorterNameOrDifferentKeyword =>
@@ -6817,6 +7020,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restOtherReason => 'Other reason';
 
   @override
+  String get restUnableToAccessTheMicrophoneOpenAndroidSettings =>
+      'Unable to access the microphone. Open Android Settings → Apps → SignVoice → App info → Permissions → Microphone, allow access and retry.';
+
+  @override
   String get restUnableToSaveProfile => 'Unable to save profile.';
 
   @override
@@ -6874,6 +7081,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restUnableToSaveStudySchedule => 'Unable to save study schedule.';
 
   @override
+  String get restUnableToSaveConversation => 'Unable to save conversation.';
+
+  @override
   String get restSharingIsBlockedForThisCollection =>
       'Sharing is blocked for this collection';
 
@@ -6884,6 +7094,11 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String restNextMilestoneInP0Days(Object? p0) {
     return 'next milestone in $p0 days';
+  }
+
+  @override
+  String restImageP0(Object? p0) {
+    return 'Image $p0';
   }
 
   @override
@@ -7013,4 +7228,8 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restRewardAvatarFrame => 'Avatar frame';
+
+  @override
+  String get restMicrophonePermissionRecovery =>
+      'Unable to access the microphone. Allow microphone access in your browser or device settings, then retry.';
 }

@@ -8076,6 +8076,12 @@ abstract class AppLocalizations {
   /// **'Kiểm tra lại lịch trên máy'**
   String get restCheckDeviceScheduleAgain;
 
+  /// No description provided for @restTextCopied.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã sao chép văn bản.'**
+  String get restTextCopied;
+
   /// No description provided for @restP024Earned.
   ///
   /// In vi, this message translates to:
@@ -8105,6 +8111,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đang gửi...'**
   String get restSending;
+
+  /// No description provided for @restUnableToPlayVideoYouCanRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không phát được video. Bạn có thể thử lại.'**
+  String get restUnableToPlayVideoYouCanRetry;
 
   /// No description provided for @restPublicInExplore.
   ///
@@ -8147,6 +8159,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thông báo trên điện thoại'**
   String get restPhoneNotifications;
+
+  /// No description provided for @restNextImage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh tiếp'**
+  String get restNextImage;
 
   /// No description provided for @restOtherDevice.
   ///
@@ -8244,6 +8262,12 @@ abstract class AppLocalizations {
   /// **'Mã chia sẻ {p0}'**
   String restShareCodeP0(Object? p0);
 
+  /// No description provided for @restP0ImageP1.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0}, ảnh {p1}'**
+  String restP0ImageP1(Object? p0, Object? p1);
+
   /// No description provided for @restP0MoreNewRewards.
   ///
   /// In vi, this message translates to:
@@ -8298,6 +8322,18 @@ abstract class AppLocalizations {
   /// **'Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google và Meta xử lý đăng nhập theo chính sách của họ.'**
   String get restDataIsUsedToAuthenticateYouProvideFeatures;
 
+  /// No description provided for @restSpeakOrTypeVietnameseThenTapTranslateTo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nói hoặc nhập văn bản rồi nhấn “Dịch” để xem ký hiệu.'**
+  String get restSpeakOrTypeVietnameseThenTapTranslateTo;
+
+  /// No description provided for @restViewFingerspelling.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem đánh vần'**
+  String get restViewFingerspelling;
+
   /// No description provided for @restResubmitContentForReview.
   ///
   /// In vi, this message translates to:
@@ -8340,11 +8376,23 @@ abstract class AppLocalizations {
   /// **'SignVoice đã ngừng đăng nhập Facebook. Dữ liệu tài khoản cũ được giữ nguyên; nếu chưa có mật khẩu và chưa liên kết Google, hãy liên hệ email hỗ trợ trên bản web /privacy để xác minh quyền sở hữu. Khi đăng nhập bằng Google, SignVoice nhận mã định danh tài khoản, tên và email nếu nhà cung cấp trả về. Đăng nhập bằng email sử dụng email, tên và mật khẩu được băm. Hệ thống lưu hồ sơ, cài đặt, phiên đăng nhập và dữ liệu hội thoại/mục yêu thích khi bạn sử dụng chức năng lưu trên máy chủ.'**
   String get restSignVoiceNoLongerSupportsFacebookSignInExisting;
 
+  /// No description provided for @restP0LetterP1.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} (chữ {p1})'**
+  String restP0LetterP1(Object? p0, Object? p1);
+
   /// No description provided for @restGettingStartedP0.
   ///
   /// In vi, this message translates to:
   /// **'Khởi đầu · {p0}'**
   String restGettingStartedP0(Object? p0);
+
+  /// No description provided for @restP0P1Characters.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0}/{p1} ký tự'**
+  String restP0P1Characters(Object? p0, Object? p1);
 
   /// No description provided for @restOpenIfRemindersAreMissing.
   ///
@@ -8358,11 +8406,23 @@ abstract class AppLocalizations {
   /// **'Xóa tất cả hội thoại'**
   String get restDeleteAllConversations;
 
+  /// No description provided for @restMicrophoneOff.
+  ///
+  /// In vi, this message translates to:
+  /// **'Micro chưa bật'**
+  String get restMicrophoneOff;
+
   /// No description provided for @restWaitingForSignUpdates.
   ///
   /// In vi, this message translates to:
   /// **'Đang chờ cập nhật ký hiệu'**
   String get restWaitingForSignUpdates;
+
+  /// No description provided for @restTextSavedToConversationHistory.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu văn bản vào lịch sử hội thoại.'**
+  String get restTextSavedToConversationHistory;
 
   /// No description provided for @restPasteFromClipboard.
   ///
@@ -8400,6 +8460,12 @@ abstract class AppLocalizations {
   /// **'Mã QR mở bộ sưu tập được chia sẻ'**
   String get restQRCodeOpensTheSharedCollection;
 
+  /// No description provided for @restNothingCapturedYet.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa ghi nhận được'**
+  String get restNothingCapturedYet;
+
   /// No description provided for @restYourStudySchedule.
   ///
   /// In vi, this message translates to:
@@ -8412,11 +8478,23 @@ abstract class AppLocalizations {
   /// **'Chưa đọc'**
   String get restUnread;
 
+  /// No description provided for @restImagesShowBasicLettersToneMarksAreRetained.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh thể hiện chữ cái cơ bản; dấu thanh được giữ trong văn bản.'**
+  String get restImagesShowBasicLettersToneMarksAreRetained;
+
   /// No description provided for @restYouMustSignInAgainWithin10Minutes.
   ///
   /// In vi, this message translates to:
   /// **'Bạn cần đăng nhập lại trong vòng 10 phút để xác thực quyền sở hữu tài khoản.'**
   String get restYouMustSignInAgainWithin10Minutes;
+
+  /// No description provided for @restWatchMovement.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem động tác'**
+  String get restWatchMovement;
 
   /// No description provided for @restShowInPublicExplore.
   ///
@@ -8453,6 +8531,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'{p0}. Cùng học vài phút nhé.'**
   String restP0LetSLearnForAFewMinutes(Object? p0);
+
+  /// No description provided for @restPlay.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phát'**
+  String get restPlay;
 
   /// No description provided for @restKeepPrivate.
   ///
@@ -8526,11 +8610,29 @@ abstract class AppLocalizations {
   /// **'Bạn đã ôn đủ lúc này!'**
   String get restYouReAllCaughtUp;
 
+  /// No description provided for @restTextMustContain12000Characters.
+  ///
+  /// In vi, this message translates to:
+  /// **'Văn bản phải có từ 1 đến 2.000 ký tự.'**
+  String get restTextMustContain12000Characters;
+
+  /// No description provided for @restIncreaseTextSize.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tăng cỡ chữ'**
+  String get restIncreaseTextSize;
+
   /// No description provided for @restDeleteCollection.
   ///
   /// In vi, this message translates to:
   /// **'Xóa bộ'**
   String get restDeleteCollection;
+
+  /// No description provided for @restViewInSequence.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem lần lượt'**
+  String get restViewInSequence;
 
   /// No description provided for @restSharedCollection.
   ///
@@ -8585,6 +8687,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Mục đích và bên xử lý'**
   String get restPurposeAndProcessors;
+
+  /// No description provided for @restTranscriptReceived.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã nhận bản chép lời'**
+  String get restTranscriptReceived;
 
   /// No description provided for @restCancelExport.
   ///
@@ -8694,6 +8802,12 @@ abstract class AppLocalizations {
   /// **'Không tìm thấy ký hiệu'**
   String get restNoSignsFound;
 
+  /// No description provided for @restIllustrativeSigns.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết quả ký hiệu minh họa'**
+  String get restIllustrativeSigns;
+
   /// No description provided for @restCollectionCover.
   ///
   /// In vi, this message translates to:
@@ -8730,6 +8844,12 @@ abstract class AppLocalizations {
   /// **'Xem hướng dẫn xóa dữ liệu'**
   String get restViewDataDeletionInstructions;
 
+  /// No description provided for @restMultipleSignsHaveTheSameNameVariantsMust.
+  ///
+  /// In vi, this message translates to:
+  /// **'Có nhiều mẫu cùng tên; cần duyệt biến thể trước khi hiển thị.'**
+  String get restMultipleSignsHaveTheSameNameVariantsMust;
+
   /// No description provided for @restTryADifferentNameOrSpelling.
   ///
   /// In vi, this message translates to:
@@ -8748,6 +8868,12 @@ abstract class AppLocalizations {
   /// **'Đang cập nhật…'**
   String get restUpdating;
 
+  /// No description provided for @restTranscript.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bản chép lời'**
+  String get restTranscript;
+
   /// No description provided for @restThisCollectionIsBlockedOthersCannotOpenIts.
   ///
   /// In vi, this message translates to:
@@ -8765,6 +8891,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Bộ sưu tập công khai'**
   String get restPublicCollections;
+
+  /// No description provided for @restNoVideoForThisSegmentTapNextTo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có video cho đoạn này. Bấm tiếp để xem đoạn sau.'**
+  String get restNoVideoForThisSegmentTapNextTo;
 
   /// No description provided for @restMarkAsRead.
   ///
@@ -8789,6 +8921,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đang tải thông báo'**
   String get restLoadingNotifications;
+
+  /// No description provided for @restReplay.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phát lại'**
+  String get restReplay;
 
   /// No description provided for @restChecking.
   ///
@@ -8892,6 +9030,12 @@ abstract class AppLocalizations {
   /// **'Chia sẻ bộ'**
   String get restShareCollection;
 
+  /// No description provided for @restPreviousImage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh trước'**
+  String get restPreviousImage;
+
   /// No description provided for @restSpeakOrTypeVietnameseToSeeTheCorresponding.
   ///
   /// In vi, this message translates to:
@@ -8904,6 +9048,12 @@ abstract class AppLocalizations {
   /// **'Chinh phục · {p0}'**
   String restAchievementP0(Object? p0);
 
+  /// No description provided for @restSignsFollowWordsPhrasesInTheTextThis.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký hiệu theo từ/cụm từ trong văn bản. Chưa phải bản dịch ngữ pháp ngôn ngữ ký hiệu.'**
+  String get restSignsFollowWordsPhrasesInTheTextThis;
+
   /// No description provided for @restRecentlyPublished.
   ///
   /// In vi, this message translates to:
@@ -8915,6 +9065,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Dùng ngay'**
   String get restUseNow;
+
+  /// No description provided for @restImageP0P1SwipeToFollowTheMovement.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh {p0}/{p1} · Vuốt để xem thứ tự động tác'**
+  String restImageP0P1SwipeToFollowTheMovement(Object? p0, Object? p1);
 
   /// No description provided for @restRemoveSignFromCollection.
   ///
@@ -8952,6 +9108,12 @@ abstract class AppLocalizations {
   /// **'Lần nhắc tiếp theo'**
   String get restNextReminder;
 
+  /// No description provided for @restDecreaseTextSize.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm cỡ chữ'**
+  String get restDecreaseTextSize;
+
   /// No description provided for @restNameAZ.
   ///
   /// In vi, this message translates to:
@@ -8970,17 +9132,41 @@ abstract class AppLocalizations {
   /// **'Chưa cho phép nhắc đúng giờ. Android có thể trì hoãn lịch đã đặt.'**
   String get restExactRemindersAreNotAllowedAndroidMayDelay;
 
+  /// No description provided for @restFindingSigns.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tìm ký hiệu…'**
+  String get restFindingSigns;
+
   /// No description provided for @restFavorites.
   ///
   /// In vi, this message translates to:
   /// **'Yêu thích'**
   String get restFavorites;
 
+  /// No description provided for @restPleaseSpeakClearlyInVietnamese.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy nói rõ ràng bằng tiếng Việt'**
+  String get restPleaseSpeakClearlyInVietnamese;
+
   /// No description provided for @restExactReminderPermissionChecked.
   ///
   /// In vi, this message translates to:
   /// **'Đã kiểm tra quyền nhắc đúng giờ.'**
   String get restExactReminderPermissionChecked;
+
+  /// No description provided for @restPreviewImagesWatchTheVideoToFollowThe.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh xem trước; xem video để theo dõi động tác.'**
+  String get restPreviewImagesWatchTheVideoToFollowThe;
+
+  /// No description provided for @restFingerspellP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh vần {p0}'**
+  String restFingerspellP0(Object? p0);
 
   /// No description provided for @restDescriptionOptional.
   ///
@@ -9005,6 +9191,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Dữ liệu lần tải trước, có thể chưa cập nhật.'**
   String get restPreviouslyLoadedDataMayBeOutOfDate;
+
+  /// No description provided for @restTapTranslateToSeeSigns.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhấn “Dịch” để xem ký hiệu.'**
+  String get restTapTranslateToSeeSigns;
 
   /// No description provided for @restSubmittedAwaitingReview.
   ///
@@ -9216,6 +9408,12 @@ abstract class AppLocalizations {
   /// **'Xóa dữ liệu'**
   String get restDeleteData;
 
+  /// No description provided for @restTranslate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch'**
+  String get restTranslate;
+
   /// No description provided for @restReviewThisCollection.
   ///
   /// In vi, this message translates to:
@@ -9348,6 +9546,12 @@ abstract class AppLocalizations {
   /// **'Chưa lưu được. Hãy thử lại.'**
   String get restUnableToSavePleaseRetry;
 
+  /// No description provided for @restYourSpeechOrTextAppearsHere.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lời nói hoặc văn bản của bạn hiện ở đây.'**
+  String get restYourSpeechOrTextAppearsHere;
+
   /// No description provided for @restRemoveFromCollection.
   ///
   /// In vi, this message translates to:
@@ -9401,6 +9605,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Quay lại ứng dụng sau khi kiểm tra cài đặt.'**
   String get restReturnToTheAppAfterCheckingSettings;
+
+  /// No description provided for @restNoWordsToLookUp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có từ để tra ký hiệu.'**
+  String get restNoWordsToLookUp;
 
   /// No description provided for @restAboutTheApp.
   ///
@@ -9540,6 +9750,12 @@ abstract class AppLocalizations {
   /// **'{p0} từ riêng · chỉ bạn nhìn thấy'**
   String restP0PersonalWordsOnlyYouCanSeeThem(Object? p0);
 
+  /// No description provided for @restP0FingerspellP1.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} · đánh vần “{p1}”'**
+  String restP0FingerspellP1(Object? p0, Object? p1);
+
   /// No description provided for @restAddYourFirstSign.
   ///
   /// In vi, this message translates to:
@@ -9660,6 +9876,12 @@ abstract class AppLocalizations {
   /// **'{p0}. {p1} Bạn vẫn giữ toàn bộ dữ liệu và có thể chỉnh sửa bộ.'**
   String restP0P1YouRetainAllYourDataAnd(Object? p0, Object? p1);
 
+  /// No description provided for @restThisEntryHasNoUsableImagesOrVideo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục từ chưa có ảnh/video dùng được.'**
+  String get restThisEntryHasNoUsableImagesOrVideo;
+
   /// No description provided for @restCurrent.
   ///
   /// In vi, this message translates to:
@@ -9738,6 +9960,12 @@ abstract class AppLocalizations {
   /// **'Xóa toàn bộ {p0} hội thoại?'**
   String restDeleteAllP0Conversations(Object? p0);
 
+  /// No description provided for @restWaiting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ'**
+  String get restWaiting;
+
   /// No description provided for @restEditNote.
   ///
   /// In vi, this message translates to:
@@ -9767,6 +9995,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Yêu cầu xóa sau 7 ngày'**
   String get restRequestDeletionAfter7Days;
+
+  /// No description provided for @restTranslating.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang dịch…'**
+  String get restTranslating;
 
   /// No description provided for @restCopyCode.
   ///
@@ -9798,6 +10032,12 @@ abstract class AppLocalizations {
   /// **'Thao tác hội thoại'**
   String get restConversationActions;
 
+  /// No description provided for @restSaveThisConversation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu hội thoại này'**
+  String get restSaveThisConversation;
+
   /// No description provided for @restNoFavoriteSignsYet.
   ///
   /// In vi, this message translates to:
@@ -9809,6 +10049,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thống kê & mục tiêu'**
   String get restStatsGoals;
+
+  /// No description provided for @restSpeakAgain.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nói lại'**
+  String get restSpeakAgain;
 
   /// No description provided for @restLoadMoreConversations.
   ///
@@ -10068,6 +10314,18 @@ abstract class AppLocalizations {
   /// **'Đang tải mẫu ký hiệu'**
   String get restLoadingSignExample;
 
+  /// No description provided for @restExampleXinChOCMNVietnamese.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ví dụ: Xin chào, cảm ơn'**
+  String get restExampleXinChOCMNVietnamese;
+
+  /// No description provided for @restTurnOnMicrophone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật micro'**
+  String get restTurnOnMicrophone;
+
   /// No description provided for @restThePersonalWordAndItsImagesWillBe.
   ///
   /// In vi, this message translates to:
@@ -10164,6 +10422,18 @@ abstract class AppLocalizations {
   /// **'Tôi có mã hoặc liên kết'**
   String get restIHaveACodeOrLink;
 
+  /// No description provided for @restNoPublishedSignsForThisSegmentYet.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có ký hiệu đã xuất bản cho đoạn này.'**
+  String get restNoPublishedSignsForThisSegmentYet;
+
+  /// No description provided for @restViewSigns.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem ký hiệu'**
+  String get restViewSigns;
+
   /// No description provided for @restP0SignsP1DueForReview.
   ///
   /// In vi, this message translates to:
@@ -10223,6 +10493,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Nhận bộ sưu tập'**
   String get restImportCollection;
+
+  /// No description provided for @restFullScreen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Toàn màn hình'**
+  String get restFullScreen;
 
   /// No description provided for @restSearchConversations.
   ///
@@ -10290,17 +10566,41 @@ abstract class AppLocalizations {
   /// **'Chưa có mã hoặc liên kết trong bộ nhớ sao chép.'**
   String get restNoCodeOrLinkInTheClipboard;
 
+  /// No description provided for @restUnableToLoadSignsYourTextHasBeen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không tải được ký hiệu. Văn bản của bạn vẫn được giữ nguyên.'**
+  String get restUnableToLoadSignsYourTextHasBeen;
+
+  /// No description provided for @restListening.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang nghe giọng nói…'**
+  String get restListening;
+
   /// No description provided for @restExample.
   ///
   /// In vi, this message translates to:
   /// **'Ví dụ'**
   String get restExample;
 
+  /// No description provided for @restFingerspellingFallback.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh vần thay thế'**
+  String get restFingerspellingFallback;
+
   /// No description provided for @restScanWithAnotherPhoneSCameraToOpen.
   ///
   /// In vi, this message translates to:
   /// **'Dùng camera điện thoại khác quét mã để mở bộ.'**
   String get restScanWithAnotherPhoneSCameraToOpen;
+
+  /// No description provided for @restEnlargeP0ImageP1.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phóng to {p0}, ảnh {p1}'**
+  String restEnlargeP0ImageP1(Object? p0, Object? p1);
 
   /// No description provided for @restSearchSignsInCollection.
   ///
@@ -10482,6 +10782,12 @@ abstract class AppLocalizations {
   /// **'Dừng xem trước {p0}'**
   String restStopPreviewP0(Object? p0);
 
+  /// No description provided for @restCloseThisWindowAndOpenTheSignAgain.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đóng cửa sổ này và mở lại mẫu để xem phiên bản mới.'**
+  String get restCloseThisWindowAndOpenTheSignAgain;
+
   /// No description provided for @restRepeatOnSelectedDays.
   ///
   /// In vi, this message translates to:
@@ -10571,6 +10877,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đang thêm…'**
   String get restAdding;
+
+  /// No description provided for @restStop.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dừng'**
+  String get restStop;
+
+  /// No description provided for @restLoadingVideo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tải video…'**
+  String get restLoadingVideo;
 
   /// No description provided for @restOpenNavigation.
   ///
@@ -10662,6 +10980,12 @@ abstract class AppLocalizations {
   /// **'Đã liên kết Google. Bạn có thể đăng nhập bằng Google từ lần sau.'**
   String get restGoogleLinkedYouCanUseGoogleToSign;
 
+  /// No description provided for @restEnterVietnameseTextToTranslateIntoSigns.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập văn bản để dịch sang ký hiệu'**
+  String get restEnterVietnameseTextToTranslateIntoSigns;
+
   /// No description provided for @restCollectionName.
   ///
   /// In vi, this message translates to:
@@ -10679,6 +11003,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đã đọc'**
   String get restRead;
+
+  /// No description provided for @restPleaseEnterVietnameseTextItCannotBeEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng nhập văn bản tiếng Việt (không để trống).'**
+  String get restPleaseEnterVietnameseTextItCannotBeEmpty;
 
   /// No description provided for @restVersion100.
   ///
@@ -10805,6 +11135,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thứ Sáu'**
   String get restFriday;
+
+  /// No description provided for @restThisSignWasJustUpdated.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký hiệu vừa được cập nhật'**
+  String get restThisSignWasJustUpdated;
 
   /// No description provided for @restCopied.
   ///
@@ -10943,6 +11279,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Cùng học bộ “{p0}” trên SignVoice:\n{p1}'**
   String restLearnTheP0CollectionOnSignVoiceP1(Object? p0, Object? p1);
+
+  /// No description provided for @restClear.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập lại'**
+  String get restClear;
 
   /// No description provided for @restTryAShorterNameOrDifferentKeyword.
   ///
@@ -11172,6 +11514,12 @@ abstract class AppLocalizations {
   /// **'Lý do khác'**
   String get restOtherReason;
 
+  /// No description provided for @restUnableToAccessTheMicrophoneOpenAndroidSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa truy cập được microphone. Mở Cài đặt Android → Ứng dụng → SignVoice → Thông tin ứng dụng → Quyền → Microphone, chọn Cho phép rồi thử lại.'**
+  String get restUnableToAccessTheMicrophoneOpenAndroidSettings;
+
   /// No description provided for @restUnableToSaveProfile.
   ///
   /// In vi, this message translates to:
@@ -11280,6 +11628,12 @@ abstract class AppLocalizations {
   /// **'Chưa lưu được lịch học.'**
   String get restUnableToSaveStudySchedule;
 
+  /// No description provided for @restUnableToSaveConversation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không lưu được hội thoại.'**
+  String get restUnableToSaveConversation;
+
   /// No description provided for @restSharingIsBlockedForThisCollection.
   ///
   /// In vi, this message translates to:
@@ -11297,6 +11651,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'mốc tiếp theo, còn {p0} ngày'**
   String restNextMilestoneInP0Days(Object? p0);
+
+  /// No description provided for @restImageP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ảnh {p0}'**
+  String restImageP0(Object? p0);
 
   /// No description provided for @restJsonFileSavedP0.
   ///
@@ -11525,6 +11885,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Khung avatar'**
   String get restRewardAvatarFrame;
+
+  /// No description provided for @restMicrophonePermissionRecovery.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa truy cập được microphone. Hãy cho phép microphone trong cài đặt trình duyệt hoặc thiết bị rồi thử lại.'**
+  String get restMicrophonePermissionRecovery;
 }
 
 class _AppLocalizationsDelegate
