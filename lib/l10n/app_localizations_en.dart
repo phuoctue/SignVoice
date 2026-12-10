@@ -4949,4 +4949,2287 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get learnQueueNoDueItems =>
       'No words or sentences are due for review.';
+
+  @override
+  String get restUnableToLoadAvatars => 'Unable to load avatars.';
+
+  @override
+  String get restUnableToLoadNotificationsPleaseRetry =>
+      'Unable to load notifications. Please retry.';
+
+  @override
+  String get restAYearOfLearning => 'A year of learning';
+
+  @override
+  String restP0P1WordsPerSessionUpTo10(Object? p0, Object? p1) {
+    return '$p0: $p1 words per session · up to 10 words.';
+  }
+
+  @override
+  String get restSignSavedToCollection => 'Sign saved to collection.';
+
+  @override
+  String get restUnableToOpenTheReviewPleaseRetry =>
+      'Unable to open the review. Please retry.';
+
+  @override
+  String get restChooseACollectionToSaveTheSign =>
+      'Choose a collection to save the sign';
+
+  @override
+  String get restEnableSharing => 'Enable sharing';
+
+  @override
+  String get restEnableNotificationsInAppSettings =>
+      'Enable notifications in app settings.';
+
+  @override
+  String get restUnableToEquipPleaseRetry => 'Unable to equip. Please retry.';
+
+  @override
+  String get restContentIsTooLongCopyJustTheCollection =>
+      'Content is too long. Copy just the collection link.';
+
+  @override
+  String get restAllTopics => 'All topics';
+
+  @override
+  String get restCheckDeviceScheduleAgain => 'Check device schedule again';
+
+  @override
+  String get restTextCopied => 'Text copied.';
+
+  @override
+  String restP024Earned(Object? p0) {
+    return '$p0/24 earned';
+  }
+
+  @override
+  String get restAddSigns => 'Add signs';
+
+  @override
+  String get restExplorePublicCollections => 'Explore public collections';
+
+  @override
+  String get restSearchPublicCollections => 'Search public collections';
+
+  @override
+  String get restSending => 'Sending…';
+
+  @override
+  String get restUnableToPlayVideoYouCanRetry =>
+      'Unable to play video. You can retry.';
+
+  @override
+  String get restPublicInExplore => 'Public in Explore';
+
+  @override
+  String get restSwitchToDarkMode => 'Switch to dark mode';
+
+  @override
+  String restP0SentencesDueForReview(Object? p0) {
+    return '$p0 sentences due for review';
+  }
+
+  @override
+  String get restCanceling => 'Canceling…';
+
+  @override
+  String restP0WordsDueForReview(Object? p0) {
+    return '$p0 words due for review';
+  }
+
+  @override
+  String get restEquipNow => 'Equip now';
+
+  @override
+  String get restPhoneNotifications => 'Phone notifications';
+
+  @override
+  String get restNextImage => 'Next image';
+
+  @override
+  String get restOtherDevice => 'Other device';
+
+  @override
+  String get restPublicSigns => 'Public signs';
+
+  @override
+  String get restEarned => 'earned';
+
+  @override
+  String get restExistingPersonalWords => 'Existing personal words';
+
+  @override
+  String restP0DaysAgo(Object? p0) {
+    return '$p0 days ago';
+  }
+
+  @override
+  String get restSelectUpTo200WordsAtATime =>
+      'Select up to 200 words at a time.';
+
+  @override
+  String get restLearnEveryDayToEarnYourFirstReward =>
+      'Learn every day to earn your first reward.';
+
+  @override
+  String get restLoadMore => 'Load more';
+
+  @override
+  String get restRemoveFavorite => 'Remove favorite';
+
+  @override
+  String get restAddWordsToCollection => 'Add words to collection';
+
+  @override
+  String get restStopPreview => 'Stop preview';
+
+  @override
+  String restP0P1MilestonesUnlocked(Object? p0, Object? p1) {
+    return '$p0/$p1 milestones unlocked';
+  }
+
+  @override
+  String get restText => 'Text';
+
+  @override
+  String get restChangeAvatar => 'Change avatar';
+
+  @override
+  String get restChooseAToolYourCameraAndMicrophoneTurn =>
+      'Choose a tool. Your camera and microphone turn on only with your permission.';
+
+  @override
+  String restShareCodeP0(Object? p0) {
+    return 'Share code $p0';
+  }
+
+  @override
+  String restP0ImageP1(Object? p0, Object? p1) {
+    return '$p0, image $p1';
+  }
+
+  @override
+  String restP0MoreNewRewards(Object? p0) {
+    return '$p0 more new rewards';
+  }
+
+  @override
+  String get restSaveToMyCollections => 'Save to my collections';
+
+  @override
+  String restP0MinutesAgo(Object? p0) {
+    return '$p0 minutes ago';
+  }
+
+  @override
+  String get restUnableToEnableNotificationsPleaseRetry =>
+      'Unable to enable notifications. Please retry.';
+
+  @override
+  String get restExampleCommunicationAtTheDoctorS =>
+      'Example: Communication at the doctor’s';
+
+  @override
+  String get restAllowNotifications => 'Allow notifications';
+
+  @override
+  String get restTheAccountHasChanged => 'The account has changed.';
+
+  @override
+  String get restConversationNotFound => 'Conversation not found';
+
+  @override
+  String get restDataIsUsedToAuthenticateYouProvideFeatures =>
+      'Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.';
+
+  @override
+  String get restSpeakOrTypeVietnameseThenTapTranslateTo =>
+      'Speak or type Vietnamese, then tap “Translate” to see signs.';
+
+  @override
+  String get restViewFingerspelling => 'View fingerspelling';
+
+  @override
+  String get restResubmitContentForReview => 'Resubmit content for review?';
+
+  @override
+  String restDeleteAllP0NotificationsThisCannotBeUndone(Object? p0) {
+    return 'Delete all $p0 notifications? This cannot be undone.';
+  }
+
+  @override
+  String get restWonderful => 'Wonderful';
+
+  @override
+  String get restPreviewCollection => 'Preview collection';
+
+  @override
+  String get restConversationDetails => 'Conversation details';
+
+  @override
+  String get restTheStudyRemindersCategoryIsDisabledInYour =>
+      'The “Study reminders” category is disabled in your phone’s notification settings.';
+
+  @override
+  String get restSignVoiceNoLongerSupportsFacebookSignInExisting =>
+      'SignVoice no longer supports Facebook sign-in. Existing account data is retained. If you have no password or linked Google account, contact the support email on the web /privacy page to verify ownership. Google sign-in provides an account identifier, name and email when available. Email sign-in uses your email, name and a hashed password. The system stores your profile, settings, sign-in sessions and conversations/favorites when you use server storage.';
+
+  @override
+  String restP0LetterP1(Object? p0, Object? p1) {
+    return '$p0 (letter $p1)';
+  }
+
+  @override
+  String restGettingStartedP0(Object? p0) {
+    return 'Getting started · $p0';
+  }
+
+  @override
+  String restP0P1Characters(Object? p0, Object? p1) {
+    return '$p0/$p1 characters';
+  }
+
+  @override
+  String get restOpenIfRemindersAreMissing => 'Open if reminders are missing';
+
+  @override
+  String get restDeleteAllConversations => 'Delete all conversations';
+
+  @override
+  String get restMicrophoneOff => 'Microphone off';
+
+  @override
+  String get restWaitingForSignUpdates => 'Waiting for sign updates';
+
+  @override
+  String get restTextSavedToConversationHistory =>
+      'Text saved to conversation history.';
+
+  @override
+  String get restPasteFromClipboard => 'Paste from clipboard';
+
+  @override
+  String get restDeleteConversation => 'Delete conversation';
+
+  @override
+  String get restYouCanDenyCameraMicrophoneAccessRevokeSign =>
+      'You can deny camera/microphone access, revoke sign-in sessions, delete conversation history or request permanent account deletion. Go to Profile → Privacy → Permanently delete account and verify with your current password or Google sign-in within 10 minutes. Requests have a 7-day waiting period. During this period the account can only view data or cancel the request; other sessions are revoked. Sign in again to view the deletion date or cancel. Backup deletion timelines have not been confirmed by the operator. The append-only audit ledger retains technical identifiers without names, emails or content; trial allowance records retain a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. Deleting your SignVoice account does not delete your Google account.';
+
+  @override
+  String get restChooseAStudyTimeToBuildADaily =>
+      'Choose a study time to build a daily habit.';
+
+  @override
+  String get restDeletedDataAndSupport => 'Deleted data and support';
+
+  @override
+  String get restQRCodeOpensTheSharedCollection =>
+      'QR code opens the shared collection';
+
+  @override
+  String get restNothingCapturedYet => 'Nothing captured yet';
+
+  @override
+  String get restYourStudySchedule => 'Your study schedule';
+
+  @override
+  String get restUnread => 'Unread';
+
+  @override
+  String get restImagesShowBasicLettersToneMarksAreRetained =>
+      'Images show basic letters; tone marks are retained in the text.';
+
+  @override
+  String get restYouMustSignInAgainWithin10Minutes =>
+      'You must sign in again within 10 minutes to verify account ownership.';
+
+  @override
+  String get restWatchMovement => 'Watch movement';
+
+  @override
+  String get restShowInPublicExplore => 'Show in public Explore';
+
+  @override
+  String get restManage => 'Manage';
+
+  @override
+  String get restSwitchToLightMode => 'Switch to light mode';
+
+  @override
+  String get restSignInSecurity => 'Sign-in & security';
+
+  @override
+  String get restOpenProfile => 'Open profile';
+
+  @override
+  String restP0LetSLearnForAFewMinutes(Object? p0) {
+    return '$p0. Let’s learn for a few minutes.';
+  }
+
+  @override
+  String get restPlay => 'Play';
+
+  @override
+  String get restKeepPrivate => 'Keep private';
+
+  @override
+  String restSignVideoP0(Object? p0) {
+    return 'Sign video: $p0';
+  }
+
+  @override
+  String get restDataSignVoiceProcesses => 'Data SignVoice processes';
+
+  @override
+  String get restPersonal => 'Personal';
+
+  @override
+  String get restCreateACollectionToSaveThisSign =>
+      'Create a collection to save this sign.';
+
+  @override
+  String get restPasting => 'Pasting…';
+
+  @override
+  String get restFirebaseAcceptedTheSendRequestCheckYourDevice =>
+      'Firebase accepted the send request. Check your device for the notification.';
+
+  @override
+  String restBeyondAYearP0(Object? p0) {
+    return 'Beyond a year · $p0';
+  }
+
+  @override
+  String get restRefreshReviews => 'Refresh reviews';
+
+  @override
+  String get restPhoneNotificationsAreNotAllowed =>
+      'Phone notifications are not allowed.';
+
+  @override
+  String get restRefreshPublicCollections => 'Refresh public collections';
+
+  @override
+  String get restYouReAllCaughtUp => 'You’re all caught up!';
+
+  @override
+  String get restTextMustContain12000Characters =>
+      'Text must contain 1–2,000 characters.';
+
+  @override
+  String get restIncreaseTextSize => 'Increase text size';
+
+  @override
+  String get restDeleteCollection => 'Delete collection';
+
+  @override
+  String get restViewInSequence => 'View in sequence';
+
+  @override
+  String get restSharedCollection => 'Shared collection';
+
+  @override
+  String get restPhoneNotificationsAreAvailableInTheAndroidApp =>
+      'Phone notifications are available in the Android app. You can still view notifications here.';
+
+  @override
+  String get restNotificationSavedTheServerIsWaitingToRetry =>
+      'Notification saved; the server is waiting to retry delivery.';
+
+  @override
+  String get restSignInSessions => 'Sign-in sessions';
+
+  @override
+  String restP0SignsP1Saves(Object? p0, Object? p1) {
+    return '$p0 signs · $p1 saves';
+  }
+
+  @override
+  String get restDeleteNotification => 'Delete notification';
+
+  @override
+  String get restSaveFavoriteSigns => 'Save favorite signs';
+
+  @override
+  String get restDisableHighContrast => 'Disable high contrast';
+
+  @override
+  String get restPurposeAndProcessors => 'Purpose and processors';
+
+  @override
+  String get restTranscriptReceived => 'Transcript received';
+
+  @override
+  String get restCancelExport => 'Cancel export';
+
+  @override
+  String get restOtherSessionsAreRevokedDuringThe7Day =>
+      'Other sessions are revoked. During the 7-day waiting period the account can only view data or cancel the request from the deletion notice. Sign in and cancel before deletion is performed to unlock your account. After the scheduled date, the deletion job runs at server startup and every 6 hours while the server is active. Server sleep or errors may delay deletion.';
+
+  @override
+  String get restAfter7DaysYourProfileSettingsSessionsLearning =>
+      'After 7 days, your profile, settings, sessions, learning progress and history, conversations, favorites, personal words and collections, notes, notifications and rewards will be permanently deleted. Public dictionary content is retained with the author’s name removed. Deleted data cannot be recovered.';
+
+  @override
+  String get restOnlyYouCanSeeThisNoteEvenWhen =>
+      'Only you can see this note, even when sharing the collection.';
+
+  @override
+  String get restForExampleDoctorSVisitOrEverydayCommunication =>
+      'For example, “Doctor’s visit” or “Everyday communication”. Choose words from the dictionary.';
+
+  @override
+  String get restPrivateNote => 'Private note';
+
+  @override
+  String get restViewReward => 'View reward';
+
+  @override
+  String get restTwoWayCommunicationInVietnameseSignLanguageFor =>
+      'Two-way communication in Vietnamese Sign Language for deaf, hard-of-hearing and hearing people.';
+
+  @override
+  String get restRevokeSession => 'Revoke session?';
+
+  @override
+  String get restNoUngroupedPersonalWords => 'No ungrouped personal words';
+
+  @override
+  String get rest1SignInToTheSignVoiceAccountYou =>
+      '1. Sign in to the SignVoice account you want to delete.\n2. Go to Profile → Privacy → Permanently delete account.\n3. Enter your current password or sign in with Google again within 10 minutes, type XÓA and confirm deletion after 7 days.';
+
+  @override
+  String get restShareLinkOrCode => 'Share link or code';
+
+  @override
+  String get restNotificationPermissionNeeded =>
+      'Notification permission needed';
+
+  @override
+  String get restNoPublicCollectionsYet => 'No public collections yet';
+
+  @override
+  String get restCurrentPasswordToChangeEmail =>
+      'Current password to change email';
+
+  @override
+  String get restIncludesProgressAndSentenceExercisesLargeExportsMay =>
+      'Includes progress and sentence exercises. Large exports may take time; retry if interrupted.';
+
+  @override
+  String get restHideQRCode => 'Hide QR code';
+
+  @override
+  String get restNoSignsFound => 'No signs found';
+
+  @override
+  String get restIllustrativeSigns => 'Illustrative signs';
+
+  @override
+  String get restCollectionCover => 'Collection cover';
+
+  @override
+  String get restSignInToSaveCollection => 'Sign in to save collection';
+
+  @override
+  String get restUnableToLoadReviewsRetryWhenConnected =>
+      'Unable to load reviews. Retry when connected.';
+
+  @override
+  String get restUnableToSaveNotificationSettingsPleaseRetry =>
+      'Unable to save notification settings. Please retry.';
+
+  @override
+  String get restTheWordsMayHaveBeenRemovedFromThe =>
+      'The words may have been removed from the library.';
+
+  @override
+  String get restViewDataDeletionInstructions =>
+      'View data deletion instructions';
+
+  @override
+  String get restMultipleSignsHaveTheSameNameVariantsMust =>
+      'Multiple signs have the same name; variants must be reviewed before display.';
+
+  @override
+  String get restTryADifferentNameOrSpelling =>
+      'Try a different name or spelling.';
+
+  @override
+  String get restGuestTrial => 'Guest trial';
+
+  @override
+  String get restUpdating => 'Updating…';
+
+  @override
+  String get restTranscript => 'Transcript';
+
+  @override
+  String get restThisCollectionIsBlockedOthersCannotOpenIts =>
+      'This collection is blocked. Others cannot open its link or QR code. Check the reason on the collection page, edit and resubmit.';
+
+  @override
+  String get restThisDevice => 'This device';
+
+  @override
+  String get restPublicCollections => 'Public collections';
+
+  @override
+  String get restNoVideoForThisSegmentTapNextTo =>
+      'No video for this segment. Tap next to view the following segment.';
+
+  @override
+  String get restMarkAsRead => 'Mark as read';
+
+  @override
+  String get restStudyTime => 'Study time';
+
+  @override
+  String get restTestPushNotification => 'Test push notification';
+
+  @override
+  String get restLoadingNotifications => 'Loading notifications';
+
+  @override
+  String get restReplay => 'Replay';
+
+  @override
+  String get restChecking => 'Checking…';
+
+  @override
+  String get restSignUp => 'Sign up';
+
+  @override
+  String get restChooseAnExistingCollectionOrCreateOne =>
+      'Choose an existing collection or create one.';
+
+  @override
+  String get restDiscardSelection => 'Discard selection';
+
+  @override
+  String get restYourRightsAndDataDeletion => 'Your rights and data deletion';
+
+  @override
+  String get restSpeechSign => 'Speech → Sign';
+
+  @override
+  String restTodaySGoalP0P1P2(Object? p0, Object? p1, Object? p2) {
+    return 'Today’s goal: $p0/$p1 $p2';
+  }
+
+  @override
+  String get restViewTheQuickGuide => 'View the quick guide';
+
+  @override
+  String get restReceiveUpdates => 'Receive updates';
+
+  @override
+  String get restLetPeopleFindThisCollectionInSignVoiceTurning =>
+      'Let people find this collection in SignVoice. Turning this off keeps the private link active.';
+
+  @override
+  String get restNewWordsAndReviewRemindersWillAppearHere =>
+      'New words and review reminders will appear here.';
+
+  @override
+  String get restRewardsAreTemporarilyDisabled =>
+      'Rewards are temporarily disabled.';
+
+  @override
+  String get restNoSignVideoYet => 'No sign video yet';
+
+  @override
+  String get restDataDeletedYouAreStillSignedIn =>
+      'Data deleted. You are still signed in.';
+
+  @override
+  String get restUnableToCompleteThisActionCheckNotificationPermissions =>
+      'Unable to complete this action. Check notification permissions and retry.';
+
+  @override
+  String get restAddAtLeastOneLibraryWordForOthers =>
+      'Add at least one library word for others to view. Personal words remain private to your account.';
+
+  @override
+  String get restShareCollection => 'Share collection';
+
+  @override
+  String get restPreviousImage => 'Previous image';
+
+  @override
+  String get restSpeakOrTypeVietnameseToSeeTheCorresponding =>
+      'Speak or type Vietnamese to see the corresponding signs.';
+
+  @override
+  String restAchievementP0(Object? p0) {
+    return 'Achievement · $p0';
+  }
+
+  @override
+  String get restSignsFollowWordsPhrasesInTheTextThis =>
+      'Signs follow words/phrases in the text. This is not a grammatical sign language translation.';
+
+  @override
+  String get restRecentlyPublished => 'Recently published';
+
+  @override
+  String get restUseNow => 'Use now';
+
+  @override
+  String restImageP0P1SwipeToFollowTheMovement(Object? p0, Object? p1) {
+    return 'Image $p0/$p1 · Swipe to follow the movement';
+  }
+
+  @override
+  String get restRemoveSignFromCollection => 'Remove sign from collection?';
+
+  @override
+  String get restPrivacyPolicy => 'Privacy policy';
+
+  @override
+  String get restCameraAndMicrophone => 'Camera and microphone';
+
+  @override
+  String get restUnableToOpenNotificationPleaseRetry =>
+      'Unable to open notification. Please retry.';
+
+  @override
+  String get restDeletePersonalWord => 'Delete personal word';
+
+  @override
+  String get restNextReminder => 'Next reminder';
+
+  @override
+  String get restDecreaseTextSize => 'Decrease text size';
+
+  @override
+  String get restNameAZ => 'Name: A–Z';
+
+  @override
+  String get restClaimViewRewards => 'Claim / View rewards';
+
+  @override
+  String get restExactRemindersAreNotAllowedAndroidMayDelay =>
+      'Exact reminders are not allowed. Android may delay your schedule.';
+
+  @override
+  String get restFindingSigns => 'Finding signs…';
+
+  @override
+  String get restFavorites => 'Favorites';
+
+  @override
+  String get restPleaseSpeakClearlyInVietnamese =>
+      'Please speak clearly in Vietnamese';
+
+  @override
+  String get restExactReminderPermissionChecked =>
+      'Exact reminder permission checked.';
+
+  @override
+  String get restPreviewImagesWatchTheVideoToFollowThe =>
+      'Preview images; watch the video to follow the movement.';
+
+  @override
+  String restFingerspellP0(Object? p0) {
+    return 'Fingerspell $p0';
+  }
+
+  @override
+  String get restDescriptionOptional => 'Description (optional)';
+
+  @override
+  String get restLinkGoogle => 'Link Google';
+
+  @override
+  String get restExplore => 'Explore';
+
+  @override
+  String get restPreviouslyLoadedDataMayBeOutOfDate =>
+      'Previously loaded data may be out of date.';
+
+  @override
+  String get restTapTranslateToSeeSigns => 'Tap “Translate” to see signs.';
+
+  @override
+  String get restSubmittedAwaitingReview => 'Submitted · Awaiting review';
+
+  @override
+  String get restCollections => 'Collections';
+
+  @override
+  String get restCheckIfRemindersStopWhenTheScreenIs =>
+      'Check if reminders stop when the screen is off';
+
+  @override
+  String get restSessionRevoked => 'Session revoked.';
+
+  @override
+  String restP0P1Milestones(Object? p0, Object? p1) {
+    return '$p0/$p1 milestones';
+  }
+
+  @override
+  String restP0P1P2Rewards(Object? p0, Object? p1, Object? p2) {
+    return '$p0, $p1, $p2 rewards';
+  }
+
+  @override
+  String get restCodeCopied => 'Code copied.';
+
+  @override
+  String get restRevoke => 'Revoke';
+
+  @override
+  String get restSaturday => 'Saturday';
+
+  @override
+  String get restManageCollection => 'Manage collection';
+
+  @override
+  String get restAddToCollection => 'Add to collection';
+
+  @override
+  String get restThisCollectionIsEmpty => 'This collection is empty';
+
+  @override
+  String get restUndo => 'Undo';
+
+  @override
+  String get restNotificationsAreNotAllowedEnableThemInApp =>
+      'Notifications are not allowed. Enable them in app settings and retry.';
+
+  @override
+  String get restEnterAVietnameseWord => 'Enter a Vietnamese word';
+
+  @override
+  String get restScheduledStudyReminders => 'Scheduled study reminders';
+
+  @override
+  String restP0HoursAgo(Object? p0) {
+    return '$p0 hours ago';
+  }
+
+  @override
+  String get restUnableToChooseAnImagePleaseRetry =>
+      'Unable to choose an image. Please retry.';
+
+  @override
+  String restP0P1P2SignsP3(Object? p0, Object? p1, Object? p2, Object? p3) {
+    return '$p0–$p1 / $p2 signs$p3';
+  }
+
+  @override
+  String get restDataDeletionInstructions => 'Data deletion instructions';
+
+  @override
+  String get restPublishCollectionInExplore => 'Publish collection in Explore?';
+
+  @override
+  String get restNoActiveSessions => 'No active sessions.';
+
+  @override
+  String get restJustNow => 'Just now';
+
+  @override
+  String get restExploreANewTopic => 'Explore a new topic';
+
+  @override
+  String get restUnableToSubmitReportPleaseRetry =>
+      'Unable to submit report. Please retry.';
+
+  @override
+  String get restConversationHistoryDeleted => 'Conversation history deleted.';
+
+  @override
+  String get restEveryLearningSessionIsAStepForward =>
+      'Every learning session is a step forward.';
+
+  @override
+  String get restTodaySReminderTimeHasPassedTheApp =>
+      'Today’s reminder time has passed. The app will remind you on the next scheduled day.';
+
+  @override
+  String get restKeepEditing => 'Keep editing';
+
+  @override
+  String get restYourNote => 'Your note';
+
+  @override
+  String get restNoNotificationsYet => 'No notifications yet';
+
+  @override
+  String get restAddNote => 'Add note';
+
+  @override
+  String get restThursday => 'Thursday';
+
+  @override
+  String get restDuringThe7DayWaitingPeriodOtherSessions =>
+      'During the 7-day waiting period, other sessions are revoked. The account can only view data or cancel the request. Sign in again to cancel before deletion is performed.';
+
+  @override
+  String get restDeleteData => 'Delete data';
+
+  @override
+  String get restTranslate => 'Translate';
+
+  @override
+  String get restReviewThisCollection => 'Review this collection';
+
+  @override
+  String get restIssueToReport => 'Issue to report';
+
+  @override
+  String get restAllowSignVoiceToRunInTheBackgroundIn =>
+      'Allow SignVoice to run in the background in battery settings.';
+
+  @override
+  String get restSignCollections => 'Sign collections';
+
+  @override
+  String get restWednesday => 'Wednesday';
+
+  @override
+  String get restDisableShareCode => 'Disable share code';
+
+  @override
+  String get restSendTheCurrentNameCoverImageDescriptionAnd =>
+      'Send the current name, cover image, description and library words to moderators. Personal words, notes and progress are not sent. The collection keeps its current status while waiting.';
+
+  @override
+  String get restNoAchievementsOfThisTypeYetKeepLearning =>
+      'No achievements of this type yet. Keep learning to unlock them.';
+
+  @override
+  String get restStudyScheduleSaved => 'Study schedule saved.';
+
+  @override
+  String get restProfileSavedToTheServer => 'Profile saved to the server.';
+
+  @override
+  String get restHowWouldYouLikeToCommunicate =>
+      'How would you like to communicate?';
+
+  @override
+  String restPreviewVideoP0(Object? p0) {
+    return 'Preview video: $p0';
+  }
+
+  @override
+  String get restNoDetailedInstructionsForThisSignYet =>
+      'No detailed instructions for this sign yet.';
+
+  @override
+  String get restTestReminderIn1Minute => 'Test reminder in 1 minute';
+
+  @override
+  String get restReason => 'Reason';
+
+  @override
+  String get restDescribeTheIssueUsingAtLeast5Characters =>
+      'Describe the issue using at least 5 characters.';
+
+  @override
+  String get restCreatePersonalWord => 'Create personal word';
+
+  @override
+  String get restEditCollection => 'Edit collection';
+
+  @override
+  String get restPopular => 'Popular';
+
+  @override
+  String get restTermsOfUse => 'Terms of use';
+
+  @override
+  String get restUnableToMarkNotificationPleaseRetry =>
+      'Unable to mark notification. Please retry.';
+
+  @override
+  String get restUnableToSavePleaseRetry => 'Unable to save. Please retry.';
+
+  @override
+  String get restYourSpeechOrTextAppearsHere =>
+      'Your speech or text appears here.';
+
+  @override
+  String get restRemoveFromCollection => 'Remove from collection';
+
+  @override
+  String get restDictionaryWordsNotesAndProgressAreKeptPersonal =>
+      'Dictionary words, notes and progress are kept. Personal words remain in the ungrouped list so you can add them to another collection.';
+
+  @override
+  String get restDeselect => 'Deselect';
+
+  @override
+  String restSignP0TopicP1(Object? p0, Object? p1) {
+    return 'Sign: $p0, topic $p1';
+  }
+
+  @override
+  String get restSignDetails => 'Sign details';
+
+  @override
+  String restP0PublicSigns(Object? p0) {
+    return '$p0 public signs';
+  }
+
+  @override
+  String get restOpenSignVideo => 'Open sign video';
+
+  @override
+  String restThisDeletesAllP0ConversationsInYourAccount(Object? p0) {
+    return 'This deletes all $p0 conversations in your account, including other pages. This cannot be undone.';
+  }
+
+  @override
+  String get restReturnToTheAppAfterCheckingSettings =>
+      'Return to the app after checking settings.';
+
+  @override
+  String get restNoWordsToLookUp => 'No words to look up.';
+
+  @override
+  String get restAboutTheApp => 'About the app';
+
+  @override
+  String get restTodaySReview => 'Today’s review';
+
+  @override
+  String get restKeepChoosing => 'Keep choosing';
+
+  @override
+  String get restGoodMorning => 'Good morning,';
+
+  @override
+  String get restOpenWebsite => 'Open website';
+
+  @override
+  String get restAbout => 'About';
+
+  @override
+  String get restReportContent => 'Report content';
+
+  @override
+  String get restUnableToRevealCodePleaseRetry =>
+      'Unable to reveal code. Please retry.';
+
+  @override
+  String get restTopics => 'Topics';
+
+  @override
+  String get restManageConversations => 'Manage conversations';
+
+  @override
+  String get restUseDefaultAvatarColor => 'Use default avatar color';
+
+  @override
+  String restP0ReachedP1OfP2Milestones(Object? p0, Object? p1, Object? p2) {
+    return '$p0, reached $p1 of $p2 milestones';
+  }
+
+  @override
+  String get restPermissionsHelp => 'Permissions & help';
+
+  @override
+  String get restYouHaveUnsavedChangesTapSaveSettingsTo =>
+      'You have unsaved changes. Tap “Save settings” to apply the new schedule.';
+
+  @override
+  String get restDeleting => 'Deleting…';
+
+  @override
+  String get restEditPersonalWord => 'Edit personal word';
+
+  @override
+  String get restYouCanStillFindThisSignInThe =>
+      'You can still find this sign in the dictionary.';
+
+  @override
+  String get restSpeakAloud => 'Speak aloud';
+
+  @override
+  String get restStartWithAFewFamiliarSigns =>
+      'Start with a few familiar signs.';
+
+  @override
+  String get restPressToSearch => 'Press / to search';
+
+  @override
+  String restP0ItemsPageP1P2(Object? p0, Object? p1, Object? p2) {
+    return '$p0 items · Page $p1/$p2';
+  }
+
+  @override
+  String restContinueP0(Object? p0) {
+    return 'Continue: $p0';
+  }
+
+  @override
+  String restP0PersonalWordsOnlyYouCanSeeThem(Object? p0) {
+    return '$p0 personal words · only you can see them';
+  }
+
+  @override
+  String restP0FingerspellP1(Object? p0, Object? p1) {
+    return '$p0 · fingerspell “$p1”';
+  }
+
+  @override
+  String get restAddYourFirstSign => 'Add your first sign';
+
+  @override
+  String get restPersonalWordOnlyYouCanSeeIt =>
+      'Personal word · only you can see it';
+
+  @override
+  String get restAdditionalDetails => 'Additional details';
+
+  @override
+  String get restLater => 'Later';
+
+  @override
+  String get restLoadingReviews => 'Loading reviews…';
+
+  @override
+  String get restThisConversationWillBeRemovedFromHistory =>
+      'This conversation will be removed from history.';
+
+  @override
+  String get restExploreLessons => 'Explore lessons';
+
+  @override
+  String get restAllConversationsForThisAccountWillBeDeleted =>
+      'All conversations for this account will be deleted from the server. Other data will be kept.';
+
+  @override
+  String restP0P1Days(Object? p0, Object? p1) {
+    return '$p0–$p1 days';
+  }
+
+  @override
+  String get restConversationCopied => 'Conversation copied.';
+
+  @override
+  String get restReload => 'Reload';
+
+  @override
+  String get restNoDictionaryEntrySelected => 'No dictionary entry selected.';
+
+  @override
+  String get restClearFiltersToDeleteAll => 'Clear filters to delete all';
+
+  @override
+  String get restTestNotificationSentToYourPhone =>
+      'Test notification sent to your phone.';
+
+  @override
+  String restIPP0(Object? p0) {
+    return 'IP: $p0';
+  }
+
+  @override
+  String get restEnabling => 'Enabling…';
+
+  @override
+  String get restSpeechImages => 'Speech → Images';
+
+  @override
+  String get restSaveSettings => 'Save settings';
+
+  @override
+  String get restTryAShorterNameOrADifferentSpelling =>
+      'Try a shorter name or a different spelling.';
+
+  @override
+  String restP0P1YouRetainAllYourDataAnd(Object? p0, Object? p1) {
+    return '$p0. $p1 You retain all your data and can edit the collection.';
+  }
+
+  @override
+  String get restThisEntryHasNoUsableImagesOrVideo =>
+      'This entry has no usable images or video.';
+
+  @override
+  String get restCurrent => 'Current';
+
+  @override
+  String
+  get restDeleteFavoritesConversationsLookupHistoryLearningProgressNotes =>
+      'Delete favorites, conversations, lookup history, learning progress, notes, collections, notifications and settings. This cannot be undone. Your account and sign-in remain; lifetime rewards are kept to prevent duplicate grants.';
+
+  @override
+  String get restCommunityCollectionsWillAppearHereExploreThePublic =>
+      'Community collections will appear here. Explore the public dictionary while waiting for new collections.';
+
+  @override
+  String get restChooseFromLibrary => 'Choose from library';
+
+  @override
+  String get restExportPersonalData => 'Export personal data';
+
+  @override
+  String get restUnableToDeleteNotificationPleaseRetry =>
+      'Unable to delete notification. Please retry.';
+
+  @override
+  String get restTheseWordsHaveNotBeenAddedToThe =>
+      'These words have not been added to the collection.';
+
+  @override
+  String get restCloseNotification => 'Close notification';
+
+  @override
+  String get restTestReminderScheduledFor1MinuteFromNow =>
+      'Test reminder scheduled for 1 minute from now. You can turn off the screen to check it.';
+
+  @override
+  String get restUnableToOpenSharingUseCopyLinkAnd =>
+      'Unable to open sharing. Use “Copy link” and paste into Zalo or a message.';
+
+  @override
+  String get restUnableToReadTheClipboardPressAndHold =>
+      'Unable to read the clipboard. Press and hold the field to paste.';
+
+  @override
+  String get restChooseLibraryWordsImagesAndVideosAreShared =>
+      'Choose library words. Images and videos are shared; no upload is needed.';
+
+  @override
+  String restDeleteAllP0Conversations(Object? p0) {
+    return 'Delete all $p0 conversations?';
+  }
+
+  @override
+  String get restWaiting => 'Waiting';
+
+  @override
+  String get restEditNote => 'Edit note';
+
+  @override
+  String get restCreateCollection => 'Create collection';
+
+  @override
+  String get restLinkCopied => 'Link copied.';
+
+  @override
+  String get restSaveToTheAppSDocumentsFolderOn =>
+      'Save to the app’s Documents folder on this device';
+
+  @override
+  String get restRequestDeletionAfter7Days => 'Request deletion after 7 days';
+
+  @override
+  String get restTranslating => 'Translating…';
+
+  @override
+  String get restCopyCode => 'Copy code';
+
+  @override
+  String get restNameZA => 'Name: Z–A';
+
+  @override
+  String get restUnableToChangeAvatarPleaseRetry =>
+      'Unable to change avatar. Please retry.';
+
+  @override
+  String get restShowQRCode => 'Show QR code';
+
+  @override
+  String get restConversationActions => 'Conversation actions';
+
+  @override
+  String get restSaveThisConversation => 'Save this conversation';
+
+  @override
+  String get restNoFavoriteSignsYet => 'No favorite signs yet';
+
+  @override
+  String get restStatsGoals => 'Stats & goals';
+
+  @override
+  String get restSpeakAgain => 'Speak again';
+
+  @override
+  String get restLoadMoreConversations => 'Load more conversations';
+
+  @override
+  String get restUseTheCameraToRecognizeSignsAndTurn =>
+      'Use the camera to recognize signs and turn them into speech.';
+
+  @override
+  String get restOnlyYouCanSeePersonalWordsPreviouslyCreated =>
+      'Only you can see personal words. Previously created words remain under “Add existing personal word”.';
+
+  @override
+  String get restSaveCollection => 'Save collection';
+
+  @override
+  String restP0P1WordsRemembered(Object? p0, Object? p1) {
+    return '$p0/$p1 words remembered';
+  }
+
+  @override
+  String get restNameMustBe250Characters => 'Name must be 2–50 characters.';
+
+  @override
+  String get restSearchSigns => 'Search signs';
+
+  @override
+  String get restChooseAnIssueReportsAreReviewedAndDo =>
+      'Choose an issue. Reports are reviewed and do not automatically block collections. Your identity is not shown to staff.';
+
+  @override
+  String get restChooseAStudyTimeBetween0800And =>
+      'Choose a study time between 08:00 and 21:59.';
+
+  @override
+  String restPerseveranceP0(Object? p0) {
+    return 'Perseverance · $p0';
+  }
+
+  @override
+  String get restRemoveAvatar => 'Remove avatar';
+
+  @override
+  String get restOpeningReview => 'Opening review…';
+
+  @override
+  String get restShareViaApp => 'Share via app';
+
+  @override
+  String get restAchieved => 'achieved';
+
+  @override
+  String restYouEarnedP0Rewards(Object? p0) {
+    return 'You earned $p0 rewards!';
+  }
+
+  @override
+  String get restTapTheHeartToSaveSignsHere =>
+      'Tap the heart to save signs here.';
+
+  @override
+  String get restDeleteLearningAndPersonalData =>
+      'Delete learning and personal data';
+
+  @override
+  String get restDataActionsRequireAServerConnection =>
+      'Data actions require a server connection.';
+
+  @override
+  String restRewardIllustrationP0(Object? p0) {
+    return 'Reward illustration: $p0';
+  }
+
+  @override
+  String restCompletedP0P1Milestones(Object? p0, Object? p1) {
+    return 'Completed $p0/$p1 milestones';
+  }
+
+  @override
+  String get rest1Year365Days => '1 year · 365 days';
+
+  @override
+  String get restSunday => 'Sunday';
+
+  @override
+  String get restSigns => 'Signs';
+
+  @override
+  String get restTuesday => 'Tuesday';
+
+  @override
+  String get restTestScheduledAndroidMayDelayItBecauseExact =>
+      'Test scheduled. Android may delay it because exact reminders are not allowed.';
+
+  @override
+  String restStudyReminderAtP0P1(Object? p0, Object? p1) {
+    return 'Study reminder at $p0:$p1';
+  }
+
+  @override
+  String get restDeviceScheduleCheckedAgain => 'Device schedule checked again.';
+
+  @override
+  String get restCheckWhetherYourPhoneDisplaysNotifications =>
+      'Check whether your phone displays notifications';
+
+  @override
+  String get restPleaseEnterYourCurrentPassword =>
+      'Please enter your current password.';
+
+  @override
+  String get restPublicNavigation => 'Public navigation';
+
+  @override
+  String get restRepeatOn => 'Repeat on';
+
+  @override
+  String get restReturnToTheCollectionAndChooseAddWords =>
+      'Return to the collection and choose Add words → Create personal word.';
+
+  @override
+  String get restFindCollectionsPeopleHaveChosenToSharePopularity =>
+      'Find collections people have chosen to share. Popularity is based on saves in the past 30 days. Preview and save your own copy to learn your way.';
+
+  @override
+  String get restStartRecognition => 'Start recognition';
+
+  @override
+  String restRemoveFavoriteP0(Object? p0) {
+    return 'Remove favorite $p0';
+  }
+
+  @override
+  String get restLinkingGoogle => 'Linking Google…';
+
+  @override
+  String get restReloadNote => 'Reload note';
+
+  @override
+  String get restCancelRequest => 'Cancel request';
+
+  @override
+  String get restDeleteHistory => 'Delete history?';
+
+  @override
+  String get restTestNotificationNow => 'Test notification now';
+
+  @override
+  String restLearnNowP0P1Words(Object? p0, Object? p1) {
+    return 'Learn now: $p0 ($p1 words)';
+  }
+
+  @override
+  String get restUnableToCopySelectAndCopyTheCode =>
+      'Unable to copy. Select and copy the code below.';
+
+  @override
+  String get restLoadingSignExample => 'Loading sign example';
+
+  @override
+  String get restExampleXinChOCMNVietnamese =>
+      'Example: Xin chào, cảm ơn (Vietnamese)';
+
+  @override
+  String get restTurnOnMicrophone => 'Turn on microphone';
+
+  @override
+  String get restThePersonalWordAndItsImagesWillBe =>
+      'The personal word and its images will be deleted from your account. This cannot be undone.';
+
+  @override
+  String get restLoadPrivateImage => 'Load private image';
+
+  @override
+  String get restShareCode => 'Share code';
+
+  @override
+  String get restChoosingImage => 'Choosing image…';
+
+  @override
+  String get restProgress => 'Progress';
+
+  @override
+  String get restThisRecordWillBeDeletedFromTheServer =>
+      'This record will be deleted from the server.';
+
+  @override
+  String get restEnterACollectionName => 'Enter a collection name.';
+
+  @override
+  String get restOpeningLibrary => 'Opening library…';
+
+  @override
+  String get restChooseAStudyTimeAndDaysThatSuit =>
+      'Choose a study time and days that suit you.';
+
+  @override
+  String get restCommunicate => 'Communicate';
+
+  @override
+  String get restYouHaveNoCollectionsYet => 'You have no collections yet';
+
+  @override
+  String get restBatteryAndBackgroundActivity =>
+      'Battery and background activity';
+
+  @override
+  String get restSubmitForReview => 'Submit for review';
+
+  @override
+  String get restAllowed => 'Allowed';
+
+  @override
+  String restAddP0Signs(Object? p0) {
+    return 'Add $p0 signs';
+  }
+
+  @override
+  String get restIHaveACodeOrLink => 'I have a code or link';
+
+  @override
+  String get restNoPublishedSignsForThisSegmentYet =>
+      'No published signs for this segment yet.';
+
+  @override
+  String get restViewSigns => 'View signs';
+
+  @override
+  String restP0SignsP1DueForReview(Object? p0, Object? p1) {
+    return '$p0 signs · $p1 due for review';
+  }
+
+  @override
+  String get restThisDeviceWillNeedToSignInAgain =>
+      'This device will need to sign in again.';
+
+  @override
+  String get restUnableToSendPushCheckYourConnectionAnd =>
+      'Unable to send push. Check your connection and device registration.';
+
+  @override
+  String get restNotificationDeleted => 'Notification deleted';
+
+  @override
+  String get restRequestPermanentDeletionInSignVoice =>
+      'Request permanent deletion in SignVoice';
+
+  @override
+  String get restStartWithASmallCollection => 'Start with a small collection';
+
+  @override
+  String get restUnableToLoadRewardsPleaseRetry =>
+      'Unable to load rewards. Please retry.';
+
+  @override
+  String restP0Earned(Object? p0) {
+    return '$p0 earned';
+  }
+
+  @override
+  String get restHelloWelcomeToSignVoice => 'Hello, welcome to SignVoice';
+
+  @override
+  String get restImportCollection => 'Import collection';
+
+  @override
+  String get restFullScreen => 'Full screen';
+
+  @override
+  String get restSearchConversations => 'Search conversations…';
+
+  @override
+  String get restViewAll => 'View all';
+
+  @override
+  String get restNoPublishedSignsYet => 'No published signs yet.';
+
+  @override
+  String get restMonday => 'Monday';
+
+  @override
+  String get restResubmitForReview => 'Resubmit for review';
+
+  @override
+  String get restSeeMovementsClearlyAndExploreWordsByTopic =>
+      'See movements clearly and explore words by topic.';
+
+  @override
+  String get restCreateSignInPassword => 'Create sign-in password';
+
+  @override
+  String get restToday => 'Today';
+
+  @override
+  String get restLearningSpace => 'Learning space';
+
+  @override
+  String get restSignSpeech => 'Sign → Speech';
+
+  @override
+  String get restNoCodeOrLinkInTheClipboard =>
+      'No code or link in the clipboard.';
+
+  @override
+  String get restUnableToLoadSignsYourTextHasBeen =>
+      'Unable to load signs. Your text has been kept.';
+
+  @override
+  String get restListening => 'Listening…';
+
+  @override
+  String get restExample => 'Example';
+
+  @override
+  String get restFingerspellingFallback => 'Fingerspelling fallback';
+
+  @override
+  String get restScanWithAnotherPhoneSCameraToOpen =>
+      'Scan with another phone’s camera to open the collection.';
+
+  @override
+  String restEnlargeP0ImageP1(Object? p0, Object? p1) {
+    return 'Enlarge $p0, image $p1';
+  }
+
+  @override
+  String get restSearchSignsInCollection => 'Search signs in collection';
+
+  @override
+  String get restSaveNote => 'Save note';
+
+  @override
+  String get restYouReceiveAnIndependentCopyOfTheLibrary =>
+      'You receive an independent copy of the library words. The owner’s personal words, notes and progress are not copied.';
+
+  @override
+  String get restNoMatchingCollections => 'No matching collections';
+
+  @override
+  String get restSomeReviewsCouldNotBeLoaded =>
+      'Some reviews could not be loaded.';
+
+  @override
+  String get restSpeakOrType => 'Speak or type';
+
+  @override
+  String
+  get restYourProfileSettingsSessionsConversationsFavoritesLookupHistory =>
+      'Your profile, settings, sessions, conversations, favorites, lookup history, learning progress and history, personal words and collections, notes, notifications, rewards and recovery snapshots will be permanently deleted. Only anonymized audit traces are retained. If you cannot sign in, find the support email on the web /data-deletion page using Open website below. Provide your account name and sign-in method so the operator can verify ownership and confirm the scope before proceeding. Do not send passwords, OTPs or access tokens. Public dictionary content is retained with the author’s name removed. The append-only audit ledger retains technical identifiers without names, emails or content; the independent trial allowance record retains a device hash and timestamps for integrity and abuse prevention. These identifiers are no longer linked to the deleted profile. The operator must separately confirm how file-based operational logs and backups are handled.';
+
+  @override
+  String get restReportReceivedStaffWillReviewTheContent =>
+      'Report received. Staff will review the content.';
+
+  @override
+  String restMilestoneProgressP0(Object? p0) {
+    return 'Milestone progress $p0';
+  }
+
+  @override
+  String get restCategory => 'Category';
+
+  @override
+  String get restTheScheduledDate => 'the scheduled date';
+
+  @override
+  String get restGroupSignsBySituationAndReviewYourWay =>
+      'Group signs by situation and review your way.';
+
+  @override
+  String get restCloseImportDialog => 'Close import dialog';
+
+  @override
+  String get restPasteHere => 'Paste here';
+
+  @override
+  String get restSelectAtLeastOneStudyDay => 'Select at least one study day.';
+
+  @override
+  String get restAMilestoneToBeProudOf => 'A milestone to be proud of';
+
+  @override
+  String get restShareTheCoverImageAndLibraryWordsYour =>
+      'Share the cover image and library words. Your personal words, notes and progress are not shared.';
+
+  @override
+  String get restEnableHighContrast => 'Enable high contrast';
+
+  @override
+  String get restPleaseEnterADescription => 'Please enter a description.';
+
+  @override
+  String restReviewP0Sentences(Object? p0) {
+    return 'Review $p0 sentences';
+  }
+
+  @override
+  String get restSignDictionary => 'Sign dictionary';
+
+  @override
+  String get restSpeech => 'Speech';
+
+  @override
+  String get restEveryoneCanFindTheNameCoverImageDescription =>
+      'Everyone can find the name, cover image, description and library words. Personal words, notes and progress are not shared. You can unpublish at any time.';
+
+  @override
+  String restP0DaysToGo(Object? p0) {
+    return '$p0 days to go';
+  }
+
+  @override
+  String get restGoToPage => 'Go to page';
+
+  @override
+  String get restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck =>
+      'SignVoice supports communication and sign language reference. Check recognition results before using them in important conversations.';
+
+  @override
+  String get restTheAppRequestsPermissionOnlyWhenYouUse =>
+      'The app requests permission only when you use the relevant feature. Camera frames are sent to SignVoice’s AI service for recognition; the app does not deliberately record video. Speech is processed by your device or browser’s speech recognition service. Text you choose to save may remain in conversation history.';
+
+  @override
+  String get restGoogleLinked => 'Google linked';
+
+  @override
+  String restYourAccountWillBePermanentlyDeletedOnP0(Object? p0, Object? p1) {
+    return 'Your account will be permanently deleted on $p0 ($p1 days remaining). You can only view data or cancel the request.';
+  }
+
+  @override
+  String restStopPreviewP0(Object? p0) {
+    return 'Stop preview: $p0';
+  }
+
+  @override
+  String get restCloseThisWindowAndOpenTheSignAgain =>
+      'Close this window and open the sign again to view the new version.';
+
+  @override
+  String get restRepeatOnSelectedDays => 'Repeat on selected days.';
+
+  @override
+  String get restSaveJSONFile => 'Save JSON file';
+
+  @override
+  String get restSaveContentFromACommunicationSessionToView =>
+      'Save content from a communication session to view it here.';
+
+  @override
+  String get restDeleteAll => 'Delete all';
+
+  @override
+  String get restSearchCollections => 'Search collections';
+
+  @override
+  String get restDiscardSelectedWords => 'Discard selected words?';
+
+  @override
+  String get restCollectionResubmittedForReview =>
+      'Collection resubmitted for review.';
+
+  @override
+  String get restSignsYouHaveSaved => 'Signs you have saved.';
+
+  @override
+  String get restChooseAnIssueToReview => 'Choose an issue to review.';
+
+  @override
+  String restP0WordsInProgress(Object? p0) {
+    return '$p0 words in progress';
+  }
+
+  @override
+  String restFavoriteP0(Object? p0) {
+    return 'Favorite $p0';
+  }
+
+  @override
+  String get restUseACollectionLinkOrA32Character =>
+      'Use a collection link or a 32-character share code.';
+
+  @override
+  String restOptionsForSignP0(Object? p0) {
+    return 'Options for sign $p0';
+  }
+
+  @override
+  String get restExploreTheDictionary => 'Explore the dictionary';
+
+  @override
+  String get restAdding => 'Adding…';
+
+  @override
+  String get restStop => 'Stop';
+
+  @override
+  String get restLoadingVideo => 'Loading video…';
+
+  @override
+  String get restOpenNavigation => 'Open navigation';
+
+  @override
+  String get restAddFavorite => 'Add favorite';
+
+  @override
+  String get restRefreshCollection => 'Refresh collection';
+
+  @override
+  String get restSetStudySchedule => 'Set study schedule';
+
+  @override
+  String get restPasteALinkOrCodeYouReceivedTo =>
+      'Paste a link or code you received to preview someone’s collection.';
+
+  @override
+  String get restWordSentenceReviews => 'word/sentence reviews';
+
+  @override
+  String get restInUse => 'In use';
+
+  @override
+  String get restSubmitting => 'Submitting…';
+
+  @override
+  String get restChooseUngroupedPersonalWordsIncludingWordsYouCreated =>
+      'Choose ungrouped personal words, including words you created earlier. Images and content are kept.';
+
+  @override
+  String get restClaim => 'Claim';
+
+  @override
+  String restLastActiveP0(Object? p0) {
+    return 'Last active: $p0';
+  }
+
+  @override
+  String restP0P1(Object? p0, Object? p1) {
+    return '$p0, $p1';
+  }
+
+  @override
+  String get restSignInToEarnLearningRewards =>
+      'Sign in to earn learning rewards.';
+
+  @override
+  String restDeleteP0Conversations(Object? p0) {
+    return 'Delete $p0 conversations';
+  }
+
+  @override
+  String get restGoogleLinkedYouCanUseGoogleToSign =>
+      'Google linked. You can use Google to sign in next time.';
+
+  @override
+  String get restEnterVietnameseTextToTranslateIntoSigns =>
+      'Enter Vietnamese text to translate into signs';
+
+  @override
+  String get restCollectionName => 'Collection name';
+
+  @override
+  String get restShareASignVoiceCollection => 'Share a SignVoice collection';
+
+  @override
+  String get restRead => 'Read';
+
+  @override
+  String get restPleaseEnterVietnameseTextItCannotBeEmpty =>
+      'Please enter Vietnamese text; it cannot be empty.';
+
+  @override
+  String get restVersion100 => 'Version 1.0.0';
+
+  @override
+  String get restSignInToSaveFavoriteSignsAndView =>
+      'Sign in to save favorite signs and view them across your devices.';
+
+  @override
+  String get restSavingCollection => 'Saving collection…';
+
+  @override
+  String get restCopyLink => 'Copy link';
+
+  @override
+  String get restDeleteConversationHistory => 'Delete conversation history';
+
+  @override
+  String get restYouEarnedANewReward => 'You earned a new reward';
+
+  @override
+  String get restGuestsCanBrowseThePublicCatalogAndTry =>
+      'Guests can browse the public catalog and try translation for a limited time. The trial allowance record contains no camera images, audio, conversations or email. Create an account to save conversations, favorites and sync data.';
+
+  @override
+  String get restTurnHandSignsIntoTextAndSpeech =>
+      'Turn hand signs into text and speech.';
+
+  @override
+  String get restGoodEvening => 'Good evening,';
+
+  @override
+  String get restNewSignsAndReviewSuggestionsStudySchedulesAre =>
+      'New signs and review suggestions. Study schedules are set separately.';
+
+  @override
+  String get restReportCollection => 'Report collection';
+
+  @override
+  String get restWatchTheVideoAndChooseTheCorrectMeaning =>
+      'Watch the video and choose the correct meaning.';
+
+  @override
+  String get restViewSignExample => 'View sign example';
+
+  @override
+  String get restUnableToPlayVideoYouCanStillView =>
+      'Unable to play video. You can still view sign images.';
+
+  @override
+  String get rest7DayWaitingPeriodAndCancellation =>
+      '7-day waiting period and cancellation';
+
+  @override
+  String get restMemoryTipsContextOrConfusingWords =>
+      'Memory tips, context or confusing words';
+
+  @override
+  String get restPublish => 'Publish';
+
+  @override
+  String get restChooseYourFirstLesson => 'Choose your first lesson';
+
+  @override
+  String get restUnableToUpdateYourGoalsAndLearningStreak =>
+      'Unable to update your goals and learning streak.';
+
+  @override
+  String restP0CollectionsLoaded(Object? p0) {
+    return '$p0 collections loaded';
+  }
+
+  @override
+  String get restFriday => 'Friday';
+
+  @override
+  String get restThisSignWasJustUpdated => 'This sign was just updated';
+
+  @override
+  String get restCopied => 'Copied.';
+
+  @override
+  String get restSpeakOrTypeVietnameseToSeeSignImages =>
+      'Speak or type Vietnamese to see sign images and videos.';
+
+  @override
+  String get restGoodAfternoon => 'Good afternoon,';
+
+  @override
+  String restIncludesP0OfYourPersonalWords(Object? p0) {
+    return 'Includes $p0 of your personal words';
+  }
+
+  @override
+  String get restYourAchievements => 'Your achievements';
+
+  @override
+  String get restSaveChanges => 'Save changes';
+
+  @override
+  String get restEarnedAvatars => 'Earned avatars';
+
+  @override
+  String get restExactReminders => 'Exact reminders';
+
+  @override
+  String get restNoAvailableWordsInThisCollection =>
+      'No available words in this collection';
+
+  @override
+  String get restUnableToSaveRewardPleaseRetry =>
+      'Unable to save reward. Please retry.';
+
+  @override
+  String get restAlreadyInCollection => 'Already in collection';
+
+  @override
+  String get restSignInWithAPermanentAccountToSubmit =>
+      'Sign in with a permanent account to submit a report.';
+
+  @override
+  String get restTypeXAToConfirm => 'Type XÓA to confirm';
+
+  @override
+  String get restSharedByLink => 'Shared by link';
+
+  @override
+  String get restAddExistingPersonalWord => 'Add existing personal word';
+
+  @override
+  String get restAddWords => 'Add words';
+
+  @override
+  String get restAddCoverImage => 'Add cover image';
+
+  @override
+  String get restSubmitReport => 'Submit report';
+
+  @override
+  String get restChooseAPublishedTopicToWatchExampleVideos =>
+      'Choose a published topic to watch example videos. You can learn without a camera.';
+
+  @override
+  String get restTryADifferentKeywordOrTopic =>
+      'Try a different keyword or topic.';
+
+  @override
+  String get restYouSkippedTheTourYouCanStillStart =>
+      'You skipped the tour. You can still start your first lesson without a camera.';
+
+  @override
+  String get restSelectTheCodeToCopyItManually =>
+      'Select the code to copy it manually.';
+
+  @override
+  String restLearnTheP0CollectionOnSignVoiceP1(Object? p0, Object? p1) {
+    return 'Learn the “$p0” collection on SignVoice:\n$p1';
+  }
+
+  @override
+  String get restClear => 'Clear';
+
+  @override
+  String get restTryAShorterNameOrDifferentKeyword =>
+      'Try a shorter name or different keyword.';
+
+  @override
+  String get restPermanentlyDeleteAccount => 'Permanently delete account';
+
+  @override
+  String restAvatarColorP0(Object? p0) {
+    return 'Avatar color $p0';
+  }
+
+  @override
+  String get restNewest => 'Newest';
+
+  @override
+  String get restSavedRemindersMayBeDelayedBecauseExactAlarms =>
+      'Saved. Reminders may be delayed because exact alarms are not allowed.';
+
+  @override
+  String get restTapAddWordsToChooseLibrarySignsOr =>
+      'Tap Add words to choose library signs or create personal words with your own images, videos and examples.';
+
+  @override
+  String get restHowToSign => 'How to sign';
+
+  @override
+  String get restNotAllowedRemindersMayBeDelayed =>
+      'Not allowed · reminders may be delayed';
+
+  @override
+  String get restNoMatchingConversations => 'No matching conversations';
+
+  @override
+  String get restEquip => 'Equip';
+
+  @override
+  String get restCopy => 'Copy';
+
+  @override
+  String get restTapToRemove => 'Tap to remove';
+
+  @override
+  String get restCompleteALessonTodayToStartANew =>
+      'Complete a lesson today to start a new streak.';
+
+  @override
+  String get restCompleteALessonTodayToLightUpYour =>
+      'Complete a lesson today to light up your first streak.';
+
+  @override
+  String get restRevealVoucher => 'Reveal voucher';
+
+  @override
+  String restP0MoreDaysToEarnP1(Object? p0, Object? p1) {
+    return '$p0 more days to earn $p1';
+  }
+
+  @override
+  String restProgressP0(Object? p0) {
+    return 'Progress: $p0';
+  }
+
+  @override
+  String restUsingP0TapToRemove(Object? p0) {
+    return 'Using $p0, tap to remove';
+  }
+
+  @override
+  String get restLearningStreak => 'Learning streak';
+
+  @override
+  String restEquipP0(Object? p0) {
+    return 'Equip $p0';
+  }
+
+  @override
+  String get restDays => 'days';
+
+  @override
+  String get restWonderfulYouReBuildingASteadyLearningHabit =>
+      'Wonderful, you’re building a steady learning habit!';
+
+  @override
+  String restEarnedP0(Object? p0) {
+    return 'Earned $p0';
+  }
+
+  @override
+  String get restRare => 'Rare';
+
+  @override
+  String get restEpic => 'Epic';
+
+  @override
+  String get restLegendary => 'Legendary';
+
+  @override
+  String get restCommon => 'Common';
+
+  @override
+  String get restBadges => 'Badges';
+
+  @override
+  String get restTitles => 'Titles';
+
+  @override
+  String get restPictures => 'Pictures';
+
+  @override
+  String get restInappropriateContent => 'Inappropriate content';
+
+  @override
+  String get restIncorrectOrMisleadingContent =>
+      'Incorrect or misleading content';
+
+  @override
+  String get restAdvertisingOrSpam => 'Advertising or spam';
+
+  @override
+  String get restCopyrightViolation => 'Copyright violation';
+
+  @override
+  String get restOtherIssue => 'Other issue';
+
+  @override
+  String get restIncorrectContent => 'Incorrect content';
+
+  @override
+  String get restIncorrectSignVideo => 'Incorrect sign video';
+
+  @override
+  String get restOtherReason => 'Other reason';
+
+  @override
+  String get restUnableToAccessTheMicrophoneOpenAndroidSettings =>
+      'Unable to access the microphone. Open Android Settings → Apps → SignVoice → App info → Permissions → Microphone, allow access and retry.';
+
+  @override
+  String get restUnableToSaveProfile => 'Unable to save profile.';
+
+  @override
+  String get restUnableToDeleteData => 'Unable to delete data.';
+
+  @override
+  String get restUnableToDeleteHistory => 'Unable to delete history.';
+
+  @override
+  String get restAvatarFrames => 'Avatar frames';
+
+  @override
+  String get restCachedData => 'Showing cached data';
+
+  @override
+  String get restUnknown => 'Unknown';
+
+  @override
+  String get restKeepLearningToUnlock => 'Keep learning to unlock';
+
+  @override
+  String get restCongratulationsOnYourNewReward =>
+      'Congratulations on your new reward!';
+
+  @override
+  String get restLocked => 'locked';
+
+  @override
+  String get restPreview => 'Preview';
+
+  @override
+  String get restUnableToLinkGoogle => 'Unable to link Google.';
+
+  @override
+  String get restUnableToSaveChanges => 'Unable to save changes.';
+
+  @override
+  String get restThisRecordDoesNotExistOrHasBeen =>
+      'This record does not exist or has been deleted.';
+
+  @override
+  String get restUnableToSave => 'Unable to save.';
+
+  @override
+  String get restUnableToDelete => 'Unable to delete.';
+
+  @override
+  String get restUnableToSaveFavorite => 'Unable to save favorite.';
+
+  @override
+  String get restThisEntryWasDeletedOrIsNoLonger =>
+      'This entry was deleted or is no longer published.';
+
+  @override
+  String get restUnableToSaveStudySchedule => 'Unable to save study schedule.';
+
+  @override
+  String get restUnableToSaveConversation => 'Unable to save conversation.';
+
+  @override
+  String get restSharingIsBlockedForThisCollection =>
+      'Sharing is blocked for this collection';
+
+  @override
+  String get restThisCollectionIsHiddenFromExplore =>
+      'This collection is hidden from Explore';
+
+  @override
+  String restNextMilestoneInP0Days(Object? p0) {
+    return 'next milestone in $p0 days';
+  }
+
+  @override
+  String restImageP0(Object? p0) {
+    return 'Image $p0';
+  }
+
+  @override
+  String restJsonFileSavedP0(Object? p0) {
+    return 'JSON file saved: $p0';
+  }
+
+  @override
+  String get restJsonSharingOpenedChooseAnAppToShare =>
+      'JSON sharing opened. Choose an app to share or save the data.';
+
+  @override
+  String get restDiscardUnsavedChanges => 'Discard unsaved changes?';
+
+  @override
+  String get restYourPersonalWordHasUnsavedChanges =>
+      'Your personal word has unsaved changes.';
+
+  @override
+  String get restKeepWriting => 'Keep writing';
+
+  @override
+  String get restDiscardChanges => 'Discard changes';
+
+  @override
+  String get restImageMustBeSmallerThan1MbChoose =>
+      'Image must be smaller than 1 MB. Choose a smaller image.';
+
+  @override
+  String get restChooseAJpgPngOrWebpImage => 'Choose a JPG, PNG or WebP image.';
+
+  @override
+  String get restUnableToSaveWordPleaseRetry =>
+      'Unable to save word. Please retry.';
+
+  @override
+  String get restCreatePersonalWordInCollection =>
+      'Create personal word in collection';
+
+  @override
+  String get restCreateYourOwnLearningCardsOnlyYourAccount =>
+      'Create your own learning cards. Only your account can see these words.';
+
+  @override
+  String get restWordOrPhrase => 'Word or phrase *';
+
+  @override
+  String get restExampleXinChOVietnamese => 'Example: Xin chào (Vietnamese)';
+
+  @override
+  String get restEnterAWordYouWantToLearn => 'Enter a word you want to learn.';
+
+  @override
+  String get restMeaning => 'Meaning *';
+
+  @override
+  String get restAddAMeaningToHelpWithReview =>
+      'Add a meaning to help with review.';
+
+  @override
+  String get restRemoveImage => 'Remove image';
+
+  @override
+  String get restAddSignImage => 'Add sign image';
+
+  @override
+  String get restChangeImage => 'Change image';
+
+  @override
+  String get restExampleSentenceOptional => 'Example sentence (optional)';
+
+  @override
+  String get restHttpsVideoLinkOptional => 'HTTPS video link (optional)';
+
+  @override
+  String get restEnterALinkStartingWithHttps =>
+      'Enter a link starting with https://';
+
+  @override
+  String get restMemoryTipsReferenceSource => 'Memory tips / reference source';
+
+  @override
+  String get restSaveWord => 'Save word';
+
+  @override
+  String get restProfileHistoryDeleteError => 'Unable to delete history.';
+
+  @override
+  String get restProfileImageError =>
+      'Unable to choose an image. Please retry.';
+
+  @override
+  String get restSearchCollectionSigns => 'Search signs';
+
+  @override
+  String get restAddToCollectionShort => 'Add to collection';
+
+  @override
+  String get restPreviewReceivedCollection => 'Preview collection';
+
+  @override
+  String get restShareCollectionDialog => 'Share collection';
+
+  @override
+  String get restRewardAvatarPicture => 'Avatar picture';
+
+  @override
+  String get restRewardVoucher => 'Voucher';
+
+  @override
+  String get restConfirmDeleteLearningAndPersonalData =>
+      'Delete learning and personal data?';
+
+  @override
+  String restStreakProgressDays(Object? p0, Object? p1) {
+    return '$p0/$p1 days';
+  }
+
+  @override
+  String get restConfirmDeleteConversation => 'Delete conversation?';
+
+  @override
+  String get restConfirmDeleteCollection => 'Delete collection?';
+
+  @override
+  String get restConfirmDeletePersonalWord => 'Delete personal word?';
+
+  @override
+  String get restRewardAvatarFrame => 'Avatar frame';
+
+  @override
+  String get restMicrophonePermissionRecovery =>
+      'Unable to access the microphone. Allow microphone access in your browser or device settings, then retry.';
 }

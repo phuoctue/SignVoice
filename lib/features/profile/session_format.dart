@@ -1,5 +1,9 @@
 import 'package:intl/intl.dart';
 
+import '../../l10n/l10n.dart';
+
+import 'package:flutter/widgets.dart';
+
 String maskSessionIp(String? raw) {
   // A proxied request may store a comma-separated forwarded list; the first
   // entry is the client address.
@@ -29,9 +33,10 @@ final _uaMarkerPattern = RegExp(
 );
 
 /// Shortens long raw User-Agent strings into a compact "Thiết bị · Trình duyệt" label.
-String formatDeviceLabel(String? raw) {
+String formatDeviceLabel(String? raw, {String locale = 'vi'}) {
+  final copy = lookupAppLocalizations(Locale(locale));
   final value = (raw ?? '').trim();
-  if (value.isEmpty) return 'Không rõ thiết bị';
+  if (value.isEmpty) return copy.unknownDevice;
   if (!_uaMarkerPattern.hasMatch(value)) return value;
 
   final os = RegExp(r'iPhone', caseSensitive: false).hasMatch(value)

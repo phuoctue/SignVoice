@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import 'reward_visual.dart';
@@ -40,7 +42,7 @@ class _RewardHeroCardState extends State<RewardHeroCard> {
     final tier = grant['tier'];
     final glow = rewardTierColor(tier);
     final accent = rewardTierAccent(tier, theme.brightness);
-    final name = '${grant['name'] ?? 'Phần thưởng'}';
+    final name = context.l10n.learnP0(grant['name'] ?? context.l10n.rewards);
     final description = (grant['description'] as String?)?.trim() ?? '';
     final message = (grant['message'] as String?)?.trim() ?? '';
     final grantedDate = grant['grantedAt'] == null
@@ -160,7 +162,7 @@ class _RewardHeroCardState extends State<RewardHeroCard> {
                       const SizedBox(width: 5),
                       Flexible(
                         child: Text(
-                          'Đã nhận $grantedDate',
+                          context.l10n.restEarnedP0(grantedDate),
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: scheme.onSurfaceVariant,
                           ),
@@ -213,9 +215,11 @@ class _RewardHeroCardState extends State<RewardHeroCard> {
                 minimumSize: const Size(48, 48),
                 shape: const StadiumBorder(),
               ),
-              onPressed: widget.onCopy == null ? null : () => widget.onCopy!(code),
+              onPressed: widget.onCopy == null
+                  ? null
+                  : () => widget.onCopy!(code),
               icon: const Icon(Icons.copy_outlined, size: 18),
-              label: const Text('Sao chép'),
+              label: Text(context.l10n.restCopy),
             ),
           ],
         ),
@@ -232,7 +236,7 @@ class _RewardHeroCardState extends State<RewardHeroCard> {
             ? null
             : () => widget.onReveal!(id),
         icon: const Icon(Icons.confirmation_number_outlined, size: 18),
-        label: const Text('Xem mã ưu đãi'),
+        label: Text(context.l10n.restRevealVoucher),
       ),
     );
   }
@@ -264,7 +268,10 @@ class _QuoteMessage extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final textWidth = (constraints.maxWidth - 26).clamp(80.0, double.infinity);
+        final textWidth = (constraints.maxWidth - 26).clamp(
+          80.0,
+          double.infinity,
+        );
         final painter = TextPainter(
           text: TextSpan(text: message, style: style),
           maxLines: 3,
@@ -289,7 +296,9 @@ class _QuoteMessage extends StatelessWidget {
                 message,
                 style: style,
                 maxLines: expanded ? null : 3,
-                overflow: expanded ? TextOverflow.visible : TextOverflow.ellipsis,
+                overflow: expanded
+                    ? TextOverflow.visible
+                    : TextOverflow.ellipsis,
               ),
               if (overflows || expanded)
                 Align(
@@ -304,7 +313,11 @@ class _QuoteMessage extends StatelessWidget {
                         visualDensity: VisualDensity.standard,
                       ),
                       onPressed: onToggle,
-                      child: Text(expanded ? 'Thu gọn' : 'Xem thêm'),
+                      child: Text(
+                        expanded
+                            ? context.l10n.learnShowLess
+                            : context.l10n.learnShowMore,
+                      ),
                     ),
                   ),
                 ),
@@ -338,9 +351,9 @@ class _EquipPillButton extends StatelessWidget {
       return Semantics(
         button: true,
         toggled: true,
-        label: 'Đang dùng $rewardName, nhấn để tháo',
+        label: context.l10n.restUsingP0TapToRemove(rewardName),
         child: Tooltip(
-          message: 'Nhấn để tháo',
+          message: context.l10n.restTapToRemove,
           child: FilledButton.icon(
             style: FilledButton.styleFrom(
               minimumSize: const Size(48, 48),
@@ -351,7 +364,7 @@ class _EquipPillButton extends StatelessWidget {
             ),
             onPressed: enabled ? onPressed : null,
             icon: const Icon(Icons.check_circle_rounded, size: 18),
-            label: const Text('Đang dùng'),
+            label: Text(context.l10n.restInUse),
           ),
         ),
       );
@@ -359,7 +372,7 @@ class _EquipPillButton extends StatelessWidget {
     return Semantics(
       button: true,
       toggled: false,
-      label: 'Trang bị $rewardName',
+      label: context.l10n.restEquipP0(rewardName),
       child: OutlinedButton.icon(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
@@ -370,7 +383,7 @@ class _EquipPillButton extends StatelessWidget {
         ),
         onPressed: enabled ? onPressed : null,
         icon: const Icon(Icons.auto_awesome_outlined, size: 18),
-        label: const Text('Trang bị'),
+        label: Text(context.l10n.restEquip),
       ),
     );
   }
@@ -400,15 +413,25 @@ class StreakProgressStrip extends StatelessWidget {
         ? (dark ? const Color(0xffffb454) : const Color(0xffd97706))
         : scheme.onSurfaceVariant;
     final hasNext = nextThreshold > 0 && (nextName ?? '').isNotEmpty;
-    final remaining = hasNext ? (nextThreshold - days).clamp(0, nextThreshold) : 0;
-    final ratio = hasNext ? (days / nextThreshold).clamp(0.0, 1.0) : (active ? 1.0 : 0.0);
+    final remaining = hasNext
+        ? (nextThreshold - days).clamp(0, nextThreshold)
+        : 0;
+    final ratio = hasNext
+        ? (days / nextThreshold).clamp(0.0, 1.0)
+        : (active ? 1.0 : 0.0);
 
     return Container(
       key: const Key('rewards-streak-strip'),
       decoration: BoxDecoration(
         color: dark
-            ? Color.alphaBlend(flameColor.withValues(alpha: active ? .12 : .05), scheme.surface)
-            : Color.alphaBlend(flameColor.withValues(alpha: active ? .09 : .04), scheme.surface),
+            ? Color.alphaBlend(
+                flameColor.withValues(alpha: active ? .12 : .05),
+                scheme.surface,
+              )
+            : Color.alphaBlend(
+                flameColor.withValues(alpha: active ? .09 : .04),
+                scheme.surface,
+              ),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
           color: active
@@ -441,7 +464,7 @@ class StreakProgressStrip extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Chuỗi học',
+                      context.l10n.restLearningStreak,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -460,7 +483,7 @@ class StreakProgressStrip extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'ngày',
+                          context.l10n.restDays,
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: scheme.onSurfaceVariant,
                             fontWeight: FontWeight.w600,
@@ -484,7 +507,7 @@ class StreakProgressStrip extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    '$days/$nextThreshold ngày',
+                    context.l10n.restStreakProgressDays(days, nextThreshold),
                     style: theme.textTheme.labelMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       fontFeatures: const [FontFeature.tabularFigures()],
@@ -504,12 +527,12 @@ class StreakProgressStrip extends StatelessWidget {
                 valueColor: AlwaysStoppedAnimation<Color>(
                   active ? flameColor : scheme.primary,
                 ),
-                semanticsLabel: 'Tiến độ $nextName',
+                semanticsLabel: context.l10n.restProgressP0(nextName),
               ),
             ),
             const SizedBox(height: 8),
             Text(
-              'Còn $remaining ngày để nhận $nextName',
+              context.l10n.restP0MoreDaysToEarnP1(remaining, nextName),
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
                 fontWeight: FontWeight.w600,
@@ -518,7 +541,7 @@ class StreakProgressStrip extends StatelessWidget {
             if (!active) ...[
               const SizedBox(height: 2),
               Text(
-                'Hoàn thành 1 bài học hôm nay để bắt đầu chuỗi mới.',
+                context.l10n.restCompleteALessonTodayToStartANew,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: scheme.onSurfaceVariant,
                 ),
@@ -528,8 +551,8 @@ class StreakProgressStrip extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               active
-                  ? 'Tuyệt vời, bạn đang duy trì thói quen học rất đều!'
-                  : 'Hoàn thành 1 bài học hôm nay để thắp sáng chuỗi đầu tiên.',
+                  ? context.l10n.restWonderfulYouReBuildingASteadyLearningHabit
+                  : context.l10n.restCompleteALessonTodayToLightUpYour,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),

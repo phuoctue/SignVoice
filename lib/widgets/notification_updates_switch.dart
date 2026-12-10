@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -18,9 +20,9 @@ class _NotificationUpdatesSwitchState extends State<NotificationUpdatesSwitch> {
     final state = context.watch<NotificationService>().state;
     return SwitchListTile(
       contentPadding: EdgeInsets.zero,
-      title: const Text('Nhận cập nhật'),
-      subtitle: const Text(
-        'Ký hiệu mới và gợi ý ôn tập. Lịch học được đặt riêng.',
+      title: Text(context.l10n.restReceiveUpdates),
+      subtitle: Text(
+        context.l10n.restNewSignsAndReviewSuggestionsStudySchedulesAre,
       ),
       value: state.notificationsEnabled,
       onChanged: saving
@@ -34,7 +36,10 @@ class _NotificationUpdatesSwitchState extends State<NotificationUpdatesSwitch> {
               if (!mounted || !context.mounted) return;
               setState(() => saving = false);
               if (!saved && state.isCurrent(epoch)) {
-                toast(context, 'Chưa lưu được cài đặt thông báo. Hãy thử lại.');
+                toast(
+                  context,
+                  context.l10n.restUnableToSaveNotificationSettingsPleaseRetry,
+                );
               }
             },
     );

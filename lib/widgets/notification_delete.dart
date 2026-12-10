@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -8,6 +10,7 @@ void deleteInboxNotification(
   Map<String, dynamic> item, {
   bool closePopover = false,
 }) {
+  final copy = context.l10n;
   final inbox = context.read<NotificationService>();
   final epoch = inbox.state.accountEpoch;
   final messenger = ScaffoldMessenger.maybeOf(context);
@@ -17,10 +20,10 @@ void deleteInboxNotification(
   messenger?.clearSnackBars();
   final notice = messenger?.showSnackBar(
     SnackBar(
-      content: const Text('Đã xóa thông báo'),
+      content: Text(context.l10n.restNotificationDeleted),
       duration: const Duration(seconds: 5),
       action: SnackBarAction(
-        label: 'Hoàn tác',
+        label: context.l10n.restUndo,
         onPressed: () {
           undone = true;
           deletion.undo();
@@ -37,29 +40,32 @@ void deleteInboxNotification(
         inbox.state.isCurrent(epoch)) {
       messenger!.hideCurrentSnackBar();
       messenger.showSnackBar(
-        const SnackBar(content: Text('Chưa xóa được thông báo. Hãy thử lại.')),
+        SnackBar(content: Text(copy.restUnableToDeleteNotificationPleaseRetry)),
       );
     }
   });
 }
 
 Future<void> clearInboxNotifications(BuildContext context) async {
+  final copy = context.l10n;
   final inbox = context.read<NotificationService>();
   final epoch = inbox.state.accountEpoch;
   final count = inbox.inboxTotal ?? inbox.inbox.length;
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
-      title: const Text('Xóa thông báo'),
-      content: Text('Xóa toàn bộ $count thông báo? Không thể hoàn tác.'),
+      title: Text(context.l10n.restDeleteNotification),
+      content: Text(
+        context.l10n.restDeleteAllP0NotificationsThisCannotBeUndone(count),
+      ),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Hủy'),
+          child: Text(context.l10n.cancel),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Xóa tất cả'),
+          child: Text(context.l10n.restDeleteAll),
         ),
       ],
     ),
@@ -72,7 +78,7 @@ Future<void> clearInboxNotifications(BuildContext context) async {
       messenger?.mounted == true &&
       inbox.state.isCurrent(epoch)) {
     messenger!.showSnackBar(
-      const SnackBar(content: Text('Chưa xóa được thông báo. Hãy thử lại.')),
+      SnackBar(content: Text(copy.restUnableToDeleteNotificationPleaseRetry)),
     );
   }
 }

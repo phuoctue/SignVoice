@@ -1,5 +1,6 @@
 import 'session_format.dart';
 import '../../l10n/l10n.dart';
+
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -14,7 +15,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/auth/google_sign_in_native.dart';
 import '../../services/user/avatar_picker.dart';
 import '../../widgets/ui.dart';
-import '../../services/api/user_error.dart';
+import '../../l10n/localized_error.dart';
 import '../../widgets/user_avatar.dart';
 import '../auth/auth_screens.dart';
 import 'account_data_actions.dart';
@@ -55,32 +56,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     AppState state,
     AuthProvider auth,
   ) {
-    Widget group(
-      String title,
-      List<(String, String, IconData, String)> rows,
-    ) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Heading(title, size: 16),
-        const SizedBox(height: 8),
-        for (var i = 0; i < rows.length; i++) ...[
-          if (i > 0) const SizedBox(height: 8),
-          IconTile(
-            icon: rows[i].$3,
-            title: rows[i].$1,
-            subtitle: rows[i].$2,
-            onTap: () => openScreen(context, rows[i].$4),
-          ),
-        ],
-        const SizedBox(height: 16),
-      ],
-    );
+    Widget group(String title, List<(String, String, IconData, String)> rows) =>
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Heading(title, size: 16),
+            const SizedBox(height: 8),
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) const SizedBox(height: 8),
+              IconTile(
+                icon: rows[i].$3,
+                title: rows[i].$1,
+                subtitle: rows[i].$2,
+                onTap: () => openScreen(context, rows[i].$4),
+              ),
+            ],
+            const SizedBox(height: 16),
+          ],
+        );
     final info = AppCard(
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
           UserAvatar(
-            frameStyle: state.rewardFrame, emoji: state.rewardEmoji, title: state.rewardTitle,
+            frameStyle: state.rewardFrame,
+            emoji: state.rewardEmoji,
+            title: state.rewardTitle,
             accountId: state.accountId,
             name: state.name,
             url: state.avatarUrl,
@@ -106,8 +107,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final settings = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!state.guest) IconTile(icon: Icons.emoji_events_outlined, title: context.l10n.rewards, subtitle: context.l10n.rewardDescription,
-          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RewardsScreen()))),
+        if (!state.guest)
+          IconTile(
+            icon: Icons.emoji_events_outlined,
+            title: context.l10n.rewards,
+            subtitle: context.l10n.rewardDescription,
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const RewardsScreen()),
+            ),
+          ),
         if (!state.guest)
           IconTile(
             icon: Icons.school_outlined,
@@ -183,7 +191,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ],
     );
     return AppPage(
-      title: isDesktopLayout(context) ? context.l10n.profilePage : context.l10n.profile,
+      title: isDesktopLayout(context)
+          ? context.l10n.profilePage
+          : context.l10n.profile,
       showBack: false,
       tabIndex: 3,
       contentMaxWidth: 1160,
@@ -279,7 +289,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   UserAvatar(
-            frameStyle: state.rewardFrame, emoji: state.rewardEmoji, title: state.rewardTitle,
+                    frameStyle: state.rewardFrame,
+                    emoji: state.rewardEmoji,
+                    title: state.rewardTitle,
                     accountId: state.accountId,
                     name: state.name,
                     url: state.avatarUrl,
@@ -301,7 +313,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(
-                              state.name.isEmpty ? context.l10n.account : state.name,
+                              state.name.isEmpty
+                                  ? context.l10n.account
+                                  : state.name,
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w700,
@@ -311,7 +325,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             if (state.ready && state.error == null)
                               SignVoiceBadge(
                                 context.l10n.synced,
-                                color: Theme.of(context).brightness == Brightness.dark
+                                color:
+                                    Theme.of(context).brightness ==
+                                        Brightness.dark
                                     ? const Color(0xFF4ADE80)
                                     : const Color(0xFF166534),
                               ),
@@ -343,8 +359,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
           const SizedBox(height: 12),
           OfflineProfileTile(onTap: () => openOfflineLibrary(context)),
-          if (!state.guest) IconTile(icon: Icons.emoji_events_outlined, title: context.l10n.rewards, subtitle: context.l10n.rewardDescription,
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RewardsScreen()))),
+          if (!state.guest)
+            IconTile(
+              icon: Icons.emoji_events_outlined,
+              title: context.l10n.rewards,
+              subtitle: context.l10n.rewardDescription,
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const RewardsScreen()),
+              ),
+            ),
           const SizedBox(height: 8),
           if (!state.guest)
             IconTile(
@@ -435,7 +458,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     } catch (failure) {
       if (mounted) {
         setState(() {
-          error = userError(failure);
+          error = localizedUserError(context, failure);
           loading = false;
         });
       }
@@ -476,7 +499,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (!success) {
       setState(() {
         saving = false;
-        error = state.error ?? 'Không lưu được hồ sơ.';
+        error =
+            localizedStoredError(context.l10n, state.error) ??
+            context.l10n.restUnableToSaveProfile;
       });
       return;
     }
@@ -495,13 +520,15 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     if (!mounted || (state.persisted && !state.isCurrent(epoch))) return;
     setState(() {
       saving = false;
-      error = preferencesSaved ? null : state.error;
+      error = preferencesSaved
+          ? null
+          : localizedStoredError(context.l10n, state.error);
     });
     if (preferencesSaved) {
       selectedAvatar = null;
       avatar.text = state.avatarUrl;
       password.clear();
-      toast(context, 'Đã lưu hồ sơ trên máy chủ.');
+      toast(context, context.l10n.restProfileSavedToTheServer);
     }
   }
 
@@ -524,7 +551,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         setState(
           () => error = failure is StateError
               ? failure.message
-              : 'Không chọn được ảnh. Hãy thử lại.',
+              : context.l10n.restProfileImageError,
         );
       }
     } finally {
@@ -550,8 +577,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       toast(
         context,
         ok
-            ? 'Đã liên kết Google. Bạn có thể đăng nhập bằng Google từ lần sau.'
-            : auth.errorMessage ?? 'Không liên kết được Google.',
+            ? context.l10n.restGoogleLinkedYouCanUseGoogleToSign
+            : context.l10n.localeName == 'en'
+            ? localizedError(context, auth.failure)
+            : auth.errorMessage ?? context.l10n.restUnableToLinkGoogle,
       );
     }
   }
@@ -564,7 +593,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     return PopScope(
       canPop: !saving,
       child: AppPage(
-        title: 'Chỉnh sửa hồ sơ',
+        title: context.l10n.editProfile,
         contentMaxWidth: 780,
         padding: const EdgeInsets.all(16),
         child: AppCard(
@@ -581,7 +610,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 if (error != null) ...[
                   Notice(error!),
                   if (name.text.isEmpty)
-                    TextButton(onPressed: _load, child: const Text('Thử lại')),
+                    TextButton(
+                      onPressed: _load,
+                      child: Text(context.l10n.retry),
+                    ),
                   const SizedBox(height: 12),
                 ],
                 if (!loading && name.text.isNotEmpty) ...[
@@ -589,11 +621,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     child: Semantics(
                       button: true,
                       enabled: !saving && !picking,
-                      label: picking ? 'Đang chọn ảnh…' : 'Đổi ảnh đại diện',
+                      label: picking
+                          ? context.l10n.restChoosingImage
+                          : context.l10n.restChangeAvatar,
                       child: Tooltip(
                         message: picking
-                            ? 'Đang chọn ảnh…'
-                            : 'Đổi ảnh đại diện',
+                            ? context.l10n.restChoosingImage
+                            : context.l10n.restChangeAvatar,
                         child: InkWell(
                           key: const ValueKey('profile-avatar-pick'),
                           customBorder: const CircleBorder(),
@@ -602,7 +636,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             clipBehavior: Clip.none,
                             children: [
                               UserAvatar(
-            frameStyle: state.rewardFrame, emoji: state.rewardEmoji, title: state.rewardTitle,
+                                frameStyle: state.rewardFrame,
+                                emoji: state.rewardEmoji,
+                                title: state.rewardTitle,
                                 accountId: state.accountId,
                                 name: name.text,
                                 url: avatar.text,
@@ -656,7 +692,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 avatar.clear();
                               }),
                         icon: const Icon(Icons.close, size: 18),
-                        label: const Text('Bỏ ảnh đại diện'),
+                        label: Text(context.l10n.restRemoveAvatar),
                       ),
                     ),
                   ],
@@ -673,7 +709,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                             color: avatarColors[i],
                             selected: color == i,
                             enabled: !saving,
-                            tooltip: 'Màu đại diện ${i + 1}',
+                            tooltip: context.l10n.restAvatarColorP0(i + 1),
                             onTap: () => setState(() => color = i),
                           ),
                         ],
@@ -686,11 +722,13 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   TextFormField(
                     controller: name,
                     enabled: !saving,
-                    decoration: const InputDecoration(labelText: 'Họ và tên'),
+                    decoration: InputDecoration(
+                      labelText: context.l10n.fullName,
+                    ),
                     validator: (value) =>
                         (value?.trim().length ?? 0) < 2 ||
                             (value?.trim().length ?? 0) > 50
-                        ? 'Tên cần từ 2 đến 50 ký tự.'
+                        ? context.l10n.restNameMustBe250Characters
                         : null,
                   ),
                   const SizedBox(height: 12),
@@ -710,17 +748,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       controller: password,
                       enabled: !saving,
                       obscureText: true,
-                      decoration: const InputDecoration(
-                        labelText: 'Mật khẩu hiện tại để đổi email',
+                      decoration: InputDecoration(
+                        labelText:
+                            context.l10n.restCurrentPasswordToChangeEmail,
                       ),
                       validator: (value) => value == null || value.isEmpty
-                          ? 'Vui lòng nhập mật khẩu hiện tại.'
+                          ? context.l10n.restPleaseEnterYourCurrentPassword
                           : null,
                     ),
                   ],
                   const SizedBox(height: 16),
                   AppButton(
-                    'Lưu thay đổi',
+                    context.l10n.restSaveChanges,
                     fill: true,
                     busy: saving,
                     onPressed: saving || picking || linkingGoogle
@@ -731,17 +770,17 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       (auth.user?.accountType == AccountType.local ||
                           auth.user?.accountType == AccountType.google)) ...[
                     const Divider(height: 32),
-                    const Heading('Đăng nhập & bảo mật', size: 16),
+                    Heading(context.l10n.restSignInSecurity, size: 16),
                     const SizedBox(height: 12),
                     if (NativeGoogleSignIn.supported &&
                         auth.user?.accountType == AccountType.local) ...[
                       IconTile(
                         icon: Icons.link,
                         title: auth.user!.googleLinked
-                            ? 'Đã liên kết Google'
+                            ? context.l10n.restGoogleLinked
                             : linkingGoogle
-                            ? 'Đang liên kết Google…'
-                            : 'Liên kết Google',
+                            ? context.l10n.restLinkingGoogle
+                            : context.l10n.restLinkGoogle,
                         trailing: auth.user!.googleLinked
                             ? const Icon(Icons.check_circle_outline)
                             : null,
@@ -758,8 +797,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     IconTile(
                       icon: Icons.lock_reset,
                       title: auth.user?.accountType == AccountType.google
-                          ? 'Tạo mật khẩu đăng nhập'
-                          : 'Đổi mật khẩu',
+                          ? context.l10n.restCreateSignInPassword
+                          : context.l10n.changePassword,
                       onTap: saving || picking || linkingGoogle
                           ? null
                           : () => openScreen(context, 'change-password'),
@@ -959,9 +998,7 @@ class VoiceSettingsScreen extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             if (state.guest) ...[
-              Notice(
-                context.l10n.guestChoices,
-              ),
+              Notice(context.l10n.guestChoices),
               const SizedBox(height: 16),
             ],
             _PreferenceSlider(
@@ -1003,15 +1040,13 @@ class VoiceSettingsScreen extends StatelessWidget {
                 state.update(() {
                   state.sentence
                     ..clear()
-                    ..add('Xin chào, chào mừng bạn đến với SignVoice');
+                    ..add(context.l10n.restHelloWelcomeToSignVoice);
                 });
                 openScreen(context, 'S14');
               },
             ),
             const SizedBox(height: 12),
-            BodyText(
-              context.l10n.vietnameseVoice,
-            ),
+            BodyText(context.l10n.vietnameseVoice),
           ],
         ),
       ),
@@ -1038,8 +1073,10 @@ class AppearanceScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(context.l10n.language,
-                style: const TextStyle(fontWeight: FontWeight.w600)),
+            Text(
+              context.l10n.language,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
             RadioGroup<String>(
               groupValue: state.locale.languageCode,
               onChanged: (value) async {
@@ -1050,16 +1087,20 @@ class AppearanceScreen extends StatelessWidget {
                   toast(context, context.l10n.localeOffline);
                 }
               },
-              child: const Column(children: [
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  value: 'vi', title: Text('Tiếng Việt'),
-                ),
-                RadioListTile<String>(
-                  contentPadding: EdgeInsets.zero,
-                  value: 'en', title: Text('English'),
-                ),
-              ]),
+              child: const Column(
+                children: [
+                  RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'vi',
+                    title: Text('Tiếng Việt'),
+                  ),
+                  RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'en',
+                    title: Text('English'),
+                  ),
+                ],
+              ),
             ),
             BodyText(context.l10n.languageScope),
             const Divider(height: 24),
@@ -1068,9 +1109,7 @@ class AppearanceScreen extends StatelessWidget {
               const SizedBox(height: 12),
             ],
             if (state.guest) ...[
-              Notice(
-                context.l10n.guestChoices,
-              ),
+              Notice(context.l10n.guestChoices),
               const SizedBox(height: 16),
             ],
             Text(
@@ -1351,7 +1390,12 @@ class SyncScreen extends StatelessWidget {
                         Text(
                           state.lastSync == null
                               ? context.l10n.syncNever
-                              : context.l10n.lastSynced(formatSessionTime(state.lastSync!.toIso8601String(), locale: context.l10n.localeName)),
+                              : context.l10n.lastSynced(
+                                  formatSessionTime(
+                                    state.lastSync!.toIso8601String(),
+                                    locale: context.l10n.localeName,
+                                  ),
+                                ),
                           style: TextStyle(
                             fontSize: 12,
                             color: scheme.onSurfaceVariant,
@@ -1369,7 +1413,8 @@ class SyncScreen extends StatelessWidget {
                 Expanded(
                   child: _SyncStatCard(
                     label: context.l10n.conversations,
-                    value: NumberFormat.decimalPattern(context.l10n.localeName).format(conversationCount),
+                    value: NumberFormat.decimalPattern(context.l10n.localeName)
+                        .format(conversationCount),
                     color: surfaceTint,
                   ),
                 ),
@@ -1377,7 +1422,8 @@ class SyncScreen extends StatelessWidget {
                 Expanded(
                   child: _SyncStatCard(
                     label: context.l10n.favoriteSigns,
-                    value: NumberFormat.decimalPattern(context.l10n.localeName).format(state.favorites.length),
+                    value: NumberFormat.decimalPattern(context.l10n.localeName)
+                        .format(state.favorites.length),
                     color: surfaceTint,
                   ),
                 ),
@@ -1412,9 +1458,7 @@ class SyncScreen extends StatelessWidget {
                     },
             ),
             const SizedBox(height: 12),
-            BodyText(
-              context.l10n.syncDescription,
-            ),
+            BodyText(context.l10n.syncDescription),
           ],
         ),
       ),
@@ -1472,7 +1516,7 @@ class PrivacyScreen extends StatelessWidget {
   const PrivacyScreen({super.key});
   @override
   Widget build(BuildContext context) => AppPage(
-    title: 'Quyền riêng tư',
+    title: context.l10n.privacy,
     contentMaxWidth: 780,
     padding: const EdgeInsets.all(16),
     child: AppCard(
@@ -1482,13 +1526,13 @@ class PrivacyScreen extends StatelessWidget {
         children: [
           IconTile(
             icon: Icons.shield_outlined,
-            title: 'Chính sách quyền riêng tư',
+            title: context.l10n.restPrivacyPolicy,
             onTap: () => openPrivacyPolicy(context),
           ),
           const SizedBox(height: 8),
           IconTile(
             icon: Icons.help_outline,
-            title: 'Hướng dẫn xóa dữ liệu',
+            title: context.l10n.restDataDeletionInstructions,
             onTap: () => openDataDeletionGuide(context),
           ),
           const SizedBox(height: 12),
@@ -1505,7 +1549,7 @@ class AboutScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return AppPage(
-      title: 'Thông tin ứng dụng',
+      title: context.l10n.restAboutTheApp,
       contentMaxWidth: 780,
       padding: const EdgeInsets.all(16),
       child: AppCard(
@@ -1534,7 +1578,7 @@ class AboutScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Phiên bản 1.0.0',
+                          context.l10n.restVersion100,
                           style: TextStyle(
                             fontSize: 13,
                             color: scheme.onSurfaceVariant,
@@ -1547,31 +1591,32 @@ class AboutScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
-            const BodyText(
-              'Hỗ trợ giao tiếp hai chiều bằng ngôn ngữ ký hiệu tiếng Việt giữa người điếc, khiếm thính và người nghe.',
+            BodyText(
+              context.l10n.restTwoWayCommunicationInVietnameseSignLanguageFor,
             ),
             const SizedBox(height: 16),
             IconTile(
               icon: Icons.shield_outlined,
-              title: 'Chính sách quyền riêng tư',
+              title: context.l10n.restPrivacyPolicy,
               onTap: () => openPrivacyPolicy(context),
             ),
             const SizedBox(height: 8),
             IconTile(
               icon: Icons.description_outlined,
-              title: 'Điều khoản sử dụng',
+              title: context.l10n.restTermsOfUse,
               onTap: () => showDialog<void>(
                 context: context,
                 builder: (dialogContext) => AlertDialog(
-                  title: const Text('Điều khoản sử dụng'),
-                  content: const Text(
-                    'SignVoice hỗ trợ giao tiếp và tham khảo ngôn ngữ ký hiệu. '
-                    'Hãy kiểm tra lại kết quả nhận diện trước khi sử dụng trong giao tiếp quan trọng.',
+                  title: Text(context.l10n.restTermsOfUse),
+                  content: Text(
+                    context
+                        .l10n
+                        .restSignVoiceSupportsCommunicationAndSignLanguageReferenceCheck,
                   ),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.pop(dialogContext),
-                      child: const Text('Đóng'),
+                      child: Text(context.l10n.learnClose),
                     ),
                   ],
                 ),

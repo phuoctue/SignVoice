@@ -1,3 +1,5 @@
+import '../../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../../core/navigation.dart';
@@ -99,7 +101,7 @@ class CommunicationModeSwitch extends StatelessWidget {
             mode: CommunicationMode.signToSpeech,
             buttonKey: const ValueKey('comm-mode-sign-to-speech'),
             icon: Icons.videocam_outlined,
-            label: 'Ký hiệu → Giọng nói',
+            label: context.l10n.restSignSpeech,
             activeColor: AppColors.blue,
           ),
           const SizedBox(width: 4),
@@ -107,7 +109,7 @@ class CommunicationModeSwitch extends StatelessWidget {
             mode: CommunicationMode.speechToSign,
             buttonKey: const ValueKey('comm-mode-speech-to-sign'),
             icon: Icons.mic_none,
-            label: 'Giọng nói → Ký hiệu',
+            label: context.l10n.restSpeechSign,
             activeColor: _activeTeal,
           ),
         ],
@@ -120,17 +122,15 @@ class CommunicationHub extends StatelessWidget {
   const CommunicationHub({super.key});
   @override
   Widget build(BuildContext context) => AppPage(
-    title: 'Giao tiếp',
+    title: context.l10n.restCommunicate,
     showBack: false,
     contentMaxWidth: 1080,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Heading('Bạn muốn giao tiếp theo cách nào?', size: 24),
+        Heading(context.l10n.restHowWouldYouLikeToCommunicate, size: 24),
         const SizedBox(height: 8),
-        const BodyText(
-          'Chọn công cụ phù hợp. Camera và microphone chỉ bật khi bạn cho phép.',
-        ),
+        BodyText(context.l10n.restChooseAToolYourCameraAndMicrophoneTurn),
         const SizedBox(height: 16),
         CommunicationModeSwitch(
           active: CommunicationMode.signToSpeech,
@@ -144,14 +144,14 @@ class CommunicationHub extends StatelessWidget {
           children: [
             for (final item in <(String, String, IconData, String)>[
               (
-                'Ký hiệu → Giọng nói',
-                'Dùng camera nhận diện ký hiệu và chuyển thành lời nói.',
+                context.l10n.restSignSpeech,
+                context.l10n.restUseTheCameraToRecognizeSignsAndTurn,
                 Icons.back_hand_outlined,
                 '/sign-to-speech',
               ),
               (
-                'Giọng nói → Ký hiệu',
-                'Nói hoặc nhập văn bản để xem ký hiệu tương ứng.',
+                context.l10n.restSpeechSign,
+                context.l10n.restSpeakOrTypeVietnameseToSeeTheCorresponding,
                 Icons.mic_none,
                 '/speech-to-sign',
               ),
@@ -175,7 +175,7 @@ class CommunicationHub extends StatelessWidget {
                       onPressed: () => openScreen(context, item.$4),
                       icon: const Icon(Icons.arrow_forward, size: 18),
                       iconAlignment: IconAlignment.end,
-                      label: const Text('Bắt đầu'),
+                      label: Text(context.l10n.learnStart),
                     ),
                   ],
                 ),

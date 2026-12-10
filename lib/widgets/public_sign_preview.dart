@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -158,7 +160,7 @@ class _PublicSignPreviewState extends State<PublicSignPreview>
     } catch (_) {
       if (mounted && request == _generation) {
         _stop(rebuild: false);
-        _error = 'Chưa phát được video. Bạn vẫn xem được ảnh ký hiệu.';
+        _error = context.l10n.restUnableToPlayVideoYouCanStillView;
       }
     } finally {
       if (mounted && request == _generation) {
@@ -225,7 +227,7 @@ class _PublicSignPreviewState extends State<PublicSignPreview>
                         aspectRatio: _video!.value.aspectRatio,
                         child: SignVideoSurface(
                           _video!,
-                          label: 'Video ký hiệu $name',
+                          label: context.l10n.restSignVideoP0(name),
                         ),
                       ),
                     ),
@@ -262,8 +264,8 @@ class _PublicSignPreviewState extends State<PublicSignPreview>
                     ? const SizedBox.shrink()
                     : Tooltip(
                         message: playing || _opening
-                            ? 'Dừng xem trước $name'
-                            : 'Xem trước video $name',
+                            ? context.l10n.restStopPreviewP0(name)
+                            : context.l10n.restPreviewVideoP0(name),
                         child: TextButton.icon(
                           onPressed: playing || _opening
                               ? _stop
@@ -276,8 +278,8 @@ class _PublicSignPreviewState extends State<PublicSignPreview>
                           ),
                           label: Text(
                             playing || _opening
-                                ? 'Dừng xem trước'
-                                : 'Xem trước',
+                                ? context.l10n.restStopPreview
+                                : context.l10n.restPreview,
                           ),
                           style: TextButton.styleFrom(
                             visualDensity: VisualDensity.compact,
@@ -298,7 +300,7 @@ class PublicPreviewSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      label: 'Đang tải mẫu ký hiệu',
+      label: context.l10n.restLoadingSignExample,
       child: ColoredBox(
         color: scheme.surfaceContainerHighest,
         child: Center(

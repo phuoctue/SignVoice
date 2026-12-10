@@ -1,3 +1,5 @@
+import '../l10n/l10n.dart';
+
 import 'package:flutter/material.dart';
 
 import '../services/api/api_client.dart';
@@ -15,7 +17,7 @@ class ContentReportButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton.icon(
     icon: const Icon(Icons.flag_outlined),
-    label: const Text('Báo cáo nội dung'),
+    label: Text(context.l10n.restReportContent),
     onPressed: () => showDialog<void>(
       context: context,
       builder: (_) => _ReportDialog(entryId: entryId),
@@ -43,7 +45,7 @@ class _ReportDialogState extends State<_ReportDialog> {
 
   Future<void> _send() async {
     if (_reason == 'OTHER' && _description.text.trim().isEmpty) {
-      setState(() => _error = 'Vui lòng nhập mô tả.');
+      setState(() => _error = context.l10n.restPleaseEnterADescription);
       return;
     }
     setState(() {
@@ -62,12 +64,14 @@ class _ReportDialogState extends State<_ReportDialog> {
       if (mounted) {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Đã nhận báo cáo. Cảm ơn bạn!')),
+          SnackBar(content: Text(context.l10n.learnReportReceivedThankYou)),
         );
       }
     } catch (_) {
       if (mounted) {
-        setState(() => _error = 'Chưa gửi được báo cáo. Hãy thử lại.');
+        setState(
+          () => _error = context.l10n.restUnableToSubmitReportPleaseRetry,
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -78,7 +82,7 @@ class _ReportDialogState extends State<_ReportDialog> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_busy,
     child: AlertDialog(
-      title: const Text('Báo cáo nội dung'),
+      title: Text(context.l10n.restReportContent),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -87,8 +91,8 @@ class _ReportDialogState extends State<_ReportDialog> {
             DropdownButtonFormField<String>(
               initialValue: _reason,
               isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Lý do'),
-              items: contentReportReasons.entries
+              decoration: InputDecoration(labelText: context.l10n.restReason),
+              items: localizedReportReasons(context).entries
                   .map(
                     (item) => DropdownMenuItem(
                       value: item.key,
@@ -105,7 +109,9 @@ class _ReportDialogState extends State<_ReportDialog> {
               enabled: !_busy,
               maxLength: 1000,
               maxLines: 4,
-              decoration: const InputDecoration(labelText: 'Mô tả thêm'),
+              decoration: InputDecoration(
+                labelText: context.l10n.restAdditionalDetails,
+              ),
             ),
             if (_error != null)
               Text(
@@ -118,13 +124,22 @@ class _ReportDialogState extends State<_ReportDialog> {
       actions: [
         TextButton(
           onPressed: _busy ? null : () => Navigator.pop(context),
-          child: const Text('Hủy'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: _busy ? null : _send,
-          child: Text(_busy ? 'Đang gửi…' : 'Gửi báo cáo'),
+          child: Text(
+            _busy ? context.l10n.restSubmitting : context.l10n.restSubmitReport,
+          ),
         ),
       ],
     ),
   );
 }
+
+Map<String, String> localizedReportReasons(BuildContext context) => {
+  'INCORRECT_CONTENT': context.l10n.restIncorrectContent,
+  'INCORRECT_VIDEO': context.l10n.restIncorrectSignVideo,
+  'INAPPROPRIATE': context.l10n.restInappropriateContent,
+  'OTHER': context.l10n.restOtherReason,
+};

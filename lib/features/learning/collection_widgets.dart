@@ -1,3 +1,4 @@
+import '../../l10n/l10n.dart';
 import '../../core/navigation.dart';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import '../../widgets/web_workspace.dart';
 
 import 'package:provider/provider.dart';
 
+import '../../l10n/localized_error.dart';
 import '../../services/api/user_error.dart';
 import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
@@ -104,8 +106,8 @@ class CollectionAction extends StatelessWidget {
   }
 }
 
-String collectionError(Object error) =>
-    userError(error);
+String collectionError(Object error, {BuildContext? context}) =>
+    context == null ? userError(error) : localizedUserError(context, error);
 String? collectionAvatarSource(LearningRecord row) =>
     '${row['avatarImage'] ?? ''}'.isNotEmpty
     ? row['avatarImage'] as String
@@ -118,10 +120,13 @@ class LearningTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final desktop = isDesktopLayout(context);
     final labels = [
-      'Khám phá',
-      'Đang học',
-      'Bộ sưu tập',
-      if (desktop) ...['Tiến độ', 'Lịch sử học tập'],
+      context.l10n.restExplore,
+      context.l10n.learnLearning,
+      context.l10n.restCollections,
+      if (desktop) ...[
+        context.l10n.restProgress,
+        context.l10n.learnLearningHistory,
+      ],
     ];
     final paths = [
       '/dictionary',
@@ -297,7 +302,7 @@ class _CollectionEditorState extends State<_CollectionEditor> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          error = collectionError(e);
+          error = collectionError(e, context: context);
           busy = false;
         });
       }
@@ -320,7 +325,7 @@ class _CollectionEditorState extends State<_CollectionEditor> {
         setState(
           () => error = e is StateError
               ? e.message
-              : 'Chưa chọn được ảnh. Hãy thử lại.',
+              : context.l10n.restUnableToChooseAnImagePleaseRetry,
         );
       }
     } finally {
@@ -334,7 +339,9 @@ class _CollectionEditorState extends State<_CollectionEditor> {
     child: AlertDialog(
       scrollable: true,
       title: Text(
-        widget.collection == null ? 'Tạo bộ sưu tập' : 'Chỉnh sửa bộ',
+        widget.collection == null
+            ? context.l10n.restCreateCollection
+            : context.l10n.restEditCollection,
       ),
       content: SizedBox(
         width: 420,
@@ -349,7 +356,7 @@ class _CollectionEditorState extends State<_CollectionEditor> {
                   height: 88,
                   child: SignPhoto(
                     avatar,
-                    word: 'Ảnh đại diện bộ',
+                    word: context.l10n.restCollectionCover,
                     width: 88,
                     height: 88,
                   ),
@@ -357,7 +364,9 @@ class _CollectionEditorState extends State<_CollectionEditor> {
               ),
               const SizedBox(height: 12),
               CollectionAction(
-                avatar.isEmpty ? 'Thêm ảnh đại diện' : 'Đổi ảnh đại diện',
+                avatar.isEmpty
+                    ? context.l10n.restAddCoverImage
+                    : context.l10n.restChangeAvatar,
                 outlined: true,
                 icon: Icons.add_photo_alternate_outlined,
                 busy: picking,
@@ -366,7 +375,7 @@ class _CollectionEditorState extends State<_CollectionEditor> {
               if (avatar.isNotEmpty) ...[
                 const SizedBox(height: 12),
                 CollectionAction(
-                  'Bỏ ảnh đại diện',
+                  context.l10n.restRemoveAvatar,
                   outlined: true,
                   icon: Icons.close,
                   onPressed: busy || picking
@@ -381,12 +390,12 @@ class _CollectionEditorState extends State<_CollectionEditor> {
                 readOnly: busy,
                 maxLength: 80,
                 textInputAction: TextInputAction.next,
-                decoration: const InputDecoration(
-                  labelText: 'Tên bộ',
-                  hintText: 'Ví dụ: Giao tiếp khi đi khám',
+                decoration: InputDecoration(
+                  labelText: context.l10n.restCollectionName,
+                  hintText: context.l10n.restExampleCommunicationAtTheDoctorS,
                 ),
                 validator: (value) => value == null || value.trim().isEmpty
-                    ? 'Nhập tên bộ sưu tập.'
+                    ? context.l10n.restEnterACollectionName
                     : null,
               ),
               const SizedBox(height: 12),
@@ -396,8 +405,8 @@ class _CollectionEditorState extends State<_CollectionEditor> {
                 maxLength: 500,
                 minLines: 2,
                 maxLines: 4,
-                decoration: const InputDecoration(
-                  labelText: 'Mô tả (không bắt buộc)',
+                decoration: InputDecoration(
+                  labelText: context.l10n.restDescriptionOptional,
                 ),
               ),
               if (error != null) Notice(error!),
@@ -408,11 +417,13 @@ class _CollectionEditorState extends State<_CollectionEditor> {
       actions: [
         TextButton(
           onPressed: busy || picking ? null : () => Navigator.pop(context),
-          child: const Text('Hủy'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: busy || picking ? null : save,
-          child: Text(busy ? 'Đang lưu…' : 'Lưu bộ'),
+          child: Text(
+            busy ? context.l10n.learnSaving : context.l10n.restSaveCollection,
+          ),
         ),
       ],
     ),
@@ -481,7 +492,7 @@ class _SignNoteEditorState extends State<_SignNoteEditor> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => error = collectionError(e));
+      if (mounted) setState(() => error = collectionError(e, context: context));
     }
   }
 
@@ -498,7 +509,7 @@ class _SignNoteEditorState extends State<_SignNoteEditor> {
       if (mounted) {
         setState(() {
           busy = false;
-          error = collectionError(e);
+          error = collectionError(e, context: context);
         });
       }
     }
@@ -509,16 +520,14 @@ class _SignNoteEditorState extends State<_SignNoteEditor> {
     canPop: !busy,
     child: AlertDialog(
       scrollable: true,
-      title: const Text('Ghi chú của bạn'),
+      title: Text(context.l10n.restYourNote),
       content: SizedBox(
         width: 420,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const BodyText(
-              'Chỉ bạn nhìn thấy ghi chú này, kể cả khi chia sẻ bộ.',
-            ),
+            BodyText(context.l10n.restOnlyYouCanSeeThisNoteEvenWhen),
             const SizedBox(height: 16),
             if (loading && error == null) const LinearProgressIndicator(),
             TextField(
@@ -527,8 +536,8 @@ class _SignNoteEditorState extends State<_SignNoteEditor> {
               maxLength: 2000,
               minLines: 3,
               maxLines: 7,
-              decoration: const InputDecoration(
-                labelText: 'Cách nhớ, ngữ cảnh hoặc từ hay nhầm',
+              decoration: InputDecoration(
+                labelText: context.l10n.restMemoryTipsContextOrConfusingWords,
               ),
             ),
             if (error != null) ...[
@@ -536,7 +545,7 @@ class _SignNoteEditorState extends State<_SignNoteEditor> {
               if (loading)
                 TextButton(
                   onPressed: load,
-                  child: const Text('Tải lại ghi chú'),
+                  child: Text(context.l10n.restReloadNote),
                 ),
             ],
           ],
@@ -545,11 +554,13 @@ class _SignNoteEditorState extends State<_SignNoteEditor> {
       actions: [
         TextButton(
           onPressed: busy ? null : () => Navigator.pop(context),
-          child: const Text('Hủy'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
           onPressed: busy || loading ? null : save,
-          child: Text(busy ? 'Đang lưu…' : 'Lưu ghi chú'),
+          child: Text(
+            busy ? context.l10n.learnSaving : context.l10n.restSaveNote,
+          ),
         ),
       ],
     ),
@@ -571,3 +582,11 @@ String? collectionShareCode(String input) {
       ? parts[2]
       : null;
 }
+
+Map<String, String> collectionReportLabels(BuildContext context) => {
+  'INAPPROPRIATE': context.l10n.restInappropriateContent,
+  'MISLEADING': context.l10n.restIncorrectOrMisleadingContent,
+  'SPAM': context.l10n.restAdvertisingOrSpam,
+  'COPYRIGHT': context.l10n.restCopyrightViolation,
+  'OTHER': context.l10n.restOtherIssue,
+};

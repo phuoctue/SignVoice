@@ -1,3 +1,4 @@
+import '../../l10n/l10n.dart';
 import '../../core/navigation.dart';
 
 import 'package:flutter/material.dart';
@@ -5,7 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../services/admin/admin_workspace_service.dart';
 import '../../widgets/ui.dart';
-import '../../services/api/user_error.dart';
+import '../../l10n/localized_error.dart';
 import '../learning/learning_widgets.dart';
 import '../../services/media/managed_media.dart';
 
@@ -39,7 +40,7 @@ class _FeaturedDictionaryState extends State<FeaturedDictionary> {
       primeImagePreviews(result);
       if (mounted) setState(() => entries = result);
     } catch (failure) {
-      if (mounted) setState(() => error = userError(failure));
+      if (mounted) setState(() => error = localizedUserError(context, failure));
     } finally {
       if (mounted) setState(() => loading = false);
     }
@@ -57,12 +58,12 @@ class _FeaturedDictionaryState extends State<FeaturedDictionary> {
       return Row(
         children: [
           Expanded(child: BodyText(error!)),
-          TextButton(onPressed: load, child: const Text('Thử lại')),
+          TextButton(onPressed: load, child: Text(context.l10n.retry)),
         ],
       );
     }
     if (entries!.isEmpty) {
-      return const BodyText('Chưa có ký hiệu được xuất bản.');
+      return BodyText(context.l10n.restNoPublishedSignsYet);
     }
     final labelHeight = MediaQuery.textScalerOf(context).scale(14) * 3;
     Widget tile(AdminRecord item, double width) => SizedBox(
