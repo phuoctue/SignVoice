@@ -3,13 +3,13 @@ import { isShareCode } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data
 import { decodeLibraryPage, isObjectId, libraryPageSize, type LibraryEntry } from "../app/(app)/app/tu-dien/library.ts";
 
 export type PresentationSource = { kind: "shared" | "topic"; id: string };
-export type PresentationWord = Pick<LibraryEntry, "id" | "word" | "definition" | "meaningEn" | "videoPath" | "posterPath" | "imagePaths" | "instructionText">;
+export type PresentationWord = Pick<LibraryEntry, "id" | "word" | "definition" | "meaningEn" | "videoPath" | "posterPath" | "imagePaths" | "instructionText" | "contentSource" | "reviewStatus">;
 export type PresentationData = { title: string; items: PresentationWord[]; total: number; pages: number; page: number };
 export type PresentationResult = { data: PresentationData; problem?: undefined } | { data?: undefined; problem: SharedProblem };
 
-function word({ id, word, definition, meaningEn, videoPath, posterPath, imagePaths, instructionText }: LibraryEntry): PresentationWord {
+function word({ id, word, definition, meaningEn, videoPath, posterPath, imagePaths, instructionText, contentSource, reviewStatus }: LibraryEntry): PresentationWord {
   const meaning = meaningEn ? { text: meaningEn.text, source: meaningEn.source, status: meaningEn.status, updatedAt: meaningEn.updatedAt } : undefined;
-  return { id, word, definition, meaningEn: meaning, videoPath, posterPath, imagePaths, instructionText };
+  return { id, word, definition, meaningEn: meaning, videoPath, posterPath, imagePaths, instructionText, contentSource, reviewStatus };
 }
 
 export async function readPresentation(source: PresentationSource, page: number, signal: AbortSignal): Promise<PresentationResult> {

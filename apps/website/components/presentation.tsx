@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Copy, Eye, Maximize, Moon, Sun, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Copy, Eye, GraduationCap, Maximize, Moon, Sun, TriangleAlert, X } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
 import { watchPresentation, slideTarget, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
-import { EnglishMeaningSection, VslDisclaimer } from "./ui/dictionary-meaning";
+import { EnglishMeaningSection, isMachineTranslatedMeaning, VslDisclaimer } from "./ui/dictionary-meaning";
 import "./presentation.css";
 
 function PresentationMedia({ item, hidden }: { item: PresentationWord; hidden: boolean }) {
@@ -60,6 +60,10 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
   const [english, setEnglish] = useState(locale === "en");
   const [message, setMessage] = useState("");
   const [dark, setDark] = useState(false);
+  const [classroom, setClassroom] = useState(false);
+  const [largeText, setLargeText] = useState(false);
+  const [highContrast, setHighContrast] = useState(false);
+  const [shareLink, setShareLink] = useState(backHref);
   const { page, index } = cursor;
   const { kind, id } = source;
 
@@ -67,6 +71,8 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
     heading.current?.focus();
     setDark(document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && window.matchMedia("(prefers-color-scheme: dark)").matches));
   }, []);
+
+  useEffect(() => { setShareLink(new URL(backHref, window.location.origin).href); }, [backHref]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly restarts the same page request.
   useEffect(() => {
@@ -126,7 +132,13 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
     setDark(!dark);
   }
   const problem = result?.problem;
-  return <main ref={root} className="presentation" data-testid="presentation">
+  const sharePanel = <section className="present-share" aria-label={t("presentStudentLink")}>
+    <div><h2>{t("presentStudentLink")}</h2><p>{t(kind === "shared" ? "presentSharedLinkHint" : "presentTopicLinkHint")}</p></div>
+    {kind === "shared" && <div className="present-share-code"><span>{t("presentCollectionCode")}</span><code>{id}</code></div>}
+    <a href={backHref}>{shareLink}</a>
+    <button type="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{t("copyLink")}</button>
+  </section>;
+  return <main ref={root} className="presentation" data-testid="presentation" data-classroom={classroom} data-large-text={largeText} data-high-contrast={highContrast}>
     <header className="present-toolbar">
       <a className="present-exit" href={backHref}><X size={20} aria-hidden="true" />{t("presentExit")}</a>
       <h1 ref={heading} tabIndex={-1}>{t("presentTitle")}</h1>
@@ -139,9 +151,21 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
     <div className="present-options">
       <button type="button" data-answers-hidden={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" />{t(hidden ? "presentShow" : "presentHide")}</button>
       <label><input type="checkbox" checked={english} onChange={event => setEnglish(event.target.checked)} />{t("presentEnglish")}</label>
+      <button type="button" aria-pressed={classroom} onClick={() => {
+        setClassroom(!classroom); setLargeText(!classroom); setHighContrast(!classroom);
+      }}><GraduationCap size={20} aria-hidden="true" />{t("presentClassroom")}</button>
       <span>{t("presentReadOnly")}</span>
       {stale && <span role="status">{t("presentStale")}</span>}
     </div>
+    {classroom && <>
+      <fieldset className="present-classroom-options">
+        <legend>{t("presentClassroomSettings")}</legend>
+        <label><input type="checkbox" checked={largeText} onChange={event => setLargeText(event.target.checked)} />{t("presentLargeText")}</label>
+        <label><input type="checkbox" checked={highContrast} onChange={event => setHighContrast(event.target.checked)} />{t("presentHighContrast")}</label>
+        <p>{t("presentClassroomHint")}</p>
+      </fieldset>
+      {data && !problem && sharePanel}
+    </>}
     {locale === "en" && <VslDisclaimer locale="en" />}
     <section className="present-stage" aria-busy={busy}>
       {busy ? <p role="status">{t("publicSharedLoading")}</p> : problem ? <div className="present-state" role="alert">
@@ -151,6 +175,12 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
       </div> : item ? <>
         <div className="present-word">
           <p className="present-source" lang="vi">{data?.title}</p>
+          {(item.reviewStatus === "NEEDS_EXPERT_REVIEW" || item.contentSource === "AI_DRAFT" || isMachineTranslatedMeaning(item.meaningEn)) &&
+            <aside className="present-warnings" aria-label={t("presentContentNotice")}>
+              {item.reviewStatus === "NEEDS_EXPERT_REVIEW" && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentNeedsExpertReview")}</p>}
+              {item.contentSource === "AI_DRAFT" && item.reviewStatus !== "NEEDS_EXPERT_REVIEW" && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentAiSource")}</p>}
+              {isMachineTranslatedMeaning(item.meaningEn) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentMachineEnglish")}</p>}
+            </aside>}
           <h2 lang={hidden ? undefined : "vi"} data-testid="present-term">{hidden ? t("presentHidden") : item.word}</h2>
           {!hidden && english && <EnglishMeaningSection meaning={item.meaningEn} locale="en" labels={{ label: tDict("englishMeaningLabel"), machineTranslated: tDict("machineTranslated"), unavailable: tDict("englishMeaningUnavailable") }} />}
           {!hidden && item.definition && <p lang="vi">{item.definition}</p>}
@@ -166,11 +196,8 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
     </nav>
     <footer className="present-footer">
       <p>{t("presentKeys")}</p>
-      <details><summary>{t("presentShare")}</summary><div className="present-share">
-        <a href={backHref}>{backHref}</a>
-        {kind === "shared" && <code>{id}</code>}
-        <button type="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{t("copyLink")}</button>
-      </div></details>
+      <a className="present-guide-link" href={localePath("/huong-dan-giao-vien", locale)}><BookOpen size={18} aria-hidden="true" />{t("teacherGuideTitle")}</a>
+      {!classroom && <details><summary>{t("presentShare")}</summary>{sharePanel}</details>}
       <p role="status">{message}</p>
     </footer>
   </main>;

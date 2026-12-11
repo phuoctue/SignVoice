@@ -46,6 +46,30 @@ test("topic presentation uses only the public dictionary with bounded pagination
   assert.equal(JSON.stringify(result).includes("private"), false);
 });
 
+test("classroom warnings retain only public review flags and English provenance", async () => {
+  globalThis.fetch = (async () => Response.json({ success: true, data: {
+    collection: { _id: id, name: "Family" },
+    items: [{ _id: id, word: "Mẹ", reviewStatus: "NEEDS_EXPERT_REVIEW", contentSource: "AI_DRAFT",
+      meaningEn: { text: "Mother", source: "AI_DRAFT", status: "DRAFT", updatedAt: "2026-12-10T00:00:00Z", updatedBy: "private-reviewer" },
+      contentReview: { reviewedBy: "private-reviewer" } }],
+    pagination: { total: 1, pages: 1, page: 1 },
+  } })) as typeof fetch;
+  const result = await readPresentation({ kind: "shared", id: code }, 1, signal());
+  assert.equal(result.data?.items[0].reviewStatus, "NEEDS_EXPERT_REVIEW");
+  assert.equal(result.data?.items[0].contentSource, "AI_DRAFT");
+  assert.equal(result.data?.items[0].meaningEn?.source, "AI_DRAFT");
+  assert.equal(JSON.stringify(result).includes("private-"), false);
+});
+
+test("review status is allowlisted; absent status does not imply expert approval", async () => {
+  for (const reviewStatus of [undefined, "APPROVED", "<script>", { status: "NEEDS_EXPERT_REVIEW" }]) {
+    globalThis.fetch = (async () => Response.json({ success: true, data: [{ _id: id, word: "Mẹ", reviewStatus }],
+      pagination: { total: 1, limit: 20, skip: 0 } })) as typeof fetch;
+    const result = await readPresentation({ kind: "topic", id }, 1, signal());
+    assert.equal(result.data?.items[0].reviewStatus, undefined);
+  }
+});
+
 test("invalid sources never fetch; revoked, rate-limited and offline sources fail closed", async () => {
   globalThis.fetch = (async () => { assert.fail("invalid source fetched"); }) as typeof fetch;
   for (const source of [{ kind: "shared", id: "bad" }, { kind: "topic", id: "../me" }] as const) {
