@@ -1,5 +1,30 @@
 # SignVoice — Task board
 
+## Y11 — Wave X/Y documentation sync (11/12/2026)
+
+Source snapshot: `gitlab/dev` **13b52e85**, history since X12 `0ac6a491`; PLAN-2026-12-12 §Y11 and coordinator dispatch define this update. DONE below means delivered code/tools/docs at this SHA, not production activation, expert approval or device acceptance. Earlier entries remain history. Current contracts: [wave addendum](active/CONTRACT_SNAPSHOT_20261210.md#y11-addendum--2026-12-11-source-13b52e85), [I18N](active/I18N.md#y11-flutter-follow-up--2026-12-11-source-13b52e85).
+
+| Task | Status and source | Remaining limit / owner |
+| --- | --- | --- |
+| X13 presentation | DONE `cb318150`, revalidation fix `d2bbee83` | Public read-only viewer; no classroom/guardian permissions. |
+| Y1 qualification kit | DONE `e52eb647` | Real-signer qualification **BLOCKED_DATA**; owner supplies consented recordings. |
+| Y2 feature experiments | DONE offline `13f9da10` | No runtime adoption; genuine recall **BLOCKED_DATA**, owner review before scorer changes. |
+| Y3 English review batches | DONE tooling `dc925e7c`, following batch-1 `55a1d696` | Draft review material is not APPROVED coverage; VSL expert/owner approves. |
+| Y4 X13 review | REVIEW DONE per coordinator handoff; follow-up `d2bbee83` integrated | Review completion is supplied status, not a new Y11 browser/axe run. |
+| Y5 camera e2e | DONE `50988cff` | Updated scorer-v2 fixtures; no device acceptance implied. |
+| Y5B e2e baseline | DONE `c536736c` | Baseline alignment is not a new Y11 full-suite result. |
+| Y6 Flutter English | DONE `334d76ec`, following `70e56a0f` | Admin language/legal-copy decisions and device QA remain owner work. |
+| Y7 two-hand frozen/jitter | OPEN / OWNER | Owner approves Phase 1 and target before Phase 2; decide 721 one-hand templates, coordinate with Y2 adoption and scorer-version bump. |
+| Y8 N12 plugin/native QA | OPEN / OWNER | Secure-storage bridge, notifications/share require owner device upgrade QA before integration; not present in this wave's source history. |
+| Y9 quality baselines | DONE `edd8ebc7` | Explicit scripts, no hooks; >=10% first-load saving remains unproven/open. |
+| Y10 production preflight | DONE `13b52e85` | Offline tooling/checklist only; resume, mail, OAuth, backup, indexes and signed APK require owner evidence. |
+| Y12 confusable pairs | DONE offline tool `ddd8a48b` | Editorial candidate similarity is not learner confusion; no quiz/runtime change. |
+| V100FIX desktop camera | DONE `d1093942`, hand-aware copy `07f84c98` | Layout/copy source change does not replace real-device QA. |
+
+Y9 history: reverted once on dev because the postbuild budget broke the Render Linux build; `c6546af0` records the implementation revert (merge/revert bookkeeping also appears in history). Re-applied as **`edd8ebc7` without build/lint lifecycle hooks**; do not restore the earlier hook-based behavior. See [baseline methodology and limits](../apps/website/scripts/QUALITY_BASELINES.md).
+
+Y11 checks: local Markdown target/fragment check on changed docs and `git diff --check`; delivery report is external `E:\\WorkSpace\\SignVoice\\Y11-report.md`. No new runtime suites, DB access, deployment or live operational verification in this docs-only task; token telemetry unavailable.
+
 ## X12 — Contract documentation (11/12/2026)
 
 DONE documentation at source `21860c11`, branch `docs/i18n-contract`: [I18N contract](active/I18N.md), [camera v2/CAMHAND addendum](active/CONTRACT_SNAPSHOT_20261210.md#x12-addendum--2026-12-11-source-21860c11), [English meaning display contract](MEANING_EN.md#x12-addendum--learner-display-at-21860c11-2026-12-11). This is code/documentation status, not production or device acceptance. Delivery/check details: external owner report `E:\WorkSpace\SignVoice\X12-report.md` (outside this repository).

@@ -19,7 +19,6 @@ Chỉ đọc tài liệu theo thứ tự: [SPEC](SPEC.md) → [TASKS](TASKS.md) 
 - [Google OAuth](active/OAUTH_SETUP.md)
 - [Conveyor deployment](active/CONVEYOR_PUBLISHING.md)
 - [Local test environment](active/LOCAL_TEST_ENVIRONMENT.md)
-- [Local test environment](active/LOCAL_TEST_ENVIRONMENT.md)
 
 ## Lưu trữ
 
