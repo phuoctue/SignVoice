@@ -4,6 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { CAMERA_SCORER_VERSION } = require("../lib/camera-practice-api.ts");
 
 const home = os.homedir();
 const npxDir = path.join(home, "AppData/Local/npm-cache/_npx");
@@ -55,6 +56,14 @@ function buildGoldenFrameSeed() {
 }
 
 const goldenSeedFrames = buildGoldenFrameSeed();
+const layoutFailures = [];
+
+function checkLayout(fits, message) {
+  if (!fits) {
+    layoutFailures.push(message);
+    console.error(`LAYOUT FAILURE: ${message}`);
+  }
+}
 
 function makeWords() {
   const defs = [
@@ -260,6 +269,13 @@ async function runAttemptAndWait(page, targetLocator) {
               // 7.99 rounds to the owner's "8.0" display and must not hide the hand gate.
               const ts = 1000 + idx * (fixture.workerMode === "coverage" ? 1000 / 7.99 : lowFpsHarness && fixture.workerMode === "unscorable" ? 500 : 100);
               const emit = (frame) => {
+                if (fixture.liveHintMode) {
+                  const x = fixture.liveHintMode === "edge" ? 0.01 : 0.4 + (idx % 2) * 0.1;
+                  const hand = Array.from({ length: 21 }, () => [x, 0.5, 0]);
+                  frame.hands = fixture.liveHintMode === "none" ? [null, null]
+                    : fixture.liveHintMode === "one" ? [hand, null] : [hand, hand];
+                  frame.pose = Array.from({ length: 33 }, () => [0.5, 0.5, 0, fixture.liveHintMode === "shoulders" ? 0.1 : 1]);
+                }
                 setTimeout(() => {
                   if (this.terminated) return;
                   this.onmessage?.({ data: { id: msg.id, type: "result", frame } });
@@ -297,8 +313,11 @@ async function runAttemptAndWait(page, targetLocator) {
                   const x = pt[0] + (b.hands[s][pIdx][0] - pt[0]) * frac;
                   const y = pt[1] + (b.hands[s][pIdx][1] - pt[1]) * frac;
                   const z = pt[2] + (b.hands[s][pIdx][2] - pt[2]) * frac;
-                  if (fixture.workerMode === "mismatch" || fixture.workerMode === "continuous") {
-                    // Constant spatial offset preserves valid motion phase (quality.usable=true) while lowering DTW match score below threshold
+                  if (fixture.workerMode === "mismatch") {
+                    // v2 normalizes translation: change finger geometry, retaining the moving wrist and visible joints.
+                    return [x + (pIdx === 0 || pIdx % 4 === 1 ? 0 : pIdx % 2 ? -0.3 : 0.3), y, z];
+                  }
+                  if (fixture.workerMode === "continuous") {
                     return [x + 0.75, y - 0.75, z];
                   }
                   return [x, y, z];
@@ -332,11 +351,12 @@ async function runAttemptAndWait(page, targetLocator) {
     let policy = {
       enabled: true,
       thresholds: { score: 0.5, quality: 0.8 },
-      scorerVersion: "landmark-dtw-v1",
+      scorerVersion: CAMERA_SCORER_VERSION,
       requiredForProgress: true,
       bypassReasons: ["NO_CAMERA", "PERMISSION_DENIED", "ACCESSIBILITY", "NO_TEMPLATE", "DEVICE_UNSUPPORTED"],
       allowedTemplateStatuses: process.env.V49_TEMPLATE ? ["READY", "NEEDS_REVIEW"] : ["READY"],
     };
+    let cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
 
     let words = makeWords();
     const receipts = new Map();
@@ -357,6 +377,17 @@ async function runAttemptAndWait(page, targetLocator) {
       const url = new URL(route.request().url());
       const endpoint = url.pathname;
       const method = route.request().method();
+
+      if (endpoint.endsWith("/users/me/deletion-request")) {
+        return route.fulfill({ json: { success: true, data: { status: "NONE" } } });
+      }
+      if (endpoint.endsWith(`/topics/${topicId}/cursor`)) {
+        if (method === "PATCH") {
+          const body = route.request().postDataJSON();
+          cursor = { ...cursor, entryId: body.entryId, version: cursor.version + 1 };
+        }
+        return route.fulfill({ json: { success: true, data: cursor } });
+      }
 
       if (endpoint.endsWith('/scoring-reports') && method === 'POST') {
         const body = route.request().postDataJSON();
@@ -558,6 +589,7 @@ async function runAttemptAndWait(page, targetLocator) {
     await setTheme(page, "light");
 
     // Permission denied explains recovery without a bypass lane.
+    const need = await page.getByTestId("camera-framing-guide").getAttribute("data-hands");
     await page.evaluate(() => {
       window.__camFixture.mediaFailure = "NotAllowedError";
     });
@@ -567,11 +599,58 @@ async function runAttemptAndWait(page, targetLocator) {
     await runAxe(page, "cam-denied-1440-light");
     await shot(page, "V7-CAM-denied-1440-light");
 
+    // X9: recovery stays actionable and never unlocks a required lesson.
+    await page.getByTestId("camera-capture-error").getByRole("list").first().waitFor();
+    for (const [failure, title, tip] of [
+      ["NotFoundError", "Không tìm thấy camera", "Kiểm tra camera đã cắm"],
+      ["NotReadableError", "Camera đang bận", "Đóng các ứng dụng hoặc tab đang dùng camera"],
+    ]) {
+      await page.evaluate((value) => { window.__camFixture.mediaFailure = value; }, failure);
+      await page.getByTestId("camera-retry-open").click();
+      await page.getByTestId("camera-capture-error").filter({ hasText: title }).waitFor();
+      await page.getByTestId("camera-recovery-tips").filter({ hasText: tip }).waitFor();
+      assert.equal(await page.getByTestId("camera-recovery-tips").getByRole("listitem").count(), 2);
+      assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true);
+      assert.equal(await page.getByTestId("camera-bypass-permission").count(), 0);
+      assert.equal(attemptPosts.length, 0, "camera failures never submit an attempt");
+      await page.getByTestId("camera-capture-error").getByRole("button", { name: "Xem lại video mẫu", exact: true }).waitFor();
+      await runAxe(page, `cam-recovery-${failure}`);
+    }
+
     // 2. Preview mirrored + side-by-side sample video + slow mode (0.5x) + tab-hide cleanup
     await page.evaluate(() => {
       window.__camFixture.mediaFailure = null;
     });
     await page.getByTestId("camera-retry-open").click();
+    await page.getByTestId("camera-preview-controls").waitFor();
+    // X9: exercise real recording feedback, including warnings changing in-place.
+    await page.evaluate(() => {
+      window.__camFixture.workerMode = "continuous";
+      window.__camFixture.liveHintMode = "both";
+    });
+    await page.getByTestId("camera-start-record").click();
+    const chips = page.getByTestId("camera-live-chips");
+    await chips.waitFor();
+    for (const [mode, key, ok, text] of [
+      ["both", "hands", true, need === "two" ? "Thấy cả hai tay" : "Thấy tay ký hiệu"],
+      ["one", "hands", need !== "two", need === "two" ? "Chưa thấy tay thứ hai" : "Thấy tay ký hiệu"],
+      ["edge", "edge", false, "Tay sát mép khung"],
+      ["shoulders", "shoulders", false, "Chưa thấy hai vai"],
+      ["none", "hands", false, "Chưa thấy tay"],
+    ]) {
+      await page.evaluate((value) => { window.__camFixture.liveHintMode = value; }, mode);
+      await chips.locator(`[data-chip="${key}"][data-ok="${ok}"]`).filter({ hasText: text }).waitFor();
+    }
+    await page.getByTestId("camera-stop-recording").click();
+    await page.getByTestId("camera-idle-controls").waitFor();
+    assert.equal(await chips.count(), 0, "live chips disappear after cancelling");
+    assert.equal(attemptPosts.length, 0, "live guidance never submits a cancelled recording");
+    console.log("X9 recovery and live chips passed (hands, edge, shoulders, cancel cleanup)");
+    await page.evaluate(() => {
+      window.__camFixture.workerMode = "match";
+      window.__camFixture.liveHintMode = null;
+    });
+    await page.getByTestId("camera-open-btn").click();
     await page.getByTestId("camera-preview-controls").waitFor();
     // V100: capture the same camera state before/after and guard the visible start action.
     for (const [width, height] of [[1366, 768], [1920, 1080], [390, 844]]) {
@@ -590,15 +669,16 @@ async function runAttemptAndWait(page, targetLocator) {
           if (width >= 1000) {
             const preview = await page.getByTestId("camera-practice-viewport").boundingBox();
             const start = await page.getByTestId("camera-start-record").boundingBox();
-            assert.ok(preview.y >= 0 && preview.y + preview.height <= height, `preview fits ${width}x${height}: ${JSON.stringify(preview)}`);
-            assert.ok(start.y >= 0 && start.y + start.height <= height, `start fits ${width}x${height}: ${JSON.stringify(start)}`);
+            checkLayout(preview.y >= 0 && preview.y + preview.height <= height, `preview fits ${width}x${height} ${theme}: ${JSON.stringify(preview)}`);
+            checkLayout(start.y >= 0 && start.y + start.height <= height, `start fits ${width}x${height} ${theme}: ${JSON.stringify(start)}`);
             await page.getByTestId("camera-toggle-sample").click();
+            await page.evaluate(() => window.scrollTo(0, 0));
             const splitPreview = await page.getByTestId("camera-practice-viewport").boundingBox();
             const sample = await page.getByTestId("camera-sample-side").boundingBox();
             const splitStart = await page.getByTestId("camera-start-record").boundingBox();
             assert.ok(Math.abs(splitPreview.height - sample.height) < 3, "split preview and sample align");
-            assert.ok(splitPreview.y >= 0 && splitPreview.y + splitPreview.height <= height, "split preview fits viewport");
-            assert.ok(splitStart.y >= 0 && splitStart.y + splitStart.height <= height, "split start fits viewport");
+            checkLayout(splitPreview.y >= 0 && splitPreview.y + splitPreview.height <= height, `split preview fits ${width}x${height} ${theme}: ${JSON.stringify(splitPreview)}`);
+            checkLayout(splitStart.y >= 0 && splitStart.y + splitStart.height <= height, `split start fits ${width}x${height} ${theme}: ${JSON.stringify(splitStart)}`);
             await page.getByTestId("camera-toggle-sample").click();
           }
           await runAxe(page, `V100-preview-${width}-${theme}`);
@@ -649,12 +729,10 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByTestId("camera-preview-controls").waitFor();
     await page.waitForFunction(() => !document.querySelector('[data-testid="camera-start-record"]').disabled);
     assert.equal(await page.getByTestId("camera-model-loading").count(), 0);
-    await page.getByTestId("camera-duration-setting").selectOption("short");
-    assert.equal(await page.evaluate(() => localStorage.getItem("signvoice.recording-duration")), "short");
-    await page.getByTestId("camera-duration-setting").selectOption("long");
+    await page.getByTestId("camera-custom-duration").fill("8");
+    assert.equal(await page.evaluate(() => localStorage.getItem("signvoice.recording-custom-ms")), "8000");
     if (process.env.V135_CHECK) {
-      await page.getByTestId("camera-duration-setting").selectOption("custom");
-      await page.getByTestId("camera-custom-duration").fill("2000");
+      await page.getByTestId("camera-custom-duration").fill("2");
       assert.match(await page.locator(".cam-duration-setting").first().innerText(), /2.0/);
       await page.evaluate(() => window.__camFixture.workerMode = "continuous");
       await page.getByTestId("camera-start-record").click();
@@ -668,7 +746,7 @@ async function runAttemptAndWait(page, targetLocator) {
       await page.evaluate(() => window.__camFixture.workerMode = "coverage");
       await page.getByTestId("camera-retry-btn").click();
       await page.getByTestId("camera-preview-controls").waitFor();
-      await page.getByTestId("camera-custom-duration").fill("7500");
+      await page.getByTestId("camera-custom-duration").fill("7.5");
       assert.equal(await page.evaluate(() => localStorage.getItem("signvoice.recording-custom-ms")), "7500");
       await setTheme(page,"dark");
       for (const [width,height] of [[1440,900],[390,844]]) {
@@ -698,10 +776,11 @@ async function runAttemptAndWait(page, targetLocator) {
     await page.getByTestId("camera-preview-controls").waitFor();
     await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
     await page.getByTestId("camera-result-card").filter({ hasText: "Chưa chấm được lượt này" }).waitFor();
+    await shot(page, "V7-CAM-unscorable-feedback");
     if (process.env.V139_CHECK) {
       assert.equal(await page.locator(".cam-tips-box > ul > li").count(), 1);
     } else {
-    await page.getByTestId("camera-result-tips").filter({ hasText: lowFpsHarness ? /Đóng bớt tab/ : /quá ngắn|tay trong khung/ }).waitFor();
+    await page.getByTestId("camera-result-tips").filter({ hasText: lowFpsHarness ? /Đóng bớt tab/ : /Chưa thấy chuyển động rõ|quá ngắn|tay.*trong khung/ }).waitFor();
     }
     assert.equal(await page.getByRole('button', {name:'Báo chấm sai',exact:true}).count(), 0, 'unscored attempts cannot be reported');
     assert.equal(await page.getByTestId('camera-performance-guide').count(), 0, 'result has only one guidance card');
@@ -848,6 +927,7 @@ async function runAttemptAndWait(page, targetLocator) {
     assert.equal(await page.evaluate(() => window.__camFixture.initializations), 1, "models stay initialized across attempts and words");
     policy = { ...policy, enabled: false, requiredForProgress: false };
     words = makeWords();
+    cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
     receipts.clear();
     await page.evaluate(() => {
       for (const key of Object.keys(localStorage)) {
@@ -890,6 +970,7 @@ async function runAttemptAndWait(page, targetLocator) {
     await reports.getByRole('button', {name:/Đánh dấu đã thu lại mẫu cho/}).click();
     await reports.getByText('Chưa có báo cáo.', {exact:true}).waitFor();
     assert.deepEqual(pageErrors, [], "zero uncaught page errors");
+    assert.deepEqual(layoutFailures, [], "V100 layout regressions (UI owner; other camera scenarios completed)");
     console.log("camera-practice E2E passed (gate ON/OFF, privacy, denied, preview+slow, warm model reuse, duration preference, unscorable, fail, 503+429 idempotent retry, pass+unlock, NO_TEMPLATE bypass, remembered-word camera step, 1440/390 light/dark, axe 0 violations).");
   } catch (error) {
     console.error(error?.stack || error);
