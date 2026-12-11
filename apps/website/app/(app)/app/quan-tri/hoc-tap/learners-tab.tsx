@@ -457,9 +457,11 @@ export function LearnersTab({
 	client,
 	refreshSignal,
 	canManage = false,
+	canSearchEmail = false,
 }: {
 	client: LearningAdminClient;
 	canManage?: boolean;
+	canSearchEmail?: boolean;
 	refreshSignal: number;
 }) {
 	const { t: adminT, label: adminLabel } = useAdminCopy();
@@ -543,12 +545,12 @@ export function LearnersTab({
 							aria-hidden="true"
 						/>
 						<label htmlFor={searchId} className="sr-only">
-							{adminT("searchLearnersByNameOrEmail")}</label>
+							{adminT(canSearchEmail ? "searchLearnersByNameOrEmail" : "searchLearnersByNameOnly")}</label>
 						<input
 							id={searchId}
 							type="search"
 							className="qt-search-input"
-							placeholder={adminT("searchLearnersByNameOrEmail675")}
+							placeholder={adminT(canSearchEmail ? "searchLearnersByNameOrEmail675" : "searchLearnersByNameOnly")}
 							value={searchInput}
 							maxLength={100}
 							data-testid="learning-learners-search"
@@ -612,7 +614,7 @@ export function LearnersTab({
 					<h3>{adminT("noLearnersFound")}</h3>
 					<p>
 						{search
-							? adminT("noLearnersMatchTheNameOrEmailYou")
+							? adminT(canSearchEmail ? "noLearnersMatchTheNameOrEmailYou" : "noLearnersMatchNameOnly")
 							: adminT("noLearnersHaveEnrolledInLearningTopicsYet")}
 					</p>
 					{search && (

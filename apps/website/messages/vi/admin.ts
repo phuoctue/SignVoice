@@ -1,4 +1,6 @@
 const admin = {
+  "searchLearnersByNameOnly": "Tìm kiếm học viên theo tên",
+  "noLearnersMatchNameOnly": "Không có học viên nào khớp với tên bạn vừa nhập.",
   "revealLearnerEmail": "Xem email (có ghi nhật ký)",
   "revealingLearnerEmail": "Đang tải email…",
   "revealLearnerEmailFailed": "Không thể xem email. Vui lòng thử lại.",

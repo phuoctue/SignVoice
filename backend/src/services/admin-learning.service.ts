@@ -223,7 +223,7 @@ export async function listAdminLearners(query: {search?: string; page: number; l
   const match: Record<string, unknown> = {...learnerFilter};
   if (query.search) {
     const regex = {$regex: literalSearch(query.search), $options: 'i'};
-    match.$or = [{displayName: regex}, {email: regex}];
+    match.$or = viewerRole === 'ADMIN' ? [{displayName: regex}, {email: regex}] : [{displayName: regex}];
   }
   const [result] = await User.aggregate<{items: LearnerRow[]; count: {total: number}[]}>([
     {$match: match},

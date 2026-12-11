@@ -1551,7 +1551,7 @@ paths:
     post:
       tags: [Admin]
       summary: Xem email học viên và ghi nhật ký
-      description: 'Yêu cầu learning:read. GET danh sách/chi tiết người học trả email đã che cùng emailMasked=true cho người không có role ADMIN; ADMIN giữ email đầy đủ và emailMasked=false. POST này trả email đầy đủ của một tài khoản thật chưa xóa sau khi ghi thành công AuditLog LEARNING_EMAIL_REVEAL với người xem và học viên đích, không sao chép email vào audit. Nếu ghi audit lỗi, không trả email. Cache-Control no-store; không thay đổi việc che email ở các GET tiếp theo.'
+      description: 'Yêu cầu learning:read. GET danh sách/chi tiết người học trả email đã che cùng emailMasked=true cho người không có role ADMIN; tìm kiếm của họ chỉ khớp displayName, không khớp email. ADMIN giữ email đầy đủ, emailMasked=false và tìm kiếm email. POST này giới hạn 20 lần/phút theo tài khoản người xem, dùng chung cho mọi học viên đích; trả email đầy đủ của một tài khoản thật chưa xóa sau khi ghi thành công AuditLog LEARNING_EMAIL_REVEAL với người xem và học viên đích, không sao chép email vào audit. Nếu ghi audit lỗi, không trả email. Cache-Control no-store; không thay đổi việc che email ở các GET tiếp theo.'
       operationId: revealAdminLearnerEmail
       security: [{ bearerAuth: [] }]
       parameters:
@@ -1575,6 +1575,7 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Không có quyền learning:read }
         '404': { description: Học viên không tồn tại, là khách hoặc đã xóa }
+        '429': { description: RATE_LIMITED, quá 20 lần xem email/phút theo tài khoản người xem; có Retry-After }
         '500': { description: Không ghi được audit; email không được trả về }
   /api/v1/admin/learning/topics/{id}/funnel:
     get:
