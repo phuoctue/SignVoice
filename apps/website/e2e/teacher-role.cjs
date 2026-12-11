@@ -14,22 +14,27 @@ function installed(name) {
   return name;
 }
 const { chromium } = require(process.env.W3_PLAYWRIGHT || installed('playwright'));
+const axe = fs.readFileSync(process.env.W3_AXE || installed('axe-core/axe.min.js'), 'utf8');
 const origin = process.env.W3_LOCAL_ORIGIN || 'http://127.0.0.1:3199';
 assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname));
-const images = process.env.TEACHROLE_IMAGE_DIR || path.join(os.tmpdir(), 'signvoice-teacher-role-e2e');
+const images = process.env.TEACHROLE_IMAGE_DIR || 'E:/WorkSpace/SignVoice/Image';
 const userId = (9999).toString(16).padStart(24, '0');
-let application = null, cooldown = false;
+let application = null, cooldown = false, unavailable = false, readUnavailable = false;
 const writes = [], errors = [];
+let screenshots = 0;
 async function setup(browser, admin = false) {
   const context = await browser.newContext({ viewport: { width: admin ? 1440 : 390, height: 900 }, reducedMotion: 'reduce' });
   await fixtures(context);
   await context.route('**/api/v1/**', async route => {
     const request = route.request(), p = new URL(request.url()).pathname;
     const ok = data => route.fulfill({ json: { success: true, data } });
-    if (p.endsWith('/auth/me')) return ok({ id: admin ? 'a'.repeat(24) : userId, displayName: admin ? 'Admin fixture' : 'Teacher fixture',
+    if (p.endsWith('/auth/me')) return ok({ id: admin ? 'a'.repeat(24) : userId, displayName: admin ? 'Quản trị viên' : 'Nguyễn Minh An',
       isGuest: false, role: admin ? 'ADMIN' : 'USER', permissions: admin ? ['admin:access', 'users:write'] : application?.status === 'APPROVED' ? ['teacher:use'] : [] });
-    if (p === '/api/v1/teachers/me') return ok(application);
+    if (p === '/api/v1/users/profile') return ok({id: userId, displayName: 'Nguyễn Minh An', email: 'giaovien@example.test', role: 'USER', accountType: 'LOCAL', isGuest: false});
+    if (p === '/api/v1/users/settings') return ok({avatarColor: 0, notificationsEnabled: true});
+    if (p === '/api/v1/teachers/me') return readUnavailable ? route.fulfill({status: 503, json: {success: false, error: {code: 'SERVICE_UNAVAILABLE', message: 'Chưa thể đọc trạng thái đăng ký. Vui lòng tải lại.'}}}) : ok(application);
     if (p === '/api/v1/teachers/apply') {
+      if (unavailable) return route.fulfill({status: 503, json: {success: false, error: {code: 'TEACHER_INDEXES_NOT_READY', message: 'Đăng ký giáo viên chưa sẵn sàng. Vui lòng thử lại sau.'}}});
       if (cooldown) return route.fulfill({ status: 409, json: { success: false, error: { code: 'TEACHER_REAPPLY_COOLDOWN', message: 'Wait 24 hours' } } });
       const body = request.postDataJSON();
       assert.equal(request.method(), 'POST');
@@ -63,7 +68,14 @@ async function setup(browser, admin = false) {
 }
 async function shot(page, name) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}: no horizontal overflow`);
-  await page.screenshot({ path: path.join(images, `${name}.png`), fullPage: true });
+  await page.screenshot({ path: path.join(images, `TEACHFIX-${name}.png`), fullPage: true });
+  screenshots++;
+}
+async function audit(page) {
+  await page.evaluate(axe);
+  const violations = await page.evaluate(async () => (await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']}})).violations.map(row => ({id: row.id, targets: row.nodes.map(node => node.target)})));
+  assert.deepEqual(violations, []);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
 }
 async function run() {
   fs.mkdirSync(images, { recursive: true });
@@ -76,12 +88,26 @@ async function run() {
       assert.equal(await page.getByRole('link', { name: 'Giáo viên', exact: true }).count(), 0);
       assert.equal(await page.getByRole('link', { name: 'Đăng ký làm giáo viên', exact: true }).getAttribute('href'), '/app/ho-so/giao-vien');
     }
+    readUnavailable = true;
     await page.goto(`${origin}/app/ho-so/giao-vien`);
+    await page.getByRole('alert').filter({hasText: 'Chưa thể đọc trạng thái đăng ký.'}).waitFor();
+    await shot(page, 'application-load-error');
+    readUnavailable = false;
+    await page.getByRole('button', {name: 'Tải lại', exact: true}).click();
+    await page.locator('#teacher-name').fill(' ');
+    await page.getByRole('button', {name: 'Gửi đơn đăng ký', exact: true}).click();
+    await page.getByRole('alert').filter({hasText: 'Vui lòng kiểm tra'}).waitFor();
+    assert.equal(await page.locator('#teacher-name').getAttribute('aria-invalid'), 'true');
+    assert.ok(await page.getByRole('alert').filter({hasText: 'Vui lòng kiểm tra'}).evaluate(element => element === document.activeElement));
     await page.locator('#teacher-name').fill('Teacher fixture');
     await page.locator('#teacher-organisation').fill('Fixture school');
     await page.locator('#teacher-message').fill('Fixture teaching request');
     await shot(page, '01-application-mobile');
     assert.equal(await page.getByRole('link', { name: 'Giáo viên', exact: true }).count(), 0);
+    unavailable = true;
+    await page.getByRole('button', { name: 'Gửi đơn đăng ký', exact: true }).click();
+    await page.getByRole('alert').filter({hasText: 'Đăng ký giáo viên chưa sẵn sàng.'}).waitFor();
+    unavailable = false;
     await page.getByRole('button', { name: 'Gửi đơn đăng ký', exact: true }).click();
     await page.locator('[data-status=PENDING]').waitFor();
     await shot(page, '02-pending');
@@ -107,7 +133,7 @@ async function run() {
     await page.goto(`${origin}/app/giao-vien/huong-dan`);
     await page.getByRole('heading', { name: 'Chuẩn bị trong 5 phút', exact: true }).waitFor();
     await shot(page, '05-private-guide');
-    await admin.page.locator('#teacher-filter').selectOption('APPROVED');
+    await admin.page.getByRole('button', {name: /^Đã được duyệt/}).click();
     await admin.page.getByRole('button', { name: 'Thu hồi', exact: true }).click();
     await admin.page.locator('#teacher-reason').fill('Fixture revoke');
     await admin.page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
@@ -118,14 +144,19 @@ async function run() {
     await shot(page, '06-revoked-guide-denied');
     await page.goto(`${origin}/app/ho-so/giao-vien`);
     await page.locator('[data-status=REVOKED]').waitFor();
+    assert.equal(await page.getByRole('button', {name: 'Gửi lại đơn đăng ký', exact: true}).isDisabled(), true);
+    await page.getByText(/Có thể gửi lại từ/).waitFor();
+    application.reviewedAt = '2026-01-01T00:00:00Z';
+    await page.reload();
     cooldown = true;
     await page.getByRole('button', { name: 'Gửi lại đơn đăng ký', exact: true }).click();
-    await page.getByRole('alert').filter({ hasText: 'Vui lòng chờ đủ 24 giờ' }).waitFor();
+    await page.getByRole('alert').filter({ hasText: 'Wait 24 hours' }).waitFor();
     await shot(page, '07-cooldown');
     cooldown = false;
     await page.getByRole('button', { name: 'Gửi lại đơn đăng ký', exact: true }).click();
     await page.locator('[data-status=PENDING]').waitFor();
-    await admin.page.locator('#teacher-filter').selectOption('PENDING');
+    await admin.page.getByRole('button', {name: /^Đang chờ duyệt/}).click();
+    await admin.page.getByRole('button', {name: 'Tải lại', exact: true}).click();
     await admin.page.getByRole('button', { name: 'Từ chối', exact: true }).click();
     await admin.page.locator('#teacher-reason').fill('Fixture reject');
     await admin.page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
@@ -144,8 +175,56 @@ async function run() {
       assert.equal(await page.locator('.teacher-guide-prep').count(), 0, 'public introduction contains no private guide');
     }
     assert.deepEqual(writes, ['apply', 'approve', 'revoke', 'apply', 'reject']);
+    const sample = {...application, status: 'PENDING', reviewedAt: null, reviewReason: '', displayName: 'Nguyễn Minh An', organisation: 'Trung tâm Ngôn ngữ ký hiệu Hoa Mai', message: 'Tôi mong muốn chuẩn bị các bộ ký hiệu trực quan để học viên cùng luyện tập trong lớp.'};
+    for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+      application = null;
+      await page.setViewportSize({width, height: 900});
+      await page.emulateMedia({colorScheme: theme});
+      await page.goto(`${origin}/app/ho-so/giao-vien`);
+      await page.locator('#teacher-name').waitFor();
+      await audit(page); await shot(page, `application-${width}-${theme}`);
+      await page.getByRole('button', {name: 'Gửi đơn đăng ký', exact: true}).click();
+      await page.getByRole('alert').filter({hasText: 'Vui lòng kiểm tra'}).waitFor();
+      await audit(page); await shot(page, `validation-${width}-${theme}`);
+      await page.evaluate(() => {document.documentElement.style.fontSize = '200%';}); await audit(page);
+      await page.goto(`${origin}/app/ho-so`);
+      await page.getByTestId('teacher-settings').waitFor();
+      await audit(page); await shot(page, `settings-${width}-${theme}`);
+      await page.evaluate(() => {document.documentElement.style.fontSize = '200%';}); await audit(page);
+      for (const route of ['/app', '/app/tu-dien']) {
+        await page.goto(origin + route);
+        try {await page.getByTestId('teacher-discovery').waitFor();} catch (error) {
+          await shot(page, `discovery-failure-${width}-${theme}`);
+          console.error({route, application, url: page.url(), errors, text: await page.locator('body').innerText()});
+          throw error;
+        }
+        assert.equal(await page.getByTestId('teacher-discovery').getByRole('link').getAttribute('href'), '/app/ho-so/giao-vien');
+      }
+      await page.getByRole('button', {name: 'Ẩn gợi ý giáo viên'}).click();
+      assert.equal(await page.getByTestId('teacher-discovery').count(), 0);
+      await page.evaluate(() => {for (const key of Object.keys(localStorage)) if (key.startsWith('signvoice:teacher-suggestion:')) localStorage.removeItem(key);});
+      application = sample;
+      await page.goto(`${origin}/app`);
+      await page.getByTestId('app-display-name').waitFor();
+      assert.equal(await page.getByTestId('teacher-discovery').count(), 0);
+      await admin.page.setViewportSize({width, height: 900}); await admin.page.emulateMedia({colorScheme: theme});
+      await admin.page.goto(`${origin}/app/quan-tri/giao-vien`);
+      await admin.page.locator('.teacher-detail').waitFor();
+      await audit(admin.page); await shot(admin.page, `admin-${width}-${theme}`);
+      await admin.page.locator('#teacher-search').fill('không tồn tại');
+      await admin.page.locator('.teacher-empty').waitFor();
+      await admin.page.locator('#teacher-search').fill('hoa mai');
+      await admin.page.locator('.teacher-detail').waitFor();
+      await admin.page.evaluate(() => {document.documentElement.style.fontSize = '200%';}); await audit(admin.page);
+      await admin.page.getByRole('button', {name: 'Duyệt', exact: true}).click();
+      await admin.page.getByRole('dialog').waitFor(); await audit(admin.page);
+      await admin.page.keyboard.press('Escape');
+      assert.equal(await admin.page.getByRole('dialog').count(), 0);
+      assert.equal(await admin.page.getByRole('button', {name: 'Duyệt', exact: true}).evaluate(element => element === document.activeElement), true);
+    }
+    assert.deepEqual(writes, ['apply', 'approve', 'revoke', 'apply', 'reject']);
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ result: 'PASS', writes, screenshots: 9, integratedWorkspace: true, privateGuide: true, fixtureOnly: true }, null, 2));
+    console.log(JSON.stringify({ result: 'PASS', writes, screenshots, viewports: [1440, 390], themes: ['light', 'dark'], textScale: '200%', axe: true, keyboardFocus: true, integratedWorkspace: true, privateGuide: true, fixtureOnly: true }, null, 2));
   } finally { await browser.close(); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

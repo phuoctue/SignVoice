@@ -12,6 +12,7 @@ import {startGuestLedgerExporter} from './services/guest-ledger.service';
 import {startGuestCleanup} from './services/guest-cleanup.service';
 import { warmNextDocuments } from './next-document-warmup';
 import {startAccountDeletionJob} from './services/account-deletion-request.service';
+import {ensureTeacherApplicationIndexes} from './services/teacher-indexes.service';
 
 /**
  * Start the server
@@ -31,6 +32,7 @@ async function startServer(): Promise<void> {
     // Connect to database
     console.log('🔌 Connecting to MongoDB...');
     await connectDatabase();
+    await ensureTeacherApplicationIndexes({provision: true});
     await loadChainTransition();
     if (!env.isLocalAtlas) await ensureLearningIndexes();
     await ensureSentenceIndexes({provision: !env.isLocalAtlas && !env.isProduction});

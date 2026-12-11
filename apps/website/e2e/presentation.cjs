@@ -315,6 +315,11 @@ async function run() {
       await shot("view-only");
       await page.goto(`${origin}/huong-dan-giao-vien`);
       await page.getByRole("heading", { name: "SignVoice cho giáo viên", exact: true }).waitFor();
+      const teacherSignin = page.getByRole('link', {name: 'Đăng nhập để đăng ký', exact: true});
+      const teacherSigninUrl = new URL(await teacherSignin.getAttribute('href'), origin);
+      assert.equal(teacherSigninUrl.pathname, '/dang-nhap');
+      assert.equal(teacherSigninUrl.searchParams.get('returnTo'), '/app/ho-so/giao-vien');
+      assert.equal(await page.locator('.teacher-guide-steps li').count(), 3);
       assert.equal(await page.getByRole("heading", { name: "Chuẩn bị trong 5 phút", exact: true }).count(), 0);
       await shot("public-intro");
       assert.deepEqual(errors, []);
