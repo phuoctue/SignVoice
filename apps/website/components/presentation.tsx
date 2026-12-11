@@ -13,7 +13,8 @@ function PresentationMedia({ item, hidden }: { item: PresentationWord; hidden: b
   const t = useT("appDictionary");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [reduceMotion, setReduceMotion] = useState(true);
+  // Unknown until hydration: neither autoplay nor a reduced-motion notice should be guessed.
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const video = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -30,7 +31,7 @@ function PresentationMedia({ item, hidden }: { item: PresentationWord; hidden: b
     {item.videoPath && !failed ? <>
       {/* Silent VSL footage has no timed caption track in the DTO; the visible figcaption provides the supplied text equivalent. */}
       <video key={attempt} ref={video} src={item.videoPath} poster={hidden ? undefined : item.posterPath}
-        controls loop muted playsInline autoPlay={!reduceMotion} preload="metadata"
+        controls loop muted playsInline autoPlay={reduceMotion === false} preload="metadata"
         aria-label={t("presentVideo")} aria-describedby="present-caption" onError={() => setFailed(true)} />
     </> : <div className="present-media-fallback">
       {!hidden && (item.posterPath || item.imagePaths[0]) &&
@@ -105,11 +106,10 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
       if (["ArrowRight", "PageDown", "ArrowLeft", "PageUp"].includes(event.key)) {
         event.preventDefault(); move(event.key === "ArrowRight" || event.key === "PageDown" ? 1 : -1);
       }
-      if (event.key === "Escape" && !document.fullscreenElement) window.location.assign(backHref);
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [move, backHref]);
+  }, [move]);
 
   async function fullscreen() {
     try {
@@ -137,7 +137,7 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
       </div>
     </header>
     <div className="present-options">
-      <button type="button" aria-pressed={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" />{t(hidden ? "presentShow" : "presentHide")}</button>
+      <button type="button" data-answers-hidden={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" />{t(hidden ? "presentShow" : "presentHide")}</button>
       <label><input type="checkbox" checked={english} onChange={event => setEnglish(event.target.checked)} />{t("presentEnglish")}</label>
       <span>{t("presentReadOnly")}</span>
       {stale && <span role="status">{t("presentStale")}</span>}
