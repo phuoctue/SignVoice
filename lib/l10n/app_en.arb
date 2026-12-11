@@ -4674,7 +4674,10 @@
   "restShareASignVoiceCollection": "Share a SignVoice collection",
   "restRead": "Read",
   "restPleaseEnterVietnameseTextItCannotBeEmpty": "Please enter Vietnamese text; it cannot be empty.",
-  "restVersion100": "Version 1.0.0",
+  "restVersion": "Version {version}",
+  "@restVersion": {
+    "placeholders": {"version": {"type": "String"}}
+  },
   "restSignInToSaveFavoriteSignsAndView": "Sign in to save favorite signs and view them across your devices.",
   "restSavingCollection": "Saving collection…",
   "restCopyLink": "Copy link",

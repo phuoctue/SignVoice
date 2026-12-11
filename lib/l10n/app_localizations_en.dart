@@ -6961,7 +6961,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'Please enter Vietnamese text; it cannot be empty.';
 
   @override
-  String get restVersion100 => 'Version 1.0.0';
+  String restVersion(String version) {
+    return 'Version $version';
+  }
 
   @override
   String get restSignInToSaveFavoriteSignsAndView =>

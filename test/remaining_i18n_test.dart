@@ -1,3 +1,12 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sign_voice/services/api/api_client.dart';
+import 'package:sign_voice/features/profile/permanent_account_deletion.dart';
+import 'package:sign_voice/features/rewards/rewards_screen.dart';
+import 'package:sign_voice/widgets/content_report_button.dart';
+import 'package:sign_voice/services/sign_ai/speech_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -61,12 +70,17 @@ void main() {
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     debugDefaultTargetPlatformOverride = TargetPlatform.android;
     expect(
-      microphoneRecoveryMessage('quyền trang web', locale: 'en'),
+      microphoneRecoveryMessage(
+        'Changed copy',
+        errorCode: SpeechInputError.permission,
+        locale: 'en',
+      ),
       contains('Android Settings'),
     );
     debugDefaultTargetPlatformOverride = TargetPlatform.linux;
     final browserMessage = microphoneRecoveryMessage(
-      'quyền trang web',
+      'Changed copy',
+      errorCode: SpeechInputError.permission,
       locale: 'en',
     );
     expect(browserMessage, contains('browser or device settings'));
@@ -88,6 +102,7 @@ void main() {
     bool page = false,
     AppState? appState,
     LearningService? learning,
+    bool signedIn = false,
   }) async {
     tester.view.physicalSize = const Size(390, 844);
     tester.view.devicePixelRatio = 1;
@@ -95,7 +110,9 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final state = appState ?? AppState();
     state.locale = Locale(locale);
-    final auth = AuthProvider(authService: FakeAuthService());
+    final auth = signedIn
+        ? await authenticatedProvider()
+        : AuthProvider(authService: FakeAuthService());
     final notifications = _Notifications(state);
     addTearDown(() {
       notifications.dispose();
@@ -206,6 +223,199 @@ void main() {
         await tester.pumpAndSettle();
       });
     }
+    Future<void> tapVisible(WidgetTester tester, Finder target) async {
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('$locale permanent deletion form fits and validates at 200%', (
+      tester,
+    ) async {
+      final copy = lookupAppLocalizations(Locale(locale));
+      var submitted = false;
+      await render(
+        tester,
+        locale,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => PermanentDeletionDialog(
+                local: true,
+                submit: (_) async => submitted = true,
+              ),
+            ),
+            child: const Text('Open deletion'),
+          ),
+        ),
+      );
+      await tapVisible(tester, find.text('Open deletion'));
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(
+                FilledButton,
+                copy.restRequestDeletionAfter7Days,
+              ),
+            )
+            .onPressed,
+        isNull,
+      );
+      await tester.enterText(find.byType(TextField).last, 'XÓA');
+      await tapVisible(tester, find.text(copy.restRequestDeletionAfter7Days));
+      expect(
+        find.text(copy.restPleaseEnterYourCurrentPassword),
+        findsOneWidget,
+      );
+      expect(submitted, isFalse);
+      await tapVisible(tester, find.text(copy.cancel));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+    testWidgets('$locale Terms dialog and data deletion guide fit at 200%', (
+      tester,
+    ) async {
+      final copy = lookupAppLocalizations(Locale(locale));
+      await render(tester, locale, const AboutScreen(), page: true);
+      await tapVisible(tester, find.text(copy.restTermsOfUse));
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tapVisible(tester, find.text(copy.learnClose));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+      await render(tester, locale, const DataDeletionGuideScreen(), page: true);
+      expect(find.text(copy.restDataDeletionInstructions), findsWidgets);
+      expect(tester.takeException(), isNull);
+    });
+    testWidgets('$locale content report button and form fit at 200%', (
+      tester,
+    ) async {
+      final copy = lookupAppLocalizations(Locale(locale));
+      await render(
+        tester,
+        locale,
+        const ContentReportButton(entryId: 'aaaaaaaaaaaaaaaaaaaaaaaa'),
+      );
+      await tapVisible(tester, find.text(copy.restReportContent));
+      await tapVisible(tester, find.byType(DropdownButtonFormField<String>));
+      await tapVisible(tester, find.text(copy.restOtherReason).last);
+      await tapVisible(tester, find.text(copy.restSubmitReport));
+      expect(find.text(copy.restPleaseEnterADescription), findsOneWidget);
+      await tapVisible(tester, find.text(copy.cancel));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+    testWidgets('$locale collection delete and share dialogs fit at 200%', (
+      tester,
+    ) async {
+      final copy = lookupAppLocalizations(Locale(locale));
+      final service = CollectionsFixture();
+      await render(
+        tester,
+        locale,
+        const SignCollectionScreen(id: CollectionsFixture.id),
+        page: true,
+        signedIn: true,
+        learning: service,
+      );
+      await tapVisible(tester, find.byTooltip(copy.restManageCollection));
+      await tapVisible(tester, find.text(copy.restDeleteCollection));
+      expect(find.text(copy.restConfirmDeleteCollection), findsOneWidget);
+      await tapVisible(tester, find.text(copy.learnKeep));
+      expect(service.collections, hasLength(1));
+      await tapVisible(tester, find.byTooltip(copy.restManageCollection));
+      await tapVisible(tester, find.text(copy.restShareCollection));
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tapVisible(tester, find.text(copy.learnClose));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+    testWidgets('$locale collection import and report dialogs fit at 200%', (
+      tester,
+    ) async {
+      final copy = lookupAppLocalizations(Locale(locale));
+      final service = CollectionsFixture();
+      await render(
+        tester,
+        locale,
+        const SignCollectionsScreen(),
+        page: true,
+        signedIn: true,
+        learning: service,
+      );
+      await tapVisible(tester, find.text(copy.restIHaveACodeOrLink));
+      expect(find.byType(Dialog), findsOneWidget);
+      await tester.enterText(find.byType(TextFormField), 'abc');
+      await tester.pumpAndSettle();
+      await tapVisible(tester, find.byIcon(Icons.close).last);
+      expect(service.imports, 0);
+      expect(tester.takeException(), isNull);
+      await render(
+        tester,
+        locale,
+        const SharedSignCollectionScreen(code: CollectionsFixture.code),
+        page: true,
+        signedIn: true,
+        learning: service,
+      );
+      await tapVisible(tester, find.byTooltip(copy.restReportCollection));
+      await tapVisible(tester, find.text(copy.restSubmitReport));
+      expect(find.text(copy.restChooseAnIssueToReview), findsOneWidget);
+      await tapVisible(tester, find.text(copy.cancel));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+    testWidgets(
+      '$locale rewards screen with earned and upcoming rewards fits at 200%',
+      (tester) async {
+        final api = ApiClient(
+          tokenStorage: MemoryTokenStore(),
+          client: MockClient(
+            (request) async => http.Response(
+              jsonEncode({
+                'data': {
+                  'enabled': true,
+                  'streakDays': 2,
+                  'next': {'name': 'Next reward', 'threshold': 3},
+                  'catalog': [
+                    {
+                      'name': 'Next reward',
+                      'kind': 'BADGE',
+                      'criteria': {'type': 'STREAK_DAYS', 'threshold': 3},
+                    },
+                  ],
+                  'grants': [
+                    {
+                      '_id': 'g',
+                      'name': 'Earned reward',
+                      'kind': 'BADGE',
+                      'tier': 'RARE',
+                      'seenAt': 'seen',
+                    },
+                  ],
+                },
+              }),
+              200,
+            ),
+          ),
+        );
+        addTearDown(api.dispose);
+        final state = AppState(service: UserDataService(apiClient: api))
+          ..bindAccount('qa', asGuest: false);
+        await render(
+          tester,
+          locale,
+          const RewardsScreen(),
+          page: true,
+          signedIn: true,
+          appState: state,
+        );
+        expect(find.byType(RewardsView), findsOneWidget);
+        expect(find.text('Earned reward'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
     testWidgets('$locale history filters preserve direction values', (
       tester,
     ) async {

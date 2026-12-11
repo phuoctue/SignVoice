@@ -6705,7 +6705,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Vui lòng nhập văn bản tiếng Việt (không để trống).';
 
   @override
-  String get restVersion100 => 'Phiên bản 1.0.0';
+  String restVersion(String version) {
+    return 'Phiên bản $version';
+  }
 
   @override
   String get restSignInToSaveFavoriteSignsAndView =>

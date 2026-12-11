@@ -25,8 +25,8 @@ class AccountDataActions extends StatefulWidget {
     this.exportFile = exportUserData,
     this.saveFile = saveUserData,
   });
-  final Future<String> Function(String) exportFile;
-  final Future<String> Function(String) saveFile;
+  final Future<DataExportResult> Function(String) exportFile;
+  final Future<DataExportResult> Function(String) saveFile;
   @override
   State<AccountDataActions> createState() => _AccountDataActionsState();
 }
@@ -76,12 +76,8 @@ class _AccountDataActionsState extends State<AccountDataActions> {
       );
       if (mounted && state.isCurrent(epoch) && !abort.isCompleted) {
         setState(
-          () => message = context.l10n.localeName != 'en'
-              ? result
-              : result.startsWith('Đã lưu tệp JSON: ')
-              ? context.l10n.restJsonFileSavedP0(
-                  result.substring('Đã lưu tệp JSON: '.length),
-                )
+          () => message = result.path != null
+              ? context.l10n.restJsonFileSavedP0(result.path!)
               : context.l10n.restJsonSharingOpenedChooseAnAppToShare,
         );
       }

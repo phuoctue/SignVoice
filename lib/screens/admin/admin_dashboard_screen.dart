@@ -81,7 +81,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 14),
             if (_loading) const LinearProgressIndicator(),
             if (_error != null)
-              LoadErrorNotice(error: _error!, onRetry: _loading ? null : _load),
+              LoadErrorNotice(
+                locale: const Locale('vi'),
+                error: _error!,
+                onRetry: _loading ? null : _load,
+              ),
             if (_stats != null) ...[
               if (auth.isAdmin &&
                   (auth.can('users:read') || auth.can('sessions:read')))

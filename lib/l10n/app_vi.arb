@@ -5253,7 +5253,10 @@
   "restShareASignVoiceCollection": "Chia sẻ bộ sưu tập SignVoice",
   "restRead": "Đã đọc",
   "restPleaseEnterVietnameseTextItCannotBeEmpty": "Vui lòng nhập văn bản tiếng Việt (không để trống).",
-  "restVersion100": "Phiên bản 1.0.0",
+  "restVersion": "Phiên bản {version}",
+  "@restVersion": {
+    "placeholders": {"version": {"type": "String"}}
+  },
   "restSignInToSaveFavoriteSignsAndView": "Đăng nhập để lưu ký hiệu yêu thích và xem lại trên các thiết bị của bạn.",
   "restSavingCollection": "Đang lưu bộ…",
   "restCopyLink": "Sao chép liên kết",

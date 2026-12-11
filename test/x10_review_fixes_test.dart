@@ -1,3 +1,5 @@
+import 'package:sign_voice/services/sign_ai/speech_input.dart';
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -118,21 +120,24 @@ void main() {
   test('English speech errors retain the recovery for their cause', () {
     expect(
       microphoneRecoveryMessage(
-        'Không kết nối được dịch vụ nhận dạng giọng nói. Kiểm tra Internet rồi thử lại.',
+        'Changed Vietnamese copy',
+        errorCode: SpeechInputError.network,
         locale: 'en',
       ),
       contains('Internet'),
     );
     expect(
       microphoneRecoveryMessage(
-        'Chưa nghe rõ lời nói. Bấm microphone để thử lại.',
+        'Changed Vietnamese copy',
+        errorCode: SpeechInputError.noSpeech,
         locale: 'en',
       ),
       contains('No speech'),
     );
     expect(
       microphoneRecoveryMessage(
-        'Chưa truy cập được microphone hoặc nhận dạng giọng nói chưa được hỗ trợ.',
+        'Changed Vietnamese copy',
+        errorCode: SpeechInputError.notAvailable,
         locale: 'en',
       ),
       contains('not available'),
