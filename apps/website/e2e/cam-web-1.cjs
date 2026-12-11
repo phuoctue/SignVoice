@@ -373,11 +373,18 @@ async function browserCoverage(browser, origin) {
   await context.close();
 
   const expiryContext = await browser.newContext();
-  const expiringFixture = await setUp(expiryContext);
+  // Drive frames with the same page clock as expiry instead of Chromium's wall-clock fake device.
+  const expiringFixture = await setUp(expiryContext, { switchSources: true });
   const expiringPage = await expiryContext.newPage();
   await expiringPage.clock.install();
   await expiringPage.goto(origin + camera);
   await grant(expiringPage).click();
+  // Settle video decoding and the asynchronous hand worker before advancing page timers.
+  await expiringPage.waitForFunction(() => {
+    const video = document.querySelector("video");
+    return video?.readyState >= 2 && video.videoWidth > 0 && video.videoHeight > 0;
+  });
+  await expiringPage.locator(".camera-preparing").waitFor({ state: "hidden" });
   await expiringPage.getByText("Đưa một hoặc hai tay vào khung hình", { exact: true }).last().waitFor();
   expiringFixture.signedIn = false;
   await expiringPage.clock.fastForward(30_050);

@@ -1,0 +1,657 @@
+# CLASSROOM_API — Hợp đồng API lớp học Pha 1
+
+Trạng thái: **ĐỀ XUẤT, chưa triển khai, chưa có code** · Ngày: 2026-12-11 · Task: TEACH-API / TEACH-API-R1 (chỉ tài liệu)
+Căn cứ: TEACH-DESIGN §14–16 và §22 (quyết định chủ dự án 2026-12-11, chat). Tài liệu thiết kế/audit gốc nằm ngoài repo (`E:\WorkSpace\SignVoice\TEACH-DESIGN.md`, `TEACH-AUDIT.md`); mọi điều cần thiết đã được chép lại bên dưới để tài liệu này tự đứng được.
+Đối chiếu lại tại `gitlab/dev` (`846d32ed`) cho review round 1: nguồn và hành vi đã xác minh ở mục 15. Đây là hợp đồng cho thay đổi tương lai, **không khẳng định backend hiện đã có lớp học**. Mục 6/9 chỉ rõ phần phải sửa khi triển khai; task R1 không sửa source. Các khuyến nghị Q1–Q14 đã được nhận ở mục 13; chỉ điểm xung đột quyết định chủ dự án mới đánh dấu **OWNER QUESTION**.
+
+## 0. Quyết định đã chốt (ràng buộc cứng của hợp đồng)
+
+| Quyết định | Hệ quả trong API |
+|---|---|
+| Phương án B, Pha 0 làm trước | Tài liệu này chỉ là Pha 1; không có đường quay lại sửa Pha 0 |
+| Học sinh: **MVP từ 16 tuổi hoặc học viên trung tâm**, tự đồng ý; chưa xử lý trẻ em/giám hộ | Join bắt buộc `eligibilityConfirmed:true` với đúng câu xác nhận này; không gọi 16–17 tuổi là người lớn. Giữ nguyên §22 #3; điều kiện mở cho trung tâm có học viên dưới 16 ở Q13 |
+| GV chỉ thấy: **tên hiển thị, % hoàn thành bài giao, số ký hiệu đã nhớ, từ hay sai** | Mọi DTO phía GV chỉ có các trường này. **Không** email, **không** thời gian/lần hoạt động cuối, không video/điểm camera, không `userId` thô. Vì vậy **bỏ** `shareProgress` và `lastActivityAt` khỏi DTO (design §6/§8/§10 cũ) |
+| Camera **tắt mặc định** theo từng bài; không có camera/không cho phép → "không áp dụng" | `requirements.cameraRequired=false`; endpoint "không áp dụng" riêng; ngữ cảnh bài giao phải đi qua cổng camera và khóa trang hiện có (mục 6.1), không ghi bypass cũ vào `WordProgress` |
+| Còn lại dùng khuyến nghị thiết kế | Duyệt GV tay (`users:write`), 10 lớp/GV, 60 HS/lớp, retention 90 ngày, thông báo chỉ trong app, cảnh báo (không chặn) nội dung chưa duyệt chuyên gia |
+| Không sửa `backend/src/routes/sign-collection.routes.ts` | Mọi route mới nằm trong **`backend/src/routes/class.routes.ts`** (file mới) |
+
+## 1. Quy ước chung
+
+- Tiền tố `/api/v1`. Mount trong `app.ts`, trước fallback 404 và sau router API hiện có: `app.use('/api/v1', (await import('./routes/class.routes')).default)` — và đường dẫn trong bảng mục 4 là đường dẫn sau tiền tố.
+- Envelope như hiện có: thành công `{"success":true,"data":…}`; lỗi `{"success":false,"error":{"code","message"}}` (qua `AppError` + `errorHandler`). Thông báo lỗi tiếng Việt, `code` ổn định để client dịch.
+- Middleware phải gắn **từng route hoặc tiền tố riêng** `/classes`, `/teachers`, `/admin/teachers`, `/me/classes`, `/me/assignments`; không `router.use(requireAuth/requirePermanentAccount)` vô điều kiện trên router mount ở `/api/v1` vì sẽ chặn router công khai phía sau. Đăng ký `/classes/join/preview`, `/classes/join` trước `/classes/:id`; kiểm tra `/me/*` không ảnh hưởng `/users/me/*`.
+- Mọi route: `requireAuth` → `requirePermanentAccount` (khách bị `403 AUTH_GUEST_RESTRICTED`); header `Cache-Control: no-store` trên **mọi** response của file này (dữ liệu học viên).
+- Validation: `zod` `.strict()` cho `params/query/body` qua `validate()` (như `notification.routes.ts`); id là ObjectId 24 hex (`idParams`). Body/query thừa trường → `422 VALIDATION_ERROR`.
+- Kiểm tra quyền **object-level ở tầng service** (`class-access.service.ts`: `loadClassForTeacher`, `loadMembershipForStudent`), không dựa riêng vào middleware. Đối tượng không thuộc quyền người gọi trả **`404 NOT_FOUND`** (không `403`) để không lộ sự tồn tại của lớp/bài tập/học viên khác lớp. Ngoại lệ có chủ đích: đã là thành viên nhưng sai vai trò (ví dụ HS gọi route GV) → `403 CLASS_ROLE_FORBIDDEN`.
+- Phân trang: `?limit` (mặc định 60, tối đa 60; A6 riêng ≤50) và `?cursor` (opaque, `_id` tăng dần; P1 riêng tuple alias/memberId theo sort mục7.3); trả `nextCursor` hoặc `null`. Danh sách HS tối đa 60 nên một trang là đủ, vẫn giữ giao diện phân trang để mở rộng.
+- Thời gian ISO-8601 UTC. `dueAt/openAt` hợp lệ: `openAt ≤ dueAt`, `dueAt` ≤ 1 năm sau hiện tại.
+- Alias hiển thị: join **bắt buộc** `classAlias` (1–40 ký tự sau trim, không email/URL: từ chối `@`, `http` không phân biệt hoa thường và control characters). DTO GV chỉ dùng alias đã validate, **không fallback `User.displayName`** (trường này hiện cho chuỗi tự do 2–50 ký tự). M6 cho đổi/xóa alias; xóa sinh tên an toàn `Học viên <6 hex cuối membershipId>` từ server, không dùng tên tài khoản. Chỉ HS tự thay alias; copy nhắc không nhập tên thật/email.
+
+## 2. Mô hình dữ liệu và chỉ mục
+
+Tên collection theo kiểu hiện có (`snake_case`). Các model sở hữu trực tiếp theo người dùng (`teacher_profiles`, `class_memberships`, `assignment_progress`) mang **`userId`**. `classes.ownerUserId`, `assignments.createdBy`, `teacher_profiles.reviewedBy` là tham chiếu khác, **không** được quét tự động bằng `userId`; phải detach/xuất theo mục 9. Không đổi tên `classes.ownerUserId` thành `userId` vì sẽ xóa lớp còn HS khi purge GV. Model đặt trong `backend/src/models/Class.model.ts` (một file, như `Learning.model.ts`); `timestamps: true` trừ khi ghi chú khác. Khai báo `.index()` trong schema; triển khai phải có kiểm tra/provision index riêng theo mẫu `ensureSentenceIndexes` ở `server.ts`: production và local Atlas đang tắt autoIndex/autoCreate, không giả định schema tự tạo index. Không tự sửa index DB thật; thiếu unique/counter index thì module chưa được mở.
+
+### 2.1 `teacher_profiles`
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `userId` | ObjectId, required | 1 hồ sơ/người |
+| `status` | `PENDING`\|`VERIFIED`\|`REJECTED`\|`SUSPENDED` | mặc định `PENDING` |
+| `organization` | string ≤120, required | tên trường/trung tâm |
+| `contactNote` | string ≤500 | ghi chú cho admin duyệt |
+| `reviewedBy` | ObjectId\|null | admin |
+| `reviewedAt` | Date\|null | |
+| `reviewReason` | string ≤300 | bắt buộc khi `REJECTED/SUSPENDED` |
+| `activeClassCount` | integer ≥0 | điểm tuần tự hóa giới hạn lớp; tăng có điều kiện <10 (PENDING <1), giảm đúng một lần khi archive |
+
+Index: `{userId:1}` **unique**; `{status:1,createdAt:-1}` (danh sách duyệt).
+
+### 2.2 `classes`
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `ownerUserId` | ObjectId, required | GV chủ lớp. Khi GV xóa tài khoản → ObjectId zero (xem 9.3) |
+| `name` | string 1–80 | |
+| `level` | string ≤40 | gợi ý (A1…), tùy chọn |
+| `joinMode` | `APPROVE`(mặc định)\|`OPEN` | |
+| `joinCodeHash` | string\|null | HMAC-SHA256(code chuẩn hóa, `CLASS_JOIN_CODE_PEPPER`) hex; `null` = tắt mã |
+| `joinCodeExpiresAt` | Date\|null | APPROVE mặc định 14 ngày, tối đa 30; OPEN mặc định/tối đa 7 ngày |
+| `previousJoinCodeHash`, `previousJoinCodeExpiresAt` | string\|null, Date\|null | một mã cũ khi xoay, hạn min(hạn cũ, now+10 phút); tắt mã/archive/đình chỉ xóa cả hai |
+| `memberCount` | integer ≥0 | số chỗ đã giữ cho STUDENT ACTIVE+PENDING, không phải số liệu GV được xem; giới hạn 60 (nháp 5) |
+| `status` | `ACTIVE`\|`ARCHIVED` | |
+| `archivedAt`, `retentionUntil` | Date\|null | `retentionUntil = archivedAt + 90 ngày` |
+| `consentVersion` | string | phiên bản lúc tạo chỉ để audit; so đồng ý luôn dùng hằng phiên bản hiện hành server, không dùng trường này |
+
+Index: `{ownerUserId:1,status:1}`; `{joinCodeHash:1}` **unique, partialFilterExpression `{joinCodeHash:{$type:'string'}}`** (không dùng sparse: mã tắt là `null`); `{previousJoinCodeHash:1}` partial `{previousJoinCodeHash:{$type:'string'}}` cho lookup mã ân hạn; `{retentionUntil:1}` partial `{status:'ARCHIVED'}` (job xóa). Unique hiện tại không bảo đảm duy nhất chéo hai trường; preview phải fail closed nếu trùng giữa các lớp như4.3.
+
+### 2.3 `class_memberships`
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `classId`, `userId` | ObjectId, required | |
+| `role` | `TEACHER`\|`STUDENT` | bắt buộc trừ marker REMOVED (không lưu role); `ASSISTANT` để v2 |
+| `state` | `PENDING`\|`ACTIVE`\|`REMOVED` | LEFT là kết quả rời, không lưu hàng |
+| `classAlias` | string 1–40 | HS bắt buộc đặt khi join; REMOVED không giữ alias |
+| `consentAt`, `consentVersion` | Date, string | bắt buộc ngay J2 cho STUDENT PENDING/ACTIVE; không có ở REMOVED |
+| `eligibilityConfirmedAt` | Date | xác nhận từ 16 tuổi hoặc học viên trung tâm |
+| `joinedAt` | Date | chỉ PENDING/ACTIVE; LEFT không lưu hàng |
+
+Index: `{classId:1,userId:1}` **unique** (chặn trùng thành viên; LEFT đã xóa thì join tạo hàng mới); `{userId:1,state:1}` (hộp bài tập); `{classId:1,state:1,role:1}` (danh sách/đếm sĩ số).
+Khi rời (`LEFT`): xóa hàng ngay, vào lại tự do. Khi `REMOVED`: chỉ giữ marker `{classId,userId,state:'REMOVED'}` (ngoài `_id` kỹ thuật), không alias/consent/timestamps; không TTL 90 ngày, giữ tới khi lớp purge hoặc GV M7 bỏ marker. Xóa tài khoản vẫn xóa mọi membership. Không dùng timestamps tự động để làm đầy marker.
+
+`ownerUserId` là nguồn sự thật quyền sở hữu; membership TEACHER là ràng buộc kiểm tra phải trùng owner. Tạo lớp + membership TEACHER trong cùng transaction; không có chuyển quyền ở MVP. M2–M4/M7 luôn lọc `role:'STUDENT'` (marker REMOVED không role thì chỉ M7 xử lý), không được gỡ/duyệt chính GV.
+
+Giới hạn chỗ cần **ghi chung một document**, không chỉ count trong snapshot transaction: J2 dùng `findOneAndUpdate({_id:classId, memberCount:{$lt:cap}}, {$inc:{memberCount:1}})` trong transaction tạo membership; không khớp → CLASS_FULL. M2 PENDING→ACTIVE không tăng lần nữa. M3/M4/M5/purge HS giảm một lần theo transition; retry không giảm hai lần. C1 tuần tự hóa tương tự trên `teacher_profiles.activeClassCount`; create/archive và counter phải commit cùng nhau, race 10 lớp hoặc 60 chỗ chỉ một thắng. Counter nội bộ không xuất trong DTO và không dùng cho thống kê đủ đồng ý.
+
+### 2.4 `assignments`
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `classId`, `createdBy` | ObjectId | |
+| `kind` | `TOPIC`\|`COLLECTION`\|`SENTENCES` | `REVIEW_COLLECTION`, `CAMERA_PRACTICE` để v2 |
+| `source` | `{topicId?, offset?, limit?, collectionId?}` | chỉ để hiển thị/nguồn gốc; không dùng để tính |
+| `items` | `[{kind:'WORD'\|'SENTENCE', refId, contentVersion?}]`, 1–200 | **snapshot cố định lúc giao**; `contentVersion:number` (integer ≥1) bắt buộc cho `SENTENCE`, không có cho `WORD` |
+| `title` | string 1–120 | |
+| `instructions` | string ≤500 | |
+| `openAt`, `dueAt` | Date | `openAt` mặc định = lúc tạo |
+| `requirements` | `{cameraRequired:boolean(false)}` | `minWords/minAccuracy` của design **không** có ở MVP (không điểm số) |
+| `status` | `ACTIVE`\|`CANCELLED` | hủy = ẩn khỏi HS, giữ để audit trong retention |
+| `acknowledgedUnreviewed` | boolean | GV đã xác nhận cảnh báo nội dung chưa duyệt |
+
+Index: `{classId:1,status:1,dueAt:1}`; `{'items.refId':1}` multikey (tìm bài tập chứa một mục — dùng cho thông báo/đối soát v2, không cần trên đường nóng MVP).
+
+### 2.5 `assignment_progress` (chỉ giữ cái **không suy ra được** — khác design §14)
+Design đề xuất `assignment_progress` là **cache** cập nhật bằng hook sau mutation học. Hợp đồng này **bỏ cache**: tiến độ luôn **tính khi đọc** từ `WordProgress`/`SentenceProgress` (mục 7), nên không có hook vào `learning.routes.ts`, không có lệch dữ liệu (R6), không cần job đối soát. Bảng chỉ lưu trạng thái do người dùng/hệ thống đặt:
+
+| Trường | Kiểu | Ghi chú |
+|---|---|---|
+| `assignmentId`, `classId`, `userId` | ObjectId | |
+| `cameraNotApplicable` | boolean (false) | HS báo không dùng được camera |
+| `cameraNotApplicableReason` | `NO_CAMERA`\|`PERMISSION_DENIED`\|`ACCESSIBILITY`\|`DEVICE_UNSUPPORTED`\|null | chỉ lưu ở đây, **không** ghi vào `WordProgress.camera.bypass` |
+| `lastNudgeAt` | Date\|null | giới hạn nhắc 1 lần/ngày/HS |
+
+Index: `{assignmentId:1,userId:1}` **unique**; `{classId:1,userId:1}` (xóa khi HS rời lớp). Hàng chỉ được tạo khi cần (upsert).
+Đánh đổi: mỗi lần GV mở bảng tiến độ phải đọc `WordProgress` của ≤60 HS × ≤200 mục = ≤12.000 hàng bằng **một** truy vấn theo index có sẵn `{userId:1,entryId:1}` (`$in`). Mục tiêu p95 < 1 s ở quy mô đó (đo trong test plan, mục 12); nếu vượt thì mới thêm cache — **[Q8]**.
+
+### 2.6 Không có `class_events`
+Audit dùng `AuditLog` hiện có (mục 10), không thêm collection.
+
+## 3. Ma trận quyền
+
+Ký hiệu: ✔ được · ✖ bị từ chối · `404` trả "không tìm thấy" (không lộ tồn tại). "Chủ lớp" = `ownerUserId` trùng người gọi và membership `TEACHER ACTIVE` cùng lớp; thao tác cần VERIFIED kiểm thêm hồ sơ. Ngoại lệ PENDING được ghi rõ trong bảng.
+
+| Hành động | Khách | User thường (chưa vào lớp) | HS `PENDING` | HS `ACTIVE` | GV `PENDING` (chưa duyệt), lớp của mình | GV `VERIFIED`, lớp của mình | GV `VERIFIED`, **lớp khác** | Admin (`users:write`) | Staff |
+|---|---|---|---|---|---|---|---|---|---|
+| Gọi bất kỳ route lớp | ✖ `AUTH_GUEST_RESTRICTED` | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ | ✔ |
+| Nộp hồ sơ GV / xem trạng thái mình | ✖ | ✔ | ✔ | ✔ | ✔ | ✔ | — | ✔ | ✔ |
+| Duyệt/từ chối/đình chỉ GV | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✖ | ✔ (audit) | ✖ |
+| Tạo lớp | ✖ | ✖ `TEACHER_NOT_VERIFIED`¹ | ✖ | ✖ | ✔ tối đa 1 lớp nháp² | ✔ ≤10 lớp ACTIVE | — | ✖ (không phải GV) | ✖ |
+| Sửa/lưu trữ/đổi-tắt mã lớp | ✖ | `404` | `404` | ✖ `CLASS_ROLE_FORBIDDEN` | ✔ | ✔ | `404` | ✖ `404` | ✖ `404` |
+| Duyệt/gỡ HS, xem danh sách HS (alias) | ✖ | `404` | `404` | ✖ | ✔ | ✔ | `404` | ✖ `404` | ✖ `404` |
+| Giao/sửa/hủy bài | ✖ | `404` | `404` | ✖ | ✖ `TEACHER_NOT_VERIFIED` | ✔ | `404` | ✖ `404` | ✖ `404` |
+| Xem **bảng tiến độ**, xuất CSV, nhắc | ✖ | `404` | `404` | ✖ | ✖ `TEACHER_NOT_VERIFIED` | ✔ (audit xuất) | `404` | ✖ `404` | ✖ `404` |
+| Xem bài tập của lớp (nội dung, hạn) | ✖ | `404` | ✖ `MEMBERSHIP_PENDING` | ✔ | ✔ | ✔ | `404` | ✖ `404` | ✖ `404` |
+| Xem tiến độ **của chính mình** trong bài | ✖ | `404` | ✖ | ✔ | — | — | — | ✖ | ✖ |
+| Xem tiến độ HS khác | ✖ | ✖ | ✖ | ✖ `404` | ✖ | chỉ qua bảng GV (mục 4.6) | `404` | ✖ | ✖ |
+| Rời lớp / xuất dữ liệu lớp của mình | ✖ | — | ✔ (hủy yêu cầu) | ✔ | ✔ | ✔ | — | ✔ (của chính họ) | ✔ (của chính họ) |
+
+¹ Người chưa có hồ sơ `VERIFIED` và chưa có hồ sơ `PENDING` → `TEACHER_NOT_VERIFIED`; `PENDING` tạo được **1** lớp nháp.
+² Lớp nháp (GV `PENDING`): ≤5 HS `ACTIVE`, **không** thấy tiến độ, **không** giao bài (design §3 cho phép lớp nháp nhưng không bảng tiến độ; hợp đồng này cũng chặn giao bài để không phát sinh dữ liệu HS trước khi GV được duyệt).
+
+Nguyên tắc cô lập chéo lớp (bắt buộc có test phủ định, mục 12):
+1. Mọi truy vấn lớp/bài/membership lọc theo `classId` **và** membership của người gọi trong **cùng** truy vấn hoặc bước kiểm tra liền trước; không bao giờ tin `classId` từ body khi `:id` đã có trong path.
+2. `assignmentId` luôn phải thuộc `classId` trong path (`{_id:aid, classId}`), nếu không `404`.
+3. `memberId` (id membership, không phải `userId`) luôn phải thuộc `classId` trong path.
+4. Admin **không** có đường mặc định vào tiến độ lớp. Admin chỉ xem hồ sơ GV và (v2) báo cáo lớp có lý do + audit.
+5. GV chuyển sang `SUSPENDED` → mọi route GV của lớp đó trả `403 TEACHER_SUSPENDED`; HS thấy lớp ở trạng thái "tạm dừng" (không thấy bài mới). Dữ liệu không bị xóa.
+
+## 4. Danh sách endpoint
+
+Định dạng lỗi chung (HTTP + `code`): `401 AUTH_REQUIRED`, `403 AUTH_GUEST_RESTRICTED`, `422 VALIDATION_ERROR`, `404 NOT_FOUND`, `429 CLASS_RATE_LIMITED`, `423 ACCOUNT_DELETION_PENDING` (mã hiện có: authenticate chặn non-GET/HEAD/OPTIONS, kể cả POST preview J1; `userTransaction` chặn mutation. Module còn chặn mọi route GV, kể cả GET P1/P2, khi chờ xóa; mục 7.0). Chỉ liệt kê thêm lỗi riêng từng endpoint. Mọi endpoint ghi (POST/PATCH/DELETE) chạy trong `userTransaction`/`mongoose.connection.transaction` để tránh va chạm xóa tài khoản đang chạy.
+
+Rate limit mặc định (`express-rate-limit`, `keyGenerator: req => String(req.user!.id)`, `standardHeaders:'draft-8'`, `legacyHeaders:false`, message envelope `CLASS_RATE_LIMITED`): **120 request/phút/người cho GET, 30/phút/người cho ghi**, trừ các giới hạn chặt hơn nêu riêng.
+
+### 4.1 Hồ sơ giáo viên
+| # | Method + path | Ai | Rate limit |
+|---|---|---|---|
+| T1 | `POST /teachers/apply` | user thường | 5/giờ/người |
+| T2 | `GET /teachers/me` | user | mặc định |
+| T3 | `GET /admin/teachers?status=&cursor=&limit=` | `users:write` | mặc định |
+| T4 | `PATCH /admin/teachers/:userId` | `users:write` | mặc định |
+
+- **T1** body `{organization:string(1..120), contactNote?:string(≤500)}` → `201 {profile}`; đã có hồ sơ → `409 TEACHER_PROFILE_EXISTS` (nếu `REJECTED`, cho nộp lại: `PATCH`-giống, đặt về `PENDING`, tối đa 3 lần/30 ngày → `429 TEACHER_APPLY_LIMIT`). Audit `TEACHER_APPLY`.
+- **T2** → `{status:'NONE'|'PENDING'|'VERIFIED'|'REJECTED'|'SUSPENDED', organization?, reviewReason?, classLimits:{maxClasses,maxStudentsPerClass}}`. `NONE` là `200`, không `404`.
+- **T3/T4** `PATCH` body `{status:'VERIFIED'|'REJECTED'|'SUSPENDED', reason?:string(≤300)}` (`reason` bắt buộc khi `REJECTED/SUSPENDED`); chuyển trạng thái hợp lệ: `PENDING→VERIFIED|REJECTED`, `VERIFIED→SUSPENDED`, `SUSPENDED→VERIFIED`, `REJECTED→VERIFIED`; khác → `409 TEACHER_TRANSITION_INVALID`. SUSPENDED tắt cả mã hiện tại/ân hạn của các lớp, service chặn quyền GV/bài mới; không xóa dữ liệu. VERIFIED lại không phục hồi mã cũ, GV phải C6 cấp mã mới. Danh sách admin trả `email` **không**; chỉ `{userId, displayName, organization, status, createdAt}` (theo F3 che email — admin muốn email dùng màn quản trị hiện có). Audit `TEACHER_REVIEW` (có `reason`). Admin bị yêu cầu `administratorTransaction` như các thao tác quản trị hiện có.
+
+### 4.2 Lớp
+| # | Method + path | Ai | Rate limit |
+|---|---|---|---|
+| C1 | `POST /classes` | GV (VERIFIED, hoặc PENDING tạo 1 lớp nháp) | 10/giờ/người |
+| C2 | `GET /classes` | GV: lớp mình làm chủ | mặc định |
+| C3 | `GET /classes/:id` | GV chủ lớp | mặc định |
+| C4 | `PATCH /classes/:id` | GV chủ lớp | mặc định |
+| C5 | `POST /classes/:id/archive` | GV chủ lớp | mặc định |
+| C6 | `POST /classes/:id/join-code` | GV chủ lớp (xoay mã) | 10/giờ/lớp |
+| C7 | `DELETE /classes/:id/join-code` | GV chủ lớp (tắt mã) | mặc định |
+| C8 | `GET /me/classes` | HS/GV: lớp mình là thành viên | mặc định |
+
+- **C1** body `{name, level?, joinMode?:'APPROVE'|'OPEN'}` → `201 {class, joinCode:"K7QM-4HZT", joinCodeExpiresAt}`. **Mã chỉ trả ở response này và ở C6.** Lỗi: `409 CLASS_LIMIT_REACHED` (≥10 lớp ACTIVE hoặc GV PENDING đã có 1 lớp), `403 TEACHER_NOT_VERIFIED`.
+- **C2** `{items:[{id,name,level,joinMode,status,studentCount,pendingCount,joinCodeActive,joinCodeExpiresAt,assignmentCount,dueSoonCount}],nextCursor}`; **không** có mã (chỉ cờ `joinCodeActive`).
+- **C3** như một phần tử C2 + `consentVersion`, `retentionUntil`.
+- **C4** body (mọi trường tùy chọn, ít nhất 1): `{name?, level?, joinMode?}`; lớp `ARCHIVED` → `409 CLASS_ARCHIVED`.
+- **C5** body `{}`: `status=ARCHIVED`, `archivedAt=now`, `retentionUntil=+90d`, tắt mã, hủy bài đang mở (`CANCELLED`), HS `ACTIVE` giữ trạng thái nhưng GV chỉ còn số liệu tổng hợp (mục 7.5, 9.2). Idempotent (đã lưu trữ → `200` không đổi). Audit `CLASS_ARCHIVE`.
+- **C6** body `{expiresInDays?:1..30}` (OPEN chỉ 1..7; vượt → 422 VALIDATION_ERROR) → `{joinCode, joinCodeExpiresAt}`; một mã cũ giữ tối đa 10 phút và không quá hạn cũ; lần xoay tiếp thay thế mã cũ trước đó. Audit `CLASS_CODE_ROTATE`. **C7** tắt cả mã hiện tại/lẫn mã ân hạn → `{joinCodeActive:false}`, audit `CLASS_CODE_DISABLE`.
+- **C8** `{items:[{classId,name,role,state,teacherName,teacherVerified,archived,suspended}]}`. HS thấy `teacherName` đã lọc email/URL/control từ tên GV (fallback `Giáo viên`); owner zero/không còn User → `Giáo viên đã xóa tài khoản`, `teacherVerified:false`. Không trả tên owner cũ từ snapshot; J1 không preview lớp owner zero (CLASS_CODE_INVALID).
+- Không có `DELETE /classes/:id` ở MVP: xóa vĩnh viễn = job retention (mục 9.2). Design §15 có `DELETE` — thay bằng `archive` để không xóa dữ liệu HS đột ngột.
+
+### 4.3 Tham gia bằng mã (kèm đồng ý)
+
+**Owner approved 2026-12-11 (chat)** — chủ dự án đã duyệt nội dung đồng ý VI/EN của mục này tại bản `636211cd`; ghi nhận trạng thái, không thay đổi lời văn. Cổng phát hành vẫn giữ: phải có tư vấn pháp lý phù hợp trước bất kỳ việc sử dụng nào với học viên dưới 16 tuổi. Chờ pilot Pha 0 với giáo viên thật và quyết định của chủ dự án trước khi code Pha 1.
+
+| # | Method + path | Ai | Rate limit |
+|---|---|---|---|
+| J1 | `POST /classes/join/preview` | user | **chặt**, xem dưới |
+| J2 | `POST /classes/join` | user | **chặt**, chung bộ đếm J1 |
+| J3 | `POST /classes/:id/consent` | HS (đã là thành viên) | mặc định |
+
+Luồng (khớp wireframe HS-1 → HS-2):
+1. HS nhập mã → **J1** `{code}` (chuẩn hóa: bỏ khoảng trắng và `-`, đổi sang chữ hoa; không đổi ký tự khác vì bảng chữ cái đã loại ký tự dễ nhầm). Server tính HMAC, tra hash hiện tại **hoặc** previousJoinCodeHash với đúng hạn tương ứng; chỉ nhận lớp ACTIVE và owner User ACTIVE không deletionPendingAt, hồ sơ VERIFIED hoặc PENDING (lớp nháp). Mã sai/hết hạn/đã tắt/lớp lưu trữ/GV đình chỉ/owner không còn hợp lệ **đều trả cùng** `404 CLASS_CODE_INVALID` + cùng thông điệp và thời gian xử lý tương đương (không phân biệt lý do, không gợi ý mã gần đúng). Tra cứu không được chọn tùy tiện nếu hash trùng giữa hai lớp: fail closed CLASS_CODE_INVALID; khi sinh mã phải kiểm cả hai trường và sinh lại khi trùng.
+   Thành công → `{className, level, teacherName, teacherVerified:boolean, joinMode, alreadyMember:boolean, consent:{version, shows:['DISPLAY_NAME','COMPLETION_PERCENT','SIGNS_MEMORISED','HARD_WORDS','CSV_EXPORT','PRIOR_ASSIGNED_ITEM_PROGRESS'], neverShows:['EMAIL','CAMERA_VIDEO','ACTIVITY_TIME','UNASSIGNED_ITEM_PROGRESS','OTHER_CLASSES']}}`. teacherName dùng cùng lọc/fallback như C8; lớp nháp teacherVerified=false, không gắn nhãn đã duyệt. Preview **không ghi membership hay dữ liệu lớp** (auth/limiter vẫn có metadata riêng).
+2. Văn bản bắt buộc nói rõ: tiến độ gồm học trước/người học tự học **cùng mục được giao**; mục không được giao không chia sẻ; GV có thể tải CSV tên trong lớp + tiến độ về máy và bản tải đã rời hệ thống không thu hồi được khi rời lớp; rút đồng ý = rời lớp M5, ngừng hiển thị ngay; alias bắt buộc, không lấy tên tài khoản. Màn đồng ý hiển thị `shows/neverShows` (chữ do chủ dự án soạn, VI/EN — **[Q2]**); client lưu `consent.version`.
+3. HS bấm "Đồng ý và tham gia" → **J2** `{code, consentVersion, eligibilityConfirmed:true, classAlias}`:
+   - `eligibilityConfirmed` phải đúng `true` → ngược lại `422 ELIGIBILITY_CONFIRMATION_REQUIRED`.
+   - `consentVersion` phải bằng phiên bản hiện hành của server → ngược lại `409 CONSENT_VERSION_MISMATCH` (client tải lại J1).
+   - Tạo/chuyển membership `STUDENT`: `joinMode=OPEN` → `ACTIVE`; `APPROVE` → `PENDING`. Ghi `consentAt, consentVersion, eligibilityConfirmedAt, joinedAt`. Giữ chỗ ACTIVE+PENDING bằng counter có điều kiện trong transaction (2.3), cap 60 hoặc 5 với lớp nháp; không dùng count đơn thuần → `409 CLASS_FULL`.
+   - Đã `ACTIVE/PENDING` → `200` idempotent (`alreadyMember:true`). Đã `REMOVED` → `403 MEMBERSHIP_REMOVED` (GV gỡ thì không tự vào lại bằng mã; GV phải bỏ marker bằng M7 rồi HS mới join/đồng ý lại — xem 4.4). `LEFT` đã xóa hàng → tạo mới, đồng ý mới. GV nhập mã lớp mình → `409 OWNER_ALREADY_MEMBER`, không sửa membership TEACHER.
+   - Response `201 {membership:{classId,state:'PENDING'|'ACTIVE'}}`. **Không** có thông tin lớp ngoài tên (HS `PENDING` chưa xem bài).
+4. **J3** `{consentVersion, eligibilityConfirmed:true}`: dùng khi server nâng `consentVersion` — HS `ACTIVE/PENDING` phải đồng ý lại, xác nhận đúng câu từ16 tuổi hoặc học viên trung tâm; thiếu/false →422 ELIGIBILITY_CONFIRMATION_REQUIRED, version cũ →409 CONSENT_VERSION_MISMATCH. Trong lúc chưa đồng ý lại thì GV **không** thấy hàng HS hoặc bất kỳ đóng góp số liệu nào của HS đó (mục 7.0); không trả hàng consentCurrent=false để đếm suy ra. Audit `CLASS_CONSENT`.
+
+Rate limit J1+J2: **5 lần sai/10 phút/người**, **100 lần sai/10 phút/IP**, chung bộ đếm; middleware `requireProxyClientIp` trước limiter, IP chuẩn hóa bằng `ipKeyGenerator` theo `auth-rate-limit.ts`. Chỉ tăng khi kết quả CLASS_CODE_INVALID; không tính lỗi consent/quyền/validation/capacity là đoán mã. Không dùng `skipSuccessfulRequests` đơn thuần vì nó tính mọi response lỗi. Vượt → `429 CLASS_CODE_RATE_LIMITED` + `Retry-After`. Sau resolve mã, J2 còn giới hạn **60 join thành công/10 phút/lớp** (nháp 5), retry đã là thành viên không tính lại. Bộ đếm mặc định in-memory chỉ đúng khi **1 instance**; trước scale-out phải có shared store/limiter, không hứa giới hạn xuyên instance.
+
+Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (không I/L/O/0/1), hiển thị nhóm 4–4; kiểm tra alphabet/entropy trong test. HMAC-SHA256 với pepper riêng ngoài DB/log, thiếu pepper thì module fail closed; không dùng mã rõ/mã mã hóa. Entropy `31^8 ≈ 8.53×10^11 ≈ 2^39.6`; pepper lộ thì hash không ngăn brute force offline. OPEN hạn ≤7 ngày; APPROVE ≤30 ngày/mặc định14; đổi APPROVE→OPEN rút cả hai hạn còn tối đa7 ngày từ hiện tại. Audit CLASS_JOIN_REQUEST khi join thành công; chạm hạn người dùng ghi SECURITY_ALERT (không mã).
+
+### 4.4 Thành viên
+| # | Method + path | Ai | Rate limit |
+|---|---|---|---|
+| M1 | `GET /classes/:id/members?state=` | GV chủ lớp | mặc định |
+| M2 | `POST /classes/:id/members/:memberId/approve` | GV chủ lớp | mặc định |
+| M3 | `POST /classes/:id/members/:memberId/reject` | GV chủ lớp | mặc định |
+| M4 | `DELETE /classes/:id/members/:memberId` | GV chủ lớp (gỡ) | mặc định |
+| M5 | `DELETE /classes/:id/membership` | HS (tự rời / hủy yêu cầu/rút đồng ý) | mặc định |
+| M6 | `PATCH /classes/:id/membership` | HS ACTIVE/PENDING, alias của mình | mặc định |
+| M7 | `POST /classes/:id/members/:memberId/restore` | GV chủ lớp, marker REMOVED | mặc định |
+
+- **M1** `{items:[{memberId,displayName,state}],nextCursor}`; `state` lọc `PENDING|ACTIVE`; tập ACTIVE dùng 7.0, PENDING chỉ danh sách yêu cầu đủ điều kiện tài khoản/đồng ý để duyệt (không tính số liệu học); **không** email, không `userId`, không trường hoạt động.
+- **M2** chỉ STUDENT, chuyển `PENDING→ACTIVE` (chỗ đã giữ ở J2; cap 60/nháp5); gửi thông báo `CLASS_JOIN_APPROVED` cho HS. Sai trạng thái → `409 MEMBERSHIP_STATE_INVALID`. Audit `CLASS_MEMBER_APPROVE`.
+- **M3** chỉ STUDENT, xóa yêu cầu PENDING như LEFT (HS có thể thử lại sau); audit `CLASS_MEMBER_REJECT`. (Không thông báo từ chối; lần đọc C8 sau không còn lớp này.)
+- **M4** chỉ STUDENT, `ACTIVE|PENDING→REMOVED`; xóa tiến độ lớp của HS (mục 9.1); trả `{memberId,state:'REMOVED'}` để UI có hành động khôi phục M7 (không giữ alias trong marker); audit `CLASS_MEMBER_REMOVE`; HS nhận thông báo in-app trung tính "Bạn không còn trong lớp X".
+- **M5** `{}`: xóa membership ngay cùng `assignment_progress` (mục 9.1), không tombstone LEFT; **tiến độ cá nhân (`WordProgress` …) không bị động**. Idempotent. GV chủ lớp gọi M5 → `409 OWNER_CANNOT_LEAVE` (phải `archive`). Audit `CLASS_MEMBER_LEAVE`.
+- **M6** body `{classAlias:string|null}`: string qua validator mục1; null thay bằng alias server an toàn, không fallback tài khoản; trả `{classAlias}`. Không cập nhật consent bằng route này. Audit CLASS_ALIAS_UPDATE (không ghi alias).
+- **M7** chỉ marker REMOVED trong lớp mình: xóa marker → `{restored:true}`; **không** tạo ACTIVE/khôi phục alias, consent hay progress; HS nhập mã và đồng ý lại, APPROVE vẫn cần M2. Membership TEACHER/khác lớp →404; trạng thái khác →409 MEMBERSHIP_STATE_INVALID. Audit CLASS_MEMBER_RESTORE.
+
+### 4.5 Bài tập
+| # | Method + path | Ai | Rate limit |
+|---|---|---|---|
+| A1 | `POST /classes/:id/assignments` | GV VERIFIED chủ lớp | 30/giờ/lớp |
+| A2 | `GET /classes/:id/assignments?status=` | GV chủ lớp; HS ACTIVE | mặc định |
+| A3 | `GET /classes/:id/assignments/:aid` | như A2 | mặc định |
+| A4 | `PATCH /classes/:id/assignments/:aid` | GV VERIFIED chủ lớp | mặc định |
+| A5 | `DELETE /classes/:id/assignments/:aid` | GV VERIFIED chủ lớp (hủy) | mặc định |
+| A6 | `GET /me/assignments?classId=&status=` | HS ACTIVE (đa lớp) | mặc định |
+| A7 | `POST /me/assignments/:aid/camera-not-applicable` | HS ACTIVE | 20/giờ/người |
+
+- **A1** body:
+  ```json
+  {"kind":"TOPIC|COLLECTION|SENTENCES",
+   "source":{"topicId":"…","offset":0,"limit":20}|{"collectionId":"…"}|{"topicId":"…","unitIds":["…"]},
+   "title":"Gia đình – tuần 1","instructions":"…","openAt":"…","dueAt":"…",
+   "requirements":{"cameraRequired":false},
+   "notifyStudents":true,"acknowledgeUnreviewed":false}
+  ```
+  Server **giải quyết nguồn thành `items` snapshot** (tối đa 200; vượt → `422 ASSIGNMENT_TOO_LARGE`):
+  - `TOPIC`: các `DictionaryEntry` `PUBLISHED` của chủ đề, theo thứ tự `word:1,_id:1` của `topicWords` (`learning.service.ts`), cắt `[offset, offset+limit)` trước lọc stage, không phụ thuộc trang đã mở của từng HS (6.1).
+  - `COLLECTION`: `SignCollection.entryIds` của bộ **do chính GV sở hữu** (`collection.userId == req.user.id`; bộ người khác → `404`); chỉ nhận entry `PUBLISHED`, mục khác bị bỏ và trả trong `skipped:[entryId]`. Bộ sau đó bị sửa **không** đổi bài đã giao.
+  - `SENTENCES`: `SentenceUnit` `PUBLISHED` của chủ đề, ghi `contentVersion` hiện tại. Có unit `reviewStatus=NEEDS_EXPERT_REVIEW` mà `acknowledgeUnreviewed≠true` → `409 UNREVIEWED_CONTENT_CONFIRM` kèm `unitIds` (cảnh báo, không chặn — mặc định #12, **[Q5]**).
+  Trả `201 {assignment, skipped?, warnings?}`. Nếu `notifyStudents` tạo `ASSIGNMENT_NEW` cho HS `ACTIVE` (mục 8). Audit `ASSIGNMENT_CREATE`. Lỗi: `409 CLASS_ARCHIVED`, `403 TEACHER_NOT_VERIFIED`, `409 ASSIGNMENT_LIMIT_REACHED` (>200 bài `ACTIVE`/lớp), `422 DUE_DATE_INVALID`.
+- **A2/A3** DTO GV: `{id,kind,title,instructions,openAt,dueAt,status,itemCount,requirements,counts:{notStarted,inProgress,done,late}}` (`counts` tính như 7.3; **không** kèm danh sách HS — đó là việc của mục 4.6). DTO HS: cùng trường **không** có `counts`, kèm `my:{done,total,percent,status,needsReview}` (7.4) và `teacherName`. HS chỉ thấy bài `ACTIVE` đã đến `openAt`.
+- **A4** chỉ sửa được `{title?,instructions?,dueAt?,requirements?}`; **không** sửa `items/kind/source` (giữ snapshot) → muốn đổi nội dung thì hủy và giao bài mới (`422 ASSIGNMENT_ITEMS_IMMUTABLE`). Audit `ASSIGNMENT_UPDATE`.
+- **A5** → `status=CANCELLED` (không xóa cứng); HS không thấy nữa; xóa `ASSIGNMENT_*` chưa đọc liên quan. Audit `ASSIGNMENT_CANCEL`.
+- **A6** hộp bài tập đa lớp, sắp theo `dueAt` tăng dần, `≤50`, kèm `classId,className`. Phản hồi nhỏ (<20 KB). Mỗi bài gồm `my` (7.4); `items` **không** trả ở danh sách (tránh payload lớn) — lấy bằng A3.
+- **A3 cho HS** trả thêm `items:[{kind,refId,contentVersion?,title,state:'DONE'|'NEEDS_REVIEW'|'TODO'|'UNAVAILABLE'}]` (`contentVersion` number cho câu; tiêu đề từ `DictionaryEntry.word`/`SentenceUnit.title`; mục không còn PUBLISHED hoặc câu đổi version → UNAVAILABLE, **không tính** mẫu số theo7.1). Client mở học qua các route học hiện có (`/learning/…`) với `assignmentId` được server kiểm tra (6.1); không chỉ thêm cờ ở assignment_progress rồi bỏ qua cổng học.
+- **A7** body `{reason:'NO_CAMERA'|'PERMISSION_DENIED'|'ACCESSIBILITY'|'DEVICE_UNSUPPORTED'}` → `{cameraNotApplicable:true}`. Chỉ hợp lệ khi bài có `cameraRequired=true` (khác → `409 CAMERA_NOT_REQUIRED`). Idempotent. Hiệu lực phải được `assertCameraProgress` đọc trong đúng ngữ cảnh bài (6.1), không chỉ đổi cách tính bảng. Không tự đặt REMEMBERED/trao thưởng. Không cần xin phép GV; GV chỉ thấy cờ tổng hợp "không áp dụng" (7.3), không thấy lý do.
+
+### 4.6 Bảng tiến độ, xuất, nhắc
+| # | Method + path | Ai | Rate limit |
+|---|---|---|---|
+| P1 | `GET /classes/:id/assignments/:aid/progress` | GV VERIFIED chủ lớp | 20/phút/người |
+| P2 | `GET /classes/:id/assignments/:aid/export.csv` | GV VERIFIED chủ lớp | 10/giờ/người |
+| P3 | `POST /classes/:id/nudge` | GV VERIFIED chủ lớp | 20/giờ/lớp |
+| P4 | `GET /classes/:id/privacy` | GV chủ lớp; HS thành viên | mặc định |
+
+- **P1** (xem 7.3 cho cách tính). Response:
+  ```json
+  {"assignmentId":"…","total":20,"summary":{"notStarted":2,"inProgress":4,"done":18,"late":0,"cameraNotApplicable":1},
+   "students":[{"memberId":"…","displayName":"Minh A.","done":20,"total":20,"percent":100,"signsMemorised":20,
+                "status":"DONE","cameraNotApplicable":false}],
+   "hardWords":{"visible":true,"items":[{"refId":"…","title":"mẹ","kind":"WORD"}]},
+   "nextCursor":null}
+  ```
+  `signsMemorised` = số mục `DONE` của HS trong **bài này**; `class.memorisedDistinct` (tổng số ký hiệu khác nhau đã nhớ trong mọi bài `ACTIVE` của lớp) có ở `GET /classes/:id` (C3) cho GV. `hardWords.visible=false` khi chưa đủ ngưỡng ẩn danh (7.3); khi đó `items:[]`. Không trả trường thời gian hoạt động nào. Tất cả hàng và số liệu chỉ dùng eligible set (7.0). `summary`/`hardWords` tính trên toàn tập đó; cursor chỉ phân trang `students`, không thay summary.
+  Lớp `ARCHIVED` → `students:[]`, chỉ `summary` (số tổng hợp ẩn danh) và `hardWords`.
+- **P2** `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="class-<id>-<aid>-YYYYMMDD.csv"`, BOM UTF-8 để Excel đọc tiếng Việt. Cột: `displayName,done,total,percent,status` + dòng đầu `# SignVoice export YYYY-MM-DD` (watermark). Watermark là bản ghi CSV comment một ô, luôn quote: `"# SignVoice export YYYY-MM-DD"` + CRLF; header kế tiếp, importer phải bỏ dòng đầu (Excel sẽ hiện một hàng chú thích, không tính là dữ liệu). Mọi ô quote và escape `"` thành `""`, dòng CRLF. Ô có ký tự nguy hiểm `= + - @` sau whitespace đầu, hoặc bắt đầu tab/CR/LF, được tiền tố `'` (chống CSV injection — `displayName` do HS đặt). **Không** email/id/thời gian. Audit `CLASS_PROGRESS_EXPORT` (ghi `classId,assignmentId,rowCount`).
+- **P3** body `{assignmentId, memberIds?:[…]}` (mặc định: mọi HS trong eligible set chưa `DONE` của bài đó). Mỗi HS tối đa **1 lần/ngày/bài** (`assignment_progress.lastNudgeAt`; HS đã nhắc hôm nay bị bỏ qua, không lỗi). Trả `{sent, skippedRecentlyNudged}`. Tạo `UserNotification` `ASSIGNMENT_NUDGE` (mục 8); tôn trọng `notificationsEnabled` (HS tắt → `skippedDisabled`). Không cho nhắc bài đã hủy/quá hạn >30 ngày. Audit `CLASS_NUDGE`.
+- **P4** `{shows:[…], neverShows:[…], retentionDays:90, consentVersion, myConsentAt?}` — bản đúng cho màn "Quyền riêng tư lớp học" (cùng nguồn chuỗi với J1); ghi rõ rút đồng ý bằng M5, sửa/xóa alias bằng M6, dữ liệu CSV đã tải không thể thu hồi.
+
+### 4.7 Dữ liệu của tôi
+| # | Method + path | Ai | Rate limit |
+|---|---|---|---|
+| D1 | `GET /me/classes/export` | mọi người dùng thường | 5/giờ/người |
+
+Xem mục 9. Phần dữ liệu lớp **cũng** nằm trong `GET /users/data/export` hiện có (group mới `classes`), D1 là đường tắt chỉ riêng lớp.
+
+## 5. Định dạng lỗi riêng của module
+
+| HTTP | `code` | Khi nào |
+|---|---|---|
+| 403 | `TEACHER_NOT_VERIFIED` | thao tác cần GV `VERIFIED` |
+| 403 | `TEACHER_SUSPENDED` | GV bị đình chỉ |
+| 403 | `CLASS_ROLE_FORBIDDEN` | là thành viên nhưng sai vai trò |
+| 403 | `MEMBERSHIP_PENDING` | HS chưa được duyệt |
+| 403 | `MEMBERSHIP_REMOVED` | HS đã bị gỡ vào lại bằng mã |
+| 404 | `CLASS_CODE_INVALID` | mã sai/hết hạn/tắt/lớp lưu trữ (gộp) |
+| 409 | `CLASS_FULL`, `CLASS_LIMIT_REACHED`, `CLASS_ARCHIVED`, `OWNER_CANNOT_LEAVE`, `MEMBERSHIP_STATE_INVALID`, `ASSIGNMENT_LIMIT_REACHED`, `CONSENT_VERSION_MISMATCH`, `UNREVIEWED_CONTENT_CONFIRM`, `CAMERA_NOT_REQUIRED`, `OWNER_ALREADY_MEMBER`, `TEACHER_PROFILE_EXISTS`, `TEACHER_TRANSITION_INVALID` | tên tự giải thích |
+| 422 | `ELIGIBILITY_CONFIRMATION_REQUIRED`, `ASSIGNMENT_TOO_LARGE`, `ASSIGNMENT_ITEMS_IMMUTABLE`, `DUE_DATE_INVALID`, `VALIDATION_ERROR` | |
+| 429 | `CLASS_RATE_LIMITED`, `CLASS_CODE_RATE_LIMITED`, `TEACHER_APPLY_LIMIT` | |
+
+Thêm các mã này vào `errorCodes.ts` hoặc dùng chuỗi trực tiếp như `notification.routes.ts` đang làm (không bắt buộc sửa `ErrorCodes`).
+
+## 6. Tương thích với dữ liệu/route hiện có
+
+Hàng đợi SRS, schema `WordProgress`/`SentenceProgress`/`LearningEvent`, tiêu chí mastery và evaluator thưởng giữ nguyên. **Không thể giữ nguyên toàn bộ route/service học tập** mà đáp ứng §22 #9: các thay đổi giới hạn dưới đây là dependency bắt buộc của feature task, chưa được triển khai trong R1.
+
+### 6.1 Ngữ cảnh học bài giao và camera (chọn hướng 1 của M1)
+Backend hiện bật `CAMERA_GATE_ENABLED` mặc định; `assertCameraProgress` gọi `topicUnlocks/lessonGates` và có thể trả `LESSON_PAGE_LOCKED`, `CAMERA_LESSON_LOCKED`, `CAMERA_REQUIRED` trước khi ghi mastery. `cameraNotApplicable` nằm riêng trong assignment_progress hiện chưa thể mở cổng này. **Không chọn bỏ công tắc camera theo bài**, vì trái quyết định chủ dự án.
+
+- Thêm `assignmentId?:ObjectId` vào query của word-list và body tạo phiên/ghi tiến độ/practice/camera được mở từ A3; route strict schema phải nhận nó rồi truyền xuống service. Phiên practice/quiz lưu binding assignmentId **do server xác minh**, các lần answer/complete dùng binding đó, không nhận context thay thế. Khi không có context thì dùng nguyên cổng học toàn cục hiện có.
+- Resolver dùng user đang đăng nhập, assignment ACTIVE đã đến openAt, lớp ACTIVE/chủ lớp không bị đình chỉ hay chờ xóa, membership STUDENT ACTIVE, đồng ý hiện hành, account ACTIVE không chờ xóa. `entryId`/`unitId` và phiên bản câu phải nằm trong snapshot còn khả dụng; topic phải đúng entry. Sai context/khác HS/khác bài/assignment đã hủy →404 NOT_FOUND, không fallback sang miễn camera. Kiểm tra lại trong transaction ở mọi write và camera receipt, kể cả lúc hoàn tất phiên.
+- Trong **đúng user + assignment + item**, camera bắt buộc cho WORD iff `requirements.cameraRequired && !cameraNotApplicable && !isCameraExempt(entry) && có template khả dụng`. Dùng `withSignTemplates/signTemplateForVideo`, `cameraStatus()` thật, threshold/scorer hiện có. Chính sách theo bài thay boolean toàn cục trong context: tắt mặc định/không áp dụng/miễn/không mẫu không đòi camera; bật+có mẫu phải PASSED dù global flag tắt. SENTENCE không có pipeline camera nên tự không áp dụng, chỉ kiểm stage/version.
+- Tất cả mục được giao còn khả dụng được học trực tiếp: list DTO, `assertCameraProgress`, `recordCameraAttempt`, tạo/complete practice đều bỏ **khóa trang/prefix ngoài snapshot** trong context này. Không bắt hoàn thành các từ trước offset hay ngoài COLLECTION; cũng không thêm khóa tuần tự trong snapshot. Camera của chính mục vẫn theo dòng trên. `lessonGates/topicUnlocks` có resolver context tường minh, không biến cờ global/AsyncLocalStorage tồn tại qua request thành miễn chung.
+- A7 ghi cờ riêng, không ghi `WordProgress.camera.bypass`, không đổi stage, không tạo LearningEvent/thưởng. Sau A7, lần học/complete hợp lệ có thể đạt REMEMBERED qua tiêu chí practice hiện có và bảng tính DONE. Nhiều bài cùng từ dùng context riêng, không lấy miễn camera từ bài khác. A4 đổi camera được áp lại ở lần đọc/write kế tiếp.
+- Cần rà toàn bộ callers của `assertCameraProgress`, `lessonUnlocks/lessonPageUnlocks/isLessonUnlocked`, `recordCameraAttempt` và practice/quiz route schemas để không còn cổng cũ trên luồng assignment; cập nhật OpenAPI route học tương ứng. Không thêm route học song song hay sửa sign-collection.routes.ts.
+
+### 6.2 Các điểm tích hợp còn lại
+File mới lớp học/services/models/router; `AuditLog.model.ts` thêm action; `Notification.model.ts` + `notification-copy.ts` + `notification.service.ts` thêm in-app kind và **loại kind lớp khỏi batch push**; `user-data.service.ts`, `account-deletion-request.service.ts` (cả import đăng ký model và purgeDue), `user-export.service.ts` theo mục9; `app.ts` mount đúng phạm vi; `server.ts` đăng ký job retention/stop và kiểm index; `backend/docs/openapi.yaml` mô tả đầy đủ. Quyền duyệt GV vẫn dùng `users:write`, không thêm UserRole/permission. Mọi thay đổi source là feature task sau khi hợp đồng được review/owner duyệt, không thuộc task docs R1.
+
+## 7. Cách tính tiến độ bài tập (tái dùng dữ liệu có sẵn)
+
+Tính khi đọc; không ghi vào `WordProgress`/`SentenceProgress`; không tạo bài kiểm tra thứ hai.
+
+### 7.0 Tập đủ điều kiện chung (mọi truy vấn phía GV)
+`eligible set = membership.role STUDENT ∧ state ACTIVE ∧ consentVersion == phiên bản hiện hành server ∧ User.status ACTIVE ∧ không tồn tại deletionPendingAt`. Lookup/batch join `User` là bắt buộc, không chỉ lọc membership. User không còn tồn tại cũng bị loại. Dùng **cùng tập** cho P1/P2 CSV/P3, A2 counts, M1 ACTIVE, C2/C3 studentCount/dueSoonCount/memorisedDistinct, summary, hardWords và mọi thống kê lớp đã archive; không lấy tổng cũ hoặc counter memberCount rồi trừ để suy ra người bị loại. `memorisedDistinct` là union refId WORD DONE trên tập và các bài ACTIVE; `dueSoonCount` chỉ đếm bài ACTIVE đến hạn trong 24h có ít nhất một HS đủ điều kiện chưa DONE. `pendingCount` và M1 PENDING là ngoại lệ quản lý yêu cầu: cùng kiểm consent/User nhưng state PENDING, không đọc progress, không cộng vào số liệu học.
+
+Chủ lớp phải có User ACTIVE, không deletionPendingAt, hồ sơ hợp lệ như ma trận và owner/membership khớp. Authenticate hiện chỉ chặn non-GET khi chờ xóa; vì vậy service lớp phải chặn thêm **GET GV** (P1/P2/C2/C3/M1/A2…) bằng `423 ACCOUNT_DELETION_PENDING`, không chỉ dựa middleware. GV SUSPENDED account do authenticate chặn; teacher profile SUSPENDED trả TEACHER_SUSPENDED. Account HS SUSPENDED/DELETED hoặc pending deletion không hiện hàng hay đóng góp bất kỳ số tổng hợp nào; hủy yêu cầu xóa/đồng ý lại chỉ hiện trở lại sau lần đọc kiểm điều kiện mới.
+
+### 7.1 Trạng thái từng mục của một HS
+- Đầu tiên kiểm khả dụng: WORD không còn PUBLISHED, SENTENCE không còn PUBLISHED **hoặc current contentVersion (number) khác snapshot** → UNAVAILABLE cho mọi HS, bỏ cả tử/mẫu số. Không dùng progress v1 khi chỉ có thể học v2; muốn giao v2 phải hủy/giao bài mới. Khi total=0 → percent=100/status DONE, hardWords rỗng.
+- WORD lấy `WordProgress{userId,entryId}` bằng unique index. Dùng **stage lưu trong DB**, không dùng displayStage/nextReviewAt: stored REVIEW do trả lời sai khi ôn khác REVIEW hiển thị do tới lịch. Stored REMEMBERED tới hạn vẫn DONE nếu camera đủ; stored REVIEW → NEEDS_REVIEW, không khóa DONE.
+- `cameraSatisfied = !requirements.cameraRequired || cameraNotApplicable || isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl) || cameraStatus(progress,entry)==='PASSED'`, tính trong withSignTemplates. cameraStatus BYPASSED chỉ hợp lệ với bypass.at + NO_TEMPLATE và hiện không mẫu; bản ghi reason đơn thuần không phải pass. Không mẫu/miễn tự đủ kể cả chưa có record bypass.
+- WORD DONE iff stored stage REMEMBERED và cameraSatisfied; stored REVIEW → NEEDS_REVIEW; mọi trường hợp còn lại (kể cả REMEMBERED nhưng camera chưa đạt) → TODO. A7 chỉ gỡ camera, không biến LEARNING thành DONE. Resolver 6.1 phải cho phép học tới REMEMBERED trong đúng context để không kẹt.
+- SENTENCE lấy `SentenceProgress{userId,unitId,contentVersion:number}` đúng snapshot đang khả dụng: REMEMBERED→DONE, REVIEW→NEEDS_REVIEW, còn lại→TODO. Camera tự không áp dụng.
+- Có tính tiến độ trước ngày giao/khi tự học cùng refId; phải nói rõ trong đồng ý (Q6). Reset học tập xóa progress → số liệu có thể về 0, UI GV/HS ghi rõ đây là giá trị hiện tại, không bảng chứng nhận đã hoàn thành bất biến.
+
+### 7.2 Số liệu một HS trong một bài
+`done = #DONE`, `total = items − #UNAVAILABLE`, `percent = floor(100·done/total)`, `needsReview = #NEEDS_REVIEW`.
+`status`: nếu `done==total` → `DONE`; nếu `dueAt < now` → `LATE`; nếu `done>0` hoặc có bản ghi tiến độ cho bất kỳ mục nào → `IN_PROGRESS`; ngược lại `NOT_STARTED`. (`LATE` ưu tiên hơn `IN_PROGRESS/NOT_STARTED`; không ghi "ai làm lúc nào".)
+
+### 7.3 Bảng GV (P1)
+1. Kiểm quyền và lấy **toàn eligible set** mục7.0 (≤60), không lấy một trang rồi mới tổng hợp.
+2. Batch `WordProgress.find({userId:{$in:ids},entryId:{$in:wordRefs}})` chọn userId,entryId,stage,camera.passedAt,camera.bypass.at,camera.bypass.reason; SentenceProgress tương tự với unitId/contentVersion/stage. Batch entry/unit/template để tính khả dụng/miễn camera, ghép cờ riêng assignment_progress rồi áp7.1–7.2.
+3. summary/status và hardWords trên toàn tập; chỉ phân trang `students` (default/max60). Sort alias rồi memberId để ổn định, không sort theo điểm. Không cache trước đo; nếu p95>1s thì cache bộ nhớ TTL≤15s theo assignment+version membership/consent/account/content, phải invalidate khi thay điều kiện riêng tư hoặc recheck eligible set mỗi lần; không hook vào học tập (Q8).
+4. hardWords chỉ trên refId còn khả dụng của bài và eligible set. "Sai" được chốt là LearningEvent QUIZ_REVIEWED/PRACTICE/SENTENCE_REVIEWED `score===0` (writers hiện ghi 0 hoặc10), hoặc CAMERA `camera.outcome==='FAIL'`; null/score khác không tính. Chỉ sự kiện `createdAt >= openAt`, câu đúng snapshot version. Một HS gặp khó nếu ≥2 sự kiện sai, **hoặc** stored stage REVIEW kèm ít nhất một sự kiện sai sau openAt có stage REVIEW; stored REVIEW từ trước không đủ. Nếu reset đã xóa events thì không suy từ dữ liệu cũ.
+5. Chỉ khi eligible set≥5 và mục có≥5 HS gặp khó mới trả **danh sách từ, không strugglingCount/dải số chính xác**, tối đa10, sort title/refId. `visible:false,items:[]` nếu không còn mục đạt ngưỡng. Không danh sách HS, không điểm/timestamps. Threshold/list presence vẫn có rủi ro suy luận ở biên khi GV thay membership/đồng ý; không tuyên bố ẩn danh tuyệt đối, không cung cấp filter theo nhóm con hay so sánh lịch sử.
+6. WORD dùng index `{userId,entryId,createdAt}`; câu không có index unitId hiện hữu, dùng `{userId,createdAt:-1,_id:-1}` rồi lọc unitId/version trong khoảng openAt; đo explain/p95 trước đề xuất index riêng. Không scan mọi sự kiện ngoài lớp để trả DTO; không bịa index câu.
+
+### 7.4 HS thấy của mình (A3/A6)
+Cùng 7.1–7.2 cho một `userId`: 1–2 truy vấn nhỏ.
+
+### 7.5 Giới hạn riêng tư cứng
+Các trường **không bao giờ** xuất hiện trong DTO GV/CSV: email, `userId`, thời gian/lần hoạt động cuối, `lastReviewAt/nextReviewAt`, `camera.*` ngoài cờ `cameraNotApplicable` gộp, video/ảnh, tiến độ ngoài `items` của bài, thông tin lớp khác, bất kỳ dữ liệu sau khi HS `LEFT/REMOVED`. Test contract kiểm tra bằng **whitelist** khóa DTO (mục 12), không bằng blacklist.
+
+## 8. Thông báo (chỉ trong app)
+
+Dùng `UserNotification` hiện có (`user_notifications`, TTL theo `expiresAt`, key duy nhất `{userId,key}`); kind lớp đặt expiresAt=now+30 ngày (schema không có TTL cố định30 ngày; reward hiện90 ngày); **không** gửi email/push (batch hiện đọc mọi kind, phải thêm filter loại `ASSIGNMENT_*`/`CLASS_*` cả khi batch được gọi cho notification khác; quyết định #14: chỉ trong app; hạ tầng push `deliverNotificationBatch` không được gọi cho kind lớp — **[Q9]**).
+
+| `kind` mới | Khi nào | `key` (idempotent) | `route` |
+|---|---|---|---|
+| `ASSIGNMENT_NEW` | A1 với `notifyStudents` (HS `ACTIVE`) | `ASSIGNMENT_NEW:<aid>` | `/assignments/<aid>` |
+| `ASSIGNMENT_DUE` | trước hạn 24 h, chưa `DONE` | `ASSIGNMENT_DUE:<aid>` | `/assignments/<aid>` |
+| `ASSIGNMENT_NUDGE` | P3 | `ASSIGNMENT_NUDGE:<aid>:<YYYYMMDD>` | `/assignments/<aid>` |
+| `CLASS_JOIN_APPROVED` | M2 | `CLASS_JOIN_APPROVED:<classId>` | `/classes` |
+
+- Tạo bằng `insertOne` có bắt trùng key (không tạo trùng khi retry).
+- `ASSIGNMENT_DUE` **không dùng scheduler mới**: sinh lười khi HS mở danh sách thông báo hoặc hộp bài tập (cùng mẫu `refreshNotifications`) đã xác minh `notification.service.ts`: refresh đọc settings/user, bỏ inactive/guest/deletionPendingAt, kiểm notificationsEnabled và upsert idempotent trong userTransaction. Mở rộng cùng guard cho ASSIGNMENT_DUE, kể cả sinh lười khi mở A6; không gọi push.
+- Tôn trọng `UserSettings.notificationsEnabled` (tắt → không tạo, vẫn thấy bài ở hộp bài tập) và `language` (VI/EN copy trong `notification-copy.ts`; GV và HS có thể khác ngôn ngữ). Copy không dùng âm thanh; chữ + hình đủ nghĩa (trợ năng).
+- Nội dung thông báo **không** chứa dữ liệu tiến độ của người khác.
+
+## 9. Xuất, xóa dữ liệu và lưu giữ
+
+### 9.1 Khi HS rời/bị gỡ (M3/M4/M5)
+Trong cùng transaction: xóa assignment_progress của HS/lớp và UserNotification kind lớp liên quan; giảm memberCount nếu đang giữ chỗ. M3/M5 xóa membership ngay. M4 chỉ còn marker REMOVED tối thiểu mục2.3; M7 bỏ marker để HS join/đồng ý mới. Không động WordProgress/SentenceProgress/LearningEvent. Mọi truy vấn GV loại ngay người rời/gỡ/chưa đồng ý, gồm tổng hợp. Không thể thu hồi CSV đã tải (copy đồng ý ghi rõ).
+
+### 9.2 Lưu trữ và hết hạn lưu giữ
+- C5 archive, tắt cả hai mã, hủy bài ACTIVE, retentionUntil=archivedAt+90d; giảm activeClassCount một lần. Không xóa cá nhân đột ngột. P1 students=[]; summary/hardWords vẫn tính live trên eligible set, không snapshot PII; P2 không xuất hàng HS sau archive (409 CLASS_ARCHIVED). HS còn C8 và quyền rời. Lớp ACTIVE không tự hết hạn/không tự archive khi không hoạt động; GV/owner phải kết thúc lớp, đây là retention có chủ đích.
+- Job class-retention.service.ts xóa theo lô/transaction: assignment_progress→assignments→class_memberships→classes của lớp ARCHIVED retentionUntil≤now; idempotent, audit CLASS_DATA_PURGE chỉ đếm. Dùng mẫu **startAccountDeletionJob** thật: chạy khi startup, setInterval6h + unref, một running promise chống overlap trong process, budget30s/lượt/batch≤20, stop/await trong shutdown server.ts. Thêm job riêng cùng mẫu, không đổi nhịp hay làm cạn ngân sách purge tài khoản. Chỉ triển khai **1 instance**; trước scale-out cần DB lease, không coi khóa bộ nhớ là xuyên instance. Không cần cron Render mới.
+- CLASS_RETENTION_DAYS=90 là policy dự án; AuditLog hiện TTL365 ngày theo timestamp, có ipAddress/userAgent, **không bị rút về90 ngày** khi purge lớp. Audit không lưu alias/tên/email/mã; export consent nêu retention audit khác. Khi purge tài khoản, log actor/target theo cơ chế hiện có bị xóa (9.3).
+- name/instructions do GV nhập còn tới90 ngày sau archive/purge GV; UI nhắc không nhập PII HS. Không giữ teacherName snapshot để khôi phục tên tài khoản đã xóa.
+
+### 9.3 Xóa tài khoản và reset học tập (đủ bốn đường)
+Backend hiện có các đường **khác nhau**, không coi clearOwnedData là hook chung sẵn có:
+1. Self-service request: requestAccountDeletion đặt deletionPendingAt, grace **7 ngày**; sweepAccountDeletions→purgeDue xóa mọi **model đã đăng ký có schema path userId** qua deletionOwnedCollections. Không gọi clearOwnedData. Phải import model lớp trong account-deletion-request.service.ts để quét class_memberships/assignment_progress/teacher_profiles ngay cả khi router chưa mount; cập nhật danh sách mong đợi trong account-deletion-request.test.ts.
+2. Admin purgeAccount→clearOwnedData(userId,session,true): thêm ba model trên vào nhánh **deletingAccount true**, không mảng reset chung. purgeAccount sau đó xóa User/AuthSession/AuditLog actor hoặc target User.
+3. Guest purge ở guest-data.service.ts→clearOwnedData(...,true): cùng hook idempotent dù guest vốn bị cấm tham gia; phải dọn cả dữ liệu legacy/fixture.
+4. Legacy deleteOwnAccount chỉ đặt User.status DELETED, giữ dữ liệu để admin có thể reopen, không hard-purge/không gọi clearOwnedData. **Không đổi legacy thành purge**; 7.0 ẩn cả HS/GV và chặn preview/join khi owner DELETED. Khi admin purge sau đó mới detach/archive. Nếu owner muốn xóa dữ liệu ngay ở legacy phải thành task thay chính sách riêng.
+
+Feature phải thêm hàm dùng chung `detachClassroomAccount(userId,session,now,budget?)` gọi **cả purgeDue (trước quét userId) và clearOwnedData(...,true)**, trong chính transaction/fence tài khoản và budget đang chạy, retry idempotent:
+- Các lớp ownerUserId=userId → ARCHIVED, giữ retention cũ nếu đã archive (không gia hạn90 ngày mỗi retry), còn lại now+90d; tắt cả mã; ownerUserId=ObjectId zero `000000000000000000000000`; mọi assignment lớp đó CANCELLED. Xử lý activeClassCount đúng transition nếu profile còn.
+- Zero assignments.createdBy=userId trên mọi lớp và teacher_profiles.reviewedBy=userId trên hồ sơ người khác; không bỏ sót admin bị xóa. Không xóa lớp có HS chỉ vì GV purge. teacherName sau zero như C8; J1 invalid.
+- Giảm memberCount của lớp HS đang giữ chỗ trước khi xóa membership; xóa notification lớp/cờ assignment_progress theo userId ở hai đường; quét không còn tham chiếu userId/ownerUserId/createdBy/reviewedBy bằng test.
+- Grace purge hiện tự quét AuditLog.userId và xóa target User; admin purge cũng xóa actor/target. Không hứa giữ audit nhận diện sau purge tài khoản.
+
+Reset học tập `clearOwnedData(...,false)` không gọi detach, không xóa teacher_profiles/membership/assignment_progress (cờ miễn camera vẫn giữ); WordProgress/SentenceProgress/LearningEvent bị xóa nên tiến độ lớp tính lại có thể0. UserNotification hiện bị xóa cả khi reset, gồm thông báo lớp; chấp nhận, A6 vẫn có bài và lazy due có thể tạo lại theo settings. Copy UI phải nói rõ.
+
+### 9.4 Xuất dữ liệu (chỉ dữ liệu chính mình)
+streamUserExport hiện mọi group đều `.find({userId})`; `select` mặc định `-userId -__v` **nhưng** group learningProgress không whitelist trường nội bộ. Không tuyên bố toàn bộ export cũ đã whitelist. Các group lớp mới phải whitelist + DTO chủ động bỏ `_id,userId,__v`/tham chiếu người khác:
+
+| Group | Filter bắt buộc | Trường xuất |
+|---|---|---|
+| classMemberships | userId người gọi | classId,className,role,state,classAlias,consentAt,consentVersion,eligibilityConfirmedAt,joinedAt (REMOVED chỉ classId,state) |
+| assignmentProgress | userId người gọi | assignmentId,cameraNotApplicable,cameraNotApplicableReason,lastNudgeAt |
+| teacherProfile | userId người gọi | status,organization,contactNote,reviewedAt,reviewReason; không reviewedBy/counter |
+| classesOwned | ownerUserId người gọi | classId,name,level,joinMode,status,createdAt; không hash/code/memberCount/ownerUserId |
+| assignmentsCreated | createdBy người gọi | assignmentId,classId,title,kind,dueAt,itemCount; itemCount tính từ items, không có field lưu sẵn |
+
+Đổi Group config thành hỗ trợ filter server theo ownership field (mặc định userId, riêng ownerUserId/createdBy), không nhận field/filter từ client. Batch className lookup từ membership của chính user; không join roster HS khác. Không chỉ thêm group vào mảng rồi giữ find({userId}) vì sẽ xuất rỗng với classesOwned/assignmentsCreated. Giữ cursor batch10, maxTimeMS/budget, abort/backpressure và destroy transport khi đã stream lỗi như hiện có. D1 dùng cùng group/DTO nhưng chỉ lớp, GET /users/data/export thêm các group này; không sửa DTO group cũ ngoài scope. CSV P2 là báo cáo lớp đã đồng ý tải, không export cá nhân; chỉ eligible set.
+
+## 10. Sự kiện audit
+
+Thêm vào `AuditAction` (và dùng `AuditLog.create`/hàm ghi hiện có; `severity:INFO` trừ khi ghi chú):
+`TEACHER_APPLY`, `TEACHER_REVIEW`, `CLASS_CREATE`, `CLASS_UPDATE`, `CLASS_ARCHIVE`, `CLASS_CODE_ROTATE`, `CLASS_CODE_DISABLE`, `CLASS_JOIN_REQUEST`, `CLASS_CONSENT`, `CLASS_MEMBER_APPROVE`, `CLASS_MEMBER_REJECT`, `CLASS_MEMBER_REMOVE`, `CLASS_MEMBER_LEAVE`, `CLASS_ALIAS_UPDATE`, `CLASS_MEMBER_RESTORE`, `ASSIGNMENT_CREATE`, `ASSIGNMENT_UPDATE`, `ASSIGNMENT_CANCEL`, `CLASS_PROGRESS_EXPORT`, `CLASS_NUDGE`, `CLASS_DATA_PURGE`.
+Truy cập trái phép giữa lớp (`404` do sai lớp trong khi `classId` có thật) → `SECURITY_ALERT` (`WARNING`) với `details:{route, classId}`; chỉ ghi khi lớp **tồn tại** nhưng người gọi không phải thành viên (tránh log spam do đoán id); giới hạn 1 bản ghi/phút/người.
+Mỗi bản ghi: `userId` (người thực hiện), `actorRole` (`TEACHER|STUDENT|ADMIN`), `resourceType` (`Class|Assignment|TeacherProfile|Membership`), `resourceId`, `details` **không chứa** email, mã lớp, hoặc tên HS (chỉ id/đếm/trạng thái). Mã lớp không bao giờ vào `details` (`AuditLog.pre('save')` chỉ che vài khóa — không dựa vào đó).
+Xem bảng tiến độ (P1) **không** ghi audit (số lượng lớn, dữ liệu tổng hợp). Xuất CSV và nhắc có audit. Màn "ai đã xem tiến độ của tôi" của HS: v2.
+
+## 11. OpenAPI
+
+`backend/docs/openapi.yaml` được kiểm bởi `backend/scripts/validate-openapi.ts` và `check-api-coverage.ts`: **mọi route thật phải có path tương ứng** — task triển khai phải thêm đủ các path trong mục 4. Đoạn dưới là phần cố định để dán (components) và đại diện cho từng nhóm; các path còn lại theo cùng khuôn (`security`, `parameters`, `$ref` response) và bảng mục 4–5.
+
+```yaml
+# --- components/schemas (thêm vào backend/docs/openapi.yaml) ---
+ClassRole: { type: string, enum: [TEACHER, STUDENT] }
+MembershipState: { type: string, enum: [PENDING, ACTIVE, REMOVED] }
+AssignmentKind: { type: string, enum: [TOPIC, COLLECTION, SENTENCES] }
+AssignmentProgressStatus: { type: string, enum: [NOT_STARTED, IN_PROGRESS, DONE, LATE] }
+ClassCamera: { type: object, additionalProperties: false, required: [cameraRequired],
+  properties: { cameraRequired: { type: boolean, default: false } } }
+JoinPreview:
+  type: object
+  required: [className, teacherName, teacherVerified, joinMode, alreadyMember, consent]
+  properties:
+    className: { type: string }
+    level: { type: string }
+    teacherName: { type: string }
+    teacherVerified: { type: boolean }
+    joinMode: { type: string, enum: [APPROVE, OPEN] }
+    alreadyMember: { type: boolean }
+    consent:
+      type: object
+      required: [version, shows, neverShows]
+      properties:
+        version: { type: string }
+        shows: { type: array, items: { type: string, enum: [DISPLAY_NAME, COMPLETION_PERCENT, SIGNS_MEMORISED, HARD_WORDS, CSV_EXPORT, PRIOR_ASSIGNED_ITEM_PROGRESS] } }
+        neverShows: { type: array, items: { type: string, enum: [EMAIL, CAMERA_VIDEO, ACTIVITY_TIME, UNASSIGNED_ITEM_PROGRESS, OTHER_CLASSES] } }
+JoinRequest:
+  type: object
+  additionalProperties: false
+  required: [code, consentVersion, eligibilityConfirmed, classAlias]
+  properties:
+    code: { type: string, minLength: 8, maxLength: 12 }
+    consentVersion: { type: string }
+    eligibilityConfirmed: { type: boolean, enum: [true] }
+    classAlias: { type: string, minLength: 1, maxLength: 40 }
+AssignmentItem:
+  type: object
+  additionalProperties: false
+  required: [kind, refId]
+  oneOf:
+    - properties: { kind: { enum: [WORD] } }
+      not: { required: [contentVersion] }
+    - properties: { kind: { enum: [SENTENCE] } }
+      required: [contentVersion]
+  properties:
+    kind: { type: string, enum: [WORD, SENTENCE] }
+    refId: { type: string, pattern: '^[a-fA-F0-9]{24}$' }
+    contentVersion: { type: integer, minimum: 1, description: 'Required for SENTENCE; absent for WORD. Different current version means UNAVAILABLE.' }
+MembershipAliasUpdate:
+  type: object
+  additionalProperties: false
+  required: [classAlias]
+  properties:
+    classAlias: { type: string, nullable: true, minLength: 1, maxLength: 40 }
+AssignmentCreate:
+  type: object
+  additionalProperties: false
+  required: [kind, source, title, dueAt]
+  properties:
+    kind: { $ref: '#/components/schemas/AssignmentKind' }
+    source: { type: object, additionalProperties: false,
+      properties: { topicId: { type: string }, offset: { type: integer, minimum: 0 }, limit: { type: integer, minimum: 1, maximum: 200 },
+                    collectionId: { type: string }, unitIds: { type: array, maxItems: 200, items: { type: string } } } }
+    title: { type: string, minLength: 1, maxLength: 120 }
+    instructions: { type: string, maxLength: 500 }
+    openAt: { type: string, format: date-time }
+    dueAt: { type: string, format: date-time }
+    requirements: { $ref: '#/components/schemas/ClassCamera' }
+    notifyStudents: { type: boolean, default: true }
+    acknowledgeUnreviewed: { type: boolean, default: false }
+ProgressStudentRow:
+  type: object
+  required: [memberId, displayName, done, total, percent, signsMemorised, status, cameraNotApplicable]
+  properties:
+    memberId: { type: string }
+    displayName: { type: string }
+    done: { type: integer }
+    total: { type: integer }
+    percent: { type: integer, minimum: 0, maximum: 100 }
+    signsMemorised: { type: integer }
+    status: { $ref: '#/components/schemas/AssignmentProgressStatus' }
+    cameraNotApplicable: { type: boolean }
+  additionalProperties: false      # whitelist: không email, userId, thời gian hoạt động
+ClassProgress:
+  type: object
+  required: [assignmentId, total, summary, students, hardWords, nextCursor]
+  properties:
+    assignmentId: { type: string }
+    total: { type: integer }
+    summary: { type: object, required: [notStarted, inProgress, done, late, cameraNotApplicable],
+      properties: { notStarted: {type: integer}, inProgress: {type: integer}, done: {type: integer}, late: {type: integer}, cameraNotApplicable: {type: integer} } }
+    students: { type: array, maxItems: 60, items: { $ref: '#/components/schemas/ProgressStudentRow' } }
+    hardWords: { type: object, required: [visible, items],
+      properties: { visible: {type: boolean}, items: { type: array, maxItems: 10,
+        items: { type: object, required: [refId, title, kind],
+          properties: { refId: {type: string}, title: {type: string}, kind: {type: string, enum: [WORD, SENTENCE]} } } } } }
+    nextCursor: { type: string, nullable: true }
+
+# --- paths (đại diện; các path còn lại theo bảng mục 4) ---
+/api/v1/classes/join/preview:
+  post:
+    tags: [Classes]
+    summary: Xem lớp theo mã và nội dung đồng ý (không ghi dữ liệu)
+    security: [{ bearerAuth: [] }]
+    requestBody: { required: true, content: { application/json: { schema:
+      { type: object, additionalProperties: false, required: [code], properties: { code: { type: string, minLength: 8, maxLength: 12 } } } } } }
+    responses:
+      '200': { description: OK, content: { application/json: { schema:
+        { type: object, properties: { success: { type: boolean }, data: { $ref: '#/components/schemas/JoinPreview' } } } } } }
+      '404': { description: CLASS_CODE_INVALID (gộp sai/hết hạn/tắt) }
+      '423': { description: ACCOUNT_DELETION_PENDING (POST preview cũng bị auth chặn) }
+      '429': { description: CLASS_CODE_RATE_LIMITED }
+/api/v1/classes/join:
+  post:
+    tags: [Classes]
+    summary: Tham gia lớp bằng mã kèm đồng ý
+    security: [{ bearerAuth: [] }]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/JoinRequest' } } } }
+    responses:
+      '200': { description: Đã là thành viên (idempotent) }
+      '201': { description: Tạo yêu cầu/vào lớp }
+      '403': { description: MEMBERSHIP_REMOVED }
+      '404': { description: CLASS_CODE_INVALID }
+      '409': { description: CLASS_FULL, CONSENT_VERSION_MISMATCH hoặc OWNER_ALREADY_MEMBER }
+      '422': { description: ELIGIBILITY_CONFIRMATION_REQUIRED }
+      '423': { description: ACCOUNT_DELETION_PENDING }
+      '429': { description: CLASS_CODE_RATE_LIMITED }
+/api/v1/classes/{id}/assignments:
+  post:
+    tags: [Classes]
+    summary: Giao bài (snapshot nội dung)
+    security: [{ bearerAuth: [] }]
+    parameters: [{ name: id, in: path, required: true, schema: { type: string } }]
+    requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AssignmentCreate' } } } }
+    responses:
+      '201': { description: Đã giao }
+      '403': { description: TEACHER_NOT_VERIFIED }
+      '404': { description: Không phải chủ lớp (không lộ tồn tại) }
+      '409': { description: CLASS_ARCHIVED, ASSIGNMENT_LIMIT_REACHED hoặc UNREVIEWED_CONTENT_CONFIRM }
+      '422': { description: ASSIGNMENT_TOO_LARGE hoặc DUE_DATE_INVALID }
+/api/v1/classes/{id}/assignments/{aid}/progress:
+  get:
+    tags: [Classes]
+    summary: Bảng tiến độ của GV (chỉ trường được phép)
+    security: [{ bearerAuth: [] }]
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: aid, in: path, required: true, schema: { type: string } }
+      - { name: cursor, in: query, schema: { type: string } }
+      - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 60, default: 60 } }
+    responses:
+      '200': { description: OK, content: { application/json: { schema:
+        { type: object, properties: { success: { type: boolean }, data: { $ref: '#/components/schemas/ClassProgress' } } } } } }
+      '403': { description: TEACHER_NOT_VERIFIED hoặc TEACHER_SUSPENDED }
+      '404': { description: Không phải chủ lớp }
+      '423': { description: ACCOUNT_DELETION_PENDING (service chặn cả GET GV) }
+```
+
+Tag mới `Classes` (và `Teachers` cho T1–T4) thêm vào mục `tags`. Cập nhật nhóm vai trò trong phần mô tả đầu file: "Giáo viên" = user thường có hồ sơ GV `VERIFIED`, **không** phải role `STAFF/ADMIN`.
+
+## 12. Kế hoạch kiểm thử khi triển khai (chưa có source ở R1)
+
+Backend dùng `node scripts/test-isolated.cjs` (Mongo isolated), không DB thật; viết test trước source. Các ca acceptance dưới đây là bắt buộc, không phải kết quả test đã chạy ở task docs.
+
+**A. Quyền/route:** ma trận mục3 với hai GV/hai lớp, guest/admin/staff, assignmentId/memberId chéo lớp→404, HS gọi route GV→403; A3/A6 chỉ trả bài của lớp HS, không đọc tiến độ HS khác; ownerUserId và TEACHER membership lệch thì fail closed. M2–M4/M7 không thể sửa/gỡ TEACHER; join mã chính GV→OWNER_ALREADY_MEMBER. Middleware class router không bắt route công khai mount sau nó; `/me/classes` và `/me/assignments` không đụng `/users/me/*`. GV pending deletion gọi cả GET P1/P2/C2/C3/M1/A2→423 ACCOUNT_DELETION_PENDING; J1 POST cũng423 theo auth hiện có. Admin đình chỉ GV/tắt mã đúng policy, HS vẫn rời lớp; admin sửa progress qua route cũ được phản ánh lần đọc kế.
+
+**B. Riêng tư/tập đủ điều kiện:** snapshot whitelist DTO P1/P2/M1/A2/A3/C2/C3, không email/userId/hoạt động/điểm-video camera. Cùng fixture HS ACTIVE, PENDING, LEFT, REMOVED, consent cũ, User SUSPENDED/DELETED/mất User/pending deletion: assert vắng ở roster ACTIVE/CSV/hardWords và **mọi** summary/count/studentCount/dueSoonCount/memorisedDistinct; pending chỉ danh sách duyệt đủ điều kiện, không số liệu học. Cursor/limit thay đổi không đổi summary/hardWords; 60 HS đủ trả và page max60. Archived không trả hàng/CSV, tổng hợp vẫn dùng eligible set. HardWords <5 eligible hoặc <5 gặp khó→ẩn; không strugglingCount và không filter nhóm con.
+
+**C. Join/đồng ý/lifecycle/race:** J1 không ghi DB; mã sai/hết hạn/tắt/archive/GV đình chỉ/DELETED/zero→cùng404; 5 sai/người không khóa HS khác cùng NAT trước100 sai/IP, chỉ CLASS_CODE_INVALID tính thất bại, Retry-After; success join class limiter; thiếu proxy IP fail theo middleware. CSPRNG/alphabet/entropy/HMAC/pepper fail closed, không mã rõ DB/log. Rotate mã cũ dùng được≤10 phút/hạn cũ, xoay lần2 chỉ một mã cũ, disable/archive loại cả hai; OPEN không quá7 ngày. Thiếu alias hoặc email/URL/control→422; null M6 sinh alias an toàn, không account displayName; eligibilityConfirmed thiếu/false→422. LEFT xóa hàng+vào lại; REMOVED marker không PII và còn sau90 ngày; M7 không tự cấp consent/ACTIVE. Hai join chỗ60 và hai create lớp10 race đúng một thắng; approve không tăng lại, retry remove/archive/purge không giảm hai lần.
+
+**D. Học tập/camera/version:** snapshot TOPIC đúng sort/offset; COLLECTION ownership và thay bộ không đổi snapshot; TOPIC/COLLECTION/SENTENCES lọc PUBLISHED/skipped đúng, bộ người khác→404, >200 mục→422, NEEDS_EXPERT_REVIEW cần acknowledgeUnreviewed; A4 không đổi items, A5 hủy/ẩn và dọn thông báo chưa đọc. Câu numeric version đổi→UNAVAILABLE, bài chỉ unavailable→total0/percent100/DONE và hardWords rỗng ở P1/A3/CSV. Stored REMEMBERED tới hạn vẫn DONE, stored REVIEW thành NEEDS_REVIEW; LATE ưu tiên hơn IN_PROGRESS/NOT_STARTED nhưng DONE ưu tiên LATE; score events trước openAt không tính hardWords. Camera với global bật/tắt: bài mặc định tắt vẫn học đạt REMEMBERED; bài bật có mẫu chưa PASS→TODO/cổng chặn; A7 xong học đạt→DONE, không ghi bypass hay tự tăng stage/thưởng; exempt/không mẫu (chưa có record bypass) vẫn DONE nếu REMEMBERED. Mục TOPIC offset sau trang khóa và COLLECTION ngoài prefix học/record camera/practice complete được qua assignment context. Context khác user/item/assignment/phiên version/hủy/archive→404, không miễn lan sang bài khác/tự học. Rà mọi caller trong6.1 để không còn cổng khóa cũ. Chốt score0/10/null và camera FAIL; câu dùng index userId/createdAt, đo explain/p95 P1 60×200 bằng20 lần thực đo; không đoán p95, không cache trước đo.
+
+**E. Xóa/reset/export/retention:** rời lớp xóa progress lớp/notification/membership hoặc marker theo9.1, băm WordProgress/SentenceProgress/LearningEvent trước/sau không đổi. Cả grace7d→sweep/purgeDue và admin purgeAccount→clearOwnedData(true), guest legacy data cleanup: archive/zero owner, cancel bài, zero createdBy/reviewedBy, không kéo dài retention khi retry, không xóa lớp còn HS, giảm counter, không còn userId ở ba model mới; cập nhật assertion deletionOwnedCollections. Legacy deleteOwnAccount chỉ DELETED và dữ liệu vẫn giữ nhưng không lộ; admin reopen không làm sống lại dữ liệu đã hard purge. Reset false giữ lớp/cờ camera, xóa học tập + UserNotification, bảng có thể0. Export filter userId/ownerUserId/createdBy đúng người, itemCount tính thật, không hash/PII HS khác/internal fields; stream abort/backpressure vẫn đúng. Retention startup/6h/budget/stop/idempotent và chỉ xóa ARCHIVED quá hạn; không tự purge ACTIVE, AuditLog TTL365 ngày được ghi nhận.
+
+**F. Notifications/audit/CSV:** schema nhận kind mới, retry idempotent; notificationsEnabled=false không tạo cả ASSIGNMENT_DUE sinh lười; kind lớp **không được push bởi background batch** dù có kind khác cùng user; nudge1/ngày/bài/eligibleHS, language đúng. Audit action đúng/một lần, không alias/email/mã. CSV BOM, dòng watermark một ô, header dòng2, CRLF/quote và escape =+-@ sau whitespace, tab/CR/LF đầu ô, không id/email. Copy đồng ý nói trước/sau học cùng từ, CSV ngoài hệ thống, alias, rút đồng ý=M5; reset UI giải thích tụt số liệu.
+
+**G. Checks feature:** typecheck/lint/test backend + validate-openapi/check-api-coverage đầy đủ mọi route mục4 (gồm M6/M7), AssignmentItem number version, context learning schemas và whitelist additionalProperties=false. **R1 docs:** kiểm markdown links, `git diff --check`, README download-link guard trước commit; không cần backend full suite vì không source/schema/runtime thay đổi.
+
+**H. Release/owner:** QA keyboard/screen reader và người Điếc/HoH thật, thông báo không dựa âm thanh; consent VI/EN đã được owner duyệt 2026-12-11 (chat, mục 4.3); vẫn cần tư vấn pháp lý trước bất kỳ sử dụng nào với học viên dưới16, không deploy prod trong task này.
+
+## 13. Q1–Q14: khuyến nghị đã nhận sau review
+
+| Q | Quyết định dùng cho triển khai | Điều kiện còn lại |
+|---|---|---|
+| Q1 | HMAC, mã rõ chỉ hiện C1/C6, một mã cũ ân hạn10 phút (không quá hạn cũ) | Không lưu mã rõ/mã mã hóa |
+| Q2 | Chủ dự án soạn consent VI/EN gồm tự học cùng mục/CSV/rút=M5/alias an toàn | **Owner approved 2026-12-11 (chat)**; tư vấn pháp lý trước sử dụng dưới16 vẫn là cổng release |
+| Q3 | LEFT xóa ngay; REMOVED marker tối thiểu tới khi purge lớp hoặc M7; account purge xóa mọi hàng | Không TTL90 ngày cho marker |
+| Q4 | Mẫu startAccountDeletionJob: startup+6h, unref, budget/idempotent/shutdown | 1 instance; shared lease trước scale-out |
+| Q5 | Cảnh báo nội dung chưa duyệt + acknowledgeUnreviewed | Không tự publish/đổi review status |
+| Q6 | Có tính tiến độ trước giao/tự học cùng mục | Consent nói rõ; không lộ mục ngoài bài |
+| Q7 | Không khóa DONE; dùng **stored** stage | REVIEW hiển thị vì đến lịch không làm tụt DONE |
+| Q8 | Không cache trước đo; p95>1s mới TTL ngắn trong bộ nhớ theo bài, không hook học | P1 20/phút; điều kiện riêng tư phải recheck/invalidate |
+| Q9 | Chỉ in-app; loại kind lớp khỏi mọi push batch | Đúng §22 |
+| Q10 | Purge GV archive/zero/cancel qua cả purgeDue và clearOwnedData true | Chuyển quyền v2; legacy soft-delete giữ chính sách |
+| Q11 | Ngưỡng5 eligible/5 gặp khó; chỉ danh sách từ, không số chính xác | Score0 ở event lỗi; quy tắc thời gian cụ thể7.3; còn rủi ro threshold inference |
+| Q12 | GV PENDING một lớp nháp/≤5 chỗ HS/không giao bài, không tiến độ | Counter tuần tự hóa |
+| Q13 | Tự khai **từ16 tuổi hoặc học viên trung tâm** bằng eligibilityConfirmed, đúng owner §22 | Owner lấy tư vấn phù hợp trước nhận học viên dưới16; không tự đổi thành chỉ18+ hay thêm luồng giám hộ |
+| Q14 | Không màn khiếu nại ở Pha1; admin T4 đình chỉ GV làm vô hiệu mã/lớp, chỉ mở lại khi VERIFIED | Báo cáo/xem progress có lý do để v2 |
+
+Không có **OWNER QUESTION** mới do xung đột: M1 chọn sửa ngữ cảnh học để giữ camera tắt mặc định theo bài; M4/Q13 giữ nguyên tiêu chí16 tuổi hoặc học viên trung tâm. Consent đã được owner duyệt như mục 4.3; tư vấn trước nhận dưới16 vẫn là điều kiện mở phát hành, chưa được hoàn tất bởi task docs này.
+
+## 14. Thứ tự triển khai gợi ý (cho Lead chia task)
+
+1. Model + index + `AuditAction` + `Notification` kind + `notification-copy` (không route).
+2. Dịch vụ quyền (`class-access.service.ts`) + teacher profile + admin duyệt (T1–T4) kèm test A.
+3. Lớp + mã + join/consent + thành viên (C*, J*, M*) kèm test A/C.
+4. Ngữ cảnh học/camera 6.1 + bài tập + eligible set/tiến độ HS/GV + CSV + nudge (A*, P*) kèm test B/D/F.
+5. Xuất/xóa/retention (hook chung ở **purgeDue + clearOwnedData true**, import model quét userId, ownership filter export, job/start-stop, D1) kèm test E.
+6. OpenAPI đầy đủ + `check-api-coverage`; sau đó mới giao UI (web GV do Neon; HS Flutter/web) bám hợp đồng này.
+
+Hai vòng review tối đa/task theo quy định dự án; không triển khai prod (đang tạm dừng) — chỉ local/test.
+
+## 15. Review round 1 changes
+
+R1 sửa tài liệu sau verdict FAIL của REV-CLASSROOM-API; giữ nguyên toàn bộ quyết định owner TEACH-DESIGN §22. Đây chưa phải review PASS hay xác nhận feature chạy được.
+
+| Finding | Chỗ sửa / acceptance |
+|---|---|
+| M1 | 0/6.1/7.1/12D: context user+assignment qua cổng camera/page, NA/exempt/no-template; không bỏ công tắc owner |
+| M2 | 2/9.3/12E: đủ grace/admin/guest/legacy, shared detach, zero owner/createdBy/reviewedBy, import quét model |
+| M3 | 7.0/7.3/12B: User lookup + eligible set cho cả hàng và tất cả aggregates, chặn GET GV pending deletion |
+| M4 | 1/4.3/M6/P4/13: alias bắt buộc, consent tiến độ cùng mục + CSV ngoài hệ thống + rút=M5, eligibility đúng16/trung tâm |
+| M5 | 1/P1/OpenAPI/12B: limit/maxItems60, summary toàn eligible set độc lập trang |
+| M6 | 2.4/7.1/AssignmentItem/12D: numeric contentVersion, đổi version thành UNAVAILABLE |
+| M7 | 4/9.2/9.4/Q4: ACCOUNT_DELETION_PENDING, scheduler6h có thật, export ownership filter/whitelist rõ |
+| S1–S3 | 4.3/2.3/1: NAT100+user5, OPEN7d/pepper/single instance; conditional counters; middleware theo route và mount order |
+| S4–S5 | 7.3/4.4/9.1: không số hardWords, score0/post-open/index câu; restore marker, không sửa TEACHER, join mã mình |
+| S6–S7/NIT | 9/12 và schema: retention ACTIVE/audit365d/free text, reset notifications/progress, alias/restore/CSV/NA/version/purge/counter tests, consentVersion nguồn server, ownership, tên AssignmentProgressStatus |
+| Q1–Q14 | Mục13 nhận toàn bộ khuyến nghị tương thích owner; còn điều kiện release Q2/Q13 |
+
+Nguồn đối chiếu tại846d32ed (đường dẫn từ tài liệu này):
+
+- [Camera policy/status, lessonGates và assertCameraProgress](../../backend/src/services/camera-practice.service.ts), [miễn camera](../../backend/src/services/camera-exemption.ts), [bypass enum/WordProgress](../../backend/src/models/Learning.model.ts), [word-list thứ tự và display REVIEW](../../backend/src/services/learning.service.ts), [route schemas/callers](../../backend/src/routes/learning.routes.ts).
+- [Grace7d, purgeDue/deletionOwnedCollections, job6h](../../backend/src/services/account-deletion-request.service.ts), [admin purge và legacy soft delete](../../backend/src/services/account-deletion.service.ts), [clearOwnedData/reset](../../backend/src/services/user-data.service.ts), [guest purge](../../backend/src/services/guest-data.service.ts), [assertion danh sách purge](../../backend/tests/account-deletion-request.test.ts), [auth pending deletion](../../backend/src/common/middlewares/auth.middleware.ts).
+- [Export group/filter/stream budgets](../../backend/src/services/user-export.service.ts), [SentenceProgress numeric version](../../backend/src/models/SentenceProgress.model.ts), [LearningEvent fields/index](../../backend/src/models/LearningEvent.model.ts), [quiz score/stored REVIEW](../../backend/src/services/review-quiz.service.ts), [practice score/stage](../../backend/src/services/learning-practice.service.ts), [sentence score](../../backend/src/services/sentence-learning.service.ts).
+- [Notification schema/expiresAt](../../backend/src/models/Notification.model.ts), [lazy notifications/push batch](../../backend/src/services/notification.service.ts), [AuditLog TTL365 ngày](../../backend/src/models/AuditLog.model.ts), [proxy IP/limiter](../../backend/src/common/middlewares/auth-rate-limit.ts), [index/job bootstrap](../../backend/src/server.ts), [autoIndex môi trường](../../backend/src/config/database.ts), [router mounts](../../backend/src/app.ts).

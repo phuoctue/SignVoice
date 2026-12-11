@@ -382,6 +382,6 @@ export default {
   presentPrevious: "Previous sign",
   presentNext: "Next sign",
   presentPosition: "Page {page, number}/{pages, number} · Sign {index, number}/{count, number} · Total {total, number}",
-  presentKeys: "Use ← / → or Page Up / Page Down to navigate. Esc leaves full screen; press again to return.",
+  presentKeys: "Use ← / → or Page Up / Page Down to navigate. Esc leaves full screen. Use Exit presentation to return.",
   presentShare: "Link to follow along",
 } satisfies Record<keyof typeof vi, string>;
