@@ -4355,7 +4355,7 @@
   "restAllowNotifications": "Cho phép thông báo",
   "restTheAccountHasChanged": "Tài khoản đã thay đổi.",
   "restConversationNotFound": "Không tìm thấy hội thoại",
-  "restDataIsUsedToAuthenticateYouProvideFeatures": "Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google và Meta xử lý đăng nhập theo chính sách của họ.",
+  "restDataIsUsedToAuthenticateYouProvideFeatures": "Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google xử lý đăng nhập Google theo chính sách của họ.",
   "restSpeakOrTypeVietnameseThenTapTranslateTo": "Nói hoặc nhập văn bản rồi nhấn “Dịch” để xem ký hiệu.",
   "restViewFingerspelling": "Xem đánh vần",
   "restResubmitContentForReview": "Gửi lại nội dung để kiểm tra?",
