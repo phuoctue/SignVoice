@@ -7,6 +7,20 @@ export type PresentationWord = Pick<LibraryEntry, "id" | "word" | "definition" |
 export type PresentationData = { title: string; items: PresentationWord[]; total: number; pages: number; page: number };
 export type PresentationResult = { data: PresentationData; problem?: undefined } | { data?: undefined; problem: SharedProblem };
 
+export function presentationCursor(value: string | undefined, size: number, total = 50_000) {
+  const number = value && /^\d+$/.test(value) ? Number(value) : 1;
+  const position = Math.max(1, Math.min(Number.isFinite(number) ? number : 1, Math.max(1, total)));
+  return { page: Math.floor((position - 1) / size) + 1, index: (position - 1) % size };
+}
+
+export function presentationStudentHref(href: string, position: number) {
+  const url = new URL(href, "https://signvoice.invalid");
+  url.searchParams.delete("present");
+  url.searchParams.set("follow", "1");
+  url.searchParams.set("sign", String(position));
+  return url.pathname + url.search;
+}
+
 export function needsPresentationReview(status: PresentationWord["reviewStatus"]) {
   return status === "UNREVIEWED" || status === "CHANGES_REQUESTED" || status === "NEEDS_EXPERT_REVIEW";
 }
@@ -81,7 +95,7 @@ export function createPresentationCache<R extends { data?: unknown; problem?: Sh
   return { peek, refresh, loaded: () => [...pages.values()], read: (page: number, signal: AbortSignal) => Promise.resolve(peek(page) ?? refresh(page, signal)) };
 }
 
-export function watchPresentation(source: PresentationSource, page: number, update: (result: PresentationResult, stale: boolean) => void, load?: PresentationLoader, initial?: PresentationResult) {
+export function watchPresentation(source: PresentationSource, page: number, update: (result: PresentationResult, stale: boolean) => void, load?: PresentationLoader, initial?: PresentationResult, follow = false) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
   let result: PresentationResult | undefined = initial;
@@ -104,11 +118,11 @@ export function watchPresentation(source: PresentationSource, page: number, upda
     const delay = transient ? presentationRetryDelay(failures) : 60_000;
     // Focus/visibility events cannot bypass a failed request's backoff or duplicate a recent success.
     retryAt = Date.now() + (transient ? delay : 5_000);
-    if (source.kind !== "shared") timer = setTimeout(() => void refresh(), delay);
+    if (source.kind !== "shared" && !follow) timer = setTimeout(() => void refresh(), delay);
   };
   if (initial?.data) {
     update(initial, false);
-    if (source.kind !== "shared") timer = setTimeout(() => void refresh(), 60_000);
+    if (source.kind !== "shared" && !follow) timer = setTimeout(() => void refresh(), 60_000);
   } else void refresh();
   return { refresh, stop: () => { stopped = true; clearTimeout(timer); controller.abort(); } };
 }

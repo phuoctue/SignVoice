@@ -107,3 +107,22 @@
   .presentation[data-classroom=true] .present-navigation button { flex-basis: 0; padding-inline: .5rem; font-size: .875rem; }
 }
 @media (prefers-reduced-motion: reduce) { .presentation *, .presentation *::before, .presentation *::after { animation: none; transition: none; scroll-behavior: auto; } }
+
+.presentation[data-follow=true] { min-height: 100dvh; gap: .5rem; padding: max(.5rem, env(safe-area-inset-top)) 1rem max(.5rem, env(safe-area-inset-bottom)); }
+.presentation[data-follow=true] .present-stage { grid-template-columns: minmax(0, 1fr); flex: none; gap: .5rem; padding: 0; max-width: 60rem; }
+.presentation[data-follow=true] .present-media { order: -1; }
+.presentation[data-follow=true] .present-media video { height: 40dvh; min-height: 8rem; max-height: 28rem; }
+.presentation[data-follow=true] .present-media-fallback { min-height: 8rem; height: 32dvh; }
+.presentation[data-follow=true] .present-word { gap: .25rem; }
+.presentation[data-follow=true] .present-word > h2 { font-size: clamp(1.75rem, 7vw, 3rem); }
+.presentation[data-follow=true] .present-source { font-size: .875rem; }
+.presentation[data-follow=true] .present-navigation { position: sticky; bottom: 0; background: var(--page); padding-block: .5rem max(.5rem, env(safe-area-inset-bottom)); gap: .5rem; z-index: 1; }
+.presentation[data-follow=true] .present-navigation button { flex: 1 1 0; min-height: 3rem; padding-inline: .5rem; }
+.presentation[data-follow=true] .present-navigation p { order: -1; flex-basis: 100%; }
+.presentation[data-follow=true] .present-toolbar { flex-wrap: nowrap; align-items: center; }
+.presentation[data-follow=true] .present-toolbar h1 { min-width: 0; padding: 0; font-size: .875rem; }
+.presentation[data-follow=true] .present-toolbar a { padding-inline: .5rem; font-size: .875rem; }
+.presentation[data-follow=true] .present-media summary { cursor: pointer; min-height: 2.75rem; padding-block: .5rem; }
+.present-follow-footer { font-size: .875rem; color: var(--muted); }
+.present-follow-footer > div { display: flex; flex-wrap: wrap; gap: .5rem 1rem; }
+.present-follow-footer a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: underline; }

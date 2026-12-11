@@ -8,7 +8,8 @@ export async function generateMetadata() {
   return { title: copy.presentTitle, robots: { index: false, follow: false }, referrer: "no-referrer" as const };
 }
 export default async function Page({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const id = dictionaryId((await searchParams).categoryId);
+  const query = await searchParams;
+  const id = dictionaryId(query.categoryId);
   if (!id) notFound();
-  return <PresentationPage source={{ kind: "topic", id }} backHref={`/tu-dien?categoryId=${id}`} href={`/tu-dien/trinh-chieu?categoryId=${id}`} />;
+  return <PresentationPage source={{ kind: "topic", id }} backHref={`/tu-dien?categoryId=${id}`} href={`/tu-dien/trinh-chieu?categoryId=${id}`} follow={query.follow === "1"} sign={typeof query.sign === "string" ? query.sign : undefined} />;
 }
