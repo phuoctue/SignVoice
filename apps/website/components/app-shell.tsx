@@ -218,7 +218,9 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const label = useAppLabel();
   const t = useT("app");
   const path = usePathname();
-  const from = safeFromPath(useSearchParams().get("from"));
+  const searchParams = useSearchParams();
+  const from = safeFromPath(searchParams.get("from"));
+  const presentingCollection = /^\/app\/tu-dien\/bo-suu-tap\/[a-f\d]{24}$/.test(path) && searchParams.get("present") === "1";
   const account = useAppAccount();
   const { isGuest } = account;
   const [savedProfile, setSavedProfile] = useState<{ displayName: string; email: string }>();
@@ -335,7 +337,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   );
 
   // The administration area draws its own sidebar, header and main element.
-  const layout = path === staffRoute.next || path.startsWith(`${staffRoute.next}/`) ? (
+  const layout = presentingCollection ? <>{banner}{children}</> : path === staffRoute.next || path.startsWith(`${staffRoute.next}/`) ? (
     <div data-testid="app-shell" className="app-ui-scope min-h-dvh bg-background text-foreground">
       <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
         {t("skipToMainContent")}
