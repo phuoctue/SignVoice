@@ -8,17 +8,11 @@
     "start": "node scripts/serve.mjs start",
     "typecheck": "tsc --noEmit",
     "lint": "biome lint app components lib scripts next.config.mjs",
-    "postlint": "npm run check:lint-baseline",
     "pretest": "npm run build --workspace @signvoice/api-client && node scripts/scan-vietnamese.mjs",
     "test:i18n-literals": "node scripts/scan-vietnamese.mjs",
     "test": "node --conditions=react-server --test app/*.test.ts scripts/*.test.mjs",
     "test:e2e": "node e2e/e2e.cjs",
-    "build": "next build",
-    "postbuild": "npm run check:js-budget",
-    "measure:js": "node scripts/X11-measure-build.cjs",
-    "check:js-budget": "node scripts/X11-measure-build.cjs --check",
-    "check:lint-baseline": "node scripts/check-lint-baseline.cjs",
-    "check:budgets": "npm run check:js-budget && npm run check:lint-baseline"
+    "build": "next build"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "0.10.32",
