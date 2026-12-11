@@ -50,28 +50,35 @@ export function slideTarget(page: number, index: number, count: number, pages: n
 
 export type PresentationLoader = (page: number, signal: AbortSignal) => Promise<PresentationResult>;
 
-export function createPresentationCache(load: PresentationLoader) {
-  const pages = new Map<number, { value: PresentationResult; time: number }>();
-  const pending = new Map<number, { request: Promise<PresentationResult>; signal: AbortSignal }>();
+export function presentationRetryDelay(failures: number) {
+  return Math.min(60_000 * 2 ** Math.min(failures - 1, 3), 300_000) + Math.floor(Math.random() * 15_000);
+}
+
+export function createPresentationCache<R extends { data?: unknown; problem?: SharedProblem } = PresentationResult>(load: (page: number, signal: AbortSignal) => Promise<R>) {
+  const pages = new Map<number, R>();
+  const pending = new Map<number, { request: Promise<R | { data?: undefined; problem: SharedProblem }>; signal: AbortSignal }>();
   let generation = 0;
-  const peek = (page: number) => {
-    const entry = pages.get(page);
-    return entry && Date.now() - entry.time < 60_000 ? entry.value : undefined;
-  };
-  const refresh: PresentationLoader = (page, signal) => {
+  let failures = 0;
+  let retryAt = 0;
+  let problem: SharedProblem | undefined;
+  const peek = (page: number) => pages.get(page);
+  const refresh = (page: number, signal: AbortSignal): Promise<R | { data?: undefined; problem: SharedProblem }> => {
+    if (problem === "gone" || Date.now() < retryAt) return Promise.resolve({ problem: problem ?? "failed" });
     const active = pending.get(page);
     if (active && !active.signal.aborted) return active.request;
     const started = generation;
-    const request = load(page, signal).then(value => {
-      if (signal.aborted || started !== generation) return { problem: "failed" } as PresentationResult;
-      if (value.problem === "gone") { generation++; pages.clear(); }
-      else if (value.data) pages.set(page, { value, time: Date.now() });
+    const request = load(page, signal).catch(() => ({ data: undefined, problem: "failed" as const })).then(value => {
+      if (signal.aborted || started !== generation) return { problem: problem === "gone" ? "gone" : "failed" } as const;
+      problem = value.problem;
+      if (problem === "gone") { generation++; pages.clear(); }
+      else if (value.data) { pages.set(page, value as R); failures = 0; retryAt = 0; }
+      else { retryAt = Date.now() + presentationRetryDelay(++failures); }
       return value;
     }).finally(() => { if (pending.get(page)?.request === request) pending.delete(page); });
     pending.set(page, { request, signal });
     return request;
   };
-  return { peek, refresh, read: (page: number, signal: AbortSignal) => Promise.resolve(peek(page) ?? refresh(page, signal)) };
+  return { peek, refresh, loaded: () => [...pages.values()], read: (page: number, signal: AbortSignal) => Promise.resolve(peek(page) ?? refresh(page, signal)) };
 }
 
 export function watchPresentation(source: PresentationSource, page: number, update: (result: PresentationResult, stale: boolean) => void, load?: PresentationLoader, initial?: PresentationResult) {
@@ -94,11 +101,14 @@ export function watchPresentation(source: PresentationSource, page: number, upda
     update(result, transient && Boolean(result.data));
     if (value.problem === "gone") { stopped = true; return; }
     failures = transient ? failures + 1 : 0;
-    const delay = transient ? Math.min(60_000 * 2 ** Math.min(failures - 1, 3), 300_000) : 60_000;
+    const delay = transient ? presentationRetryDelay(failures) : 60_000;
     // Focus/visibility events cannot bypass a failed request's backoff or duplicate a recent success.
     retryAt = Date.now() + (transient ? delay : 5_000);
-    timer = setTimeout(() => void refresh(), delay);
+    if (source.kind !== "shared") timer = setTimeout(() => void refresh(), delay);
   };
-  void refresh();
+  if (initial?.data) {
+    update(initial, false);
+    if (source.kind !== "shared") timer = setTimeout(() => void refresh(), 60_000);
+  } else void refresh();
   return { refresh, stop: () => { stopped = true; clearTimeout(timer); controller.abort(); } };
 }

@@ -41,6 +41,97 @@ async function run() {
   fs.mkdirSync(imageDir, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.W3_CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
   try {
+    {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
+      await context.addInitScript(() => {
+        Math.random = () => 0;
+        Object.defineProperty(navigator, "connection", { value: { saveData: true, effectiveType: "2g" } });
+      });
+      const page = await context.newPage();
+      await page.clock.install();
+      let status = 200;
+      const reads = [];
+      let releaseNext;
+      const nextReady = new Promise(resolve => { releaseNext = resolve; });
+      await context.route("**/api/**", async route => {
+        const number = Number(new URL(route.request().url()).searchParams.get("page") || 1);
+        reads.push(number);
+        if (number === 2) await nextReady;
+        const items = Array.from({ length: number === 3 ? 5 : 10 }, (_, index) => ({
+          _id: (number * 10 + index).toString(16).padStart(24, "0"), word: `Sign ${(number - 1) * 10 + index + 1}`,
+          videoUrl: `/sign-media/${String(number * 10 + index).padStart(64, "0")}.mp4`,
+        }));
+        await route.fulfill({ status, json: { success: status === 200, data: { collection: { _id: topic, name: "Fixture" }, items, pagination: { total: 25, pages: 3, page: number } } } });
+      });
+      const videos = [];
+      await context.route("**/sign-media/**", route => {
+        videos.push(route.request().url());
+        return route.fulfill({ path: path.join(__dirname, "fixtures/sign.mp4"), contentType: "video/mp4" });
+      });
+      await page.goto(`${origin}/bo-suu-tap/chia-se/${code}?present=1`);
+      await page.getByTestId("present-term").waitFor();
+      await page.waitForFunction(() => document.querySelector(".present-media video")?.readyState >= 1);
+      assert.equal(new Set(videos).size, 1, "data saver does not preload the next video");
+      await page.locator("h1").focus();
+      for (let n = 0; n < 10; n++) await page.keyboard.press("PageDown");
+      await page.clock.fastForward(3_001);
+      await page.getByText(/Mạng đang chậm/).waitFor();
+      assert.equal(await page.getByTestId("present-term").innerText(), "Sign 10", "slow boundary keeps the slide");
+      releaseNext();
+      await page.getByTestId("present-term").filter({ hasText: "Sign 11" }).waitFor();
+      await page.getByRole("button", { name: "Tải trước cả bộ", exact: true }).click();
+      await page.getByText("Đã tải 25/25", { exact: true }).waitFor();
+      assert.deepEqual(reads, [1, 2, 3], "preload reads each page once without boundary revalidation");
+      await page.evaluate(() => {
+        window.testHidden = true;
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => window.testHidden });
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await page.clock.fastForward(240_000);
+      await page.evaluate(() => { window.testHidden = false; document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")); });
+      assert.equal(reads.length, 3, "short tab switches do not refresh");
+      await page.evaluate(() => { window.testHidden = true; document.dispatchEvent(new Event("visibilitychange")); });
+      await page.clock.fastForward(300_000);
+      const returned = page.waitForResponse(response => response.url().includes("/api/v1/shared-collections/"));
+      await page.evaluate(() => { window.testHidden = false; document.dispatchEvent(new Event("visibilitychange")); });
+      await returned;
+      assert.equal(reads.length, 4, `returning after five minutes revalidates: ${JSON.stringify(reads)}`);
+      await context.setOffline(true);
+      await page.getByText(/Đang mất mạng/).waitFor();
+      assert.equal(await page.getByTestId("present-term").innerText(), "Sign 11");
+      await page.screenshot({ path: path.join(imageDir, "T4-network-offline.png"), fullPage: true });
+      await context.setOffline(false);
+      status = 429;
+      await page.clock.fastForward(5_001);
+      await page.getByRole("button", { name: "Làm mới nội dung", exact: true }).click();
+      await page.getByText(/Chưa tải được nội dung mới/).waitFor();
+      assert.equal(await page.getByTestId("present-term").innerText(), "Sign 11");
+      await page.getByRole("button", { name: "Làm mới nội dung", exact: true }).click();
+      assert.equal(reads.length, 5, "manual refresh cannot bypass 429 cooldown");
+      await page.clock.fastForward(60_000);
+      status = 404;
+      await page.getByRole("button", { name: "Làm mới nội dung", exact: true }).click();
+      await page.locator(".present-state[role=alert]").waitFor();
+      assert.equal(await page.getByTestId("present-term").count(), 0, "404 clears loaded slides");
+      await audit(page, "T4/390/offline-429-404");
+      status = 200;
+      reads.length = 0;
+      await page.goto(`${origin}/bo-suu-tap/chia-se/${code}`);
+      await page.getByTestId("shared-public-words").waitFor();
+      await page.getByRole("button", { name: "Trang sau", exact: true }).click();
+      await page.getByText("Sign 11", { exact: true }).waitFor();
+      await page.getByRole("button", { name: "Trang trước", exact: true }).click();
+      await page.getByText("Sign 1", { exact: true }).waitFor();
+      assert.deepEqual(reads, [1, 2], "shared catalogue also reuses session pages");
+      await page.clock.fastForward(5_001);
+      status = 404;
+      await page.getByRole("button", { name: "Làm mới nội dung", exact: true }).click();
+      await page.locator(".shared-problem [role=alert]").waitFor();
+      assert.equal(await page.getByTestId("shared-public-words").count(), 0, "catalogue clears revoked pages");
+      await context.close();
+      console.log("PASS T4: slow boundary, preload all, data saver, shared slide/catalogue cache, five-minute return, offline, 429 cooldown, 404");
+    }
+    if (process.env.T4_ONLY) return;
     const focusViewports = process.env.T1_BEFORE ? [[1440, 900], [390, 844]] : [[1366, 768], [1280, 720], [1920, 1080], [1440, 900], [390, 844]];
     for (const [width, height] of process.env.T1_SKIP_FOCUS ? [] : focusViewports) for (const theme of ["light", "dark"]) {
       const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme });
@@ -104,13 +195,16 @@ async function run() {
       await page.getByTestId("present-term").filter({ hasText: "Ký hiệu 10" }).waitFor();
       await page.evaluate(() => {
         window.presentationBlanks = 0;
+        window.presentationLoadingFlashes = 0;
         new MutationObserver(() => {
           if (!document.querySelector('[data-testid="present-term"]')) window.presentationBlanks++;
-        }).observe(document.querySelector(".present-stage"), { childList: true, subtree: true });
+          if (document.querySelector('.present-stage[aria-busy="true"]')) window.presentationLoadingFlashes++;
+        }).observe(document.querySelector(".presentation"), { childList: true, subtree: true, attributes: true });
       });
       await page.keyboard.press("PageDown");
       await page.getByTestId("present-term").filter({ hasText: "Ký hiệu 11" }).waitFor();
       assert.equal(await page.evaluate(() => window.presentationBlanks), 0, "cached page transition never blanks the stage");
+      assert.equal(await page.evaluate(() => window.presentationLoadingFlashes), 0, "prefetched page never shows a loading state");
       await page.keyboard.press("c");
       await page.getByRole("checkbox", { name: "Chữ cực lớn", exact: true }).waitFor();
       await audit(page, `T1 ${width}/${theme}/settings`);
@@ -237,6 +331,7 @@ async function run() {
     await remembered.close();
     for (const locale of process.env.PRESENTOWN_ONLY ? [] : ["vi", "en"]) for (const width of [390, 1440]) for (const kind of ["shared", "topic"]) {
       const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: "no-preference" });
+      await context.addInitScript(() => { Math.random = () => 0; });
       const page = await context.newPage();
       await page.clock.install();
       const errors = [];
@@ -404,17 +499,23 @@ async function run() {
       await page.locator(".present-state[role=alert] button").waitFor();
       await audit(page, `${label}/429`);
       status = 200;
-      await page.locator(".present-state button").click();
+      await page.clock.fastForward(75_000);
+      if (kind === "shared") await page.locator(".present-state button").click();
       await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
-      // SF-1 remains fixed: revalidation preserves the slide, then revocation clears it.
+      // Shared viewers do not poll. Explicit revalidation still retains stale slides and clears 404.
       status = 429;
       const count = requests;
       await page.clock.fastForward(60_000);
+      if (kind === "shared") {
+        assert.equal(requests, count, "students do not poll");
+        await page.locator(".present-network button").last().click();
+      }
       await page.waitForFunction(() => document.querySelector(".present-status[role=status]"));
       assert.equal(requests, count + 1);
       assert.equal(await page.getByTestId("present-term").innerText(), "Mẹ");
       status = 404;
-      await page.clock.fastForward(60_000);
+      await page.clock.fastForward(75_000);
+      if (kind === "shared") await page.locator(".present-network button").last().click();
       await page.locator(".present-state[role=alert]").waitFor();
       assert.equal(await page.locator(".present-state button").count(), 0);
       assert.equal(await page.getByTestId("present-term").count(), 0);
