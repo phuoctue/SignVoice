@@ -41,6 +41,89 @@ async function run() {
   fs.mkdirSync(imageDir, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.W3_CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
   try {
+    const focusViewports = process.env.T1_BEFORE ? [[1440, 900], [390, 844]] : [[1366, 768], [1280, 720], [1920, 1080], [1440, 900], [390, 844]];
+    for (const [width, height] of process.env.T1_SKIP_FOCUS ? [] : focusViewports) for (const theme of ["light", "dark"]) {
+      const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      let releaseNext;
+      let nextRequested;
+      const requested = new Promise(resolve => { nextRequested = resolve; });
+      const ready = new Promise(resolve => { releaseNext = resolve; });
+      await context.route("**/api/**", async route => {
+        assert.equal(route.request().method(), "GET");
+        const number = Number(new URL(route.request().url()).searchParams.get("page") || 1);
+        if (number === 2) { nextRequested(); await ready; }
+        const items = Array.from({ length: number === 3 ? 5 : 10 }, (_, i) => ({
+          ...words[0], _id: (number * 10 + i).toString(16).padStart(24, "0"), word: `Ký hiệu ${(number - 1) * 10 + i + 1}`,
+          definition: "", instructionText: "", reviewStatus: undefined, contentSource: "HUMAN", meaningEn: undefined,
+        }));
+        await route.fulfill({ json: { success: true, data: { collection: { _id: topic, name: "Gia đình" }, items, pagination: { total: 25, pages: 3, page: number } } } });
+      });
+      await context.route("**/sign-media/**", route => route.fulfill({ path: path.join(__dirname, "fixtures/sign.mp4"), contentType: "video/mp4" }));
+      await page.goto(`${origin}/bo-suu-tap/chia-se/${code}?present=1`);
+      await page.getByTestId("present-term").waitFor();
+      await page.getByRole("button", { name: "Chế độ lớp học", exact: true }).click();
+      await page.waitForFunction(() => document.querySelector(".present-media video")?.readyState >= 2);
+      await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+      if (process.env.T1_BEFORE) {
+        await page.screenshot({ path: path.join(imageDir, `T1-VI-${width}-${theme}-before.png`), fullPage: true });
+        console.log("BASELINE", width, theme, await page.evaluate(() => ({ height: innerHeight, scrollHeight: document.documentElement.scrollHeight })));
+        await context.close();
+        continue;
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 1), `T1 ${width}/${theme}: fits viewport`);
+      const bounds = await page.locator(".present-media video").boundingBox();
+      const stage = await page.locator(".present-stage").boundingBox();
+      assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= height, "whole video above fold");
+      assert.ok(bounds.height >= stage.height * .6, "video uses at least 60% of stage height");
+      if (width === 390) {
+        const term = await page.getByTestId("present-term").boundingBox();
+        assert.ok(bounds.y >= term.y + term.height, "mobile video follows the word");
+      }
+      await audit(page, `T1 ${width}/${theme}`);
+      await page.screenshot({ path: path.join(imageDir, `T1-VI-${width}-${theme}-focus.png`), fullPage: true });
+      await page.locator(".present-exit").focus();
+      for (const selector of ["[data-answers-hidden]", '[aria-controls="present-settings"]', ".present-link-chip summary"]) {
+        await page.keyboard.press("Tab");
+        assert.ok(await page.evaluate(selector => document.activeElement.matches(selector), selector), `header focus order: ${selector}`);
+      }
+      await page.locator("h1").focus();
+      for (let i = 0; i < 6; i++) await page.keyboard.press("PageDown");
+      assert.equal(await page.locator(".present-navigation [role=status]").innerText(), "Ký hiệu 7/25");
+      await page.keyboard.press("PageDown");
+      await requested;
+      assert.equal(await page.locator(".present-navigation [role=status]").innerText(), "Ký hiệu 8/25");
+      await page.keyboard.press("PageDown"); await page.keyboard.press("PageDown");
+      await page.keyboard.press("PageDown");
+      assert.equal(await page.getByTestId("present-term").innerText(), "Ký hiệu 10", "slow page keeps current sign visible");
+      releaseNext();
+      await page.getByTestId("present-term").filter({ hasText: "Ký hiệu 11" }).waitFor();
+      await page.keyboard.press("PageUp");
+      await page.getByTestId("present-term").filter({ hasText: "Ký hiệu 10" }).waitFor();
+      await page.evaluate(() => {
+        window.presentationBlanks = 0;
+        new MutationObserver(() => {
+          if (!document.querySelector('[data-testid="present-term"]')) window.presentationBlanks++;
+        }).observe(document.querySelector(".present-stage"), { childList: true, subtree: true });
+      });
+      await page.keyboard.press("PageDown");
+      await page.getByTestId("present-term").filter({ hasText: "Ký hiệu 11" }).waitFor();
+      assert.equal(await page.evaluate(() => window.presentationBlanks), 0, "cached page transition never blanks the stage");
+      await page.keyboard.press("c");
+      await page.getByRole("checkbox", { name: "Chữ cực lớn", exact: true }).waitFor();
+      await audit(page, `T1 ${width}/${theme}/settings`);
+      await page.keyboard.press("c");
+      assert.equal(await page.getByRole("checkbox", { name: "Chữ cực lớn", exact: true }).isVisible(), false);
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await audit(page, `T1 ${width}/${theme}/200%`);
+      await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+      assert.deepEqual(errors, []);
+      await context.close();
+      console.log(`PASS T1 ${width}x${height}/${theme}: viewport, video, clicker, page boundary, settings shortcut, 200%, axe`);
+    }
+    if (process.env.T1_ONLY || process.env.T1_BEFORE) return;
     // T2: create a collection, add a library sign, then prepare and present using the keyboard.
     for (const locale of ["vi", "en"]) for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
       const copy = require(`../messages/${locale}/appDictionary.ts`).default;
@@ -200,7 +283,7 @@ async function run() {
       assert.equal((await page.locator("main").innerText()).includes("private-"), false);
       const regressionFailures = [];
       if (await page.evaluate(() => window.motionFlashes) !== 0) regressionFailures.push("NIT-4: reduced-motion note flashed");
-      const toggle = page.locator(".present-options button[data-answers-hidden]");
+      const toggle = page.locator(".presentation button[data-answers-hidden]");
       if (await toggle.getAttribute("aria-pressed") !== null) regressionFailures.push("NIT-3: changing label also exposes pressed state");
       const before = await toggle.innerText();
       await toggle.click();
@@ -251,6 +334,7 @@ async function run() {
         const classroom = page.getByRole("button", { name: "Chế độ lớp học", exact: true });
         await classroom.focus();
         await page.keyboard.press("Enter");
+        await page.keyboard.press("c");
         assert.equal(await classroom.getAttribute("aria-pressed"), "true");
         assert.equal(await english.isChecked(), false, "classroom mode keeps English meanings off");
         assert.equal(await page.locator(".english-meaning-text").count(), 0);
@@ -261,7 +345,8 @@ async function run() {
         const contrast = page.getByRole("checkbox", { name: "Tương phản cao", exact: true });
         assert.equal(await large.isChecked(), true);
         assert.equal(await contrast.isChecked(), true);
-        const share = page.locator("main > .present-share");
+        await page.locator(".present-link-chip summary").click();
+        const share = page.locator(".present-link-chip .present-share");
         await share.waitFor();
         assert.equal(await share.locator("code").count(), kind === "shared" ? 1 : 0);
         if (kind === "shared") assert.equal(await share.locator("code").innerText(), code);
@@ -270,6 +355,8 @@ async function run() {
         await context.grantPermissions(["clipboard-read", "clipboard-write"]);
         await share.getByRole("button").click();
         assert.equal(await page.evaluate(() => navigator.clipboard.readText()), studentUrl);
+        await page.locator(".present-warnings summary").focus();
+        await page.keyboard.press("Enter");
         await page.getByText("Cần chuyên gia kiểm tra · Đối chiếu nội dung trước khi dạy.", { exact: true }).waitFor();
         await page.getByText(/Nghĩa tiếng Anh có bản dịch máy\/bản nháp/).waitFor();
         await large.uncheck();
@@ -283,7 +370,8 @@ async function run() {
         await page.waitForFunction(() => document.querySelector(".present-media video")?.readyState >= 2);
         await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
         for (const theme of ["light", "dark"]) {
-          if (await page.evaluate(() => document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) !== theme) await page.getByRole("button", { name: "Đổi giao diện sáng hoặc tối" }).click();
+          const currentTheme = await page.evaluate(() => document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+          if (currentTheme !== theme) await page.getByRole("button", { name: "Đổi giao diện sáng hoặc tối" }).click();
           assert.equal(await page.locator("main").evaluate(element => getComputedStyle(element).backgroundColor), theme === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)");
           await audit(page, `${label}/classroom/${theme}`);
           await page.locator("h1").focus();
@@ -295,6 +383,7 @@ async function run() {
         assert.equal(await page.locator(".present-media figcaption").innerText(), "Đoán ký hiệu");
         await page.locator("h1").focus();
         await page.keyboard.press("ArrowRight");
+        await page.locator(".present-warnings summary").click();
         await page.getByText(/Nội dung gốc từ AI/).waitFor();
         assert.equal(await page.locator(".present-warnings").getByText(/Cần chuyên gia/).count(), 0);
         await page.keyboard.press("ArrowLeft");
@@ -321,7 +410,7 @@ async function run() {
       status = 429;
       const count = requests;
       await page.clock.fastForward(60_000);
-      await page.waitForFunction(() => document.querySelector(".present-options [role=status]"));
+      await page.waitForFunction(() => document.querySelector(".present-status[role=status]"));
       assert.equal(requests, count + 1);
       assert.equal(await page.getByTestId("present-term").innerText(), "Mẹ");
       status = 404;
@@ -371,8 +460,10 @@ async function run() {
       await page.getByRole("link", { name: "Trình chiếu", exact: true }).click();
       await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
       assert.equal(await page.getByTestId("presentation").getAttribute("data-classroom"), "true");
+      await page.getByRole("button", { name: "Cài đặt · C", exact: true }).click();
       assert.equal(await page.getByRole("checkbox", { name: "Chữ cực lớn", exact: true }).isChecked(), true);
-      const share = page.locator("main > .present-share");
+      await page.locator(".present-link-chip summary").click();
+      const share = page.locator(".present-link-chip .present-share");
       await share.getByText("Bật chia sẻ để học viên cùng mở", { exact: true }).waitFor();
       assert.equal(await share.locator("a, code").count(), 0, "unshared owner URL must never be offered to students");
       assert.equal((await page.getByTestId("presentation").innerText()).includes("private-"), false);
@@ -408,12 +499,13 @@ async function run() {
       await page.getByRole("link", { name: "Trình chiếu", exact: true }).waitFor();
       await page.goto(`${origin}${ownerPath}?present=1`);
       await page.getByTestId("present-term").waitFor();
+      await page.locator(".present-link-chip summary").click();
       await share.locator("code").waitFor();
       denied = true;
       await page.reload();
       await page.locator(".present-state[role=alert]").waitFor();
       assert.equal(await page.getByTestId("present-term").count(), 0, "denied owner data is cleared");
-      assert.equal(await page.locator("main > .present-share").count(), 0);
+      assert.equal(await page.locator(".present-link-chip .present-share").count(), 0);
       assert.deepEqual(writes, [`POST /api/v1/sign-collections/${topic}/share`]);
       assert.deepEqual(errors, []);
       await context.close();

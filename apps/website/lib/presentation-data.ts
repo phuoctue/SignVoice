@@ -46,10 +46,34 @@ export function slideTarget(page: number, index: number, count: number, pages: n
 
 export type PresentationLoader = (page: number, signal: AbortSignal) => Promise<PresentationResult>;
 
-export function watchPresentation(source: PresentationSource, page: number, update: (result: PresentationResult, stale: boolean) => void, load?: PresentationLoader) {
+export function createPresentationCache(load: PresentationLoader) {
+  const pages = new Map<number, { value: PresentationResult; time: number }>();
+  const pending = new Map<number, { request: Promise<PresentationResult>; signal: AbortSignal }>();
+  let generation = 0;
+  const peek = (page: number) => {
+    const entry = pages.get(page);
+    return entry && Date.now() - entry.time < 60_000 ? entry.value : undefined;
+  };
+  const refresh: PresentationLoader = (page, signal) => {
+    const active = pending.get(page);
+    if (active && !active.signal.aborted) return active.request;
+    const started = generation;
+    const request = load(page, signal).then(value => {
+      if (signal.aborted || started !== generation) return { problem: "failed" } as PresentationResult;
+      if (value.problem === "gone") { generation++; pages.clear(); }
+      else if (value.data) pages.set(page, { value, time: Date.now() });
+      return value;
+    }).finally(() => { if (pending.get(page)?.request === request) pending.delete(page); });
+    pending.set(page, { request, signal });
+    return request;
+  };
+  return { peek, refresh, read: (page: number, signal: AbortSignal) => Promise.resolve(peek(page) ?? refresh(page, signal)) };
+}
+
+export function watchPresentation(source: PresentationSource, page: number, update: (result: PresentationResult, stale: boolean) => void, load?: PresentationLoader, initial?: PresentationResult) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout>;
-  let result: PresentationResult | undefined;
+  let result: PresentationResult | undefined = initial;
   let pending = false;
   let stopped = false;
   let retryAt = 0;
