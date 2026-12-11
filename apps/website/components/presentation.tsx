@@ -5,7 +5,7 @@ import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
-import { watchPresentation, slideTarget, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
+import { watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
 import { EnglishMeaningSection, isMachineTranslatedMeaning, VslDisclaimer } from "./ui/dictionary-meaning";
 import "./presentation.css";
 
@@ -45,7 +45,10 @@ function PresentationMedia({ item, hidden }: { item: PresentationWord; hidden: b
   </figure>;
 }
 
-export function Presentation({ source, backHref, href }: { source: PresentationSource; backHref: string; href: string }) {
+export function Presentation({ source, backHref, href, loadPage, ownerSharing }: {
+  source: PresentationSource; backHref: string; href: string; loadPage?: PresentationLoader;
+  ownerSharing?: { shareCode?: string; open: () => void };
+}) {
   const t = useT("appDictionary");
   const tDict = useT("dictionary");
   const locale = useLocale();
@@ -60,19 +63,21 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
   const [english, setEnglish] = useState(false);
   const [message, setMessage] = useState("");
   const [dark, setDark] = useState(false);
-  const [classroom, setClassroom] = useState(false);
-  const [largeText, setLargeText] = useState(false);
-  const [highContrast, setHighContrast] = useState(false);
+  const [classroom, setClassroom] = useState(source.kind === "owner");
+  const [largeText, setLargeText] = useState(source.kind === "owner");
+  const [highContrast, setHighContrast] = useState(source.kind === "owner");
   const [shareLink, setShareLink] = useState(backHref);
   const { page, index } = cursor;
   const { kind, id } = source;
+  const shareCode = kind === "owner" ? ownerSharing?.shareCode : kind === "shared" ? id : undefined;
+  const studentHref = kind === "owner" && shareCode ? localePath(`/bo-suu-tap/chia-se/${shareCode}`, locale) : backHref;
 
   useEffect(() => {
     heading.current?.focus();
     setDark(document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && window.matchMedia("(prefers-color-scheme: dark)").matches));
   }, []);
 
-  useEffect(() => { setShareLink(new URL(backHref, window.location.origin).href); }, [backHref]);
+  useEffect(() => { setShareLink(new URL(studentHref, window.location.origin).href); }, [studentHref]);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly restarts the same page request.
   useEffect(() => {
@@ -83,13 +88,13 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
       setStale(stale);
       setBusy(false);
       if (value.data && page > value.data.pages) setCursor({ page: value.data.pages, index: 0 });
-    });
+    }, loadPage);
     // Retain only the current in-memory page on transient failures; 404 clears it.
     const refresh = () => { if (!document.hidden) void watcher.refresh(); };
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     return () => { watcher.stop(); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("focus", refresh); };
-  }, [kind, id, page, attempt]);
+  }, [kind, id, page, attempt, loadPage]);
 
   const data = result?.data;
   const currentIndex = data ? index < 0 ? data.items.length - 1 : Math.min(index, data.items.length - 1) : 0;
@@ -124,8 +129,15 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
     } catch { setMessage(t("presentFullscreenFailed")); }
   }
   async function copy() {
-    try { await navigator.clipboard.writeText(new URL(backHref, window.location.origin).href); setMessage(t("linkCopied")); }
+    try { await navigator.clipboard.writeText(new URL(studentHref, window.location.origin).href); setMessage(t("linkCopied")); }
     catch { setMessage(t("copyFailed")); }
+  }
+  async function openOwnerSharing() {
+    try {
+      // The existing share dialog is portaled outside the full-screen element.
+      if (document.fullscreenElement) await document.exitFullscreen();
+      ownerSharing?.open();
+    } catch { setMessage(t("presentFullscreenFailed")); }
   }
   function theme() {
     document.documentElement.dataset.theme = dark ? "light" : "dark";
@@ -133,10 +145,12 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
   }
   const problem = result?.problem;
   const sharePanel = <section className="present-share" aria-label={t("presentStudentLink")}>
-    <div><h2>{t("presentStudentLink")}</h2><p>{t(kind === "shared" ? "presentSharedLinkHint" : "presentTopicLinkHint")}</p></div>
-    {kind === "shared" && <div className="present-share-code"><span>{t("presentCollectionCode")}</span><code>{id}</code></div>}
-    <a href={backHref}>{shareLink}</a>
-    <button type="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{t("copyLink")}</button>
+    <div><h2>{t("presentStudentLink")}</h2><p>{t(kind === "owner" && !shareCode ? "presentOwnerShareHint" : shareCode ? "presentSharedLinkHint" : "presentTopicLinkHint")}</p></div>
+    {kind === "owner" && !shareCode ? <button type="button" onClick={() => void openOwnerSharing()}>{t("enableSharing")}</button> : <>
+      {shareCode && <div className="present-share-code"><span>{t("presentCollectionCode")}</span><code>{shareCode}</code></div>}
+      <a href={studentHref}>{shareLink}</a>
+      <button type="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{t("copyLink")}</button>
+    </>}
   </section>;
   return <main ref={root} className="presentation" data-testid="presentation" data-classroom={classroom} data-large-text={largeText} data-high-contrast={highContrast}>
     <header className="present-toolbar">
@@ -195,6 +209,7 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
       <button type="button" disabled={!next} onClick={() => move(1)} aria-keyshortcuts="ArrowRight PageDown">{t("presentNext")}<ArrowRight aria-hidden="true" /></button>
     </nav>
     <footer className="present-footer">
+      {kind === "owner" && <p>{t("presentOwnerPrivacy")}</p>}
       <p>{t("presentKeys")}</p>
       <a className="present-guide-link" href={localePath("/huong-dan-giao-vien", locale)}><BookOpen size={18} aria-hidden="true" />{t("teacherGuideTitle")}</a>
       {!classroom && <details><summary>{t("presentShare")}</summary>{sharePanel}</details>}

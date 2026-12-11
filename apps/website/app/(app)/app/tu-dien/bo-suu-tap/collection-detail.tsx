@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, BookOpen, ChevronDown, MoreVertical, Pencil, X } from "lucide-react";
+import { Archive, BookOpen, ChevronDown, MoreVertical, Pencil, Projector, X } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -180,6 +180,9 @@ export function CollectionDetail({ id }: { id: string }) {
         <Button disabled={pending || !collection} onClick={() => open({ type: "add" })}>
           <MaterialIcon name="playlist_add" className="size-5" />{t("addWords")}
         </Button>
+        {collection && collection.libraryCount > 0 && <Button variant="outline" asChild>
+          <AppLink href={`${collectionHref(id)}?present=1`}><Projector size={20} aria-hidden="true" />{t("presentAction")}</AppLink>
+        </Button>}
         {collection && collection.libraryCount > 0 && <Button variant="outline" asChild>
           <AppLink href={reviewPlaceholderRoute.next}><MaterialIcon name="school_outlined" className="size-5" />{t("reviewCollection")}</AppLink>
         </Button>}

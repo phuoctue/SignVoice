@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { fixtures } = require("./web-performance.cjs");
 
 function installed(name) {
   const cache = path.join(os.homedir(), "AppData/Local/npm-cache/_npx");
@@ -47,7 +48,7 @@ async function run() {
     await guide.goto(`${origin}/huong-dan-giao-vien`);
     assert.equal(await guide.locator("html").getAttribute("lang"), "vi", "Vietnamese guide URL overrides a remembered English locale");
     await remembered.close();
-    for (const locale of ["vi", "en"]) for (const width of [390, 1440]) for (const kind of ["shared", "topic"]) {
+    for (const locale of process.env.PRESENTOWN_ONLY ? [] : ["vi", "en"]) for (const width of [390, 1440]) for (const kind of ["shared", "topic"]) {
       const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: "no-preference" });
       const page = await context.newPage();
       await page.clock.install();
@@ -232,6 +233,87 @@ async function run() {
       await page.waitForURL(value => !value.searchParams.has("present") && !value.pathname.endsWith("trinh-chieu"));
       await context.close();
       console.log(`PASS ${label}: keyboard, hidden answers, motion, media retry, 429/404, noindex/read-only, 200% text, axe`);
+    }
+    for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
+      const context = await browser.newContext({ viewport: { width, height: 1000 }, colorScheme: theme, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
+      await fixtures(context);
+      let sharing = false;
+      let denied = false;
+      const writes = [];
+      const ownerPath = `/app/tu-dien/bo-suu-tap/${topic}`;
+      await context.route("**/api/v1/sign-collections/**", async route => {
+        const request = route.request();
+        const url = new URL(request.url());
+        assert.ok(request.headers().authorization, "owner reads require the authenticated session");
+        if (request.method() !== "GET") writes.push(request.method() + " " + url.pathname);
+        if (denied) return route.fulfill({ status: 403, json: { success: false } });
+        if (url.pathname.endsWith("/share")) {
+          assert.equal(request.method(), "POST");
+          sharing = request.postDataJSON().enabled;
+          return route.fulfill({ json: { success: true, data: { shareCode: sharing ? code : "", discoveryRequested: false } } });
+        }
+        return route.fulfill({ json: { success: true, data: {
+          collection: { _id: topic, name: "Gia đình", wordCount: 3, libraryWordCount: 2, personalWordCount: 1, shareCode: sharing ? code : "" },
+          items: [...words.map(word => ({ ...word, isPersonal: false, personalNote: "private-note" })),
+            { _id: "9".repeat(24), word: "private-personal", isPersonal: true, definition: "private-definition" }],
+          pagination: { total: 3, pages: 1, page: 1 },
+        } } });
+      });
+      await context.route("**/sign-media/**", route => route.fulfill({ path: path.join(__dirname, "fixtures/sign.mp4"), contentType: "video/mp4" }));
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.goto(origin + ownerPath);
+      await page.getByRole("link", { name: "Trình chiếu", exact: true }).click();
+      await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
+      assert.equal(await page.getByTestId("presentation").getAttribute("data-classroom"), "true");
+      assert.equal(await page.getByRole("checkbox", { name: "Chữ cực lớn", exact: true }).isChecked(), true);
+      const share = page.locator("main > .present-share");
+      await share.getByText("Bật chia sẻ để học viên cùng mở", { exact: true }).waitFor();
+      assert.equal(await share.locator("a, code").count(), 0, "unshared owner URL must never be offered to students");
+      assert.equal((await page.getByTestId("presentation").innerText()).includes("private-"), false);
+      assert.deepEqual(writes, [], "entering presentation never enables sharing");
+      await page.waitForFunction(() => document.querySelector(".present-media video")?.readyState >= 2);
+      await audit(page, `owner/${width}/${theme}/unshared`);
+      await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+      await page.screenshot({ path: path.join(imageDir, `PRESENTOWN-VI-${width}-${theme}-unshared.png`), fullPage: true });
+      await page.getByRole("button", { name: "Toàn màn hình", exact: true }).click();
+      await page.waitForFunction(() => Boolean(document.fullscreenElement));
+      await share.getByRole("button", { name: "Bật chia sẻ", exact: true }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.waitFor();
+      assert.equal(await page.evaluate(() => document.fullscreenElement), null, "share dialog is visible after leaving fullscreen");
+      assert.deepEqual(writes, [], "opening the existing share dialog does not enable sharing");
+      await dialog.getByRole("button", { name: "Bật chia sẻ", exact: true }).click();
+      await dialog.getByRole("button", { name: "Sao chép liên kết", exact: true }).waitFor();
+      await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+      await share.locator("code").filter({ hasText: code }).waitFor();
+      await share.getByRole("button", { name: "Sao chép liên kết", exact: true }).click();
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${origin}/bo-suu-tap/chia-se/${code}`);
+      await audit(page, `owner/${width}/${theme}/shared`);
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await audit(page, `owner/${width}/${theme}/200%`);
+      await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+      await page.screenshot({ path: path.join(imageDir, `PRESENTOWN-VI-${width}-${theme}-shared.png`), fullPage: true });
+      await page.locator("h1").focus();
+      await page.keyboard.press("ArrowRight");
+      await page.getByTestId("present-term").filter({ hasText: "Cha" }).waitFor();
+      assert.equal(await page.locator(".present-navigation button").last().isDisabled(), true, "personal words are excluded from navigation");
+      await page.locator(".present-exit").click();
+      await page.waitForURL(origin + ownerPath);
+      await page.getByRole("link", { name: "Trình chiếu", exact: true }).waitFor();
+      await page.goto(`${origin}${ownerPath}?present=1`);
+      await page.getByTestId("present-term").waitFor();
+      await share.locator("code").waitFor();
+      denied = true;
+      await page.reload();
+      await page.locator(".present-state[role=alert]").waitFor();
+      assert.equal(await page.getByTestId("present-term").count(), 0, "denied owner data is cleared");
+      assert.equal(await page.locator("main > .present-share").count(), 0);
+      assert.deepEqual(writes, [`POST /api/v1/sign-collections/${topic}/share`]);
+      assert.deepEqual(errors, []);
+      await context.close();
+      console.log(`PASS PRESENTOWN VI/${width}/${theme}: owner entry, private data excluded, sharing opt-in, copy, exit, denied access, axe`);
     }
     for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
       const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: "reduce" });
