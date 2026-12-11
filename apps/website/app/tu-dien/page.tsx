@@ -10,7 +10,7 @@ import { SiteFrame } from "../../components/ui/site-frame";
 import {
   type CatalogQuery, dictionaryHref, dictionaryPath, maxPage, pageSize, readDictionaryQuery, readPageCount, type SearchParams,
 } from "../../lib/dictionary-query";
-import { getLocale, getMessages, getT } from "../../lib/i18n/server";
+import { getAppDictionaryMessages, getLocale, getMessages, getT } from "../../lib/i18n/server";
 import { type Locale, localePath } from "../../lib/i18n/types";
 import { loadCatalogDefaultPage, pageDictionary } from "../../lib/public-dictionary";
 import { pageMetadata, serializeJsonLd, websiteJsonLd } from "../../lib/site-metadata";
@@ -38,6 +38,7 @@ export default async function Catalog({ searchParams }: CatalogProps) {
     searchParams,
   ]);
   const query = readDictionaryQuery(raw);
+  const appDictionary = await getAppDictionaryMessages(locale);
   const href = dictionaryHref(query);
   const localizedHref = localePath(href, locale);
   const canonicalParams = new URL(href, "http://localhost").searchParams;
@@ -76,6 +77,7 @@ export default async function Catalog({ searchParams }: CatalogProps) {
         >
           <CatalogToolbar query={query} categories={categories} total={result?.pagination.total} />
         </NextIntlClientProvider>
+        {query.categoryId && Boolean(result?.entries.length) && <a className="button secondary" href={localePath(`/tu-dien/trinh-chieu?categoryId=${query.categoryId}`, locale)}>{appDictionary.presentStart}</a>}
       </div>
     </section>
     <section className="wrap results" aria-labelledby="results-title">

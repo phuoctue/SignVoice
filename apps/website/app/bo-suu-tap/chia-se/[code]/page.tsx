@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { notFound } from "next/navigation";
 import { SiteFrame } from "../../../../components/ui/site-frame";
+import { PresentationPage } from "../../../../components/presentation-page";
 import { collectionSharedHref } from "../../../../lib/app-routes";
 import { authUrl } from "../../../../lib/auth-rules";
 import { getAppDictionaryMessages, getLocale, getMessages, getT } from "../../../../lib/i18n/server";
@@ -21,9 +22,13 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function SharedCollectionPage({ params }: { params: Promise<{ code: string }> }) {
+export default async function SharedCollectionPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ present?: string }> }) {
   const { code } = await params;
   if (!isShareCode(code)) notFound();
+  if ((await searchParams).present === "1") {
+    const backHref = `/bo-suu-tap/chia-se/${code}`;
+    return <PresentationPage source={{ kind: "shared", id: code }} backHref={backHref} href={`${backHref}?present=1`} />;
+  }
   const [locale, messages, tDict] = await Promise.all([
     getLocale(),
     getMessages(),
