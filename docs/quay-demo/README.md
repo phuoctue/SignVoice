@@ -1,6 +1,6 @@
 # Quay demo: lưu video vào Google Drive
 
-Trang `/app/quay-demo` dành cho tài khoản chính thức có quyền `demo:record` và email được ánh xạ tới thư mục Drive. Sidebar chỉ hiện Quay demo sau khi server xác minh quyền; URL trực tiếp cũng bị chặn nếu thiếu quyền. Mỗi người quay 200 từ, mục tiêu 10 lần mỗi từ; số đếm tách theo tài khoản. Backend chỉ chuyển video sang Drive và lưu metadata trong MongoDB; không chạy Python AI hoặc giữ video trên ổ đĩa Render.
+Trang `/app/quay-demo` dành cho tài khoản chính thức có quyền `demo:record` và email được ánh xạ tới thư mục Drive. Sidebar chỉ hiện Quay demo sau khi server xác minh quyền; URL trực tiếp cũng bị chặn nếu thiếu quyền. Mỗi người quay 208 từ, mục tiêu 10 lần mỗi từ; số đếm tách theo tài khoản. Backend chỉ chuyển video sang Drive và lưu metadata trong MongoDB; không chạy Python AI hoặc giữ video trên ổ đĩa Render.
 
 ## Cấu hình một lần
 
@@ -26,6 +26,7 @@ Video được lưu trong `video demo/<tên thư mục người quay>/<từ>/`. 
 
 ## Cách quay
 
+- 2026-12-11: thêm 8 từ hỏi/đại từ: “tôi”, “bạn”, “không biết”, “là gì”, “ở đâu”, “mấy giờ”, “ai”, “ngon miệng”, nâng tổng lên 208 từ; video mẫu đã tải lên Drive `_Video mẫu/<word>/1..n.mp4` (“là gì” và “mấy giờ” có 1 mẫu, “bạn” có 2 mẫu).
 - Bản v10: thay tiếp 20 từ ít dùng trong giao tiếp (động vật, thể thao, đồ dùng học tập…) bằng từ giao tiếp thường ngày VSL400, giữ danh sách 200 từ theo thứ tự đã cập nhật; bộ lọc metadata cũ và khả năng xóa bản quay của từ đã bỏ từ bản v9 vẫn được giữ.
 - Bản v9: thay 17 từ chưa quay bằng từ giao tiếp thường ngày, giữ danh sách 200 từ theo thứ tự mới; chủ Drive đã tải các thư mục của 17 từ mới vào `_Video mẫu`. Metadata của từ đã bỏ vẫn được giữ và có thể xóa bản quay cũ bằng ID; số đếm và danh sách gần đây chỉ hiển thị từ trong danh sách hiện tại.
 - Bản v8: triển khai cùng lúc backend và website rồi tải lại trang; mỗi lần quay gửi một UUID `takeId` cố định qua mọi lần thử lại, chờ POST tối đa 90 giây. Backend tạo unique index `{userId, takeId}` trước khi nhận bản quay mới (không áp dụng cho metadata cũ thiếu `takeId`), đặt chỗ trước khi lưu Drive; gửi lại trả cùng mã bản quay với `201`, hoặc `409 DEMO_RECORDING_SAVING` kèm `Retry-After` khi đang lưu. Bản đang lưu không vào số đếm/danh sách và chưa thể xóa. Apps Script dùng tên file `<takeId>.webm` hoặc `<takeId>.mp4` để tái sử dụng file còn sống dưới cùng khóa, kể cả khi backend mất phản hồi Drive; chủ Drive phải dán lại toàn bộ `apps-script.gs`, lưu rồi **Deploy → Manage deployments → Edit → New version → Deploy** trước khi cho quay tiếp.
@@ -53,7 +54,7 @@ Trước khi cho cả nhóm quay, thử một từ và kiểm tra: video đúng 
 
 ## Video mẫu nội bộ
 
-Tải thư mục **`_Video mẫu`** (600 file mp4, khoảng 361 MB) vào thư mục **video demo**, ngang hàng với các thư mục người quay. Cấu trúc: `_Video mẫu/<từ>/1.mp4`, `2.mp4`, `3.mp4`; tên thư mục từ khớp chính xác danh sách 200 từ trong `backend/src/config/demo-vocab.json`, mỗi từ 1–3 mẫu, mỗi file tối đa 3 MB. Không đưa file vào repo hoặc `public/`, không bật chia sẻ “Anyone with the link” cho file/thư mục: giấy phép VSL400/VieSign không cho phép phân phối công khai.
+Tải thư mục **`_Video mẫu`** vào thư mục **video demo**, ngang hàng với các thư mục người quay. Cấu trúc: `_Video mẫu/<từ>/1.mp4`, `2.mp4`, `3.mp4`; tên thư mục từ khớp chính xác danh sách 208 từ trong `backend/src/config/demo-vocab.json`, mỗi từ 1–3 mẫu, mỗi file tối đa 3 MB. Không đưa file vào repo hoặc `public/`, không bật chia sẻ “Anyone with the link” cho file/thư mục: giấy phép VSL400/VieSign không cho phép phân phối công khai.
 
 Dán lại toàn bộ [apps-script.gs](apps-script.gs), rồi chọn **Deploy → Manage deployments → Edit → Version: New version → Deploy**. Cách này giữ nguyên URL `/exec` hiện có, không cần đổi `DEMO_DRIVE_URL` trên Render. Script đọc mẫu bằng secret hiện có và không tự tạo thư mục mẫu.
 

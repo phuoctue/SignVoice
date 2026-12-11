@@ -42,7 +42,8 @@ describe('demo recordings', () => {
     const spy = driveReply({ok: true, id: 'new-word-file', mimeType: 'video/webm', data: webm});
     try {
       const overview = await request(app).get(endpoint).set('Authorization', allowed).expect(200);
-      expect(overview.body.data.words).toHaveLength(200);
+      expect(overview.body.data.words).toHaveLength(208);
+      expect(overview.body.data.words.slice(-8)).toEqual(['tôi', 'bạn', 'không biết', 'là gì', 'ở đâu', 'mấy giờ', 'ai', 'ngon miệng']);
       for (const word of ['có', 'cho', 'xin', 'cần', 'không cần', 'gọi', 'tìm', 'nói chuyện', 'giới thiệu', 'quen', 'bận', 'ốm', 'cảm thấy', 'cười', 'thời tiết', 'đắt', 'rẻ']) {
         expect(overview.body.data.words).toContain(word);
       }
@@ -217,7 +218,7 @@ describe('demo recordings', () => {
     expect(denied.body.error.code).toBe('DEMO_NOT_ALLOWED');
     expect(denied.body.error.message).toContain('email');
     const ok = await request(app).get(endpoint).set('Authorization', allowed).expect(200);
-    expect(ok.body.data.words).toHaveLength(200);
+    expect(ok.body.data.words).toHaveLength(208);
     expect(ok.body.data.configured).toBe(true);
     expect(ok.body.data.person).toBe('Thành Danh');
   });
