@@ -49,6 +49,22 @@ afterAll(async()=>{
   await disconnectDatabase();
 });
 describe('Sign collections',()=>{
+  it('shares the existing editorial status enum without exposing editorial metadata',async()=>{
+    for(const [index,status] of ['UNREVIEWED','CHANGES_REQUESTED','APPROVED'].entries()) {
+      await DictionaryEntry.updateOne({_id:entries[index]},{$set:{editorialReview:{status,version:3,reviewerId:owner,note:'private editorial note'}}});
+    }
+    try {
+      code=(await request(app).post(base+'/'+id+'/share').set('Authorization',auth).send({enabled:true}).expect(200)).body.data.shareCode;
+      const response=await request(app).get('/api/v1/shared-collections/'+code).expect(200);
+      for(const [index,status] of ['UNREVIEWED','CHANGES_REQUESTED','APPROVED',null].entries()) {
+        const item=response.body.data.items.find((item:any)=>item._id===String(entries[index]));
+        expect(item.reviewStatus).toBe(status);
+        expect(Object.keys(item).sort()).toEqual(['_id','word','definition','categoryId','videoUrl','thumbnailUrl','imageUrls','reviewStatus','isPersonal','signTemplate','cameraExempt','mediaUnavailable'].sort());
+      }
+    } finally {
+      await DictionaryEntry.updateMany({_id:{$in:entries.slice(0,3)}},{$unset:{editorialReview:''}});
+    }
+  });
   it('shared DTO exposes only approved English meaning without editorial or owner fields',async()=>{
     for(const [index,status] of ['APPROVED','DRAFT'].entries()) {
       await DictionaryEntry.updateOne({_id:entries[index]},{$set:{meaningEn:{text:'English meaning',source:'EDITOR',status,updatedBy:owner,updatedAt:new Date('2026-12-10T00:00:00Z')}}});

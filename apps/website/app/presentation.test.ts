@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
+import { needsPresentationReview, readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
 
 const original = globalThis.fetch;
 const code = "a".repeat(32);
@@ -8,6 +8,14 @@ const id = "1".repeat(24);
 const video = `/sign-media/${"b".repeat(64)}.mp4`;
 afterEach(() => { globalThis.fetch = original; });
 const signal = () => new AbortController().signal;
+
+test("presentation warning follows editorial status without implying approval for missing status", () => {
+  for (const status of ["UNREVIEWED", "CHANGES_REQUESTED", "NEEDS_EXPERT_REVIEW"] as const) {
+    assert.equal(needsPresentationReview(status), true);
+  }
+  assert.equal(needsPresentationReview("APPROVED"), false);
+  assert.equal(needsPresentationReview(undefined), false);
+});
 
 test("presentation reads shared library words anonymously and drops owner data", async () => {
   globalThis.fetch = (async (url, init) => {
@@ -62,11 +70,25 @@ test("classroom warnings retain only public review flags and English provenance"
 });
 
 test("review status is allowlisted; absent status does not imply expert approval", async () => {
-  for (const reviewStatus of [undefined, "APPROVED", "<script>", { status: "NEEDS_EXPERT_REVIEW" }]) {
+  for (const reviewStatus of [undefined, null, "<script>", { status: "NEEDS_EXPERT_REVIEW" }]) {
     globalThis.fetch = (async () => Response.json({ success: true, data: [{ _id: id, word: "Mẹ", reviewStatus }],
       pagination: { total: 1, limit: 20, skip: 0 } })) as typeof fetch;
     const result = await readPresentation({ kind: "topic", id }, 1, signal());
     assert.equal(result.data?.items[0].reviewStatus, undefined);
+  }
+});
+
+test("presentation retains the dictionary editorial status for shared and topic sources", async () => {
+  for (const kind of ["shared", "topic"] as const) {
+    for (const reviewStatus of ["UNREVIEWED", "CHANGES_REQUESTED", "APPROVED"]) {
+      const item = { _id: id, word: "Mẹ", reviewStatus, editorialReview: { reviewerId: "private-reviewer", note: "private-note" } };
+      globalThis.fetch = (async () => Response.json(kind === "shared"
+        ? { success: true, data: { collection: { _id: id, name: "Family" }, items: [item], pagination: { total: 1, pages: 1, page: 1 } } }
+        : { success: true, data: [item], pagination: { total: 1, limit: 20, skip: 0 } })) as typeof fetch;
+      const result = await readPresentation({ kind, id: kind === "shared" ? code : id }, 1, signal());
+      assert.equal(result.data?.items[0].reviewStatus, reviewStatus);
+      assert.equal(JSON.stringify(result).includes("private-"), false);
+    }
   }
 });
 

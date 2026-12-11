@@ -7,6 +7,10 @@ export type PresentationWord = Pick<LibraryEntry, "id" | "word" | "definition" |
 export type PresentationData = { title: string; items: PresentationWord[]; total: number; pages: number; page: number };
 export type PresentationResult = { data: PresentationData; problem?: undefined } | { data?: undefined; problem: SharedProblem };
 
+export function needsPresentationReview(status: PresentationWord["reviewStatus"]) {
+  return status === "UNREVIEWED" || status === "CHANGES_REQUESTED" || status === "NEEDS_EXPERT_REVIEW";
+}
+
 function word({ id, word, definition, meaningEn, videoPath, posterPath, imagePaths, instructionText, contentSource, reviewStatus }: LibraryEntry): PresentationWord {
   const meaning = meaningEn ? { text: meaningEn.text, source: meaningEn.source, status: meaningEn.status, updatedAt: meaningEn.updatedAt } : undefined;
   return { id, word, definition, meaningEn: meaning, videoPath, posterPath, imagePaths, instructionText, contentSource, reviewStatus };
