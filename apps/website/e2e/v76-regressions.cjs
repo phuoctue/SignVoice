@@ -130,10 +130,23 @@ async function permission(browser) {
   }
 }
 async function performance(browser) {
-  for(const width of [320,390]) for(const theme of ['light','dark']) {
+  for(const width of [320,390,1366]) for(const theme of ['light','dark']) {
     const context=await browser.newContext({viewport:{width,height:844},colorScheme:theme,reducedMotion:'reduce'});
     await fixtures(context);
-    await context.addInitScript(theme=>{localStorage.setItem('signvoice.theme',theme);window.metrics={cls:0,lcp:0};new PerformanceObserver(list=>{for(const e of list.getEntries())if(!e.hadRecentInput)window.metrics.cls+=e.value;}).observe({type:'layout-shift',buffered:true});new PerformanceObserver(list=>{for(const e of list.getEntries())window.metrics.lcp=e.startTime;}).observe({type:'largest-contentful-paint',buffered:true});},theme);
+    await context.addInitScript(theme=>{
+      localStorage.setItem('signvoice.theme',theme);
+      window.metrics={cls:0,lcp:0,shifts:[]};
+      new PerformanceObserver(list=>{
+        for(const e of list.getEntries()) if(!e.hadRecentInput) {
+          window.metrics.cls+=e.value;
+          window.metrics.shifts.push({value:e.value,sources:e.sources.map(({node,previousRect,currentRect})=>({
+            element:node instanceof Element ? `${node.tagName}.${node.className}` : 'removed node',
+            before:{y:previousRect.y,height:previousRect.height},after:{y:currentRect.y,height:currentRect.height},
+          }))});
+        }
+      }).observe({type:'layout-shift',buffered:true});
+      new PerformanceObserver(list=>{for(const e of list.getEntries())window.metrics.lcp=e.startTime;}).observe({type:'largest-contentful-paint',buffered:true});
+    },theme);
     await context.route('**/api/v1/learning/insights?*',async route=>{
       await new Promise(resolve=>setTimeout(resolve,300));
       return route.fulfill({json:{success:true,data:{today:{newWords:3,reviewedWords:2},goals:{newWords:5,reviewWords:5},streak:{current:3},totals:{total:34,remembered:2,learning:32,review:0},daily:[],items:[],pagination:{page:1,pages:1,total:1},retention}}});

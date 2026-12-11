@@ -148,7 +148,7 @@ async function measureContrast(page) {
 }
 
 async function runMatrixChecks(browser, site, onWidthDone) {
-  const viewports = [320, 360, 390, 430, 641, 680, 720, 767, 768, 820, 1024, 1440, 1920];
+  const viewports = [320, 360, 390, 430, 641, 680, 720, 767, 768, 820, 1024, 1366, 1440, 1920];
   for (const width of viewports) {
     const height = width >= 900 ? 920 : 844;
     for (const colorScheme of ["light", "dark"]) {
