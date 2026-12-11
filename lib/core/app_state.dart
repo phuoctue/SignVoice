@@ -33,10 +33,10 @@ class Conversation {
     ConversationDirection.text => 'Văn bản',
   };
   String get time => timeForLocale('vi');
+  bool get isRecent => DateTime.now().difference(createdAt).inSeconds < 60;
 
   String timeForLocale(String locale) {
-    final now = DateTime.now();
-    if (now.difference(createdAt).inSeconds < 60) return 'Vừa xong';
+    if (isRecent) return 'Vừa xong';
     if (locale == 'en') {
       return '${DateFormat.Hm(locale).format(createdAt)} • '
           '${DateFormat.yMd(locale).format(createdAt)}';

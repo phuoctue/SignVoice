@@ -224,7 +224,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               child: ListTile(
                 title: Text(item.content),
                 subtitle: Text(
-                  '${historyFilterLabel(context, item.label)}\n${item.time == 'Vừa xong' ? context.l10n.restJustNow : item.timeForLocale(context.l10n.localeName)}',
+                  '${historyFilterLabel(context, item.label)}\n${item.isRecent ? context.l10n.restJustNow : item.timeForLocale(context.l10n.localeName)}',
                 ),
                 isThreeLine: true,
                 onTap: () {
@@ -374,7 +374,7 @@ class _HistoryDetailScreenState extends State<HistoryDetailScreen> {
             ),
             const SizedBox(height: 14),
             BodyText(
-              item.time == 'Vừa xong'
+              item.isRecent
                   ? context.l10n.restJustNow
                   : item.timeForLocale(context.l10n.localeName),
             ),

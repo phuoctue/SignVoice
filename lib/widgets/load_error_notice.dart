@@ -11,12 +11,22 @@ class LoadErrorNotice extends StatelessWidget {
     required this.error,
     required this.onRetry,
     this.cached = false,
+    this.locale,
   });
   final Object error;
   final VoidCallback? onRetry;
   final bool cached;
+  final Locale? locale;
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) => locale == null
+      ? _notice(context)
+      : Localizations.override(
+          context: context,
+          locale: locale,
+          child: Builder(builder: _notice),
+        );
+
+  Widget _notice(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Semantics(

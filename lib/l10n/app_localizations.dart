@@ -11010,11 +11010,11 @@ abstract class AppLocalizations {
   /// **'Vui lòng nhập văn bản tiếng Việt (không để trống).'**
   String get restPleaseEnterVietnameseTextItCannotBeEmpty;
 
-  /// No description provided for @restVersion100.
+  /// No description provided for @restVersion.
   ///
   /// In vi, this message translates to:
-  /// **'Phiên bản 1.0.0'**
-  String get restVersion100;
+  /// **'Phiên bản {version}'**
+  String restVersion(String version);
 
   /// No description provided for @restSignInToSaveFavoriteSignsAndView.
   ///

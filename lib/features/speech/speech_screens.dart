@@ -18,40 +18,28 @@ import 'sign_sequence_panel.dart';
 const _maxSpeechTextLength = 2000;
 const _tealAction = Color(0xFF0F766E);
 
-String microphoneRecoveryMessage(String error, {String locale = 'vi'}) {
+String microphoneRecoveryMessage(
+  String error, {
+  SpeechInputError? errorCode,
+  String locale = 'vi',
+}) {
   final copy = lookupAppLocalizations(Locale(locale));
   if (locale == 'en') {
-    final message = error.toLowerCase();
-    if (message.contains('không kết nối được dịch vụ') ||
-        message.contains('network')) {
-      return copy.restSpeechNetworkError;
-    }
-    if (message.contains('chưa nghe rõ') ||
-        message.contains('no_match') ||
-        message.contains('speech_timeout') ||
-        message.contains('no-speech')) {
-      return copy.restSpeechNoSpeechError;
-    }
-    if (message.contains('chưa được hỗ trợ') ||
-        message.contains('not-available')) {
-      return copy.restSpeechNotAvailableError;
-    }
-    if (message.contains('quyền') ||
-        message.contains('cho phép') ||
-        message.contains('permission') ||
-        message.contains('not-allowed')) {
-      return defaultTargetPlatform == TargetPlatform.android
-          ? copy.restUnableToAccessTheMicrophoneOpenAndroidSettings
-          : copy.restMicrophonePermissionRecovery;
-    }
-    return copy.restSpeechRecognitionError;
+    return switch (errorCode) {
+      SpeechInputError.network => copy.restSpeechNetworkError,
+      SpeechInputError.noSpeech => copy.restSpeechNoSpeechError,
+      SpeechInputError.notAvailable => copy.restSpeechNotAvailableError,
+      SpeechInputError.permission =>
+        defaultTargetPlatform == TargetPlatform.android
+            ? copy.restUnableToAccessTheMicrophoneOpenAndroidSettings
+            : copy.restMicrophonePermissionRecovery,
+      _ => copy.restSpeechRecognitionError,
+    };
   }
-  if (defaultTargetPlatform == TargetPlatform.android) {
-    final message = error.toLowerCase();
-    if (message.contains('cài đặt trang web') ||
-        message.contains('quyền trang web')) {
-      return 'Chưa truy cập được microphone. Mở Cài đặt Android → Ứng dụng → SignVoice → Thông tin ứng dụng → Quyền → Microphone, chọn Cho phép rồi thử lại.';
-    }
+  if (defaultTargetPlatform == TargetPlatform.android &&
+      (errorCode == SpeechInputError.permission ||
+          errorCode == SpeechInputError.notAvailable)) {
+    return copy.restUnableToAccessTheMicrophoneOpenAndroidSettings;
   }
   return error;
 }
@@ -615,6 +603,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
             Notice(
               microphoneRecoveryMessage(
                 _input.error!,
+                errorCode: _input.errorCode,
                 locale: context.l10n.localeName,
               ),
               color: AppColors.red,

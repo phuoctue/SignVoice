@@ -1,3 +1,5 @@
+import 'package:sign_voice/services/user/data_export.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -158,11 +160,11 @@ void main() {
                 child: AccountDataActions(
                   exportFile: (_) async {
                     files++;
-                    return 'shared';
+                    return const DataExportResult.shared();
                   },
                   saveFile: (_) async {
                     files++;
-                    return 'saved';
+                    return const DataExportResult.saved('/Documents/qa.json');
                   },
                 ),
               ),
@@ -224,7 +226,7 @@ void main() {
                 child: AccountDataActions(
                   saveFile: (_) async {
                     files++;
-                    return 'saved';
+                    return const DataExportResult.saved('/Documents/qa.json');
                   },
                 ),
               ),
