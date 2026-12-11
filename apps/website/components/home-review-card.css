@@ -569,8 +569,12 @@
   margin-bottom: 8px;
 }
 
-/* Reserve the mobile card, including its milestone, while insights load. */
-.home-retention-slot { min-height: 224px; }
+/* Reserve the weekly summary, including its milestone, while insights load. */
+.home-retention-slot { min-height: 10rem; }
+
+@container (min-width: 20rem) {
+  .home-retention-slot { min-height: 8.75rem; }
+}
 
 @container (min-width: 48rem) {
   .home-review-card {
@@ -588,6 +592,12 @@
 }
 
 @media (max-width: 899px) {
+  /* Queue and insights arrive separately; keep actions and the following tools steady. */
+  .home-review-mobile-slot .home-review-grid {
+    min-height: 32rem;
+    grid-template-rows: minmax(20.5rem, auto) auto;
+  }
+
   .home-review-card {
     padding: 16px;
   }
