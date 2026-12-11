@@ -1,6 +1,7 @@
 import type vi from "../vi/home.ts";
 
 export default {
+  teachWithSignVoice: "Teach with SignVoice",
   pageNumber: "Page {page}",
   pageOf: "Page {page}/{pages}",
   nextPage: "Next page",

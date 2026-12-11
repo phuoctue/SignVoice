@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, BookOpen, ChevronDown, MoreVertical, Pencil, X } from "lucide-react";
+import { Archive, BookOpen, ChevronDown, MoreVertical, Pencil, Projector, X } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -14,6 +14,7 @@ import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { collectionHref, collectionPersonalHref, reviewPlaceholderRoute, signCollectionsRoute } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
 import { useT } from "../../../../../lib/i18n/client";
+import { localePath } from "../../../../../lib/i18n/types";
 import { notify } from "../../../../../lib/notify";
 import { LearningError, LearningPager, LearningRefresh } from "../learn-controls";
 import { WordPreviewContent } from "../learn-preview";
@@ -180,6 +181,11 @@ export function CollectionDetail({ id }: { id: string }) {
         <Button disabled={pending || !collection} onClick={() => open({ type: "add" })}>
           <MaterialIcon name="playlist_add" className="size-5" />{t("addWords")}
         </Button>
+        {collection && collection.libraryCount > 0 && <Button variant="outline" asChild>
+          <AppLink href={`${collectionHref(id)}?present=1`}><Projector size={20} aria-hidden="true" />{t("presentAction")}</AppLink>
+        </Button>}
+        {collection && <Button variant="outline" onClick={() => open({ type: "share" })}>{t("shareCollectionAction")}</Button>}
+        <Button variant="ghost" asChild><a href={localePath("/huong-dan-giao-vien", locale)}><BookOpen size={20} aria-hidden="true" />{t("teacherGuideEyebrow")}</a></Button>
         {collection && collection.libraryCount > 0 && <Button variant="outline" asChild>
           <AppLink href={reviewPlaceholderRoute.next}><MaterialIcon name="school_outlined" className="size-5" />{t("reviewCollection")}</AppLink>
         </Button>}
