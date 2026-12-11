@@ -2,11 +2,12 @@ import {record} from './auth-session.ts';
 
 export type TeacherStatus = 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED';
 export type TeacherRole = 'TEACHER' | 'ASSISTANT' | 'INTERPRETER';
-export type TeacherReviewAction = 'approve' | 'reject' | 'revoke';
+export type TeacherReviewAction = 'approve' | 'reject' | 'revoke' | 'reset-cooldown';
 export type TeacherApplication = {
   id: string; userId: string; displayName: string; organisation: string; role: TeacherRole;
   isDeaf?: boolean; message: string; status: TeacherStatus; version: number; reviewReason: string;
   reviewedAt: string | null; createdAt: string;
+  cooldownResetAt?: string | null; retryAt?: string | null;
 };
 export function decodeTeacherApplication(raw: unknown): TeacherApplication | null | undefined {
   if (raw === null) return null;
@@ -29,7 +30,7 @@ export function decodeTeacherPage(raw: unknown) {
 }
 export function teacherReviewActions(status: TeacherStatus): TeacherReviewAction[] {
   if (status === 'PENDING') return ['approve', 'reject'];
-  return status === 'APPROVED' ? ['revoke'] : ['approve'];
+  return status === 'APPROVED' ? ['revoke'] : ['approve', 'reset-cooldown'];
 }
 
 export function teacherWorkspaceHref(permissions: readonly string[]) {
@@ -47,7 +48,9 @@ export function teacherFieldErrors(displayName: string, organisation: string) {
   const invalid = (value: string, max: number) => !value.trim() || value.trim().length > max || /\p{Cc}/u.test(value);
   return {displayName: invalid(displayName, 80), organisation: invalid(organisation, 120)};
 }
-export function teacherRetryAt(row: Pick<TeacherApplication, 'status' | 'reviewedAt'>) {
+export function teacherRetryAt(row: Pick<TeacherApplication, 'status' | 'reviewedAt' | 'cooldownResetAt' | 'retryAt'>) {
+  if (row.cooldownResetAt || row.retryAt === null) return null;
+  if (typeof row.retryAt === 'string') {const time = Date.parse(row.retryAt); if (Number.isFinite(time)) return time;}
   if (!['REJECTED', 'REVOKED'].includes(row.status) || !row.reviewedAt) return null;
   const time = Date.parse(row.reviewedAt);
   return Number.isFinite(time) ? time + 24 * 60 * 60 * 1000 : null;

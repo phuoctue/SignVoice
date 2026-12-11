@@ -61,7 +61,7 @@ describe('Admin custom roles and resource management',()=>{
       'categories:read', 'categories:write', 'sessions:read', 'sessions:write',
       'collections:read', 'collections:moderate', 'rewards:read', 'rewards:write',
       'demo:record',
-      'learning:read', 'learning:write'];
+      'learning:read', 'learning:write', 'teachers:review'];
     expect(permissions).toEqual(active);
     const retired = 'retired:permission';
     const legacy = new Role({name: 'Existing role', key: `LEGACY_${prefix}`});

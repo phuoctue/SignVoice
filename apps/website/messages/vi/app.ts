@@ -1,4 +1,9 @@
 const app = {
+  notificationSummaryUnread: '{count} thông báo chưa đọc',
+  notificationSummaryRead: 'Bạn đã xem hết thông báo',
+  notificationReadGroup: 'Đã đọc',
+  notificationEmptyHint: 'Kết quả xét duyệt và lời nhắc học tập sẽ xuất hiện tại đây.',
+  notificationUnavailable: 'Chưa thể kết nối hộp thông báo',
   "exploreDictionary": "Khám phá từ điển",
   "unableToOpenTheAccountMenuPlease": "Không mở được menu tài khoản. Vui lòng thử lại.",
   "accountMenu": "Menu tài khoản",

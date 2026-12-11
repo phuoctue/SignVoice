@@ -10,17 +10,19 @@ import {ApiError} from '../../../../../lib/app-session';
 import {decodeTeacherApplication, decodeTeacherPage, teacherReviewActions, teacherServerReason, filterTeacherApplications, type TeacherApplication, type TeacherReviewAction, type TeacherStatus} from '../../../../../lib/teacher-application';
 import {ModalDialog} from '../admin-ui';
 import '../../../../../components/teacher-application.css';
+import {useRealtime} from '../../../../../lib/realtime';
 
 export default function TeacherReviewPage() {
   const t = useT('teacher');
   const locale = useLocale();
   const {request, permissions} = useAppAccount();
-  const allowed = permissions.includes('admin:access') && permissions.includes('users:write');
+  const allowed = permissions.includes('teachers:review');
   const [status, setStatus] = useState<TeacherStatus>('PENDING');
   const [rows, setRows] = useState<TeacherApplication[]>();
   const [search, setSearch] = useState('');
   const [selectedId, setSelectedId] = useState('');
   const [reload, setReload] = useState(0);
+  useRealtime(event => {if (allowed && (event === 'teacher-review' || event === 'refetch')) setReload(value => value + 1);});
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [review, setReview] = useState<{row: TeacherApplication; action: TeacherReviewAction} | null>(null);
@@ -31,7 +33,7 @@ export default function TeacherReviewPage() {
   useEffect(() => {
     if (!allowed) return;
     const controller = new AbortController();
-    setRows(undefined); setError('');
+    setError('');
     async function load() {
       const applications: TeacherApplication[] = [];
       let cursor: string | null = null;
@@ -51,7 +53,7 @@ export default function TeacherReviewPage() {
   async function confirm(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!review || busy) return;
-    if (review.action !== 'approve' && !reason.trim()) {setReviewError(t('reasonRequired')); return;}
+    if (['reject', 'revoke'].includes(review.action) && !reason.trim()) {setReviewError(t('reasonRequired')); return;}
     setBusy(true); setReviewError('');
     try {
       await request(`/api/v1/admin/teachers/${review.row.id}/${review.action}`, decodeTeacherApplication, {method: 'POST', body: {version: review.row.version, ...(reason.trim() ? {reason: reason.trim()} : {})}});
@@ -67,7 +69,6 @@ export default function TeacherReviewPage() {
     <fieldset className="teacher-status-tabs" aria-label={t('status')}>{(['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'] as const).map(value => <button type="button" key={value} aria-pressed={status === value} onClick={() => {setStatus(value); setSelectedId(''); setSaved(false);}}>{t(value)}<span>{rows ? rows.filter(row => row.status === value).length : '…'}</span></button>)}</fieldset>
     <div className="teacher-toolbar">
       <div className="teacher-search"><label htmlFor="teacher-search"><Search size={18} aria-hidden="true" />{t('search')}</label><input id="teacher-search" type="search" value={search} onChange={event => setSearch(event.target.value)} /></div>
-      <Button variant="secondary" onClick={() => setReload(value => value + 1)}>{t('refresh')}</Button>
     </div>
     {error && <div role="alert" className="teacher-error"><p>{error}</p><Button variant="secondary" onClick={() => setReload(value => value + 1)}>{t('loadRetry')}</Button></div>}
     {saved && <p role="status">{t('saved')}</p>}
@@ -91,8 +92,8 @@ export default function TeacherReviewPage() {
     {review && <ModalDialog open onClose={() => {if (!busy) setReview(null);}} ariaLabel={`${t(review.action)}: ${review.row.displayName}`}>
       <form className="teacher-form" onSubmit={confirm} aria-busy={busy}>
         <h2>{t(review.action)}: {review.row.displayName}</h2><p>{t('reviewHelp')}</p>
-        <label htmlFor="teacher-reason">{t(review.action === 'approve' ? 'reason' : 'requiredReason')}</label>
-        <textarea id="teacher-reason" maxLength={300} rows={3} required={review.action !== 'approve'} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} aria-invalid={Boolean(reviewError)} aria-describedby={reviewError ? 'teacher-review-error' : undefined} />
+        <label htmlFor="teacher-reason">{t(['reject', 'revoke'].includes(review.action) ? 'requiredReason' : 'reason')}</label>
+        <textarea id="teacher-reason" maxLength={300} rows={3} required={['reject', 'revoke'].includes(review.action)} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} aria-invalid={Boolean(reviewError)} aria-describedby={reviewError ? 'teacher-review-error' : undefined} />
         {reviewError && <p id="teacher-review-error" role="alert" className="teacher-error">{reviewError}</p>}
         <div className="teacher-actions"><Button type="submit" disabled={busy}>{t(busy ? 'saving' : 'confirm')}</Button><Button type="button" variant="secondary" disabled={busy} onClick={() => setReview(null)}>{t('cancel')}</Button></div>
       </form>

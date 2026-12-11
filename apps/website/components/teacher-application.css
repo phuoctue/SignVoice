@@ -1,5 +1,7 @@
 .teacher-page { --primary: var(--ui-primary); max-width: 52rem; margin: 0 auto; padding: clamp(1rem, 3vw, 2rem); color: var(--ink); }
 .teacher-page header { margin: 1.5rem 0; }
+.teacher-application-page { padding-top: .25rem; }
+.teacher-application-page header { margin-top: .25rem; }
 .teacher-page h1 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 750; line-height: 1.25; margin-bottom: .75rem; }
 .teacher-page p { line-height: 1.65; margin: .75rem 0; overflow-wrap: anywhere; }
 .teacher-card { background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; padding: clamp(1rem, 3vw, 1.5rem); margin-bottom: 1rem; }

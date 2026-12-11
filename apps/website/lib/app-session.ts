@@ -402,5 +402,24 @@ export function createAppSession(
     }
   }
 
-  return { restore, restoreDisplayPrefs, request, requestBlob, requestText, logout, close };
+  async function openRealtime(signal: AbortSignal): Promise<Response> {
+    const combined = AbortSignal.any([signal, lifetime.signal]);
+    for (let attempt = 0; ; attempt++) {
+      if (!access || signingOut || combined.aborted) throw new Error(sessionExpired);
+      const used = access;
+      const response = await fetchApi('/api/v1/realtime', {...browserRequest, signal: combined,
+        headers: {Authorization: `Bearer ${used}`, Accept: 'text/event-stream'}});
+      if (response.status === 401 && attempt === 0) {
+        const payload = record(await response.json());
+        const code = record(payload?.error)?.code;
+        if (code === 'AUTH_TOKEN_EXPIRED' || code === 'TOKEN_EXPIRED') {
+          if (access === used) await refresh();
+          continue;
+        }
+      }
+      if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream')) throw new Error('REALTIME_UNAVAILABLE');
+      return response;
+    }
+  }
+  return { restore, restoreDisplayPrefs, request, requestBlob, requestText, openRealtime, logout, close };
 }

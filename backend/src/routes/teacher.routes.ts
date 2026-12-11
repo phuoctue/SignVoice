@@ -1,7 +1,7 @@
 import {Router} from 'express';
 import {rateLimit} from 'express-rate-limit';
 import {z} from 'zod';
-import {requireAuth, requirePermanentAccount, requireAdmin, requirePermission} from '../common/middlewares/auth.middleware';
+import {requireAuth, requirePermanentAccount, requirePermission} from '../common/middlewares/auth.middleware';
 import {validate} from '../common/middlewares/validate.middleware';
 import {idParams} from '../validation/user-data.validation';
 import {TeacherApplication, teacherRoles, teacherStatuses} from '../models/TeacherApplication.model';
@@ -14,7 +14,7 @@ const limit = (count: number, windowMs = 60000) => rateLimit({windowMs, limit: c
 const readLimit = limit(120), writeLimit = limit(30), applyLimit = limit(5, 3600000);
 // Scoped prefixes leave public routers mounted after this router accessible.
 router.use(['/teachers', '/admin/teachers'], requireAuth, requirePermanentAccount);
-router.use('/admin/teachers', requireAdmin, requirePermission('users:write'));
+router.use('/admin/teachers', requirePermission('teachers:review'));
 const text = (max: number) => z.string().trim().min(1).max(max).refine(value => !/\p{Cc}/u.test(value));
 const empty = z.object({}).strict();
 router.post('/teachers/apply', applyLimit, validate(z.object({query: empty, body: z.object({
@@ -33,9 +33,9 @@ router.get('/admin/teachers', readLimit, validate(z.object({query: z.object({sta
   cursor: z.string().regex(/^[a-f\d]{24}$/i).optional(), limit: z.coerce.number().int().min(1).max(50).default(30)}).strict()})), async (req, res, next) => {
   try {res.json({success: true, data: await listTeacherApplications(req.query.status as typeof teacherStatuses[number] | undefined, req.query.cursor as string | undefined, Number(req.query.limit))});} catch (error) {next(error);}
 });
-for (const action of ['approve', 'reject', 'revoke'] as const) {
+for (const action of ['approve', 'reject', 'revoke', 'reset-cooldown'] as const) {
   router.post(`/admin/teachers/:id/${action}`, writeLimit, validate(z.object({params: idParams, query: empty,
-    body: z.object({version: z.number().int().min(1), reason: action === 'approve' ? text(300).optional() : text(300)}).strict()})), async (req, res, next) => {
+    body: z.object({version: z.number().int().min(1), reason: action === 'approve' || action === 'reset-cooldown' ? text(300).optional() : text(300)}).strict()})), async (req, res, next) => {
     try {res.json({success: true, data: await reviewTeacher(req, action)});} catch (error) {next(error);}
   });
 }

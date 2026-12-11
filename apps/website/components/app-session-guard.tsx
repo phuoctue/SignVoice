@@ -20,6 +20,7 @@ import { AppShell, desktopQuery } from "./app-shell";
 import { FirstRunGate } from "./first-run-gate";
 import {AccountDeletionBanner} from './account-deletion-banner';
 import { AccountLocaleSync } from "./account-locale-sync";
+import {AccountRealtime} from './account-realtime';
 
 const RewardCelebrationHost = dynamic(
   () => import("../app/(app)/app/ho-so/celebration-dialog").then((module) => module.RewardCelebrationHost),
@@ -36,6 +37,8 @@ type AppAccount = {
   request: ReturnType<typeof createAppSession>["request"];
   requestBlob: ReturnType<typeof createAppSession>["requestBlob"];
   requestText: ReturnType<typeof createAppSession>["requestText"];
+  openRealtime?: ReturnType<typeof createAppSession>["openRealtime"];
+  refreshPermissions?: () => Promise<void>;
   logout: (destination?: "/" | "/dang-nhap" | "/dang-nhap?reason=account-deleted") => Promise<void>;
   /** Drops a session the server already ended and leaves no protected history entry. */
   end: (destination: string) => void;
@@ -183,7 +186,14 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         // A transition renders the shell in short slices; cover() is urgent and still replaces it at once.
         startTransition(() => setView({ status: "ready", logout, account: {
           id, displayName: result.displayName, email, isGuest, sessionCutoffAt, permissions: result.permissions,
-          request: session.request, requestBlob: session.requestBlob, requestText: session.requestText, logout, end, expireWith,
+          request: session.request, requestBlob: session.requestBlob, requestText: session.requestText, openRealtime: session.openRealtime,
+          refreshPermissions: async () => {
+            const permissions = await session.request('/api/v1/auth/me', value => {
+              const row = value as {permissions?: unknown};
+              return Array.isArray(row?.permissions) && row.permissions.every(item => typeof item === 'string') ? row.permissions as string[] : undefined;
+            });
+            if (active && !leaving) setView(view => view.status === 'ready' ? {...view, account: {...view.account, permissions}} : view);
+          }, logout, end, expireWith,
         } }));
         void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
       } else if (result.status === "unavailable") {
@@ -208,6 +218,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
 
   if (view.status === "ready") {
     return <AccountContext.Provider value={view.account}>
+      <AccountRealtime />
       <AccountLocaleSync />
       <AppShell onLogout={view.logout}><AccountDeletionBanner /><FirstRunGate />{children}<RewardCelebrationHost /></AppShell>
     </AccountContext.Provider>;
