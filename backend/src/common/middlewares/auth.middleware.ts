@@ -57,6 +57,11 @@ export async function authenticate(req: Request, res: Response, next: NextFuncti
   return authenticateRequest(req, res, next, false);
 }
 
+/** A live stream rechecks revocation without counting idle heartbeats as account activity. */
+export async function revalidateAuthentication(req: Request, res: Response, next: NextFunction): Promise<void> {
+  return authenticateRequest(req, res, next, false, false);
+}
+
 /** Replacement authenticates ownership without admitting trial tools or touching stale-request metadata. */
 async function authenticateRequest(req: Request, _res: Response, next: NextFunction, enforceGuestPolicy: boolean, recordUsage = true): Promise<void> {
   try {

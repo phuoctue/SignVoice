@@ -191,7 +191,9 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
               const row = value as {permissions?: unknown};
               return Array.isArray(row?.permissions) && row.permissions.every(item => typeof item === 'string') ? row.permissions as string[] : undefined;
             });
-            if (active && !leaving) setView(view => view.status === 'ready' ? {...view, account: {...view.account, permissions}} : view);
+            if (active && !leaving) setView(view => view.status === 'ready' &&
+              (view.account.permissions.length !== permissions.length || permissions.some(permission => !view.account.permissions.includes(permission)))
+              ? {...view, account: {...view.account, permissions}} : view);
           }, logout, end, expireWith,
         } }));
         void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
@@ -217,9 +219,10 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
 
   if (view.status === "ready") {
     return <AccountContext.Provider value={view.account}>
-      <AccountRealtime />
+      <AccountRealtime>
       <AccountLocaleSync />
       <AppShell onLogout={view.logout}><AccountDeletionBanner /><FirstRunGate />{children}<RewardCelebrationHost /></AppShell>
+      </AccountRealtime>
     </AccountContext.Provider>;
   }
   if (view.status === "unavailable") {

@@ -56,8 +56,9 @@ export async function reviewTeacher(req: Request, action: 'approve' | 'reject' |
   const result = await administratorTransaction(async session => {
     const row = await TeacherApplication.findById(req.params.id).session(session);
     if (!row) throw missing();
-    if (action === 'approve' && row.userId.equals(req.user!.id)) {
-      throw new AppError('Bạn không thể tự duyệt đơn của mình. Vui lòng nhờ quản trị viên khác xét duyệt.', 403, 'TEACHER_SELF_APPROVAL_FORBIDDEN');
+    if ((action === 'approve' || action === 'reset-cooldown') && row.userId.equals(req.user!.id)) {
+      throw new AppError(action === 'approve' ? 'Bạn không thể tự duyệt đơn của mình. Vui lòng nhờ quản trị viên khác xét duyệt.' :
+        'Bạn không thể tự đặt lại thời gian chờ của mình. Vui lòng nhờ người duyệt khác hỗ trợ.', 403, 'TEACHER_SELF_APPROVAL_FORBIDDEN');
     }
     if (row.version !== req.body.version) throw conflict();
     const next = {approve: 'APPROVED', reject: 'REJECTED', revoke: 'REVOKED'} as const;

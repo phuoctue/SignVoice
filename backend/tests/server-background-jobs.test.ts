@@ -11,6 +11,9 @@ import { startNotificationDelivery } from '../src/services/notification.service'
 import {initializeRewards, startRewardsJob} from '../src/services/rewards.service';
 import { startGuestLedgerExporter } from '../src/services/guest-ledger.service';
 import { startGuestCleanup } from '../src/services/guest-cleanup.service';
+import {closeRealtime} from '../src/services/realtime.service';
+import {disconnectDatabase} from '../src/config/database';
+import {startAccountDeletionJob} from '../src/services/account-deletion-request.service';
 
 vi.mock('../src/config/env', () => ({
   env: { isProduction: false, NODE_ENV: 'development', PORT: 3002 },
@@ -33,6 +36,8 @@ vi.mock('../src/services/notification.service', () => ({ startNotificationDelive
 vi.mock('../src/services/rewards.service', () => ({initializeRewards: vi.fn(), startRewardsJob: vi.fn()}));
 vi.mock('../src/services/guest-ledger.service', () => ({ startGuestLedgerExporter: vi.fn() }));
 vi.mock('../src/services/guest-cleanup.service', () => ({ startGuestCleanup: vi.fn() }));
+vi.mock('../src/services/realtime.service', () => ({closeRealtime: vi.fn()}));
+vi.mock('../src/services/account-deletion-request.service', () => ({startAccountDeletionJob: vi.fn()}));
 
 describe('server background jobs', () => {
   afterEach(() => {
@@ -40,6 +45,38 @@ describe('server background jobs', () => {
     vi.clearAllMocks();
     vi.mocked(validateNextProxyConfig).mockReset();
     vi.mocked(warmNextDocuments).mockReset();
+  });
+
+  it('drains SSE on shutdown, stops jobs, disconnects and clears the forced shutdown timer', async () => {
+    vi.useFakeTimers();
+    env.isProduction = true;
+    const on = vi.spyOn(process, 'on').mockReturnValue(process);
+    const exit = vi.spyOn(process, 'exit').mockImplementation(() => undefined as never);
+    const closed = vi.fn();
+    let finishClose: () => Promise<void> = async () => {};
+    const close = vi.fn(callback => {finishClose = callback;});
+    const stopNotifications = vi.fn(), stopRewards = vi.fn(), stopCleanup = vi.fn(), stopLedger = vi.fn(), stopDeletions = vi.fn();
+    vi.mocked(startNotificationDelivery).mockReturnValueOnce(stopNotifications);
+    vi.mocked(startRewardsJob).mockReturnValueOnce(stopRewards);
+    vi.mocked(startGuestCleanup).mockReturnValueOnce({stop: stopCleanup} as unknown as ReturnType<typeof startGuestCleanup>);
+    vi.mocked(startGuestLedgerExporter).mockResolvedValueOnce({stop: stopLedger} as unknown as Awaited<ReturnType<typeof startGuestLedgerExporter>>);
+    vi.mocked(startAccountDeletionJob).mockResolvedValueOnce(stopDeletions);
+    vi.mocked(createApp).mockResolvedValueOnce({listen: () => ({close}), locals: {}} as unknown as Awaited<ReturnType<typeof createApp>>);
+    vi.mocked(closeRealtime).mockImplementationOnce(() => {closed(); void finishClose();});
+    try {
+      await startServer();
+      const shutdown = on.mock.calls.find(([event]) => event === 'SIGTERM')![1];
+      await shutdown();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(close).toHaveBeenCalledOnce(); expect(closed).toHaveBeenCalledOnce();
+      expect(close.mock.invocationCallOrder[0]).toBeLessThan(closed.mock.invocationCallOrder[0]);
+      for (const stop of [stopNotifications, stopRewards, stopCleanup, stopLedger, stopDeletions]) expect(stop).toHaveBeenCalledOnce();
+      expect(disconnectDatabase).toHaveBeenCalledOnce();
+      expect(exit).toHaveBeenCalledWith(0);
+      await vi.advanceTimersByTimeAsync(10000);
+      expect(exit).toHaveBeenCalledOnce();
+      await shutdown(); expect(close).toHaveBeenCalledOnce();
+    } finally {vi.useRealTimers();}
   });
 
   it.each([[false, false], [true, false], [false, true]])('starts jobs only in production (%s), skips indexes only on Local Atlas (%s)', async (isProduction, isLocalAtlas) => {

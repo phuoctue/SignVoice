@@ -1,4 +1,4 @@
-import {beforeAll, afterAll, it, expect} from 'vitest';
+import {beforeAll, afterAll, it, expect, vi} from 'vitest';
 import request from 'supertest';
 import {legacyGuestResponse} from './guest-fixture';
 import {createApp} from '../src/app';
@@ -9,6 +9,8 @@ import {UserNotification} from '../src/models/Notification.model';
 import {AuditLog} from '../src/models/AuditLog.model';
 import {assertCanGrant, builtInPermissions} from '../src/services/authorization.service';
 import {createServer} from 'node:http';
+import {AuthSession} from '../src/models/AuthSession.model';
+import {authClock} from '../src/services/auth-clock';
 
 let app: Awaited<ReturnType<typeof createApp>>;
 const form = {displayName: 'An', organisation: 'Hoa Mai', role: 'TEACHER'};
@@ -19,6 +21,33 @@ async function account(role = 'USER') {
 }
 beforeAll(async () => {await connectDatabase(); app = await createApp();});
 afterAll(disconnectDatabase);
+it('stream revalidation does not record idle activity and closes revoked sessions', async () => {
+  const owner = await account();
+  const server = createServer(app), controller = new AbortController();
+  const originalInterval = globalThis.setInterval;
+  let heartbeat: (() => void) | undefined;
+  const interval = vi.spyOn(globalThis, 'setInterval').mockImplementation(((callback: () => void, ms: number, ...args: unknown[]) => {
+    if (ms === 20000) heartbeat = callback;
+    return originalInterval(callback, ms, ...args);
+  }) as typeof setInterval);
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const stream = await fetch(`http://127.0.0.1:${(server.address() as {port: number}).port}/api/v1/realtime`, {headers: {Authorization: owner.auth}, signal: controller.signal});
+    const reader = stream.body!.getReader(); await reader.read();
+    const update = vi.spyOn(AuthSession, 'updateOne');
+    const now = Date.now();
+    vi.spyOn(authClock, 'now').mockReturnValue(new Date(now + 60001));
+    heartbeat!(); await reader.read();
+    expect(update).not.toHaveBeenCalled();
+    await AuthSession.updateMany({userId: owner.id}, {$set: {status: 'REVOKED'}});
+    vi.mocked(authClock.now).mockReturnValue(new Date(now + 120002));
+    heartbeat!(); expect((await reader.read()).done).toBe(true);
+    expect(update).not.toHaveBeenCalled();
+  } finally {
+    interval.mockRestore(); vi.restoreAllMocks(); controller.abort(); server.closeAllConnections();
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
 it('protects SSE authentication and streams committed review events to the owner and reviewers', async () => {
   await request(app).get('/api/v1/realtime').expect(401);
   const guest = (await legacyGuestResponse()).body.data;
@@ -84,4 +113,33 @@ it('staff can reset a rejection for immediate resubmission; stale versions and o
   await request(app).post(path).set('Authorization', staff.auth).send({version: 1}).expect(409);
   await request(app).post(path).set('Authorization', staff.auth).send({version: 2}).expect(200);
   await request(app).post('/api/v1/teachers/apply').set('Authorization', member.auth).send(form).expect(200);
+});
+
+it('owner policy keeps isDeaf visible to both STAFF and ADMIN reviewers, including mutation responses', async () => {
+  const member = await account(), staff = await account('STAFF'), admin = await account('ADMIN');
+  const applied = await request(app).post('/api/v1/teachers/apply').set('Authorization', member.auth).send({...form, isDeaf: true}).expect(200);
+  expect(applied.body.data.isDeaf).toBe(true);
+  const id = applied.body.data.id;
+  const own = await request(app).get('/api/v1/teachers/me').set('Authorization', member.auth).expect(200);
+  expect(own.body.data.isDeaf).toBe(true);
+  for (const actor of [staff, admin]) {
+    const page = await request(app).get('/api/v1/admin/teachers').set('Authorization', actor.auth).expect(200);
+    const row = page.body.data.items.find((item: {id: string}) => item.id === id);
+    expect(row.isDeaf).toBe(true);
+  }
+  const rejected = await request(app).post(`/api/v1/admin/teachers/${id}/reject`).set('Authorization', staff.auth).send({version: 1, reason: 'Bổ sung'}).expect(200);
+  expect(rejected.body.data.isDeaf).toBe(true);
+  const reset = await request(app).post(`/api/v1/admin/teachers/${id}/reset-cooldown`).set('Authorization', staff.auth).send({version: 2}).expect(200);
+  expect(reset.body.data.isDeaf).toBe(true);
+  const approved = await request(app).post(`/api/v1/admin/teachers/${id}/approve`).set('Authorization', admin.auth).send({version: 3}).expect(200);
+  expect(approved.body.data.isDeaf).toBe(true);
+});
+
+it('reviewers cannot reset their own cooldown', async () => {
+  const staff = await account('STAFF');
+  const row = await TeacherApplication.create({...form, userId: staff.id, status: 'REJECTED', reviewedAt: new Date(), version: 2});
+  await request(app).post(`/api/v1/admin/teachers/${row.id}/reset-cooldown`).set('Authorization', staff.auth).send({version: 2}).expect(403);
+  expect((await TeacherApplication.findById(row.id))!.version).toBe(2);
+  expect(await AuditLog.countDocuments({resourceId: row.id})).toBe(0);
+  expect(await UserNotification.countDocuments({userId: staff.id})).toBe(0);
 });

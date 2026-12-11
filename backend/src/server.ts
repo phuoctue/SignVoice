@@ -13,6 +13,7 @@ import {startGuestCleanup} from './services/guest-cleanup.service';
 import { warmNextDocuments } from './next-document-warmup';
 import {startAccountDeletionJob} from './services/account-deletion-request.service';
 import {ensureTeacherApplicationIndexes} from './services/teacher-indexes.service';
+import {closeRealtime} from './services/realtime.service';
 
 /**
  * Start the server
@@ -66,11 +67,18 @@ async function startServer(): Promise<void> {
     } : undefined;
 
     // Graceful shutdown
+    let shuttingDown = false;
     const shutdown = async (signal: string) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
       jobs?.stopNotifications();
       jobs?.stopRewards();
       console.log(`\n⚠️  ${signal} received, shutting down gracefully...`);
       
+      const timeout = setTimeout(() => {
+        console.error('❌ Forced shutdown after timeout');
+        process.exit(1);
+      }, 10000);
       server.close(async () => {
         console.log('✅ HTTP server closed');
         
@@ -79,19 +87,16 @@ async function startServer(): Promise<void> {
           await jobs?.guestLedger.stop();
           await stopAccountDeletions();
           await disconnectDatabase();
+          clearTimeout(timeout);
           console.log('✅ Database disconnected');
           process.exit(0);
         } catch (error) {
+          clearTimeout(timeout);
           console.error('❌ Error during shutdown:', error instanceof Error ? error.name : 'UnknownError');
           process.exit(1);
         }
       });
-
-      // Force shutdown after 10 seconds
-      setTimeout(() => {
-        console.error('❌ Forced shutdown after timeout');
-        process.exit(1);
-      }, 10000);
+      closeRealtime();
     };
 
     process.on('SIGTERM', () => shutdown('SIGTERM'));

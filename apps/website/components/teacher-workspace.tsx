@@ -12,6 +12,7 @@ import { localePath } from "../lib/i18n/types";
 import { usePathname, useRouter } from "../lib/i18n/app-navigation";
 import { canTeach, decodeTeacherSession, teacherProgress, selectLessonWords, type TeacherSession } from "../lib/teacher-workspace";
 import { decodeTeacherApplication, teacherRetryAt } from "../lib/teacher-application";
+import {useRealtime} from '../lib/realtime';
 import { readOwnerPresentation } from "../lib/owner-presentation-data";
 import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
 import { decodeCollection, decodeCollections } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data";
@@ -29,6 +30,7 @@ function TeacherAccessStatus() {
   const t = useT("appDictionary");
   const locale = useLocale();
   const { data, busy, failed, reload } = useLearningPage('/api/v1/teachers/me', decodeTeacherApplication);
+  useRealtime(event => {if (event === 'teacher-application' || event === 'refetch') reload();});
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
