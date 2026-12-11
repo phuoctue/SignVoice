@@ -41,6 +41,7 @@ test("a prefetched slide survives a transient initial revalidation", async () =>
   const watcher = watchPresentation({ kind: "shared", id: code }, 2, (result, stale) => states.push({ result, stale }),
     async () => ({ problem: "busy" }), initial);
   try {
+    await watcher.refresh();
     await new Promise<void>(resolve => setImmediate(resolve));
     assert.deepEqual(states.at(-1), { result: initial, stale: true });
   } finally { watcher.stop(); }
@@ -56,7 +57,7 @@ test("an aborted mount cannot poison the next presentation request", async () =>
   assert.equal((await next).data?.page, 1);
 });
 
-test("cached navigation expires after a minute and never stores transient failures", async t => {
+test("session navigation survives ten minutes and never stores transient failures", async t => {
   t.mock.timers.enable({ apis: ["Date"] });
   let requests = 0;
   const cache = createPresentationCache(async page => {
@@ -65,16 +66,57 @@ test("cached navigation expires after a minute and never stores transient failur
   });
   await cache.read(1, signal());
   assert.equal(cache.peek(1), undefined);
+  t.mock.timers.tick(75_000);
   assert.ok((await cache.read(1, signal())).data);
-  t.mock.timers.tick(60_000);
-  assert.equal(cache.peek(1), undefined);
+  t.mock.timers.tick(600_000);
+  assert.ok(cache.peek(1)?.data);
   await cache.read(1, signal());
+  assert.equal(requests, 2);
+});
+
+test("shared viewers make one request in ten minutes without polling", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let requests = 0;
+  const watcher = watchPresentation({ kind: "shared", id: code }, 1, () => {}, async page => {
+    requests++;
+    return { data: { title: "Family", items: [], total: 1, pages: 1, page } };
+  });
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve));
+    for (let minute = 0; minute < 10; minute++) {
+      t.mock.timers.tick(60_000);
+      await new Promise<void>(resolve => setImmediate(resolve));
+    }
+    assert.equal(requests, 1);
+  } finally { watcher.stop(); }
+});
+
+test("a 429 cools down all uncached pages, retains cached slides and adds jitter", async t => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  t.mock.method(Math, "random", () => 0.5);
+  let requests = 0;
+  const cache = createPresentationCache(async page => {
+    requests++;
+    return page === 1 ? { data: { title: "Family", items: [], total: 21, pages: 3, page } } : { problem: "busy" };
+  });
+  await cache.read(1, signal());
+  await cache.read(2, signal());
+  assert.equal((await cache.read(3, signal())).problem, "busy");
+  assert.ok((await cache.read(1, signal())).data);
+  t.mock.timers.tick(59_999);
+  await cache.refresh(2, signal());
+  assert.equal(requests, 2);
+  t.mock.timers.tick(7_500);
+  await cache.refresh(2, signal());
+  assert.equal(requests, 2, "jitter delays the retry beyond the first minute");
+  t.mock.timers.tick(1);
+  await cache.refresh(2, signal());
   assert.equal(requests, 3);
 });
 
 test("revocation also discards another page that was already in flight", async () => {
   let release: ((value: Awaited<ReturnType<typeof readPresentation>>) => void) | undefined;
-  const cache = createPresentationCache(async page => page === 1 ? { problem: "gone" } : new Promise(resolve => { release = resolve; }));
+  const cache = createPresentationCache<Awaited<ReturnType<typeof readPresentation>>>(async page => page === 1 ? { problem: "gone" } : new Promise(resolve => { release = resolve; }));
   const pending = cache.read(2, signal());
   await cache.refresh(1, signal());
   release?.({ data: { title: "Revoked", items: [], total: 11, pages: 2, page: 2 } });
@@ -180,6 +222,7 @@ test("clicker navigation crosses pages and stops at both ends", () => {
 
 test("background refresh keeps the slide on offline/429, backs off focus retries, recovers and clears revoked data", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  t.mock.method(Math, "random", () => 0);
   const states: Array<{ result: unknown; stale: boolean }> = [];
   let status = 200;
   let requests = 0;
@@ -195,7 +238,8 @@ test("background refresh keeps the slide on offline/429, backs off focus retries
     } }) : new Response(null, { status });
   }) as typeof fetch;
   const flush = () => new Promise<void>(resolve => setImmediate(resolve));
-  const watcher = watchPresentation({ kind: "shared", id: code }, 1, (result, stale) => states.push({ result, stale }));
+  const watcher = watchPresentation({ kind: "topic", id }, 1, (result, stale) => states.push({ result, stale }),
+    (page, signal) => readPresentation({ kind: "shared", id: code }, page, signal));
   try {
     await flush();
     const good = states[0].result;

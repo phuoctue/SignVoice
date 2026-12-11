@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   EnglishMeaningSection,
   isMachineTranslatedMeaning,
@@ -10,6 +10,7 @@ import {
 import { SignVideo } from "../../../../components/ui/sign-video";
 import { useT } from "../../../../lib/i18n/client";
 import { localePath } from "../../../../lib/i18n/types";
+import { createPresentationCache } from "../../../../lib/presentation-data";
 import { readSharedCollection, type SharedCollectionData, type SharedProblem, type SharedResult } from "./shared-data";
 
 const problemKeys: Record<SharedProblem, { key: "publicSharedProblemGone" | "publicSharedProblemBusy" | "publicSharedProblemFailed"; retry: boolean }> = {
@@ -90,20 +91,45 @@ export function SharedCollection({ code, login }: { code: string; login: string 
   const locale = useLocale();
   const t = useT("appDictionary");
   const [page, setPage] = useState(1);
-  const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<{ key: string } & SharedResult>();
+  const [result, setResult] = useState<SharedResult>();
+  const [stale, setStale] = useState(false);
+  const [busy, setBusy] = useState(true);
+  const cache = useMemo(() => createPresentationCache<SharedResult>((page, signal) => readSharedCollection(code, page, signal)), [code]);
+  const refresh = useRef<() => void>(() => {});
   const moved = useRef(false);
   const list = useRef<HTMLHeadingElement>(null);
-  const busy = result?.key !== `${page}:${attempt}`;
   const data = result?.data;
 
   useEffect(() => {
     const controller = new AbortController();
-    void readSharedCollection(code, page, controller.signal).then((value) => {
-      if (!controller.signal.aborted) setResult({ key: `${page}:${attempt}`, ...value });
-    });
-    return () => controller.abort();
-  }, [code, page, attempt]);
+    let pending = false;
+    let lastRead = 0;
+    const read = async (revalidate: boolean) => {
+      if (pending || (revalidate && Date.now() - lastRead < 5_000)) return;
+      pending = true;
+      setBusy(!cache.peek(page));
+      const value = await (revalidate ? cache.refresh(page, controller.signal) : cache.read(page, controller.signal));
+      pending = false;
+      if (controller.signal.aborted) return;
+      lastRead = Date.now();
+      const transient = value.problem === "busy" || value.problem === "failed";
+      setStale(transient);
+      setResult(previous => transient && previous?.data ? previous : value);
+      setBusy(false);
+    };
+    refresh.current = () => { void read(true); };
+    void read(false);
+    let hiddenAt: number | undefined = document.hidden ? Date.now() : undefined;
+    const visibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else {
+        if (hiddenAt !== undefined && Date.now() - hiddenAt >= 300_000) void read(true);
+        hiddenAt = undefined;
+      }
+    };
+    document.addEventListener("visibilitychange", visibility);
+    return () => { controller.abort(); document.removeEventListener("visibilitychange", visibility); };
+  }, [cache, page]);
 
   useEffect(() => {
     if (!data) return;
@@ -134,6 +160,7 @@ export function SharedCollection({ code, login }: { code: string; login: string 
           <a className="shared-report" href={login}>{t("signInToReportCollection")}</a>
         </div>}
         <p className="shared-note">{t("publicSharedCopyNote")}</p>
+        {data && <button type="button" className="button secondary" disabled={busy} onClick={() => refresh.current()}>{t("presentRefresh")}</button>}
       </div>
     </section>
 
@@ -146,9 +173,10 @@ export function SharedCollection({ code, login }: { code: string; login: string 
     {problem && <div className="notice shared-problem">
       <p role="alert">{t(problem.key)}</p>
       {problem.retry
-        ? <button type="button" className="button secondary" onClick={() => setAttempt((value) => value + 1)}>{t("retry")}</button>
+        ? <button type="button" className="button secondary" onClick={() => refresh.current()}>{t("retry")}</button>
         : <a href={localePath("/tu-dien", locale)}>{t("openSignDictionary")}</a>}
     </div>}
+    {stale && data && <p role="status" className="notice">{t("presentSharedStale")}</p>}
 
     {data && (data.items.length === 0
       ? <div className="notice shared-problem" data-testid="shared-public-empty"><p>{t("publicSharedEmptyText")}</p></div>

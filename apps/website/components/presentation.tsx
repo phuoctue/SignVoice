@@ -58,7 +58,11 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
   const [result, setResult] = useState<PresentationResult>();
   const [busy, setBusy] = useState(true);
   const [stale, setStale] = useState(false);
-  const [attempt, setAttempt] = useState(0);
+  const watcherRef = useRef<ReturnType<typeof watchPresentation> | null>(null);
+  const [loaded, setLoaded] = useState(0);
+  const [preparing, setPreparing] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [english, setEnglish] = useState(false);
   const [message, setMessage] = useState("");
@@ -90,7 +94,21 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
 
   useEffect(() => { setShareLink(new URL(studentHref, window.location.origin).href); }, [studentHref]);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly restarts the same page request.
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
+
+  useEffect(() => {
+    setSlow(false);
+    if (!busy) return;
+    const timer = setTimeout(() => setSlow(true), 3_000);
+    return () => clearTimeout(timer);
+  }, [busy]);
+
   useEffect(() => {
     setBusy(!pages.peek(page));
     setStale(false);
@@ -98,14 +116,23 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
       setResult(value);
       setStale(stale);
       setBusy(false);
+      setLoaded(pages.loaded().reduce((sum, value) => sum + (value.data?.items.length ?? 0), 0));
       if (value.data && page > value.data.pages) setCursor({ page: value.data.pages, index: 0 });
     }, pages.refresh, pages.peek(page));
-    // Retain only the current in-memory page on transient failures; 404 clears it.
-    const refresh = () => { if (!document.hidden) void watcher.refresh(); };
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("focus", refresh);
-    return () => { watcher.stop(); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("focus", refresh); };
-  }, [kind, id, page, attempt, pages]);
+    watcherRef.current = watcher;
+    let hiddenAt: number | undefined = document.hidden ? Date.now() : undefined;
+    const visibility = () => {
+      if (document.hidden) hiddenAt = Date.now();
+      else {
+        if (kind !== "shared" || (hiddenAt !== undefined && Date.now() - hiddenAt >= 300_000)) void watcher.refresh();
+        hiddenAt = undefined;
+      }
+    };
+    const focus = () => { if (kind !== "shared" && !document.hidden) void watcher.refresh(); };
+    document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("focus", focus);
+    return () => { watcher.stop(); document.removeEventListener("visibilitychange", visibility); window.removeEventListener("focus", focus); };
+  }, [kind, id, page, pages]);
 
   const data = result?.data;
   const currentIndex = data ? index < 0 ? data.items.length - 1 : Math.min(index, data.items.length - 1) : 0;
@@ -117,9 +144,52 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
       const controller = navigation.current;
       void pages.read(page + 1, controller.signal).then(value => {
         if (!controller.signal.aborted && value.problem === "gone") setResult(value);
+        if (!controller.signal.aborted) setLoaded(pages.loaded().reduce((sum, value) => sum + (value.data?.items.length ?? 0), 0));
       }).catch(() => { /* Navigation offers a retry if prefetch fails. */ });
     }
   }, [data, page, currentIndex, pages]);
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: A completed page prefetch can supply the next poster/video.
+  useEffect(() => {
+    const next = data?.items[currentIndex + 1] ?? pages.peek(page + 1)?.data?.items[0];
+    if (!next || offline) return;
+    const image = new Image();
+    const poster = next.posterPath ?? next.imagePaths[0];
+    if (poster) image.src = poster;
+    const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    if (!next.videoPath || connection?.saveData || /(^|-)2g$/.test(connection?.effectiveType ?? "")) return;
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.src = next.videoPath;
+    video.load();
+    return () => { video.removeAttribute("src"); video.load(); };
+  }, [data, currentIndex, page, pages, offline, loaded]);
+
+  async function prepare() {
+    const controller = navigation.current;
+    if (!data || !controller || preparing) return;
+    setPreparing(true);
+    try {
+      for (let number = 1; number <= data.pages; number++) {
+        const value = await pages.read(number, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!value.data) {
+          if (value.problem === "gone") setResult(value);
+          else { setStale(true); setMessage(t("presentNextFailed")); }
+          return;
+        }
+        for (const word of value.data.items) {
+          const poster = word.posterPath ?? word.imagePaths[0];
+          if (poster) { const image = new Image(); image.src = poster; }
+        }
+        setLoaded(pages.loaded().reduce((sum, entry) => sum + (entry.data?.items.length ?? 0), 0));
+      }
+    } finally { if (!controller.signal.aborted) setPreparing(false); }
+  }
+
+  async function refresh() {
+    await watcherRef.current?.refresh();
+  }
 
   const move = useCallback(async (direction: number) => {
     const controller = navigation.current;
@@ -127,13 +197,13 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
     const target = slideTarget(page, currentIndex, data.items.length, data.pages, direction);
     if (target.page !== page) {
       moving.current = true;
-      setBusy(true);
+      setBusy(!pages.peek(target.page));
       try {
         const value = await pages.read(target.page, controller.signal);
         if (controller.signal.aborted) return;
         if (!value.data) {
           if (value.problem === "gone") setResult(value);
-          else setMessage(t("presentNextFailed"));
+          else { setStale(true); setMessage(t("presentNextFailed")); }
           return;
         }
         setResult(value);
@@ -214,6 +284,12 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
       }}><GraduationCap size={20} aria-hidden="true" />{t("presentClassroom")}</button>
       <span>{t("presentReadOnly")}</span>
     </div>
+    <div className="present-network">
+      <p role="status">{data ? t("presentLoaded", { count: String(loaded), total: String(data.total) }) : ""}</p>
+      <button type="button" disabled={!data || preparing || offline} onClick={() => void prepare()}>{t(preparing ? "presentPreparing" : "presentPrepareAll")}</button>
+      <button type="button" disabled={offline} onClick={() => void refresh()}>{t("presentRefresh")}</button>
+      <p>{t("presentPreloadLimit")}</p>
+    </div>
     {classroom && <>
       <fieldset className="present-classroom-options">
         <legend>{t("presentClassroomSettings")}</legend>
@@ -229,13 +305,13 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
     </footer>}
     </section>
     {(locale === "en" || english) && <VslDisclaimer locale={locale === "en" ? "en" : "vi"} />}
-    {stale && <p role="status" className="present-status">{t("presentStale")}</p>}
+    {(offline || slow || stale) && <p role="status" className="present-status">{t(offline ? "presentOffline" : slow ? "presentSlow" : kind === "shared" ? "presentSharedStale" : "presentStale")}</p>}
     {busy && item && <p role="status" className="present-status">{t("presentLoadingNext")}</p>}
     {message && <p role="status" className="present-status">{message}</p>}
     <section className="present-stage" aria-busy={busy}>
       {busy && !item ? <p role="status">{t("publicSharedLoading")}</p> : problem ? <div className="present-state" role="alert">
         <h2>{t(problem === "gone" ? "publicSharedProblemGone" : problem === "busy" ? "publicSharedProblemBusy" : "publicSharedProblemFailed")}</h2>
-        {problem !== "gone" && <button type="button" onClick={() => setAttempt(value => value + 1)}>{t("retry")}</button>}
+        {problem !== "gone" && <button type="button" onClick={() => void refresh()}>{t("retry")}</button>}
         <a href={backHref}>{t("presentExit")}</a>
       </div> : item ? <>
         <div className="present-word">

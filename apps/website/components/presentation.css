@@ -59,6 +59,8 @@
 .presentation .vsl-disclaimer { margin: 0; }
 .present-settings[hidden] { display: none; }
 .present-settings { display: grid; gap: .75rem; }
+.present-network { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem 1rem; font-size: .875rem; }
+.present-network > p:last-child { flex-basis: 100%; color: var(--muted); }
 .present-settings .present-tools a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem; }
 .present-warnings summary, .present-link-chip summary { cursor: pointer; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--control-border); border-radius: .75rem; }
 .presentation .present-warnings summary svg { display: inline; vertical-align: middle; margin-right: .5rem; }
