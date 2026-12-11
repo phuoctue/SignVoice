@@ -68,6 +68,18 @@ void main() {
       await input.start();
       expect(input.permissionGranted, isFalse);
       expect(input.error, contains('microphone'));
+      expect(input.errorCode, SpeechInputError.permission);
+      for (final (code, expected) in [
+        ('error_network', SpeechInputError.network),
+        ('error_no_match', SpeechInputError.noSpeech),
+        ('error_speech_timeout', SpeechInputError.noSpeech),
+        ('no-speech', SpeechInputError.noSpeech),
+        ('not-available', SpeechInputError.notAvailable),
+        ('unknown', SpeechInputError.recognition),
+      ]) {
+        engine.onError?.call(jsonEncode({'errorMsg': code, 'permanent': true}));
+        expect(input.errorCode, expected);
+      }
       expect(input.text, isEmpty);
     } finally {
       await input.cancel();

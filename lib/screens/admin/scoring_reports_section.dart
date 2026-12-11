@@ -128,7 +128,11 @@ class _ScoringReportsSectionState extends State<ScoringReportsSection> {
         if (_busy)
           const LinearProgressIndicator(semanticsLabel: 'Đang tải báo cáo'),
         if (_error != null)
-          LoadErrorNotice(error: _error!, onRetry: _busy ? null : _load),
+          LoadErrorNotice(
+            locale: const Locale('vi'),
+            error: _error!,
+            onRetry: _busy ? null : _load,
+          ),
         if (!_busy && _error == null && _items.isEmpty)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 16),

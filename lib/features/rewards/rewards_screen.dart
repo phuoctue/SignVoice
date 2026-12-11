@@ -435,12 +435,12 @@ class _AchievementTabsState extends State<_AchievementTabs> {
                     selected: isSelected,
                     materialTapTargetSize: MaterialTapTargetSize.padded,
                     showCheckmark: false,
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
+                    label: Wrap(
+                      spacing: 5,
+                      crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Text(entry.value),
                         if (count > 0) ...[
-                          const SizedBox(width: 5),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,

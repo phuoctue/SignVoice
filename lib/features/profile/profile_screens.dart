@@ -1578,7 +1578,12 @@ class AboutScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          context.l10n.restVersion100,
+                          context.l10n.restVersion(
+                            const String.fromEnvironment(
+                              'FLUTTER_BUILD_NAME',
+                              defaultValue: '1.0.0',
+                            ),
+                          ),
                           style: TextStyle(
                             fontSize: 13,
                             color: scheme.onSurfaceVariant,
