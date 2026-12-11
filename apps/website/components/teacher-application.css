@@ -1,0 +1,26 @@
+.teacher-page { max-width: 52rem; margin: 0 auto; padding: clamp(1rem, 3vw, 2rem); color: var(--ink); }
+.teacher-page header { margin: 1.5rem 0; }
+.teacher-page h1 { font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 750; line-height: 1.25; margin-bottom: .75rem; }
+.teacher-page p { line-height: 1.65; margin: .75rem 0; overflow-wrap: anywhere; }
+.teacher-card { background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; padding: clamp(1rem, 3vw, 1.5rem); margin-bottom: 1rem; }
+.teacher-form { display: flex; flex-direction: column; gap: .65rem; }
+.teacher-form label { font-weight: 650; margin-top: .5rem; }
+.teacher-form input, .teacher-form textarea, .teacher-form select, .teacher-toolbar select { border: 1px solid var(--control-border); border-radius: .5rem; min-height: 44px; padding: .65rem .8rem; color: inherit; background: var(--surface); font: inherit; width: 100%; }
+.teacher-page :is(input, textarea, select, a, button):focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.teacher-form textarea { resize: vertical; }
+.teacher-form button[type=submit] { margin-top: .5rem; align-self: flex-start; }
+.teacher-muted { color: var(--muted); font-size: .9375rem; }
+.teacher-status { display: inline-flex; padding: .35rem .75rem; border-radius: 999px; background: #fef3c7; color: #78350f; font-size: .875rem; font-weight: 700; }
+.teacher-status[data-status=APPROVED] { background: #dcfce7; color: #14532d; }
+.teacher-status:is([data-status=REJECTED], [data-status=REVOKED]) { background: #fee2e2; color: #7f1d1d; }
+.teacher-error { color: var(--danger, #b91c1c); }
+.teacher-primary-link { display: inline-flex; min-height: 44px; align-items: center; color: var(--primary); font-weight: 700; text-decoration: underline; }
+.teacher-toolbar, .teacher-actions, .teacher-card-head { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+.teacher-toolbar { margin-bottom: 1.5rem; }
+.teacher-toolbar select { width: auto; max-width: 100%; }
+.teacher-card-head { justify-content: space-between; }
+.teacher-card h2 { font-size: 1.15rem; font-weight: 700; overflow-wrap: anywhere; }
+.teacher-card dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; margin: 1rem 0; }
+.teacher-card dt { color: var(--muted); font-size: .875rem; }
+.teacher-card dd { margin: .2rem 0 0; overflow-wrap: anywhere; }
+.teacher-message { white-space: pre-wrap; }

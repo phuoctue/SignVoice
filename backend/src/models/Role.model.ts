@@ -1,6 +1,7 @@
 import { Schema, model } from 'mongoose';
 
 export const permissions = [
+  'teacher:use',
   'admin:access', 'staff:access', 'users:read', 'users:write',
   'roles:read', 'roles:write', 'dictionary:read', 'dictionary:write',
   'content:publish', 'categories:read', 'categories:write', 'sessions:read', 'sessions:write',

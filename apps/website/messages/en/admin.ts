@@ -1,4 +1,5 @@
 const admin = {
+  teacherReview: 'Review teachers',
   "searchLearnersByNameOnly": "Search learners by name",
   "noLearnersMatchNameOnly": "No learners match the name you entered.",
   "revealLearnerEmail": "View email (logged)",

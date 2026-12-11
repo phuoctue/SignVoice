@@ -170,6 +170,7 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 	assert.deepEqual(
 		adminModules.map((item) => [item.key, item.href]),
 		[
+      ['teachers', '/app/quan-tri/giao-vien'],
       ["rewards", "/app/quan-tri/phan-thuong"],
 			["users", "/app/quan-tri/tai-khoan"],
 			["roles", "/app/quan-tri/vai-tro"],

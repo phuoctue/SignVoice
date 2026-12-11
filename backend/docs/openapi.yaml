@@ -64,6 +64,21 @@ tags:
     description: Quản trị hệ thống
 
 components:
+  responses:
+    TeacherApplicationResult:
+      description: Đơn giáo viên; null khi chưa đăng ký
+      headers:
+        Cache-Control: {schema: {type: string, enum: [no-store]}}
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, data]
+            properties:
+              success: {type: boolean, enum: [true]}
+              data:
+                nullable: true
+                allOf: [{$ref: '#/components/schemas/TeacherApplication'}]
   securitySchemes:
     bearerAuth:
       type: http
@@ -72,6 +87,34 @@ components:
       description: JWT access token nhận được từ endpoint đăng nhập
 
   schemas:
+    TeacherApplicationInput:
+      type: object
+      additionalProperties: false
+      required: [displayName, organisation, role]
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 80}
+        organisation: {type: string, minLength: 1, maxLength: 120}
+        role: {type: string, enum: [TEACHER, ASSISTANT, INTERPRETER]}
+        isDeaf: {type: boolean, description: Tùy chọn; bỏ qua nếu không muốn trả lời}
+        message: {type: string, maxLength: 500}
+    TeacherApplication:
+      type: object
+      required: [id, userId, displayName, organisation, role, message, status, version, reviewReason, reviewedAt, reviewedBy, createdAt, updatedAt]
+      properties:
+        id: {type: string}
+        userId: {type: string}
+        displayName: {type: string}
+        organisation: {type: string}
+        role: {type: string, enum: [TEACHER, ASSISTANT, INTERPRETER]}
+        isDeaf: {type: boolean}
+        message: {type: string}
+        status: {type: string, enum: [PENDING, APPROVED, REJECTED, REVOKED]}
+        version: {type: integer, minimum: 1}
+        reviewedBy: {type: string, nullable: true}
+        reviewedAt: {type: string, format: date-time, nullable: true}
+        reviewReason: {type: string}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
     StudyCursorResponse:
       type: object
       required: [success, data]
@@ -1402,6 +1445,167 @@ components:
           format: date-time
 
 paths:
+  /teachers/apply:
+    post:
+      tags: [Teachers]
+      summary: Đăng ký hoặc gửi lại đơn giáo viên
+      description: >-
+        Tài khoản thường; 5 lần/giờ/người. Đơn REJECTED/REVOKED được gửi lại về PENDING,
+        xóa kết quả xét duyệt cũ. PENDING/APPROVED trả 409. Không nhận status hay permissions từ client.
+        Tất cả phản hồi no-store. Yêu cầu unique index teacher_applications.userId; thiếu trả 503.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/TeacherApplicationInput'}
+      responses:
+        '200': {$ref: '#/components/responses/TeacherApplicationResult'}
+        '400': {description: VALIDATION_ERROR - trường rỗng, quá giới hạn hoặc trường thừa}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED}
+        '409': {description: TEACHER_APPLICATION_EXISTS}
+        '423': {description: ACCOUNT_DELETION_PENDING}
+        '429': {description: TEACHER_RATE_LIMITED}
+        '503': {description: TEACHER_INDEXES_NOT_READY}
+  /teachers/me:
+    get:
+      tags: [Teachers]
+      summary: Xem đơn giáo viên của chính mình
+      description: 120 lần/phút/người; tài khoản thường; data null nếu chưa đăng ký. Không đọc đơn của người khác.
+      security: [{bearerAuth: []}]
+      responses:
+        '200': {$ref: '#/components/responses/TeacherApplicationResult'}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED}
+        '429': {description: TEACHER_RATE_LIMITED}
+  /admin/teachers:
+    get:
+      tags: [Teachers]
+      summary: Danh sách đơn giáo viên dành cho quản trị viên
+      description: >-
+        Cần cả admin:access và users:write; 120 lần/phút/người. Không trả email.
+        Sort _id tăng dần; cursor là id cuối trang; tối đa 50 đơn/trang. Query thừa trường trả 400.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: status, schema: {type: string, enum: [PENDING, APPROVED, REJECTED, REVOKED]}}
+        - {in: query, name: cursor, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 50, default: 30}}
+      responses:
+        '200':
+          description: Danh sách đơn
+          headers:
+            Cache-Control: {schema: {type: string, enum: [no-store]}}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data:
+                    type: object
+                    required: [items, nextCursor]
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/TeacherApplication'}}
+                      nextCursor: {type: string, nullable: true}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN}
+        '429': {description: TEACHER_RATE_LIMITED}
+  /admin/teachers/{id}/approve:
+    post:
+      tags: [Teachers]
+      summary: Duyệt đơn giáo viên
+      description: >-
+        Cần cả admin:access và users:write; 30 lần/phút/người dùng chung cho xét duyệt.
+        PENDING/REJECTED/REVOKED → APPROVED; cấp teacher:use. Chỉ tài khoản ACTIVE, không chờ xóa, không phải khách.
+        Version bắt buộc; đơn thay đổi trả 409. Transaction cùng audit; lỗi audit không cấp quyền.
+        Quyền chỉ xuất phát từ đơn APPROVED; gán custom role không bỏ qua xét duyệt.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version]
+              properties:
+                version: {type: integer, minimum: 1}
+                reason: {type: string, minLength: 1, maxLength: 300, description: Không chỉ chứa khoảng trắng}
+      responses:
+        '200': {$ref: '#/components/responses/TeacherApplicationResult'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN}
+        '404': {description: NOT_FOUND - đơn hoặc tài khoản không còn hợp lệ}
+        '409': {description: TEACHER_REVIEW_CONFLICT hoặc TEACHER_TRANSITION_INVALID}
+        '429': {description: TEACHER_RATE_LIMITED}
+  /admin/teachers/{id}/reject:
+    post:
+      tags: [Teachers]
+      summary: Từ chối đơn giáo viên
+      description: >-
+        Cần cả admin:access và users:write; 30 lần/phút/người dùng chung cho xét duyệt.
+        PENDING → REJECTED. Chỉ tài khoản ACTIVE, không chờ xóa, không phải khách.
+        Version bắt buộc; đơn thay đổi trả 409. Transaction cùng audit; lỗi audit không cấp quyền.
+        Quyền chỉ xuất phát từ đơn APPROVED; gán custom role không bỏ qua xét duyệt.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, reason]
+              properties:
+                version: {type: integer, minimum: 1}
+                reason: {type: string, minLength: 1, maxLength: 300, description: Không chỉ chứa khoảng trắng}
+      responses:
+        '200': {$ref: '#/components/responses/TeacherApplicationResult'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN}
+        '404': {description: NOT_FOUND - đơn hoặc tài khoản không còn hợp lệ}
+        '409': {description: TEACHER_REVIEW_CONFLICT hoặc TEACHER_TRANSITION_INVALID}
+        '429': {description: TEACHER_RATE_LIMITED}
+  /admin/teachers/{id}/revoke:
+    post:
+      tags: [Teachers]
+      summary: Thu hồi đơn giáo viên
+      description: >-
+        Cần cả admin:access và users:write; 30 lần/phút/người dùng chung cho xét duyệt.
+        APPROVED → REVOKED; loại teacher:use ở lần xác thực kế tiếp. Chỉ tài khoản ACTIVE, không chờ xóa, không phải khách.
+        Version bắt buộc; đơn thay đổi trả 409. Transaction cùng audit; lỗi audit không cấp quyền.
+        Quyền chỉ xuất phát từ đơn APPROVED; gán custom role không bỏ qua xét duyệt.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [version, reason]
+              properties:
+                version: {type: integer, minimum: 1}
+                reason: {type: string, minLength: 1, maxLength: 300, description: Không chỉ chứa khoảng trắng}
+      responses:
+        '200': {$ref: '#/components/responses/TeacherApplicationResult'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN}
+        '404': {description: NOT_FOUND - đơn hoặc tài khoản không còn hợp lệ}
+        '409': {description: TEACHER_REVIEW_CONFLICT hoặc TEACHER_TRANSITION_INVALID}
+        '429': {description: TEACHER_RATE_LIMITED}
   /api/v1/learning/review/queue:
     get:
       tags: [Dictionary]
