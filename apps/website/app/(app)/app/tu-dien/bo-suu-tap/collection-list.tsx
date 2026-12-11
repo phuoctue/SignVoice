@@ -96,6 +96,14 @@ export function CollectionList({ entryId }: { entryId?: string }) {
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [editor, setEditor] = useState(false);
+  useEffect(() => {
+    if (entryId) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('create') !== '1') return;
+    setEditor(true);
+    url.searchParams.delete('create');
+    window.history.replaceState(window.history.state, '', url);
+  }, [entryId]);
   const [hasCode, setHasCode] = useState(false);
   const [saving, setSaving] = useState<string>();
   const [saveError, setSaveError] = useState<string>();

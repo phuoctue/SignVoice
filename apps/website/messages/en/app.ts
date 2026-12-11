@@ -1,4 +1,9 @@
 const app = {
+  notificationSummaryUnread: '{count} unread notifications',
+  notificationSummaryRead: 'You are all caught up',
+  notificationReadGroup: 'Read',
+  notificationEmptyHint: 'Application results and learning reminders will appear here.',
+  notificationUnavailable: 'Unable to connect to your inbox',
   "exploreDictionary": "Explore dictionary",
   "unableToOpenTheAccountMenuPlease": "Unable to open the account menu. Please try again.",
   "accountMenu": "Account menu",
