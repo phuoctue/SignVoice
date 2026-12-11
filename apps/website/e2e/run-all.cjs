@@ -132,6 +132,7 @@ function prepare() {
   link(path.join(work, "packages/api-client"), "node_modules/@signvoice/api-client");
   link(path.join(root, "backend/node_modules"), "backend/node_modules");
   if (args.includes("--skip-build")) return;
+  build("api-client", [path.join(work, "node_modules/typescript/bin/tsc"), "-p", "packages/api-client/tsconfig.json"], work);
   // Only the emitted JavaScript matters here; type errors belong to the typecheck step.
   build("backend", [path.join(root, "backend/node_modules/typescript/bin/tsc")], path.join(work, "backend"));
   fs.rmSync(path.join(website, ".next"), { recursive: true, force: true });
@@ -226,6 +227,7 @@ async function runSuite(name, shared) {
       ...safeEnv, ...env, W3_PLAYWRIGHT: playwright, W3_CHROME: chrome, ...(mongo && { MONGOMS_SYSTEM_BINARY: mongo }),
       // Every suite with a capture default outside the repository writes into the disposable copy instead.
       PORT4_IMAGE_DIR: images, PORT5_IMAGE_DIR: images, PORT7_IMAGE_DIR: images, PORT9_IMAGE_DIR: images, PORT10_IMAGE_DIR: images, PORT16_IMAGE_DIR: images, V61_SCREENSHOTS: images,
+      V7_CAM_SCREENSHOTS: images, V100_SCREENSHOTS: images,
       ...(kind !== "own" && { [originKey]: origin }),
       ...Object.fromEntries(await Promise.all(ports.map(async (key) => [key, String(await freePort())]))),
     },
