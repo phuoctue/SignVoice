@@ -44,6 +44,7 @@ import "./quan-tri.css";
 type NavKey = AdminModuleCard["key"];
 
 const navIcons: Record<NavKey, LucideIcon> = {
+  teachers: GraduationCap,
   rewards: Award,
 	content: FileCheck2,
 	contentReview: FileCheck2,
@@ -61,7 +62,7 @@ const navGroups: { title: string; keys: NavKey[] }[] = [
 		title: "Quản trị nội dung",
 		keys: ["contentReview", "content", "dictionary", "categories", "collections", "learning"],
 	},
-	{ title: "Quản trị hệ thống", keys: ["users", "roles", "sessions", "rewards"] },
+	{ title: "Quản trị hệ thống", keys: ["teachers", "users", "roles", "sessions", "rewards"] },
 ];
 
 function resolveRoleBadge(auth: AdminAuth | null): {
@@ -109,6 +110,7 @@ function resolveRouteCrumb(path: string): {
 		return { currentLabel: "Tổng quan" };
 	}
   if (path === "/app/quan-tri/phan-thuong") return { currentLabel: "Phần thưởng" };
+  if (path === '/app/quan-tri/giao-vien') return {currentLabel: 'Duyệt giáo viên'};
 	if (path === "/app/quan-tri/hoc-tap") {
 		return { currentLabel: "Học tập" };
 	}

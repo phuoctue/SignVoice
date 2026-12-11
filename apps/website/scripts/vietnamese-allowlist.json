@@ -217,7 +217,8 @@
       "Kiểm duyệt bộ",
       "Tài khoản",
       "Vai trò & Phân quyền",
-      "Phiên đăng nhập"
+      "Phiên đăng nhập",
+      "Duyệt giáo viên"
     ]
   },
   "app/(app)/app/quan-tri/admin-ui.tsx": {
@@ -622,7 +623,8 @@
       "Bộ hoặc báo cáo đã thay đổi. Hãy đóng để tải lại bản mới nhất.",
       "Dữ liệu đang được sử dụng, không thể xóa.",
       "Dữ liệu đã tồn tại hoặc vừa bị thay đổi. Hãy kiểm tra lại.",
-      "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại các trường đã nhập."
+      "Dữ liệu không hợp lệ. Vui lòng kiểm tra lại các trường đã nhập.",
+      "Duyệt giáo viên"
     ]
   },
   "app/(app)/app/quan-tri/rewards-admin-data.ts": {

@@ -1,6 +1,7 @@
 "use client";
 import { useAppLabel } from "../../../../lib/i18n/app-label";
 import { useT } from "../../../../lib/i18n/client";
+import { AppLink } from "../../../../components/app-link";
 
 
 import { Award, BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
@@ -94,6 +95,7 @@ function HubView({ name, color, image, line, synced, top, renderProfile }: View)
       <h2>{t("profileSettings")}</h2>
       <p>{t("manageYourAccountVietnameseVoiceAccessibilityAnd")}</p>
     </header>
+    <TeacherApplicationLink />
     <FirstRunReset />
     <section className="account-hub-identity" aria-label={t("account")}>
       <ProfileAvatar name={name} color={color} image={image} />
@@ -152,4 +154,9 @@ function AccountHub() {
 
 export default function ProfilePage() {
   return <AccountHub />;
+}
+
+function TeacherApplicationLink() {
+  const t = useT('teacher');
+  return <AppLink href="/app/ho-so/giao-vien" className="inline-flex min-h-11 items-center font-semibold underline">{t('applyTitle')}</AppLink>;
 }

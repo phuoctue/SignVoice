@@ -1,4 +1,5 @@
 const admin = {
+  teacherReview: 'Duyệt giáo viên',
   "searchLearnersByNameOnly": "Tìm kiếm học viên theo tên",
   "noLearnersMatchNameOnly": "Không có học viên nào khớp với tên bạn vừa nhập.",
   "revealLearnerEmail": "Xem email (có ghi nhật ký)",

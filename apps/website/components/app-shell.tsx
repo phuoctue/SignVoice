@@ -27,6 +27,7 @@ import { AppLink } from "./app-link";
 import { NotificationBell, NotificationContext, useNotifications } from "./app-notifications";
 import { useAppAccount } from "./app-session-guard";
 import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
+import { canTeach } from "../lib/teacher-workspace";
 
 export { AppLanguageSwitch };
 
@@ -34,7 +35,7 @@ export const desktopQuery = "(min-width: 900px)";
 const dictionary = "/app/tu-dien";
 const browse = dictionaryBrowseRoute.next;
 export const routeIcons: Record<string, LucideIcon> = {
-  dashboard: House, home: House, communicate: MessageSquare, dictionary: GraduationCap, history: History, profile: User, admin: Shield, demo: Video,
+  dashboard: House, home: House, communicate: MessageSquare, dictionary: GraduationCap, history: History, profile: User, admin: Shield, demo: Video, teacher: BookOpen,
 };
 
 export function useDesktopLayout() {
@@ -220,7 +221,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const path = usePathname();
   const searchParams = useSearchParams();
   const from = safeFromPath(searchParams.get("from"));
-  const presentingCollection = /^\/app\/tu-dien\/bo-suu-tap\/[a-f\d]{24}$/.test(path) && searchParams.get("present") === "1";
+  const presentingCollection = (/^\/app\/tu-dien\/bo-suu-tap\/[a-f\d]{24}$/.test(path) && searchParams.get("present") === "1") || path === "/app/giao-vien/trinh-chieu" && /^[a-f\d]{24}$/i.test(searchParams.get("collection") ?? "");
   const account = useAppAccount();
   const { isGuest } = account;
   const [savedProfile, setSavedProfile] = useState<{ displayName: string; email: string }>();
@@ -243,8 +244,11 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const [headerTitle, setHeaderTitle] = useState<HTMLElement | null>(null);
   const [headerActions, setHeaderActions] = useState<HTMLElement | null>(null);
   const staff = showStaffLink();
-  const routes = visibleDesktopRoutes(account.permissions);
-  const bottomRoutes = staff ? [...visibleMobileRoutes(account.permissions), staffRoute] : visibleMobileRoutes(account.permissions);
+  const teacher = canTeach(account.permissions);
+  const teacherRoute = { id: "teacher", label: t("teacherNav"), next: "/app/giao-vien" };
+  const routes = teacher ? [...visibleDesktopRoutes(account.permissions), teacherRoute] : visibleDesktopRoutes(account.permissions);
+  const baseMobile = visibleMobileRoutes(account.permissions);
+  const bottomRoutes = staff ? [...baseMobile, staffRoute] : teacher ? [...baseMobile, teacherRoute] : baseMobile;
 
   useEffect(() => {
     syncDisplayPrefsFromStorage();
@@ -293,7 +297,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const detail = collectionDetail || collectionPicker || dictionaryDetail || topic || learningSecondary || accountBack || path === favoritesRoute.next ||
     path === notificationsRoute.next || review || conversationDetail;
   const communicate = isCommunicatePath(path);
-  const currentTitle = label(appTitle(path, desktop));
+  const currentTitle = path.startsWith("/app/giao-vien") ? t("teacherNav") : label(appTitle(path, desktop));
   useEffect(() => {
     if (path === staffRoute.next || path.startsWith(`${staffRoute.next}/`)) return;
     document.title = currentTitle === "SignVoice" ? "SignVoice" : `${currentTitle} | SignVoice`;
@@ -312,6 +316,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
 
   const actions = (
     <div className="app-header-actions">
+      {teacher && staff && !desktop && <AppLink href="/app/giao-vien" className="app-header-action">{t("teacherNav")}</AppLink>}
       <div className="flex items-center" ref={setHeaderActions} />
       {showFavorites ? (
         <HeaderLink href={favoritesRoute.next} label={label(favoritesRoute.label)} icon="favorite_border" />
@@ -324,7 +329,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     </div>
   );
 
-  const ownsMainHeading = path === "/app" || communicate || path === dictionary || path === studyingRoute.next || path === browse
+  const ownsMainHeading = path === "/app" || path.startsWith("/app/giao-vien") || communicate || path === dictionary || path === studyingRoute.next || path === browse
     || path === todayReviewRoute.next || path === mistakesNotebookRoute.next || path === reviewPlaceholderRoute.next
     || /^\/app\/tu-dien\/on-tap\/[a-f0-9]{24}$/i.test(path);
   const dictionarySubpage = path.startsWith(`${dictionary}/`);
@@ -338,7 +343,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   );
 
   // The administration area draws its own sidebar, header and main element.
-  const layout = presentingCollection ? <>{banner}{children}</> : path === staffRoute.next || path.startsWith(`${staffRoute.next}/`) ? (
+  const layout = presentingCollection && (!path.startsWith("/app/giao-vien") || teacher) ? <>{banner}{children}</> : path === staffRoute.next || path.startsWith(`${staffRoute.next}/`) ? (
     <div data-testid="app-shell" className="app-ui-scope min-h-dvh bg-background text-foreground">
       <button className="skip" type="button" onClick={() => document.getElementById("noi-dung")?.focus()}>
         {t("skipToMainContent")}

@@ -2,6 +2,7 @@ import {once} from 'node:events';
 import type {Response} from 'express';
 import type {Model, Types} from 'mongoose';
 import {User} from '../models/User.model';
+import {TeacherApplication} from '../models/TeacherApplication.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {Favorite} from '../models/Favorite.model';
 import {Conversation} from '../models/Conversation.model';
@@ -41,6 +42,7 @@ function practiceDto(row: Row) {
   })};
 }
 const groups: Group[] = [
+  {key: 'teacherApplications', model: TeacherApplication, select: '-userId -reviewedBy -__v'},
   {key: 'favorites', model: Favorite, select: 'entryId notes createdAt updatedAt'},
   {key: 'conversations', model: Conversation, sort: {createdAt: -1}, dto: row => conversationDto(row as Parameters<typeof conversationDto>[0])},
   {key: 'searchHistory', model: SearchHistory, select: 'entryId viewedAt'},

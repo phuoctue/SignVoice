@@ -5,6 +5,10 @@ import type { QueryFilter } from 'mongoose';
  * Action types for audit logging
  */
 export enum AuditAction {
+  TEACHER_APPLY = 'TEACHER_APPLY',
+  TEACHER_APPROVE = 'TEACHER_APPROVE',
+  TEACHER_REJECT = 'TEACHER_REJECT',
+  TEACHER_REVOKE = 'TEACHER_REVOKE',
   CONTENT_REPORT_UPDATE = 'CONTENT_REPORT_UPDATE',
   REWARD_GRANT = 'REWARD_GRANT',
   REWARD_REVOKE = 'REWARD_REVOKE',

@@ -9,7 +9,7 @@ export const permissions = [
   'demo:record',
   'learning:read', 'learning:write',
 ] as const;
-export type Permission = typeof permissions[number];
+export type Permission = typeof permissions[number] | 'teacher:use';
 
 const RoleSchema = new Schema({
   name: {type:String,required:true,trim:true,maxlength:50},
@@ -17,6 +17,6 @@ const RoleSchema = new Schema({
   description: {type:String,trim:true,maxlength:500,default:''},
   // Existing documents may retain retired permissions; never grant or expose them.
   permissions: {type:[String],enum:permissions,default:[],
-    get: (values: string[]) => values.filter(value => permissions.includes(value as Permission))},
+    get: (values: string[]) => values.filter(value => permissions.includes(value as typeof permissions[number]))},
 }, {timestamps:true,collection:'roles',toObject:{getters:true,virtuals:false},toJSON:{getters:true,virtuals:false}});
 export const Role = model('Role',RoleSchema);

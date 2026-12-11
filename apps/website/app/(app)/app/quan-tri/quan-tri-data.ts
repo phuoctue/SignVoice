@@ -419,6 +419,7 @@ export const adminResourceMeta: Record<
 
 export type AdminModuleCard = {
 	key:
+		| "teachers"
 		| "users"
 		| "roles"
 		| "dictionary"
@@ -435,6 +436,7 @@ export type AdminModuleCard = {
 
 export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 	const modules: AdminModuleCard[] = [];
+  if (auth.isAdmin && auth.can('users:write')) modules.push({key: 'teachers', title: 'Duyệt giáo viên', href: '/app/quan-tri/giao-vien'});
   if (auth.can("rewards:read")) modules.push({key: "rewards", title: "Phần thưởng", href: "/app/quan-tri/phan-thuong"});
 	if (auth.isAdmin && auth.can("users:read")) {
 		modules.push({

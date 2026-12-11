@@ -201,6 +201,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/users/me/deletion-request', deletionRoutes.accountDeletionRouter);
   app.use('/api/v1/admin/account-deletions', deletionRoutes.adminAccountDeletionRouter);
   app.use('/api/v1/admin', (await import('./routes/admin.routes')).default);
+  app.use('/api/v1', (await import('./routes/teacher.routes')).default);
 
   // Browsers with an old registration need an update that unregisters it.
   app.get(/^\/flutter_service_worker\.js$/, (_req, res) => {

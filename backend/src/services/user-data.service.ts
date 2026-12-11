@@ -1,4 +1,6 @@
 import {ScoringReport} from '../models/ScoringReport.model';
+import {TeacherApplication} from '../models/TeacherApplication.model';
+import {AuditLog} from '../models/AuditLog.model';
 import mongoose, { ClientSession, Types } from 'mongoose';
 import { User, IUser, AccountStatus, AccountType } from '../models/User.model';
 import { UserSettings } from '../models/UserSettings.model';
@@ -68,6 +70,10 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
   const settings = await UserSettings.deleteOne({userId}, {session});
   await NotificationDismissal.collection.deleteMany({userId}, {session});
   if (deletingAccount) {
+    const applications = await TeacherApplication.find({userId}).select('_id').session(session);
+    await AuditLog.deleteMany({resourceType: 'TeacherApplication', resourceId: {$in: applications.map(row => row._id)}}, {session});
+    await TeacherApplication.deleteMany({userId}, {session});
+    await TeacherApplication.updateMany({reviewedBy: userId}, {$set: {reviewedBy: null}}, {session});
     await RewardGrant.deleteMany({userId}, {session});
     await RewardEvaluation.deleteOne({userId}, {session});
     // Spent codes are never returned to the pool, even after account deletion.
