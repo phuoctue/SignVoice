@@ -20,6 +20,7 @@ const mongo = firstExisting(process.env.MONGOMS_SYSTEM_BINARY, path.join(home, "
 // "next" suites drive one shared Next listener, "stack" suites get stack.cjs, "own" suites start their own Express, Mongo and Next.
 const suites = {
   presentation: { kind: "next" },
+  "teacher-role": { kind: "next" },
   "learning-assistant": { kind: "next" },
   "lazy-ui": { kind: "next" },
   "topic-study": { kind: "next" },
@@ -230,6 +231,7 @@ async function runSuite(name, shared) {
       // Every suite with a capture default outside the repository writes into the disposable copy instead.
       PORT4_IMAGE_DIR: images, PORT5_IMAGE_DIR: images, PORT7_IMAGE_DIR: images, PORT9_IMAGE_DIR: images, PORT10_IMAGE_DIR: images, PORT16_IMAGE_DIR: images, V61_SCREENSHOTS: images,
       V7_CAM_SCREENSHOTS: images, V100_SCREENSHOTS: images,
+      TEACHROLE_IMAGE_DIR: images,
       ...(kind !== "own" && { [originKey]: origin }),
       ...Object.fromEntries(await Promise.all(ports.map(async (key) => [key, String(await freePort())]))),
     },
