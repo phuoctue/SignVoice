@@ -20,6 +20,7 @@ export function publicDictionaryEntry(entry: DictionaryDocument) {
     definition: item.definition,
     meaningEn: publicMeaningEn(item.meaningEn),
     contentSource: item.contentSource ?? null,
+    reviewStatus: item.editorialReview?.status ?? null,
     categoryId: category && {_id: category._id, name: category.name, slug: category.slug, icon: category.icon},
     difficulty: item.difficulty,
     tags: item.tags,

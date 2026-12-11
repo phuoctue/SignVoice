@@ -50,7 +50,7 @@ beforeAll(async () => {
   publicCategory = {_id: String(category._id), name: category.name, slug: category.slug};
   publicEntry = {
     _id: String(entryId), word: fixture.word, definition: fixture.definition,
-    contentSource: null,
+    contentSource: null, reviewStatus: null,
     signTemplate: null, cameraExempt: false,
     categoryId: {...publicCategory, icon: category.icon},
     difficulty: fixture.difficulty, tags: fixture.tags, usageExample: fixture.usageExample, notes: fixture.notes,
@@ -63,6 +63,20 @@ afterAll(async () => {
 });
 
 describe('Dictionary API', () => {
+  it.each(['UNREVIEWED', 'CHANGES_REQUESTED', 'APPROVED'])('discloses %s without editorial identity or notes', async status => {
+    await DictionaryEntry.updateOne({_id: entryId}, {$set: {editorialReview: {
+      status, version: 2, reviewerId: userId, note: 'private editorial note',
+    }}});
+    try {
+      for (const suffix of ['', '/popular', `/${entryId}`]) {
+        const response = await request(app).get(dictionaryPath + suffix).expect(200);
+        expect(suffix === `/${entryId}` ? response.body.data : response.body.data[0])
+          .toEqual({...publicEntry, reviewStatus: status});
+      }
+    } finally {
+      await DictionaryEntry.updateOne({_id: entryId}, {$unset: {editorialReview: ''}});
+    }
+  });
   it.each(['', '/popular', '/:id'])('returns only public fields on GET /dictionary%s', async suffix => {
     const response = await request(app).get(dictionaryPath + suffix.replace(':id', String(entryId))).expect(200);
     expect(suffix === '/:id' ? response.body.data : response.body.data[0]).toEqual(publicEntry);

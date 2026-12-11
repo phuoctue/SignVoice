@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { needsPresentationReview } from "../lib/presentation-data.ts";
 import { readOwnerPresentation } from "../lib/owner-presentation-data.ts";
 import type { createAppSession } from "../lib/app-session.ts";
 
@@ -45,4 +46,23 @@ test("owner read fails closed on missing permissions, malformed or incomplete pa
   cancelled.abort();
   assert.equal((await readOwnerPresentation(id, request, cancelled.signal)).problem, "failed");
   assert.equal(called, false);
+});
+
+test("owner presentation preserves editorial status for the shared review warning", async () => {
+  for (const [reviewStatus, warning] of [["UNREVIEWED", true], ["CHANGES_REQUESTED", true], ["NEEDS_EXPERT_REVIEW", true], ["APPROVED", false], [null, false], ["unknown", false]] as const) {
+    const request: ReturnType<typeof createAppSession>["request"] = async (_path, decode) => {
+      const data = decode({ collection: { _id: id, name: "Family" },
+        items: [{ _id: id, word: "Mother", isPersonal: false, reviewStatus,
+          editorialReview: { reviewerId: "private-reviewer", note: "private-note" } }],
+        pagination: { page: 1, pages: 1, total: 1 } });
+      assert.ok(data);
+      return data;
+    };
+    const result = await readOwnerPresentation(id, request, new AbortController().signal);
+    assert.equal(result.data?.items.length, 1);
+    const status = result.data?.items[0].reviewStatus;
+    assert.equal(status, reviewStatus === null || reviewStatus === "unknown" ? undefined : reviewStatus);
+    assert.equal(needsPresentationReview(status), warning);
+    assert.equal(JSON.stringify(result).includes("private-"), false);
+  }
 });

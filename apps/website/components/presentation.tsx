@@ -5,7 +5,7 @@ import { useLocale } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
-import { createPresentationCache, readPresentation, watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
+import { needsPresentationReview, createPresentationCache, readPresentation, watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
 import { EnglishMeaningSection, isMachineTranslatedMeaning, VslDisclaimer } from "./ui/dictionary-meaning";
 import "./presentation.css";
 
@@ -240,11 +240,11 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
       </div> : item ? <>
         <div className="present-word">
           <p className="present-source" lang="vi">{data?.title}</p>
-          {(item.reviewStatus === "NEEDS_EXPERT_REVIEW" || item.contentSource === "AI_DRAFT" || isMachineTranslatedMeaning(item.meaningEn)) &&
+          {(needsPresentationReview(item.reviewStatus) || item.contentSource === "AI_DRAFT" || isMachineTranslatedMeaning(item.meaningEn)) &&
             <details key={item.id} className="present-warnings" open={classroom ? undefined : true}>
               <summary><TriangleAlert size={18} aria-hidden="true" />{t("presentContentNotice")}</summary>
-              {item.reviewStatus === "NEEDS_EXPERT_REVIEW" && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentNeedsExpertReview")}</p>}
-              {item.contentSource === "AI_DRAFT" && item.reviewStatus !== "NEEDS_EXPERT_REVIEW" && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentAiSource")}</p>}
+              {needsPresentationReview(item.reviewStatus) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentNeedsExpertReview")}</p>}
+              {item.contentSource === "AI_DRAFT" && !needsPresentationReview(item.reviewStatus) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentAiSource")}</p>}
               {isMachineTranslatedMeaning(item.meaningEn) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentMachineEnglish")}</p>}
             </details>}
           <h2 lang={hidden ? undefined : "vi"} data-testid="present-term">{hidden ? t("presentHidden") : item.word}</h2>

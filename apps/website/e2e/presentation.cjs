@@ -23,7 +23,7 @@ const imageDir = process.env.TEACHP0_IMAGE_DIR || "E:/WorkSpace/SignVoice/Image"
 const words = ["Mẹ", "Cha"].map((word, index) => ({
   _id: String(index + 2).repeat(24), word, definition: index ? "Người cha trong gia đình." : "Người mẹ trong gia đình.",
   categoryId: { _id: topic, name: "Gia đình" }, videoUrl: `/sign-media/${"b".repeat(64)}.mp4`,
-  reviewStatus: index ? undefined : "NEEDS_EXPERT_REVIEW", contentSource: "AI_DRAFT",
+  reviewStatus: index ? undefined : "UNREVIEWED", contentSource: "AI_DRAFT",
   meaningEn: { text: index ? "Father" : "Mother", source: index ? "EDITOR" : "AI_DRAFT", status: index ? "APPROVED" : "DRAFT", updatedAt: "2026-12-10T00:00:00Z" },
   notes: "private-notes", updatedBy: "private-reviewer",
 }));
@@ -447,7 +447,7 @@ async function run() {
         }
         return route.fulfill({ json: { success: true, data: {
           collection: { _id: topic, name: "Gia đình", wordCount: 3, libraryWordCount: 2, personalWordCount: 1, shareCode: sharing ? code : "" },
-          items: [...words.map(word => ({ ...word, isPersonal: false, personalNote: "private-note" })),
+          items: [...words.map(word => ({ ...word, reviewStatus: word.reviewStatus ? "CHANGES_REQUESTED" : undefined, isPersonal: false, personalNote: "private-note" })),
             { _id: "9".repeat(24), word: "private-personal", isPersonal: true, definition: "private-definition" }],
           pagination: { total: 3, pages: 1, page: 1 },
         } } });
@@ -460,6 +460,8 @@ async function run() {
       await page.getByRole("link", { name: "Trình chiếu", exact: true }).click();
       await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
       assert.equal(await page.getByTestId("presentation").getAttribute("data-classroom"), "true");
+      await page.locator(".present-warnings summary").click();
+      await page.getByText("Cần chuyên gia kiểm tra · Đối chiếu nội dung trước khi dạy.", { exact: true }).waitFor();
       await page.getByRole("button", { name: "Cài đặt · C", exact: true }).click();
       assert.equal(await page.getByRole("checkbox", { name: "Chữ cực lớn", exact: true }).isChecked(), true);
       await page.locator(".present-link-chip summary").click();
