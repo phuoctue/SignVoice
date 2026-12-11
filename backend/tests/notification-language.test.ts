@@ -28,7 +28,8 @@ async function account(language?: string) {
 it.each(['vi', 'en', undefined, 'fr'])('renders new reminder/new-words/review and rewards in recipient language %s, preserving stored notices', async language => {
   const {id} = await account(language), english = language === 'en';
   const now = new Date('2026-12-11T12:30:00Z');
-  await User.updateOne({_id: id}, {$set: {createdAt: new Date(+now - 86400000)}});
+  // Bypass Mongoose's immutable createdAt so eligibility follows the fixture clock.
+  await User.collection.updateOne({_id: id}, {$set: {createdAt: new Date(+now - 86400000)}});
   await UserSettings.updateOne({userId: id}, {$set: {studyReminder: {enabled: true, hour: 19, minute: 0, weekdays: [1,2,3,4,5,6,7], timezone: 'Asia/Ho_Chi_Minh'}, studyReminderConfiguredAt: new Date(+now - 86400000)}}, {upsert: true});
   const category = await Category.create({name: 'Language', slug: `language-${sequence++}`});
   const entry = await DictionaryEntry.create({word: 'Chào', definition: 'Greeting', videoUrl: 'https://example.org/video.mp4', categoryId: category._id, createdBy: id, status: 'PUBLISHED', publishedAt: now});
