@@ -99,6 +99,7 @@ class AdminLearningLearner {
     required this.userId,
     required this.displayName,
     this.email,
+    this.emailMasked = false,
     required this.wordsRemembered,
     required this.streak,
     this.lastActiveAt,
@@ -109,6 +110,7 @@ class AdminLearningLearner {
         userId: json['userId'] as String,
         displayName: json['displayName'] as String,
         email: json['email'] as String?,
+        emailMasked: json['emailMasked'] == true,
         wordsRemembered: (json['wordsRemembered'] as num).toInt(),
         streak: (json['streak'] as num).toInt(),
         topicsCompleted: (json['topicsCompleted'] as num).toInt(),
@@ -116,6 +118,7 @@ class AdminLearningLearner {
       );
   final String userId, displayName;
   final String? email;
+  final bool emailMasked;
   final int wordsRemembered, streak, topicsCompleted;
   final DateTime? lastActiveAt;
 }

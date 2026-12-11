@@ -211,11 +211,19 @@ function learnerEnrichment(): PipelineStage.FacetPipelineStage[] {
 
 type LearnerRow = {_id: Types.ObjectId; displayName: string; email?: string; _remembered: {_id: Types.ObjectId; count: number}[];
   _last: {createdAt: Date}[]};
-export async function listAdminLearners(query: {search?: string; page: number; limit: number}, now = new Date()) {
+/** Safe default for internal callers too; only ADMIN receives an unmasked DTO. */
+function learnerEmail(email: string | null | undefined, viewerRole?: string) {
+  if (!email) return {email: null, emailMasked: false};
+  if (viewerRole === 'ADMIN') return {email, emailMasked: false};
+  const at = email.lastIndexOf('@');
+  return {email: at > 0 ? `${email[0]}***${email.slice(at)}` : '***', emailMasked: true};
+}
+
+export async function listAdminLearners(query: {search?: string; page: number; limit: number}, now = new Date(), viewerRole?: string) {
   const match: Record<string, unknown> = {...learnerFilter};
   if (query.search) {
     const regex = {$regex: literalSearch(query.search), $options: 'i'};
-    match.$or = [{displayName: regex}, {email: regex}];
+    match.$or = viewerRole === 'ADMIN' ? [{displayName: regex}, {email: regex}] : [{displayName: regex}];
   }
   const [result] = await User.aggregate<{items: LearnerRow[]; count: {total: number}[]}>([
     {$match: match},
@@ -230,7 +238,7 @@ export async function listAdminLearners(query: {search?: string; page: number; l
   ]).option({maxTimeMS: budget});
   const rows = result?.items ?? [];
   const [completed, streaks] = await Promise.all([completedTopics(rows.flatMap(row => row._remembered)), learnerStreaks(rows.map(row => row._id), now)]);
-  const items = rows.map(row => ({userId: String(row._id), displayName: row.displayName, email: row.email ?? null,
+  const items = rows.map(row => ({userId: String(row._id), displayName: row.displayName, ...learnerEmail(row.email, viewerRole),
     wordsRemembered: row._remembered.reduce((sum, topic) => sum + topic.count, 0),
     streak: streaks.get(String(row._id)) || 0, lastActiveAt: row._last[0]?.createdAt ?? null,
     topicsCompleted: row._remembered.filter(topic => completed.has(String(topic._id)) && topic.count >= completed.get(String(topic._id))!).length}));
@@ -251,7 +259,17 @@ async function completedTopics(remembered: {_id: Types.ObjectId}[]) {
   return result;
 }
 
-export async function adminLearnerDetail(userId: string, now = new Date()) {
+export async function revealAdminLearnerEmail(userId: string, actor: {id: Types.ObjectId; role: string; ip?: string; userAgent?: string}) {
+  const id = new Types.ObjectId(userId);
+  const user = await User.findOne({_id: id, ...learnerFilter}).select('email').maxTimeMS(budget).lean();
+  if (!user) throw notFound('Học viên');
+  // Fail closed: no email leaves the service unless its audit entry was persisted.
+  await AuditLog.create({userId: actor.id, actorRole: actor.role, action: AuditAction.LEARNING_EMAIL_REVEAL,
+    resourceType: 'User', resourceId: id, ipAddress: actor.ip, userAgent: actor.userAgent, success: true});
+  return {email: user.email ?? null};
+}
+
+export async function adminLearnerDetail(userId: string, now = new Date(), viewerRole?: string) {
   const id = new Types.ObjectId(userId);
   const user = await User.findOne({_id: id, ...learnerFilter}).select('displayName email lastLoginAt').maxTimeMS(budget).lean();
   if (!user) throw notFound('Học viên');
@@ -279,7 +297,7 @@ export async function adminLearnerDetail(userId: string, now = new Date()) {
       review: row?.review ?? 0, cameraPassed: row?.cameraPassed ?? 0, progress: ratio(remembered, wordCount),
       completed: wordCount > 0 && remembered >= wordCount, enrolledAt: enrolledAt.get(key) ?? null};
   });
-  return {learner: {userId: String(user._id), displayName: user.displayName, email: user.email ?? null,
+  return {learner: {userId: String(user._id), displayName: user.displayName, ...learnerEmail(user.email, viewerRole),
     wordsRemembered: progress.reduce((sum, row) => sum + row.remembered, 0), streak: streaks.get(String(id)) || 0,
     lastActiveAt: last[0]?.createdAt ?? null,
     topicsCompleted: topics.filter(topic => topic.completed && topic.status === 'PUBLISHED').length}, topics};
