@@ -217,12 +217,12 @@ async function run() {
 				await page.screenshot({ path: path.join(imageDir, `NEXT-PORT-9B-lich-hoc-${name}-${colorScheme}-off.png`), fullPage: true });
 				await page.getByRole("switch", { name: /Nhắc học theo lịch/ }).check();
 				await page.locator("#reminder-time").fill("07:30");
-				for (const day of ["T2", "T3", "T4", "T5", "T6", "T7", "CN"]) await page.getByRole("button", { name: new RegExp(`${day}$`) }).click();
+				for (const day of [1, 2, 3, 4, 5, 6, 7]) await page.locator(".account-day-grid").getByRole("button").nth(day - 1).click();
 				await page.getByRole("button", { name: /Lưu cài đặt/ }).click();
 				await page.getByRole("alert").filter({ hasText: "Chọn ít nhất một ngày học." }).waitFor();
 				assert.equal(patches.length, 0);
 				await page.screenshot({ path: path.join(imageDir, `NEXT-PORT-9B-lich-hoc-${name}-${colorScheme}-error.png`), fullPage: false });
-				for (const day of ["T2", "T4", "CN"]) await page.getByRole("button", { name: new RegExp(`${day}$`) }).click();
+				for (const day of [1, 3, 7]) await page.locator(".account-day-grid").getByRole("button").nth(day - 1).click();
 				await page.getByText("Bạn có thay đổi chưa lưu").waitFor();
 				await page.getByRole("button", { name: /Lưu cài đặt/ }).click();
 				await page.getByRole("alert").filter({ hasText: "Chọn giờ học trong khoảng 08:00–21:59." }).waitFor();
@@ -253,7 +253,7 @@ async function run() {
 		const failing = { state: { studyReminder: { enabled: true, hour: 8, minute: 0, weekdays: [1], timezone: "Asia/Ho_Chi_Minh" } }, fail: true };
 		const { page, context } = await newPage(browser, site, failing, { viewport: views[0][1], colorScheme: "light" });
 		await page.goto(`${site}/app/ho-so/lich-hoc`);
-		await page.getByRole("button", { name: /T3$/ }).click();
+		await page.locator(".account-day-grid").getByRole("button").nth(1).click();
 		await page.getByRole("button", { name: /Lưu cài đặt/ }).click();
 		await page.getByRole("alert").filter({ hasText: "Chưa lưu được" }).waitFor();
 		await context.close();

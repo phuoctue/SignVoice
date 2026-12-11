@@ -55,6 +55,7 @@ async function newPage(browser, { supported = true, viewport = { width: 1280, he
     seen.push({ path: apiPath, url: request.url(), body: request.postData() });
     const reply = (data, status = 200) => route.fulfill({ status, json: { success: true, data } });
     if (api[apiPath]) return api[apiPath](route, request);
+    if (apiPath === "/users/me/deletion-request") return reply({ status: "NONE" });
     if (apiPath === "/auth/refresh") return reply({ accessToken: "fixture-bearer" });
     if (apiPath === "/auth/me" || apiPath === "/users/profile") return reply(user);
     if (apiPath === "/auth/oauth/providers") return reply({ google: false });
@@ -99,7 +100,7 @@ async function resetFlow(browser) {
   assert.equal(post.length, 1);
   assert.deepEqual(JSON.parse(post[0].body), { token, newPassword: "Abcdef12" });
   assert.ok(seen.every((r) => !r.url.includes(token)), "token never appears in a request URL");
-  assert.equal(await page.locator("input").count(), 0, "password inputs are gone after success");
+  assert.equal(await page.locator("#reset-password, #reset-confirmation").count(), 0, "password inputs are gone after success");
   await shot(page, "reset-done-light");
   await page.getByRole("link", { name: "Quay lại đăng nhập" }).click();
   await page.waitForURL("**/dang-nhap");
@@ -137,7 +138,7 @@ async function resetFlow(browser) {
     ({ page, context } = await newPage(browser));
     await page.goto(`${site}${resetPath}${hash}`);
     await page.getByTestId("reset-invalid").waitFor();
-    assert.equal(await page.locator("input").count(), 0);
+    assert.equal(await page.locator("#reset-password, #reset-confirmation").count(), 0);
     await context.close();
   }
 

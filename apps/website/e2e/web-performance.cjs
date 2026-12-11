@@ -186,6 +186,11 @@ async function fixtures(context, delay = 0, scenario = "") {
 			p = url.pathname;
 		let data = {};
 		if (delay) await new Promise((r) => setTimeout(r, delay));
+		if (p.endsWith("/users/me/deletion-request")) return route.fulfill({ json: { success: true, data: { status: "NONE" } } });
+		if (p.endsWith("/learning/review/queue")) return route.fulfill({ json: { success: true, data: {
+			items: [], counts: { words: summary.review, sentences: 0, total: summary.review, reviewedToday: 2, remaining: 8 },
+			dailyLimit: 10, timeZone: "Asia/Ho_Chi_Minh", date: "2026-12-03", estimatedMinutes: 0, degraded: false, message: "",
+		} } });
 		if (p.endsWith("/auth/refresh")) data = { accessToken: "fixture-only" };
 		else if (p.endsWith("/auth/me"))
 			data = {

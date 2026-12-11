@@ -307,12 +307,12 @@ async function checkAppNavigation(page, site, seed) {
     await page.goForward();
     await check("/app");
     await page.setViewportSize({ width: 390, height: 844 });
-    await nav.getByRole("link", { name: "Từ điển", exact: true }).click();
+    await nav.getByRole("link", { name: "Học tập", exact: true }).click();
     await check("/app/tu-dien");
     await nav.getByRole("link", { name: "Trang chủ", exact: true }).click();
     await check("/app");
     await page.setViewportSize({ width: 1440, height: 960 });
-    await nav.getByRole("link", { name: "Từ điển", exact: true }).click();
+    await nav.getByRole("link", { name: "Học tập", exact: true }).click();
     await header.getByRole("link", { name: "Khám phá từ điển" }).click();
     await check("/app/tu-dien/kham-pha");
     console.log("PASS app navigation, Back/Forward and mobile tabs share one refresh and /me check");
@@ -714,7 +714,7 @@ async function runLibraryChecks(browser, site, seed) {
     await page.waitForURL(`${site}/app/giao-tiep/giong-noi-thanh-ky-hieu`);
 
     await page.goto(`${site}/app/tu-dien/${seed.greetingId}?from=${encodeURIComponent("https://evil.example/app/giao-tiep")}`);
-    await page.getByTestId("detail-back").getByText("Quay lại Từ điển").waitFor();
+    await page.getByTestId("detail-back").getByText("Quay lại Học tập").waitFor();
 
     assert.deepEqual(errors, []);
     console.log(`PASS library E2E (list, search, filter, sort, pagination, favorites, detail, video, note, empty, error without toast, HTML escaping, ${rejected503} expected 503 diagnostics, 0 errors)`);

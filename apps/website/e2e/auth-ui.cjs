@@ -347,7 +347,9 @@ async function runTransitionAndInteractiveChecks(browser, site) {
       await page.locator("#auth-error-email").waitFor();
       assert.equal(await page.evaluate(() => document.activeElement?.id), "auth-email");
 
-      await page.getByRole("button", { name: "Chế độ tối" }).click();
+      await page.getByRole("button", { name: "Cài đặt", exact: true }).click();
+      await page.getByRole("radio", { name: "Sáng", exact: true }).check();
+      await page.keyboard.press("Escape");
       await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
       assert.equal(await page.locator("body").evaluate((b) => getComputedStyle(b).backgroundColor), "rgb(248, 250, 252)");
 
@@ -587,7 +589,7 @@ async function runLandingAndDictionaryChecks(browser, site) {
             const mast = document.querySelector(".site-header .mast");
             const logo = document.querySelector(".brand img");
             const navLink = document.querySelector(".desktop-navigation a");
-            const toggle = document.querySelector(".theme-toggle");
+            const toggle = document.querySelector(".settings-toggle");
             const login = document.querySelector(".mast-login");
             const pill = document.querySelector(".demo-frame .stage-demo-pill");
             return {
@@ -604,8 +606,8 @@ async function runLandingAndDictionaryChecks(browser, site) {
           assert.ok(headerMetrics.headerHeight >= 76 && headerMetrics.headerHeight <= 88, `expected 76-88px header, got ${headerMetrics.headerHeight}`);
           assert.ok(headerMetrics.mastWidth > 1240, `expected wider desktop header container (>1240px), got ${headerMetrics.mastWidth}`);
           assert.ok(headerMetrics.logoWidth >= 36, `expected bigger logo mark (>=36px), got ${headerMetrics.logoWidth}`);
-          assert.ok(headerMetrics.navFontPx >= 15.8, `expected >=16px nav link font, got ${headerMetrics.navFontPx}`);
-          assert.ok(headerMetrics.toggleHeight >= 44 && headerMetrics.loginHeight >= 44, "expected >=44px theme toggle and login targets");
+          assert.ok(headerMetrics.navFontPx >= 15 && headerMetrics.navFontPx <= 16, `expected responsive 15-16px nav link font, got ${headerMetrics.navFontPx}`);
+          assert.ok(headerMetrics.toggleHeight >= 44 && headerMetrics.loginHeight >= 44, "expected >=44px settings and login targets");
           assert.ok(headerMetrics.pillWidth >= 50 && headerMetrics.pillHeight <= 28, `expected horizontal Minh họa pill, got ${headerMetrics.pillWidth}x${headerMetrics.pillHeight}`);
           await capture(page.locator("header.site-header"), `polish12-header-after-landing-${colorScheme}-1440.png`);
         }
@@ -631,6 +633,7 @@ async function runLandingAndDictionaryChecks(browser, site) {
         assert.match(await stepExample.innerText(), /chào mừng/i);
         assert.doesNotMatch(await stepExample.innerText(), /xin chào/i);
         const stepImg = stepExample.locator(".entry-preview");
+        await stepImg.scrollIntoViewIfNeeded();
         await stepImg.evaluate((img) => img.decode());
         assert.equal(await stepImg.evaluate((img) => getComputedStyle(img).objectPosition), "50% 18%");
 

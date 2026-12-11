@@ -20,7 +20,7 @@ const progress = { summary: { total: 10, learning: 7, remembered: 2, review: 1 }
 
 async function fixture(browser, width = 390, theme = "light") {
   const context = await browser.newContext({ viewport: { width, height: 900 }, colorScheme: theme, reducedMotion: "reduce" });
-  const state = { expired: false, id: uid, logoutStatus: 200 };
+  const state = { expired: false, id: uid, logoutStatus: 200, deletionPending: false };
   await context.addInitScript(({ uid, theme }) => {
     if (location.origin === "null") return;
     if (!sessionStorage.getItem("v61-init")) {
@@ -39,6 +39,10 @@ async function fixture(browser, width = 390, theme = "light") {
     const reply = data => route.fulfill({ json: { success: true, data } });
     if (state.expired && ["/auth/refresh", "/auth/me", "/learning/insights"].includes(api)) {
       return route.fulfill({ status: 401, json: { success: false, error: { code: "SESSION_EXPIRED" } } });
+    }
+    if (api === "/users/me/deletion-request") {
+      if (route.request().method() === "POST") state.deletionPending = true;
+      return reply(state.deletionPending ? { status: "PENDING", scheduledPurgeAt: "2026-12-18T00:00:00Z", remainingSeconds: 604800 } : { status: "NONE" });
     }
     if (api === "/auth/refresh") return reply({ accessToken: "fixture-bearer" });
     if (api === "/auth/logout" && state.logoutStatus !== 200) return route.fulfill({ status: 503, json: {} });
@@ -97,9 +101,16 @@ async function privacy(browser) {
       } else if (scenario === "account deletion" || scenario === "current-session revocation") {
         await page.goto(site + "/app/ho-so?muc=quyen-rieng-tu");
         if (scenario === "account deletion") {
-          await page.getByRole("button", { name: "X\u00f3a t\u00e0i kho\u1ea3n", exact: true }).click();
+          await page.getByRole("button", { name: "Xóa vĩnh viễn tài khoản", exact: true }).click();
           await page.getByLabel("M\u1eadt kh\u1ea9u hi\u1ec7n t\u1ea1i").fill("fixture-password");
-          await page.getByRole("dialog").getByRole("button", { name: "X\u00f3a v\u0129nh vi\u1ec5n", exact: true }).click();
+          await page.getByRole("dialog").getByRole("textbox", { name: "Nhập XÓA để xác nhận", exact: true }).fill("XÓA");
+          await page.getByRole("dialog").getByRole("button", { name: "Yêu cầu xóa sau 7 ngày", exact: true }).click();
+          await page.getByRole("status").filter({ hasText: "Tài khoản sẽ bị xóa vĩnh viễn" }).waitFor();
+          assert.equal(state.deletionPending, true);
+          assert.notEqual(await page.evaluate(key => sessionStorage.getItem(key), prefix + uid), null);
+          results.push({ scenario: "pending deletion keeps own snapshot during grace period", passed: true });
+          assert.deepEqual(errors, []);
+          continue;
         } else {
           await page.getByRole("button", { name: "Phi\u00ean \u0111\u0103ng nh\u1eadp", exact: true }).click();
           await page.getByRole("button", { name: "Thu h\u1ed3i", exact: true }).click();
@@ -131,7 +142,7 @@ async function privacy(browser) {
 }
 // The public tab has no AppSessionGuard; only the root reconciler can purge it.
 async function publicTabPrivacy(browser) {
-  for (const [route, operation] of [["/privacy", "logout"], ["/privacy", "switch"], ["/privacy", "delete"], ["/", "logout"], ["/dat-lai-mat-khau", "logout"]]) {
+  for (const [route, operation] of [["/privacy", "logout"], ["/privacy", "switch"], ["/privacy", "pending deletion then logout"], ["/", "logout"], ["/dat-lai-mat-khau", "logout"]]) {
     const { context, page, state, errors } = await fixture(browser, 1280);
     try {
       await snapshotReady(page);
@@ -145,11 +156,16 @@ async function publicTabPrivacy(browser) {
       if (operation === "switch") {
         state.id = other;
         await second.evaluate(other => localStorage.setItem("flutter.user_id", JSON.stringify(other)), other);
-      } else if (operation === "delete") {
+      } else if (operation === "pending deletion then logout") {
         await second.goto(site + "/app/ho-so?muc=quyen-rieng-tu");
-        await second.getByRole("button", { name: "X\u00f3a t\u00e0i kho\u1ea3n", exact: true }).click();
+        await second.getByRole("button", { name: "Xóa vĩnh viễn tài khoản", exact: true }).click();
         await second.getByLabel("M\u1eadt kh\u1ea9u hi\u1ec7n t\u1ea1i").fill("fixture-password");
-        await second.getByRole("dialog").getByRole("button", { name: "X\u00f3a v\u0129nh vi\u1ec5n", exact: true }).click();
+        await second.getByRole("dialog").getByRole("textbox", { name: "Nhập XÓA để xác nhận", exact: true }).fill("XÓA");
+        await second.getByRole("dialog").getByRole("button", { name: "Yêu cầu xóa sau 7 ngày", exact: true }).click();
+        await second.getByRole("status").filter({ hasText: "Tài khoản sẽ bị xóa vĩnh viễn" }).waitFor();
+        assert.notEqual(await page.evaluate(key => sessionStorage.getItem(key), prefix + uid), null);
+        await second.getByTestId("app-account-menu").click();
+        await second.getByTestId("app-logout").click();
         await second.waitForURL(url => ["/", "/dang-nhap"].includes(url.pathname));
       } else {
         await second.getByTestId("app-account-menu").click();

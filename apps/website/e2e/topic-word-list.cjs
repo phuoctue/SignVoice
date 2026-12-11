@@ -197,6 +197,7 @@ async function shot(page, name, fullPage = false) {
     await page.route("**/api/v1/**", async (route) => {
       const url = new URL(route.request().url());
       const endpoint = url.pathname;
+      if (endpoint.endsWith("/users/me/deletion-request")) return route.fulfill({ json: { success: true, data: { status: "NONE" } } });
       if (endpoint.endsWith("/auth/refresh")) {
         return route.fulfill({ json: { success: true, data: { accessToken: "fixture-only" } } });
       }

@@ -93,6 +93,7 @@ async function setUp(context, { switchSources = false } = {}) {
     if (!fixture.signedIn) {
       return route.fulfill({ status: 401, json: { success: false, error: { code: "AUTH_SESSION_INVALID" } } });
     }
+    if (api.endsWith("/users/me/deletion-request")) return reply({ status: "NONE" });
     if (api.endsWith("/auth/refresh")) return reply({ accessToken: "fixture-access" });
     if (api.endsWith("/auth/me")) return reply(user);
     if (api.endsWith("/ai/stream-ticket")) { fixture.tickets++; return reply({ ticket }); }

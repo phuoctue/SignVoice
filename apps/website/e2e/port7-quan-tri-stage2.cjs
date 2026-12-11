@@ -476,7 +476,7 @@ async function createAuthedContext(
 		return route.fulfill({
 			status: 200,
 			contentType: "video/mp4",
-			body: Buffer.alloc(0),
+			body: fs.readFileSync(path.join(__dirname, "fixtures/sign.mp4")),
 		});
 	});
 
