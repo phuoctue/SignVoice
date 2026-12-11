@@ -11010,11 +11010,11 @@ abstract class AppLocalizations {
   /// **'Vui lòng nhập văn bản tiếng Việt (không để trống).'**
   String get restPleaseEnterVietnameseTextItCannotBeEmpty;
 
-  /// No description provided for @restVersion100.
+  /// No description provided for @restVersion.
   ///
   /// In vi, this message translates to:
-  /// **'Phiên bản 1.0.0'**
-  String get restVersion100;
+  /// **'Phiên bản {version}'**
+  String restVersion(String version);
 
   /// No description provided for @restSignInToSaveFavoriteSignsAndView.
   ///
@@ -11991,7 +11991,7 @@ abstract class AppLocalizations {
   /// No description provided for @learnKeepYourHeadShouldersAndSigningHand.
   ///
   /// In vi, this message translates to:
-  /// **'Đặt đầu, hai vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và hai vai.'**
+  /// **'Đặt đầu, vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và vai.'**
   String get learnKeepYourHeadShouldersAndSigningHand;
 
   /// No description provided for @learnKeepYourFaceShouldersAndSigningHand.
@@ -11999,6 +11999,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Giữ mặt, vai và tay ký hiệu trong khung rồi bắt đầu.'**
   String get learnKeepYourFaceShouldersAndSigningHand;
+
+  /// No description provided for @learnKeepYourHeadShouldersAndHands.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt đầu, vai và tay trong khung; ngồi lùi ra để thấy tay và vai.'**
+  String get learnKeepYourHeadShouldersAndHands;
+
+  /// No description provided for @learnKeepYourFaceShouldersAndHands.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giữ mặt, vai và tay trong khung rồi bắt đầu.'**
+  String get learnKeepYourFaceShouldersAndHands;
 
   /// No description provided for @learnLiveChipsLabel.
   ///

@@ -32,7 +32,7 @@ test('X3 reported bars have arithmetic credit even below 50% hand visibility',()
 test('X3 wide preview preserves containment, framing and controls',()=>{
  const base=new URL('../app/(app)/app/tu-dien/camera-practice/',import.meta.url);
  const css=readFileSync(new URL('camera-practice.css',base),'utf8');
- assert.match(css,/100dvh - 360px/);
+ assert.match(css,/100dvh - 540px/);
  assert.match(css,/70dvh/);
  assert.match(css,/object-fit: contain/);
  assert.doesNotMatch(css,/\.cam-viewport\s*\{[^}]*aspect-ratio:\s*4\s*\/\s*3/);

@@ -3,8 +3,15 @@ import 'dart:io';
 import 'package:share_plus/share_plus.dart';
 import 'package:flutter/services.dart';
 
+/// A saved path, or a completed handoff to the share sheet.
+class DataExportResult {
+  const DataExportResult.saved(String this.path);
+  const DataExportResult.shared() : path = null;
+  final String? path;
+}
+
 /// Saves independently of the share sheet in Android's persistent app documents.
-Future<String> saveUserData(String content) async {
+Future<DataExportResult> saveUserData(String content) async {
   final path = await const MethodChannel('signvoice/data-export')
       .invokeMethod<String>('documentsDirectory');
   if (path == null || path.isEmpty) {
@@ -14,7 +21,7 @@ Future<String> saveUserData(String content) async {
   final name = 'signvoice-du-lieu-$date.json';
   final file = File.fromUri(Directory(path).uri.resolve(name));
   await file.writeAsString(content, flush: true);
-  return 'Đã lưu tệp JSON: ${file.path}';
+  return DataExportResult.saved(file.path);
 }
 
 Future<void> _shareFile(XFile file) async {
@@ -26,7 +33,7 @@ Future<void> _shareFile(XFile file) async {
   );
 }
 
-Future<String> exportUserData(
+Future<DataExportResult> exportUserData(
   String content, {
   Future<void> Function(XFile) shareFile = _shareFile,
 }) async {
@@ -35,5 +42,5 @@ Future<String> exportUserData(
   final file = File.fromUri(Directory.systemTemp.uri.resolve(name));
   await file.writeAsString(content, flush: true);
   await shareFile(XFile(file.path, name: name, mimeType: 'application/json'));
-  return 'Đã mở bảng chia sẻ file JSON. Chọn ứng dụng để chia sẻ hoặc lưu dữ liệu.';
+  return const DataExportResult.shared();
 }

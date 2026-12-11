@@ -6705,7 +6705,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'Vui lòng nhập văn bản tiếng Việt (không để trống).';
 
   @override
-  String get restVersion100 => 'Phiên bản 1.0.0';
+  String restVersion(String version) {
+    return 'Phiên bản $version';
+  }
 
   @override
   String get restSignInToSaveFavoriteSignsAndView =>
@@ -7277,11 +7279,19 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnKeepYourHeadShouldersAndSigningHand =>
-      'Đặt đầu, hai vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và hai vai.';
+      'Đặt đầu, vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và vai.';
 
   @override
   String get learnKeepYourFaceShouldersAndSigningHand =>
       'Giữ mặt, vai và tay ký hiệu trong khung rồi bắt đầu.';
+
+  @override
+  String get learnKeepYourHeadShouldersAndHands =>
+      'Đặt đầu, vai và tay trong khung; ngồi lùi ra để thấy tay và vai.';
+
+  @override
+  String get learnKeepYourFaceShouldersAndHands =>
+      'Giữ mặt, vai và tay trong khung rồi bắt đầu.';
 
   @override
   String get learnLiveChipsLabel => 'Kiểm tra khung hình trực tiếp';

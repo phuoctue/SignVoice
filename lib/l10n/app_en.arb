@@ -4674,7 +4674,10 @@
   "restShareASignVoiceCollection": "Share a SignVoice collection",
   "restRead": "Read",
   "restPleaseEnterVietnameseTextItCannotBeEmpty": "Please enter Vietnamese text; it cannot be empty.",
-  "restVersion100": "Version 1.0.0",
+  "restVersion": "Version {version}",
+  "@restVersion": {
+    "placeholders": {"version": {"type": "String"}}
+  },
   "restSignInToSaveFavoriteSignsAndView": "Sign in to save favorite signs and view them across your devices.",
   "restSavingCollection": "Saving collection…",
   "restCopyLink": "Copy link",
@@ -4953,6 +4956,8 @@
   "learnFramingDiagramGeneric": "Framing diagram: head and shoulders in the middle, hands raised in front of the chest.",
   "learnKeepYourHeadShouldersAndSigningHand": "Keep your head, shoulders and signing hand in the frame. Sit back so your hand and shoulders fit.",
   "learnKeepYourFaceShouldersAndSigningHand": "Keep your face, shoulders and signing hand in the frame, then start.",
+  "learnKeepYourHeadShouldersAndHands": "Keep your head, shoulders and hands in the frame. Sit back so your hands and shoulders fit.",
+  "learnKeepYourFaceShouldersAndHands": "Keep your face, shoulders and hands in the frame, then start.",
   "learnLiveChipsLabel": "Live framing check",
   "learnLiveHandOne": "Signing hand in view",
   "learnLiveHandBoth": "Both hands in view",

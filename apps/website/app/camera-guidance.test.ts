@@ -47,10 +47,10 @@ test("X9 hand-specific copy exists in both languages and never asks one-hand sig
 	for (const key of Object.keys(en).filter((k) => /^(tip|framing|live|recovery|guideLabel|previewHint|sitBackSoYour)/.test(k))) {
 		assert.ok(vi[key], key);
 	}
-	for (const text of [en.tipKeepSigningHandInView, en.framingOneHand, en.guideLabelOneHand, en.previewHintOneHand, en.liveHandOne]) {
+	for (const text of [en.tipKeepSigningHandInView, en.framingOneHand, en.guideLabelOneHand, en.previewHintOneHand, en.liveHandOne, en.guideLabelUnknownHands, en.sitBackSoYourHands, en.previewHintUnknownHands]) {
 		assert.doesNotMatch(text, /both hands|two hands/i);
 	}
-	for (const text of [vi.tipKeepSigningHandInView, vi.framingOneHand, vi.guideLabelOneHand, vi.previewHintOneHand, vi.liveHandOne]) {
+	for (const text of [vi.tipKeepSigningHandInView, vi.framingOneHand, vi.guideLabelOneHand, vi.previewHintOneHand, vi.liveHandOne, vi.guideLabelUnknownHands, vi.sitBackSoYourHands, vi.previewHintUnknownHands]) {
 		assert.doesNotMatch(text, /hai tay/i);
 	}
 });

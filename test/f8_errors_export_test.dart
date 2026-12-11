@@ -63,7 +63,7 @@ void main() {
               child: AccountDataActions(
                 saveFile: (content) async {
                   expect(jsonDecode(content)['profile']['displayName'], 'QA');
-                  return 'Đã lưu tệp JSON: /Documents/qa.json';
+                  return const DataExportResult.saved('/Documents/qa.json');
                 },
               ),
             ),
@@ -113,8 +113,7 @@ void main() {
         jsonDecode(await file.readAsString())['profile']['displayName'],
         'Người thử',
       );
-      expect(message, contains(file.path));
-      expect(message, contains('Đã lưu'));
+      expect(message.path, file.path);
     },
   );
   testWidgets(
@@ -134,7 +133,7 @@ void main() {
                   exportFile: (content) async {
                     shares++;
                     expect(content, contains('QA'));
-                    return 'Đã mở bảng chia sẻ file JSON.';
+                    return const DataExportResult.shared();
                   },
                 ),
               ),
@@ -224,7 +223,7 @@ void main() {
         },
       );
       expect(shared, '{"profile":{"name":"QA"}}');
-      expect(result, contains('chia sẻ'));
+      expect(result.path, isNull);
     },
   );
 }
