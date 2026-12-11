@@ -1164,17 +1164,31 @@
 	background: #fff;
 }
 @media (min-width: 1000px) {
-	.cam-preview-controls {
-		grid-template-columns: minmax(0, 1fr) auto;
-		align-items: center;
+	/* Preview phase: camera left, controls right, so the Start button stays beside the frame
+	   instead of falling below the fixed lesson footer on 768px-high screens. */
+	.cam-practice-panel[data-phase="preview"] {
+		grid-template-columns: minmax(0, 1fr) 15rem;
+		column-gap: 14px;
+		align-items: start;
 	}
-	.cam-preview-controls > .cam-hint-note {
+	.cam-practice-panel[data-phase="preview"] > * {
 		grid-column: 1 / -1;
+	}
+	.cam-practice-panel[data-phase="preview"] > .cam-stage-wrap {
+		grid-column: 1;
+	}
+	.cam-practice-panel[data-phase="preview"] > .cam-preview-controls {
+		grid-column: 2;
+	}
+	.cam-preview-controls .cam-actions {
+		flex-direction: column;
+		align-items: stretch;
 	}
 	.cam-viewport,
 	.cam-sample-video {
 		aspect-ratio: auto;
-		height: clamp(240px, calc(100dvh - 360px), 70dvh);
+		/* ~430px of shell, headers and notices above the frame plus the fixed footer below. */
+		height: clamp(240px, calc(100dvh - 540px), 70dvh);
 	}
 	.cam-video-mirrored {
 		object-fit: contain;

@@ -241,10 +241,11 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       context.l10n.learnRequestingCameraAccessTheMicrophoneIsNot,
     CameraPracticePhase.loading =>
       context.l10n.learnPreparingTheSampleAndOnDeviceProcessor,
-    CameraPracticePhase.ready =>
-      c.handsNeeded == HandsNeeded.one
-          ? context.l10n.learnKeepYourFaceShouldersAndSigningHand
-          : context.l10n.learnKeepYourFaceShouldersAndBothHands,
+    CameraPracticePhase.ready => switch (c.handsNeeded) {
+      HandsNeeded.one => context.l10n.learnKeepYourFaceShouldersAndSigningHand,
+      HandsNeeded.two => context.l10n.learnKeepYourFaceShouldersAndBothHands,
+      null => context.l10n.learnKeepYourFaceShouldersAndHands,
+    },
     CameraPracticePhase.countdown => context.l10n.learnGetReadyP0(c.countdown),
     CameraPracticePhase.recording =>
       context.l10n.learnRecordingYourSignCompleteTheMovementThen,
@@ -548,10 +549,11 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     );
   }
 
-  String _headHandsLine(BuildContext context) =>
-      c.handsNeeded == HandsNeeded.one
-      ? context.l10n.learnKeepYourHeadShouldersAndSigningHand
-      : context.l10n.learnKeepYourHeadShouldersAndBothHands;
+  String _headHandsLine(BuildContext context) => switch (c.handsNeeded) {
+    HandsNeeded.one => context.l10n.learnKeepYourHeadShouldersAndSigningHand,
+    HandsNeeded.two => context.l10n.learnKeepYourHeadShouldersAndBothHands,
+    null => context.l10n.learnKeepYourHeadShouldersAndHands,
+  };
 
   Widget _buildStageArea(
     BuildContext context,

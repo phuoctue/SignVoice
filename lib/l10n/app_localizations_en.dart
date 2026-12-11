@@ -7587,6 +7587,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep your face, shoulders and signing hand in the frame, then start.';
 
   @override
+  String get learnKeepYourHeadShouldersAndHands =>
+      'Keep your head, shoulders and hands in the frame. Sit back so your hands and shoulders fit.';
+
+  @override
+  String get learnKeepYourFaceShouldersAndHands =>
+      'Keep your face, shoulders and hands in the frame, then start.';
+
+  @override
   String get learnLiveChipsLabel => 'Live framing check';
 
   @override
