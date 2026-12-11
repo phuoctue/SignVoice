@@ -1,4 +1,7 @@
 const learningStudy = {
+  continueWithoutCamera: "Tiếp tục không dùng camera",
+  cameraNotApplicable: "Camera: không áp dụng",
+  cameraNotApplicableExplanation: "Bạn vẫn có thể học và ôn tập. Bài này sẽ được ghi là không áp dụng camera, không có điểm hay phần thưởng camera. Bạn có thể thử lại camera sau.",
   "openingLesson": "Đang mở bài học",
   "topicNotFound": "Không tìm thấy chủ đề",
   "backToExplore": "Về Khám phá",

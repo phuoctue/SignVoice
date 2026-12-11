@@ -4,7 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_controller.dart';
 import 'package:sign_voice/features/learning/camera_practice/landmark_frame.dart';
-import 'package:sign_voice/features/learning/camera_practice/matcher.dart' show cameraScorerVersion;
+import 'package:sign_voice/features/learning/camera_practice/matcher.dart'
+    show cameraScorerVersion;
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/features/learning/camera_practice/template.dart';
@@ -83,6 +84,9 @@ class CameraService extends LearningService {
     if (offline) {
       throw NetworkException();
     }
+    if (body['outcome'] != 'BYPASS' && verdict.bypass) {
+      return const CameraAttemptVerdict(passed: false, bypass: false, unlocked: false, bestScore: null);
+    }
     return verdict;
   }
 }
@@ -99,6 +103,28 @@ CameraPracticeController makeController(
   templateRef: ref,
 );
 void main() {
+  test('unavailability is offered after a real failure and clears progression only', () async {
+    final service = CameraService();
+    final source = FakeLandmarkSource();
+    final c = makeController(service, source);
+    expect(c.unavailableReason, isNull);
+    await c.bypass('NO_CAMERA');
+    expect(service.bodies, isEmpty);
+    source.startError = const LandmarkSourceException('no_camera', 'No camera');
+    await c.prepare();
+    expect(c.unavailableReason, 'NO_CAMERA');
+    await c.bypass('NO_CAMERA');
+    expect(service.bodies.single['bypassReason'], 'NO_CAMERA');
+    expect(service.bodies.single['score'], 0);
+    expect(
+      cameraCleared({
+        'cameraStatus': 'NOT_APPLICABLE',
+        'signTemplate': {'status': 'READY', 'version': '1', 'url': ref.url},
+      }, policy),
+      isTrue,
+    );
+    c.dispose();
+  });
   for (final code in [
     'CAMERA_TEMPLATE_UNAVAILABLE',
     'CAMERA_TEMPLATE_MISMATCH',
@@ -302,21 +328,30 @@ void main() {
     await tester.runAsync(source.events.close);
   });
 
-  test('startError permission_denied and camera_busy set errorCode and calm hints', () async {
-    final source = FakeLandmarkSource()
-      ..startError = const LandmarkSourceException('permission_denied', 'Chưa cấp quyền');
-    final c = makeController(CameraService(), source);
-    addTearDown(() => source.events.close());
-    addTearDown(c.dispose);
-    await c.prepare();
-    expect(c.phase, CameraPracticePhase.error);
-    expect(c.errorCode, 'permission_denied');
-    expect(c.error, contains('Cài đặt > Ứng dụng > SignVoice > Quyền > Camera'));
+  test(
+    'startError permission_denied and camera_busy set errorCode and calm hints',
+    () async {
+      final source = FakeLandmarkSource()
+        ..startError = const LandmarkSourceException(
+          'permission_denied',
+          'Chưa cấp quyền',
+        );
+      final c = makeController(CameraService(), source);
+      addTearDown(() => source.events.close());
+      addTearDown(c.dispose);
+      await c.prepare();
+      expect(c.phase, CameraPracticePhase.error);
+      expect(c.errorCode, 'permission_denied');
+      expect(
+        c.error,
+        contains('Cài đặt > Ứng dụng > SignVoice > Quyền > Camera'),
+      );
 
-    source.startError = const LandmarkSourceException('camera_busy', 'Busy');
-    await c.prepare();
-    expect(c.phase, CameraPracticePhase.error);
-    expect(c.errorCode, 'camera_busy');
-    expect(c.error, contains('ứng dụng khác'));
-  });
+      source.startError = const LandmarkSourceException('camera_busy', 'Busy');
+      await c.prepare();
+      expect(c.phase, CameraPracticePhase.error);
+      expect(c.errorCode, 'camera_busy');
+      expect(c.error, contains('ứng dụng khác'));
+    },
+  );
 }

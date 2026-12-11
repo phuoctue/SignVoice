@@ -4,6 +4,7 @@ import { ApiError } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
 import {
 	BYPASS_REASON_COPY,
+	cameraUnavailableReason,
 	cameraPracticeMode,
 	buildBypassAttemptPayload,
 	CAMERA_SCORER_VERSION,
@@ -68,6 +69,19 @@ const GATE_ON_POLICY: CameraPolicy = {
 	bypassReasons: [...CAMERA_BYPASS_REASONS],
 	allowedTemplateStatuses: ["READY"],
 };
+
+test('camera unavailability needs a real failure and clears only progression', () => {
+  assert.equal(cameraUnavailableReason('idle', GATE_ON_POLICY), undefined);
+  assert.equal(cameraUnavailableReason('camera_busy', GATE_ON_POLICY), undefined);
+  assert.equal(cameraUnavailableReason('unsupported', GATE_ON_POLICY), undefined);
+  assert.equal(cameraUnavailableReason('denied', GATE_ON_POLICY), 'PERMISSION_DENIED');
+  assert.equal(cameraUnavailableReason('no_camera', GATE_ON_POLICY), 'NO_CAMERA');
+  assert.equal(cameraUnavailableReason('denied', {...GATE_ON_POLICY, bypassReasons: ['NO_TEMPLATE']}), undefined);
+  const word = makeWord(ENTRY_ID, {cameraStatus: 'NOT_APPLICABLE', signTemplate: {status: 'READY', version: '1', url: `/sign-media/tpl/${HASH}.json`}});
+  assert.equal(isWordCameraCleared(word, GATE_ON_POLICY), true);
+  assert.equal(isWordCameraCleared({...word, cameraStatus: 'NONE'}, GATE_ON_POLICY), false);
+  assert.equal(decodeTopic({topic: {_id: TOPIC_ID, name: 'Topic'}, items: [{...word, _id: ENTRY_ID}], pagination: {total: 1, page: 1, pages: 1}})?.items[0]?.cameraStatus, 'NOT_APPLICABLE');
+});
 
 test("decodeCameraPolicy strictly validates D3/D4 contract and allowedTemplateStatuses", () => {
 	const decoded = decodeCameraPolicy({

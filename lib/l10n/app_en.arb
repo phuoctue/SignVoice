@@ -1,5 +1,10 @@
 {
   "@@locale": "en",
+  "learnCameraNoCameraCount": "Not applicable: no camera",
+  "learnCameraPermissionDeniedCount": "Not applicable: camera permission not granted",
+  "learnContinueWithoutCamera": "Continue without camera",
+  "learnCameraNotApplicable": "Camera: not applicable",
+  "learnCameraNotApplicableExplanation": "You can still learn and review. This lesson will be recorded as camera not applicable, with no camera score or camera rewards. You can retry the camera later.",
   "noticeReminderTitle": "Time to learn signs",
   "noticeReminderBody": "Take a few minutes to learn and review signs with SignVoice.",
   "noticeStudyChannel": "Study reminders",

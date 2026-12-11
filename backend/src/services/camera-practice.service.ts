@@ -40,8 +40,12 @@ interface CameraProgress {
   stage?: string | null;
   camera?: { passedAt?: Date | null; bypass?: { at?: Date | null; reason?: string | null } | null } | null;
 }
-export function cameraStatus(progress: CameraProgress | null | undefined, entry?: { videoUrl?: unknown }): 'PASSED' | 'BYPASSED' | 'NONE' {
-  return progress?.camera?.passedAt ? 'PASSED' : progress?.camera?.bypass?.at && progress.camera.bypass.reason === 'NO_TEMPLATE' && !signTemplateForVideo(entry?.videoUrl) ? 'BYPASSED' : 'NONE';
+export function cameraStatus(progress: CameraProgress | null | undefined, entry?: { videoUrl?: unknown }): 'PASSED' | 'BYPASSED' | 'NOT_APPLICABLE' | 'NONE' {
+  if (progress?.camera?.passedAt) return 'PASSED';
+  const bypass = progress?.camera?.bypass;
+  if (!bypass?.at) return 'NONE';
+  if (bypass.reason === 'NO_CAMERA' || bypass.reason === 'PERMISSION_DENIED') return 'NOT_APPLICABLE';
+  return bypass.reason === 'NO_TEMPLATE' && !signTemplateForVideo(entry?.videoUrl) ? 'BYPASSED' : 'NONE';
 }
 interface LessonEntry { stage?: string | null; cameraStatus?: string; videoUrl?: unknown }
 const WORDS_PER_PAGE = 20;
@@ -56,7 +60,7 @@ function lessonGates(entries: readonly LessonEntry[], enabled = true) {
     const gate = {pageUnlocked: previousComplete, unlocked: previousComplete && (!enabled || prefixComplete)};
     const exempt = isCameraExempt(entry);
     const hasCamera = enabled && !exempt && !!signTemplateForVideo(entry.videoUrl);
-    const cleared = exempt || entry.cameraStatus === 'PASSED';
+    const cleared = exempt || entry.cameraStatus === 'PASSED' || entry.cameraStatus === 'NOT_APPLICABLE';
     pageComplete = pageComplete && (cleared || (!hasCamera &&
       (entry.cameraStatus === 'BYPASSED' || entry.stage === 'REMEMBERED' || entry.stage === 'REVIEW')));
     prefixComplete = prefixComplete && (cleared || !hasCamera);
@@ -110,7 +114,7 @@ export async function assertCameraProgress(userId: Types.ObjectId, topicId: Type
     }
   }
   if (!isCameraExempt(entry) && cameraPolicy().enabled && await withSignTemplates([entry?.videoUrl], () =>
-    !!signTemplateForVideo(entry?.videoUrl) && cameraStatus(previous, entry) !== 'PASSED')) {
+    !!signTemplateForVideo(entry?.videoUrl) && !['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(previous, entry)))) {
     throw new AppError('Hãy thực hành camera đạt điểm yêu cầu trước.', 409, 'CAMERA_REQUIRED');
   }
 }
@@ -137,8 +141,8 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
       const receipt = await LearningEvent.findOne({ userId, kind: 'CAMERA', 'camera.attemptId': body.attemptId }).session(session).lean();
       if (receipt?.camera) {
         if (receipt.camera.fingerprint !== fingerprint) throw attemptConflict();
-        const { passed, bypass, bestScore, unlocked } = receipt.camera;
-        return { passed, bypass, bestScore: bestScore ?? null, unlocked };
+        const { passed, bypass, bestScore, unlocked, bypassReason } = receipt.camera;
+        return { passed, bypass, bestScore: bestScore ?? null, unlocked, ...(bypassReason ? {bypassReason} : {}) };
       }
       if (body.outcome !== 'BYPASS') assertCameraMetrics(userId, 'CAMERA_ATTEMPT', {score: body.score, quality: body.quality, durationMs: body.durationMs});
       if (body.scorerVersion !== policy.scorerVersion) throw new AppError('Phiên bản chấm camera đã thay đổi. Hãy tải lại bài.', 409, 'CAMERA_SCORER_MISMATCH');
@@ -149,7 +153,7 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
       if (!gate.pageUnlocked) throw new AppError('Hãy hoàn thành trang học trước để mở trang này.', 409, 'LESSON_PAGE_LOCKED');
       if (!gate.unlocked) throw new AppError('Hãy hoàn tất thực hành các từ trước để mở bài này.', 409, 'CAMERA_LESSON_LOCKED');
       const template = signTemplateForVideo(entries[index].videoUrl);
-      if (body.outcome === 'BYPASS' && template && !isCameraExempt(entries[index])) {
+      if (body.outcome === 'BYPASS' && body.bypassReason === 'NO_TEMPLATE' && template && !isCameraExempt(entries[index])) {
         throw new AppError('Từ này có mẫu đối chiếu. Hãy thực hành camera đạt điểm yêu cầu.', 409, 'CAMERA_REQUIRED');
       }
       if (body.outcome !== 'BYPASS') {
@@ -158,24 +162,27 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
       }
       const previous = byId.get(body.entryId);
       const bypass = body.outcome === 'BYPASS';
+      const notApplicable = bypass && (body.bypassReason === 'NO_CAMERA' || body.bypassReason === 'PERMISSION_DENIED');
       const passed = !bypass && body.score >= policy.thresholds.score && body.quality >= policy.thresholds.quality;
       const now = new Date();
       await assertCameraAttemptAllowed(userId, entries[index]._id, 'CAMERA_ATTEMPT', passed, session, now);
       const saved = await WordProgress.findOneAndUpdate(previous ? { _id: previous._id, userId, updatedAt: previous.updatedAt } : { userId, entryId: entries[index]._id }, {
-        $set: { topicId, 'camera.lastQuality': body.quality,
-          ...(!previous?.camera?.passedAt ? { 'camera.templateVersion': body.templateVersion } : {}),
+        $set: { topicId,
+          ...(!notApplicable ? {'camera.lastQuality': body.quality} : {}),
+          ...(!notApplicable && !previous?.camera?.passedAt ? { 'camera.templateVersion': body.templateVersion } : {}),
           ...(passed && !previous?.camera?.passedAt ? { 'camera.passedAt': now } : {}),
           ...(bypass ? { 'camera.bypass': { at: now, reason: body.bypassReason } } : {}) },
-        $inc: { 'camera.attempts': 1 },
+        ...(!notApplicable ? {$inc: { 'camera.attempts': 1 }} : {}),
         $setOnInsert: { stage: 'LEARNING', reviewStep: 0, nextReviewAt: null, reviewedAt: null },
         ...(!bypass ? { $max: { 'camera.bestScore': body.score } } : {}),
       }, { upsert: !previous, returnDocument: 'after', session, runValidators: true, setDefaultsOnInsert: false });
       if (!saved) throw attemptConflict();
       const result = { passed, bypass, bestScore: saved.camera?.bestScore ?? null,
-        unlocked: !policy.enabled || isCameraExempt(entries[index]) || !template || cameraStatus(saved, entries[index]) === 'PASSED' };
+        ...(bypass ? {bypassReason: body.bypassReason!} : {}),
+        unlocked: !policy.enabled || isCameraExempt(entries[index]) || !template || ['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(saved, entries[index])) };
       await LearningEvent.create([{ userId, topicId, entryId: entries[index]._id, word: entries[index].word, topicName: topic.name,
         kind: 'CAMERA', applied: false, firstLearning: false, camera: { attemptId: body.attemptId, fingerprint,
-          matchScore: body.score, quality: body.quality, reasons: body.reasons, templateVersion: body.templateVersion,
+          matchScore: notApplicable ? 0 : body.score, quality: notApplicable ? 0 : body.quality, reasons: body.reasons, templateVersion: body.templateVersion,
           scorerVersion: body.scorerVersion, durationMs: body.durationMs, outcome: bypass ? 'BYPASS' : passed ? 'PASS' : 'FAIL',
           ...(bypass ? { bypassReason: body.bypassReason } : {}), ...result } }], { session });
       return result;

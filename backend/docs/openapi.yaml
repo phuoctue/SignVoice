@@ -1547,6 +1547,40 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Phiên dùng thử đã hết hạn }
         '409': { description: EMPTY_MISTAKES, MISTAKES_CHANGED hoặc PRACTICE_UNAVAILABLE }
+  /api/v1/admin/learning/overview:
+    get:
+      tags: [Admin]
+      summary: Learning totals for real learners
+      operationId: adminLearningOverview
+      security: [{ bearerAuth: [] }]
+      description: 'Requires learning:read. Excludes guests and deleted accounts. cameraNotApplicable counts persisted NO_CAMERA and PERMISSION_DENIED BYPASS events by reason, including after a later PASS; exact receipt replays do not increment it. These counts are separate from cameraAttempted/cameraPassed and scorer statistics. Cached for 60 seconds.'
+      responses:
+        '200':
+          description: Aggregate learning statistics
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: { type: boolean }
+                  data:
+                    type: object
+                    properties:
+                      learners: { type: integer, minimum: 0 }
+                      activeLast7Days: { type: integer, minimum: 0 }
+                      wordsRemembered: { type: integer, minimum: 0 }
+                      cameraPassRate: { type: number, minimum: 0, maximum: 1 }
+                      cameraAttempted: { type: integer, minimum: 0 }
+                      cameraPassed: { type: integer, minimum: 0 }
+                      cameraNotApplicable:
+                        type: object
+                        required: [NO_CAMERA, PERMISSION_DENIED]
+                        properties:
+                          NO_CAMERA: { type: integer, minimum: 0 }
+                          PERMISSION_DENIED: { type: integer, minimum: 0 }
+                      topTopics: { type: array, items: { type: object } }
+        '401': { description: Authentication required }
+        '403': { description: learning:read permission required }
   /api/v1/admin/learning/learners/{userId}/reveal-email:
     post:
       tags: [Admin]
@@ -3836,7 +3870,7 @@ paths:
                           quality: { type: number, minimum: 0, maximum: 1, default: 0.8 }
                       bypassReasons:
                         type: array
-                        items: { type: string, enum: [NO_TEMPLATE] }
+                        items: { type: string, enum: [NO_TEMPLATE, NO_CAMERA, PERMISSION_DENIED] }
                       allowedTemplateStatuses:
                         type: array
                         default: [READY]
@@ -3860,7 +3894,8 @@ paths:
         payload returns the original receipt; a different payload returns 409, even concurrently.
         PASS/FAIL scoring requires the same available server template as the DTO and its exact version;
         missing/FAILED/disallowed/corrupt templates return CAMERA_TEMPLATE_UNAVAILABLE, stale versions
-        return CAMERA_TEMPLATE_MISMATCH (409). Only NO_TEMPLATE is accepted as BYPASS, and only when no server template is available (or the entry is explicitly exempt). A READY template rejects NO_TEMPLATE with CAMERA_REQUIRED.
+        return CAMERA_TEMPLATE_MISMATCH (409). NO_TEMPLATE is accepted only when no server template is available (or the entry is explicitly exempt). A READY template rejects NO_TEMPLATE with CAMERA_REQUIRED.
+        NO_CAMERA and PERMISSION_DENIED are learner-reported reasons accepted after a device or permission failure. They are logged as BYPASS and exposed as NOT_APPLICABLE, never PASSED or scored camera attempts. They clear lesson-order and memorisation/SRS gates only; a later scored PASS takes precedence. Existing account rate limits, cooldown, enrollment and lesson-order guards still apply.
         Non-BYPASS verdict is PASS iff score and quality each meet the effective server threshold,
         regardless of client PASS/FAIL. BYPASS requires bypassReason, never counts as camera passed,
         and does not contribute bestScore. Other outcomes must omit bypassReason.
@@ -3902,7 +3937,7 @@ paths:
                 scorerVersion: { type: string, pattern: '^[A-Za-z0-9._:-]{1,64}$', description: Must equal the effective policy scorerVersion }
                 durationMs: { type: integer, minimum: 0, maximum: 120000 }
                 outcome: { type: string, enum: [PASS, FAIL, BYPASS] }
-                bypassReason: { type: string, enum: [NO_TEMPLATE], description: Required iff outcome is BYPASS }
+                bypassReason: { type: string, enum: [NO_TEMPLATE, NO_CAMERA, PERMISSION_DENIED], description: Required iff outcome is BYPASS; echoed in bypass receipts including replays }
       responses:
         '200':
           description: >
@@ -3924,6 +3959,7 @@ paths:
                     properties:
                       passed: { type: boolean }
                       bypass: { type: boolean }
+                      bypassReason: { type: string, enum: [NO_TEMPLATE, NO_CAMERA, PERMISSION_DENIED, ACCESSIBILITY, DEVICE_UNSUPPORTED], description: Present on BYPASS receipts; legacy reasons are read-only }
                       bestScore: { type: number, minimum: 0, maximum: 1, nullable: true }
                       unlocked: { type: boolean }
         '400': { description: 'INVALID_ID, INVALID_LEARNING_INPUT (strict finite bounds/enums), INVALID_CAMERA_METRICS (duration below 250 ms) or INVALID_CAMERA_ENTRY (nonmember/unpublished)' }
@@ -3957,7 +3993,7 @@ paths:
         - { in: query, name: inlineThumbs, description: 'Default 1 keeps inline base64 thumbnails (thumbnailDataUrl) on the first 20 items; 0 omits them to shrink the payload.', schema: { type: string, enum: ['0', '1'], default: '1' } }
       responses:
         '200':
-          description: 'Topic, enrolled flag, summary, items and pagination. summary.unseen counts published words with no caller WordProgress; legacy summary.learning includes unseen, so total = learning + remembered + review and opened learning = learning - unseen. stage=UNSEEN filters these words across all pages; summary is unfiltered and pagination.total is filtered. displayStage is the authoritative UNSEEN/LEARNING/REMEMBERED/REVIEW label while stage keeps its legacy values. Each item includes studyPage in the unfiltered topic order, cameraStatus (PASSED, BYPASSED or NONE; PASSED takes precedence), cameraExempt, unlocked and nullable signTemplate. With the camera gate on, unlocked requires every earlier published entry in the full topic order to be explicitly camera-exempt, have no available server template, or have PASSED camera evidence; page and stage filters cannot bypass it. With the gate off all items are unlocked. Legacy accessibility/device/permission bypasses do not unlock READY words; old memory stages alone do not satisfy the camera gate. resumePage is the first 1-based page (ten per page) that still holds a LEARNING word, or null when none is left; it ignores page and stage.'
+          description: 'Topic, enrolled flag, summary, items and pagination. summary.unseen counts published words with no caller WordProgress; legacy summary.learning includes unseen, so total = learning + remembered + review and opened learning = learning - unseen. stage=UNSEEN filters these words across all pages; summary is unfiltered and pagination.total is filtered. displayStage is the authoritative UNSEEN/LEARNING/REMEMBERED/REVIEW label while stage keeps its legacy values. Each item includes studyPage in the unfiltered topic order, cameraStatus (PASSED, NOT_APPLICABLE, BYPASSED or NONE; PASSED takes precedence), cameraExempt, unlocked and nullable signTemplate. With the camera gate on, unlocked requires every earlier published entry in the full topic order to be explicitly camera-exempt, have no available server template, or have PASSED or NOT_APPLICABLE camera evidence; page and stage filters cannot bypass it. With the gate off all items are unlocked. NO_CAMERA and PERMISSION_DENIED clear progression only as NOT_APPLICABLE; legacy ACCESSIBILITY and DEVICE_UNSUPPORTED do not unlock READY words; old memory stages alone do not satisfy the camera gate. resumePage is the first 1-based page (ten per page) that still holds a LEARNING word, or null when none is left; it ignores page and stage.'
           content:
             application/json:
               schema:
@@ -4233,10 +4269,10 @@ paths:
         Camera content and submission unlock only after every quiz for that target has a persisted first attempt (right or wrong); earlier camera-results return 409 PRACTICE_CAMERA_LOCKED. Clients GET after quiz answers to receive newly unlocked content. First POST the usual camera-attempts payload for this topic and word, then submit its attemptId here.
         Only a CAMERA receipt owned by this user, for the session topic and item entry, created at or after
         the session started is accepted. Client score/correct/bypass fields are forbidden. The server uses
-        stored passed evidence or NO_TEMPLATE only while no template is available. Failed attempts can retry without a per-item cap; 120/minute/account applies.
+        stored passed evidence, NOT_APPLICABLE (NO_CAMERA or PERMISSION_DENIED), or NO_TEMPLATE only while no template is available. A NOT_APPLICABLE receipt solves the session step for progression only; session scores still use memorisation questions, never a camera score. Failed attempts can retry without a per-item cap; 120/minute/account applies.
         Exact questionId/attemptId replay returns its original verdict and historical remaining count; GET to reconcile.
         A solved item rejects a new attempt; completed/expired sessions reject submissions. Version CAS and the owner transaction fence races.
-        Only server-verified NO_TEMPLATE and explicit head/face exemptions permit non-camera progression. Legacy accessibility/device/permission bypasses remain readable but cannot unlock READY words.
+        NO_CAMERA and PERMISSION_DENIED also permit non-camera progression, recorded separately as NOT_APPLICABLE. Legacy ACCESSIBILITY and DEVICE_UNSUPPORTED bypasses remain readable but cannot unlock READY words.
       security: [{ bearerAuth: [] }]
       parameters:
         - { in: path, name: id, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }

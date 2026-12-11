@@ -424,12 +424,29 @@ class CameraPracticeController extends ChangeNotifier {
     }
   }
 
+  String? get unavailableReason {
+    final reason = errorCode == 'permission_denied'
+        ? 'PERMISSION_DENIED'
+        : errorCode == 'no_camera'
+        ? 'NO_CAMERA'
+        : null;
+    return phase == CameraPracticePhase.error &&
+            reason != null &&
+            policy.bypassReasons.contains(reason)
+        ? reason
+        : null;
+  }
+
   Future<void> bypass(String reason) async {
     if (_disposed ||
         busy ||
         pending != null ||
         templateStale ||
         !policy.bypassReasons.contains(reason)) {
+      return;
+    }
+    if ((reason == 'NO_CAMERA' || reason == 'PERMISSION_DENIED') &&
+        unavailableReason != reason) {
       return;
     }
     _phase(CameraPracticePhase.scoring);
@@ -492,6 +509,7 @@ class CameraPracticeController extends ChangeNotifier {
         CameraAttemptVerdict(
           passed: reply.passed,
           bypass: reply.bypass,
+          bypassReason: reply.bypassReason ?? body['bypassReason'] as String?,
           unlocked: reply.unlocked,
           bestScore: reply.bestScore,
           attemptId: body['attemptId'] as String,

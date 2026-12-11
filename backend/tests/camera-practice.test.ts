@@ -24,6 +24,10 @@ import { requestLogger } from '../src/common/middlewares/requestLogger';
 import { env } from '../src/config/env';
 import { isCameraExempt } from '../src/services/camera-exemption';
 import { cameraPolicy, isLessonUnlocked, recordCameraAttempt } from '../src/services/camera-practice.service';
+import {adminLearningOverview, resetAdminLearningCache} from '../src/services/admin-learning.service';
+import {rewardHistoryPage} from '../src/services/reward-history.service';
+import {evaluateRewards} from '../src/services/rewards.service';
+import {RewardDefinition, RewardGrant} from '../src/models/Reward.model';
 import { startCollectionQuiz, getReviewQuiz, checkReviewRecall, submitReviewQuiz } from '../src/services/review-quiz.service';
 
 vi.mock('node:fs', async () => {
@@ -111,7 +115,7 @@ beforeEach(async () => {
   await DictionaryEntry.updateMany({ categoryId: topic }, { $set: { status: 'PUBLISHED' } });
   await Category.updateOne({ _id: topic }, { $set: { status: 'ACTIVE' } });
 });
-afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
 afterAll(async () => { await disconnectDatabase(); rmSync(templateFolder, { recursive: true, force: true }); });
 
 describe('camera evidence and server lesson gate', () => {
@@ -140,11 +144,46 @@ describe('camera evidence and server lesson gate', () => {
   it('requires camera by default and rejects removed bypass lanes', async () => {
     vi.stubEnv('CAMERA_GATE_ENABLED', '');
     expect(cameraPolicy().enabled).toBe(true);
-    expect(cameraPolicy().bypassReasons).toEqual(['NO_TEMPLATE']);
-    for (const bypassReason of ['ACCESSIBILITY', 'NO_CAMERA', 'PERMISSION_DENIED', 'DEVICE_UNSUPPORTED']) {
+    expect(cameraPolicy().bypassReasons).toEqual(['NO_TEMPLATE', 'NO_CAMERA', 'PERMISSION_DENIED']);
+    for (const bypassReason of ['ACCESSIBILITY', 'DEVICE_UNSUPPORTED']) {
       await expect(recordCameraAttempt(user, topic, body({ outcome: 'BYPASS', bypassReason }))).rejects.toMatchObject({ code: 'INVALID_LEARNING_INPUT' });
     }
     await expect(recordCameraAttempt(user, topic, body({ outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE' }))).rejects.toMatchObject({ code: 'CAMERA_REQUIRED' });
+  });
+  it.each(['NO_CAMERA', 'PERMISSION_DENIED'])('records %s separately, unlocks progression and later upgrades to PASS', async bypassReason => {
+    vi.useFakeTimers({toFake: ['Date'], now: Date.now()});
+    await User.updateOne({_id: user}, {$set: {isGuest: false}});
+    await RewardDefinition.create({name: `No camera reward ${bypassReason}`, kind: 'BADGE', criteria: {type: 'STREAK_DAYS', threshold: 1}});
+    const started = await startPracticeSession(user, topic, {page: 1, review: false});
+    const question = await unlockCamera(started.sessionId, ids[0]);
+    const verdict = (await post({outcome: 'BYPASS', bypassReason, score: 0, quality: 0, durationMs: 0}).expect(200)).body.data;
+    expect(verdict).toMatchObject({passed: false, bypass: true, bypassReason, bestScore: null, unlocked: true});
+    expect((await topicRead()).body.data.items.slice(0, 3)).toMatchObject([
+      {cameraStatus: 'NOT_APPLICABLE'}, {unlocked: true}, {unlocked: false},
+    ]);
+    const progress = await WordProgress.findOne({userId: user, entryId: ids[0]}).lean();
+    expect(progress?.camera?.passedAt).toBeUndefined();
+    expect(progress?.camera?.bestScore).toBeUndefined();
+    expect(progress?.camera?.attempts ?? 0).toBe(0);
+    expect((await answerCameraPracticeSession(user, new Types.ObjectId(started.sessionId), {
+      questionId: question.questionId, attemptId: 'attempt_0001',
+    })).correct).toBe(true);
+    expect((await rewardHistoryPage(user, new Date())).rewardStreaks).toEqual([]);
+    await evaluateRewards(user);
+    expect(await RewardGrant.countDocuments({userId: user})).toBe(0);
+    const completion = await completePracticeSession(user, new Types.ObjectId(started.sessionId), true);
+    expect(completion.updated.find(row => row.entryId === String(ids[0]))).toMatchObject({promoted: true, stage: 'REMEMBERED', nextReviewAt: expect.any(Date)});
+    resetAdminLearningCache();
+    expect(await adminLearningOverview()).toMatchObject({cameraAttempted: 0, cameraPassed: 0,
+      cameraNotApplicable: {NO_CAMERA: bypassReason === 'NO_CAMERA' ? 1 : 0, PERMISSION_DENIED: bypassReason === 'PERMISSION_DENIED' ? 1 : 0}});
+    // Exact replay is free, conflicting data and rapid new attempts retain the guards.
+    await post({outcome: 'BYPASS', bypassReason, score: 0, quality: 0, durationMs: 0}).expect(200);
+    await post({outcome: 'BYPASS', bypassReason, score: 1}).expect(409);
+    await post({attemptId: 'too_fast_001'}).expect(429);
+    await afterCameraCooldown();
+    await post({attemptId: 'later_pass_001'}).expect(200);
+    expect((await topicRead()).body.data.items[0].cameraStatus).toBe('PASSED');
+    expect(await WordProgress.findOne({userId: user, entryId: ids[0]}).lean()).toMatchObject({camera: {attempts: 1, bestScore: 0.9, passedAt: expect.any(Date)}});
   });
   it('reads legacy accessibility evidence without unlocking a READY word', async () => {
     await WordProgress.collection.insertOne({ userId: user, topicId: topic, entryId: ids[0], stage: 'LEARNING', camera: { bypass: { at: new Date(), reason: 'ACCESSIBILITY' } } });
@@ -337,7 +376,7 @@ describe('camera evidence and server lesson gate', () => {
     const off = await request(app).get('/api/v1/learning/camera-policy').set('Authorization', auth).expect(200);
     expect(off.headers['cache-control']).toBe('no-store');
     expect(off.body.data).toMatchObject({ enabled: true, requiredForProgress: true, thresholds: { score: 0.82, quality: 0.8 }, scorerVersion: 'landmark-dtw-v1' });
-    expect(off.body.data.bypassReasons).toEqual(['NO_TEMPLATE']);
+    expect(off.body.data.bypassReasons).toEqual(['NO_TEMPLATE', 'NO_CAMERA', 'PERMISSION_DENIED']);
     vi.stubEnv('CAMERA_GATE_ENABLED', 'false');
     expect((await request(app).get('/api/v1/learning/camera-policy').set('Authorization', auth)).body.data.requiredForProgress).toBe(false);
   });
@@ -358,7 +397,7 @@ describe('camera evidence and server lesson gate', () => {
   it('records NO_TEMPLATE without passing or remembering only when no template is available', async () => {
     await DictionaryEntry.updateOne({ _id: ids[0] }, { $set: { videoUrl: 'https://example.com/missing.mp4' } });
     const response = await post({ outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE', score: 1, quality: 1, durationMs: 0 }).expect(200);
-    expect(response.body.data).toEqual({ passed: false, bypass: true, bestScore: null, unlocked: true });
+    expect(response.body.data).toEqual({ passed: false, bypass: true, bypassReason: 'NO_TEMPLATE', bestScore: null, unlocked: true });
     const read = await topicRead().expect(200);
     expect(read.body.data.items[0]).toMatchObject({ cameraStatus: 'BYPASSED', unlocked: true });
     expect(read.body.data.items[1].unlocked).toBe(true);
@@ -372,7 +411,8 @@ describe('camera evidence and server lesson gate', () => {
     const before = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()) as any;
     await afterCameraCooldown();
     await post({ attemptId: 'attempt_0002', score: 0.1, quality: 0.1, outcome: 'FAIL', templateVersion: '1' }).expect(200);
-    await post({ attemptId: 'attempt_0003', outcome: 'BYPASS', bypassReason: 'NO_CAMERA', templateVersion: 'template-v3' }).expect(400);
+    await afterCameraCooldown();
+    await post({ attemptId: 'attempt_0003', outcome: 'BYPASS', bypassReason: 'NO_CAMERA', templateVersion: 'template-v3' }).expect(200);
     const after = (await WordProgress.findOne({ userId: user, entryId: ids[0] }).lean()) as any;
     expect(after.camera.passedAt).toEqual(before.camera.passedAt);
     expect(after.camera.bestScore).toBe(0.9);

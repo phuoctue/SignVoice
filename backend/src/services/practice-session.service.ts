@@ -201,8 +201,9 @@ export async function answerCameraPracticeSession(userId: Types.ObjectId, id: Ty
       kind: 'CAMERA', 'camera.attemptId': input.attemptId, createdAt: { $gte: s.createdAt } }).session(session).lean();
     if (!receipt?.camera) throw new AppError('Kết quả camera không thuộc từ hoặc phiên hiện tại.', 400, 'INVALID_CAMERA_RECEIPT');
     const currentEntry = await DictionaryEntry.findById(q.targetEntryId).select('videoUrl').session(session).lean();
-    const correct = receipt.camera.passed || (receipt.camera.bypass && receipt.camera.bypassReason === 'NO_TEMPLATE' &&
-      !await withSignTemplates([currentEntry?.videoUrl], () => signTemplateForVideo(currentEntry?.videoUrl)));
+    const correct = receipt.camera.passed || (receipt.camera.bypass &&
+      (['NO_CAMERA', 'PERMISSION_DENIED'].includes(receipt.camera.bypassReason ?? '') ||
+      (receipt.camera.bypassReason === 'NO_TEMPLATE' && !await withSignTemplates([currentEntry?.videoUrl], () => signTemplateForVideo(currentEntry?.videoUrl)))));
     q.attempts.push({ optionId: input.attemptId, correct, remaining: 0 });
     q.attempts[q.attempts.length - 1].remaining = remaining(s);
     const saved = await PracticeSession.findOneAndUpdate({ _id: id, userId, status: 'OPEN', __v: s.__v, expiresAt: { $gt: new Date() } },

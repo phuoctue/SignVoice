@@ -1,6 +1,8 @@
 import type vi from "../vi/appDictionary.ts";
 
 export default {
+  cameraNoCameraCount: "Not applicable: no camera",
+  cameraPermissionDeniedCount: "Not applicable: camera permission not granted",
   // Dictionary browse (/app/tu-dien/kham-pha)
   browseTitle: "Sign dictionary",
   browseSubtitle: "Watch sign movements clearly and explore vocabulary by topic.",

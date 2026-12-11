@@ -10,6 +10,23 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get learnCameraNoCameraCount => 'Not applicable: no camera';
+
+  @override
+  String get learnCameraPermissionDeniedCount =>
+      'Not applicable: camera permission not granted';
+
+  @override
+  String get learnContinueWithoutCamera => 'Continue without camera';
+
+  @override
+  String get learnCameraNotApplicable => 'Camera: not applicable';
+
+  @override
+  String get learnCameraNotApplicableExplanation =>
+      'You can still learn and review. This lesson will be recorded as camera not applicable, with no camera score or camera rewards. You can retry the camera later.';
+
+  @override
   String get noticeReminderTitle => 'Time to learn signs';
 
   @override

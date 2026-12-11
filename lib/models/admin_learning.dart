@@ -13,23 +13,34 @@ class AdminLearningOverview {
     required this.wordsRemembered,
     required this.cameraPassRate,
     required this.topTopics,
+    this.cameraNoCamera = 0,
+    this.cameraPermissionDenied = 0,
   });
-  factory AdminLearningOverview.fromJson(LearningJson json) =>
-      AdminLearningOverview(
-        learners: (json['learners'] as num).toInt(),
-        activeLast7Days: (json['activeLast7Days'] as num).toInt(),
-        wordsRemembered: (json['wordsRemembered'] as num).toInt(),
-        cameraPassRate: (json['cameraPassRate'] as num).toDouble(),
-        topTopics: (json['topTopics'] as List)
-            .map(
-              (row) => AdminLearningTopTopic.fromJson(
-                Map<String, dynamic>.from(row),
-              ),
-            )
-            .toList(),
-      );
+  factory AdminLearningOverview.fromJson(
+    LearningJson json,
+  ) => AdminLearningOverview(
+    learners: (json['learners'] as num).toInt(),
+    activeLast7Days: (json['activeLast7Days'] as num).toInt(),
+    wordsRemembered: (json['wordsRemembered'] as num).toInt(),
+    cameraPassRate: (json['cameraPassRate'] as num).toDouble(),
+    cameraNoCamera:
+        ((json['cameraNotApplicable'] as Map?)?['NO_CAMERA'] as num?)
+            ?.toInt() ??
+        0,
+    cameraPermissionDenied:
+        ((json['cameraNotApplicable'] as Map?)?['PERMISSION_DENIED'] as num?)
+            ?.toInt() ??
+        0,
+    topTopics: (json['topTopics'] as List)
+        .map(
+          (row) =>
+              AdminLearningTopTopic.fromJson(Map<String, dynamic>.from(row)),
+        )
+        .toList(),
+  );
   final int learners, activeLast7Days, wordsRemembered;
   final double cameraPassRate;
+  final int cameraNoCamera, cameraPermissionDenied;
   final List<AdminLearningTopTopic> topTopics;
 }
 

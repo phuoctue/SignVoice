@@ -61,7 +61,7 @@ export function decodeTopic(value: unknown) {
 		const stage = raw?.stage;
 		const aliases = Array.isArray(raw?.aliases) ? raw.aliases.filter((alias): alias is string => typeof alias === "string") : [];
 		const cameraStatus: CameraStatus =
-			raw?.cameraStatus === "PASSED" || raw?.cameraStatus === "BYPASSED" ? raw.cameraStatus : "NONE";
+			raw?.cameraStatus === "PASSED" || raw?.cameraStatus === "BYPASSED" || raw?.cameraStatus === "NOT_APPLICABLE" ? raw.cameraStatus : "NONE";
 		const unlocked = typeof raw?.unlocked === "boolean" ? raw.unlocked : undefined;
 		const signTemplate = raw?.signTemplate !== undefined ? decodeSignTemplate(raw.signTemplate) : null;
 		return [

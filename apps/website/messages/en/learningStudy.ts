@@ -1,4 +1,7 @@
 const learningStudy = {
+  continueWithoutCamera: "Continue without camera",
+  cameraNotApplicable: "Camera: not applicable",
+  cameraNotApplicableExplanation: "You can still learn and review. This lesson will be recorded as camera not applicable, with no camera score or camera rewards. You can retry the camera later.",
   "openingLesson": "Opening lesson",
   "topicNotFound": "Topic not found",
   "backToExplore": "Back to Explore",

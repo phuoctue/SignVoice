@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+
+import '../../l10n/l10n.dart';
+
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -350,20 +353,24 @@ class _LearningWorkspaceState extends State<_LearningWorkspace> {
                     child: _LearningError(error!, onRetry: load),
                   )
                 else if (tab == 0 && overview != null)
-                  SliverToBoxAdapter(child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      ExpansionTile(
-                        title: const Text('Từ khó'),
-                        children: [SizedBox(
-                          height: MediaQuery.sizeOf(context).height * .65,
-                          child: HardWordsSection(service: widget.service),
-                        )],
-                      ),
-                      const SizedBox(height: 12),
-                      _overview(overview!),
-                    ],
-                  ))
+                  SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        ExpansionTile(
+                          title: const Text('Từ khó'),
+                          children: [
+                            SizedBox(
+                              height: MediaQuery.sizeOf(context).height * .65,
+                              child: HardWordsSection(service: widget.service),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        _overview(overview!),
+                      ],
+                    ),
+                  )
                 else if (tab != 0) ...[
                   if ((tab == 1 ? topics.isEmpty : learners.isEmpty))
                     const SliverToBoxAdapter(
@@ -409,6 +416,14 @@ class _LearningWorkspaceState extends State<_LearningWorkspace> {
                 ('Hoạt động 7 ngày', '${data.activeLast7Days}'),
                 ('Từ đã nhớ', '${data.wordsRemembered}'),
                 ('Tỉ lệ đạt camera', _percent(data.cameraPassRate)),
+                (
+                  context.l10n.learnCameraNoCameraCount,
+                  '${data.cameraNoCamera}',
+                ),
+                (
+                  context.l10n.learnCameraPermissionDeniedCount,
+                  '${data.cameraPermissionDenied}',
+                ),
               ])
                 SizedBox(
                   width: width,
