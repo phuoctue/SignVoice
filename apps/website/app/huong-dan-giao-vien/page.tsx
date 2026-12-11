@@ -28,6 +28,11 @@ export default async function TeacherGuide() {
           <a href={localePath("/tu-dien", locale)}>{copy.teacherGuideDictionary}</a>
         </div>
       </header>
+      <section className="teacher-guide-prep" aria-labelledby="teacher-prep-title">
+        <h2 id="teacher-prep-title">{copy.teacherPrepTitle}</h2>
+        <ul>{[copy.teacherPrepOpen, copy.teacherPrepVideo, copy.teacherPrepAnswers, copy.teacherPrepLink].map(item =>
+          <li key={item}><Check size={20} aria-hidden="true" /><span>{item}</span></li>)}</ul>
+      </section>
       <ol className="teacher-guide-steps">
         {steps.map(({ icon: Icon, title, body, note }, index) => <li key={title}>
           <div className="teacher-guide-step-mark" aria-hidden="true"><span>{String(index + 1).padStart(2, "0")}</span><Icon size={24} /></div>
@@ -37,6 +42,12 @@ export default async function TeacherGuide() {
       <section className="teacher-guide-check" aria-labelledby="teacher-guide-check-title">
         <Check size={28} aria-hidden="true" />
         <div><h2 id="teacher-guide-check-title">{copy.teacherGuideCheckTitle}</h2><p>{copy.teacherGuideCheckBody}</p><p>{copy.teacherGuideAccessBody}</p></div>
+      </section>
+      <section className="teacher-guide-language" aria-labelledby="teacher-language-title">
+        <h2 id="teacher-language-title">{copy.teacherGuideLanguageTitle}</h2>
+        <p>{copy.teacherGuideRegionalBody}</p>
+        <p>{copy.teacherGuideGrammarBody}</p>
+        <p>{copy.teacherGuideExpertBody}</p>
       </section>
       <p className="teacher-guide-limit">{copy.teacherGuideLimit}</p>
     </article>

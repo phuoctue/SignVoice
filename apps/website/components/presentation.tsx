@@ -2,10 +2,10 @@
 
 import { ArrowLeft, ArrowRight, BookOpen, Copy, Eye, GraduationCap, Maximize, Moon, Sun, TriangleAlert, X } from "lucide-react";
 import { useLocale } from "next-intl";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
-import { watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
+import { needsPresentationReview, createPresentationCache, readPresentation, watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
 import { EnglishMeaningSection, isMachineTranslatedMeaning, VslDisclaimer } from "./ui/dictionary-meaning";
 import "./presentation.css";
 
@@ -64,11 +64,22 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
   const [message, setMessage] = useState("");
   const [dark, setDark] = useState(false);
   const [classroom, setClassroom] = useState(source.kind === "owner");
+  const [settings, setSettings] = useState(false);
+  const settingsButton = useRef<HTMLButtonElement>(null);
+  const moving = useRef(false);
   const [largeText, setLargeText] = useState(source.kind === "owner");
   const [highContrast, setHighContrast] = useState(source.kind === "owner");
   const [shareLink, setShareLink] = useState(backHref);
   const { page, index } = cursor;
   const { kind, id } = source;
+  const pages = useMemo(() => createPresentationCache(loadPage ?? ((page, signal) => readPresentation({ kind, id }, page, signal))), [kind, id, loadPage]);
+  const navigation = useRef<AbortController | null>(null);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Abort prefetch/navigation when the source or loader changes.
+  useEffect(() => {
+    const controller = new AbortController();
+    navigation.current = controller;
+    return () => controller.abort();
+  }, [pages]);
   const shareCode = kind === "owner" ? ownerSharing?.shareCode : kind === "shared" ? id : undefined;
   const studentHref = kind === "owner" && shareCode ? localePath(`/bo-suu-tap/chia-se/${shareCode}`, locale) : backHref;
 
@@ -81,33 +92,57 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly restarts the same page request.
   useEffect(() => {
-    setBusy(true);
+    setBusy(!pages.peek(page));
     setStale(false);
     const watcher = watchPresentation({ kind, id }, page, (value, stale) => {
       setResult(value);
       setStale(stale);
       setBusy(false);
       if (value.data && page > value.data.pages) setCursor({ page: value.data.pages, index: 0 });
-    }, loadPage);
+    }, pages.refresh, pages.peek(page));
     // Retain only the current in-memory page on transient failures; 404 clears it.
     const refresh = () => { if (!document.hidden) void watcher.refresh(); };
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
     return () => { watcher.stop(); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("focus", refresh); };
-  }, [kind, id, page, attempt, loadPage]);
+  }, [kind, id, page, attempt, pages]);
 
   const data = result?.data;
   const currentIndex = data ? index < 0 ? data.items.length - 1 : Math.min(index, data.items.length - 1) : 0;
-  const item = !busy ? data?.items[currentIndex] : undefined;
+  const item = data?.items[currentIndex];
   const previous = !busy && Boolean(data && (page > 1 || currentIndex > 0));
   const next = !busy && Boolean(data && (page < data.pages || currentIndex + 1 < data.items.length));
-  const move = useCallback((direction: number) => {
-    if (busy || !data) return;
+  useEffect(() => {
+    if (data && page < data.pages && currentIndex >= data.items.length - 3 && navigation.current) {
+      const controller = navigation.current;
+      void pages.read(page + 1, controller.signal).then(value => {
+        if (!controller.signal.aborted && value.problem === "gone") setResult(value);
+      }).catch(() => { /* Navigation offers a retry if prefetch fails. */ });
+    }
+  }, [data, page, currentIndex, pages]);
+
+  const move = useCallback(async (direction: number) => {
+    const controller = navigation.current;
+    if (busy || moving.current || !data || !controller) return;
     const target = slideTarget(page, currentIndex, data.items.length, data.pages, direction);
-    if (target.page !== page) { setBusy(true); setResult(undefined); }
+    if (target.page !== page) {
+      moving.current = true;
+      setBusy(true);
+      try {
+        const value = await pages.read(target.page, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!value.data) {
+          if (value.problem === "gone") setResult(value);
+          else setMessage(t("presentNextFailed"));
+          return;
+        }
+        setResult(value);
+      } catch { if (!navigation.current?.signal.aborted) setMessage(t("presentNextFailed")); return; }
+      finally { moving.current = false; setBusy(false); }
+    }
     setCursor(target);
     setMessage("");
-  }, [busy, data, page, currentIndex]);
+  }, [busy, data, page, currentIndex, pages, t]);
 
   useEffect(() => {
     function key(event: KeyboardEvent) {
@@ -115,12 +150,14 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
       const target = event.target as HTMLElement;
       if (target.closest("input, textarea, select, video, [contenteditable=true]")) return;
       if (["ArrowRight", "PageDown", "ArrowLeft", "PageUp"].includes(event.key)) {
-        event.preventDefault(); move(event.key === "ArrowRight" || event.key === "PageDown" ? 1 : -1);
+        event.preventDefault(); void move(event.key === "ArrowRight" || event.key === "PageDown" ? 1 : -1);
+      } else if (classroom && event.key.toLowerCase() === "c") {
+        event.preventDefault(); settingsButton.current?.focus(); setSettings(value => !value);
       }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [move]);
+  }, [move, classroom]);
 
   async function fullscreen() {
     try {
@@ -144,6 +181,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
     setDark(!dark);
   }
   const problem = result?.problem;
+  const answerButton = <button type="button" data-answers-hidden={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" />{t(hidden ? "presentShow" : "presentHide")}</button>;
   const sharePanel = <section className="present-share" aria-label={t("presentStudentLink")}>
     <div><h2>{t("presentStudentLink")}</h2><p>{t(kind === "owner" && !shareCode ? "presentOwnerShareHint" : shareCode ? "presentSharedLinkHint" : "presentTopicLinkHint")}</p></div>
     {kind === "owner" && !shareCode ? <button type="button" onClick={() => void openOwnerSharing()}>{t("enableSharing")}</button> : <>
@@ -152,24 +190,29 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
       <button type="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{t("copyLink")}</button>
     </>}
   </section>;
-  return <main ref={root} className="presentation" data-testid="presentation" data-classroom={classroom} data-large-text={largeText} data-high-contrast={highContrast}>
+  return <main ref={root} className="presentation" data-testid="presentation" data-classroom={classroom} data-settings-open={settings} data-large-text={largeText} data-high-contrast={highContrast}>
     <header className="present-toolbar">
       <a className="present-exit" href={backHref}><X size={20} aria-hidden="true" />{t("presentExit")}</a>
       <h1 ref={heading} tabIndex={-1}>{t("presentTitle")}</h1>
+      {classroom && <>
+        {answerButton}
+        <button ref={settingsButton} type="button" aria-expanded={settings} aria-controls="present-settings" aria-keyshortcuts="C" onClick={() => setSettings(value => !value)}>{t("presentSettings")}</button>
+        {data && !problem && <details className="present-link-chip"><summary>{t("presentShare")}</summary>{sharePanel}</details>}
+      </>}
+    </header>
+    <section id="present-settings" className="present-settings" aria-label={t("presentSettings")} hidden={classroom && !settings}>
       <div className="present-tools">
         <a href={localePath(href, locale === "en" ? "vi" : "en")} lang={locale === "en" ? "vi" : "en"}>{t("presentLocale")}</a>
         <button type="button" onClick={theme} aria-label={t("presentTheme")}>{dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}</button>
         <button type="button" onClick={() => void fullscreen()}><Maximize size={18} aria-hidden="true" />{t("presentFullscreen")}</button>
       </div>
-    </header>
     <div className="present-options">
-      <button type="button" data-answers-hidden={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" />{t(hidden ? "presentShow" : "presentHide")}</button>
+      {!classroom && answerButton}
       <label><input type="checkbox" checked={english} onChange={event => setEnglish(event.target.checked)} />{t("presentEnglish")}</label>
       <button type="button" aria-pressed={classroom} onClick={() => {
-        setClassroom(!classroom); setLargeText(!classroom); setHighContrast(!classroom);
+        setClassroom(!classroom); setLargeText(!classroom); setHighContrast(!classroom); setSettings(false); heading.current?.focus();
       }}><GraduationCap size={20} aria-hidden="true" />{t("presentClassroom")}</button>
       <span>{t("presentReadOnly")}</span>
-      {stale && <span role="status">{t("presentStale")}</span>}
     </div>
     {classroom && <>
       <fieldset className="present-classroom-options">
@@ -178,23 +221,32 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
         <label><input type="checkbox" checked={highContrast} onChange={event => setHighContrast(event.target.checked)} />{t("presentHighContrast")}</label>
         <p>{t("presentClassroomHint")}</p>
       </fieldset>
-      {data && !problem && sharePanel}
     </>}
+    {classroom && <footer className="present-footer">
+      {kind === "owner" && <p>{t("presentOwnerPrivacy")}</p>}
+      <p>{t("presentKeys")}</p>
+      <a className="present-guide-link" href={localePath("/huong-dan-giao-vien", locale)}><BookOpen size={18} aria-hidden="true" />{t("teacherGuideTitle")}</a>
+    </footer>}
+    </section>
     {(locale === "en" || english) && <VslDisclaimer locale={locale === "en" ? "en" : "vi"} />}
+    {stale && <p role="status" className="present-status">{t("presentStale")}</p>}
+    {busy && item && <p role="status" className="present-status">{t("presentLoadingNext")}</p>}
+    {message && <p role="status" className="present-status">{message}</p>}
     <section className="present-stage" aria-busy={busy}>
-      {busy ? <p role="status">{t("publicSharedLoading")}</p> : problem ? <div className="present-state" role="alert">
+      {busy && !item ? <p role="status">{t("publicSharedLoading")}</p> : problem ? <div className="present-state" role="alert">
         <h2>{t(problem === "gone" ? "publicSharedProblemGone" : problem === "busy" ? "publicSharedProblemBusy" : "publicSharedProblemFailed")}</h2>
         {problem !== "gone" && <button type="button" onClick={() => setAttempt(value => value + 1)}>{t("retry")}</button>}
         <a href={backHref}>{t("presentExit")}</a>
       </div> : item ? <>
         <div className="present-word">
           <p className="present-source" lang="vi">{data?.title}</p>
-          {(item.reviewStatus === "NEEDS_EXPERT_REVIEW" || item.contentSource === "AI_DRAFT" || isMachineTranslatedMeaning(item.meaningEn)) &&
-            <aside className="present-warnings" aria-label={t("presentContentNotice")}>
-              {item.reviewStatus === "NEEDS_EXPERT_REVIEW" && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentNeedsExpertReview")}</p>}
-              {item.contentSource === "AI_DRAFT" && item.reviewStatus !== "NEEDS_EXPERT_REVIEW" && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentAiSource")}</p>}
+          {(needsPresentationReview(item.reviewStatus) || item.contentSource === "AI_DRAFT" || isMachineTranslatedMeaning(item.meaningEn)) &&
+            <details key={item.id} className="present-warnings" open={classroom ? undefined : true}>
+              <summary><TriangleAlert size={18} aria-hidden="true" />{t("presentContentNotice")}</summary>
+              {needsPresentationReview(item.reviewStatus) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentNeedsExpertReview")}</p>}
+              {item.contentSource === "AI_DRAFT" && !needsPresentationReview(item.reviewStatus) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentAiSource")}</p>}
               {isMachineTranslatedMeaning(item.meaningEn) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentMachineEnglish")}</p>}
-            </aside>}
+            </details>}
           <h2 lang={hidden ? undefined : "vi"} data-testid="present-term">{hidden ? t("presentHidden") : item.word}</h2>
           {!hidden && english && <EnglishMeaningSection meaning={item.meaningEn} locale="en" labels={{ label: tDict("englishMeaningLabel"), machineTranslated: tDict("machineTranslated"), unavailable: tDict("englishMeaningUnavailable") }} />}
           {!hidden && item.definition && <p lang="vi">{item.definition}</p>}
@@ -204,16 +256,15 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing }:
       </> : <div className="present-state"><h2>{t("publicSharedEmptyText")}</h2><a href={backHref}>{t("presentExit")}</a></div>}
     </section>
     <nav className="present-navigation" aria-label={t("presentNavigation")}>
-      <button type="button" disabled={!previous} onClick={() => move(-1)} aria-keyshortcuts="ArrowLeft PageUp"><ArrowLeft aria-hidden="true" />{t("presentPrevious")}</button>
-      <p role="status" aria-live="polite">{item && data ? t("presentPosition", { page, pages: data.pages, index: currentIndex + 1, count: data.items.length, total: data.total }) : ""}</p>
-      <button type="button" disabled={!next} onClick={() => move(1)} aria-keyshortcuts="ArrowRight PageDown">{t("presentNext")}<ArrowRight aria-hidden="true" /></button>
+      <button type="button" disabled={!previous} onClick={() => void move(-1)} aria-keyshortcuts="ArrowLeft PageUp"><ArrowLeft aria-hidden="true" />{t("presentPrevious")}</button>
+      <p role="status" aria-live="polite">{item && data ? t("presentPosition", { index: (page - 1) * (kind === "shared" ? 10 : 20) + currentIndex + 1, total: data.total }) : ""}</p>
+      <button type="button" disabled={!next} onClick={() => void move(1)} aria-keyshortcuts="ArrowRight PageDown">{t("presentNext")}<ArrowRight aria-hidden="true" /></button>
     </nav>
-    <footer className="present-footer">
+    {!classroom && <footer className="present-footer">
       {kind === "owner" && <p>{t("presentOwnerPrivacy")}</p>}
       <p>{t("presentKeys")}</p>
       <a className="present-guide-link" href={localePath("/huong-dan-giao-vien", locale)}><BookOpen size={18} aria-hidden="true" />{t("teacherGuideTitle")}</a>
       {!classroom && <details><summary>{t("presentShare")}</summary>{sharePanel}</details>}
-      <p role="status">{message}</p>
-    </footer>
+    </footer>}
   </main>;
 }

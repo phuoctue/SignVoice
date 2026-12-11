@@ -40,7 +40,7 @@ export type LibraryEntry = {
 	socialUse?: string;
 	instructionText?: string;
 	contentSource?: "AI_DRAFT" | "HUMAN";
-	reviewStatus?: "NEEDS_EXPERT_REVIEW";
+	reviewStatus?: "UNREVIEWED" | "CHANGES_REQUESTED" | "APPROVED" | "NEEDS_EXPERT_REVIEW";
 	notes?: string;
 	videoPath?: string;
 	posterPath?: string;
@@ -155,7 +155,7 @@ export function decodeLibraryEntry(
 		...(typeof item.socialUse === "string" && item.socialUse.trim() ? {socialUse: item.socialUse.trim()} : {}),
 		...(typeof item.instructionText === "string" && item.instructionText.trim() ? {instructionText: item.instructionText.trim()} : {}),
 		...(contentSource ? { contentSource } : {}),
-		...(item.reviewStatus === "NEEDS_EXPERT_REVIEW" ? { reviewStatus: item.reviewStatus } as const : {}),
+		...(item.reviewStatus === "UNREVIEWED" || item.reviewStatus === "CHANGES_REQUESTED" || item.reviewStatus === "APPROVED" || item.reviewStatus === "NEEDS_EXPERT_REVIEW" ? { reviewStatus: item.reviewStatus } as const : {}),
 		...(typeof item.notes === "string" ? { notes: item.notes } : {}),
 		...(managedMedia(item.videoUrl, videoMediaPattern)
 			? { videoPath: managedMedia(item.videoUrl, videoMediaPattern) }

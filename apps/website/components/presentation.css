@@ -57,6 +57,30 @@
 .presentation[data-high-contrast=true] a { text-decoration: underline; text-underline-offset: .2em; }
 .presentation[data-high-contrast=true] :focus-visible { outline-color: var(--focus); }
 .presentation .vsl-disclaimer { margin: 0; }
+.present-settings[hidden] { display: none; }
+.present-settings { display: grid; gap: .75rem; }
+.present-settings .present-tools a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: .5rem; }
+.present-warnings summary, .present-link-chip summary { cursor: pointer; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid var(--control-border); border-radius: .75rem; }
+.presentation .present-warnings summary svg { display: inline; vertical-align: middle; margin-right: .5rem; }
+.present-warnings[open] { display: block; }
+.present-warnings[open] p { margin-top: .5rem; }
+.present-status { font-size: .875rem; }
+.presentation[data-classroom=true] { height: 100dvh; min-height: 100dvh; padding: max(.75rem, env(safe-area-inset-top)) 1rem max(.75rem, env(safe-area-inset-bottom)); gap: .75rem; }
+.presentation[data-classroom=true] .present-toolbar { flex-shrink: 0; }
+.presentation[data-classroom=true] .present-stage { min-height: 20rem; padding: 0; gap: 2rem; align-items: stretch; }
+.presentation[data-classroom=true] .present-word { align-content: center; gap: .75rem; }
+.presentation[data-classroom=true] .present-word > h2 { font-size: clamp(2.5rem, 5vw, 6rem); }
+.presentation[data-classroom=true][data-large-text=true] .present-word > h2 { font-size: clamp(3rem, 8vw, 8rem); }
+.presentation[data-classroom=true] .present-media { height: 100%; min-height: 0; grid-template-rows: minmax(0, 1fr) auto; align-self: stretch; }
+.presentation[data-classroom=true] .present-media:has(.present-motion-note) { grid-template-rows: minmax(0, 1fr) auto auto; }
+.presentation[data-classroom=true] .present-media video { height: 100%; min-height: 0; max-height: none; }
+.presentation[data-classroom=true] .present-media-fallback { min-height: 0; }
+.presentation[data-classroom=true] .present-media figcaption { font-size: 1rem; }
+.presentation[data-classroom=true] .present-navigation { flex-shrink: 0; padding-top: .75rem; }
+.presentation[data-classroom=true] .present-link-chip .present-share { margin-top: .5rem; }
+.presentation[data-classroom=true]:has(.present-link-chip[open]), .presentation[data-classroom=true][data-settings-open=true] { height: auto; }
+.presentation[data-classroom=true][data-settings-open=true] .present-stage, .presentation[data-classroom=true]:has(.present-link-chip[open]) .present-stage { flex: none; min-height: 24rem; }
+.presentation[data-classroom=true][data-settings-open=true] .present-media video, .presentation[data-classroom=true]:has(.present-link-chip[open]) .present-media video { max-height: 55dvh; }
 @media (max-width: 700px) {
   .present-stage { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; }
   .present-toolbar { align-items: flex-start; }
@@ -68,5 +92,16 @@
   .present-navigation button { flex: 1 1 10rem; }
   .present-navigation p { flex-basis: 100%; order: -1; }
   .presentation[data-classroom=true] > .present-share { grid-template-columns: minmax(0, 1fr); }
+  .presentation[data-classroom=true] .present-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+  .presentation[data-classroom=true] .present-toolbar h1 { grid-column: 1 / -1; order: -1; padding: 0; font-size: .875rem; }
+  .presentation[data-classroom=true] .present-toolbar > button, .presentation[data-classroom=true] .present-toolbar > a { padding-inline: .5rem; font-size: .875rem; }
+  .presentation[data-classroom=true] .present-link-chip summary { font-size: .875rem; }
+  .presentation[data-classroom=true] .present-link-chip[open] { grid-column: 1 / -1; }
+  .presentation[data-classroom=true] .present-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(16rem, 1fr); gap: .75rem; min-height: 24rem; }
+  .presentation[data-classroom=true] .present-word { gap: .35rem; }
+  .presentation[data-classroom=true] .present-word > h2, .presentation[data-classroom=true][data-large-text=true] .present-word > h2 { font-size: clamp(2rem, 9vw, 3rem); }
+  .presentation[data-classroom=true] .present-word > p:not(.present-source), .presentation[data-classroom=true] .english-meaning-text { font-size: 1rem; }
+  .presentation[data-classroom=true] .present-navigation { gap: .5rem; }
+  .presentation[data-classroom=true] .present-navigation button { flex-basis: 0; padding-inline: .5rem; font-size: .875rem; }
 }
 @media (prefers-reduced-motion: reduce) { .presentation *, .presentation *::before, .presentation *::after { animation: none; transition: none; scroll-behavior: auto; } }

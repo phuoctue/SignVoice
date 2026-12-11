@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
+import { needsPresentationReview, createPresentationCache, readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
 
 const original = globalThis.fetch;
 const code = "a".repeat(32);
@@ -8,6 +8,79 @@ const id = "1".repeat(24);
 const video = `/sign-media/${"b".repeat(64)}.mp4`;
 afterEach(() => { globalThis.fetch = original; });
 const signal = () => new AbortController().signal;
+
+test("presentation warning follows editorial status without implying approval for missing status", () => {
+  for (const status of ["UNREVIEWED", "CHANGES_REQUESTED", "NEEDS_EXPERT_REVIEW"] as const) {
+    assert.equal(needsPresentationReview(status), true);
+  }
+  assert.equal(needsPresentationReview("APPROVED"), false);
+  assert.equal(needsPresentationReview(undefined), false);
+});
+
+test("prefetched pages are ready at the tenth sign, deduplicate requests and clear on revocation", async () => {
+  let requests = 0;
+  let gone = false;
+  const cache = createPresentationCache(async page => {
+    requests++;
+    return gone ? { problem: "gone" } : { data: { title: "Family", items: [], total: 25, pages: 3, page } };
+  });
+  assert.equal(cache.peek(2), undefined);
+  const [first, second] = await Promise.all([cache.read(2, signal()), cache.read(2, signal())]);
+  assert.equal(first, second);
+  assert.equal(cache.peek(2)?.data?.page, 2);
+  await cache.read(2, signal());
+  assert.equal(requests, 1);
+  gone = true;
+  await cache.refresh(1, signal());
+  assert.equal(cache.peek(2), undefined, "revoked content cannot be replayed from the cache");
+});
+
+test("a prefetched slide survives a transient initial revalidation", async () => {
+  const initial = { data: { title: "Family", items: [], total: 25, pages: 3, page: 2 } };
+  const states: unknown[] = [];
+  const watcher = watchPresentation({ kind: "shared", id: code }, 2, (result, stale) => states.push({ result, stale }),
+    async () => ({ problem: "busy" }), initial);
+  try {
+    await new Promise<void>(resolve => setImmediate(resolve));
+    assert.deepEqual(states.at(-1), { result: initial, stale: true });
+  } finally { watcher.stop(); }
+});
+
+test("an aborted mount cannot poison the next presentation request", async () => {
+  const cache = createPresentationCache(async page => ({ data: { title: "Family", items: [], total: 1, pages: 1, page } }));
+  const controller = new AbortController();
+  const aborted = cache.refresh(1, controller.signal);
+  controller.abort();
+  const next = cache.refresh(1, signal());
+  await aborted;
+  assert.equal((await next).data?.page, 1);
+});
+
+test("cached navigation expires after a minute and never stores transient failures", async t => {
+  t.mock.timers.enable({ apis: ["Date"] });
+  let requests = 0;
+  const cache = createPresentationCache(async page => {
+    requests++;
+    return requests === 1 ? { problem: "busy" } : { data: { title: "Family", items: [], total: 1, pages: 1, page } };
+  });
+  await cache.read(1, signal());
+  assert.equal(cache.peek(1), undefined);
+  assert.ok((await cache.read(1, signal())).data);
+  t.mock.timers.tick(60_000);
+  assert.equal(cache.peek(1), undefined);
+  await cache.read(1, signal());
+  assert.equal(requests, 3);
+});
+
+test("revocation also discards another page that was already in flight", async () => {
+  let release: ((value: Awaited<ReturnType<typeof readPresentation>>) => void) | undefined;
+  const cache = createPresentationCache(async page => page === 1 ? { problem: "gone" } : new Promise(resolve => { release = resolve; }));
+  const pending = cache.read(2, signal());
+  await cache.refresh(1, signal());
+  release?.({ data: { title: "Revoked", items: [], total: 11, pages: 2, page: 2 } });
+  assert.equal((await pending).data, undefined);
+  assert.equal(cache.peek(2), undefined);
+});
 
 test("presentation reads shared library words anonymously and drops owner data", async () => {
   globalThis.fetch = (async (url, init) => {
@@ -62,11 +135,25 @@ test("classroom warnings retain only public review flags and English provenance"
 });
 
 test("review status is allowlisted; absent status does not imply expert approval", async () => {
-  for (const reviewStatus of [undefined, "APPROVED", "<script>", { status: "NEEDS_EXPERT_REVIEW" }]) {
+  for (const reviewStatus of [undefined, null, "<script>", { status: "NEEDS_EXPERT_REVIEW" }]) {
     globalThis.fetch = (async () => Response.json({ success: true, data: [{ _id: id, word: "Mẹ", reviewStatus }],
       pagination: { total: 1, limit: 20, skip: 0 } })) as typeof fetch;
     const result = await readPresentation({ kind: "topic", id }, 1, signal());
     assert.equal(result.data?.items[0].reviewStatus, undefined);
+  }
+});
+
+test("presentation retains the dictionary editorial status for shared and topic sources", async () => {
+  for (const kind of ["shared", "topic"] as const) {
+    for (const reviewStatus of ["UNREVIEWED", "CHANGES_REQUESTED", "APPROVED"]) {
+      const item = { _id: id, word: "Mẹ", reviewStatus, editorialReview: { reviewerId: "private-reviewer", note: "private-note" } };
+      globalThis.fetch = (async () => Response.json(kind === "shared"
+        ? { success: true, data: { collection: { _id: id, name: "Family" }, items: [item], pagination: { total: 1, pages: 1, page: 1 } } }
+        : { success: true, data: [item], pagination: { total: 1, limit: 20, skip: 0 } })) as typeof fetch;
+      const result = await readPresentation({ kind, id: kind === "shared" ? code : id }, 1, signal());
+      assert.equal(result.data?.items[0].reviewStatus, reviewStatus);
+      assert.equal(JSON.stringify(result).includes("private-"), false);
+    }
   }
 });
 

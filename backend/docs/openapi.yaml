@@ -763,12 +763,19 @@ components:
           type: string
           example: '1'
 
+    PublicEntryReviewStatus:
+      type: string
+      nullable: true
+      readOnly: true
+      enum: [UNREVIEWED, CHANGES_REQUESTED, APPROVED, null]
+      description: Existing dictionary editorialReview.status only; null means no recorded editorial status and never implies approval. No reviewer identity, note, checklist or review history is disclosed. This is not the sentence-unit reviewStatus enum.
     PublicDictionaryEntry:
       type: object
       description: Trường dữ liệu công khai của một mục từ đã xuất bản.
       required: [_id, word, definition, videoUrl, categoryId]
       properties:
         meaningEn: {$ref: '#/components/schemas/PublicMeaningEn'}
+        reviewStatus: {$ref: '#/components/schemas/PublicEntryReviewStatus'}
         instructionText: {type: string, maxLength: 2000}
         learningGoal: {type: string, maxLength: 2000}
         socialUse: {type: string, maxLength: 2000}
@@ -2246,7 +2253,23 @@ paths:
           name: search
           schema: {type: string, maxLength: 80, default: ''}
       responses:
-        '200': {description: Thành công; dữ liệu trong data}
+        '200':
+          description: Thành công; dữ liệu trong data. Mỗi mục từ có reviewStatus chỉ đọc, không có thông tin người duyệt.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            reviewStatus: {$ref: '#/components/schemas/PublicEntryReviewStatus'}
         '400': {description: Đầu vào không hợp lệ}
         '404': {description: Không có dữ liệu hoặc không thuộc tài khoản}
         '409': {description: Giới hạn hoặc dữ liệu đã thay đổi}
