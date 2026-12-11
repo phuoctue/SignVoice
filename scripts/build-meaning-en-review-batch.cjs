@@ -4,8 +4,10 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
 const root = process.argv[2];
-assert(root, 'Usage: node scripts/build-meaning-en-review-batch.cjs <meaning-en-directory>');
-const out = path.join(root, 'review-batch-1');
+assert(root, 'Usage: node scripts/build-meaning-en-review-batch.cjs <meaning-en-directory> [batch-number]');
+const batchNumber = Number(process.argv[3] ?? 1);
+assert(Number.isInteger(batchNumber) && batchNumber >= 1, 'Invalid batch number');
+const out = path.join(root, `review-batch-${batchNumber}`);
 const inputs = new Set();
 function read(name) {
   inputs.add(name);
@@ -69,6 +71,13 @@ const categories = [
   'Sinh hoạt: Vệ sinh cá nhân 1', 'Ăn uống: Bữa ăn và thói quen 1',
 ];
 const selected = new Map();
+// Later batches skip every entry already sent to an expert in an earlier batch.
+const previous = new Set();
+for (let n = 1; n < batchNumber; n++) {
+  const [headers, ...rows] = csvParse(fs.readFileSync(path.join(root, `review-batch-${n}`, 'review.csv'), 'utf8').replace(/^﻿/, ''));
+  assert(headers.includes('entryId'), `review-batch-${n} has no entryId column`);
+  for (const values of rows) previous.add(values[headers.indexOf('entryId')]);
+}
 const proposals = {
   'ả rập (nước ả rập)': 'HOLD: confirm country versus region with the content owner; do not rename to Saudi Arabia without evidence.',
   'áo phao': 'After video check choose one: Puffer jacket - a padded jacket for warmth; OR Life jacket - a vest that helps a person float.',
@@ -81,7 +90,7 @@ const proposals = {
   'con chồn': 'HOLD: confirm the animal/species from reference media before using a species-specific English noun.',
 };
 function add(id, reason) {
-  if (selected.has(id) || selected.size >= 300) return;
+  if (selected.has(id) || previous.has(id) || selected.size >= 300) return;
   const source = byId.get(id), draft = byDraftId.get(id);
   assert(source && draft, `Missing source/draft: ${id}`);
   const snapshot = current.get(key(source));
@@ -96,12 +105,25 @@ function add(id, reason) {
 }
 for (const row of [...flagged.values()].sort((a, b) => (a.confidence === 'low' ? 0 : 1) - (b.confidence === 'low' ? 0 : 1) || a.word.localeCompare(b.word, 'vi'))) add(row.entryId, `${row.confidence}-confidence expert review`);
 const order = (a, b) => a.word.localeCompare(b.word, 'vi') || a.id.localeCompare(b.id);
-for (const category of categories) for (const row of sources.filter(row => row.category === category).sort(order)) add(row.id, 'Foundational first lesson (editorial proxy; no study-count telemetry)');
-for (const row of sources.filter(row => / 1$/.test(row.category)).sort((a, b) => a.category.localeCompare(b.category, 'vi') || order(a, b))) add(row.id, 'Additional first lesson (editorial proxy; no study-count telemetry)');
+if (batchNumber === 1) {
+  for (const category of categories) for (const row of sources.filter(row => row.category === category).sort(order)) add(row.id, 'Foundational first lesson (editorial proxy; no study-count telemetry)');
+  for (const row of sources.filter(row => / 1$/.test(row.category)).sort((a, b) => a.category.localeCompare(b.category, 'vi') || order(a, b))) add(row.id, 'Additional first lesson (editorial proxy; no study-count telemetry)');
+} else {
+  // Proxy without study counts: lowest lesson number first (unnumbered topics count as lesson 1),
+  // foundational topics before others, then topic and word order. Only entries with a local draft.
+  const lesson = category => Number(/ (\d+)$/.exec(category)?.[1] ?? 1);
+  const base = category => category.replace(/ \d+$/, '');
+  const foundational = new Set(categories.map(base));
+  const rank = row => foundational.has(base(row.category)) ? 0 : 1;
+  const candidates = sources.filter(row => current.has(key(row)) && !previous.has(row.id))
+    .sort((a, b) => lesson(a.category) - lesson(b.category) || rank(a) - rank(b) || a.category.localeCompare(b.category, 'vi') || order(a, b));
+  for (const row of candidates) add(row.id, `Lesson ${lesson(row.category)} (editorial proxy; no study-count telemetry)`);
+}
 const rows = [...selected.values()];
 assert.equal(rows.length, 300);
 assert.equal(new Set(rows.map(row => row.entryId)).size, rows.length);
-for (const row of flagged.values()) assert(selected.has(row.entryId), 'Uncertain item omitted');
+assert.equal(new Set(rows.map(row => key(row))).size, rows.length, 'Duplicate word/category import target');
+for (const row of flagged.values()) assert(selected.has(row.entryId) || previous.has(row.entryId), 'Uncertain item omitted');
 const meanings = rows.map(row => ({word: row.word, category: row.category, meaningEn: row.currentMeaningEn,
   notes: `DRAFT ONLY; ${row.confidence}; ${row.priorityReason}; expert decision pending`}));
 for (const row of meanings) {
@@ -118,8 +140,8 @@ assert.equal(escape('<script>"&'), '&lt;script&gt;&quot;&amp;');
 fs.mkdirSync(out, {recursive: true});
 fs.writeFileSync(path.join(out, 'review.csv'), '\uFEFF' + csv);
 fs.writeFileSync(path.join(out, 'meanings.json'), JSON.stringify(meanings, null, 2) + '\n');
-fs.writeFileSync(path.join(out, 'review.html'), `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SignVoice — English review batch 1</title><style>body{font:16px system-ui;margin:24px;color:#17212b}table{border-collapse:collapse}th,td{border:1px solid #bbc4cc;padding:10px;vertical-align:top;min-width:140px}th{background:#e9eff4}caption{text-align:left;padding:12px}a{color:#174fa1}td{white-space:pre-wrap}@media print{body{margin:0}thead{display:table-header-group}}</style><h1>English meanings — expert review batch 1</h1><p>300 DRAFT items from local snapshots dated 2026-12-10. No live coverage or popularity claim. VSL meanings only; no ASL/BSL gloss substitution.</p><p>Read <a href="REVIEW.md">review instructions</a>; record decisions in <a href="review.csv">review.csv</a>. This HTML is a read-only reference and does not save edits.</p><table><caption>Low/medium confidence first; then foundational first lessons.</caption><thead><tr>${displayColumns.map(column => `<th scope="col">${escape(column)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${displayColumns.map(column => `<td${column.toLowerCase().includes('meaningen') ? ' lang="en"' : ''}>${escape(row[column])}</td>`).join('')}</tr>`).join('\n')}</tbody></table></html>`);
-const manifest = {batch: 1, rows: rows.length, confidence: Object.fromEntries(['low', 'medium', 'high'].map(level => [level, rows.filter(row => row.confidence === level).length])),
+fs.writeFileSync(path.join(out, 'review.html'), `<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>SignVoice — English review batch ${batchNumber}</title><style>body{font:16px system-ui;margin:24px;color:#17212b}table{border-collapse:collapse}th,td{border:1px solid #bbc4cc;padding:10px;vertical-align:top;min-width:140px}th{background:#e9eff4}caption{text-align:left;padding:12px}a{color:#174fa1}td{white-space:pre-wrap}@media print{body{margin:0}thead{display:table-header-group}}</style><h1>English meanings — expert review batch ${batchNumber}</h1><p>300 DRAFT items from local snapshots dated 2026-12-10. No live coverage or popularity claim. VSL meanings only; no ASL/BSL gloss substitution.</p><p>Read <a href="REVIEW.md">review instructions</a>; record decisions in <a href="review.csv">review.csv</a>. This HTML is a read-only reference and does not save edits.</p><table><caption>Low/medium confidence first; then lessons in editorial-proxy order.</caption><thead><tr>${displayColumns.map(column => `<th scope="col">${escape(column)}</th>`).join('')}</tr></thead><tbody>${rows.map(row => `<tr>${displayColumns.map(column => `<td${column.toLowerCase().includes('meaningen') ? ' lang="en"' : ''}>${escape(row[column])}</td>`).join('')}</tr>`).join('\n')}</tbody></table></html>`);
+const manifest = {batch: batchNumber, rows: rows.length, confidence: Object.fromEntries(['low', 'medium', 'high'].map(level => [level, rows.filter(row => row.confidence === level).length])),
   localSnapshotCounts: {vietnameseSourceEntries: sources.length, englishDraftWordCategoryPairs: currentRows.length, selectedDrafts: meanings.length},
   liveCoverage: 'UNKNOWN; no database access or owner live statistics', studyPopularity: 'UNKNOWN; first-lesson editorial proxy',
   approvedByThisTask: 0, decision: 'PENDING_EXPERT',
