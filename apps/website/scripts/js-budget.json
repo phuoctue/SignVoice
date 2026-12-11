@@ -1,0 +1,518 @@
+{
+  "source": "17c15fa8; Node v24.14.0; Next 16.4.6 Turbopack; X11 manifest proxies; individual chunk gzip default level",
+  "tolerance": { "ratio": 0.05, "bytes": 4096 },
+  "routes": {
+    "/_global-error/page": {
+      "entryJS": 3515,
+      "syncJS": 135338
+    },
+    "/_not-found/page": {
+      "entryJS": 42373,
+      "syncJS": 174196
+    },
+    "/(app)/app/giao-tiep/giong-noi-thanh-ky-hieu/page": {
+      "entryJS": 102733,
+      "syncJS": 234556
+    },
+    "/(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/page": {
+      "entryJS": 102443,
+      "syncJS": 234266
+    },
+    "/(app)/app/giao-tiep/page": {
+      "entryJS": 102443,
+      "syncJS": 234266
+    },
+    "/(app)/app/ho-so/chinh-sua/page": {
+      "entryJS": 82030,
+      "syncJS": 213853
+    },
+    "/(app)/app/ho-so/chuyen-tai-khoan/page": {
+      "entryJS": 81725,
+      "syncJS": 213548
+    },
+    "/(app)/app/ho-so/dong-bo/page": {
+      "entryJS": 82032,
+      "syncJS": 213855
+    },
+    "/(app)/app/ho-so/giao-dien/page": {
+      "entryJS": 82033,
+      "syncJS": 213856
+    },
+    "/(app)/app/ho-so/giong-doc/page": {
+      "entryJS": 82034,
+      "syncJS": 213857
+    },
+    "/(app)/app/ho-so/lich-hoc/page": {
+      "entryJS": 82032,
+      "syncJS": 213855
+    },
+    "/(app)/app/ho-so/mat-khau/page": {
+      "entryJS": 82033,
+      "syncJS": 213856
+    },
+    "/(app)/app/ho-so/page": {
+      "entryJS": 139676,
+      "syncJS": 271499
+    },
+    "/(app)/app/ho-so/quyen-rieng-tu/page": {
+      "entryJS": 82036,
+      "syncJS": 213859
+    },
+    "/(app)/app/ho-so/thong-tin/page": {
+      "entryJS": 82033,
+      "syncJS": 213856
+    },
+    "/(app)/app/hoi-thoai/[id]/page": {
+      "entryJS": 94968,
+      "syncJS": 226791
+    },
+    "/(app)/app/hoi-thoai/page": {
+      "entryJS": 94636,
+      "syncJS": 226459
+    },
+    "/(app)/app/page": {
+      "entryJS": 134752,
+      "syncJS": 266575
+    },
+    "/(app)/app/phan-thuong/page": {
+      "entryJS": 84419,
+      "syncJS": 216242
+    },
+    "/(app)/app/quan-tri/bo-suu-tap/[id]/page": {
+      "entryJS": 131649,
+      "syncJS": 263472
+    },
+    "/(app)/app/quan-tri/bo-suu-tap/page": {
+      "entryJS": 131628,
+      "syncJS": 263451
+    },
+    "/(app)/app/quan-tri/danh-muc/page": {
+      "entryJS": 142649,
+      "syncJS": 274472
+    },
+    "/(app)/app/quan-tri/duyet-noi-dung/page": {
+      "entryJS": 146638,
+      "syncJS": 278461
+    },
+    "/(app)/app/quan-tri/hoc-tap/page": {
+      "entryJS": 149149,
+      "syncJS": 280972
+    },
+    "/(app)/app/quan-tri/nguoi-dung/[id]/page": {
+      "entryJS": 146961,
+      "syncJS": 278784
+    },
+    "/(app)/app/quan-tri/nguoi-dung/page": {
+      "entryJS": 146930,
+      "syncJS": 278753
+    },
+    "/(app)/app/quan-tri/noi-dung/[id]/page": {
+      "entryJS": 146962,
+      "syncJS": 278785
+    },
+    "/(app)/app/quan-tri/noi-dung/page": {
+      "entryJS": 142741,
+      "syncJS": 274564
+    },
+    "/(app)/app/quan-tri/page": {
+      "entryJS": 129401,
+      "syncJS": 261224
+    },
+    "/(app)/app/quan-tri/phan-thuong/page": {
+      "entryJS": 143950,
+      "syncJS": 275773
+    },
+    "/(app)/app/quan-tri/phien-dang-nhap/page": {
+      "entryJS": 142644,
+      "syncJS": 274467
+    },
+    "/(app)/app/quan-tri/tai-khoan/page": {
+      "entryJS": 142644,
+      "syncJS": 274467
+    },
+    "/(app)/app/quan-tri/tu-dien/page": {
+      "entryJS": 142739,
+      "syncJS": 274562
+    },
+    "/(app)/app/quan-tri/vai-tro/page": {
+      "entryJS": 142644,
+      "syncJS": 274467
+    },
+    "/(app)/app/thong-bao/page": {
+      "entryJS": 98030,
+      "syncJS": 229853
+    },
+    "/(app)/app/tu-dien/[id]/page": {
+      "entryJS": 99803,
+      "syncJS": 231626
+    },
+    "/(app)/app/tu-dien/bo-suu-tap/[id]/page": {
+      "entryJS": 162929,
+      "syncJS": 294752
+    },
+    "/(app)/app/tu-dien/bo-suu-tap/[id]/them/page": {
+      "entryJS": 164665,
+      "syncJS": 296488
+    },
+    "/(app)/app/tu-dien/bo-suu-tap/[id]/tu-rieng/page": {
+      "entryJS": 165188,
+      "syncJS": 297011
+    },
+    "/(app)/app/tu-dien/bo-suu-tap/chia-se/[code]/page": {
+      "entryJS": 119672,
+      "syncJS": 251495
+    },
+    "/(app)/app/tu-dien/bo-suu-tap/kham-pha/page": {
+      "entryJS": 165465,
+      "syncJS": 297288
+    },
+    "/(app)/app/tu-dien/bo-suu-tap/page": {
+      "entryJS": 119426,
+      "syncJS": 251249
+    },
+    "/(app)/app/tu-dien/bo-suu-tap/them/[id]/page": {
+      "entryJS": 119426,
+      "syncJS": 251249
+    },
+    "/(app)/app/tu-dien/chu-de/[id]/cau/page": {
+      "entryJS": 144918,
+      "syncJS": 276741
+    },
+    "/(app)/app/tu-dien/chu-de/[id]/page": {
+      "entryJS": 155202,
+      "syncJS": 287025
+    },
+    "/(app)/app/tu-dien/dang-hoc/page": {
+      "entryJS": 102548,
+      "syncJS": 234371
+    },
+    "/(app)/app/tu-dien/kham-pha/page": {
+      "entryJS": 93049,
+      "syncJS": 224872
+    },
+    "/(app)/app/tu-dien/lich-su-hoc-tap/page": {
+      "entryJS": 101627,
+      "syncJS": 233450
+    },
+    "/(app)/app/tu-dien/on-tap/[id]/page": {
+      "entryJS": 130714,
+      "syncJS": 262537
+    },
+    "/(app)/app/tu-dien/on-tap/cau/page": {
+      "entryJS": 144794,
+      "syncJS": 276617
+    },
+    "/(app)/app/tu-dien/on-tap/hom-nay/page": {
+      "entryJS": 117949,
+      "syncJS": 249772
+    },
+    "/(app)/app/tu-dien/on-tap/page": {
+      "entryJS": 130714,
+      "syncJS": 262537
+    },
+    "/(app)/app/tu-dien/page": {
+      "entryJS": 96260,
+      "syncJS": 228083
+    },
+    "/(app)/app/tu-dien/so-loi/page": {
+      "entryJS": 146734,
+      "syncJS": 278557
+    },
+    "/(app)/app/tu-dien/tien-do/page": {
+      "entryJS": 105201,
+      "syncJS": 237024
+    },
+    "/(app)/app/tu-dien/yeu-thich/page": {
+      "entryJS": 90853,
+      "syncJS": 222676
+    },
+    "/(auth)/dang-ky/page": {
+      "entryJS": 47863,
+      "syncJS": 179686
+    },
+    "/(auth)/dang-nhap/page": {
+      "entryJS": 49674,
+      "syncJS": 181497
+    },
+    "/(auth)/dat-lai-mat-khau/page": {
+      "entryJS": 49229,
+      "syncJS": 181052
+    },
+    "/(auth)/quen-mat-khau/page": {
+      "entryJS": 47863,
+      "syncJS": 179686
+    },
+    "/bo-suu-tap/chia-se/[code]/page": {
+      "entryJS": 81148,
+      "syncJS": 209729
+    },
+    "/en/(app)/app/giao-tiep/giong-noi-thanh-ky-hieu/page": {
+      "entryJS": 102733,
+      "syncJS": 234556
+    },
+    "/en/(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/page": {
+      "entryJS": 102443,
+      "syncJS": 234266
+    },
+    "/en/(app)/app/giao-tiep/page": {
+      "entryJS": 102443,
+      "syncJS": 234266
+    },
+    "/en/(app)/app/ho-so/chinh-sua/page": {
+      "entryJS": 82030,
+      "syncJS": 213853
+    },
+    "/en/(app)/app/ho-so/chuyen-tai-khoan/page": {
+      "entryJS": 81725,
+      "syncJS": 213548
+    },
+    "/en/(app)/app/ho-so/dong-bo/page": {
+      "entryJS": 82032,
+      "syncJS": 213855
+    },
+    "/en/(app)/app/ho-so/giao-dien/page": {
+      "entryJS": 82033,
+      "syncJS": 213856
+    },
+    "/en/(app)/app/ho-so/giong-doc/page": {
+      "entryJS": 82034,
+      "syncJS": 213857
+    },
+    "/en/(app)/app/ho-so/lich-hoc/page": {
+      "entryJS": 82032,
+      "syncJS": 213855
+    },
+    "/en/(app)/app/ho-so/mat-khau/page": {
+      "entryJS": 82033,
+      "syncJS": 213856
+    },
+    "/en/(app)/app/ho-so/page": {
+      "entryJS": 139676,
+      "syncJS": 271499
+    },
+    "/en/(app)/app/ho-so/quyen-rieng-tu/page": {
+      "entryJS": 82036,
+      "syncJS": 213859
+    },
+    "/en/(app)/app/ho-so/thong-tin/page": {
+      "entryJS": 82033,
+      "syncJS": 213856
+    },
+    "/en/(app)/app/hoi-thoai/[id]/page": {
+      "entryJS": 94968,
+      "syncJS": 226791
+    },
+    "/en/(app)/app/hoi-thoai/page": {
+      "entryJS": 94636,
+      "syncJS": 226459
+    },
+    "/en/(app)/app/page": {
+      "entryJS": 134752,
+      "syncJS": 266575
+    },
+    "/en/(app)/app/phan-thuong/page": {
+      "entryJS": 84419,
+      "syncJS": 216242
+    },
+    "/en/(app)/app/quan-tri/bo-suu-tap/[id]/page": {
+      "entryJS": 131649,
+      "syncJS": 263472
+    },
+    "/en/(app)/app/quan-tri/bo-suu-tap/page": {
+      "entryJS": 131628,
+      "syncJS": 263451
+    },
+    "/en/(app)/app/quan-tri/danh-muc/page": {
+      "entryJS": 142649,
+      "syncJS": 274472
+    },
+    "/en/(app)/app/quan-tri/duyet-noi-dung/page": {
+      "entryJS": 146638,
+      "syncJS": 278461
+    },
+    "/en/(app)/app/quan-tri/hoc-tap/page": {
+      "entryJS": 149149,
+      "syncJS": 280972
+    },
+    "/en/(app)/app/quan-tri/nguoi-dung/[id]/page": {
+      "entryJS": 146961,
+      "syncJS": 278784
+    },
+    "/en/(app)/app/quan-tri/nguoi-dung/page": {
+      "entryJS": 146930,
+      "syncJS": 278753
+    },
+    "/en/(app)/app/quan-tri/noi-dung/[id]/page": {
+      "entryJS": 146962,
+      "syncJS": 278785
+    },
+    "/en/(app)/app/quan-tri/noi-dung/page": {
+      "entryJS": 142741,
+      "syncJS": 274564
+    },
+    "/en/(app)/app/quan-tri/page": {
+      "entryJS": 129401,
+      "syncJS": 261224
+    },
+    "/en/(app)/app/quan-tri/phan-thuong/page": {
+      "entryJS": 143950,
+      "syncJS": 275773
+    },
+    "/en/(app)/app/quan-tri/phien-dang-nhap/page": {
+      "entryJS": 142644,
+      "syncJS": 274467
+    },
+    "/en/(app)/app/quan-tri/tai-khoan/page": {
+      "entryJS": 142644,
+      "syncJS": 274467
+    },
+    "/en/(app)/app/quan-tri/tu-dien/page": {
+      "entryJS": 142739,
+      "syncJS": 274562
+    },
+    "/en/(app)/app/quan-tri/vai-tro/page": {
+      "entryJS": 142644,
+      "syncJS": 274467
+    },
+    "/en/(app)/app/thong-bao/page": {
+      "entryJS": 98030,
+      "syncJS": 229853
+    },
+    "/en/(app)/app/tu-dien/[id]/page": {
+      "entryJS": 99803,
+      "syncJS": 231626
+    },
+    "/en/(app)/app/tu-dien/bo-suu-tap/[id]/page": {
+      "entryJS": 162929,
+      "syncJS": 294752
+    },
+    "/en/(app)/app/tu-dien/bo-suu-tap/[id]/them/page": {
+      "entryJS": 164665,
+      "syncJS": 296488
+    },
+    "/en/(app)/app/tu-dien/bo-suu-tap/[id]/tu-rieng/page": {
+      "entryJS": 165188,
+      "syncJS": 297011
+    },
+    "/en/(app)/app/tu-dien/bo-suu-tap/chia-se/[code]/page": {
+      "entryJS": 119672,
+      "syncJS": 251495
+    },
+    "/en/(app)/app/tu-dien/bo-suu-tap/kham-pha/page": {
+      "entryJS": 165465,
+      "syncJS": 297288
+    },
+    "/en/(app)/app/tu-dien/bo-suu-tap/page": {
+      "entryJS": 119426,
+      "syncJS": 251249
+    },
+    "/en/(app)/app/tu-dien/bo-suu-tap/them/[id]/page": {
+      "entryJS": 119426,
+      "syncJS": 251249
+    },
+    "/en/(app)/app/tu-dien/chu-de/[id]/cau/page": {
+      "entryJS": 144918,
+      "syncJS": 276741
+    },
+    "/en/(app)/app/tu-dien/chu-de/[id]/page": {
+      "entryJS": 155202,
+      "syncJS": 287025
+    },
+    "/en/(app)/app/tu-dien/dang-hoc/page": {
+      "entryJS": 102548,
+      "syncJS": 234371
+    },
+    "/en/(app)/app/tu-dien/kham-pha/page": {
+      "entryJS": 93049,
+      "syncJS": 224872
+    },
+    "/en/(app)/app/tu-dien/lich-su-hoc-tap/page": {
+      "entryJS": 101627,
+      "syncJS": 233450
+    },
+    "/en/(app)/app/tu-dien/on-tap/[id]/page": {
+      "entryJS": 130714,
+      "syncJS": 262537
+    },
+    "/en/(app)/app/tu-dien/on-tap/cau/page": {
+      "entryJS": 144794,
+      "syncJS": 276617
+    },
+    "/en/(app)/app/tu-dien/on-tap/hom-nay/page": {
+      "entryJS": 117949,
+      "syncJS": 249772
+    },
+    "/en/(app)/app/tu-dien/on-tap/page": {
+      "entryJS": 130714,
+      "syncJS": 262537
+    },
+    "/en/(app)/app/tu-dien/page": {
+      "entryJS": 96260,
+      "syncJS": 228083
+    },
+    "/en/(app)/app/tu-dien/so-loi/page": {
+      "entryJS": 146734,
+      "syncJS": 278557
+    },
+    "/en/(app)/app/tu-dien/tien-do/page": {
+      "entryJS": 105201,
+      "syncJS": 237024
+    },
+    "/en/(app)/app/tu-dien/yeu-thich/page": {
+      "entryJS": 90853,
+      "syncJS": 222676
+    },
+    "/en/(auth)/dang-ky/page": {
+      "entryJS": 47863,
+      "syncJS": 179686
+    },
+    "/en/(auth)/dang-nhap/page": {
+      "entryJS": 49674,
+      "syncJS": 181497
+    },
+    "/en/(auth)/dat-lai-mat-khau/page": {
+      "entryJS": 49229,
+      "syncJS": 181052
+    },
+    "/en/(auth)/quen-mat-khau/page": {
+      "entryJS": 47863,
+      "syncJS": 179686
+    },
+    "/en/bo-suu-tap/chia-se/[code]/page": {
+      "entryJS": 81148,
+      "syncJS": 209729
+    },
+    "/en/page": {
+      "entryJS": 53600,
+      "syncJS": 182181
+    },
+    "/en/tu-dien/[id]/page": {
+      "entryJS": 59700,
+      "syncJS": 188281
+    },
+    "/en/tu-dien/page": {
+      "entryJS": 49415,
+      "syncJS": 177996
+    },
+    "/en/tu-dien/trinh-chieu/page": {
+      "entryJS": 73055,
+      "syncJS": 204878
+    },
+    "/page": {
+      "entryJS": 53600,
+      "syncJS": 182181
+    },
+    "/tu-dien/[id]/page": {
+      "entryJS": 59700,
+      "syncJS": 188281
+    },
+    "/tu-dien/page": {
+      "entryJS": 49415,
+      "syncJS": 177996
+    },
+    "/tu-dien/trinh-chieu/page": {
+      "entryJS": 73055,
+      "syncJS": 204878
+    }
+  }
+}
