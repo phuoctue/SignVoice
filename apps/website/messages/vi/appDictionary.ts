@@ -380,6 +380,6 @@ export default {
   presentPrevious: "Ký hiệu trước",
   presentNext: "Ký hiệu tiếp",
   presentPosition: "Trang {page, number}/{pages, number} · Ký hiệu {index, number}/{count, number} · Tổng {total, number}",
-  presentKeys: "← / → hoặc Page Up / Page Down để chuyển. Esc để thoát toàn màn hình, nhấn lần nữa để trở về.",
+  presentKeys: "← / → hoặc Page Up / Page Down để chuyển. Esc để thoát toàn màn hình. Dùng Thoát trình chiếu để trở về.",
   presentShare: "Link để cùng xem",
 } as const;

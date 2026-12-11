@@ -575,7 +575,9 @@ function DashboardHeading({
 						<Retry onRetry={retryLearning} />
 					</div>
 				)}
-				<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
+				<div className="home-retention-slot">
+					<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
+				</div>
 				<HomeReviewCard
 					model={learning.reviewModel}
 					busy={learning.busy}
@@ -700,7 +702,9 @@ function MobileGreeting({
 			</h1>
 			{showReviewCard && (
 				<div className="home-review-mobile-slot">
-					<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
+					<div className="home-retention-slot">
+						<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
+					</div>
 					<HomeReviewCard
 						model={learning.reviewModel}
 						busy={learning.busy}

@@ -3776,7 +3776,7 @@
   "restAllowNotifications": "Allow notifications",
   "restTheAccountHasChanged": "The account has changed.",
   "restConversationNotFound": "Conversation not found",
-  "restDataIsUsedToAuthenticateYouProvideFeatures": "Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.",
+  "restDataIsUsedToAuthenticateYouProvideFeatures": "Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google processes Google sign-in under its own policies.",
   "restSpeakOrTypeVietnameseThenTapTranslateTo": "Speak or type Vietnamese, then tap “Translate” to see signs.",
   "restViewFingerspelling": "View fingerspelling",
   "restResubmitContentForReview": "Resubmit content for review?",

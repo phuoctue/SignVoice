@@ -19,6 +19,7 @@ const mongo = firstExisting(process.env.MONGOMS_SYSTEM_BINARY, path.join(home, "
 
 // "next" suites drive one shared Next listener, "stack" suites get stack.cjs, "own" suites start their own Express, Mongo and Next.
 const suites = {
+  presentation: { kind: "next" },
   "learning-assistant": { kind: "next" },
   "lazy-ui": { kind: "next" },
   "topic-study": { kind: "next" },

@@ -1,6 +1,6 @@
 # Nghiệm thu camera với người học thật — Y1
 
-Trạng thái: **BLOCKED_DATA**. Hai bản ghi owner (`chào`, `bạn khỏe không`) và fixture tổng hợp chỉ kiểm chứng công cụ; không chứng minh recall của người học hoặc độ công bằng. Không bật cổng web, đổi scorer/ngưỡng, ghi DB hay gửi dữ liệu lên dịch vụ từ công cụ này. Consent bên dưới là bản nháp để owner duyệt trước khi tuyển người; chưa phải consent đã được người tham gia ký.
+Trạng thái: **BLOCKED_DATA**. Hai bản ghi owner (`chào`, `bạn khỏe không`) và fixture tổng hợp chỉ kiểm chứng công cụ; không chứng minh recall của người học hoặc độ công bằng. Không bật cổng web, đổi scorer/ngưỡng, ghi DB hay gửi dữ liệu lên dịch vụ từ công cụ này. Consent form và recording protocol bên dưới: **Owner approved 2026-12-11 (chat)**; chưa phải consent đã được người tham gia ký.
 
 ## Đồng ý và quản lý dữ liệu
 
