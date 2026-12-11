@@ -206,6 +206,7 @@ async function run() {
       await context.route("**/api/v1/auth/me", route => route.fulfill({ json: { success: true, data: {
         id: (9999).toString(16).padStart(24, "0"), displayName: "Giáo viên", isGuest: false, role: "USER", permissions: teacher ? ["teacher:use"] : [],
       } } }));
+      await context.route("**/api/v1/teachers/me", route => route.fulfill({json: {success: true, data: null}}));
       await context.route("**/api/v1/sign-collections**", route => {
         const req = route.request();
         const url = new URL(req.url());
@@ -287,6 +288,9 @@ async function run() {
       await page.keyboard.press("Escape");
       await page.getByRole("link", { name: "Kết thúc", exact: true }).click();
       await page.getByRole("heading", { name: "Ký hiệu trong buổi dạy", exact: true }).waitFor();
+      await page.goto(`${origin}/app/giao-vien`);
+      await page.locator('.teacher-last-session').waitFor();
+      assert.equal(await page.locator('.teacher-steps li').nth(1).getAttribute('data-complete'), 'true', 'a successfully loaded teacher presentation updates device history');
       await page.goto(`${origin}/app/tu-dien/bo-suu-tap/${topic}?present=1`);
       await page.waitForURL(/app\/giao-vien\/chuan-bi/);
       await page.goto(`${origin}/app/giao-vien/huong-dan`);

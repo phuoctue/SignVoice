@@ -1,0 +1,33 @@
+.app-notifications-empty > span { position: relative; padding: 1.25rem; border-radius: 50%; color: var(--ui-primary-text); background: var(--ui-primary-container); }
+.app-notifications-error button { min-height: 44px; padding: .5rem; color: var(--ui-primary-text); text-decoration: underline; cursor: pointer; }
+.app-ui-scope .app-notifications-panel { width: min(460px,calc(100vw - 24px)); padding: 0; }
+.app-ui-scope .app-notifications-head { justify-content: start; padding: 1.1rem; gap: .75rem; border-bottom: 1px solid var(--ui-border); }
+.app-ui-scope .app-notifications-head > div { flex: 1; min-width: 0; }
+.app-notifications-title-icon { display: grid; place-items: center; flex: none; width: 2.75rem; height: 2.75rem; border-radius: 1rem; color: var(--ui-primary-text); background: var(--ui-primary-container); }
+.app-notifications-head p { margin: .25rem 0 0; color: var(--ui-muted-foreground); font-size: .8125rem; }
+.app-ui-scope .app-notifications-head > button { flex: none; min-width: 44px; min-height: 44px; }
+.app-notifications-groups { padding: .25rem .75rem 1rem; }
+.app-notifications-groups h3 { display: flex; align-items: center; gap: .5rem; margin: .9rem .4rem .6rem; font-size: .8125rem; font-weight: 600; color: var(--ui-muted-foreground); }
+.app-notifications-groups h3 > span { padding: .1rem .45rem; border-radius: 1rem; background: var(--ui-muted); font-size: .75rem; }
+.app-ui-scope .app-notifications-groups ul { gap: .5rem; }
+.app-notifications-panel .notification-row { border: 1px solid var(--ui-border); border-radius: .875rem; align-items: start; gap: 0; }
+.app-notifications-panel .notification-row.app-notice-unread { background: var(--ui-primary-container); border-color: color-mix(in srgb,var(--ui-primary) 45%,var(--ui-border)); }
+.app-ui-scope .app-notifications-panel .app-notice { background: transparent; gap: .75rem; padding: .9rem .25rem .9rem .75rem; border-radius: .875rem; }
+.app-ui-scope .app-notifications-panel .app-notice:hover { background: var(--ui-muted); color: var(--ui-foreground); }
+.app-notice-icon { display: grid; place-items: center; flex: none; width: 2.25rem; height: 2.25rem; border-radius: .75rem; background: var(--ui-muted); color: var(--ui-primary-text); }
+.app-notice-copy { flex: 1; min-width: 0; }
+.app-ui-scope .app-notifications-panel .app-notice strong { white-space: normal; line-height: 1.4; font-size: .875rem; }
+.app-notifications-panel .app-notice-body { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: .8125rem; line-height: 1.5; margin-top: .3rem; }
+.app-notice time { display: block; margin-top: .5rem; color: var(--ui-muted-foreground); font-size: .75rem; }
+.app-notifications-panel .app-notice-dot { margin-top: .4rem; background: var(--ui-primary); }
+.app-ui-scope .app-notifications-panel .notification-delete { margin-top: .45rem; }
+.app-notifications-empty { display: grid; justify-items: center; text-align: center; gap: 1rem; padding: 2.5rem 1.5rem; }
+.app-notifications-empty > span > svg:last-child { position: absolute; right: .5rem; bottom: .5rem; background: var(--ui-popover); border-radius: 50%; }
+.app-notifications-empty p { margin: 0; max-width: 32ch; color: var(--ui-muted-foreground); font-size: .875rem; }
+.app-notifications-footer { position: sticky; bottom: 0; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .5rem; padding: .5rem 1rem; border-top: 1px solid var(--ui-border); background: var(--ui-popover); }
+.app-ui-scope .app-notifications-footer .app-notifications-all { position: static; min-height: 44px; gap: .5rem; padding: .5rem; border-radius: .5rem; }
+.app-ui-scope .app-notifications-footer .notification-delete-all { font-size: .8125rem; color: var(--ui-foreground); background: transparent; border: 0; }
+.app-ui-scope .app-notifications-footer .notification-delete-all:hover:not(:disabled) { background: var(--ui-muted); }
+.app-notifications-error { padding: 1rem; color: var(--ui-foreground); font-size: .875rem; }
+.app-notifications-panel :is(a,button):focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 2px; }
+@media (max-width:639px) { .app-ui-scope .app-notifications-panel { max-height: min(70dvh,560px); } .app-ui-scope .app-notifications-head { padding: .75rem; } }

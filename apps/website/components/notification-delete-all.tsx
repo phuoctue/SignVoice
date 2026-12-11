@@ -15,8 +15,8 @@ export function DeleteAllNotifications({count, disabled, onConfirm, onOpenChange
   const titleId = useId();
   useEffect(() => {
     if (!open) return;
-    dialog.current?.showModal(); cancel.current?.focus();
-    return () => {dialog.current?.close(); trigger.current?.focus();};
+    dialog.current?.showModal(); cancel.current?.focus({preventScroll: true});
+    return () => {dialog.current?.close(); trigger.current?.focus({preventScroll: true});};
   }, [open]);
   const close = () => {setOpen(false); onOpenChange?.(false);};
   return <>
