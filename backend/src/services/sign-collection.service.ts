@@ -125,7 +125,8 @@ export async function removeCollectionEntry(userId:Types.ObjectId,id:Types.Objec
   });
 }
 
-const entryFields={word:1,aliases:1,definition:1,usageExample:1,categoryId:1,videoUrl:1,thumbnailUrl:1,imageUrls:1};
+const entryFields={word:1,aliases:1,definition:1,usageExample:1,categoryId:1,videoUrl:1,thumbnailUrl:1,imageUrls:1,
+  meaningEn:{$cond:[{$eq:['$meaningEn.status','APPROVED']},{text:'$meaningEn.text',source:'$meaningEn.source',status:'$meaningEn.status',updatedAt:'$meaningEn.updatedAt'},'$$REMOVE']}};
 export async function collectionContents(row:CollectionRow,page:number,search:string,userId?:Types.ObjectId) {
   const active=await activeCategoryIds();
   const filter={_id:{$in:row.entryIds},status:'PUBLISHED',categoryId:{$in:active}};

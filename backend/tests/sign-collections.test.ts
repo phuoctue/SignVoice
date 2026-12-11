@@ -49,6 +49,19 @@ afterAll(async()=>{
   await disconnectDatabase();
 });
 describe('Sign collections',()=>{
+  it('shared DTO exposes only approved English meaning without editorial or owner fields',async()=>{
+    for(const [index,status] of ['APPROVED','DRAFT'].entries()) {
+      await DictionaryEntry.updateOne({_id:entries[index]},{$set:{meaningEn:{text:'English meaning',source:'EDITOR',status,updatedBy:owner,updatedAt:new Date('2026-12-10T00:00:00Z')}}});
+    }
+    await DictionaryEntry.collection.updateOne({_id:entries[0]},{$set:{'meaningEn.reviewerEmail':'private-reviewer@example.test'}});
+    code=(await request(app).post(base+'/'+id+'/share').set('Authorization',auth).send({enabled:true}).expect(200)).body.data.shareCode;
+    const response=await request(app).get('/api/v1/shared-collections/'+code).expect(200);
+    const items=response.body.data.items;
+    expect(items.find((item:any)=>item._id===String(entries[0])).meaningEn).toEqual({text:'English meaning',source:'EDITOR',status:'APPROVED',updatedAt:'2026-12-10T00:00:00.000Z'});
+    for(const entryId of entries.slice(1,3))expect(items.find((item:any)=>item._id===String(entryId))).not.toHaveProperty('meaningEn');
+    const payload=JSON.stringify(response.body.data);
+    for(const field of ['updatedBy','reviewer','createdBy','userId','personalNote','progress'])expect(payload).not.toContain(field);
+  });
   it('migrates only the legacy draft index and creates bounded owner indexes',async()=>{
     const indexes=await ReviewQuiz.collection.indexes();
     expect(indexes.some(row=>row.name==='userId_1_topicId_1')).toBe(false);

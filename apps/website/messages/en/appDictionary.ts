@@ -373,6 +373,7 @@ export default {
   presentHiddenNote: "The term and meaning are hidden. Original footage may contain text; show answers to read captions.",
   presentEnglish: "Show English meaning",
   presentReadOnly: "Read only · No progress recorded",
+  presentStale: "Connection interrupted · Showing last loaded slides; retrying automatically.",
   presentVideo: "Sign video",
   presentMediaFailed: "The video could not load. Retry or move to the next sign.",
   presentNoVideo: "No video is available for this sign. Read the caption or move to the next sign.",
