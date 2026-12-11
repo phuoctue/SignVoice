@@ -131,7 +131,7 @@ async function checkDictionaryLatency(mongoCommands, delayNextApi) {
     ["/tu-dien", /3\.501(?:<!-- -->)? mục từ/],
     ["/tu-dien?search=sitemap", /3\.475(?:<!-- -->)? mục từ/],
     ["/tu-dien?search=sitemap&categoryId=" + communication + "&sort=word_asc", /3\.475(?:<!-- -->)? mục từ/],
-    [detail, /<h1>Xin chào<\/h1>/],
+    [detail, /<h1\b[^>]*>Xin chào<\/h1>/],
   ];
   const failures = [];
   for (const [route, expected] of checks) {
@@ -159,7 +159,7 @@ async function checkDictionaryLatency(mongoCommands, delayNextApi) {
     const result = await timeResponse(detail);
     console.log("Optional dictionary data delayed", result.status, result.headersMs, result.totalMs);
     assert.equal(result.status, 200, "a slow related-signs request must not hold the detail document");
-    assert.match(result.body, /<h1>Xin chào<\/h1>/);
+    assert.match(result.body, /<h1\b[^>]*>Xin chào<\/h1>/);
     assert.match(result.body, /Xem tất cả ký hiệu trong chủ đề/);
   } finally {
     delayNextApi(0);
@@ -463,7 +463,7 @@ async function checkLandingMotion(browser) {
         reducedMotion === "reduce" ? "none" : "strip-cycle");
       const heroLines = page.locator(".hero-line > span");
       assert.deepEqual(await heroLines.evaluateAll(nodes => nodes.map(node => getComputedStyle(node).animationName)),
-        Array.from({ length: 2 }, () => reducedMotion === "reduce" ? "gentle-fade" : "hero-line-rise"));
+        Array.from({ length: 2 }, () => reducedMotion === "reduce" ? "none" : "hero-line-rise"));
       assert.equal(await page.locator('.motion-strip-group[aria-hidden="true"]').count(), 1);
       await capture("hero-1");
       await page.waitForTimeout(240);
@@ -484,13 +484,13 @@ async function checkLandingMotion(browser) {
       await steps.evaluate(node => window.scrollTo({
         top: scrollY + node.getBoundingClientRect().top - innerHeight * .45, behavior: "instant",
       }));
-      await page.waitForFunction(() => document.querySelector(".steps article:nth-child(2)").classList.contains("reveal-enter"));
+      if (reducedMotion === "no-preference") await page.waitForFunction(() => document.querySelector(".steps article:nth-child(2)").classList.contains("reveal-enter"));
       const specifics = await steps.locator("article").evaluateAll(nodes => nodes.slice(0, 2).map(node => {
         const style = getComputedStyle(node);
         return [style.animationName, style.animationDelay];
       }));
-      const name = reducedMotion === "reduce" ? "gentle-fade" : "rise-in";
-      assert.deepEqual(specifics, [[name, "0s"], [name, "0.07s"]]);
+      const name = reducedMotion === "reduce" ? "none" : "rise-in";
+      assert.deepEqual(specifics, [[name, "0s"], [name, reducedMotion === "reduce" ? "0s" : "0.07s"]]);
       await capture("reveal-1");
       await page.waitForTimeout(95);
       await capture("reveal-2");
@@ -500,7 +500,7 @@ async function checkLandingMotion(browser) {
       await quiz.evaluate(node => window.scrollTo({
         top: scrollY + node.getBoundingClientRect().top - innerHeight * .45, behavior: "instant",
       }));
-      await page.waitForFunction(() => document.querySelector(".feature-quiz").classList.contains("reveal-enter"));
+      if (reducedMotion === "no-preference") await page.waitForFunction(() => document.querySelector(".feature-quiz").classList.contains("reveal-enter"));
       await quiz.evaluate(node => Promise.all(node.getAnimations().map(a => a.finished)));
       assert.equal(await quiz.evaluate(node => getComputedStyle(node).opacity), "1");
     } finally {
@@ -517,7 +517,7 @@ async function checkHeader(browser) {
       for (const route of ["/", "/tu-dien", detail]) {
         await visit(page, route);
         const headerIssues = await page.evaluate(() => {
-          const nodes = [".brand", ".mobile-navigation summary", ".theme-toggle", ".mast-login"]
+          const nodes = [".brand", ".mobile-navigation summary", ".settings-toggle", ".mast-login"]
             .map(selector => [selector, document.querySelector(selector)?.getBoundingClientRect()]);
           const visible = nodes.filter(([, rect]) => rect && rect.width > 0 && rect.height > 0);
           const overlaps = [];
@@ -583,14 +583,16 @@ async function checkHeader(browser) {
         assert.equal(await navigation.isVisible(), false);
         assert.equal(await focus(), "Mở menu điều hướng");
       }
-      const toggle = page.getByRole("button", { name: "Chế độ tối" });
+      const toggle = page.getByRole("button", { name: "Cài đặt", exact: true });
       if (mobile) await menu.focus();
       else await page.locator(".desktop-navigation .mast-dictionary").focus();
       await page.keyboard.press("Tab");
-      assert.equal(await focus(), "Chế độ tối");
+      assert.equal(await focus(), "Cài đặt");
       await page.keyboard.press("Space");
+      await page.getByRole("radio", { name: "Tối", exact: true }).check();
       await page.waitForFunction(() => document.documentElement.dataset.theme === "dark");
-      assert.equal(await toggle.getAttribute("aria-pressed"), "true");
+      assert.equal(await page.getByRole("radio", { name: "Tối", exact: true }).isChecked(), true);
+      await page.keyboard.press("Escape");
       assert.equal(await page.locator("body").evaluate(b => getComputedStyle(b).backgroundColor), "rgb(5, 7, 26)");
       assert.equal(await page.locator(".site-header").evaluate(h => getComputedStyle(h, "::before").backgroundColor), "rgb(5, 7, 26)");
       await page.keyboard.press("Tab");
@@ -606,6 +608,8 @@ async function checkHeader(browser) {
       assert.equal(await page.locator("body").evaluate(body => getComputedStyle(body).backgroundColor), "rgb(5, 7, 26)");
       assert.equal(await page.locator(".site-header").evaluate(h => getComputedStyle(h, "::before").backgroundColor), "rgb(5, 7, 26)");
       await toggle.click();
+      await page.getByRole("radio", { name: "Sáng", exact: true }).check();
+      await page.keyboard.press("Escape");
       await page.waitForFunction(() => document.documentElement.dataset.theme === "light");
       assert.equal(await page.locator(".site-header").evaluate(h => getComputedStyle(h, "::before").backgroundColor), "rgb(248, 250, 252)");
       await page.locator(".mast .brand").click();

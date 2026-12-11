@@ -426,6 +426,7 @@ async function assertMaskMatchesVideoFrame(container, label, expected = ANSWER_M
       const req = route.request();
       const url = new URL(req.url());
       const endpoint = url.pathname;
+      if (endpoint.endsWith("/users/me/deletion-request")) return route.fulfill({ json: { success: true, data: { status: "NONE" } } });
       const method = req.method();
 
       if (endpoint.endsWith("/auth/refresh")) {

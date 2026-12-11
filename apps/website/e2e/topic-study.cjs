@@ -231,6 +231,7 @@ async function setTheme(page, theme) {
     page.setDefaultTimeout(15000);
     const errors = [];
     let enrolled = false;
+    let cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
     let starts = 0;
     let progressPatches = 0;
     let legacyPracticeResultsPosts = 0;
@@ -261,7 +262,16 @@ async function setTheme(page, theme) {
     await context.route("**/api/v1/**", async (route) => {
       const url = new URL(route.request().url());
       const endpoint = url.pathname;
+      if (endpoint.endsWith("/users/me/deletion-request")) return route.fulfill({ json: { success: true, data: { status: "NONE" } } });
       const method = route.request().method();
+      if (endpoint.endsWith(`/topics/${topic}/cursor`)) {
+        if (method === "PATCH") {
+          const body = route.request().postDataJSON();
+          const ordinal = words.findIndex(word => word._id === body.entryId) + 1;
+          cursor = { entryId: body.entryId, version: cursor.version + 1, page: Math.max(1, Math.ceil(ordinal / 20)), ordinal, pageSize: 20 };
+        }
+        return route.fulfill({ json: { success: true, data: cursor } });
+      }
       let data = {};
 
       if (endpoint.endsWith("/auth/refresh")) {
@@ -471,7 +481,7 @@ async function setTheme(page, theme) {
     await frameStrip.getByRole("button", { name: /Bước 3\/5/ }).click();
     await page.getByRole("button", { name: /Phóng to \(Bước 3\/5\)/ }).click();
     await page.getByTestId("image-lightbox").waitFor();
-    assert.equal(await page.getByTestId("lightbox-counter").textContent(), "3/5");
+    await page.getByTestId("lightbox-counter").filter({ hasText: /^3\/5$/ }).waitFor();
     await page.keyboard.press("Escape");
     await page.getByTestId("image-lightbox").waitFor({ state: "hidden" });
     assert.equal(
@@ -822,7 +832,8 @@ async function setTheme(page, theme) {
     await page.getByRole("button", { name: "\u0110\u1ec3 sau", exact: true }).click();
     await page.getByRole("heading", { name: /B\u1ea1n \u0111\u00e3 xem h\u1ebft ch\u1ee7 \u0111\u1ec1/ }).waitFor();
 
-    // Study position persistence and corrupted-storage fallback.
+    // With no server cursor, corrupted local storage falls back to the first lesson.
+    cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
     await page.evaluate(
       ({ u, t }) => localStorage.setItem(`signvoice.study.position.v1:${u}:${t}`, "{corrupted-json"),
       { u: user, t: topic },
@@ -833,6 +844,7 @@ async function setTheme(page, theme) {
     assert.deepEqual([...new Set(topicRequests.map((r) => r.page))], [1]);
 
     // 8. Mobile 390 lesson view + REVIEW label "Cần ôn" + zero legacy requests
+    cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
     for (const word of words.slice(0, 12)) word.stage = "REMEMBERED";
     words[10].stage = "REVIEW";
     words[12].stage = "LEARNING";
@@ -849,12 +861,13 @@ async function setTheme(page, theme) {
       return {
         overflow: document.documentElement.scrollWidth > window.innerWidth,
         contentTop: content ? Math.round(content.top) : 999,
-        sidebarDisplay: sidebarBody ? getComputedStyle(sidebarBody).display : "",
+        sidebarVisible: Boolean(sidebarBody?.checkVisibility()),
       };
     });
     assert.equal(mobileMetrics.overflow, false, "no horizontal overflow at 390px");
-    assert.equal(mobileMetrics.sidebarDisplay, "none", "mobile sidebar collapsed by default");
-    assert.ok(mobileMetrics.contentTop < 260);
+    assert.equal(mobileMetrics.sidebarVisible, false, "mobile lesson-list dialog starts closed");
+    await shot(page, `${screenshotPrefix}-lesson-390-layout`);
+    assert.ok(mobileMetrics.contentTop < 260, JSON.stringify(mobileMetrics));
     await runAxe(page, "mobile-390-light");
     await shot(page, `${screenshotPrefix}-lesson-390-light`);
     await setTheme(page, "dark");
@@ -875,6 +888,7 @@ async function setTheme(page, theme) {
     }
     for (const word of words) word.stage = "LEARNING";
     sessions.clear();
+    cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.setViewportSize({width: 1440, height: 1000});
     await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topic}`);

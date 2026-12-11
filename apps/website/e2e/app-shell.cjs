@@ -44,12 +44,15 @@ async function checkHome(page) {
     });
   };
   const capture = (name) => captures && page.screenshot({ path: join(captures, `HOME-${name}.png`) });
-  const routes = "**/api/v1/{learning/insights?*,learning/progress?*,dictionary/popular?*,conversations?*}";
+  const routes = "**/api/v1/{learning/insights?*,learning/progress?*,learning/topics/*/cursor*,dictionary/popular?*,conversations?*}";
   const poster = `/sign-media/${"1".repeat(64)}.jpg`;
   const serve = async (route) => {
     const request = route.request();
     const { pathname } = new URL(request.url());
     assert.equal(request.method(), "GET");
+    if (pathname.endsWith("/cursor")) return route.fulfill({ json: { success: true, data: {
+      entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20,
+    } } });
     if (mode === "loading" && pathname === "/api/v1/learning/insights") await loading;
     if (mode === "loading" && pathname === "/api/v1/conversations") await loadingHistory;
     if (mode === "dictionary-loading" && pathname === "/api/v1/dictionary/popular") await loadingDictionary;
@@ -238,7 +241,7 @@ async function run() {
           location.startsWith(site + "/api/v1/") && /Failed to load resource:.*503/.test(event.text())) {
         rejectedRequests++;
       } else {
-        errors.push(event.text().startsWith("Failed to load resource") ? "unexpected resource error" : "console error");
+        errors.push(`${step}: ${event.text()} (${location})`);
       }
     });
     return page;
@@ -302,7 +305,7 @@ async function run() {
     assert.equal((await page.locator("body").innerText()).includes(name), false);
     // The frame is already there, but nothing in it can be used or names an account or a role.
     const preview = page.locator(".app-session-preview");
-    assert.deepEqual(await preview.locator(".app-sidebar .app-preview-nav li").allTextContents(), ["Trang chủ", "Giao tiếp", "Từ điển", "Hội thoại"]);
+    assert.deepEqual(await preview.locator(".app-sidebar .app-preview-nav li").allTextContents(), ["Trang chủ", "Giao tiếp", "Học tập", "Hội thoại"]);
     assert.equal(await preview.locator("a, button, input, [tabindex]").count(), 0);
     assert.equal(Math.round((await preview.locator(".app-sidebar").boundingBox()).width), 256);
     allowUser();
@@ -314,7 +317,7 @@ async function run() {
     assert.deepEqual((await homeRead).map((response) => response.status()), [200, 200, 200, 200]);
     await page.getByTestId("home-goals").waitFor();
     page.off("request", countRead);
-    assert.equal(homeReads.length, 4, `Each first read is sent once: ${homeReads}`);
+    assert.deepEqual(homeReads.slice().sort(), ["learning/insights", "learning/progress", "dictionary/popular", "conversations", "learning/review/queue", "learning/topics"].map(endpoint => "/api/v1/" + endpoint).sort(), "Each Home read is sent once");
     await page.getByRole("button", { name: "Bỏ qua hướng dẫn", exact: true }).click();
     await checkHome(page);
 
@@ -323,7 +326,7 @@ async function run() {
     assert.equal(Math.round((await sidebar.boundingBox()).width), 256);
     assert.equal(await sidebar.locator(".app-brand svg.lucide-hand").count(), 1);
     assert.equal(await sidebar.locator(".app-brand").getAttribute("href"), "/");
-    assert.deepEqual(await page.getByTestId("app-nav").getByRole("link").allTextContents(), ["Trang chủ", "Giao tiếp", "Từ điển", "Hội thoại"]);
+    assert.deepEqual(await page.getByTestId("app-nav").getByRole("link").allTextContents(), ["Trang chủ", "Giao tiếp", "Học tập", "Hội thoại"]);
     // Home shares its own read, so the card costs no extra request there.
     await page.getByTestId("app-goal").getByText(/^Đã học \d+\/\d+ ký hiệu mới$/).waitFor();
     assert.equal(await page.getByTestId("app-main").evaluate((el) => getComputedStyle(el).paddingLeft), "32px");
@@ -441,7 +444,7 @@ async function run() {
     await page.getByRole("menu").getByText(email, { exact: true }).waitFor();
     await page.keyboard.press("Escape");
     assert.equal((await page.locator('[data-testid="app-header"] .app-brand').textContent()).trim(), "SignVoice");
-    assert.deepEqual(await page.getByTestId("app-nav").getByRole("link").allTextContents(), ["Trang chủ", "Từ điển", "Lịch sử", "Cá nhân"]);
+    assert.deepEqual(await page.getByTestId("app-nav").getByRole("link").allTextContents(), ["Trang chủ", "Học tập", "Lịch sử", "Cá nhân"]);
     await bell.click();
     const inboxBox = await inbox.boundingBox();
     assert.ok(inboxBox.x >= 0 && inboxBox.x + inboxBox.width <= 390, `The popover stays on screen: ${JSON.stringify(inboxBox)}`);

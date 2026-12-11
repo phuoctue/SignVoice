@@ -483,7 +483,7 @@ async function run() {
 				),
 			});
 
-			// Filter by PUBLISHED via inline dropdown (no DRAFT option)
+			// The status filter includes drafts as well as published entries.
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.emulateMedia({ colorScheme: "light" });
 			await page.getByTestId("admin-resource-items").waitFor();
@@ -491,7 +491,7 @@ async function run() {
 			await page.getByTestId("admin-resource-status-filter-option-PUBLISHED").waitFor();
 			assert.equal(
 				await page.getByTestId("admin-resource-status-filter-option-DRAFT").count(),
-				0,
+				1,
 			);
 			await page.getByTestId("admin-resource-status-filter-option-PUBLISHED").click();
 			await page
@@ -527,7 +527,7 @@ async function run() {
 				),
 			});
 
-			// Test unpublish modal validation + submission, then re-publish modal submission
+			// Archive published content, then approve a separate undecided draft.
 			await page.setViewportSize({ width: 1440, height: 900 });
 			await page.emulateMedia({ colorScheme: "light" });
 			await page.getByTestId("staff-content-detail").waitFor();
@@ -545,13 +545,16 @@ async function run() {
 				.getByTestId("staff-reject-reason")
 				.fill("Cần cập nhật lại mô tả");
 			await page.getByTestId("staff-reject-confirm").click();
-			await page.getByTestId("staff-content-approve").waitFor();
+			await rejectDialog.waitFor({ state: "hidden" });
+			await page.getByTestId("staff-content-detail").filter({ hasText: "Trạng thái: Lưu trữ" }).waitFor();
+			assert.equal(await page.getByTestId("staff-content-approve").count(), 0, "an archived entry cannot be approved as an undecided draft");
 			assert.match(
 				await page.getByTestId("staff-content-detail").textContent(),
-				/Trạng thái: Chưa xuất bản/,
+				/Trạng thái: Lưu trữ/,
 			);
 
-			// Re-publish via approve dialog
+			// An undecided draft still offers approval.
+			await page.goto(`${site}/app/quan-tri/noi-dung/${draftId}`);
 			await page.getByTestId("staff-content-approve").click();
 			await page.getByTestId("staff-approve-dialog").waitFor();
 			await checkContrast(page);

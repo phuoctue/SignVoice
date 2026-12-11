@@ -131,8 +131,9 @@ function prepare() {
   console.log(`Source ${fingerprint()} on ${head}, ${new Date().toISOString()}`);
   link(path.join(work, "packages/api-client"), "node_modules/@signvoice/api-client");
   link(path.join(root, "backend/node_modules"), "backend/node_modules");
-  if (args.includes("--skip-build")) return;
+  // Mirroring packages removes their emitted files even when the product build is reused.
   build("api-client", [path.join(work, "node_modules/typescript/bin/tsc"), "-p", "packages/api-client/tsconfig.json"], work);
+  if (args.includes("--skip-build")) return;
   // Only the emitted JavaScript matters here; type errors belong to the typecheck step.
   build("backend", [path.join(root, "backend/node_modules/typescript/bin/tsc")], path.join(work, "backend"));
   fs.rmSync(path.join(website, ".next"), { recursive: true, force: true });

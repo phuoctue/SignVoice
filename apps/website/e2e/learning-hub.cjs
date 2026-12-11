@@ -269,9 +269,9 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await page.route(topicsPath, (route) => route.fulfill({ status: 503, json: { success: false } }), { times: 1 });
     await search.fill("");
     await page.getByRole("button", { name: "Tìm kiếm", exact: true }).click();
-    await page.getByRole("alert").filter({ hasText: "Chưa tải được nội dung." }).waitFor();
+    await page.getByRole("alert").filter({ hasText: "Chưa làm mới được chủ đề. Đang hiển thị danh sách đã tải." }).waitFor();
     assert.equal(await page.locator("[data-sonner-toast]").count(), 0);
-    await page.getByRole("button", { name: "Thử lại" }).click();
+    await page.locator(".hub-error-card").filter({ hasText: "Chưa làm mới được chủ đề." }).getByRole("button", { name: "Thử lại" }).click();
     await cards.getByText("Gia đình", { exact: true }).waitFor();
 
     await page.route(topicsPath, (route) => route.fulfill({ json: {
@@ -285,7 +285,7 @@ async function runLearningHubChecks({ browser, site, seed, backend, checkContras
     await tabs.getByRole("link", { name: "Đang học", exact: true }).click();
     await page.waitForURL(site + studyingPath);
     await page.getByTestId("learn-studying").waitFor();
-    await page.getByRole("heading", { level: 1, name: "Chủ đề đang học", exact: true }).waitFor();
+    await page.getByRole("heading", { level: 1, name: "Đang học", exact: true }).waitFor();
     assert.equal(await page.getByRole("heading", { name: "Đang thiết kế lại" }).count(), 0);
     await measure("studying");
     await page.goto(site + hubPath + "/on-tap");
