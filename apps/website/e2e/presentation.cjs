@@ -1,4 +1,4 @@
-// Anonymous, read-only presentation acceptance. APIs and media are local fixtures only.
+﻿// Anonymous, read-only presentation acceptance. APIs and media are local fixtures only.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -41,6 +41,58 @@ async function run() {
   fs.mkdirSync(imageDir, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.W3_CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
   try {
+    for (const kind of ["shared", "topic"]) for (const [width, height, theme] of [[390, 844, "light"], [390, 844, "dark"], [360, 640, "light"], [1440, 900, "light"]]) {
+      const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme, reducedMotion: "reduce" });
+      const page = await context.newPage();
+      const writes = [];
+      await context.route("**/api/**", route => {
+        if (route.request().method() !== "GET") writes.push(route.request().method());
+        return route.fulfill({ json: kind === "topic" ? { success: true, data: words, pagination: { total: 2 } } : { success: true, data: { collection: { _id: topic, name: "Gia đình" }, items: words, pagination: { total: 2, pages: 1, page: 1 } } } });
+      });
+      await context.route("**/sign-media/**", route => route.fulfill({ path: path.join(__dirname, "fixtures/sign.mp4"), contentType: "video/mp4" }));
+      const url = kind === "shared" ? `${origin}/bo-suu-tap/chia-se/${code}?follow=1&sign=2` : `${origin}/tu-dien/trinh-chieu?categoryId=${topic}&follow=1&sign=2`;
+      await page.goto(url);
+      await page.getByTestId("present-term").filter({ hasText: "Cha" }).waitFor();
+      await page.waitForFunction(() => document.querySelector("video")?.readyState >= 2);
+      assert.equal(await page.locator(".present-settings").isVisible(), false);
+      assert.equal(await page.locator(".present-share").count(), 0);
+      assert.equal(await page.locator("video").evaluate(video => video.autoplay), false);
+      for (const selector of ["video", ".present-word h2", ".present-navigation button"]) {
+        for (const element of await page.locator(selector).all()) {
+          const box = await element.boundingBox();
+          assert.ok(box.y >= 0 && box.y + box.height <= height, `${width}: ${selector} fits viewport`);
+          if (selector.includes("button")) assert.ok(box.height >= 44);
+        }
+      }
+      await audit(page, `T3/${width}/${theme}`);
+      await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+      await page.screenshot({ path: path.join(imageDir, `T3-VI-${kind}-${width}-${theme}.png`), fullPage: true });
+      await page.getByRole("button", { name: "Ký hiệu trước", exact: true }).click();
+      await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("sign"), "1");
+      await page.reload();
+      await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
+      await page.goto(url.replace("sign=2", "sign=99999"));
+      await page.getByTestId("present-term").filter({ hasText: "Cha" }).waitFor();
+      assert.equal(new URL(page.url()).searchParams.get("sign"), "2");
+      if (kind === "shared") await page.getByRole("link", { name: "Lưu bản sao để ôn", exact: true }).waitFor();
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await audit(page, `T3/${width}/${theme}/200%`);
+      const teacherUrl = url.replace("follow=1&sign=2", kind === "shared" ? "present=1" : "");
+      await page.goto(teacherUrl);
+      await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
+      await page.locator("h1").focus();
+      await page.keyboard.press("ArrowRight");
+      await page.getByTestId("present-term").filter({ hasText: "Cha" }).waitFor();
+      await page.locator(".present-footer details > summary").click();
+      const studentLink = await page.locator(".present-share a").getAttribute("href");
+      assert.equal(new URL(studentLink, origin).href, url);
+      await page.goto(new URL(studentLink, origin).href);
+      await page.getByTestId("present-term").filter({ hasText: "Cha" }).waitFor();
+      assert.deepEqual(writes, []);
+      await context.close();
+      console.log(`PASS T3/${kind}/${width}/${theme}: viewport, deep link, reload, clamp, read-only, reduced motion, axe, 200%`);
+    }
     {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" });
       await context.addInitScript(() => {
@@ -79,6 +131,11 @@ async function run() {
       assert.equal(await page.getByTestId("present-term").innerText(), "Sign 10", "slow boundary keeps the slide");
       releaseNext();
       await page.getByTestId("present-term").filter({ hasText: "Sign 11" }).waitFor();
+      await page.keyboard.press("PageUp");
+      await page.getByTestId("present-term").filter({ hasText: /^Sign 10$/ }).waitFor();
+      assert.ok((await page.locator(".present-share a").getAttribute("href")).endsWith("sign=10"), "sharing after crossing backwards uses the last sign on the previous page");
+      await page.keyboard.press("PageDown");
+      await page.getByTestId("present-term").filter({ hasText: /^Sign 11$/ }).waitFor();
       await page.getByRole("button", { name: "Tải trước cả bộ", exact: true }).click();
       await page.getByText("Đã tải 25/25", { exact: true }).waitFor();
       assert.deepEqual(reads, [1, 2, 3], "preload reads each page once without boundary revalidation");
@@ -131,9 +188,10 @@ async function run() {
       await context.close();
       console.log("PASS T4: slow boundary, preload all, data saver, shared slide/catalogue cache, five-minute return, offline, 429 cooldown, 404");
     }
+    if (process.argv.includes("--follow-along")) return;
     if (process.env.T4_ONLY) return;
     const focusViewports = process.env.T1_BEFORE ? [[1440, 900], [390, 844]] : [[1366, 768], [1280, 720], [1920, 1080], [1440, 900], [390, 844]];
-    for (const [width, height] of process.env.T1_SKIP_FOCUS ? [] : focusViewports) for (const theme of ["light", "dark"]) {
+    for (const [width, height] of process.env.T1_SKIP_FOCUS || process.argv.includes("--presentation") ? [] : focusViewports) for (const theme of ["light", "dark"]) {
       const context = await browser.newContext({ viewport: { width, height }, colorScheme: theme });
       const page = await context.newPage();
       const errors = [];
@@ -219,7 +277,7 @@ async function run() {
     }
     if (process.env.T1_ONLY || process.env.T1_BEFORE) return;
     // T2: create a collection, add a library sign, then prepare and present using the keyboard.
-    for (const locale of ["vi", "en"]) for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
+    for (const locale of process.argv.includes("--presentation") ? [] : ["vi", "en"]) for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
       const copy = require(`../messages/${locale}/appDictionary.ts`).default;
       const prefix = locale === "en" ? "/en" : "";
       const ownerPath = `${prefix}/app/tu-dien/bo-suu-tap/${topic}`;
@@ -445,7 +503,7 @@ async function run() {
         await share.waitFor();
         assert.equal(await share.locator("code").count(), kind === "shared" ? 1 : 0);
         if (kind === "shared") assert.equal(await share.locator("code").innerText(), code);
-        const studentUrl = url.replace("?present=1", "").replace("/trinh-chieu", "");
+        const studentUrl = kind === "shared" ? `${origin}${prefix}/bo-suu-tap/chia-se/${code}?follow=1&sign=1` : `${origin}${prefix}/tu-dien/trinh-chieu?categoryId=${topic}&follow=1&sign=1`;
         assert.equal(await share.locator("a").getAttribute("href"), new URL(studentUrl).pathname + new URL(studentUrl).search);
         await context.grantPermissions(["clipboard-read", "clipboard-write"]);
         await share.getByRole("button").click();
@@ -587,7 +645,7 @@ async function run() {
       await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
       await share.locator("code").filter({ hasText: code }).waitFor();
       await share.getByRole("button", { name: "Sao chép liên kết", exact: true }).click();
-      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${origin}/bo-suu-tap/chia-se/${code}`);
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${origin}/bo-suu-tap/chia-se/${code}?follow=1&sign=1`);
       await audit(page, `owner/${width}/${theme}/shared`);
       await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
       await audit(page, `owner/${width}/${theme}/200%`);

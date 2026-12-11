@@ -1,6 +1,30 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { needsPresentationReview, createPresentationCache, readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
+import { presentationCursor, presentationStudentHref, needsPresentationReview, createPresentationCache, readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
+
+test("follow-along positions are one-based, bounded and preserve the public route", () => {
+  assert.deepEqual(presentationCursor("12", 10), { page: 2, index: 1 });
+  for (const value of [undefined, "0", "-2", "1.5", "oops", "Infinity"]) {
+    assert.deepEqual(presentationCursor(value, 20), { page: 1, index: 0 });
+  }
+  assert.deepEqual(presentationCursor("99999999999999", 10, 25), { page: 3, index: 4 });
+  assert.equal(presentationStudentHref("/tu-dien/trinh-chieu?categoryId=abc", 12), "/tu-dien/trinh-chieu?categoryId=abc&follow=1&sign=12");
+  assert.equal(presentationStudentHref("/bo-suu-tap/chia-se/code", 2), "/bo-suu-tap/chia-se/code?follow=1&sign=2");
+});
+
+test("topic follow-along never polls in ten minutes", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let reads = 0;
+  const watcher = watchPresentation({ kind: "topic", id: "1".repeat(24) }, 1, () => {}, async () => {
+    reads++;
+    return { data: { title: "Family", items: [], total: 0, pages: 1, page: 1 } };
+  }, undefined, true);
+  await Promise.resolve();
+  t.mock.timers.tick(600_000);
+  await Promise.resolve();
+  assert.equal(reads, 1);
+  watcher.stop();
+});
 
 const original = globalThis.fetch;
 const code = "a".repeat(32);
