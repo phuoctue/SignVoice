@@ -185,6 +185,7 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
           matchScore: notApplicable ? 0 : body.score, quality: notApplicable ? 0 : body.quality, reasons: body.reasons, templateVersion: body.templateVersion,
           scorerVersion: body.scorerVersion, durationMs: body.durationMs, outcome: bypass ? 'BYPASS' : passed ? 'PASS' : 'FAIL',
           ...(bypass ? { bypassReason: body.bypassReason } : {}), ...result } }], { session });
+      if (notApplicable) console.info({kind: 'CAMERA_ATTEMPT', reason: body.bypassReason, source: 'CLIENT_CLAIM'});
       return result;
     });
   });

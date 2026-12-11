@@ -35,7 +35,8 @@ export async function learningStats(now: Date) {
   const [activity, rememberedWords] = await Promise.all([
     LearningEvent.aggregate([
       {$match: {createdAt: {$gte: since, $lte: now}}},
-      {$group: {_id: '$userId', camera: {$sum: {$cond: [{$eq: ['$kind', 'CAMERA']}, 1, 0]}}}},
+      {$group: {_id: '$userId', camera: {$sum: {$cond: [{$and: [{$eq: ['$kind', 'CAMERA']},
+        {$in: ['$camera.outcome', ['PASS', 'FAIL']]}]}, 1, 0]}}}},
       {$group: {_id: null, activeLearners7Days: {$sum: 1}, cameraAttempts7Days: {$sum: '$camera'}}},
     ]).option({maxTimeMS: 4000}),
     WordProgress.countDocuments({stage: 'REMEMBERED'}).maxTimeMS(4000),

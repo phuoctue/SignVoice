@@ -37,6 +37,8 @@ export const LearningEvent = model('LearningEvent', new Schema({
 }, { timestamps: { createdAt: true, updatedAt: false }, collection: 'learning_events' })
   .index({ userId: 1, createdAt: -1, _id: -1 })
   .index({createdAt: -1}, {name: 'admin_learning_events_recent'})
+  .index({kind: 1, 'camera.outcome': 1, 'camera.bypassReason': 1, userId: 1},
+    {name: 'admin_learning_camera_bypass', partialFilterExpression: {kind: 'CAMERA', 'camera.outcome': 'BYPASS'}})
   .index({entryId: 1, kind: 1, score: 1, 'camera.outcome': 1}, {name: 'editorial_hard_word_events'})
   .index({topicId: 1, kind: 1, entryId: 1, createdAt: -1}, {name: 'admin_learning_topic_attempts'})
   .index({ userId: 1, entryId: 1, createdAt: -1 })
