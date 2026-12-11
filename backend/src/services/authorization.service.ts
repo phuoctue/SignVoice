@@ -5,7 +5,8 @@ import { ErrorCodes } from '../common/errors/errorCodes';
 import {TeacherApplication} from '../models/TeacherApplication.model';
 
 export function assertCanGrant(actor: readonly string[], target: readonly string[]): void {
-  if(target.some(permission=>!actor.includes(permission))) throw new AppError('Bạn không thể quản lý hoặc cấp quyền cao hơn quyền hiện có.',403,ErrorCodes.AUTH_FORBIDDEN);
+  // Teacher access is derived from approval and cannot be granted through account/role management.
+  if(target.some(permission=>permission !== 'teacher:use' && !actor.includes(permission))) throw new AppError('Bạn không thể quản lý hoặc cấp quyền cao hơn quyền hiện có.',403,ErrorCodes.AUTH_FORBIDDEN);
 }
 
 export const builtInPermissions: Record<UserRole, readonly Permission[]> = {

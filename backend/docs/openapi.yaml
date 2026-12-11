@@ -1450,8 +1450,9 @@ paths:
       tags: [Teachers]
       summary: Đăng ký hoặc gửi lại đơn giáo viên
       description: >-
-        Tài khoản thường; 5 lần/giờ/người. Đơn REJECTED/REVOKED được gửi lại về PENDING,
-        xóa kết quả xét duyệt cũ. PENDING/APPROVED trả 409. Không nhận status hay permissions từ client.
+        Tài khoản thường; 5 lần/giờ/người. Đơn REJECTED/REVOKED được gửi lại về PENDING sau 24 giờ từ reviewedAt,
+        hoặc updatedAt nếu đơn cũ không có reviewedAt; sớm hơn trả 409 TEACHER_REAPPLY_COOLDOWN.
+        Gửi lại xóa kết quả xét duyệt cũ. PENDING/APPROVED trả 409. Không nhận status hay permissions từ client.
         Tất cả phản hồi no-store. Yêu cầu unique index teacher_applications.userId; thiếu trả 503.
       security: [{bearerAuth: []}]
       requestBody:
@@ -1464,7 +1465,7 @@ paths:
         '400': {description: VALIDATION_ERROR - trường rỗng, quá giới hạn hoặc trường thừa}
         '401': {description: AUTH_REQUIRED}
         '403': {description: AUTH_GUEST_RESTRICTED}
-        '409': {description: TEACHER_APPLICATION_EXISTS}
+        '409': {description: TEACHER_APPLICATION_EXISTS hoặc TEACHER_REAPPLY_COOLDOWN}
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: TEACHER_RATE_LIMITED}
         '503': {description: TEACHER_INDEXES_NOT_READY}
@@ -1522,6 +1523,7 @@ paths:
         PENDING/REJECTED/REVOKED → APPROVED; cấp teacher:use. Chỉ tài khoản ACTIVE, không chờ xóa, không phải khách.
         Version bắt buộc; đơn thay đổi trả 409. Transaction cùng audit; lỗi audit không cấp quyền.
         Quyền chỉ xuất phát từ đơn APPROVED; gán custom role không bỏ qua xét duyệt.
+        Không được tự duyệt đơn của chính mình (403 TEACHER_SELF_APPROVAL_FORBIDDEN).
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
@@ -1540,7 +1542,7 @@ paths:
         '200': {$ref: '#/components/responses/TeacherApplicationResult'}
         '400': {description: VALIDATION_ERROR}
         '401': {description: AUTH_REQUIRED}
-        '403': {description: AUTH_FORBIDDEN}
+        '403': {description: AUTH_FORBIDDEN hoặc TEACHER_SELF_APPROVAL_FORBIDDEN}
         '404': {description: NOT_FOUND - đơn hoặc tài khoản không còn hợp lệ}
         '409': {description: TEACHER_REVIEW_CONFLICT hoặc TEACHER_TRANSITION_INVALID}
         '429': {description: TEACHER_RATE_LIMITED}

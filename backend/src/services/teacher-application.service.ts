@@ -7,6 +7,9 @@ import {AppError} from '../common/errors/AppError';
 import {userTransaction, missing} from './user-data.service';
 import {administratorTransaction} from './administrator-transaction.service';
 import {ensureTeacherApplicationIndexes} from './teacher-indexes.service';
+import {authClock} from './auth-clock';
+
+export const teacherReapplyCooldownMs = 24 * 60 * 60 * 1000;
 
 type Application = NonNullable<Awaited<ReturnType<typeof TeacherApplication.findOne>>>;
 export function teacherApplicationDto(row: Application) {
@@ -29,6 +32,10 @@ export async function applyForTeacher(req: Request) {
       throw new AppError('Bạn đã gửi đơn đăng ký. Vui lòng chờ kết quả xét duyệt.', 409, 'TEACHER_APPLICATION_EXISTS');
     }
     if (row) {
+      const retryAt = +(row.reviewedAt ?? row.updatedAt) + teacherReapplyCooldownMs;
+      if (+authClock.now() < retryAt) {
+        throw new AppError(`Vui lòng chờ đến ${new Date(retryAt).toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh'})} (giờ Việt Nam) để gửi lại đơn sau khi bị từ chối hoặc thu hồi.`, 409, 'TEACHER_REAPPLY_COOLDOWN');
+      }
       row.set({...req.body, isDeaf: req.body.isDeaf, status: 'PENDING', reviewedBy: null, reviewedAt: null, reviewReason: '', version: row.version + 1});
       await row.save({session});
     } else {
@@ -42,6 +49,9 @@ export async function reviewTeacher(req: Request, action: 'approve' | 'reject' |
   return administratorTransaction(async session => {
     const row = await TeacherApplication.findById(req.params.id).session(session);
     if (!row) throw missing();
+    if (action === 'approve' && row.userId.equals(req.user!.id)) {
+      throw new AppError('Bạn không thể tự duyệt đơn của mình. Vui lòng nhờ quản trị viên khác xét duyệt.', 403, 'TEACHER_SELF_APPROVAL_FORBIDDEN');
+    }
     if (row.version !== req.body.version) throw conflict();
     const next = {approve: 'APPROVED', reject: 'REJECTED', revoke: 'REVOKED'} as const;
     const allowed = action === 'approve' ? ['PENDING', 'REJECTED', 'REVOKED'] : action === 'reject' ? ['PENDING'] : ['APPROVED'];
@@ -49,7 +59,7 @@ export async function reviewTeacher(req: Request, action: 'approve' | 'reject' |
     // Serialize with account deletion/resubmission so an inactive account cannot gain access.
     const lock = await User.updateOne({_id: row.userId, status: AccountStatus.ACTIVE, isGuest: false, deletionPendingAt: {$exists: false}}, {$inc: {dataVersion: 1}}, {session});
     if (!lock.matchedCount) throw missing();
-    row.set({status: next[action], reviewedBy: req.user!.id, reviewedAt: new Date(), reviewReason: req.body.reason ?? '', version: row.version + 1});
+    row.set({status: next[action], reviewedBy: req.user!.id, reviewedAt: authClock.now(), reviewReason: req.body.reason ?? '', version: row.version + 1});
     await row.save({session});
     await AuditLog.create([audit(req, row, {approve: AuditAction.TEACHER_APPROVE, reject: AuditAction.TEACHER_REJECT, revoke: AuditAction.TEACHER_REVOKE}[action])], {session});
     return teacherApplicationDto(row);

@@ -31,3 +31,11 @@ export function teacherReviewActions(status: TeacherStatus): TeacherReviewAction
   if (status === 'PENDING') return ['approve', 'reject'];
   return status === 'APPROVED' ? ['revoke'] : ['approve'];
 }
+
+export function teacherWorkspaceHref(permissions: readonly string[]) {
+  return permissions.includes('teacher:use') ? '/app/giao-vien' : undefined;
+}
+export function teacherApplicationErrorKey(error: {status: number; code?: unknown}) {
+  if (error.code === 'TEACHER_REAPPLY_COOLDOWN') return 'cooldown';
+  return error.status === 429 ? 'rateLimited' : error.status === 409 ? 'exists' : 'saveError';
+}

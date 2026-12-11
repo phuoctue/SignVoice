@@ -8,6 +8,7 @@ import {Role} from '../src/models/Role.model';
 import {AuditLog} from '../src/models/AuditLog.model';
 import {TeacherApplication} from '../src/models/TeacherApplication.model';
 import {clearOwnedData} from '../src/services/user-data.service';
+import {teacherReapplyCooldownMs} from '../src/services/teacher-application.service';
 import mongoose from 'mongoose';
 
 let app: Awaited<ReturnType<typeof createApp>>;
@@ -57,11 +58,14 @@ it('allows only admins to review, reflects approval in existing sessions, and re
   expect(logs.map(log => log.action)).toEqual(expect.arrayContaining(['TEACHER_APPLY', 'TEACHER_APPROVE', 'TEACHER_REVOKE']));
 });
 it('supports rejection and resubmission while a role alone cannot bypass teacher approval', async () => {
+  await TeacherApplication.updateOne({userId}, {$set: {reviewedAt: new Date(Date.now() - teacherReapplyCooldownMs)}});
   const application = (await request(app).post(base + '/apply').set(headers(user)).send({...form, role: 'INTERPRETER', isDeaf: false}).expect(200)).body.data;
   await request(app).post(`${manage}/${application.id}/reject`).set(headers(admin)).send({version: application.version, reason: 'Vui lòng bổ sung nơi công tác.'}).expect(200);
-  const role = await Role.create({name: 'Teacher test', key: 'TEACHER_TEST', permissions: ['teacher:use']});
+  const role = new Role({name: 'Teacher test', key: 'TEACHER_TEST'});
+  await Role.collection.insertOne({...role.toObject(), permissions: ['teacher:use']});
   await User.updateOne({_id: userId}, {$set: {customRoleId: role._id}});
   expect((await request(app).get('/api/v1/auth/me').set(headers(user))).body.data.permissions).not.toContain('teacher:use');
+  await TeacherApplication.updateOne({userId}, {$set: {reviewedAt: new Date(Date.now() - teacherReapplyCooldownMs)}});
   const resubmitted = (await request(app).post(base + '/apply').set(headers(user)).send(form).expect(200)).body.data;
   await request(app).post(`${manage}/${resubmitted.id}/approve`).set(headers(admin)).send({version: resubmitted.version}).expect(200);
   const permissions = (await request(app).get('/api/v1/auth/me').set(headers(user))).body.data.permissions;

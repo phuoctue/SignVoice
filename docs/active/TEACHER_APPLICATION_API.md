@@ -10,6 +10,12 @@ Task TEACHROLE, 2026-12-11. Quyết định mới tại `TEACHER-FLOW-2026-12-11
 - Mọi API xác thực dùng `Cache-Control:no-store`; limiter GET 120/phút, ghi xét duyệt 30/phút, đăng ký 5/giờ theo người. Validation theo middleware hiện có: `400 VALIDATION_ERROR`, từ chối trường thừa. Nhật ký TEACHER_APPLY/APPROVE/REJECT/REVOKE commit cùng đơn; không ghi thông tin người Điếc/lời nhắn vào audit.
 - Xóa tài khoản xóa đơn và audit gắn trực tiếp đơn; detach reviewer nếu quản trị viên bị xóa. Reset học tập giữ đơn/quyền. Xuất dữ liệu gồm đơn, loại ID reviewer.
 
+Vòng sửa TEACHROLE-R1: `teacher:use` không thuộc tập quyền cấp qua role (kể cả ADMIN); role cũ có lưu quyền này được lọc khi đọc. So sánh quyền quản trị tài khoản bỏ qua quyền giáo viên phát sinh từ đơn, nên admin chưa có đơn vẫn tạo/gán ADMIN, sửa/khóa/kích hoạt/reset mật khẩu/xóa giáo viên theo các quyền quản trị hiện có. Admin không thể tự duyệt đơn của mình (`403 TEACHER_SELF_APPROVAL_FORBIDDEN`); cần quản trị viên khác.
+
+Đơn REJECTED/REVOKED chỉ được gửi lại sau 24 giờ từ `reviewedAt` (fallback `updatedAt` cho dữ liệu cũ), tại đúng mốc được gửi. Hằng cấu hình `teacherReapplyCooldownMs` trong `teacher-application.service.ts` điều khiển khoảng chờ; nếu đổi phải đồng bộ copy VI/EN. Trước mốc trả `409 TEACHER_REAPPLY_COOLDOWN` với thông báo tiếng Việt và thời điểm được gửi lại, không đổi đơn/ghi thêm audit. Giới hạn 5 lần/giờ vẫn áp dụng, gồm các lần gửi sai hoặc quá sớm.
+
+Nút mở `/app/giao-vien` chỉ hiện khi đơn APPROVED và phiên đã có `teacher:use`; nếu phiên cũ chưa có quyền, nút Tải lại nạp lại phiên. Route không gian giáo viên và allowlist của route đó phụ thuộc task **TEACHUI** đang làm song song; cần tích hợp TEACHUI trước khi bật hành trình không gian giáo viên, các test fixture không chứng minh route này tồn tại.
+
 ## Chỉ mục trước khi mở trên môi trường triển khai
 
 Production/Atlas tắt autoIndex. Chủ dự án/Lead cần chọn đúng môi trường, review rồi chạy từ `backend/`: `npx tsx scripts/teacher-indexes.ts` để kiểm tra, thêm `--apply` để chỉ tạo collection/chỉ mục giáo viên. Không drop index hoặc sửa document; unique index thất bại nếu dữ liệu đã trùng. Worker không chạy lệnh này lên DB thật. Khi thiếu unique index `{userId:1}`, API đăng ký trả `503 TEACHER_INDEXES_NOT_READY`, không lưu đơn.

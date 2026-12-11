@@ -29,6 +29,9 @@ async function context(browser, admin = false) {
     if (url.pathname.endsWith('/users/me/deletion-request')) return reply({status: 'NONE'});
     if (url.pathname.endsWith('/teachers/me')) return reply(application);
     if (url.pathname.endsWith('/teachers/apply')) {
+      if (['REJECTED', 'REVOKED'].includes(application?.status) && Date.now() - Date.parse(application.reviewedAt) < 86400000) {
+        return route.fulfill({status: 409, contentType: 'application/json', body: JSON.stringify({success: false, error: {code: 'TEACHER_REAPPLY_COOLDOWN'}})});
+      }
       writes.push({path: url.pathname, body});
       application = {...body, id: '0123456789abcdef01234568', userId, status: 'PENDING', version: (application?.version ?? 0) + 1,
         reviewedAt: null, reviewedBy: null, reviewReason: '', createdAt: '2026-12-11T00:00:00.000Z', updatedAt: '2026-12-11T00:00:00.000Z'};
@@ -100,18 +103,13 @@ async function review(page, action, reason) {
     assert.equal(writes.length, beforeCancel, 'cancelling review must not submit it');
     await review(manage, 'Duyệt');
     await page.getByRole('button', {name: 'Tải lại', exact: true}).click();
+    await page.getByText('Đã được duyệt', {exact: true}).waitFor();
     const approvedLink = page.getByRole('link', {name: 'Mở không gian Giáo viên', exact: true});
+    assert.equal(await approvedLink.count(), 0, 'an old session must not link to the teacher workspace without teacher:use');
+    await page.getByRole('button', {name: 'Tải lại', exact: true}).click();
     await approvedLink.waitFor();
     assert.equal(await approvedLink.getAttribute('href'), '/app/giao-vien');
-    // Prove the link starts a document navigation, so the app can restore its new permissions.
-    await user.route('**/app/giao-vien', route => {
-      if (!route.request().isNavigationRequest()) return route.continue();
-      return route.fulfill({contentType: 'text/html', body: '<!doctype html><html lang="vi"><title>Teacher fixture</title><h1>Teacher workspace fixture</h1></html>'});
-    });
-    await approvedLink.click();
-    await page.getByRole('heading', {name: 'Teacher workspace fixture'}).waitFor();
-    await page.goto(origin + '/app/ho-so/giao-vien');
-    await page.getByText('Đã được duyệt', {exact: true}).waitFor();
+    // TEACHUI owns the destination route; do not stub it into existence in this fixture.
     await manage.getByLabel('Trạng thái', {exact: true}).selectOption('APPROVED');
     await manage.getByRole('button', {name: 'Thu hồi', exact: true}).waitFor();
     await shot(manage, '06-approved-mobile-VI');
@@ -119,6 +117,10 @@ async function review(page, action, reason) {
     await page.reload();
     await page.getByText('Đã thu hồi quyền', {exact: true}).waitFor();
     await shot(page, '07-revoked-mobile-VI');
+    await page.getByRole('button', {name: 'Gửi lại đơn đăng ký', exact: true}).click();
+    await page.getByRole('alert').getByText('Vui lòng chờ đủ 24 giờ kể từ khi đơn bị từ chối hoặc thu hồi trước khi gửi lại.', {exact: true}).waitFor();
+    assert.equal(application.status, 'REVOKED');
+    application.reviewedAt = new Date(Date.now() - 86400001).toISOString();
     await page.getByRole('button', {name: 'Gửi lại đơn đăng ký', exact: true}).click();
     await page.getByText('Đang chờ duyệt', {exact: true}).waitFor();
     await manage.getByLabel('Trạng thái', {exact: true}).selectOption('PENDING');
@@ -139,6 +141,6 @@ async function review(page, action, reason) {
     await page.goto(origin + '/en/app/ho-so/giao-vien');
     await page.getByRole('heading', {name: 'Apply to be a teacher', exact: true}).waitFor();
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({result: 'PASS', screenshots: 9, writes: writes.length, flows: ['apply', 'pending', 'approve', 'document navigation after approval', 'cancel review', 'revoke', 'resubmit', 'reject', 'non-admin denied', 'VI/EN', 'mobile overflow']}, null, 2));
+    console.log(JSON.stringify({result: 'PASS', screenshots: 9, writes: writes.length, flows: ['apply', 'pending', 'approve', 'permission-gated workspace link', 'cancel review', 'revoke', 'resubmission cooldown', 'resubmit', 'reject', 'non-admin denied', 'VI/EN', 'mobile overflow'], dependency: 'TEACHUI destination route is not exercised'}, null, 2));
   } finally {await browser.close();}
 })().catch(error => {console.error(error); process.exitCode = 1;});

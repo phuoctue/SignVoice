@@ -8,13 +8,14 @@ import {useAppAccount} from '../../../../../components/app-session-guard';
 import {AppLink} from '../../../../../components/app-link';
 import {Button} from '../../../../../components/ui-app/button';
 import {ApiError} from '../../../../../lib/app-session';
-import {decodeTeacherApplication, type TeacherApplication, type TeacherRole} from '../../../../../lib/teacher-application';
+import {decodeTeacherApplication, teacherApplicationErrorKey, teacherWorkspaceHref, type TeacherApplication, type TeacherRole} from '../../../../../lib/teacher-application';
 import '../../../../../components/teacher-application.css';
 
 export default function TeacherApplicationPage() {
   const t = useT('teacher');
   const locale = useLocale();
-  const {request, displayName: accountName} = useAppAccount();
+  const {request, displayName: accountName, permissions} = useAppAccount();
+  const workspaceHref = teacherWorkspaceHref(permissions);
   const [application, setApplication] = useState<TeacherApplication | null>();
   const [displayName, setDisplayName] = useState(accountName);
   const [organisation, setOrganisation] = useState('');
@@ -47,7 +48,7 @@ export default function TeacherApplicationPage() {
       }});
       setApplication(row);
     } catch (err) {
-      setError(t(err instanceof ApiError && err.status === 429 ? 'rateLimited' : err instanceof ApiError && err.status === 409 ? 'exists' : 'saveError'));
+      setError(t(err instanceof ApiError ? teacherApplicationErrorKey(err) : 'saveError'));
     } finally {setBusy(false);}
   }
   return <div className="teacher-page" data-testid="teacher-application">
@@ -59,8 +60,9 @@ export default function TeacherApplicationPage() {
       <span className="teacher-status" data-status={application.status}>{t(application.status)}</span>
       <p>{t(({PENDING: 'pendingHint', APPROVED: 'approvedHint', REJECTED: 'rejectedHint', REVOKED: 'revokedHint'} as const)[application.status])}</p>
       {application.reviewReason && <p><strong>{t('reason')}: </strong>{application.reviewReason}</p>}
-      {/* A document navigation restores the session's updated permissions after approval. */}
-      {application.status === 'APPROVED' && <a href={localePath('/app/giao-vien', locale)} className="teacher-primary-link">{t('openTeacher')}</a>}
+      {/* The workspace route is delivered by TEACHUI; only a session with teacher access may link to it. */}
+      {application.status === 'APPROVED' && workspaceHref && <a href={localePath(workspaceHref, locale)} className="teacher-primary-link">{t('openTeacher')}</a>}
+      {application.status === 'APPROVED' && !workspaceHref && <Button variant="secondary" onClick={() => window.location.reload()}>{t('refresh')}</Button>}
       {application.status === 'PENDING' && <Button variant="secondary" onClick={() => setReload(value => value + 1)}>{t('refresh')}</Button>}
     </section>}
     {editable && <form onSubmit={submit} className="teacher-card teacher-form" aria-busy={busy}>

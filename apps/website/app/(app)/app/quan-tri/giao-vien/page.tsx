@@ -45,7 +45,7 @@ export default function TeacherReviewPage() {
       await request(`/api/v1/admin/teachers/${review.row.id}/${review.action}`, decodeTeacherApplication, {method: 'POST', body: {version: review.row.version, ...(reason.trim() ? {reason: reason.trim()} : {})}});
       setReview(null); setSaved(true); setReload(value => value + 1);
     } catch (err) {
-      setReviewError(t(err instanceof ApiError && err.status === 409 ? 'conflict' : err instanceof ApiError && err.status === 429 ? 'rateLimited' : 'saveError'));
+      setReviewError(t(err instanceof ApiError && err.code === 'TEACHER_SELF_APPROVAL_FORBIDDEN' ? 'selfApproval' : err instanceof ApiError && err.status === 409 ? 'conflict' : err instanceof ApiError && err.status === 429 ? 'rateLimited' : 'saveError'));
     } finally {setBusy(false);}
   }
   if (!allowed) return <p role="status">{t('denied')}</p>;

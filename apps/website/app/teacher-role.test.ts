@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {decodeTeacherApplication, decodeTeacherPage, teacherReviewActions} from '../lib/teacher-application.ts';
+import {decodeTeacherApplication, decodeTeacherPage, teacherReviewActions, teacherApplicationErrorKey, teacherWorkspaceHref} from '../lib/teacher-application.ts';
 import vi from '../messages/vi/teacher.ts';
 import en from '../messages/en/teacher.ts';
 import {buildAdminModules, decodeAdminAuth} from './(app)/app/quan-tri/quan-tri-data.ts';
@@ -31,4 +31,19 @@ test('teacher review navigation is available only to administrators with users:w
   for (const permissions of [[], ['users:write'], ['staff:access', 'users:write'], ['admin:access']]) {
     assert.ok(!modules('USER', permissions).some(module => module.key === 'teachers'));
   }
+});
+
+test('teacher workspace navigation requires session permission even when an application is approved', () => {
+  assert.equal(teacherWorkspaceHref([]), undefined);
+  assert.equal(teacherWorkspaceHref(['admin:access']), undefined);
+  assert.equal(teacherWorkspaceHref(['teacher:use']), '/app/giao-vien');
+});
+
+test('resubmission cooldown has a clear message distinct from duplicate applications and rate limiting', () => {
+  assert.equal(teacherApplicationErrorKey({status: 409, code: 'TEACHER_REAPPLY_COOLDOWN'}), 'cooldown');
+  assert.equal(teacherApplicationErrorKey({status: 409, code: 'TEACHER_APPLICATION_EXISTS'}), 'exists');
+  assert.equal(teacherApplicationErrorKey({status: 429}), 'rateLimited');
+  assert.equal(teacherApplicationErrorKey({status: 503}), 'saveError');
+  assert.match(vi.cooldown, /24 giờ/);
+  assert.match(en.cooldown, /24 hours/);
 });
