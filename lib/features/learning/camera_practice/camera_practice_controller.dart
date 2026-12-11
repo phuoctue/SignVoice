@@ -8,6 +8,7 @@ import '../../../services/learning/learning_service.dart';
 import '../../../services/sign_ai/media_access_error.dart';
 import 'active_span.dart';
 import 'camera_api_model.dart';
+import 'guidance.dart';
 import 'landmark_frame.dart';
 import 'matcher.dart';
 import 'normalize.dart';
@@ -92,7 +93,18 @@ class CameraPracticeController extends ChangeNotifier {
   int _generation = 0;
   Timer? _timer, _cooldown;
   StreamSubscription<LandmarkFrame>? _subscription;
-  SignTemplate? _template;
+  SignTemplate? _template, _needFor;
+  HandsNeeded? _need;
+  HandsNeeded? get handsNeeded {
+    final t = _template;
+    if (t == null) return null;
+    if (!identical(t, _needFor)) {
+      _needFor = t;
+      _need = handsNeededOf(t);
+    }
+    return _need;
+  }
+
   ActiveSpan? _span;
   double? _aspect;
   double _captureAspect = 1;
@@ -135,6 +147,7 @@ class CameraPracticeController extends ChangeNotifier {
       ]);
       if (!_disposed && token == _warmUpGeneration) {
         _template = results.first as SignTemplate;
+        notifyListeners(); // the idle pre-check shows which hands this sign needs
       }
     } catch (_) {
       if (token == _warmUpGeneration) _warming = null;

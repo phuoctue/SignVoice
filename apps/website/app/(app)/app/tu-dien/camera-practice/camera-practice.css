@@ -1190,3 +1190,49 @@
 
 .cam-fullscreen { position: absolute; right: 12px; bottom: 80px; z-index: 3; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; border: 1px solid #94a3b8; background: #0b1325cc; color: white; cursor: pointer; }
 .cam-viewport:fullscreen { width: 100%; height: 100%; max-height: none; border-radius: 0; }
+
+.cam-framing-guide {
+	display: grid;
+	grid-template-columns: 120px minmax(0, 1fr);
+	gap: 14px;
+	align-items: center;
+	text-align: left;
+}
+.cam-framing-svg { width: 100%; height: auto; }
+.cam-fg-body { fill: none; stroke: var(--study-muted); stroke-width: 3; }
+.cam-fg-hand { fill: var(--study-tint); stroke: var(--study-tint-ink); stroke-width: 3; }
+.cam-fg-hand.is-optional { fill: none; stroke-dasharray: 3 3; opacity: 0.7; }
+.cam-framing-title { margin: 0 0 4px; font-weight: 700; font-size: calc(0.875rem * var(--app-font-scale, 1)); }
+@media (max-width: 480px) {
+	.cam-framing-guide { grid-template-columns: 1fr; justify-items: start; }
+	.cam-framing-svg { width: 104px; }
+}
+
+.cam-live-chips {
+	position: absolute;
+	left: 12px;
+	right: 12px;
+	top: 50px;
+	z-index: 2;
+}
+.cam-live-chip-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.cam-live-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	padding: 3px 10px;
+	border-radius: 999px;
+	background: rgba(10, 14, 40, 0.82);
+	border: 1px solid rgba(255, 255, 255, 0.2);
+	color: #fff;
+	font-size: calc(0.75rem * var(--app-font-scale, 1));
+	font-weight: 600;
+}
+.cam-live-chip.is-warn { background: #7c2d12; border-color: #fdba74; }

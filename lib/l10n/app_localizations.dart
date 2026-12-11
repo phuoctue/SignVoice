@@ -4155,7 +4155,7 @@ abstract class AppLocalizations {
   /// No description provided for @learnStayAbout1MFromTheCamera.
   ///
   /// In vi, this message translates to:
-  /// **'Đứng cách camera ~1 m, đủ sáng, hai tay trong khung'**
+  /// **'Đứng cách camera ~1 m, đủ sáng, tay trong khung'**
   String get learnStayAbout1MFromTheCamera;
 
   /// No description provided for @learnCreateWordsAddSignPhotosAndExample.
@@ -11927,6 +11927,168 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chưa nhận dạng được giọng nói. Kiểm tra microphone và thử lại.'**
   String get restSpeechRecognitionError;
+
+  /// No description provided for @learnTipKeepSigningHandInView.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giữ tay ký hiệu trong khung suốt động tác. Dùng tay nào cũng được, tay còn lại không cần vào khung.'**
+  String get learnTipKeepSigningHandInView;
+
+  /// No description provided for @learnFramingGuideTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trước khi quay'**
+  String get learnFramingGuideTitle;
+
+  /// No description provided for @learnFramingOneHand.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký hiệu này chỉ cần một tay. Dùng tay nào cũng được; tay còn lại có thể để ngoài khung.'**
+  String get learnFramingOneHand;
+
+  /// No description provided for @learnFramingTwoHands.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký hiệu này dùng cả hai tay. Giữ cả hai tay trong khung.'**
+  String get learnFramingTwoHands;
+
+  /// No description provided for @learnFramingHandsGeneric.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giữ tay như trong video mẫu.'**
+  String get learnFramingHandsGeneric;
+
+  /// No description provided for @learnFramingLight.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quay mặt về phía nguồn sáng, tránh cửa sổ sáng phía sau lưng.'**
+  String get learnFramingLight;
+
+  /// No description provided for @learnFramingEyeLevel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt camera ngang tầm mắt và giữ tay trong mép khung hình.'**
+  String get learnFramingEyeLevel;
+
+  /// No description provided for @learnFramingDiagramOne.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hình hướng dẫn: đầu và hai vai ở giữa khung, một tay ký hiệu đưa lên trước ngực.'**
+  String get learnFramingDiagramOne;
+
+  /// No description provided for @learnFramingDiagramTwo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hình hướng dẫn: đầu và hai vai ở giữa khung, hai tay đưa lên trước ngực.'**
+  String get learnFramingDiagramTwo;
+
+  /// No description provided for @learnFramingDiagramGeneric.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hình hướng dẫn: đầu và hai vai ở giữa khung, tay đưa lên trước ngực.'**
+  String get learnFramingDiagramGeneric;
+
+  /// No description provided for @learnKeepYourHeadShouldersAndSigningHand.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt đầu, hai vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và hai vai.'**
+  String get learnKeepYourHeadShouldersAndSigningHand;
+
+  /// No description provided for @learnKeepYourFaceShouldersAndSigningHand.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giữ mặt, vai và tay ký hiệu trong khung rồi bắt đầu.'**
+  String get learnKeepYourFaceShouldersAndSigningHand;
+
+  /// No description provided for @learnLiveChipsLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kiểm tra khung hình trực tiếp'**
+  String get learnLiveChipsLabel;
+
+  /// No description provided for @learnLiveHandOne.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thấy tay ký hiệu'**
+  String get learnLiveHandOne;
+
+  /// No description provided for @learnLiveHandBoth.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thấy cả hai tay'**
+  String get learnLiveHandBoth;
+
+  /// No description provided for @learnLiveHandNone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thấy tay'**
+  String get learnLiveHandNone;
+
+  /// No description provided for @learnLiveHandSecond.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thấy tay thứ hai'**
+  String get learnLiveHandSecond;
+
+  /// No description provided for @learnLiveEdgeOk.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tay trong khung'**
+  String get learnLiveEdgeOk;
+
+  /// No description provided for @learnLiveEdgeWarn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tay sát mép khung: đưa vào trong'**
+  String get learnLiveEdgeWarn;
+
+  /// No description provided for @learnLiveShouldersOk.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thấy hai vai'**
+  String get learnLiveShouldersOk;
+
+  /// No description provided for @learnLiveShouldersWarn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thấy hai vai: ngồi lùi ra'**
+  String get learnLiveShouldersWarn;
+
+  /// No description provided for @learnRecoveryNoCamera1.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kiểm tra thiết bị có camera và camera chưa bị tắt trong cài đặt.'**
+  String get learnRecoveryNoCamera1;
+
+  /// No description provided for @learnRecoveryNoCamera2.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thử thiết bị khác có camera.'**
+  String get learnRecoveryNoCamera2;
+
+  /// No description provided for @learnRecoveryBusy1.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đóng các ứng dụng đang dùng camera, như cuộc gọi video hoặc phần mềm quay.'**
+  String get learnRecoveryBusy1;
+
+  /// No description provided for @learnRecoveryBusy2.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sau đó bấm Thử lại.'**
+  String get learnRecoveryBusy2;
+
+  /// No description provided for @learnRecoveryUnsupported1.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cập nhật ứng dụng và hệ thống, hoặc thử thiết bị khác.'**
+  String get learnRecoveryUnsupported1;
+
+  /// No description provided for @learnRecoveryUnsupported2.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác.'**
+  String get learnRecoveryUnsupported2;
 }
 
 class _AppLocalizationsDelegate
