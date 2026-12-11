@@ -42,3 +42,32 @@ export function slideTarget(page: number, index: number, count: number, pages: n
   if (direction > 0) return index + 1 < count ? { page, index: index + 1 } : page < pages ? { page: page + 1, index: 0 } : { page, index };
   return index > 0 ? { page, index: index - 1 } : page > 1 ? { page: page - 1, index: -1 } : { page, index };
 }
+
+export function watchPresentation(source: PresentationSource, page: number, update: (result: PresentationResult, stale: boolean) => void) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout>;
+  let result: PresentationResult | undefined;
+  let pending = false;
+  let stopped = false;
+  let retryAt = 0;
+  let failures = 0;
+  const refresh = async () => {
+    if (stopped || pending || Date.now() < retryAt) return;
+    pending = true;
+    clearTimeout(timer);
+    const value = await readPresentation(source, page, controller.signal);
+    pending = false;
+    if (stopped) return;
+    const transient = value.problem === "busy" || value.problem === "failed";
+    result = transient && result?.data ? result : value;
+    update(result, transient && Boolean(result.data));
+    if (value.problem === "gone") { stopped = true; return; }
+    failures = transient ? failures + 1 : 0;
+    const delay = transient ? Math.min(60_000 * 2 ** Math.min(failures - 1, 3), 300_000) : 60_000;
+    // Focus/visibility events cannot bypass a failed request's backoff or duplicate a recent success.
+    retryAt = Date.now() + (transient ? delay : 5_000);
+    timer = setTimeout(() => void refresh(), delay);
+  };
+  void refresh();
+  return { refresh, stop: () => { stopped = true; clearTimeout(timer); controller.abort(); } };
+}

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { readPresentation, slideTarget } from "../lib/presentation-data.ts";
+import { readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
 
 const original = globalThis.fetch;
 const code = "a".repeat(32);
@@ -65,4 +65,83 @@ test("clicker navigation crosses pages and stops at both ends", () => {
   assert.deepEqual(slideTarget(2, 0, 10, 3, -1), { page: 1, index: -1 });
   assert.deepEqual(slideTarget(3, 1, 2, 3, 1), { page: 3, index: 1 });
   assert.deepEqual(slideTarget(2, 2, 10, 3, -1), { page: 2, index: 1 });
+});
+
+test("background refresh keeps the slide on offline/429, backs off focus retries, recovers and clears revoked data", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const states: Array<{ result: unknown; stale: boolean }> = [];
+  let status = 200;
+  let requests = 0;
+  let release: ((response: Response) => void) | undefined;
+  let defer = false;
+  globalThis.fetch = (async () => {
+    requests++;
+    if (defer) return new Promise<Response>(resolve => { release = resolve; });
+    if (status === 0) throw new TypeError("offline");
+    return status === 200 ? Response.json({ success: true, data: {
+      collection: { _id: id, name: "Family" }, items: [{ _id: id, word: "Mẹ", videoUrl: video }],
+      pagination: { total: 1, pages: 1, page: 1 },
+    } }) : new Response(null, { status });
+  }) as typeof fetch;
+  const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+  const watcher = watchPresentation({ kind: "shared", id: code }, 1, (result, stale) => states.push({ result, stale }));
+  try {
+    await flush();
+    const good = states[0].result;
+    status = 0;
+    t.mock.timers.tick(60_000);
+    await flush();
+    assert.deepEqual(states.at(-1), { result: good, stale: true });
+    status = 429;
+    watcher.refresh(); watcher.refresh();
+    await flush();
+    assert.equal(requests, 2);
+    t.mock.timers.tick(60_000);
+    await flush();
+    assert.equal(requests, 3);
+    assert.deepEqual(states.at(-1), { result: good, stale: true });
+    t.mock.timers.tick(60_000);
+    watcher.refresh();
+    await flush();
+    assert.equal(requests, 3);
+    status = 200;
+    t.mock.timers.tick(60_000);
+    await flush();
+    assert.equal(requests, 4);
+    assert.equal(states.at(-1)?.stale, false);
+    status = 404;
+    defer = true;
+    const beforeRefresh = states.at(-1);
+    t.mock.timers.tick(60_000);
+    await flush();
+    assert.equal(states.at(-1), beforeRefresh, "pending revalidation must leave the slide mounted");
+    watcher.refresh(); watcher.refresh();
+    assert.equal(requests, 5, "focus and visibility must not duplicate an in-flight request");
+    release?.(new Response(null, { status: 404 }));
+    await flush();
+    assert.deepEqual(states.at(-1), { result: { problem: "gone" }, stale: false });
+    t.mock.timers.tick(600_000);
+    watcher.refresh();
+    await flush();
+    assert.equal(requests, 5);
+  } finally { watcher.stop(); }
+});
+
+test("leaving a presentation aborts revalidation and ignores its late response", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  let requestSignal: AbortSignal | undefined;
+  let release: ((response: Response) => void) | undefined;
+  globalThis.fetch = (async (_url, init) => {
+    requestSignal = init?.signal ?? undefined;
+    return new Promise<Response>(resolve => { release = resolve; });
+  }) as typeof fetch;
+  let updates = 0;
+  const watcher = watchPresentation({ kind: "shared", id: code }, 1, () => { updates++; });
+  watcher.stop();
+  assert.equal(requestSignal?.aborted, true);
+  release?.(new Response(null, { status: 404 }));
+  await new Promise<void>(resolve => setImmediate(resolve));
+  t.mock.timers.tick(600_000);
+  watcher.refresh();
+  assert.equal(updates, 0);
 });

@@ -371,6 +371,7 @@ export default {
   presentHiddenNote: "Tên và nghĩa đang ẩn. Video gốc có thể chứa chữ; bật Hiện đáp án để xem chú thích.",
   presentEnglish: "Hiện nghĩa tiếng Anh",
   presentReadOnly: "Chỉ xem · Không ghi tiến độ",
+  presentStale: "Kết nối gián đoạn · Đang xem dữ liệu đã tải; sẽ tự thử lại.",
   presentVideo: "Video ký hiệu",
   presentMediaFailed: "Video không tải được. Thử lại hoặc chuyển sang ký hiệu tiếp theo.",
   presentNoVideo: "Ký hiệu này chưa có video. Bạn vẫn có thể xem chú thích hoặc chuyển tiếp.",

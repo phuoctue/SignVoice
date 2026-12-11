@@ -5,7 +5,7 @@ import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
-import { readPresentation, slideTarget, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
+import { watchPresentation, slideTarget, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
 import { EnglishMeaningSection, VslDisclaimer } from "./ui/dictionary-meaning";
 import "./presentation.css";
 
@@ -53,6 +53,7 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
   const [cursor, setCursor] = useState({ page: 1, index: 0 });
   const [result, setResult] = useState<PresentationResult>();
   const [busy, setBusy] = useState(true);
+  const [stale, setStale] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
   const [english, setEnglish] = useState(locale === "en");
@@ -68,26 +69,19 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly restarts the same page request.
   useEffect(() => {
-    let controller: AbortController | undefined;
-    let active = true;
-    async function load() {
-      controller?.abort();
-      const current = new AbortController();
-      controller = current;
-      setBusy(true);
-      const value = await readPresentation({ kind, id }, page, current.signal);
-      if (!active || current.signal.aborted) return;
+    setBusy(true);
+    setStale(false);
+    const watcher = watchPresentation({ kind, id }, page, (value, stale) => {
       setResult(value);
+      setStale(stale);
       setBusy(false);
       if (value.data && page > value.data.pages) setCursor({ page: value.data.pages, index: 0 });
-    }
-    void load();
-    // Recheck anonymous access after a withdrawn link or tab change; keep no offline copy.
-    const timer = window.setInterval(() => { if (!document.hidden) void load(); }, 60_000);
-    const refresh = () => { if (!document.hidden) void load(); };
+    });
+    // Retain only the current in-memory page on transient failures; 404 clears it.
+    const refresh = () => { if (!document.hidden) void watcher.refresh(); };
     document.addEventListener("visibilitychange", refresh);
     window.addEventListener("focus", refresh);
-    return () => { active = false; controller?.abort(); clearInterval(timer); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("focus", refresh); };
+    return () => { watcher.stop(); document.removeEventListener("visibilitychange", refresh); window.removeEventListener("focus", refresh); };
   }, [kind, id, page, attempt]);
 
   const data = result?.data;
@@ -146,6 +140,7 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
       <button type="button" aria-pressed={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" />{t(hidden ? "presentShow" : "presentHide")}</button>
       <label><input type="checkbox" checked={english} onChange={event => setEnglish(event.target.checked)} />{t("presentEnglish")}</label>
       <span>{t("presentReadOnly")}</span>
+      {stale && <span role="status">{t("presentStale")}</span>}
     </div>
     {locale === "en" && <VslDisclaimer locale="en" />}
     <section className="present-stage" aria-busy={busy}>
