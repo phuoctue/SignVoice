@@ -1,4 +1,5 @@
 export default {
+  teachWithSignVoice: "Dạy cùng SignVoice",
   pageNumber: "Trang {page}",
   pageOf: "Trang {page}/{pages}",
   nextPage: "Trang sau",

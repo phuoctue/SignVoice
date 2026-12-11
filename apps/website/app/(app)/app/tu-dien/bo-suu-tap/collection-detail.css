@@ -73,7 +73,8 @@ button.collection-picker-clear:hover:not(:disabled) { background: var(--ui-accen
 .collection-share-setting input:checked { background: var(--ui-primary); border-color: var(--ui-primary); }
 .collection-share-setting input:checked::before { margin-inline-start: auto; background: var(--ui-primary-foreground); }
 .collection-share code { overflow-wrap: anywhere; }
-.collection-share details summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+.collection-visible-code { display: grid; gap: 8px; }
+.collection-visible-code code { display: block; user-select: all; }
 .collection-share .collection-danger { color: var(--ui-destructive-text); }
 .collection-share { width: min(100%, 448px); }
 .collection-discover { max-width: 1120px; margin-inline: auto; }

@@ -6,15 +6,24 @@ Ngày soạn: 2026-12-11. Dành cho 2–3 giáo viên thật nói tiếng Việt
 
 Kiểm tra giáo viên có thể tự chia sẻ một bộ ký hiệu, trình chiếu cho cả lớp, tổ chức lượt đoán với đáp án ẩn và tìm hướng dẫn khi cần. Thu phản hồi về tính dễ dùng, khả năng nhìn rõ trên màn chiếu, chất lượng nội dung và nhu cầu lớp/bài tập trước khi quyết định đầu tư Pha 1.
 
-Theo TEACH-DESIGN §7/§13/§17, Pha 0 gồm nâng trình chiếu: video lớn, lặp và tắt tiếng; chữ lớn, tương phản cao; Trước/Sau, vị trí hiện tại, ẩn/hiện đáp án; mã bộ/QR chia sẻ và trang hướng dẫn giáo viên; có cảnh báo nội dung `NEEDS_EXPERT_REVIEW`. Đây là mô tả thiết kế, **UI Pha 0 đang được xây dựng, chưa xác nhận đã có trên website test**. Nhãn/vị trí nút phải được người điều phối đối chiếu bản test trước buổi thử.
+Theo TEACH-DESIGN §7/§13/§17, Pha 0 gồm nâng trình chiếu: video lớn, lặp và tắt tiếng; chữ lớn, tương phản cao; Trước/Sau, vị trí hiện tại, ẩn/hiện đáp án; mã bộ/QR chia sẻ và trang hướng dẫn giáo viên; có cảnh báo nội dung `NEEDS_EXPERT_REVIEW`. T2 đã kiểm tra hành trình chuẩn bị trên bản build local bằng dữ liệu giả; **chưa xác nhận bản T2 đã được tích hợp lên website test**. QR thuộc T6, chỉ thử khi bản tích hợp thực sự có nút QR. Người điều phối cần đối chiếu nhãn/vị trí nút trên test trước buổi thử.
 
 Pha 0 chưa có lớp, mã vào lớp, giao bài, theo dõi học viên, bảng tiến độ, lưu “từ khó của lớp” hay quiz live. Mã/QR ở đây chia sẻ **bộ ký hiệu**, không đăng ký lớp; tham số `?class=<id>` và QR vào lớp trong wireframe tổng thể không phải bước pilot này. Hoạt động đoán diễn ra trực tiếp giữa giáo viên và người điều phối, không chấm điểm tự động hoặc ghi camera.
 
-Ảnh minh họa TODO sau khi UI được tích hợp lên test và kiểm tra bằng tài khoản test:
+## Đường đi và ảnh minh họa thật
 
-- TODO: chia sẻ bộ bằng liên kết/mã/QR, che thông tin tài khoản.
-- TODO: trình chiếu chữ lớn với đáp án hiện và ẩn.
-- TODO: trang hướng dẫn giáo viên và cảnh báo nội dung chưa duyệt.
+Ảnh chụp ngày 2026-12-11 từ build T2 local, giao diện VI, dữ liệu giả được chặn bằng fixture ngay trong trình duyệt; không truy cập tài khoản hay DB thật. Đây là bằng chứng giao diện, chưa phải kết quả thử với giáo viên hoặc nghiệm thu Render.
+
+1. Từ Học tập hoặc trang bộ, chọn **Dạy cùng SignVoice** để mở hướng dẫn và mục **Chuẩn bị trong 5 phút**.
+2. Trong bộ, chọn **Chia sẻ bộ → Trình chiếu** (hai thao tác). Có thể trình chiếu bộ của mình mà chưa bật chia sẻ; bộ rỗng cần thêm ít nhất một ký hiệu thư viện. Từ riêng không dùng để chia sẻ/trình chiếu.
+3. Khi muốn học viên cùng mở, chọn **Bật chia sẻ**, rồi sao chép liên kết hoặc mã bộ hiện sẵn. Bất kỳ ai có liên kết/mã đều xem được ký hiệu thư viện; tắt chia sẻ khi không còn cần. Liên kết dùng đúng host đang mở và giữ ngôn ngữ VI/EN.
+4. Trong trình chiếu, thử **Ẩn đáp án → Hiện đáp án**, kiểm video có chữ hay không trước khi dạy. Ảnh và nghiệm thu chế độ trình chiếu do T1 cung cấp riêng; không coi ảnh hộp chia sẻ là bằng chứng đáp án đã được ẩn.
+
+![Hộp chia sẻ: mã hiện sẵn, Trình chiếu và Hướng dẫn cho giáo viên](images/T2-VI-share-detail.png)
+
+![Hướng dẫn thực tế: checklist 5 phút, đường trình chiếu và lưu ý ngôn ngữ](images/T2-VI-1440-light-guide.png)
+
+Ký hiệu có thể khác theo vùng/trường; không dạy ngữ pháp ký hiệu bằng cách ghép theo trật tự từ tiếng Việt. Theo quyết định owner Q10, mời giáo viên/cộng tác viên Điếc và chuyên gia VSL cùng chọn và kiểm nội dung trước pilot. Không có nhãn cảnh báo không đồng nghĩa với đã được chuyên gia duyệt.
 
 ## Chuẩn bị trước buổi thử
 
@@ -70,7 +79,7 @@ Thang 1–5: 1 = rất khó/hoàn toàn không đồng ý, 5 = rất dễ/hoàn 
 
 Mỗi dòng quan sát chỉ gồm `mã phiên | bản test | bước | hoàn thành tự làm/có gợi ý/không hoàn thành/chưa sẵn sàng | thời lượng | số gợi ý | vấn đề | mức cản trở | đề xuất`. Ghi phút/giây thực đo nếu có; không đo thì để trống. Với phản hồi chỉ lưu điểm và ý đã diễn đạt lại, loại tên người/trường, địa chỉ, email, số điện thoại, tài khoản, mã chia sẻ, URL có token và chi tiết có thể nhận diện.
 
-Không ghi âm, ghi hình, video camera, danh sách học sinh, nhật ký học hay ảnh màn hình có danh tính. Ảnh TODO chỉ chụp trên tài khoản/bộ giả, sau khi che thông tin. Người điều phối giữ ghi chú đã khử định danh trong nơi dự án giới hạn truy cập, chuyển bản tổng hợp cho Lead; không đưa thông tin liên hệ tuyển người tham gia vào repo. Hủy bản nháp theo lịch lưu giữ được chủ dự án chốt trước buổi thử; chưa có lịch thì chỉ ghi trực tiếp bản tổng hợp đã khử định danh.
+Không ghi âm, ghi hình, video camera, danh sách học sinh, nhật ký học hay ảnh màn hình có danh tính. Ảnh minh họa chỉ chụp trên tài khoản/bộ giả, sau khi che thông tin. Người điều phối giữ ghi chú đã khử định danh trong nơi dự án giới hạn truy cập, chuyển bản tổng hợp cho Lead; không đưa thông tin liên hệ tuyển người tham gia vào repo. Hủy bản nháp theo lịch lưu giữ được chủ dự án chốt trước buổi thử; chưa có lịch thì chỉ ghi trực tiếp bản tổng hợp đã khử định danh.
 
 Báo cáo cuối ghi số giáo viên thực sự tham gia trên 2–3 người dự kiến, số người hoàn thành từng bước, có/không hỗ trợ, điểm từng câu kèm số người trả lời hợp lệ, vấn đề lặp lại và ý kiến trái chiều. Mẫu nhỏ nên dùng số đếm (ví dụ 2/3), không suy rộng ra mọi giáo viên; chưa có buổi thử thì để CHƯA ĐO, không điền dữ liệu minh họa như kết quả thật.
 
