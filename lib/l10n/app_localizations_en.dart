@@ -5191,7 +5191,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restDataIsUsedToAuthenticateYouProvideFeatures =>
-      'Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google and Meta process sign-in under their own policies.';
+      'Data is used to authenticate you, provide features and protect your account. App data is stored in the server database. Google processes Google sign-in under its own policies.';
 
   @override
   String get restSpeakOrTypeVietnameseThenTapTranslateTo =>

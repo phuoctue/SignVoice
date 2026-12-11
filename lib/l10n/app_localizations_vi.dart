@@ -5124,7 +5124,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restDataIsUsedToAuthenticateYouProvideFeatures =>
-      'Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google và Meta xử lý đăng nhập theo chính sách của họ.';
+      'Dữ liệu được dùng để xác thực, cung cấp chức năng và bảo vệ tài khoản. Dữ liệu ứng dụng được lưu trong cơ sở dữ liệu máy chủ; Google xử lý đăng nhập Google theo chính sách của họ.';
 
   @override
   String get restSpeakOrTypeVietnameseThenTapTranslateTo =>
