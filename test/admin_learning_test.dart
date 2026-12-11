@@ -54,6 +54,27 @@ Future<void> pumpLearning(
 }
 
 void main() {
+  testWidgets('masked learner email is revealed only by an explicit action', (
+    tester,
+  ) async {
+    final service = RevealLearningService();
+    await pumpLearning(tester, service: service);
+    await tester.tap(find.text('Học viên').first);
+    await tester.pumpAndSettle();
+    expect(find.text('a***@example.test'), findsOneWidget);
+    expect(find.text('alice@example.test'), findsNothing);
+    await tester.ensureVisible(find.text('Tiến độ Alice'));
+    await tester.tap(find.text('Tiến độ Alice'));
+    await tester.pumpAndSettle();
+    expect(service.reveals, 0);
+    await tester.tap(find.text('Xem email (có ghi nhật ký)'));
+    await tester.pumpAndSettle();
+    expect(service.reveals, 1);
+    expect(find.text('alice@example.test'), findsOneWidget);
+    await tester.tap(find.byTooltip('Đóng tiến độ'));
+    await tester.pumpAndSettle();
+    expect(find.text('alice@example.test'), findsNothing);
+  });
   test(
     'default STAFF is read-only and a learning-only role can enter management',
     () {
@@ -315,7 +336,9 @@ void main() {
           client: MockClient((r) async {
             requests.add(r);
             final path = r.url.path;
-            final Object data = path.endsWith('/overview')
+            final Object data = path.endsWith('/reveal-email')
+                ? {'email': 'alice@example.test'}
+                : path.endsWith('/overview')
                 ? {
                     'learners': 1,
                     'activeLast7Days': 1,
@@ -384,6 +407,12 @@ void main() {
       });
       expect((await service.learners(search: 'An')).items.single.email, isNull);
       expect((await service.learner('b')).topics.single.progress, .5);
+      expect(await service.revealLearnerEmail('b'), 'alice@example.test');
+      expect(requests.last.method, 'POST');
+      expect(
+        requests.last.url.path,
+        '/api/v1/admin/learning/learners/b/reveal-email',
+      );
       expect(createAdminLearningService(), isA<ApiAdminLearningService>());
     },
   );
@@ -424,6 +453,32 @@ class PendingLearningService extends FixtureAdminLearningService {
   final pending = Completer<AdminLearningOverview>();
   @override
   Future<AdminLearningOverview> overview() => pending.future;
+}
+
+class RevealLearningService extends FixtureAdminLearningService {
+  int reveals = 0;
+  static const row = AdminLearningLearner(
+    userId: 'alice',
+    displayName: 'Alice',
+    email: 'a***@example.test',
+    emailMasked: true,
+    wordsRemembered: 0,
+    streak: 0,
+    topicsCompleted: 0,
+  );
+  @override
+  Future<AdminLearningPage<AdminLearningLearner>> learners({
+    int page = 1,
+    String search = '',
+  }) async => AdminLearningPage([row], 1);
+  @override
+  Future<AdminLearningDetail> learner(String userId) async =>
+      AdminLearningDetail(row, []);
+  @override
+  Future<String?> revealLearnerEmail(String userId) async {
+    reveals++;
+    return 'alice@example.test';
+  }
 }
 
 class SecondWriteFailureService extends FixtureAdminLearningService {

@@ -1,4 +1,7 @@
 const admin = {
+  "revealLearnerEmail": "View email (logged)",
+  "revealingLearnerEmail": "Loading email…",
+  "revealLearnerEmailFailed": "Could not reveal email. Please try again.",
   "mobileAdmin": "Admin",
   "visible": "Visible",
   "avatarFrame": "Avatar frame",

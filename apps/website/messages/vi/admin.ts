@@ -1,4 +1,7 @@
 const admin = {
+  "revealLearnerEmail": "Xem email (có ghi nhật ký)",
+  "revealingLearnerEmail": "Đang tải email…",
+  "revealLearnerEmailFailed": "Không thể xem email. Vui lòng thử lại.",
   "mobileAdmin": "Quản trị",
   "visible": "Hiển thị",
   "avatarFrame": "Khung avatar",

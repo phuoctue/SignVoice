@@ -50,6 +50,7 @@ export type AdminCsvExportResult = {
 };
 
 export type LearningAdminClient = {
+  revealLearnerEmail: (userId: string, signal?: AbortSignal) => Promise<string | null>;
   student: ReturnType<typeof createStudentProgressClient>;
 	getOverview: (signal?: AbortSignal) => Promise<LearningOverview>;
 	listTopics: (
@@ -94,6 +95,13 @@ export function createLiveLearningAdminClient(
 	requestText?: LearningAdminTextRequest,
 ): LearningAdminClient {
 	return {
+    revealLearnerEmail(userId, signal) {
+      return request(`${buildLearningLearnerDetailUrl(userId)}/reveal-email`,
+        (raw) => {
+          const email = (raw as {data?: {email?: unknown}} | null)?.data?.email;
+          return typeof email === "string" || email === null ? email : undefined;
+        }, {method: "POST", signal});
+    },
     student: createStudentProgressClient(request),
 		getOverview(signal) {
 			return request(
@@ -455,6 +463,9 @@ export function createFixtureLearningAdminClient(
 	}));
 
 	return {
+    async revealLearnerEmail(userId) {
+      return learners.find((entry) => entry.learner.userId === userId)?.learner.email ?? null;
+    },
 		student: createStudentProgressClient(async () => { throw new Error("Chế độ mẫu không hỗ trợ sửa tiến độ học viên."); }),
 		async getOverview() {
 			const topTopics = topics

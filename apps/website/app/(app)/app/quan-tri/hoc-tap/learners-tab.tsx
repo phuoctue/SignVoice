@@ -65,6 +65,10 @@ function LearnerDetailDrawer({
 	const [error, setError] = useState<string | null>(null);
 	const closeBtnRef = useRef<HTMLButtonElement | null>(null);
 	const abortRef = useRef<AbortController | null>(null);
+	const revealAbortRef = useRef<AbortController | null>(null);
+	const [revealedEmail, setRevealedEmail] = useState<{userId: string; email: string | null} | null>(null);
+	const [revealing, setRevealing] = useState(false);
+	const [revealError, setRevealError] = useState(false);
 	const [resetTarget, setResetTarget] = useState<ResetTarget | null>(null);
 	const [busy, setBusy] = useState(false);
 	const busyRef = useRef(false);
@@ -117,6 +121,10 @@ function LearnerDetailDrawer({
 	);
 
 	useEffect(() => {
+		setDetail(null);
+		setRevealedEmail(null);
+		setRevealing(false);
+		setRevealError(false);
 		if (!learner) {
 			setDetail(null);
 			setError(null);
@@ -125,8 +133,26 @@ function LearnerDetailDrawer({
 		void loadDetail(learner.userId);
 		return () => {
 			abortRef.current?.abort();
+			revealAbortRef.current?.abort();
 		};
 	}, [learner, loadDetail]);
+
+	const revealEmail = async () => {
+		if (!learner || revealAbortRef.current && !revealAbortRef.current.signal.aborted) return;
+		const controller = new AbortController();
+		revealAbortRef.current = controller;
+		setRevealing(true);
+		setRevealError(false);
+		try {
+			const email = await client.revealLearnerEmail(learner.userId, controller.signal);
+			if (!controller.signal.aborted) setRevealedEmail({userId: learner.userId, email});
+		} catch {
+			if (!controller.signal.aborted) setRevealError(true);
+		} finally {
+			if (!controller.signal.aborted) setRevealing(false);
+			controller.abort();
+		}
+	};
 
 	const action: StudentAction = async (work, message) => {
 		if (busyRef.current || !learner || !canManage) return false;
@@ -159,7 +185,8 @@ function LearnerDetailDrawer({
 
 	if (!learner) return null;
 
-	const activeLearner = detail?.learner ?? learner;
+	const activeLearner = detail?.learner.userId === learner.userId ? detail.learner : learner;
+	const emailRevealed = revealedEmail?.userId === learner.userId;
 	const tone = learnerAvatarTone(activeLearner.displayName);
 	const initial = learnerAvatarInitial(activeLearner.displayName);
 
@@ -216,9 +243,16 @@ function LearnerDetailDrawer({
 							</span>
 							<div className="la-learner-text">
 								<h2>{activeLearner.displayName}</h2>
-								<span className="la-learner-email">
-									{activeLearner.email ?? adminT("noEmailProvided")}
+								<span className="la-learner-email" style={{whiteSpace: "normal", overflowWrap: "anywhere"}}>
+									<span role="status">{(emailRevealed ? revealedEmail.email : activeLearner.email) ?? adminT("noEmailProvided")}</span>
 								</span>
+								{activeLearner.emailMasked && !emailRevealed && (
+									<button type="button" className="qt-btn qt-btn-outline min-h-11" style={{whiteSpace: "normal"}} disabled={revealing}
+										onClick={() => void revealEmail()}>
+										{adminT(revealing ? "revealingLearnerEmail" : "revealLearnerEmail")}
+									</button>
+								)}
+								{revealError && <span role="alert">{adminT("revealLearnerEmailFailed")}</span>}
 							</div>
 						</div>
 						<button

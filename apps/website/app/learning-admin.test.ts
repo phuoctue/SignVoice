@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
 	createDefaultLearningFixtures,
 	createFixtureLearningAdminClient,
+	createLiveLearningAdminClient,
 } from "./(app)/app/quan-tri/hoc-tap/learning-admin-api.ts";
 import {
 	applyOptimisticTopicPatch,
@@ -160,6 +161,7 @@ test("decoders normalize overview, topics, learners and strip sensitive fields (
 	assert.deepEqual(Object.keys(leakedLearner).sort(), [
 		"displayName",
 		"email",
+		"emailMasked",
 		"lastActiveAt",
 		"streak",
 		"topicsCompleted",
@@ -227,6 +229,24 @@ test("decoders normalize overview, topics, learners and strip sensitive fields (
 		limit: 10,
 	});
 	assert.equal(learnerPage.items.length, 1);
+});
+
+test("learner DTO preserves the server mask flag and masked email", () => {
+	const learner = decodeLearningAdminLearner({userId: "u1", email: "a***@example.test", emailMasked: true});
+	assert.equal(learner?.email, "a***@example.test");
+	assert.equal(learner?.emailMasked, true);
+});
+
+test("email reveal uses only an explicit POST, decodes the envelope and passes cancellation", async () => {
+	const calls: {url: string; options: unknown}[] = [];
+	const client = createLiveLearningAdminClient(async (url, decode, options) => {
+		calls.push({url, options});
+		return decode({success: true, data: {email: "alice@example.test"}}) as never;
+	});
+	assert.equal(calls.length, 0);
+	const controller = new AbortController();
+	assert.equal(await client.revealLearnerEmail("u1", controller.signal), "alice@example.test");
+	assert.deepEqual(calls, [{url: "/api/v1/admin/learning/learners/u1/reveal-email", options: {method: "POST", signal: controller.signal}}]);
 });
 
 test("validates topic edits, builds minimal patches, and handles optimistic updates & reorder swaps", () => {

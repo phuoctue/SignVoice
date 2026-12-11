@@ -16,4 +16,5 @@ router.get('/topics', requirePermission('learning:read'), validate(adminLearning
 router.patch('/topics/:id', requirePermission('learning:write'), validate(adminLearningTopicPatchSchema), controller.patchTopic);
 router.get('/learners', requirePermission('learning:read'), validate(adminLearningLearnerListSchema), controller.listLearners);
 router.get('/learners/:userId', requirePermission('learning:read'), validate(adminLearningUserIdSchema), controller.learnerDetail);
+router.post('/learners/:userId/reveal-email', requirePermission('learning:read'), validate(adminLearningUserIdSchema), controller.revealLearnerEmail);
 export default router;

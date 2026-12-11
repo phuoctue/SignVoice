@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, beforeEach, expect, it} from 'vitest';
+import {afterAll, beforeAll, beforeEach, expect, it, vi} from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import {Types} from 'mongoose';
@@ -21,12 +21,13 @@ const app = express();
 app.use(express.json());
 // Test double for requireAuth: permissions come from the x-perms header.
 app.use('/admin/learning', (req, _res, next) => {
-  req.user = {id: actor, role: 'ADMIN', permissions: String(req.header('x-perms') ?? '').split(',').filter(Boolean)} as never;
+  req.user = {id: actor, role: req.header('x-role') ?? 'ADMIN', permissions: String(req.header('x-perms') ?? '').split(',').filter(Boolean)} as never;
   next();
 }, requireManagement, adminLearningRouter);
 app.use(errorHandler);
 const asRead = (r: request.Test) => r.set('x-perms', 'learning:read');
 const asWrite = (r: request.Test) => r.set('x-perms', 'learning:read,learning:write');
+const asStaff = (r: request.Test) => asRead(r).set('x-role', 'STAFF');
 const message = (res: request.Response) => JSON.stringify(res.body);
 
 const day = (offset = 0) => new Date(Date.now() - offset * 86400000);
@@ -153,6 +154,52 @@ it('returns per-topic progress for one learner and 404 for guests and deleted us
   ]);
   for (const id of [guest, gone, new Types.ObjectId()]) expect((await asRead(request(app).get(`/admin/learning/learners/${id}`))).status).toBe(404);
   expect((await asRead(request(app).get('/admin/learning/learners/xyz'))).status).toBe(400);
+});
+
+it('masks every staff list/detail email, including search and pagination, without changing ADMIN access', async () => {
+  for (const path of ['/learners', '/learners?search=alice', '/learners?limit=1&page=2', `/learners/${alice}`]) {
+    const res = await asStaff(request(app).get(`/admin/learning${path}`));
+    expect(res.status).toBe(200);
+    expect(message(res)).not.toMatch(/alice@example.test|bob.x@example.test/);
+    const rows = res.body.data.items ?? [res.body.data.learner];
+    expect(rows.every((row: {emailMasked: boolean}) => row.emailMasked)).toBe(true);
+  }
+  const detail = await asStaff(request(app).get(`/admin/learning/learners/${alice}`));
+  expect(detail.body.data.learner.email).toBe('a***@example.test');
+  const admin = await asRead(request(app).get(`/admin/learning/learners/${alice}`));
+  expect(admin.body.data.learner).toMatchObject({email: 'alice@example.test', emailMasked: false});
+});
+
+it('reveals one email only after an authorized POST and records actor/target without copying email into audit', async () => {
+  const path = `/admin/learning/learners/${alice}/reveal-email`;
+  expect((await request(app).post(path)).status).toBe(403);
+  expect((await asStaff(request(app).get(path))).status).toBe(404);
+  expect(await AuditLog.countDocuments({action: 'LEARNING_EMAIL_REVEAL'})).toBe(0);
+  const res = await asStaff(request(app).post(path));
+  expect(res.status).toBe(200);
+  expect(res.headers['cache-control']).toBe('no-store');
+  expect(res.body.data).toEqual({email: 'alice@example.test'});
+  const logs = await AuditLog.find({action: 'LEARNING_EMAIL_REVEAL'}).lean();
+  expect(logs).toHaveLength(1);
+  expect(String(logs[0].userId)).toBe(String(actor));
+  expect(String(logs[0].resourceId)).toBe(String(alice));
+  expect(logs[0]).toMatchObject({actorRole: 'STAFF', resourceType: 'User', success: true});
+  expect(JSON.stringify(logs)).not.toContain('alice@example.test');
+  // Revealing never unmasks later list/detail requests.
+  expect(message(await asStaff(request(app).get(`/admin/learning/learners/${alice}`)))).not.toContain('alice@example.test');
+  for (const id of [guest, gone, new Types.ObjectId()]) {
+    expect((await asStaff(request(app).post(`/admin/learning/learners/${id}/reveal-email`))).status).toBe(404);
+  }
+  expect((await asStaff(request(app).post('/admin/learning/learners/xyz/reveal-email'))).status).toBe(400);
+});
+
+it('never releases email when the audit write fails', async () => {
+  const audit = vi.spyOn(AuditLog, 'create').mockRejectedValueOnce(new Error('audit unavailable'));
+  try {
+    const res = await asStaff(request(app).post(`/admin/learning/learners/${alice}/reveal-email`));
+    expect(res.status).toBe(500);
+    expect(message(res)).not.toContain('alice@example.test');
+  } finally { audit.mockRestore(); }
 });
 
 it('computes streaks from consecutive local days, letting an unstudied today keep yesterday alive', () => {
