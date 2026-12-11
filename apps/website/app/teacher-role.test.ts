@@ -43,18 +43,24 @@ test('teacher application decoder distinguishes no application from malformed pr
 test('only valid teacher transitions are offered, with matching VI and literal EN copy', () => {
   assert.deepEqual(teacherReviewActions('PENDING'), ['approve', 'reject']);
   assert.deepEqual(teacherReviewActions('APPROVED'), ['revoke']);
-  assert.deepEqual(teacherReviewActions('REJECTED'), ['approve']);
-  assert.deepEqual(teacherReviewActions('REVOKED'), ['approve']);
+  assert.deepEqual(teacherReviewActions('REJECTED'), ['approve', 'reset-cooldown']);
+  assert.deepEqual(teacherReviewActions('REVOKED'), ['approve', 'reset-cooldown']);
   assert.deepEqual(Object.keys(vi).sort(), Object.keys(en).sort());
   assert.equal(vi.applyTitle, 'Đăng ký làm giáo viên');
   assert.equal(en.applyTitle, 'Apply to be a teacher');
 });
-test('teacher review navigation is available only to administrators with users:write', () => {
+test('teacher review navigation follows the scoped review permission for staff and custom roles', () => {
   const modules = (role: string, permissions: string[]) => buildAdminModules(decodeAdminAuth({role, customRoleId: 'custom', permissions}));
-  assert.ok(modules('USER', ['admin:access', 'users:write']).some(module => module.href === '/app/quan-tri/giao-vien'));
+  assert.ok(modules('STAFF', ['staff:access', 'teachers:review']).some(module => module.href === '/app/quan-tri/giao-vien'));
+  assert.ok(modules('USER', ['teachers:review']).some(module => module.key === 'teachers'));
   for (const permissions of [[], ['users:write'], ['staff:access', 'users:write'], ['admin:access']]) {
     assert.ok(!modules('USER', permissions).some(module => module.key === 'teachers'));
   }
+});
+
+test('a reset clears the client cooldown without losing the original review date', () => {
+  assert.equal(teacherRetryAt({status: 'REVOKED', reviewedAt: '2026-12-11T00:00:00Z', cooldownResetAt: '2026-12-11T01:00:00Z'}), null);
+  assert.equal(teacherRetryAt({status: 'REVOKED', reviewedAt: '2026-12-11T00:00:00Z', retryAt: null}), null);
 });
 
 test('teacher workspace navigation requires session permission even when an application is approved', () => {

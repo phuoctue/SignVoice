@@ -11,6 +11,7 @@ import {Button} from '../../../../../components/ui-app/button';
 import {ApiError} from '../../../../../lib/app-session';
 import {decodeTeacherApplication, teacherApplicationErrorKey, teacherWorkspaceHref, teacherServerReason, teacherFieldErrors, teacherRetryAt, type TeacherApplication, type TeacherRole} from '../../../../../lib/teacher-application';
 import '../../../../../components/teacher-application.css';
+import {useRealtime} from '../../../../../lib/realtime';
 
 export default function TeacherApplicationPage() {
   const t = useT('teacher');
@@ -26,6 +27,11 @@ export default function TeacherApplicationPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  useRealtime(event => {
+    if (event === 'teacher-review' || event === 'notification') return;
+    setReload(value => value + 1);
+  });
+  const hydrated = useRef(false);
   const [touched, setTouched] = useState({displayName: false, organisation: false});
   const [validation, setValidation] = useState(false);
   const summary = useRef<HTMLDivElement>(null);
@@ -42,7 +48,7 @@ export default function TeacherApplicationPage() {
     request('/api/v1/teachers/me', decodeTeacherApplication, {signal: controller.signal}).then(row => {
       if (controller.signal.aborted) return;
       setApplication(row);
-      if (row) {setDisplayName(row.displayName); setOrganisation(row.organisation); setRole(row.role); setIsDeaf(row.isDeaf === undefined ? '' : String(row.isDeaf)); setMessage(row.message);}
+      if (row && !hydrated.current) {hydrated.current = true; setDisplayName(row.displayName); setOrganisation(row.organisation); setRole(row.role); setIsDeaf(row.isDeaf === undefined ? '' : String(row.isDeaf)); setMessage(row.message);}
     }, err => {if (!controller.signal.aborted) setError(err instanceof ApiError ? teacherServerReason(err, t('loadError')) : t('loadError'));});
     return () => controller.abort();
   }, [request, reload, t]);
@@ -65,7 +71,7 @@ export default function TeacherApplicationPage() {
       setError(err instanceof ApiError ? teacherServerReason(err, t(teacherApplicationErrorKey(err))) : t('saveError'));
     } finally {setBusy(false);}
   }
-  return <div className="teacher-page" data-testid="teacher-application">
+  return <div className="teacher-page teacher-application-page" data-testid="teacher-application">
     <AppLink href="/app/ho-so" className="teacher-back"><ArrowLeft size={18} aria-hidden="true" />{t('back')}</AppLink>
     <header className="teacher-hero"><span className="teacher-eyebrow"><GraduationCap size={20} aria-hidden="true" />SignVoice</span><h1>{t('applyTitle')}</h1><p>{t('intro')}</p></header>
     {!application && <div className="teacher-steps">{[[GraduationCap, 'whyTitle', 'whyText'], [BookOpen, 'benefitsTitle', 'benefitsText'], [ShieldCheck, 'reviewTitle', 'reviewText']].map(([Icon, title, text]) => {
@@ -77,13 +83,11 @@ export default function TeacherApplicationPage() {
     {application && <section className="teacher-card" aria-live="polite">
       <h2 ref={statusHeading} tabIndex={-1}>{t('details')}</h2>
       <span className="teacher-status" data-status={application.status}>{t(application.status)}</span>
-      <p>{t(({PENDING: 'pendingHint', APPROVED: 'approvedHint', REJECTED: 'rejectedHint', REVOKED: 'revokedHint'} as const)[application.status])}</p>
+      <p>{t(application.cooldownResetAt && ['REJECTED', 'REVOKED'].includes(application.status) ? 'readyToReapply' : ({PENDING: 'pendingHint', APPROVED: 'approvedHint', REJECTED: 'rejectedHint', REVOKED: 'revokedHint'} as const)[application.status])}</p>
       {application.reviewReason && <p><strong>{t('reason')}: </strong>{application.reviewReason}</p>}
       {retryAt !== null && <p className="teacher-muted">{t('retryAt', {date: new Date(retryAt).toLocaleString(locale, {timeZone: 'Asia/Ho_Chi_Minh'})})}</p>}
       {/* The workspace route is delivered by TEACHUI; only a session with teacher access may link to it. */}
       {application.status === 'APPROVED' && workspaceHref && <a href={localePath(workspaceHref, locale)} className="teacher-primary-link">{t('openTeacher')}</a>}
-      {application.status === 'APPROVED' && !workspaceHref && <Button variant="secondary" onClick={() => window.location.reload()}>{t('refresh')}</Button>}
-      {application.status === 'PENDING' && <Button variant="secondary" onClick={() => setReload(value => value + 1)}>{t('refresh')}</Button>}
     </section>}
     {editable && <form onSubmit={submit} noValidate className="teacher-card teacher-form" aria-busy={busy}>
       <h2>{t('formTitle')}</h2><p className="teacher-muted">{t('requiredHint')}</p>

@@ -13,7 +13,8 @@ export function decodeInbox(value: unknown, locale: Locale = "vi") {
     if (typeof row?._id !== "string" || !objectId.test(row._id) || typeof row.title !== "string" || typeof row.body !== "string") return [];
     const text = notificationText(row.title, row.body, locale);
     return [{ id: row._id, ...text, read: row.read === true, ...(row.kind === 'STUDY_REMINDER' && row.browserReminder === true ? {reminder: true} : {}),
-      review: row.kind === "REVIEW", learning: row.route === "/learn" || row.route === "/learn?tab=1", ...(row.route === '/rewards' ? {reward: true} : {}) }];
+      review: row.kind === "REVIEW", learning: row.route === "/learn" || row.route === "/learn?tab=1", ...(row.route === '/rewards' ? {reward: true} : {}),
+      ...(['/app/giao-vien', '/app/ho-so/giao-vien'].includes(String(row.route)) ? {href: row.route as string} : {}) }];
   });
 }
 

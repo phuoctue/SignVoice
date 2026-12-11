@@ -32,7 +32,8 @@ afterAll(disconnectDatabase);
 it('keeps private routes authenticated and restricts applications to permanent accounts', async () => {
   await request(app).get(base + '/me').expect(401);
   await request(app).post(base + '/apply').set(headers(guest)).send(form).expect(403);
-  for (const token of [user, staff]) await request(app).get(manage).set(headers(token)).expect(403);
+  await request(app).get(manage).set(headers(user)).expect(403);
+  await request(app).get(manage).set(headers(staff)).expect(200);
   await request(app).get(base + '/me').set(headers(user)).expect(200).expect('Cache-Control', 'no-store');
 });
 it('validates a submission and never accepts a client-supplied approval or permission', async () => {
@@ -43,9 +44,9 @@ it('validates a submission and never accepts a client-supplied approval or permi
   expect((await request(app).get('/api/v1/auth/me').set(headers(user))).body.data.permissions).not.toContain('teacher:use');
   await request(app).post(base + '/apply').set(headers(user)).send(form).expect(409);
 });
-it('allows only admins to review, reflects approval in existing sessions, and revokes it immediately', async () => {
+it('restricts review to reviewers, reflects approval in existing sessions, and revokes it immediately', async () => {
   const application = (await request(app).get(base + '/me').set(headers(user)).expect(200)).body.data;
-  for (const token of [user, staff, other]) await request(app).post(`${manage}/${application.id}/approve`).set(headers(token)).send({version: application.version}).expect(403);
+  for (const token of [user, other]) await request(app).post(`${manage}/${application.id}/approve`).set(headers(token)).send({version: application.version}).expect(403);
   expect((await request(app).get(base + '/me').set(headers(other)).expect(200)).body.data).toBeNull();
   await request(app).post(`${manage}/${application.id}/approve`).set(headers(admin)).send({version: application.version}).expect(200);
   expect((await request(app).get('/api/v1/auth/me').set(headers(user))).body.data.permissions).toContain('teacher:use');

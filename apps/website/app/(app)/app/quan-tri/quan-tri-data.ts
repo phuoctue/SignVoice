@@ -7,6 +7,7 @@ function record(value: unknown): Record<string, unknown> | undefined {
 }
 
 const staffDefaultPermissions = new Set([
+	"teachers:review",
 	"staff:access",
 	"dictionary:read",
 	"dictionary:write",
@@ -76,6 +77,7 @@ export function decodeAdminAuth(value: unknown): AdminAuth {
 		hasAdminPermission(role, customRoleId, permissions, permission);
 	const isAdmin = can("admin:access");
 	const isStaff =
+		can("teachers:review") ||
 		can("staff:access") ||
 		isAdmin ||
 		can("dictionary:read") ||
@@ -312,6 +314,7 @@ export const adminStatusLabels: Record<string, string> = {
 };
 
 export const adminPermissionLabels: Record<string, string> = {
+  "teachers:review": "Duyệt giáo viên",
   "rewards:read": "Xem phần thưởng, lượt cấp và thống kê",
   "rewards:write": "Quản lý phần thưởng, kho mã và cấp/thu hồi",
 	"learning:read": "Xem quản trị học tập",
@@ -337,6 +340,7 @@ export const adminPermissionGroups: ReadonlyArray<{
 	title: string;
 	permissions: readonly string[];
 }> = [
+  {title: "Duyệt giáo viên", permissions: ["teachers:review"]},
   {title: "Phần thưởng", permissions: ["rewards:read", "rewards:write"]},
 	{
 		title: "Khu vực truy cập",
@@ -434,7 +438,7 @@ export type AdminModuleCard = {
 
 export function buildAdminModules(auth: AdminAuth): AdminModuleCard[] {
 	const modules: AdminModuleCard[] = [];
-  if (auth.isAdmin && auth.can('users:write')) modules.push({key: 'teachers', title: 'Duyệt giáo viên', href: '/app/quan-tri/giao-vien'});
+  if (auth.can('teachers:review')) modules.push({key: 'teachers', title: 'Duyệt giáo viên', href: '/app/quan-tri/giao-vien'});
   if (auth.can("rewards:read")) modules.push({key: "rewards", title: "Phần thưởng", href: "/app/quan-tri/phan-thuong"});
 	if (auth.isAdmin && auth.can("users:read")) {
 		modules.push({

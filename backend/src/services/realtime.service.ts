@@ -1,0 +1,44 @@
+import {Response} from 'express';
+
+export type RealtimeEvent = 'notification' | 'teacher-application' | 'teacher-review';
+type Connection = {res: Response; reviewer: boolean};
+// shortcut: signals are local to one process; clients refetch every 30s for missed/multi-instance events.
+const connections = new Map<string, Set<Connection>>();
+export function publishRealtime(userId: string, event: RealtimeEvent) {
+  for (const connection of connections.get(userId) ?? []) send(connection.res, event);
+}
+export function publishTeacherReview() {
+  for (const group of connections.values()) for (const connection of group) {
+    if (connection.reviewer) send(connection.res, 'teacher-review');
+  }
+}
+function send(res: Response, event: RealtimeEvent) {
+  if (!res.destroyed && !res.writableEnded && !res.write(`event: ${event}\ndata: {}\n\n`)) res.end();
+}
+export function openRealtime(userId: string, reviewer: boolean, res: Response, revalidate: () => Promise<boolean | null>) {
+  const group = connections.get(userId) ?? new Set<Connection>();
+  if (group.size >= 3) {
+    res.status(429).set('Retry-After', '30').json({success: false, error: {code: 'REALTIME_LIMIT', message: 'Đã mở quá nhiều kết nối cập nhật.'}});
+    return;
+  }
+  const connection = {res, reviewer};
+  group.add(connection); connections.set(userId, group);
+  res.status(200).set({'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform',
+    'Connection': 'keep-alive', 'X-Accel-Buffering': 'no'});
+  res.flushHeaders(); res.write(': connected\n\n');
+  let checking = false;
+  const heartbeat = setInterval(() => {
+    if (checking) return;
+    checking = true;
+    void revalidate().then(current => {
+      if (current === null) {res.end(); return;}
+      connection.reviewer = current;
+      if (!res.destroyed && !res.writableEnded && !res.write(': heartbeat\n\n')) res.end();
+    }).catch(() => res.end()).finally(() => {checking = false;});
+  }, 20000);
+  heartbeat.unref();
+  res.once('close', () => {
+    clearInterval(heartbeat); group.delete(connection);
+    if (!group.size) connections.delete(userId);
+  });
+}

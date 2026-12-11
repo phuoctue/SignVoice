@@ -7,6 +7,7 @@ export const permissions = [
   'collections:read', 'collections:moderate',
   'rewards:read', 'rewards:write',
   'learning:read', 'learning:write',
+  'teachers:review',
 ] as const;
 export type Permission = typeof permissions[number] | 'teacher:use';
 

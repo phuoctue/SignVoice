@@ -31,6 +31,12 @@ let ai: Server;
 let enabled: Application;
 let disabled: Application;
 
+it('leaves private realtime authentication in Express instead of forwarding it to Next', async () => {
+  const before = hits.length;
+  await request(enabled).get('/api/v1/realtime').expect(401);
+  expect(hits).toHaveLength(before);
+});
+
 async function listen(server: Server): Promise<string> {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

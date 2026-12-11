@@ -12,6 +12,7 @@ const schema = new Schema({
   status: {type: String, enum: teacherStatuses, default: 'PENDING', required: true},
   reviewedBy: {type: Schema.Types.ObjectId, ref: 'User', default: null},
   reviewedAt: {type: Date, default: null},
+  cooldownResetAt: {type: Date, default: null},
   reviewReason: {type: String, maxlength: 300, default: ''},
   version: {type: Number, default: 1, required: true},
 }, {timestamps: true, collection: 'teacher_applications'});

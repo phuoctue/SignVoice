@@ -20,16 +20,37 @@ assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname)
 const images = process.env.TEACHROLE_IMAGE_DIR || 'E:/WorkSpace/SignVoice/Image';
 const userId = (9999).toString(16).padStart(24, '0');
 let application = null, cooldown = false, unavailable = false, readUnavailable = false;
+const notices = [];
 const writes = [], errors = [];
 let screenshots = 0;
-async function setup(browser, admin = false) {
+async function setup(browser, admin = false, staff = false) {
   const context = await browser.newContext({ viewport: { width: admin ? 1440 : 390, height: 900 }, reducedMotion: 'reduce' });
   await fixtures(context);
+  // A controlled transport lets the browser exercise streaming without a fixture HTTP server.
+  await context.addInitScript(() => {
+    const original = window.fetch;
+    window.fetch = (url, init) => {
+      if (String(url) !== '/api/v1/realtime') return original(url, init);
+      if (sessionStorage.getItem('fixture:sse-off') === 'yes') return Promise.resolve(new Response('', {status: 503}));
+      const body = new ReadableStream({start(controller) {
+        const emit = event => controller.enqueue(new TextEncoder().encode(`event: ${event.detail}\ndata: {}\n\n`));
+        window.addEventListener('fixture:realtime', emit);
+        controller.enqueue(new TextEncoder().encode(': connected\n\n'));
+        init?.signal?.addEventListener('abort', () => {window.removeEventListener('fixture:realtime', emit); controller.close();}, {once: true});
+      }});
+      return Promise.resolve(new Response(body, {headers: {'Content-Type': 'text/event-stream'}}));
+    };
+  });
   await context.route('**/api/v1/**', async route => {
     const request = route.request(), p = new URL(request.url()).pathname;
     const ok = data => route.fulfill({ json: { success: true, data } });
     if (p.endsWith('/auth/me')) return ok({ id: admin ? 'a'.repeat(24) : userId, displayName: admin ? 'Quản trị viên' : 'Nguyễn Minh An',
-      isGuest: false, role: admin ? 'ADMIN' : 'USER', permissions: admin ? ['admin:access', 'users:write'] : application?.status === 'APPROVED' ? ['teacher:use'] : [] });
+      isGuest: false, role: staff ? 'STAFF' : admin ? 'ADMIN' : 'USER', permissions: admin ? staff ? ['staff:access', 'teachers:review'] : ['admin:access', 'users:write', 'teachers:review'] : application?.status === 'APPROVED' ? ['teacher:use'] : [] });
+    if (p === '/api/v1/users/notifications' && request.method() === 'GET') return ok({items: admin ? [] : notices, unread: admin ? 0 : notices.filter(row => !row.read).length});
+    if (/\/users\/notifications\/[a-f\d]{24}$/.test(p) && request.method() === 'PATCH') {
+      const notice = notices.find(row => row._id === p.split('/').at(-1)); if (notice) notice.read = true;
+      return ok({});
+    }
     if (p === '/api/v1/users/profile') return ok({id: userId, displayName: 'Nguyễn Minh An', email: 'giaovien@example.test', role: 'USER', accountType: 'LOCAL', isGuest: false});
     if (p === '/api/v1/users/settings') return ok({avatarColor: 0, notificationsEnabled: true});
     if (p === '/api/v1/teachers/me') return readUnavailable ? route.fulfill({status: 503, json: {success: false, error: {code: 'SERVICE_UNAVAILABLE', message: 'Chưa thể đọc trạng thái đăng ký. Vui lòng tải lại.'}}}) : ok(application);
@@ -48,15 +69,19 @@ async function setup(browser, admin = false) {
       const filter = new URL(request.url()).searchParams.get('status');
       return ok({ items: application && (!filter || filter === application.status) ? [application] : [], nextCursor: null });
     }
-    if (/\/admin\/teachers\/[a-f\d]{24}\/(approve|revoke|reject)$/.test(p)) {
+    if (/\/admin\/teachers\/[a-f\d]{24}\/(approve|revoke|reject|reset-cooldown)$/.test(p)) {
       assert.ok(admin);
       const action = p.split('/').at(-1), body = request.postDataJSON();
       assert.equal(request.method(), 'POST');
       assert.equal(body.version, application.version);
-      if (action !== 'approve') assert.ok(body.reason.trim());
+      if (['reject', 'revoke'].includes(action)) assert.ok(body.reason.trim());
       writes.push(action);
-      application = { ...application, status: { approve: 'APPROVED', revoke: 'REVOKED', reject: 'REJECTED' }[action],
-        version: application.version + 1, reviewReason: body.reason || '', reviewedAt: new Date().toISOString() };
+      application = { ...application, ...(action === 'reset-cooldown' ? {cooldownResetAt: new Date().toISOString(), retryAt: null} : {
+        status: { approve: 'APPROVED', revoke: 'REVOKED', reject: 'REJECTED' }[action],
+        reviewReason: body.reason || '', reviewedAt: new Date().toISOString(), cooldownResetAt: null, retryAt: undefined}), version: application.version + 1 };
+      notices.unshift({_id: notices.length.toString(16).padStart(24, '0'), kind: 'TEACHER', read: false,
+        title: {approve: 'Bạn đã được duyệt làm giáo viên', revoke: 'Quyền giáo viên đã bị thu hồi', reject: 'Đơn đăng ký giáo viên bị từ chối', 'reset-cooldown': 'Bạn có thể gửi lại đơn giáo viên ngay'}[action],
+        body: body.reason || 'Thông tin đăng ký giáo viên đã cập nhật.', route: action === 'approve' ? '/app/giao-vien' : '/app/ho-so/giao-vien'});
       return ok(application);
     }
     if (p === '/api/v1/sign-collections') return ok({ items: [], pagination: { page: 1, pages: 1, total: 0 } });
@@ -68,7 +93,7 @@ async function setup(browser, admin = false) {
 }
 async function shot(page, name) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${name}: no horizontal overflow`);
-  await page.screenshot({ path: path.join(images, `TEACHFIX-${name}.png`), fullPage: true });
+  await page.screenshot({ path: path.join(images, `TEACHR2A-${name}.png`), fullPage: true });
   screenshots++;
 }
 async function audit(page) {
@@ -81,7 +106,8 @@ async function run() {
   fs.mkdirSync(images, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true });
   try {
-    const member = await setup(browser), admin = await setup(browser, true), page = member.page;
+    const member = await setup(browser), admin = await setup(browser, true, true), page = member.page;
+    const emit = (target, event) => target.evaluate(event => window.dispatchEvent(new CustomEvent('fixture:realtime', {detail: event})), event);
     for (const route of ['/app/giao-vien', '/app/giao-vien/chuan-bi', '/app/giao-vien/trinh-chieu', '/app/giao-vien/huong-dan']) {
       await page.goto(origin + route);
       await page.getByTestId('teacher-access-denied').waitFor();
@@ -119,13 +145,16 @@ async function run() {
     await admin.page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
     await admin.page.getByText('Đã lưu kết quả xét duyệt.', { exact: true }).waitFor();
     await shot(admin.page, '03-approved-admin');
-    await page.getByRole('button', { name: 'Tải lại', exact: true }).click();
+    await emit(page, 'teacher-application');
     await page.locator('[data-status=APPROVED]').waitFor();
-    assert.equal(await page.getByRole('link', { name: 'Mở không gian Giáo viên', exact: true }).count(), 0, 'stale session has no teacher link');
-    await page.getByRole('button', { name: 'Tải lại', exact: true }).click();
     const workspace = page.getByRole('link', { name: 'Mở không gian Giáo viên', exact: true });
     await workspace.waitFor();
     assert.equal(await workspace.getAttribute('href'), '/app/giao-vien');
+    await emit(page, 'notification');
+    await page.getByTestId('app-notifications').click();
+    await page.getByTestId('app-notifications-panel').getByText('Bạn đã được duyệt làm giáo viên', {exact: true}).waitFor();
+    await shot(page, 'approved-notification');
+    await page.keyboard.press('Escape');
     await workspace.click();
     await page.locator('.teacher-workspace').waitFor();
     await shot(page, '04-real-integrated-workspace');
@@ -144,8 +173,21 @@ async function run() {
     await shot(page, '06-revoked-guide-denied');
     await page.goto(`${origin}/app/ho-so/giao-vien`);
     await page.locator('[data-status=REVOKED]').waitFor();
+    await emit(page, 'notification');
+    await page.getByTestId('app-notifications').click();
+    await page.getByTestId('app-notifications-panel').getByText('Quyền giáo viên đã bị thu hồi', {exact: true}).waitFor();
+    await shot(page, 'revoked-notification');
+    await page.keyboard.press('Escape');
     assert.equal(await page.getByRole('button', {name: 'Gửi lại đơn đăng ký', exact: true}).isDisabled(), true);
     await page.getByText(/Có thể gửi lại từ/).waitFor();
+    await admin.page.getByRole('button', {name: /^Đã thu hồi/}).click();
+    await admin.page.getByRole('button', {name: 'Cho phép gửi lại ngay', exact: true}).click();
+    await admin.page.getByRole('button', {name: 'Xác nhận', exact: true}).click();
+    await admin.page.getByText('Đã lưu kết quả xét duyệt.', {exact: true}).waitFor();
+    await emit(page, 'teacher-application');
+    await page.waitForFunction(() => !document.querySelector('button[type=submit]')?.disabled);
+    await shot(page, 'cooldown-reset-realtime');
+    application.cooldownResetAt = null; application.retryAt = undefined;
     application.reviewedAt = '2026-01-01T00:00:00Z';
     await page.reload();
     cooldown = true;
@@ -156,7 +198,7 @@ async function run() {
     await page.getByRole('button', { name: 'Gửi lại đơn đăng ký', exact: true }).click();
     await page.locator('[data-status=PENDING]').waitFor();
     await admin.page.getByRole('button', {name: /^Đang chờ duyệt/}).click();
-    await admin.page.getByRole('button', {name: 'Tải lại', exact: true}).click();
+    await emit(admin.page, 'teacher-review');
     await admin.page.getByRole('button', { name: 'Từ chối', exact: true }).click();
     await admin.page.locator('#teacher-reason').fill('Fixture reject');
     await admin.page.getByRole('button', { name: 'Xác nhận', exact: true }).click();
@@ -174,7 +216,7 @@ async function run() {
       assert.equal(await page.locator(`a[href="${prefix}/app/ho-so/giao-vien"]`).count(), 1);
       assert.equal(await page.locator('.teacher-guide-prep').count(), 0, 'public introduction contains no private guide');
     }
-    assert.deepEqual(writes, ['apply', 'approve', 'revoke', 'apply', 'reject']);
+    assert.deepEqual(writes, ['apply', 'approve', 'revoke', 'reset-cooldown', 'apply', 'reject']);
     const sample = {...application, status: 'PENDING', reviewedAt: null, reviewReason: '', displayName: 'Nguyễn Minh An', organisation: 'Trung tâm Ngôn ngữ ký hiệu Hoa Mai', message: 'Tôi mong muốn chuẩn bị các bộ ký hiệu trực quan để học viên cùng luyện tập trong lớp.'};
     for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
       application = null;
@@ -222,9 +264,26 @@ async function run() {
       assert.equal(await admin.page.getByRole('dialog').count(), 0);
       assert.equal(await admin.page.getByRole('button', {name: 'Duyệt', exact: true}).evaluate(element => element === document.activeElement), true);
     }
-    assert.deepEqual(writes, ['apply', 'approve', 'revoke', 'apply', 'reject']);
+    assert.deepEqual(writes, ['apply', 'approve', 'revoke', 'reset-cooldown', 'apply', 'reject']);
+    // When streaming is unavailable, focus and interval reads still update status without discarding drafts.
+    application = {...sample, status: 'REVOKED', reviewedAt: new Date().toISOString(), reviewReason: 'Kiểm tra thông tin', cooldownResetAt: null, retryAt: undefined};
+    await page.evaluate(() => sessionStorage.setItem('fixture:sse-off', 'yes'));
+    await page.goto(`${origin}/app/ho-so/giao-vien`);
+    await page.locator('[data-status=REVOKED]').waitFor();
+    assert.equal(await page.getByRole('button', {name: 'Gửi lại đơn đăng ký', exact: true}).isDisabled(), true);
+    await page.locator('#teacher-message').fill('Bản nháp đang chỉnh sửa');
+    application = {...application, cooldownResetAt: new Date().toISOString(), retryAt: null};
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await page.waitForFunction(() => !document.querySelector('button[type=submit]')?.disabled);
+    assert.equal(await page.locator('#teacher-message').inputValue(), 'Bản nháp đang chỉnh sửa');
+    assert.equal(await page.locator('#teacher-deaf').getAttribute('required'), null);
+    await shot(page, 'sse-unavailable-focus');
+    application = {...application, status: 'APPROVED', cooldownResetAt: null, version: application.version + 1};
+    await page.locator('[data-status=APPROVED]').waitFor({timeout: 40000});
+    await page.getByRole('link', {name: 'Mở không gian Giáo viên', exact: true}).waitFor();
+    await shot(page, 'sse-unavailable-poll');
     assert.deepEqual(errors, []);
-    console.log(JSON.stringify({ result: 'PASS', writes, screenshots, viewports: [1440, 390], themes: ['light', 'dark'], textScale: '200%', axe: true, keyboardFocus: true, integratedWorkspace: true, privateGuide: true, fixtureOnly: true }, null, 2));
+    console.log(JSON.stringify({ result: 'PASS', writes, screenshots, viewports: [1440, 390], themes: ['light', 'dark'], textScale: '200%', axe: true, keyboardFocus: true, integratedWorkspace: true, privateGuide: true, staffApproval: true, cooldownReset: true, realtime: true, fallbackFocus: true, fallbackPoll: true, preservesDraft: true, fixtureOnly: true }, null, 2));
   } finally { await browser.close(); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });
