@@ -513,16 +513,16 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
                     <GoogleMark />
                     <span>{googleLabel}</span>
                   </button>
-                  {showGoogleNote && (
-                    <p
-                      id="auth-google-unavailable"
-                      role="status"
-                      className="auth-provider-error"
-                      data-testid="auth-google-unavailable"
-                    >
-                      {t("providerLoadError")}
-                    </p>
-                  )}
+                  <p
+                    id="auth-google-unavailable"
+                    role="status"
+                    className="auth-provider-error"
+                    data-testid="auth-google-unavailable"
+                    style={{ visibility: showGoogleNote ? "visible" : "hidden" }}
+                    aria-hidden={!showGoogleNote}
+                  >
+                    {t("providerLoadError")}
+                  </p>
                 </div>
                 <div className="auth-divider" aria-hidden="true"><span>{t("orWithEmail")}</span></div>
               </>
