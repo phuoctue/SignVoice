@@ -2501,7 +2501,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnStayAbout1MFromTheCamera =>
-      'Stay about 1 m from the camera, with good lighting and both hands visible';
+      'Stay about 1 m from the camera, with good lighting and your hands visible';
 
   @override
   String get learnCreateWordsAddSignPhotosAndExample =>
@@ -7536,4 +7536,100 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restSpeechRecognitionError =>
       'Unable to recognize speech. Check the microphone and try again.';
+
+  @override
+  String get learnTipKeepSigningHandInView =>
+      'Keep your signing hand in view for the whole sign. Either hand works, and the other hand isn\'t needed.';
+
+  @override
+  String get learnFramingGuideTitle => 'Before you record';
+
+  @override
+  String get learnFramingOneHand =>
+      'This sign needs one hand. Use either hand; the other hand can rest out of the frame.';
+
+  @override
+  String get learnFramingTwoHands =>
+      'This sign uses both hands. Keep both hands in the frame.';
+
+  @override
+  String get learnFramingHandsGeneric =>
+      'Keep your hands as they are in the sample video.';
+
+  @override
+  String get learnFramingLight =>
+      'Face the light and avoid a bright window behind you.';
+
+  @override
+  String get learnFramingEyeLevel =>
+      'Put the camera at eye level and keep your hands inside the frame edges.';
+
+  @override
+  String get learnFramingDiagramOne =>
+      'Framing diagram: head and shoulders in the middle, one signing hand raised in front of the chest.';
+
+  @override
+  String get learnFramingDiagramTwo =>
+      'Framing diagram: head and shoulders in the middle, both hands raised in front of the chest.';
+
+  @override
+  String get learnFramingDiagramGeneric =>
+      'Framing diagram: head and shoulders in the middle, hands raised in front of the chest.';
+
+  @override
+  String get learnKeepYourHeadShouldersAndSigningHand =>
+      'Keep your head, shoulders and signing hand in the frame. Sit back so your hand and shoulders fit.';
+
+  @override
+  String get learnKeepYourFaceShouldersAndSigningHand =>
+      'Keep your face, shoulders and signing hand in the frame, then start.';
+
+  @override
+  String get learnLiveChipsLabel => 'Live framing check';
+
+  @override
+  String get learnLiveHandOne => 'Signing hand in view';
+
+  @override
+  String get learnLiveHandBoth => 'Both hands in view';
+
+  @override
+  String get learnLiveHandNone => 'No hand in view';
+
+  @override
+  String get learnLiveHandSecond => 'Second hand not in view';
+
+  @override
+  String get learnLiveEdgeOk => 'Hand inside the frame';
+
+  @override
+  String get learnLiveEdgeWarn => 'Hand at the edge: move it inward';
+
+  @override
+  String get learnLiveShouldersOk => 'Shoulders in view';
+
+  @override
+  String get learnLiveShouldersWarn => 'Shoulders not in view: sit back';
+
+  @override
+  String get learnRecoveryNoCamera1 =>
+      'Check that a camera is available and not turned off in your device settings.';
+
+  @override
+  String get learnRecoveryNoCamera2 => 'Try another device that has a camera.';
+
+  @override
+  String get learnRecoveryBusy1 =>
+      'Close other apps that use the camera, such as video calls or recorders.';
+
+  @override
+  String get learnRecoveryBusy2 => 'Then press Try again.';
+
+  @override
+  String get learnRecoveryUnsupported1 =>
+      'Update the app and your system, or try another device.';
+
+  @override
+  String get learnRecoveryUnsupported2 =>
+      'You can still watch the sample video and come back on another device.';
 }

@@ -2493,7 +2493,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnStayAbout1MFromTheCamera =>
-      'Đứng cách camera ~1 m, đủ sáng, hai tay trong khung';
+      'Đứng cách camera ~1 m, đủ sáng, tay trong khung';
 
   @override
   String get learnCreateWordsAddSignPhotosAndExample =>
@@ -7236,4 +7236,99 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restSpeechRecognitionError =>
       'Chưa nhận dạng được giọng nói. Kiểm tra microphone và thử lại.';
+
+  @override
+  String get learnTipKeepSigningHandInView =>
+      'Giữ tay ký hiệu trong khung suốt động tác. Dùng tay nào cũng được, tay còn lại không cần vào khung.';
+
+  @override
+  String get learnFramingGuideTitle => 'Trước khi quay';
+
+  @override
+  String get learnFramingOneHand =>
+      'Ký hiệu này chỉ cần một tay. Dùng tay nào cũng được; tay còn lại có thể để ngoài khung.';
+
+  @override
+  String get learnFramingTwoHands =>
+      'Ký hiệu này dùng cả hai tay. Giữ cả hai tay trong khung.';
+
+  @override
+  String get learnFramingHandsGeneric => 'Giữ tay như trong video mẫu.';
+
+  @override
+  String get learnFramingLight =>
+      'Quay mặt về phía nguồn sáng, tránh cửa sổ sáng phía sau lưng.';
+
+  @override
+  String get learnFramingEyeLevel =>
+      'Đặt camera ngang tầm mắt và giữ tay trong mép khung hình.';
+
+  @override
+  String get learnFramingDiagramOne =>
+      'Hình hướng dẫn: đầu và hai vai ở giữa khung, một tay ký hiệu đưa lên trước ngực.';
+
+  @override
+  String get learnFramingDiagramTwo =>
+      'Hình hướng dẫn: đầu và hai vai ở giữa khung, hai tay đưa lên trước ngực.';
+
+  @override
+  String get learnFramingDiagramGeneric =>
+      'Hình hướng dẫn: đầu và hai vai ở giữa khung, tay đưa lên trước ngực.';
+
+  @override
+  String get learnKeepYourHeadShouldersAndSigningHand =>
+      'Đặt đầu, hai vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và hai vai.';
+
+  @override
+  String get learnKeepYourFaceShouldersAndSigningHand =>
+      'Giữ mặt, vai và tay ký hiệu trong khung rồi bắt đầu.';
+
+  @override
+  String get learnLiveChipsLabel => 'Kiểm tra khung hình trực tiếp';
+
+  @override
+  String get learnLiveHandOne => 'Thấy tay ký hiệu';
+
+  @override
+  String get learnLiveHandBoth => 'Thấy cả hai tay';
+
+  @override
+  String get learnLiveHandNone => 'Chưa thấy tay';
+
+  @override
+  String get learnLiveHandSecond => 'Chưa thấy tay thứ hai';
+
+  @override
+  String get learnLiveEdgeOk => 'Tay trong khung';
+
+  @override
+  String get learnLiveEdgeWarn => 'Tay sát mép khung: đưa vào trong';
+
+  @override
+  String get learnLiveShouldersOk => 'Thấy hai vai';
+
+  @override
+  String get learnLiveShouldersWarn => 'Chưa thấy hai vai: ngồi lùi ra';
+
+  @override
+  String get learnRecoveryNoCamera1 =>
+      'Kiểm tra thiết bị có camera và camera chưa bị tắt trong cài đặt.';
+
+  @override
+  String get learnRecoveryNoCamera2 => 'Thử thiết bị khác có camera.';
+
+  @override
+  String get learnRecoveryBusy1 =>
+      'Đóng các ứng dụng đang dùng camera, như cuộc gọi video hoặc phần mềm quay.';
+
+  @override
+  String get learnRecoveryBusy2 => 'Sau đó bấm Thử lại.';
+
+  @override
+  String get learnRecoveryUnsupported1 =>
+      'Cập nhật ứng dụng và hệ thống, hoặc thử thiết bị khác.';
+
+  @override
+  String get learnRecoveryUnsupported2 =>
+      'Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác.';
 }

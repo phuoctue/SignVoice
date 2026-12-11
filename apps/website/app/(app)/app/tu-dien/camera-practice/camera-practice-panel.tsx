@@ -8,6 +8,7 @@ import {
 	CheckCircle2,
 	Eye,
 	Gauge,
+	TriangleAlert,
 	Info,
 	Loader2,
 	Maximize,
@@ -31,6 +32,7 @@ import {
 	type SignTemplateRef,
 } from "../../../../../lib/camera-practice-api";
 import { ScoringReportButton } from "../../../../../components/scoring-report-button";
+import { decodeHints, type HandsNeeded } from "./guidance";
 import { useCameraPractice } from "./use-camera-practice";
 import { cameraPerformanceGuidance } from "./performance-guidance";
 import "./camera-practice.css";
@@ -174,6 +176,63 @@ function CameraPermissionSteps() {
 	);
 }
 
+/** Pre-check: which hands THIS sign needs (from the v2 template classification), plus distance and light. */
+function FramingGuide({ need }: { need: HandsNeeded | null }) {
+	const t = useT("learningStudy");
+	const alt = need === "one" ? t("framingDiagramOne") : need === "two" ? t("framingDiagramTwo") : t("framingDiagramGeneric");
+	return (
+		<div className="cam-framing-guide" data-testid="camera-framing-guide" data-hands={need ?? "unknown"}>
+			<svg viewBox="0 0 120 90" role="img" aria-label={alt} className="cam-framing-svg">
+				<circle cx="60" cy="24" r="12" className="cam-fg-body" />
+				<path d="M24 82 C24 56 40 46 60 46 C80 46 96 56 96 82" className="cam-fg-body" />
+				<circle cx={need === "two" ? 38 : 82} cy="58" r="8" className="cam-fg-hand" />
+				{need !== "one" && <circle cx={need === "two" ? 82 : 38} cy="58" r="8" className={need === "two" ? "cam-fg-hand" : "cam-fg-hand is-optional"} />}
+				{need === "one" && <circle cx="38" cy="70" r="8" className="cam-fg-hand is-optional" />}
+			</svg>
+			<div>
+				<p className="cam-framing-title">{t("framingGuideTitle")}</p>
+				<ul className="cam-guide-list">
+					<li><strong>{need === "one" ? t("framingOneHand") : need === "two" ? t("framingTwoHands") : t("framingHandsGeneric")}</strong></li>
+					<li>{t("framingLight")}</li>
+					<li>{t("framingEyeLevel")}</li>
+				</ul>
+			</div>
+		</div>
+	);
+}
+
+/** Live recording feedback: text plus icon, never colour alone. */
+function LiveChips({ value, need }: { value: string; need: HandsNeeded | null }) {
+	const t = useT("learningStudy");
+	const hints = decodeHints(value);
+	if (!hints) return null;
+	const chips: [string, boolean, string][] = [
+		["hands", hints.hands === "ok",
+			hints.hands === "ok" ? (need === "two" ? t("liveHandBoth") : t("liveHandOne"))
+				: hints.hands === "second" ? t("liveHandSecond") : t("liveHandNone")],
+		["edge", hints.hands === "none" || !hints.edge, hints.edge ? t("liveEdgeWarn") : t("liveEdgeOk")],
+		["shoulders", hints.shoulders, hints.shoulders ? t("liveShouldersOk") : t("liveShouldersWarn")],
+	];
+	return (
+		<div className="cam-live-chips" role="status" aria-label={t("liveChipsLabel")} data-testid="camera-live-chips"><ul className="cam-live-chip-list">
+			{chips.map(([key, ok, text]) => (
+				<li key={key} className={ok ? "cam-live-chip" : "cam-live-chip is-warn"} data-chip={key} data-ok={ok}>
+					{ok ? <CheckCircle2 size={13} aria-hidden="true" /> : <TriangleAlert size={13} aria-hidden="true" />}
+					{text}
+				</li>
+			))}
+		</ul></div>
+	);
+}
+
+function CaptureRecoveryTips({ phase }: { phase: string }) {
+	const t = useT("learningStudy");
+	const tips = phase === "no_camera" ? [t("recoveryNoCamera1"), t("recoveryNoCamera2")]
+		: phase === "camera_busy" ? [t("recoveryBusy1"), t("recoveryBusy2")]
+		: phase === "unsupported" ? [t("recoveryUnsupported1"), t("recoveryUnsupported2")] : [];
+	return tips.length ? <ul className="cam-guide-list" data-testid="camera-recovery-tips">{tips.map((tip) => <li key={tip}>{tip}</li>)}</ul> : null;
+}
+
 export function CameraPracticePanel(props: CameraPracticePanelProps) {
 	const t = useT("learningStudy");
 	const mode = cameraPracticeMode(
@@ -190,9 +249,15 @@ export function CameraPracticePanel(props: CameraPracticePanelProps) {
 	}
 	if (mode === "optional" || mode === "no_template") {
 		return (
-			<p className="cam-skip-line" data-testid="camera-skip-note">
-				{t("noCameraSampleForThis")}
-			</p>
+			<div data-testid="camera-skip-note">
+				<p className="cam-skip-line">{t("noCameraSampleForThis")}</p>
+				<div className="cam-actions">
+					<button type="button" className="study-button study-button-subtle" onClick={props.onReviewSample} data-testid="camera-skip-review-sample-btn">
+						<Eye size={16} aria-hidden="true" />
+						{t("reviewTheSample")}
+					</button>
+				</div>
+			</div>
 		);
 	}
 	return <ActiveCameraPracticePanel key={props.entryId} {...props} />;
@@ -343,6 +408,7 @@ function ActiveCameraPracticePanel({
 					practice.showSampleSideBySide && sampleVideoUrl ? " is-split" : ""
 				}`}
 				aria-hidden={!stageVisible}
+				inert={!stageVisible}
 			>
 				<div
 					className={`cam-viewport${practice.phase === "recording" ? " is-recording" : ""}`}
@@ -364,7 +430,7 @@ function ActiveCameraPracticePanel({
 						<span className="cam-corner tr" />
 						<span className="cam-corner bl" />
 						<span className="cam-corner br" />
-						<span className="cam-guide-label">{t("keepYourHeadShouldersAnd")}<br />{t("sitBackSoBothHands")}</span>
+						<span className="cam-guide-label">{practice.needHands === "one" ? t("guideLabelOneHand") : t("keepYourHeadShouldersAnd")}<br />{practice.needHands === "one" ? t("sitBackSoYourHand") : t("sitBackSoBothHands")}</span>
 					</div>
 					<button type="button" className="cam-fullscreen" aria-label={t("enlargeCameraToFullScreen")}
 						onClick={(event) => {
@@ -422,6 +488,7 @@ function ActiveCameraPracticePanel({
 							</div>
 						</div>
 					)}
+					{practice.phase === "recording" && <LiveChips value={practice.liveHintKey} need={practice.needHands} />}
 				</div>
 
 				{stageVisible && practice.showSampleSideBySide && sampleVideoUrl && (
@@ -460,10 +527,16 @@ function ActiveCameraPracticePanel({
 
 			{/* Phase-specific controls & views */}
 			{practice.phase === "no_template" && (
-				<p className="cam-skip-line" data-testid="camera-no-template">
-					{t("noCameraSampleForThis")}
-				</p>
-			)}
+				<div data-testid="camera-no-template">
+						<p className="cam-skip-line">{t("noCameraSampleForThis")}</p>
+						<div className="cam-actions">
+							<button type="button" className="study-button study-button-subtle" onClick={onReviewSample}>
+								<Eye size={16} aria-hidden="true" />
+								{t("reviewTheSample")}
+							</button>
+						</div>
+					</div>
+				)}
 
 			{practice.phase === "idle" && (
 				<div className="cam-idle-stage" data-testid="camera-idle-controls">
@@ -523,6 +596,8 @@ function ActiveCameraPracticePanel({
 									<span>{t("standAboutAnArmS")}</span>
 								</div>
 							</div>
+
+							<FramingGuide need={practice.needHands} />
 
 							<ScoreThresholdMeter scorePercent={null} thresholdPercent={scoreThresholdPoints} />
 
@@ -617,7 +692,7 @@ function ActiveCameraPracticePanel({
 						</label>
 					</fieldset>
 					<p className="cam-hint-note">
-						{t("sitBackSoBothHands2")}
+						{practice.needHands === "one" ? t("previewHintOneHand") : t("sitBackSoBothHands2")}
 					</p>
 				</div>
 			)}
@@ -726,6 +801,7 @@ function ActiveCameraPracticePanel({
 						</h3>
 						<p>{practice.captureError}</p>
 						{practice.phase === "denied" && <CameraPermissionSteps />}
+						<CaptureRecoveryTips phase={practice.phase} />
 						<div className="cam-actions">
 							<button
 								type="button"

@@ -6,6 +6,7 @@ import { useT } from "../../../../../lib/i18n/client";
 import { useStudyLabel } from "../../../../../lib/i18n/study-label";
 import { MODEL_LOAD_GUIDANCE_MS } from "./performance-guidance";
 import { cameraQualityTips } from "./quality-feedback";
+import { encodeHints, HAND_REASONS, type HandsNeeded, handsNeeded as classifyHands, liveHints } from "./guidance";
 import {
 	buildBypassAttemptPayload,
 	buildScoredAttemptPayload,
@@ -270,6 +271,10 @@ export function useCameraPractice({
 		null,
 	);
 	const [cpuFallbackNotice, setCpuFallbackNotice] = useState(false);
+	const [needHands, setNeedHands] = useState<HandsNeeded | null>(null);
+	const needHandsRef = useRef<HandsNeeded | null>(null);
+	needHandsRef.current = needHands;
+	const [liveHintKey, setLiveHintKey] = useState("");
 	const delegateRef = useRef<DetectorReady["delegate"] | undefined>(undefined);
 	const [captureError, setCaptureError] = useState("");
 	const [statusAnnouncement, setStatusAnnouncement] = useState("");
@@ -577,6 +582,9 @@ export function useCameraPractice({
 						setRecordingMs(Math.min(elapsed, capRef.current));
 					}, 100);
 				},
+				onLiveFrame: (frame) => {
+					if (mountedRef.current) setLiveHintKey(encodeHints(liveHints(frame, needHandsRef.current)));
+				},
 				onProgress: (progress: LoadProgress) => {
 					if (!mountedRef.current || lifetimeAbortRef.current?.signal.aborted)
 						return;
@@ -607,6 +615,7 @@ export function useCameraPractice({
 				review: { ...DEFAULT_TEMPLATE_REVIEW, policyAllowed: hasTemplate },
 			});
 			if (!mountedRef.current || captureRef.current !== capture) return;
+			setNeedHands(classifyHands(template));
 			setActiveSpanMs(
 				template.timestampsMs[template.frames - 1] - template.timestampsMs[0],
 			);
@@ -704,6 +713,7 @@ export function useCameraPractice({
 		busyRef.current = true;
 		userCancelledRef.current = false;
 		setRecordingMs(0);
+		setLiveHintKey("");
 
 		const controller = new AbortController();
 		attemptAbortRef.current = controller;
@@ -746,7 +756,13 @@ export function useCameraPractice({
 				templateVersion: signTemplate.version,
 				policy,
 			});
-			const tips = (result.quality.usable ? mapCameraReasonsToVi(result.reasons) : cameraQualityTips(result.reasons)).map(label);
+			const need = needHandsRef.current;
+			// One-hand signs never ask for a second hand; hand reasons get the matching tip instead of the generic one.
+			const handTip = need && result.reasons.some(r => HAND_REASONS.has(r))
+				? t(need === "one" ? "tipKeepSigningHandInView" : "tipKeepBothHandsInView") : null;
+			const reasons = handTip ? result.reasons.filter(r => !HAND_REASONS.has(r)) : result.reasons;
+			const tips = (result.quality.usable ? mapCameraReasonsToVi(reasons) : cameraQualityTips(reasons)).map(label);
+			if (handTip) tips.unshift(handTip);
 			if (result.reasons.includes("LOW_FPS")) {
 				tips.splice(0, tips.length,
 					t("yourDeviceProcessesFramesSecond", { fps: result.quality.fps.toFixed(1), mode: delegateRef.current ?? t("unspecified") }),
@@ -912,6 +928,8 @@ export function useCameraPractice({
 		recordingMs,
 		modelProgress,
 		cpuFallbackNotice,
+		needHands,
+		liveHintKey,
 		captureError,
 		statusAnnouncement,
 		privacyNotice,

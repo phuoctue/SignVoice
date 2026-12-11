@@ -2131,7 +2131,7 @@
   "learnStudyAndReviewActivity": "Hoạt động học và ôn",
   "learnNoResultsFound": "Chưa tìm thấy kết quả",
   "learnUpdated": "Đã cập nhật",
-  "learnStayAbout1MFromTheCamera": "Đứng cách camera ~1 m, đủ sáng, hai tay trong khung",
+  "learnStayAbout1MFromTheCamera": "Đứng cách camera ~1 m, đủ sáng, tay trong khung",
   "learnCreateWordsAddSignPhotosAndExample": "Tự tạo từ, thêm ảnh ký hiệu và câu ví dụ. Danh sách được lưu riêng theo tài khoản.",
   "learnViewAllHistory": "Xem tất cả lịch sử",
   "learnLocalTemporaryResultsNoLongerMatchThe": "Kết quả tạm trên máy không còn khớp với dữ liệu máy chủ.",
@@ -5519,5 +5519,32 @@
         "type": "int"
       }
     }
-  }
+  },
+  "learnTipKeepSigningHandInView": "Giữ tay ký hiệu trong khung suốt động tác. Dùng tay nào cũng được, tay còn lại không cần vào khung.",
+  "learnFramingGuideTitle": "Trước khi quay",
+  "learnFramingOneHand": "Ký hiệu này chỉ cần một tay. Dùng tay nào cũng được; tay còn lại có thể để ngoài khung.",
+  "learnFramingTwoHands": "Ký hiệu này dùng cả hai tay. Giữ cả hai tay trong khung.",
+  "learnFramingHandsGeneric": "Giữ tay như trong video mẫu.",
+  "learnFramingLight": "Quay mặt về phía nguồn sáng, tránh cửa sổ sáng phía sau lưng.",
+  "learnFramingEyeLevel": "Đặt camera ngang tầm mắt và giữ tay trong mép khung hình.",
+  "learnFramingDiagramOne": "Hình hướng dẫn: đầu và hai vai ở giữa khung, một tay ký hiệu đưa lên trước ngực.",
+  "learnFramingDiagramTwo": "Hình hướng dẫn: đầu và hai vai ở giữa khung, hai tay đưa lên trước ngực.",
+  "learnFramingDiagramGeneric": "Hình hướng dẫn: đầu và hai vai ở giữa khung, tay đưa lên trước ngực.",
+  "learnKeepYourHeadShouldersAndSigningHand": "Đặt đầu, hai vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và hai vai.",
+  "learnKeepYourFaceShouldersAndSigningHand": "Giữ mặt, vai và tay ký hiệu trong khung rồi bắt đầu.",
+  "learnLiveChipsLabel": "Kiểm tra khung hình trực tiếp",
+  "learnLiveHandOne": "Thấy tay ký hiệu",
+  "learnLiveHandBoth": "Thấy cả hai tay",
+  "learnLiveHandNone": "Chưa thấy tay",
+  "learnLiveHandSecond": "Chưa thấy tay thứ hai",
+  "learnLiveEdgeOk": "Tay trong khung",
+  "learnLiveEdgeWarn": "Tay sát mép khung: đưa vào trong",
+  "learnLiveShouldersOk": "Thấy hai vai",
+  "learnLiveShouldersWarn": "Chưa thấy hai vai: ngồi lùi ra",
+  "learnRecoveryNoCamera1": "Kiểm tra thiết bị có camera và camera chưa bị tắt trong cài đặt.",
+  "learnRecoveryNoCamera2": "Thử thiết bị khác có camera.",
+  "learnRecoveryBusy1": "Đóng các ứng dụng đang dùng camera, như cuộc gọi video hoặc phần mềm quay.",
+  "learnRecoveryBusy2": "Sau đó bấm Thử lại.",
+  "learnRecoveryUnsupported1": "Cập nhật ứng dụng và hệ thống, hoặc thử thiết bị khác.",
+  "learnRecoveryUnsupported2": "Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác."
 }

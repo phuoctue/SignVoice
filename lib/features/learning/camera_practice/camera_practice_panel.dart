@@ -18,8 +18,16 @@ import 'camera_api_model.dart';
 import 'scoring_report_button.dart';
 import 'camera_practice_controller.dart';
 import 'camera_practice_visuals.dart';
+import 'guidance.dart';
 import 'landmark_frame.dart';
 import 'native_landmark_source.dart';
+
+/// One-hand signs never ask for a second hand: hand reasons get the signing-hand tip.
+Map<String, String> _handTips(BuildContext context, HandsNeeded? need) => {
+  ..._tips(context),
+  if (need == HandsNeeded.one)
+    for (final r in handReasons) r: context.l10n.learnTipKeepSigningHandInView,
+};
 
 Map<String, String> _tips(BuildContext context) => {
   'NO_HANDS': context.l10n.learnKeepBothHandsInTheFrame,
@@ -234,7 +242,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     CameraPracticePhase.loading =>
       context.l10n.learnPreparingTheSampleAndOnDeviceProcessor,
     CameraPracticePhase.ready =>
-      context.l10n.learnKeepYourFaceShouldersAndBothHands,
+      c.handsNeeded == HandsNeeded.one
+          ? context.l10n.learnKeepYourFaceShouldersAndSigningHand
+          : context.l10n.learnKeepYourFaceShouldersAndBothHands,
     CameraPracticePhase.countdown => context.l10n.learnGetReadyP0(c.countdown),
     CameraPracticePhase.recording =>
       context.l10n.learnRecordingYourSignCompleteTheMovementThen,
@@ -264,7 +274,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
         : context.l10n.learnBestScoreP0OutOf100((bestScore * 100).round());
     final tip = c.verdict?.passed == true
         ? context.l10n.learnYouCanPractiseMoreAtAnyTime
-        : (c.reasons.isEmpty ? null : _tips(context)[c.reasons.first]) ??
+        : (c.reasons.isEmpty
+                  ? null
+                  : _handTips(context, c.handsNeeded)[c.reasons.first]) ??
               context.l10n.learnKeepYourHandsAndShouldersInThe;
     return [status, if (score.isNotEmpty) score, tip].join(' ');
   }
@@ -458,6 +470,32 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       color: scheme.onSurface,
                     ),
                   ),
+                  for (final tip in switch (code) {
+                    'no_camera' => [
+                      context.l10n.learnRecoveryNoCamera1,
+                      context.l10n.learnRecoveryNoCamera2,
+                    ],
+                    'camera_busy' => [
+                      context.l10n.learnRecoveryBusy1,
+                      context.l10n.learnRecoveryBusy2,
+                    ],
+                    'unsupported' => [
+                      context.l10n.learnRecoveryUnsupported1,
+                      context.l10n.learnRecoveryUnsupported2,
+                    ],
+                    _ => const <String>[],
+                  })
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        '• $tip',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          height: 1.45,
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   if (code == 'permission_denied' && canOpenMediaAppSettings)
                     TextButton.icon(
                       onPressed: () async {
@@ -488,14 +526,32 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     return Padding(
       key: ValueKey(exempt ? 'camera-exempt-card' : 'camera-skip-note'),
       padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Text(
-        exempt
-            ? context.l10n.learnThisWordDoesNotRequireCameraPractice
-            : context.l10n.learnNoCameraSampleIsAvailableForThis,
-        style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            exempt
+                ? context.l10n.learnThisWordDoesNotRequireCameraPractice
+                : context.l10n.learnNoCameraSampleIsAvailableForThis,
+            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          ),
+          if (!exempt && widget.onReviewSample != null)
+            TextButton.icon(
+              key: const ValueKey('camera-skip-review-sample-btn'),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: widget.onReviewSample,
+              icon: const Icon(Icons.visibility_outlined, size: 18),
+              label: Text(context.l10n.learnReviewSampleVideo),
+            ),
+        ],
       ),
     );
   }
+
+  String _headHandsLine(BuildContext context) =>
+      c.handsNeeded == HandsNeeded.one
+      ? context.l10n.learnKeepYourHeadShouldersAndSigningHand
+      : context.l10n.learnKeepYourHeadShouldersAndBothHands;
 
   Widget _buildStageArea(
     BuildContext context,
@@ -710,7 +766,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 const SizedBox(height: 6),
                 Text(
                   c.hasTemplate
-                      ? context.l10n.learnKeepYourHeadShouldersAndBothHands
+                      ? _headHandsLine(context)
                       : context.l10n.learnNoCameraSampleIsAvailableForThis,
                   textAlign: TextAlign.center,
                   style: const TextStyle(
@@ -747,14 +803,25 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
           bottomOverlay: liveCamera
               ? Padding(
                   padding: EdgeInsets.only(right: 56),
-                  child: Text(
-                    context.l10n.learnKeepYourHeadShouldersAndBothHands,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      backgroundColor: Color(0xCC0B1325),
-                    ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (c.phase == CameraPracticePhase.recording &&
+                          frame != null)
+                        _LiveChips(
+                          hints: liveHints(frame, c.handsNeeded),
+                          need: c.handsNeeded,
+                        ),
+                      Text(
+                        _headHandsLine(context),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                          backgroundColor: Color(0xCC0B1325),
+                        ),
+                      ),
+                    ],
                   ),
                 )
               : null,
@@ -782,7 +849,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     final tips = c.reasons
         .map(
           (r) =>
-              _tips(context)[r] ??
+              _handTips(context, c.handsNeeded)[r] ??
               context.l10n.learnKeepYourHandsAndShouldersInThe,
         )
         .toSet()
@@ -1228,6 +1295,11 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               const SizedBox(height: 8),
               if (c.phase != CameraPracticePhase.result)
                 _buildActions(active, enabled),
+              // Below the actions and idle only: V100 keeps the primary button on screen.
+              if (c.hasTemplate && c.phase == CameraPracticePhase.idle) ...[
+                const SizedBox(height: 10),
+                _FramingGuide(need: c.handsNeeded),
+              ],
               const SizedBox(height: 8),
               Text(
                 context.l10n.learnRecordingDuration,
@@ -1507,4 +1579,224 @@ class _SlowSampleState extends State<_SlowSample> {
       ],
     ],
   );
+}
+
+/// Pre-check: which hands THIS sign needs (v2 template classification), plus light and distance.
+class _FramingGuide extends StatelessWidget {
+  const _FramingGuide({required this.need});
+  final HandsNeeded? need;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final style = TextStyle(
+      fontSize: 12.5,
+      height: 1.45,
+      color: scheme.onSurfaceVariant,
+    );
+    return Container(
+      key: const ValueKey('camera-framing-guide'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            image: true,
+            label: switch (need) {
+              HandsNeeded.one => l10n.learnFramingDiagramOne,
+              HandsNeeded.two => l10n.learnFramingDiagramTwo,
+              null => l10n.learnFramingDiagramGeneric,
+            },
+            child: ExcludeSemantics(
+              child: CustomPaint(
+                size: const Size(72, 54),
+                painter: _FramingDiagram(
+                  need,
+                  scheme.onSurfaceVariant,
+                  scheme.primary,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.learnFramingGuideTitle,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  switch (need) {
+                    HandsNeeded.one => l10n.learnFramingOneHand,
+                    HandsNeeded.two => l10n.learnFramingTwoHands,
+                    null => l10n.learnFramingHandsGeneric,
+                  },
+                  style: style.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: scheme.onSurface,
+                  ),
+                ),
+                Text(l10n.learnFramingLight, style: style),
+                Text(l10n.learnFramingEyeLevel, style: style),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _FramingDiagram extends CustomPainter {
+  const _FramingDiagram(this.need, this.body, this.hand);
+  final HandsNeeded? need;
+  final Color body, hand;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final stroke = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = body;
+    final w = size.width, h = size.height;
+    canvas.drawCircle(Offset(w / 2, h * .27), h * .14, stroke);
+    canvas.drawArc(
+      Rect.fromLTWH(w * .2, h * .52, w * .6, h * .9),
+      3.14,
+      3.14,
+      false,
+      stroke,
+    );
+    final solid = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = hand;
+    final faint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..color = hand.withValues(alpha: .45);
+    final r = h * .1, y = h * .66;
+    canvas.drawCircle(
+      Offset(w * (need == HandsNeeded.two ? .32 : .7), y),
+      r,
+      solid,
+    );
+    if (need != HandsNeeded.one) {
+      canvas.drawCircle(
+        Offset(w * .68, y),
+        r,
+        need == HandsNeeded.two ? solid : faint,
+      );
+    } else {
+      canvas.drawCircle(Offset(w * .3, h * .82), r, faint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FramingDiagram old) =>
+      old.need != need || old.body != body || old.hand != hand;
+}
+
+/// Live recording feedback: icon plus text, never colour alone.
+class _LiveChips extends StatelessWidget {
+  const _LiveChips({required this.hints, required this.need});
+  final LiveHints hints;
+  final HandsNeeded? need;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final chips = <(bool, String)>[
+      (
+        hints.hands == LiveHands.ok,
+        switch (hints.hands) {
+          LiveHands.ok =>
+            need == HandsNeeded.two
+                ? l10n.learnLiveHandBoth
+                : l10n.learnLiveHandOne,
+          LiveHands.second => l10n.learnLiveHandSecond,
+          LiveHands.none => l10n.learnLiveHandNone,
+        },
+      ),
+      (
+        hints.hands == LiveHands.none || !hints.edge,
+        hints.edge ? l10n.learnLiveEdgeWarn : l10n.learnLiveEdgeOk,
+      ),
+      (
+        hints.shoulders,
+        hints.shoulders
+            ? l10n.learnLiveShouldersOk
+            : l10n.learnLiveShouldersWarn,
+      ),
+    ];
+    return Semantics(
+      key: const ValueKey('camera-live-chips'),
+      container: true,
+      liveRegion: true,
+      label:
+          '${l10n.learnLiveChipsLabel}: ${chips.map((c) => c.$2).join(', ')}',
+      child: ExcludeSemantics(
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 6),
+          child: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 6,
+            runSpacing: 4,
+            children: [
+              for (final (ok, text) in chips)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ok
+                        ? const Color(0xD10A0E28)
+                        : const Color(0xFF7C2D12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: ok ? Colors.white24 : const Color(0xFFFDBA74),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        ok
+                            ? Icons.check_circle_outline
+                            : Icons.warning_amber_rounded,
+                        size: 13,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        text,
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

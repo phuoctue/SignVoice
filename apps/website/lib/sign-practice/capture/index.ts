@@ -1,6 +1,7 @@
 import { adaptD1Template, decodeTemplate, matchSign } from "../matcher.ts";
 import type {
 	D1Template,
+	LandmarkFrame,
 	MatchOptions,
 	MatchQuality,
 	SignTemplate,
@@ -45,6 +46,8 @@ export interface AttemptOptions {
 }
 export interface CaptureOptions extends CameraSessionOptions {
 	onRecordingStart?: () => void;
+	/** Every detected frame while recording; for UI feedback only. */
+	onLiveFrame?: (frame: LandmarkFrame) => void;
 	onProgress?: (progress: LoadProgress) => void;
 	onDetectorReady?: (ready: DetectorReady) => void;
 }
@@ -329,6 +332,7 @@ export function createPracticeCapture(options: CaptureOptions) {
 							);
 							options.onRecordingStart?.();
 						}
+						options.onLiveFrame?.(frame);
 						return active.push(frame, aspect);
 					});
 				} catch (error) {

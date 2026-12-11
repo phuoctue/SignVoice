@@ -1552,7 +1552,7 @@
   "learnStudyAndReviewActivity": "Study and review activity",
   "learnNoResultsFound": "No results found",
   "learnUpdated": "Updated",
-  "learnStayAbout1MFromTheCamera": "Stay about 1 m from the camera, with good lighting and both hands visible",
+  "learnStayAbout1MFromTheCamera": "Stay about 1 m from the camera, with good lighting and your hands visible",
   "learnCreateWordsAddSignPhotosAndExample": "Create words, add sign photos and example sentences. Your list is saved privately to your account.",
   "learnViewAllHistory": "View all history",
   "learnLocalTemporaryResultsNoLongerMatchThe": "Local temporary results no longer match the server data.",
@@ -4940,5 +4940,32 @@
         "type": "int"
       }
     }
-  }
+  },
+  "learnTipKeepSigningHandInView": "Keep your signing hand in view for the whole sign. Either hand works, and the other hand isn't needed.",
+  "learnFramingGuideTitle": "Before you record",
+  "learnFramingOneHand": "This sign needs one hand. Use either hand; the other hand can rest out of the frame.",
+  "learnFramingTwoHands": "This sign uses both hands. Keep both hands in the frame.",
+  "learnFramingHandsGeneric": "Keep your hands as they are in the sample video.",
+  "learnFramingLight": "Face the light and avoid a bright window behind you.",
+  "learnFramingEyeLevel": "Put the camera at eye level and keep your hands inside the frame edges.",
+  "learnFramingDiagramOne": "Framing diagram: head and shoulders in the middle, one signing hand raised in front of the chest.",
+  "learnFramingDiagramTwo": "Framing diagram: head and shoulders in the middle, both hands raised in front of the chest.",
+  "learnFramingDiagramGeneric": "Framing diagram: head and shoulders in the middle, hands raised in front of the chest.",
+  "learnKeepYourHeadShouldersAndSigningHand": "Keep your head, shoulders and signing hand in the frame. Sit back so your hand and shoulders fit.",
+  "learnKeepYourFaceShouldersAndSigningHand": "Keep your face, shoulders and signing hand in the frame, then start.",
+  "learnLiveChipsLabel": "Live framing check",
+  "learnLiveHandOne": "Signing hand in view",
+  "learnLiveHandBoth": "Both hands in view",
+  "learnLiveHandNone": "No hand in view",
+  "learnLiveHandSecond": "Second hand not in view",
+  "learnLiveEdgeOk": "Hand inside the frame",
+  "learnLiveEdgeWarn": "Hand at the edge: move it inward",
+  "learnLiveShouldersOk": "Shoulders in view",
+  "learnLiveShouldersWarn": "Shoulders not in view: sit back",
+  "learnRecoveryNoCamera1": "Check that a camera is available and not turned off in your device settings.",
+  "learnRecoveryNoCamera2": "Try another device that has a camera.",
+  "learnRecoveryBusy1": "Close other apps that use the camera, such as video calls or recorders.",
+  "learnRecoveryBusy2": "Then press Try again.",
+  "learnRecoveryUnsupported1": "Update the app and your system, or try another device.",
+  "learnRecoveryUnsupported2": "You can still watch the sample video and come back on another device."
 }
