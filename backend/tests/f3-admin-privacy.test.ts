@@ -37,6 +37,10 @@ it('returns exact moderation and learning aggregates, keeping staff data scoped'
   await DictionaryEntry.create({word:'F3 rejected',definition:'F3 rejected definition',videoUrl:'https://example.org/a.mp4',categoryId:topicId,createdBy:userId,status:'DRAFT',moderationDecision:'REJECTED'});
   const now = new Date();
   await LearningEvent.collection.insertMany([
+    ...['PASS', 'FAIL', 'BYPASS', 'BYPASS', 'BYPASS'].map((outcome, index) => ({
+      userId:new Types.ObjectId(userId),topicId:new Types.ObjectId(topicId),kind:'CAMERA',createdAt:now,
+      camera:{outcome, attemptId:`stats_${index}`, ...(outcome === 'BYPASS' ? {bypassReason:['NO_TEMPLATE', 'NO_CAMERA', 'PERMISSION_DENIED'][index - 2]} : {})},
+    })),
     {userId:new Types.ObjectId(userId),topicId:new Types.ObjectId(topicId),kind:'CAMERA',createdAt:now},
     {userId:new Types.ObjectId(userId),topicId:new Types.ObjectId(topicId),kind:'SELF_RATED',createdAt:now},
     {userId:new Types.ObjectId(),topicId:new Types.ObjectId(topicId),kind:'CAMERA',createdAt:new Date(now.getTime()-8*86400000)},
@@ -44,7 +48,7 @@ it('returns exact moderation and learning aggregates, keeping staff data scoped'
   await WordProgress.collection.insertOne({userId:new Types.ObjectId(userId),topicId:new Types.ObjectId(topicId),entryId:new Types.ObjectId(entryId),stage:'REMEMBERED'});
   const stats = (await get('/admin/stats').expect(200)).body.data;
   expect(stats.content.pendingReview).toBe(1);
-  expect(stats.learning).toEqual({activeLearners7Days:1,rememberedWords:1,cameraAttempts7Days:1});
+  expect(stats.learning).toEqual({activeLearners7Days:1,rememberedWords:1,cameraAttempts7Days:2});
   await User.updateOne({_id:userId},{$set:{role:'STAFF'}});
   const staff = (await get('/staff/stats').expect(200)).body.data;
   expect(staff.content.pendingReview).toBe(1);

@@ -151,12 +151,15 @@ describe('camera evidence and server lesson gate', () => {
     await expect(recordCameraAttempt(user, topic, body({ outcome: 'BYPASS', bypassReason: 'NO_TEMPLATE' }))).rejects.toMatchObject({ code: 'CAMERA_REQUIRED' });
   });
   it.each(['NO_CAMERA', 'PERMISSION_DENIED'])('records %s separately, unlocks progression and later upgrades to PASS', async bypassReason => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {});
     vi.useFakeTimers({toFake: ['Date'], now: Date.now()});
     await User.updateOne({_id: user}, {$set: {isGuest: false}});
     await RewardDefinition.create({name: `No camera reward ${bypassReason}`, kind: 'BADGE', criteria: {type: 'STREAK_DAYS', threshold: 1}});
     const started = await startPracticeSession(user, topic, {page: 1, review: false});
     const question = await unlockCamera(started.sessionId, ids[0]);
     const verdict = (await post({outcome: 'BYPASS', bypassReason, score: 0, quality: 0, durationMs: 0}).expect(200)).body.data;
+    expect(info.mock.calls).toContainEqual([{kind: 'CAMERA_ATTEMPT', reason: bypassReason, source: 'CLIENT_CLAIM'}]);
+    info.mockClear();
     expect(verdict).toMatchObject({passed: false, bypass: true, bypassReason, bestScore: null, unlocked: true});
     expect((await topicRead()).body.data.items.slice(0, 3)).toMatchObject([
       {cameraStatus: 'NOT_APPLICABLE'}, {unlocked: true}, {unlocked: false},
@@ -178,6 +181,7 @@ describe('camera evidence and server lesson gate', () => {
       cameraNotApplicable: {NO_CAMERA: bypassReason === 'NO_CAMERA' ? 1 : 0, PERMISSION_DENIED: bypassReason === 'PERMISSION_DENIED' ? 1 : 0}});
     // Exact replay is free, conflicting data and rapid new attempts retain the guards.
     await post({outcome: 'BYPASS', bypassReason, score: 0, quality: 0, durationMs: 0}).expect(200);
+    expect(info).not.toHaveBeenCalled();
     await post({outcome: 'BYPASS', bypassReason, score: 1}).expect(409);
     await post({attemptId: 'too_fast_001'}).expect(429);
     await afterCameraCooldown();
