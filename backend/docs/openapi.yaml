@@ -1547,6 +1547,36 @@ paths:
         '401': { description: Chưa đăng nhập }
         '403': { description: Phiên dùng thử đã hết hạn }
         '409': { description: EMPTY_MISTAKES, MISTAKES_CHANGED hoặc PRACTICE_UNAVAILABLE }
+  /api/v1/admin/learning/learners/{userId}/reveal-email:
+    post:
+      tags: [Admin]
+      summary: Xem email học viên và ghi nhật ký
+      description: 'Yêu cầu learning:read. GET danh sách/chi tiết người học trả email đã che cùng emailMasked=true cho người không có role ADMIN; tìm kiếm của họ chỉ khớp displayName, không khớp email. ADMIN giữ email đầy đủ, emailMasked=false và tìm kiếm email. POST này giới hạn 20 lần/phút theo tài khoản người xem, dùng chung cho mọi học viên đích; trả email đầy đủ của một tài khoản thật chưa xóa sau khi ghi thành công AuditLog LEARNING_EMAIL_REVEAL với người xem và học viên đích, không sao chép email vào audit. Nếu ghi audit lỗi, không trả email. Cache-Control no-store; không thay đổi việc che email ở các GET tiếp theo.'
+      operationId: revealAdminLearnerEmail
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - { in: path, name: userId, required: true, schema: { type: string, pattern: '^[a-fA-F0-9]{24}$' } }
+      responses:
+        '200':
+          description: Email sau khi ghi audit thành công
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: { type: boolean, enum: [true] }
+                  data:
+                    type: object
+                    required: [email]
+                    properties:
+                      email: { type: string, nullable: true }
+        '400': { description: Mã học viên không hợp lệ }
+        '401': { description: Chưa đăng nhập }
+        '403': { description: Không có quyền learning:read }
+        '404': { description: Học viên không tồn tại, là khách hoặc đã xóa }
+        '429': { description: RATE_LIMITED, quá 20 lần xem email/phút theo tài khoản người xem; có Retry-After }
+        '500': { description: Không ghi được audit; email không được trả về }
   /api/v1/admin/learning/topics/{id}/funnel:
     get:
       tags: [Admin]

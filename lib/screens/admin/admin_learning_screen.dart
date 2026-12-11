@@ -840,6 +840,39 @@ class _LearnerDetail extends StatefulWidget {
 }
 
 class _LearnerDetailState extends State<_LearnerDetail> {
+  String? _revealedEmail;
+  bool _revealing = false;
+  String? _revealError;
+  Future<void> _revealEmail() async {
+    if (_revealing) return;
+    setState(() {
+      _revealing = true;
+      _revealError = null;
+    });
+    try {
+      final email = await widget.service.revealLearnerEmail(
+        widget.learner.userId,
+      );
+      if (!mounted ||
+          widget.auth.accountEpoch != widget.epoch ||
+          !widget.auth.can('learning:read')) {
+        return;
+      }
+      setState(() => _revealedEmail = email);
+    } catch (error) {
+      if (mounted && widget.auth.accountEpoch == widget.epoch) {
+        setState(
+          () => _revealError = userError(
+            error,
+            fallback: 'Không thể xem email. Vui lòng thử lại.',
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _revealing = false);
+    }
+  }
+
   late Future<AdminLearningDetail> detail = widget.service.learner(
     widget.learner.userId,
   );
@@ -905,6 +938,31 @@ class _LearnerDetailState extends State<_LearnerDetail> {
                       return ListView(
                         children: [
                           Text(data.learner.displayName),
+                          if (data.learner.email != null)
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(
+                                _revealedEmail ?? data.learner.email!,
+                              ),
+                            ),
+                          if (data.learner.emailMasked &&
+                              _revealedEmail == null)
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                minimumSize: const Size(48, 48),
+                              ),
+                              onPressed: _revealing ? null : _revealEmail,
+                              child: Text(
+                                _revealing
+                                    ? 'Đang tải email…'
+                                    : 'Xem email (có ghi nhật ký)',
+                              ),
+                            ),
+                          if (_revealError != null)
+                            Semantics(
+                              liveRegion: true,
+                              child: Text(_revealError!),
+                            ),
                           if (data.topics.isEmpty)
                             const Text('Học viên chưa có tiến độ chủ đề.'),
                           for (final topic in data.topics)

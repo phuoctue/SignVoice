@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, beforeEach, expect, it} from 'vitest';
+import {afterAll, beforeAll, beforeEach, expect, it, vi} from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import {Types} from 'mongoose';
@@ -16,17 +16,18 @@ import {permissions} from '../src/models/Role.model';
 import adminLearningRouter from '../src/routes/admin-learning.routes';
 import {resetAdminLearningCache, streakFromDays} from '../src/services/admin-learning.service';
 
-const actor = new Types.ObjectId();
+let actor = new Types.ObjectId();
 const app = express();
 app.use(express.json());
 // Test double for requireAuth: permissions come from the x-perms header.
 app.use('/admin/learning', (req, _res, next) => {
-  req.user = {id: actor, role: 'ADMIN', permissions: String(req.header('x-perms') ?? '').split(',').filter(Boolean)} as never;
+  req.user = {id: actor, role: req.header('x-role') ?? 'ADMIN', permissions: String(req.header('x-perms') ?? '').split(',').filter(Boolean)} as never;
   next();
 }, requireManagement, adminLearningRouter);
 app.use(errorHandler);
 const asRead = (r: request.Test) => r.set('x-perms', 'learning:read');
 const asWrite = (r: request.Test) => r.set('x-perms', 'learning:read,learning:write');
+const asStaff = (r: request.Test) => asRead(r).set('x-role', 'STAFF');
 const message = (res: request.Response) => JSON.stringify(res.body);
 
 const day = (offset = 0) => new Date(Date.now() - offset * 86400000);
@@ -34,6 +35,7 @@ let topicA: Types.ObjectId, topicB: Types.ObjectId, alice: Types.ObjectId, bob: 
 beforeAll(connectDatabase);
 afterAll(disconnectDatabase);
 beforeEach(async () => {
+  actor = new Types.ObjectId();
   resetAdminLearningCache();
   await Promise.all([User.deleteMany({}), Category.deleteMany({}), DictionaryEntry.deleteMany({}), TopicEnrollment.deleteMany({}),
     WordProgress.deleteMany({}), LearningEvent.deleteMany({}), AuditLog.deleteMany({})]);
@@ -153,6 +155,81 @@ it('returns per-topic progress for one learner and 404 for guests and deleted us
   ]);
   for (const id of [guest, gone, new Types.ObjectId()]) expect((await asRead(request(app).get(`/admin/learning/learners/${id}`))).status).toBe(404);
   expect((await asRead(request(app).get('/admin/learning/learners/xyz'))).status).toBe(400);
+});
+
+it('masks every staff list/detail email, including search and pagination, without changing ADMIN access', async () => {
+  for (const path of ['/learners', '/learners?search=alice', '/learners?limit=1&page=2', `/learners/${alice}`]) {
+    const res = await asStaff(request(app).get(`/admin/learning${path}`));
+    expect(res.status).toBe(200);
+    expect(message(res)).not.toMatch(/alice@example.test|bob.x@example.test/);
+    const rows = res.body.data.items ?? [res.body.data.learner];
+    expect(rows.every((row: {emailMasked: boolean}) => row.emailMasked)).toBe(true);
+  }
+  const detail = await asStaff(request(app).get(`/admin/learning/learners/${alice}`));
+  expect(detail.body.data.learner.email).toBe('a***@example.test');
+  const admin = await asRead(request(app).get(`/admin/learning/learners/${alice}`));
+  expect(admin.body.data.learner).toMatchObject({email: 'alice@example.test', emailMasked: false});
+});
+
+it('reveals one email only after an authorized POST and records actor/target without copying email into audit', async () => {
+  const path = `/admin/learning/learners/${alice}/reveal-email`;
+  expect((await request(app).post(path)).status).toBe(403);
+  expect((await asStaff(request(app).get(path))).status).toBe(404);
+  expect(await AuditLog.countDocuments({action: 'LEARNING_EMAIL_REVEAL'})).toBe(0);
+  const res = await asStaff(request(app).post(path));
+  expect(res.status).toBe(200);
+  expect(res.headers['cache-control']).toBe('no-store');
+  expect(res.body.data).toEqual({email: 'alice@example.test'});
+  const logs = await AuditLog.find({action: 'LEARNING_EMAIL_REVEAL'}).lean();
+  expect(logs).toHaveLength(1);
+  expect(String(logs[0].userId)).toBe(String(actor));
+  expect(String(logs[0].resourceId)).toBe(String(alice));
+  expect(logs[0]).toMatchObject({actorRole: 'STAFF', resourceType: 'User', success: true});
+  expect(JSON.stringify(logs)).not.toContain('alice@example.test');
+  // Revealing never unmasks later list/detail requests.
+  expect(message(await asStaff(request(app).get(`/admin/learning/learners/${alice}`)))).not.toContain('alice@example.test');
+  for (const id of [guest, gone, new Types.ObjectId()]) {
+    expect((await asStaff(request(app).post(`/admin/learning/learners/${id}/reveal-email`))).status).toBe(404);
+  }
+  expect((await asStaff(request(app).post('/admin/learning/learners/xyz/reveal-email'))).status).toBe(400);
+});
+
+it('never releases email when the audit write fails', async () => {
+  const audit = vi.spyOn(AuditLog, 'create').mockRejectedValueOnce(new Error('audit unavailable'));
+  try {
+    const res = await asStaff(request(app).post(`/admin/learning/learners/${alice}/reveal-email`));
+    expect(res.status).toBe(500);
+    expect(message(res)).not.toContain('alice@example.test');
+  } finally { audit.mockRestore(); }
+});
+
+it('does not match STAFF searches against email, while ADMIN retains email search', async () => {
+  for (const search of ['alice@example', 'alice@example.test', 'bob.x', 'example.test']) {
+    const path = `/admin/learning/learners?search=${encodeURIComponent(search)}`;
+    const staff = await asStaff(request(app).get(path));
+    expect(staff.status).toBe(200);
+    expect(staff.body.data).toMatchObject({items: [], total: 0});
+    expect((await asRead(request(app).get(path))).body.data.total).toBeGreaterThan(0);
+  }
+  expect((await asStaff(request(app).get('/admin/learning/learners?search=Alice'))).body.data.total).toBe(1);
+  expect(await AuditLog.countDocuments({action: 'LEARNING_EMAIL_REVEAL'})).toBe(0);
+});
+
+it('limits email reveal to 20 per minute per viewer across learners without limiting GETs or another viewer', async () => {
+  const firstActor = actor;
+  for (let i = 0; i < 20; i++) {
+    const target = i % 2 ? alice : bob;
+    expect((await asStaff(request(app).post(`/admin/learning/learners/${target}/reveal-email`))).status).toBe(200);
+  }
+  const denied = await asStaff(request(app).post(`/admin/learning/learners/${alice}/reveal-email`));
+  expect(denied.status).toBe(429);
+  expect(denied.body.error.code).toBe('RATE_LIMITED');
+  expect(denied.headers['retry-after']).toBeTruthy();
+  expect(message(denied)).not.toContain('alice@example.test');
+  expect(await AuditLog.countDocuments({userId: firstActor, action: 'LEARNING_EMAIL_REVEAL'})).toBe(20);
+  expect((await asStaff(request(app).get(`/admin/learning/learners/${alice}`))).status).toBe(200);
+  actor = new Types.ObjectId();
+  expect((await asStaff(request(app).post(`/admin/learning/learners/${alice}/reveal-email`))).status).toBe(200);
 });
 
 it('computes streaks from consecutive local days, letting an unstudied today keep yesterday alive', () => {

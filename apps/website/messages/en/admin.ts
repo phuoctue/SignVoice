@@ -1,4 +1,9 @@
 const admin = {
+  "searchLearnersByNameOnly": "Search learners by name",
+  "noLearnersMatchNameOnly": "No learners match the name you entered.",
+  "revealLearnerEmail": "View email (logged)",
+  "revealingLearnerEmail": "Loading email…",
+  "revealLearnerEmailFailed": "Could not reveal email. Please try again.",
   "mobileAdmin": "Admin",
   "visible": "Visible",
   "avatarFrame": "Avatar frame",

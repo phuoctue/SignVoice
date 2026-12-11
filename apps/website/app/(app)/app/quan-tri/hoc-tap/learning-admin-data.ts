@@ -58,6 +58,7 @@ export type LearningAdminLearner = {
 	userId: string;
 	displayName: string;
 	email: string | null;
+	emailMasked?: boolean;
 	wordsRemembered: number;
 	streak: number;
 	lastActiveAt: string | null;
@@ -302,6 +303,7 @@ export function decodeLearningAdminLearner(
 		userId,
 		displayName,
 		email,
+		emailMasked: row.emailMasked === true,
 		wordsRemembered: safeInt(row.wordsRemembered),
 		streak: safeInt(row.streak),
 		lastActiveAt: safeIsoDate(row.lastActiveAt),

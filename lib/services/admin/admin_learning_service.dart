@@ -27,6 +27,7 @@ abstract class AdminLearningService {
     String search = '',
   });
   Future<AdminLearningDetail> learner(String userId);
+  Future<String?> revealLearnerEmail(String userId);
   Future<HardWordsPage> hardWords({int page = 1});
 }
 
@@ -35,6 +36,16 @@ class ApiAdminLearningService implements AdminLearningService {
     : _api = apiClient ?? ApiClient.instance;
   final ApiClient _api;
   static const _root = '/admin/learning';
+  @override
+  Future<String?> revealLearnerEmail(String userId) async {
+    final epoch = _api.sessionEpoch;
+    final response = await _api.post(
+      '$_root/learners/${Uri.encodeComponent(userId)}/reveal-email',
+    );
+    _api.checkSession(epoch);
+    return (response['data'] as Map<String, dynamic>)['email'] as String?;
+  }
+
   @override
   Future<HardWordsPage> hardWords({int page = 1}) async {
     final epoch = _api.sessionEpoch;
@@ -124,6 +135,9 @@ class ApiAdminLearningService implements AdminLearningService {
 }
 
 class FixtureAdminLearningService implements AdminLearningService {
+  @override
+  Future<String?> revealLearnerEmail(String userId) async =>
+      _learners.firstWhere((row) => row.userId == userId).email;
   @override
   Future<HardWordsPage> hardWords({int page = 1}) async => HardWordsPage.decode(
     {

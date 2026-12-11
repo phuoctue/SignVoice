@@ -313,7 +313,7 @@ export function LearningAdminWorkspace() {
 				)}
 
 				{activeTab === "learners" && (
-					<LearnersTab client={client} refreshSignal={refreshSignal} canManage={hasWrite && canManageStudent(auth)} />
+					<LearnersTab client={client} refreshSignal={refreshSignal} canManage={hasWrite && canManageStudent(auth)} canSearchEmail={auth?.role === "ADMIN"} />
 				)}
 
 				{activeTab === "analytics" && (

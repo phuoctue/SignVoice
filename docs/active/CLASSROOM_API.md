@@ -181,6 +181,9 @@ Rate limit mặc định (`express-rate-limit`, `keyGenerator: req => String(req
 - Không có `DELETE /classes/:id` ở MVP: xóa vĩnh viễn = job retention (mục 9.2). Design §15 có `DELETE` — thay bằng `archive` để không xóa dữ liệu HS đột ngột.
 
 ### 4.3 Tham gia bằng mã (kèm đồng ý)
+
+**Owner approved 2026-12-11 (chat)** — chủ dự án đã duyệt nội dung đồng ý VI/EN của mục này tại bản `636211cd`; ghi nhận trạng thái, không thay đổi lời văn. Cổng phát hành vẫn giữ: phải có tư vấn pháp lý phù hợp trước bất kỳ việc sử dụng nào với học viên dưới 16 tuổi. Chờ pilot Pha 0 với giáo viên thật và quyết định của chủ dự án trước khi code Pha 1.
+
 | # | Method + path | Ai | Rate limit |
 |---|---|---|---|
 | J1 | `POST /classes/join/preview` | user | **chặt**, xem dưới |
@@ -594,14 +597,14 @@ Backend dùng `node scripts/test-isolated.cjs` (Mongo isolated), không DB thậ
 
 **G. Checks feature:** typecheck/lint/test backend + validate-openapi/check-api-coverage đầy đủ mọi route mục4 (gồm M6/M7), AssignmentItem number version, context learning schemas và whitelist additionalProperties=false. **R1 docs:** kiểm markdown links, `git diff --check`, README download-link guard trước commit; không cần backend full suite vì không source/schema/runtime thay đổi.
 
-**H. Release/owner:** QA keyboard/screen reader và người Điếc/HoH thật, thông báo không dựa âm thanh; owner duyệt consent VI/EN và chính sách học viên dưới16 trước mở, không deploy prod trong task này.
+**H. Release/owner:** QA keyboard/screen reader và người Điếc/HoH thật, thông báo không dựa âm thanh; consent VI/EN đã được owner duyệt 2026-12-11 (chat, mục 4.3); vẫn cần tư vấn pháp lý trước bất kỳ sử dụng nào với học viên dưới16, không deploy prod trong task này.
 
 ## 13. Q1–Q14: khuyến nghị đã nhận sau review
 
 | Q | Quyết định dùng cho triển khai | Điều kiện còn lại |
 |---|---|---|
 | Q1 | HMAC, mã rõ chỉ hiện C1/C6, một mã cũ ân hạn10 phút (không quá hạn cũ) | Không lưu mã rõ/mã mã hóa |
-| Q2 | Chủ dự án soạn consent VI/EN gồm tự học cùng mục/CSV/rút=M5/alias an toàn | **Chặn release**, không chặn code |
+| Q2 | Chủ dự án soạn consent VI/EN gồm tự học cùng mục/CSV/rút=M5/alias an toàn | **Owner approved 2026-12-11 (chat)**; tư vấn pháp lý trước sử dụng dưới16 vẫn là cổng release |
 | Q3 | LEFT xóa ngay; REMOVED marker tối thiểu tới khi purge lớp hoặc M7; account purge xóa mọi hàng | Không TTL90 ngày cho marker |
 | Q4 | Mẫu startAccountDeletionJob: startup+6h, unref, budget/idempotent/shutdown | 1 instance; shared lease trước scale-out |
 | Q5 | Cảnh báo nội dung chưa duyệt + acknowledgeUnreviewed | Không tự publish/đổi review status |
@@ -615,7 +618,7 @@ Backend dùng `node scripts/test-isolated.cjs` (Mongo isolated), không DB thậ
 | Q13 | Tự khai **từ16 tuổi hoặc học viên trung tâm** bằng eligibilityConfirmed, đúng owner §22 | Owner lấy tư vấn phù hợp trước nhận học viên dưới16; không tự đổi thành chỉ18+ hay thêm luồng giám hộ |
 | Q14 | Không màn khiếu nại ở Pha1; admin T4 đình chỉ GV làm vô hiệu mã/lớp, chỉ mở lại khi VERIFIED | Báo cáo/xem progress có lý do để v2 |
 
-Không có **OWNER QUESTION** mới do xung đột: M1 chọn sửa ngữ cảnh học để giữ camera tắt mặc định theo bài; M4/Q13 giữ nguyên tiêu chí16 tuổi hoặc học viên trung tâm. Consent do owner soạn và tư vấn trước nhận dưới16 vẫn là điều kiện mở phát hành, không giả định task docs đã hoàn tất chúng.
+Không có **OWNER QUESTION** mới do xung đột: M1 chọn sửa ngữ cảnh học để giữ camera tắt mặc định theo bài; M4/Q13 giữ nguyên tiêu chí16 tuổi hoặc học viên trung tâm. Consent đã được owner duyệt như mục 4.3; tư vấn trước nhận dưới16 vẫn là điều kiện mở phát hành, chưa được hoàn tất bởi task docs này.
 
 ## 14. Thứ tự triển khai gợi ý (cho Lead chia task)
 
