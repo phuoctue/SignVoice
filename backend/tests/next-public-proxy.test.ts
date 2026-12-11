@@ -165,7 +165,7 @@ describe('opt-in Next public routing', () => {
 
   it('forwards only approved public GET and HEAD paths and preserves upstream status', async () => {
     for (const url of [
-      '/', '/tu-dien', '/tu-dien/entry?search=hello', '/_next/static/main.js', '/robots.txt', '/sitemap.xml',
+      '/', '/tu-dien', '/tu-dien/entry?search=hello', '/_next/static/main.js', '/robots.txt', '/sitemap.xml', '/favicon.ico',
       '/website-assets/signvoice-mark.svg', '/website-assets/be-vietnam-pro-400.woff2',
       '/website-assets/be-vietnam-pro-600.woff2', '/website-assets/be-vietnam-pro-800.woff2',
     ]) {
