@@ -1,11 +1,13 @@
 "use client";
 
-import { Copy, Link2, Share2 } from "lucide-react";
+import { BookOpen, Copy, Link2, Projector, Share2 } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
+import { AppLink } from "../../../../../components/app-link";
 import { Button } from "../../../../../components/ui-app/button";
 import { record } from "../../../../../lib/auth-session";
+import { collectionHref } from "../../../../../lib/app-routes";
 import { useT } from "../../../../../lib/i18n/client";
 import { localePath } from "../../../../../lib/i18n/types";
 import { notify } from "../../../../../lib/notify";
@@ -88,18 +90,27 @@ export function CollectionShare({ collection, close }: { collection: Collection;
       </div>
     </> : <>
       <p>{t("shareDialogIntro")}</p>
-      {blocked && <p className="hub-error">{t("shareBlockedWarning")}</p>}
-      {collection.libraryCount === 0 && <p>{t("shareEmptyWarning")}</p>}
+      {code && !blocked && <p className="collection-visible-code">{t("shareCodeSummary")}<code>{code}</code></p>}
+      <p>{t("sharePublicWarning")}</p>
+      {blocked && <p id="collection-share-blocked" className="hub-error">{t("shareBlockedWarning")}</p>}
+      {collection.libraryCount === 0 && <p id="collection-share-empty">{t("shareEmptyWarning")}</p>}
+      <div className="collection-panel-actions">
+        {collection.libraryCount > 0 && !pending ? <Button asChild>
+          <AppLink href={`${collectionHref(collection.id)}?present=1`}><Projector aria-hidden="true" />{t("presentAction")}</AppLink>
+        </Button> : <Button disabled aria-describedby={collection.libraryCount === 0 ? "collection-share-empty" : undefined}>
+          <Projector aria-hidden="true" />{t("presentAction")}
+        </Button>}
+        <Button variant="outline" asChild><a href={localePath("/huong-dan-giao-vien", locale)}><BookOpen aria-hidden="true" />{t("teacherGuideTitle")}</a></Button>
+      </div>
       <div className="collection-panel-actions">
         {code ? <>
           {typeof navigator !== "undefined" && typeof navigator.share === "function" && <Button disabled={pending || !canShare} onClick={() => void share()}>
             <Share2 aria-hidden="true" />{t("shareViaApp")}
           </Button>}
-          <Button variant="outline" disabled={pending || blocked} onClick={() => void copy(true)}><Link2 aria-hidden="true" />{t("copyLink")}</Button>
-          {!blocked && <details><summary>{t("shareCodeSummary")}</summary><code>{code}</code></details>}
-          <Button variant="outline" disabled={pending || blocked} onClick={() => void copy(false)}><Copy aria-hidden="true" />{t("copyCode")}</Button>
+          <Button variant="outline" disabled={pending || !canShare} onClick={() => void copy(true)}><Link2 aria-hidden="true" />{t("copyLink")}</Button>
+          <Button variant="outline" disabled={pending || !canShare} onClick={() => void copy(false)}><Copy aria-hidden="true" />{t("copyCode")}</Button>
           <Button variant="outline" className="collection-danger" disabled={pending} onClick={() => void update("share", false)}>{t("disableShareCode")}</Button>
-        </> : <Button disabled={pending || !canShare} onClick={() => void update("share", true)}><Share2 aria-hidden="true" />{t("enableSharing")}</Button>}
+        </> : <Button disabled={pending || !canShare} aria-describedby={blocked ? "collection-share-blocked" : collection.libraryCount === 0 ? "collection-share-empty" : undefined} onClick={() => void update("share", true)}><Share2 aria-hidden="true" />{t("enableSharing")}</Button>}
       </div>
       <div className="collection-share-setting">
         <label htmlFor="collection-discoverable">{t("discoverableSwitchLabel")}</label>

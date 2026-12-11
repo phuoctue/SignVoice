@@ -41,6 +41,110 @@ async function run() {
   fs.mkdirSync(imageDir, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.W3_CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
   try {
+    // T2: create a collection, add a library sign, then prepare and present using the keyboard.
+    for (const locale of ["vi", "en"]) for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
+      const copy = require(`../messages/${locale}/appDictionary.ts`).default;
+      const prefix = locale === "en" ? "/en" : "";
+      const ownerPath = `${prefix}/app/tu-dien/bo-suu-tap/${topic}`;
+      const context = await browser.newContext({ viewport: { width, height: 1000 }, colorScheme: theme, reducedMotion: "reduce", permissions: ["clipboard-read", "clipboard-write"] });
+      await context.addInitScript(value => localStorage.setItem("signvoice-theme", value), theme);
+      await fixtures(context);
+      let created = false, populated = false, sharing = false;
+      const writes = [];
+      await context.route("**/api/v1/sign-collections{,/**,?*}", async route => {
+        const req = route.request(), url = new URL(req.url());
+        const base = "/api/v1/sign-collections";
+        const collection = { _id: topic, name: "Bộ dạy thử", wordCount: populated ? 2 : 0, libraryWordCount: populated ? 2 : 0, personalWordCount: 0, shareCode: sharing ? code : "" };
+        if (req.method() !== "GET") writes.push(`${req.method()} ${url.pathname}`);
+        if (url.pathname === base && req.method() === "POST") {
+          created = true;
+          return route.fulfill({ json: { success: true, data: { _id: topic } } });
+        }
+        if (url.pathname === base) return route.fulfill({ json: { success: true, data: { items: created ? [collection] : [], pagination: { total: created ? 1 : 0, page: 1, pages: 1 } } } });
+        if (url.pathname.endsWith("/share")) {
+          assert.equal(req.method(), "POST");
+          sharing = req.postDataJSON().enabled;
+          return route.fulfill({ json: { success: true, data: { shareCode: sharing ? code : "", discoveryRequested: false } } });
+        }
+        if (url.pathname.endsWith("/entries")) {
+          assert.deepEqual(req.postDataJSON().entryIds, [words[0]._id]);
+          populated = true;
+          return route.fulfill({ json: { success: true, data: {} } });
+        }
+        const items = populated || url.pathname.endsWith("/candidates") ? words : [];
+        return route.fulfill({ json: { success: true, data: { collection, items, pagination: { total: items.length, page: 1, pages: 1 } } } });
+      });
+      await context.route("**/sign-media/**", route => route.fulfill({ path: path.join(__dirname, "fixtures/sign.mp4"), contentType: "video/mp4" }));
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      async function enter(locator) { await locator.focus(); await page.keyboard.press("Enter"); }
+      await page.goto(`${origin}${prefix}/app/tu-dien/bo-suu-tap`);
+      await enter(page.getByRole("button", { name: copy.createCollection, exact: true }));
+      await page.getByRole("textbox", { name: copy.collectionNameLabel, exact: true }).fill("Bộ dạy thử");
+      await enter(page.getByRole("button", { name: copy.saveCollection, exact: true }));
+      await page.waitForURL(origin + ownerPath);
+      await page.getByText(copy.collectionEmptyHint, { exact: true }).waitFor();
+      await enter(page.getByRole("button", { name: copy.shareCollectionAction, exact: true }));
+      const dialog = page.getByRole("dialog");
+      await dialog.getByText(copy.shareEmptyWarning, { exact: true }).waitFor();
+      for (const label of [copy.presentAction, copy.enableSharing]) {
+        const button = dialog.getByRole("button", { name: label, exact: true });
+        assert.equal(await button.isDisabled(), true);
+        assert.equal(await button.getAttribute("aria-describedby"), "collection-share-empty");
+      }
+      await audit(page, `T2/${locale}/${width}/${theme}/empty`);
+      await enter(dialog.getByRole("button", { name: copy.close, exact: true }));
+      await enter(page.getByRole("button", { name: copy.addWords, exact: true }));
+      await enter(page.getByRole("link", { name: copy.chooseFromLibrary, exact: true }));
+      await page.getByRole("checkbox", { name: "Mẹ", exact: true }).focus();
+      await page.keyboard.press("Space");
+      await enter(page.locator(".collection-picker-footer button"));
+      await page.waitForURL(origin + ownerPath);
+      await enter(page.getByRole("button", { name: copy.shareCollectionAction, exact: true }));
+      await dialog.getByText(copy.sharePublicWarning, { exact: true }).waitFor();
+      const guide = dialog.getByRole("link", { name: copy.teacherGuideTitle, exact: true });
+      assert.equal(await guide.getAttribute("href"), `${prefix}/huong-dan-giao-vien`);
+      assert.equal(await dialog.getByRole("link", { name: copy.presentAction, exact: true }).getAttribute("href"), ownerPath + "?present=1");
+      assert.equal(sharing, false, "presenting does not require public sharing");
+      await enter(dialog.getByRole("link", { name: copy.presentAction, exact: true }));
+      await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
+      await enter(page.locator(".present-exit"));
+      await page.waitForURL(origin + ownerPath);
+      await enter(page.getByRole("button", { name: copy.shareCollectionAction, exact: true }));
+      await enter(dialog.getByRole("button", { name: copy.enableSharing, exact: true }));
+      await dialog.locator(".collection-visible-code code").filter({ hasText: code }).waitFor();
+      assert.equal(await dialog.locator("details").count(), 0);
+      await enter(dialog.getByRole("button", { name: copy.copyLink, exact: true }));
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${origin}${prefix}/bo-suu-tap/chia-se/${code}`);
+      await audit(page, `T2/${locale}/${width}/${theme}/share`);
+      await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+      await page.getByText(locale === "vi" ? "Đã sao chép liên kết." : "Link copied.", { exact: true }).waitFor({ state: "hidden" });
+      await dialog.evaluate(element => { element.scrollTop = 0; });
+      if (locale === "vi") {
+        await page.screenshot({ path: path.join(imageDir, `T2-VI-${width}-${theme}-share.png`), fullPage: true });
+        if (width === 1440 && theme === "light") await dialog.screenshot({ path: path.join(imageDir, "T2-VI-share-detail.png") });
+      }
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await audit(page, `T2/${locale}/${width}/${theme}/share/200%`);
+      await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+      await enter(guide);
+      await page.getByRole("heading", { name: copy.teacherPrepTitle, exact: true }).waitFor();
+      assert.equal(await page.locator(".teacher-guide-prep li").count(), 4);
+      for (const key of ["teacherGuideRegionalBody", "teacherGuideGrammarBody", "teacherGuideExpertBody"]) await page.getByText(copy[key], { exact: true }).waitFor();
+      await audit(page, `T2/${locale}/${width}/${theme}/guide`);
+      if (locale === "vi") await page.screenshot({ path: path.join(imageDir, `T2-VI-${width}-${theme}-guide.png`), fullPage: true });
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await audit(page, `T2/${locale}/${width}/${theme}/guide/200%`);
+      await page.goto(`${origin}${prefix}/app/tu-dien`);
+      assert.equal(await page.getByRole("link", { name: copy.teacherGuideEyebrow, exact: true }).getAttribute("href"), `${prefix}/huong-dan-giao-vien`);
+      if (locale === "vi") await page.screenshot({ path: path.join(imageDir, `T2-VI-${width}-${theme}-hub.png`), fullPage: true });
+      assert.deepEqual(writes, [`POST /api/v1/sign-collections`, `POST /api/v1/sign-collections/${topic}/entries`, `POST /api/v1/sign-collections/${topic}/share`]);
+      assert.deepEqual(errors, []);
+      await context.close();
+      console.log(`PASS T2 ${locale}/${width}/${theme}: create, empty reason, add, keyboard share/present, visible code, locale/host, guide, 200%, axe`);
+    }
+    if (process.env.T2_ONLY) return;
     const remembered = await browser.newContext();
     await remembered.addCookies([{ name: "signvoice-locale", value: "en", url: origin }]);
     const guide = await remembered.newPage();

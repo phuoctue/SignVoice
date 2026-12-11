@@ -18,6 +18,11 @@
 .teacher-guide-check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; border: 1px solid var(--control-border); border-radius: 1rem; padding: clamp(1rem, 3vw, 2rem); background: var(--surface); }
 .teacher-guide-check > svg { color: var(--primary-hover); }
 .teacher-guide-limit { max-width: 65ch; margin-top: 1.5rem; }
+.teacher-guide-prep { padding: clamp(1rem, 3vw, 2rem); margin-bottom: 2rem; border: 1px solid var(--control-border); border-radius: 1rem; background: var(--surface); }
+.teacher-guide-prep ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 1rem; }
+.teacher-guide-prep li { display: flex; align-items: start; gap: .75rem; max-width: 65ch; }
+.teacher-guide-prep svg { flex-shrink: 0; margin-top: .2rem; color: var(--primary-hover); }
+.teacher-guide-language { max-width: 65ch; margin-top: 2rem; }
 @media (max-width: 700px) {
   .teacher-guide-steps li { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
   .teacher-guide-step-mark { justify-content: start; }
