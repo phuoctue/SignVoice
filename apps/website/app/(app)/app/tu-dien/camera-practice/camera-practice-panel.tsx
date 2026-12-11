@@ -430,7 +430,7 @@ function ActiveCameraPracticePanel({
 						<span className="cam-corner tr" />
 						<span className="cam-corner bl" />
 						<span className="cam-corner br" />
-						<span className="cam-guide-label">{practice.needHands === "one" ? t("guideLabelOneHand") : t("keepYourHeadShouldersAnd")}<br />{practice.needHands === "one" ? t("sitBackSoYourHand") : t("sitBackSoBothHands")}</span>
+						<span className="cam-guide-label">{practice.needHands === "one" ? t("guideLabelOneHand") : practice.needHands === "two" ? t("keepYourHeadShouldersAnd") : t("guideLabelUnknownHands")}<br />{practice.needHands === "one" ? t("sitBackSoYourHand") : practice.needHands === "two" ? t("sitBackSoBothHands") : t("sitBackSoYourHands")}</span>
 					</div>
 					<button type="button" className="cam-fullscreen" aria-label={t("enlargeCameraToFullScreen")}
 						onClick={(event) => {
@@ -692,7 +692,7 @@ function ActiveCameraPracticePanel({
 						</label>
 					</fieldset>
 					<p className="cam-hint-note">
-						{practice.needHands === "one" ? t("previewHintOneHand") : t("sitBackSoBothHands2")}
+						{practice.needHands === "one" ? t("previewHintOneHand") : practice.needHands === "two" ? t("sitBackSoBothHands2") : t("previewHintUnknownHands")}
 					</p>
 				</div>
 			)}
