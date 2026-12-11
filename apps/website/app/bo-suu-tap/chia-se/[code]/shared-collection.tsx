@@ -129,6 +129,7 @@ export function SharedCollection({ code, login }: { code: string; login: string 
         {data?.collection.description && <p className="shared-description">{data.collection.description}</p>}
         <p role="status" className="shared-count">{busy ? t("publicSharedLoading") : data ? t("publicSignCount", { count: data.total }) : ""}</p>
         {data && <div className="shared-actions">
+          {data.total > 0 && <a className="button secondary" href={localePath(`/bo-suu-tap/chia-se/${code}?present=1`, locale)}>{t("presentStart")}</a>}
           {data.total > 0 && <a className="button primary" href={login} data-testid="shared-public-login">{t("signInToSaveCopy")}</a>}
           <a className="shared-report" href={login}>{t("signInToReportCollection")}</a>
         </div>}
