@@ -328,6 +328,9 @@ async function run() {
     fs.mkdirSync(imageDir, { recursive: true });
     browser = await chromium.launch({ headless: true, executablePath: chrome });
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" });
+    const favicon = await context.request.get(`${site}/favicon.ico`);
+    assert.equal(favicon.status(), 200, "The default browser favicon is served through ingress");
+    assert.deepEqual([...(await favicon.body()).subarray(0, 4)], [0, 0, 1, 0], "The favicon is an ICO image");
     const page = await context.newPage();
     const errors = [];
     let allow503 = false;
