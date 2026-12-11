@@ -58,6 +58,12 @@ test('teacher review navigation follows the scoped review permission for staff a
   }
 });
 
+test('teacher-only reviewers are not staff but retain their teacher review module', () => {
+  const reviewer = decodeAdminAuth({role: 'USER', customRoleId: 'custom', permissions: ['teachers:review']});
+  assert.equal(reviewer.isStaff, false);
+  assert.ok(buildAdminModules(reviewer).some(module => module.key === 'teachers'));
+});
+
 test('a reset clears the client cooldown without losing the original review date', () => {
   assert.equal(teacherRetryAt({status: 'REVOKED', reviewedAt: '2026-12-11T00:00:00Z', cooldownResetAt: '2026-12-11T01:00:00Z'}), null);
   assert.equal(teacherRetryAt({status: 'REVOKED', reviewedAt: '2026-12-11T00:00:00Z', retryAt: null}), null);

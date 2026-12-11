@@ -224,7 +224,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 		return () => controller.abort();
 	}, [request, retryKey]);
 
-	const modules = auth?.isStaff ? buildAdminModules(auth) : [];
+	const modules = auth ? buildAdminModules(auth) : [];
 	const role = resolveRoleBadge(auth);
 	const crumb = resolveRouteCrumb(path);
 	useEffect(() => {

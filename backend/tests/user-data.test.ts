@@ -172,6 +172,35 @@ describe('Persisted user data', () => {
     await x.patch('/users/settings', {notificationsEnabled: false}).expect(200);
     await x.post('/users/notifications/test', {}).expect(409);
   });
+  it('teacher push uses updates preferences and generic copy while the inbox keeps the reason', async () => {
+    const previousProject = process.env.FIREBASE_PROJECT_ID, previousCredentials = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    process.env.FIREBASE_PROJECT_ID = 'isolated-test'; process.env.GOOGLE_APPLICATION_CREDENTIALS = 'unused-by-fake-sender';
+    try {
+      const a = await account(), x = client(a), token = 'teacher-push-test-token';
+      await x.post('/users/notification-devices', {token, platform: 'android'}).expect(200);
+      const reason = 'Private reviewer reason';
+      const notice = await UserNotification.create({userId: a.user.id, key: 'teacher-private', kind: 'TEACHER',
+        title: reason, body: reason, route: '/app/ho-so/giao-vien', expiresAt: new Date(Date.now() + 86400000)});
+      const sent: unknown[] = [];
+      const send = async (_token: string, payload: unknown) => {sent.push(payload);};
+      for (const [settings, expected] of [
+        [{notificationsEnabled: false, 'notificationPreferences.updates': true}, 0],
+        [{notificationsEnabled: true, 'notificationPreferences.updates': false}, 0],
+        [{notificationsEnabled: true, 'notificationPreferences.updates': true, 'notificationPreferences.favorites': false}, 1],
+      ] as const) {
+        await UserSettings.updateOne({userId: a.user.id}, {$set: settings});
+        await NotificationDevice.updateOne({token}, {$set: {checkedAt: new Date(0), deliveredAt: new Date(0)}});
+        await deliverNotificationBatch(send, new Types.ObjectId(a.user.id));
+        expect(sent).toHaveLength(expected);
+      }
+      expect(JSON.stringify(sent[0])).not.toContain(reason);
+      expect(sent[0]).toMatchObject({route: '/app/ho-so/giao-vien', userId: new Types.ObjectId(a.user.id)});
+      expect((await UserNotification.findById(notice.id))!.body).toBe(reason);
+    } finally {
+      if (previousProject === undefined) delete process.env.FIREBASE_PROJECT_ID; else process.env.FIREBASE_PROJECT_ID = previousProject;
+      if (previousCredentials === undefined) delete process.env.GOOGLE_APPLICATION_CREDENTIALS; else process.env.GOOGLE_APPLICATION_CREDENTIALS = previousCredentials;
+    }
+  });
   it('retired self-close keeps the account and notifications; admin purge still clears data', async () => {
     const a = await account(), x = client(a);
     await entry(a);

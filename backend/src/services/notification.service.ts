@@ -131,7 +131,9 @@ export async function deliverNotificationBatch(send = sendPush, onlyUser?: Types
       const notices = await UserNotification.find({userId: device.userId, createdAt: {$gt: device.deliveredAt}, expiresAt: {$gt: now}}).sort({createdAt: 1}).limit(10);
       for (const notice of notices) {
         // Android already schedules this reminder locally, including while offline.
-        const enabled = notice.kind !== 'STUDY_REMINDER' && (notice.kind === 'TEST' || notice.kind === 'REWARD' || (notice.kind === 'NEW_WORDS' ? settings?.notificationPreferences?.newWords !== false : settings?.notificationPreferences?.favorites !== false));
+        const enabled = notice.kind !== 'STUDY_REMINDER' && (notice.kind === 'TEST' || notice.kind === 'REWARD' ||
+          (notice.kind === 'TEACHER' ? settings?.notificationPreferences?.updates !== false :
+            notice.kind === 'NEW_WORDS' ? settings?.notificationPreferences?.newWords !== false : settings?.notificationPreferences?.favorites !== false));
         // Re-check ownership immediately before delivery after a token transfer/logout.
         if (!await NotificationDevice.exists({_id: device._id, userId: device.userId})) break;
         if (enabled && !notice.read) {
@@ -139,7 +141,9 @@ export async function deliverNotificationBatch(send = sendPush, onlyUser?: Types
           if (!currentUser?.isActive() || currentUser.passwordVersion !== activeSession.passwordVersion ||
               sessionEpoch(currentUser.sessionRevocationEpoch) !== sessionEpoch(activeSession.userEpoch)) break;
           await assertSessionChain(activeSession);
-          await send(device.token, notice);
+          // Reviewer text stays in the authenticated inbox, never on the lock screen.
+          await send(device.token, notice.kind === 'TEACHER' ? {...notice.toObject(),
+            title: 'Cập nhật đăng ký giáo viên', body: 'Mở SignVoice để xem trạng thái đăng ký giáo viên của bạn.'} : notice);
         }
         await NotificationDevice.updateOne({_id: device._id, userId: device.userId}, {$set: {deliveredAt: notice.createdAt}});
       }

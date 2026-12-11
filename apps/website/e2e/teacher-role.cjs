@@ -29,14 +29,17 @@ async function setup(browser, admin = false, staff = false) {
   // A controlled transport lets the browser exercise streaming without a fixture HTTP server.
   await context.addInitScript(() => {
     const original = window.fetch;
+    window.fixtureRealtime = {active: 0, opened: 0, max: 0};
     window.fetch = (url, init) => {
       if (String(url) !== '/api/v1/realtime') return original(url, init);
       if (sessionStorage.getItem('fixture:sse-off') === 'yes') return Promise.resolve(new Response('', {status: 503}));
+      window.fixtureRealtime.opened++;
+      window.fixtureRealtime.max = Math.max(window.fixtureRealtime.max, ++window.fixtureRealtime.active);
       const body = new ReadableStream({start(controller) {
         const emit = event => controller.enqueue(new TextEncoder().encode(`event: ${event.detail}\ndata: {}\n\n`));
         window.addEventListener('fixture:realtime', emit);
         controller.enqueue(new TextEncoder().encode(': connected\n\n'));
-        init?.signal?.addEventListener('abort', () => {window.removeEventListener('fixture:realtime', emit); controller.close();}, {once: true});
+        init?.signal?.addEventListener('abort', () => {window.fixtureRealtime.active--; window.removeEventListener('fixture:realtime', emit); controller.close();}, {once: true});
       }});
       return Promise.resolve(new Response(body, {headers: {'Content-Type': 'text/event-stream'}}));
     };
@@ -124,10 +127,11 @@ async function run() {
     await page.getByRole('button', {name: 'Gửi đơn đăng ký', exact: true}).click();
     await page.getByRole('alert').filter({hasText: 'Vui lòng kiểm tra'}).waitFor();
     assert.equal(await page.locator('#teacher-name').getAttribute('aria-invalid'), 'true');
-    assert.ok(await page.getByRole('alert').filter({hasText: 'Vui lòng kiểm tra'}).evaluate(element => element === document.activeElement));
+    await page.waitForFunction(() => document.querySelector('.teacher-form [role=alert]') === document.activeElement);
     await page.locator('#teacher-name').fill('Teacher fixture');
     await page.locator('#teacher-organisation').fill('Fixture school');
     await page.locator('#teacher-message').fill('Fixture teaching request');
+    await page.locator('#teacher-deaf').selectOption('true');
     await shot(page, '01-application-mobile');
     assert.equal(await page.getByRole('link', { name: 'Giáo viên', exact: true }).count(), 0);
     unavailable = true;
@@ -136,9 +140,12 @@ async function run() {
     unavailable = false;
     await page.getByRole('button', { name: 'Gửi đơn đăng ký', exact: true }).click();
     await page.locator('[data-status=PENDING]').waitFor();
+    assert.deepEqual(await page.evaluate(() => window.fixtureRealtime), {active: 1, opened: 1, max: 1});
     await shot(page, '02-pending');
     await admin.page.goto(`${origin}/app/quan-tri/giao-vien`);
     await admin.page.getByRole('button', { name: 'Duyệt', exact: true }).click();
+    assert.equal(await admin.page.locator('dt').filter({hasText: 'Bạn có phải là người Điếc không?'}).count(), 1, 'owner decision: STAFF reviewers retain isDeaf visibility');
+    assert.deepEqual(await admin.page.evaluate(() => window.fixtureRealtime), {active: 1, opened: 1, max: 1});
     await admin.page.getByRole('button', { name: 'Hủy', exact: true }).click();
     assert.deepEqual(writes, ['apply'], 'cancel review has no write');
     await admin.page.getByRole('button', { name: 'Duyệt', exact: true }).click();
@@ -171,6 +178,12 @@ async function run() {
     await page.getByTestId('teacher-access-denied').waitFor();
     assert.equal(await page.getByRole('link', { name: 'Giáo viên', exact: true }).count(), 0);
     await shot(page, '06-revoked-guide-denied');
+    // A cooldown reset reaches the access gate through the same account stream.
+    application.cooldownResetAt = new Date().toISOString(); application.retryAt = null;
+    await emit(page, 'teacher-application');
+    await page.getByText('Bạn có thể cập nhật và gửi lại đơn ngay bây giờ.', {exact: true}).waitFor();
+    assert.deepEqual(await page.evaluate(() => window.fixtureRealtime), {active: 1, opened: 1, max: 1});
+    application.cooldownResetAt = null; application.retryAt = undefined;
     await page.goto(`${origin}/app/ho-so/giao-vien`);
     await page.locator('[data-status=REVOKED]').waitFor();
     await emit(page, 'notification');
@@ -217,6 +230,11 @@ async function run() {
       assert.equal(await page.locator('.teacher-guide-prep').count(), 0, 'public introduction contains no private guide');
     }
     assert.deepEqual(writes, ['apply', 'approve', 'revoke', 'reset-cooldown', 'apply', 'reject']);
+    const administrator = await setup(browser, true);
+    await administrator.page.goto(`${origin}/app/quan-tri/giao-vien`);
+    await administrator.page.getByRole('button', {name: /^Đã từ chối/}).click();
+    await administrator.page.locator('dt').filter({hasText: 'Bạn có phải là người Điếc không?'}).waitFor();
+    await administrator.context.close();
     const sample = {...application, status: 'PENDING', reviewedAt: null, reviewReason: '', displayName: 'Nguyễn Minh An', organisation: 'Trung tâm Ngôn ngữ ký hiệu Hoa Mai', message: 'Tôi mong muốn chuẩn bị các bộ ký hiệu trực quan để học viên cùng luyện tập trong lớp.'};
     for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
       application = null;
