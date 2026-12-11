@@ -57,7 +57,7 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
   const [stale, setStale] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [hidden, setHidden] = useState(false);
-  const [english, setEnglish] = useState(locale === "en");
+  const [english, setEnglish] = useState(false);
   const [message, setMessage] = useState("");
   const [dark, setDark] = useState(false);
   const [classroom, setClassroom] = useState(false);
@@ -166,7 +166,7 @@ export function Presentation({ source, backHref, href }: { source: PresentationS
       </fieldset>
       {data && !problem && sharePanel}
     </>}
-    {locale === "en" && <VslDisclaimer locale="en" />}
+    {(locale === "en" || english) && <VslDisclaimer locale={locale === "en" ? "en" : "vi"} />}
     <section className="present-stage" aria-busy={busy}>
       {busy ? <p role="status">{t("publicSharedLoading")}</p> : problem ? <div className="present-state" role="alert">
         <h2>{t(problem === "gone" ? "publicSharedProblemGone" : problem === "busy" ? "publicSharedProblemBusy" : "publicSharedProblemFailed")}</h2>
