@@ -108,7 +108,14 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     if (cameraCleared(word, policy)) return true;
     final receipt = cameraReceipts['${word['_id']}'];
     if (receipt == null) return false;
-    return _hasCameraPath(word) ? receipt.passed : receipt.unlocked;
+    return _hasCameraPath(word)
+        ? receipt.passed ||
+              (receipt.unlocked &&
+                  [
+                    'NO_CAMERA',
+                    'PERMISSION_DENIED',
+                  ].contains(receipt.bypassReason))
+        : receipt.unlocked;
   }
 
   bool _needsCameraStep(LearningRecord word) =>
@@ -389,7 +396,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       final receipt = cameraReceipts['${prev['_id']}'];
       if (receipt == null || !receipt.unlocked) return false;
       return prev['unlocked'] == true &&
-          (!_hasCameraPath(prev) || receipt.passed);
+          (!_hasCameraPath(prev) || cameraDone(prev));
     }
     final anchor = words.indexWhere((word) => word['_id'] == resumeAnchor);
     return isSeen(words[index]) ||

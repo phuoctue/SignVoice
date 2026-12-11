@@ -3,6 +3,14 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
+for (const code of ['NO_CAMERA', 'PERMISSION_DENIED', 'CAMERA_BUSY']) {
+  test(`camera hook offers NOT_APPLICABLE only after real ${code} failure`, () => {
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('./fixtures/camera-hook-probe.mjs', import.meta.url)), code], {encoding: 'utf8', timeout: 15000});
+    assert.equal(result.status, 0, result.stderr || result.stdout || String(result.error));
+    assert.equal(JSON.parse(result.stdout.trim()).phase, code === 'CAMERA_BUSY' ? 'camera_busy' : 'result');
+  });
+}
+
 for (const code of ['CAMERA_TEMPLATE_UNAVAILABLE', 'CAMERA_TEMPLATE_MISMATCH', 'NETWORK', '429', 'UNSCORABLE']) {
   test(`camera hook executes POST recovery and retry policy for ${code}`, () => {
     const result = spawnSync(process.execPath, [fileURLToPath(new URL('./fixtures/camera-hook-probe.mjs', import.meta.url)), code], {

@@ -1,5 +1,10 @@
 {
   "@@locale": "vi",
+  "learnCameraNoCameraCount": "Không áp dụng: không có camera",
+  "learnCameraPermissionDeniedCount": "Không áp dụng: chưa cấp quyền camera",
+  "learnContinueWithoutCamera": "Tiếp tục không dùng camera",
+  "learnCameraNotApplicable": "Camera: không áp dụng",
+  "learnCameraNotApplicableExplanation": "Bạn vẫn có thể học và ôn tập. Bài này sẽ được ghi là không áp dụng camera, không có điểm hay phần thưởng camera. Bạn có thể thử lại camera sau.",
   "noticeReminderTitle": "Đến giờ học ký hiệu",
   "noticeReminderBody": "Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.",
   "noticeStudyChannel": "Nhắc học",

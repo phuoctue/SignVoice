@@ -10,6 +10,23 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get learnCameraNoCameraCount => 'Không áp dụng: không có camera';
+
+  @override
+  String get learnCameraPermissionDeniedCount =>
+      'Không áp dụng: chưa cấp quyền camera';
+
+  @override
+  String get learnContinueWithoutCamera => 'Tiếp tục không dùng camera';
+
+  @override
+  String get learnCameraNotApplicable => 'Camera: không áp dụng';
+
+  @override
+  String get learnCameraNotApplicableExplanation =>
+      'Bạn vẫn có thể học và ôn tập. Bài này sẽ được ghi là không áp dụng camera, không có điểm hay phần thưởng camera. Bạn có thể thử lại camera sau.';
+
+  @override
   String get noticeReminderTitle => 'Đến giờ học ký hiệu';
 
   @override

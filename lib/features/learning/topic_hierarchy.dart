@@ -75,7 +75,7 @@ WordDisplayStage deriveWordDisplayStage(
   if (hasProgress ||
       seenIds.contains(id) ||
       camera == 'PASSED' ||
-      camera == 'BYPASSED') {
+      camera == 'BYPASSED' || camera == 'NOT_APPLICABLE') {
     return WordDisplayStage.learning;
   }
   return WordDisplayStage.unseen;

@@ -64,13 +64,13 @@ export async function topicStats(topicIds: Types.ObjectId[]): Promise<Map<string
 
 // ---------------------------------------------------------------- overview
 type Overview = {learners: number; activeLast7Days: number; wordsRemembered: number; cameraPassRate: number;
-  cameraAttempted: number; cameraPassed: number; topTopics: {topicId: string; title: string; learners: number; completionRate: number}[]};
+  cameraAttempted: number; cameraPassed: number; cameraNotApplicable: {NO_CAMERA: number; PERMISSION_DENIED: number}; topTopics: {topicId: string; title: string; learners: number; completionRate: number}[]};
 let overviewCache: {at: number; value: Promise<Overview>} | undefined;
 export const resetAdminLearningCache = () => { overviewCache = undefined; };
 
 async function computeOverview(now: Date): Promise<Overview> {
   const since = new Date(now.getTime() - 7 * DAY);
-  const [enrollment, active, progress] = await Promise.all([
+  const [enrollment, active, progress, notApplicable] = await Promise.all([
     TopicEnrollment.aggregate<{learners: {n: number}[]; topics: {_id: Types.ObjectId; count: number}[]}>([
       ...realLearnerStages(),
       {$facet: {learners: [{$group: {_id: '$userId'}}, {$count: 'n'}],
@@ -89,6 +89,12 @@ async function computeOverview(now: Date): Promise<Overview> {
       ...realLearnerStages('$_id'),
       {$group: {_id: null, remembered: {$sum: '$remembered'}, attempted: {$sum: '$attempted'}, passed: {$sum: '$passed'}}},
     ]).option({maxTimeMS: budget}),
+    LearningEvent.aggregate<{_id: string; count: number}>([
+      {$match: {kind: 'CAMERA', 'camera.outcome': 'BYPASS', 'camera.bypassReason': {$in: ['NO_CAMERA', 'PERMISSION_DENIED']}}},
+      {$group: {_id: {userId: '$userId', reason: '$camera.bypassReason'}, count: {$sum: 1}}},
+      ...realLearnerStages('$_id.userId'),
+      {$group: {_id: '$_id.reason', count: {$sum: '$count'}}},
+    ]).option({maxTimeMS: budget}),
   ]);
   const topIds = (enrollment[0]?.topics ?? []).map(row => row._id);
   const topics = topIds.length
@@ -101,6 +107,8 @@ async function computeOverview(now: Date): Promise<Overview> {
     learners: enrollment[0]?.learners[0]?.n ?? 0, activeLast7Days: active[0]?.n ?? 0,
     wordsRemembered: totals.remembered, cameraPassRate: ratio(totals.passed, totals.attempted),
     cameraAttempted: totals.attempted, cameraPassed: totals.passed,
+    cameraNotApplicable: {NO_CAMERA: notApplicable.find(row => row._id === 'NO_CAMERA')?.count ?? 0,
+      PERMISSION_DENIED: notApplicable.find(row => row._id === 'PERMISSION_DENIED')?.count ?? 0},
     topTopics: top.map(row => ({topicId: String(row._id), title: named.get(String(row._id))!,
       learners: stats.get(String(row._id))!.learners, completionRate: stats.get(String(row._id))!.completionRate})),
   };

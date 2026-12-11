@@ -47,7 +47,10 @@ globalThis.__cameraHookTest = hooks;
 const reactShim = `data:text/javascript,${encodeURIComponent('export const {useState,useRef,useCallback,useEffect}=globalThis.__cameraHookTest;')}`;
 let captureCalls = 0, lateRecordingStart;
 globalThis.__cameraCaptureTest = {
-  CameraSession: class { async open() {} dispose() {} },
+  CameraSession: class { async open() {
+    const name = {NO_CAMERA: 'NotFoundError', PERMISSION_DENIED: 'NotAllowedError', CAMERA_BUSY: 'NotReadableError'}[process.argv[2]];
+    if (name) throw Object.assign(new Error(name), {name});
+  } dispose() {} },
   createPracticeCapture: captureOptions => {
     captureCalls++;
     return { dispose() {}, async warmPreview() {}, async prepare() { captureOptions.onDetectorReady({delegate:'CPU'}); return {frames:2,timestampsMs:[0,2200]}; }, async startAttempt(_template, options) {
@@ -120,10 +123,11 @@ function tick(ms) {
 }
 
 const code = process.argv[2];
+const unavailable = ['NO_CAMERA', 'PERMISSION_DENIED', 'CAMERA_BUSY'].includes(code);
 const terminal = code.startsWith('CAMERA_TEMPLATE_');
 const topicId = '1123456789abcdef01234567', entryId = '0123456789abcdef01234567';
 const policy = { enabled: true, requiredForProgress: true, thresholds: { score: .82, quality: .8 },
-  scorerVersion: 'landmark-dtw-v1', allowedTemplateStatuses: ['READY'], bypassReasons: ['NO_TEMPLATE'] };
+  scorerVersion: 'landmark-dtw-v1', allowedTemplateStatuses: ['READY'], bypassReasons: ['NO_TEMPLATE', 'NO_CAMERA', 'PERMISSION_DENIED'] };
 const requests = [], receipts = [];
 let release, refreshPromise, refreshes = 0;
 const refreshGate = new Promise(resolve => { release = resolve; });
@@ -132,8 +136,8 @@ const request = async (path, decode, options) => {
   let data;
   if (options?.method === 'POST') {
     const posts = requests.filter(row => row.method === 'POST');
-    if (posts.length === 1) throw code === 'NETWORK' ? new TypeError('offline') : new ApiError(code === '429' ? 429 : 409, code);
-    data = { passed: options.body.outcome !== 'BYPASS', bypass: options.body.outcome === 'BYPASS', unlocked: true, bestScore: null };
+    if (posts.length === 1 && !unavailable) throw code === 'NETWORK' ? new TypeError('offline') : new ApiError(code === '429' ? 429 : 409, code);
+    data = { passed: options.body.outcome !== 'BYPASS', bypass: options.body.outcome === 'BYPASS', unlocked: true, bestScore: null, ...(options.body.bypassReason ? {bypassReason: options.body.bypassReason} : {}) };
   } else {
     await refreshGate;
     data = path.endsWith('/camera-policy') ? { ...policy, allowedTemplateStatuses: ['READY'] } : {
@@ -158,6 +162,21 @@ try {
   flush(); await settle();
   const initialPermissionState = view.permissionState;
   view.videoRef.current = {};
+  if (unavailable) {
+    await view.submitBypass('NO_CAMERA'); await view.submitBypass('PERMISSION_DENIED'); await settle();
+    assert.equal(requests.length, 0, 'no failure must mean no bypass');
+    await view.openCamera(); await settle();
+    assert.equal(view.phase, {NO_CAMERA: 'no_camera', PERMISSION_DENIED: 'denied', CAMERA_BUSY: 'camera_busy'}[code]);
+    if (code === 'CAMERA_BUSY') {
+      await view.submitBypass('NO_CAMERA'); await settle(); assert.equal(requests.length, 0);
+    } else {
+      await view.submitBypass(code); await settle();
+      assert.equal(requests.length, 1); assert.equal(requests[0].body.bypassReason, code);
+      assert.equal(receipts[0].passed, false); assert.equal(receipts[0].bypassReason, code);
+      assert.equal(receipts[0].bestScore, null); assert.equal(receipts[0].unlocked, true);
+    }
+    console.log(JSON.stringify({code, phase: view.phase}));
+  } else {
   await view.openCamera(); await settle(); assert.equal(view.phase, 'preview');
   view.startCountdownAndRecord(); flush(); tick(3000); await settle();
   if (code.startsWith('LATE_')) {
@@ -215,6 +234,7 @@ try {
     assert.equal(posts.length, 2); assert.deepEqual(posts[1].body, scored); assert.equal(view.phase, 'result');
   }
   console.log(JSON.stringify({ code, posts: posts.map(row => row.body.outcome), phase: view.phase, refreshes, initialPermissionState }));
+  }
   }
 } finally {
   for (const cell of cells) cell?.cleanup?.();

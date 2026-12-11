@@ -42,7 +42,7 @@ class LearningPage {
     final items = (data['items'] as List? ?? []).map((v) {
       final word = LearningRecord.from(v as Map);
       if (word.containsKey('cameraStatus') &&
-          !['PASSED', 'BYPASSED', 'NONE'].contains(word['cameraStatus'])) {
+          !['PASSED', 'BYPASSED', 'NOT_APPLICABLE', 'NONE'].contains(word['cameraStatus'])) {
         word['cameraStatus'] = 'NONE';
       }
       if (word.containsKey('unlocked')) {

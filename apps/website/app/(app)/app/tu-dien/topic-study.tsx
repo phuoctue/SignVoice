@@ -642,6 +642,8 @@ function TopicStudySession({
 					const nextCameraStatus =
 						item.cameraStatus === "PASSED" || verdict.passed
 							? ("PASSED" as const)
+							: verdict.bypass && verdict.unlocked && (verdict.bypassReason === 'NO_CAMERA' || verdict.bypassReason === 'PERMISSION_DENIED')
+								? ("NOT_APPLICABLE" as const)
 							: verdict.bypass && verdict.unlocked && !hasCameraPracticeStep(item, cameraPolicy)
 								? ("BYPASSED" as const)
 								: (item.cameraStatus ?? "NONE");

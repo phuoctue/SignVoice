@@ -256,7 +256,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
           ? context.l10n.learnUnableToCompleteCameraPractice
           : c.error ?? context.l10n.learnPleaseTryAgain,
     CameraPracticePhase.result =>
-      c.verdict?.passed == true
+      c.verdict?.bypass == true
+          ? context.l10n.learnCameraNotApplicable
+          : c.verdict?.passed == true
           ? context.l10n.learnCameraPracticePassed
           : c.reasons.contains('LOW_FPS')
           ? context.l10n.learnThisAttemptMayNotAccuratelyReflectYour
@@ -497,6 +499,17 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                         ),
                       ),
                     ),
+                  if (c.unavailableReason != null) ...[
+                    Text(context.l10n.learnCameraNotApplicableExplanation),
+                    TextButton(
+                      key: const ValueKey('camera-continue-without'),
+                      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                      onPressed: widget.active && foreground
+                          ? () { final reason = c.unavailableReason; if (reason != null) unawaited(c.bypass(reason)); }
+                          : null,
+                      child: Text(context.l10n.learnContinueWithoutCamera),
+                    ),
+                  ],
                   if (code == 'permission_denied' && canOpenMediaAppSettings)
                     TextButton.icon(
                       onPressed: () async {
@@ -843,6 +856,24 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     double? bestScore,
   ) {
     final passed = c.verdict?.passed == true;
+    if (c.verdict?.bypass == true) {
+      return Semantics(
+        liveRegion: true,
+        child: Column(
+          key: const ValueKey('camera-not-applicable'),
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(context.l10n.learnCameraNotApplicable),
+            Text(context.l10n.learnCameraNotApplicableExplanation),
+            TextButton(
+              onPressed: widget.active && foreground ? c.prepare : null,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              child: Text(context.l10n.retry),
+            ),
+          ],
+        ),
+      );
+    }
     final usable = c.match?.quality.usable == true;
     final lowFps = c.reasons.contains('LOW_FPS');
     final delegate = c.source is NativeLandmarkSource
@@ -1258,6 +1289,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   ),
                 ),
               _buildPerformanceGuidance(active),
+              if (widget.word['cameraStatus'] == 'NOT_APPLICABLE' && c.verdict?.bypass != true)
+                Text(context.l10n.learnCameraNotApplicableExplanation),
               if (showStage) ...[
                 const SizedBox(height: 12),
                 _buildStageArea(context, palette, thresholdPct, wordName),
@@ -1265,15 +1298,16 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               if (c.phase == CameraPracticePhase.result) ...[
                 const SizedBox(height: 12),
                 _buildResultCard(context, palette, thresholdPct, bestScore),
-                LearningAttemptAdvice(
-                  key: ValueKey(c.reportAttempt),
-                  word: wordName,
-                  components: c.match?.components,
-                  previousComponents: c.previousComponents,
-                  adviceVariant: c.adviceVariant,
-                  reasons: c.reasons,
-                  bestScore: bestScore,
-                ),
+                if (c.verdict?.bypass != true)
+                  LearningAttemptAdvice(
+                    key: ValueKey(c.reportAttempt),
+                    word: wordName,
+                    components: c.match?.components,
+                    previousComponents: c.previousComponents,
+                    adviceVariant: c.adviceVariant,
+                    reasons: c.reasons,
+                    bestScore: bestScore,
+                  ),
               ],
               if (c.phase == CameraPracticePhase.error &&
                   c.pending != null) ...[

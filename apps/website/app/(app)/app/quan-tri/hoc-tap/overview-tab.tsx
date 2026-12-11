@@ -1,6 +1,7 @@
 "use client";
 
 import { useAdminCopy } from "../../../../../lib/i18n/admin-client";
+import {useT} from '../../../../../lib/i18n/client';
 
 import {
 	Activity,
@@ -34,6 +35,7 @@ export function OverviewTab({
 	onOpenTopics: () => void;
 }) {
 	const { t: adminT, label: adminLabel } = useAdminCopy();
+	const t = useT('appDictionary');
 	if (loading && !data) {
 		return (
 			<div className="flex flex-col gap-5" data-testid="learning-overview-loading">
@@ -158,6 +160,10 @@ export function OverviewTab({
 				</div>
 			</section>
 
+			<div data-testid="learning-camera-not-applicable">
+				<p>{t('cameraNoCameraCount')}: {formatNumber(stats.cameraNotApplicable?.NO_CAMERA ?? 0)}</p>
+				<p>{t('cameraPermissionDeniedCount')}: {formatNumber(stats.cameraNotApplicable?.PERMISSION_DENIED ?? 0)}</p>
+			</div>
 			<section
 				className="qt-panel-card"
 				aria-label={adminT("mostPopularTopics")}

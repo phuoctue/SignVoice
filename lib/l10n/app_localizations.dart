@@ -98,6 +98,36 @@ abstract class AppLocalizations {
     Locale('vi'),
   ];
 
+  /// No description provided for @learnCameraNoCameraCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không áp dụng: không có camera'**
+  String get learnCameraNoCameraCount;
+
+  /// No description provided for @learnCameraPermissionDeniedCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không áp dụng: chưa cấp quyền camera'**
+  String get learnCameraPermissionDeniedCount;
+
+  /// No description provided for @learnContinueWithoutCamera.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục không dùng camera'**
+  String get learnContinueWithoutCamera;
+
+  /// No description provided for @learnCameraNotApplicable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Camera: không áp dụng'**
+  String get learnCameraNotApplicable;
+
+  /// No description provided for @learnCameraNotApplicableExplanation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn vẫn có thể học và ôn tập. Bài này sẽ được ghi là không áp dụng camera, không có điểm hay phần thưởng camera. Bạn có thể thử lại camera sau.'**
+  String get learnCameraNotApplicableExplanation;
+
   /// No description provided for @noticeReminderTitle.
   ///
   /// In vi, this message translates to:
