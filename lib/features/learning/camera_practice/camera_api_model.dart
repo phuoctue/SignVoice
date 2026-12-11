@@ -92,6 +92,7 @@ class CameraAttemptVerdict {
     required this.unlocked,
     required this.bestScore,
     this.attemptId,
+    this.bypassReason,
   });
   factory CameraAttemptVerdict.fromJson(Map<String, dynamic> value) {
     if (value['passed'] is! bool ||
@@ -103,19 +104,20 @@ class CameraAttemptVerdict {
     return CameraAttemptVerdict(
       passed: value['passed'],
       bypass: value['bypass'],
+      bypassReason: value['bypassReason'] is String
+          ? value['bypassReason'] as String
+          : null,
       unlocked: value['unlocked'],
       bestScore: (value['bestScore'] as num?)?.toDouble(),
     );
   }
   final String? attemptId;
+  final String? bypassReason;
   final bool passed, bypass, unlocked;
   final double? bestScore;
 }
 
-bool requiresCameraPractice(
-  Map<String, dynamic> word, [
-  CameraPolicy? policy,
-]) {
+bool requiresCameraPractice(Map<String, dynamic> word, [CameraPolicy? policy]) {
   if (word['cameraExempt'] == true) return false;
   final ref = SignTemplateRef.decode(word['signTemplate']);
   if (ref == null) return false;
@@ -124,7 +126,10 @@ bool requiresCameraPractice(
 
 bool cameraCleared(Map<String, dynamic> word, [CameraPolicy? policy]) {
   if (word['cameraExempt'] == true) return true;
-  if (word['cameraStatus'] == 'PASSED') return true;
+  if (word['cameraStatus'] == 'PASSED' ||
+      word['cameraStatus'] == 'NOT_APPLICABLE') {
+    return true;
+  }
   if (requiresCameraPractice(word, policy)) return false;
   return word['cameraStatus'] == 'BYPASSED';
 }

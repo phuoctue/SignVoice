@@ -17,6 +17,7 @@ export type LearningOverview = {
 	cameraPassRate: number;
 	cameraAttempted: number;
 	cameraPassed: number;
+	cameraNotApplicable?: {NO_CAMERA: number; PERMISSION_DENIED: number};
 	topTopics: LearningTopTopic[];
 };
 
@@ -238,6 +239,7 @@ export function decodeLearningOverview(raw: unknown): LearningOverview {
 		cameraPassRate: safeRatio(data.cameraPassRate),
 		cameraAttempted: safeInt(data.cameraAttempted),
 		cameraPassed: safeInt(data.cameraPassed),
+		cameraNotApplicable: {NO_CAMERA: safeInt(asRecord(data.cameraNotApplicable)?.NO_CAMERA), PERMISSION_DENIED: safeInt(asRecord(data.cameraNotApplicable)?.PERMISSION_DENIED)},
 		topTopics,
 	};
 }

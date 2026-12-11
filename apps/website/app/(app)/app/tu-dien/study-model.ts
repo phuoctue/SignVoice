@@ -111,7 +111,7 @@ export function hasCameraPracticeStep(
 /**
  * Single policy-aware camera-clear rule:
  * - Exempt words are cleared.
- * - Words requiring camera (available template, not exempt) are cleared ONLY when server cameraStatus is PASSED.
+ * - Available templates need PASSED or NOT_APPLICABLE from the server; the latter clears progression only.
  * - Stage REMEMBERED/REVIEW alone and legacy ACCESSIBILITY rows are never camera passes.
  * - Non-exempt words without an available template are cleared by PASSED or NO_TEMPLATE BYPASSED.
  */
@@ -120,7 +120,7 @@ export function isWordCameraCleared(
 	policy: Pick<CameraPolicy, "allowedTemplateStatuses"> = DEFAULT_CAMERA_POLICY,
 ): boolean {
 	if (word.cameraExempt === true) return true;
-	if (word.cameraStatus === "PASSED") return true;
+	if (word.cameraStatus === "PASSED" || word.cameraStatus === "NOT_APPLICABLE") return true;
 	if (hasCameraPracticeStep(word, policy)) return false;
 	// No camera path: existing remembered/review progress stays valid (backend needs no camera receipt).
 	return word.cameraStatus === "BYPASSED" || word.stage === "REMEMBERED" || word.stage === "REVIEW";

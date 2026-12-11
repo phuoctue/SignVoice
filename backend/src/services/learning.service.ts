@@ -155,7 +155,11 @@ export function progressStages(userId: Types.ObjectId): PipelineStage.FacetPipel
       'REVIEW', { $ifNull: ['$progress.stage', 'LEARNING'] },
     ] } } },
     { $set: { cameraStatus: { $cond: [{ $ne: [{ $ifNull: ['$progress.camera.passedAt', null] }, null] }, 'PASSED',
-      { $cond: [{ $and: [{ $ne: [{ $ifNull: ['$progress.camera.bypass.at', null] }, null] }, { $eq: ['$progress.camera.bypass.reason', 'NO_TEMPLATE'] }] }, 'BYPASSED', 'NONE'] }] } } },
+      { $cond: [{ $ne: [{ $ifNull: ['$progress.camera.bypass.at', null] }, null] },
+        { $switch: {branches: [
+          {case: {$in: ['$progress.camera.bypass.reason', ['NO_CAMERA', 'PERMISSION_DENIED']]}, then: 'NOT_APPLICABLE'},
+          {case: {$eq: ['$progress.camera.bypass.reason', 'NO_TEMPLATE']}, then: 'BYPASSED'},
+        ], default: 'NONE'} }, 'NONE'] }] } } },
   ];
 }
 

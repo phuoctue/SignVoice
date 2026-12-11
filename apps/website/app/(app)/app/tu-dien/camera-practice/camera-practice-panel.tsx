@@ -27,6 +27,7 @@ import {
 	type CameraPolicy,
 	type CameraStatus,
 	cameraPracticeMode,
+	cameraUnavailableReason,
 	qualityLevelLabel,
 	type SessionRequest,
 	type SignTemplateRef,
@@ -800,9 +801,11 @@ function ActiveCameraPracticePanel({
 										: t("thisDeviceDoesnTSupport")}
 						</h3>
 						<p>{practice.captureError}</p>
+						{cameraUnavailableReason(practice.phase, policy) && <p>{t('cameraNotApplicableExplanation')}</p>}
 						{practice.phase === "denied" && <CameraPermissionSteps />}
 						<CaptureRecoveryTips phase={practice.phase} />
 						<div className="cam-actions">
+							{cameraUnavailableReason(practice.phase, policy) && <button type="button" className="study-button" data-testid="camera-continue-without" onClick={() => { const reason = cameraUnavailableReason(practice.phase, policy); if (reason) void practice.submitBypass(reason); }}>{t('continueWithoutCamera')}</button>}
 							<button
 								type="button"
 								className="study-button primary"
@@ -922,7 +925,13 @@ function ActiveCameraPracticePanel({
 				</div>
 			)}
 
-			{practice.phase === "result" && practice.completed && (
+			{(cameraStatus === 'NOT_APPLICABLE' || (practice.phase === 'result' && practice.completed?.verdict.bypass)) && (
+				<div className="cam-info-panel" role="status" data-testid="camera-not-applicable">
+					<div className="cam-alert-body"><h3>{t('cameraNotApplicable')}</h3><p>{t('cameraNotApplicableExplanation')}</p>
+					{practice.phase === 'result' && <button type="button" className="study-button" onClick={practice.retryPractice}>{t('tryAgain')}</button>}</div>
+				</div>
+			)}
+			{practice.phase === "result" && practice.completed && !practice.completed.verdict.bypass && (
 				<div
 					className={`cam-result-card ${
 						practice.completed.verdict.passed

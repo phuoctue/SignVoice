@@ -282,7 +282,7 @@ export function deriveWordDisplayStage(
 		hasServerProgress ||
 		seenIds.has(word.id) ||
 		word.cameraStatus === "PASSED" ||
-		word.cameraStatus === "BYPASSED"
+		word.cameraStatus === "BYPASSED" || word.cameraStatus === "NOT_APPLICABLE"
 	) {
 		return "LEARNING";
 	}

@@ -1,4 +1,6 @@
 export default {
+  cameraNoCameraCount: "Không áp dụng: không có camera",
+  cameraPermissionDeniedCount: "Không áp dụng: chưa cấp quyền camera",
   // Dictionary browse (/app/tu-dien/kham-pha)
   browseTitle: "Từ điển ký hiệu",
   browseSubtitle: "Xem rõ động tác, khám phá từ theo chủ đề.",

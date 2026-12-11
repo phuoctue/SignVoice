@@ -50,7 +50,7 @@ export const CAMERA_REASONS = [
 ] as const;
 export type CameraReason = (typeof CAMERA_REASONS)[number];
 
-export type CameraStatus = "PASSED" | "BYPASSED" | "NONE";
+export type CameraStatus = "PASSED" | "BYPASSED" | "NOT_APPLICABLE" | "NONE";
 export type CameraOutcome = "PASS" | "FAIL" | "BYPASS";
 
 export type SignTemplateRef = {
@@ -87,11 +87,17 @@ export type CameraAttemptPayload = {
 
 export type CameraAttemptVerdict = {
 	attemptId?: string;
+	bypassReason?: CameraBypassReason;
 	passed: boolean;
 	bypass: boolean;
 	bestScore: number | null;
 	unlocked: boolean;
 };
+
+export function cameraUnavailableReason(phase: string, policy: Pick<CameraPolicy, 'bypassReasons'>): CameraBypassReason | undefined {
+	const reason = phase === 'denied' ? 'PERMISSION_DENIED' : phase === 'no_camera' ? 'NO_CAMERA' : undefined;
+	return reason && policy.bypassReasons.includes(reason) ? reason : undefined;
+}
 
 export type CameraErrorKind =
 	| "rate_limited"
@@ -219,6 +225,7 @@ export function decodeCameraAttemptVerdict(value: unknown): CameraAttemptVerdict
 	return {
 		passed: data.passed,
 		bypass: data.bypass,
+		...(typeof data.bypassReason === 'string' && VALID_BYPASS_SET.has(data.bypassReason) ? {bypassReason: data.bypassReason as CameraBypassReason} : {}),
 		bestScore: data.bestScore,
 		unlocked: data.unlocked,
 	};

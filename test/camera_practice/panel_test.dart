@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_controller.dart';
+import 'package:sign_voice/features/learning/camera_practice/camera_practice_visuals.dart';
 import 'package:sign_voice/features/learning/camera_practice/landmark_frame.dart';
 
 import 'controller_test.dart';
@@ -14,6 +15,33 @@ import 'package:sign_voice/features/learning/camera_practice/camera_api_model.da
 
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
+  for (final reason in ['no_camera', 'permission_denied']) {
+    testWidgets('$reason offers continuation only after failure and shows no camera score', (tester) async {
+      final source = FakeLandmarkSource()..startError = LandmarkSourceException(reason, reason);
+      final service = CameraService();
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: SingleChildScrollView(child: CameraPracticePanel(
+        topicId: 'topic', word: {'_id': 'entry', 'word': 'Xin chào', 'signTemplate': {'status': 'READY', 'url': ref.url, 'version': '1'}},
+        service: service, policy: policy, source: source,
+      )))));
+      expect(find.byKey(const ValueKey('camera-continue-without')), findsNothing);
+      await tester.tap(find.text('Thực hành bằng camera'));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      final skip = find.byKey(const ValueKey('camera-continue-without'));
+      expect(skip, findsOneWidget);
+      await tester.ensureVisible(skip);
+      await tester.tap(skip);
+      await tester.pumpAndSettle();
+      expect(service.bodies.single['bypassReason'], reason == 'no_camera' ? 'NO_CAMERA' : 'PERMISSION_DENIED');
+      expect(find.byKey(const ValueKey('camera-not-applicable')), findsOneWidget);
+      expect(find.byKey(const ValueKey('camera-result-pass')), findsNothing);
+      expect(find.byKey(const ValueKey('camera-result-retry')), findsNothing);
+      expect(find.byType(CameraScoreThresholdMeter), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await source.events.close();
+    });
+  }
   for (final code in [
     'CAMERA_TEMPLATE_UNAVAILABLE',
     'CAMERA_TEMPLATE_MISMATCH',

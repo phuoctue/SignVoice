@@ -9,6 +9,7 @@ import { cameraQualityTips } from "./quality-feedback";
 import { encodeHints, HAND_REASONS, type HandsNeeded, handsNeeded as classifyHands, liveHints } from "./guidance";
 import {
 	buildBypassAttemptPayload,
+	cameraUnavailableReason,
 	buildScoredAttemptPayload,
 	type CameraAttemptPayload,
 	type CameraAttemptVerdict,
@@ -876,6 +877,8 @@ export function useCameraPractice({
 	const submitBypass = useCallback(
 		async (reason: CameraBypassReason) => {
 			if (busyRef.current || lessonStaleRef.current) return;
+			if (!policy.bypassReasons.includes(reason)) return;
+			if ((reason === 'NO_CAMERA' || reason === 'PERMISSION_DENIED') && cameraUnavailableReason(phaseRef.current, policy) !== reason) return;
 			stopCapture();
 			const payload = buildBypassAttemptPayload({
 				attemptId: generateAttemptId(),
