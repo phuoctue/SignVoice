@@ -23,5 +23,5 @@ export default function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/", "/app/:path*", "/en/:path*", "/tu-dien/:path*", "/bo-suu-tap/:path*", "/dang-nhap", "/dang-ky", "/quen-mat-khau", "/dat-lai-mat-khau"],
+  matcher: ["/", "/app/:path*", "/en/:path*", "/tu-dien/:path*", "/bo-suu-tap/:path*", "/huong-dan-giao-vien", "/dang-nhap", "/dang-ky", "/quen-mat-khau", "/dat-lai-mat-khau"],
 };

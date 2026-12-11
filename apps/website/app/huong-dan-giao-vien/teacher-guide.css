@@ -1,0 +1,26 @@
+.teacher-guide { max-width: 72rem; padding-block: clamp(2rem, 5vw, 5rem); }
+.teacher-guide-hero { max-width: 52rem; display: grid; gap: 1.5rem; padding-bottom: clamp(2rem, 5vw, 4rem); }
+.teacher-guide-eyebrow { display: flex; align-items: center; gap: .65rem; color: var(--primary-hover); font-weight: 600; }
+.teacher-guide h1 { max-width: 15ch; text-wrap: balance; }
+.teacher-guide-intro { max-width: 46rem; font-size: clamp(1.125rem, 2vw, 1.4rem); }
+.teacher-guide-actions { display: flex; gap: .75rem 1.5rem; align-items: center; flex-wrap: wrap; }
+.teacher-guide-actions a { display: inline-flex; align-items: center; justify-content: center; gap: .75rem; min-height: 2.75rem; padding: .75rem 1rem; border-radius: .75rem; text-underline-offset: .2em; }
+.teacher-guide-actions .teacher-guide-primary { background: var(--brand-primary); color: var(--brand-primary-fg); text-decoration: none; }
+.teacher-guide-steps { list-style: none; margin: 0; padding: 0; }
+.teacher-guide-steps li { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 2rem; border-top: 1px solid var(--control-border); padding-block: 2rem; }
+.teacher-guide-step-mark { display: flex; justify-content: space-between; align-items: start; gap: .75rem; color: var(--primary-hover); }
+.teacher-guide-step-mark span { font-size: 2rem; line-height: 1; font-weight: 600; }
+.teacher-guide-step-mark svg { flex-shrink: 0; }
+.teacher-guide h2 { font-size: clamp(1.4rem, 2.5vw, 1.9rem); line-height: 1.3; letter-spacing: -.02em; margin-bottom: 1rem; }
+.teacher-guide-steps p, .teacher-guide-check p { max-width: 65ch; color: var(--ink); }
+.teacher-guide p + p { margin-top: 1rem; }
+.teacher-guide .teacher-guide-note { border-left: 3px solid var(--control-border); padding-left: 1rem; color: var(--muted); }
+.teacher-guide-check { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem; border: 1px solid var(--control-border); border-radius: 1rem; padding: clamp(1rem, 3vw, 2rem); background: var(--surface); }
+.teacher-guide-check > svg { color: var(--primary-hover); }
+.teacher-guide-limit { max-width: 65ch; margin-top: 1.5rem; }
+@media (max-width: 700px) {
+  .teacher-guide-steps li { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .teacher-guide-step-mark { justify-content: start; }
+  .teacher-guide-check { grid-template-columns: minmax(0, 1fr); }
+  .teacher-guide-actions { align-items: stretch; flex-direction: column; }
+}

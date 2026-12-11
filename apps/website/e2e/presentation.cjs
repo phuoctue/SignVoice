@@ -18,10 +18,12 @@ const origin = process.env.W3_LOCAL_ORIGIN || "http://127.0.0.1:3199";
 assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname), "loopback only");
 const code = "a".repeat(32);
 const topic = "1".repeat(24);
+const imageDir = process.env.TEACHP0_IMAGE_DIR || "E:/WorkSpace/SignVoice/Image";
 const words = ["Mẹ", "Cha"].map((word, index) => ({
-  _id: String(index + 2).repeat(24), word, definition: `Definition ${index}`,
-  categoryId: { _id: topic, name: "Family" }, videoUrl: `/sign-media/${"b".repeat(64)}.mp4`,
-  meaningEn: { text: index ? "Father" : "Mother", source: "EDITOR", status: "APPROVED", updatedAt: "2026-12-10T00:00:00Z" },
+  _id: String(index + 2).repeat(24), word, definition: index ? "Người cha trong gia đình." : "Người mẹ trong gia đình.",
+  categoryId: { _id: topic, name: "Gia đình" }, videoUrl: `/sign-media/${"b".repeat(64)}.mp4`,
+  reviewStatus: index ? undefined : "NEEDS_EXPERT_REVIEW", contentSource: "AI_DRAFT",
+  meaningEn: { text: index ? "Father" : "Mother", source: index ? "EDITOR" : "AI_DRAFT", status: index ? "APPROVED" : "DRAFT", updatedAt: "2026-12-10T00:00:00Z" },
   notes: "private-notes", updatedBy: "private-reviewer",
 }));
 
@@ -35,8 +37,16 @@ async function audit(page, label) {
 }
 
 async function run() {
+  fs.mkdirSync(imageDir, { recursive: true });
   const browser = await chromium.launch({ executablePath: process.env.W3_CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe", headless: true });
   try {
+    const remembered = await browser.newContext();
+    await remembered.addCookies([{ name: "signvoice-locale", value: "en", url: origin }]);
+    const guide = await remembered.newPage();
+    await remembered.route("**/api/**", route => route.fulfill({ status: 404, body: "local fixture only" }));
+    await guide.goto(`${origin}/huong-dan-giao-vien`);
+    assert.equal(await guide.locator("html").getAttribute("lang"), "vi", "Vietnamese guide URL overrides a remembered English locale");
+    await remembered.close();
     for (const locale of ["vi", "en"]) for (const width of [390, 1440]) for (const kind of ["shared", "topic"]) {
       const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: "no-preference" });
       const page = await context.newPage();
@@ -53,12 +63,15 @@ async function run() {
         assert.equal(request.headers().cookie, undefined, "credentials omitted");
         requests++;
         const body = { success: true, data: kind === "shared" ? {
-          collection: { _id: topic, name: "Family", userId: "private-owner" }, items: words,
+          collection: { _id: topic, name: "Gia đình", userId: "private-owner" }, items: words,
           pagination: { total: 2, pages: 1, page: 1 },
         } : words, pagination: { total: 2, limit: 20, skip: 0 } };
         await route.fulfill({ status, contentType: "application/json", body: JSON.stringify(status === 200 ? body : { success: false }) });
       });
-      await context.route("**/sign-media/**", route => route.fulfill({ status: 404, body: "fixture media failure" }));
+      let mediaReady = false;
+      await context.route("**/sign-media/**", route => mediaReady
+        ? route.fulfill({ path: path.join(__dirname, "fixtures/sign.mp4"), contentType: "video/mp4" })
+        : route.fulfill({ status: 404, body: "fixture media failure" }));
       // Observe the first commit too: checking after hydration alone misses the reduced-motion flash.
       await context.addInitScript(() => {
         window.motionFlashes = 0;
@@ -79,16 +92,16 @@ async function run() {
       assert.equal((await page.locator("main").innerText()).includes("private-"), false);
       const regressionFailures = [];
       if (await page.evaluate(() => window.motionFlashes) !== 0) regressionFailures.push("NIT-4: reduced-motion note flashed");
-      const toggle = page.locator(".present-options button");
+      const toggle = page.locator(".present-options button[data-answers-hidden]");
       if (await toggle.getAttribute("aria-pressed") !== null) regressionFailures.push("NIT-3: changing label also exposes pressed state");
       const before = await toggle.innerText();
       await toggle.click();
       assert.notEqual(await toggle.innerText(), before);
       assert.equal(await page.getByTestId("present-term").innerText() === "Mẹ", false);
-      assert.equal((await page.locator(".present-stage").innerText()).includes("Definition 0"), false);
+      assert.equal((await page.locator(".present-stage").innerText()).includes(words[0].definition), false);
       assert.equal(await page.locator(".english-meaning-text").count(), 0);
       await toggle.click();
-      await page.locator("input[type=checkbox]").check();
+      await page.locator(".present-options input[type=checkbox]").check();
       await page.getByText("Mother", { exact: true }).waitFor();
       await page.locator("h1").focus();
       await page.keyboard.press("ArrowRight");
@@ -123,6 +136,63 @@ async function run() {
       if (page.url() !== url) regressionFailures.push("NIT-1: Escape exited presentation");
       assert.deepEqual(regressionFailures, [], label);
 
+      if (locale === "vi") {
+        const classroom = page.getByRole("button", { name: "Chế độ lớp học", exact: true });
+        await classroom.focus();
+        await page.keyboard.press("Enter");
+        assert.equal(await classroom.getAttribute("aria-pressed"), "true");
+        const large = page.getByRole("checkbox", { name: "Chữ cực lớn", exact: true });
+        const contrast = page.getByRole("checkbox", { name: "Tương phản cao", exact: true });
+        assert.equal(await large.isChecked(), true);
+        assert.equal(await contrast.isChecked(), true);
+        const share = page.locator("main > .present-share");
+        await share.waitFor();
+        assert.equal(await share.locator("code").count(), kind === "shared" ? 1 : 0);
+        if (kind === "shared") assert.equal(await share.locator("code").innerText(), code);
+        const studentUrl = url.replace("?present=1", "").replace("/trinh-chieu", "");
+        assert.equal(await share.locator("a").getAttribute("href"), new URL(studentUrl).pathname + new URL(studentUrl).search);
+        await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+        await share.getByRole("button").click();
+        assert.equal(await page.evaluate(() => navigator.clipboard.readText()), studentUrl);
+        await page.getByText("Cần chuyên gia kiểm tra · Đối chiếu nội dung trước khi dạy.", { exact: true }).waitFor();
+        await page.getByText(/Nghĩa tiếng Anh có bản dịch máy\/bản nháp/).waitFor();
+        await large.uncheck();
+        assert.equal(await page.locator("main").getAttribute("data-large-text"), "false");
+        await large.check();
+        await contrast.uncheck();
+        assert.equal(await page.locator("main").getAttribute("data-high-contrast"), "false");
+        await contrast.check();
+        mediaReady = true;
+        await page.locator(".present-media button").click();
+        await page.waitForFunction(() => document.querySelector(".present-media video")?.readyState >= 2);
+        await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+        for (const theme of ["light", "dark"]) {
+          if (await page.evaluate(() => document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) !== theme) await page.getByRole("button", { name: "Đổi giao diện sáng hoặc tối" }).click();
+          assert.equal(await page.locator("main").evaluate(element => getComputedStyle(element).backgroundColor), theme === "dark" ? "rgb(0, 0, 0)" : "rgb(255, 255, 255)");
+          await audit(page, `${label}/classroom/${theme}`);
+          await page.locator("h1").focus();
+          await page.screenshot({ path: path.join(imageDir, `TEACHP0-VI-${width}-${theme}-${kind}.png`), fullPage: true });
+        }
+        await toggle.click();
+        assert.equal((await page.locator(".present-stage").innerText()).includes(words[0].definition), false);
+        assert.equal(await page.locator(".english-meaning-text").count(), 0);
+        assert.equal(await page.locator(".present-media figcaption").innerText(), "Đoán ký hiệu");
+        await page.locator("h1").focus();
+        await page.keyboard.press("ArrowRight");
+        await page.getByText(/Nội dung gốc từ AI/).waitFor();
+        assert.equal(await page.locator(".present-warnings").getByText(/Cần chuyên gia/).count(), 0);
+        await page.keyboard.press("ArrowLeft");
+        await toggle.click();
+        await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+        await audit(page, `${label}/classroom/200%`);
+        await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+        await classroom.click();
+        assert.equal(await classroom.getAttribute("aria-pressed"), "false");
+        assert.equal(await page.locator(".present-classroom-options").count(), 0);
+        assert.equal(await page.locator("main").getAttribute("data-large-text"), "false");
+        assert.equal(await page.locator("main").getAttribute("data-high-contrast"), "false");
+      }
+
       // Initial 429 can be retried, while revoked 404 has no retry.
       status = 429;
       await page.reload();
@@ -151,6 +221,23 @@ async function run() {
       await page.waitForURL(value => !value.searchParams.has("present") && !value.pathname.endsWith("trinh-chieu"));
       await context.close();
       console.log(`PASS ${label}: keyboard, hidden answers, motion, media retry, 429/404, noindex/read-only, 200% text, axe`);
+    }
+    for (const width of [390, 1440]) for (const theme of ["light", "dark"]) {
+      const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: "reduce" });
+      await context.addInitScript(value => localStorage.setItem("signvoice-theme", value), theme);
+      const page = await context.newPage();
+      await context.route("**/api/**", route => route.fulfill({ status: 404, body: "local fixture only" }));
+      await page.goto(`${origin}/huong-dan-giao-vien`);
+      await page.getByRole("heading", { name: "Hướng dẫn cho giáo viên", exact: true }).waitFor();
+      assert.equal(await page.locator(".teacher-guide-steps > li").count(), 3);
+      assert.equal(await page.getByRole("link", { name: "Mở bộ sưu tập của tôi", exact: true }).getAttribute("href"), "/app/tu-dien/bo-suu-tap");
+      await audit(page, `guide/${width}/${theme}`);
+      await page.addStyleTag({ content: "nextjs-portal { display: none; }" });
+      await page.screenshot({ path: path.join(imageDir, `TEACHP0-VI-${width}-${theme}-guide.png`), fullPage: true });
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+      await audit(page, `guide/${width}/${theme}/200%`);
+      await context.close();
+      console.log(`PASS teacher guide VI/${width}/${theme}: content, links, 200% text, axe`);
     }
   } finally { await browser.close(); }
 }
