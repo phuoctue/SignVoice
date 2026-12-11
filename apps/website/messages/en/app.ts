@@ -365,6 +365,7 @@ const app = {
   "learnPagerPage": "Page {page}/{pages}",
   "continueLearning": "Continue",
   "continueAccessibleTopicOnly": "Continue: {topic}",
-  "nextUpLabel": "Next up"
+  "nextUpLabel": "Next up",
+  "teacherNav": "Teachers"
 };
 export default app;

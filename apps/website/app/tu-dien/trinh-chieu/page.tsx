@@ -11,5 +11,5 @@ export default async function Page({ searchParams }: { searchParams: Promise<Sea
   const query = await searchParams;
   const id = dictionaryId(query.categoryId);
   if (!id) notFound();
-  return <PresentationPage source={{ kind: "topic", id }} backHref={`/tu-dien?categoryId=${id}`} href={`/tu-dien/trinh-chieu?categoryId=${id}`} follow={query.follow === "1"} sign={typeof query.sign === "string" ? query.sign : undefined} />;
+  return <PresentationPage source={{ kind: "topic", id }} backHref={`/tu-dien?categoryId=${id}`} href={`/tu-dien/trinh-chieu?categoryId=${id}`} follow={query.follow === "1"} quiz={query.mode === "quiz"} sign={typeof query.sign === "string" ? query.sign : undefined} />;
 }

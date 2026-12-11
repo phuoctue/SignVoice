@@ -182,6 +182,24 @@ describe('opt-in Next public routing', () => {
     expect(hits).toHaveLength(count);
   });
 
+  it('serves teacher workspace routes through ingress with no caching and rejects unknown siblings', async () => {
+    const app = await createApp();
+    for (const prefix of ['', '/en']) {
+      for (const page of ['/app/giao-vien', '/app/giao-vien/chuan-bi', '/app/giao-vien/trinh-chieu', '/app/giao-vien/huong-dan']) {
+        const path = prefix + page;
+        await request(app).get(path).expect(200).expect('Cache-Control', 'no-store');
+        expect(hits.at(-1)?.url).toBe(path);
+        await request(app).head(path).expect(200);
+        await request(app).post(path).expect(405);
+      }
+      const count = hits.length;
+      for (const page of ['/app/giao-vien-khac', '/app/giao-vien/', '/app/giao-vien/unknown', '/app/giao-vien/huong-dan/extra']) {
+        await request(app).get(prefix + page).expect(404);
+      }
+      expect(hits).toHaveLength(count);
+    }
+  });
+
   it('serves both teacher guide locales through ingress without allowing unknown sibling pages', async () => {
     const app = await createApp();
     for (const path of ['/huong-dan-giao-vien', '/en/huong-dan-giao-vien']) {

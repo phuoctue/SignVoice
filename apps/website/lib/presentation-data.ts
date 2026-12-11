@@ -3,7 +3,7 @@ import { isShareCode } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data
 import { decodeLibraryPage, isObjectId, libraryPageSize, type LibraryEntry } from "../app/(app)/app/tu-dien/library.ts";
 
 export type PresentationSource = { kind: "shared" | "topic" | "owner"; id: string };
-export type PresentationWord = Pick<LibraryEntry, "id" | "word" | "definition" | "meaningEn" | "videoPath" | "posterPath" | "imagePaths" | "instructionText" | "contentSource" | "reviewStatus">;
+export type PresentationWord = Pick<LibraryEntry, "id" | "word" | "definition" | "meaningEn" | "videoPath" | "posterPath" | "imagePaths" | "instructionText" | "contentSource" | "reviewStatus"> & { studentPosition?: number };
 export type PresentationData = { title: string; items: PresentationWord[]; total: number; pages: number; page: number };
 export type PresentationResult = { data: PresentationData; problem?: undefined } | { data?: undefined; problem: SharedProblem };
 
@@ -13,11 +13,13 @@ export function presentationCursor(value: string | undefined, size: number, tota
   return { page: Math.floor((position - 1) / size) + 1, index: (position - 1) % size };
 }
 
-export function presentationStudentHref(href: string, position: number) {
+export function presentationStudentHref(href: string, position: number, quiz = false) {
   const url = new URL(href, "https://signvoice.invalid");
   url.searchParams.delete("present");
   url.searchParams.set("follow", "1");
   url.searchParams.set("sign", String(position));
+  if (quiz) url.searchParams.set("mode", "quiz");
+  else url.searchParams.delete("mode");
   return url.pathname + url.search;
 }
 

@@ -1,7 +1,9 @@
 "use client";
 
 import { useLocale } from "next-intl";
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
+import { useRouter } from "../../../../../lib/i18n/app-navigation";
+import { canTeach } from "../../../../../lib/teacher-workspace";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { Presentation } from "../../../../../components/presentation";
 import { Button } from "../../../../../components/ui-app/button";
@@ -18,11 +20,15 @@ import { CollectionShare } from "./collection-share";
 export function CollectionPresentation({ id }: { id: string }) {
   const locale = useLocale();
   const t = useT("appDictionary");
-  const { request } = useAppAccount();
+  const { request, permissions } = useAppAccount();
+  const router = useRouter();
+  const teacher = canTeach(permissions);
+  useEffect(() => { if (teacher) router.replace(`/app/giao-vien/chuan-bi?collection=${id}`); }, [teacher, router, id]);
   const [sharing, setSharing] = useState(false);
   const { data, busy, failed, reload } = useLearningPage(`/api/v1/sign-collections/${id}?page=1`, decodeCollection);
   const loadPage = useCallback((_page: number, signal: AbortSignal) => readOwnerPresentation(id, request, signal), [id, request]);
   const backHref = localePath(collectionHref(id), locale);
+  if (teacher) return <p role="status">{t("loadingCollectionsStatus")}</p>;
   return <>
     <Presentation source={{ kind: "owner", id }} backHref={backHref} href={`${collectionHref(id)}?present=1`}
       loadPage={loadPage} ownerSharing={{ shareCode: data?.collection.shareCode, open: () => setSharing(true) }} />

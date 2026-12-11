@@ -365,6 +365,7 @@ const app = {
   "learnPagerPage": "Trang {page}/{pages}",
   "continueLearning": "Học tiếp",
   "continueAccessibleTopicOnly": "Học tiếp: {topic}",
-  "nextUpLabel": "Bài tiếp theo"
+  "nextUpLabel": "Bài tiếp theo",
+  "teacherNav": "Giáo viên"
 };
 export default app;
