@@ -1,8 +1,6 @@
 "use client";
 
 import { useT } from "../../../../lib/i18n/client";
-import { useLocale } from "next-intl";
-import { localePath } from "../../../../lib/i18n/types";
 import homeMessages from "../../../../messages/vi/home";
 import {
 	ArrowRight,
@@ -45,6 +43,7 @@ import {
 	paginationNumbers,
 } from "./library";
 import { ListSkeleton } from "./list-skeleton";
+import {TeacherEntry} from '../../../../components/teacher-entry';
 
 type Topics = NonNullable<ReturnType<typeof decodeTopicPage>>;
 type Progress = Map<string, TopicProgressEntry>;
@@ -230,7 +229,6 @@ const TopicCard = memo(function TopicCard({
 
 export default function LearningHub() {
   const c = useT("home");
-  const locale = useLocale();
 	const { request } = useAppAccount();
 	const [search, setSearch] = useState("");
 	const [query, setQuery] = useState({ search: "", page: 1 });
@@ -428,10 +426,10 @@ export default function LearningHub() {
 	return (
 		<div className="app-learning-hub" data-testid="learning-hub">
 			<LearningTabs selected={0} mobileSecondary />
+			<TeacherEntry discovery />
 			<div className="hub-page-heading">
 				<h1>{c("learnSignsByTopic")}</h1>
 				<div className="hub-page-actions">
-          <Button asChild variant="ghost" className="hub-text-button"><a href={localePath("/huong-dan-giao-vien", locale)}>{c("teachWithSignVoice")}</a></Button>
 					<Button asChild variant="ghost" className="hub-text-button hub-mobile-favorites">
 						<AppLink href={favoritesRoute.next}>
 							<Heart aria-hidden="true" />

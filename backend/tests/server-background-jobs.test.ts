@@ -6,6 +6,7 @@ import { createApp } from '../src/app';
 import { warmNextDocuments } from '../src/next-document-warmup';
 import { ensureLearningIndexes } from '../src/services/learning-indexes.service';
 import {ensureSentenceIndexes} from '../src/services/sentence-indexes.service';
+import {ensureTeacherApplicationIndexes} from '../src/services/teacher-indexes.service';
 import { startNotificationDelivery } from '../src/services/notification.service';
 import {initializeRewards, startRewardsJob} from '../src/services/rewards.service';
 import { startGuestLedgerExporter } from '../src/services/guest-ledger.service';
@@ -27,6 +28,7 @@ vi.mock('../src/config/database', () => ({
 vi.mock('../src/services/session-chain.service', () => ({ loadChainTransition: vi.fn() }));
 vi.mock('../src/services/learning-indexes.service', () => ({ ensureLearningIndexes: vi.fn() }));
 vi.mock('../src/services/sentence-indexes.service', () => ({ensureSentenceIndexes: vi.fn()}));
+vi.mock('../src/services/teacher-indexes.service', () => ({ensureTeacherApplicationIndexes: vi.fn()}));
 vi.mock('../src/services/notification.service', () => ({ startNotificationDelivery: vi.fn() }));
 vi.mock('../src/services/rewards.service', () => ({initializeRewards: vi.fn(), startRewardsJob: vi.fn()}));
 vi.mock('../src/services/guest-ledger.service', () => ({ startGuestLedgerExporter: vi.fn() }));
@@ -51,6 +53,7 @@ describe('server background jobs', () => {
     expect(createApp).toHaveBeenCalledOnce();
     expect(ensureLearningIndexes).toHaveBeenCalledTimes(Number(!isLocalAtlas));
     expect(ensureSentenceIndexes).toHaveBeenCalledWith({provision: !isLocalAtlas && !isProduction});
+    expect(ensureTeacherApplicationIndexes).toHaveBeenCalledWith({provision: true});
     expect(initializeRewards).toHaveBeenCalledOnce();
     const expectedStarts = Number(isProduction);
     expect(startNotificationDelivery).toHaveBeenCalledTimes(expectedStarts);
@@ -71,6 +74,7 @@ describe('server background jobs', () => {
     const listen = vi.fn();
     vi.mocked(createApp).mockResolvedValueOnce({ listen, locals: {} } as unknown as Awaited<ReturnType<typeof createApp>>);
     const order: string[] = [];
+    vi.mocked(ensureTeacherApplicationIndexes).mockImplementationOnce(async () => {order.push('teacher-storage');});
     vi.mocked(warmNextDocuments).mockImplementationOnce(async () => {
       await new Promise(resolve => setImmediate(resolve));
       order.push('warm');
@@ -79,7 +83,7 @@ describe('server background jobs', () => {
 
     await startServer();
 
-    expect(order).toEqual(isProduction ? ['warm', 'listen'] : ['listen']);
+    expect(order).toEqual(isProduction ? ['teacher-storage', 'warm', 'listen'] : ['teacher-storage', 'listen']);
     expect(vi.mocked(warmNextDocuments).mock.calls).toEqual(isProduction ? [[target]] : []);
   });
 
@@ -103,6 +107,14 @@ describe('server background jobs', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
     vi.mocked(ensureSentenceIndexes).mockRejectedValueOnce(new Error('SENTENCE_INDEXES_NOT_READY'));
+    await expect(startServer()).rejects.toThrow('startup blocked');
+    expect(createApp).not.toHaveBeenCalled();
+  });
+  it('fails startup before creating traffic when teacher storage cannot be provisioned', async () => {
+    vi.spyOn(process, 'on').mockReturnValue(process);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
+    vi.mocked(ensureTeacherApplicationIndexes).mockRejectedValueOnce(new Error('TEACHER_INDEXES_NOT_READY'));
     await expect(startServer()).rejects.toThrow('startup blocked');
     expect(createApp).not.toHaveBeenCalled();
   });

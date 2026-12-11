@@ -1,6 +1,7 @@
 "use client";
 
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
+import {BookOpen, GraduationCap, ShieldCheck, ArrowLeft, Send} from 'lucide-react';
 import {useLocale} from 'next-intl';
 import {useT} from '../../../../../lib/i18n/client';
 import {localePath} from '../../../../../lib/i18n/types';
@@ -8,7 +9,7 @@ import {useAppAccount} from '../../../../../components/app-session-guard';
 import {AppLink} from '../../../../../components/app-link';
 import {Button} from '../../../../../components/ui-app/button';
 import {ApiError} from '../../../../../lib/app-session';
-import {decodeTeacherApplication, teacherApplicationErrorKey, teacherWorkspaceHref, type TeacherApplication, type TeacherRole} from '../../../../../lib/teacher-application';
+import {decodeTeacherApplication, teacherApplicationErrorKey, teacherWorkspaceHref, teacherServerReason, teacherFieldErrors, teacherRetryAt, type TeacherApplication, type TeacherRole} from '../../../../../lib/teacher-application';
 import '../../../../../components/teacher-application.css';
 
 export default function TeacherApplicationPage() {
@@ -25,6 +26,15 @@ export default function TeacherApplicationPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
+  const [touched, setTouched] = useState({displayName: false, organisation: false});
+  const [validation, setValidation] = useState(false);
+  const summary = useRef<HTMLDivElement>(null);
+  const statusHeading = useRef<HTMLHeadingElement>(null);
+  const fieldErrors = teacherFieldErrors(displayName, organisation);
+  const [now, setNow] = useState(() => Date.now());
+  const retryAt = application ? teacherRetryAt(application) : null;
+  const cooling = retryAt !== null && now < retryAt;
+  useEffect(() => {const timer = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(timer);}, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Reload explicitly retries the same authenticated read.
   useEffect(() => {
     const controller = new AbortController();
@@ -33,13 +43,16 @@ export default function TeacherApplicationPage() {
       if (controller.signal.aborted) return;
       setApplication(row);
       if (row) {setDisplayName(row.displayName); setOrganisation(row.organisation); setRole(row.role); setIsDeaf(row.isDeaf === undefined ? '' : String(row.isDeaf)); setMessage(row.message);}
-    }, () => {if (!controller.signal.aborted) setError(t('loadError'));});
+    }, err => {if (!controller.signal.aborted) setError(err instanceof ApiError ? teacherServerReason(err, t('loadError')) : t('loadError'));});
     return () => controller.abort();
   }, [request, reload, t]);
   const editable = application === null || application?.status === 'REJECTED' || application?.status === 'REVOKED';
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
+    setTouched({displayName: true, organisation: true});
+    if (fieldErrors.displayName || fieldErrors.organisation) {setValidation(true); requestAnimationFrame(() => summary.current?.focus()); return;}
+    setValidation(false);
     setBusy(true); setError('');
     try {
       const row = await request('/api/v1/teachers/apply', decodeTeacherApplication, {method: 'POST', body: {
@@ -47,42 +60,56 @@ export default function TeacherApplicationPage() {
         ...(isDeaf ? {isDeaf: isDeaf === 'true'} : {}),
       }});
       setApplication(row);
+      requestAnimationFrame(() => statusHeading.current?.focus());
     } catch (err) {
-      setError(t(err instanceof ApiError ? teacherApplicationErrorKey(err) : 'saveError'));
+      setError(err instanceof ApiError ? teacherServerReason(err, t(teacherApplicationErrorKey(err))) : t('saveError'));
     } finally {setBusy(false);}
   }
   return <div className="teacher-page" data-testid="teacher-application">
-    <AppLink href="/app/ho-so">← {t('back')}</AppLink>
-    <header><h1>{t('applyTitle')}</h1><p>{t('intro')}</p></header>
+    <AppLink href="/app/ho-so" className="teacher-back"><ArrowLeft size={18} aria-hidden="true" />{t('back')}</AppLink>
+    <header className="teacher-hero"><span className="teacher-eyebrow"><GraduationCap size={20} aria-hidden="true" />SignVoice</span><h1>{t('applyTitle')}</h1><p>{t('intro')}</p></header>
+    {!application && <div className="teacher-steps">{[[GraduationCap, 'whyTitle', 'whyText'], [BookOpen, 'benefitsTitle', 'benefitsText'], [ShieldCheck, 'reviewTitle', 'reviewText']].map(([Icon, title, text]) => {
+      const StepIcon = Icon as typeof GraduationCap;
+      return <section key={String(title)}><StepIcon size={22} aria-hidden="true" /><h2>{t(title as 'whyTitle')}</h2><p>{t(text as 'whyText')}</p></section>;
+    })}</div>}
     {error && <div role="alert" className="teacher-error"><p>{error}</p><Button variant="secondary" onClick={() => setReload(value => value + 1)}>{t('refresh')}</Button></div>}
     {application === undefined && !error && <p role="status">{t('loading')}</p>}
     {application && <section className="teacher-card" aria-live="polite">
+      <h2 ref={statusHeading} tabIndex={-1}>{t('details')}</h2>
       <span className="teacher-status" data-status={application.status}>{t(application.status)}</span>
       <p>{t(({PENDING: 'pendingHint', APPROVED: 'approvedHint', REJECTED: 'rejectedHint', REVOKED: 'revokedHint'} as const)[application.status])}</p>
       {application.reviewReason && <p><strong>{t('reason')}: </strong>{application.reviewReason}</p>}
+      {retryAt !== null && <p className="teacher-muted">{t('retryAt', {date: new Date(retryAt).toLocaleString(locale, {timeZone: 'Asia/Ho_Chi_Minh'})})}</p>}
       {/* The workspace route is delivered by TEACHUI; only a session with teacher access may link to it. */}
       {application.status === 'APPROVED' && workspaceHref && <a href={localePath(workspaceHref, locale)} className="teacher-primary-link">{t('openTeacher')}</a>}
       {application.status === 'APPROVED' && !workspaceHref && <Button variant="secondary" onClick={() => window.location.reload()}>{t('refresh')}</Button>}
       {application.status === 'PENDING' && <Button variant="secondary" onClick={() => setReload(value => value + 1)}>{t('refresh')}</Button>}
     </section>}
-    {editable && <form onSubmit={submit} className="teacher-card teacher-form" aria-busy={busy}>
-      <p className="teacher-muted">{t('privacy')}</p>
-      <label htmlFor="teacher-name">{t('displayName')}</label>
-      <input id="teacher-name" name="displayName" value={displayName} onChange={event => setDisplayName(event.target.value)} required maxLength={80} pattern=".*\S.*" autoComplete="name" disabled={busy} />
-      <label htmlFor="teacher-organisation">{t('organisation')}</label>
-      <input id="teacher-organisation" name="organisation" value={organisation} onChange={event => setOrganisation(event.target.value)} required maxLength={120} pattern=".*\S.*" autoComplete="organization" disabled={busy} />
-      <label htmlFor="teacher-role">{t('role')}</label>
+    {editable && <form onSubmit={submit} noValidate className="teacher-card teacher-form" aria-busy={busy}>
+      <h2>{t('formTitle')}</h2><p className="teacher-muted">{t('requiredHint')}</p>
+      {validation && <div ref={summary} tabIndex={-1} role="alert" className="teacher-error"><p>{t('validationSummary')}</p>{fieldErrors.displayName && <a href="#teacher-name">{t('nameRequired')}</a>}{fieldErrors.organisation && <a href="#teacher-organisation">{t('organisationRequired')}</a>}</div>}
+      <fieldset disabled={busy}><legend>{t('identityGroup')}</legend><div className="teacher-field-grid">
+      <div className="teacher-field"><label htmlFor="teacher-name">{t('displayName')} *</label>
+      <input id="teacher-name" name="displayName" value={displayName} onChange={event => setDisplayName(event.target.value)} onBlur={() => setTouched(value => ({...value, displayName: true}))} aria-invalid={touched.displayName && fieldErrors.displayName} aria-describedby={touched.displayName && fieldErrors.displayName ? 'teacher-name-error' : undefined} required maxLength={80} autoComplete="name" />
+      {touched.displayName && fieldErrors.displayName && <small id="teacher-name-error" className="teacher-error">{t('nameRequired')}</small>}</div>
+      <div className="teacher-field"><label htmlFor="teacher-organisation">{t('organisation')} *</label>
+      <input id="teacher-organisation" name="organisation" value={organisation} onChange={event => setOrganisation(event.target.value)} onBlur={() => setTouched(value => ({...value, organisation: true}))} aria-invalid={touched.organisation && fieldErrors.organisation} aria-describedby={touched.organisation && fieldErrors.organisation ? 'teacher-organisation-error' : undefined} required maxLength={120} autoComplete="organization" />
+      {touched.organisation && fieldErrors.organisation && <small id="teacher-organisation-error" className="teacher-error">{t('organisationRequired')}</small>}</div>
+      <div className="teacher-field"><label htmlFor="teacher-role">{t('role')} *</label>
       <select id="teacher-role" value={role} onChange={event => setRole(event.target.value as TeacherRole)} disabled={busy}>
         {(['TEACHER', 'ASSISTANT', 'INTERPRETER'] as const).map(value => <option key={value} value={value}>{t(value)}</option>)}
-      </select>
-      <label htmlFor="teacher-deaf">{t('isDeaf')}</label>
+      </select></div>
+      <div className="teacher-field"><label htmlFor="teacher-deaf">{t('isDeaf')}</label>
       <select id="teacher-deaf" value={isDeaf} onChange={event => setIsDeaf(event.target.value)} disabled={busy}>
         <option value="">{t('unspecified')}</option><option value="true">{t('yes')}</option><option value="false">{t('no')}</option>
-      </select>
+      </select></div></div></fieldset>
+      <fieldset disabled={busy}><legend>{t('messageGroup')}</legend>
       <label htmlFor="teacher-message">{t('message')}</label>
       <textarea id="teacher-message" value={message} onChange={event => setMessage(event.target.value)} maxLength={500} rows={4} aria-describedby="teacher-message-hint" disabled={busy} />
       <small id="teacher-message-hint" className="teacher-muted">{t('messageHint')}</small>
-      <Button type="submit" disabled={busy}>{t(busy ? 'sending' : application ? 'resubmit' : 'submit')}</Button>
+      <small className="teacher-counter">{t('counter', {count: message.length})}</small></fieldset>
+      <p className="teacher-privacy"><ShieldCheck size={20} aria-hidden="true" />{t('privacy')}</p>
+      <Button type="submit" disabled={busy || cooling}><Send size={18} aria-hidden="true" />{t(busy ? 'sending' : application ? 'resubmit' : 'submit')}</Button>
     </form>}
   </div>;
 }

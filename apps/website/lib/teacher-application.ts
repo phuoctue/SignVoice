@@ -39,3 +39,21 @@ export function teacherApplicationErrorKey(error: {status: number; code?: unknow
   if (error.code === 'TEACHER_REAPPLY_COOLDOWN') return 'cooldown';
   return error.status === 429 ? 'rateLimited' : error.status === 409 ? 'exists' : 'saveError';
 }
+
+export function teacherServerReason(error: {serverMessage?: string}, fallback: string) {
+  return error.serverMessage?.trim() || fallback;
+}
+export function teacherFieldErrors(displayName: string, organisation: string) {
+  const invalid = (value: string, max: number) => !value.trim() || value.trim().length > max || /\p{Cc}/u.test(value);
+  return {displayName: invalid(displayName, 80), organisation: invalid(organisation, 120)};
+}
+export function teacherRetryAt(row: Pick<TeacherApplication, 'status' | 'reviewedAt'>) {
+  if (!['REJECTED', 'REVOKED'].includes(row.status) || !row.reviewedAt) return null;
+  const time = Date.parse(row.reviewedAt);
+  return Number.isFinite(time) ? time + 24 * 60 * 60 * 1000 : null;
+}
+export function filterTeacherApplications(rows: TeacherApplication[], status: TeacherStatus, search: string) {
+  const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLocaleLowerCase();
+  const query = normalize(search.trim());
+  return rows.filter(row => row.status === status && normalize(`${row.displayName} ${row.organisation}`).includes(query));
+}

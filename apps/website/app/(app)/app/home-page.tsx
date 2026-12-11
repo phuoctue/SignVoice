@@ -49,6 +49,7 @@ import {
 	writeOfflineLearningSnapshot,
 } from "../../../lib/learning-today";
 import "./home.css";
+import {TeacherEntry} from '../../../components/teacher-entry';
 
 const Activity = dynamic(() => import("./learning-summary").then((module) => module.Activity));
 const DailyGoals = dynamic(() => import("./learning-summary").then((module) => module.DailyGoals));
@@ -962,6 +963,7 @@ export default function AppHome() {
 					onOpenGuide={onOpenGuide}
 				/>
 			)}
+			<TeacherEntry discovery />
 			<Dictionary />
 			<RecentHistory desktop={desktop} />
 		</div>

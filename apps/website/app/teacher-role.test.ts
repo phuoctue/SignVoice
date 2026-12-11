@@ -1,11 +1,35 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {decodeTeacherApplication, decodeTeacherPage, teacherReviewActions, teacherApplicationErrorKey, teacherWorkspaceHref} from '../lib/teacher-application.ts';
+import {decodeTeacherApplication, decodeTeacherPage, teacherReviewActions, teacherApplicationErrorKey, teacherWorkspaceHref, teacherFieldErrors, teacherServerReason, teacherRetryAt, filterTeacherApplications} from '../lib/teacher-application.ts';
 import vi from '../messages/vi/teacher.ts';
 import en from '../messages/en/teacher.ts';
+import {authUrl, safeReturn} from '../lib/auth-rules.ts';
 import {buildAdminModules, decodeAdminAuth} from './(app)/app/quan-tri/quan-tri-data.ts';
 
 const row = {id: '0123456789abcdef01234567', userId: '0123456789abcdef01234568', displayName: 'An', organisation: 'Hoa Mai', role: 'TEACHER', message: '', status: 'PENDING', version: 1, reviewReason: '', reviewedAt: null, createdAt: '2026-12-11T00:00:00.000Z'};
+
+test('teacher form flags blank and control-character fields and preserves specific server errors', () => {
+  assert.deepEqual(teacherFieldErrors('  ', 'School\n'), {displayName: true, organisation: true});
+  assert.deepEqual(teacherFieldErrors('An', 'School'), {displayName: false, organisation: false});
+  assert.equal(teacherServerReason({serverMessage: 'Đăng ký giáo viên chưa sẵn sàng.'}, 'Fallback'), 'Đăng ký giáo viên chưa sẵn sàng.');
+  assert.equal(teacherServerReason({}, 'Fallback'), 'Fallback');
+  assert.equal(teacherRetryAt({status: 'REJECTED', reviewedAt: '2026-12-11T00:00:00Z'}), Date.parse('2026-12-12T00:00:00Z'));
+  assert.equal(teacherRetryAt({status: 'PENDING', reviewedAt: null}), null);
+  const decoded = decodeTeacherApplication(row);
+  assert.ok(decoded);
+  assert.equal(filterTeacherApplications([decoded], 'PENDING', 'hoa mai').length, 1);
+  assert.equal(filterTeacherApplications([decoded], 'APPROVED', '').length, 0);
+});
+
+test('teacher signup survives sign-in in both locales without accepting sibling or external return paths', () => {
+  for (const prefix of ['', '/en']) {
+    const destination = `${prefix}/app/ho-so/giao-vien`;
+    assert.equal(safeReturn(destination), destination);
+    const url = new URL(authUrl('login', destination), 'https://example.test');
+    assert.equal(url.searchParams.get('returnTo'), destination);
+  }
+  for (const destination of ['/app/ho-so/giao-vien/unknown', '//evil.test/app/ho-so/giao-vien', 'https://evil.test/app/ho-so/giao-vien']) assert.equal(safeReturn(destination), undefined);
+});
 test('teacher application decoder distinguishes no application from malformed private data', () => {
   assert.equal(decodeTeacherApplication(null), null);
   assert.equal(decodeTeacherApplication({}), undefined);
