@@ -188,6 +188,46 @@ describe('opt-in Next public routing', () => {
     expect(page.headers['content-security-policy'].split(';')).toContain("media-src 'self' blob:");
   });
 
+  it('serves both teacher guide locales through ingress without allowing unknown sibling pages', async () => {
+    const app = await createApp();
+    for (const path of ['/huong-dan-giao-vien', '/en/huong-dan-giao-vien']) {
+      for (const method of ['get', 'head'] as const) {
+        const page = await request(app)[method](path).expect(200).expect('Cache-Control', 'no-store');
+        expect(hits.at(-1)).toMatchObject({ url: path, method: method.toUpperCase() });
+        if (method === 'get') expect(page.text).toBe('Next shell');
+        expect(page.headers['x-robots-tag']).toBe(path.startsWith('/en/') ? 'noindex, nofollow' : undefined);
+        expect(page.headers['permissions-policy']).toBe('camera=(), microphone=()');
+      }
+      await request(app).post(path).expect(405);
+    }
+    const count = hits.length;
+    for (const path of ['/huong-dan-giao-vien-khac', '/huong-dan-giao-vien/unknown', '/en/huong-dan-giao-vien-khac', '/en/huong-dan-giao-vien/unknown']) {
+      await request(app).get(path).expect(404);
+    }
+    expect(hits).toHaveLength(count);
+  });
+
+  it('resolves the remaining Phase 0 links through the same public ingress', async () => {
+    const app = await createApp();
+    const id = '0123456789abcdef01234567';
+    const code = '0123456789abcdef0123456789abcdef';
+    for (const prefix of ['', '/en']) {
+      for (const path of ['/tu-dien', '/app/tu-dien/bo-suu-tap', `/tu-dien?categoryId=${id}`,
+        `/tu-dien/trinh-chieu?categoryId=${id}`, `/bo-suu-tap/chia-se/${code}`, `/bo-suu-tap/chia-se/${code}?present=1`]) {
+        const url = prefix + path;
+        await request(app).get(url).expect(200, /Next shell/);
+        expect(hits.at(-1)?.url).toBe(url);
+      }
+    }
+  });
+
+  it('shares the public HTML rate limit with the Vietnamese teacher guide', async () => {
+    const app = await createApp();
+    for (let i = 0; i < 60; i++) await request(app).get('/huong-dan-giao-vien').expect(200);
+    await request(app).get('/huong-dan-giao-vien').expect(429);
+    await request(app).get('/tu-dien').expect(429);
+  });
+
   it('allows WebAssembly only for worker scripts, never for documents', async () => {
     // Its own app keeps these documents out of the shared rate limit.
     const app = await createApp();

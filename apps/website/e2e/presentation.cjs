@@ -87,6 +87,9 @@ async function run() {
       const label = `${locale}/${width}/${kind}`;
       await page.goto(url);
       await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
+      const english = page.locator(".present-options input[type=checkbox]");
+      assert.equal(await english.isChecked(), false, `${label}: English meanings default off`);
+      assert.equal(await page.locator(".english-meaning-text").count(), 0);
       assert.match(await page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
       assert.equal(await page.locator("h1").evaluate(element => element === document.activeElement), true, "entry focus");
       assert.equal((await page.locator("main").innerText()).includes("private-"), false);
@@ -101,8 +104,11 @@ async function run() {
       assert.equal((await page.locator(".present-stage").innerText()).includes(words[0].definition), false);
       assert.equal(await page.locator(".english-meaning-text").count(), 0);
       await toggle.click();
-      await page.locator(".present-options input[type=checkbox]").check();
+      await english.check();
       await page.getByText("Mother", { exact: true }).waitFor();
+      await page.getByTestId("vsl-disclaimer").waitFor();
+      await english.uncheck();
+      assert.equal(await page.locator(".english-meaning-text").count(), 0);
       await page.locator("h1").focus();
       await page.keyboard.press("ArrowRight");
       await page.getByTestId("present-term").filter({ hasText: "Cha" }).waitFor();
@@ -141,6 +147,11 @@ async function run() {
         await classroom.focus();
         await page.keyboard.press("Enter");
         assert.equal(await classroom.getAttribute("aria-pressed"), "true");
+        assert.equal(await english.isChecked(), false, "classroom mode keeps English meanings off");
+        assert.equal(await page.locator(".english-meaning-text").count(), 0);
+        await english.check();
+        await page.getByText("Mother", { exact: true }).waitFor();
+        await page.getByTestId("vsl-disclaimer").waitFor();
         const large = page.getByRole("checkbox", { name: "Chữ cực lớn", exact: true });
         const contrast = page.getByRole("checkbox", { name: "Tương phản cao", exact: true });
         assert.equal(await large.isChecked(), true);
