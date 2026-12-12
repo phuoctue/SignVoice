@@ -27,7 +27,6 @@ class NotificationService extends ChangeNotifier {
   int? inboxTotal;
   int? _unread;
   int? _pushUnread;
-  PushNotice? _badgeNotice;
   VoidCallback? _undoDelete;
   int? _inboxEpoch;
   String? inboxError;
@@ -133,6 +132,8 @@ class NotificationService extends ChangeNotifier {
           .toList();
       _inboxLoadedAt = DateTime.now();
       _pushUnread = null;
+      // A background isolate may have changed the system notice, even at count zero.
+      _badgeCount = null;
     } catch (_) {
       if (!_disposed &&
           generation == _inboxGeneration &&
@@ -170,6 +171,7 @@ class NotificationService extends ChangeNotifier {
     final epoch = state.accountEpoch,
         previous = [...inbox],
         total = inboxTotal,
+        unreadBefore = unreadCount,
         overflowUnread =
             (unreadCount - inbox.where((row) => row['read'] != true).length)
                 .clamp(0, unreadCount);
@@ -182,8 +184,9 @@ class NotificationService extends ChangeNotifier {
         inbox = previous;
         inboxTotal = total;
         _unread =
-            overflowUnread +
-            previous.where((row) => row['read'] != true).length;
+            (overflowUnread +
+                    previous.where((row) => row['read'] != true).length)
+                .clamp(0, unreadBefore);
       }
     }
 
@@ -210,6 +213,7 @@ class NotificationService extends ChangeNotifier {
       0,
       unreadCount,
     );
+    _pushUnread = null;
     inbox = inbox.where((row) => row['_id'] != item['_id']).toList();
     if (inboxTotal != null) {
       inboxTotal = (inboxTotal! - 1).clamp(0, inboxTotal!);
@@ -239,6 +243,7 @@ class NotificationService extends ChangeNotifier {
     final epoch = state.accountEpoch,
         previous = [...inbox],
         total = inboxTotal,
+        unreadBefore = unreadCount,
         overflowUnread =
             (unreadCount - inbox.where((row) => row['read'] != true).length)
                 .clamp(0, unreadCount);
@@ -248,6 +253,7 @@ class NotificationService extends ChangeNotifier {
     inbox = [];
     inboxTotal = 0;
     _unread = 0;
+    _pushUnread = null;
     _notify();
     try {
       await state.service!.clearNotifications();
@@ -257,8 +263,9 @@ class NotificationService extends ChangeNotifier {
         inbox = previous;
         inboxTotal = total;
         _unread =
-            overflowUnread +
-            previous.where((row) => row['read'] != true).length;
+            (overflowUnread +
+                    previous.where((row) => row['read'] != true).length)
+                .clamp(0, unreadBefore);
       }
       return false;
     } finally {
@@ -269,14 +276,21 @@ class NotificationService extends ChangeNotifier {
   }
 
   Future<bool> markRead(Map<String, dynamic> item) async {
-    final epoch = state.accountEpoch;
+    final epoch = state.accountEpoch, revision = inboxRevision;
     try {
       await state.service?.readNotification('${item['_id']}');
       if (_disposed || !state.isCurrent(epoch)) return false;
-      if (item['read'] != true && _unread != null) {
-        _unread = (_unread! - 1).clamp(0, _unread!);
+      if (item['read'] != true) {
+        if (revision == inboxRevision) {
+          _unread = (unreadCount - 1).clamp(0, unreadCount);
+          _pushUnread = null;
+        } else if (_unread != null) {
+          _unread = (_unread! - 1).clamp(0, _unread!);
+        }
       }
       item['read'] = true;
+      inboxRevision++;
+      if (inboxLoading) _reloadInbox = true;
       _notify();
       return true;
     } catch (_) {
@@ -310,16 +324,37 @@ class NotificationService extends ChangeNotifier {
               !permissionGranted) {
             return;
           }
-          final notice = _badgeNotice;
+          // Android is authoritative: a background push can replace this notice.
+          final notice = (await _local.getActiveNotifications())
+              .where(
+                (item) =>
+                    item.id == PushNotice.systemId &&
+                    item.tag == PushNotice.systemTag,
+              )
+              .firstOrNull;
+          if (_disposed ||
+              !state.isCurrent(epoch) ||
+              !state.ready ||
+              state.guest ||
+              !state.notificationsEnabled ||
+              !permissionGranted ||
+              count != unreadCount) {
+            return;
+          }
+          final summary =
+              notice == null ||
+              (notice.payload == '/notifications' &&
+                  notice.title == _copy.notifications);
           await showPushNotice(
             _local,
             PushNotice(
-              notice?.notificationId ?? '000000000000000000000000',
+              '000000000000000000000000',
               notice?.title ?? _copy.notifications,
-              notice?.body ?? _copy.unreadNotifications(count),
-              notice?.route ?? '/notifications',
+              summary
+                  ? _copy.unreadNotifications(count)
+                  : notice.body ?? _copy.unreadNotifications(count),
+              notice?.payload ?? '/notifications',
               unreadCount: count,
-              silent: notice?.silent ?? false,
             ),
             locale: state.locale,
             silent: true,
@@ -330,12 +365,29 @@ class NotificationService extends ChangeNotifier {
         });
   }
 
-  void _open(String? route) {
+  void _open(String? route, {bool consumeInbox = false}) {
     // Remote payloads can only open existing learning destinations.
     if (route == '/learn' ||
         route == '/rewards' ||
         route == '/learn?tab=1' ||
         route == '/notifications') {
+      if (consumeInbox) {
+        final epoch = state.accountEpoch;
+        _badgeCount = null;
+        _badgeQueue = _badgeQueue
+            .then((_) async {
+              await _ownerWrites;
+              if (_disposed || !state.isCurrent(epoch)) return;
+              await _local.cancel(
+                id: PushNotice.systemId,
+                tag: PushNotice.systemTag,
+              );
+            })
+            .catchError((Object _) {
+              _badgeCount = null;
+            });
+        _notify();
+      }
       onOpen(route!);
     }
   }
@@ -357,7 +409,10 @@ class NotificationService extends ChangeNotifier {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_stat_study'),
       ),
-      onDidReceiveNotificationResponse: (response) => _open(response.payload),
+      onDidReceiveNotificationResponse: (response) => _open(
+        response.payload,
+        consumeInbox: response.id == PushNotice.systemId,
+      ),
     );
     final android = _local
         .resolvePlatformSpecificImplementation<
@@ -378,7 +433,10 @@ class NotificationService extends ChangeNotifier {
     exact = await android.canScheduleExactNotifications() ?? false;
     final launch = await _local.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
-      _open(launch?.notificationResponse?.payload);
+      _open(
+        launch?.notificationResponse?.payload,
+        consumeInbox: launch?.notificationResponse?.id == PushNotice.systemId,
+      );
     }
     _notify();
   }
@@ -469,7 +527,6 @@ class NotificationService extends ChangeNotifier {
           final epoch = state.accountEpoch;
           inboxRevision++;
           _pushUnread = notice.unreadCount;
-          _badgeNotice = notice;
           _badgeCount = notice.unreadCount;
           _badgeQueue = _badgeQueue
               .then((_) async {
@@ -496,7 +553,7 @@ class NotificationService extends ChangeNotifier {
       });
       _opened = FirebaseMessaging.onMessageOpenedApp.listen((message) {
         final notice = pushNoticeFor(message.data, state.accountId);
-        if (notice != null) _open(notice.route);
+        if (notice != null) _open(notice.route, consumeInbox: true);
       });
       final initial = await FirebaseMessaging.instance
           .getInitialMessage()
@@ -509,7 +566,7 @@ class NotificationService extends ChangeNotifier {
       }
       if (initial != null) {
         final notice = pushNoticeFor(initial.data, state.accountId);
-        if (notice != null) _open(notice.route);
+        if (notice != null) _open(notice.route, consumeInbox: true);
       }
       pushReady = true;
     } catch (_) {
@@ -548,7 +605,6 @@ class NotificationService extends ChangeNotifier {
       inboxTotal = null;
       _unread = null;
       _pushUnread = null;
-      _badgeNotice = null;
       inboxLoading = false;
       deleting = false;
       _inboxLoadedAt = null;
