@@ -6,7 +6,6 @@ const teacher = {
   permissionsTitle: 'Collection permissions', permissionsHint: 'These independent permissions apply to shared links and public discovery.',
   savePermissions: 'Save permissions', permissionsSaved: 'Permissions updated.', permissionsOff: 'Off by default · owner approval required',
   permissionsChanged: 'Permissions changed in another session. Review the updated switches and confirm again.',
-  permissionsConfirming: 'Confirming updated permissions…', permissionsConfirmFailed: 'Could not confirm updated permissions. Reload permissions before editing.', permissionsConfirmRetry: 'Reload permissions',
   learnRequest: 'Request to save for learning', learnSave: 'Save for learning', teachUse: 'Use for teaching',
   learnRequestHelp: 'Ask the owner for a copy to study and review. This does not grant teaching or resharing permission.',
   learnPENDING: 'Waiting for permission to save', learnAPPROVED: 'Saving for learning approved', learnREJECTED: 'Request to save declined', learnREVOKED: 'Permission to save new copies revoked',

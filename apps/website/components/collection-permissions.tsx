@@ -18,56 +18,41 @@ export function CollectionPermissionSwitches({value, change, disabled}: {value: 
     </div>)}
   </div>;
 }
-export function CollectionPermissionSettings({id, value, onSaved}: {id: string; value: CollectionPermissions; onSaved: () => void}) {
+export function CollectionPermissionSettings({id, value, dataRevision, onSaved}: {id: string; value: CollectionPermissions; dataRevision: number; onSaved: () => number}) {
   const t = useT('teacher'), {request} = useAppAccount();
   const [edits, setEdits] = useState<Partial<CollectionPermissions>>({}), [pending, setPending] = useState(false), [error, setError] = useState('');
-  const [acknowledged, setAcknowledged] = useState<{source: CollectionPermissions; value: Partial<CollectionPermissions>}>();
-  const [unconfirmed, setUnconfirmed] = useState<{source: CollectionPermissions; failed: boolean}>();
-  // Collection props keep their identity while reload is pending or failed.
-  const baseline = {...value, ...(acknowledged?.source === value ? acknowledged.value : {})};
-  const latest = useRef(value);
-  latest.current = value;
-  const confirming = unconfirmed?.source === value;
+  const [overlay, setOverlay] = useState<{revision: number; changes: Partial<CollectionPermissions>}>();
+  const baseline = {...value, ...(overlay && dataRevision < overlay.revision ? overlay.changes : {})};
+  const latestRevision = useRef(dataRevision);
+  latestRevision.current = dataRevision;
   const action = useRef<AbortController>(null);
   useEffect(() => () => action.current?.abort(), []);
   useEffect(() => {
-    if (!unconfirmed) return;
-    if (unconfirmed.source !== value) {setUnconfirmed(undefined); return;}
-    if (unconfirmed.failed) return;
-    const timer = setTimeout(() => setUnconfirmed({...unconfirmed, failed: true}), 10000);
-    return () => clearTimeout(timer);
-  }, [unconfirmed, value]);
-  return <section className="collection-permission-settings" aria-label={t('permissionsTitle')} aria-busy={pending || (confirming && !unconfirmed.failed)}>
+    setOverlay(current => current && dataRevision >= current.revision ? undefined : current);
+  }, [dataRevision]);
+  return <section className="collection-permission-settings" aria-label={t('permissionsTitle')} aria-busy={pending}>
     <h3>{t('permissionsTitle')}</h3><p>{t('permissionsHint')}</p>
     <CollectionPermissionSwitches value={{...baseline, ...edits}} change={(next, field) => setEdits(current => {
       const updated = {...current};
       if (next[field] === baseline[field]) delete updated[field];
       else updated[field] = next[field];
       return updated;
-    })} disabled={pending || confirming} />
-    <Button disabled={pending || confirming} onClick={() => {
-      if (action.current || confirming) return;
+    })} disabled={pending} />
+    <Button disabled={pending} onClick={() => {
+      if (action.current) return;
       const changes = edits;
       if (!Object.keys(changes).length) return;
-      const source = latest.current;
       const controller = new AbortController(); action.current = controller; setPending(true); setError('');
       void request(`/api/v1/collection-teaching/${id}/permissions`, record, {method: 'PATCH', body: changes, signal: controller.signal})
         .then(() => {if (!controller.signal.aborted) {
-          if (latest.current === source) {
-            setAcknowledged(current => ({source, value: {...(current?.source === source ? current.value : {}), ...changes}}));
-            notify.success(t('permissionsSaved'));
-          } else {
-            setAcknowledged(undefined);
-            setUnconfirmed({source: latest.current, failed: false});
-          }
-          setEdits({}); onSaved();
+          const revision = onSaved();
+          setOverlay(current => ({revision, changes: {...(current && latestRevision.current < current.revision ? current.changes : {}), ...changes}}));
+          notify.success(t('permissionsSaved'));
+          setEdits({});
         }})
         .catch(() => {if (!controller.signal.aborted) setError(t('grantSaveFailed'));})
         .finally(() => {if (!controller.signal.aborted) {action.current = null; setPending(false);}});
     }}>{t(pending ? 'saving' : 'savePermissions')}</Button>
-    {confirming && (unconfirmed.failed ? <div><p className="hub-error" role="alert">{t('permissionsConfirmFailed')}</p><Button onClick={() => {
-      setUnconfirmed({source: value, failed: false}); onSaved();
-    }}>{t('permissionsConfirmRetry')}</Button></div> : <p role="status">{t('permissionsConfirming')}</p>)}
     {error && <p className="hub-error" role="alert">{error}</p>}
   </section>;
 }

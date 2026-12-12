@@ -16,13 +16,10 @@ function settings(initial: Permissions) {
   const slots: unknown[] = [], updates: (() => void)[] = [], effects: (() => void)[] = [];
   const writes: Partial<Permissions>[] = [];
   const requests: {resolve: (response: Partial<Permissions>) => void; reject: (error: Error) => void}[] = [];
-  const timers = new Map<number, () => void>();
-  let cursor = 0, value = initial, saved = 0, timerId = 0, notifications = 0;
+  let cursor = 0, value = initial, dataRevision = 0, requestedRevision = 0, saved = 0, notifications = 0;
   const exports: Record<string, (props: unknown) => Element> = {};
   const jsx = (type: unknown, props: Element['props']): Element => ({type, props});
   runInNewContext(compiled, {exports, AbortController,
-    setTimeout(callback: () => void, delay: number) {assert.equal(delay, 10000); timers.set(++timerId, callback); return timerId;},
-    clearTimeout(id: number) {timers.delete(id);},
     require(name: string) {
     if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx};
     if (name === 'react') return {
@@ -52,23 +49,21 @@ function settings(initial: Permissions) {
     if (name === '../lib/auth-session' || name.endsWith('.css')) return {};
     throw new Error(`Unexpected import ${name}`);
   }});
-  function render(next = value) {
+  function render(next = value, revision = dataRevision) {
     value = next;
+    dataRevision = revision;
+    requestedRevision = Math.max(requestedRevision, revision);
     for (const update of updates.splice(0)) update();
     cursor = 0;
-    const tree = exports.CollectionPermissionSettings({id: 'owner-collection', value, onSaved: () => saved++}) as Element;
+    const tree = exports.CollectionPermissionSettings({id: 'owner-collection', value, dataRevision, onSaved: () => {saved++; return ++requestedRevision;}}) as Element;
     const children = tree.props.children as Element[];
     const switches = children.find(child => child?.type === exports.CollectionPermissionSwitches);
     const button = children.find(child => child?.type === 'button');
     assert.ok(switches); assert.ok(button);
-    const confirmation = children.find(child => child?.props?.role === 'status' || child?.type === 'div');
     return {
       displayed: switches.props.value as Permissions,
       disabled: switches.props.disabled,
       saveDisabled: button.props.disabled,
-      status: confirmation?.props.role,
-      failed: confirmation?.type === 'div',
-      retry: confirmation?.type === 'div' ? confirmation.props.children[1].props.onClick : undefined,
       toggle(field: keyof Permissions, checked: boolean) {
         const inputs = exports.CollectionPermissionSwitches(switches.props).props.children.map((row: Element) => row.props.children[1]);
         inputs[fields.indexOf(field)].props.onChange({currentTarget: {checked}});
@@ -79,7 +74,6 @@ function settings(initial: Permissions) {
   return {render, writes, flushEffects() {for (const effect of effects.splice(0)) effect();}, get saved() {return saved;}, get notifications() {return notifications;},
     async resolve(response: Partial<Permissions> = {}) {assert.ok(requests.length); requests.shift()?.resolve(response); await new Promise(resolve => setImmediate(resolve));},
     async reject() {assert.ok(requests.length); requests.shift()?.reject(new Error('offline')); await new Promise(resolve => setImmediate(resolve));},
-    timeout() {for (const [id, callback] of timers) {timers.delete(id); callback();}}, get timers() {return timers.size;},
   };
 }
 
@@ -136,7 +130,7 @@ for (const edited of fields) for (const from of [true, false]) test(`Confirmed s
   form.render().toggle(edited, !from);
   form.render().save();
   assert.equal(form.writes.length, 1, 'toggle back compares against the acknowledged value');
-  assert.equal(form.render({...initial}).displayed[edited], from, 'a later realtime GET overrides the acknowledgment');
+  assert.equal(form.render({...initial}, 2).displayed[edited], from, 'a later realtime GET overrides the acknowledgment');
   form.render().save();
   assert.equal(form.writes.length, 1, 'fresh props never become edits');
   assert.equal(form.saved, 1);
@@ -199,49 +193,42 @@ test('a failed save retains explicit edits through a refresh', async () => {
   assert.equal(form.saved, 0);
 });
 
-for (const edited of fields) for (const from of [true, false]) test(`GET during deferred PATCH requires verification: ${edited}, ${from} -> ${!from}`, async () => {
+for (const edited of fields) for (const from of [true, false]) test(`PATCH and older GET batched: ${edited}, ${from} -> ${!from}`, async () => {
   const untouched = edited === 'allowTeaching' ? 'allowSaveForLearning' : 'allowTeaching';
   const initial = {allowSaveForLearning: from, allowTeaching: from};
   const form = settings(initial);
   form.render().toggle(edited, !from);
   form.render().save();
   assert.equal(form.render().disabled, true, 'pending PATCH disables switches');
-  // The refreshed edited field conflicts too: no snapshot can order these writes.
   const intervening = {...initial, [untouched]: !from};
-  form.render(intervening);
+  form.render(intervening, 1);
   await form.resolve({...initial, [edited]: !from});
-  let view = form.render(); form.flushEffects();
-  assert.deepEqual({...view.displayed}, intervening, 'no field is acknowledged against the intervening GET');
-  assert.equal(view.disabled, true); assert.equal(view.saveDisabled, true);
-  assert.equal(view.status, 'status'); assert.equal(form.notifications, 0);
+  // Commit a second, older GET object together with the PATCH completion.
+  let view = form.render({...intervening}, 1); form.flushEffects();
+  assert.equal(view.displayed[edited], !from);
+  assert.equal(view.displayed[untouched], !from);
+  assert.equal(view.disabled, false); assert.equal(view.saveDisabled, false);
+  assert.equal(form.notifications, 1);
   view.save(); assert.equal(form.writes.length, 1);
-  assert.equal(form.saved, 1, 'success requests a confirming reload');
-  // A failed/stalled follow-up GET keeps the same props. Timeout must stay fail-closed.
-  form.timeout(); view = form.render(intervening); form.flushEffects();
-  assert.equal(view.failed, true); assert.equal(view.disabled, true); assert.equal(view.saveDisabled, true);
-  assert.deepEqual({...view.displayed}, intervening);
-  view.save(); assert.equal(form.writes.length, 1, 'empty repeat Save sends nothing after failure');
-  assert.ok(view.retry); view.retry();
-  assert.equal(form.saved, 2, 'retry reloads without writing');
-  view = form.render(); form.flushEffects();
-  assert.equal(view.status, 'status'); assert.equal(view.disabled, true);
-  form.timeout(); view = form.render(); form.flushEffects();
-  assert.equal(view.failed, true, 'a stalled retry offers retry again');
-  view.retry?.(); form.render(); form.flushEffects();
-  const verified = {...intervening, [edited]: !from};
-  view = form.render(verified); form.flushEffects();
-  assert.deepEqual({...view.displayed}, verified); assert.equal(view.disabled, false);
-  assert.equal(view.status, undefined); assert.equal(view.failed, false);
-  assert.equal(form.timers, 0, 'new props cancel the timeout');
-  view.save(); assert.equal(form.writes.length, 1, 'verification never becomes an edit');
+  assert.equal(form.saved, 1);
+  // A stalled or failed reload cannot advance the revision of exposed data.
+  view = form.render({...intervening}, 1); form.flushEffects();
+  assert.equal(view.displayed[edited], !from);
+  view.save(); assert.equal(form.writes.length, 1);
+  // A realtime reload newer than the save wins, including a conflicting value.
+  view = form.render({...initial}, 3); form.flushEffects();
+  assert.deepEqual({...view.displayed}, initial);
+  view.save(); assert.equal(form.writes.length, 1);
 });
 
-test('a confirming GET before the timeout immediately enables editing', async () => {
-  const form = settings({allowSaveForLearning: false, allowTeaching: false});
+test('an overlay cleared by newer data is not merged into a later save', async () => {
+  const initial = {allowSaveForLearning: false, allowTeaching: false};
+  const form = settings(initial);
   form.render().toggle('allowTeaching', true); form.render().save();
-  form.render({allowSaveForLearning: true, allowTeaching: false});
   await form.resolve(); form.render(); form.flushEffects();
-  const view = form.render({allowSaveForLearning: false, allowTeaching: false}); form.flushEffects();
-  assert.equal(view.disabled, false); assert.equal(form.timers, 0);
-  form.timeout(); assert.equal(form.render().failed, false, 'cancelled timer cannot restore failure');
+  form.render(initial, 1); form.flushEffects(); form.render();
+  assert.equal(form.render(initial, 1).displayed.allowTeaching, false);
+  form.render().toggle('allowSaveForLearning', true); form.render().save();
+  await form.resolve();
+  assert.deepEqual({...form.render().displayed}, {allowSaveForLearning: true, allowTeaching: false});
 });

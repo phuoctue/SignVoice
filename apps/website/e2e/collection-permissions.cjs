@@ -27,6 +27,7 @@ async function run() {
       let withdrawOnPatch = false;
       let reloadMode = 'ready', releaseReload, reloadArrived;
       let deferPatch = false, releasePatch, patchArrived;
+      let deferRead = false, releaseRead, readArrived;
       const grants = {}, writes = [], permissionWrites = [], errors = [], contexts = [];
       const collection = (copy = false) => ({_id: copy ? copyId : id, name: 'Giao tiếp mỗi ngày', description: 'Những ký hiệu gần gũi để bắt đầu một cuộc trò chuyện.', ownerName, wordCount: 3, libraryWordCount: 3, personalWordCount: 0, shared: !copy, shareCode: copy ? '' : code, discoverable: discovery, moderationState: 'CLEAR', ...permissions, origin: copy ? {collectionId: id, ownerName} : null});
       const data = (search = '', copy = false) => {const items = words.filter(word => word.word.toLowerCase().includes(search.toLowerCase())); return {collection: collection(copy), items, pagination: {page: 1, pages: 1, total: items.length}};};
@@ -53,6 +54,12 @@ async function run() {
           if (p === '/api/v1/users/notifications') return ok({items: [], unread: 0});
           if (p === `/api/v1/shared-collections/${code}`) return ok(data(url.searchParams.get('search') || ''));
           if (p === `/api/v1/sign-collections/${id}`) {
+            if (deferRead) {
+              deferRead = false;
+              const snapshot = data();
+              await new Promise(resolve => {releaseRead = resolve; readArrived();});
+              return ok(snapshot);
+            }
             if (reloadMode === 'stall') await new Promise(resolve => {releaseReload = resolve; reloadArrived();});
             if (reloadMode === 'fail') return route.fulfill({status: 503, json: {success: false, message: 'QA reload failed'}});
             return ok(data());
@@ -106,7 +113,7 @@ async function run() {
         await page.screenshot({path: path.join(images, `R4A-VI-${width}-${theme}-${label}.png`), fullPage: await page.getByRole('dialog').count() === 0}); screenshots++;
       }
       try {
-        // Commit PATCH, deliver a newer realtime GET, then deliver the older PATCH response.
+        // Two older GETs overlap PATCH completion; the post-save reload stalls, then fails.
         for (const edited of ['allowSaveForLearning', 'allowTeaching']) for (const from of [false, true]) {
           const untouched = edited === 'allowTeaching' ? 'allowSaveForLearning' : 'allowTeaching';
           permissions = {allowSaveForLearning: from, allowTeaching: from};
@@ -121,34 +128,32 @@ async function run() {
           permissions = {[edited]: from, [untouched]: !from};
           await update(owner);
           await owner.waitForFunction(({untouched, from}) => document.querySelector(`.collection-permission-settings input[id$="${untouched}"]`)?.checked === !from, {untouched, from});
-          reloadMode = 'fail';
-          const failed = owner.waitForResponse(response => response.status() === 503);
-          releasePatch(); await patched; await failed;
-          await panel.getByRole('status').getByText('Đang xác nhận quyền mới…', {exact: true}).waitFor();
-          assert.equal(await input(edited).isChecked(), from, 'conflicting edited field remains unconfirmed');
-          assert.equal(await input(untouched).isChecked(), !from, 'old PATCH never overwrites untouched GET value');
-          assert.equal(await input(edited).isDisabled(), true); assert.equal(await input(untouched).isDisabled(), true);
-          const save = panel.getByRole('button', {name: 'Lưu quyền', exact: true});
-          assert.equal(await save.isDisabled(), true);
-          const count = permissionWrites.length;
-          await save.evaluate(button => button.click());
-          const retry = panel.getByRole('button', {name: 'Tải lại quyền', exact: true});
-          await retry.waitFor({timeout: 15000});
-          await panel.getByRole('alert').getByText('Chưa xác nhận được quyền mới.', {exact: false}).waitFor();
-          assert.equal(await save.isDisabled(), true);
-          await save.evaluate(button => button.click());
-          assert.equal(permissionWrites.length, count, 'failed confirmation never repeats PATCH');
-          assert.deepEqual(permissionWrites.at(-1), {[edited]: !from}, 'PATCH remains sparse');
+          const readStarted = new Promise(resolve => {readArrived = resolve;});
+          deferRead = true; await update(owner); await readStarted;
           reloadMode = 'stall';
           const reloadStarted = new Promise(resolve => {reloadArrived = resolve;});
-          await retry.click(); await reloadStarted;
-          await panel.getByRole('status').waitFor();
-          assert.equal(await save.isDisabled(), true, 'retry stays unconfirmed until GET arrives');
-          reloadMode = 'ready'; releaseReload();
+          releasePatch(); releaseRead(); await patched; await reloadStarted;
           await owner.waitForFunction(() => document.querySelector('.collection-permission-settings button')?.disabled === false);
+          assert.equal(await input(edited).isChecked(), !from, 'edited value survives PATCH batched with older GET');
+          assert.equal(await input(untouched).isChecked(), !from, 'old PATCH never overwrites untouched GET value');
+          assert.equal(await input(edited).isDisabled(), false); assert.equal(await input(untouched).isDisabled(), false);
+          const save = panel.getByRole('button', {name: 'Lưu quyền', exact: true});
+          assert.equal(await save.isDisabled(), false);
+          const count = permissionWrites.length;
+          await save.click();
+          assert.equal(permissionWrites.length, count, 'empty Save during stalled reload sends nothing');
+          const failed = owner.waitForResponse(response => response.status() === 503);
+          reloadMode = 'fail'; releaseReload(); await failed;
+          await owner.locator('.collection-detail p[role="alert"]').waitFor();
+          assert.equal(await input(edited).isChecked(), !from, 'failed newer GET retains the saved value');
+          await save.click();
+          assert.equal(permissionWrites.length, count, 'empty Save after failed reload sends nothing');
+          assert.deepEqual(permissionWrites.at(-1), {[edited]: !from}, 'PATCH remains sparse');
+          reloadMode = 'ready'; await update(owner);
+          await owner.waitForFunction(({edited, from}) => document.querySelector(`.collection-permission-settings input[id$="${edited}"]`)?.checked === from, {edited, from});
           assert.equal(await input(edited).isChecked(), from); assert.equal(await input(untouched).isChecked(), !from);
           assert.equal(await panel.getByRole('status').count(), 0); assert.equal(await panel.getByRole('alert').count(), 0);
-          await save.click(); assert.equal(permissionWrites.length, count, 'empty Save after retry sends nothing');
+          await save.click(); assert.equal(permissionWrites.length, count, 'empty Save after realtime reload sends nothing');
         }
         for (const field of ['allowSaveForLearning', 'allowTeaching']) for (const from of [false, true]) {
           permissions = {allowSaveForLearning: from, allowTeaching: from};
