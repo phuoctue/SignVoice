@@ -1,4 +1,4 @@
-﻿// Anonymous, read-only presentation acceptance. APIs and media are local fixtures only.
+// Anonymous, read-only presentation acceptance. APIs and media are local fixtures only.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -22,10 +22,10 @@ const topic = "1".repeat(24);
 const imageDir = process.env.TEACHP0_IMAGE_DIR || "E:/WorkSpace/SignVoice/Image";
 const words = ["Mẹ", "Cha"].map((word, index) => ({
   _id: String(index + 2).repeat(24), word, definition: index ? "Người cha trong gia đình." : "Người mẹ trong gia đình.",
-  categoryId: { _id: topic, name: "Gia đình" }, videoUrl: `/sign-media/${"b".repeat(64)}.mp4`,
+  categoryId: { _id: topic, name: "Gia đình" }, videoUrl: `/sign-media/65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470.mp4`,
   reviewStatus: index ? undefined : "UNREVIEWED", contentSource: "AI_DRAFT",
   meaningEn: { text: index ? "Father" : "Mother", source: index ? "EDITOR" : "AI_DRAFT", status: index ? "APPROVED" : "DRAFT", updatedAt: "2026-12-10T00:00:00Z" },
-  notes: "private-notes", updatedBy: "private-reviewer",
+  notes: "private-notes", captionRegion: "top", updatedBy: "private-reviewer",
 }));
 
 async function audit(page, label) {
@@ -258,7 +258,7 @@ async function run() {
       await page.getByRole("checkbox", { name: "Chia sẻ cho học viên", exact: true }).check();
       await shot("prepare");
       await page.getByRole("button", { name: "Bắt đầu trình chiếu", exact: true }).click();
-      await page.getByTestId("present-answer-mask").waitFor();
+      await page.getByTestId("presentation").getByTestId("present-answer-mask").first().waitFor();
       await page.waitForFunction(() => document.querySelector(".present-media video")?.readyState >= 2);
       assert.equal(await page.getByRole("button", { name: "Ký hiệu tiếp", exact: true }).isDisabled(), true, "deselected signs never appear");
       assert.equal(await page.locator(".present-settings").isVisible(), false);
@@ -305,13 +305,13 @@ async function run() {
       await page.getByRole("heading", { name: "Chuẩn bị trong 5 phút", exact: true }).waitFor();
       await shot("private-guide");
       await page.goto(new URL(link, origin).href);
-      await page.getByTestId("present-answer-mask").waitFor();
+      await page.getByTestId("present-answer-mask").first().waitFor();
       assert.equal(await page.getByRole("button", { name: "Mã cho học viên", exact: true }).count(), 0);
       await shot("student-masked");
       await page.getByRole("button", { name: "Xem đáp án", exact: true }).click();
       await page.getByTestId("present-term").filter({ hasText: "Cha" }).waitFor();
       await page.getByRole("button", { name: "Ký hiệu trước", exact: true }).click();
-      await page.getByTestId("present-answer-mask").waitFor();
+      await page.getByTestId("present-answer-mask").first().waitFor();
       teacher = false;
       await page.goto(`${origin}/app/giao-vien/huong-dan`);
       await page.getByTestId("teacher-access-denied").waitFor();

@@ -16,6 +16,8 @@ import {useRealtime} from '../lib/realtime';
 import {decodeGrantedCollections, decodeTeachingLesson} from '../lib/collection-teaching';
 import { readOwnerPresentation } from "../lib/owner-presentation-data";
 import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
+import {automaticBox, measurement, decodeCaptionChoices, encodeCaptionChoices, type CaptionChoice} from '../lib/presentation-captions';
+import {PresentationCaptionPreview} from './presentation-caption';
 import { decodeCollection, decodeCollections } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data";
 import { CollectionShare } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-share";
 import { useLearningPage } from "../app/(app)/app/tu-dien/use-learning-page";
@@ -160,6 +162,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<string[]>();
+  const [captionChoices, setCaptionChoices] = useState<Record<string, CaptionChoice>>(() => decodeCaptionChoices(query.get('masks')));
   const [quiz, setQuiz] = useState(false);
   const [shareStudents, setShareStudents] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -196,7 +199,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   }, [id, request, selectedKey, accountId, retry]);
   if (presenting) return <>
     <Presentation source={{ kind: "owner", id }} teacher quiz={query.get("mode") === "quiz"} shareStudents={query.get("share") === "1"}
-      liveRequest={request} loadPage={loadPage} backHref={localePath(`/app/giao-vien/chuan-bi?collection=${id}`, locale)} href={`/app/giao-vien/trinh-chieu?${query}`}
+      liveRequest={request} loadPage={loadPage} backHref={localePath(`/app/giao-vien/chuan-bi?collection=${id}&masks=${encodeURIComponent(encodeCaptionChoices(decodeCaptionChoices(query.get('masks'))))}`, locale)} href={`/app/giao-vien/trinh-chieu?${query}`}
       ownerSharing={{ shareCode: collection?.shareCode, open: () => {if (!collection?.readOnly) setSharing(true);} }} />
     {sharing && collection && !collection.readOnly && <CollectionShare collection={collection.collection} close={() => { setSharing(false); reload(); }} />}
   </>;
@@ -206,9 +209,21 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
     {failed ? <LearningError message={t("collectionsLoadFailed")} retry={() => setRetry(value => value + 1)} /> : !lesson ? <p role="status">{t("loadingCollectionsStatus")}</p> : <div className="teacher-prepare-grid"><section aria-label={t("teacherSelectSigns")} className="teacher-signs">
         <h2>{t("teacherSelectSigns")}</h2><p>{t("teacherSelected", { count: String(selected?.length ?? 0), total: String(lesson.total) })}</p>
         {lesson.items.map(item => <article key={item.id} className="teacher-sign">
-          {/* Silent VSL preview; the adjacent sign name is its supplied text equivalent. */}
-          {item.videoPath && <video src={item.videoPath} controls muted playsInline preload="none" aria-label={t("presentVideo")} />}
+          {item.videoPath && <PresentationCaptionPreview item={item} override={captionChoices[item.id]} />}
+          <div className="teacher-caption-options">
           <label><input type="checkbox" checked={selected?.includes(item.id) ?? false} onChange={event => setSelected(previous => event.target.checked ? [...(previous ?? []), item.id] : previous?.filter(value => value !== item.id))} /><span>{item.word}</span></label>
+          {item.videoPath && <>
+            <label className="teacher-caption-label">{t('captionRegion')}<select aria-describedby={`caption-hint-${item.id}`} value={!automaticBox(item.videoPath, item.captionRegion ?? 'unknown') || (captionChoices[item.id] && captionChoices[item.id] !== item.captionRegion) ? 'none' : captionChoices[item.id] ?? 'auto'} onChange={event => setCaptionChoices(previous => {
+              const next = {...previous};
+              if (event.target.value === 'auto') delete next[item.id];
+              else next[item.id] = event.target.value as CaptionChoice;
+              return next;
+            })}>{automaticBox(item.videoPath, item.captionRegion ?? 'unknown') && <><option value="auto">{t('captionAutomatic')}</option><option value={item.captionRegion}>{t(item.captionRegion === 'top' ? 'captionTop' : 'captionBottom')}</option></>}<option value="none">{t('captionNone')}</option></select></label>
+            <p id={`caption-hint-${item.id}`} className="teacher-caption-hint">{t(measurement(item.videoPath) === 'unsafe' ? 'captionUnsafe' :
+              item.captionRegion !== 'none' && !automaticBox(item.videoPath, item.captionRegion ?? 'unknown') ? 'captionUnknown' :
+              item.captionRegion === 'top' ? 'captionSourceTop' : item.captionRegion === 'bottom' ? 'captionSourceBottom' : item.captionRegion === 'none' ? 'captionSourceNone' : 'captionUnknown')}</p>
+          </>}
+          </div>
         </article>)}
       </section><aside className="teacher-lesson-options"><fieldset><legend>{t("teacherMode")}</legend>
         <label><input type="radio" name="lesson-mode" checked={!quiz} onChange={() => setQuiz(false)} /><span><strong>{t("teacherIntroduce")}</strong><small>{t("teacherIntroduceHint")}</small></span></label>
@@ -217,6 +232,8 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
         {shareStudents && <p>{t("teacherShareOptIn")}</p>}
         <button className="teacher-primary" type="button" disabled={!selected?.length} onClick={() => {
           const params = new URLSearchParams({ collection: id, mode: quiz ? "quiz" : "intro", share: shareStudents ? "1" : "0", signs: selected?.join(",") ?? "" });
+          const masks = encodeCaptionChoices(captionChoices);
+          if (masks) params.set('masks', masks);
           router.push(`/app/giao-vien/trinh-chieu?${params}`);
         }}><Play size={18} aria-hidden="true" />{t("teacherStartPresentation")}</button>
         {!lesson.items.length && <p>{t("teacherNoSigns")}</p>}

@@ -1,4 +1,5 @@
 import {randomBytes} from 'node:crypto';
+import {presentationCaptionProjection} from './presentation-caption-region';
 import {Types,PipelineStage} from 'mongoose';
 import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection.model';
 import {CollectionImport} from '../models/CollectionImport.model';
@@ -133,6 +134,7 @@ export async function removeCollectionEntry(userId:Types.ObjectId,id:Types.Objec
 }
 
 const entryFields={word:1,aliases:1,definition:1,usageExample:1,categoryId:1,videoUrl:1,thumbnailUrl:1,imageUrls:1,
+  captionRegion:presentationCaptionProjection,
   reviewStatus:{$ifNull:['$editorialReview.status',null]},
   meaningEn:{$cond:[{$eq:['$meaningEn.status','APPROVED']},{text:'$meaningEn.text',source:'$meaningEn.source',status:'$meaningEn.status',updatedAt:'$meaningEn.updatedAt'},'$$REMOVE']}};
 export async function collectionContents(row:CollectionRow,page:number,search:string,userId?:Types.ObjectId) {

@@ -9,7 +9,7 @@
 .presentation button:hover:not(:disabled), .presentation a:hover { border-color:var(--brand-primary); }
 .present-toolbar { display:flex; align-items:center; gap:.75rem; }
 .present-toolbar h1 { flex:1; min-width:0; font-size:.875rem; letter-spacing:0; color:var(--muted); }
-.present-stage { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; align-content:center; flex:1; min-height:0; width:min(100%,70rem); margin:auto; }
+.present-stage { display:grid; grid-template-columns:minmax(0,1fr); gap:.75rem; align-content:start; flex:1; min-height:0; width:min(100%,70rem); margin:0 auto; padding-top:clamp(.5rem,2dvh,1.5rem); }
 .present-word { display:grid; gap:.4rem; min-width:0; text-align:center; }
 .present-word h2 { font-size:clamp(1.75rem,3vw,3rem); line-height:1.2; letter-spacing:-.03em; }
 .present-source { font-size:.875rem; color:var(--muted); }
@@ -18,9 +18,7 @@
 .present-media { order:-1; margin:0; min-width:0; display:grid; gap:.5rem; justify-items:center; }
 .present-video-frame { position:relative; width:100%; min-width:0; border-radius:1rem; overflow:hidden; background:#101827; line-height:0; }
 .present-media video { display:block; width:100%; height:auto; max-height:54dvh; object-fit:contain; background:#101827; }
-/* The top band covers burned-in QIPEDC captions without modifying the source video. */
-.present-answer-mask { position:absolute; pointer-events:none; inset:0 0 auto; height:19%; min-height:2.5rem; z-index:1; background:linear-gradient(to right,#151c2b 0%,#151c2b 60%,#101827 100%); border-bottom:1px solid #273244; }
-.present-video-frame:has(.present-answer-mask) video::-webkit-media-controls-fullscreen-button { display:none; }
+.present-video-frame:has(.present-caption-mask) video::-webkit-media-controls-fullscreen-button { display:none; }
 .present-media figcaption { font-size:1rem; text-align:center; max-width:65ch; }
 .present-motion-note { font-size:.75rem; color:var(--muted); }
 .present-media-fallback { min-height:12rem; width:100%; border:1px solid var(--control-border); border-radius:1rem; padding:1rem; display:grid; justify-items:center; align-content:center; gap:.75rem; background:var(--surface); }
@@ -70,7 +68,7 @@
 .presentation[data-follow=true] .present-media video { max-height:40dvh; }
 .presentation[data-follow=true] .present-media-fallback { min-height:8rem; height:32dvh; }
 .presentation[data-follow=true] .present-word > h2 { font-size:clamp(1.75rem,7vw,3rem); }
-.presentation[data-follow=true] .present-navigation { position:sticky; bottom:0; background:var(--page); z-index:2; padding-block:.5rem max(.5rem,env(safe-area-inset-bottom)); }
+.presentation[data-follow=true] .present-navigation { position:sticky; bottom:0; margin-top:auto; background:var(--page); z-index:2; padding-block:.5rem max(.5rem,env(safe-area-inset-bottom)); }
 .present-follow-footer { font-size:.875rem; color:var(--muted); }
 .present-follow-footer > div { display:flex; flex-wrap:wrap; gap:.5rem 1rem; }
 @media(max-width:700px) {

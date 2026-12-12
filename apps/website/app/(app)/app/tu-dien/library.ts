@@ -2,6 +2,7 @@ import { managedMedia, picture } from "@signvoice/api-client/featured";
 import {decodeMeaningEn, type MeaningEn} from "@signvoice/api-client/dictionary-meaning";
 export {vslDisclaimer} from "@signvoice/api-client/dictionary-meaning";
 import { record } from "../../../../lib/auth-session.ts";
+import {decodeCaptionRegion, type CaptionRegion} from '../../../../lib/presentation-captions.ts';
 
 export const libraryPageSize = 20;
 export const favoritesPageSize = 100;
@@ -29,6 +30,7 @@ export type CategoryTreeNode = {
 };
 
 export type LibraryEntry = {
+	captionRegion?: CaptionRegion;
 	cameraExempt?: boolean;
 	id: string;
 	word: string;
@@ -146,6 +148,7 @@ export function decodeLibraryEntry(
 	return {
 		id: item._id.toLowerCase(),
 		word: item.word,
+		...(decodeCaptionRegion(item.captionRegion) ? {captionRegion: decodeCaptionRegion(item.captionRegion)} : {}),
 		cameraExempt: item.cameraExempt === true,
 		categoryName,
 		definition: typeof item.definition === "string" ? item.definition : "",

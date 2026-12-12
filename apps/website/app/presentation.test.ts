@@ -1,6 +1,26 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { presentationCursor, presentationStudentHref, needsPresentationReview, createPresentationCache, readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
+import { presentationCursor, presentationStudentHref, presentationWord, needsPresentationReview, createPresentationCache, readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
+import { decodeLibraryEntry } from "./(app)/app/tu-dien/library.ts";
+
+test("presentation masks the source caption only and distinguishes VieSign T from uncaptioned A clips", () => {
+  for (const [notes, expected] of [["QIPEDC", "top"], ["Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz)", "top"], ["Nguồn: VieSign-10K (CC BY 4.0), clip T0010.", "bottom"], ["Nguồn: VieSign-10K (CC BY 4.0), clip A0556.", "none"], ["Nguồn: namwu/ViSignLanguage", "none"], ["Unrecognized source", "unknown"]]) {
+    const decoded = decodeLibraryEntry({_id: "1".repeat(24), word: "Sign", notes});
+    assert.ok(decoded);
+    const result = presentationWord(decoded);
+    assert.equal((result as unknown as {captionRegion: string}).captionRegion, expected, notes);
+    assert.equal(JSON.stringify(result).includes(notes), false, "raw attribution notes remain private to the loader");
+  }
+});
+
+test("shared caption metadata survives the presentation loader with no raw notes or owner data", async () => {
+  globalThis.fetch = (async () => Response.json({success: true, data: {
+    collection: {_id: id, name: "Family"}, items: [{_id: id, word: "Sign", captionRegion: "bottom"}],
+    pagination: {total: 1, pages: 1, page: 1},
+  }})) as typeof fetch;
+  const result = await readPresentation({kind: "shared", id: code}, 1, signal());
+  assert.equal((result.data?.items[0] as unknown as {captionRegion: string})?.captionRegion, "bottom");
+});
 
 test("follow-along positions are one-based, bounded and preserve the public route", () => {
   assert.deepEqual(presentationCursor("12", 10), { page: 2, index: 1 });
