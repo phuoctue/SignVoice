@@ -434,7 +434,7 @@ export default {
   teacherGuideShareBody: "Open Dictionary → Collections, choose or create a collection and add library words. In the collection, choose Share → Enable sharing, then copy the link for students. Anyone with the link can view without signing in.",
   teacherGuideShareNote: "Only library words are shared. Personal words, notes and progress are not displayed. You can disable sharing after the lesson.",
   teacherGuidePresentTitle: "Present clearly for everyone",
-  teacherGuidePresentBody: "In your collection, choose Present or Share → Present. You can present without enabling sharing. Classroom mode starts with extra-large text and high contrast. For students to open it on phones, enable sharing and copy the link. For dictionary topics or shared collections, choose Present → Classroom mode.",
+  teacherGuidePresentBody: "Open the Teacher workspace, choose a collection, then Prepare lesson. Select signs and a presentation mode before starting. Another person's collection needs owner approval and appears under Collections you may teach. To let students follow, enable Share with students and open Student code to get the link.",
   teacherGuidePresentNote: "Open the “Link to follow along” chip to view the collection code and copy the link for students. Choose Settings or press C to open presentation options. Choose Full screen if needed. Use ← / → or Page Up / Page Down to move between signs. Esc only exits full screen; choose Exit presentation to go back.",
   teacherGuideGuessTitle: "Run a sign guessing round",
   teacherGuideGuessBody: "Choose Hide answers before starting. Play the video, ask students to guess or sign, then choose Show answers to compare the word, meaning and caption. Move to the next sign when the class is ready.",

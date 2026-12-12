@@ -16,7 +16,8 @@ test("teacher preparation has literal VI/EN copy with matching keys", () => {
     assert.ok(en[key].length > 15, key);
   }
   assert.match(vi.shareEmptyWarning, /chia sẻ.*trình chiếu/);
-  assert.match(vi.teacherGuidePresentBody, /Chia sẻ → Trình chiếu/);
+  assert.match(vi.teacherGuidePresentBody, /Không gian Giáo viên/);
+  assert.match(vi.teacherGuidePresentBody, /chủ bộ đồng ý/);
   assert.match(vi.teacherGuideRegionalBody, /vùng.*trường/);
   assert.match(vi.teacherGuideGrammarBody, /trật tự từ tiếng Việt/);
   assert.match(vi.teacherGuideExpertBody, /giáo viên Điếc.*chuyên gia/);

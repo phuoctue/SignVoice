@@ -64,7 +64,23 @@ tags:
     description: Quản trị hệ thống
 
 components:
+  requestBodies:
+    CollectionTeachingDecision:
+      required: true
+      content:
+        application/json:
+          schema: {type: object, additionalProperties: false, required: [version], properties: {version: {type: integer, minimum: 1}}}
   responses:
+    CollectionTeachingResult:
+      description: Yêu cầu dùng bộ để dạy; Cache-Control no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [success, data]
+            properties:
+              success: {type: boolean, enum: [true]}
+              data: {$ref: '#/components/schemas/CollectionTeachingGrant'}
     TeacherApplicationResult:
       description: Đơn giáo viên; null khi chưa đăng ký
       headers:
@@ -87,6 +103,20 @@ components:
       description: JWT access token nhận được từ endpoint đăng nhập
 
   schemas:
+    CollectionTeachingGrant:
+      type: object
+      required: [id, collectionId, ownerId, teacherId, status, message, version, createdAt, updatedAt]
+      properties:
+        id: {type: string, pattern: '^[a-f0-9]{24}$'}
+        collectionId: {type: string, pattern: '^[a-f0-9]{24}$'}
+        ownerId: {type: string, pattern: '^[a-f0-9]{24}$'}
+        teacherId: {type: string, pattern: '^[a-f0-9]{24}$'}
+        status: {type: string, enum: [PENDING, APPROVED, REJECTED, REVOKED]}
+        message: {type: string, maxLength: 500}
+        version: {type: integer, minimum: 1}
+        reviewedAt: {type: string, format: date-time, nullable: true}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
     TeacherApplicationInput:
       type: object
       additionalProperties: false
@@ -1469,6 +1499,155 @@ paths:
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: TEACHER_RATE_LIMITED}
         '503': {description: TEACHER_INDEXES_NOT_READY}
+  /collection-teaching/shared/{code}:
+    get:
+      tags: [Teachers]
+      summary: Trạng thái xin phép dạy của giáo viên đang đăng nhập
+      description: >-
+        Tài khoản thường có teacher:use; 120 lần/phút/người. Chỉ đọc yêu cầu của chính mình.
+        Mã chia sẻ phải còn hiệu lực; không trả dữ liệu cá nhân của chủ bộ ngoài tên hiển thị.
+        data gồm collectionId, own, ownerName, grant (CollectionTeachingGrant hoặc null).
+      security: [{bearerAuth: []}]
+      parameters: [{in: path, name: code, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}]
+      responses:
+        '200': {description: 'success=true; data={collectionId, own, ownerName, grant}'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN}
+        '404': {description: COLLECTION_SHARE_NOT_FOUND}
+        '429': {description: Too many requests}
+  /collection-teaching/shared/{code}/request:
+    post:
+      tags: [Teachers]
+      summary: Xin phép chủ bộ cho dùng bộ để dạy
+      description: >-
+        teacher:use; 10 lần/giờ/người (gồm request không hợp lệ). Không tự xin phép; mã phải còn hiệu lực.
+        Một bản ghi duy nhất cho collectionId+teacherId. Chỉ REJECTED/REVOKED được gửi lại; tăng version.
+        Transaction cùng audit và thông báo có route đến trang bộ của chủ bộ; realtime collection-teaching và notification.
+        Không thay đổi quyền sở hữu/chia sẻ. Không nhận status, ownerId hoặc teacherId từ client.
+      security: [{bearerAuth: []}]
+      parameters: [{in: path, name: code, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: false, properties: {message: {type: string, maxLength: 500, description: Trimmed optional message; no control characters}}}
+      responses:
+        '200': {$ref: '#/components/responses/CollectionTeachingResult'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN or COLLECTION_TEACHING_SELF}
+        '404': {description: COLLECTION_SHARE_NOT_FOUND}
+        '409': {description: COLLECTION_TEACHING_CONFLICT}
+        '423': {description: ACCOUNT_DELETION_PENDING}
+        '429': {description: Too many requests}
+        '503': {description: COLLECTION_TEACHING_INDEXES_NOT_READY}
+  /collection-teaching/{id}/requests:
+    get:
+      tags: [Teachers]
+      summary: Chủ bộ quản lý yêu cầu dùng bộ để dạy
+      description: Tài khoản thường sở hữu bộ; không cần teacher:use. 120 lần/phút; 20 yêu cầu/trang; thứ tự _id giảm. Trả tên hiển thị giáo viên, không email.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}
+      responses:
+        '200': {description: 'success=true; data={items: CollectionTeachingGrant[] plus teacherName, page, pages}'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED}
+        '404': {description: COLLECTION_NOT_FOUND}
+        '429': {description: Too many requests}
+  /collection-teaching/requests/{id}/approve:
+    post:
+      tags: [Teachers]
+      summary: Chủ bộ đồng ý cho dùng để dạy
+      description: >-
+        Chỉ chủ bộ; PENDING → APPROVED; kiểm tra version và mã chia sẻ gốc còn hiệu lực, bộ không bị chặn,
+        giáo viên còn được duyệt và hai tài khoản ACTIVE/không chờ xóa. 30 quyết định/phút/người.
+        Audit, cập nhật và thông báo có href trong cùng transaction; realtime sau commit.
+      security: [{bearerAuth: []}]
+      parameters: [{in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}]
+      requestBody: {$ref: '#/components/requestBodies/CollectionTeachingDecision'}
+      responses:
+        '200': {$ref: '#/components/responses/CollectionTeachingResult'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED}
+        '404': {description: NOT_FOUND}
+        '409': {description: COLLECTION_TEACHING_CONFLICT}
+        '423': {description: ACCOUNT_DELETION_PENDING}
+        '429': {description: Too many requests}
+  /collection-teaching/requests/{id}/reject:
+    post:
+      tags: [Teachers]
+      summary: Chủ bộ từ chối yêu cầu
+      description: Chỉ chủ bộ; PENDING → REJECTED; version bắt buộc, 30 quyết định/phút dùng chung; audit và thông báo trong transaction, realtime sau commit.
+      security: [{bearerAuth: []}]
+      parameters: [{in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}]
+      requestBody: {$ref: '#/components/requestBodies/CollectionTeachingDecision'}
+      responses:
+        '200': {$ref: '#/components/responses/CollectionTeachingResult'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED}
+        '404': {description: NOT_FOUND}
+        '409': {description: COLLECTION_TEACHING_CONFLICT}
+        '423': {description: ACCOUNT_DELETION_PENDING}
+        '429': {description: Too many requests}
+  /collection-teaching/requests/{id}/revoke:
+    post:
+      tags: [Teachers]
+      summary: Chủ bộ thu hồi quyền dạy bộ
+      description: >-
+        Chỉ chủ bộ; APPROVED → REVOKED; version bắt buộc, 30 quyết định/phút dùng chung.
+        Dừng phiên trình chiếu và phát sự kiện kết thúc; chặn publish/start/read kế tiếp; bộ biến mất khỏi danh sách được phép dùng.
+        Tắt chia sẻ cũng thu hồi; bật lại link không khôi phục quyền cũ. Audit/thông báo trong transaction.
+      security: [{bearerAuth: []}]
+      parameters: [{in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}]
+      requestBody: {$ref: '#/components/requestBodies/CollectionTeachingDecision'}
+      responses:
+        '200': {$ref: '#/components/responses/CollectionTeachingResult'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED}
+        '404': {description: NOT_FOUND}
+        '409': {description: COLLECTION_TEACHING_CONFLICT}
+        '423': {description: ACCOUNT_DELETION_PENDING}
+        '429': {description: Too many requests}
+  /collection-teaching/granted:
+    get:
+      tags: [Teachers]
+      summary: Bộ được chủ bộ cho phép giáo viên dùng
+      description: teacher:use; 120 lần/phút; chỉ APPROVED và mã chia sẻ còn hiệu lực, chủ bộ ACTIVE, không chờ xóa, không bị BLOCKED. 20 bộ/trang; không chứa ghi chú/từ riêng.
+      security: [{bearerAuth: []}]
+      parameters: [{in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}]
+      responses:
+        '200': {description: 'success=true; data={items:[{id,collectionId,name,ownerName}],page,pages}'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN}
+        '429': {description: Too many requests}
+  /collection-teaching/{id}/lesson:
+    get:
+      tags: [Teachers]
+      summary: Nội dung chuẩn bị buổi dạy từ bộ của mình hoặc bộ được cấp phép
+      description: >-
+        teacher:use; 120 lần/phút; xác minh quyền từng lần đọc. Cùng DTO nội dung bộ hiện có,
+        thêm readOnly, attribution (tên chủ bộ), shareCode. Bộ người khác không có từ riêng/ghi chú/tiến độ.
+        Không cấp quyền sửa/xóa/chia sẻ. Trình chiếu và follow-sync xác minh quyền lúc start và mỗi publish/read.
+        Dữ liệu grant được xuất cho cả chủ bộ/giáo viên (không shareToken) và xóa khi xóa tài khoản.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+        - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}
+      responses:
+        '200': {description: 'success=true; data={collection,items,pagination,readOnly,attribution,shareCode}'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN}
+        '404': {description: NOT_FOUND}
+        '429': {description: Too many requests}
   /teachers/me:
     get:
       tags: [Teachers]

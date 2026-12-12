@@ -224,6 +224,11 @@ async function run() {
         return route.fulfill({ json: { success: true, data } });
       });
       await context.route("**/api/v1/shared-collections/**", route => route.fulfill({ json: { success: true, data: { collection: { _id: topic, name: "Gia đình" }, items: words, pagination: { total: 2, page: 1, pages: 1 } } } }));
+      await context.route('**/api/v1/collection-teaching/**', route => {
+        const p = new URL(route.request().url()).pathname;
+        if (p.endsWith('/granted')) return route.fulfill({json: {success: true, data: {items: [], page: 1, pages: 1}}});
+        return route.fulfill({json: {success: true, data: {collection: {_id: topic, name: 'Gia đình', wordCount: 2, libraryWordCount: 2, shareCode: shared ? code : ''}, items: words, pagination: {total: 2, page: 1, pages: 1}, readOnly: false, attribution: '', shareCode: shared ? code : ''}}});
+      });
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
@@ -315,8 +320,8 @@ async function run() {
       assert.equal(await page.getByRole("link", { name: "Đăng ký làm giáo viên", exact: true }).getAttribute("href"), "/app/ho-so/giao-vien");
       await shot("access-denied");
       await page.goto(`${origin}/app/tu-dien/bo-suu-tap/${topic}?present=1`);
-      await page.getByTestId("present-term").filter({ hasText: "Mẹ" }).waitFor();
-      assert.equal(await page.getByTestId("presentation").getAttribute("data-classroom"), "false");
+      await page.getByTestId('teacher-access-denied').waitFor();
+      assert.equal(await page.getByTestId('presentation').count(), 0);
       assert.equal(await page.getByRole("button", { name: "Ẩn đáp án", exact: true }).count(), 0);
       assert.equal(await page.getByRole("button", { name: "Mã cho học viên", exact: true }).count(), 0);
       await shot("view-only");
@@ -334,6 +339,7 @@ async function run() {
       await context.close();
       console.log(`PASS TEACHUI VI/${width}/${theme}: permissions, selection, teacher entry, mask, reveal, student quiz, private guide, public intro, one control row, sharing opt-in, axe`);
     }
+    await require('./collection-teaching.cjs').collectionTeaching(browser, origin, fixtures, audit);
   } finally { await browser.close(); }
 }
 run().catch(error => { console.error(error); process.exitCode = 1; });

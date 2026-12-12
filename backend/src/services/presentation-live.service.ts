@@ -5,7 +5,8 @@ import {AppError} from '../common/errors/AppError';
 import {sharedCollection} from './sign-collection.service';
 import {SignCollection} from '../models/SignCollection.model';
 import {realtimeBus} from './realtime-bus.service';
-import {AccountStatus, User} from '../models/User.model';
+import {teachingCollection} from './collection-teaching.service';
+import {userTransaction} from './user-data.service';
 
 type Session = {id: string; userId: string; collectionId: string; code: string; position: number; hidden: boolean;
   quiz: boolean; version: number; expiresAt: Date; deadline: Date; ended: boolean};
@@ -20,20 +21,28 @@ const signal = async (id: string) => {await realtimeBus.publish(scope(id), 'posi
 const inactivityMs = 30 * 60000;
 
 export async function createPresentation(userId: Types.ObjectId, collectionId: string, state: PresentationState) {
-  const owner = await SignCollection.findOne({_id: collectionId, userId}).select('+shareToken').lean();
-  if (!owner?.shareToken) throw missing();
-  const shared = await sharedCollection(owner.shareToken);
-  if (String(shared.userId) !== String(userId)) throw missing();
-  const row: Session = {id: randomBytes(16).toString('hex'), userId: String(userId), collectionId, code: owner.shareToken,
-    ...state, version: 1, expiresAt: new Date(Date.now() + inactivityMs), deadline: new Date(Date.now() + 4 * 3600000), ended: false};
-  await sessions().insertOne(row);
-  return {id: row.id, ...publicState(row)};
+  collectionId = new Types.ObjectId(collectionId).toHexString();
+  return userTransaction(userId, async session => {
+    const owner = await teachingCollection(userId, collectionId, session);
+    if (!owner?.shareToken) throw missing();
+    await sharedCollection(owner.shareToken, session);
+    // Serialize admission with owner revoke/unshare so a late start cannot survive revocation.
+    await SignCollection.updateOne({_id: owner._id}, {$inc: {moderationVersion: 1}}, {session});
+    const row: Session = {id: randomBytes(16).toString('hex'), userId: String(userId), collectionId, code: owner.shareToken,
+      ...state, version: 1, expiresAt: new Date(Date.now() + inactivityMs), deadline: new Date(Date.now() + 4 * 3600000), ended: false};
+    await sessions().insertOne(row, {session});
+    return {id: row.id, ...publicState(row)};
+  });
 }
 
 export async function updatePresentation(userId: Types.ObjectId, id: string, state?: Pick<PresentationState, 'position' | 'hidden'>) {
   const current = await sessions().findOne({id, userId: String(userId), ...live()});
   if (!current) throw missing();
   if (state) {
+    try {await teachingCollection(userId, current.collectionId);} catch (error) {
+      if (error instanceof AppError && error.statusCode === 404) throw missing();
+      throw error;
+    }
     await sharedCollection(current.code);
     const row = await sessions().findOneAndUpdate({id, userId: String(userId), ...live()}, {
       $set: {...state, expiresAt: new Date(Math.min(Date.now() + inactivityMs, +current.deadline))}, $inc: {version: 1},
@@ -48,8 +57,13 @@ export async function updatePresentation(userId: Types.ObjectId, id: string, sta
 async function readSession(code: string, id: string) {
   const row = await sessions().findOne({id, code, ...live()});
   if (!row) throw missing();
-  const shared = await SignCollection.findOne({_id: row.collectionId, shareToken: code, moderationState: {$ne: 'BLOCKED'}}).select('_id userId').lean();
-  if (!shared || !await User.exists({_id: shared.userId, status: AccountStatus.ACTIVE, isGuest: false})) throw missing();
+  try {
+    const shared = await teachingCollection(new Types.ObjectId(row.userId), row.collectionId);
+    if (shared.shareToken !== code || shared.moderationState === 'BLOCKED') throw missing();
+  } catch (error) {
+    if (error instanceof AppError && error.statusCode === 404) throw missing();
+    throw error;
+  }
   return row;
 }
 

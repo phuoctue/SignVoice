@@ -49,6 +49,8 @@ async function liveFollow(browser, origin, fixtures, audit) {
     const ok = (data, status = 200) => route.fulfill({status, json: {success: true, data}});
     if (path === '/api/v1/auth/me') return ok({id: '9'.repeat(24), displayName: 'Fixture teacher', isGuest: false, role: 'USER', permissions: ['teacher:use']});
     if (path === `/api/v1/sign-collections/${id}`) return ok(contents);
+    if (path === `/api/v1/collection-teaching/${id}/lesson`) return ok({...contents, readOnly: false, attribution: '', shareCode: code});
+    if (path === '/api/v1/collection-teaching/granted') return ok({items: [], page: 1, pages: 1});
     if (path === '/api/v1/sign-collections') return ok({items: [contents.collection], pagination: contents.pagination});
     if (path === '/api/v1/presentations') {
       assert.equal(request.method(), 'POST'); assert.ok(request.headers().authorization);

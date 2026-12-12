@@ -91,6 +91,7 @@ async function setup(browser, admin = false, staff = false) {
       return ok(application);
     }
     if (p === '/api/v1/sign-collections') return ok({ items: [], pagination: { page: 1, pages: 1, total: 0 } });
+    if (p === '/api/v1/collection-teaching/granted') return ok({items: [], page: 1, pages: 1});
     return route.fallback();
   });
   const page = await context.newPage();
@@ -383,6 +384,7 @@ async function run() {
     await shot(page, 'sse-unavailable-poll');
     assert.deepEqual(errors, []);
     await require('./presentation-live.cjs').liveFollow(browser, origin, fixtures);
+    await require('./collection-teaching.cjs').collectionTeaching(browser, origin, fixtures);
     console.log(JSON.stringify({ result: 'PASS', writes, screenshots, viewports: [1440, 390], themes: ['light', 'dark'], textScale: '200%', axe: true, keyboardFocus: true, integratedWorkspace: true, privateGuide: true, staffApproval: true, cooldownReset: true, realtime: true, fallbackFocus: true, fallbackPoll: true, preservesDraft: true, fixtureOnly: true }, null, 2));
   } finally { await browser.close(); }
 }

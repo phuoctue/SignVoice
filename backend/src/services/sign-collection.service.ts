@@ -12,6 +12,10 @@ import {userTransaction} from './user-data.service';
 import {addInlineThumbnails} from './sign-media-preview.service';
 import {pagination,regexLiteral,withAvailableMedia} from './learning.service';
 import {avatarImage as validateImage} from './avatar-media.service';
+import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
+import {AuditLog} from '../models/AuditLog.model';
+import {revokeCollectionTeaching, endGrantedPresentations} from './collection-teaching.service';
+import {publishRealtime} from './realtime.service';
 
 export const COLLECTION_LIMIT=100, COLLECTION_WORD_LIMIT=200;
 export type PublicCollectionSnapshot={name:string;description:string;avatarImage?:string;entryIds:Types.ObjectId[];capturedAt:Date};
@@ -97,6 +101,9 @@ export async function deleteCollection(userId:Types.ObjectId,id:Types.ObjectId) 
     await PersonalWord.updateMany({userId,collectionId:id},{$unset:{collectionId:1}},{session});
     await CollectionReport.deleteMany({collectionId:id},{session});
     await CollectionImport.deleteMany({collectionId:id},{session});
+    const grants=await CollectionTeachingGrant.find({collectionId:id}).select('_id').session(session);
+    await AuditLog.deleteMany({resourceType:'CollectionTeachingGrant',resourceId:{$in:grants.map(row=>row._id)}},{session});
+    await CollectionTeachingGrant.deleteMany({collectionId:id},{session});
     await SignCollection.deleteOne({_id:id,userId},{session});
     return {deleted:true};
   });
@@ -241,14 +248,22 @@ export async function getSignNote(userId:Types.ObjectId,entryId:Types.ObjectId) 
 }
 
 export async function shareCollection(userId:Types.ObjectId,id:Types.ObjectId,enabled:boolean) {
-  return userTransaction(userId,async session=>{
+  let teachers:string[]=[];
+  const result=await userTransaction(userId,async session=>{
     const row=await ownedCollection(userId,id,session);
     if(enabled && row.moderationState==='BLOCKED')throw new AppError('Bộ đang bị chặn chia sẻ. Hãy xem lý do và gửi lại để kiểm tra.',409,'COLLECTION_MODERATION_BLOCKED');
     const token=enabled?(row.shareToken || randomBytes(16).toString('hex')):undefined;
     const snapshot=row.discoverable && !row.moderationSnapshot?{moderationSnapshot:snapshotOf(row)}:{};
     await SignCollection.updateOne({_id:id,userId},token?{$set:{shareToken:token,...snapshot},$inc:{moderationVersion:1}}:{$unset:{shareToken:1},$set:{discoverable:false,publishedAt:null,...snapshot},$inc:{moderationVersion:1}},{session});
+    if(!enabled)teachers=await revokeCollectionTeaching(id,session);
     return {shared:!!token,shareCode:token || '',discoverable:enabled && row.discoverable===true && (!row.moderationState || row.moderationState==='CLEAR'),discoveryRequested:enabled && row.discoverable===true};
   });
+  if(!enabled) {
+    await endGrantedPresentations(String(id));
+    for(const teacherId of teachers) {publishRealtime(teacherId,'collection-teaching');publishRealtime(teacherId,'notification');}
+    publishRealtime(String(userId),'collection-teaching');
+  }
+  return result;
 }
 /** Listing is a separate, explicit opt-in. A private link never implies discovery. */
 export async function publishCollection(userId:Types.ObjectId,id:Types.ObjectId,enabled:boolean) {

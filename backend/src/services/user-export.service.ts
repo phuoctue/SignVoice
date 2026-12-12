@@ -3,6 +3,7 @@ import type {Response} from 'express';
 import type {Model, Types} from 'mongoose';
 import {User} from '../models/User.model';
 import {TeacherApplication} from '../models/TeacherApplication.model';
+import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {Favorite} from '../models/Favorite.model';
 import {Conversation} from '../models/Conversation.model';
@@ -21,7 +22,7 @@ const exportFailure = () => new AppError('Chưa xuất được dữ liệu. D�
 const queryBudgetMs = 5000;
 const totalBudgetMs = 60000;
 type Row = Record<string, unknown>;
-type Group = {key: string; model: {modelName: string}; select?: string; sort?: Record<string, 1 | -1>; dto?: (row: Row) => Row};
+type Group = {key: string; model: {modelName: string}; select?: string; sort?: Record<string, 1 | -1>; dto?: (row: Row) => Row; filter?: (id: Types.ObjectId) => Row};
 
 function reviewDto(row: Row) {
   return {...row, questions: (row.questions as Row[] | undefined)?.map(question => {
@@ -42,6 +43,7 @@ function practiceDto(row: Row) {
   })};
 }
 const groups: Group[] = [
+  {key: 'collectionTeachingGrants', model: CollectionTeachingGrant, select: '-shareToken -__v', filter: id => ({$or: [{ownerId: id}, {teacherId: id}]})},
   {key: 'teacherApplications', model: TeacherApplication, select: '-userId -reviewedBy -__v'},
   {key: 'favorites', model: Favorite, select: 'entryId notes createdAt updatedAt'},
   {key: 'conversations', model: Conversation, sort: {createdAt: -1}, dto: row => conversationDto(row as Parameters<typeof conversationDto>[0])},
@@ -94,7 +96,7 @@ export async function streamUserExport(userId: Types.ObjectId, res: Response): P
     for (const group of groups) {
       signal.throwIfAborted();
       // Hydrate only this batch to preserve v1 defaults and DTOs for legacy documents.
-      const query = (group.model as Model<Row>).find({userId}).select(group.select ?? '-userId -__v').maxTimeMS(queryBudgetMs).setOptions({signal});
+      const query = (group.model as Model<Row>).find(group.filter ? group.filter(userId) : {userId}).select(group.select ?? '-userId -__v').maxTimeMS(queryBudgetMs).setOptions({signal});
       if (group.sort) query.sort(group.sort);
       const cursor = query.cursor({batchSize: 10});
       try {

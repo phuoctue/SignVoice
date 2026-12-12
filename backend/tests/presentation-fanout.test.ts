@@ -5,6 +5,7 @@ import mongoose, {mongo, Types} from 'mongoose';
 import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {User} from '../src/models/User.model';
 import {SignCollection} from '../src/models/SignCollection.model';
+import {TeacherApplication} from '../src/models/TeacherApplication.model';
 import {createPresentation, openPresentation, updatePresentation} from '../src/services/presentation-live.service';
 import {ensureRealtimeCollections, realtimeBus} from '../src/services/realtime-bus.service';
 import {legacyGuestResponse} from './guest-fixture';
@@ -17,6 +18,7 @@ beforeAll(async () => {
   const actor = (await legacyGuestResponse()).body.data;
   owner = new Types.ObjectId(actor.user.id);
   await User.updateOne({_id: owner}, {$set: {isGuest: false}});
+  await TeacherApplication.create({userId: owner, displayName: 'Teacher', organisation: 'School', role: 'TEACHER', status: 'APPROVED'});
   collectionId = String((await SignCollection.create({userId: owner, name: 'Fanout', shareToken: code}))._id);
 });
 afterEach(() => {for (const res of responses.splice(0)) res.end(); vi.restoreAllMocks();});
@@ -41,8 +43,8 @@ it('bounds DB reads by sessions for 100 concurrent listeners, moves, heartbeats 
   const tick = intervals(), read = vi.spyOn(mongo.Collection.prototype, 'findOne');
   const clients = Array.from({length: 100}, () => response());
   await Promise.all(clients.map((res, index) => openPresentation(code, ids[index % 2].id, `ip-${index}`, res)));
-  // Each shared refresh reads session, minimal collection and owner once, regardless of listener count.
-  expect(read.mock.calls.length).toBeLessThanOrEqual(6);
+  // Each refresh verifies session, collection, owner, presenter and teacher approval once, independent of audience size.
+  expect(read.mock.calls.length).toBeLessThanOrEqual(10);
   expect(clients.every(res => frames(res).includes('"position":1'))).toBe(true);
   read.mockClear(); tick(15000);
   expect(clients.every(res => frames(res).includes(': heartbeat'))).toBe(true);
@@ -50,9 +52,9 @@ it('bounds DB reads by sessions for 100 concurrent listeners, moves, heartbeats 
   await mongoose.connection.db!.collection('presentation_sessions').updateMany({id: {$in: ids.map(row => row.id)}}, {$set: {position: 2}, $inc: {version: 1}});
   for (const row of ids) await realtimeBus.publish(`presentation:${row.id}`, 'position');
   await vi.waitFor(() => expect(clients.every(res => frames(res).includes('"position":2'))).toBe(true));
-  expect(read.mock.calls.length).toBeLessThanOrEqual(6);
+  expect(read.mock.calls.length).toBeLessThanOrEqual(10);
   read.mockClear(); tick(20000);
-  await vi.waitFor(() => expect(read.mock.calls.length).toBe(6));
+  await vi.waitFor(() => expect(read.mock.calls.length).toBe(10));
   expect(clients.every(res => !res.writableEnded)).toBe(true);
 });
 

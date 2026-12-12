@@ -2,13 +2,13 @@
 
 import {useEffect, useState} from 'react';
 import {useLocale} from 'next-intl';
-import {GraduationCap, Search, Inbox, ChevronRight, X, ShieldCheck, ShieldX, RotateCcw, LoaderCircle} from 'lucide-react';
+import {GraduationCap, Search, Inbox, ChevronRight, ShieldCheck, ShieldX, RotateCcw} from 'lucide-react';
 import {useT} from '../../../../../lib/i18n/client';
 import {useAppAccount} from '../../../../../components/app-session-guard';
 import {Button} from '../../../../../components/ui-app/button';
 import {ApiError} from '../../../../../lib/app-session';
 import {decodeTeacherApplication, decodeTeacherPage, teacherReviewActions, teacherServerReason, filterTeacherApplications, type TeacherApplication, type TeacherReviewAction, type TeacherStatus} from '../../../../../lib/teacher-application';
-import {ModalDialog} from '../admin-ui';
+import {ConfirmDialog} from '../../../../../components/confirm-dialog';
 import '../../../../../components/teacher-application.css';
 import {useRealtime} from '../../../../../lib/realtime';
 
@@ -91,19 +91,9 @@ export default function TeacherReviewPage() {
       {selected.reviewReason && <p><strong>{t('reason')}: </strong>{selected.reviewReason}</p>}
       <div className="teacher-actions">{teacherReviewActions(selected.status).map(action => <Button key={action} variant={action === 'approve' ? 'default' : 'secondary'} onClick={() => {setReview({row: selected, action}); setReason(''); setReviewError(''); setSaved(false);}}>{t(action)}</Button>)}</div>
     </article>}</div>
-    {review && <ModalDialog open canClose={!busy} onClose={() => setReview(null)} ariaLabel={`${t(review.action)}: ${review.row.displayName}`} panelClassName="teacher-confirm-dialog" testId="teacher-confirm-dialog">
-      <form className="teacher-dialog-form" onSubmit={confirm} aria-busy={busy} data-destructive={destructive}>
-        <div className="teacher-dialog-head"><span className="teacher-dialog-icon"><ReviewIcon size={24} aria-hidden="true" /></span><Button type="button" variant="ghost" size="icon" disabled={busy} aria-label={t('closeDialog')} onClick={() => setReview(null)}><X size={20} aria-hidden="true" /></Button></div>
-        <h2>{t(review.action)}</h2><p className="teacher-dialog-name">{review.row.displayName}</p>
-        <p id="teacher-review-help" className="teacher-dialog-help">{t(({approve: 'approveHelp', reject: 'rejectHelp', revoke: 'revokeHelp', 'reset-cooldown': 'resetHelp'} as const)[review.action])}</p>
-        {review.action !== 'reset-cooldown' && <div className="teacher-dialog-field">
-        <label htmlFor="teacher-reason">{t(destructive ? 'requiredReason' : 'optionalNote')}</label>
-        <textarea id="teacher-reason" maxLength={300} rows={3} required={destructive} value={reason} disabled={busy} onChange={event => setReason(event.target.value)} aria-invalid={Boolean(reviewError)} aria-describedby={`teacher-reason-count teacher-review-help${reviewError ? ' teacher-review-error' : ''}`} />
-        <small id="teacher-reason-count" className="teacher-counter">{t('reasonCounter', {count: reason.length})}</small></div>}
-        {reviewError && <p id="teacher-review-error" role="alert" className="teacher-error">{reviewError}</p>}
-        {busy && <p role="status" className="teacher-dialog-progress"><LoaderCircle size={18} aria-hidden="true" />{t('saving')}</p>}
-        <div className="teacher-dialog-actions"><Button type="button" variant="secondary" disabled={busy} onClick={() => setReview(null)}>{t('cancel')}</Button><Button type="submit" variant={destructive ? 'destructive' : 'default'} disabled={busy || (destructive && !reason.trim())}>{t(busy ? 'saving' : 'confirm')}</Button></div>
-      </form>
-    </ModalDialog>}
+    {review && <ConfirmDialog title={t(review.action)} subject={review.row.displayName} description={t(({approve: 'approveHelp', reject: 'rejectHelp', revoke: 'revokeHelp', 'reset-cooldown': 'resetHelp'} as const)[review.action])}
+      tone={destructive ? 'destructive' : 'default'} icon={<ReviewIcon size={24} aria-hidden="true" />} testId="teacher-confirm-dialog"
+      busy={busy} error={reviewError} close={() => setReview(null)} confirm={confirm} closeLabel={t('closeDialog')} cancelLabel={t('cancel')} confirmLabel={t('confirm')} busyLabel={t('saving')}
+      reason={review.action === 'reset-cooldown' ? undefined : {id: 'teacher-reason', label: t(destructive ? 'requiredReason' : 'optionalNote'), value: reason, change: setReason, required: destructive, max: 300, counter: t('reasonCounter', {count: reason.length})}} />}
   </div>;
 }

@@ -432,7 +432,7 @@ export default {
   teacherGuideShareBody: "Mở Từ điển → Bộ sưu tập, chọn hoặc tạo một bộ và thêm từ trong thư viện. Trong bộ, chọn Chia sẻ → Bật chia sẻ, rồi sao chép link gửi cho học viên. Người có link có thể xem mà không cần đăng nhập.",
   teacherGuideShareNote: "Chỉ từ trong thư viện được chia sẻ. Từ riêng, ghi chú và tiến độ cá nhân không hiển thị. Bạn có thể tắt chia sẻ khi kết thúc buổi học.",
   teacherGuidePresentTitle: "Chiếu rõ, cả lớp cùng xem",
-  teacherGuidePresentBody: "Trong bộ của mình, chọn Trình chiếu hoặc Chia sẻ → Trình chiếu. Không cần bật chia sẻ để chiếu cho cả lớp. Chế độ lớp học bật sẵn chữ cực lớn và tương phản cao. Muốn học viên cùng mở trên điện thoại, hãy bật chia sẻ rồi sao chép liên kết. Với chủ đề từ điển hoặc bộ được chia sẻ, chọn Trình chiếu → Chế độ lớp học.",
+  teacherGuidePresentBody: "Mở Không gian Giáo viên → chọn bộ → Chuẩn bị buổi dạy. Chọn ký hiệu, cách trình chiếu rồi bắt đầu. Bộ của người khác cần được chủ bộ đồng ý trước và có trong mục Bộ được phép dùng. Khi muốn học viên cùng xem, bật Chia sẻ cho học viên và mở Mã cho học viên để lấy liên kết.",
   teacherGuidePresentNote: "Mở chip “Link để cùng xem” để xem mã bộ và sao chép liên kết cho học viên. Chọn Cài đặt hoặc nhấn C để mở các tùy chọn trình chiếu. Chọn Toàn màn hình nếu cần. Dùng ← / → hoặc Page Up / Page Down để chuyển từng ký hiệu. Esc chỉ thoát toàn màn hình; chọn Thoát trình chiếu để trở về.",
   teacherGuideGuessTitle: "Tổ chức một lượt đoán ký hiệu",
   teacherGuideGuessBody: "Chọn Ẩn đáp án trước khi bắt đầu. Phát video, mời cả lớp đoán hoặc làm dấu, rồi chọn Hiện đáp án để đối chiếu tên, nghĩa và chú thích. Chuyển sang ký hiệu tiếp theo khi lớp đã sẵn sàng.",

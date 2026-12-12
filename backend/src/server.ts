@@ -13,6 +13,7 @@ import {startGuestCleanup} from './services/guest-cleanup.service';
 import { warmNextDocuments } from './next-document-warmup';
 import {startAccountDeletionJob} from './services/account-deletion-request.service';
 import {ensureTeacherApplicationIndexes} from './services/teacher-indexes.service';
+import {ensureCollectionTeachingIndexes} from './services/collection-teaching-indexes.service';
 import {closeRealtime} from './services/realtime.service';
 import {ensureRealtimeCollections, realtimeBus} from './services/realtime-bus.service';
 import {closePresentationStreams} from './services/presentation-live.service';
@@ -36,6 +37,7 @@ async function startServer(): Promise<void> {
     console.log('🔌 Connecting to MongoDB...');
     await connectDatabase();
     await ensureTeacherApplicationIndexes({provision: true});
+    await ensureCollectionTeachingIndexes({provision: true});
     await ensureRealtimeCollections();
     await realtimeBus.start();
     await loadChainTransition();

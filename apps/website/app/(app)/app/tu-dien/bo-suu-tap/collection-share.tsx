@@ -1,13 +1,11 @@
 "use client";
 
-import { BookOpen, Copy, Link2, Projector, Share2 } from "lucide-react";
+import { Copy, Link2, Share2 } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
-import { AppLink } from "../../../../../components/app-link";
 import { Button } from "../../../../../components/ui-app/button";
 import { record } from "../../../../../lib/auth-session";
-import { collectionHref } from "../../../../../lib/app-routes";
 import { useT } from "../../../../../lib/i18n/client";
 import { localePath } from "../../../../../lib/i18n/types";
 import { notify } from "../../../../../lib/notify";
@@ -19,6 +17,7 @@ type Collection = NonNullable<ReturnType<typeof decodeCollectionMetadata>>;
 export function CollectionShare({ collection, close }: { collection: Collection; close: () => void }) {
   const locale = useLocale();
   const t = useT("appDictionary");
+  const tc = useT('teacher');
   const { request } = useAppAccount();
   const [settings, setSettings] = useState(collection);
   const [pending, setPending] = useState(false);
@@ -91,17 +90,10 @@ export function CollectionShare({ collection, close }: { collection: Collection;
     </> : <>
       <p>{t("shareDialogIntro")}</p>
       {code && !blocked && <p className="collection-visible-code">{t("shareCodeSummary")}<code>{code}</code></p>}
+      {code && !blocked && <label className="collection-share-link">{tc('shareLinkLabel')}<input readOnly aria-label={tc('shareLinkLabel')} value={typeof window === 'undefined' ? '' : shareUrl()} onFocus={event => event.currentTarget.select()} /></label>}
       <p>{t("sharePublicWarning")}</p>
       {blocked && <p id="collection-share-blocked" className="hub-error">{t("shareBlockedWarning")}</p>}
       {collection.libraryCount === 0 && <p id="collection-share-empty">{t("shareEmptyWarning")}</p>}
-      <div className="collection-panel-actions">
-        {collection.libraryCount > 0 && !pending ? <Button asChild>
-          <AppLink href={`${collectionHref(collection.id)}?present=1`}><Projector aria-hidden="true" />{t("presentAction")}</AppLink>
-        </Button> : <Button disabled aria-describedby={collection.libraryCount === 0 ? "collection-share-empty" : undefined}>
-          <Projector aria-hidden="true" />{t("presentAction")}
-        </Button>}
-        <Button variant="outline" asChild><a href={localePath("/huong-dan-giao-vien", locale)}><BookOpen aria-hidden="true" />{t("teacherGuideTitle")}</a></Button>
-      </div>
       <div className="collection-panel-actions">
         {code ? <>
           {typeof navigator !== "undefined" && typeof navigator.share === "function" && <Button disabled={pending || !canShare} onClick={() => void share()}>

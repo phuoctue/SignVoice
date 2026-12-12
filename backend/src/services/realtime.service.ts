@@ -2,7 +2,7 @@ import {Response} from 'express';
 import {authClock} from './auth-clock';
 import {realtimeBus} from './realtime-bus.service';
 
-export type RealtimeEvent = 'notification' | 'teacher-application' | 'teacher-review';
+export type RealtimeEvent = 'notification' | 'teacher-application' | 'teacher-review' | 'collection-teaching';
 type Connection = {res: Response; reviewer: boolean};
 const connections = new Map<string, Set<Connection>>();
 let draining = false;
@@ -28,7 +28,7 @@ export function openRealtime(userId: string, reviewer: boolean, res: Response, r
   }
   const connection = {res, reviewer};
   const stopUser = realtimeBus.subscribe(`user:${userId}`, event => {
-    if (event === 'notification' || event === 'teacher-application') send(res, event);
+    if (event === 'notification' || event === 'teacher-application' || event === 'collection-teaching') send(res, event);
   });
   const stopReview = realtimeBus.subscribe('reviewers', () => {if (connection.reviewer) send(res, 'teacher-review');});
   group.add(connection); connections.set(userId, group);

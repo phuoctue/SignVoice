@@ -4,7 +4,7 @@ import { decodeLibraryPage, isObjectId, libraryPageSize, type LibraryEntry } fro
 
 export type PresentationSource = { kind: "shared" | "topic" | "owner"; id: string };
 export type PresentationWord = Pick<LibraryEntry, "id" | "word" | "definition" | "meaningEn" | "videoPath" | "posterPath" | "imagePaths" | "instructionText" | "contentSource" | "reviewStatus"> & { studentPosition?: number };
-export type PresentationData = { title: string; items: PresentationWord[]; total: number; pages: number; page: number };
+export type PresentationData = { title: string; items: PresentationWord[]; total: number; pages: number; page: number; attribution?: string };
 export type PresentationResult = { data: PresentationData; problem?: undefined } | { data?: undefined; problem: SharedProblem };
 
 export function presentationCursor(value: string | undefined, size: number, total = 50_000) {
