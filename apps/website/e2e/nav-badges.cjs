@@ -1,0 +1,166 @@
+// Production UI regression with fixture API responses; backend authorization has separate integration tests.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {chromium} = require(process.env.W3_PLAYWRIGHT || 'playwright');
+const origin = process.env.W3_LOCAL_ORIGIN || 'http://127.0.0.1:3206';
+assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname));
+const images = process.env.BADGEWEB_IMAGE_DIR || 'E:/WorkSpace/SignVoice/Image';
+const permissions = ['admin:access', 'staff:access', 'dictionary:read', 'dictionary:write', 'content:publish',
+  'collections:read', 'collections:moderate', 'teachers:review', 'users:read', 'users:write',
+  'categories:read', 'learning:read', 'rewards:read', 'roles:read', 'sessions:read'];
+const errors = [];
+let screenshots = 0;
+
+async function setup(browser, width, theme, admin = true) {
+  const user = {id: '0123456789abcdef01234567', displayName: 'Nguyễn Minh An', email: 'badgeweb@example.test',
+    isGuest: false, role: admin ? 'ADMIN' : 'USER', permissions: admin ? permissions : []};
+  const context = await browser.newContext({viewport: {width, height: width < 900 ? 812 : 1000}, locale: 'vi-VN', colorScheme: theme, reducedMotion: 'reduce'});
+  const state = {unread: 5, counts: admin ? {contentReview: 12, teachers: 3, collections: 100, collectionRequests: 2} : {collectionRequests: 2}, reads: 0, offline: false};
+  await context.addInitScript(({user, theme}) => {
+    localStorage.setItem('flutter.user_id', JSON.stringify(user.id));
+    localStorage.setItem('flutter.user_role', JSON.stringify(user.role));
+    localStorage.setItem('signvoice.member', JSON.stringify(user.id));
+    localStorage.setItem('signvoice-theme', theme);
+    const original = window.fetch;
+    window.fetch = (url, init) => {
+      if (String(url) !== '/api/v1/realtime') return original(url, init);
+      return Promise.resolve(new Response(new ReadableStream({start(controller) {
+        const emit = event => controller.enqueue(new TextEncoder().encode(`event: ${event.detail}\ndata: {}\n\n`));
+        window.addEventListener('fixture:realtime', emit);
+        controller.enqueue(new TextEncoder().encode(': connected\n\n'));
+        init?.signal?.addEventListener('abort', () => {window.removeEventListener('fixture:realtime', emit); controller.close();}, {once: true});
+      }}), {headers: {'Content-Type': 'text/event-stream'}}));
+    };
+  }, {user, theme});
+  await context.route('**/api/v1/**', route => {
+    const p = new URL(route.request().url()).pathname;
+    const ok = data => route.fulfill({json: {success: true, data}});
+    if (p.endsWith('/auth/refresh')) return ok({accessToken: 'fixture-only'});
+    if (p.endsWith('/auth/me')) return ok(user);
+    if (p.endsWith('/navigation-counts')) {
+      state.reads++;
+      return state.offline ? route.fulfill({status: 503, json: {success: false}}) : ok(state.counts);
+    }
+    if (p.endsWith('/notifications')) return ok({items: [], total: state.unread, unread: state.unread});
+    if (p.endsWith('/users/settings')) return ok({language: 'vi'});
+    if (p.endsWith('/users/me/deletion-request')) return ok({pending: false, status: 'NONE'});
+    if (p.endsWith('/teachers/me')) return ok(null);
+    if (p.endsWith('/admin/teachers')) return ok({items: Array.from({length: 3}, (_, index) => ({
+      id: (index + 1).toString(16).padStart(24, '0'), userId: (index + 10).toString(16).padStart(24, '0'),
+      displayName: ['Nguyễn Thị Lan', 'Trần Minh Anh', 'Lê Hoàng Nam'][index], organisation: 'Trường Hoa Mai',
+      role: 'TEACHER', status: 'PENDING', version: 1, message: '', reviewReason: '', reviewedAt: null, createdAt: '2026-12-12T03:00:00Z',
+    })), nextCursor: null});
+    if (p.endsWith('/rewards/equipment')) return ok({equipment: {}, equipped: {}});
+    if (p.endsWith('/rewards/unseen')) return ok({items: [], unseen: []});
+    return ok({items: [], nextCursor: null, pagination: {total: 0, pages: 1, page: 1}, page: 1, pages: 1});
+  });
+  const page = await context.newPage();
+  page.on('pageerror', error => errors.push(error.message));
+  await page.goto(origin + (admin ? '/app/quan-tri/giao-vien' : '/app/tu-dien/bo-suu-tap'));
+  await page.getByTestId('app-notifications').waitFor();
+  if (admin) await page.getByText('Nguyễn Thị Lan', {exact: true}).first().waitFor();
+  return {context, page, state};
+}
+
+async function capture(page, name) {
+  await page.screenshot({path: path.join(images, `BADGEWEB-${name}.png`)});
+  screenshots++;
+}
+async function assertBell(page, count) {
+  const bell = page.getByTestId('app-notifications');
+  await page.waitForFunction(({count}) => document.querySelector('[data-testid="app-notifications"]')?.getAttribute('aria-label') === `${count} thông báo chưa đọc`, {count});
+  assert.equal(await bell.locator('.app-notification-badge').innerText(), count > 20 ? '20+' : String(count));
+  const contrast = await bell.locator('.app-notification-badge').evaluate(badge => {
+    const style = getComputedStyle(badge);
+    const luminance = color => {
+      const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map(Number).map(value => {
+        const channel = value / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return r * 0.2126 + g * 0.7152 + b * 0.0722;
+    };
+    const a = luminance(style.color), b = luminance(style.backgroundColor);
+    return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+  });
+  assert.ok(contrast >= 4.5, `badge text contrast ${contrast} meets WCAG AA`);
+}
+async function assertAdminCounts(page) {
+  for (const [key, expected] of [['contentReview', '12'], ['teachers', '3'], ['collections', '99+']]) {
+    const badge = page.getByTestId(`admin-nav-${key}`).locator('.app-count-badge > [aria-hidden]');
+    assert.equal(await badge.innerText(), expected);
+  }
+  assert.equal(await page.getByTestId('admin-nav-users').locator('.app-count-badge').count(), 0);
+  assert.ok(await page.locator('.qt-nav-link').evaluateAll(links => links.every(link => link.getBoundingClientRect().height >= 44)), 'navigation touch targets are at least 44px');
+}
+async function invalidate(page, state) {
+  const before = state.reads;
+  // Cross the hook's one-second event coalescing window before sending another server event.
+  await page.waitForTimeout(1100);
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture:realtime', {detail: 'collection-teaching'})));
+  const started = Date.now();
+  while (state.reads === before && Date.now() - started < 5000) await page.waitForTimeout(50);
+  assert.ok(state.reads > before, 'realtime invalidation refetches counts');
+}
+
+(async () => {
+  fs.mkdirSync(images, {recursive: true});
+  const browser = await chromium.launch({headless: true, executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe'});
+  try {
+    for (const width of [1440, 375]) for (const theme of ['light', 'dark']) {
+      const {context, page, state} = await setup(browser, width, theme);
+      const size = width < 900 ? 'mobile' : 'desktop';
+      for (const unread of [5, 21]) {
+        state.unread = unread;
+        await page.evaluate(() => window.dispatchEvent(new Event('signvoice:notifications-read')));
+        await assertBell(page, unread);
+        await capture(page, `admin-${size}-${theme}-bell-${unread === 21 ? '20plus' : '5'}`);
+        if (width < 900) {
+          await page.getByTestId('admin-mobile-menu-trigger').click();
+          await page.getByTestId('admin-mobile-drawer').waitFor();
+        }
+        await assertAdminCounts(page);
+        if (width < 900) {
+          await capture(page, `admin-drawer-${theme}-${unread === 21 ? '20plus' : '5'}`);
+          await page.keyboard.press('Escape');
+        }
+      }
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no horizontal page overflow');
+      if (width === 1440) {
+        assert.ok(await page.locator('.qt-nav-label').evaluateAll(labels => labels.every(label => label.scrollWidth <= label.clientWidth)), 'full sidebar labels remain readable');
+        await page.evaluate(() => {document.documentElement.style.fontSize = '18px';});
+        assert.ok(await page.locator('.qt-nav-label').evaluateAll(labels => labels.every(label => label.scrollWidth <= label.clientWidth)), 'sidebar supports enlarged text');
+        await page.evaluate(() => {document.documentElement.style.fontSize = '';});
+      }
+      if (width < 900) await page.getByTestId('admin-mobile-menu-trigger').click();
+      state.counts = {contentReview: 0, teachers: 0, collections: 0, collectionRequests: 0};
+      await invalidate(page, state);
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="admin-nav"] .app-count-badge').length === 0);
+      state.offline = true;
+      await invalidate(page, state);
+      state.offline = false; state.counts = {contentReview: 12, teachers: 3, collections: 100, collectionRequests: 2};
+      await invalidate(page, state);
+      await assertAdminCounts(page);
+      if (width < 900) {
+        await page.setViewportSize({width: 812, height: 375});
+        await page.locator('.qt-nav-link').last().scrollIntoViewIfNeeded();
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'mobile landscape has no horizontal overflow');
+        assert.ok(await page.locator('.qt-nav-link').last().evaluate(link => link.getBoundingClientRect().bottom <= innerHeight), 'landscape navigation remains reachable');
+      }
+      await context.close();
+    }
+    for (const theme of ['light', 'dark']) {
+      const {context, page, state} = await setup(browser, 1440, theme, false);
+      assert.equal(await page.locator('.app-nav-sidebar[href="/app/tu-dien"] .app-count-badge > [aria-hidden]').innerText(), '2');
+      assert.equal(await page.locator('.hub-tabs [href="/app/tu-dien/bo-suu-tap"] .app-count-badge > [aria-hidden]').innerText(), '2');
+      assert.equal(await page.getByTestId('admin-nav').count(), 0);
+      state.unread = 21;
+      await page.evaluate(() => window.dispatchEvent(new Event('signvoice:notifications-read')));
+      await assertBell(page, 21);
+      await capture(page, `user-desktop-${theme}-bell-20plus`);
+      await context.close();
+    }
+    assert.deepEqual(errors, []);
+    console.log(`PASS: ${screenshots} screenshots; admin/user bells, caps, no-zero badges, ownership navigation, realtime refetch, error recovery, mobile drawer and no horizontal overflow.`);
+  } finally {await browser.close();}
+})().catch(error => {console.error(error); process.exitCode = 1;});

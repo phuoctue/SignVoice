@@ -193,6 +193,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/favorites', (await import('./routes/favorites.routes')).default);
   app.use('/api/v1/history', (await import('./routes/history.routes')).default);
   app.use('/api/v1/conversations', (await import('./routes/conversation.routes')).default);
+  app.use('/api/v1/users/navigation-counts', (await import('./routes/navigation-counts.routes')).default);
   app.use('/api/v1/users', (await import('./routes/user.routes')).default);
   app.use('/api/v1/users', (await import('./routes/notification.routes')).default);
   app.use('/api/v1', (await import('./routes/notification.routes')).notificationDeletionRouter);
