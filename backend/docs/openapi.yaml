@@ -305,12 +305,6 @@ components:
       type: object
       additionalProperties: false
       properties:
-        profile:
-          type: object
-          description: Existing own-account profile export
-        settings:
-          type: object
-          nullable: true
         exportVersion:
           type: integer
         exportedAt:

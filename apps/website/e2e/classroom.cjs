@@ -88,10 +88,60 @@ async function audit(page) {
   assert.ok(overflow.scroll <= overflow.width + 1, JSON.stringify(overflow));
 }
 async function shot(page, name) {await page.screenshot({path: path.join(images, `R4C-${name}.png`), fullPage: true}); screenshots++;}
+async function consentRegressions(browser) {
+  const codeB = 'JKLM-NPQR';
+  for (const qr of [false, true]) {
+    const {context, page} = await setup(browser, false);
+    let release, started;
+    const pending = new Promise(resolve => {release = resolve;});
+    const requested = new Promise(resolve => {started = resolve;});
+    const submitted = [];
+    await context.route('**/api/v1/me/classes', route => route.fulfill({json: {success: true, data: {items: [], invitations: []}}}));
+    await context.route('**/api/v1/classes/join/preview', async route => {
+      const requestedCode = route.request().postDataJSON().code;
+      if (requestedCode === code) {started(); await pending;}
+      await route.fulfill({json: {success: true, data: {className: requestedCode === code ? 'Class A' : 'Class B', teacherName: requestedCode === code ? 'Teacher A' : 'Teacher B', teacherVerified: true, joinMode: 'OPEN', consent}}});
+    });
+    await context.route('**/api/v1/classes/join', route => {
+      submitted.push(route.request().postDataJSON());
+      return route.fulfill({status: 201, json: {success: true, data: {membership: {state: 'ACTIVE'}}}});
+    });
+    await page.goto(origin + '/en/app/lop-cua-toi' + (qr ? '?code=' + code : ''));
+    const input = page.locator('input[name="code"]');
+    if (!qr) {await input.fill(code); await input.locator('..').locator('..').getByRole('button', {name: 'Preview class', exact: true}).click();}
+    await requested;
+    await input.fill(codeB);
+    const finished = page.waitForResponse(response => response.url().endsWith('/classes/join/preview'));
+    release(); await finished;
+    await page.getByRole('button', {name: 'Preview class', exact: true}).waitFor({state: 'visible'});
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await page.getByRole('heading', {name: 'Class A', exact: true}).count(), 0, `${qr ? 'QR' : 'manual'} stale preview is discarded`);
+    assert.equal(await page.getByRole('button', {name: 'Agree and join', exact: true}).count(), 0);
+    await page.getByRole('button', {name: 'Preview class', exact: true}).click();
+    await page.getByRole('heading', {name: 'Class B', exact: true}).waitFor();
+    await page.getByText('Teacher: Teacher B', {exact: true}).waitFor();
+    await page.locator('input[name="classAlias"]').fill('Hoa'); await page.locator('.class-consent input[type="checkbox"]').check();
+    await page.locator('.class-consent button[type="submit"]').click();
+    await page.locator('.class-consent').waitFor({state: 'detached'});
+    assert.equal(submitted.length, 1); assert.equal(submitted[0].code, codeB);
+    await context.close();
+  }
+  const {context, page} = await setup(browser, false);
+  await context.route('**/api/v1/me/classes', route => route.fulfill({json: {success: true, data: {items: [{classId: id, name: 'Open draft', teacherName: 'Draft teacher', teacherVerified: false, role: 'STUDENT', state: 'ACTIVE', classAlias: 'Hoa', archived: false, suspended: false, consentCurrent: false, consentVersion: consent.version}], invitations: []}}}));
+  await page.goto(origin + '/en/app/lop-cua-toi');
+  await page.locator('.class-notice button').click();
+  const renewal = page.locator('.class-consent');
+  await renewal.getByText('Draft class · teacher awaiting verification', {exact: true}).waitFor();
+  assert.equal(await renewal.getByText('Teacher approval required', {exact: true}).count(), 0);
+  assert.equal(await renewal.locator('input[name="classAlias"]').count(), 0);
+  await audit(page);
+  await context.close();
+}
 async function run() {
   fs.mkdirSync(images, {recursive: true});
   const browser = await chromium.launch({executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true});
   try {
+    await consentRegressions(browser);
     const signedOut = await browser.newContext();
     await signedOut.route('**/api/v1/**', route => route.fulfill({status: 401, json: {success: false, error: {code: 'AUTH_REQUIRED', message: 'Login required'}}}));
     const loginPage = await signedOut.newPage();

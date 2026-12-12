@@ -94,11 +94,13 @@ export async function streamUserExport(userId: Types.ObjectId, res: Response, cl
   try {
     const user = await abortable(User.findById(userId).maxTimeMS(queryBudgetMs).exec(), signal);
     if (!user) throw missing();
-    const profile = await abortable(safeUser(user), signal);
-    const settings = await abortable(UserSettings.findOne({userId}).maxTimeMS(queryBudgetMs).exec(), signal);
+    const account = classroomOnly ? {} : {
+      profile: await abortable(safeUser(user), signal),
+      settings: await abortable(UserSettings.findOne({userId}).maxTimeMS(queryBudgetMs).exec(), signal),
+    };
     res.type('application/json');
     phase = 'stream';
-    await write(`{"success":true,"data":${JSON.stringify({profile, settings, exportVersion: 2}).slice(0, -1)}`);
+    await write(`{"success":true,"data":${JSON.stringify({...account, exportVersion: 2}).slice(0, -1)}`);
     for (const group of groups) {
       if (classroomOnly && !group.classroom) continue;
       signal.throwIfAborted();

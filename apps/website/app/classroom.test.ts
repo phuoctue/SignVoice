@@ -21,6 +21,13 @@ test('QR links contain only the join code and open the consent entry page', () =
   assert.equal(classJoinHref('ABCD-EFGH', 'vi'), '/app/lop-cua-toi?code=ABCD-EFGH');
   assert.equal(classJoinHref('ABCD-EFGH', 'en'), '/en/app/lop-cua-toi?code=ABCD-EFGH');
 });
+test('renewal keeps the actual teacher verification independently of suspension', () => {
+  for (const teacherVerified of [false, true]) {
+    const decoded = decodeMyClasses({items: [{classId: id, name: 'Open draft', teacherName: 'Draft teacher', teacherVerified, state: 'ACTIVE', role: 'STUDENT', suspended: false, consentCurrent: false, consentVersion: 'new'}], invitations: []});
+    assert.equal(decoded?.items[0].teacherVerified, teacherVerified);
+    assert.equal(decoded?.items[0].suspended, false);
+  }
+});
 test('class notifications link only to the authenticated My classes page', () => {
   const notice = {_id: id, title: 'Invitation', body: 'Review consent', kind: 'CLASS_INVITATION'};
   assert.equal(decodeInbox({items: [{...notice, route: '/app/lop-cua-toi'}]})?.[0].href, '/app/lop-cua-toi');

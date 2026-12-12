@@ -126,6 +126,7 @@ export async function ownClassMembership(req: Request, action: 'leave' | 'alias'
     if (row.ownerUserId.equals(req.user!.id)) throw new AppError('Giáo viên chủ lớp cần lưu trữ lớp thay vì rời lớp.', 409, 'OWNER_CANNOT_LEAVE');
     const member = await ClassMembership.findOne({classId: row._id, userId: req.user!.id}).session(context.session);
     if (!member || member.state === 'REMOVED') {if (action === 'leave') return {left: true}; throw classMissing();}
+    if (member.role !== 'STUDENT') throw new AppError('Thao tác này dành cho học sinh.', 403, 'CLASS_ROLE_FORBIDDEN');
     if (action === 'leave') {
       await Classroom.updateOne({_id: row._id}, {$inc: {[member.state === 'ACTIVE' ? 'memberCount' : 'pendingCount']: -1}}, {session: context.session});
       await ClassMembership.deleteOne({_id: member._id}, {session: context.session});
@@ -153,6 +154,8 @@ export async function myClasses(req: Request) {
     const row = await Classroom.findById(member.classId); if (!row) continue;
     const profile = await TeacherApplication.findOne({userId: row.ownerUserId});
     const owner = await User.findOne({_id: row.ownerUserId, ...activeAccount}).select('_id');
+    if (member.role === 'TEACHER' && (!row.ownerUserId.equals(member.userId) || member.state !== 'ACTIVE' || !owner ||
+      !profile || !['APPROVED', 'PENDING'].includes(profile.status) || profile.classroomAccessSuspended)) continue;
     items.push({classId: String(row._id), name: row.name, description: row.description, role: member.role, state: member.state, classAlias: member.classAlias,
       consentCurrent: member.role === 'TEACHER' || member.consentVersion === classConsentVersion, consentVersion: classConsentVersion,
       teacherName: owner ? safeTeacherName(profile?.displayName) : 'Giáo viên đã xóa tài khoản', teacherVerified: Boolean(owner && profile?.status === 'APPROVED'),

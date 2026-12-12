@@ -101,7 +101,11 @@ it('exports only owned classroom data and keeps personal mastery on leave/remova
   await request(app).post('/api/v1/classes/join').set(headers(student)).send(join(code)).expect(201);
   const personal = await WordProgress.collection.insertOne({userId: new mongoose.Types.ObjectId(student.id), entryId: new mongoose.Types.ObjectId(), stage: 'REMEMBERED'});
   const exported = (await request(app).get('/api/v1/me/classes/export').set(headers(student)).expect(200)).body.data;
+  expect(Object.keys(exported).sort()).toEqual(['classInvitations', 'classMemberships', 'classesOwned', 'exportVersion', 'exportedAt']);
   expect(exported.classMemberships).toHaveLength(1); expect(exported.classesOwned).toHaveLength(0);
+  const full = (await request(app).get('/api/v1/users/data/export').set(headers(student)).expect(200)).body.data;
+  expect(full.profile.id).toBe(student.id); expect(full).toHaveProperty('settings');
+  expect(full.classMemberships).toEqual(exported.classMemberships);
   expect(JSON.stringify(exported)).not.toMatch(/joinCodeHash|teacherNote|teacherDisplayName|ownerUserId/);
   const member = await ClassMembership.findOne({classId: id, userId: student.id});
   await request(app).delete(`/api/v1/classes/${id}/members/${member!.id}`).set(headers(owner)).send({}).expect(200);
@@ -167,6 +171,12 @@ it('keeps the initial pending teacher draft exception available', async () => {
   const data = (await request(app).post('/api/v1/classes').set(headers(owner)).send({name: 'Draft', joinMode: 'OPEN'}).expect(201)).body.data;
   await request(app).post('/api/v1/classes/join').set(headers(student)).send(join(data.joinCode)).expect(201);
   await request(app).get(`/api/v1/classes/${data.class.id}/members`).set(headers(owner)).expect(200);
+  await ClassMembership.updateOne({classId: data.class.id, userId: student.id}, {$set: {consentVersion: 'old'}});
+  const mine = (await request(app).get('/api/v1/me/classes').set(headers(student)).expect(200)).body.data.items;
+  expect(data.class.joinMode).toBe('OPEN');
+  expect(mine).toEqual([expect.objectContaining({classId: data.class.id, teacherVerified: false, suspended: false, consentCurrent: false})]);
+  await request(app).post(`/api/v1/classes/${data.class.id}/consent`).set(headers(student)).send({consentVersion: classConsentVersion, eligibilityConfirmed: true}).expect(200);
+  expect((await ClassMembership.findOne({classId: data.class.id, userId: student.id}))!.state).toBe('ACTIVE');
   await request(app).post('/api/v1/classes').set(headers(owner)).send({name: 'Extra draft'}).expect(409);
 });
 it.each(['missing', 'wrong-user', 'wrong-role', 'inactive'])('fails closed for %s owner teacher binding in listings, codes and invitation acceptance', async mismatch => {
@@ -183,6 +193,65 @@ it.each(['missing', 'wrong-user', 'wrong-role', 'inactive'])('fails closed for %
   const {code: ignored, ...consent} = join(code);
   await request(app).post(`/api/v1/class-invitations/${invite!.id}/accept`).set(headers(student)).send(consent).expect(404);
   expect((await Classroom.findById(id))!.memberCount).toBe(0);
+});
+it('rejects a mismatched teacher row from My classes and every student mutation', async () => {
+  const {owner, id} = await fixture(), other = await actor(true);
+  await ClassMembership.updateOne({classId: id, userId: owner.id}, {$set: {userId: other.id}});
+  const before = await ClassMembership.find({classId: id}).lean();
+  expect((await request(app).get('/api/v1/me/classes').set(headers(other)).expect(200)).body.data.items).toEqual([]);
+  await request(app).patch(`/api/v1/classes/${id}/membership`).set(headers(other)).send({classAlias: 'Changed'}).expect(403);
+  await request(app).post(`/api/v1/classes/${id}/consent`).set(headers(other)).send({consentVersion: classConsentVersion, eligibilityConfirmed: true}).expect(403);
+  await request(app).delete(`/api/v1/classes/${id}/membership`).set(headers(other)).send({}).expect(403);
+  expect(await ClassMembership.find({classId: id}).lean()).toEqual(before);
+  const row = await Classroom.findById(id);
+  expect([row!.memberCount, row!.pendingCount]).toEqual([0, 0]);
+});
+it.each(['REVOKED', 'REJECTED', 'PENDING'] as const)('omits teacher entries without usable teacher permission (%s)', async status => {
+  const {owner, id} = await fixture();
+  await TeacherApplication.updateOne({userId: owner.id}, {$set: {status, classroomAccessSuspended: true}});
+  expect((await request(app).get('/api/v1/me/classes').set(headers(owner)).expect(200)).body.data.items).toEqual([]);
+  expect(await ClassMembership.exists({classId: id, userId: owner.id})).toBeTruthy();
+});
+it('preserves genuine students and withdrawal after teacher suspension', async () => {
+  const {owner, id, code} = await fixture(), student = await actor();
+  await request(app).post('/api/v1/classes/join').set(headers(student)).send(join(code)).expect(201);
+  await TeacherApplication.updateOne({userId: owner.id}, {$set: {status: 'REVOKED', classroomAccessSuspended: true}});
+  const items = (await request(app).get('/api/v1/me/classes').set(headers(student)).expect(200)).body.data.items;
+  expect(items).toHaveLength(1); expect(items[0].suspended).toBe(true);
+  await request(app).delete(`/api/v1/classes/${id}/membership`).set(headers(student)).send({}).expect(200);
+  await request(app).delete(`/api/v1/classes/${id}/membership`).set(headers(student)).send({}).expect(200);
+  expect(await ClassMembership.exists({classId: id, userId: student.id})).toBeNull();
+  expect((await Classroom.findById(id))!.memberCount).toBe(0);
+});
+it('isolates all member management actions between two approved owners and classes', async () => {
+  const classes = [await fixture('APPROVE'), await fixture('APPROVE')];
+  for (const row of classes) {
+    for (const state of ['PENDING', 'ACTIVE', 'REMOVED']) {
+      const student = await actor();
+      await request(app).post('/api/v1/classes/join').set(headers(student)).send(join(row.code)).expect(201);
+      const member = await ClassMembership.findOne({classId: row.id, userId: student.id});
+      if (state === 'ACTIVE') await request(app).post(`/api/v1/classes/${row.id}/members/${member!.id}/approve`).set(headers(row.owner)).send({}).expect(200);
+      if (state === 'REMOVED') await request(app).delete(`/api/v1/classes/${row.id}/members/${member!.id}`).set(headers(row.owner)).send({}).expect(200);
+    }
+  }
+  const snapshot = async () => Promise.all(classes.map(async row => ({
+    members: await ClassMembership.find({classId: row.id}).sort({_id: 1}).lean(),
+    counters: await Classroom.findById(row.id).select('memberCount pendingCount').lean(),
+    active: (await request(app).get(`/api/v1/classes/${row.id}/members`).set(headers(row.owner)).expect(200)).body.data,
+    pending: (await request(app).get(`/api/v1/classes/${row.id}/members?state=PENDING`).set(headers(row.owner)).expect(200)).body.data,
+  })));
+  const before = await snapshot();
+  for (const [index, local] of classes.entries()) {
+    const foreign = before[1 - index].members;
+    for (const action of ['approve', 'reject', 'remove', 'edit', 'restore']) {
+      const member = foreign.find(row => (action === 'restore' || row.role === 'STUDENT') && row.state === (action === 'restore' ? 'REMOVED' : action === 'remove' || action === 'edit' ? 'ACTIVE' : 'PENDING'))!;
+      const path = `/api/v1/classes/${local.id}/members/${member._id}`;
+      if (action === 'remove') await request(app).delete(path).set(headers(local.owner)).send({}).expect(404);
+      else if (action === 'edit') await request(app).patch(path).set(headers(local.owner)).send({displayName: 'Changed', note: 'Changed'}).expect(404);
+      else await request(app).post(`${path}/${action}`).set(headers(local.owner)).send({}).expect(404);
+    }
+  }
+  expect(await snapshot()).toEqual(before);
 });
 it('recovers two removed students by reinvitation without restoring identity data or consent', async () => {
   const {owner, id, code} = await fixture('APPROVE');
