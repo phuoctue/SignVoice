@@ -194,6 +194,7 @@ async function run() {
       console.log("PASS T4: slow boundary, preload all, data saver, shared slide/catalogue cache, five-minute return, offline, 429 cooldown, 404");
     }
 
+    await require('./presentation-live.cjs').liveFollow(browser, origin, fixtures, audit);
     if (process.argv.includes("--follow-along")) return;
     // The public guide is now an introduction; the private guide is covered below.
     console.log("SKIP T2 legacy guide/dictionary entry: moved to teacher-only /app/giao-vien/huong-dan (covered by TEACHUI)");
@@ -290,6 +291,8 @@ async function run() {
       await page.getByRole("heading", { name: "Ký hiệu trong buổi dạy", exact: true }).waitFor();
       await page.goto(`${origin}/app/giao-vien`);
       await page.locator('.teacher-last-session').waitFor();
+      // History can hydrate before the collection request that drives the progress steps.
+      await page.locator('.teacher-steps li:nth-child(2)[data-complete="true"]').waitFor();
       assert.equal(await page.locator('.teacher-steps li').nth(1).getAttribute('data-complete'), 'true', 'a successfully loaded teacher presentation updates device history');
       await page.goto(`${origin}/app/tu-dien/bo-suu-tap/${topic}?present=1`);
       await page.waitForURL(/app\/giao-vien\/chuan-bi/);

@@ -179,6 +179,9 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/learning', (await import('./routes/learning.routes')).default);
   app.use('/api/v1/rewards', (await import('./routes/rewards.routes')).default);
   app.use('/api/v1/sign-collections', (await import('./routes/sign-collection.routes')).default);
+  const presentations = await import('./routes/presentation-live.routes');
+  app.use('/api/v1/presentations', presentations.presentationRouter);
+  app.use('/api/v1/shared-collections', presentations.publicPresentationRouter);
   app.use('/api/v1/shared-collections', (await import('./routes/collection-discovery.routes')).default);
   app.use('/api/v1/shared-collections', (await import('./routes/sign-collection.routes')).sharedCollectionRouter);
   app.use('/api/v1/sign-notes', (await import('./routes/sign-collection.routes')).signNoteRouter);

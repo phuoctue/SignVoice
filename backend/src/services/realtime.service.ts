@@ -1,9 +1,9 @@
 import {Response} from 'express';
 import {authClock} from './auth-clock';
+import {realtimeBus} from './realtime-bus.service';
 
 export type RealtimeEvent = 'notification' | 'teacher-application' | 'teacher-review';
 type Connection = {res: Response; reviewer: boolean};
-// shortcut: signals are local to one process; clients refetch every 30s for missed/multi-instance events.
 const connections = new Map<string, Set<Connection>>();
 let draining = false;
 export function closeRealtime() {
@@ -11,12 +11,10 @@ export function closeRealtime() {
   for (const group of connections.values()) for (const connection of group) connection.res.end();
 }
 export function publishRealtime(userId: string, event: RealtimeEvent) {
-  for (const connection of connections.get(userId) ?? []) send(connection.res, event);
+  void realtimeBus.publish(`user:${userId}`, event).catch(() => console.warn('Realtime publication unavailable'));
 }
 export function publishTeacherReview() {
-  for (const group of connections.values()) for (const connection of group) {
-    if (connection.reviewer) send(connection.res, 'teacher-review');
-  }
+  void realtimeBus.publish('reviewers', 'teacher-review').catch(() => console.warn('Realtime publication unavailable'));
 }
 function send(res: Response, event: RealtimeEvent) {
   if (!res.destroyed && !res.writableEnded && !res.write(`event: ${event}\ndata: {}\n\n`)) res.end();
@@ -29,6 +27,10 @@ export function openRealtime(userId: string, reviewer: boolean, res: Response, r
     return;
   }
   const connection = {res, reviewer};
+  const stopUser = realtimeBus.subscribe(`user:${userId}`, event => {
+    if (event === 'notification' || event === 'teacher-application') send(res, event);
+  });
+  const stopReview = realtimeBus.subscribe('reviewers', () => {if (connection.reviewer) send(res, 'teacher-review');});
   group.add(connection); connections.set(userId, group);
   res.status(200).set({'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform',
     'Connection': 'keep-alive', 'X-Accel-Buffering': 'no'});
@@ -55,6 +57,7 @@ export function openRealtime(userId: string, reviewer: boolean, res: Response, r
   }, 20000);
   heartbeat.unref();
   res.once('close', () => {
+    stopUser(); stopReview();
     clearInterval(heartbeat); clearTimeout(expiry); group.delete(connection);
     if (!group.size) connections.delete(userId);
   });

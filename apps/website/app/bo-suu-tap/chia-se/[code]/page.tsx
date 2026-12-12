@@ -22,13 +22,13 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function SharedCollectionPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ present?: string; follow?: string; sign?: string; mode?: string }> }) {
+export default async function SharedCollectionPage({ params, searchParams }: { params: Promise<{ code: string }>; searchParams: Promise<{ present?: string; follow?: string; sign?: string; mode?: string; session?: string }> }) {
   const { code } = await params;
   if (!isShareCode(code)) notFound();
   const query = await searchParams;
   if (query.present === "1" || query.follow === "1") {
     const backHref = `/bo-suu-tap/chia-se/${code}`;
-    return <PresentationPage source={{ kind: "shared", id: code }} backHref={backHref} href={`${backHref}?present=1`} follow={query.follow === "1"} quiz={query.mode === "quiz"} sign={query.sign} />;
+    return <PresentationPage source={{ kind: "shared", id: code }} backHref={backHref} href={`${backHref}?present=1`} follow={query.follow === "1"} quiz={query.mode === "quiz"} sign={query.sign} liveSession={typeof query.session === 'string' && /^[a-f0-9]{32}$/.test(query.session) ? query.session : undefined} />;
   }
   const [locale, messages, tDict] = await Promise.all([
     getLocale(),

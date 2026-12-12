@@ -382,6 +382,7 @@ async function run() {
     await page.getByRole('link', {name: 'Mở không gian Giáo viên', exact: true}).waitFor();
     await shot(page, 'sse-unavailable-poll');
     assert.deepEqual(errors, []);
+    await require('./presentation-live.cjs').liveFollow(browser, origin, fixtures);
     console.log(JSON.stringify({ result: 'PASS', writes, screenshots, viewports: [1440, 390], themes: ['light', 'dark'], textScale: '200%', axe: true, keyboardFocus: true, integratedWorkspace: true, privateGuide: true, staffApproval: true, cooldownReset: true, realtime: true, fallbackFocus: true, fallbackPoll: true, preservesDraft: true, fixtureOnly: true }, null, 2));
   } finally { await browser.close(); }
 }

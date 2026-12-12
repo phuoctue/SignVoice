@@ -40,8 +40,8 @@
 .present-dialog-heading { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin-bottom:1rem; }
 .present-dialog-heading button { padding:.5rem; }
 .present-tools, .present-options { display:flex; flex-wrap:wrap; gap:.75rem; margin-bottom:1rem; }
-.present-options label, .present-classroom-options label { display:flex; align-items:center; gap:.6rem; min-height:2.75rem; cursor:pointer; }
-.present-options input, .present-classroom-options input { width:1.25rem; height:1.25rem; accent-color:var(--brand-primary); }
+.present-options label, .present-classroom-options label, .present-follow-footer label { display:flex; align-items:center; gap:.6rem; min-height:2.75rem; cursor:pointer; }
+.present-options input, .present-classroom-options input, .present-follow-footer input { width:1.25rem; height:1.25rem; accent-color:var(--brand-primary); }
 .present-network { display:grid; gap:.75rem; font-size:.875rem; padding-block:1rem; border-block:1px solid var(--control-border); }
 .present-classroom-options { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; border:0; margin:1rem 0; padding:0; }
 .present-classroom-options legend { margin-bottom:.5rem; font-weight:600; }

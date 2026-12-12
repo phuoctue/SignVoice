@@ -9,6 +9,9 @@ import { authUrl } from "../lib/auth-rules";
 import { presentationCursor, presentationStudentHref, needsPresentationReview, createPresentationCache, readPresentation, watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
 import { EnglishMeaningSection, isMachineTranslatedMeaning, VslDisclaimer } from "./ui/dictionary-meaning";
 import "./presentation.css";
+import type {createAppSession} from '../lib/app-session';
+import type {LivePosition} from '../lib/presentation-live';
+import {useTeacherPresentation, useStudentPresentation} from './use-presentation-live';
 
 function PresentationMedia({ item, hidden, follow = false, classroom = false }: { item: PresentationWord; hidden: boolean; follow?: boolean; classroom?: boolean }) {
   const t = useT("appDictionary");
@@ -48,10 +51,11 @@ function PresentationMedia({ item, hidden, follow = false, classroom = false }: 
   </figure>;
 }
 
-export function Presentation({ source, backHref, href, loadPage, ownerSharing, follow = false, sign, teacher = false, quiz = false, shareStudents = true }: {
+export function Presentation({ source, backHref, href, loadPage, ownerSharing, follow = false, sign, teacher = false, quiz = false, shareStudents = true, liveRequest, liveSession }: {
   source: PresentationSource; backHref: string; href: string; loadPage?: PresentationLoader;
   follow?: boolean; sign?: string; teacher?: boolean; quiz?: boolean; shareStudents?: boolean;
   ownerSharing?: { shareCode?: string; open: () => void };
+  liveRequest?: ReturnType<typeof createAppSession>['request']; liveSession?: string;
 }) {
   const t = useT("appDictionary");
   const tDict = useT("dictionary");
@@ -97,7 +101,16 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   const shareCode = kind === "owner" ? ownerSharing?.shareCode : kind === "shared" ? id : undefined;
   const position = (page - 1) * (kind === "shared" ? 10 : 20) + Math.max(0, currentIndex) + 1;
   const studentBase = kind === "topic" ? localePath(href, locale) : kind === "owner" && shareCode ? localePath(`/bo-suu-tap/chia-se/${shareCode}`, locale) : backHref;
-  const studentHref = presentationStudentHref(studentBase, data?.items[currentIndex]?.studentPosition ?? position, quiz);
+  const [automatic, setAutomatic] = useState(true);
+  const teacherLive = useTeacherPresentation(liveRequest, id, classroom && shareStudents && Boolean(shareCode), Boolean(data?.items[currentIndex]), data?.items[currentIndex]?.studentPosition ?? position, hidden, quiz);
+  const applyLive = useCallback((state: LivePosition) => {
+    positioned.current = true;
+    setCursor(presentationCursor(String(state.position), 10, 200));
+    setHidden(state.hidden);
+  }, []);
+  const liveStatus = useStudentPresentation(kind === 'shared' ? id : '', liveSession, follow && automatic, applyLive);
+  const autoLive = follow && automatic && liveStatus === 'live';
+  const studentHref = presentationStudentHref(studentBase, data?.items[currentIndex]?.studentPosition ?? position, quiz) + (teacherLive.session ? `&session=${teacherLive.session}` : '');
 
   useEffect(() => {
     if (settings) settingsDialog.current?.showModal();
@@ -221,7 +234,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
 
   const move = useCallback(async (direction: number) => {
     const controller = navigation.current;
-    if (busy || moving.current || !data || !controller) return;
+    if (autoLive || busy || moving.current || !data || !controller) return;
     const target = slideTarget(page, currentIndex, data.items.length, data.pages, direction);
     if (target.page === page && target.index === currentIndex) return;
     if (target.page !== page) {
@@ -242,7 +255,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
     setCursor(target);
     if (quiz && (teacher || follow)) setHidden(true);
     setMessage("");
-  }, [busy, data, page, currentIndex, pages, t, quiz, teacher, follow]);
+  }, [busy, data, page, currentIndex, pages, t, quiz, teacher, follow, autoLive]);
 
   useEffect(() => {
     function key(event: KeyboardEvent) {
@@ -284,7 +297,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   }
   const problem = result?.problem;
   const answerLabel = t(hidden ? follow ? "teacherStudentReveal" : "presentShow" : "presentHide");
-  const answerButton = <button type="button" aria-label={answerLabel} title={answerLabel} data-answers-hidden={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" /><span className="present-control-label">{answerLabel}</span></button>;
+  const answerButton = <button type="button" disabled={autoLive} aria-label={answerLabel} title={answerLabel} data-answers-hidden={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" /><span className="present-control-label">{answerLabel}</span></button>;
   const sharePanel = <section className="present-share" aria-label={t("presentStudentLink")}>
     <div><h2>{t("presentStudentLink")}</h2><p>{t(kind === "owner" && !shareCode ? "presentOwnerShareHint" : shareCode ? "presentSharedLinkHint" : "presentTopicLinkHint")}</p></div>
     {kind === "owner" && !shareCode ? <button type="button" onClick={() => void openOwnerSharing()}>{t("enableSharing")}</button> : <>
@@ -337,6 +350,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
     {(offline || slow || stale) && <p role="status" className="present-status">{t(offline ? "presentOffline" : slow ? "presentSlow" : kind === "shared" ? "presentSharedStale" : "presentStale")}</p>}
     {busy && item && <p role="status" className="present-status">{t("presentLoadingNext")}</p>}
     {message && <p role="status" className="present-status">{message}</p>}
+    {teacherLive.failed && <p role="status" className="present-status">{t('presentLiveFailed')}</p>}
     <section className="present-stage" aria-busy={busy}>
       {busy && !item ? <p role="status">{t(kind === "topic" ? "presentTopicLoading" : "publicSharedLoading")}</p> : problem ? <div className="present-state" role="alert">
         <h2>{t(problem === "gone" ? "publicSharedProblemGone" : problem === "busy" ? "publicSharedProblemBusy" : "publicSharedProblemFailed")}</h2>
@@ -360,18 +374,19 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
       </> : <div className="present-state"><h2>{t("publicSharedEmptyText")}</h2><a href={backHref}>{t("presentExit")}</a></div>}
     </section>
     <nav className="present-navigation" aria-label={t("presentNavigation")}>
-      <button type="button" aria-label={t("presentPrevious")} title={t("presentPrevious")} disabled={!previous} onClick={() => void move(-1)} aria-keyshortcuts="ArrowLeft PageUp"><ArrowLeft aria-hidden="true" /><span className="present-control-label">{t("presentPrevious")}</span></button>
+      <button type="button" aria-label={t("presentPrevious")} title={t("presentPrevious")} disabled={!previous || autoLive} onClick={() => void move(-1)} aria-keyshortcuts="ArrowLeft PageUp"><ArrowLeft aria-hidden="true" /><span className="present-control-label">{t("presentPrevious")}</span></button>
       <p role="status" aria-live="polite" aria-label={item && data ? t("presentPosition", { index: position, total: data.total }) : undefined}>{item && data ? classroom ? `${position}/${data.total}` : t("presentPosition", { index: position, total: data.total }) : ""}</p>
-      <button type="button" aria-label={t("presentNext")} title={t("presentNext")} disabled={!next} onClick={() => void move(1)} aria-keyshortcuts="ArrowRight PageDown"><span className="present-control-label">{t("presentNext")}</span><ArrowRight aria-hidden="true" /></button>
+      <button type="button" aria-label={t("presentNext")} title={t("presentNext")} disabled={!next || autoLive} onClick={() => void move(1)} aria-keyshortcuts="ArrowRight PageDown"><span className="present-control-label">{t("presentNext")}</span><ArrowRight aria-hidden="true" /></button>
       {quiz && (classroom || follow) && answerButton}
       {classroom && <>
         {shareStudents && data && !problem && <button type="button" aria-label={t("teacherStudentCode")} title={t("teacherStudentCode")} onClick={() => setSharing(true)}><QrCode size={18} aria-hidden="true" /><span className="present-control-label">{t("teacherStudentCode")}</span></button>}
         <button ref={settingsButton} type="button" aria-label={t("presentSettings")} aria-expanded={settings} aria-controls="present-settings" aria-keyshortcuts="C" onClick={() => setSettings(true)}><MoreHorizontal size={20} aria-hidden="true" /></button>
-        <a className="present-exit" href={backHref} aria-label={t("teacherEnd")} title={t("teacherEnd")}><X size={18} aria-hidden="true" /><span className="present-control-label">{t("teacherEnd")}</span></a>
+        <a className="present-exit" href={backHref} onClick={event => { event.preventDefault(); void Promise.resolve(teacherLive.end()).finally(() => window.location.assign(backHref)); }} aria-label={t("teacherEnd")} title={t("teacherEnd")}><X size={18} aria-hidden="true" /><span className="present-control-label">{t("teacherEnd")}</span></a>
       </>}
     </nav>
     {follow && <footer className="present-follow-footer">
-      <p>{t("presentFollowHint")}</p>
+      {liveSession && kind === 'shared' && <label><input type="checkbox" checked={automatic} onChange={event => setAutomatic(event.target.checked)} />{t('presentAutoFollow')}</label>}
+      <p role="status">{t(liveSession && automatic ? liveStatus === 'live' ? 'presentLiveFollowing' : liveStatus === 'ended' ? 'presentLiveEnded' : 'presentLiveManual' : 'presentFollowHint')}</p>
       {!next && item && !busy && <div>
         {kind === "shared" && <a href={authUrl("login", backHref)}>{t("presentFollowSave")}</a>}
         <a href={backHref}>{t("presentFollowList")}</a>
