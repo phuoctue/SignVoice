@@ -1,4 +1,12 @@
 const teacher = {
+  closeDialog: 'Close confirmation dialog', optionalNote: 'Note (optional)', reasonCounter: '{count}/300 characters',
+  approveHelp: 'This applicant will get access to the teacher workspace and receive a notification. You can add a note for them.',
+  rejectHelp: 'The application will be rejected. The applicant will receive your reason and can resubmit after 24 hours.',
+  revokeHelp: 'This person will lose teacher access immediately and receive your reason in a notification. They can resubmit after 24 hours.',
+  resetHelp: 'The applicant will be able to resubmit immediately and receive a notification. This does not grant teacher access.',
+  statusSubtitle: 'Track your result and manage your application information.', viewedApplication: 'View submitted information', reviewedAt: 'Reviewed on',
+  pendingTitle: 'Your application is being reviewed', approvedTitle: 'Ready for your next lesson', rejectedTitle: 'Your application needs more information', revokedTitle: 'Teacher access has been revoked',
+  reapply: 'Resubmit application', reviewReasonTitle: 'Feedback from your reviewer',
   whyTitle: 'Bring sign language closer', whyText: 'For teachers, teaching assistants and interpreters supporting learners.',
   benefitsTitle: 'Tools for your classroom', benefitsText: 'Prepare sign collections, present in class and share content for learners to review.',
   reviewTitle: 'Send information for review', reviewText: 'Administrators review your name, organisation, role and message to grant teacher access.',
