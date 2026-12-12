@@ -14,6 +14,8 @@ import { warmNextDocuments } from './next-document-warmup';
 import {startAccountDeletionJob} from './services/account-deletion-request.service';
 import {ensureTeacherApplicationIndexes} from './services/teacher-indexes.service';
 import {closeRealtime} from './services/realtime.service';
+import {ensureRealtimeCollections, realtimeBus} from './services/realtime-bus.service';
+import {closePresentationStreams} from './services/presentation-live.service';
 
 /**
  * Start the server
@@ -34,6 +36,8 @@ async function startServer(): Promise<void> {
     console.log('🔌 Connecting to MongoDB...');
     await connectDatabase();
     await ensureTeacherApplicationIndexes({provision: true});
+    await ensureRealtimeCollections();
+    await realtimeBus.start();
     await loadChainTransition();
     if (!env.isLocalAtlas) await ensureLearningIndexes();
     await ensureSentenceIndexes({provision: !env.isLocalAtlas && !env.isProduction});
@@ -83,6 +87,7 @@ async function startServer(): Promise<void> {
         console.log('✅ HTTP server closed');
         
         try {
+          await realtimeBus.stop();
           await jobs?.guestCleanup.stop();
           await jobs?.guestLedger.stop();
           await stopAccountDeletions();
@@ -96,6 +101,7 @@ async function startServer(): Promise<void> {
           process.exit(1);
         }
       });
+      closePresentationStreams();
       closeRealtime();
     };
 

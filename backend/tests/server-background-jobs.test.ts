@@ -14,6 +14,8 @@ import { startGuestCleanup } from '../src/services/guest-cleanup.service';
 import {closeRealtime} from '../src/services/realtime.service';
 import {disconnectDatabase} from '../src/config/database';
 import {startAccountDeletionJob} from '../src/services/account-deletion-request.service';
+import {ensureRealtimeCollections, realtimeBus} from '../src/services/realtime-bus.service';
+import {closePresentationStreams} from '../src/services/presentation-live.service';
 
 vi.mock('../src/config/env', () => ({
   env: { isProduction: false, NODE_ENV: 'development', PORT: 3002 },
@@ -38,6 +40,8 @@ vi.mock('../src/services/guest-ledger.service', () => ({ startGuestLedgerExporte
 vi.mock('../src/services/guest-cleanup.service', () => ({ startGuestCleanup: vi.fn() }));
 vi.mock('../src/services/realtime.service', () => ({closeRealtime: vi.fn()}));
 vi.mock('../src/services/account-deletion-request.service', () => ({startAccountDeletionJob: vi.fn()}));
+vi.mock('../src/services/realtime-bus.service', () => ({ensureRealtimeCollections: vi.fn(), realtimeBus: {start: vi.fn(), stop: vi.fn()}}));
+vi.mock('../src/services/presentation-live.service', () => ({closePresentationStreams: vi.fn()}));
 
 describe('server background jobs', () => {
   afterEach(() => {
@@ -69,9 +73,11 @@ describe('server background jobs', () => {
       await shutdown();
       await vi.advanceTimersByTimeAsync(0);
       expect(close).toHaveBeenCalledOnce(); expect(closed).toHaveBeenCalledOnce();
+      expect(closePresentationStreams).toHaveBeenCalledOnce(); expect(realtimeBus.stop).toHaveBeenCalledOnce();
       expect(close.mock.invocationCallOrder[0]).toBeLessThan(closed.mock.invocationCallOrder[0]);
       for (const stop of [stopNotifications, stopRewards, stopCleanup, stopLedger, stopDeletions]) expect(stop).toHaveBeenCalledOnce();
       expect(disconnectDatabase).toHaveBeenCalledOnce();
+      expect(vi.mocked(realtimeBus.stop).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(disconnectDatabase).mock.invocationCallOrder[0]);
       expect(exit).toHaveBeenCalledWith(0);
       await vi.advanceTimersByTimeAsync(10000);
       expect(exit).toHaveBeenCalledOnce();
@@ -91,6 +97,8 @@ describe('server background jobs', () => {
     expect(ensureLearningIndexes).toHaveBeenCalledTimes(Number(!isLocalAtlas));
     expect(ensureSentenceIndexes).toHaveBeenCalledWith({provision: !isLocalAtlas && !isProduction});
     expect(ensureTeacherApplicationIndexes).toHaveBeenCalledWith({provision: true});
+    expect(ensureRealtimeCollections).toHaveBeenCalledOnce(); expect(realtimeBus.start).toHaveBeenCalledOnce();
+    expect(vi.mocked(realtimeBus.start).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(createApp).mock.invocationCallOrder[0]);
     expect(initializeRewards).toHaveBeenCalledOnce();
     const expectedStarts = Number(isProduction);
     expect(startNotificationDelivery).toHaveBeenCalledTimes(expectedStarts);
@@ -112,6 +120,8 @@ describe('server background jobs', () => {
     vi.mocked(createApp).mockResolvedValueOnce({ listen, locals: {} } as unknown as Awaited<ReturnType<typeof createApp>>);
     const order: string[] = [];
     vi.mocked(ensureTeacherApplicationIndexes).mockImplementationOnce(async () => {order.push('teacher-storage');});
+    vi.mocked(ensureRealtimeCollections).mockImplementationOnce(async () => {order.push('realtime-storage');});
+    vi.mocked(realtimeBus.start).mockImplementationOnce(async () => {order.push('realtime-bus');});
     vi.mocked(warmNextDocuments).mockImplementationOnce(async () => {
       await new Promise(resolve => setImmediate(resolve));
       order.push('warm');
@@ -120,7 +130,7 @@ describe('server background jobs', () => {
 
     await startServer();
 
-    expect(order).toEqual(isProduction ? ['teacher-storage', 'warm', 'listen'] : ['teacher-storage', 'listen']);
+    expect(order).toEqual(isProduction ? ['teacher-storage', 'realtime-storage', 'realtime-bus', 'warm', 'listen'] : ['teacher-storage', 'realtime-storage', 'realtime-bus', 'listen']);
     expect(vi.mocked(warmNextDocuments).mock.calls).toEqual(isProduction ? [[target]] : []);
   });
 
@@ -152,6 +162,14 @@ describe('server background jobs', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
     vi.mocked(ensureTeacherApplicationIndexes).mockRejectedValueOnce(new Error('TEACHER_INDEXES_NOT_READY'));
+    await expect(startServer()).rejects.toThrow('startup blocked');
+    expect(createApp).not.toHaveBeenCalled();
+  });
+  it.each(['storage', 'bus'])('fails startup before ingress when realtime %s is unavailable', async dependency => {
+    vi.spyOn(process, 'on').mockReturnValue(process);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
+    vi.mocked(dependency === 'storage' ? ensureRealtimeCollections : realtimeBus.start).mockRejectedValueOnce(new Error('REALTIME_UNAVAILABLE'));
     await expect(startServer()).rejects.toThrow('startup blocked');
     expect(createApp).not.toHaveBeenCalled();
   });

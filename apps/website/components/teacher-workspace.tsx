@@ -173,7 +173,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   }, [id, request, selectedKey, accountId]);
   if (presenting) return <>
     <Presentation source={{ kind: "owner", id }} teacher quiz={query.get("mode") === "quiz"} shareStudents={query.get("share") === "1"}
-      loadPage={loadPage} backHref={localePath(`/app/giao-vien/chuan-bi?collection=${id}`, locale)} href={`/app/giao-vien/trinh-chieu?${query}`}
+      liveRequest={request} loadPage={loadPage} backHref={localePath(`/app/giao-vien/chuan-bi?collection=${id}`, locale)} href={`/app/giao-vien/trinh-chieu?${query}`}
       ownerSharing={{ shareCode: collection?.collection.shareCode, open: () => setSharing(true) }} />
     {sharing && collection && <CollectionShare collection={collection.collection} close={() => { setSharing(false); reload(); }} />}
   </>;

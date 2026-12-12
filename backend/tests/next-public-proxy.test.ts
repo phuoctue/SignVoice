@@ -37,6 +37,14 @@ it('leaves private realtime authentication in Express instead of forwarding it t
   expect(hits).toHaveLength(before);
 });
 
+it('keeps public presentation events in Express and never widens the Next page allowlist', async () => {
+  const before = hits.length;
+  await request(enabled).get('/api/v1/shared-collections/bad/presentations/bad/events').expect(400);
+  await request(enabled).get(`/en/api/v1/shared-collections/${'a'.repeat(32)}/presentations/${'b'.repeat(32)}/events`).expect(404);
+  await request(enabled).post(`/api/v1/shared-collections/${'a'.repeat(32)}/presentations/${'b'.repeat(32)}/events`).expect(404);
+  expect(hits).toHaveLength(before);
+});
+
 async function listen(server: Server): Promise<string> {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');

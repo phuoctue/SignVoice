@@ -194,6 +194,7 @@ async function run() {
       console.log("PASS T4: slow boundary, preload all, data saver, shared slide/catalogue cache, five-minute return, offline, 429 cooldown, 404");
     }
 
+    await require('./presentation-live.cjs').liveFollow(browser, origin, fixtures, audit);
     if (process.argv.includes("--follow-along")) return;
     // The public guide is now an introduction; the private guide is covered below.
     console.log("SKIP T2 legacy guide/dictionary entry: moved to teacher-only /app/giao-vien/huong-dan (covered by TEACHUI)");
