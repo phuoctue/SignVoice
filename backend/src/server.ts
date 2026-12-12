@@ -13,6 +13,8 @@ import {startGuestCleanup} from './services/guest-cleanup.service';
 import { warmNextDocuments } from './next-document-warmup';
 import {startAccountDeletionJob} from './services/account-deletion-request.service';
 import {ensureTeacherApplicationIndexes} from './services/teacher-indexes.service';
+import {ensureClassroomIndexes} from './services/class-indexes.service';
+import {startClassroomJob} from './services/class-lifecycle.service';
 import {ensureCollectionTeachingIndexes} from './services/collection-teaching-indexes.service';
 import {closeRealtime} from './services/realtime.service';
 import {ensureRealtimeCollections, realtimeBus} from './services/realtime-bus.service';
@@ -37,6 +39,7 @@ async function startServer(): Promise<void> {
     console.log('🔌 Connecting to MongoDB...');
     await connectDatabase();
     await ensureTeacherApplicationIndexes({provision: true});
+    await ensureClassroomIndexes({provision: true});
     await ensureCollectionTeachingIndexes({provision: true});
     await ensureRealtimeCollections();
     await realtimeBus.start();
@@ -45,6 +48,7 @@ async function startServer(): Promise<void> {
     await ensureSentenceIndexes({provision: !env.isLocalAtlas && !env.isProduction});
     await initializeRewards();
     const stopAccountDeletions = await startAccountDeletionJob();
+    const stopClassrooms = await startClassroomJob();
 
     // Create Express app
     const app = await createApp();
@@ -93,6 +97,7 @@ async function startServer(): Promise<void> {
           await jobs?.guestCleanup.stop();
           await jobs?.guestLedger.stop();
           await stopAccountDeletions();
+          await stopClassrooms();
           await disconnectDatabase();
           clearTimeout(timeout);
           console.log('✅ Database disconnected');

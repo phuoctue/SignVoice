@@ -56,6 +56,7 @@ async function setup(browser, admin = false, staff = false) {
     }
     if (p === '/api/v1/users/profile') return ok({id: userId, displayName: 'Nguyễn Minh An', email: 'giaovien@example.test', role: 'USER', accountType: 'LOCAL', isGuest: false});
     if (p === '/api/v1/users/settings') return ok({avatarColor: 0, notificationsEnabled: true});
+    if (p === '/api/v1/teachers/onboarding') return ok({understood: true});
     if (p === '/api/v1/teachers/me') return readUnavailable ? route.fulfill({status: 503, json: {success: false, error: {code: 'SERVICE_UNAVAILABLE', message: 'Chưa thể đọc trạng thái đăng ký. Vui lòng tải lại.'}}}) : ok(application);
     if (p === '/api/v1/teachers/apply') {
       if (unavailable) return route.fulfill({status: 503, json: {success: false, error: {code: 'TEACHER_INDEXES_NOT_READY', message: 'Đăng ký giáo viên chưa sẵn sàng. Vui lòng thử lại sau.'}}});

@@ -51,3 +51,11 @@ for (const route of pageRoutes(appRoot)) {
     }
   });
 }
+it('preserves the classroom QR code and English class URL when proxying the new pages', async () => {
+  const app = express().use(createNextPublicProxy(origin, []));
+  for (const url of ['/app/lop-cua-toi?code=ABCD-EFGH', '/en/app/lop-cua-toi?code=ABCD-EFGH', '/en/app/giao-vien/hoc-sinh?class=0123456789abcdef01234567']) {
+    const response = await request(app).get(url).set('Accept', 'text/html').expect(200);
+    expect(JSON.parse(response.text).url).toBe(url);
+    expect(response.headers['cache-control']).toContain('no-store');
+  }
+});

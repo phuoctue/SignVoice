@@ -1,0 +1,47 @@
+import {Schema, model} from 'mongoose';
+
+const classroom = new Schema({
+  ownerUserId: {type: Schema.Types.ObjectId, required: true},
+  name: {type: String, required: true, maxlength: 80},
+  description: {type: String, default: '', maxlength: 300},
+  level: {type: String, default: '', maxlength: 40},
+  joinMode: {type: String, enum: ['APPROVE', 'OPEN'], default: 'APPROVE', required: true},
+  joinCodeHash: {type: String, default: null}, joinCodeExpiresAt: {type: Date, default: null},
+  previousJoinCodeHash: {type: String, default: null}, previousJoinCodeExpiresAt: {type: Date, default: null},
+  memberCount: {type: Number, default: 0}, pendingCount: {type: Number, default: 0},
+  joinWindowAt: {type: Date, default: () => new Date(0)}, joinWindowCount: {type: Number, default: 0},
+  status: {type: String, enum: ['ACTIVE', 'ARCHIVED'], default: 'ACTIVE', required: true},
+  archivedAt: {type: Date, default: null}, retentionUntil: {type: Date, default: null},
+  consentVersion: {type: String, required: true},
+}, {collection: 'classes', timestamps: true});
+classroom.index({ownerUserId: 1, status: 1});
+classroom.index({joinCodeHash: 1}, {unique: true, partialFilterExpression: {joinCodeHash: {$type: 'string'}}});
+classroom.index({previousJoinCodeHash: 1}, {partialFilterExpression: {previousJoinCodeHash: {$type: 'string'}}});
+classroom.index({retentionUntil: 1}, {partialFilterExpression: {status: 'ARCHIVED'}});
+export const Classroom = model('Classroom', classroom);
+
+// Removed markers deliberately have no alias, consent, role or timestamps.
+const membership = new Schema({
+  classId: {type: Schema.Types.ObjectId, required: true}, userId: {type: Schema.Types.ObjectId, required: true},
+  role: {type: String, enum: ['TEACHER', 'STUDENT']},
+  state: {type: String, enum: ['PENDING', 'ACTIVE', 'REMOVED'], required: true},
+  classAlias: {type: String, maxlength: 40}, teacherDisplayName: {type: String, maxlength: 40}, teacherNote: {type: String, maxlength: 300},
+  consentAt: Date, consentVersion: String, eligibilityConfirmedAt: Date, joinedAt: Date, pendingExpiresAt: Date,
+}, {collection: 'class_memberships', versionKey: false});
+membership.index({classId: 1, userId: 1}, {unique: true});
+membership.index({userId: 1, state: 1});
+membership.index({classId: 1, state: 1, role: 1});
+membership.index({state: 1, pendingExpiresAt: 1});
+export const ClassMembership = model('ClassMembership', membership);
+
+const invitation = new Schema({
+  classId: {type: Schema.Types.ObjectId, required: true}, userId: {type: Schema.Types.ObjectId, required: true},
+  invitedBy: {type: Schema.Types.ObjectId, required: true}, expiresAt: {type: Date, required: true},
+}, {collection: 'class_invitations', timestamps: true});
+invitation.index({classId: 1, userId: 1}, {unique: true});
+invitation.index({userId: 1, expiresAt: 1});
+invitation.index({expiresAt: 1}, {expireAfterSeconds: 0});
+export const ClassInvitation = model('ClassInvitation', invitation);
+
+export type ClassroomDocument = NonNullable<Awaited<ReturnType<typeof Classroom.findOne>>>;
+export type MembershipDocument = NonNullable<Awaited<ReturnType<typeof ClassMembership.findOne>>>;

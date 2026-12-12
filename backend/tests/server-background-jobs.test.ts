@@ -7,6 +7,8 @@ import { warmNextDocuments } from '../src/next-document-warmup';
 import { ensureLearningIndexes } from '../src/services/learning-indexes.service';
 import {ensureSentenceIndexes} from '../src/services/sentence-indexes.service';
 import {ensureTeacherApplicationIndexes} from '../src/services/teacher-indexes.service';
+import {ensureClassroomIndexes} from '../src/services/class-indexes.service';
+import {startClassroomJob} from '../src/services/class-lifecycle.service';
 import {ensureCollectionTeachingIndexes} from '../src/services/collection-teaching-indexes.service';
 import { startNotificationDelivery } from '../src/services/notification.service';
 import {initializeRewards, startRewardsJob} from '../src/services/rewards.service';
@@ -35,6 +37,8 @@ vi.mock('../src/services/session-chain.service', () => ({ loadChainTransition: v
 vi.mock('../src/services/learning-indexes.service', () => ({ ensureLearningIndexes: vi.fn() }));
 vi.mock('../src/services/sentence-indexes.service', () => ({ensureSentenceIndexes: vi.fn()}));
 vi.mock('../src/services/teacher-indexes.service', () => ({ensureTeacherApplicationIndexes: vi.fn()}));
+vi.mock('../src/services/class-indexes.service', () => ({ensureClassroomIndexes: vi.fn()}));
+vi.mock('../src/services/class-lifecycle.service', () => ({startClassroomJob: vi.fn(async () => vi.fn(async () => {}))}));
 vi.mock('../src/services/collection-teaching-indexes.service', () => ({ensureCollectionTeachingIndexes: vi.fn()}));
 vi.mock('../src/services/notification.service', () => ({ startNotificationDelivery: vi.fn() }));
 vi.mock('../src/services/rewards.service', () => ({initializeRewards: vi.fn(), startRewardsJob: vi.fn()}));
@@ -61,12 +65,13 @@ describe('server background jobs', () => {
     const closed = vi.fn();
     let finishClose: () => Promise<void> = async () => {};
     const close = vi.fn(callback => {finishClose = callback;});
-    const stopNotifications = vi.fn(), stopRewards = vi.fn(), stopCleanup = vi.fn(), stopLedger = vi.fn(), stopDeletions = vi.fn();
+    const stopNotifications = vi.fn(), stopRewards = vi.fn(), stopCleanup = vi.fn(), stopLedger = vi.fn(), stopDeletions = vi.fn(), stopClassrooms = vi.fn(async () => {});
     vi.mocked(startNotificationDelivery).mockReturnValueOnce(stopNotifications);
     vi.mocked(startRewardsJob).mockReturnValueOnce(stopRewards);
     vi.mocked(startGuestCleanup).mockReturnValueOnce({stop: stopCleanup} as unknown as ReturnType<typeof startGuestCleanup>);
     vi.mocked(startGuestLedgerExporter).mockResolvedValueOnce({stop: stopLedger} as unknown as Awaited<ReturnType<typeof startGuestLedgerExporter>>);
     vi.mocked(startAccountDeletionJob).mockResolvedValueOnce(stopDeletions);
+    vi.mocked(startClassroomJob).mockResolvedValueOnce(stopClassrooms);
     vi.mocked(createApp).mockResolvedValueOnce({listen: () => ({close}), locals: {}} as unknown as Awaited<ReturnType<typeof createApp>>);
     vi.mocked(closeRealtime).mockImplementationOnce(() => {closed(); void finishClose();});
     try {
@@ -77,7 +82,7 @@ describe('server background jobs', () => {
       expect(close).toHaveBeenCalledOnce(); expect(closed).toHaveBeenCalledOnce();
       expect(closePresentationStreams).toHaveBeenCalledOnce(); expect(realtimeBus.stop).toHaveBeenCalledOnce();
       expect(close.mock.invocationCallOrder[0]).toBeLessThan(closed.mock.invocationCallOrder[0]);
-      for (const stop of [stopNotifications, stopRewards, stopCleanup, stopLedger, stopDeletions]) expect(stop).toHaveBeenCalledOnce();
+      for (const stop of [stopNotifications, stopRewards, stopCleanup, stopLedger, stopDeletions, stopClassrooms]) expect(stop).toHaveBeenCalledOnce();
       expect(disconnectDatabase).toHaveBeenCalledOnce();
       expect(vi.mocked(realtimeBus.stop).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(disconnectDatabase).mock.invocationCallOrder[0]);
       expect(exit).toHaveBeenCalledWith(0);
@@ -99,6 +104,8 @@ describe('server background jobs', () => {
     expect(ensureLearningIndexes).toHaveBeenCalledTimes(Number(!isLocalAtlas));
     expect(ensureSentenceIndexes).toHaveBeenCalledWith({provision: !isLocalAtlas && !isProduction});
     expect(ensureTeacherApplicationIndexes).toHaveBeenCalledWith({provision: true});
+    expect(ensureClassroomIndexes).toHaveBeenCalledWith({provision: true});
+    expect(startClassroomJob).toHaveBeenCalledOnce();
     expect(ensureCollectionTeachingIndexes).toHaveBeenCalledWith({provision: true});
     expect(ensureRealtimeCollections).toHaveBeenCalledOnce(); expect(realtimeBus.start).toHaveBeenCalledOnce();
     expect(vi.mocked(realtimeBus.start).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(createApp).mock.invocationCallOrder[0]);
@@ -176,6 +183,15 @@ describe('server background jobs', () => {
     vi.mocked(ensureCollectionTeachingIndexes).mockRejectedValueOnce(new Error('COLLECTION_TEACHING_INDEXES_NOT_READY'));
     await expect(startServer()).rejects.toThrow('startup blocked');
     expect(createApp).not.toHaveBeenCalled();
+  });
+  it('fails startup before ingress when classroom indexes are missing', async () => {
+    vi.spyOn(process, 'on').mockReturnValue(process);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
+    vi.mocked(ensureClassroomIndexes).mockRejectedValueOnce(new Error('CLASS_INDEXES_NOT_READY'));
+    await expect(startServer()).rejects.toThrow('startup blocked');
+    expect(createApp).not.toHaveBeenCalled();
+    expect(startClassroomJob).not.toHaveBeenCalled();
   });
   it.each(['storage', 'bus'])('fails startup before ingress when realtime %s is unavailable', async dependency => {
     vi.spyOn(process, 'on').mockReturnValue(process);

@@ -10,6 +10,7 @@ import {RewardVoucher} from '../models/Reward.model';
 import {Favorite} from '../models/Favorite.model';
 import {ContentReport} from '../models/ContentReport.model';
 import {TeacherApplication} from '../models/TeacherApplication.model';
+import {detachClassroomAccount} from './class-lifecycle.service';
 import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
 import {removeOwnedAvatars} from './avatar-media.service';
 import {verifyPassword} from '../utils/password.util';
@@ -128,6 +129,7 @@ async function purgeDue(userId: Types.ObjectId, now: Date, session: ClientSessio
   if (!lock.matchedCount && await User.exists({_id: userId}).session(session).setOptions(budget())) throw new Error('Deletion account fence missing');
   await removeOwnedAvatars(String(userId));
   const counts: Record<string, number> = {};
+  await detachClassroomAccount(userId, session, now, budget);
   const favoriteEntries = await Favorite.distinct('entryId', {userId}).session(session).setOptions(budget());
   const applications = await TeacherApplication.find({userId}).select('_id').session(session).setOptions(budget());
   const grants = await CollectionTeachingGrant.find({$or: [{ownerId: userId}, {teacherId: userId}]}).select('_id').session(session).setOptions(budget());
