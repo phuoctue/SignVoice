@@ -36,6 +36,7 @@ beforeAll(async()=>{
 afterAll(async()=>{await disconnectDatabase();});
 async function make(name:string,publish=true){
   const id=(await request(app).post(base).set(headers(owner)).send({name,description:'Mô tả công khai',avatarImage:photo}).expect(201)).body.data._id;
+  await SignCollection.updateOne({_id:id},{$set:{allowSaveForLearning:true}});
   await request(app).post(base+'/'+id+'/entries').set(headers(owner)).send({entryIds:[String(entry)]}).expect(200);
   const shared=(await request(app).post(base+'/'+id+'/share').set(headers(owner)).send({enabled:true}).expect(200)).body.data;
   if(publish)await request(app).post(base+'/'+id+'/discovery').set(headers(owner)).send({enabled:true}).expect(200);

@@ -1,5 +1,15 @@
 # Bộ sưu tập ký hiệu — phân tích và thiết kế
 
+## Quyền bộ chia sẻ — R4A (12/12/2026)
+
+`allowSaveForLearning` và `allowTeaching` mặc định `false`, dùng chung cho link riêng và Khám phá. Chủ bộ chọn hai quyền trong hộp đăng công khai/bật link và sửa trong Chia sẻ & quản lý. `PATCH /api/v1/collection-teaching/:id/permissions` nhận ít nhất một trong hai boolean, giữ nguyên trường không gửi; chỉ chủ bộ gốc được sửa. Hộp chia sẻ chỉ gửi quyền đã đổi, đọc lại trước khi lưu/đăng và yêu cầu xác nhận lại khi quyền đã đổi ở phiên khác. Tắt quyền lưu không xóa bản đã lưu; tắt quyền dạy dừng ngay phiên dùng quyền tự động, giữ các grant TEACH đã duyệt riêng. Tắt link gửi realtime đến cả người giữ bản sao không có grant hay phiên trình chiếu.
+
+Grant dùng bảng hiện có với `kind: LEARN | TEACH` (mặc định TEACH để giữ caller cũ). `GET /api/v1/collection-teaching/shared/:code?kind=...` trả `allowed`, grant và `retryAt`; `POST .../request` nhận `{kind?, message?}`. LEARN dành cho tài khoản thường trực; TEACH vẫn cần `teacher:use` và đơn giáo viên APPROVED. Các route duyệt cũ giữ version, transaction, audit, thông báo, realtime và thời gian chờ 24 giờ; danh sách `/:id/requests?kind=...` lọc trước phân trang. Xuất/xóa tài khoản xử lý cả hai loại theo cùng ownerId/teacherId.
+
+Import chỉ tạo bản mới nếu quyền LEARN công khai hoặc grant LEARN APPROVED còn đúng mã chia sẻ; trả lại bản đã lưu nếu đã có. Bản lưu có `importedFrom`, `importedOwnerId`, `importedOwnerName`, DTO `origin: {collectionId, ownerName}`. Không bật link/Khám phá cho bản lưu, kể cả gọi API cũ; link bản lưu cũ cũng không còn công khai. Học/ôn vẫn dùng bản lưu; dạy luôn kiểm tra bộ gốc đang chia sẻ, quyền TEACH hoặc grant TEACH APPROVED. Bài dạy lấy nội dung bộ gốc và ghi tên chủ bộ. `GET /api/v1/collection-teaching/owned?page=...` lọc bản lưu không có quyền dạy ở backend trước phân trang; khu Giáo viên chỉ đổi URL lấy danh sách.
+
+Trước ingress, provisioning index backfill grant cũ thành TEACH, tạo unique `(collectionId, teacherId, kind)`, rồi bỏ unique cũ `(collectionId, teacherId)`. Migration lặp lại an toàn, gắn chủ gốc cho các bản có `importedFrom` và tắt link/Khám phá bản lưu. Bản không có dấu vết nguồn gốc không suy đoán từ tên, vẫn coi là bộ tự tạo; nguồn đã xóa/không xác định vẫn giữ `importedFrom` và không được dạy. Không có migration dữ liệu người dùng nào được chạy trong kiểm thử; bộ test dùng Mongo tạm cô lập.
+
 ## Mục tiêu và phạm vi
 
 Thay tab “Từ của tôi” bằng “Bộ sưu tập”: chọn từ đã xuất bản, gom theo tình huống,

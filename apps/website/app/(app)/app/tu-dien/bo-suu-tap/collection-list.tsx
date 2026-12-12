@@ -90,6 +90,7 @@ function ShareCodeDialog({ close, openShared }: { close: () => void; openShared:
 
 export function CollectionList({ entryId }: { entryId?: string }) {
   const t = useT("appDictionary");
+  const tc = useT('teacher');
   const router = useRouter();
   const { request } = useAppAccount();
   const [search, setSearch] = useState("");
@@ -221,6 +222,7 @@ export function CollectionList({ entryId }: { entryId?: string }) {
               <CollectionPhoto key={row.thumbnail} avatar={row.avatar} thumbnail={row.thumbnail} />
               <span className="collection-info">
                 <strong>{row.name}</strong>
+                {row.originName && <span>{tc('savedFrom', {name: row.originName})}</span>}
                 {(entryId || row.total > 0) && <span>{t("collectionStats", { total: row.total, review: row.review })}</span>}
                 {row.personal > 0 && <span>{t("collectionIncludesPersonal", { count: row.personal })}</span>}
                 {sharingLabel && <span>{sharingLabel}</span>}

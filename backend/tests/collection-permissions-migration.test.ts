@@ -1,0 +1,30 @@
+import {beforeAll, afterAll, it, expect} from 'vitest';
+import {Types} from 'mongoose';
+import {connectDatabase, disconnectDatabase} from '../src/config/database';
+import {SignCollection} from '../src/models/SignCollection.model';
+import {CollectionTeachingGrant} from '../src/models/CollectionTeachingGrant.model';
+import {User} from '../src/models/User.model';
+import {ensureCollectionTeachingIndexes} from '../src/services/collection-teaching-indexes.service';
+import {migrateCollectionPermissions} from '../src/services/collection-permissions.service';
+
+beforeAll(connectDatabase);
+afterAll(disconnectDatabase);
+it('migrates old TEACH grants and attributed copies without inferring origins from collection names', async () => {
+  const owner = new Types.ObjectId(), teacher = new Types.ObjectId(), code = '6'.repeat(32);
+  await User.collection.insertOne({_id: owner, displayName: 'Cô Lan'});
+  const original = await SignCollection.create({userId: owner, name: 'Bộ gốc', shareToken: code});
+  const copy = await SignCollection.create({userId: teacher, name: 'Bộ gốc', importedFrom: original._id, shareToken: '7'.repeat(32), discoverable: true});
+  const unknown = await SignCollection.create({userId: teacher, name: 'Bộ không có dấu vết'});
+  await CollectionTeachingGrant.collection.dropIndex('collectionId_1_teacherId_1_kind_1');
+  await CollectionTeachingGrant.collection.createIndex({collectionId: 1, teacherId: 1}, {unique: true});
+  const grant = await CollectionTeachingGrant.collection.insertOne({collectionId: original._id, ownerId: owner, teacherId: teacher, status: 'APPROVED', shareToken: code, version: 2});
+  await ensureCollectionTeachingIndexes({provision: true});
+  expect((await CollectionTeachingGrant.findById(grant.insertedId))?.kind).toBe('TEACH');
+  const migrated = await SignCollection.findById(copy._id).select('+shareToken').lean();
+  expect(migrated?.importedOwnerName).toBe('Cô Lan'); expect(migrated?.shareToken).toBeUndefined(); expect(migrated?.discoverable).toBe(false);
+  expect((await SignCollection.findById(unknown._id))?.importedFrom).toBeUndefined();
+  await CollectionTeachingGrant.create({collectionId: original._id, ownerId: owner, teacherId: teacher, kind: 'LEARN', shareToken: code});
+  expect(await CollectionTeachingGrant.countDocuments({collectionId: original._id, teacherId: teacher})).toBe(2);
+  expect(await migrateCollectionPermissions()).toEqual({attributed: 0, unresolved: 0});
+  await ensureCollectionTeachingIndexes({provision: true});
+});

@@ -76,7 +76,8 @@ export function TeacherOverview() {
   const [page, setPage] = useState(1);
   const [last, setLast] = useState<TeacherSession>();
   const [used, setUsed] = useState<Record<string, TeacherSession>>({});
-  const { data, busy, failed, reload } = useLearningPage(`/api/v1/sign-collections?page=${page}`, decodeCollections);
+  const { data, busy, failed, reload } = useLearningPage(`/api/v1/collection-teaching/owned?page=${page}`, decodeCollections);
+  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
   useEffect(() => {
     setLast(undefined); setUsed({});
     try {
