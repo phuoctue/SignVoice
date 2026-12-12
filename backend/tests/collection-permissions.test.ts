@@ -12,6 +12,7 @@ import {CollectionTeachingGrant} from '../src/models/CollectionTeachingGrant.mod
 import {UserNotification} from '../src/models/Notification.model';
 import {authClock} from '../src/services/auth-clock';
 import {clearOwnedData, userTransaction} from '../src/services/user-data.service';
+import {realtimeBus} from '../src/services/realtime-bus.service';
 
 let app: Awaited<ReturnType<typeof createApp>>, owner: string, learner: string, teacher: string;
 let ownerId: string, learnerId: string, teacherId: string, id: string, copy: string;
@@ -33,6 +34,42 @@ beforeAll(async () => {
   id = String((await SignCollection.create({userId: ownerId, name: 'Bộ gốc', entryIds: [entry._id], shareToken: code}))._id);
 });
 afterAll(disconnectDatabase);
+it('paginates owned teaching collections in pages of ten', async () => {
+  const rows = await SignCollection.insertMany(Array.from({length: 11}, (_, index) => ({userId: teacherId, name: `Page ${index}`})));
+  try {
+    const first = (await request(app).get(`${base}/owned?page=1`).set(auth(teacher)).expect(200)).body.data;
+    const second = (await request(app).get(`${base}/owned?page=2`).set(auth(teacher)).expect(200)).body.data;
+    expect(first.items).toHaveLength(10); expect(second.items).toHaveLength(1);
+    expect(first.pagination.total).toBe(11); expect(first.pagination.pages).toBe(2);
+    expect(new Set([...first.items, ...second.items].map(row => row._id)).size).toBe(11);
+  } finally {await SignCollection.deleteMany({_id: {$in: rows.map(row => row._id)}});}
+});
+it('patches only changed flags without restoring a concurrent TEACH withdrawal and rejects empty or extra fields', async () => {
+  const row = await SignCollection.create({userId: ownerId, name: 'Partial flags', allowTeaching: true});
+  const path = `${base}/${row.id}/permissions`;
+  await request(app).patch(path).set(auth(owner)).send({allowTeaching: false}).expect(200);
+  const result = (await request(app).patch(path).set(auth(owner)).send({allowSaveForLearning: true}).expect(200)).body.data;
+  expect(result.allowTeaching).toBe(false); expect(result.allowSaveForLearning).toBe(true);
+  await request(app).patch(path).set(auth(owner)).send({}).expect(400);
+  await request(app).patch(path).set(auth(owner)).send({allowTeaching: true, ownerId: learnerId}).expect(400);
+  await SignCollection.deleteOne({_id: row._id});
+});
+it('notifies idle automatic copy holders on unshare without needing a grant or live presentation', async () => {
+  const original = await SignCollection.create({userId: ownerId, name: 'Automatic', shareToken: '9'.repeat(32), allowSaveForLearning: true, allowTeaching: true});
+  const saved = await SignCollection.create({userId: teacherId, name: 'Automatic copy', importedFrom: original._id});
+  expect(await CollectionTeachingGrant.countDocuments({collectionId: original._id})).toBe(0);
+  const publish = vi.spyOn(realtimeBus, 'publish');
+  try {
+    await request(app).post(`/api/v1/sign-collections/${original.id}/share`).set(auth(owner)).send({enabled: false}).expect(200);
+    expect(publish).toHaveBeenCalledWith(`user:${teacherId}`, 'collection-teaching');
+    expect(publish).toHaveBeenCalledWith(`user:${ownerId}`, 'collection-teaching');
+    expect(publish.mock.calls.filter(([scope, event]) => scope === `user:${learnerId}` && event === 'collection-teaching')).toHaveLength(0);
+    expect((await request(app).get(`${base}/owned`).set(auth(teacher)).expect(200)).body.data.items.map((row: {_id: string}) => row._id)).not.toContain(saved.id);
+    await request(app).get(`/api/v1/sign-collections/${saved.id}`).set(auth(teacher)).expect(200);
+  } finally {
+    publish.mockRestore(); await SignCollection.deleteMany({_id: {$in: [original._id, saved._id]}});
+  }
+});
 it('defaults to view only and prevents saving without LEARN permission', async () => {
   const data = (await request(app).get(`/api/v1/shared-collections/${code}`).expect(200)).body.data.collection;
   expect(data.allowSaveForLearning).toBe(false); expect(data.allowTeaching).toBe(false); expect(data.ownerName).toBe('Cô Lan');
@@ -64,6 +101,8 @@ it('requires TEACH independently of LEARN, honors automatic teaching and stops i
   const lesson = (await request(app).get(`${base}/${copy}/lesson`).set(auth(teacher)).expect(200)).body.data;
   expect(lesson.attribution).toBe('Cô Lan'); expect(lesson.readOnly).toBe(true); expect(lesson.collection._id).toBe(id);
   const live = (await request(app).post('/api/v1/presentations').set(auth(teacher)).send({collectionId: copy, position: 1, hidden: false, quiz: false}).expect(201)).body.data;
+  await request(app).patch(`${base}/${id}/permissions`).set(auth(owner)).send({allowSaveForLearning: true}).expect(200);
+  await request(app).patch(`/api/v1/presentations/${live.id}`).set(auth(teacher)).send({position: 2, hidden: false}).expect(200);
   await request(app).patch(`${base}/${id}/permissions`).set(auth(owner)).send({allowSaveForLearning: false, allowTeaching: false}).expect(200);
   await request(app).patch(`/api/v1/presentations/${live.id}`).set(auth(teacher)).send({position: 2, hidden: false}).expect(404);
   await request(app).get(`/api/v1/sign-collections/${copy}`).set(auth(teacher)).expect(200);

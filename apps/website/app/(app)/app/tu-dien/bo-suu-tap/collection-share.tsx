@@ -21,6 +21,7 @@ export function CollectionShare({ collection, close }: { collection: Collection;
   const tc = useT('teacher');
   const { request } = useAppAccount();
   const [settings, setSettings] = useState(collection);
+  const baseline = useRef(collection);
   const [pending, setPending] = useState(true);
   const [ready, setReady] = useState(false);
   const [confirm, setConfirm] = useState(false);
@@ -35,11 +36,27 @@ export function CollectionShare({ collection, close }: { collection: Collection;
     const controller = new AbortController();
     setReady(false); setPending(true);
     void request(`/api/v1/sign-collections/${collection.id}?page=1`, decodeCollection, {signal: controller.signal})
-      .then(next => {if (!controller.signal.aborted) {setSettings(next.collection); setReady(true);}})
+      .then(next => {if (!controller.signal.aborted) {baseline.current = next.collection; setSettings(next.collection); setReady(true);}})
       .catch(() => {if (!controller.signal.aborted) setError(t('shareUpdateFailed'));})
       .finally(() => {if (!controller.signal.aborted) setPending(false);});
     return () => controller.abort();
   }, [collection.id, request, t]);
+
+  async function savePermissions(controller: AbortController) {
+    const fresh = (await request(`/api/v1/sign-collections/${collection.id}?page=1`, decodeCollection, {signal: controller.signal})).collection;
+    const fields = ['allowSaveForLearning', 'allowTeaching'] as const;
+    if (fields.some(field => fresh[field] !== baseline.current[field])) {
+      baseline.current = fresh; setSettings(fresh); setConfirm(false);
+      throw new Error('COLLECTION_PERMISSIONS_CHANGED');
+    }
+    const changes: Partial<Pick<Collection, typeof fields[number]>> = {};
+    for (const field of fields) if (settings[field] !== baseline.current[field]) changes[field] = settings[field];
+    if (Object.keys(changes).length) await request(`/api/v1/collection-teaching/${collection.id}/permissions`, record, {
+      method: 'PATCH', body: changes, signal: controller.signal,
+    });
+    baseline.current = {...fresh, ...changes};
+    setSettings(previous => ({...previous, ...baseline.current}));
+  }
 
   async function update(target: "share" | "discovery", enabled: boolean) {
     if (action.current || !ready) return;
@@ -48,9 +65,7 @@ export function CollectionShare({ collection, close }: { collection: Collection;
     setPending(true);
     setError("");
     try {
-      if (enabled) await request(`/api/v1/collection-teaching/${collection.id}/permissions`, record, {
-        method: 'PATCH', body: {allowSaveForLearning: settings.allowSaveForLearning, allowTeaching: settings.allowTeaching}, signal: controller.signal,
-      });
+      if (enabled) await savePermissions(controller);
       const next = await request(`/api/v1/sign-collections/${collection.id}/${target}`, decodeCollectionSharing, {
         method: "POST", body: { enabled }, signal: controller.signal,
       });
@@ -60,7 +75,7 @@ export function CollectionShare({ collection, close }: { collection: Collection;
       }
     } catch (failure) {
       const code = record(failure)?.code;
-      if (!controller.signal.aborted) setError(code === "COLLECTION_MODERATION_BLOCKED"
+      if (!controller.signal.aborted) setError(failure instanceof Error && failure.message === 'COLLECTION_PERMISSIONS_CHANGED' ? tc('permissionsChanged') : code === "COLLECTION_MODERATION_BLOCKED"
         ? t("shareModerationBlockedError")
         : code === "COLLECTION_EMPTY" ? t("shareEmptyError")
         : t("shareUpdateFailed"));
@@ -111,9 +126,9 @@ export function CollectionShare({ collection, close }: { collection: Collection;
       {code && <Button variant="outline" disabled={pending || !ready} onClick={() => {
         if (action.current) return;
         const controller = new AbortController(); action.current = controller; setPending(true); setError('');
-        void request(`/api/v1/collection-teaching/${collection.id}/permissions`, record, {method: 'PATCH', body: {allowSaveForLearning: settings.allowSaveForLearning, allowTeaching: settings.allowTeaching}, signal: controller.signal})
+        void savePermissions(controller)
           .then(() => {if (!controller.signal.aborted) notify.success(tc('permissionsSaved'));})
-          .catch(() => {if (!controller.signal.aborted) setError(t('shareUpdateFailed'));})
+          .catch(failure => {if (!controller.signal.aborted) setError(failure instanceof Error && failure.message === 'COLLECTION_PERMISSIONS_CHANGED' ? tc('permissionsChanged') : t('shareUpdateFailed'));})
           .finally(() => {if (!controller.signal.aborted) {action.current = null; setPending(false);}});
       }}>{tc('savePermissions')}</Button>}
       {blocked && <p id="collection-share-blocked" className="hub-error">{t("shareBlockedWarning")}</p>}

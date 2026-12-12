@@ -28,11 +28,13 @@ function extractRoutesFromFile(filePath: string, routerName = 'router'): RouteIn
     const method = match[1].toUpperCase();
     const routePath = match[2];
     
-    routes.push({
-      method,
-      path: routePath,
-      file: fileName,
-    });
+    // Resolve literal enum loops such as the approve/reject/revoke routes.
+    const variable = routePath.match(/\$\{(\w+)\}/)?.[1];
+    const loop = variable && content.slice(0, match.index).match(new RegExp('for \\(const ' + variable + ' of \\[([^\\]]+)\\] as const\\)[^{]*$'));
+    const values = loop ? [...loop[1].matchAll(/['"]([^'"]+)['"]/g)].map(value => value[1]) : [];
+    for (const resolved of values.length ? values.map(value => routePath.replace('${' + variable + '}', value)) : [routePath]) {
+      routes.push({method, path: resolved, file: fileName});
+    }
   }
 
   return routes;

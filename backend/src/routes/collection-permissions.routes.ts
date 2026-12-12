@@ -13,7 +13,7 @@ router.get('/owned', requirePermission('teacher:use'), limit(120), validate(z.ob
   try {res.json({success: true, data: await ownedTeachingCollections(req.user!.id, Number(req.query.page))});} catch (error) {next(error);}
 });
 router.patch('/:id/permissions', limit(30), validate(z.object({params: z.object({id: z.string().regex(/^[a-f\d]{24}$/i)}).strict(), query: empty,
-  body: z.object({allowSaveForLearning: z.boolean(), allowTeaching: z.boolean()}).strict()})), async (req, res, next) => {
+  body: z.object({allowSaveForLearning: z.boolean().optional(), allowTeaching: z.boolean().optional()}).strict().refine(body => Object.keys(body).length > 0)})), async (req, res, next) => {
   try {res.json({success: true, data: await updateCollectionPermissions(req.user!.id, new Types.ObjectId(req.params.id), req.body)});} catch (error) {next(error);}
 });
 export default router;

@@ -267,6 +267,8 @@ export async function shareCollection(userId:Types.ObjectId,id:Types.ObjectId,en
   if(!enabled) {
     await endGrantedPresentations(String(id));
     for(const teacherId of teachers) {publishRealtime(teacherId,'collection-teaching');publishRealtime(teacherId,'notification');}
+    const copies=await SignCollection.find({importedFrom:id}).select('userId').lean();
+    for(const holder of new Set(copies.map(copy=>String(copy.userId)))) if(!teachers.includes(holder))publishRealtime(holder,'collection-teaching');
     publishRealtime(String(userId),'collection-teaching');
   }
   return result;

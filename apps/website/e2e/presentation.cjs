@@ -341,7 +341,7 @@ async function run() {
       assert.equal(await page.getByRole("heading", { name: "Chuẩn bị trong 5 phút", exact: true }).count(), 0);
       await shot("public-intro");
       assert.deepEqual(errors, []);
-      assert.deepEqual(writes, [`PATCH /api/v1/collection-teaching/${topic}/permissions`, `POST /api/v1/sign-collections/${topic}/share`]);
+      assert.deepEqual(writes, [`POST /api/v1/sign-collections/${topic}/share`]);
       await context.close();
       console.log(`PASS TEACHUI VI/${width}/${theme}: permissions, selection, teacher entry, mask, reveal, student quiz, private guide, public intro, one control row, sharing opt-in, axe`);
     }

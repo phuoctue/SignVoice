@@ -5,6 +5,7 @@ const teacher = {
   permissionTeachHelp: 'Bật: giáo viên dạy ngay, có ghi tên bạn. Tắt: phải được bạn duyệt. Quyền tự động và buổi dạy theo quyền đó dừng ngay.',
   permissionsTitle: 'Quyền sử dụng bộ', permissionsHint: 'Hai quyền độc lập, áp dụng cho link chia sẻ và Khám phá.',
   savePermissions: 'Lưu quyền', permissionsSaved: 'Đã cập nhật quyền sử dụng.', permissionsOff: 'Mặc định tắt · cần chủ bộ đồng ý',
+  permissionsChanged: 'Quyền đã thay đổi ở phiên khác. Hãy kiểm tra công tắc mới và xác nhận lại.',
   learnRequest: 'Xin lưu về để học', learnSave: 'Lưu về để học', teachUse: 'Dùng để dạy',
   learnRequestHelp: 'Gửi yêu cầu đến chủ bộ để lưu một bản dùng cho học và ôn. Quyền này không cho phép dạy hoặc chia sẻ lại.',
   learnPENDING: 'Đang chờ chủ bộ cho phép lưu', learnAPPROVED: 'Đã được phép lưu để học', learnREJECTED: 'Yêu cầu lưu để học đã bị từ chối', learnREVOKED: 'Quyền lưu mới đã bị thu hồi',

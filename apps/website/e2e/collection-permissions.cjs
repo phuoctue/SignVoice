@@ -24,6 +24,7 @@ async function run() {
   try {
     for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
       let permissions = {allowSaveForLearning: false, allowTeaching: false}, discovery = false, saved = false;
+      let withdrawOnPatch = false;
       const grants = {}, writes = [], errors = [], contexts = [];
       const collection = (copy = false) => ({_id: copy ? copyId : id, name: 'Giao tiếp mỗi ngày', description: 'Những ký hiệu gần gũi để bắt đầu một cuộc trò chuyện.', ownerName, wordCount: 3, libraryWordCount: 3, personalWordCount: 0, shared: !copy, shareCode: copy ? '' : code, discoverable: discovery, moderationState: 'CLEAR', ...permissions, origin: copy ? {collectionId: id, ownerName} : null});
       const data = (search = '', copy = false) => {const items = words.filter(word => word.word.toLowerCase().includes(search.toLowerCase())); return {collection: collection(copy), items, pagination: {page: 1, pages: 1, total: items.length}};};
@@ -52,7 +53,14 @@ async function run() {
           if (p === `/api/v1/sign-collections/${id}`) return ok(data());
           if (p === `/api/v1/sign-collections/${copyId}`) return ok(data('', true));
           if (p === '/api/v1/sign-collections/import') {assert.equal(req.postDataJSON().code, code); saved = true; writes.push('save'); return ok({...collection(true), alreadySaved: false});}
-          if (p === `/api/v1/collection-teaching/${id}/permissions`) {assert.equal(role, 'owner'); assert.equal(req.method(), 'PATCH'); permissions = req.postDataJSON(); assert.equal(typeof permissions.allowSaveForLearning, 'boolean'); assert.equal(typeof permissions.allowTeaching, 'boolean'); writes.push('permissions'); return ok(collection());}
+          if (p === `/api/v1/collection-teaching/${id}/permissions`) {
+            assert.equal(role, 'owner'); assert.equal(req.method(), 'PATCH');
+            const changes = req.postDataJSON();
+            assert.ok(Object.keys(changes).length > 0);
+            for (const [field, value] of Object.entries(changes)) {assert.ok(['allowSaveForLearning', 'allowTeaching'].includes(field)); assert.equal(typeof value, 'boolean');}
+            if (withdrawOnPatch) {assert.equal(changes.allowTeaching, undefined); permissions.allowTeaching = false; withdrawOnPatch = false;}
+            permissions = {...permissions, ...changes}; writes.push('permissions'); return ok(collection());
+          }
           if (p === `/api/v1/sign-collections/${id}/discovery`) {discovery = req.postDataJSON().enabled; writes.push('publish'); return ok(collection());}
           if (p === `/api/v1/collection-teaching/shared/${code}`) {
             const kind = url.searchParams.get('kind') || 'TEACH', grant = grants[`${role}:${kind}`];
@@ -168,6 +176,45 @@ async function run() {
           assert.deepEqual(permissions, expected);
           await share.getByRole('button', {name: 'Đóng', exact: true}).click();
         }
+        // Revocation while sharing is open, including after entering confirmation, requires a fresh confirmation.
+        for (const revokeAfterConfirmation of [false, true]) {
+          permissions = {allowSaveForLearning: false, allowTeaching: true}; discovery = false;
+          await update(owner);
+          await owner.waitForFunction(() => document.querySelector('.collection-permission-settings input[id$="allowTeaching"]')?.checked === true);
+          await owner.getByTestId('collection-sharing-management').getByRole('button', {name: 'Chia sẻ', exact: true}).click();
+          const modal = owner.getByRole('dialog');
+          await owner.waitForFunction(() => document.querySelector('#collection-discoverable')?.disabled === false);
+          assert.equal(await modal.getByRole('switch', {name: 'Cho phép dùng để dạy', exact: true}).isChecked(), true);
+          if (revokeAfterConfirmation) await modal.getByRole('switch', {name: 'Hiện trong khám phá công khai', exact: true}).click();
+          permissions = {allowSaveForLearning: false, allowTeaching: false}; await update(owner);
+          await owner.waitForFunction(() => document.querySelector('.collection-permission-settings input[id$="allowTeaching"]')?.checked === false);
+          if (!revokeAfterConfirmation) await modal.getByRole('switch', {name: 'Hiện trong khám phá công khai', exact: true}).click();
+          const before = writes.length;
+          await modal.getByRole('button', {name: 'Đăng công khai', exact: true}).click();
+          await modal.getByRole('alert').getByText('Quyền đã thay đổi ở phiên khác.', {exact: false}).waitFor();
+          assert.equal(permissions.allowTeaching, false); assert.equal(discovery, false); assert.equal(writes.length, before);
+          assert.equal(await modal.getByRole('switch', {name: 'Cho phép dùng để dạy', exact: true}).isChecked(), false);
+          await modal.getByRole('switch', {name: 'Hiện trong khám phá công khai', exact: true}).click();
+          await modal.getByRole('button', {name: 'Đăng công khai', exact: true}).click();
+          await modal.getByRole('button', {name: 'Đóng', exact: true}).waitFor();
+          assert.deepEqual(writes.slice(before), ['publish']); assert.equal(permissions.allowTeaching, false);
+          await modal.getByRole('button', {name: 'Đóng', exact: true}).click();
+        }
+        // A revocation between the fresh read and PATCH must survive an unrelated LEARN edit.
+        permissions = {allowSaveForLearning: false, allowTeaching: true}; discovery = false; await update(owner);
+        await owner.waitForFunction(() => document.querySelector('.collection-permission-settings input[id$="allowTeaching"]')?.checked === true);
+        await owner.getByTestId('collection-sharing-management').getByRole('button', {name: 'Chia sẻ', exact: true}).click();
+        const racing = owner.getByRole('dialog');
+        await owner.waitForFunction(() => document.querySelector('#collection-discoverable')?.disabled === false);
+        await racing.getByRole('switch', {name: 'Cho phép lưu về để học', exact: true}).check();
+        withdrawOnPatch = true;
+        await racing.getByRole('button', {name: 'Lưu quyền', exact: true}).click();
+        await owner.waitForFunction(() => !document.querySelector('#collection-discoverable')?.disabled);
+        assert.equal(withdrawOnPatch, false); assert.deepEqual(permissions, {allowSaveForLearning: true, allowTeaching: false});
+        await racing.getByRole('button', {name: 'Đóng', exact: true}).click();
+        await owner.mouse.move(0, 0);
+        await owner.waitForFunction(() => !Array.from(document.querySelectorAll('[data-sonner-toast]')).some(toast => toast.getAttribute('data-visible') === 'true'));
+        permissions.allowSaveForLearning = false; discovery = true;
         // An event from a different owner session refreshes the still-mounted detail page.
         permissions.allowTeaching = true; await update(owner);
         await owner.waitForFunction(() => document.querySelector('.collection-permission-settings input[id$="allowTeaching"]')?.checked === true);

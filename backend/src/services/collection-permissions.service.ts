@@ -9,7 +9,7 @@ import {collectionPermission, originalCollection} from './collection-permission-
 import {endGrantedPresentations} from './collection-teaching-lifecycle.service';
 import {publishRealtime} from './realtime.service';
 
-export async function updateCollectionPermissions(userId: Types.ObjectId, id: Types.ObjectId, input: {allowSaveForLearning: boolean; allowTeaching: boolean}) {
+export async function updateCollectionPermissions(userId: Types.ObjectId, id: Types.ObjectId, input: {allowSaveForLearning?: boolean; allowTeaching?: boolean}) {
   const result = await userTransaction(userId, async session => {
     const row = await ownedCollection(userId, id, session);
     if (row.importedFrom) throw new AppError('Chỉ chủ bộ gốc được đặt quyền chia sẻ.', 403, 'COLLECTION_COPY_RESHARE');
@@ -17,7 +17,7 @@ export async function updateCollectionPermissions(userId: Types.ObjectId, id: Ty
     return {previous: row, collection: collectionDto({...row, ...input})};
   });
   // Existing LEARN copies remain usable; only automatic TEACH access is withdrawn.
-  if (result.previous.allowTeaching && !input.allowTeaching) {
+  if (result.previous.allowTeaching && input.allowTeaching === false) {
     const approved = await CollectionTeachingGrant.find({collectionId: id, ownerId: userId, kind: 'TEACH', status: 'APPROVED', shareToken: result.previous.shareToken}).select('teacherId').lean();
     await endGrantedPresentations(String(id), undefined, [String(userId), ...approved.map(row => String(row.teacherId))]);
   }

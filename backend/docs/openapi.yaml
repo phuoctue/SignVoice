@@ -1508,7 +1508,7 @@ paths:
         Permanent account with teacher:use; 120 requests/minute/user; Cache-Control no-store.
         Original owned collections are included. Saved copies require current TEACH permission
         from the original collection (global allowTeaching or an approved TEACH grant).
-        Missing or unavailable originals are excluded before pagination; 20 collections/page.
+        Missing or unavailable originals are excluded before pagination; 10 collections/page.
       security: [{bearerAuth: []}]
       parameters: [{in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}]
       responses:
@@ -1525,6 +1525,7 @@ paths:
       description: >-
         Permanent owner account; teacher:use is not required. 30 requests/minute/user;
         Cache-Control no-store. Both flags default false and are independent.
+        Submit only changed flags; omitted flags retain their current server value.
         Saved copies cannot change permissions or be reshared. Withdrawing LEARN prevents new
         saves but preserves existing copies for learning. Withdrawing automatic TEACH ends
         affected live presentations; explicit approved TEACH grants remain valid.
@@ -1538,7 +1539,7 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [allowSaveForLearning, allowTeaching]
+              minProperties: 1
               properties:
                 allowSaveForLearning: {type: boolean}
                 allowTeaching: {type: boolean}
@@ -1550,7 +1551,7 @@ paths:
         '404': {description: COLLECTION_NOT_FOUND}
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
-  /collection-teaching/shared/{code}:
+  /api/v1/collection-teaching/shared/{code}:
     get:
       tags: [Teachers]
       summary: Trạng thái quyền học hoặc dạy của người đang đăng nhập
@@ -1570,7 +1571,7 @@ paths:
         '403': {description: AUTH_FORBIDDEN}
         '404': {description: COLLECTION_SHARE_NOT_FOUND}
         '429': {description: Too many requests}
-  /collection-teaching/shared/{code}/request:
+  /api/v1/collection-teaching/shared/{code}/request:
     post:
       tags: [Teachers]
       summary: Xin phép chủ bộ cho lưu để học hoặc dùng để dạy
@@ -1600,7 +1601,7 @@ paths:
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
         '503': {description: COLLECTION_TEACHING_INDEXES_NOT_READY}
-  /collection-teaching/{id}/requests:
+  /api/v1/collection-teaching/{id}/requests:
     get:
       tags: [Teachers]
       summary: Chủ bộ quản lý yêu cầu LEARN và TEACH
@@ -1617,7 +1618,7 @@ paths:
         '403': {description: AUTH_GUEST_RESTRICTED}
         '404': {description: COLLECTION_NOT_FOUND}
         '429': {description: Too many requests}
-  /collection-teaching/requests/{id}/approve:
+  /api/v1/collection-teaching/requests/{id}/approve:
     post:
       tags: [Teachers]
       summary: Chủ bộ đồng ý yêu cầu LEARN hoặc TEACH
@@ -1637,7 +1638,7 @@ paths:
         '409': {description: COLLECTION_TEACHING_CONFLICT}
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
-  /collection-teaching/requests/{id}/reject:
+  /api/v1/collection-teaching/requests/{id}/reject:
     post:
       tags: [Teachers]
       summary: Chủ bộ từ chối yêu cầu
@@ -1654,7 +1655,7 @@ paths:
         '409': {description: COLLECTION_TEACHING_CONFLICT}
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
-  /collection-teaching/requests/{id}/revoke:
+  /api/v1/collection-teaching/requests/{id}/revoke:
     post:
       tags: [Teachers]
       summary: Chủ bộ thu hồi quyền LEARN hoặc TEACH
@@ -1675,7 +1676,7 @@ paths:
         '409': {description: COLLECTION_TEACHING_CONFLICT}
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
-  /collection-teaching/granted:
+  /api/v1/collection-teaching/granted:
     get:
       tags: [Teachers]
       summary: Bộ được chủ bộ cho phép giáo viên dùng
@@ -1688,7 +1689,7 @@ paths:
         '401': {description: AUTH_REQUIRED}
         '403': {description: AUTH_FORBIDDEN}
         '429': {description: Too many requests}
-  /collection-teaching/{id}/lesson:
+  /api/v1/collection-teaching/{id}/lesson:
     get:
       tags: [Teachers]
       summary: Nội dung chuẩn bị buổi dạy từ bộ của mình hoặc bộ được cấp phép
