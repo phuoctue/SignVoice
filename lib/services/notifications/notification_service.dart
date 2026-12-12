@@ -26,11 +26,15 @@ class NotificationService extends ChangeNotifier {
   bool deleting = false;
   int? inboxTotal;
   int? _unread;
+  int? _pushUnread;
+  PushNotice? _badgeNotice;
   VoidCallback? _undoDelete;
   int? _inboxEpoch;
   String? inboxError;
   int get unreadCount =>
-      _unread ?? inbox.where((item) => item['read'] != true).length;
+      _pushUnread ??
+      _unread ??
+      inbox.where((item) => item['read'] != true).length;
   DateTime? _inboxLoadedAt;
   int _inboxGeneration = 0;
   final AppState state;
@@ -47,7 +51,6 @@ class NotificationService extends ChangeNotifier {
   int inboxRevision = 0;
   void refreshInbox() {
     inboxRevision++;
-    _badgeCount = null;
     unawaited(loadInbox(force: true));
     _notify();
   }
@@ -92,8 +95,11 @@ class NotificationService extends ChangeNotifier {
         !state.persisted ||
         !state.ready ||
         state.guest ||
-        state.accountId == null ||
-        deleting) {
+        state.accountId == null) {
+      return;
+    }
+    if (deleting) {
+      if (force) _reloadInbox = true;
       return;
     }
     if (inboxLoading) {
@@ -106,7 +112,9 @@ class NotificationService extends ChangeNotifier {
             const Duration(seconds: 25)) {
       return;
     }
-    final epoch = state.accountEpoch, generation = ++_inboxGeneration;
+    final epoch = state.accountEpoch,
+        generation = ++_inboxGeneration,
+        revision = inboxRevision;
     inboxLoading = true;
     inboxError = null;
     _notify();
@@ -117,12 +125,14 @@ class NotificationService extends ChangeNotifier {
           !state.isCurrent(epoch)) {
         return;
       }
+      if (revision != inboxRevision) return;
       inboxTotal = (result['total'] as num?)?.toInt();
       _unread = (result['unread'] as num?)?.toInt();
       inbox = (result['items'] as List? ?? [])
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
       _inboxLoadedAt = DateTime.now();
+      _pushUnread = null;
     } catch (_) {
       if (!_disposed &&
           generation == _inboxGeneration &&
@@ -138,6 +148,15 @@ class NotificationService extends ChangeNotifier {
           unawaited(loadInbox(force: true));
         }
       }
+    }
+  }
+
+  void _finishDelete() {
+    deleting = false;
+    _notify();
+    if (_reloadInbox) {
+      _reloadInbox = false;
+      unawaited(loadInbox(force: true));
     }
   }
 
@@ -175,8 +194,7 @@ class NotificationService extends ChangeNotifier {
       state.removeListener(onAccountChange);
       _undoDelete = null;
       restore();
-      deleting = false;
-      _notify();
+      _finishDelete();
       done.complete(true);
     }
 
@@ -209,8 +227,7 @@ class NotificationService extends ChangeNotifier {
         restore();
       }
       if (!_disposed && state.isCurrent(epoch)) {
-        deleting = false;
-        _notify();
+        _finishDelete();
       }
       done.complete(success);
     });
@@ -246,8 +263,7 @@ class NotificationService extends ChangeNotifier {
       return false;
     } finally {
       if (!_disposed && state.isCurrent(epoch)) {
-        deleting = false;
-        _notify();
+        _finishDelete();
       }
     }
   }
@@ -294,14 +310,16 @@ class NotificationService extends ChangeNotifier {
               !permissionGranted) {
             return;
           }
+          final notice = _badgeNotice;
           await showPushNotice(
             _local,
             PushNotice(
-              '000000000000000000000000',
-              _copy.notifications,
-              _copy.unreadNotifications(count),
-              '/notifications',
+              notice?.notificationId ?? '000000000000000000000000',
+              notice?.title ?? _copy.notifications,
+              notice?.body ?? _copy.unreadNotifications(count),
+              notice?.route ?? '/notifications',
               unreadCount: count,
+              silent: notice?.silent ?? false,
             ),
             locale: state.locale,
             silent: true,
@@ -376,7 +394,8 @@ class NotificationService extends ChangeNotifier {
   void _enqueuePush(int generation) {
     _pushQueue = _pushQueue
         .then((_) async {
-          if (_disposed || generation != _generation || !state.ready) return;
+          if (_disposed || generation != _generation) return;
+          await _ownerWrites;
           if (!pushReady) {
             final initializing = _pushInitializing ??= _initializePush();
             try {
@@ -386,15 +405,24 @@ class NotificationService extends ChangeNotifier {
             }
           }
           if (_disposed || generation != _generation || !pushReady) return;
-          if (state.guest ||
+          final preferences = await SharedPreferences.getInstance();
+          final inactive =
+              state.guest ||
               state.accountId == null ||
               !state.notificationsEnabled ||
-              !permissionGranted) {
+              !permissionGranted;
+          if (inactive ||
+              preferences.getBool('notification_token_retired') == true) {
             await FirebaseMessaging.instance.setAutoInitEnabled(false);
+            // A timeout cannot cancel native deletion; keep B queued until it settles.
             // ignore: deprecated_member_use
-            await FirebaseMessaging.instance.deleteToken().timeout(
-              const Duration(seconds: 10),
-            );
+            await FirebaseMessaging.instance.deleteToken();
+            await preferences.remove('notification_token_retired');
+          }
+          if (inactive ||
+              !state.ready ||
+              generation != _generation ||
+              _disposed) {
             return;
           }
           await FirebaseMessaging.instance.setAutoInitEnabled(true);
@@ -402,7 +430,10 @@ class NotificationService extends ChangeNotifier {
           final token = await FirebaseMessaging.instance.getToken().timeout(
             const Duration(seconds: 10),
           );
-          if (!_disposed && generation == _generation && token != null) {
+          if (!_disposed &&
+              generation == _generation &&
+              state.ready &&
+              token != null) {
             await state.service!.registerNotificationDevice(token, 'android');
             pushError = null;
           }
@@ -422,18 +453,9 @@ class NotificationService extends ChangeNotifier {
       // HTTP v1 targets registration tokens. Keep the compatible token API
       // until the server moves to the separate FID delivery API.
       // ignore: deprecated_member_use
-      _tokens = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-        if (state.ready &&
-            !state.guest &&
-            state.notificationsEnabled &&
-            permissionGranted) {
-          try {
-            await state.service?.registerNotificationDevice(token, 'android');
-          } catch (_) {
-            pushError = _copy.noticePushRetryError;
-            _notify();
-          }
-        }
+      _tokens = FirebaseMessaging.instance.onTokenRefresh.listen((_) {
+        // Share the registration queue with logout so late work cannot remove B's token.
+        _enqueuePush(_generation);
       });
       _messages = FirebaseMessaging.onMessage.listen((message) {
         final notice = pushNoticeFor(message.data, state.accountId);
@@ -444,10 +466,26 @@ class NotificationService extends ChangeNotifier {
             permissionGranted &&
             state.notificationsEnabled &&
             _owner == state.accountId) {
+          final epoch = state.accountEpoch;
+          inboxRevision++;
+          _pushUnread = notice.unreadCount;
+          _badgeNotice = notice;
+          _badgeCount = notice.unreadCount;
+          _badgeQueue = _badgeQueue
+              .then((_) async {
+                if (_disposed || !state.isCurrent(epoch)) return;
+                await _ownerWrites;
+                if (_disposed || !state.isCurrent(epoch)) return;
+                await showPushNotice(_local, notice, locale: state.locale);
+              })
+              .catchError((Object _) {
+                error = _copy.noticeDisplayError;
+                _badgeCount = null;
+              });
           unawaited(
-            showPushNotice(_local, notice, locale: state.locale)
+            _badgeQueue
                 .then((_) {
-                  if (!_disposed && state.accountId == _owner) refreshInbox();
+                  if (!_disposed && state.isCurrent(epoch)) refreshInbox();
                 })
                 .catchError((Object _) {
                   error = _copy.noticeDisplayError;
@@ -509,6 +547,8 @@ class NotificationService extends ChangeNotifier {
       inbox = [];
       inboxTotal = null;
       _unread = null;
+      _pushUnread = null;
+      _badgeNotice = null;
       inboxLoading = false;
       deleting = false;
       _inboxLoadedAt = null;
@@ -523,6 +563,10 @@ class NotificationService extends ChangeNotifier {
     if (signature == _signature) return;
     _signature = signature;
     final generation = ++_generation;
+    // Logout sets ready=false before this listener runs. Token deletion must still run.
+    if (state.accountId == null || state.guest || !state.notificationsEnabled) {
+      _enqueuePush(generation);
+    }
     final activeOwner = state.notificationsEnabled && !state.guest
         ? state.accountId
         : null;
@@ -533,6 +577,10 @@ class NotificationService extends ChangeNotifier {
         .then((_) async {
           final preferences = await SharedPreferences.getInstance();
           final previous = preferences.getString('notification_owner');
+          if (previous != null && previous != activeOwner) {
+            // Retry failed/offline FCM deletion before registering the next account.
+            await preferences.setBool('notification_token_retired', true);
+          }
           if (activeOwner == null) {
             await preferences.remove('notification_owner');
           } else {

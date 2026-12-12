@@ -30,7 +30,9 @@ PushNotice? pushNoticeFor(
   final id = data['notificationId'],
       title = data['title'],
       body = data['body'],
-      route = data['route'];
+      route = data['route'] == '/badge-sync' && data['silent'] == 'true'
+          ? '/notifications'
+          : data['route'];
   if ((data.containsKey('silent') &&
           data['silent'] != 'true' &&
           data['silent'] != 'false') ||

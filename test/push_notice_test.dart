@@ -58,6 +58,20 @@ void main() {
     }
   });
   test('study badge sync is silent and malformed flags are rejected', () {
+    final sync = {
+      ...payload,
+      'route': '/badge-sync',
+      'silent': 'true',
+      'unreadCount': '2',
+    };
+    final notice = pushNoticeFor(sync, 'a' * 24, now: now);
+    expect(notice?.route, '/notifications');
+    expect(notice?.silent, true);
+    expect(notice?.unreadCount, 2);
+    expect(
+      pushNoticeFor({...sync, 'silent': 'false'}, 'a' * 24, now: now),
+      isNull,
+    );
     expect(
       pushNoticeFor({...payload, 'silent': 'true'}, 'a' * 24, now: now)?.silent,
       true,

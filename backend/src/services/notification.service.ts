@@ -101,7 +101,8 @@ async function sendPush(token: string, notice: Pick<InstanceType<typeof UserNoti
   const client = await googleAuth.getClient();
   await client.request({url: `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(process.env.FIREBASE_PROJECT_ID!)}/messages:send`, method: 'POST',
     data: {message: {token, data: {userId: String(notice.userId), title: notice.title, body: notice.body,
-      route: notice.route, notificationId: String(notice._id), expiresAt: String(+new Date(notice.expiresAt)), unreadCount: String(unreadCount), silent: String(notice.kind === 'STUDY_REMINDER')},
+      // Legacy clients reject this sync-only route and keep their existing local alarm.
+      route: notice.kind === 'STUDY_REMINDER' ? '/badge-sync' : notice.route, notificationId: String(notice._id), expiresAt: String(+new Date(notice.expiresAt)), unreadCount: String(unreadCount), silent: String(notice.kind === 'STUDY_REMINDER')},
       android: {priority: 'high', ttl: '86400s'}}}, timeout: 15000});
 }
 

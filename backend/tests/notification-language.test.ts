@@ -88,6 +88,9 @@ it.each(['vi', 'en'])('creates a localized %s test notification and sends unchan
   await UserNotification.create({userId: id, key: 'STUDY_REMINDER:badge-sync', kind: 'STUDY_REMINDER', title, body,
     route: '/learn?tab=1', createdAt: new Date(Math.max(Date.now(), +new Date(response.body.data.notification.createdAt) + 1)), expiresAt: new Date(Date.now() + 86400000)});
   await deliverNotificationBatch(undefined, id);
-  expect(payloads.find(payload => payload.data.message.data.silent === 'true')?.data.message.data).toMatchObject({unreadCount: '2', route: '/learn?tab=1'});
+  const sync = payloads.find(payload => payload.data.message.data.silent === 'true')?.data.message.data;
+  expect(sync).toMatchObject({unreadCount: '2', route: '/badge-sync'});
+  // This is the route allowlist shipped by the previous APK: no duplicate local reminder.
+  expect(['/notifications', '/learn', '/learn?tab=1', '/rewards']).not.toContain(sync.route);
   await NotificationDevice.deleteMany({userId: id});
 });
