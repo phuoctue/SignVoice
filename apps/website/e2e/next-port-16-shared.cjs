@@ -82,7 +82,7 @@ const tests = {
     await page.getByRole("button", { name: "Trang trước" }).click();
     await page.getByText("Trang 1/2").waitFor();
 
-    assert.ok(reads.length >= 3);
+    assert.deepEqual(reads.map(request => new URL(request.url()).searchParams.get("page")), ["1", "2"], "returning to page 1 uses the in-memory cache");
     for (const request of reads) {
       const sent = await request.allHeaders();
       assert.equal(sent.authorization, undefined);
@@ -97,11 +97,12 @@ const tests = {
   async "the API answer holds no owner data"() {
     const body = await (await fetch(`${site}/api/v1/shared-collections/${code}`)).json();
     assert.deepEqual(Object.keys(body.data.collection).sort(), ["_id", "avatarImage", "description", "name", "wordCount"]);
-    const allowed = ["_id", "categoryId", "definition", "imageUrls", "isPersonal", "mediaUnavailable", "thumbnailUrl", "usageExample", "videoUrl", "word", "thumbnailDataUrl", "signTemplate", "cameraExempt"];
+    const allowed = ["_id", "categoryId", "definition", "imageUrls", "isPersonal", "mediaUnavailable", "thumbnailUrl", "usageExample", "videoUrl", "word", "thumbnailDataUrl", "signTemplate", "cameraExempt", "reviewStatus"];
     for (const item of body.data.items) {
       for (const key of Object.keys(item)) assert.ok(allowed.includes(key), key);
       assert.equal(item.signTemplate, null, "the external fixture video has no managed camera template");
       assert.equal(typeof item.cameraExempt, "boolean");
+      assert.ok([null, "UNREVIEWED", "APPROVED", "CHANGES_REQUESTED"].includes(item.reviewStatus));
     }
   },
 
@@ -162,6 +163,8 @@ const tests = {
 
   async "limits and failures can be retried"(browser) {
     const { context, page } = await open(browser);
+    let now = Date.now();
+    await page.clock.setFixedTime(new Date(now));
     const answers = [[429, {}], [500, {}], [200, { success: true, data: { collection: {} } }]];
     const texts = ["Có quá nhiều lượt xem từ mạng của bạn", "Chưa tải được bộ sưu tập", "Chưa tải được bộ sưu tập"];
     await page.route(api, (route) => {
@@ -172,7 +175,12 @@ const tests = {
     for (const text of texts) {
       await page.getByRole("alert").filter({ hasText: text }).waitFor();
       const left = answers.length;
-      await page.getByRole("button", { name: "Thử lại" }).click();
+      // The public cache backs off for up to five minutes after transient failures.
+      await page.clock.setFixedTime(new Date(now += 300_000));
+      await Promise.all([
+        page.waitForResponse(response => response.url().includes("/shared-collections/")),
+        page.getByRole("button", { name: "Thử lại" }).click(),
+      ]);
       if (left) await page.waitForFunction(() => !document.querySelector(".shared-public [aria-busy=true]"));
     }
     await page.getByRole("heading", { level: 1, name: "Chào hỏi hằng ngày" }).waitFor();
