@@ -57,7 +57,16 @@ test('presentation reuses review quiz solid masks and unsafe clips reject every 
   const anh = '/sign-media/cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4.mp4';
   assert.deepEqual(presentationMaskRects(qipedc, 'top'), answerMaskRectsForKind('QIPEDC_TOP_RIGHT'));
   assert.deepEqual(presentationMaskRects(anh, 'bottom'), answerMaskRectsForKind('VIESIGN_BOTTOM_RIGHT'));
-  assert.deepEqual(presentationMaskRects(anh, 'bottom', 'top'), answerMaskRectsForKind('QIPEDC_TOP_RIGHT'));
+  assert.equal(presentationMaskRects(anh, 'bottom', 'top'), undefined);
+  assert.deepEqual(presentationMaskRects(anh, 'bottom', 'bottom'), answerMaskRectsForKind('VIESIGN_BOTTOM_RIGHT'));
+  assert.deepEqual(presentationMaskRects(qipedc, 'top', 'top'), answerMaskRectsForKind('QIPEDC_TOP_RIGHT'));
+  assert.equal(presentationMaskRects(qipedc, 'top', 'bottom'), undefined);
   assert.equal(presentationMaskRects(anh, 'bottom', 'none'), undefined);
   assert.equal(presentationMaskRects('/sign-media/unknown.mp4', 'top'), undefined);
+  for (const region of ['none', 'unknown', 'top', 'bottom'] as const) {
+    for (const override of ['top', 'bottom'] as const) {
+      assert.equal(presentationMaskRects('/sign-media/unknown.mp4', region, override), undefined);
+      assert.equal(presentationMaskRects('/sign-media/0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449.mp4', region, override), undefined, 'uncaptioned A0556 cannot accept a forged mask');
+    }
+  }
 });

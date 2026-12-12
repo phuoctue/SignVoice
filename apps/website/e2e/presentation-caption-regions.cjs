@@ -122,16 +122,18 @@ async function run() {
       await shot('prepare-profiles');
       const cards = page.locator('.teacher-sign');
       await cards.nth(0).getByRole('combobox').selectOption('none');
-      await cards.nth(1).getByRole('combobox').selectOption('top');
-      await cards.nth(2).getByRole('combobox').selectOption('bottom');
+      await cards.nth(1).getByRole('combobox').selectOption('bottom');
+      for (const [index, choices] of [[0, ['auto', 'top', 'none']], [1, ['auto', 'bottom', 'none']], [2, ['none']], [5, ['none']]]) {
+        assert.deepEqual(await cards.nth(index).getByRole('combobox').locator('option').evaluateAll(options => options.map(option => option.value)), choices);
+      }
       const unsafeChoice = cards.nth(4).getByRole('combobox');
       assert.equal(await unsafeChoice.inputValue(), 'none');
-      for (const choice of ['auto', 'top', 'bottom']) assert.ok(await unsafeChoice.locator(`option[value="${choice}"]`).isDisabled());
+      assert.deepEqual(await unsafeChoice.locator('option').evaluateAll(options => options.map(option => option.value)), ['none']);
       assert.ok(await unsafeChoice.locator('option[value="none"]').isEnabled());
       assert.match(await cards.nth(4).locator('.teacher-caption-hint').innerText(), /Chữ trong video trùng vị trí tay nên không thể che/);
       assert.equal(await cards.nth(4).getByTestId('present-answer-mask').count(), 0);
       await cards.nth(5).getByRole('combobox').selectOption('none');
-      await cards.nth(2).getByTestId('present-answer-mask').first().waitFor();
+      assert.equal(await cards.nth(2).getByTestId('present-answer-mask').count(), 0);
       await shot('prepare-overrides');
       await page.getByRole('radio', {name: /Đố lớp/}).check();
       await page.getByRole('checkbox', {name: /Chia sẻ.*học viên/}).check();
@@ -141,54 +143,65 @@ async function run() {
       await page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
       await settleVideo(page);
       await page.getByTestId('present-answer-mask').first().waitFor();
-      assert.equal(await page.getByTestId('present-answer-mask').first().getAttribute('data-caption-region'), 'top');
+      assert.equal(await page.getByTestId('present-answer-mask').first().getAttribute('data-caption-region'), 'bottom');
       await page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
       await settleVideo(page);
-      assert.equal(await page.getByTestId('present-answer-mask').first().getAttribute('data-caption-region'), 'bottom');
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
       await shot('teacher-override');
       await page.getByRole('button', {name: 'Mã cho học viên', exact: true}).click();
       const link = await page.locator('.present-share > a').getAttribute('href');
       const follow = new URL(link, origin);
-      assert.ok(follow.searchParams.get('masks').includes(`${words[2]._id}:b`));
+      assert.ok(follow.searchParams.get('masks').includes(`${words[1]._id}:b`));
       follow.searchParams.delete('session'); // Region capability works for manual followers as well as the existing SSE position stream.
       await page.goto(follow.href);
       await settleVideo(page);
-      assert.equal(await page.getByTestId('present-answer-mask').first().getAttribute('data-caption-region'), 'bottom');
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
       await shot('student-override');
       await page.evaluate(() => {document.documentElement.style.fontSize = '200%';});
       await audit(page, 'student override 200% text');
-      // Regress the decoded clock frames from the review with stale/forged choices in every shared render path.
-      for (const choice of ['t', 'b']) {
-        const masks = `${words[4]._id}:${choice}`;
+      // Regress decoded clock and uncaptioned A0556 frames with forged choices in every shared render path.
+      for (const [clipIndex, frames, choices, name] of [[4, [33, 68], ['t', 'b'], 'clock'], [2, [49, 50], ['t', 'b'], 'chi-gai']]) for (const choice of choices) {
+        const masks = `${words[clipIndex]._id}:${choice}`;
         for (const route of [
           `/app/giao-vien/chuan-bi?collection=${id}&masks=${masks}`,
-          `/app/giao-vien/trinh-chieu?collection=${id}&mode=quiz&sign=5&masks=${masks}`,
-          `/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=5&masks=${masks}`,
+          `/app/giao-vien/trinh-chieu?collection=${id}&mode=quiz&sign=${clipIndex + 1}&masks=${masks}`,
+          `/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${clipIndex + 1}&masks=${masks}`,
         ]) {
           await page.goto(`${origin}${route}`);
           const preview = route.includes('chuan-bi');
           if (route.includes('trinh-chieu')) {
             await settleVideo(page);
-            for (let index = 0; index < 4; index++) {
+            for (let index = 0; index < clipIndex; index++) {
               const next = page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true});
               await next.click();
               await settleVideo(page);
             }
           }
-          const container = preview ? page.locator('.teacher-sign').nth(4) : page.locator('.present-media');
+          const container = preview ? page.locator('.teacher-sign').nth(clipIndex) : page.locator('.present-media');
           const video = container.locator('video');
           await video.waitFor();
           await page.waitForFunction(element => element.readyState >= 2, await video.elementHandle());
-          assert.ok((await video.getAttribute('src')).includes(examples[4][1]), 'regression decodes the clock clip');
-          for (const frame of [33, 68]) {
-            await video.evaluate(async (element, frame) => {
+          assert.ok((await video.getAttribute('src')).includes(examples[clipIndex][1]), `regression decodes ${name}`);
+          for (const frame of frames) {
+            const decodedTime = await video.evaluate(async (element, frame) => {
               element.pause();
+              const decoded = new Promise((resolve, reject) => {
+                const timeout = setTimeout(() => reject(new Error(`Frame ${frame} was not presented`)), 10000);
+                const check = (_, metadata) => {
+                  if (Math.abs(metadata.mediaTime - frame / 30) < 1 / 30) {element.pause(); clearTimeout(timeout); resolve(metadata.mediaTime);}
+                  else element.requestVideoFrameCallback(check);
+                };
+                element.requestVideoFrameCallback(check);
+              });
               await new Promise(resolve => {element.addEventListener('seeked', resolve, {once: true}); element.currentTime = frame / 30;});
+              await element.play();
+              return decoded;
             }, frame);
-            assert.equal(await container.getByTestId('present-answer-mask').count(), 0, `${route}: clock frame ${frame} stays uncovered`);
+            assert.ok(Math.abs(decodedTime - frame / 30) < 1 / 30, `${name}: decoded frame ${frame}`);
+            assert.equal(await container.getByTestId('present-answer-mask').count(), 0, `${route}: ${name} frame ${frame} stays uncovered`);
           }
           if (preview) assert.equal(await container.getByRole('combobox').inputValue(), 'none', 'stale choice cannot select an unsafe mask');
-          await shot(`clock-locked-${preview ? 'prepare' : route.includes('follow=1') ? 'follow' : 'teacher'}-${choice}`);
+          await shot(`${name}-locked-${preview ? 'prepare' : route.includes('follow=1') ? 'follow' : 'teacher'}-${choice}`);
         }
       }
       assert.deepEqual(errors, []);

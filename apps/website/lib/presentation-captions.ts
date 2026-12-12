@@ -23,7 +23,7 @@ export function captionBox(region: CaptionRegion) {
   return region === 'top' || region === 'bottom' ? config.regions[region] : undefined;
 }
 export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion) {
-  if (measurement(path) === 'unsafe' || (!override && !automaticBox(path, region))) return undefined;
+  if (!automaticBox(path, region) || (override !== undefined && override !== region)) return undefined;
   const placement = override ?? region;
   if (placement !== 'top' && placement !== 'bottom') return undefined;
   return answerMaskRectsForKind(answerMaskKindForWord(placement === 'top' ? 'QIPEDC' : 'VieSign-10K'));
