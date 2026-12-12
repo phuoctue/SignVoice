@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 async function liveFollow(browser, origin, fixtures, audit) {
   const code = 'a'.repeat(32), id = '1'.repeat(24), session = 'c'.repeat(32);
-  const words = ['Mẹ', 'Cha'].map((word, index) => ({_id: String(index + 2).repeat(24), word, isPersonal: false, videoUrl: `/sign-media/${'b'.repeat(64)}.mp4`}));
+  const words = ['Mẹ', 'Cha'].map((word, index) => ({_id: String(index + 2).repeat(24), word, isPersonal: false, videoUrl: `/sign-media/${'b'.repeat(64)}.mp4`, captionRegion: 'top'}));
   const teacher = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: 'reduce'});
   const student = await browser.newContext({viewport: {width: 390, height: 844}, reducedMotion: 'reduce'});
   let state = {position: 1, hidden: true, quiz: true, version: 1}, ended = false;

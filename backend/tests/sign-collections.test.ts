@@ -43,6 +43,18 @@ async function importCopy() {
   code=(await request(app).post(base+'/'+id+'/share').set('Authorization',auth).send({enabled:true}).expect(200)).body.data.shareCode;
   await request(app).post(base+'/import').set('Authorization',otherAuth).send({code}).expect(200);
 }
+
+it('shared presentation caption regions expose source classification without attribution notes', async () => {
+  const sources = ['QIPEDC', 'Nguồn: VieSign-10K (CC BY 4.0), clip T0010.', 'Nguồn: VieSign-10K (CC BY 4.0), clip A0556.', 'unknown'];
+  for (const [index, notes] of sources.entries()) await DictionaryEntry.updateOne({_id: entries[index]}, {$set: {notes}});
+  code=(await request(app).post(base+'/'+id+'/share').set('Authorization',auth).send({enabled:true}).expect(200)).body.data.shareCode;
+  const response=await request(app).get('/api/v1/shared-collections/'+code).expect(200);
+  for (const [index, region] of ['top', 'bottom', 'none', 'unknown'].entries()) {
+    const item=response.body.data.items.find((row:any)=>row._id===String(entries[index]));
+    expect(item.captionRegion).toBe(region);
+    expect(item.notes).toBeUndefined();
+  }
+});
 afterAll(async()=>{
   await DictionaryEntry.deleteMany({_id:{$in:entries}});await Category.deleteMany({_id:{$in:topics}});
   for(const userId of [owner,other,guest])for(const model of [SignCollection,SignNote,ReviewQuiz,WordProgress,TopicEnrollment,LearningEvent,AuthSession,UserSettings,User])await model.collection.deleteMany(model===User?{_id:userId}:{userId});
@@ -59,7 +71,7 @@ describe('Sign collections',()=>{
       for(const [index,status] of ['UNREVIEWED','CHANGES_REQUESTED','APPROVED',null].entries()) {
         const item=response.body.data.items.find((item:any)=>item._id===String(entries[index]));
         expect(item.reviewStatus).toBe(status);
-        expect(Object.keys(item).sort()).toEqual(['_id','word','definition','categoryId','videoUrl','thumbnailUrl','imageUrls','reviewStatus','isPersonal','signTemplate','cameraExempt','mediaUnavailable'].sort());
+        expect(Object.keys(item).sort()).toEqual(['_id','word','definition','categoryId','videoUrl','thumbnailUrl','imageUrls','reviewStatus','isPersonal','signTemplate','cameraExempt','mediaUnavailable','captionRegion'].sort());
       }
     } finally {
       await DictionaryEntry.updateMany({_id:{$in:entries.slice(0,3)}},{$unset:{editorialReview:''}});

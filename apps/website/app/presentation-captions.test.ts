@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {captionBox, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion} from '../lib/presentation-captions.ts';
+import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
+
+test('lesson mask choices stay on public word IDs through selection and student URLs', () => {
+  const a = 'a'.repeat(24), b = 'b'.repeat(24), c = 'c'.repeat(24);
+  const choices = {[a]: 'none', [b]: 'bottom', [c]: 'top'} as const;
+  const encoded = encodeCaptionChoices(choices);
+  assert.deepEqual(decodeCaptionChoices(encoded), choices);
+  const href = presentationStudentHref(`/bo-suu-tap/chia-se/${'d'.repeat(32)}?masks=${encodeURIComponent(encoded)}`, 3, true);
+  assert.deepEqual(decodeCaptionChoices(new URL(href, 'https://example.test').searchParams.get('masks')), choices);
+  assert.equal(new URL(href, 'https://example.test').searchParams.get('sign'), '3');
+  assert.equal(decodeCaptionChoices(`${b}:b`)[a], undefined, 'unselected words cannot inherit another word’s override');
+});
+
+test('untrusted lesson overrides reject unknown regions, malformed IDs and oversized input', () => {
+  const id = 'a'.repeat(24);
+  assert.deepEqual(decodeCaptionChoices(`../me:t,${id}:b,${'b'.repeat(24)}:all,201:n`), {[id]: 'bottom'});
+  assert.deepEqual(decodeCaptionChoices('x'.repeat(5601)), {});
+  for (const value of [null, {}, 'all', '<script>', 'TOP']) assert.equal(decodeCaptionRegion(value), undefined);
+});
+
+test('ambiguous sources stay uncovered and explicit public no-mask metadata takes precedence', () => {
+  assert.equal(sourceCaptionRegion('VieSign-10K without a clip identifier'), 'unknown');
+  assert.equal(captionBox('unknown'), undefined);
+  assert.equal(captionBox('none'), undefined);
+  assert.equal(presentationWord({id: 'a'.repeat(24), word: 'Sign', categoryName: '', definition: '', usageExample: '', imagePaths: [], notes: 'QIPEDC', captionRegion: 'none'}).captionRegion, 'none');
+});
+
+test('source regions cover the observed long QIPEDC and blue anh captions without a full-width band', () => {
+  // Caption bounds measured from the real 640x360 reference frames, independently of the profile data.
+  for (const [region, left, top, right, bottom] of [['top', 237, 28, 623, 44], ['bottom', 310, 292, 615, 322]] as const) {
+    const box = captionBox(region);
+    assert.ok(box);
+    assert.ok(box.x * 640 <= left && box.y * 360 <= top);
+    assert.ok((box.x + box.w) * 640 >= right && (box.y + box.h) * 360 >= bottom);
+    assert.ok(box.w * box.h < .07, 'the region covers less than 7% of the image');
+  }
+});

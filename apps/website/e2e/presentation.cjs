@@ -25,7 +25,7 @@ const words = ["Mẹ", "Cha"].map((word, index) => ({
   categoryId: { _id: topic, name: "Gia đình" }, videoUrl: `/sign-media/${"b".repeat(64)}.mp4`,
   reviewStatus: index ? undefined : "UNREVIEWED", contentSource: "AI_DRAFT",
   meaningEn: { text: index ? "Father" : "Mother", source: index ? "EDITOR" : "AI_DRAFT", status: index ? "APPROVED" : "DRAFT", updatedAt: "2026-12-10T00:00:00Z" },
-  notes: "private-notes", updatedBy: "private-reviewer",
+  notes: "private-notes", captionRegion: "top", updatedBy: "private-reviewer",
 }));
 
 async function audit(page, label) {
@@ -258,7 +258,7 @@ async function run() {
       await page.getByRole("checkbox", { name: "Chia sẻ cho học viên", exact: true }).check();
       await shot("prepare");
       await page.getByRole("button", { name: "Bắt đầu trình chiếu", exact: true }).click();
-      await page.getByTestId("present-answer-mask").waitFor();
+      await page.getByTestId("presentation").getByTestId("present-answer-mask").waitFor();
       await page.waitForFunction(() => document.querySelector(".present-media video")?.readyState >= 2);
       assert.equal(await page.getByRole("button", { name: "Ký hiệu tiếp", exact: true }).isDisabled(), true, "deselected signs never appear");
       assert.equal(await page.locator(".present-settings").isVisible(), false);

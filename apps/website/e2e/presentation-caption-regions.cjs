@@ -1,0 +1,152 @@
+// Local production UI, isolated API/session fixtures and real managed source videos; no live writes.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {fixtures} = require('./web-performance.cjs');
+function installed(name) {
+  const cache = path.join(os.homedir(), 'AppData/Local/npm-cache/_npx');
+  for (const entry of fs.readdirSync(cache)) {
+    const candidate = path.join(cache, entry, 'node_modules', name);
+    if (fs.existsSync(candidate)) return candidate;
+  }
+  return name;
+}
+const {chromium} = require(process.env.W3_PLAYWRIGHT || installed('playwright'));
+const axe = fs.readFileSync(process.env.W3_AXE || installed('axe-core/axe.min.js'), 'utf8');
+const origin = process.env.W3_LOCAL_ORIGIN || 'http://127.0.0.1:3199';
+assert.ok(['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname));
+const images = process.env.R4B_IMAGE_DIR || 'E:/WorkSpace/SignVoice/Image';
+const mediaRoot = process.env.R4B_MEDIA_DIR || 'E:/WorkSpace/SignVoice/SignVoice/.runtime/sign-library-media';
+const id = '1'.repeat(24), code = 'a'.repeat(32), user = (9999).toString(16).padStart(24, '0');
+const examples = [
+  ['cha', '65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470', 'top', 'qipedc'],
+  ['anh', 'cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4', 'bottom', 'blue-anh'],
+  ['chị gái', '0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449', 'none', 'no-caption-chi-gai'],
+  ['ngày thành lập quân đội nhân dân việt nam', '0fd730d69c10f62d5a872602175a8d7e2a4264443edda2de213f663504fdcfd9', 'top', 'qipedc-long-caption'],
+  ['đồng hồ treo tường', '1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab', 'bottom', 'blue-long-caption'],
+];
+const words = examples.map(([word, hash, captionRegion], index) => ({_id: String(index + 2).repeat(24), word, definition: '', isPersonal: false, videoUrl: `/sign-media/${hash}.mp4`, captionRegion}));
+words.push({...words[0], _id: '7'.repeat(24), word: 'Video chưa rõ nguồn', captionRegion: 'unknown'});
+const collection = {_id: id, name: 'Gia đình · Kiểm tra vùng che', wordCount: words.length, libraryWordCount: words.length, shareCode: code};
+const lesson = {collection, items: words, pagination: {total: words.length, page: 1, pages: 1}, readOnly: false, attribution: '', shareCode: code};
+
+async function audit(page, label) {
+  await page.evaluate(axe);
+  const issues = await page.evaluate(async () => (await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']}})).violations.map(row => ({id: row.id, targets: row.nodes.map(node => node.target)})));
+  assert.deepEqual(issues, [], `${label}: accessibility`);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${label}: no horizontal overflow`);
+}
+async function decodeFrame(video) {
+    video.pause();
+    const target = Math.min(1, video.duration / 2);
+    if (Math.abs(video.currentTime - target) > .01) {
+      await new Promise(resolve => {video.addEventListener('seeked', resolve, {once: true}); video.currentTime = target;});
+    }
+    // Submit one decoded frame before pausing so screenshots never capture the native seek spinner.
+    await video.play();
+    await new Promise(resolve => video.requestVideoFrameCallback(resolve));
+    video.pause();
+}
+async function settleVideo(page) {
+  await page.waitForFunction(() => document.querySelector('.present-media video')?.readyState >= 2);
+  await page.locator('.present-media video').evaluate(decodeFrame);
+  await page.waitForFunction(() => {const video = document.querySelector('.present-media video'); return video && video.readyState >= 3 && !video.seeking && video.paused;});
+}
+async function run() {
+  fs.mkdirSync(images, {recursive: true});
+  const browser = await chromium.launch({executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true});
+  try {
+    for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+      const context = await browser.newContext({viewport: {width, height: 900}, colorScheme: theme, reducedMotion: 'reduce'});
+      await fixtures(context);
+      const writes = [], errors = [];
+      await context.route('**/sign-media/**', route => {
+        const filename = new URL(route.request().url()).pathname.split('/').at(-1);
+        assert.match(filename, /^[a-f0-9]{64}(?:-[1-5])?\.(mp4|jpg)$/);
+        return route.fulfill({path: path.join(mediaRoot, filename), contentType: filename.endsWith('.mp4') ? 'video/mp4' : 'image/jpeg'});
+      });
+      await context.route('**/api/v1/**', route => {
+        const request = route.request(), p = new URL(request.url()).pathname;
+        const ok = data => route.fulfill({json: {success: true, data}});
+        if (p.endsWith('/auth/me')) return ok({id: user, displayName: 'Giáo viên', isGuest: false, role: 'USER', permissions: ['teacher:use']});
+        if (p === '/api/v1/teachers/me') return ok(null);
+        if (p === '/api/v1/presentations' || p.startsWith('/api/v1/presentations/')) {writes.push(request.method() + ' ' + p); return ok({id: 'c'.repeat(32)});}
+        if (p === '/api/v1/collection-teaching/granted') return ok({items: [], page: 1, pages: 1});
+        if (p === `/api/v1/collection-teaching/${id}/lesson`) return ok(lesson);
+        if (p === `/api/v1/shared-collections/${code}`) return ok(lesson);
+        if (p === '/api/v1/sign-collections') return ok({items: [collection], pagination: {total: 1, page: 1, pages: 1}});
+        return route.fallback();
+      });
+      const page = await context.newPage();
+      page.on('pageerror', error => errors.push(error.message));
+      const shot = async name => {await audit(page, name); await page.screenshot({path: path.join(images, `R4B-VI-${width}-${theme}-${name}.png`), fullPage: true});};
+      // Before = original unmasked source; after = hidden-answer regional overlay, same video bounds.
+      for (const [index, [, , region, name]] of examples.entries()) {
+        await page.goto(`${origin}/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${index + 1}`);
+        await settleVideo(page);
+        if (region !== 'none') await page.getByTestId('present-answer-mask').waitFor();
+        else assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
+        const hiddenBox = await page.locator('.present-media video').boundingBox();
+        await shot(`${name}-after`);
+        if (region !== 'none') {
+          const mask = page.getByTestId('present-answer-mask');
+          assert.equal(await mask.getAttribute('data-caption-region'), region);
+          const maskBox = await mask.boundingBox();
+          assert.ok(maskBox.width * maskBox.height < hiddenBox.width * hiddenBox.height * .07, 'mask covers under 7% of the video box');
+          assert.ok(maskBox.x > hiddenBox.x + hiddenBox.width * (region === 'top' ? .3 : .45), 'only the source caption region is covered');
+          assert.ok(region === 'top' ? maskBox.y < hiddenBox.y + hiddenBox.height * .2 : maskBox.y > hiddenBox.y + hiddenBox.height * .7);
+        }
+        await page.getByRole('button', {name: 'Xem đáp án', exact: true}).click();
+        const revealedBox = await page.locator('.present-media video').boundingBox();
+        assert.deepEqual(revealedBox, hiddenBox, 'reveal cannot move or resize video');
+        assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
+        await shot(`${name}-before`);
+      }
+      await page.goto(`${origin}/app/giao-vien/chuan-bi?collection=${id}`);
+      await page.getByRole('heading', {name: collection.name, exact: true}).waitFor();
+      await page.getByText('Video này có thể có chữ — xem trước khi đố.', {exact: true}).waitFor();
+      await page.waitForFunction(() => [...document.querySelectorAll('.teacher-caption-frame video')].every(video => video.readyState >= 2));
+      for (const preview of await page.locator('.teacher-caption-frame video').all()) await preview.evaluate(decodeFrame);
+      await page.locator('.teacher-sign').first().getByTestId('present-answer-mask').waitFor();
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 4);
+      await shot('prepare-profiles');
+      const cards = page.locator('.teacher-sign');
+      await cards.nth(0).getByRole('combobox').selectOption('none');
+      await cards.nth(1).getByRole('combobox').selectOption('top');
+      await cards.nth(2).getByRole('combobox').selectOption('bottom');
+      await cards.nth(5).getByRole('combobox').selectOption('none');
+      await cards.nth(2).getByTestId('present-answer-mask').waitFor();
+      await shot('prepare-overrides');
+      await page.getByRole('radio', {name: /Đố lớp/}).check();
+      await page.getByRole('checkbox', {name: /Chia sẻ.*học viên/}).check();
+      await page.getByRole('button', {name: 'Bắt đầu trình chiếu', exact: true}).click();
+      await settleVideo(page);
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 0, 'explicit no-mask applies to the first selected sign');
+      await page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
+      await settleVideo(page);
+      await page.getByTestId('present-answer-mask').waitFor();
+      assert.equal(await page.getByTestId('present-answer-mask').getAttribute('data-caption-region'), 'top');
+      await page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
+      await settleVideo(page);
+      assert.equal(await page.getByTestId('present-answer-mask').getAttribute('data-caption-region'), 'bottom');
+      await shot('teacher-override');
+      await page.getByRole('button', {name: 'Mã cho học viên', exact: true}).click();
+      const link = await page.locator('.present-share > a').getAttribute('href');
+      const follow = new URL(link, origin);
+      assert.ok(follow.searchParams.get('masks').includes(`${words[2]._id}:b`));
+      follow.searchParams.delete('session'); // Region capability works for manual followers as well as the existing SSE position stream.
+      await page.goto(follow.href);
+      await settleVideo(page);
+      assert.equal(await page.getByTestId('present-answer-mask').getAttribute('data-caption-region'), 'bottom');
+      await shot('student-override');
+      await page.evaluate(() => {document.documentElement.style.fontSize = '200%';});
+      await audit(page, 'student override 200% text');
+      assert.deepEqual(errors, []);
+      assert.ok(writes.every(value => /^(POST|PATCH|DELETE) \/api\/v1\/presentations/.test(value)), 'only isolated presentation session writes');
+      await context.close();
+      console.log(`PASS R4B VI/${width}/${theme}: real QIPEDC, blue anh, uncaptioned chị gái; no video shift; prepare choices; teacher/student parity; accessibility and 200% text`);
+    }
+  } finally {await browser.close();}
+}
+run().catch(error => {console.error(error); process.exitCode = 1;});

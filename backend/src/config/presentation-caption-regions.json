@@ -1,0 +1,12 @@
+{
+  "profiles": [
+    { "id": "viesign-archive", "sourcePattern": "VieSign-10K[^\\n]*clip\\s+A[0-9]+", "region": "none" },
+    { "id": "viesign-blue", "sourcePattern": "VieSign-10K[^\\n]*clip\\s+T[0-9]+", "region": "bottom" },
+    { "id": "qipedc", "sourcePattern": "\\bQIPEDC\\b|Từ điển trong dataset do người vận hành cung cấp", "region": "top" },
+    { "id": "uncaptioned", "sourcePattern": "namwu/ViSignLanguage|KhangCN/Video_VSL", "region": "none" }
+  ],
+  "regions": {
+    "top": { "x": 0.365, "y": 0.055, "w": 0.635, "h": 0.082, "color": "rgb(31 111 139 / 82%)" },
+    "bottom": { "x": 0.48, "y": 0.78, "w": 0.50, "h": 0.132, "color": "rgb(25 73 157 / 82%)" }
+  }
+}
