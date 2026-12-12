@@ -1,0 +1,1967 @@
+{
+  "en": {
+    "TV": {
+      "text": "tivi"
+    },
+    "after": {
+      "text": "sau"
+    },
+    "airplane": {
+      "text": "máy bay"
+    },
+    "all": {
+      "text": "tất cả"
+    },
+    "alligator": {
+      "text": "cá sấu"
+    },
+    "animal": {
+      "text": "động vật"
+    },
+    "another": {
+      "text": "một cái khác"
+    },
+    "any": {
+      "text": "bất kỳ"
+    },
+    "apple": {
+      "text": "quả táo"
+    },
+    "arm": {
+      "text": "cánh tay"
+    },
+    "aunt": {
+      "text": "cô, dì",
+      "review": true
+    },
+    "awake": {
+      "text": "thức"
+    },
+    "backyard": {
+      "text": "sân sau"
+    },
+    "bad": {
+      "text": "xấu"
+    },
+    "balloon": {
+      "text": "bóng bay"
+    },
+    "bath": {
+      "text": "tắm"
+    },
+    "because": {
+      "text": "bởi vì"
+    },
+    "bed": {
+      "text": "giường"
+    },
+    "bedroom": {
+      "text": "phòng ngủ"
+    },
+    "bee": {
+      "text": "con ong"
+    },
+    "before": {
+      "text": "trước"
+    },
+    "beside": {
+      "text": "bên cạnh"
+    },
+    "better": {
+      "text": "tốt hơn"
+    },
+    "bird": {
+      "text": "con chim"
+    },
+    "black": {
+      "text": "màu đen"
+    },
+    "blow": {
+      "text": "thổi"
+    },
+    "blue": {
+      "text": "màu xanh da trời"
+    },
+    "boat": {
+      "text": "thuyền"
+    },
+    "book": {
+      "text": "sách"
+    },
+    "boy": {
+      "text": "bé trai"
+    },
+    "brother": {
+      "text": "anh, em trai",
+      "review": true
+    },
+    "brown": {
+      "text": "màu nâu"
+    },
+    "bug": {
+      "text": "côn trùng"
+    },
+    "bye": {
+      "text": "tạm biệt"
+    },
+    "callonphone": {
+      "text": "gọi điện thoại"
+    },
+    "call (on phone)": {
+      "text": "gọi điện thoại"
+    },
+    "can": {
+      "text": "có thể"
+    },
+    "car": {
+      "text": "ô tô"
+    },
+    "carrot": {
+      "text": "cà rốt"
+    },
+    "cat": {
+      "text": "con mèo"
+    },
+    "cereal": {
+      "text": "ngũ cốc"
+    },
+    "chair": {
+      "text": "ghế"
+    },
+    "cheek": {
+      "text": "má"
+    },
+    "child": {
+      "text": "trẻ em"
+    },
+    "chin": {
+      "text": "cằm"
+    },
+    "chocolate": {
+      "text": "sô cô la"
+    },
+    "clean": {
+      "text": "sạch"
+    },
+    "close": {
+      "text": "đóng",
+      "review": true
+    },
+    "closet": {
+      "text": "tủ quần áo"
+    },
+    "cloud": {
+      "text": "mây"
+    },
+    "clown": {
+      "text": "chú hề"
+    },
+    "cow": {
+      "text": "con bò"
+    },
+    "cowboy": {
+      "text": "cao bồi"
+    },
+    "cry": {
+      "text": "khóc"
+    },
+    "cut": {
+      "text": "cắt"
+    },
+    "cute": {
+      "text": "dễ thương"
+    },
+    "dad": {
+      "text": "bố"
+    },
+    "dance": {
+      "text": "nhảy múa"
+    },
+    "dirty": {
+      "text": "bẩn"
+    },
+    "dog": {
+      "text": "con chó"
+    },
+    "doll": {
+      "text": "búp bê"
+    },
+    "donkey": {
+      "text": "con lừa"
+    },
+    "down": {
+      "text": "xuống"
+    },
+    "drawer": {
+      "text": "ngăn kéo"
+    },
+    "drink": {
+      "text": "uống"
+    },
+    "drop": {
+      "text": "thả rơi"
+    },
+    "dry": {
+      "text": "khô"
+    },
+    "dryer": {
+      "text": "máy sấy"
+    },
+    "duck": {
+      "text": "con vịt"
+    },
+    "ear": {
+      "text": "tai"
+    },
+    "elephant": {
+      "text": "con voi"
+    },
+    "empty": {
+      "text": "trống rỗng"
+    },
+    "every": {
+      "text": "mỗi"
+    },
+    "eye": {
+      "text": "mắt"
+    },
+    "face": {
+      "text": "khuôn mặt"
+    },
+    "fall": {
+      "text": "ngã",
+      "review": true
+    },
+    "farm": {
+      "text": "nông trại"
+    },
+    "fast": {
+      "text": "nhanh"
+    },
+    "feet": {
+      "text": "bàn chân"
+    },
+    "find": {
+      "text": "tìm"
+    },
+    "fine": {
+      "text": "ổn",
+      "review": true
+    },
+    "finger": {
+      "text": "ngón tay"
+    },
+    "finish": {
+      "text": "xong"
+    },
+    "fireman": {
+      "text": "lính cứu hỏa"
+    },
+    "first": {
+      "text": "đầu tiên"
+    },
+    "fish": {
+      "text": "cá"
+    },
+    "flag": {
+      "text": "lá cờ"
+    },
+    "flower": {
+      "text": "hoa"
+    },
+    "food": {
+      "text": "thức ăn"
+    },
+    "for": {
+      "text": "cho",
+      "review": true
+    },
+    "frenchfries": {
+      "text": "khoai tây chiên"
+    },
+    "french fries": {
+      "text": "khoai tây chiên"
+    },
+    "frog": {
+      "text": "con ếch"
+    },
+    "garbage": {
+      "text": "rác"
+    },
+    "gift": {
+      "text": "quà"
+    },
+    "giraffe": {
+      "text": "hươu cao cổ"
+    },
+    "girl": {
+      "text": "bé gái"
+    },
+    "give": {
+      "text": "cho"
+    },
+    "glasswindow": {
+      "text": "kính, cửa sổ",
+      "review": true
+    },
+    "glass / window": {
+      "text": "kính, cửa sổ",
+      "review": true
+    },
+    "go": {
+      "text": "đi"
+    },
+    "goose": {
+      "text": "con ngỗng"
+    },
+    "grandma": {
+      "text": "bà"
+    },
+    "grandpa": {
+      "text": "ông"
+    },
+    "grass": {
+      "text": "cỏ"
+    },
+    "green": {
+      "text": "màu xanh lá cây"
+    },
+    "gum": {
+      "text": "kẹo cao su"
+    },
+    "hair": {
+      "text": "tóc"
+    },
+    "happy": {
+      "text": "vui vẻ"
+    },
+    "hat": {
+      "text": "mũ"
+    },
+    "hate": {
+      "text": "ghét"
+    },
+    "have": {
+      "text": "có"
+    },
+    "haveto": {
+      "text": "phải"
+    },
+    "have to": {
+      "text": "phải"
+    },
+    "head": {
+      "text": "đầu"
+    },
+    "hear": {
+      "text": "nghe"
+    },
+    "helicopter": {
+      "text": "trực thăng"
+    },
+    "hello": {
+      "text": "xin chào"
+    },
+    "hen": {
+      "text": "gà mái"
+    },
+    "hesheit": {
+      "text": "anh ấy, cô ấy, nó",
+      "review": true
+    },
+    "he / she / it": {
+      "text": "anh ấy, cô ấy, nó",
+      "review": true
+    },
+    "hide": {
+      "text": "trốn"
+    },
+    "high": {
+      "text": "cao"
+    },
+    "home": {
+      "text": "nhà"
+    },
+    "horse": {
+      "text": "con ngựa"
+    },
+    "hot": {
+      "text": "nóng"
+    },
+    "hungry": {
+      "text": "đói"
+    },
+    "icecream": {
+      "text": "kem"
+    },
+    "ice cream": {
+      "text": "kem"
+    },
+    "if": {
+      "text": "nếu"
+    },
+    "into": {
+      "text": "vào trong"
+    },
+    "jacket": {
+      "text": "áo khoác"
+    },
+    "jeans": {
+      "text": "quần bò"
+    },
+    "jump": {
+      "text": "nhảy"
+    },
+    "kiss": {
+      "text": "hôn"
+    },
+    "kitty": {
+      "text": "mèo con"
+    },
+    "lamp": {
+      "text": "cái đèn"
+    },
+    "later": {
+      "text": "sau đó"
+    },
+    "like": {
+      "text": "thích"
+    },
+    "lion": {
+      "text": "sư tử"
+    },
+    "lips": {
+      "text": "môi"
+    },
+    "listen": {
+      "text": "lắng nghe"
+    },
+    "look": {
+      "text": "nhìn"
+    },
+    "loud": {
+      "text": "to tiếng"
+    },
+    "mad": {
+      "text": "tức giận"
+    },
+    "make": {
+      "text": "làm"
+    },
+    "man": {
+      "text": "đàn ông"
+    },
+    "many": {
+      "text": "nhiều"
+    },
+    "milk": {
+      "text": "sữa"
+    },
+    "minemy": {
+      "text": "của tôi",
+      "review": true
+    },
+    "mine / my": {
+      "text": "của tôi",
+      "review": true
+    },
+    "mitten": {
+      "text": "găng tay liền ngón"
+    },
+    "mom": {
+      "text": "mẹ"
+    },
+    "moon": {
+      "text": "mặt trăng"
+    },
+    "morning": {
+      "text": "buổi sáng"
+    },
+    "mouse": {
+      "text": "con chuột"
+    },
+    "mouth": {
+      "text": "miệng"
+    },
+    "nap": {
+      "text": "ngủ trưa"
+    },
+    "napkin": {
+      "text": "khăn ăn"
+    },
+    "night": {
+      "text": "ban đêm"
+    },
+    "no": {
+      "text": "không"
+    },
+    "noisy": {
+      "text": "ồn ào"
+    },
+    "nose": {
+      "text": "mũi"
+    },
+    "not": {
+      "text": "không"
+    },
+    "now": {
+      "text": "bây giờ"
+    },
+    "nuts": {
+      "text": "các loại hạt",
+      "review": true
+    },
+    "old": {
+      "text": "già, cũ",
+      "review": true
+    },
+    "on": {
+      "text": "ở trên"
+    },
+    "open": {
+      "text": "mở"
+    },
+    "orange": {
+      "text": "quả cam",
+      "review": true
+    },
+    "outside": {
+      "text": "bên ngoài"
+    },
+    "owie": {
+      "text": "đau"
+    },
+    "owl": {
+      "text": "con cú"
+    },
+    "pajamas": {
+      "text": "đồ ngủ"
+    },
+    "pen": {
+      "text": "bút bi"
+    },
+    "pencil": {
+      "text": "bút chì"
+    },
+    "penny": {
+      "text": "đồng một xu"
+    },
+    "person": {
+      "text": "người"
+    },
+    "pig": {
+      "text": "con lợn"
+    },
+    "pizza": {
+      "text": "bánh pizza"
+    },
+    "please": {
+      "text": "làm ơn"
+    },
+    "police": {
+      "text": "cảnh sát"
+    },
+    "pool": {
+      "text": "bể bơi"
+    },
+    "potty": {
+      "text": "bô vệ sinh"
+    },
+    "pretend": {
+      "text": "giả vờ"
+    },
+    "pretty": {
+      "text": "xinh đẹp"
+    },
+    "puppy": {
+      "text": "chó con"
+    },
+    "puzzle": {
+      "text": "trò xếp hình"
+    },
+    "quiet": {
+      "text": "yên lặng"
+    },
+    "radio": {
+      "text": "đài phát thanh"
+    },
+    "rain": {
+      "text": "mưa"
+    },
+    "read": {
+      "text": "đọc"
+    },
+    "red": {
+      "text": "màu đỏ"
+    },
+    "refrigerator": {
+      "text": "tủ lạnh"
+    },
+    "ride": {
+      "text": "đi xe",
+      "review": true
+    },
+    "room": {
+      "text": "phòng"
+    },
+    "sad": {
+      "text": "buồn"
+    },
+    "same": {
+      "text": "giống nhau"
+    },
+    "say": {
+      "text": "nói"
+    },
+    "scissors": {
+      "text": "cái kéo"
+    },
+    "see": {
+      "text": "thấy"
+    },
+    "shhh": {
+      "text": "suỵt"
+    },
+    "shh": {
+      "text": "suỵt"
+    },
+    "shirt": {
+      "text": "áo sơ mi"
+    },
+    "shoe": {
+      "text": "giày"
+    },
+    "shower": {
+      "text": "tắm vòi sen"
+    },
+    "sick": {
+      "text": "ốm"
+    },
+    "sleep": {
+      "text": "ngủ"
+    },
+    "sleepy": {
+      "text": "buồn ngủ"
+    },
+    "smile": {
+      "text": "cười"
+    },
+    "snack": {
+      "text": "đồ ăn nhẹ"
+    },
+    "snow": {
+      "text": "tuyết"
+    },
+    "stairs": {
+      "text": "cầu thang"
+    },
+    "stay": {
+      "text": "ở lại"
+    },
+    "sticky": {
+      "text": "dính"
+    },
+    "store": {
+      "text": "cửa hàng"
+    },
+    "story": {
+      "text": "câu chuyện"
+    },
+    "stuck": {
+      "text": "mắc kẹt"
+    },
+    "sun": {
+      "text": "mặt trời"
+    },
+    "table": {
+      "text": "cái bàn"
+    },
+    "talk": {
+      "text": "nói chuyện"
+    },
+    "taste": {
+      "text": "nếm"
+    },
+    "thankyou": {
+      "text": "cảm ơn"
+    },
+    "thank you": {
+      "text": "cảm ơn"
+    },
+    "that": {
+      "text": "cái đó"
+    },
+    "there": {
+      "text": "ở đó"
+    },
+    "think": {
+      "text": "nghĩ"
+    },
+    "thirsty": {
+      "text": "khát"
+    },
+    "tiger": {
+      "text": "con hổ"
+    },
+    "time": {
+      "text": "thời gian"
+    },
+    "tomorrow": {
+      "text": "ngày mai"
+    },
+    "tongue": {
+      "text": "lưỡi"
+    },
+    "tooth": {
+      "text": "răng"
+    },
+    "toothbrush": {
+      "text": "bàn chải đánh răng"
+    },
+    "touch": {
+      "text": "chạm"
+    },
+    "toy": {
+      "text": "đồ chơi"
+    },
+    "tree": {
+      "text": "cây"
+    },
+    "uncle": {
+      "text": "chú, bác, cậu",
+      "review": true
+    },
+    "underwear": {
+      "text": "đồ lót"
+    },
+    "up": {
+      "text": "lên"
+    },
+    "vacuum": {
+      "text": "hút bụi"
+    },
+    "wait": {
+      "text": "đợi"
+    },
+    "wake": {
+      "text": "thức dậy"
+    },
+    "water": {
+      "text": "nước"
+    },
+    "wet": {
+      "text": "ướt"
+    },
+    "weus": {
+      "text": "chúng tôi",
+      "review": true
+    },
+    "we / us": {
+      "text": "chúng tôi",
+      "review": true
+    },
+    "where": {
+      "text": "ở đâu"
+    },
+    "white": {
+      "text": "màu trắng"
+    },
+    "who": {
+      "text": "ai"
+    },
+    "why": {
+      "text": "tại sao"
+    },
+    "will": {
+      "text": "sẽ",
+      "review": true
+    },
+    "wolf": {
+      "text": "con sói"
+    },
+    "yellow": {
+      "text": "màu vàng"
+    },
+    "yes": {
+      "text": "có, vâng",
+      "review": true
+    },
+    "yesterday": {
+      "text": "hôm qua"
+    },
+    "yourself": {
+      "text": "bản thân bạn"
+    },
+    "yucky": {
+      "text": "ghê quá"
+    },
+    "zebra": {
+      "text": "ngựa vằn"
+    },
+    "zipper": {
+      "text": "khóa kéo"
+    }
+  },
+  "vi": {
+    "bạn": { "text": "you", "review": true },
+    "là gì": { "text": "what is" },
+    "mấy giờ": { "text": "what time" },
+    "ngon miệng": { "text": "enjoy your meal" },
+    "ô tô": {
+      "text": "car"
+    },
+    "buổi trưa": {
+      "text": "noon"
+    },
+    "đi": {
+      "text": "go"
+    },
+    "trà": {
+      "text": "tea"
+    },
+    "con bò": {
+      "text": "cow"
+    },
+    "nghe": {
+      "text": "hear"
+    },
+    "buổi chiều": {
+      "text": "afternoon"
+    },
+    "con chó": {
+      "text": "dog"
+    },
+    "con gà": {
+      "text": "chicken"
+    },
+    "mẹ": {
+      "text": "mother"
+    },
+    "đúng": {
+      "text": "correct"
+    },
+    "buổi sáng": {
+      "text": "morning"
+    },
+    "con mèo": {
+      "text": "cat"
+    },
+    "xe máy": {
+      "text": "motorbike"
+    },
+    "xe đạp": {
+      "text": "bicycle"
+    },
+    "năm": {
+      "text": "year",
+      "review": true
+    },
+    "bệnh viện": {
+      "text": "hospital"
+    },
+    "dừng lại": {
+      "text": "stop"
+    },
+    "tháng": {
+      "text": "month"
+    },
+    "giúp đỡ": {
+      "text": "help"
+    },
+    "bố": {
+      "text": "father"
+    },
+    "ông nội": {
+      "text": "paternal grandfather"
+    },
+    "kẹo": {
+      "text": "candy"
+    },
+    "thông minh": {
+      "text": "intelligent"
+    },
+    "kem": {
+      "text": "ice cream"
+    },
+    "phở": {
+      "text": "pho noodle soup"
+    },
+    "sai": {
+      "text": "wrong"
+    },
+    "điện thoại": {
+      "text": "phone"
+    },
+    "cảm ơn": {
+      "text": "thank you"
+    },
+    "khóc": {
+      "text": "cry"
+    },
+    "xôi": {
+      "text": "sticky rice"
+    },
+    "ngọt": {
+      "text": "sweet"
+    },
+    "cửa sổ": {
+      "text": "window"
+    },
+    "bác sĩ": {
+      "text": "doctor"
+    },
+    "tàu hỏa": {
+      "text": "train"
+    },
+    "ông ngoại": {
+      "text": "maternal grandfather"
+    },
+    "bà nội": {
+      "text": "paternal grandmother"
+    },
+    "vợ": {
+      "text": "wife"
+    },
+    "bà ngoại": {
+      "text": "maternal grandmother"
+    },
+    "sớm": {
+      "text": "early"
+    },
+    "trễ": {
+      "text": "late"
+    },
+    "yếu": {
+      "text": "weak"
+    },
+    "chợ": {
+      "text": "market"
+    },
+    "múa": {
+      "text": "dance"
+    },
+    "máy bay": {
+      "text": "airplane"
+    },
+    "mũ": {
+      "text": "hat"
+    },
+    "em": {
+      "text": "younger sibling",
+      "review": true
+    },
+    "làm việc": {
+      "text": "work"
+    },
+    "chị": {
+      "text": "older sister",
+      "review": true
+    },
+    "giường": {
+      "text": "bed"
+    },
+    "nhạt": {
+      "text": "bland",
+      "review": true
+    },
+    "thời gian": {
+      "text": "time"
+    },
+    "xe buýt": {
+      "text": "bus"
+    },
+    "diễn viên": {
+      "text": "actor"
+    },
+    "hứa": {
+      "text": "promise"
+    },
+    "sữa": {
+      "text": "milk"
+    },
+    "áo sơ mi": {
+      "text": "shirt"
+    },
+    "cay": {
+      "text": "spicy"
+    },
+    "đọc": {
+      "text": "read"
+    },
+    "bảng": {
+      "text": "board",
+      "review": true
+    },
+    "nông dân": {
+      "text": "farmer"
+    },
+    "nước": {
+      "text": "water",
+      "review": true
+    },
+    "quả cam": {
+      "text": "orange"
+    },
+    "buổi tối": {
+      "text": "evening"
+    },
+    "nói": {
+      "text": "say"
+    },
+    "chạy": {
+      "text": "run"
+    },
+    "khám bệnh": {
+      "text": "medical examination"
+    },
+    "rửa mặt": {
+      "text": "wash face"
+    },
+    "viết": {
+      "text": "write"
+    },
+    "dép": {
+      "text": "sandals"
+    },
+    "dễ": {
+      "text": "easy"
+    },
+    "mùa hè": {
+      "text": "summer"
+    },
+    "hát": {
+      "text": "sing"
+    },
+    "ăn": {
+      "text": "eat"
+    },
+    "taxi": {
+      "text": "taxi"
+    },
+    "tủ lạnh": {
+      "text": "refrigerator"
+    },
+    "họ hàng": {
+      "text": "relatives"
+    },
+    "vâng lời": {
+      "text": "obey"
+    },
+    "xin lỗi": {
+      "text": "sorry"
+    },
+    "chú ý": {
+      "text": "pay attention"
+    },
+    "đau": {
+      "text": "hurt"
+    },
+    "tường": {
+      "text": "wall"
+    },
+    "hư": {
+      "text": "naughty",
+      "review": true
+    },
+    "đồng hồ đeo tay": {
+      "text": "wristwatch"
+    },
+    "thay đổi": {
+      "text": "change"
+    },
+    "lười biếng": {
+      "text": "lazy"
+    },
+    "mặn": {
+      "text": "salty"
+    },
+    "yêu thương": {
+      "text": "love"
+    },
+    "trường học": {
+      "text": "school"
+    },
+    "chú": {
+      "text": "uncle",
+      "review": true
+    },
+    "hiệu trưởng": {
+      "text": "principal"
+    },
+    "hy vọng": {
+      "text": "hope"
+    },
+    "trẻ": {
+      "text": "young"
+    },
+    "nhầm lẫn": {
+      "text": "confusion"
+    },
+    "phơi đồ": {
+      "text": "hang out laundry"
+    },
+    "thử": {
+      "text": "try"
+    },
+    "trứng": {
+      "text": "egg"
+    },
+    "bút bi": {
+      "text": "pen"
+    },
+    "chồng": {
+      "text": "husband"
+    },
+    "tốt bụng": {
+      "text": "kind"
+    },
+    "cà phê": {
+      "text": "coffee"
+    },
+    "mệt": {
+      "text": "tired"
+    },
+    "quả xoài": {
+      "text": "mango"
+    },
+    "y tá": {
+      "text": "nurse"
+    },
+    "giờ": {
+      "text": "hour"
+    },
+    "thịt": {
+      "text": "meat"
+    },
+    "chăm chỉ": {
+      "text": "hardworking"
+    },
+    "giỏi": {
+      "text": "skilled"
+    },
+    "giây": {
+      "text": "second"
+    },
+    "uống": {
+      "text": "drink"
+    },
+    "lạnh": {
+      "text": "cold"
+    },
+    "nặng": {
+      "text": "heavy"
+    },
+    "nóng": {
+      "text": "hot"
+    },
+    "nắng": {
+      "text": "sunshine"
+    },
+    "anh": {
+      "text": "older brother",
+      "review": true
+    },
+    "nghèo": {
+      "text": "poor"
+    },
+    "xa": {
+      "text": "far"
+    },
+    "tivi": {
+      "text": "TV"
+    },
+    "chủ nhật": {
+      "text": "Sunday"
+    },
+    "ghét": {
+      "text": "hate"
+    },
+    "cháu": {
+      "text": "grandchild",
+      "review": true
+    },
+    "bút chì": {
+      "text": "pencil"
+    },
+    "ca sĩ": {
+      "text": "singer"
+    },
+    "nhà": {
+      "text": "home"
+    },
+    "khó": {
+      "text": "difficult"
+    },
+    "chìa khóa": {
+      "text": "key"
+    },
+    "thèm": {
+      "text": "crave"
+    },
+    "công viên": {
+      "text": "park"
+    },
+    "bình minh": {
+      "text": "dawn"
+    },
+    "chết": {
+      "text": "die"
+    },
+    "già": {
+      "text": "old"
+    },
+    "mùa xuân": {
+      "text": "spring"
+    },
+    "phút": {
+      "text": "minute"
+    },
+    "sách": {
+      "text": "book"
+    },
+    "gội đầu": {
+      "text": "wash hair"
+    },
+    "hoàng hôn": {
+      "text": "sunset"
+    },
+    "khỏe": {
+      "text": "healthy"
+    },
+    "mua bán": {
+      "text": "buy and sell"
+    },
+    "màu xanh lá cây": {
+      "text": "green"
+    },
+    "siêu thị": {
+      "text": "supermarket"
+    },
+    "quả chuối": {
+      "text": "banana"
+    },
+    "rửa chén": {
+      "text": "wash dishes"
+    },
+    "học": {
+      "text": "study"
+    },
+    "ngủ": {
+      "text": "sleep"
+    },
+    "ngửi": {
+      "text": "smell"
+    },
+    "giày": {
+      "text": "shoe"
+    },
+    "màu xanh da trời": {
+      "text": "blue"
+    },
+    "xe tải": {
+      "text": "truck"
+    },
+    "học sinh": {
+      "text": "student"
+    },
+    "có": {
+      "text": "have",
+      "review": true
+    },
+    "thơm": {
+      "text": "fragrant"
+    },
+    "đồng ý": {
+      "text": "agree"
+    },
+    "muốn": {
+      "text": "want"
+    },
+    "màu nâu": {
+      "text": "brown"
+    },
+    "mùa đông": {
+      "text": "winter"
+    },
+    "tiếp tục": {
+      "text": "continue"
+    },
+    "bún": {
+      "text": "rice vermicelli"
+    },
+    "ngoan": {
+      "text": "well behaved"
+    },
+    "tham ăn": {
+      "text": "greedy for food"
+    },
+    "nhà hàng": {
+      "text": "restaurant"
+    },
+    "cho": {
+      "text": "give"
+    },
+    "xin": {
+      "text": "ask for",
+      "review": true
+    },
+    "cần": {
+      "text": "need"
+    },
+    "hay (khen)": {
+      "text": "good"
+    },
+    "gạo": {
+      "text": "uncooked rice"
+    },
+    "không cần": {
+      "text": "do not need"
+    },
+    "gọi": {
+      "text": "call"
+    },
+    "tìm": {
+      "text": "find"
+    },
+    "nói chuyện": {
+      "text": "talk"
+    },
+    "dở": {
+      "text": "bad",
+      "review": true
+    },
+    "màu trắng": {
+      "text": "white"
+    },
+    "chủ tịch": {
+      "text": "chairperson"
+    },
+    "giới thiệu": {
+      "text": "introduce"
+    },
+    "từ chối": {
+      "text": "refuse"
+    },
+    "xem": {
+      "text": "watch"
+    },
+    "không nên": {
+      "text": "should not"
+    },
+    "quen": {
+      "text": "familiar",
+      "review": true
+    },
+    "bận": {
+      "text": "busy"
+    },
+    "không cho": {
+      "text": "do not allow"
+    },
+    "ốm": {
+      "text": "sick",
+      "review": true
+    },
+    "cảm thấy": {
+      "text": "feel"
+    },
+    "nhẹ": {
+      "text": "light",
+      "review": true
+    },
+    "rửa tay": {
+      "text": "wash hands"
+    },
+    "cô": {
+      "text": "aunt",
+      "review": true
+    },
+    "nghề nghiệp": {
+      "text": "occupation"
+    },
+    "thích": {
+      "text": "like"
+    },
+    "bây giờ": {
+      "text": "now"
+    },
+    "máy giặt": {
+      "text": "washing machine"
+    },
+    "cười": {
+      "text": "smile"
+    },
+    "nấu": {
+      "text": "cook"
+    },
+    "hẹp": {
+      "text": "narrow"
+    },
+    "thức dậy": {
+      "text": "wake up"
+    },
+    "cái đèn": {
+      "text": "lamp"
+    },
+    "thời tiết": {
+      "text": "weather"
+    },
+    "màu vàng": {
+      "text": "yellow"
+    },
+    "đắt": {
+      "text": "expensive"
+    },
+    "thú vị": {
+      "text": "interesting"
+    },
+    "cái bàn": {
+      "text": "table"
+    },
+    "dì": {
+      "text": "maternal aunt"
+    },
+    "rẻ": {
+      "text": "cheap"
+    },
+    "ai": {
+      "text": "who"
+    },
+    "an ủi": {
+      "text": "comfort"
+    },
+    "ban ngày": {
+      "text": "daytime"
+    },
+    "ban đêm": {
+      "text": "nighttime"
+    },
+    "biết": {
+      "text": "know"
+    },
+    "biếu tặng": {
+      "text": "give as a gift"
+    },
+    "bàn tay": {
+      "text": "hand"
+    },
+    "băn khoăn": {
+      "text": "unsure"
+    },
+    "bơi": {
+      "text": "swim"
+    },
+    "bạn khỏe không": {
+      "text": "how are you"
+    },
+    "bạn thân": {
+      "text": "close friend"
+    },
+    "bế mạc": {
+      "text": "close a ceremony"
+    },
+    "bệnh": {
+      "text": "illness"
+    },
+    "bệnh nhân": {
+      "text": "patient"
+    },
+    "bộ y tế": {
+      "text": "Ministry of Health"
+    },
+    "chia cắt": {
+      "text": "separate"
+    },
+    "chiều": {
+      "text": "afternoon",
+      "review": true
+    },
+    "chào": {
+      "text": "hello"
+    },
+    "chân": {
+      "text": "leg",
+      "review": true
+    },
+    "chúng ta": {
+      "text": "we"
+    },
+    "chấp nhận": {
+      "text": "accept"
+    },
+    "chậm lại": {
+      "text": "slow down"
+    },
+    "con gấu": {
+      "text": "bear"
+    },
+    "cuối năm": {
+      "text": "end of the year"
+    },
+    "cuối tháng": {
+      "text": "end of the month"
+    },
+    "cuối tuần": {
+      "text": "weekend"
+    },
+    "cá": {
+      "text": "fish"
+    },
+    "các bạn": {
+      "text": "you all"
+    },
+    "cách ly": {
+      "text": "isolate"
+    },
+    "cái gì": {
+      "text": "what"
+    },
+    "cám dỗ": {
+      "text": "temptation"
+    },
+    "cãi nhau": {
+      "text": "argue"
+    },
+    "có thể": {
+      "text": "can"
+    },
+    "công việc": {
+      "text": "job"
+    },
+    "cơ thể": {
+      "text": "body"
+    },
+    "cứu": {
+      "text": "rescue"
+    },
+    "dạy dỗ": {
+      "text": "teach"
+    },
+    "ghen": {
+      "text": "jealous"
+    },
+    "giàu có": {
+      "text": "wealthy"
+    },
+    "giúp": {
+      "text": "help"
+    },
+    "giỗ": {
+      "text": "death anniversary"
+    },
+    "hiểu": {
+      "text": "understand"
+    },
+    "ho": {
+      "text": "cough"
+    },
+    "hung thủ": {
+      "text": "perpetrator"
+    },
+    "hy sinh": {
+      "text": "sacrifice"
+    },
+    "hâm mộ": {
+      "text": "admire"
+    },
+    "hôm nay": {
+      "text": "today"
+    },
+    "họ": {
+      "text": "they",
+      "review": true
+    },
+    "hỗ trợ": {
+      "text": "support"
+    },
+    "khai báo": {
+      "text": "declare"
+    },
+    "khu cách ly": {
+      "text": "quarantine area"
+    },
+    "không biết": {
+      "text": "do not know"
+    },
+    "không quan tâm": {
+      "text": "do not care"
+    },
+    "không thích": {
+      "text": "dislike"
+    },
+    "không đồng ý": {
+      "text": "disagree"
+    },
+    "khẩu trang": {
+      "text": "face mask"
+    },
+    "kết hôn": {
+      "text": "marry"
+    },
+    "lo lắng": {
+      "text": "worried"
+    },
+    "lo sợ": {
+      "text": "afraid"
+    },
+    "làm quen": {
+      "text": "get acquainted"
+    },
+    "lây bệnh": {
+      "text": "transmit an illness"
+    },
+    "mua": {
+      "text": "buy"
+    },
+    "mèo": {
+      "text": "cat"
+    },
+    "mình khỏe": {
+      "text": "I am well"
+    },
+    "mệt mỏi": {
+      "text": "tired"
+    },
+    "mời vào": {
+      "text": "please come in"
+    },
+    "nghỉ ngơi": {
+      "text": "rest"
+    },
+    "ngón tay": {
+      "text": "finger"
+    },
+    "ngôn ngữ kí hiệu": {
+      "text": "sign language"
+    },
+    "ngôn ngữ ký hiệu": {
+      "text": "sign language"
+    },
+    "ngạc nhiên": {
+      "text": "surprised"
+    },
+    "nhiều": {
+      "text": "many"
+    },
+    "nhìn": {
+      "text": "look"
+    },
+    "nhóm": {
+      "text": "group"
+    },
+    "nhầm": {
+      "text": "mistaken"
+    },
+    "nhớ": {
+      "text": "remember",
+      "review": true
+    },
+    "nói xấu": {
+      "text": "speak ill of"
+    },
+    "nôn ói": {
+      "text": "vomit"
+    },
+    "năm nay": {
+      "text": "this year"
+    },
+    "năm sau": {
+      "text": "next year"
+    },
+    "năm trước": {
+      "text": "last year"
+    },
+    "phiên dịch": {
+      "text": "interpret"
+    },
+    "phía sau": {
+      "text": "behind"
+    },
+    "phạt": {
+      "text": "punish"
+    },
+    "phỏng vấn": {
+      "text": "interview"
+    },
+    "phục hồi": {
+      "text": "recover"
+    },
+    "quan tâm": {
+      "text": "care about"
+    },
+    "quanh năm": {
+      "text": "all year round"
+    },
+    "rau": {
+      "text": "vegetables"
+    },
+    "rất tốt": {
+      "text": "very good"
+    },
+    "rẽ phải": {
+      "text": "turn right"
+    },
+    "rẽ trái": {
+      "text": "turn left"
+    },
+    "san sẻ": {
+      "text": "share"
+    },
+    "sản phẩm": {
+      "text": "product"
+    },
+    "sốt": {
+      "text": "fever"
+    },
+    "sử dụng": {
+      "text": "use"
+    },
+    "thành phố": {
+      "text": "city"
+    },
+    "tháng này": {
+      "text": "this month"
+    },
+    "tháng sau": {
+      "text": "next month"
+    },
+    "tháng trước": {
+      "text": "last month"
+    },
+    "thăm": {
+      "text": "visit"
+    },
+    "thương": {
+      "text": "love",
+      "review": true
+    },
+    "thương yêu": {
+      "text": "love"
+    },
+    "thất lạc": {
+      "text": "lost"
+    },
+    "thất nghiệp": {
+      "text": "unemployed"
+    },
+    "thầy cô": {
+      "text": "teachers"
+    },
+    "thức ăn": {
+      "text": "food"
+    },
+    "tiếng việt": {
+      "text": "Vietnamese"
+    },
+    "trưa": {
+      "text": "noon"
+    },
+    "trời nắng": {
+      "text": "sunny"
+    },
+    "tuyệt vời": {
+      "text": "wonderful"
+    },
+    "tuần": {
+      "text": "week"
+    },
+    "tuần này": {
+      "text": "this week"
+    },
+    "tuần sau": {
+      "text": "next week"
+    },
+    "tuần trước": {
+      "text": "last week"
+    },
+    "tôi": {
+      "text": "I"
+    },
+    "tập luyện": {
+      "text": "practice"
+    },
+    "tối": {
+      "text": "evening"
+    },
+    "tức giận": {
+      "text": "angry"
+    },
+    "uống nước": {
+      "text": "drink water"
+    },
+    "virus": {
+      "text": "virus"
+    },
+    "vui mừng": {
+      "text": "delighted"
+    },
+    "vui vẻ": {
+      "text": "happy"
+    },
+    "vô lý": {
+      "text": "unreasonable"
+    },
+    "vỗ tay": {
+      "text": "clap"
+    },
+    "xin phép": {
+      "text": "ask permission"
+    },
+    "xuất viện": {
+      "text": "leave hospital"
+    },
+    "xúc động": {
+      "text": "moved"
+    },
+    "yêu cầu": {
+      "text": "request"
+    },
+    "áp dụng": {
+      "text": "apply"
+    },
+    "ít": {
+      "text": "few"
+    },
+    "ôi trời": {
+      "text": "oh my"
+    },
+    "ăn mừng": {
+      "text": "celebrate"
+    },
+    "đi đâu": {
+      "text": "where are you going"
+    },
+    "điếc": {
+      "text": "deaf"
+    },
+    "đâu": {
+      "text": "where"
+    },
+    "đầu": {
+      "text": "head"
+    },
+    "đẹp": {
+      "text": "beautiful"
+    },
+    "ở đâu": {
+      "text": "where"
+    },
+    "ủng hộ": {
+      "text": "support"
+    },
+    "1": {
+      "text": "1"
+    },
+    "2": {
+      "text": "2"
+    },
+    "3": {
+      "text": "3"
+    },
+    "4": {
+      "text": "4"
+    },
+    "5": {
+      "text": "5"
+    },
+    "6": {
+      "text": "6"
+    },
+    "7": {
+      "text": "7"
+    },
+    "8": {
+      "text": "8"
+    },
+    "9": {
+      "text": "9"
+    },
+    "a": {
+      "text": "a"
+    },
+    "b": {
+      "text": "b"
+    },
+    "c": {
+      "text": "c"
+    },
+    "d": {
+      "text": "d"
+    },
+    "e": {
+      "text": "e"
+    },
+    "g": {
+      "text": "g"
+    },
+    "h": {
+      "text": "h"
+    },
+    "i": {
+      "text": "i"
+    },
+    "k": {
+      "text": "k"
+    },
+    "l": {
+      "text": "l"
+    },
+    "m": {
+      "text": "m"
+    },
+    "n": {
+      "text": "n"
+    },
+    "o": {
+      "text": "o"
+    },
+    "p": {
+      "text": "p"
+    },
+    "q": {
+      "text": "q"
+    },
+    "r": {
+      "text": "r"
+    },
+    "s": {
+      "text": "s"
+    },
+    "t": {
+      "text": "t"
+    },
+    "u": {
+      "text": "u"
+    },
+    "v": {
+      "text": "v"
+    },
+    "x": {
+      "text": "x"
+    },
+    "y": {
+      "text": "y"
+    },
+    "â": {
+      "text": "â"
+    },
+    "ê": {
+      "text": "ê"
+    },
+    "ô": {
+      "text": "ô"
+    },
+    "ă": {
+      "text": "ă"
+    },
+    "đ": {
+      "text": "đ"
+    },
+    "ơ": {
+      "text": "ơ"
+    },
+    "ư": {
+      "text": "ư"
+    }
+  }
+}

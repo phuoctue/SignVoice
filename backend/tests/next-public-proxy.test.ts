@@ -272,6 +272,14 @@ describe('opt-in Next public routing', () => {
     }
   });
 
+  it('serves the ASL runtime and models only at their pinned paths', async () => {
+    const app = await createApp();
+    await request(app).get('/asl/models/model.original.onnx').expect(200).expect('Content-Type', 'application/octet-stream');
+    await request(app).get('/asl/vendor/mediapipe/wasm/vision_wasm_internal.js').expect(200).expect('Content-Type', /javascript/);
+    await request(app).get('/asl/vendor/ort/ort-wasm-simd-threaded.wasm').expect(200).expect('Content-Type', 'application/wasm');
+    await request(app).get('/asl/vendor/ort/other.js').expect(404);
+  });
+
   it('serves only approved practice assets with safe types and caching', async () => {
     const app = await createApp();
     for (const name of ['vision_wasm_internal.js', 'vision_wasm_internal.wasm', 'vision_wasm_nosimd_internal.js', 'vision_wasm_nosimd_internal.wasm']) {

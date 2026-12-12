@@ -30,7 +30,7 @@ export function requestLogger(req: Request, res: Response, next: NextFunction): 
       ip: req.ip,
       userAgent: req.get('user-agent'),
       query: cameraAttempt ? '[Private content redacted]' : req.path.includes('/auth/oauth/') ? '[OAuth query redacted]' : sanitizeBody(req.query),
-      body: cameraAttempt || /\/sign-sequence|\/conversations|\/learning\/(?:my-words|quizzes|practice-sessions)/.test(req.path) ? '[Private content redacted]' : sanitizeBody(req.body),
+      body: cameraAttempt || /\/sign-translate|\/sign-sequence|\/conversations|\/learning\/(?:my-words|quizzes|practice-sessions)/.test(req.path) ? '[Private content redacted]' : sanitizeBody(req.body),
     });
   } else {
     console.log(`→ ${req.method} ${redactShareCodes(req.path)} [${req.id}]`);

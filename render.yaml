@@ -47,3 +47,9 @@ services:
       # <email>=Phước Tuệ;<email>=Thành Danh;<email>=Công Trí (real emails only in the Render dashboard)
       - key: DEMO_RECORDERS
         sync: false
+
+      # Optional sentence translation; default model is gemini-2.5-flash.
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
