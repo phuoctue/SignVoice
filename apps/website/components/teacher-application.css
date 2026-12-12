@@ -75,6 +75,52 @@
 .teacher-dismiss { position: absolute; top: .25rem; right: .25rem; display: grid; place-items: center; min-height: 44px; min-width: 44px; color: var(--muted); cursor: pointer; border-radius: .5rem; }
 .teacher-entry :is(a, button):focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
 .account-menu > .teacher-entry { order: 18; }
+/* Keep page headings independent of the surrounding app header layout. */
+.app-ui-scope .teacher-page .teacher-hero { display: block; height: auto; min-height: 0; text-align: start; }
+.teacher-page .teacher-hero h1 { margin: 0 0 .5rem; }
+.teacher-card dl > div, .teacher-card dt { min-width: 0; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+.teacher-status-top { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; margin-bottom: 1rem; }
+.teacher-status-icon, .teacher-dialog-icon { display: grid; place-items: center; width: 52px; height: 52px; flex-shrink: 0; border-radius: 1rem; color: var(--ui-primary); background: var(--ui-secondary); }
+.teacher-status-hero[data-state=APPROVED] .teacher-status-icon { background: #dcfce7; color: #14532d; }
+.teacher-status-hero:is([data-state=REJECTED], [data-state=REVOKED]) .teacher-status-icon { background: #fee2e2; color: #7f1d1d; }
+.teacher-status-hero h2 { font-size: clamp(1.25rem, 2.5vw, 1.6rem); line-height: 1.35; }
+.teacher-review-reason { padding: 1rem; border-radius: .75rem; background: var(--page); border: 1px solid var(--border); }
+.teacher-review-reason h3 { font-weight: 650; font-size: .875rem; color: var(--muted); }
+.teacher-review-reason p { margin-bottom: 0; white-space: pre-wrap; }
+.teacher-status-dates { padding-block: 1rem; border-block: 1px solid var(--border); }
+.teacher-status-hero > [data-slot=button] { text-decoration: none; }
+.teacher-submitted summary { cursor: pointer; min-height: 44px; align-content: center; font-weight: 650; }
+.teacher-page :is(summary, h2[tabindex]):focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+/* The shared portal is also used outside the dictionary route that owns its base CSS. */
+.lib-modal-backdrop:has(.teacher-confirm-dialog) { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgb(8 15 30 / 60%); overflow-y: auto; }
+.lib-modal-backdrop:has(.teacher-confirm-dialog) > .lib-backdrop-close { position: absolute; inset: 0; border: 0; padding: 0; background: transparent; cursor: default; }
+.lib-modal-panel.teacher-confirm-dialog { position: relative; z-index: 1; display: block; width: min(520px, 100%); max-height: calc(100dvh - 2rem); overflow-y: auto; border: 1px solid var(--ui-border); border-radius: 1.25rem; padding: 1.5rem; background: var(--ui-card); color: var(--ui-foreground); box-shadow: 0 24px 80px rgb(0 0 0 / 30%); }
+.teacher-dialog-form { display: flex; flex-direction: column; gap: .75rem; min-width: 0; }
+.teacher-dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.teacher-dialog-form[data-destructive=true] .teacher-dialog-icon { color: var(--danger-text); background: var(--ui-secondary); }
+.app-ui-scope .teacher-dialog-form h2 { margin: .25rem 0 0; font-size: 1.25rem; line-height: 1.35; font-weight: 750; letter-spacing: normal; }
+.teacher-dialog-form p { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.teacher-dialog-name { font-weight: 650; }
+.teacher-dialog-help { color: var(--ui-muted-foreground); }
+.teacher-dialog-field { display: grid; gap: .5rem; margin-top: .5rem; }
+.teacher-dialog-field label { font-weight: 650; font-size: .9375rem; }
+.teacher-dialog-field textarea { width: 100%; min-height: 100px; max-height: 220px; resize: vertical; padding: .75rem; border: 1px solid var(--ui-input); border-radius: .75rem; background: var(--ui-card); color: var(--ui-foreground); font: inherit; box-shadow: none; }
+.teacher-confirm-dialog :is(textarea, button):focus-visible { outline: 2px solid var(--ui-primary); outline-offset: 3px; box-shadow: none; }
+.app-ui-scope .teacher-confirm-dialog textarea:focus-visible { border-color: var(--ui-primary); outline-offset: 0; }
+.teacher-dialog-head button { border: 0; background: transparent; }
+.teacher-dialog-field .teacher-counter { margin: 0; color: var(--ui-muted-foreground); font-size: .8125rem; }
+.teacher-dialog-actions { display: flex; justify-content: flex-end; gap: .75rem; border-top: 1px solid var(--ui-border); padding-top: 1rem; margin-top: .5rem; }
+.teacher-dialog-actions button { min-height: 44px; margin: 0; flex: 0 1 auto; border: 1px solid var(--ui-input); }
+.teacher-dialog-actions button[data-variant=default] { border-color: transparent; }
+.teacher-dialog-actions button[data-variant=destructive] { background: #b91c1c; color: #fff; }
+.teacher-dialog-progress { display: flex; gap: .5rem; align-items: center; color: var(--ui-muted-foreground); }
+.teacher-page .teacher-hero p { margin: 0; }
+@media (max-width: 520px) {
+  .lib-modal-backdrop:has(.teacher-confirm-dialog) { align-items: flex-end; padding: 0; }
+  .lib-modal-panel.teacher-confirm-dialog { width: 100%; max-height: 94dvh; border-radius: 1.25rem 1.25rem 0 0; padding: 1.25rem 1.25rem max(1.25rem, env(safe-area-inset-bottom)); }
+  .teacher-dialog-actions button { flex: 1; }
+  .teacher-status-hero > [data-slot=button] { width: 100%; }
+}
 @media (max-width: 720px) {
   .teacher-steps, .teacher-field-grid, .teacher-review-layout { grid-template-columns: minmax(0, 1fr); }
   .teacher-steps { gap: .5rem; }

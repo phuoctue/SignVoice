@@ -8,6 +8,16 @@ import {buildAdminModules, decodeAdminAuth} from './(app)/app/quan-tri/quan-tri-
 
 const row = {id: '0123456789abcdef01234567', userId: '0123456789abcdef01234568', displayName: 'An', organisation: 'Hoa Mai', role: 'TEACHER', message: '', status: 'PENDING', version: 1, reviewReason: '', reviewedAt: null, createdAt: '2026-12-11T00:00:00.000Z'};
 
+test('built-in staff can manage rewards without account, role or session navigation', () => {
+  const staff = decodeAdminAuth({role: 'STAFF'});
+  assert.ok(staff.can('rewards:write'));
+  assert.ok(buildAdminModules(staff).some(module => module.key === 'rewards'));
+  for (const key of ['users', 'roles', 'sessions']) assert.ok(!buildAdminModules(staff).some(module => module.key === key));
+  const custom = decodeAdminAuth({role: 'STAFF', customRoleId: 'limited', permissions: ['staff:access']});
+  assert.ok(!custom.can('rewards:write'));
+  assert.ok(!buildAdminModules(custom).some(module => module.key === 'rewards'));
+});
+
 test('teacher form flags blank and control-character fields and preserves specific server errors', () => {
   assert.deepEqual(teacherFieldErrors('  ', 'School\n'), {displayName: true, organisation: true});
   assert.deepEqual(teacherFieldErrors('An', 'School'), {displayName: false, organisation: false});

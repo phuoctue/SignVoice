@@ -7,6 +7,8 @@ function record(value: unknown): Record<string, unknown> | undefined {
 }
 
 const staffDefaultPermissions = new Set([
+	"rewards:read",
+	"rewards:write",
 	"teachers:review",
 	"staff:access",
 	"dictionary:read",

@@ -1,4 +1,12 @@
 const teacher = {
+  closeDialog: 'Đóng hộp xác nhận', optionalNote: 'Ghi chú (tùy chọn)', reasonCounter: '{count}/300 ký tự',
+  approveHelp: 'Người này sẽ được cấp quyền sử dụng không gian Giáo viên và nhận thông báo. Bạn có thể thêm ghi chú cho người đăng ký.',
+  rejectHelp: 'Đơn đăng ký sẽ bị từ chối. Người đăng ký nhận thông báo kèm lý do và có thể gửi lại sau 24 giờ.',
+  revokeHelp: 'Người này sẽ mất quyền giáo viên ngay và nhận thông báo kèm lý do. Có thể gửi lại đơn sau 24 giờ.',
+  resetHelp: 'Người đăng ký sẽ được gửi lại đơn ngay và nhận thông báo. Thao tác này không cấp quyền giáo viên.',
+  statusSubtitle: 'Theo dõi kết quả và quản lý thông tin đăng ký của bạn.', viewedApplication: 'Xem thông tin đã gửi', reviewedAt: 'Ngày xét duyệt',
+  pendingTitle: 'Đơn đăng ký đang được xem xét', approvedTitle: 'Sẵn sàng cho giờ dạy của bạn', rejectedTitle: 'Cần bổ sung thông tin đăng ký', revokedTitle: 'Quyền giáo viên đã được thu hồi',
+  reapply: 'Gửi lại đơn', reviewReasonTitle: 'Phản hồi từ người xét duyệt',
   whyTitle: 'Mang ngôn ngữ ký hiệu đến gần hơn', whyText: 'Dành cho giáo viên, trợ giảng và phiên dịch đang đồng hành cùng người học.',
   benefitsTitle: 'Công cụ cho giờ dạy', benefitsText: 'Chuẩn bị bộ ký hiệu, trình chiếu trong lớp và chia sẻ nội dung để học viên ôn tập.',
   reviewTitle: 'Gửi thông tin để xét duyệt', reviewText: 'Quản trị viên xem họ tên, nơi công tác, vai trò và lời nhắn để xét quyền giáo viên.',

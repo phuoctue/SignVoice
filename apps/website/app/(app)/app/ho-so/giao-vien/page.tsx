@@ -1,7 +1,7 @@
 "use client";
 
 import {useEffect, useRef, useState} from 'react';
-import {BookOpen, GraduationCap, ShieldCheck, ArrowLeft, Send} from 'lucide-react';
+import {BookOpen, GraduationCap, ShieldCheck, ArrowLeft, Send, Clock3, CircleCheck, CircleX, ShieldX, ArrowRight} from 'lucide-react';
 import {useLocale} from 'next-intl';
 import {useT} from '../../../../../lib/i18n/client';
 import {localePath} from '../../../../../lib/i18n/types';
@@ -53,6 +53,8 @@ export default function TeacherApplicationPage() {
     return () => controller.abort();
   }, [request, reload, t]);
   const editable = application === null || application?.status === 'REJECTED' || application?.status === 'REVOKED';
+  const StatusIcon = application?.status === 'APPROVED' ? CircleCheck : application?.status === 'REJECTED' ? CircleX : application?.status === 'REVOKED' ? ShieldX : Clock3;
+  const formatDate = (date: string) => new Date(date).toLocaleString(locale, {timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'medium', timeStyle: 'short'});
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
@@ -73,22 +75,28 @@ export default function TeacherApplicationPage() {
   }
   return <div className="teacher-page teacher-application-page" data-testid="teacher-application">
     <AppLink href="/app/ho-so" className="teacher-back"><ArrowLeft size={18} aria-hidden="true" />{t('back')}</AppLink>
-    <header className="teacher-hero"><span className="teacher-eyebrow"><GraduationCap size={20} aria-hidden="true" />SignVoice</span><h1>{t('applyTitle')}</h1><p>{t('intro')}</p></header>
+    <header className="teacher-hero"><h1>{t('applyTitle')}</h1><p>{t(application ? 'statusSubtitle' : 'intro')}</p></header>
     {!application && <div className="teacher-steps">{[[GraduationCap, 'whyTitle', 'whyText'], [BookOpen, 'benefitsTitle', 'benefitsText'], [ShieldCheck, 'reviewTitle', 'reviewText']].map(([Icon, title, text]) => {
       const StepIcon = Icon as typeof GraduationCap;
       return <section key={String(title)}><StepIcon size={22} aria-hidden="true" /><h2>{t(title as 'whyTitle')}</h2><p>{t(text as 'whyText')}</p></section>;
     })}</div>}
     {error && <div role="alert" className="teacher-error"><p>{error}</p><Button variant="secondary" onClick={() => setReload(value => value + 1)}>{t('refresh')}</Button></div>}
     {application === undefined && !error && <p role="status">{t('loading')}</p>}
-    {application && <section className="teacher-card" aria-live="polite">
-      <h2 ref={statusHeading} tabIndex={-1}>{t('details')}</h2>
-      <span className="teacher-status" data-status={application.status}>{t(application.status)}</span>
+    {application && <section className="teacher-card teacher-status-hero" data-state={application.status} aria-live="polite">
+      <div className="teacher-status-top"><span className="teacher-status-icon"><StatusIcon size={28} aria-hidden="true" /></span><span className="teacher-status" data-status={application.status}>{t(application.status)}</span></div>
+      <h2 ref={statusHeading} tabIndex={-1}>{t(({PENDING: 'pendingTitle', APPROVED: 'approvedTitle', REJECTED: 'rejectedTitle', REVOKED: 'revokedTitle'} as const)[application.status])}</h2>
       <p>{t(application.cooldownResetAt && ['REJECTED', 'REVOKED'].includes(application.status) ? 'readyToReapply' : ({PENDING: 'pendingHint', APPROVED: 'approvedHint', REJECTED: 'rejectedHint', REVOKED: 'revokedHint'} as const)[application.status])}</p>
-      {application.reviewReason && <p><strong>{t('reason')}: </strong>{application.reviewReason}</p>}
+      {application.reviewReason && <div className="teacher-review-reason"><h3>{t('reviewReasonTitle')}</h3><p>{application.reviewReason}</p></div>}
+      <dl className="teacher-status-dates"><div><dt>{t('createdAt')}</dt><dd>{formatDate(application.createdAt)}</dd></div>{application.reviewedAt && <div><dt>{t('reviewedAt')}</dt><dd>{formatDate(application.reviewedAt)}</dd></div>}</dl>
       {retryAt !== null && <p className="teacher-muted">{t('retryAt', {date: new Date(retryAt).toLocaleString(locale, {timeZone: 'Asia/Ho_Chi_Minh'})})}</p>}
-      {/* The workspace route is delivered by TEACHUI; only a session with teacher access may link to it. */}
-      {application.status === 'APPROVED' && workspaceHref && <a href={localePath(workspaceHref, locale)} className="teacher-primary-link">{t('openTeacher')}</a>}
+      {application.status === 'APPROVED' && workspaceHref && <Button asChild><a href={localePath(workspaceHref, locale)}>{t('openTeacher')}<ArrowRight size={18} aria-hidden="true" /></a></Button>}
+      {editable && !cooling && <Button type="button" onClick={() => document.getElementById('teacher-name')?.focus()}>{t('reapply')}<ArrowRight size={18} aria-hidden="true" /></Button>}
     </section>}
+    {application && !editable && <details className="teacher-card teacher-submitted"><summary>{t('viewedApplication')}</summary><dl>
+      <div><dt>{t('displayName')}</dt><dd>{application.displayName}</dd></div><div><dt>{t('organisation')}</dt><dd>{application.organisation}</dd></div>
+      <div><dt>{t('role')}</dt><dd>{t(application.role)}</dd></div><div><dt>{t('isDeaf')}</dt><dd>{t(application.isDeaf === undefined ? 'unspecified' : application.isDeaf ? 'yes' : 'no')}</dd></div>
+      <div><dt>{t('message')}</dt><dd className="teacher-message">{application.message || t('messageEmpty')}</dd></div>
+    </dl></details>}
     {editable && <form onSubmit={submit} noValidate className="teacher-card teacher-form" aria-busy={busy}>
       <h2>{t('formTitle')}</h2><p className="teacher-muted">{t('requiredHint')}</p>
       {validation && <div ref={summary} tabIndex={-1} role="alert" className="teacher-error"><p>{t('validationSummary')}</p>{fieldErrors.displayName && <a href="#teacher-name">{t('nameRequired')}</a>}{fieldErrors.organisation && <a href="#teacher-organisation">{t('organisationRequired')}</a>}</div>}
