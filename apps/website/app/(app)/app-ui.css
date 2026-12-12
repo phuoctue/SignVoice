@@ -488,15 +488,34 @@
 
 .app-ui-scope .app-notifications button.app-header-action { position: relative; }
 
+.app-count-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--ui-destructive);
+  color: var(--ui-destructive-foreground);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.app-nav-sidebar > .app-count-badge { margin-left: auto; }
+.app-nav-bottom { position: relative; }
+.app-nav-bottom > .app-count-badge { position: absolute; top: 2px; left: calc(50% + 6px); }
+
 .app-notification-badge {
   position: absolute;
-  top: 10px;
-  right: 10px;
-  width: 9px;
-  height: 9px;
-  border: 1px solid var(--ui-card);
-  border-radius: 50%;
-  background: light-dark(#2563eb, #60a5fa);
+  top: 1px;
+  right: -4px;
+  border: 2px solid var(--ui-card);
+  min-width: 22px;
+  height: 22px;
 }
 
 /* Opens right below the bell. The header actions are its positioned ancestor. */

@@ -1474,6 +1474,44 @@ components:
           format: date-time
 
 paths:
+  /api/v1/users/navigation-counts:
+    get:
+      tags: [Users]
+      summary: Permission-filtered pending navigation work for the caller
+      description: >-
+        Permanent authenticated accounts only; no-store; 60 requests per minute per caller.
+        Counts stop at 100 (render 99+). Omitted keys mean no permission, never zero access.
+        contentReview requires dictionary:read and dictionary:write and counts needsReview=true
+        within the caller's existing edit/publish scope. teachers requires teachers:review,
+        counts PENDING applications and excludes the caller's own application.
+        collections requires management access, collections:read and collections:moderate;
+        it sums OPEN reports and public/snapshotted review requests (two separate actions can
+        belong to the same collection). collectionRequests counts only PENDING teaching grants
+        owned by the caller, without requiring teacher approval. Uses bounded existing-index
+        counts with a 3-second query deadline; no process cache of authorization or results.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Pending counts, filtered before querying each management section
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      contentReview: {type: integer, minimum: 0, maximum: 100}
+                      teachers: {type: integer, minimum: 0, maximum: 100}
+                      collections: {type: integer, minimum: 0, maximum: 100}
+                      collectionRequests: {type: integer, minimum: 0, maximum: 100}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED or inactive trial}
+        '429': {description: Caller request limit exceeded}
+        '500': {description: Count query failed or exceeded its deadline}
   /teachers/apply:
     post:
       tags: [Teachers]

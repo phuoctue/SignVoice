@@ -243,6 +243,7 @@ const app = {
   "previewVoice": "Preview voice",
   "theVietnameseVoiceDependsOnYourBrowser": "The Vietnamese voice depends on your browser or device.",
   "notificationUnread": "Notifications, {unread} unread",
+  "pendingActionCount": "{count} pending actions",
   "reminderAt": "Study reminder at {time}",
   "dataDeletedCount": "Data deleted ({count} records). Your account is still signed in.",
   "avatarColorNumber": "Avatar color {number}",
