@@ -18,6 +18,7 @@ import { collectionHref, collectionPersonalHref, reviewPlaceholderRoute, signCol
 import { record } from "../../../../../lib/auth-session";
 import { useT } from "../../../../../lib/i18n/client";
 import { notify } from "../../../../../lib/notify";
+import {useRealtime} from '../../../../../lib/realtime';
 import { LearningError, LearningPager, LearningRefresh } from "../learn-controls";
 import { WordPreviewContent } from "../learn-preview";
 import { topicSearch } from "../learning-hub";
@@ -93,6 +94,7 @@ export function CollectionDetail({ id }: { id: string }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const { data, busy, failed, reload } = useLearningPage(`${api}?${new URLSearchParams({ page: String(page), search })}`, decodeCollection);
+  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
   const [lastCollection, setLastCollection] = useState<NonNullable<typeof data>["collection"]>();
   const [panel, setPanel] = useState<Panel>();
   const [personalEditor, setPersonalEditor] = useState<PersonalWordRecord | "create">();
@@ -201,7 +203,7 @@ export function CollectionDetail({ id }: { id: string }) {
         <article className="collection-manage-card"><h3><Pencil size={20} aria-hidden="true" />{tc('editTitle')}</h3><p>{tc('editHelp')}</p><Button variant="outline" disabled={pending} onClick={() => open({type: 'edit'})}>{tc('editAction')}</Button></article>
         <article className="collection-manage-card"><h3><Trash2 size={20} aria-hidden="true" />{tc('deleteTitle')}</h3><p>{tc('deleteHelp')}</p><Button variant="outline" className="collection-danger" disabled={pending} onClick={() => open({type: 'delete'})}>{tc('deleteTitle')}</Button></article>
       </div>
-      {!collection.origin && <CollectionPermissionSettings id={id} value={collection} />}
+      {!collection.origin && <CollectionPermissionSettings id={id} value={collection} onSaved={reload} />}
     </section>}
     {collection && !collection.origin && <CollectionTeachingRequests id={id} />}
     {locale === "en" && (collection?.libraryCount ?? 0) > 0 && <VslDisclaimer locale="en" variant="app" />}

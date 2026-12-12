@@ -72,7 +72,7 @@ components:
           schema: {type: object, additionalProperties: false, required: [version], properties: {version: {type: integer, minimum: 1}}}
   responses:
     CollectionTeachingResult:
-      description: Yêu cầu dùng bộ để dạy; Cache-Control no-store
+      description: Yêu cầu LEARN hoặc TEACH; Cache-Control no-store
       content:
         application/json:
           schema:
@@ -106,10 +106,12 @@ components:
     CollectionTeachingGrant:
       type: object
       description: Grant không trả ownerId/teacherId; phía giáo viên nhận ownerName hoặc attribution, danh sách của chủ bộ nhận teacherName.
-      required: [id, collectionId, status, message, version, createdAt, updatedAt]
+      required: [id, collectionId, kind, status, message, retryAt, version, createdAt, updatedAt]
       properties:
         id: {type: string, pattern: '^[a-f0-9]{24}$'}
         collectionId: {type: string, pattern: '^[a-f0-9]{24}$'}
+        kind: {type: string, enum: [LEARN, TEACH]}
+        retryAt: {type: string, format: date-time, nullable: true, description: Earliest reapply time after rejection or revocation; otherwise null}
         status: {type: string, enum: [PENDING, APPROVED, REJECTED, REVOKED]}
         message: {type: string, maxLength: 500}
         version: {type: integer, minimum: 1}
@@ -1498,18 +1500,71 @@ paths:
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: TEACHER_RATE_LIMITED}
         '503': {description: TEACHER_INDEXES_NOT_READY}
+  /api/v1/collection-teaching/owned:
+    get:
+      tags: [Teachers]
+      summary: List owned collections currently usable for teaching
+      description: >-
+        Permanent account with teacher:use; 120 requests/minute/user; Cache-Control no-store.
+        Original owned collections are included. Saved copies require current TEACH permission
+        from the original collection (global allowTeaching or an approved TEACH grant).
+        Missing or unavailable originals are excluded before pagination; 20 collections/page.
+      security: [{bearerAuth: []}]
+      parameters: [{in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}]
+      responses:
+        '200': {description: 'success=true; data={items: owned collection DTOs, pagination:{page,pages,total}}; DTOs include allowSaveForLearning, allowTeaching and origin (null or {collectionId,ownerName})'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN or AUTH_GUEST_RESTRICTED}
+        '423': {description: ACCOUNT_DELETION_PENDING}
+        '429': {description: Too many requests}
+  /api/v1/collection-teaching/{id}/permissions:
+    patch:
+      tags: [Teachers]
+      summary: Set learning and teaching permissions on an original owned collection
+      description: >-
+        Permanent owner account; teacher:use is not required. 30 requests/minute/user;
+        Cache-Control no-store. Both flags default false and are independent.
+        Saved copies cannot change permissions or be reshared. Withdrawing LEARN prevents new
+        saves but preserves existing copies for learning. Withdrawing automatic TEACH ends
+        affected live presentations; explicit approved TEACH grants remain valid.
+        Emits collection-teaching to owner, copy holders and requesters after commit.
+      security: [{bearerAuth: []}]
+      parameters: [{in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [allowSaveForLearning, allowTeaching]
+              properties:
+                allowSaveForLearning: {type: boolean}
+                allowTeaching: {type: boolean}
+      responses:
+        '200': {description: 'success=true; data=updated collection DTO with allowSaveForLearning, allowTeaching and origin (null for originals; copies elsewhere expose {collectionId,ownerName})'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED or COLLECTION_COPY_RESHARE}
+        '404': {description: COLLECTION_NOT_FOUND}
+        '423': {description: ACCOUNT_DELETION_PENDING}
+        '429': {description: Too many requests}
   /collection-teaching/shared/{code}:
     get:
       tags: [Teachers]
-      summary: Trạng thái xin phép dạy của giáo viên đang đăng nhập
+      summary: Trạng thái quyền học hoặc dạy của người đang đăng nhập
       description: >-
-        Tài khoản thường có teacher:use; 120 lần/phút/người. Chỉ đọc yêu cầu của chính mình.
+        Tài khoản thường; không cần teacher:use để đọc trạng thái. 120 lần/phút/người. Chỉ đọc yêu cầu của chính mình.
         Mã chia sẻ phải còn hiệu lực; không trả dữ liệu cá nhân của chủ bộ ngoài tên hiển thị.
-        data gồm collectionId, own, ownerName, grant (CollectionTeachingGrant hoặc null).
+        data gồm collectionId, own, ownerName, allowed, grant (CollectionTeachingGrant hoặc null).
+        allowed kiểm tra quyền theo kind: chủ bộ, cờ toàn cục tương ứng hoặc grant APPROVED còn hiệu lực.
       security: [{bearerAuth: []}]
-      parameters: [{in: path, name: code, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}]
+      parameters:
+        - {in: path, name: code, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}
+        - {in: query, name: kind, schema: {type: string, enum: [LEARN, TEACH], default: TEACH}}
       responses:
-        '200': {description: 'success=true; data={collectionId, own, ownerName, grant}'}
+        '200': {description: 'success=true; data={collectionId, own, ownerName, allowed:boolean, grant}'}
         '400': {description: VALIDATION_ERROR}
         '401': {description: AUTH_REQUIRED}
         '403': {description: AUTH_FORBIDDEN}
@@ -1518,10 +1573,11 @@ paths:
   /collection-teaching/shared/{code}/request:
     post:
       tags: [Teachers]
-      summary: Xin phép chủ bộ cho dùng bộ để dạy
+      summary: Xin phép chủ bộ cho lưu để học hoặc dùng để dạy
       description: >-
-        teacher:use; 10 lần/giờ/người (gồm request không hợp lệ). Không tự xin phép; mã phải còn hiệu lực.
-        Một bản ghi duy nhất cho collectionId+teacherId. Chỉ REJECTED/REVOKED được gửi lại; tăng version.
+        LEARN cần tài khoản thường; TEACH cần teacher:use và hồ sơ giáo viên APPROVED.
+        10 lần/giờ/người (gồm request không hợp lệ). Không tự xin phép; mã phải còn hiệu lực.
+        Một bản ghi duy nhất cho collectionId+teacherId+kind. Chỉ REJECTED/REVOKED được gửi lại; tăng version.
         Transaction cùng audit và thông báo có route đến trang bộ của chủ bộ; realtime collection-teaching và notification.
         Sau REJECTED hoặc REVOKED, chờ 24 giờ kể từ reviewedAt (fallback updatedAt) trước khi gửi lại;
         trả 409 COLLECTION_TEACHING_REAPPLY_COOLDOWN với thông báo tiếng Việt, không tạo thông báo cho chủ bộ trong thời gian chờ.
@@ -1533,7 +1589,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: false, properties: {message: {type: string, maxLength: 500, description: Trimmed optional message; no control characters}}}
+            schema: {type: object, additionalProperties: false, properties: {kind: {type: string, enum: [LEARN, TEACH], default: TEACH}, message: {type: string, maxLength: 500, description: Trimmed optional message; no control characters}}}
       responses:
         '200': {$ref: '#/components/responses/CollectionTeachingResult'}
         '400': {description: VALIDATION_ERROR}
@@ -1547,12 +1603,13 @@ paths:
   /collection-teaching/{id}/requests:
     get:
       tags: [Teachers]
-      summary: Chủ bộ quản lý yêu cầu dùng bộ để dạy
+      summary: Chủ bộ quản lý yêu cầu LEARN và TEACH
       description: Tài khoản thường sở hữu bộ; không cần teacher:use. 120 lần/phút; 20 yêu cầu/trang; thứ tự _id giảm. Trả tên hiển thị giáo viên, không email.
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
         - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}
+        - {in: query, name: kind, schema: {type: string, enum: [LEARN, TEACH]}, description: Omit to list both kinds}
       responses:
         '200': {description: 'success=true; data={items: CollectionTeachingGrant[] plus teacherName, page, pages}'}
         '400': {description: VALIDATION_ERROR}
@@ -1563,10 +1620,10 @@ paths:
   /collection-teaching/requests/{id}/approve:
     post:
       tags: [Teachers]
-      summary: Chủ bộ đồng ý cho dùng để dạy
+      summary: Chủ bộ đồng ý yêu cầu LEARN hoặc TEACH
       description: >-
         Chỉ chủ bộ; PENDING → APPROVED; kiểm tra version và mã chia sẻ gốc còn hiệu lực, bộ không bị chặn,
-        giáo viên còn được duyệt và hai tài khoản ACTIVE/không chờ xóa. 30 quyết định/phút/người.
+        với TEACH giáo viên còn được duyệt; LEARN không cần teacher:use. Hai tài khoản ACTIVE/không chờ xóa. 30 quyết định/phút/người.
         Audit, cập nhật và thông báo có href trong cùng transaction; realtime sau commit.
       security: [{bearerAuth: []}]
       parameters: [{in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}]
@@ -1600,11 +1657,12 @@ paths:
   /collection-teaching/requests/{id}/revoke:
     post:
       tags: [Teachers]
-      summary: Chủ bộ thu hồi quyền dạy bộ
+      summary: Chủ bộ thu hồi quyền LEARN hoặc TEACH
       description: >-
         Chỉ chủ bộ; APPROVED → REVOKED; version bắt buộc, 30 quyết định/phút dùng chung.
-        Dừng phiên trình chiếu và phát sự kiện kết thúc; chặn publish/start/read kế tiếp; bộ biến mất khỏi danh sách được phép dùng.
+        Với TEACH, dừng phiên trình chiếu và phát sự kiện kết thúc; chặn publish/start/read kế tiếp; bộ biến mất khỏi danh sách được phép dùng.
         Tắt chia sẻ cũng thu hồi; bật lại link không khôi phục quyền cũ. Audit/thông báo trong transaction.
+        Chỉ TEACH dừng trình chiếu; LEARN chặn lưu mới nhưng giữ bản đã lưu cho học và ôn.
       security: [{bearerAuth: []}]
       parameters: [{in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}]
       requestBody: {$ref: '#/components/requestBodies/CollectionTeachingDecision'}
@@ -2422,7 +2480,11 @@ paths:
     post:
       tags: [Dictionary]
       summary: Nhập bộ được chia sẻ
-      description: Tạo bản độc lập gồm ảnh đại diện bộ và từ thư viện; nhập lặp trả lại bộ đã lưu. Không sao chép từ riêng, ghi chú hoặc tiến độ.
+      description: >-
+        Tạo bản độc lập gồm ảnh đại diện bộ và từ thư viện; nhập lặp trả lại bộ đã lưu.
+        Lưu mới cần allowSaveForLearning của bộ gốc hoặc grant LEARN APPROVED còn hiệu lực.
+        Không sao chép từ riêng, ghi chú hoặc tiến độ. data có origin={collectionId,ownerName};
+        bản lưu không được chia sẻ lại hoặc đăng khám phá. Thu hồi LEARN không xóa bản đã lưu.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -2438,6 +2500,7 @@ paths:
         '200': {description: Thành công; dữ liệu trong data}
         '400': {description: Đầu vào không hợp lệ}
         '401': {description: Yêu cầu đăng nhập}
+        '403': {description: COLLECTION_LEARN_PERMISSION_REQUIRED or AUTH_GUEST_RESTRICTED}
         '404': {description: Không có dữ liệu hoặc không thuộc tài khoản}
         '409': {description: Giới hạn hoặc dữ liệu đã thay đổi}
   /api/v1/sign-collections/{id}:

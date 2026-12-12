@@ -10,7 +10,7 @@ import { useT } from "../../../../../lib/i18n/client";
 import { localePath } from "../../../../../lib/i18n/types";
 import { notify } from "../../../../../lib/notify";
 import { ModalDialog } from "../library-controls";
-import { type decodeCollectionMetadata, decodeCollectionSharing, publicCollectionHref } from "./collection-data";
+import { decodeCollection, type decodeCollectionMetadata, decodeCollectionSharing, publicCollectionHref } from "./collection-data";
 import {CollectionPermissionSwitches} from '../../../../../components/collection-permissions';
 
 type Collection = NonNullable<ReturnType<typeof decodeCollectionMetadata>>;
@@ -21,18 +21,28 @@ export function CollectionShare({ collection, close }: { collection: Collection;
   const tc = useT('teacher');
   const { request } = useAppAccount();
   const [settings, setSettings] = useState(collection);
-  const [pending, setPending] = useState(false);
+  const [pending, setPending] = useState(true);
+  const [ready, setReady] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState("");
   const action = useRef<AbortController>(null);
   const blocked = settings.moderation === "BLOCKED";
   const restricted = blocked || settings.moderation === "HIDDEN";
-  const canShare = collection.libraryCount > 0 && !blocked && !collection.origin;
+  const canShare = ready && settings.libraryCount > 0 && !blocked && !settings.origin;
   const code = settings.shareCode;
   useEffect(() => () => action.current?.abort(), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    setReady(false); setPending(true);
+    void request(`/api/v1/sign-collections/${collection.id}?page=1`, decodeCollection, {signal: controller.signal})
+      .then(next => {if (!controller.signal.aborted) {setSettings(next.collection); setReady(true);}})
+      .catch(() => {if (!controller.signal.aborted) setError(t('shareUpdateFailed'));})
+      .finally(() => {if (!controller.signal.aborted) setPending(false);});
+    return () => controller.abort();
+  }, [collection.id, request, t]);
 
   async function update(target: "share" | "discovery", enabled: boolean) {
-    if (action.current) return;
+    if (action.current || !ready) return;
     const controller = new AbortController();
     action.current = controller;
     setPending(true);
@@ -86,7 +96,7 @@ export function CollectionShare({ collection, close }: { collection: Collection;
     <h2>{title}</h2>
     {confirm ? <>
       <p>{t("publishDiscoveryBody")}</p>
-      <CollectionPermissionSwitches value={settings} change={next => setSettings(previous => ({...previous, ...next}))} disabled={pending} />
+      <CollectionPermissionSwitches value={settings} change={next => setSettings(previous => ({...previous, ...next}))} disabled={pending || !ready} />
       {error && <p className="hub-error" role="alert">{error}</p>}
       <div className="learn-dialog-actions">
         <Button variant="ghost" disabled={pending} onClick={() => { setConfirm(false); setError(""); }}>{t("keepPrivate")}</Button>
@@ -97,8 +107,8 @@ export function CollectionShare({ collection, close }: { collection: Collection;
       {code && !blocked && <p className="collection-visible-code">{t("shareCodeSummary")}<code>{code}</code></p>}
       {code && !blocked && <label className="collection-share-link">{tc('shareLinkLabel')}<input readOnly aria-label={tc('shareLinkLabel')} value={typeof window === 'undefined' ? '' : shareUrl()} onFocus={event => event.currentTarget.select()} /></label>}
       <p>{t("sharePublicWarning")}</p>
-      <CollectionPermissionSwitches value={settings} change={next => setSettings(previous => ({...previous, ...next}))} disabled={pending} />
-      {code && <Button variant="outline" disabled={pending} onClick={() => {
+      <CollectionPermissionSwitches value={settings} change={next => setSettings(previous => ({...previous, ...next}))} disabled={pending || !ready} />
+      {code && <Button variant="outline" disabled={pending || !ready} onClick={() => {
         if (action.current) return;
         const controller = new AbortController(); action.current = controller; setPending(true); setError('');
         void request(`/api/v1/collection-teaching/${collection.id}/permissions`, record, {method: 'PATCH', body: {allowSaveForLearning: settings.allowSaveForLearning, allowTeaching: settings.allowTeaching}, signal: controller.signal})
@@ -121,7 +131,7 @@ export function CollectionShare({ collection, close }: { collection: Collection;
       <div className="collection-share-setting">
         <label htmlFor="collection-discoverable">{t("discoverableSwitchLabel")}</label>
         <input id="collection-discoverable" type="checkbox" role="switch" checked={settings.discovery} aria-checked={settings.discovery}
-          aria-describedby="collection-discoverable-hint" disabled={pending || ((!canShare || restricted) && !settings.discovery)}
+          aria-describedby="collection-discoverable-hint" disabled={pending || !ready || ((!canShare || restricted) && !settings.discovery)}
           onChange={(event) => {
             if (event.currentTarget.checked) { setError(""); setConfirm(true); }
             else void update("discovery", false);

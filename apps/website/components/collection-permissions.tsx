@@ -18,7 +18,7 @@ export function CollectionPermissionSwitches({value, change, disabled}: {value: 
     </div>)}
   </div>;
 }
-export function CollectionPermissionSettings({id, value}: {id: string; value: CollectionPermissions}) {
+export function CollectionPermissionSettings({id, value, onSaved}: {id: string; value: CollectionPermissions; onSaved: () => void}) {
   const t = useT('teacher'), {request} = useAppAccount();
   const [draft, setDraft] = useState(value), [pending, setPending] = useState(false), [error, setError] = useState('');
   const action = useRef<AbortController>(null);
@@ -31,7 +31,7 @@ export function CollectionPermissionSettings({id, value}: {id: string; value: Co
       if (action.current) return;
       const controller = new AbortController(); action.current = controller; setPending(true); setError('');
       void request(`/api/v1/collection-teaching/${id}/permissions`, record, {method: 'PATCH', body: draft, signal: controller.signal})
-        .then(() => {if (!controller.signal.aborted) notify.success(t('permissionsSaved'));})
+        .then(() => {if (!controller.signal.aborted) {onSaved(); notify.success(t('permissionsSaved'));}})
         .catch(() => {if (!controller.signal.aborted) setError(t('grantSaveFailed'));})
         .finally(() => {if (!controller.signal.aborted) {action.current = null; setPending(false);}});
     }}>{t(pending ? 'saving' : 'savePermissions')}</Button>

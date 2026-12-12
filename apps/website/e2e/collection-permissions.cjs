@@ -68,7 +68,10 @@ async function run() {
             const grant = Object.values(grants).find(row => p.includes(row.id)); assert.ok(grant); assert.equal(req.postDataJSON().version, grant.version);
             grant.status = 'APPROVED'; grant.version++; writes.push(`approve:${grant.kind}`); return ok(grant);
           }
-          if (p === '/api/v1/collection-teaching/owned') return ok({items: [], pagination: {page: 1, pages: 1, total: 0}});
+          if (p === '/api/v1/collection-teaching/owned') {
+            const items = permissions.allowTeaching || grants[`${role}:TEACH`]?.status === 'APPROVED' ? [collection(true)] : [];
+            return ok({items, pagination: {page: 1, pages: 1, total: items.length}});
+          }
           if (p === `/api/v1/collection-teaching/${id}/lesson`) return ok({...data(), readOnly: true, attribution: ownerName, shareCode: code});
           return route.fallback();
         });
@@ -122,17 +125,58 @@ async function run() {
         await update(teacher); await teacher.getByRole('link', {name: 'Dùng để dạy', exact: true}).waitFor();
         await teacher.getByRole('link', {name: 'Dùng để dạy', exact: true}).click();
         await teacher.getByText('Chỉ xem · Bộ của Cô Lan', {exact: true}).waitFor();
+        // Exercise automatic access separately from the explicit grant, which survives flag withdrawal.
+        Object.assign(grants['teacher:TEACH'], {status: 'REVOKED', version: grants['teacher:TEACH'].version + 1});
+        await teacher.goto(`${origin}/app/giao-vien`);
+        const ownedCards = teacher.locator('section[aria-labelledby="teacher-collections-title"] .teacher-collection-card');
+        await teacher.locator('section[aria-labelledby="teacher-collections-title"] .teacher-empty').waitFor();
         const settings = owner.locator('.collection-permission-settings');
         await settings.getByRole('switch', {name: 'Cho phép dùng để dạy', exact: true}).check();
         await settings.getByRole('button', {name: 'Lưu quyền', exact: true}).click();
         await owner.waitForFunction(() => !document.querySelector('.collection-permission-settings button')?.disabled);
         assert.equal(permissions.allowTeaching, true);
+        await update(teacher); await ownedCards.first().waitFor();
         await settings.getByRole('switch', {name: 'Cho phép dùng để dạy', exact: true}).uncheck();
         await settings.getByRole('button', {name: 'Lưu quyền', exact: true}).click();
         await owner.waitForFunction(() => !document.querySelector('.collection-permission-settings button')?.disabled);
         assert.equal(permissions.allowTeaching, false);
+        await update(teacher); await ownedCards.first().waitFor({state: 'detached'});
+        // Every direction and each permission: save, reopen share, publish without editing its switches.
+        for (const expected of [
+          {allowSaveForLearning: true, allowTeaching: false},
+          {allowSaveForLearning: false, allowTeaching: true},
+          {allowSaveForLearning: true, allowTeaching: true},
+          {allowSaveForLearning: false, allowTeaching: false},
+        ]) {
+          await settings.getByRole('switch', {name: 'Cho phép lưu về để học', exact: true}).setChecked(expected.allowSaveForLearning);
+          await settings.getByRole('switch', {name: 'Cho phép dùng để dạy', exact: true}).setChecked(expected.allowTeaching);
+          await settings.getByRole('button', {name: 'Lưu quyền', exact: true}).click();
+          await owner.waitForFunction(() => !document.querySelector('.collection-permission-settings button')?.disabled);
+          await owner.getByTestId('collection-sharing-management').getByRole('button', {name: 'Chia sẻ', exact: true}).click();
+          const share = owner.getByRole('dialog');
+          const publish = share.getByRole('switch', {name: 'Hiện trong khám phá công khai', exact: true});
+          if (discovery) {
+            await publish.click();
+            await owner.waitForFunction(() => {const input = document.querySelector('#collection-discoverable'); return input && !input.checked && !input.disabled;});
+          }
+          await publish.click();
+          assert.equal(await share.getByRole('switch', {name: 'Cho phép lưu về để học', exact: true}).isChecked(), expected.allowSaveForLearning);
+          assert.equal(await share.getByRole('switch', {name: 'Cho phép dùng để dạy', exact: true}).isChecked(), expected.allowTeaching);
+          await share.getByRole('button', {name: 'Đăng công khai', exact: true}).click();
+          await share.getByRole('button', {name: 'Đóng', exact: true}).waitFor();
+          await owner.waitForFunction(() => !document.querySelector('#collection-discoverable')?.disabled);
+          assert.deepEqual(permissions, expected);
+          await share.getByRole('button', {name: 'Đóng', exact: true}).click();
+        }
+        // An event from a different owner session refreshes the still-mounted detail page.
+        permissions.allowTeaching = true; await update(owner);
+        await owner.waitForFunction(() => document.querySelector('.collection-permission-settings input[id$="allowTeaching"]')?.checked === true);
+        permissions.allowTeaching = false; await update(owner);
+        await owner.waitForFunction(() => document.querySelector('.collection-permission-settings input[id$="allowTeaching"]')?.checked === false);
         await owner.getByTestId('collection-sharing-management').getByRole('button', {name: 'Chia sẻ', exact: true}).click();
         const modal = owner.getByRole('dialog');
+        await modal.getByRole('switch', {name: 'Hiện trong khám phá công khai', exact: true}).click();
+        await owner.waitForFunction(() => {const input = document.querySelector('#collection-discoverable'); return input && !input.checked && !input.disabled;});
         await modal.getByRole('switch', {name: 'Hiện trong khám phá công khai', exact: true}).click();
         await owner.getByRole('dialog', {name: 'Đăng bộ lên khám phá?'}).waitFor();
         assert.equal(await modal.getByRole('switch', {name: 'Cho phép lưu về để học', exact: true}).isChecked(), false);
