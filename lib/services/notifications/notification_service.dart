@@ -117,6 +117,7 @@ class NotificationService extends ChangeNotifier {
     }
     final epoch = state.accountEpoch,
         generation = ++_inboxGeneration,
+        revision = inboxRevision,
         pushRevision = _pushRevision,
         mutationRevision = _mutationRevision,
         mutationPending = _mutationsInFlight > 0;
@@ -138,7 +139,7 @@ class NotificationService extends ChangeNotifier {
         _reloadInbox = true;
         return;
       }
-      if (pushRevision != _pushRevision) return;
+      if (revision != inboxRevision || pushRevision != _pushRevision) return;
       inboxTotal = (result['total'] as num?)?.toInt();
       _unread = (result['unread'] as num?)?.toInt();
       inbox = (result['items'] as List? ?? [])

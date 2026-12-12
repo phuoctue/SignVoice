@@ -598,6 +598,66 @@ void main() {
     }
   }
 
+  test('pre-resume GET zero cannot cancel a newer background push', () async {
+    final opened = <String>[];
+    final (service, _, fixture) = await host(onOpen: opened.add);
+    fixture.unread = 0;
+    await service.loadInbox(force: true);
+    await drain();
+    final oldGet = Completer<http.Response>();
+    final freshGet = Completer<http.Response>();
+    fixture.pending = oldGet;
+    final loading = service.loadInbox(force: true);
+    await drain();
+    final loads = fixture.loads;
+    await showPushNotice(
+      FlutterLocalNotificationsPlugin(),
+      const PushNotice(
+        'background',
+        'Learn now',
+        'New lesson',
+        '/learn',
+        unreadCount: 1,
+      ),
+    );
+    calls.clear();
+    service.refreshInbox();
+    fixture.pending = freshGet;
+    oldGet.complete(ok({'items': [], 'unread': 0, 'total': 0}));
+    await loading;
+    await drain();
+    expect(fixture.loads, loads + 1);
+    expect(service.inboxLoading, true);
+    expect(badgeCalls(), isEmpty);
+    expect(active!['title'], 'Learn now');
+    expect(active!['body'], 'New lesson');
+    expect(tapPayload, '/learn');
+    freshGet.complete(
+      ok({
+        'items': [
+          {'_id': 'background', 'read': false},
+        ],
+        'unread': 1,
+        'total': 1,
+      }),
+    );
+    await drain();
+    expect(service.inboxLoading, false);
+    expect(service.unreadCount, 1);
+    expect(service.inbox.single['_id'], 'background');
+    expect(badgeCalls().where((call) => call.method == 'cancel'), isEmpty);
+    expect(badgeCalls().last.arguments['platformSpecifics']['number'], 1);
+    expect(active!['title'], 'Learn now');
+    expect(active!['body'], 'New lesson');
+    expect(tapPayload, '/learn');
+    await native(local, 'didReceiveNotificationResponse', {
+      'notificationId': PushNotice.systemId,
+      'notificationResponseType': 0,
+      'payload': tapPayload,
+    });
+    expect(opened, ['/learn']);
+  });
+
   test('resume preserves the newer background content and tap route', () async {
     final opened = <String>[];
     final (service, _, fixture) = await host(onOpen: opened.add);
