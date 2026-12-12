@@ -15,6 +15,7 @@ import {
 } from "../lib/app-routes";
 import { useT } from "../lib/i18n/client";
 import { AppLink } from "./app-link";
+import { CollectionRequestsBadge } from "./navigation-counts";
 
 function Tab({
 	href,
@@ -66,6 +67,7 @@ export function LearningTabs({
 		<Tab key={href} href={href} pending={pending} selected={index === selected}>
 			<Icon strokeWidth={1.85} aria-hidden="true" />
 			{t(label)}
+			{href === signCollectionsRoute.next && <CollectionRequestsBadge />}
 		</Tab>
 	));
 	return (

@@ -223,12 +223,16 @@
 	min-height: var(--touch-min);
 	padding: 8px 14px;
 	border-radius: 12px;
-	font-size: 0.875rem;
+	font-size: 0.9375rem;
 	font-weight: 600;
 	color: var(--ui-muted-foreground);
 	text-decoration: none;
 	transition: background-color 150ms ease, color 150ms ease;
 }
+
+.qt-nav-link > svg { flex-shrink: 0; }
+.qt-nav-link > .qt-nav-label { flex: 1; min-width: 0; line-height: 1.4; }
+.qt-nav-link > .app-count-badge { margin-left: auto; }
 
 .qt-nav-link:hover {
 	background: var(--qt-surface-muted);

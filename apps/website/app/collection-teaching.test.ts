@@ -2,8 +2,18 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {decodeTeachingGrant, decodeTeachingStatus, decodeGrantedCollections, decodeTeachingRequests} from '../lib/collection-teaching.ts';
 import {decodeInbox} from '../lib/notifications.ts';
+import {decodeSharedCollection} from './(app)/app/tu-dien/bo-suu-tap/collection-data.ts';
 
 const row = {id: '1'.repeat(24), collectionId: '2'.repeat(24), status: 'PENDING', version: 1, message: 'Xin phép dạy.'};
+test('LEARN requests and public collection permissions remain independent and fail closed', () => {
+  assert.equal(decodeTeachingGrant({...row, kind: 'LEARN'})?.kind, 'LEARN');
+  assert.equal(decodeTeachingGrant({...row, kind: 'ADMIN'}), undefined);
+  assert.equal(decodeTeachingStatus({collectionId: row.collectionId, own: false, ownerName: 'Lan', allowed: true, grant: null})?.allowed, true);
+  const data = decodeSharedCollection({collection: {_id: row.collectionId, name: 'Bộ học', ownerName: 'Lan', allowSaveForLearning: true, allowTeaching: false}, items: [], pagination: {page: 1, pages: 1, total: 0}});
+  assert.equal(data?.collection.allowSaveForLearning, true);
+  assert.equal(data?.collection.allowTeaching, false);
+  assert.equal(data?.collection.ownerName, 'Lan');
+});
 test('teaching permission decoders reject unknown statuses and incomplete grants rather than enabling actions', () => {
   assert.equal(decodeTeachingGrant({...row, status: 'OWNER'}), undefined);
   assert.equal(decodeTeachingGrant({...row, version: 0}), undefined);

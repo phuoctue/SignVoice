@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAppAccount } from "./app-session-guard";
 import { AppLink } from "./app-link";
+import { CollectionRequestsBadge } from "./navigation-counts";
 import { Presentation } from "./presentation";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
@@ -13,15 +14,19 @@ import { usePathname, useRouter } from "../lib/i18n/app-navigation";
 import { canTeach, decodeTeacherSession, teacherProgress, selectLessonWords, type TeacherSession } from "../lib/teacher-workspace";
 import { decodeTeacherApplication, teacherRetryAt } from "../lib/teacher-application";
 import {useRealtime} from '../lib/realtime';
+import {TeacherOnboarding} from './classroom-controls';
 import {decodeGrantedCollections, decodeTeachingLesson} from '../lib/collection-teaching';
 import { readOwnerPresentation } from "../lib/owner-presentation-data";
 import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
+import {automaticBox, measurement, decodeCaptionChoices, encodeCaptionChoices, type CaptionChoice} from '../lib/presentation-captions';
+import {PresentationCaptionPreview} from './presentation-caption';
 import { decodeCollection, decodeCollections } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data";
 import { CollectionShare } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-share";
 import { useLearningPage } from "../app/(app)/app/tu-dien/use-learning-page";
 import { LearningError, LearningPager } from "../app/(app)/app/tu-dien/learn-controls";
 import "./teacher-workspace.css";
 import './collection-teaching.css';
+import './classroom.css';
 
 export function TeacherGate({ children }: { children: ReactNode }) {
   const { permissions, id } = useAppAccount();
@@ -55,10 +60,12 @@ function TeacherAccessStatus() {
 
 export function TeacherNavigation() {
   const t = useT("appDictionary");
+  const tc = useT('classroom');
   const pathname = usePathname();
-  const routes = [["/app/giao-vien", "teacherOverview"], ["/app/giao-vien/chuan-bi", "teacherPrepare"], ["/app/giao-vien/trinh-chieu", "presentTitle"], ["/app/giao-vien/huong-dan", "teacherGuideTitle"]] as const;
+  const routes = [["/app/giao-vien", t('teacherOverview')], ["/app/giao-vien/chuan-bi", t('teacherPrepare')], ["/app/giao-vien/trinh-chieu", t('presentTitle')], ["/app/giao-vien/hoc-sinh", tc('students')]] as const;
   return <nav className="teacher-tabs" aria-label={t("teacherWorkspaceTitle")}>
-    {routes.map(([href, key]) => <AppLink key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{t(key)}</AppLink>)}
+    {routes.map(([href, label]) => <AppLink key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{label}</AppLink>)}
+    <details className="teacher-guide-menu"><summary>{tc('more')}</summary><AppLink href="/app/giao-vien/huong-dan">{tc('guide')}</AppLink></details>
   </nav>;
 }
 
@@ -69,7 +76,8 @@ export function TeacherOverview() {
   const [page, setPage] = useState(1);
   const [last, setLast] = useState<TeacherSession>();
   const [used, setUsed] = useState<Record<string, TeacherSession>>({});
-  const { data, busy, failed, reload } = useLearningPage(`/api/v1/sign-collections?page=${page}`, decodeCollections);
+  const { data, busy, failed, reload } = useLearningPage(`/api/v1/collection-teaching/owned?page=${page}`, decodeCollections);
+  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
   useEffect(() => {
     setLast(undefined); setUsed({});
     try {
@@ -94,9 +102,9 @@ export function TeacherOverview() {
       {data && <div className="teacher-hero-actions"><AppLink className="teacher-primary" href={next ? `/app/giao-vien/chuan-bi?collection=${next.id}` : createHref}>{next ? <Play size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}{t(next ? 'teacherNextLesson' : 'teacherCreateFirst')}</AppLink><AppLink className="teacher-secondary" href="/app/giao-vien/huong-dan">{t('teacherQuickGuide')}<ArrowRight size={18} aria-hidden="true" /></AppLink></div>}
       {last && <p className="teacher-last-session"><Clock3 size={16} aria-hidden="true" />{t('teacherLastSession', {date: formatDate(last.at)})}</p>}
     </div><div className="teacher-hero-art" aria-hidden="true"><div className="teacher-art-board"><Monitor size={64} /><span><BookOpen size={28} /><Share2 size={28} /></span></div><div className="teacher-art-caption"><Check size={18} />{t('teacherReadyToTeach')}</div></div></header>
-    <section aria-labelledby="teacher-journey-title"><div className="teacher-section-heading"><h2 id="teacher-journey-title">{t('teacherJourney')}</h2><span className="teacher-device-note">{t('teacherDeviceHistory')}</span></div>
-    <ol className="teacher-steps">{([ [BookOpen, "teacherStepChoose", 'teacherChooseHint'], [Monitor, "teacherStepStart", 'teacherStartHint'], [Share2, "teacherStepShare", 'teacherShareHint'] ] as const).map(([Icon, key, hint], index) => <li key={key} data-complete={Boolean(data && progress[index])}><div className="teacher-step-illustration"><Icon size={28} aria-hidden="true" /><span>{data && progress[index] ? <Check size={16} aria-hidden="true" /> : index + 1}</span></div><div><p>{t(key)}</p><small>{t(data && progress[index] ? (['teacherSetsReady', 'teacherLessonDone', 'teacherLinkReady'] as const)[index] : hint)}</small></div></li>)}</ol></section>
-    <section className="teacher-collections" aria-labelledby="teacher-collections-title"><div className="teacher-section-heading"><h2 id="teacher-collections-title">{t("teacherMyCollections")}</h2><AppLink href="/app/tu-dien/bo-suu-tap">{t("teacherManageCollections")}</AppLink></div>
+    <TeacherOnboarding><section aria-labelledby="teacher-journey-title"><div className="teacher-section-heading"><h2 id="teacher-journey-title">{t('teacherJourney')}</h2><span className="teacher-device-note">{t('teacherDeviceHistory')}</span></div>
+    <ol className="teacher-steps">{([ [BookOpen, "teacherStepChoose", 'teacherChooseHint'], [Monitor, "teacherStepStart", 'teacherStartHint'], [Share2, "teacherStepShare", 'teacherShareHint'] ] as const).map(([Icon, key, hint], index) => <li key={key} data-complete={Boolean(data && progress[index])}><div className="teacher-step-illustration"><Icon size={28} aria-hidden="true" /><span>{data && progress[index] ? <Check size={16} aria-hidden="true" /> : index + 1}</span></div><div><p>{t(key)}</p><small>{t(data && progress[index] ? (['teacherSetsReady', 'teacherLessonDone', 'teacherLinkReady'] as const)[index] : hint)}</small></div></li>)}</ol></section></TeacherOnboarding>
+    <section className="teacher-collections" aria-labelledby="teacher-collections-title"><div className="teacher-section-heading"><h2 id="teacher-collections-title">{t("teacherMyCollections")}</h2><AppLink className="teacher-secondary" href="/app/tu-dien/bo-suu-tap">{t("teacherManageCollections")}<CollectionRequestsBadge /></AppLink></div>
       {busy && <p role="status">{t("loadingCollectionsStatus")}</p>}
       {failed && <LearningError message={t("collectionsLoadFailed")} retry={reload} />}
       {data && !data.items.length && <div className="teacher-empty"><span className="teacher-empty-art" aria-hidden="true"><BookOpen size={48} /><Plus size={24} /></span><h3>{t('teacherEmptyTitle')}</h3><p>{t('teacherEmptyBody')}</p><AppLink className="teacher-primary" href={createHref}><Plus size={18} aria-hidden="true" />{t('teacherCreateFirst')}</AppLink><AppLink className="teacher-secondary" href="/app/giao-vien/huong-dan">{t('teacherQuickGuide')}</AppLink></div>}
@@ -113,7 +121,7 @@ function GrantedCollections() {
   const {data, busy, failed, reload} = useLearningPage(`/api/v1/collection-teaching/granted?page=${page}`, decodeGrantedCollections);
   useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
   return <section className="teacher-collections" aria-labelledby="teacher-granted-title" data-testid="teacher-granted-collections">
-    <div className="teacher-section-heading"><h2 id="teacher-granted-title">{t('grantCollections')}</h2><AppLink href="/app/tu-dien/bo-suu-tap/kham-pha">{t('grantRequest')}</AppLink></div><p>{t('grantCollectionsHelp')}</p>
+    <div className="teacher-section-heading"><h2 id="teacher-granted-title">{t('grantCollections')}</h2><AppLink className="teacher-secondary" href="/app/tu-dien/bo-suu-tap/kham-pha">{t('grantRequest')}</AppLink></div><p>{t('grantCollectionsHelp')}</p>
     {busy && <p role="status">{t('loading')}</p>}{failed && <LearningError message={t('grantLoadFailed')} retry={reload} />}
     {data && !data.items.length && <p className="teacher-empty">{t('grantCollectionsEmpty')}</p>}
     <div className="teacher-collection-grid">{data?.items.map(item => <article className="teacher-collection-card" key={item.collectionId}><div className="teacher-card-content"><BookOpen size={28} aria-hidden="true" /><h3>{item.name}</h3><p>{t('grantReadOnly', {name: item.ownerName})}</p><AppLink className="teacher-primary" href={`/app/giao-vien/chuan-bi?collection=${item.collectionId}`}><Play size={18} aria-hidden="true" />{t('grantCollections')}</AppLink></div></article>)}</div>
@@ -160,6 +168,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<string[]>();
+  const [captionChoices, setCaptionChoices] = useState<Record<string, CaptionChoice>>(() => decodeCaptionChoices(query.get('masks')));
   const [quiz, setQuiz] = useState(false);
   const [shareStudents, setShareStudents] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -196,7 +205,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   }, [id, request, selectedKey, accountId, retry]);
   if (presenting) return <>
     <Presentation source={{ kind: "owner", id }} teacher quiz={query.get("mode") === "quiz"} shareStudents={query.get("share") === "1"}
-      liveRequest={request} loadPage={loadPage} backHref={localePath(`/app/giao-vien/chuan-bi?collection=${id}`, locale)} href={`/app/giao-vien/trinh-chieu?${query}`}
+      liveRequest={request} loadPage={loadPage} backHref={localePath(`/app/giao-vien/chuan-bi?collection=${id}&masks=${encodeURIComponent(encodeCaptionChoices(decodeCaptionChoices(query.get('masks'))))}`, locale)} href={`/app/giao-vien/trinh-chieu?${query}`}
       ownerSharing={{ shareCode: collection?.shareCode, open: () => {if (!collection?.readOnly) setSharing(true);} }} />
     {sharing && collection && !collection.readOnly && <CollectionShare collection={collection.collection} close={() => { setSharing(false); reload(); }} />}
   </>;
@@ -206,9 +215,21 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
     {failed ? <LearningError message={t("collectionsLoadFailed")} retry={() => setRetry(value => value + 1)} /> : !lesson ? <p role="status">{t("loadingCollectionsStatus")}</p> : <div className="teacher-prepare-grid"><section aria-label={t("teacherSelectSigns")} className="teacher-signs">
         <h2>{t("teacherSelectSigns")}</h2><p>{t("teacherSelected", { count: String(selected?.length ?? 0), total: String(lesson.total) })}</p>
         {lesson.items.map(item => <article key={item.id} className="teacher-sign">
-          {/* Silent VSL preview; the adjacent sign name is its supplied text equivalent. */}
-          {item.videoPath && <video src={item.videoPath} controls muted playsInline preload="none" aria-label={t("presentVideo")} />}
+          {item.videoPath && <PresentationCaptionPreview item={item} override={captionChoices[item.id]} />}
+          <div className="teacher-caption-options">
           <label><input type="checkbox" checked={selected?.includes(item.id) ?? false} onChange={event => setSelected(previous => event.target.checked ? [...(previous ?? []), item.id] : previous?.filter(value => value !== item.id))} /><span>{item.word}</span></label>
+          {item.videoPath && <>
+            <label className="teacher-caption-label">{t('captionRegion')}<select aria-describedby={`caption-hint-${item.id}`} value={!automaticBox(item.videoPath, item.captionRegion ?? 'unknown') || (captionChoices[item.id] && captionChoices[item.id] !== item.captionRegion) ? 'none' : captionChoices[item.id] ?? 'auto'} onChange={event => setCaptionChoices(previous => {
+              const next = {...previous};
+              if (event.target.value === 'auto') delete next[item.id];
+              else next[item.id] = event.target.value as CaptionChoice;
+              return next;
+            })}>{automaticBox(item.videoPath, item.captionRegion ?? 'unknown') && <><option value="auto">{t('captionAutomatic')}</option><option value={item.captionRegion}>{t(item.captionRegion === 'top' ? 'captionTop' : 'captionBottom')}</option></>}<option value="none">{t('captionNone')}</option></select></label>
+            <p id={`caption-hint-${item.id}`} className="teacher-caption-hint">{t(measurement(item.videoPath) === 'unsafe' ? 'captionUnsafe' :
+              item.captionRegion !== 'none' && !automaticBox(item.videoPath, item.captionRegion ?? 'unknown') ? 'captionUnknown' :
+              item.captionRegion === 'top' ? 'captionSourceTop' : item.captionRegion === 'bottom' ? 'captionSourceBottom' : item.captionRegion === 'none' ? 'captionSourceNone' : 'captionUnknown')}</p>
+          </>}
+          </div>
         </article>)}
       </section><aside className="teacher-lesson-options"><fieldset><legend>{t("teacherMode")}</legend>
         <label><input type="radio" name="lesson-mode" checked={!quiz} onChange={() => setQuiz(false)} /><span><strong>{t("teacherIntroduce")}</strong><small>{t("teacherIntroduceHint")}</small></span></label>
@@ -217,6 +238,8 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
         {shareStudents && <p>{t("teacherShareOptIn")}</p>}
         <button className="teacher-primary" type="button" disabled={!selected?.length} onClick={() => {
           const params = new URLSearchParams({ collection: id, mode: quiz ? "quiz" : "intro", share: shareStudents ? "1" : "0", signs: selected?.join(",") ?? "" });
+          const masks = encodeCaptionChoices(captionChoices);
+          if (masks) params.set('masks', masks);
           router.push(`/app/giao-vien/trinh-chieu?${params}`);
         }}><Play size={18} aria-hidden="true" />{t("teacherStartPresentation")}</button>
         {!lesson.items.length && <p>{t("teacherNoSigns")}</p>}

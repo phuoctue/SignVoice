@@ -1,6 +1,18 @@
 import type vi from "../vi/appDictionary.ts";
 
 export default {
+  captionPreview: "Preview with answer masking",
+  captionPreviewVideo: "Preview the sign {word}",
+  captionRegion: "Mask region for this lesson",
+  captionAutomatic: "Use video source profile",
+  captionTop: "Mask the top right",
+  captionBottom: "Mask the bottom right",
+  captionNone: "No mask",
+  captionSourceTop: "This source has text at the top right. Preview to check the mask region.",
+  captionSourceBottom: "This source has text at the bottom right. Preview to check the mask region.",
+  captionSourceNone: "This source has no answer caption; keep the full signing frame.",
+  captionUnsafe: "The text overlaps the signing hand, so masking is unavailable. Leave this sign out of the quiz or use Introduction mode.",
+  captionUnknown: "This video may contain text — preview it before quizzing.",
   cameraNoCameraCount: "Not applicable: no camera",
   cameraPermissionDeniedCount: "Not applicable: camera permission not granted",
   // Dictionary browse (/app/tu-dien/kham-pha)
@@ -477,7 +489,7 @@ export default {
   teacherIntroduce: "Introduce",
   teacherIntroduceHint: "Show names and meanings with each video.",
   teacherQuiz: "Quiz the class",
-  teacherQuizHint: "Hide names and cover text at the top of the video until answers are revealed.",
+  teacherQuizHint: "Hide names and cover the caption region for each video source until answers are revealed.",
   teacherShareStudents: "Share with students",
   teacherShareOptIn: "Enable link sharing in the student code dialog when ready. The collection is never automatically made public.",
   teacherStartPresentation: "Start presentation",

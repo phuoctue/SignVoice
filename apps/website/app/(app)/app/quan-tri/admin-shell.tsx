@@ -21,7 +21,8 @@ import {
 	X,
 } from "lucide-react";
 import { usePathname } from "../../../../lib/i18n/app-navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useContext, useEffect, useState } from "react";
+import { NavigationCountBadge, NavigationCountsContext } from "../../../../components/navigation-counts";
 import { AppLink } from "../../../../components/app-link";
 import { NotificationBell } from "../../../../components/app-notifications";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -172,6 +173,7 @@ function NavItem({
 	testId,
 	current,
 	onNavigate,
+	count,
 }: {
 	href: string;
 	label: string;
@@ -179,6 +181,7 @@ function NavItem({
 	testId: string;
 	current: boolean;
 	onNavigate: () => void;
+	count?: number;
 }) {
 	const { label: adminLabel } = useAdminCopy();
 	return (
@@ -190,8 +193,9 @@ function NavItem({
 				className="qt-nav-link"
 				onClick={onNavigate}
 			>
-				<Icon size={19} aria-hidden="true" />
-				<span className="truncate">{adminLabel(label)}</span>
+				<Icon size={22} aria-hidden="true" />
+				<span className="qt-nav-label">{adminLabel(label)}</span>
+				<NavigationCountBadge count={count} />
 			</AppLink>
 		</li>
 	);
@@ -202,6 +206,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const path = usePathname();
 	const { request } = useAppAccount();
+	const counts = useContext(NavigationCountsContext);
 	const desktop = useDesktopLayout();
 	const [auth, setAuth] = useState<AdminAuth | null>(null);
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -278,6 +283,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
 										label={adminLabel(item.title)}
 										icon={navIcons[item.key]}
 										testId={`admin-nav-${item.key}`}
+										count={item.key === 'contentReview' ? (auth?.can('dictionary:write') ? counts.contentReview : undefined)
+                      : item.key === 'teachers' ? counts.teachers
+                      : item.key === 'collections' && auth?.can('collections:moderate') ? counts.collections : undefined}
 										current={
 											path === item.href || path.startsWith(`${item.href}/`)
 										}

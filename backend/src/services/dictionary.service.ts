@@ -1,4 +1,5 @@
 import { isCameraExempt } from './camera-exemption';
+import {presentationCaptionRegion} from './presentation-caption-region';
 import {publicMeaningEn} from './dictionary-meaning';
 import { Types } from 'mongoose';
 import { DictionaryEntry, DifficultyLevel, EntryStatus, IDictionaryEntry } from '../models/DictionaryEntry.model';
@@ -30,6 +31,7 @@ export function publicDictionaryEntry(entry: DictionaryDocument) {
     socialUse: item.socialUse,
     notes: item.notes,
     videoUrl: item.videoUrl,
+    captionRegion: presentationCaptionRegion(item.notes),
     signTemplate: signTemplateForVideo(item.videoUrl), cameraExempt: isCameraExempt({ videoUrl: item.videoUrl }),
     thumbnailUrl: item.thumbnailUrl,
     imageUrls: item.imageUrls,

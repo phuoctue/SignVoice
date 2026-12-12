@@ -56,6 +56,7 @@ async function setup(browser, admin = false, staff = false) {
     }
     if (p === '/api/v1/users/profile') return ok({id: userId, displayName: 'Nguyễn Minh An', email: 'giaovien@example.test', role: 'USER', accountType: 'LOCAL', isGuest: false});
     if (p === '/api/v1/users/settings') return ok({avatarColor: 0, notificationsEnabled: true});
+    if (p === '/api/v1/teachers/onboarding') return ok({understood: true});
     if (p === '/api/v1/teachers/me') return readUnavailable ? route.fulfill({status: 503, json: {success: false, error: {code: 'SERVICE_UNAVAILABLE', message: 'Chưa thể đọc trạng thái đăng ký. Vui lòng tải lại.'}}}) : ok(application);
     if (p === '/api/v1/teachers/apply') {
       if (unavailable) return route.fulfill({status: 503, json: {success: false, error: {code: 'TEACHER_INDEXES_NOT_READY', message: 'Đăng ký giáo viên chưa sẵn sàng. Vui lòng thử lại sau.'}}});
@@ -90,7 +91,7 @@ async function setup(browser, admin = false, staff = false) {
         body: body.reason || 'Thông tin đăng ký giáo viên đã cập nhật.', route: action === 'approve' ? '/app/giao-vien' : '/app/ho-so/giao-vien'});
       return ok(application);
     }
-    if (p === '/api/v1/sign-collections') return ok({ items: [], pagination: { page: 1, pages: 1, total: 0 } });
+    if (p === '/api/v1/sign-collections' || p === '/api/v1/collection-teaching/owned') return ok({ items: [], pagination: { page: 1, pages: 1, total: 0 } });
     if (p === '/api/v1/collection-teaching/granted') return ok({items: [], page: 1, pages: 1});
     return route.fallback();
   });

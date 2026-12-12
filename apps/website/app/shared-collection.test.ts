@@ -56,7 +56,10 @@ test("keeps only managed media and text from the answer", async () => {
   assert.deepEqual(data.items[0].imagePaths, [media]);
   assert.equal(data.items[0].videoPath, undefined);
   assert.equal(data.items[0].posterPath, undefined);
-  assert.ok(!JSON.stringify(data).includes("external.invalid") && !JSON.stringify(data).includes("owner"));
+  assert.ok(!JSON.stringify(data).includes("external.invalid"));
+  assert.equal(Object.hasOwn(data.collection, 'userId'), false);
+  assert.equal(Object.hasOwn(data.collection, 'ownerId'), false);
+  assert.equal(Object.hasOwn(data.items[0], 'ownerEmail'), false);
 });
 
 test("separates a withdrawn link, a limited client and a failed read", async () => {

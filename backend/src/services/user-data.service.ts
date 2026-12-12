@@ -1,5 +1,6 @@
 import {ScoringReport} from '../models/ScoringReport.model';
 import {TeacherApplication} from '../models/TeacherApplication.model';
+import {detachClassroomAccount} from './class-lifecycle.service';
 import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
 import {AuditLog} from '../models/AuditLog.model';
 import mongoose, { ClientSession, Types } from 'mongoose';
@@ -75,6 +76,7 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
   const settings = await UserSettings.deleteOne({userId}, {session});
   await NotificationDismissal.collection.deleteMany({userId}, {session});
   if (deletingAccount) {
+    await detachClassroomAccount(userId, session, new Date());
     const applications = await TeacherApplication.find({userId}).select('_id').session(session);
     await AuditLog.deleteMany({resourceType: 'TeacherApplication', resourceId: {$in: applications.map(row => row._id)}}, {session});
     await TeacherApplication.deleteMany({userId}, {session});

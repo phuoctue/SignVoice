@@ -35,7 +35,7 @@ async function collectionTeaching(browser, origin, fixtures, audit) {
         const gone = () => route.fulfill({status: 404, json: {success: false, error: {code: 'NOT_FOUND', message: 'Không tìm thấy dữ liệu.'}}});
         if (p === '/api/v1/auth/me') return ok({id: kind === 'owner' ? ownerId : teacherId, displayName: kind === 'owner' ? 'Nguyễn Minh An' : 'Trần Thu Hà', isGuest: false, role: 'USER', permissions: kind === 'teacher' ? ['teacher:use'] : []});
         if (p === '/api/v1/users/notifications') return ok({items: notices[kind], unread: notices[kind].length});
-        if (p === '/api/v1/sign-collections') return ok({items: kind === 'owner' && !deleted ? [collection()] : [], pagination: {page: 1, pages: 1, total: kind === 'owner' ? 1 : 0}});
+        if (p === '/api/v1/sign-collections' || p === '/api/v1/collection-teaching/owned') return ok({items: kind === 'owner' && !deleted ? [collection()] : [], pagination: {page: 1, pages: 1, total: kind === 'owner' ? 1 : 0}});
         if (p === `/api/v1/sign-collections/${id}`) {
           if (method === 'DELETE') {assert.equal(kind, 'owner'); deleted = true; writes.push('delete'); return ok({deleted: true});}
           return kind === 'owner' && !deleted ? ok(pageData()) : gone();

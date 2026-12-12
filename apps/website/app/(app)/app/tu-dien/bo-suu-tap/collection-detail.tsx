@@ -9,6 +9,7 @@ import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
 import { ConfirmDialog } from "../../../../../components/confirm-dialog";
 import { CollectionTeachingRequests } from "../../../../../components/collection-teaching";
+import {CollectionPermissionSettings} from '../../../../../components/collection-permissions';
 import { isMachineTranslatedMeaning, VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
 import { Button } from "../../../../../components/ui-app/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../../../components/ui-app/dropdown-menu";
@@ -17,6 +18,7 @@ import { collectionHref, collectionPersonalHref, reviewPlaceholderRoute, signCol
 import { record } from "../../../../../lib/auth-session";
 import { useT } from "../../../../../lib/i18n/client";
 import { notify } from "../../../../../lib/notify";
+import {useRealtime} from '../../../../../lib/realtime';
 import { LearningError, LearningPager, LearningRefresh } from "../learn-controls";
 import { WordPreviewContent } from "../learn-preview";
 import { topicSearch } from "../learning-hub";
@@ -91,7 +93,8 @@ export function CollectionDetail({ id }: { id: string }) {
   const api = `/api/v1/sign-collections/${id}` as const;
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  const { data, busy, failed, reload } = useLearningPage(`${api}?${new URLSearchParams({ page: String(page), search })}`, decodeCollection);
+  const { data, dataRevision, busy, failed, reload } = useLearningPage(`${api}?${new URLSearchParams({ page: String(page), search })}`, decodeCollection);
+  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
   const [lastCollection, setLastCollection] = useState<NonNullable<typeof data>["collection"]>();
   const [panel, setPanel] = useState<Panel>();
   const [personalEditor, setPersonalEditor] = useState<PersonalWordRecord | "create">();
@@ -171,6 +174,7 @@ export function CollectionDetail({ id }: { id: string }) {
         <CollectionPhoto avatar={collection?.avatar} thumbnail={collection?.thumbnail} />
         <div>
           <h2>{collection?.name ?? t("collectionsTitle")}</h2>
+          {collection?.origin && <p className="collection-attribution">{tc('savedFrom', {name: collection.origin.ownerName})}</p>}
           {collection?.description && <p>{collection.description}</p>}
           {collection && <p>{t("collectionStats", { total: collection.total, review: collection.review })}</p>}
           {collection && <span className="collection-visibility">{collection.discovery && collection.moderation === 'CLEAR' ? <Globe size={16} aria-hidden="true" /> : collection.shareCode && collection.moderation !== 'BLOCKED' ? <Link2 size={16} aria-hidden="true" /> : <LockKeyhole size={16} aria-hidden="true" />}{tc(collection.discovery && collection.moderation === 'CLEAR' ? 'visibilityPublic' : collection.shareCode && collection.moderation !== 'BLOCKED' ? 'visibilityLink' : 'visibilityPrivate')}</span>}
@@ -195,12 +199,13 @@ export function CollectionDetail({ id }: { id: string }) {
     {collection && <section className="collection-sharing-management" aria-labelledby="collection-manage-title" data-testid="collection-sharing-management">
       <div className="collection-manage-heading"><Share2 size={24} aria-hidden="true" /><div><h2 id="collection-manage-title">{tc('manageTitle')}</h2><p>{tc('manageHelp')}</p></div></div>
       <div className="collection-manage-grid">
-        <article className="collection-manage-card"><h3><Link2 size={20} aria-hidden="true" />{tc('shareTitle')}</h3><p>{tc('shareHelp')}</p><Button disabled={pending} onClick={() => open({type: 'share'})}><Share2 size={18} aria-hidden="true" />{tc('shareAction')}</Button></article>
+        <article className="collection-manage-card"><h3><Link2 size={20} aria-hidden="true" />{tc('shareTitle')}</h3><p>{tc(collection.origin ? 'savedCopyHelp' : 'shareHelp')}</p>{!collection.origin && <Button disabled={pending} onClick={() => open({type: 'share'})}><Share2 size={18} aria-hidden="true" />{tc('shareAction')}</Button>}</article>
         <article className="collection-manage-card"><h3><Pencil size={20} aria-hidden="true" />{tc('editTitle')}</h3><p>{tc('editHelp')}</p><Button variant="outline" disabled={pending} onClick={() => open({type: 'edit'})}>{tc('editAction')}</Button></article>
         <article className="collection-manage-card"><h3><Trash2 size={20} aria-hidden="true" />{tc('deleteTitle')}</h3><p>{tc('deleteHelp')}</p><Button variant="outline" className="collection-danger" disabled={pending} onClick={() => open({type: 'delete'})}>{tc('deleteTitle')}</Button></article>
       </div>
+      {!collection.origin && <CollectionPermissionSettings id={id} value={collection} dataRevision={dataRevision} onSaved={reload} />}
     </section>}
-    {collection && <CollectionTeachingRequests id={id} />}
+    {collection && !collection.origin && <CollectionTeachingRequests id={id} />}
     {locale === "en" && (collection?.libraryCount ?? 0) > 0 && <VslDisclaimer locale="en" variant="app" />}
     {(Boolean(collection?.total) || search !== "") && <CollectionSearch label={t("searchInCollectionLabel")} search={search} change={find} />}
     {busy && <div className="lib-progress" role="progressbar" aria-label={t("loadingCollectionsStatus")} />}

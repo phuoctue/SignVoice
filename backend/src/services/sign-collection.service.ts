@@ -1,4 +1,5 @@
 import {randomBytes} from 'node:crypto';
+import {presentationCaptionProjection} from './presentation-caption-region';
 import {Types,PipelineStage} from 'mongoose';
 import {SignCollection,SignNote,CollectionReport} from '../models/SignCollection.model';
 import {CollectionImport} from '../models/CollectionImport.model';
@@ -14,13 +15,15 @@ import {pagination,regexLiteral,withAvailableMedia} from './learning.service';
 import {avatarImage as validateImage} from './avatar-media.service';
 import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
 import {AuditLog} from '../models/AuditLog.model';
-import {revokeCollectionTeaching, endGrantedPresentations} from './collection-teaching-lifecycle.service';
+import {collectionCopies, revokeCollectionTeaching, endGrantedPresentations} from './collection-teaching-lifecycle.service';
 import {publishRealtime} from './realtime.service';
+import {collectionPermission, originalCollection} from './collection-permission-access.service';
 
 export const COLLECTION_LIMIT=100, COLLECTION_WORD_LIMIT=200;
 export type PublicCollectionSnapshot={name:string;description:string;avatarImage?:string;entryIds:Types.ObjectId[];capturedAt:Date};
 export type CollectionRow={_id:Types.ObjectId;userId:Types.ObjectId;name:string;description:string;
   entryIds:Types.ObjectId[];avatarImage?:string;shareToken?:string;discoverable?:boolean;publishedAt?:Date|null;createdAt:Date;updatedAt:Date;
+  importedFrom?:Types.ObjectId;importedOwnerId?:Types.ObjectId;importedOwnerName?:string;allowSaveForLearning?:boolean;allowTeaching?:boolean;
   moderationState?:string;moderationVersion?:number;moderationReason?:string;moderatedAt?:Date;moderationSnapshot?:PublicCollectionSnapshot;reviewRequestedAt?:Date};
 export function snapshotOf(row:Pick<CollectionRow,'name'|'description'|'avatarImage'|'entryIds'>):PublicCollectionSnapshot {
   return {name:row.name,description:row.description,avatarImage:row.avatarImage || '',entryIds:row.entryIds,capturedAt:new Date()};
@@ -35,6 +38,8 @@ export async function ownedCollection(userId:Types.ObjectId,id:Types.ObjectId,se
 export async function activeCategoryIds() {return (await Category.find({status:CategoryStatus.ACTIVE}).select('_id').lean()).map(row=>row._id);}
 export function collectionDto(row:CollectionRow,owner=true) {
   return {_id:String(row._id),name:row.name,description:row.description,avatarImage:row.avatarImage || '',wordCount:row.entryIds.length,
+    allowSaveForLearning:row.allowSaveForLearning===true,allowTeaching:row.allowTeaching===true,
+    origin:row.importedFrom?{collectionId:String(row.importedFrom),ownerName:row.importedOwnerName || 'Chủ bộ'}:null,
     ...(owner?{shared:!!row.shareToken && row.moderationState!=='BLOCKED',shareCode:row.shareToken || '',discoverable:row.discoverable===true && (!row.moderationState || row.moderationState==='CLEAR'),discoveryRequested:row.discoverable===true,
       moderationState:row.moderationState || 'CLEAR',moderationVersion:row.moderationVersion || 0,moderationReason:row.moderationReason || '',reviewRequestedAt:row.reviewRequestedAt || null,updatedAt:row.updatedAt}: {})};
 }
@@ -43,10 +48,10 @@ function due(progress:{stage?:string;nextReviewAt?:Date|null}|undefined) {
 }
 
 /** Bounded, batched reads: query count does not increase with the page's cards. */
-export async function listCollections(userId:Types.ObjectId,page:number,search:string) {
+export async function listCollections(userId:Types.ObjectId,page:number,search:string,excluded:Types.ObjectId[]=[]) {
   const [rows,active]=await Promise.all([
     SignCollection.aggregate< {items:CollectionRow[];count:{total:number}[]} >([
-      {$match:{userId,...(search?{name:{$regex:regexLiteral(search),$options:'i'}}:{})}},
+      {$match:{userId,...(excluded.length?{_id:{$nin:excluded}}:{}),...(search?{name:{$regex:regexLiteral(search),$options:'i'}}:{})}},
       {$sort:{updatedAt:-1,_id:1}},{$facet:{items:[{$skip:(page-1)*10},{$limit:10}],count:[{$count:'total'}]}},
     ]),activeCategoryIds(),
   ]);
@@ -133,9 +138,11 @@ export async function removeCollectionEntry(userId:Types.ObjectId,id:Types.Objec
 }
 
 const entryFields={word:1,aliases:1,definition:1,usageExample:1,categoryId:1,videoUrl:1,thumbnailUrl:1,imageUrls:1,
+  captionRegion:presentationCaptionProjection,
   reviewStatus:{$ifNull:['$editorialReview.status',null]},
   meaningEn:{$cond:[{$eq:['$meaningEn.status','APPROVED']},{text:'$meaningEn.text',source:'$meaningEn.source',status:'$meaningEn.status',updatedAt:'$meaningEn.updatedAt'},'$$REMOVE']}};
 export async function collectionContents(row:CollectionRow,page:number,search:string,userId?:Types.ObjectId) {
+  const owner=await User.findById(row.userId).select('displayName').lean();
   const active=await activeCategoryIds();
   const filter={_id:{$in:row.entryIds},status:'PUBLISHED',categoryId:{$in:active}};
   const searchFilter=search?{$or:[{word:{$regex:regexLiteral(search),$options:'i'}},{aliases:{$regex:regexLiteral(search),$options:'i'}}]}:{};
@@ -160,7 +167,7 @@ export async function collectionContents(row:CollectionRow,page:number,search:st
   ]);
   const summary={learning:0,remembered:0,review:0,personal:0,total:0};
   if(userId)for(const item of rows[0].summary || []) {summary.total+=item.count;if(item._id==='PRIVATE')summary.personal+=item.count;else if(item._id==='REMEMBERED')summary.remembered+=item.count;else if(item._id==='REVIEW')summary.review+=item.count;else summary.learning+=item.count;}
-  return {collection:{...collectionDto(row,!!userId),wordCount:userId?summary.total:(rows[0].summary[0]?.total || 0),...(userId?{personalWordCount:summary.personal,libraryWordCount:summary.total-summary.personal}:{})},...(userId?{summary}:{}),
+  return {collection:{...collectionDto(row,!!userId),ownerName:owner?.displayName || 'Chủ bộ',wordCount:userId?summary.total:(rows[0].summary[0]?.total || 0),...(userId?{personalWordCount:summary.personal,libraryWordCount:summary.total-summary.personal}:{})},...(userId?{summary}:{}),
     items:await addInlineThumbnails(rows[0].items.map((entry:Record<string,unknown>)=>entry.isPersonal?entry:withAvailableMedia(entry))),pagination:pagination(page,rows[0].count[0]?.total || 0)};
 }
 export async function getCollection(userId:Types.ObjectId,id:Types.ObjectId,page:number,search:string) {
@@ -251,6 +258,7 @@ export async function shareCollection(userId:Types.ObjectId,id:Types.ObjectId,en
   let teachers:string[]=[];
   const result=await userTransaction(userId,async session=>{
     const row=await ownedCollection(userId,id,session);
+    if(enabled && row.importedFrom)throw new AppError('Bản lưu không được chia sẻ lại.',403,'COLLECTION_COPY_RESHARE');
     if(enabled && row.moderationState==='BLOCKED')throw new AppError('Bộ đang bị chặn chia sẻ. Hãy xem lý do và gửi lại để kiểm tra.',409,'COLLECTION_MODERATION_BLOCKED');
     const token=enabled?(row.shareToken || randomBytes(16).toString('hex')):undefined;
     const snapshot=row.discoverable && !row.moderationSnapshot?{moderationSnapshot:snapshotOf(row)}:{};
@@ -261,6 +269,8 @@ export async function shareCollection(userId:Types.ObjectId,id:Types.ObjectId,en
   if(!enabled) {
     await endGrantedPresentations(String(id));
     for(const teacherId of teachers) {publishRealtime(teacherId,'collection-teaching');publishRealtime(teacherId,'notification');}
+    const copies=await collectionCopies(id);
+    for(const holder of new Set(copies.map(copy=>String(copy.userId)))) if(!teachers.includes(holder))publishRealtime(holder,'collection-teaching');
     publishRealtime(String(userId),'collection-teaching');
   }
   return result;
@@ -269,6 +279,7 @@ export async function shareCollection(userId:Types.ObjectId,id:Types.ObjectId,en
 export async function publishCollection(userId:Types.ObjectId,id:Types.ObjectId,enabled:boolean) {
   return userTransaction(userId,async session=>{
     const row=await ownedCollection(userId,id,session);
+    if(enabled && row.importedFrom)throw new AppError('Bản lưu không được đăng khám phá.',403,'COLLECTION_COPY_RESHARE');
     if(enabled && row.moderationState && row.moderationState!=='CLEAR')throw new AppError('Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.',409,'COLLECTION_MODERATION_BLOCKED');
     if(enabled) {
       const active=(await Category.find({status:CategoryStatus.ACTIVE}).select('_id').session(session).lean()).map(item=>item._id);
@@ -287,7 +298,7 @@ export async function publishCollection(userId:Types.ObjectId,id:Types.ObjectId,
 export async function discoverCollections(page:number,search:string) {
   const [rows,active]=await Promise.all([
     SignCollection.aggregate<{items:CollectionRow[];count:{total:number}[]}>([
-      {$match:{discoverable:true,moderationState:{$nin:['HIDDEN','BLOCKED']},shareToken:{$type:'string'},'entryIds.0':{$exists:true},...(search?{name:{$regex:regexLiteral(search),$options:'i'}}:{})}},
+      {$match:{importedFrom:{$exists:false},discoverable:true,moderationState:{$nin:['HIDDEN','BLOCKED']},shareToken:{$type:'string'},'entryIds.0':{$exists:true},...(search?{name:{$regex:regexLiteral(search),$options:'i'}}:{})}},
       {$sort:{publishedAt:-1,_id:1}},
       {$lookup:{from:User.collection.name,localField:'userId',foreignField:'_id',pipeline:[{$match:{status:'ACTIVE',isGuest:false}},{$project:{_id:1}}],as:'author'}},
       {$match:{'author.0':{$exists:true}}},
@@ -305,7 +316,7 @@ export async function discoverCollections(page:number,search:string) {
   return {items:await addInlineThumbnails(items),pagination:pagination(page,rows[0]?.count[0]?.total || 0)};
 }
 export async function sharedCollection(code:string,session?:import('mongoose').ClientSession) {
-  const row=await SignCollection.findOne({shareToken:code,moderationState:{$ne:'BLOCKED'}}).session(session || null).lean() as unknown as CollectionRow|null;
+  const row=await SignCollection.findOne({shareToken:code,importedFrom:{$exists:false},moderationState:{$ne:'BLOCKED'}}).session(session || null).lean() as unknown as CollectionRow|null;
   if(!row || !await User.exists({_id:row.userId,status:AccountStatus.ACTIVE,isGuest:false}).session(session || null)) {
     throw new AppError('Mã chia sẻ không còn hiệu lực.',404,'COLLECTION_SHARE_NOT_FOUND');
   }
@@ -319,11 +330,13 @@ export async function importCollection(userId:Types.ObjectId,code:string) {
     if(source.userId.equals(userId))return {...collectionDto(source),alreadySaved:true};
     const existing=await SignCollection.findOne({userId,importedFrom:source._id}).session(session).lean() as unknown as CollectionRow|null;
     if(existing)return {...collectionDto(existing),alreadySaved:true};
+    if(!await collectionPermission(userId,await originalCollection(source._id,session),'LEARN',session))throw new AppError('Chủ bộ cần đồng ý trước khi bạn lưu về để học.',403,'COLLECTION_LEARN_PERMISSION_REQUIRED');
+    const sourceOwner=await User.findById(source.userId).select('displayName').session(session).lean();
     if(await SignCollection.countDocuments({userId}).session(session)>=COLLECTION_LIMIT)throw new AppError('Bạn đã có 100 bộ. Hãy xóa bớt trước khi lưu thêm.',409,'COLLECTION_LIMIT');
     const active=(await Category.find({status:CategoryStatus.ACTIVE}).select('_id').session(session).lean()).map(row=>row._id);
     const entries=await DictionaryEntry.find({_id:{$in:source.entryIds},status:EntryStatus.PUBLISHED,categoryId:{$in:active}}).select('_id').session(session).lean();
     if(!entries.length)throw new AppError('Bộ chưa có ký hiệu khả dụng để lưu. Hãy quay lại sau.',409,'COLLECTION_EMPTY');
-    const [created]=await SignCollection.create([{userId,name:source.name,description:source.description,avatarImage:source.avatarImage || '',entryIds:entries.map(row=>row._id),importedFrom:source._id}],{session});
+    const [created]=await SignCollection.create([{userId,name:source.name,description:source.description,avatarImage:source.avatarImage || '',entryIds:entries.map(row=>row._id),importedFrom:source._id,importedOwnerId:source.userId,importedOwnerName:sourceOwner?.displayName || 'Chủ bộ'}],{session});
     await CollectionImport.updateOne({collectionId:source._id,userId},{$setOnInsert:{saveCount:1,importCount:1,createdAt:new Date()}},{upsert:true,session});
     return {...collectionDto(created.toObject() as unknown as CollectionRow),alreadySaved:false};
   });

@@ -13,6 +13,7 @@ import {decodeTeachingStatus} from '../lib/collection-teaching';
 export function PublicTeachingEntry({code}: {code: string}) {
   const t = useT('teacher'), locale = useLocale();
   const [allowed, setAllowed] = useState(false);
+  const [canUse, setCanUse] = useState(false);
   useEffect(() => {
     let active = true;
     const session = createAppSession(() => {if (active) setAllowed(false);});
@@ -23,11 +24,11 @@ export function PublicTeachingEntry({code}: {code: string}) {
         const result = await session.restore(hinted);
         if (result.status !== 'ready' || !result.permissions.includes('teacher:use')) {if (active) setAllowed(false); return;}
         const status = await session.request(`/api/v1/collection-teaching/shared/${code}`, decodeTeachingStatus);
-        if (active) setAllowed(!status.own);
+        if (active) {setAllowed(!status.own); setCanUse(status.allowed);}
       } catch {if (active) setAllowed(false);}
     };
     void verify();
     return () => {active = false; session.close();};
   }, [code]);
-  return allowed ? <a className="button secondary" data-testid="public-teaching-request" href={localePath(collectionSharedHref(code), locale)}>{t('grantRequest')}</a> : null;
+  return allowed ? <a className="button secondary" data-testid="public-teaching-request" href={localePath(collectionSharedHref(code), locale)}>{t(canUse ? 'teachUse' : 'grantRequest')}</a> : null;
 }

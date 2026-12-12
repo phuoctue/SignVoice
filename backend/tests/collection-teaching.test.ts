@@ -98,7 +98,7 @@ it('rejects requests, supports retry and fails closed on missing indexes and mal
   const row = (await request(app).post(`${base}/shared/${code}/request`).set(auth(teacher)).send({}).expect(200)).body.data;
   await request(app).post(`${base}/requests/${grant}/reject`).set(auth(owner)).send({version: row.version}).expect(200);
   await request(app).post(`${base}/shared/${code}/request`).set(auth(teacher)).send({message: 'a\nb'}).expect(400);
-  await CollectionTeachingGrant.collection.dropIndex('collectionId_1_teacherId_1');
+  await CollectionTeachingGrant.collection.dropIndex('collectionId_1_teacherId_1_kind_1');
   try {await request(app).post(`${base}/shared/${code}/request`).set(auth(teacher)).send({}).expect(503);}
   finally {await ensureCollectionTeachingIndexes({provision: true}); await ensureCollectionTeachingIndexes({provision: true});}
 });

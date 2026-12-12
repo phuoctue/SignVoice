@@ -17,6 +17,7 @@ import { DeleteAllNotifications } from "./notification-delete-all";
 import { AppLink } from "./app-link";
 import { useAppAccount } from "./app-session-guard";
 import { useDismiss } from "./ui-app/use-dismiss";
+import { badgeText } from "../lib/navigation-counts";
 import './app-notifications.css';
 
 const NOTIFICATION_INTERVAL = 60_000;
@@ -209,7 +210,7 @@ export function NotificationBell() {
         }}
       >
         <Bell size={20} aria-hidden="true" />
-        {unread > 0 && <span className="app-notification-badge" aria-hidden="true" />}
+        {unread > 0 && <span className="app-count-badge app-notification-badge" aria-hidden="true">{badgeText(unread, 20)}</span>}
       </button>
 
       {open && (

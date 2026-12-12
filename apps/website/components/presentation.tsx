@@ -2,6 +2,9 @@
 
 import { ArrowLeft, ArrowRight, BookOpen, Copy, Eye, Maximize, Moon, MoreHorizontal, QrCode, Sun, TriangleAlert, X } from "lucide-react";
 import { useLocale } from "next-intl";
+import {useSearchParams} from 'next/navigation';
+import {decodeCaptionChoices, encodeCaptionChoices} from '../lib/presentation-captions';
+import {PresentationCaptionMask} from './presentation-caption';
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
@@ -13,7 +16,7 @@ import type {createAppSession} from '../lib/app-session';
 import type {LivePosition} from '../lib/presentation-live';
 import {useTeacherPresentation, useStudentPresentation} from './use-presentation-live';
 
-function PresentationMedia({ item, hidden, follow = false, classroom = false }: { item: PresentationWord; hidden: boolean; follow?: boolean; classroom?: boolean }) {
+function PresentationMedia({ item, override, hidden, follow = false, classroom = false }: { item: PresentationWord; override?: PresentationWord['captionRegion']; hidden: boolean; follow?: boolean; classroom?: boolean }) {
   const t = useT("appDictionary");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -37,7 +40,7 @@ function PresentationMedia({ item, hidden, follow = false, classroom = false }: 
       <div className="present-video-frame"><video key={attempt} ref={video} src={item.videoPath} poster={hidden ? undefined : item.posterPath}
         controls controlsList={hidden ? "nofullscreen nodownload noremoteplayback" : undefined} disablePictureInPicture={hidden} loop muted playsInline autoPlay={reduceMotion === false} preload="metadata"
         aria-label={t("presentVideo")} aria-describedby="present-caption" onError={() => setFailed(true)} />
-        {hidden && <div className="present-answer-mask" data-testid="present-answer-mask" aria-hidden="true" />}
+        {hidden && <PresentationCaptionMask video={video} item={item} override={override} />}
       </div>
     </> : <div className="present-media-fallback">
       {!hidden && (item.posterPath || item.imagePaths[0]) &&
@@ -59,6 +62,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
 }) {
   const t = useT("appDictionary");
   const tDict = useT("dictionary");
+  const captionChoices = encodeCaptionChoices(decodeCaptionChoices(useSearchParams().get('masks')));
   const locale = useLocale();
   const root = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -110,7 +114,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   }, []);
   const liveStatus = useStudentPresentation(kind === 'shared' ? id : '', liveSession, follow && automatic, applyLive);
   const autoLive = follow && automatic && liveStatus === 'live';
-  const studentHref = presentationStudentHref(studentBase, data?.items[currentIndex]?.studentPosition ?? position, quiz) + (teacherLive.session ? `&session=${teacherLive.session}` : '');
+  const studentHref = presentationStudentHref(studentBase, data?.items[currentIndex]?.studentPosition ?? position, quiz) + (captionChoices ? `&masks=${encodeURIComponent(captionChoices)}` : '') + (teacherLive.session ? `&session=${teacherLive.session}` : '');
 
   useEffect(() => {
     if (settings) settingsDialog.current?.showModal();
@@ -371,7 +375,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
           {!hidden && english && <EnglishMeaningSection meaning={item.meaningEn} locale="en" labels={{ label: tDict("englishMeaningLabel"), machineTranslated: tDict("machineTranslated"), unavailable: tDict("englishMeaningUnavailable") }} />}
           {!follow && !hidden && item.definition && <p lang="vi">{item.definition}</p>}
         </div>
-        <PresentationMedia key={`${page}:${item.id}`} item={item} hidden={hidden} follow={follow} classroom={classroom} />
+        <PresentationMedia key={`${page}:${item.id}`} item={item} override={decodeCaptionChoices(captionChoices)[item.id]} hidden={hidden} follow={follow} classroom={classroom} />
       </> : <div className="present-state"><h2>{t("publicSharedEmptyText")}</h2><a href={backHref}>{t("presentExit")}</a></div>}
     </section>
     <nav className="present-navigation" aria-label={t("presentNavigation")}>

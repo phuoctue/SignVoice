@@ -28,6 +28,7 @@ import { NotificationBell, NotificationContext, useNotifications } from "./app-n
 import { useAppAccount } from "./app-session-guard";
 import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
 import { canTeach } from "../lib/teacher-workspace";
+import { CollectionRequestsBadge, NavigationCountsContext, useNavigationCounts } from "./navigation-counts";
 
 export { AppLanguageSwitch };
 
@@ -223,6 +224,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const from = safeFromPath(searchParams.get("from"));
   const presentingCollection = (/^\/app\/tu-dien\/bo-suu-tap\/[a-f\d]{24}$/.test(path) && searchParams.get("present") === "1") || path === "/app/giao-vien/trinh-chieu" && /^[a-f\d]{24}$/i.test(searchParams.get("collection") ?? "");
   const account = useAppAccount();
+  const navigationCounts = useNavigationCounts();
   const { isGuest } = account;
   const [savedProfile, setSavedProfile] = useState<{ displayName: string; email: string }>();
   const { displayName, email } = savedProfile ?? account;
@@ -386,6 +388,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                     >
                       <Icon size={20} aria-hidden="true" />
                       <span>{label(route.label)}</span>
+                      {route.id === 'dictionary' && <CollectionRequestsBadge />}
                     </AppLink>
                   </li>
                 );
@@ -476,6 +479,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                   >
                     <Icon size={20} aria-hidden="true" />
                     <span>{label(route.label)}</span>
+                    {route.id === 'dictionary' && <CollectionRequestsBadge />}
                   </AppLink>
                 </li>
               );
@@ -488,9 +492,11 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
 
   return (
     <NotificationContext.Provider value={inbox}>
+      <NavigationCountsContext.Provider value={navigationCounts}>
       <AccountMenuContext.Provider value={accountMenu}>
         <HeaderSlots.Provider value={{ title: headerTitle, actions: headerActions, renderHeading: !ownsMainHeading }}>{layout}</HeaderSlots.Provider>
       </AccountMenuContext.Provider>
+      </NavigationCountsContext.Provider>
     </NotificationContext.Provider>
   );
 }

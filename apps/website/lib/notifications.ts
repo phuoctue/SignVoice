@@ -17,7 +17,7 @@ export function decodeInbox(value: unknown, locale: Locale = "vi") {
       ...(typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt)) ? {createdAt: row.createdAt} : {}),
       ...(row.kind === 'STUDY_REMINDER' && row.browserReminder === true ? {reminder: true} : {}),
       review: row.kind === "REVIEW", learning: row.route === "/learn" || row.route === "/learn?tab=1", ...(row.route === '/rewards' ? {reward: true} : {}),
-      ...((['/app/giao-vien', '/app/ho-so/giao-vien'].includes(String(row.route)) || /^\/app\/tu-dien\/bo-suu-tap\/[a-f\d]{24}$/.test(String(row.route))) ? {href: row.route as string} : {}) }];
+      ...((['/app/giao-vien', '/app/ho-so/giao-vien', '/app/lop-cua-toi'].includes(String(row.route)) || /^\/app\/tu-dien\/bo-suu-tap\/(?:[a-f\d]{24}|chia-se\/[a-f\d]{32})$/.test(String(row.route))) ? {href: row.route as string} : {}) }];
   });
 }
 

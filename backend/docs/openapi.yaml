@@ -72,7 +72,7 @@ components:
           schema: {type: object, additionalProperties: false, required: [version], properties: {version: {type: integer, minimum: 1}}}
   responses:
     CollectionTeachingResult:
-      description: Yêu cầu dùng bộ để dạy; Cache-Control no-store
+      description: Yêu cầu LEARN hoặc TEACH; Cache-Control no-store
       content:
         application/json:
           schema:
@@ -103,13 +103,331 @@ components:
       description: JWT access token nhận được từ endpoint đăng nhập
 
   schemas:
+    ClassSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - joinMode
+        - status
+        - studentCount
+        - pendingCount
+        - joinCodeActive
+      properties:
+        id:
+          type: string
+          pattern: ^[a-fA-F0-9]{24}$
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        description:
+          type: string
+          maxLength: 300
+        level:
+          type: string
+          maxLength: 40
+        joinMode:
+          type: string
+          enum:
+            - APPROVE
+            - OPEN
+        status:
+          type: string
+          enum:
+            - ACTIVE
+            - ARCHIVED
+        studentCount:
+          type: integer
+          minimum: 0
+          maximum: 60
+        pendingCount:
+          type: integer
+          minimum: 0
+          maximum: 30
+        joinCodeActive:
+          type: boolean
+        joinCodeExpiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        consentVersion:
+          type: string
+        retentionUntil:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+    ClassMember:
+      type: object
+      additionalProperties: false
+      required:
+        - memberId
+        - displayName
+        - state
+      properties:
+        memberId:
+          type: string
+          pattern: ^[a-fA-F0-9]{24}$
+        displayName:
+          type: string
+        note:
+          type: string
+          maxLength: 300
+          description: Teacher-private note; never returned to students
+        state:
+          type: string
+          enum:
+            - ACTIVE
+            - PENDING
+        joinedAt:
+          type: string
+          format: date-time
+    ClassConsent:
+      type: object
+      additionalProperties: false
+      required:
+        - version
+        - shows
+        - neverShows
+      properties:
+        version:
+          type: string
+        shows:
+          type: array
+          maxItems: 6
+          items:
+            type: string
+        neverShows:
+          type: array
+          maxItems: 5
+          items:
+            type: string
+    ClassPreview:
+      type: object
+      additionalProperties: false
+      required:
+        - className
+        - teacherName
+        - teacherVerified
+        - joinMode
+        - consent
+      properties:
+        className:
+          type: string
+        description:
+          type: string
+        level:
+          type: string
+        teacherName:
+          type: string
+        teacherVerified:
+          type: boolean
+        joinMode:
+          type: string
+          enum:
+            - APPROVE
+            - OPEN
+        alreadyMember:
+          type: boolean
+        consent:
+          $ref: "#/components/schemas/ClassConsent"
+    ClassJoinReceipt:
+      type: object
+      additionalProperties: false
+      required:
+        - membership
+      properties:
+        membership:
+          type: object
+          additionalProperties: false
+          required:
+            - classId
+            - state
+          properties:
+            classId:
+              type: string
+              pattern: ^[a-fA-F0-9]{24}$
+            state:
+              type: string
+              enum:
+                - ACTIVE
+                - PENDING
+        alreadyMember:
+          type: boolean
+    MyClass:
+      type: object
+      additionalProperties: false
+      required:
+        - classId
+        - name
+        - role
+        - state
+        - teacherName
+        - archived
+        - suspended
+      properties:
+        classId:
+          type: string
+          pattern: ^[a-fA-F0-9]{24}$
+        name:
+          type: string
+        description:
+          type: string
+        role:
+          type: string
+          enum:
+            - TEACHER
+            - STUDENT
+        state:
+          type: string
+          enum:
+            - ACTIVE
+            - PENDING
+        classAlias:
+          type: string
+        consentCurrent:
+          type: boolean
+        consentVersion:
+          type: string
+        teacherName:
+          type: string
+        teacherVerified:
+          type: boolean
+        archived:
+          type: boolean
+        suspended:
+          type: boolean
+    ClassDataExport:
+      type: object
+      additionalProperties: false
+      properties:
+        exportVersion:
+          type: integer
+        exportedAt:
+          type: string
+          format: date-time
+        classMemberships:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              classId:
+                type: string
+              className:
+                type: string
+              role:
+                type: string
+                enum:
+                  - TEACHER
+                  - STUDENT
+              state:
+                type: string
+                enum:
+                  - ACTIVE
+                  - PENDING
+                  - REMOVED
+              classAlias:
+                type: string
+              consentAt:
+                type: string
+                format: date-time
+              consentVersion:
+                type: string
+              eligibilityConfirmedAt:
+                type: string
+                format: date-time
+              joinedAt:
+                type: string
+                format: date-time
+              pendingExpiresAt:
+                type: string
+                format: date-time
+                nullable: true
+        classesOwned:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              classId:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+              level:
+                type: string
+              joinMode:
+                type: string
+                enum:
+                  - APPROVE
+                  - OPEN
+              status:
+                type: string
+                enum:
+                  - ACTIVE
+                  - ARCHIVED
+              createdAt:
+                type: string
+                format: date-time
+        classInvitations:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              classId:
+                type: string
+              expiresAt:
+                type: string
+                format: date-time
+              createdAt:
+                type: string
+                format: date-time
+    ClassInvitation:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - className
+        - teacherName
+        - joinMode
+        - consent
+        - expiresAt
+      properties:
+        id:
+          type: string
+          pattern: ^[a-fA-F0-9]{24}$
+        className:
+          type: string
+        teacherName:
+          type: string
+        teacherVerified:
+          type: boolean
+        joinMode:
+          type: string
+          enum:
+            - APPROVE
+            - OPEN
+        consent:
+          $ref: "#/components/schemas/ClassConsent"
+        expiresAt:
+          type: string
+          format: date-time
     CollectionTeachingGrant:
       type: object
       description: Grant không trả ownerId/teacherId; phía giáo viên nhận ownerName hoặc attribution, danh sách của chủ bộ nhận teacherName.
-      required: [id, collectionId, status, message, version, createdAt, updatedAt]
+      required: [id, collectionId, kind, status, message, retryAt, version, createdAt, updatedAt]
       properties:
         id: {type: string, pattern: '^[a-f0-9]{24}$'}
         collectionId: {type: string, pattern: '^[a-f0-9]{24}$'}
+        kind: {type: string, enum: [LEARN, TEACH]}
+        retryAt: {type: string, format: date-time, nullable: true, description: Earliest reapply time after rejection or revocation; otherwise null}
         status: {type: string, enum: [PENDING, APPROVED, REJECTED, REVOKED]}
         message: {type: string, maxLength: 500}
         version: {type: integer, minimum: 1}
@@ -1474,6 +1792,44 @@ components:
           format: date-time
 
 paths:
+  /api/v1/users/navigation-counts:
+    get:
+      tags: [Users]
+      summary: Permission-filtered pending navigation work for the caller
+      description: >-
+        Permanent authenticated accounts only; no-store; 60 requests per minute per caller.
+        Counts stop at 100 (render 99+). Omitted keys mean no permission, never zero access.
+        contentReview requires dictionary:read and dictionary:write and counts needsReview=true
+        within the caller's existing edit/publish scope. teachers requires teachers:review,
+        counts PENDING applications and excludes the caller's own application.
+        collections requires management access, collections:read and collections:moderate;
+        it sums OPEN reports and public/snapshotted review requests (two separate actions can
+        belong to the same collection). collectionRequests counts only PENDING teaching grants
+        owned by the caller, without requiring teacher approval. Uses bounded existing-index
+        counts with a 3-second query deadline; no process cache of authorization or results.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Pending counts, filtered before querying each management section
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data:
+                    type: object
+                    additionalProperties: false
+                    properties:
+                      contentReview: {type: integer, minimum: 0, maximum: 100}
+                      teachers: {type: integer, minimum: 0, maximum: 100}
+                      collections: {type: integer, minimum: 0, maximum: 100}
+                      collectionRequests: {type: integer, minimum: 0, maximum: 100}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED or inactive trial}
+        '429': {description: Caller request limit exceeded}
+        '500': {description: Count query failed or exceeded its deadline}
   /teachers/apply:
     post:
       tags: [Teachers]
@@ -1498,30 +1854,85 @@ paths:
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: TEACHER_RATE_LIMITED}
         '503': {description: TEACHER_INDEXES_NOT_READY}
-  /collection-teaching/shared/{code}:
+  /api/v1/collection-teaching/owned:
     get:
       tags: [Teachers]
-      summary: Trạng thái xin phép dạy của giáo viên đang đăng nhập
+      summary: List owned collections currently usable for teaching
       description: >-
-        Tài khoản thường có teacher:use; 120 lần/phút/người. Chỉ đọc yêu cầu của chính mình.
-        Mã chia sẻ phải còn hiệu lực; không trả dữ liệu cá nhân của chủ bộ ngoài tên hiển thị.
-        data gồm collectionId, own, ownerName, grant (CollectionTeachingGrant hoặc null).
+        Permanent account with teacher:use; 120 requests/minute/user; Cache-Control no-store.
+        Original owned collections are included. Saved copies require current TEACH permission
+        from the original collection (global allowTeaching or an approved TEACH grant).
+        Missing or unavailable originals are excluded before pagination; 10 collections/page.
       security: [{bearerAuth: []}]
-      parameters: [{in: path, name: code, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}]
+      parameters: [{in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}]
       responses:
-        '200': {description: 'success=true; data={collectionId, own, ownerName, grant}'}
+        '200': {description: 'success=true; data={items: owned collection DTOs, pagination:{page,pages,total}}; DTOs include allowSaveForLearning, allowTeaching and origin (null or {collectionId,ownerName})'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_FORBIDDEN or AUTH_GUEST_RESTRICTED}
+        '423': {description: ACCOUNT_DELETION_PENDING}
+        '429': {description: Too many requests}
+  /api/v1/collection-teaching/{id}/permissions:
+    patch:
+      tags: [Teachers]
+      summary: Set learning and teaching permissions on an original owned collection
+      description: >-
+        Permanent owner account; teacher:use is not required. 30 requests/minute/user;
+        Cache-Control no-store. Both flags default false and are independent.
+        Submit only changed flags; omitted flags retain their current server value.
+        Saved copies cannot change permissions or be reshared. Withdrawing LEARN prevents new
+        saves but preserves existing copies for learning. Withdrawing automatic TEACH ends
+        affected live presentations; explicit approved TEACH grants remain valid.
+        Emits collection-teaching to owner, copy holders and requesters after commit.
+      security: [{bearerAuth: []}]
+      parameters: [{in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                allowSaveForLearning: {type: boolean}
+                allowTeaching: {type: boolean}
+      responses:
+        '200': {description: 'success=true; data=updated collection DTO with allowSaveForLearning, allowTeaching and origin (null for originals; copies elsewhere expose {collectionId,ownerName})'}
+        '400': {description: VALIDATION_ERROR}
+        '401': {description: AUTH_REQUIRED}
+        '403': {description: AUTH_GUEST_RESTRICTED or COLLECTION_COPY_RESHARE}
+        '404': {description: COLLECTION_NOT_FOUND}
+        '423': {description: ACCOUNT_DELETION_PENDING}
+        '429': {description: Too many requests}
+  /api/v1/collection-teaching/shared/{code}:
+    get:
+      tags: [Teachers]
+      summary: Trạng thái quyền học hoặc dạy của người đang đăng nhập
+      description: >-
+        Tài khoản thường; không cần teacher:use để đọc trạng thái. 120 lần/phút/người. Chỉ đọc yêu cầu của chính mình.
+        Mã chia sẻ phải còn hiệu lực; không trả dữ liệu cá nhân của chủ bộ ngoài tên hiển thị.
+        data gồm collectionId, own, ownerName, allowed, grant (CollectionTeachingGrant hoặc null).
+        allowed kiểm tra quyền theo kind: chủ bộ, cờ toàn cục tương ứng hoặc grant APPROVED còn hiệu lực.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: code, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}
+        - {in: query, name: kind, schema: {type: string, enum: [LEARN, TEACH], default: TEACH}}
+      responses:
+        '200': {description: 'success=true; data={collectionId, own, ownerName, allowed:boolean, grant}'}
         '400': {description: VALIDATION_ERROR}
         '401': {description: AUTH_REQUIRED}
         '403': {description: AUTH_FORBIDDEN}
         '404': {description: COLLECTION_SHARE_NOT_FOUND}
         '429': {description: Too many requests}
-  /collection-teaching/shared/{code}/request:
+  /api/v1/collection-teaching/shared/{code}/request:
     post:
       tags: [Teachers]
-      summary: Xin phép chủ bộ cho dùng bộ để dạy
+      summary: Xin phép chủ bộ cho lưu để học hoặc dùng để dạy
       description: >-
-        teacher:use; 10 lần/giờ/người (gồm request không hợp lệ). Không tự xin phép; mã phải còn hiệu lực.
-        Một bản ghi duy nhất cho collectionId+teacherId. Chỉ REJECTED/REVOKED được gửi lại; tăng version.
+        LEARN cần tài khoản thường; TEACH cần teacher:use và hồ sơ giáo viên APPROVED.
+        10 lần/giờ/người (gồm request không hợp lệ). Không tự xin phép; mã phải còn hiệu lực.
+        Một bản ghi duy nhất cho collectionId+teacherId+kind. Chỉ REJECTED/REVOKED được gửi lại; tăng version.
         Transaction cùng audit và thông báo có route đến trang bộ của chủ bộ; realtime collection-teaching và notification.
         Sau REJECTED hoặc REVOKED, chờ 24 giờ kể từ reviewedAt (fallback updatedAt) trước khi gửi lại;
         trả 409 COLLECTION_TEACHING_REAPPLY_COOLDOWN với thông báo tiếng Việt, không tạo thông báo cho chủ bộ trong thời gian chờ.
@@ -1533,7 +1944,7 @@ paths:
         required: true
         content:
           application/json:
-            schema: {type: object, additionalProperties: false, properties: {message: {type: string, maxLength: 500, description: Trimmed optional message; no control characters}}}
+            schema: {type: object, additionalProperties: false, properties: {kind: {type: string, enum: [LEARN, TEACH], default: TEACH}, message: {type: string, maxLength: 500, description: Trimmed optional message; no control characters}}}
       responses:
         '200': {$ref: '#/components/responses/CollectionTeachingResult'}
         '400': {description: VALIDATION_ERROR}
@@ -1544,15 +1955,16 @@ paths:
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
         '503': {description: COLLECTION_TEACHING_INDEXES_NOT_READY}
-  /collection-teaching/{id}/requests:
+  /api/v1/collection-teaching/{id}/requests:
     get:
       tags: [Teachers]
-      summary: Chủ bộ quản lý yêu cầu dùng bộ để dạy
+      summary: Chủ bộ quản lý yêu cầu LEARN và TEACH
       description: Tài khoản thường sở hữu bộ; không cần teacher:use. 120 lần/phút; 20 yêu cầu/trang; thứ tự _id giảm. Trả tên hiển thị giáo viên, không email.
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
         - {in: query, name: page, schema: {type: integer, minimum: 1, maximum: 10000, default: 1}}
+        - {in: query, name: kind, schema: {type: string, enum: [LEARN, TEACH]}, description: Omit to list both kinds}
       responses:
         '200': {description: 'success=true; data={items: CollectionTeachingGrant[] plus teacherName, page, pages}'}
         '400': {description: VALIDATION_ERROR}
@@ -1560,13 +1972,13 @@ paths:
         '403': {description: AUTH_GUEST_RESTRICTED}
         '404': {description: COLLECTION_NOT_FOUND}
         '429': {description: Too many requests}
-  /collection-teaching/requests/{id}/approve:
+  /api/v1/collection-teaching/requests/{id}/approve:
     post:
       tags: [Teachers]
-      summary: Chủ bộ đồng ý cho dùng để dạy
+      summary: Chủ bộ đồng ý yêu cầu LEARN hoặc TEACH
       description: >-
         Chỉ chủ bộ; PENDING → APPROVED; kiểm tra version và mã chia sẻ gốc còn hiệu lực, bộ không bị chặn,
-        giáo viên còn được duyệt và hai tài khoản ACTIVE/không chờ xóa. 30 quyết định/phút/người.
+        với TEACH giáo viên còn được duyệt; LEARN không cần teacher:use. Hai tài khoản ACTIVE/không chờ xóa. 30 quyết định/phút/người.
         Audit, cập nhật và thông báo có href trong cùng transaction; realtime sau commit.
       security: [{bearerAuth: []}]
       parameters: [{in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}]
@@ -1580,7 +1992,7 @@ paths:
         '409': {description: COLLECTION_TEACHING_CONFLICT}
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
-  /collection-teaching/requests/{id}/reject:
+  /api/v1/collection-teaching/requests/{id}/reject:
     post:
       tags: [Teachers]
       summary: Chủ bộ từ chối yêu cầu
@@ -1597,14 +2009,15 @@ paths:
         '409': {description: COLLECTION_TEACHING_CONFLICT}
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
-  /collection-teaching/requests/{id}/revoke:
+  /api/v1/collection-teaching/requests/{id}/revoke:
     post:
       tags: [Teachers]
-      summary: Chủ bộ thu hồi quyền dạy bộ
+      summary: Chủ bộ thu hồi quyền LEARN hoặc TEACH
       description: >-
         Chỉ chủ bộ; APPROVED → REVOKED; version bắt buộc, 30 quyết định/phút dùng chung.
-        Dừng phiên trình chiếu và phát sự kiện kết thúc; chặn publish/start/read kế tiếp; bộ biến mất khỏi danh sách được phép dùng.
+        Với TEACH, dừng phiên trình chiếu và phát sự kiện kết thúc; chặn publish/start/read kế tiếp; bộ biến mất khỏi danh sách được phép dùng.
         Tắt chia sẻ cũng thu hồi; bật lại link không khôi phục quyền cũ. Audit/thông báo trong transaction.
+        Chỉ TEACH dừng trình chiếu; LEARN chặn lưu mới nhưng giữ bản đã lưu cho học và ôn.
       security: [{bearerAuth: []}]
       parameters: [{in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}]
       requestBody: {$ref: '#/components/requestBodies/CollectionTeachingDecision'}
@@ -1617,7 +2030,7 @@ paths:
         '409': {description: COLLECTION_TEACHING_CONFLICT}
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
-  /collection-teaching/granted:
+  /api/v1/collection-teaching/granted:
     get:
       tags: [Teachers]
       summary: Bộ được chủ bộ cho phép giáo viên dùng
@@ -1630,7 +2043,7 @@ paths:
         '401': {description: AUTH_REQUIRED}
         '403': {description: AUTH_FORBIDDEN}
         '429': {description: Too many requests}
-  /collection-teaching/{id}/lesson:
+  /api/v1/collection-teaching/{id}/lesson:
     get:
       tags: [Teachers]
       summary: Nội dung chuẩn bị buổi dạy từ bộ của mình hoặc bộ được cấp phép
@@ -2422,7 +2835,11 @@ paths:
     post:
       tags: [Dictionary]
       summary: Nhập bộ được chia sẻ
-      description: Tạo bản độc lập gồm ảnh đại diện bộ và từ thư viện; nhập lặp trả lại bộ đã lưu. Không sao chép từ riêng, ghi chú hoặc tiến độ.
+      description: >-
+        Tạo bản độc lập gồm ảnh đại diện bộ và từ thư viện; nhập lặp trả lại bộ đã lưu.
+        Lưu mới cần allowSaveForLearning của bộ gốc hoặc grant LEARN APPROVED còn hiệu lực.
+        Không sao chép từ riêng, ghi chú hoặc tiến độ. data có origin={collectionId,ownerName};
+        bản lưu không được chia sẻ lại hoặc đăng khám phá. Thu hồi LEARN không xóa bản đã lưu.
       security: [{bearerAuth: []}]
       requestBody:
         required: true
@@ -2438,6 +2855,7 @@ paths:
         '200': {description: Thành công; dữ liệu trong data}
         '400': {description: Đầu vào không hợp lệ}
         '401': {description: Yêu cầu đăng nhập}
+        '403': {description: COLLECTION_LEARN_PERMISSION_REQUIRED or AUTH_GUEST_RESTRICTED}
         '404': {description: Không có dữ liệu hoặc không thuộc tài khoản}
         '409': {description: Giới hạn hoặc dữ liệu đã thay đổi}
   /api/v1/sign-collections/{id}:
@@ -7923,3 +8341,2009 @@ paths:
         '404': {description: Topic, unit or owned exercise not found}
         '409': {description: Locked, expired, changed content, insufficient distractors or answer already submitted}
         '429': {description: Too many requests}
+
+  /api/v1/teachers/onboarding:
+    get:
+      tags:
+        - Classes
+      operationId: classTeacherOnboarding
+      summary: class Teacher Onboarding
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. "
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - understood
+                    properties:
+                      understood:
+                        type: boolean
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+    post:
+      tags:
+        - Classes
+      operationId: acknowledgeClassTeacherOnboarding
+      summary: acknowledge Class Teacher Onboarding
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Persists per
+        account; survives learning reset.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - understood
+                    properties:
+                      understood:
+                        type: boolean
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes:
+    get:
+      tags:
+        - Classes
+      operationId: listOwnedClasses
+      summary: list Owned Classes
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. "
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 60
+            default: 60
+        - in: query
+          name: cursor
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 60
+                        items:
+                          $ref: "#/components/schemas/ClassSummary"
+                      nextCursor:
+                        type: string
+                        nullable: true
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+    post:
+      tags:
+        - Classes
+      operationId: createClass
+      summary: create Class
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. 10/hour/user.
+        APPROVED teachers: 10 active classes, 60 active and 30 pending
+        students/class. PENDING teachers: one draft, 5 active and 5 pending.
+        Counters are transactional. Clear code returned only here and rotation."
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - name
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                description:
+                  type: string
+                  maxLength: 300
+                level:
+                  type: string
+                  maxLength: 40
+                joinMode:
+                  type: string
+                  enum:
+                    - APPROVE
+                    - OPEN
+      responses:
+        "200":
+          description: Idempotent membership replay
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - class
+                      - joinCode
+                      - joinCodeExpiresAt
+                    properties:
+                      class:
+                        $ref: "#/components/schemas/ClassSummary"
+                      joinCode:
+                        type: string
+                        minLength: 1
+                        maxLength: 24
+                        description: 8 CSPRNG characters; remove whitespace/hyphens and uppercase. Only
+                          ABCDEFGHJKMNPQRSTUVWXYZ23456789.
+                      joinCodeExpiresAt:
+                        type: string
+                        format: date-time
+        "201":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - class
+                      - joinCode
+                      - joinCodeExpiresAt
+                    properties:
+                      class:
+                        $ref: "#/components/schemas/ClassSummary"
+                      joinCode:
+                        type: string
+                        minLength: 1
+                        maxLength: 24
+                        description: 8 CSPRNG characters; remove whitespace/hyphens and uppercase. Only
+                          ABCDEFGHJKMNPQRSTUVWXYZ23456789.
+                      joinCodeExpiresAt:
+                        type: string
+                        format: date-time
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}:
+    get:
+      tags:
+        - Classes
+      operationId: readOwnedClass
+      summary: read Owned Class
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. "
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassSummary"
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+    patch:
+      tags:
+        - Classes
+      operationId: updateClass
+      summary: update Class
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. "
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 80
+                description:
+                  type: string
+                  maxLength: 300
+                level:
+                  type: string
+                  maxLength: 40
+                joinMode:
+                  type: string
+                  enum:
+                    - APPROVE
+                    - OPEN
+              minProperties: 1
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassSummary"
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/archive:
+    post:
+      tags:
+        - Classes
+      operationId: archiveClass
+      summary: archive Class
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Idempotent;
+        disables current/grace codes. Retention 90 days; no student rows after
+        archive.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassSummary"
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/join-code:
+    post:
+      tags:
+        - Classes
+      operationId: rotateClassJoinCode
+      summary: rotate Class Join Code
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user.
+        10/hour/class/owner. OPEN at most 7 days; APPROVE default14/max30. One
+        previous code, grace at most10 minutes and original expiry. HMAC SHA256
+        with CLASS_JOIN_CODE_PEPPER (at least32 chars); no clear code stored or
+        exported.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                expiresInDays:
+                  type: integer
+                  minimum: 1
+                  maximum: 30
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - joinCode
+                      - joinCodeExpiresAt
+                    properties:
+                      joinCode:
+                        type: string
+                        minLength: 1
+                        maxLength: 24
+                        description: 8 CSPRNG characters; remove whitespace/hyphens and uppercase. Only
+                          ABCDEFGHJKMNPQRSTUVWXYZ23456789.
+                      joinCodeExpiresAt:
+                        type: string
+                        format: date-time
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+    delete:
+      tags:
+        - Classes
+      operationId: disableClassJoinCode
+      summary: disable Class Join Code
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. "
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - joinCodeActive
+                    properties:
+                      joinCodeActive:
+                        type: boolean
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/join/preview:
+    post:
+      tags:
+        - Classes
+      operationId: previewClassJoin
+      summary: preview Class Join
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. No membership
+        write. J1+J2 share invalid-code-only budgets:5/10min/user,100/10min/IP;
+        single-instance memory limiter.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - code
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 24
+                  description: 8 CSPRNG characters; remove whitespace/hyphens and uppercase. Only
+                    ABCDEFGHJKMNPQRSTUVWXYZ23456789.
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassPreview"
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/join:
+    post:
+      tags:
+        - Classes
+      operationId: joinClassWithConsent
+      summary: join Class With Consent
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. OPEN→ACTIVE,
+        APPROVE→PENDING for7 days. Independent conditional counters. Replays do
+        not renew expiry.60 successful joins/10min/class (draft5). Removed marker
+        denies rejoin until teacher restore.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - code
+                - classAlias
+                - consentVersion
+                - eligibilityConfirmed
+              properties:
+                code:
+                  type: string
+                  minLength: 1
+                  maxLength: 24
+                  description: 8 CSPRNG characters; remove whitespace/hyphens and uppercase. Only
+                    ABCDEFGHJKMNPQRSTUVWXYZ23456789.
+                classAlias:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  description: Trimmed alias; reject @, http (case-insensitive), and control
+                    characters. No account-name fallback.
+                consentVersion:
+                  type: string
+                  enum:
+                    - 2026-12-11
+                eligibilityConfirmed:
+                  type: boolean
+                  enum:
+                    - true
+      responses:
+        "200":
+          description: Idempotent membership replay
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassJoinReceipt"
+        "201":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassJoinReceipt"
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/members:
+    get:
+      tags:
+        - Classes
+      operationId: listClassMembers
+      summary: list Class Members
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Current
+        consent and active account required for every row. joinedAt is membership
+        date, never activity time.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 60
+            default: 60
+        - in: query
+          name: cursor
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+        - in: query
+          name: state
+          schema:
+            type: string
+            enum:
+              - ACTIVE
+              - PENDING
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - nextCursor
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 60
+                        items:
+                          $ref: "#/components/schemas/ClassMember"
+                      nextCursor:
+                        type: string
+                        nullable: true
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/members/{memberId}/approve:
+    post:
+      tags:
+        - Classes
+      operationId: approveClassMember
+      summary: approve Class Member
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Owner only; no
+        teacher membership changes. Restore deletes the minimal REMOVED marker;
+        student must consent and join again.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - memberId
+                      - state
+                    properties:
+                      memberId:
+                        type: string
+                        pattern: ^[a-fA-F0-9]{24}$
+                      state:
+                        type: string
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/members/{memberId}/reject:
+    post:
+      tags:
+        - Classes
+      operationId: rejectClassMember
+      summary: reject Class Member
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Owner only; no
+        teacher membership changes. Restore deletes the minimal REMOVED marker;
+        student must consent and join again.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - memberId
+                      - state
+                    properties:
+                      memberId:
+                        type: string
+                        pattern: ^[a-fA-F0-9]{24}$
+                      state:
+                        type: string
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/members/{memberId}/restore:
+    post:
+      tags:
+        - Classes
+      operationId: restoreClassMember
+      summary: restore Class Member
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Owner only; no
+        teacher membership changes. Restore deletes the minimal REMOVED marker;
+        student must consent and join again.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - restored
+                    properties:
+                      restored:
+                        type: boolean
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/members/{memberId}:
+    delete:
+      tags:
+        - Classes
+      operationId: removeClassMember
+      summary: remove Class Member
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Preserves
+        personal learning. Minimal marker only; in-app notification, never push.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - memberId
+                      - state
+                    properties:
+                      memberId:
+                        type: string
+                        pattern: ^[a-fA-F0-9]{24}$
+                      state:
+                        type: string
+                        enum:
+                          - REMOVED
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+    patch:
+      tags:
+        - Classes
+      operationId: editPrivateClassMemberLabel
+      summary: edit Private Class Member Label
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. R4C owner
+        decision: teacher-private label/note. Student-owned consent alias is
+        unchanged."
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+        - in: path
+          name: memberId
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                displayName:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  description: Trimmed alias; reject @, http (case-insensitive), and control
+                    characters. No account-name fallback.
+                  nullable: true
+                note:
+                  type: string
+                  maxLength: 300
+              minProperties: 1
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassMember"
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/membership:
+    delete:
+      tags:
+        - Classes
+      operationId: leaveClass
+      summary: leave Class
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Withdraws
+        consent and deletes own membership immediately; personal learning
+        unchanged; idempotent.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - left
+                    properties:
+                      left:
+                        type: boolean
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+    patch:
+      tags:
+        - Classes
+      operationId: updateOwnClassAlias
+      summary: update Own Class Alias
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Null generates
+        a safe server alias, never account displayName.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - classAlias
+              properties:
+                classAlias:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  description: Trimmed alias; reject @, http (case-insensitive), and control
+                    characters. No account-name fallback.
+                  nullable: true
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - classAlias
+                    properties:
+                      classAlias:
+                        type: string
+                      consentVersion:
+                        type: string
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/consent:
+    post:
+      tags:
+        - Classes
+      operationId: renewClassConsent
+      summary: renew Class Consent
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. Does not renew
+        pending expiry or change membership state.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - consentVersion
+                - eligibilityConfirmed
+              properties:
+                consentVersion:
+                  type: string
+                  enum:
+                    - 2026-12-11
+                eligibilityConfirmed:
+                  type: boolean
+                  enum:
+                    - true
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - consentVersion
+                    properties:
+                      classAlias:
+                        type: string
+                      consentVersion:
+                        type: string
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/invitations:
+    post:
+      tags:
+        - Classes
+      operationId: inviteClassStudent
+      summary: invite Class Student
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user.
+        10/hour/class/owner. Fixed receipt regardless of target account existence.
+        Email used for lookup only; never stored in classroom data. Up to30
+        outstanding invitations, expire7 days. Existing account must accept with
+        consent; approval mode still applies.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - identifier
+              properties:
+                identifier:
+                  type: string
+                  format: email
+                  maxLength: 254
+      responses:
+        "202":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - accepted
+                    properties:
+                      accepted:
+                        type: boolean
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/class-invitations/{id}/accept:
+    post:
+      tags:
+        - Classes
+      operationId: acceptClassInvitation
+      summary: accept Class Invitation
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. "
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - consentVersion
+                - eligibilityConfirmed
+                - classAlias
+              properties:
+                consentVersion:
+                  type: string
+                  enum:
+                    - 2026-12-11
+                eligibilityConfirmed:
+                  type: boolean
+                  enum:
+                    - true
+                classAlias:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  description: Trimmed alias; reject @, http (case-insensitive), and control
+                    characters. No account-name fallback.
+      responses:
+        "200":
+          description: Idempotent membership replay
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassJoinReceipt"
+        "201":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassJoinReceipt"
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/class-invitations/{id}/decline:
+    post:
+      tags:
+        - Classes
+      operationId: declineClassInvitation
+      summary: decline Class Invitation
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. "
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties: {}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - declined
+                    properties:
+                      declined:
+                        type: boolean
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/me/classes:
+    get:
+      tags:
+        - Classes
+      operationId: listMyClasses
+      summary: list My Classes
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. "
+      security:
+        - bearerAuth: []
+      parameters:
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 60, default: 60}}
+        - {in: query, name: cursor, schema: {type: string, pattern: "^[a-fA-F0-9]{24}$"}}
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - items
+                      - invitations
+                    properties:
+                      items:
+                        type: array
+                        maxItems: 60
+                        items:
+                          $ref: "#/components/schemas/MyClass"
+                      nextCursor: {type: string, nullable: true}
+                      invitations:
+                        type: array
+                        maxItems: 60
+                        items:
+                          $ref: "#/components/schemas/ClassInvitation"
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/privacy:
+    get:
+      tags:
+        - Classes
+      operationId: classPrivacy
+      summary: class Privacy
+      description: "Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. "
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+            pattern: ^[a-fA-F0-9]{24}$
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - version
+                      - shows
+                      - neverShows
+                      - retentionDays
+                    properties:
+                      version:
+                        type: string
+                      shows:
+                        type: array
+                        maxItems: 6
+                        items:
+                          type: string
+                      neverShows:
+                        type: array
+                        maxItems: 5
+                        items:
+                          type: string
+                      retentionDays:
+                        type: integer
+                        enum:
+                          - 90
+                      myConsentAt:
+                        type: string
+                        format: date-time
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/me/classes/export:
+    get:
+      tags:
+        - Classes
+      operationId: exportOwnClassData
+      summary: export Own Class Data
+      description: Permanent account required. No email, userId, activity or camera
+        data in teacher DTOs. GET 120/min/user; writes 30/min/user. 5/hour/user.
+        Streams own memberships, invitations and owned classes using ownership
+        filters/whitelists, batch10, abort/backpressure/budget. Also included in
+        users/data/export. No hashes/codes, teacher notes or another student
+        identity.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: "Success; Cache-Control: no-store"
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/ClassDataExport"
+        "401":
+          description: AUTH_REQUIRED
+        "403":
+          description: AUTH_GUEST_RESTRICTED / CLASS_ROLE_FORBIDDEN / TEACHER_NOT_VERIFIED
+            / TEACHER_SUSPENDED / MEMBERSHIP_REMOVED
+        "404":
+          description: NOT_FOUND / CLASS_CODE_INVALID (uniform invalid, expired, disabled
+            or inaccessible code)
+        "409":
+          description: CLASS_FULL / CLASS_PENDING_LIMIT / CLASS_LIMIT_REACHED /
+            CLASS_ARCHIVED / MEMBERSHIP_STATE_INVALID / OWNER_CANNOT_LEAVE /
+            OWNER_ALREADY_MEMBER / CONSENT_VERSION_MISMATCH
+        "422":
+          description: VALIDATION_ERROR / ELIGIBILITY_CONFIRMATION_REQUIRED
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
+        "503":
+          description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
