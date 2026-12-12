@@ -25,6 +25,7 @@ async function run() {
     for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
       let permissions = {allowSaveForLearning: false, allowTeaching: false}, discovery = false, saved = false;
       let withdrawOnPatch = false;
+      let reloadMode = 'ready', releaseReload, reloadArrived;
       const grants = {}, writes = [], permissionWrites = [], errors = [], contexts = [];
       const collection = (copy = false) => ({_id: copy ? copyId : id, name: 'Giao tiếp mỗi ngày', description: 'Những ký hiệu gần gũi để bắt đầu một cuộc trò chuyện.', ownerName, wordCount: 3, libraryWordCount: 3, personalWordCount: 0, shared: !copy, shareCode: copy ? '' : code, discoverable: discovery, moderationState: 'CLEAR', ...permissions, origin: copy ? {collectionId: id, ownerName} : null});
       const data = (search = '', copy = false) => {const items = words.filter(word => word.word.toLowerCase().includes(search.toLowerCase())); return {collection: collection(copy), items, pagination: {page: 1, pages: 1, total: items.length}};};
@@ -50,7 +51,11 @@ async function run() {
           if (p === '/api/v1/auth/me') return ok({id: (role === 'owner' ? '4' : role === 'teacher' ? '5' : '6').repeat(24), displayName: role === 'owner' ? ownerName : 'Minh An', isGuest: false, role: 'USER', permissions: role === 'teacher' ? ['teacher:use'] : []});
           if (p === '/api/v1/users/notifications') return ok({items: [], unread: 0});
           if (p === `/api/v1/shared-collections/${code}`) return ok(data(url.searchParams.get('search') || ''));
-          if (p === `/api/v1/sign-collections/${id}`) return ok(data());
+          if (p === `/api/v1/sign-collections/${id}`) {
+            if (reloadMode === 'stall') await new Promise(resolve => {releaseReload = resolve; reloadArrived();});
+            if (reloadMode === 'fail') return route.fulfill({status: 503, json: {success: false, message: 'QA reload failed'}});
+            return ok(data());
+          }
           if (p === `/api/v1/sign-collections/${copyId}`) return ok(data('', true));
           if (p === '/api/v1/sign-collections/import') {assert.equal(req.postDataJSON().code, code); saved = true; writes.push('save'); return ok({...collection(true), alreadySaved: false});}
           if (p === `/api/v1/collection-teaching/${id}/permissions`) {
@@ -97,6 +102,34 @@ async function run() {
         await page.screenshot({path: path.join(images, `R4A-VI-${width}-${theme}-${label}.png`), fullPage: await page.getByRole('dialog').count() === 0}); screenshots++;
       }
       try {
+        for (const field of ['allowSaveForLearning', 'allowTeaching']) for (const from of [false, true]) {
+          permissions = {allowSaveForLearning: from, allowTeaching: from};
+          await owner.goto(`${origin}/app/tu-dien/bo-suu-tap/${id}`);
+          const panel = owner.locator('.collection-permission-settings');
+          const input = panel.locator(`input[id$="${field}"]`);
+          await panel.waitFor();
+          await input.setChecked(!from);
+          reloadMode = 'stall'; releaseReload = undefined;
+          const reloadStarted = new Promise(resolve => {reloadArrived = resolve;});
+          const patch = owner.waitForResponse(response => response.request().method() === 'PATCH');
+          await panel.getByRole('button').click(); await patch;
+          await owner.waitForFunction(() => !document.querySelector('.collection-permission-settings button')?.disabled);
+          assert.equal(await input.isChecked(), !from, 'acknowledged value survives a stalled GET');
+          const count = permissionWrites.length;
+          await panel.getByRole('button').click();
+          assert.equal(permissionWrites.length, count, 'repeat Save sends no PATCH during stalled GET');
+          await reloadStarted;
+          assert.equal(typeof releaseReload, 'function', 'reload reached the fixture');
+          const failed = owner.waitForResponse(response => response.status() === 503);
+          reloadMode = 'fail'; releaseReload(); await failed;
+          await owner.locator('.collection-detail p[role="alert"]').waitFor();
+          assert.equal(await input.isChecked(), !from, 'acknowledged value survives a failed GET');
+          await panel.getByRole('button').click();
+          assert.equal(permissionWrites.length, count, 'repeat Save sends no PATCH after failed GET');
+          reloadMode = 'ready'; permissions[field] = from;
+          await update(owner);
+          await owner.waitForFunction(({field, from}) => document.querySelector(`.collection-permission-settings input[id$="${field}"]`)?.checked === from, {field, from});
+        }
         // A delayed event must not let an unrelated edit restore a revoked flag.
         for (const [edited, revoked] of [['allowSaveForLearning', 'allowTeaching'], ['allowTeaching', 'allowSaveForLearning']]) {
           for (const eventBeforeSave of [false, true]) {

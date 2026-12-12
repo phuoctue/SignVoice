@@ -21,13 +21,18 @@ export function CollectionPermissionSwitches({value, change, disabled}: {value: 
 export function CollectionPermissionSettings({id, value, onSaved}: {id: string; value: CollectionPermissions; onSaved: () => void}) {
   const t = useT('teacher'), {request} = useAppAccount();
   const [edits, setEdits] = useState<Partial<CollectionPermissions>>({}), [pending, setPending] = useState(false), [error, setError] = useState('');
+  const [acknowledged, setAcknowledged] = useState<{source: CollectionPermissions; value: CollectionPermissions}>();
+  // Collection props keep their identity while reload is pending or failed.
+  const baseline = acknowledged?.source === value ? acknowledged.value : value;
+  const latest = useRef({source: value, value: baseline});
+  latest.current = {source: value, value: baseline};
   const action = useRef<AbortController>(null);
   useEffect(() => () => action.current?.abort(), []);
   return <section className="collection-permission-settings" aria-label={t('permissionsTitle')} aria-busy={pending}>
     <h3>{t('permissionsTitle')}</h3><p>{t('permissionsHint')}</p>
-    <CollectionPermissionSwitches value={{...value, ...edits}} change={(next, field) => setEdits(current => {
+    <CollectionPermissionSwitches value={{...baseline, ...edits}} change={(next, field) => setEdits(current => {
       const updated = {...current};
-      if (next[field] === value[field]) delete updated[field];
+      if (next[field] === baseline[field]) delete updated[field];
       else updated[field] = next[field];
       return updated;
     })} disabled={pending} />
@@ -37,7 +42,14 @@ export function CollectionPermissionSettings({id, value, onSaved}: {id: string; 
       if (!Object.keys(changes).length) return;
       const controller = new AbortController(); action.current = controller; setPending(true); setError('');
       void request(`/api/v1/collection-teaching/${id}/permissions`, record, {method: 'PATCH', body: changes, signal: controller.signal})
-        .then(() => {if (!controller.signal.aborted) {setEdits({}); onSaved(); notify.success(t('permissionsSaved'));}})
+        .then(saved => {if (!controller.signal.aborted) {
+          const confirmed = {...latest.current.value, ...changes};
+          for (const field of ['allowSaveForLearning', 'allowTeaching'] as const) {
+            if (typeof saved?.[field] === 'boolean') confirmed[field] = saved[field];
+          }
+          setAcknowledged({source: latest.current.source, value: confirmed});
+          setEdits({}); onSaved(); notify.success(t('permissionsSaved'));
+        }})
         .catch(() => {if (!controller.signal.aborted) setError(t('grantSaveFailed'));})
         .finally(() => {if (!controller.signal.aborted) {action.current = null; setPending(false);}});
     }}>{t(pending ? 'saving' : 'savePermissions')}</Button>

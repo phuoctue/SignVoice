@@ -12,7 +12,7 @@ const {transformSync} = createRequire(import.meta.url)('next/dist/build/swc');
 const compiled = transformSync(source, {jsc: {target: 'es2022', parser: {syntax: 'typescript', tsx: true}, transform: {react: {runtime: 'automatic'}}}, module: {type: 'commonjs'}}).code;
 
 // Queue hook updates separately from effects to expose Save before React commits them.
-function settings(initial: Permissions) {
+function settings(initial: Permissions, response: Partial<Permissions> = {}) {
   const slots: unknown[] = [], updates: (() => void)[] = [], effects: (() => void)[] = [];
   const writes: Partial<Permissions>[] = [];
   let cursor = 0, value = initial, saved = 0, fail = false;
@@ -38,7 +38,7 @@ function settings(initial: Permissions) {
     if (name === './app-session-guard') return {useAppAccount: () => ({request: async (_url: string, _parse: unknown, options: {body: Partial<Permissions>}) => {
       writes.push(JSON.parse(JSON.stringify(options.body)));
       if (fail) throw new Error('offline');
-      return {};
+      return response;
     }})};
     if (name === './ui-app/button') return {Button: 'button'};
     if (name === '../lib/notify') return {notify: {success() {}}};
@@ -69,7 +69,7 @@ function settings(initial: Permissions) {
 for (const edited of fields) for (const from of [true, false]) {
   const untouched = edited === 'allowTeaching' ? 'allowSaveForLearning' : 'allowTeaching';
   const initial = {allowSaveForLearning: from, allowTeaching: from};
-  const fresh = {allowSaveForLearning: !from, allowTeaching: !from};
+  const fresh = {...initial, [untouched]: !from};
   for (const saveOldRender of [true, false]) test(`Save during refresh: ${edited}, ${from} -> ${!from}, old handler=${saveOldRender}`, async () => {
     const form = settings(initial);
     form.render().toggle(edited, !from);
@@ -83,7 +83,9 @@ for (const edited of fields) for (const from of [true, false]) {
     assert.equal(refreshed.displayed[edited], !from);
     assert.equal(refreshed.displayed[untouched], !from);
     await new Promise(resolve => setImmediate(resolve));
-    form.render().save();
+    const confirmed = form.render();
+    assert.equal(confirmed.displayed[edited], !from, 'success remains visible before props acknowledge it');
+    confirmed.save();
     assert.equal(form.writes.length, 1, 'successful save clears explicit edits');
     assert.equal(form.saved, 1);
   });
@@ -99,6 +101,64 @@ for (const from of [true, false]) test(`Refresh without owner edits sends nothin
   assert.deepEqual(form.writes, []);
   assert.equal(fresh.displayed.allowSaveForLearning, !from);
   assert.equal(fresh.displayed.allowTeaching, !from);
+});
+
+for (const edited of fields) for (const from of [true, false]) test(`Confirmed save with unchanged props: ${edited}, ${from} -> ${!from}`, async () => {
+  const initial = {allowSaveForLearning: from, allowTeaching: from};
+  const form = settings(initial);
+  form.render().toggle(edited, !from);
+  form.render().save();
+  await new Promise(resolve => setImmediate(resolve));
+  const confirmed = form.render();
+  assert.equal(confirmed.displayed[edited], !from, 'stalled reload keeps the acknowledged value');
+  confirmed.save();
+  assert.deepEqual(form.writes, [{[edited]: !from}], 'repeat Save sends nothing');
+  // A failed reload leaves the parent supplying the same lastCollection object.
+  assert.equal(form.render(initial).displayed[edited], !from, 'failed reload keeps the acknowledged value');
+  form.render().toggle(edited, from);
+  form.render().toggle(edited, !from);
+  form.render().save();
+  assert.equal(form.writes.length, 1, 'toggle back compares against the acknowledged value');
+  assert.equal(form.render({...initial}).displayed[edited], from, 'a later realtime GET overrides the acknowledgment');
+  form.render().save();
+  assert.equal(form.writes.length, 1, 'fresh props never become edits');
+  assert.equal(form.saved, 1);
+});
+
+test('PATCH response supplies acknowledged permissions, including an untouched field', async () => {
+  const form = settings({allowSaveForLearning: false, allowTeaching: true}, {allowSaveForLearning: true, allowTeaching: false});
+  form.render().toggle('allowSaveForLearning', true);
+  form.render().save();
+  await new Promise(resolve => setImmediate(resolve));
+  const confirmed = form.render();
+  assert.equal(confirmed.displayed.allowSaveForLearning, true);
+  assert.equal(confirmed.displayed.allowTeaching, false);
+  confirmed.save();
+  assert.deepEqual(form.writes, [{allowSaveForLearning: true}]);
+});
+
+test('editing an acknowledged value sends the new explicit edit only', async () => {
+  const form = settings({allowSaveForLearning: false, allowTeaching: false});
+  form.render().toggle('allowTeaching', true);
+  form.render().save();
+  await new Promise(resolve => setImmediate(resolve));
+  form.render().toggle('allowTeaching', false);
+  form.render().save();
+  assert.deepEqual(form.writes, [{allowTeaching: true}, {allowTeaching: false}]);
+});
+
+test('successive sparse saves retain earlier acknowledgments when the response has no permissions', async () => {
+  const form = settings({allowSaveForLearning: false, allowTeaching: false});
+  for (const field of fields) {
+    form.render().toggle(field, true);
+    form.render().save();
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  const confirmed = form.render();
+  assert.equal(confirmed.displayed.allowSaveForLearning, true);
+  assert.equal(confirmed.displayed.allowTeaching, true);
+  confirmed.save();
+  assert.deepEqual(form.writes, [{allowSaveForLearning: true}, {allowTeaching: true}]);
 });
 
 test('toggle back to current props removes the edit', () => {
