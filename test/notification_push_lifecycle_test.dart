@@ -52,6 +52,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   final calls = <MethodCall>[];
   Map<String, dynamic>? active;
+  String? tapPayload;
   Completer<void>? deletingToken;
   bool offline = false;
   var tokenVersion = 0;
@@ -64,6 +65,7 @@ void main() {
     });
     calls.clear();
     active = null;
+    tapPayload = null;
     deletingToken = null;
     offline = false;
     tokenVersion = 0;
@@ -81,12 +83,15 @@ void main() {
           'channelId': args['platformSpecifics']['channelId'],
           'title': args['title'],
           'body': args['body'],
-          'payload': args['payload'],
+          'groupKey': null,
+          'bigText': null,
         };
+        tapPayload = args['payload'] as String?;
       } else if (call.method == 'cancelAll' ||
           (call.method == 'cancel' &&
               call.arguments['tag'] == PushNotice.systemTag)) {
         active = null;
+        tapPayload = null;
       }
       return switch (call.method) {
         'getActiveNotifications' => [?active],
@@ -186,24 +191,29 @@ void main() {
       )
       .toList();
 
-  test('foreground listener, successful GET and native tap retain the push content and route', () async {
-    final opened = <String>[];
-    final (service, _, fixture) = await host(onOpen: opened.add);
-    fixture.unread = 3;
-    calls.clear();
-    await push('/rewards');
-    expect(service.unreadCount, 3);
-    final shown = badgeCalls().last.arguments as Map;
-    expect(shown['payload'], '/rewards');
-    expect(shown['title'], 'New reward');
-    expect(shown['platformSpecifics']['number'], 3);
-    await native(local, 'didReceiveNotificationResponse', {
-      'notificationId': PushNotice.systemId,
-      'notificationResponseType': 0,
-      'payload': shown['payload'],
-    });
-    expect(opened, ['/rewards']);
-  });
+  for (final count in [2, 3]) {
+    test(
+      'foreground push then GET $count retains the push content and tap route',
+      () async {
+        final opened = <String>[];
+        final (service, _, fixture) = await host(onOpen: opened.add);
+        fixture.unread = count;
+        calls.clear();
+        await push('/rewards');
+        expect(service.unreadCount, count);
+        final shown = badgeCalls().last.arguments as Map;
+        expect(shown['payload'], '/rewards');
+        expect(shown['title'], 'New reward');
+        expect(shown['platformSpecifics']['number'], count);
+        await native(local, 'didReceiveNotificationResponse', {
+          'notificationId': PushNotice.systemId,
+          'notificationResponseType': 0,
+          'payload': tapPayload,
+        });
+        expect(opened, ['/rewards']);
+      },
+    );
+  }
 
   test(
     'failed GET preserves the push count over a cached zero snapshot',
@@ -257,6 +267,80 @@ void main() {
       expect(badgeCalls().last.arguments['platformSpecifics']['number'], 1);
     },
   );
+
+  test(
+    'failed refresh while PATCH is pending still reconciles the push count',
+    () async {
+      final (service, _, fixture) = await host();
+      fixture.failLoad = true;
+      await push('/rewards', count: 2);
+      fixture.mutation = Completer<http.Response>();
+      final reading = service.markRead(service.inbox.single);
+      await drain();
+      final loads = fixture.loads;
+      service.refreshInbox();
+      await drain();
+      expect(fixture.loads, loads + 1);
+      expect(service.inboxLoading, false);
+      expect(service.inboxError, isNotNull);
+      fixture.mutation!.complete(ok({}));
+      expect(await reading, true);
+      await drain();
+      expect(service.unreadCount, 1);
+      expect(badgeCalls().last.arguments['platformSpecifics']['number'], 1);
+    },
+  );
+
+  for (final alreadyRead in [false, true]) {
+    test(
+      'PATCH reconciles a refreshed snapshot with read=$alreadyRead once',
+      () async {
+        final (service, _, fixture) = await host();
+        fixture.failLoad = true;
+        await push('/rewards', count: 2);
+        fixture.mutation = Completer<http.Response>();
+        final reading = service.markRead(service.inbox.single);
+        await drain();
+        fixture.failLoad = false;
+        fixture.read = alreadyRead;
+        fixture.unread = alreadyRead ? 1 : 2;
+        service.refreshInbox();
+        await drain();
+        fixture.mutation!.complete(ok({}));
+        expect(await reading, true);
+        await drain();
+        expect(service.unreadCount, 1);
+        expect(badgeCalls().last.arguments['platformSpecifics']['number'], 1);
+        expect(service.inbox.single['read'], true);
+      },
+    );
+  }
+
+  for (final clear in [false, true]) {
+    test(
+      '${clear ? 'clear' : 'delete'} with a failed refresh during the request keeps its optimistic count',
+      () async {
+        final (service, _, fixture) = await host();
+        fixture.failLoad = true;
+        await push('/rewards', count: 2);
+        fixture.mutation = Completer<http.Response>();
+        final deleting = clear
+            ? service.clearNotifications()
+            : service.deleteNotification(service.inbox.single).done;
+        service.refreshInbox();
+        fixture.mutation!.complete(ok({}));
+        expect(await deleting, true);
+        await drain();
+        expect(service.inboxError, isNotNull);
+        expect(service.unreadCount, clear ? 0 : 1);
+        if (clear) {
+          expect(badgeCalls().last.method, 'cancel');
+        } else {
+          expect(badgeCalls().last.arguments['platformSpecifics']['number'], 1);
+        }
+      },
+    );
+  }
 
   for (final fails in [false, true]) {
     test(
@@ -360,11 +444,11 @@ void main() {
     await drain();
     expect(active!['title'], 'Learn now');
     expect(active!['body'], 'New lesson');
-    expect(active!['payload'], '/learn');
+    expect(tapPayload, '/learn');
     await native(local, 'didReceiveNotificationResponse', {
       'notificationId': PushNotice.systemId,
       'notificationResponseType': 0,
-      'payload': active!['payload'],
+      'payload': tapPayload,
     });
     expect(opened, ['/learn']);
   });
@@ -404,7 +488,7 @@ void main() {
     fixture.unread = 1;
     await service.loadInbox(force: true);
     await drain();
-    expect(active!['payload'], '/notifications');
+    expect(tapPayload, '/notifications');
     expect(active!['title'], isNot('New reward'));
   });
 
@@ -421,12 +505,14 @@ void main() {
     await service.loadInbox(force: true);
     await drain();
     expect(opened, ['/rewards']);
-    expect(active!['payload'], '/notifications');
+    expect(tapPayload, '/notifications');
     expect(active!['title'], isNot('New reward'));
   });
 
   test('inbox summary text follows the synchronized unread count', () async {
     final (service, _, fixture) = await host();
+    await drain();
+    expect(active!['body'], 'Thông báo, 1 chưa đọc');
     fixture.unread = 3;
     await service.loadInbox(force: true);
     await drain();

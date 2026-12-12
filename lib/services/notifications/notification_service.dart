@@ -48,6 +48,7 @@ class NotificationService extends ChangeNotifier {
   String? pushError;
   static const _settings = MethodChannel('signvoice/notifications');
   int inboxRevision = 0;
+  int _pushRevision = 0;
   void refreshInbox() {
     inboxRevision++;
     unawaited(loadInbox(force: true));
@@ -276,22 +277,30 @@ class NotificationService extends ChangeNotifier {
   }
 
   Future<bool> markRead(Map<String, dynamic> item) async {
-    final epoch = state.accountEpoch, revision = inboxRevision;
+    final epoch = state.accountEpoch,
+        pushRevision = _pushRevision,
+        previous = inbox;
     try {
       await state.service?.readNotification('${item['_id']}');
       if (_disposed || !state.isCurrent(epoch)) return false;
       if (item['read'] != true) {
-        if (revision == inboxRevision) {
+        final current = inbox
+            .where((row) => row['_id'] == item['_id'])
+            .firstOrNull;
+        // A newer snapshot may already include this read; a retry is not a new push.
+        if ((pushRevision == _pushRevision || _pushUnread == null) &&
+            current?['read'] != true &&
+            (identical(previous, inbox) || current != null)) {
           _unread = (unreadCount - 1).clamp(0, unreadCount);
           _pushUnread = null;
-        } else if (_unread != null) {
-          _unread = (_unread! - 1).clamp(0, _unread!);
         }
+        if (current != null) current['read'] = true;
       }
       item['read'] = true;
       inboxRevision++;
       if (inboxLoading) _reloadInbox = true;
       _notify();
+      if (pushRevision != _pushRevision) unawaited(loadInbox(force: true));
       return true;
     } catch (_) {
       return false;
@@ -332,6 +341,10 @@ class NotificationService extends ChangeNotifier {
                     item.tag == PushNotice.systemTag,
               )
               .firstOrNull;
+          final preferences = await SharedPreferences.getInstance();
+          await preferences.reload();
+          final stored = preferences.getString('notification_inbox_notice');
+          final tap = stored == null ? null : jsonDecode(stored) as Map;
           if (_disposed ||
               !state.isCurrent(epoch) ||
               !state.ready ||
@@ -341,10 +354,7 @@ class NotificationService extends ChangeNotifier {
               count != unreadCount) {
             return;
           }
-          final summary =
-              notice == null ||
-              (notice.payload == '/notifications' &&
-                  notice.title == _copy.notifications);
+          final summary = notice == null || tap?['summary'] == true;
           await showPushNotice(
             _local,
             PushNotice(
@@ -353,8 +363,11 @@ class NotificationService extends ChangeNotifier {
               summary
                   ? _copy.unreadNotifications(count)
                   : notice.body ?? _copy.unreadNotifications(count),
-              notice?.payload ?? '/notifications',
+              notice == null
+                  ? '/notifications'
+                  : tap?['route'] ?? '/notifications',
               unreadCount: count,
+              silent: summary,
             ),
             locale: state.locale,
             silent: true,
@@ -526,6 +539,7 @@ class NotificationService extends ChangeNotifier {
             _owner == state.accountId) {
           final epoch = state.accountEpoch;
           inboxRevision++;
+          _pushRevision++;
           _pushUnread = notice.unreadCount;
           _badgeCount = notice.unreadCount;
           _badgeQueue = _badgeQueue
