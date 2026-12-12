@@ -169,6 +169,14 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     window.speechSynthesis.cancel();
   }, []);
 
+  const clearTranslation = useCallback(() => {
+    translationRequest.current?.abort();
+    translationRequest.current = null;
+    setTranslating(false);
+    setTranslated("");
+    setTranslationMessage("");
+  }, []);
+
   useEffect(() => {
     const onVisibility = () => { if (document.hidden) { clearTranslation(); stopReading(); } };
     window.addEventListener("pagehide", stopReading);
@@ -179,7 +187,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
       document.removeEventListener("visibilitychange", onVisibility);
       stopReading();
     };
-  }, [stopReading]);
+  }, [clearTranslation, stopReading]);
 
   useEffect(() => {
     if (!moveFocus.current) return;
@@ -220,14 +228,6 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     } catch { /* The choice lasts for this visit. */ }
   }
 
-  function clearTranslation() {
-    translationRequest.current?.abort();
-    translationRequest.current = null;
-    setTranslating(false);
-    setTranslated("");
-    setTranslationMessage("");
-  }
-
   function changeSentence(next: string[]) {
     stopReading();
     conversation.forget();
@@ -265,7 +265,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     if (label && autoSpeak) speakWords([label]);
   }, [autoSpeak, label, speakWords]);
 
-  useEffect(() => { if (status === "expired") clearTranslation(); }, [status]);
+  useEffect(() => { if (status === "expired") clearTranslation(); }, [status, clearTranslation]);
 
   async function translateSentence() {
     clearTranslation();
