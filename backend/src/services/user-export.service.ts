@@ -118,10 +118,12 @@ export async function streamUserExport(userId: Types.ObjectId, res: Response, cl
             batch.push(document.toJSON() as Row);
             document = await abortable(cursor.next(), signal);
           } while (document && group.key === 'classMemberships' && batch.length < 10);
-          const names = group.key === 'classMemberships' ? new Map((await abortable(Classroom.find({_id: {$in: batch.map(row => row.classId)}})
-            .select('name').maxTimeMS(queryBudgetMs).lean().exec(), signal)).map(row => [String(row._id), row.name])) : undefined;
+          const classes = group.key === 'classMemberships' ? new Map((await abortable(Classroom.find({_id: {$in: batch.map(row => row.classId)}})
+            .select('name ownerUserId').maxTimeMS(queryBudgetMs).lean().exec(), signal)).map(row => [String(row._id), row])) : undefined;
           for (const row of batch) {
-            if (names && row.state !== 'REMOVED') row.className = names.get(String(row.classId)) ?? '';
+            const classroom = classes?.get(String(row.classId));
+            if (classes && row.role === 'TEACHER' && (row.state !== 'ACTIVE' || !classroom?.ownerUserId.equals(userId))) continue;
+            if (classes && row.state !== 'REMOVED') row.className = classroom?.name ?? '';
             await write(`${first ? '' : ','}${JSON.stringify(group.dto ? group.dto(row) : row)}`);
             first = false;
           }
