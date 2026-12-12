@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {test} from 'node:test';
+import {runInNewContext} from 'node:vm';
+
+type Permissions = {allowSaveForLearning: boolean; allowTeaching: boolean};
+type Element = {type: unknown; props: {children: Element[]; value: Permissions; onChange: (event: {currentTarget: {checked: boolean}}) => void; onClick: () => void}};
+const fields = ['allowSaveForLearning', 'allowTeaching'] as const;
+const source = readFileSync(new URL('../components/collection-permissions.tsx', import.meta.url), 'utf8');
+const {transformSync} = createRequire(import.meta.url)('next/dist/build/swc');
+const compiled = transformSync(source, {jsc: {target: 'es2022', parser: {syntax: 'typescript', tsx: true}, transform: {react: {runtime: 'automatic'}}}, module: {type: 'commonjs'}}).code;
+
+// Queue hook updates separately from effects to expose Save before React commits them.
+function settings(initial: Permissions) {
+  const slots: unknown[] = [], updates: (() => void)[] = [], effects: (() => void)[] = [];
+  const writes: Partial<Permissions>[] = [];
+  let cursor = 0, value = initial, saved = 0, fail = false;
+  const exports: Record<string, (props: unknown) => Element> = {};
+  const jsx = (type: unknown, props: Element['props']): Element => ({type, props});
+  runInNewContext(compiled, {exports, AbortController, require(name: string) {
+    if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx};
+    if (name === 'react') return {
+      useId: () => 'permissions',
+      useState(initial: unknown) {
+        const index = cursor++;
+        if (!(index in slots)) slots[index] = initial;
+        return [slots[index], (next: unknown) => updates.push(() => {slots[index] = typeof next === 'function' ? next(slots[index]) : next;})];
+      },
+      useRef(initial: unknown) {const index = cursor++; slots[index] ??= {current: initial}; return slots[index];},
+      useEffect(effect: () => void, deps: unknown[]) {
+        const index = cursor++;
+        const previous = slots[index] as unknown[] | undefined;
+        if (!previous || deps.some((dep, i) => dep !== previous[i])) {slots[index] = deps; effects.push(effect);}
+      },
+    };
+    if (name.endsWith('/i18n/client')) return {useT: () => (key: string) => key};
+    if (name === './app-session-guard') return {useAppAccount: () => ({request: async (_url: string, _parse: unknown, options: {body: Partial<Permissions>}) => {
+      writes.push(JSON.parse(JSON.stringify(options.body)));
+      if (fail) throw new Error('offline');
+      return {};
+    }})};
+    if (name === './ui-app/button') return {Button: 'button'};
+    if (name === '../lib/notify') return {notify: {success() {}}};
+    if (name === '../lib/auth-session' || name.endsWith('.css')) return {};
+    throw new Error(`Unexpected import ${name}`);
+  }});
+  function render(next = value) {
+    value = next;
+    for (const update of updates.splice(0)) update();
+    cursor = 0;
+    const tree = exports.CollectionPermissionSettings({id: 'owner-collection', value, onSaved: () => saved++}) as Element;
+    const children = tree.props.children as Element[];
+    const switches = children.find(child => child?.type === exports.CollectionPermissionSwitches);
+    const button = children.find(child => child?.type === 'button');
+    assert.ok(switches); assert.ok(button);
+    return {
+      displayed: switches.props.value as Permissions,
+      toggle(field: keyof Permissions, checked: boolean) {
+        const inputs = exports.CollectionPermissionSwitches(switches.props).props.children.map((row: Element) => row.props.children[1]);
+        inputs[fields.indexOf(field)].props.onChange({currentTarget: {checked}});
+      },
+      save: button.props.onClick as () => void,
+    };
+  }
+  return {render, writes, flushEffects() {for (const effect of effects.splice(0)) effect();}, get saved() {return saved;}, fail() {fail = true;}};
+}
+
+for (const edited of fields) for (const from of [true, false]) {
+  const untouched = edited === 'allowTeaching' ? 'allowSaveForLearning' : 'allowTeaching';
+  const initial = {allowSaveForLearning: from, allowTeaching: from};
+  const fresh = {allowSaveForLearning: !from, allowTeaching: !from};
+  for (const saveOldRender of [true, false]) test(`Save during refresh: ${edited}, ${from} -> ${!from}, old handler=${saveOldRender}`, async () => {
+    const form = settings(initial);
+    form.render().toggle(edited, !from);
+    form.flushEffects();
+    const old = form.render();
+    const refreshed = form.render(fresh);
+    form.flushEffects();
+    // Do not commit any update queued by the refresh effect before clicking Save.
+    (saveOldRender ? old : refreshed).save();
+    assert.deepEqual(form.writes, [{[edited]: !from}]);
+    assert.equal(refreshed.displayed[edited], !from);
+    assert.equal(refreshed.displayed[untouched], !from);
+    await new Promise(resolve => setImmediate(resolve));
+    form.render().save();
+    assert.equal(form.writes.length, 1, 'successful save clears explicit edits');
+    assert.equal(form.saved, 1);
+  });
+}
+
+for (const from of [true, false]) test(`Refresh without owner edits sends nothing: ${from} -> ${!from}`, () => {
+  const form = settings({allowSaveForLearning: from, allowTeaching: from});
+  const old = form.render();
+  form.flushEffects();
+  const fresh = form.render({allowSaveForLearning: !from, allowTeaching: !from});
+  form.flushEffects();
+  old.save(); fresh.save();
+  assert.deepEqual(form.writes, []);
+  assert.equal(fresh.displayed.allowSaveForLearning, !from);
+  assert.equal(fresh.displayed.allowTeaching, !from);
+});
+
+test('toggle back to current props removes the edit', () => {
+  const form = settings({allowSaveForLearning: false, allowTeaching: true});
+  form.render().toggle('allowSaveForLearning', true);
+  form.render().toggle('allowSaveForLearning', false);
+  form.render().save();
+  assert.deepEqual(form.writes, []);
+});
+
+test('a failed save retains explicit edits through a refresh', async () => {
+  const form = settings({allowSaveForLearning: true, allowTeaching: false});
+  form.render().toggle('allowSaveForLearning', false);
+  form.fail();
+  form.render().save();
+  await new Promise(resolve => setImmediate(resolve));
+  const fresh = form.render({allowSaveForLearning: true, allowTeaching: true});
+  assert.equal(fresh.displayed.allowSaveForLearning, false);
+  assert.equal(fresh.displayed.allowTeaching, true);
+  fresh.save();
+  assert.deepEqual(form.writes, [{allowSaveForLearning: false}, {allowSaveForLearning: false}]);
+  assert.equal(form.saved, 0);
+});
