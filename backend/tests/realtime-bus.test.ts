@@ -51,3 +51,42 @@ it('uses one polling fallback when change streams are unavailable and delivers e
     await ensureRealtimeCollections();
   } finally {await a.stop(); await b.stop();}
 }, 10000);
+
+it('isolates throwing listeners for local publication and remote change delivery', async () => {
+  const a = createRealtimeBus(mongoose.connection), b = createRealtimeBus(mongoose.connection);
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  await a.start(); await b.start();
+  const local: string[] = [], remote: string[] = [];
+  for (const bus of [a, b]) bus.subscribe('safe', () => {throw new Error('broken socket');});
+  a.subscribe('safe', event => local.push(event)); b.subscribe('safe', event => remote.push(event));
+  try {
+    await expect(a.publish('safe', 'position')).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(remote).toEqual(['position']), {timeout: 4000});
+    expect(local).toEqual(['position']);
+  } finally {await a.stop(); await b.stop(); warning.mockRestore();}
+});
+
+it('rebuilds a failed change stream with its resume token and bounded backoff', async () => {
+  const collection = mongoose.connection.db!.collection('realtime_events');
+  const watch = vi.spyOn(Object.getPrototypeOf(collection), 'watch');
+  const bus = createRealtimeBus(mongoose.connection), sender = createRealtimeBus(mongoose.connection);
+  const received: string[] = [];
+  try {
+    await bus.start(); await sender.start();
+    bus.subscribe('resume', event => received.push(event));
+    await sender.publish('resume', 'first');
+    await vi.waitFor(() => expect(received).toEqual(['first']), {timeout: 4000});
+    const stream = watch.mock.results[0].value;
+    const token = stream.resumeToken;
+    expect(token).toBeTruthy();
+    const before = watch.mock.calls.length;
+    stream.emit('error', new Error('temporary stream failure'));
+    stream.emit('error', new Error('late error while closing'));
+    expect(watch.mock.calls.length).toBe(before);
+    await sender.publish('resume', 'during-recovery');
+    await vi.waitFor(() => expect(watch.mock.calls.length).toBeGreaterThan(before), {timeout: 4500});
+    expect(watch.mock.calls[before][1]).toMatchObject({resumeAfter: token});
+    await sender.publish('resume', 'after-recovery');
+    await vi.waitFor(() => expect(received).toEqual(['first', 'during-recovery', 'after-recovery']), {timeout: 4000});
+  } finally {await bus.stop(); await sender.stop(); watch.mockRestore();}
+}, 15000);

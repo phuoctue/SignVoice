@@ -26,6 +26,8 @@ export function useTeacherPresentation(request: Request | undefined, collectionI
       if (id) await send(`/api/v1/presentations/${id}`, () => true, {method: 'DELETE'}).catch(() => undefined);
     };
     end.current = close;
+    const visible = () => {if (!document.hidden) schedule();};
+    document.addEventListener('visibilitychange', visible);
     async function flush() {
       if (!id || stopped) return;
       if (pending) {dirty = true; return;}
@@ -41,9 +43,9 @@ export function useTeacherPresentation(request: Request | undefined, collectionI
       id = value;
       if (stopped) {await send(`/api/v1/presentations/${id}`, () => true, {method: 'DELETE'}).catch(() => undefined); return;}
       setSession(id); schedule();
-      heartbeat = setInterval(() => {if (!document.hidden) schedule();}, 30000);
+      heartbeat = setInterval(schedule, 30000);
     }).catch(() => {if (!stopped) setFailed(true);});
-    return () => {publish.current = undefined; end.current = undefined; void close();};
+    return () => {document.removeEventListener('visibilitychange', visible); publish.current = undefined; end.current = undefined; void close();};
   }, [request, collectionId, enabled, ready, quiz]);
   return {session, failed, end: () => end.current?.()};
 }

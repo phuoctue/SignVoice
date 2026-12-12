@@ -291,6 +291,8 @@ async function run() {
       await page.getByRole("heading", { name: "Ký hiệu trong buổi dạy", exact: true }).waitFor();
       await page.goto(`${origin}/app/giao-vien`);
       await page.locator('.teacher-last-session').waitFor();
+      // History can hydrate before the collection request that drives the progress steps.
+      await page.locator('.teacher-steps li:nth-child(2)[data-complete="true"]').waitFor();
       assert.equal(await page.locator('.teacher-steps li').nth(1).getAttribute('data-complete'), 'true', 'a successfully loaded teacher presentation updates device history');
       await page.goto(`${origin}/app/tu-dien/bo-suu-tap/${topic}?present=1`);
       await page.waitForURL(/app\/giao-vien\/chuan-bi/);

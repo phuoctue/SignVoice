@@ -74,12 +74,36 @@ async function liveFollow(browser, origin, fixtures, audit) {
   const teacherPage = await teacher.newPage();
   teacherPage.on('pageerror', error => errors.push(error.message)); studentPage.on('pageerror', error => errors.push(error.message));
   try {
+    // Install before the hook creates intervals so advancing the clock drives the real renewal timer.
+    await teacherPage.clock.install();
     await teacherPage.goto(`${origin}/app/giao-vien/trinh-chieu?collection=${id}&mode=quiz&share=1`);
     await teacherPage.getByTestId('present-answer-mask').waitFor();
     await teacherPage.getByRole('button', {name: 'Mã cho học viên', exact: true}).click();
     await teacherPage.waitForFunction(() => document.querySelector('.present-share a')?.getAttribute('href')?.includes('&session='));
     const link = await teacherPage.locator('.present-share a').getAttribute('href');
     await teacherPage.getByRole('dialog').getByRole('button', {name: 'Đóng', exact: true}).click();
+    await teacherPage.clock.pauseAt(Date.now() + 1000);
+    await teacherPage.clock.runFor(200);
+    const beforeHidden = writes.filter(value => value === 'position').length;
+    await teacherPage.evaluate(() => {
+      Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    const hiddenRenewal = teacherPage.waitForResponse(response => response.url().endsWith(`/api/v1/presentations/${session}`) && response.request().method() === 'PATCH');
+    await teacherPage.clock.fastForward(180000);
+    await teacherPage.clock.runFor(200);
+    await hiddenRenewal;
+    assert.ok(writes.filter(value => value === 'position').length > beforeHidden, 'teacher renews while hidden beyond two minutes');
+    const beforeVisible = writes.filter(value => value === 'position').length;
+    const visibleRenewal = teacherPage.waitForResponse(response => response.url().endsWith(`/api/v1/presentations/${session}`) && response.request().method() === 'PATCH');
+    await teacherPage.evaluate(() => {Object.defineProperty(document, 'hidden', {configurable: true, value: false}); document.dispatchEvent(new Event('visibilitychange'));});
+    await teacherPage.clock.runFor(200);
+    await visibleRenewal;
+    assert.ok(writes.filter(value => value === 'position').length > beforeVisible, 'teacher renews immediately on return');
+    assert.equal(writes.filter(value => value === 'start').length, 1, 'hidden-tab return preserves the same student link');
+    await teacherPage.evaluate(() => {delete document.hidden;});
+    await teacherPage.clock.resume();
+    console.log('PASS RTSCALE hidden teacher: three-minute pause, background renewal, immediate visible renewal, same session link');
     await studentPage.goto(new URL(link, origin).href);
     await studentPage.getByText('Đang theo thầy cô · Không ghi tiến độ.', {exact: true}).waitFor();
     assert.equal(await studentPage.evaluate(() => window.presentationFixture.credentials), 'omit');

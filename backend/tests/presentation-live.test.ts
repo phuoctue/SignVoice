@@ -71,3 +71,17 @@ it('rate limits anonymous SSE attempts, including invalid capabilities', async (
   expect(responses.some(response => response.status === 429 && Number(response.headers['retry-after']) > 0)).toBe(true);
   expect(responses.every(response => response.status === 400 || response.status === 429)).toBe(true);
 });
+
+it('denies another approved teacher create, update and delete access to an owned session', async () => {
+  const actor = (await legacyGuestResponse()).body.data;
+  await User.updateOne({_id: actor.user.id}, {$set: {isGuest: false}});
+  await TeacherApplication.create({userId: actor.user.id, displayName: 'Second teacher', organisation: 'School', role: 'TEACHER', status: 'APPROVED'});
+  const second = {Authorization: `Bearer ${actor.tokens.accessToken}`};
+  const body = {collectionId, position: 1, hidden: false, quiz: false};
+  const session = (await request(app).post(base).set(auth()).send(body).expect(201)).body.data;
+  await request(app).post(base).set(second).send(body).expect(404);
+  await request(app).patch(`${base}/${session.id}`).set(second).send({position: 2, hidden: false}).expect(404);
+  await request(app).delete(`${base}/${session.id}`).set(second).expect(404);
+  await request(app).patch(`${base}/${session.id}`).set(auth()).send({position: 2, hidden: false}).expect(200);
+  await request(app).delete(`${base}/${session.id}`).set(auth()).expect(204);
+});
