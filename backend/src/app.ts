@@ -204,6 +204,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/users/me/deletion-request', deletionRoutes.accountDeletionRouter);
   app.use('/api/v1/admin/account-deletions', deletionRoutes.adminAccountDeletionRouter);
   app.use('/api/v1', (await import('./routes/teacher.routes')).default);
+  app.use('/api/v1', (await import('./routes/class.routes')).default);
   app.use('/api/v1/admin', (await import('./routes/admin.routes')).default);
   app.use('/api/v1/realtime', (await import('./routes/realtime.routes')).default);
 

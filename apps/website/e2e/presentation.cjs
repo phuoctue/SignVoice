@@ -208,6 +208,7 @@ async function run() {
         id: (9999).toString(16).padStart(24, "0"), displayName: "Giáo viên", isGuest: false, role: "USER", permissions: teacher ? ["teacher:use"] : [],
       } } }));
       await context.route("**/api/v1/teachers/me", route => route.fulfill({json: {success: true, data: null}}));
+      await context.route('**/api/v1/teachers/onboarding', route => route.fulfill({json: {success: true, data: {understood: false}}}));
       await context.route("**/api/v1/sign-collections**", route => {
         const req = route.request();
         const url = new URL(req.url());

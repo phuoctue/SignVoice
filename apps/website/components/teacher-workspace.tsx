@@ -13,6 +13,7 @@ import { usePathname, useRouter } from "../lib/i18n/app-navigation";
 import { canTeach, decodeTeacherSession, teacherProgress, selectLessonWords, type TeacherSession } from "../lib/teacher-workspace";
 import { decodeTeacherApplication, teacherRetryAt } from "../lib/teacher-application";
 import {useRealtime} from '../lib/realtime';
+import {TeacherOnboarding} from './classroom-controls';
 import {decodeGrantedCollections, decodeTeachingLesson} from '../lib/collection-teaching';
 import { readOwnerPresentation } from "../lib/owner-presentation-data";
 import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
@@ -22,6 +23,7 @@ import { useLearningPage } from "../app/(app)/app/tu-dien/use-learning-page";
 import { LearningError, LearningPager } from "../app/(app)/app/tu-dien/learn-controls";
 import "./teacher-workspace.css";
 import './collection-teaching.css';
+import './classroom.css';
 
 export function TeacherGate({ children }: { children: ReactNode }) {
   const { permissions, id } = useAppAccount();
@@ -55,10 +57,12 @@ function TeacherAccessStatus() {
 
 export function TeacherNavigation() {
   const t = useT("appDictionary");
+  const tc = useT('classroom');
   const pathname = usePathname();
-  const routes = [["/app/giao-vien", "teacherOverview"], ["/app/giao-vien/chuan-bi", "teacherPrepare"], ["/app/giao-vien/trinh-chieu", "presentTitle"], ["/app/giao-vien/huong-dan", "teacherGuideTitle"]] as const;
+  const routes = [["/app/giao-vien", t('teacherOverview')], ["/app/giao-vien/chuan-bi", t('teacherPrepare')], ["/app/giao-vien/trinh-chieu", t('presentTitle')], ["/app/giao-vien/hoc-sinh", tc('students')]] as const;
   return <nav className="teacher-tabs" aria-label={t("teacherWorkspaceTitle")}>
-    {routes.map(([href, key]) => <AppLink key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{t(key)}</AppLink>)}
+    {routes.map(([href, label]) => <AppLink key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{label}</AppLink>)}
+    <details className="teacher-guide-menu"><summary>{tc('more')}</summary><AppLink href="/app/giao-vien/huong-dan">{tc('guide')}</AppLink></details>
   </nav>;
 }
 
@@ -94,9 +98,9 @@ export function TeacherOverview() {
       {data && <div className="teacher-hero-actions"><AppLink className="teacher-primary" href={next ? `/app/giao-vien/chuan-bi?collection=${next.id}` : createHref}>{next ? <Play size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}{t(next ? 'teacherNextLesson' : 'teacherCreateFirst')}</AppLink><AppLink className="teacher-secondary" href="/app/giao-vien/huong-dan">{t('teacherQuickGuide')}<ArrowRight size={18} aria-hidden="true" /></AppLink></div>}
       {last && <p className="teacher-last-session"><Clock3 size={16} aria-hidden="true" />{t('teacherLastSession', {date: formatDate(last.at)})}</p>}
     </div><div className="teacher-hero-art" aria-hidden="true"><div className="teacher-art-board"><Monitor size={64} /><span><BookOpen size={28} /><Share2 size={28} /></span></div><div className="teacher-art-caption"><Check size={18} />{t('teacherReadyToTeach')}</div></div></header>
-    <section aria-labelledby="teacher-journey-title"><div className="teacher-section-heading"><h2 id="teacher-journey-title">{t('teacherJourney')}</h2><span className="teacher-device-note">{t('teacherDeviceHistory')}</span></div>
-    <ol className="teacher-steps">{([ [BookOpen, "teacherStepChoose", 'teacherChooseHint'], [Monitor, "teacherStepStart", 'teacherStartHint'], [Share2, "teacherStepShare", 'teacherShareHint'] ] as const).map(([Icon, key, hint], index) => <li key={key} data-complete={Boolean(data && progress[index])}><div className="teacher-step-illustration"><Icon size={28} aria-hidden="true" /><span>{data && progress[index] ? <Check size={16} aria-hidden="true" /> : index + 1}</span></div><div><p>{t(key)}</p><small>{t(data && progress[index] ? (['teacherSetsReady', 'teacherLessonDone', 'teacherLinkReady'] as const)[index] : hint)}</small></div></li>)}</ol></section>
-    <section className="teacher-collections" aria-labelledby="teacher-collections-title"><div className="teacher-section-heading"><h2 id="teacher-collections-title">{t("teacherMyCollections")}</h2><AppLink href="/app/tu-dien/bo-suu-tap">{t("teacherManageCollections")}</AppLink></div>
+    <TeacherOnboarding><section aria-labelledby="teacher-journey-title"><div className="teacher-section-heading"><h2 id="teacher-journey-title">{t('teacherJourney')}</h2><span className="teacher-device-note">{t('teacherDeviceHistory')}</span></div>
+    <ol className="teacher-steps">{([ [BookOpen, "teacherStepChoose", 'teacherChooseHint'], [Monitor, "teacherStepStart", 'teacherStartHint'], [Share2, "teacherStepShare", 'teacherShareHint'] ] as const).map(([Icon, key, hint], index) => <li key={key} data-complete={Boolean(data && progress[index])}><div className="teacher-step-illustration"><Icon size={28} aria-hidden="true" /><span>{data && progress[index] ? <Check size={16} aria-hidden="true" /> : index + 1}</span></div><div><p>{t(key)}</p><small>{t(data && progress[index] ? (['teacherSetsReady', 'teacherLessonDone', 'teacherLinkReady'] as const)[index] : hint)}</small></div></li>)}</ol></section></TeacherOnboarding>
+    <section className="teacher-collections" aria-labelledby="teacher-collections-title"><div className="teacher-section-heading"><h2 id="teacher-collections-title">{t("teacherMyCollections")}</h2><AppLink className="teacher-secondary" href="/app/tu-dien/bo-suu-tap">{t("teacherManageCollections")}</AppLink></div>
       {busy && <p role="status">{t("loadingCollectionsStatus")}</p>}
       {failed && <LearningError message={t("collectionsLoadFailed")} retry={reload} />}
       {data && !data.items.length && <div className="teacher-empty"><span className="teacher-empty-art" aria-hidden="true"><BookOpen size={48} /><Plus size={24} /></span><h3>{t('teacherEmptyTitle')}</h3><p>{t('teacherEmptyBody')}</p><AppLink className="teacher-primary" href={createHref}><Plus size={18} aria-hidden="true" />{t('teacherCreateFirst')}</AppLink><AppLink className="teacher-secondary" href="/app/giao-vien/huong-dan">{t('teacherQuickGuide')}</AppLink></div>}
@@ -113,7 +117,7 @@ function GrantedCollections() {
   const {data, busy, failed, reload} = useLearningPage(`/api/v1/collection-teaching/granted?page=${page}`, decodeGrantedCollections);
   useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
   return <section className="teacher-collections" aria-labelledby="teacher-granted-title" data-testid="teacher-granted-collections">
-    <div className="teacher-section-heading"><h2 id="teacher-granted-title">{t('grantCollections')}</h2><AppLink href="/app/tu-dien/bo-suu-tap/kham-pha">{t('grantRequest')}</AppLink></div><p>{t('grantCollectionsHelp')}</p>
+    <div className="teacher-section-heading"><h2 id="teacher-granted-title">{t('grantCollections')}</h2><AppLink className="teacher-secondary" href="/app/tu-dien/bo-suu-tap/kham-pha">{t('grantRequest')}</AppLink></div><p>{t('grantCollectionsHelp')}</p>
     {busy && <p role="status">{t('loading')}</p>}{failed && <LearningError message={t('grantLoadFailed')} retry={reload} />}
     {data && !data.items.length && <p className="teacher-empty">{t('grantCollectionsEmpty')}</p>}
     <div className="teacher-collection-grid">{data?.items.map(item => <article className="teacher-collection-card" key={item.collectionId}><div className="teacher-card-content"><BookOpen size={28} aria-hidden="true" /><h3>{item.name}</h3><p>{t('grantReadOnly', {name: item.ownerName})}</p><AppLink className="teacher-primary" href={`/app/giao-vien/chuan-bi?collection=${item.collectionId}`}><Play size={18} aria-hidden="true" />{t('grantCollections')}</AppLink></div></article>)}</div>

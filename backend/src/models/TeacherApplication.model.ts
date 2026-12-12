@@ -15,6 +15,8 @@ const schema = new Schema({
   cooldownResetAt: {type: Date, default: null},
   reviewReason: {type: String, maxlength: 300, default: ''},
   version: {type: Number, default: 1, required: true},
+  activeClassCount: {type: Number, default: 0},
+  onboardingUnderstoodAt: {type: Date, default: null},
 }, {timestamps: true, collection: 'teacher_applications'});
 schema.index({userId: 1}, {unique: true});
 schema.index({status: 1, _id: 1});

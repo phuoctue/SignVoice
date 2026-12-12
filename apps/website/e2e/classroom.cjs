@@ -1,0 +1,170 @@
+// Production browser UI with isolated API fixtures; backend behavior has integration tests.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const os = require('node:os');
+const {fixtures} = require('./web-performance.cjs');
+function installed(name) {
+  const cache = path.join(os.homedir(), 'AppData/Local/npm-cache/_npx');
+  for (const entry of fs.existsSync(cache) ? fs.readdirSync(cache) : []) {
+    const candidate = path.join(cache, entry, 'node_modules', name); if (fs.existsSync(candidate)) return candidate;
+  }
+  return name;
+}
+const {chromium} = require(process.env.W3_PLAYWRIGHT || installed('playwright'));
+const axe = fs.readFileSync(process.env.W3_AXE || installed('axe-core/axe.min.js'), 'utf8');
+const origin = process.env.W3_LOCAL_ORIGIN || 'http://127.0.0.1:3199';
+assert.ok(['127.0.0.1', 'localhost', '[::1]'].includes(new URL(origin).hostname));
+const images = process.env.R4C_IMAGE_DIR || 'E:/WorkSpace/SignVoice/Image';
+const id = 'c'.repeat(24), inviteId = 'd'.repeat(24), memberId = 'e'.repeat(24), code = 'ABCD-EFGH';
+const consent = {version: '2026-12-11', shows: [], neverShows: []};
+let classroom, understood = false, membership, invitation = false, removed = false, unavailable = false;
+let screenshots = 0;
+const writes = [], errors = [], members = [];
+const preview = () => ({className: classroom.name, teacherName: 'Cô Mai', teacherVerified: true, joinMode: classroom.joinMode, consent});
+async function setup(browser, teacher) {
+  const context = await browser.newContext({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});
+  await fixtures(context);
+  await context.route('**/api/v1/**', route => {
+    const req = route.request(), url = new URL(req.url()), p = url.pathname, method = req.method();
+    const body = method === 'GET' ? null : req.postDataJSON();
+    const ok = (data, status = 200) => route.fulfill({status, json: {success: true, data}});
+    const fail = (code, status = 503) => route.fulfill({status, json: {success: false, error: {code, message: code}}});
+    if (p.endsWith('/auth/me')) return ok({id: (9999).toString(16).padStart(24, '0'), displayName: teacher ? 'Cô Mai' : 'Người học', isGuest: false, role: 'USER', permissions: teacher ? ['teacher:use'] : []});
+    if (p === '/api/v1/teachers/onboarding') {
+      if (method === 'POST') {understood = true; writes.push('onboarding');}
+      return ok({understood});
+    }
+    if (p === '/api/v1/teachers/me') return ok(teacher ? {id: 'a'.repeat(24), displayName: 'Cô Mai', organisation: 'Trung tâm', role: 'TEACHER', status: 'APPROVED', version: 1} : null);
+    if (p === '/api/v1/sign-collections') return ok({items: [], pagination: {page: 1, pages: 1, total: 0}});
+    if (p === '/api/v1/collection-teaching/granted') return ok({items: [], page: 1, pages: 1});
+    if (p === '/api/v1/classes') {
+      if (unavailable) return fail('CLASS_INDEXES_NOT_READY');
+      if (method === 'POST') {writes.push('create'); classroom = {id, name: body.name, description: body.description, joinMode: body.joinMode, status: 'ACTIVE', studentCount: 0, pendingCount: 0, joinCodeActive: true}; return ok({class: classroom, joinCode: code}, 201);}
+      return ok({items: classroom ? [{...classroom, studentCount: members.filter(row => row.state === 'ACTIVE').length, pendingCount: members.filter(row => row.state === 'PENDING').length}] : [], nextCursor: null});
+    }
+    if (p === `/api/v1/classes/${id}/members`) return ok({items: members.filter(row => row.state === (url.searchParams.get('state') || 'ACTIVE')), nextCursor: null});
+    if (p === `/api/v1/classes/${id}`) return ok({...classroom, studentCount: members.filter(row => row.state === 'ACTIVE').length, pendingCount: members.filter(row => row.state === 'PENDING').length});
+    if (p === `/api/v1/classes/${id}/join-code`) {writes.push(method === 'DELETE' ? 'disable' : 'rotate'); classroom.joinCodeActive = method !== 'DELETE'; return ok(method === 'DELETE' ? {joinCodeActive: false} : {joinCode: code});}
+    if (p === `/api/v1/classes/${id}/invitations`) {assert.equal(body.identifier, 'student@example.test'); invitation = true; writes.push('invite'); return ok({accepted: true}, 202);}
+    if (p === '/api/v1/me/classes') return ok({items: membership ? [{classId: id, name: classroom.name, teacherName: 'Cô Mai', teacherVerified: true, role: 'STUDENT', state: membership, classAlias: 'Hoa', archived: false, suspended: false, consentCurrent: true, consentVersion: consent.version}] : [], invitations: invitation ? [{id: inviteId, ...preview()}] : []});
+    if (p === '/api/v1/classes/join/preview') return ok(preview());
+    if (p === '/api/v1/classes/join' || p === `/api/v1/class-invitations/${inviteId}/accept`) {
+      assert.equal(body.eligibilityConfirmed, true); assert.equal(body.consentVersion, consent.version); assert.equal(body.classAlias, 'Hoa');
+      writes.push('consent'); invitation = false; membership = classroom.joinMode === 'APPROVE' ? 'PENDING' : 'ACTIVE';
+      members.push({memberId, displayName: body.classAlias, note: '', state: membership, joinedAt: '2026-12-12T00:00:00Z'});
+      return ok({membership: {classId: id, state: membership}}, 201);
+    }
+    if (p === `/api/v1/classes/${id}/members/${memberId}/approve`) {members[0].state = membership = 'ACTIVE'; writes.push('approve'); return ok({memberId, state: 'ACTIVE'});}
+    if (p === `/api/v1/classes/${id}/members/${memberId}`) {
+      if (method === 'PATCH') {members[0].displayName = body.displayName; members[0].note = body.note; writes.push('edit'); return ok(members[0]);}
+      members.length = 0; membership = undefined; removed = true; writes.push('remove'); return ok({memberId, state: 'REMOVED'});
+    }
+    if (p === `/api/v1/classes/${id}/members/${memberId}/restore`) {assert.ok(removed); removed = false; writes.push('restore'); return ok({restored: true});}
+    if (p === `/api/v1/classes/${id}/membership`) {
+      if (method === 'DELETE') {membership = undefined; members.length = 0; writes.push('leave'); return ok({left: true});}
+      return ok({classAlias: body.classAlias});
+    }
+    if (p === '/api/v1/realtime') return route.fulfill({status: 503, body: ''});
+    return route.fallback();
+  });
+  const page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
+  return {context, page};
+}
+async function audit(page) {
+  await page.evaluate(axe);
+  const violations = await page.evaluate(async () => (await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']}})).violations.map(row => ({id: row.id, targets: row.nodes.map(node => ({target: node.target, reason: node.failureSummary}))})));
+  assert.deepEqual(violations, []);
+  const overflow = await page.evaluate(() => ({width: innerWidth, scroll: document.documentElement.scrollWidth, nodes: [...document.querySelectorAll('main *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).slice(0, 12).map(el => ({tag: el.tagName, class: el.className, width: el.getBoundingClientRect().width}))}));
+  assert.ok(overflow.scroll <= overflow.width + 1, JSON.stringify(overflow));
+}
+async function shot(page, name) {await page.screenshot({path: path.join(images, `R4C-${name}.png`), fullPage: true}); screenshots++;}
+async function run() {
+  fs.mkdirSync(images, {recursive: true});
+  const browser = await chromium.launch({executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true});
+  try {
+    const signedOut = await browser.newContext();
+    await signedOut.route('**/api/v1/**', route => route.fulfill({status: 401, json: {success: false, error: {code: 'AUTH_REQUIRED', message: 'Login required'}}}));
+    const loginPage = await signedOut.newPage();
+    await loginPage.goto(origin + '/app/lop-cua-toi?code=' + code);
+    await loginPage.waitForURL(/\/dang-nhap\?/);
+    assert.equal(new URL(loginPage.url()).searchParams.get('returnTo'), '/app/lop-cua-toi?code=' + code);
+    await signedOut.close();
+    const owner = await setup(browser, true), student = await setup(browser, false), page = owner.page;
+    await page.goto(origin + '/app/giao-vien');
+    await page.getByTestId('teacher-onboarding').waitFor();
+    await page.emulateMedia({colorScheme: 'light'}); await shot(page, 'teacher-onboarding-1440-light');
+    const nav = page.getByRole('navigation', {name: 'Không gian Giáo viên'});
+    assert.equal(await nav.getByRole('link', {name: 'Học sinh', exact: true}).count(), 1);
+    assert.equal(await nav.getByRole('link', {name: 'Hướng dẫn cho giáo viên', exact: true}).count(), 0);
+    await page.getByRole('button', {name: 'Đã hiểu', exact: true}).click();
+    await page.getByTestId('teacher-onboarding').waitFor({state: 'detached'});
+    await page.reload(); assert.equal(await page.getByTestId('teacher-onboarding').count(), 0);
+    await page.goto(origin + '/app/giao-vien/hoc-sinh');
+    await page.getByRole('heading', {name: 'Lớp học đầu tiên bắt đầu từ đây'}).waitFor();
+    await page.getByRole('button', {name: 'Tạo lớp mới', exact: true}).first().click();
+    const form = page.getByRole('form', {name: 'Tạo lớp mới'});
+    await form.getByLabel('Tên lớp', {exact: true}).fill('Ký hiệu mỗi ngày');
+    await form.getByLabel('Mô tả ngắn (tùy chọn)').fill('Lớp buổi sáng · Cùng học, cùng hiểu');
+    await form.getByRole('button', {name: 'Tạo lớp', exact: true}).click();
+    await page.getByText(code, {exact: true}).waitFor();
+    await page.getByRole('img', {name: 'Mã QR mở màn đồng ý tham gia lớp'}).waitFor();
+    for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+      await page.setViewportSize({width, height: 1000}); await page.emulateMedia({colorScheme: theme});
+      await audit(page); await shot(page, `teacher-class-${width}-${theme}`);
+    }
+    await page.getByLabel('Email học sinh').fill('student@example.test'); await page.getByRole('button', {name: 'Gửi lời mời', exact: true}).click();
+    await page.getByText(/Đã tiếp nhận/).waitFor();
+    const before = writes.filter(value => value === 'consent').length;
+    await student.page.goto(origin + '/app/lop-cua-toi?code=' + code);
+    await student.page.getByRole('form', {name: 'Trước khi tham gia lớp'}).waitFor();
+    assert.equal(writes.filter(value => value === 'consent').length, before, 'QR preview does not enrol');
+    assert.equal(await student.page.getByRole('button', {name: 'Đồng ý và tham gia', exact: true}).isEnabled(), false);
+    for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
+      await student.page.setViewportSize({width, height: 1000}); await student.page.emulateMedia({colorScheme: theme});
+      await audit(student.page); await shot(student.page, `student-consent-${width}-${theme}`);
+    }
+    await student.page.getByRole('textbox', {name: /^Tên bạn muốn dùng trong lớp/}).fill('Hoa');
+    await student.page.getByRole('checkbox', {name: 'Tôi xác nhận mình từ 16 tuổi hoặc là học viên trung tâm.'}).check();
+    await student.page.getByRole('button', {name: 'Đồng ý và tham gia', exact: true}).click();
+    await student.page.getByText(/Đang chờ giáo viên duyệt/).waitFor();
+    await page.reload(); await page.getByRole('button', {name: /^Yêu cầu tham gia/}).click();
+    await page.getByRole('heading', {name: 'Hoa', exact: true}).waitFor();
+    await page.getByRole('button', {name: 'Duyệt', exact: true}).click();
+    await page.getByRole('button', {name: 'Học sinh trong lớp', exact: true}).click();
+    await page.getByRole('heading', {name: 'Hoa', exact: true}).waitFor();
+    await page.getByRole('button', {name: 'Sửa', exact: true}).click();
+    await page.getByLabel('Tên hiển thị riêng trong lớp').fill('Hoa A'); await page.getByLabel('Ghi chú riêng của giáo viên').fill('Nhóm sáng');
+    await page.getByRole('button', {name: 'Lưu thay đổi', exact: true}).click();
+    await page.getByRole('heading', {name: 'Hoa A', exact: true}).waitFor();
+    await audit(page); await shot(page, 'teacher-roster-390-dark');
+    await student.page.reload(); assert.equal(await student.page.getByText('Nhóm sáng', {exact: true}).count(), 0);
+    const removals = writes.filter(value => value === 'remove').length;
+    await page.getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click(); await page.getByRole('dialog').waitFor();
+    await page.keyboard.press('Escape'); await page.getByRole('dialog').waitFor({state: 'detached'});
+    assert.equal(writes.filter(value => value === 'remove').length, removals);
+    await page.getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
+    await page.getByRole('button', {name: 'Cho phép tham gia lại', exact: true}).click();
+    await page.getByText('Đã cho phép. Học sinh cần đồng ý và tham gia lại.', {exact: true}).waitFor();
+    await page.getByLabel('Email học sinh').fill('student@example.test'); await page.getByRole('button', {name: 'Gửi lời mời', exact: true}).click();
+    await student.page.goto(origin + '/app/lop-cua-toi');
+    await student.page.getByRole('button', {name: 'Xem và đồng ý', exact: true}).click();
+    await student.page.getByRole('textbox', {name: /^Tên bạn muốn dùng trong lớp/}).fill('Hoa');
+    await student.page.getByRole('checkbox', {name: 'Tôi xác nhận mình từ 16 tuổi hoặc là học viên trung tâm.'}).check();
+    await student.page.getByRole('button', {name: 'Đồng ý và tham gia', exact: true}).click();
+    await student.page.getByText(/Đang chờ giáo viên duyệt/).waitFor();
+    await student.page.getByRole('button', {name: 'Rời lớp', exact: true}).click();
+    await student.page.getByRole('dialog').getByRole('button', {name: 'Rời lớp', exact: true}).click();
+    await student.page.getByText(/Bạn chưa tham gia lớp nào/).waitFor();
+    unavailable = true; await page.goto(origin + '/app/giao-vien/hoc-sinh');
+    await page.getByText('Chưa tải được lớp học. Kiểm tra kết nối rồi thử lại.', {exact: true}).waitFor();
+    unavailable = false; await page.getByRole('button', {name: 'Thử lại', exact: true}).click();
+    await page.getByRole('button', {name: 'Quản lý lớp', exact: true}).waitFor();
+    await page.goto(origin + '/en/app/giao-vien/hoc-sinh'); await page.getByRole('heading', {name: 'Your classrooms', exact: true}).waitFor();
+    await page.evaluate(() => {document.documentElement.style.fontSize = '200%';}); await audit(page);
+    assert.deepEqual(errors, []);
+    console.log(JSON.stringify({result: 'PASS', screenshots, writes, axe: true, widths: [1440, 390], themes: ['light', 'dark'], languages: ['vi', 'en'], textScale: '200%', fixtureOnly: true}));
+  } finally {await browser.close();}
+}
+run().catch(error => {console.error(error); process.exitCode = 1;});

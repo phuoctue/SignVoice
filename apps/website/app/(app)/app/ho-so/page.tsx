@@ -2,6 +2,7 @@
 import { useAppLabel } from "../../../../lib/i18n/app-label";
 import { useT } from "../../../../lib/i18n/client";
 import { TeacherEntry } from "../../../../components/teacher-entry";
+import {ClassroomEntry} from '../../../../components/classroom-entry';
 
 
 import { Award, BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
@@ -117,6 +118,7 @@ function HubView({ name, color, image, line, synced, top, renderProfile }: View)
           </div>;
         })}
         <TeacherEntry />
+        <ClassroomEntry />
         <Button variant="ghost" className="account-danger" style={{ order: items.length * 2 + 2 }} onClick={() => void logout()}>
           <LogOut size={20} strokeWidth={1.85} aria-hidden="true" />{t("signOut")}
         </Button>

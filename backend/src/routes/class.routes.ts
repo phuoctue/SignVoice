@@ -1,0 +1,98 @@
+import {Router, RequestHandler} from 'express';
+import {rateLimit, ipKeyGenerator} from 'express-rate-limit';
+import {z} from 'zod';
+import {requireAuth, requirePermanentAccount} from '../common/middlewares/auth.middleware';
+import {requireProxyClientIp} from '../common/middlewares/auth-rate-limit';
+import {validate} from '../common/middlewares/validate.middleware';
+import {AppError} from '../common/errors/AppError';
+import {TeacherApplication} from '../models/TeacherApplication.model';
+import {classTeacherProfile, loadClassForTeacher, recordClassDenial} from '../services/class-access.service';
+import {classAlias, classText, classConsent} from '../services/class-policy';
+import {classDto, createClass, listClasses, mutateClass, updateClass} from '../services/class.service';
+import {previewClass, joinClass, myClasses, listClassMembers, changeClassMember, ownClassMembership, inviteToClass, answerClassInvitation} from '../services/class-membership.service';
+import {ensureClassroomIndexes} from '../services/class-indexes.service';
+import {streamUserExport} from '../services/user-export.service';
+
+const router = Router();
+const prefixes = ['/classes', '/me/classes', '/class-invitations', '/teachers/onboarding'];
+router.use(prefixes, (_req, res, next) => {res.set('Cache-Control', 'no-store'); next();}, requireAuth, requirePermanentAccount);
+const limit = (count: number, windowMs = 60000, perClass = false) => rateLimit({windowMs, limit: count,
+  keyGenerator: req => perClass ? `${req.user!.id}:${req.params.id}` : String(req.user!.id), standardHeaders: 'draft-8', legacyHeaders: false,
+  message: {success: false, error: {code: 'CLASS_RATE_LIMITED', message: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'}}});
+const reads = limit(120), writes = limit(30);
+router.use(prefixes, (req, res, next) => (req.method === 'GET' ? reads : writes)(req, res, next));
+router.use(['/classes', '/me/classes', '/class-invitations'], async (_req, _res, next) => {
+  try {await ensureClassroomIndexes(); next();} catch (error) {next(error);}
+});
+const invalidCodeLimiter = (ip: boolean) => rateLimit({windowMs: 600000, limit: ip ? 100 : 5,
+  keyGenerator: req => ip ? ipKeyGenerator(req.ip || req.socket.remoteAddress || 'unknown') : String(req.user!.id),
+  standardHeaders: 'draft-8', legacyHeaders: false, skipSuccessfulRequests: true,
+  requestWasSuccessful: (_req, res) => res.locals.invalidClassCode !== true,
+  handler: (req, res) => {
+    void recordClassDenial(req, true).catch(() => {console.warn('Classroom security audit unavailable');});
+    res.status(429).json({success: false, error: {code: 'CLASS_CODE_RATE_LIMITED', message: 'Bạn đã thử nhiều mã không hợp lệ. Vui lòng chờ 10 phút.'}});
+  },
+  message: {success: false, error: {code: 'CLASS_CODE_RATE_LIMITED', message: 'Bạn đã thử nhiều mã không hợp lệ. Vui lòng chờ 10 phút.'}}});
+const codeLimits = [requireProxyClientIp, invalidCodeLimiter(false), invalidCodeLimiter(true)];
+const empty = z.object({}).strict(), id = z.string().regex(/^[a-f\d]{24}$/i), params = z.object({id}).strict();
+const page = {limit: z.coerce.number().int().min(1).max(60).default(60), cursor: id.optional()};
+const consent = {consentVersion: z.string().min(1).max(40), eligibilityConfirmed: z.boolean()};
+const code = z.string().min(1).max(24);
+function check(body: z.ZodType = empty, path: z.ZodObject = empty, query: z.ZodObject = empty): RequestHandler {
+  const middleware = validate(z.object({body, params: path, query}));
+  return (req, res, next) => {
+    if (req.body === undefined) req.body = {};
+    return middleware(req, res, error => next(error instanceof AppError && error.code === 'VALIDATION_ERROR' ?
+      new AppError('Dữ liệu chưa hợp lệ. Vui lòng kiểm tra các trường.', 422, error.code) : error));
+  };
+}
+function handle(operation: (req: Parameters<RequestHandler>[0]) => Promise<unknown>, status = 200): RequestHandler {
+  return async (req, res, next) => {
+    try {const data = await operation(req); res.status(status === 201 && (data as {alreadyMember?: boolean})?.alreadyMember ? 200 : status).json({success: true, data});}
+    catch (error) {
+      if (error instanceof AppError && error.code === 'CLASS_CODE_INVALID') res.locals.invalidClassCode = true;
+      if (error instanceof AppError && error.code === 'NOT_FOUND' && req.params.id) await recordClassDenial(req).catch(() => {console.warn('Classroom security audit unavailable');});
+      next(error);
+    }
+  };
+}
+const fields = {name: classText(80), description: z.string().trim().max(300).refine(value => !/\p{Cc}/u.test(value)).optional(), level: z.string().trim().max(40).optional(), joinMode: z.enum(['APPROVE', 'OPEN']).optional()};
+router.get('/teachers/onboarding', check(), handle(async req => ({understood: Boolean((await classTeacherProfile(req.user!.id)).onboardingUnderstoodAt)})));
+router.post('/teachers/onboarding', check(), handle(req => mutateClass(req, async context => {
+  await classTeacherProfile(req.user!.id, context.session);
+  await TeacherApplication.updateOne({userId: req.user!.id, onboardingUnderstoodAt: null}, {$set: {onboardingUnderstoodAt: new Date()}}, {session: context.session});
+  return {understood: true};
+})));
+router.post('/classes/join/preview', ...codeLimits, check(z.object({code}).strict()), handle(previewClass));
+router.post('/classes/join', ...codeLimits, check(z.object({code, classAlias, ...consent}).strict()), handle(joinClass, 201));
+router.post('/classes', limit(10, 3600000), check(z.object(fields).strict()), handle(createClass, 201));
+router.get('/classes', check(empty, empty, z.object(page).strict()), handle(listClasses));
+router.get('/me/classes/export', limit(5, 3600000), check(), async (req, res, next) => {
+  try {await streamUserExport(req.user!.id, res, true);} catch (error) {next(error);}
+});
+router.get('/me/classes', check(empty, empty, z.object(page).strict()), handle(myClasses));
+router.get('/classes/:id', check(empty, params), handle(async req => classDto((await loadClassForTeacher(req.params.id, req.user!.id)).row)));
+router.patch('/classes/:id', check(z.object(fields).partial().strict().refine(value => Object.keys(value).length > 0), params), handle(req => updateClass(req, 'update')));
+router.post('/classes/:id/archive', check(empty, params), handle(req => updateClass(req, 'archive')));
+router.post('/classes/:id/join-code', limit(10, 3600000, true), check(z.object({expiresInDays: z.number().int().min(1).max(30).optional()}).strict(), params), handle(req => updateClass(req, 'rotate')));
+router.delete('/classes/:id/join-code', check(empty, params), handle(req => updateClass(req, 'disable')));
+router.get('/classes/:id/members', check(empty, params, z.object({...page, state: z.enum(['ACTIVE', 'PENDING']).optional()}).strict()), handle(listClassMembers));
+const memberParams = z.object({id, memberId: id}).strict();
+router.post('/classes/:id/members/:memberId/approve', check(empty, memberParams), handle(req => changeClassMember(req, 'approve')));
+router.post('/classes/:id/members/:memberId/reject', check(empty, memberParams), handle(req => changeClassMember(req, 'reject')));
+router.post('/classes/:id/members/:memberId/restore', check(empty, memberParams), handle(req => changeClassMember(req, 'restore')));
+router.delete('/classes/:id/members/:memberId', check(empty, memberParams), handle(req => changeClassMember(req, 'remove')));
+router.patch('/classes/:id/members/:memberId', check(z.object({displayName: classAlias.nullable().optional(), note: z.string().trim().max(300).refine(value => !/\p{Cc}/u.test(value)).optional()}).strict().refine(value => Object.keys(value).length > 0), memberParams), handle(req => changeClassMember(req, 'edit')));
+router.delete('/classes/:id/membership', check(empty, params), handle(req => ownClassMembership(req, 'leave')));
+router.patch('/classes/:id/membership', check(z.object({classAlias: classAlias.nullable()}).strict(), params), handle(req => ownClassMembership(req, 'alias')));
+router.post('/classes/:id/consent', check(z.object(consent).strict(), params), handle(req => ownClassMembership(req, 'consent')));
+router.post('/classes/:id/invitations', limit(10, 3600000, true), check(z.object({identifier: z.email().max(254)}).strict(), params), handle(inviteToClass, 202));
+router.post('/class-invitations/:id/accept', check(z.object({...consent, classAlias}).strict(), params), handle(req => answerClassInvitation(req, true), 201));
+router.post('/class-invitations/:id/decline', check(empty, params), handle(req => answerClassInvitation(req, false)));
+router.get('/classes/:id/privacy', check(empty, params), handle(async req => {
+  const {ClassMembership} = await import('../models/Class.model');
+  const member = await ClassMembership.findOne({classId: req.params.id, userId: req.user!.id, state: {$in: ['ACTIVE', 'PENDING']}});
+  if (!member) throw new AppError('Không tìm thấy lớp học.', 404, 'NOT_FOUND');
+  return {...classConsent, retentionDays: 90, myConsentAt: member.consentAt};
+}));
+export default router;

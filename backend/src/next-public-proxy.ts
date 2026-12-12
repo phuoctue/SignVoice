@@ -15,7 +15,8 @@ const avatarAsset = /^\/avatars\/avatar-(?:0[1-9]|1[0-9]|2[0-4])\.svg$/;
 const rewardAsset = /^\/rewards\/(?:badges\/badge-(?:0[1-9]|1[0-9]|2[0-4])|frames\/(?:bronze|silver|gold|emerald|sapphire|ruby|rainbow|legend|aurora|laurel|wings|flame|galaxy|crystal|dragon|phoenix))\.svg$/;
 const practiceAsset = /^\/sign-practice\/(?:[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,190}\.(?:task|wasm|js|mjs|json|txt)|LICENSE|NOTICE|wasm\/vision_wasm(?:_nosimd)?_internal\.(?:js|wasm))$/;
 const teacherAppPath = /^\/app\/giao-vien(?:\/(?:chuan-bi|trinh-chieu|huong-dan))?$/;
-const isAppDocument = (path: string) => authPath.test(withoutLocale(path)) || migratedAppPath.test(withoutLocale(path)) || teacherAppPath.test(withoutLocale(path));
+const classroomAppPath = /^\/app\/(?:giao-vien\/hoc-sinh|lop-cua-toi)$/;
+const isAppDocument = (path: string) => authPath.test(withoutLocale(path)) || migratedAppPath.test(withoutLocale(path)) || teacherAppPath.test(withoutLocale(path)) || classroomAppPath.test(withoutLocale(path));
 /** Read-only page for a shared collection; the code is a capability, so it is never indexed. */
 const sharedCollectionPath = /^\/bo-suu-tap\/chia-se\/[a-f0-9]{32}$/;
 const englishPublicPath = /^\/en(?:\/?|\/huong-dan-giao-vien|\/(?:dang-nhap|dang-ky|quen-mat-khau|dat-lai-mat-khau)\/?|\/tu-dien(?:\/.*)?|\/bo-suu-tap\/chia-se\/[a-f0-9]{32})$/;

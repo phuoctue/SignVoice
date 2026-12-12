@@ -1,6 +1,8 @@
 import {Request} from 'express';
 import {Types} from 'mongoose';
 import {TeacherApplication, teacherStatuses} from '../models/TeacherApplication.model';
+import {Classroom} from '../models/Class.model';
+import {disabledClassCodes} from './class-policy';
 import {User, AccountStatus} from '../models/User.model';
 import {AuditLog, AuditAction} from '../models/AuditLog.model';
 import {AppError} from '../common/errors/AppError';
@@ -71,6 +73,7 @@ export async function reviewTeacher(req: Request, action: 'approve' | 'reject' |
       {status: next[action], reviewedBy: req.user!.id, reviewedAt: authClock.now(), cooldownResetAt: null, reviewReason: req.body.reason ?? '', version: row.version + 1});
     await row.save({session});
     await AuditLog.create([audit(req, row, {approve: AuditAction.TEACHER_APPROVE, reject: AuditAction.TEACHER_REJECT, revoke: AuditAction.TEACHER_REVOKE, 'reset-cooldown': AuditAction.TEACHER_RESET_COOLDOWN}[action])], {session});
+    if (action === 'revoke') await Classroom.updateMany({ownerUserId: row.userId}, {$set: disabledClassCodes}, {session});
     const copy = {
       approve: ['Bạn đã được duyệt làm giáo viên', 'Bạn có thể mở không gian Giáo viên và bắt đầu chuẩn bị buổi dạy.'],
       reject: ['Đơn đăng ký giáo viên bị từ chối', `Lý do: ${row.reviewReason}. Bạn có thể gửi lại sau 24 giờ hoặc khi được cho phép gửi lại ngay.`],

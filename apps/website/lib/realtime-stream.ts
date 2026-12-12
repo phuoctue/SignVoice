@@ -1,4 +1,4 @@
-export type RealtimeEvent = 'notification' | 'teacher-application' | 'teacher-review' | 'collection-teaching';
+export type RealtimeEvent = 'notification' | 'teacher-application' | 'teacher-review' | 'collection-teaching' | 'classroom';
 export async function consumeRealtime(body: ReadableStream<Uint8Array>, onChange: (event: RealtimeEvent) => void, onActivity = () => {}) {
   const reader = body.getReader(), decoder = new TextDecoder();
   let buffer = '';
@@ -15,7 +15,7 @@ export async function consumeRealtime(body: ReadableStream<Uint8Array>, onChange
         if (end < 0) break;
         const event = buffer.slice(0, end).split('\n').find(line => line.startsWith('event:'))?.slice(6).trim();
         buffer = buffer.slice(end + 2);
-        if (event === 'notification' || event === 'teacher-application' || event === 'teacher-review' || event === 'collection-teaching') onChange(event);
+        if (event === 'notification' || event === 'teacher-application' || event === 'teacher-review' || event === 'collection-teaching' || event === 'classroom') onChange(event);
       }
     }
   } finally {await reader.cancel().catch(() => undefined); reader.releaseLock();}
