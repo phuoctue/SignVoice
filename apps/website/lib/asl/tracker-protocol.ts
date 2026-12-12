@@ -24,14 +24,14 @@ export function isImageBitmap(v: unknown): v is ImageBitmap {
 /** Checks a message from the page before the worker acts on it. */
 export function parseTrackerRequest(data: unknown): Parsed<TrackerWorkerIn, TrackerWorkerOut> {
   if (!isRecord(data)) return { ok: false, reply: null };
-  if (data['type'] === 'init') {
+  if (data.type === 'init') {
     const { featureSet, delegate } = data;
     if (!isFeatureSet(featureSet) || !isDelegate(delegate)) {
       return { ok: false, reply: { type: 'init-error', message: 'malformed init message' } };
     }
     return { ok: true, message: { type: 'init', featureSet, delegate } };
   }
-  if (data['type'] !== 'frame') return { ok: false, reply: null };
+  if (data.type !== 'frame') return { ok: false, reply: null };
   const { bitmap, t } = data;
   if (typeof t !== 'number' || !Number.isFinite(t)) return { ok: false, reply: null };
   if (!isImageBitmap(bitmap)) {

@@ -21,7 +21,7 @@ scope.onmessage = (event) => {
   const parsed = parseTrackerRequest(event.data);
   if (!parsed.ok) {
     // A transferred bitmap belongs to this worker now, so free it even when the message is bad.
-    const bitmap = isRecord(event.data) ? event.data['bitmap'] : undefined;
+    const bitmap = isRecord(event.data) ? event.data.bitmap : undefined;
     if (isImageBitmap(bitmap)) bitmap.close();
     if (parsed.reply) scope.postMessage(parsed.reply);
     return;

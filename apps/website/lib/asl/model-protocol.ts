@@ -18,8 +18,8 @@ const MAX_DIM = 4096;
 /** Checks a message from the page before the worker acts on it. */
 export function parseModelRequest(data: unknown): Parsed<ModelWorkerIn, ModelWorkerOut> {
   if (!isRecord(data)) return { ok: false, reply: null };
-  if (data['type'] === 'load') return { ok: true, message: { type: 'load' } };
-  if (data['type'] !== 'run') return { ok: false, reply: null };
+  if (data.type === 'load') return { ok: true, message: { type: 'load' } };
+  if (data.type !== 'run') return { ok: false, reply: null };
   const { id, data: values, frames, dim } = data;
   if (typeof id !== 'number' || !Number.isSafeInteger(id) || id < 0) {
     return { ok: false, reply: null };

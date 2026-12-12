@@ -76,8 +76,8 @@ async function run(id: number, data: Float32Array, frames: number, dim: number):
   const started = performance.now();
   const input = new ort.Tensor('float32', data, [1, frames, dim]);
   const outputs = await session.run({ frames: input });
-  const logits = outputs['logits']?.data;
-  const embedding = outputs['embedding']?.data;
+  const logits = outputs.logits?.data;
+  const embedding = outputs.embedding?.data;
   if (!(logits instanceof Float32Array) || !(embedding instanceof Float32Array)) {
     throw new Error('model returned unexpected outputs');
   }

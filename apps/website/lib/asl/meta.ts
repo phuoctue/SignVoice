@@ -58,7 +58,7 @@ function num(o: Record<string, unknown>, key: string): number {
 
 export function parseMeta(raw: unknown): ModelMeta {
   if (!isRecord(raw)) throw new MetaError('model-meta: not an object');
-  const featureSet = raw['featureSet'];
+  const featureSet = raw.featureSet;
   if (featureSet !== 'hands_pose' && featureSet !== 'hands_pose_lips') {
     throw new MetaError('model-meta: unknown featureSet');
   }
@@ -72,12 +72,12 @@ export function parseMeta(raw: unknown): ModelMeta {
   if (featureDim !== featureLayout(featureSet).sequenceDim) {
     throw new MetaError('model-meta: featureDim does not match the feature set');
   }
-  const cal = raw['calibration'];
-  const teach = raw['teach'];
+  const cal = raw.calibration;
+  const teach = raw.teach;
   if (!isRecord(cal) || !isRecord(teach)) throw new MetaError('model-meta: missing thresholds');
-  const metrics = raw['metrics'];
+  const metrics = raw.metrics;
   if (metrics !== null && !isRecord(metrics)) throw new MetaError('model-meta: bad metrics');
-  const version = raw['version'];
+  const version = raw.version;
   if (typeof version !== 'string') throw new MetaError('model-meta: bad version');
   return {
     version,
@@ -89,7 +89,7 @@ export function parseMeta(raw: unknown): ModelMeta {
     featureDim,
     classes: num(raw, 'classes'),
     embeddingDim: num(raw, 'embeddingDim'),
-    trainedOn: raw['trainedOn'] ?? null,
+    trainedOn: raw.trainedOn ?? null,
     metrics: metrics === null ? null : (metrics as unknown as ModelMetrics),
     calibration: { temperature: num(cal, 'temperature'), notSureBelow: num(cal, 'notSureBelow') },
     teach: { minSimilarity: num(teach, 'minSimilarity'), margin: num(teach, 'margin') },
@@ -97,18 +97,18 @@ export function parseMeta(raw: unknown): ModelMeta {
 }
 
 export function parseLabels(raw: unknown, classes: number): SignLabel[] {
-  if (!isRecord(raw) || !Array.isArray(raw['signs'])) throw new MetaError('labels: no signs');
-  const signs = raw['signs'].map((s: unknown, i): SignLabel => {
-    if (!isRecord(s) || s['index'] !== i || typeof s['sign'] !== 'string') {
+  if (!isRecord(raw) || !Array.isArray(raw.signs)) throw new MetaError('labels: no signs');
+  const signs = raw.signs.map((s: unknown, i): SignLabel => {
+    if (!isRecord(s) || s.index !== i || typeof s.sign !== 'string') {
       throw new MetaError(`labels: bad entry ${i}`);
     }
-    const top1 = s['heldOutTop1'];
+    const top1 = s.heldOutTop1;
     return {
       index: i,
-      sign: s['sign'],
-      label: typeof s['label'] === 'string' ? s['label'] : s['sign'],
-      lookup: typeof s['lookup'] === 'string' ? s['lookup'] : s['sign'],
-      shipped: s['shipped'] === true,
+      sign: s.sign,
+      label: typeof s.label === 'string' ? s.label : s.sign,
+      lookup: typeof s.lookup === 'string' ? s.lookup : s.sign,
+      shipped: s.shipped === true,
       heldOutTop1: typeof top1 === 'number' ? top1 : null,
     };
   });
