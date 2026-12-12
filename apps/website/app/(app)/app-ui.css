@@ -278,6 +278,11 @@
 }
 
 @media (max-width: 899px) {
+  /* Resize must fit before React replaces the desktop shell markup. */
+  .app-ui-scope > .app-sidebar { display: none; }
+  .app-ui-scope .app-header { gap: 4px; padding-inline: 12px; }
+  .app-header .app-breadcrumb-home,
+  .app-header .app-breadcrumb-home + svg { display: none; }
   .app-account-lang-overflow {
     display: flex;
     align-items: center;

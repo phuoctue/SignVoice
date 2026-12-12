@@ -109,7 +109,7 @@ async function explainDictionaryQueries(model, activeCategoryIds) {
 // Reported after the remaining checks, so one slow page cannot hide them.
 const deferred = [];
 
-async function checkDictionaryLatency(mongoCommands, delayNextApi) {
+async function checkDictionaryLatency(mongoCommands, delayNextApi, drainDelayedApi) {
   for (const [label, path] of [
     ["list", "?limit=20"],
     ["search", "?search=sitemap&limit=20"],
@@ -151,6 +151,7 @@ async function checkDictionaryLatency(mongoCommands, delayNextApi) {
     assert.match(detailResponse.body, /Không tải được ký hiệu/);
   } finally {
     delayNextApi(0);
+    await drainDelayedApi();
   }
   if (failures.length) deferred.push("Slow dictionary data must render through Express: " + failures.join(", "));
 
@@ -163,6 +164,7 @@ async function checkDictionaryLatency(mongoCommands, delayNextApi) {
     assert.match(result.body, /Xem tất cả ký hiệu trong chủ đề/);
   } finally {
     delayNextApi(0);
+    await drainDelayedApi();
   }
 
   const timings = [];
@@ -891,10 +893,12 @@ async function run() {
   let mongoProxy;
   let mongoDelay = 0;
   let apiDelay = 0;
+  const delayedApi = new Set();
   let delayRelated = false;
   const mongoCommands = [];
   let simulateOutage = false;
   let delaySitemapPage = false;
+  let delayedSitemapAnswer;
   let delayedPageStatus;
   let apiReads = 0;
   try {
@@ -966,14 +970,22 @@ async function run() {
             delayedPageStatus = response.writableFinished ? response.statusCode : "aborted";
             console.log("Delayed sitemap page", { status: delayedPageStatus, ms: Math.round(performance.now() - started) });
           });
-          setTimeout(() => { if (!response.destroyed) app(request, response); }, 1_150);
+          // Delay a real, pre-read answer so this deadline regression does not
+          // also depend on Mongo scheduling during the four-page fan-out.
+          setTimeout(() => {
+            if (!response.destroyed) response.writeHead(200, { "Content-Type": "application/json" }).end(delayedSitemapAnswer);
+          }, 1_150);
           return;
         }
         const delayTarget = delayRelated
           ? request.url === `/api/v1/dictionary?categoryId=${communication}&limit=4`
           : request.url.startsWith("/api/v1/dictionary/") || request.url.includes("search=sitemap&");
         if (apiDelay && delayTarget) {
-          setTimeout(() => { if (!response.destroyed) app(request, response); }, apiDelay);
+          let finish;
+          const done = new Promise(resolve => { finish = resolve; });
+          delayedApi.add(done);
+          const timer = setTimeout(() => { if (!response.destroyed) app(request, response); }, apiDelay);
+          response.once("close", () => { clearTimeout(timer); delayedApi.delete(done); finish(); });
           return;
         }
       }
@@ -1022,11 +1034,21 @@ async function run() {
       ...defaults, word: "Khảo sát sitemap " + index, definition: "Đây là dữ liệu giả để kiểm tra sitemap.",
       thumbnailUrl: site + "/sign-media/" + poster,
     })));
+    await Promise.all([DictionaryEntry.init(), Category.init()]);
     await explainDictionaryQueries(DictionaryEntry, [communication, school].map(id => new mongoose.Types.ObjectId(id)));
+    app = await createApp();
+    // The earlier warm-up used 26 entries and no sorted search. Warm the final
+    // fixture's query shapes before measuring steady-state Mongo latency.
+    for (const route of ["/tu-dien", "/tu-dien?search=sitemap",
+      "/tu-dien?search=sitemap&categoryId=" + communication + "&sort=word_asc", detail]) {
+      const warm = await timeResponse(route);
+      assert.equal(warm.status, 200, `warm final fixture ${route}`);
+    }
     // Measure latency in a fresh ingress rate-limit window after the browser checks.
     app = await createApp();
     mongoDelay = 150;
-    await checkDictionaryLatency(mongoCommands, (delay, related = false) => { apiDelay = delay; delayRelated = related; });
+    await checkDictionaryLatency(mongoCommands, (delay, related = false) => { apiDelay = delay; delayRelated = related; },
+      () => Promise.all([...delayedApi]));
     const latencySitemap = await timeResponse("/sitemap.xml");
     assert.equal(latencySitemap.status, 200);
     assert.match(latencySitemap.body, /<\/urlset>/);
@@ -1046,6 +1068,9 @@ async function run() {
 
     const truth = await DictionaryEntry.find({ status: "PUBLISHED", categoryId: { $in: [communication, school] } }).distinct("_id");
     assert.equal(truth.length, count);
+    const delayedPage = await fetch(site + "/api/v1/dictionary?limit=100&skip=100");
+    assert.equal(delayedPage.status, 200);
+    delayedSitemapAnswer = Buffer.from(await delayedPage.arrayBuffer());
     delaySitemapPage = true;
     const start = performance.now();
     const fullSitemap = await fetch(site + "/sitemap.xml");

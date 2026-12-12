@@ -311,8 +311,7 @@ async function exercise(browser) {
     await click(page, "Lưu bộ"); await heading(page, "Giao tiếp đã sửa");
     await openMenu(page, "Quản lý bộ", "Chia sẻ bộ");
     await click(page, "Bật chia sẻ");
-    await page.getByText("Mã chia sẻ", { exact: true }).click();
-    await page.getByText(code, { exact: true }).waitFor();
+    await page.locator(".collection-visible-code code").filter({ hasText: code }).waitFor();
     const discovery = page.getByRole("switch", { name: "Hiện trong khám phá công khai" });
     await discovery.click();
     await heading(page, "Đăng bộ lên khám phá?");
