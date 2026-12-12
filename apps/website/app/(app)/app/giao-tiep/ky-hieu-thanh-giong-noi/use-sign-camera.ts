@@ -8,8 +8,7 @@ import { useAppAccount } from "../../../../../components/app-session-guard";
 import { record } from "../../../../../lib/auth-session";
 import { type CameraMode, captureCameraFrame, isCameraSessionExpired, isResting, openCameraStream, type SignRest, type StreamState } from "./camera-stream";
 import type { SignLanguage } from "../../../../../lib/sign-languages";
-import { LEFT_HAND_START, RIGHT_HAND_START } from "../../../../../lib/asl/landmarks";
-import { drawHands, type Hand } from "./hand-landmarks";
+import { drawHands, readAslHands } from "./hand-landmarks";
 
 import { useHandOverlay } from "./use-hand-overlay";
 
@@ -151,10 +150,7 @@ export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl"
             const canvas = overlay.current;
             const element = video.current;
             if (!canvas || !element) return;
-            const detected: Hand[] = showSkeleton.current ? [LEFT_HAND_START, RIGHT_HAND_START].map((start, i) => ({
-              side: i === 0 ? "Left" : "Right",
-              points: Array.from({length:21}, (_, at) => [frame[(start+at)*3]*element.videoWidth, frame[(start+at)*3+1]*element.videoHeight] as const),
-            })).filter(hand => hand.points.every(point => point.every(Number.isFinite))) as Hand[] : [];
+            const detected = showSkeleton.current ? readAslHands(frame) : [];
             drawHands(canvas, detected, element.videoWidth, element.videoHeight);
           },
           result: (word, unsure) => {

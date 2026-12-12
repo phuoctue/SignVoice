@@ -3,7 +3,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import { isCameraSessionExpired, isResting, openCameraStream } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera-stream.ts";
-import { drawHands, readOpenCv, readServiceHands } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/hand-landmarks.ts";
+import { drawHands, readAslHands, readOpenCv, readServiceHands } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/hand-landmarks.ts";
+import { emptyFrame, LEFT_HAND_START, RIGHT_HAND_START } from "../lib/asl/landmarks.ts";
 import { ApiError } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
 
@@ -169,6 +170,36 @@ test("drawing uses video pixels, one color per side and clears old hands", (t) =
   calls.length = 0;
   drawHands(canvas, [], 1280, 720);
   assert.deepEqual(calls, [[0, 0, 1280, 720]]);
+});
+
+test("the ASL adapter draws normalized hand landmarks at the video center", (t) => {
+  const frame = emptyFrame();
+  for (const start of [LEFT_HAND_START, RIGHT_HAND_START]) {
+    for (let at = 0; at < 21; at++) {
+      frame[(start + at) * 3] = .5;
+      frame[(start + at) * 3 + 1] = .5;
+    }
+  }
+  const hands = readAslHands(frame);
+  assert.deepEqual(hands.map(({ side, points }) => [side, points[0]]), [["Left", [.5, .5]], ["Right", [.5, .5]]]);
+  const bones: number[][] = [];
+  const joints: number[][] = [];
+  class FakePath {
+    moveTo() {}
+    lineTo(x: number, y: number) { bones.push([x, y]); }
+    arc(x: number, y: number) { joints.push([x, y]); }
+  }
+  t.after(() => Reflect.deleteProperty(globalThis, "Path2D"));
+  Object.assign(globalThis, { Path2D: FakePath });
+  const context = { clearRect() {}, stroke() {}, fill() {} };
+  const canvas = { width: 0, height: 0, getContext: () => context } as unknown as HTMLCanvasElement;
+  drawHands(canvas, hands, 640, 480);
+  assert.deepEqual([canvas.width, canvas.height], [640, 480]);
+  assert.deepEqual(bones, Array.from({ length: 42 }, () => [320, 240]));
+  assert.deepEqual(joints, Array.from({ length: 42 }, () => [320, 240]));
+  frame[LEFT_HAND_START * 3] = Number.NaN;
+  assert.deepEqual(readAslHands(frame).map(({ side }) => side), ["Right"]);
+  assert.deepEqual(readAslHands(emptyFrame()), []);
 });
 
 test("the overlay bundles the pinned hand model", () => {

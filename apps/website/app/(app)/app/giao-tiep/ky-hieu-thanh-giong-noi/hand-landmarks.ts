@@ -1,4 +1,5 @@
 import { record } from "../../../../../lib/auth-session.ts";
+import { LEFT_HAND_START, RIGHT_HAND_START } from "../../../../../lib/asl/landmarks.ts";
 
 export type Point = readonly [number, number];
 export type OpenCvAnalysis = { shapes: Point[][]; arrows: Point[][] };
@@ -22,6 +23,14 @@ export function fitCapture(videoWidth: number, videoHeight: number) {
 }
 
 const list = (value: unknown): unknown[] => Array.isArray(value) ? value : [];
+
+/** ASL frames use the normalized coordinates expected by the shared renderer. */
+export function readAslHands(frame: Float32Array): Hand[] {
+  return [LEFT_HAND_START, RIGHT_HAND_START].map((start, i): Hand => ({
+    side: i === 0 ? "Left" : "Right",
+    points: Array.from({ length: 21 }, (_, at) => [frame[(start + at) * 3], frame[(start + at) * 3 + 1]] as const),
+  })).filter(hand => hand.points.every(point => point.every(Number.isFinite)));
+}
 
 /** The service reports JPEG coordinates; undo the letterbox to match the preview. A list with an invalid point is empty. */
 function readPoints(value: unknown, videoWidth: number, videoHeight: number): Point[] {
