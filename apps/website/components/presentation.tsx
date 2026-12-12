@@ -351,6 +351,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
     {busy && item && <p role="status" className="present-status">{t("presentLoadingNext")}</p>}
     {message && <p role="status" className="present-status">{message}</p>}
     {teacherLive.failed && <p role="status" className="present-status">{t('presentLiveFailed')}</p>}
+    {data?.attribution && <p className="present-status" data-testid="presentation-attribution">{data.attribution}</p>}
     <section className="present-stage" aria-busy={busy}>
       {busy && !item ? <p role="status">{t(kind === "topic" ? "presentTopicLoading" : "publicSharedLoading")}</p> : problem ? <div className="present-state" role="alert">
         <h2>{t(problem === "gone" ? "publicSharedProblemGone" : problem === "busy" ? "publicSharedProblemBusy" : "publicSharedProblemFailed")}</h2>

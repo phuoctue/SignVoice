@@ -47,7 +47,7 @@ export default async function SharedCollectionPage({ params, searchParams }: { p
       </nav>
       <NextIntlClientProvider
         locale={locale}
-        messages={{ dictionary: messages.dictionary, appDictionary }}
+        messages={{ dictionary: messages.dictionary, appDictionary, teacher: messages.teacher }}
         timeZone="Asia/Ho_Chi_Minh"
       >
         <SharedCollection code={code} login={login} />

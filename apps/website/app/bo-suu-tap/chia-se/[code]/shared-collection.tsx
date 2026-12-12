@@ -8,6 +8,7 @@ import {
   VslDisclaimer,
 } from "../../../../components/ui/dictionary-meaning";
 import { SignVideo } from "../../../../components/ui/sign-video";
+import {PublicTeachingEntry} from '../../../../components/public-teaching-entry';
 import { useT } from "../../../../lib/i18n/client";
 import { localePath } from "../../../../lib/i18n/types";
 import { createPresentationCache } from "../../../../lib/presentation-data";
@@ -155,7 +156,7 @@ export function SharedCollection({ code, login }: { code: string; login: string 
         {data?.collection.description && <p className="shared-description">{data.collection.description}</p>}
         <p role="status" className="shared-count">{busy ? t("publicSharedLoading") : data ? t("publicSignCount", { count: data.total }) : ""}</p>
         {data && <div className="shared-actions">
-          {data.total > 0 && <a className="button secondary" href={localePath(`/bo-suu-tap/chia-se/${code}?present=1`, locale)}>{t("presentStart")}</a>}
+          <PublicTeachingEntry code={code} />
           {data.total > 0 && <a className="button secondary" href={localePath(`/bo-suu-tap/chia-se/${code}?follow=1&sign=1`, locale)}>{t("presentFollow")}</a>}
           {data.total > 0 && <a className="button primary" href={login} data-testid="shared-public-login">{t("signInToSaveCopy")}</a>}
           <a className="shared-report" href={login}>{t("signInToReportCollection")}</a>

@@ -7,6 +7,7 @@ import { warmNextDocuments } from '../src/next-document-warmup';
 import { ensureLearningIndexes } from '../src/services/learning-indexes.service';
 import {ensureSentenceIndexes} from '../src/services/sentence-indexes.service';
 import {ensureTeacherApplicationIndexes} from '../src/services/teacher-indexes.service';
+import {ensureCollectionTeachingIndexes} from '../src/services/collection-teaching-indexes.service';
 import { startNotificationDelivery } from '../src/services/notification.service';
 import {initializeRewards, startRewardsJob} from '../src/services/rewards.service';
 import { startGuestLedgerExporter } from '../src/services/guest-ledger.service';
@@ -34,6 +35,7 @@ vi.mock('../src/services/session-chain.service', () => ({ loadChainTransition: v
 vi.mock('../src/services/learning-indexes.service', () => ({ ensureLearningIndexes: vi.fn() }));
 vi.mock('../src/services/sentence-indexes.service', () => ({ensureSentenceIndexes: vi.fn()}));
 vi.mock('../src/services/teacher-indexes.service', () => ({ensureTeacherApplicationIndexes: vi.fn()}));
+vi.mock('../src/services/collection-teaching-indexes.service', () => ({ensureCollectionTeachingIndexes: vi.fn()}));
 vi.mock('../src/services/notification.service', () => ({ startNotificationDelivery: vi.fn() }));
 vi.mock('../src/services/rewards.service', () => ({initializeRewards: vi.fn(), startRewardsJob: vi.fn()}));
 vi.mock('../src/services/guest-ledger.service', () => ({ startGuestLedgerExporter: vi.fn() }));
@@ -97,6 +99,7 @@ describe('server background jobs', () => {
     expect(ensureLearningIndexes).toHaveBeenCalledTimes(Number(!isLocalAtlas));
     expect(ensureSentenceIndexes).toHaveBeenCalledWith({provision: !isLocalAtlas && !isProduction});
     expect(ensureTeacherApplicationIndexes).toHaveBeenCalledWith({provision: true});
+    expect(ensureCollectionTeachingIndexes).toHaveBeenCalledWith({provision: true});
     expect(ensureRealtimeCollections).toHaveBeenCalledOnce(); expect(realtimeBus.start).toHaveBeenCalledOnce();
     expect(vi.mocked(realtimeBus.start).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(createApp).mock.invocationCallOrder[0]);
     expect(initializeRewards).toHaveBeenCalledOnce();
@@ -120,6 +123,7 @@ describe('server background jobs', () => {
     vi.mocked(createApp).mockResolvedValueOnce({ listen, locals: {} } as unknown as Awaited<ReturnType<typeof createApp>>);
     const order: string[] = [];
     vi.mocked(ensureTeacherApplicationIndexes).mockImplementationOnce(async () => {order.push('teacher-storage');});
+    vi.mocked(ensureCollectionTeachingIndexes).mockImplementationOnce(async () => {order.push('teaching-grant-storage');});
     vi.mocked(ensureRealtimeCollections).mockImplementationOnce(async () => {order.push('realtime-storage');});
     vi.mocked(realtimeBus.start).mockImplementationOnce(async () => {order.push('realtime-bus');});
     vi.mocked(warmNextDocuments).mockImplementationOnce(async () => {
@@ -130,7 +134,7 @@ describe('server background jobs', () => {
 
     await startServer();
 
-    expect(order).toEqual(isProduction ? ['teacher-storage', 'realtime-storage', 'realtime-bus', 'warm', 'listen'] : ['teacher-storage', 'realtime-storage', 'realtime-bus', 'listen']);
+    expect(order).toEqual(isProduction ? ['teacher-storage', 'teaching-grant-storage', 'realtime-storage', 'realtime-bus', 'warm', 'listen'] : ['teacher-storage', 'teaching-grant-storage', 'realtime-storage', 'realtime-bus', 'listen']);
     expect(vi.mocked(warmNextDocuments).mock.calls).toEqual(isProduction ? [[target]] : []);
   });
 
@@ -162,6 +166,14 @@ describe('server background jobs', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
     vi.mocked(ensureTeacherApplicationIndexes).mockRejectedValueOnce(new Error('TEACHER_INDEXES_NOT_READY'));
+    await expect(startServer()).rejects.toThrow('startup blocked');
+    expect(createApp).not.toHaveBeenCalled();
+  });
+  it('fails startup before ingress when teaching-grant storage cannot be provisioned', async () => {
+    vi.spyOn(process, 'on').mockReturnValue(process);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
+    vi.mocked(ensureCollectionTeachingIndexes).mockRejectedValueOnce(new Error('COLLECTION_TEACHING_INDEXES_NOT_READY'));
     await expect(startServer()).rejects.toThrow('startup blocked');
     expect(createApp).not.toHaveBeenCalled();
   });

@@ -7,6 +7,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import { CollectionTeachingRequest } from "../../../../../components/collection-teaching";
 import { isMachineTranslatedMeaning, VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
@@ -326,6 +327,7 @@ export function SharedCollectionPreview({ code }: { code: string }) {
             <p className="collection-shared-note">
               {t("sharedImportNote")}
             </p>
+            <CollectionTeachingRequest code={code} />
             {importError && (
               <p className="hub-error" role="alert" data-testid="shared-import-error">
                 {importError}

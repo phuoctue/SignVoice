@@ -1,12 +1,14 @@
 "use client";
 
-import { Archive, BookOpen, ChevronDown, MoreVertical, Pencil, Projector, X } from "lucide-react";
+import { Archive, BookOpen, ChevronDown, MoreVertical, Pencil, Share2, Trash2, LockKeyhole, Link2, Globe, X } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import { ConfirmDialog } from "../../../../../components/confirm-dialog";
+import { CollectionTeachingRequests } from "../../../../../components/collection-teaching";
 import { isMachineTranslatedMeaning, VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
 import { Button } from "../../../../../components/ui-app/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../../../../components/ui-app/dropdown-menu";
@@ -14,7 +16,6 @@ import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { collectionHref, collectionPersonalHref, reviewPlaceholderRoute, signCollectionsRoute } from "../../../../../lib/app-routes";
 import { record } from "../../../../../lib/auth-session";
 import { useT } from "../../../../../lib/i18n/client";
-import { localePath } from "../../../../../lib/i18n/types";
 import { notify } from "../../../../../lib/notify";
 import { LearningError, LearningPager, LearningRefresh } from "../learn-controls";
 import { WordPreviewContent } from "../learn-preview";
@@ -84,6 +85,7 @@ export function CollectionDetail({ id }: { id: string }) {
   const locale = useLocale();
   const t = useT("appDictionary");
   const tDict = useT("dictionary");
+  const tc = useT("teacher");
   const router = useRouter();
   const { request } = useAppAccount();
   const api = `/api/v1/sign-collections/${id}` as const;
@@ -161,11 +163,7 @@ export function CollectionDetail({ id }: { id: string }) {
     ? (panel.item.personal ? t("deletePersonalWordDialogTitle") : t("removeEntryDialogTitle")) : panel?.type === "note" ? t("noteDialogTitle") : t("addWordsDialogTitle");
 
   return <div className="app-learning-hub collection-detail" aria-busy={busy}>
-    <AppHeaderContent title={collection?.name ?? t("collectionsTitle")} actions={collection && <CollectionMenu label={t("manageCollectionAria")} disabled={pending}>
-      <DropdownMenuItem onSelect={() => open({ type: "edit" })}>{t("editCollectionTitle")}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => open({ type: "share" })}>{t("shareCollectionAction")}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => open({ type: "delete" })}>{t("deleteCollectionAction")}</DropdownMenuItem>
-    </CollectionMenu>} />
+    <AppHeaderContent title={collection?.name ?? t("collectionsTitle")} />
     <LearningRefresh refresh={reload} busy={busy || pending} />
     {!panel && error && <p className="hub-error" role="alert">{error}</p>}
     <article className="learn-word-card collection-overview">
@@ -175,17 +173,13 @@ export function CollectionDetail({ id }: { id: string }) {
           <h2>{collection?.name ?? t("collectionsTitle")}</h2>
           {collection?.description && <p>{collection.description}</p>}
           {collection && <p>{t("collectionStats", { total: collection.total, review: collection.review })}</p>}
+          {collection && <span className="collection-visibility">{collection.discovery && collection.moderation === 'CLEAR' ? <Globe size={16} aria-hidden="true" /> : collection.shareCode && collection.moderation !== 'BLOCKED' ? <Link2 size={16} aria-hidden="true" /> : <LockKeyhole size={16} aria-hidden="true" />}{tc(collection.discovery && collection.moderation === 'CLEAR' ? 'visibilityPublic' : collection.shareCode && collection.moderation !== 'BLOCKED' ? 'visibilityLink' : 'visibilityPrivate')}</span>}
         </div>
       </div>
       <div className="collection-detail-actions">
         <Button disabled={pending || !collection} onClick={() => open({ type: "add" })}>
           <MaterialIcon name="playlist_add" className="size-5" />{t("addWords")}
         </Button>
-        {collection && collection.libraryCount > 0 && <Button variant="outline" asChild>
-          <AppLink href={`${collectionHref(id)}?present=1`}><Projector size={20} aria-hidden="true" />{t("presentAction")}</AppLink>
-        </Button>}
-        {collection && <Button variant="outline" onClick={() => open({ type: "share" })}>{t("shareCollectionAction")}</Button>}
-        <Button variant="ghost" asChild><a href={localePath("/huong-dan-giao-vien", locale)}><BookOpen size={20} aria-hidden="true" />{t("teacherGuideEyebrow")}</a></Button>
         {collection && collection.libraryCount > 0 && <Button variant="outline" asChild>
           <AppLink href={reviewPlaceholderRoute.next}><MaterialIcon name="school_outlined" className="size-5" />{t("reviewCollection")}</AppLink>
         </Button>}
@@ -198,6 +192,15 @@ export function CollectionDetail({ id }: { id: string }) {
         </Button>
       </div>}
     </article>
+    {collection && <section className="collection-sharing-management" aria-labelledby="collection-manage-title" data-testid="collection-sharing-management">
+      <div className="collection-manage-heading"><Share2 size={24} aria-hidden="true" /><div><h2 id="collection-manage-title">{tc('manageTitle')}</h2><p>{tc('manageHelp')}</p></div></div>
+      <div className="collection-manage-grid">
+        <article className="collection-manage-card"><h3><Link2 size={20} aria-hidden="true" />{tc('shareTitle')}</h3><p>{tc('shareHelp')}</p><Button disabled={pending} onClick={() => open({type: 'share'})}><Share2 size={18} aria-hidden="true" />{tc('shareAction')}</Button></article>
+        <article className="collection-manage-card"><h3><Pencil size={20} aria-hidden="true" />{tc('editTitle')}</h3><p>{tc('editHelp')}</p><Button variant="outline" disabled={pending} onClick={() => open({type: 'edit'})}>{tc('editAction')}</Button></article>
+        <article className="collection-manage-card"><h3><Trash2 size={20} aria-hidden="true" />{tc('deleteTitle')}</h3><p>{tc('deleteHelp')}</p><Button variant="outline" className="collection-danger" disabled={pending} onClick={() => open({type: 'delete'})}>{tc('deleteTitle')}</Button></article>
+      </div>
+    </section>}
+    {collection && <CollectionTeachingRequests id={id} />}
     {locale === "en" && (collection?.libraryCount ?? 0) > 0 && <VslDisclaimer locale="en" variant="app" />}
     {(Boolean(collection?.total) || search !== "") && <CollectionSearch label={t("searchInCollectionLabel")} search={search} change={find} />}
     {busy && <div className="lib-progress" role="progressbar" aria-label={t("loadingCollectionsStatus")} />}
@@ -263,7 +266,10 @@ export function CollectionDetail({ id }: { id: string }) {
       close={() => setPersonalEditor(undefined)}
       saved={() => { setPersonalEditor(undefined); reload(); }}
     />}
-    {panel && panel.type !== "edit" && panel.type !== "share" && <ModalDialog open ariaLabel={title} canClose={!pending} dismissOnBackdrop={false}
+    {panel?.type === 'delete' && collection && <ConfirmDialog title={tc('deleteTitle')} subject={collection.name} description={tc('deleteConfirm')} tone="destructive" confirmLabel={t('deleteAction')} cancelLabel={t('keepAction')} closeLabel={t('close')} busyLabel={t('savingShort')} busy={pending} error={error} close={() => setPanel(undefined)} testId="collection-delete-confirm" confirm={event => {
+      event.preventDefault(); void run(async signal => {await request(api, record, {method: 'DELETE', signal}); if (!signal.aborted) {notify.success(t('collectionDeletedToast')); router.replace(signCollectionsRoute.next);}}, t('changesSaveFailed'));
+    }} />}
+    {panel && panel.type !== "edit" && panel.type !== "share" && panel.type !== 'delete' && <ModalDialog open ariaLabel={title} canClose={!pending} dismissOnBackdrop={false}
       onClose={() => setPanel(undefined)} panelClassName="learn-goal-form collection-editor">
       {panel.type === "add" ? <div className="collection-dialog-head">
         <h2>{title}</h2>
@@ -278,7 +284,6 @@ export function CollectionDetail({ id }: { id: string }) {
         <Button variant="outline" asChild><AppLink href={collectionPersonalHref(id)} data-testid="collection-add-existing-personal"><Archive size={18} aria-hidden="true" />{t("addExistingPersonalWords")}</AppLink></Button>
         <p>{t("personalWordsAddNote")}</p>
       </div>}
-      {panel.type === "delete" && <p>{t("deleteCollectionConfirm")}</p>}
       {panel.type === "remove" && <p>{panel.item.personal ? t("deletePersonalWordConfirm") : t("removeEntryConfirm")}</p>}
       {panel.type === "review" && <p>{t("resubmitReviewConfirm")}</p>}
       {panel.type === "note" && <p>{t("notePrivacyHint")}</p>}
@@ -286,13 +291,7 @@ export function CollectionDetail({ id }: { id: string }) {
       {panel.type !== "add" && <form onSubmit={(event) => {
         event.preventDefault();
         void run(async (signal) => {
-          if (panel.type === "delete") {
-            await request(api, record, { method: "DELETE", signal });
-            if (!signal.aborted) {
-              notify.success(t("collectionDeletedToast"));
-              router.replace(signCollectionsRoute.next);
-            }
-          } else if (panel.type === "remove") {
+          if (panel.type === "remove") {
             await request(`${api}/${panel.item.personal ? "personal-words" : "entries"}/${panel.item.id}`, record, { method: "DELETE", signal });
           } else if (panel.type === "note") {
             await request(`/api/v1/sign-notes/${panel.item.id}`, record, { method: "PUT", body: { text: note.trim() }, signal });

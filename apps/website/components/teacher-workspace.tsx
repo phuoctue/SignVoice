@@ -13,6 +13,7 @@ import { usePathname, useRouter } from "../lib/i18n/app-navigation";
 import { canTeach, decodeTeacherSession, teacherProgress, selectLessonWords, type TeacherSession } from "../lib/teacher-workspace";
 import { decodeTeacherApplication, teacherRetryAt } from "../lib/teacher-application";
 import {useRealtime} from '../lib/realtime';
+import {decodeGrantedCollections, decodeTeachingLesson} from '../lib/collection-teaching';
 import { readOwnerPresentation } from "../lib/owner-presentation-data";
 import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
 import { decodeCollection, decodeCollections } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data";
@@ -20,6 +21,7 @@ import { CollectionShare } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-
 import { useLearningPage } from "../app/(app)/app/tu-dien/use-learning-page";
 import { LearningError, LearningPager } from "../app/(app)/app/tu-dien/learn-controls";
 import "./teacher-workspace.css";
+import './collection-teaching.css';
 
 export function TeacherGate({ children }: { children: ReactNode }) {
   const { permissions, id } = useAppAccount();
@@ -101,7 +103,22 @@ export function TeacherOverview() {
       <div className="teacher-collection-grid">{data?.items.map(item => <TeacherCollectionCard key={item.id} item={item} usedAt={used[item.id]?.at ?? (last?.id === item.id ? last.at : undefined)} />)}</div>
       {data && <LearningPager page={page} pages={data.pages} busy={busy} change={setPage} />}
     </section>
+    <GrantedCollections />
   </div>;
+}
+
+function GrantedCollections() {
+  const t = useT('teacher');
+  const [page, setPage] = useState(1);
+  const {data, busy, failed, reload} = useLearningPage(`/api/v1/collection-teaching/granted?page=${page}`, decodeGrantedCollections);
+  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
+  return <section className="teacher-collections" aria-labelledby="teacher-granted-title" data-testid="teacher-granted-collections">
+    <div className="teacher-section-heading"><h2 id="teacher-granted-title">{t('grantCollections')}</h2><AppLink href="/app/tu-dien/bo-suu-tap/kham-pha">{t('grantRequest')}</AppLink></div><p>{t('grantCollectionsHelp')}</p>
+    {busy && <p role="status">{t('loading')}</p>}{failed && <LearningError message={t('grantLoadFailed')} retry={reload} />}
+    {data && !data.items.length && <p className="teacher-empty">{t('grantCollectionsEmpty')}</p>}
+    <div className="teacher-collection-grid">{data?.items.map(item => <article className="teacher-collection-card" key={item.collectionId}><div className="teacher-card-content"><BookOpen size={28} aria-hidden="true" /><h3>{item.name}</h3><p>{t('grantReadOnly', {name: item.ownerName})}</p><AppLink className="teacher-primary" href={`/app/giao-vien/chuan-bi?collection=${item.collectionId}`}><Play size={18} aria-hidden="true" />{t('grantCollections')}</AppLink></div></article>)}</div>
+    {data && <LearningPager page={page} pages={data.pages} busy={busy} change={setPage} />}
+  </section>;
 }
 
 function TeacherCollectionCard({item, usedAt}: {item: NonNullable<ReturnType<typeof decodeCollections>>['items'][number]; usedAt?: number}) {
@@ -134,6 +151,7 @@ export function TeacherLesson({ presenting = false }: { presenting?: boolean }) 
 
 function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const t = useT("appDictionary");
+  const tc = useT('teacher');
   const locale = useLocale();
   const query = useSearchParams();
   const router = useRouter();
@@ -145,23 +163,28 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const [quiz, setQuiz] = useState(false);
   const [shareStudents, setShareStudents] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const { data: collection, reload } = useLearningPage(`/api/v1/sign-collections/${id}?page=1`, decodeCollection);
+  const { data: collection, reload } = useLearningPage(`/api/v1/collection-teaching/${id}/lesson?page=1`, decodeTeachingLesson);
+  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') {setRetry(value => value + 1); reload();}});
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly starts a fresh read after a failed preview.
   useEffect(() => {
     if (presenting) return;
     const controller = new AbortController();
     setFailed(false);
-    readOwnerPresentation(id, request, controller.signal).then(result => {
+    readOwnerPresentation(id, request, controller.signal, true).then(result => {
       if (controller.signal.aborted) return;
       setLesson(result.data); setFailed(!result.data);
-      setSelected(result.data?.items.map(item => item.id));
+      setSelected(previous => {
+        const available = result.data?.items.map(item => item.id);
+        return available ? previous?.filter(value => available.includes(value)) ?? available : undefined;
+      });
     });
     return () => controller.abort();
   }, [id, request, retry, presenting]);
   const selection = query.get("signs")?.split(",");
   const selectedKey = selection?.join(",");
   const loadPage: PresentationLoader = useCallback(async (_page, signal) => {
-    const result = await readOwnerPresentation(id, request, signal);
+    void retry;
+    const result = await readOwnerPresentation(id, request, signal, true);
     if (!result.data) return result;
     if (!signal.aborted && result.data.items.length) try {
       const key = `signvoice:teacher:last-session:${accountId}`;
@@ -170,15 +193,16 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
     } catch { /* Teaching remains available with device history disabled. */ }
     const items = selectLessonWords(result.data.items.map((item, index) => ({ ...item, studentPosition: index + 1 })), selectedKey?.split(","));
     return { data: { ...result.data, items, total: items.length } };
-  }, [id, request, selectedKey, accountId]);
+  }, [id, request, selectedKey, accountId, retry]);
   if (presenting) return <>
     <Presentation source={{ kind: "owner", id }} teacher quiz={query.get("mode") === "quiz"} shareStudents={query.get("share") === "1"}
       liveRequest={request} loadPage={loadPage} backHref={localePath(`/app/giao-vien/chuan-bi?collection=${id}`, locale)} href={`/app/giao-vien/trinh-chieu?${query}`}
-      ownerSharing={{ shareCode: collection?.collection.shareCode, open: () => setSharing(true) }} />
-    {sharing && collection && <CollectionShare collection={collection.collection} close={() => { setSharing(false); reload(); }} />}
+      ownerSharing={{ shareCode: collection?.shareCode, open: () => {if (!collection?.readOnly) setSharing(true);} }} />
+    {sharing && collection && !collection.readOnly && <CollectionShare collection={collection.collection} close={() => { setSharing(false); reload(); }} />}
   </>;
   return <div className="teacher-workspace"><TeacherNavigation />
     <header className="teacher-intro"><p>{t("teacherPrepare")}</p><h1>{lesson?.title || t("teacherWorkspaceTitle")}</h1><p>{t("teacherPrepareIntro")}</p></header>
+    {collection?.readOnly && <p className="collection-attribution">{tc('grantReadOnly', {name: collection.attribution})}</p>}
     {failed ? <LearningError message={t("collectionsLoadFailed")} retry={() => setRetry(value => value + 1)} /> : !lesson ? <p role="status">{t("loadingCollectionsStatus")}</p> : <div className="teacher-prepare-grid"><section aria-label={t("teacherSelectSigns")} className="teacher-signs">
         <h2>{t("teacherSelectSigns")}</h2><p>{t("teacherSelected", { count: String(selected?.length ?? 0), total: String(lesson.total) })}</p>
         {lesson.items.map(item => <article key={item.id} className="teacher-sign">
