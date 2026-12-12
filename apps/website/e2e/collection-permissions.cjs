@@ -26,6 +26,7 @@ async function run() {
       let permissions = {allowSaveForLearning: false, allowTeaching: false}, discovery = false, saved = false;
       let withdrawOnPatch = false;
       let reloadMode = 'ready', releaseReload, reloadArrived;
+      let deferPatch = false, releasePatch, patchArrived;
       const grants = {}, writes = [], permissionWrites = [], errors = [], contexts = [];
       const collection = (copy = false) => ({_id: copy ? copyId : id, name: 'Giao tiếp mỗi ngày', description: 'Những ký hiệu gần gũi để bắt đầu một cuộc trò chuyện.', ownerName, wordCount: 3, libraryWordCount: 3, personalWordCount: 0, shared: !copy, shareCode: copy ? '' : code, discoverable: discovery, moderationState: 'CLEAR', ...permissions, origin: copy ? {collectionId: id, ownerName} : null});
       const data = (search = '', copy = false) => {const items = words.filter(word => word.word.toLowerCase().includes(search.toLowerCase())); return {collection: collection(copy), items, pagination: {page: 1, pages: 1, total: items.length}};};
@@ -65,7 +66,10 @@ async function run() {
             assert.ok(Object.keys(changes).length > 0);
             for (const [field, value] of Object.entries(changes)) {assert.ok(['allowSaveForLearning', 'allowTeaching'].includes(field)); assert.equal(typeof value, 'boolean');}
             if (withdrawOnPatch) {assert.equal(changes.allowTeaching, undefined); permissions.allowTeaching = false; withdrawOnPatch = false;}
-            permissions = {...permissions, ...changes}; writes.push('permissions'); return ok(collection());
+            permissions = {...permissions, ...changes}; writes.push('permissions');
+            const snapshot = collection();
+            if (deferPatch) {deferPatch = false; await new Promise(resolve => {releasePatch = resolve; patchArrived();});}
+            return ok(snapshot);
           }
           if (p === `/api/v1/sign-collections/${id}/discovery`) {discovery = req.postDataJSON().enabled; writes.push('publish'); return ok(collection());}
           if (p === `/api/v1/collection-teaching/shared/${code}`) {
@@ -102,6 +106,50 @@ async function run() {
         await page.screenshot({path: path.join(images, `R4A-VI-${width}-${theme}-${label}.png`), fullPage: await page.getByRole('dialog').count() === 0}); screenshots++;
       }
       try {
+        // Commit PATCH, deliver a newer realtime GET, then deliver the older PATCH response.
+        for (const edited of ['allowSaveForLearning', 'allowTeaching']) for (const from of [false, true]) {
+          const untouched = edited === 'allowTeaching' ? 'allowSaveForLearning' : 'allowTeaching';
+          permissions = {allowSaveForLearning: from, allowTeaching: from};
+          await owner.goto(`${origin}/app/tu-dien/bo-suu-tap/${id}`);
+          const panel = owner.locator('.collection-permission-settings');
+          const input = field => panel.locator(`input[id$="${field}"]`);
+          await panel.waitFor(); await input(edited).setChecked(!from);
+          const patchStarted = new Promise(resolve => {patchArrived = resolve;});
+          const patched = owner.waitForResponse(response => response.request().method() === 'PATCH');
+          deferPatch = true; await panel.getByRole('button', {name: 'Lưu quyền', exact: true}).click();
+          await patchStarted;
+          permissions = {[edited]: from, [untouched]: !from};
+          await update(owner);
+          await owner.waitForFunction(({untouched, from}) => document.querySelector(`.collection-permission-settings input[id$="${untouched}"]`)?.checked === !from, {untouched, from});
+          reloadMode = 'fail';
+          const failed = owner.waitForResponse(response => response.status() === 503);
+          releasePatch(); await patched; await failed;
+          await panel.getByRole('status').getByText('Đang xác nhận quyền mới…', {exact: true}).waitFor();
+          assert.equal(await input(edited).isChecked(), from, 'conflicting edited field remains unconfirmed');
+          assert.equal(await input(untouched).isChecked(), !from, 'old PATCH never overwrites untouched GET value');
+          assert.equal(await input(edited).isDisabled(), true); assert.equal(await input(untouched).isDisabled(), true);
+          const save = panel.getByRole('button', {name: 'Lưu quyền', exact: true});
+          assert.equal(await save.isDisabled(), true);
+          const count = permissionWrites.length;
+          await save.evaluate(button => button.click());
+          const retry = panel.getByRole('button', {name: 'Tải lại quyền', exact: true});
+          await retry.waitFor({timeout: 15000});
+          await panel.getByRole('alert').getByText('Chưa xác nhận được quyền mới.', {exact: false}).waitFor();
+          assert.equal(await save.isDisabled(), true);
+          await save.evaluate(button => button.click());
+          assert.equal(permissionWrites.length, count, 'failed confirmation never repeats PATCH');
+          assert.deepEqual(permissionWrites.at(-1), {[edited]: !from}, 'PATCH remains sparse');
+          reloadMode = 'stall';
+          const reloadStarted = new Promise(resolve => {reloadArrived = resolve;});
+          await retry.click(); await reloadStarted;
+          await panel.getByRole('status').waitFor();
+          assert.equal(await save.isDisabled(), true, 'retry stays unconfirmed until GET arrives');
+          reloadMode = 'ready'; releaseReload();
+          await owner.waitForFunction(() => document.querySelector('.collection-permission-settings button')?.disabled === false);
+          assert.equal(await input(edited).isChecked(), from); assert.equal(await input(untouched).isChecked(), !from);
+          assert.equal(await panel.getByRole('status').count(), 0); assert.equal(await panel.getByRole('alert').count(), 0);
+          await save.click(); assert.equal(permissionWrites.length, count, 'empty Save after retry sends nothing');
+        }
         for (const field of ['allowSaveForLearning', 'allowTeaching']) for (const from of [false, true]) {
           permissions = {allowSaveForLearning: from, allowTeaching: from};
           await owner.goto(`${origin}/app/tu-dien/bo-suu-tap/${id}`);
