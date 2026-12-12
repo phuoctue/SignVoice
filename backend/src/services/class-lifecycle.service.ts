@@ -2,13 +2,14 @@ import mongoose, {ClientSession, Types} from 'mongoose';
 import {Classroom, ClassMembership, ClassInvitation} from '../models/Class.model';
 import {TeacherApplication} from '../models/TeacherApplication.model';
 import {UserNotification} from '../models/Notification.model';
+import {AuditLog, AuditAction} from '../models/AuditLog.model';
 import {authClock} from './auth-clock';
 import {disabledClassCodes} from './class-policy';
 
 const zero = new Types.ObjectId('000000000000000000000000');
-export async function expireClassPending(classId: Types.ObjectId, session: ClientSession, now = authClock.now()) {
-  const expired = await ClassMembership.deleteMany({classId, state: 'PENDING', role: 'STUDENT', pendingExpiresAt: {$lte: now}}, {session});
-  if (expired.deletedCount) await Classroom.updateOne({_id: classId}, {$inc: {pendingCount: -expired.deletedCount}}, {session});
+export async function expireClassPending(classId: Types.ObjectId, session: ClientSession, now = authClock.now(), budget: () => {maxTimeMS?: number; signal?: AbortSignal} = () => ({})) {
+  const expired = await ClassMembership.deleteMany({classId, state: 'PENDING', role: 'STUDENT', pendingExpiresAt: {$lte: now}}, {session, ...budget()});
+  if (expired.deletedCount) await Classroom.updateOne({_id: classId}, {$inc: {pendingCount: -expired.deletedCount}}, {session, ...budget()});
 }
 export async function clearClassNotices(userId: Types.ObjectId, classId: Types.ObjectId, session: ClientSession, budget: {maxTimeMS?: number} = {}) {
   await UserNotification.deleteMany({userId, kind: /^CLASS_/, key: {$regex: `^CLASS:${classId}:`}}, {session, ...budget});
@@ -32,21 +33,57 @@ export async function detachClassroomAccount(userId: Types.ObjectId, session: Cl
   await TeacherApplication.updateOne({userId}, {$set: {activeClassCount: 0}}, {session, ...budget()});
 }
 /** Bounded, retry-safe cleanup; single-instance deployment, like the account deletion job. */
-export async function sweepClassrooms(now = authClock.now()) {
-  const deadline = Date.now() + 10000;
-  const pending = await ClassMembership.find({state: 'PENDING', pendingExpiresAt: {$lte: now}}).select('classId').limit(100).maxTimeMS(3000);
+export async function sweepClassrooms(now = authClock.now(), deadline = Date.now() + 30000) {
+  const remaining = Math.max(1, deadline - Date.now());
+  const workDeadline = deadline - Math.min(1000, Math.floor(remaining / 10));
+  const signal = AbortSignal.timeout(Math.max(1, workDeadline - Date.now()));
+  const rollbackSignal = AbortSignal.timeout(remaining);
+  const budget = () => {
+    const remaining = workDeadline - Date.now();
+    if (remaining <= 0) throw new Error('Classroom cleanup deadline exhausted');
+    signal.throwIfAborted();
+    return {maxTimeMS: remaining, signal};
+  };
+  const transaction = async (operation: (session: ClientSession) => Promise<void>) => {
+    // Failed batches retry on the next sweep, never in an unbounded driver transaction loop.
+    const session = await mongoose.startSession();
+    // shortcut: driver 7.9 hides state transitions in its types; replace when commit/abort support AbortSignal.
+    const transition = (value: 'TRANSACTION_COMMITTED' | 'TRANSACTION_ABORTED') =>
+      (session as ClientSession & {transaction: {transition(value: 'TRANSACTION_COMMITTED' | 'TRANSACTION_ABORTED'): void}}).transaction.transition(value);
+    try {
+      session.startTransaction({maxCommitTimeMS: budget().maxTimeMS});
+      await operation(session);
+      // The driver commit helper has no AbortSignal support; issue its command with the sweep signal.
+      const remaining = budget().maxTimeMS;
+      await mongoose.connection.db!.admin().command({commitTransaction: 1, maxTimeMS: remaining, writeConcern: {w: 'majority', wtimeout: remaining}}, {session, signal});
+      transition('TRANSACTION_COMMITTED');
+    } finally {
+      try {
+        if (session.inTransaction()) {
+          // Reserve rollback time inside the same sweep deadline.
+          try {await mongoose.connection.db!.admin().command({abortTransaction: 1}, {session, signal: rollbackSignal});}
+          finally {
+            // Match the driver's state transition so endSession cannot issue an unbounded second abort.
+            transition('TRANSACTION_ABORTED');
+          }
+        }
+      } finally {await session.endSession();}
+    }
+  };
+  const pending = await ClassMembership.find({state: 'PENDING', pendingExpiresAt: {$lte: now}}).select('classId').limit(100).setOptions(budget());
   for (const classId of new Set(pending.map(row => String(row.classId)))) {
-    if (Date.now() >= deadline) break;
-    await mongoose.connection.transaction(session => expireClassPending(new Types.ObjectId(classId), session, now));
+    await transaction(session => expireClassPending(new Types.ObjectId(classId), session, now, budget));
   }
-  const archived = await Classroom.find({status: 'ARCHIVED', retentionUntil: {$lte: now}}).select('_id').limit(30).maxTimeMS(3000);
+  const archived = await Classroom.find({status: 'ARCHIVED', retentionUntil: {$lte: now}}).select('_id').limit(20).setOptions(budget());
   for (const row of archived) {
-    if (Date.now() >= deadline) break;
-    await mongoose.connection.transaction(async session => {
-      if (!(await Classroom.deleteOne({_id: row._id, status: 'ARCHIVED', retentionUntil: {$lte: now}}, {session})).deletedCount) return;
-      await ClassMembership.deleteMany({classId: row._id}, {session});
-      await ClassInvitation.deleteMany({classId: row._id}, {session});
-      await UserNotification.deleteMany({kind: /^CLASS_/, key: {$regex: `^CLASS:${row._id}:`}}, {session});
+    await transaction(async session => {
+      if (!(await Classroom.deleteOne({_id: row._id, status: 'ARCHIVED', retentionUntil: {$lte: now}}, {session, ...budget()})).deletedCount) return;
+      const memberships = await ClassMembership.deleteMany({classId: row._id}, {session, ...budget()});
+      const invitations = await ClassInvitation.deleteMany({classId: row._id}, {session, ...budget()});
+      const notifications = await UserNotification.deleteMany({kind: /^CLASS_/, key: {$regex: `^CLASS:${row._id}:`}}, {session, ...budget()});
+      const audit = await mongoose.connection.db!.command({insert: AuditLog.collection.name, documents: [new AuditLog({action: AuditAction.CLASS_DATA_PURGE, resourceType: 'Class', success: true,
+        details: {classes: 1, memberships: memberships.deletedCount, invitations: invitations.deletedCount, notifications: notifications.deletedCount}}).toObject()], maxTimeMS: budget().maxTimeMS}, {session, signal});
+      if (audit.writeErrors?.length || audit.writeConcernError) throw new Error('Classroom purge audit write failed');
     });
   }
 }

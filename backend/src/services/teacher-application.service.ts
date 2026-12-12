@@ -42,7 +42,7 @@ export async function applyForTeacher(req: Request) {
       if (!row.cooldownResetAt && +authClock.now() < retryAt) {
         throw new AppError(`Vui lòng chờ đến ${new Date(retryAt).toLocaleString('vi-VN', {timeZone: 'Asia/Ho_Chi_Minh'})} (giờ Việt Nam) để gửi lại đơn sau khi bị từ chối hoặc thu hồi.`, 409, 'TEACHER_REAPPLY_COOLDOWN');
       }
-      row.set({...req.body, isDeaf: req.body.isDeaf, status: 'PENDING', reviewedBy: null, reviewedAt: null, cooldownResetAt: null, reviewReason: '', version: row.version + 1});
+      row.set({...req.body, isDeaf: req.body.isDeaf, classroomAccessSuspended: row.classroomAccessSuspended || row.status === 'REVOKED', status: 'PENDING', reviewedBy: null, reviewedAt: null, cooldownResetAt: null, reviewReason: '', version: row.version + 1});
       await row.save({session});
     } else {
       row = (await TeacherApplication.create([{...req.body, userId: req.user!.id}], {session}))[0];
@@ -71,6 +71,7 @@ export async function reviewTeacher(req: Request, action: 'approve' | 'reject' |
     if (!lock.matchedCount) throw missing();
     row.set(action === 'reset-cooldown' ? {cooldownResetAt: authClock.now(), version: row.version + 1} :
       {status: next[action], reviewedBy: req.user!.id, reviewedAt: authClock.now(), cooldownResetAt: null, reviewReason: req.body.reason ?? '', version: row.version + 1});
+    if (action === 'approve' || action === 'revoke') row.classroomAccessSuspended = action === 'revoke';
     await row.save({session});
     await AuditLog.create([audit(req, row, {approve: AuditAction.TEACHER_APPROVE, reject: AuditAction.TEACHER_REJECT, revoke: AuditAction.TEACHER_REVOKE, 'reset-cooldown': AuditAction.TEACHER_RESET_COOLDOWN}[action])], {session});
     if (action === 'revoke') await Classroom.updateMany({ownerUserId: row.userId}, {$set: disabledClassCodes}, {session});

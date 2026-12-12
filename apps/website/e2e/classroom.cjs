@@ -21,6 +21,7 @@ const consent = {version: '2026-12-11', shows: [], neverShows: []};
 let classroom, understood = false, membership, invitation = false, removed = false, unavailable = false;
 let screenshots = 0;
 const writes = [], errors = [], members = [];
+const removedMembers = new Set();
 const preview = () => ({className: classroom.name, teacherName: 'Cô Mai', teacherVerified: true, joinMode: classroom.joinMode, consent});
 async function setup(browser, teacher) {
   const context = await browser.newContext({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});
@@ -46,7 +47,13 @@ async function setup(browser, teacher) {
     if (p === `/api/v1/classes/${id}/members`) return ok({items: members.filter(row => row.state === (url.searchParams.get('state') || 'ACTIVE')), nextCursor: null});
     if (p === `/api/v1/classes/${id}`) return ok({...classroom, studentCount: members.filter(row => row.state === 'ACTIVE').length, pendingCount: members.filter(row => row.state === 'PENDING').length});
     if (p === `/api/v1/classes/${id}/join-code`) {writes.push(method === 'DELETE' ? 'disable' : 'rotate'); classroom.joinCodeActive = method !== 'DELETE'; return ok(method === 'DELETE' ? {joinCodeActive: false} : {joinCode: code});}
-    if (p === `/api/v1/classes/${id}/invitations`) {assert.equal(body.identifier, 'student@example.test'); invitation = true; writes.push('invite'); return ok({accepted: true}, 202);}
+    if (p === `/api/v1/classes/${id}/invitations`) {
+      assert.ok(['student@example.test', 'second@example.test'].includes(body.identifier));
+      const target = body.identifier === 'student@example.test' ? memberId : 'f'.repeat(24);
+      if (removedMembers.delete(target)) writes.push(`reinvite:${target}`);
+      if (target === memberId) invitation = true;
+      writes.push('invite'); return ok({accepted: true}, 202);
+    }
     if (p === '/api/v1/me/classes') return ok({items: membership ? [{classId: id, name: classroom.name, teacherName: 'Cô Mai', teacherVerified: true, role: 'STUDENT', state: membership, classAlias: 'Hoa', archived: false, suspended: false, consentCurrent: true, consentVersion: consent.version}] : [], invitations: invitation ? [{id: inviteId, ...preview()}] : []});
     if (p === '/api/v1/classes/join/preview') return ok(preview());
     if (p === '/api/v1/classes/join' || p === `/api/v1/class-invitations/${inviteId}/accept`) {
@@ -56,9 +63,11 @@ async function setup(browser, teacher) {
       return ok({membership: {classId: id, state: membership}}, 201);
     }
     if (p === `/api/v1/classes/${id}/members/${memberId}/approve`) {members[0].state = membership = 'ACTIVE'; writes.push('approve'); return ok({memberId, state: 'ACTIVE'});}
-    if (p === `/api/v1/classes/${id}/members/${memberId}`) {
-      if (method === 'PATCH') {members[0].displayName = body.displayName; members[0].note = body.note; writes.push('edit'); return ok(members[0]);}
-      members.length = 0; membership = undefined; removed = true; writes.push('remove'); return ok({memberId, state: 'REMOVED'});
+    if ([memberId, 'f'.repeat(24)].some(value => p === `/api/v1/classes/${id}/members/${value}`)) {
+      const target = p.split('/').at(-1), index = members.findIndex(row => row.memberId === target);
+      if (method === 'PATCH') {members[index].displayName = body.displayName; members[index].note = body.note; writes.push('edit'); return ok(members[index]);}
+      members.splice(index, 1); if (target === memberId) membership = undefined;
+      removedMembers.add(target); removed = true; writes.push('remove'); return ok({memberId: target, state: 'REMOVED'});
     }
     if (p === `/api/v1/classes/${id}/members/${memberId}/restore`) {assert.ok(removed); removed = false; writes.push('restore'); return ok({restored: true});}
     if (p === `/api/v1/classes/${id}/membership`) {
@@ -143,11 +152,23 @@ async function run() {
     await page.getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click(); await page.getByRole('dialog').waitFor();
     await page.keyboard.press('Escape'); await page.getByRole('dialog').waitFor({state: 'detached'});
     assert.equal(writes.filter(value => value === 'remove').length, removals);
+    members.push({memberId: 'f'.repeat(24), displayName: 'Sen', note: '', state: 'ACTIVE', joinedAt: '2026-12-12T00:00:00Z'});
     await page.getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
     await page.getByRole('dialog').getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
-    await page.getByRole('button', {name: 'Cho phép tham gia lại', exact: true}).click();
-    await page.getByText('Đã cho phép. Học sinh cần đồng ý và tham gia lại.', {exact: true}).waitFor();
+    await page.getByRole('heading', {name: 'Sen', exact: true}).waitFor();
+    await page.getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
+    await page.getByRole('dialog').getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
+    await page.getByRole('button', {name: 'Tất cả lớp', exact: true}).click();
+    await page.getByRole('button', {name: 'Quản lý lớp', exact: true}).click();
+    await page.waitForURL(url => url.searchParams.get('class') === id);
+    await page.getByLabel('Email học sinh').waitFor();
+    await page.reload();
+    await page.getByText(/Có thể mời lại học sinh đã gỡ/).waitFor();
+    await page.getByLabel('Email học sinh').fill('second@example.test'); await page.getByRole('button', {name: 'Gửi lời mời', exact: true}).click();
+    await page.getByText(/Đã tiếp nhận/).waitFor();
     await page.getByLabel('Email học sinh').fill('student@example.test'); await page.getByRole('button', {name: 'Gửi lời mời', exact: true}).click();
+    await page.waitForFunction(() => document.querySelector('input[name="identifier"]')?.value === '');
+    assert.equal(removedMembers.size, 0); assert.equal(members.length, 0); assert.equal(membership, undefined);
     await student.page.goto(origin + '/app/lop-cua-toi');
     await student.page.getByRole('button', {name: 'Xem và đồng ý', exact: true}).click();
     await student.page.getByRole('textbox', {name: /^Tên bạn muốn dùng trong lớp/}).fill('Hoa');

@@ -1,12 +1,12 @@
 import {Request} from 'express';
-import {ClientSession} from 'mongoose';
+import {ClientSession, Types} from 'mongoose';
 import {Classroom, ClassMembership, ClassInvitation, type ClassroomDocument, type MembershipDocument} from '../models/Class.model';
 import {User} from '../models/User.model';
 import {TeacherApplication} from '../models/TeacherApplication.model';
 import {AuditAction} from '../models/AuditLog.model';
 import {AppError} from '../common/errors/AppError';
 import {authClock} from './auth-clock';
-import {classMissing, activeAccount, classTeacherProfile, eligibleClassMembers, loadClassForTeacher, lockClassAccount, safeTeacherName} from './class-access.service';
+import {classMissing, activeAccount, classOwnerBound, classTeacherProfile, eligibleClassMembers, loadClassForTeacher, lockClassAccount, safeTeacherName} from './class-access.service';
 import {classConsent, classConsentVersion, classCodeHash, confirmClassConsent, invalidClassCode, normalizeClassCode, codeAlphabet} from './class-policy';
 import {mutateClass, classAudit, classNotice, type ClassMutation} from './class.service';
 import {clearClassNotices, expireClassPending} from './class-lifecycle.service';
@@ -21,7 +21,8 @@ export async function resolveClassCode(code: string, session: ClientSession | nu
   const ownerId = rows.length === 1 ? row.ownerUserId : '000000000000000000000000';
   const owner = await User.findOne({_id: ownerId, ...activeAccount}).select('displayName').session(session);
   const profile = await TeacherApplication.findOne({userId: ownerId, status: {$in: ['APPROVED', 'PENDING']}}).session(session);
-  if (normalized.length !== 8 || [...normalized].some(character => !codeAlphabet.includes(character)) || rows.length !== 1 || !owner || !profile) throw invalidClassCode();
+  const bound = await classOwnerBound(row?._id ?? new Types.ObjectId('000000000000000000000000'), new Types.ObjectId(ownerId), session);
+  if (normalized.length !== 8 || [...normalized].some(character => !codeAlphabet.includes(character)) || rows.length !== 1 || !owner || !profile || profile.classroomAccessSuspended || !bound) throw invalidClassCode();
   return {row, profile, owner};
 }
 export async function previewClass(req: Request) {
@@ -35,6 +36,7 @@ async function enrol(req: Request, context: ClassMutation, row: ClassroomDocumen
   confirmClassConsent(req.body);
   await lockClassAccount(row.ownerUserId, context.session);
   const profile = await classTeacherProfile(row.ownerUserId, context.session);
+  if (!await classOwnerBound(row._id, row.ownerUserId, context.session)) throw classMissing();
   await expireClassPending(row._id, context.session);
   const existing = await ClassMembership.findOne({classId: row._id, userId: req.user!.id}).session(context.session);
   if (row.ownerUserId.equals(req.user!.id)) throw new AppError('Bạn đã là giáo viên chủ lớp.', 409, 'OWNER_ALREADY_MEMBER');
@@ -154,14 +156,14 @@ export async function myClasses(req: Request) {
     items.push({classId: String(row._id), name: row.name, description: row.description, role: member.role, state: member.state, classAlias: member.classAlias,
       consentCurrent: member.role === 'TEACHER' || member.consentVersion === classConsentVersion, consentVersion: classConsentVersion,
       teacherName: owner ? safeTeacherName(profile?.displayName) : 'Giáo viên đã xóa tài khoản', teacherVerified: Boolean(owner && profile?.status === 'APPROVED'),
-      archived: row.status === 'ARCHIVED', suspended: !owner || profile?.status === 'REVOKED'});
+      archived: row.status === 'ARCHIVED', suspended: !owner || profile?.status === 'REVOKED' || Boolean(profile?.classroomAccessSuspended)});
   }
   const invitations = [];
   for (const invite of invites) {
     if (!selected.has(String(invite._id))) continue;
     const row = await Classroom.findOne({_id: invite.classId, status: 'ACTIVE'}); if (!row) continue;
     const profile = await TeacherApplication.findOne({userId: row.ownerUserId, status: {$in: ['APPROVED', 'PENDING']}});
-    if (!profile || !await User.exists({_id: row.ownerUserId, ...activeAccount})) continue;
+    if (!profile || profile.classroomAccessSuspended || !await User.exists({_id: row.ownerUserId, ...activeAccount}) || !await classOwnerBound(row._id, row.ownerUserId)) continue;
     invitations.push({id: String(invite._id), className: row.name, teacherName: safeTeacherName(profile.displayName), teacherVerified: profile.status === 'APPROVED', joinMode: row.joinMode, consent: classConsent, expiresAt: invite.expiresAt});
   }
   return {items, invitations, nextCursor: combined.length > limit ? String(combined[limit - 1]._id) : null};
@@ -173,13 +175,18 @@ export async function inviteToClass(req: Request) {
     const target = await User.findOne({...activeAccount, email: req.body.identifier.trim().toLowerCase()}).session(context.session);
     if (!target || target._id.equals(req.user!.id)) return {accepted: true};
     await lockClassAccount(target._id, context.session);
-    if (await ClassMembership.exists({classId: row._id, userId: target._id}).session(context.session)) return {accepted: true};
+    const member = await ClassMembership.findOne({classId: row._id, userId: target._id}).session(context.session);
+    if (member && member.state !== 'REMOVED') return {accepted: true};
     const existing = await ClassInvitation.findOne({classId: row._id, userId: target._id, expiresAt: {$gt: authClock.now()}}).session(context.session);
     if (existing) return {accepted: true};
     if (await ClassInvitation.countDocuments({classId: row._id, expiresAt: {$gt: authClock.now()}}).session(context.session) >= 30) {
       return {accepted: true};
     }
     // The owner account fence serializes invitations, including their independent 30-slot cap.
+    if (member) {
+      await ClassMembership.deleteOne({_id: member._id, state: 'REMOVED'}, {session: context.session});
+      await classAudit(req, context, AuditAction.CLASS_MEMBER_RESTORE, row._id, {memberId: String(member._id)});
+    }
     const invite = await ClassInvitation.findOneAndUpdate({classId: row._id, userId: target._id}, {$set: {invitedBy: req.user!.id, expiresAt: new Date(+authClock.now() + 7 * 86400000)}}, {session: context.session, upsert: true, new: true});
     await classNotice(context, target._id, row._id, 'CLASS_INVITATION', `INVITE:${invite!._id}`, row.name);
     await classAudit(req, context, AuditAction.CLASS_INVITE, row._id);

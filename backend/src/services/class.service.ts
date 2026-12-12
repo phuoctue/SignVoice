@@ -34,7 +34,7 @@ export async function classNotice(context: ClassMutation, userId: Types.ObjectId
     CLASS_MEMBER_REMOVED: english ? ['Class membership updated', `You are no longer in ${name}. Your personal learning data is retained.`] : ['Cập nhật thành viên lớp', `Bạn không còn trong lớp ${name}. Dữ liệu học cá nhân của bạn vẫn được giữ.`],
   }[kind];
   await UserNotification.updateOne({userId, key: `CLASS:${classId}:${key}`}, {$setOnInsert: {kind, title: copy[0], body: copy[1],
-    route: '/app/lop-cua-toi', read: false, expiresAt: new Date(+authClock.now() + (kind === 'CLASS_INVITATION' ? 7 : 90) * 86400000)}}, {upsert: true, session: context.session});
+    route: '/app/lop-cua-toi', read: false, expiresAt: new Date(+authClock.now() + (kind === 'CLASS_INVITATION' ? 7 : 30) * 86400000)}}, {upsert: true, session: context.session});
 }
 export async function classDto(row: ClassroomDocument, session: ClientSession | null = null) {
   return {id: String(row._id), name: row.name, description: row.description, level: row.level, joinMode: row.joinMode, status: row.status,
@@ -72,7 +72,8 @@ export async function createClass(req: Request) {
 export async function listClasses(req: Request) {
   await classTeacherProfile(req.user!.id);
   const limit = Number(req.query.limit ?? 60);
-  const rows = await Classroom.find({ownerUserId: req.user!.id, ...(req.query.cursor ? {_id: {$gt: req.query.cursor}} : {})}).sort({_id: 1}).limit(limit + 1);
+  const bound = await ClassMembership.find({userId: req.user!.id, role: 'TEACHER', state: 'ACTIVE'}).distinct('classId');
+  const rows = await Classroom.find({ownerUserId: req.user!.id, _id: {$in: bound, ...(req.query.cursor ? {$gt: req.query.cursor} : {})}}).sort({_id: 1}).limit(limit + 1);
   const items = [];
   for (const row of rows.slice(0, limit)) items.push(await classDto(row));
   return {items, nextCursor: rows.length > limit ? String(rows[limit - 1]._id) : null};

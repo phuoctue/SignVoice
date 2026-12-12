@@ -15,7 +15,7 @@ export async function lockClassAccount(id: Types.ObjectId, session: ClientSessio
 }
 export async function classTeacherProfile(id: Types.ObjectId, session: ClientSession | null = null) {
   const profile = await TeacherApplication.findOne({userId: id}).session(session);
-  if (profile?.status === 'REVOKED') throw new AppError('Quyền giáo viên đã bị thu hồi.', 403, 'TEACHER_SUSPENDED');
+  if (profile?.status === 'REVOKED' || profile?.classroomAccessSuspended) throw new AppError('Quyền giáo viên đã bị thu hồi.', 403, 'TEACHER_SUSPENDED');
   if (!profile || !['APPROVED', 'PENDING'].includes(profile.status)) throw new AppError('Bạn chưa được duyệt làm giáo viên.', 403, 'TEACHER_NOT_VERIFIED');
   if (!await User.exists({_id: id, ...activeAccount}).session(session)) throw new AppError('Tài khoản đang chờ xóa hoặc không hoạt động.', 423, 'ACCOUNT_DELETION_PENDING');
   return profile;
@@ -30,9 +30,12 @@ export async function loadClassForTeacher(id: string, userId: Types.ObjectId, se
     throw classMissing();
   }
   const profile = await classTeacherProfile(userId, session);
-  if (!await ClassMembership.exists({classId: row._id, userId, role: 'TEACHER', state: 'ACTIVE'}).session(session)) throw classMissing();
+  if (!await classOwnerBound(row._id, userId, session)) throw classMissing();
   if (writing && row.status !== 'ACTIVE') throw new AppError('Lớp đã được lưu trữ.', 409, 'CLASS_ARCHIVED');
   return {row, profile};
+}
+export async function classOwnerBound(classId: Types.ObjectId, userId: Types.ObjectId, session: ClientSession | null = null) {
+  return Boolean(await ClassMembership.exists({classId, userId, role: 'TEACHER', state: 'ACTIVE'}).session(session));
 }
 export async function eligibleClassMembers(classId: Types.ObjectId, state: 'ACTIVE' | 'PENDING', session: ClientSession | null = null) {
   const members = await ClassMembership.find({classId, role: 'STUDENT', state, consentVersion: classConsentVersion,
