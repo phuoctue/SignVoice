@@ -36,6 +36,8 @@ export const settingsBody = z.object({
 export const deleteAccountBody = z.object({ currentPassword: z.string().max(128).optional(), confirm: z.literal(true) }).strict();
 export const conversationBody = z.object({
   content: z.string().trim().min(1).max(10000),
+  signLanguage: z.enum(['vsl', 'asl']).optional(),
+  voiceLanguage: z.enum(['vi', 'en']).optional(),
   direction: z.enum(['TEXT', 'SIGN_TO_SPEECH', 'SPEECH_TO_TEXT']).default('TEXT'),
   favorite: z.boolean().default(false),
 }).strict();

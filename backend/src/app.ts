@@ -193,6 +193,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/categories', (await import('./routes/category.routes')).default);
   app.use('/api/v1/favorites', (await import('./routes/favorites.routes')).default);
   app.use('/api/v1/history', (await import('./routes/history.routes')).default);
+  app.use('/api/v1/sign-translate', (await import('./routes/sign-translate.routes')).default);
   app.use('/api/v1/conversations', (await import('./routes/conversation.routes')).default);
   app.use('/api/v1/users/navigation-counts', (await import('./routes/navigation-counts.routes')).default);
   app.use('/api/v1/users', (await import('./routes/user.routes')).default);

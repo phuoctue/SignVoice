@@ -638,3 +638,10 @@
     height: 34px;
   }
 }
+
+.camera-language-controls { display: flex; flex-wrap: wrap; gap: 16px; margin-block: 12px; }
+.camera-language-controls label { display: grid; gap: 6px; font-weight: 600; }
+.camera-language-controls select { min-height: 44px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; color: inherit; background: var(--card); font: inherit; }
+.camera-language-controls select:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+.camera-language-note { font-size: .875rem; line-height: 1.6; margin-block: 8px 16px; }
+.camera-translation { line-height: 1.6; overflow-wrap: anywhere; }

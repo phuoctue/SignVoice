@@ -224,6 +224,13 @@ describe('Persisted user data', () => {
     expect(await UserNotification.countDocuments({userId: a.user.id})).toBe(0);
     expect(await NotificationDevice.countDocuments({userId: a.user.id})).toBe(0);
   });
+  it('retains sign and voice languages on camera conversations', async () => {
+    const x = client(await account());
+    const languages = {signLanguage: 'asl', voiceLanguage: 'vi'};
+    const created = await x.post('/conversations', {content: 'hello', direction: 'SIGN_TO_SPEECH', ...languages}).expect(201);
+    expect(created.body.data).toMatchObject(languages);
+  });
+
   it('stores conversations and enforces ownership on every operation', async () => {
     const a = await account(), b = await account(), x = client(a), y = client(b);
     const created = await x.post('/conversations', {content: 'Hello [literal]', direction: 'TEXT'}).expect(201);

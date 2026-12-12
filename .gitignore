@@ -109,3 +109,7 @@ ai_service/runtime_provenance.json
 
 # Dictionary media shipped only on the Render test branch (see docs/DEPLOY_RENDER_TEST.md)
 !deploy/sign-library-media/*.mp4
+
+# Generated from pinned npm runtimes by the website build.
+/apps/website/public/asl/vendor/ort/
+/apps/website/public/asl/vendor/mediapipe/wasm/

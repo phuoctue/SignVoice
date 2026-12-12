@@ -7,6 +7,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { record } from "../../../../../lib/auth-session";
 import { type CameraMode, captureCameraFrame, isCameraSessionExpired, isResting, openCameraStream, type SignRest, type StreamState } from "./camera-stream";
+import type { SignLanguage } from "../../../../../lib/sign-languages";
+import { LEFT_HAND_START, RIGHT_HAND_START } from "../../../../../lib/asl/landmarks";
+import { drawHands, type Hand } from "./hand-landmarks";
+
 import { useHandOverlay } from "./use-hand-overlay";
 
 type CameraTarget = { facing: "user" | "environment"; deviceId?: string };
@@ -32,7 +36,7 @@ function cameraError(error: unknown, locale: Locale) {
   return cameraFailure(error, locale)?.message ?? c("checkYourCameraConnectionAndTryAgain");
 }
 
-export function useSignCamera(showHands: boolean) {
+export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl") {
   const c = useT("communication");
   const locale = useLocale();
   const { request, isGuest } = useAppAccount();
@@ -53,7 +57,10 @@ export function useSignCamera(showHands: boolean) {
   const rest = useRef<SignRest | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
-  const { canvas: overlay, openCvCanvas, preparing: preparingOverlay, drawService } = useHandOverlay(video, showHands && phase === "preview");
+  const [notSure, setNotSure] = useState(false);
+  const showSkeleton = useRef(showHands);
+  showSkeleton.current = showHands;
+  const { canvas: overlay, openCvCanvas, preparing: preparingOverlay, drawService } = useHandOverlay(video, language === "vsl" && showHands && phase === "preview");
 
   const attachVideo = useCallback((element: HTMLVideoElement | null) => {
     video.current = element;
@@ -82,6 +89,7 @@ export function useSignCamera(showHands: boolean) {
     setProblem(null);
     setBlocked(false);
     setLabel(null);
+    setNotSure(false);
     setHands(null);
     setAlternate(null);
   }, [endRest, release]);
@@ -130,6 +138,35 @@ export function useSignCamera(showHands: boolean) {
     endRest();
     setHands(null);
     setLabel(null);
+    setNotSure(false);
+    if (language === "asl") {
+      setStatus("connecting");
+      void import("../../../../../lib/asl/live").then(({startAsl}) => {
+        if (controller.signal.aborted) return;
+        return startAsl(() => video.current, controller.signal, {
+          ready: () => setStatus("ready"),
+          frame: (frame, count) => {
+            setHands(count);
+            if (rest.current && !count) endRest();
+            const canvas = overlay.current;
+            const element = video.current;
+            if (!canvas || !element) return;
+            const detected: Hand[] = showSkeleton.current ? [LEFT_HAND_START, RIGHT_HAND_START].map((start, i) => ({
+              side: i === 0 ? "Left" : "Right",
+              points: Array.from({length:21}, (_, at) => [frame[(start+at)*3]*element.videoWidth, frame[(start+at)*3+1]*element.videoHeight] as const),
+            })).filter(hand => hand.points.every(point => point.every(Number.isFinite))) as Hand[] : [];
+            drawHands(canvas, detected, element.videoWidth, element.videoHeight);
+          },
+          result: (word, unsure) => {
+            setNotSure(unsure);
+            if (rest.current) endRest();
+            setLabel(current => current ?? word);
+          },
+          error: () => setStatus("offline"),
+        });
+      }).catch(() => { if (!controller.signal.aborted) setStatus("offline"); });
+      return;
+    }
     openCameraStream({
       mode: nextMode,
       signal: controller.signal,
@@ -231,6 +268,7 @@ export function useSignCamera(showHands: boolean) {
     rest.current = { label, start: now, seen: now };
     setResting(true);
     setLabel(null);
+    setNotSure(false);
   }
 
   function changeMode(next: CameraMode) {
@@ -244,6 +282,6 @@ export function useSignCamera(showHands: boolean) {
     stop();
   }
 
-  return { phase, problem, blocked, status, hands, label, resting, mode, mirrored, quality, canSwitch: alternate !== null,
+  return { notSure, phase, problem, blocked, status, hands, label, resting, mode, mirrored, quality, canSwitch: alternate !== null,
     overlay, openCvCanvas, preparingOverlay, attachVideo, allow, stop, switchCamera, changeMode, next, retry: () => recognize(mode) };
 }

@@ -32,6 +32,8 @@ export interface IConversation extends Document {
   title?: string; // Optional user-set title
   content?: string;
   direction: 'TEXT' | 'SIGN_TO_SPEECH' | 'SPEECH_TO_TEXT';
+  signLanguage?: 'vsl' | 'asl';
+  voiceLanguage?: 'vi' | 'en';
   favorite: boolean;
   messages: IMessage[];
   
@@ -64,6 +66,8 @@ const ConversationSchema = new Schema<IConversation>(
     
     content: { type: String, trim: true, maxlength: 10000 },
     direction: { type: String, enum: ['TEXT', 'SIGN_TO_SPEECH', 'SPEECH_TO_TEXT'], default: 'TEXT' },
+    signLanguage: { type: String, enum: ['vsl', 'asl'] },
+    voiceLanguage: { type: String, enum: ['vi', 'en'] },
     favorite: { type: Boolean, default: false },
     title: {
       type: String,

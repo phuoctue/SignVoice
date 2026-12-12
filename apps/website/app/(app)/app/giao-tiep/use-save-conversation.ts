@@ -8,7 +8,7 @@ import { guestConvertPath } from "../../../../lib/app-routes";
 import { notify } from "../../../../lib/notify";
 import { type ConversationDirection, decodeConversation } from "../hoi-thoai/conversation-data";
 
-export function useSaveConversation(direction: ConversationDirection) {
+export function useSaveConversation(direction: ConversationDirection, languages?: { signLanguage: "asl" | "vsl"; voiceLanguage: "vi" | "en" }) {
   const c = useT("communication");
   const locale = useLocale();
   const { isGuest, request } = useAppAccount();
@@ -24,7 +24,7 @@ export function useSaveConversation(direction: ConversationDirection) {
     if (saving) return false;
     setSaving(true);
     try {
-      const saved = await request("/api/v1/conversations", (raw) => decodeConversation(raw), { method: "POST", body: { content, direction } });
+      const saved = await request("/api/v1/conversations", (raw) => decodeConversation(raw), { method: "POST", body: { content, direction, ...languages } });
       setSavedId(saved.id);
       notify.success(c("savedToConversationHistory"));
       return true;
