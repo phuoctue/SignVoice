@@ -243,7 +243,7 @@ const app = {
   "previewVoice": "Nghe thử giọng đọc",
   "theVietnameseVoiceDependsOnYourBrowser": "Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.",
   "notificationUnread": "{unread} thông báo chưa đọc",
-  "pendingActionCount": "{count} việc cần xử lý",
+  "pendingActionCount": "{count, plural, =100 {hơn 99 việc cần xử lý} other {# việc cần xử lý}}",
   "reminderAt": "Nhắc học lúc {time}",
   "dataDeletedCount": "Đã xóa dữ liệu ({count} bản ghi). Tài khoản vẫn đăng nhập.",
   "avatarColorNumber": "Màu đại diện {number}",

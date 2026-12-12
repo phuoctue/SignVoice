@@ -1,4 +1,4 @@
-import {afterAll, beforeAll, expect, it} from 'vitest';
+import {afterAll, beforeAll, expect, it, vi} from 'vitest';
 import request from 'supertest';
 import {Types} from 'mongoose';
 import {createApp} from '../src/app';
@@ -81,4 +81,35 @@ it('excludes self-approval, includes only pending teacher applications and caps 
   expect((await read(actor.auth).expect(200)).body.data).toEqual({teachers: 0, collectionRequests: 0});
   await TeacherApplication.insertMany(Array.from({length: 105}, () => ({...form, userId: new Types.ObjectId()})));
   expect((await read(actor.auth).expect(200)).body.data).toEqual({teachers: 100, collectionRequests: 0});
+});
+
+it('counts OPEN reports through the partial index without scanning closed history', async () => {
+  const actor = await account(['staff:access', 'collections:read', 'collections:moderate']);
+  await CollectionReport.deleteMany({});
+  await SignCollection.deleteMany({});
+  await CollectionReport.collection.insertMany(Array.from({length: 10000}, () => ({
+    collectionId: new Types.ObjectId(), userId: actor.id, category: 'OTHER', status: 'RESOLVED',
+  })));
+  const countSpy = vi.spyOn(CollectionReport, 'countDocuments');
+  try {
+    for (const open of [0, 1, 105]) {
+      await CollectionReport.deleteMany({status: 'OPEN'});
+      if (open) await CollectionReport.collection.insertMany(Array.from({length: open}, () => ({
+        collectionId: new Types.ObjectId(), userId: actor.id, category: 'OTHER', status: 'OPEN',
+      })));
+      countSpy.mockClear();
+      expect((await read(actor.auth).expect(200)).body.data.collections).toBe(Math.min(open, 100));
+      expect(countSpy).toHaveBeenCalledExactlyOnceWith({status: 'OPEN'});
+      const query = countSpy.mock.results[0].value;
+      expect(query.getOptions().hint).toEqual({collectionId: 1, userId: 1});
+      expect(query.getOptions().limit).toBe(100);
+      const plan = await CollectionReport.collection.aggregate([
+        {$match: query.getFilter()}, {$limit: query.getOptions().limit}, {$count: 'count'},
+      ], {hint: query.getOptions().hint}).explain('executionStats');
+      const cursor = plan.stages?.find((stage: Record<string, unknown>) => stage.$cursor)?.$cursor ?? plan;
+      expect(cursor.executionStats.totalDocsExamined).toBeLessThanOrEqual(Math.min(open, 100));
+      expect(cursor.executionStats.totalKeysExamined).toBeLessThanOrEqual(Math.min(open, 100));
+      expect(JSON.stringify(cursor.queryPlanner.winningPlan)).toContain('collectionId_1_userId_1');
+    }
+  } finally {countSpy.mockRestore();}
 });

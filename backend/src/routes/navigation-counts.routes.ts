@@ -33,7 +33,7 @@ router.get('/', requireAuth, requirePermanentAccount,
       if (management && can('collections:read') && can('collections:moderate')) {
         reads.push(Promise.all([
           CollectionReport.countDocuments({status: 'OPEN'})
-            .hint({collectionId: 1, status: 1, createdAt: -1, _id: 1}).limit(cap).maxTimeMS(3000),
+            .hint({collectionId: 1, userId: 1}).limit(cap).maxTimeMS(3000),
           SignCollection.countDocuments({reviewRequestedAt: {$ne: null},
             $or: [{discoverable: true}, {'moderationSnapshot.capturedAt': {$exists: true}}]})
             .hint({reviewRequestedAt: 1, updatedAt: -1, _id: 1}).limit(cap).maxTimeMS(3000),
