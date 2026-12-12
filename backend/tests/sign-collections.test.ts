@@ -36,7 +36,7 @@ beforeEach(async()=>{
   for(const model of [SignCollection,SignNote,ReviewQuiz,WordProgress,TopicEnrollment,LearningEvent])await model.deleteMany({userId:{$in:[owner,other]}});
   await DictionaryEntry.updateOne({_id:entries[0]},{$set:{videoUrl:'https://example.com/0.mp4'}});
   await DictionaryEntry.updateOne({_id:entries[11]},{$set:{status:'PUBLISHED'}});
-  const collection=await SignCollection.create({userId:owner,name:'Đi khám bệnh',description:'Bộ kết hợp nhiều chủ đề.',entryIds:entries.slice(0,12)});
+  const collection=await SignCollection.create({userId:owner,name:'Đi khám bệnh',description:'Bộ kết hợp nhiều chủ đề.',entryIds:entries.slice(0,12),allowSaveForLearning:true});
   id=String(collection._id);code='';
 });
 async function importCopy() {

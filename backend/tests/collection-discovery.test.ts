@@ -29,7 +29,7 @@ beforeAll(async()=>{
 });
 afterAll(disconnectDatabase);
 async function make(name:string,extra={}) {
-  return SignCollection.create({userId:owner,name,entryIds:[word],shareToken:Math.random().toString(16).slice(2).padEnd(32,'0'),discoverable:true,publishedAt:new Date('2026-01-01'),...extra});
+  return SignCollection.create({userId:owner,name,entryIds:[word],shareToken:Math.random().toString(16).slice(2).padEnd(32,'0'),discoverable:true,publishedAt:new Date('2026-01-01'),allowSaveForLearning:true,...extra});
 }
 it('validates cursor, query bounds and categories',async()=>{
   for(const query of [{limit:99999},{limit:0},{cursor:'tampered'},{search:'x'.repeat(81)},{topic:'bad'},{sort:'evil'}])await request(app).get(endpoint).query(query).expect(400);

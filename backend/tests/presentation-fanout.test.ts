@@ -53,8 +53,10 @@ it('bounds DB reads by sessions for 100 concurrent listeners, moves, heartbeats 
   for (const row of ids) await realtimeBus.publish(`presentation:${row.id}`, 'position');
   await vi.waitFor(() => expect(clients.every(res => frames(res).includes('"position":2'))).toBe(true));
   expect(read.mock.calls.length).toBeLessThanOrEqual(10);
+  await mongoose.connection.db!.collection('presentation_sessions').updateMany({id: {$in: ids.map(row => row.id)}}, {$set: {position: 3}, $inc: {version: 1}});
   read.mockClear(); tick(20000);
-  await vi.waitFor(() => expect(read.mock.calls.length).toBe(10));
+  await vi.waitFor(() => expect(clients.every(res => frames(res).includes('"position":3'))).toBe(true));
+  expect(read.mock.calls.length).toBeLessThanOrEqual(10);
   expect(clients.every(res => !res.writableEnded)).toBe(true);
 });
 

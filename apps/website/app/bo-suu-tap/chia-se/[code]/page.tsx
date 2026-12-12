@@ -37,6 +37,7 @@ export default async function SharedCollectionPage({ params, searchParams }: { p
   ]);
   const appDictionary = await getAppDictionaryMessages(locale);
   const login = authUrl("login", localePath(collectionSharedHref(code), locale));
+  const teacher = (await import(`../../../../messages/${locale}/teacher.ts`)).default;
   const dictionaryHref = localePath("/tu-dien", locale);
   return <SiteFrame>
     <div className="wrap shared-public" data-testid="shared-public">
@@ -47,7 +48,7 @@ export default async function SharedCollectionPage({ params, searchParams }: { p
       </nav>
       <NextIntlClientProvider
         locale={locale}
-        messages={{ dictionary: messages.dictionary, appDictionary, teacher: messages.teacher }}
+        messages={{ dictionary: messages.dictionary, appDictionary, teacher }}
         timeZone="Asia/Ho_Chi_Minh"
       >
         <SharedCollection code={code} login={login} />

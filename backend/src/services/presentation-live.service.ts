@@ -28,7 +28,7 @@ export async function createPresentation(userId: Types.ObjectId, collectionId: s
     await sharedCollection(owner.shareToken, session);
     // Serialize admission with owner revoke/unshare so a late start cannot survive revocation.
     await SignCollection.updateOne({_id: owner._id}, {$inc: {moderationVersion: 1}}, {session});
-    const row: Session = {id: randomBytes(16).toString('hex'), userId: String(userId), collectionId, code: owner.shareToken,
+    const row: Session = {id: randomBytes(16).toString('hex'), userId: String(userId), collectionId: String(owner._id), code: owner.shareToken,
       ...state, version: 1, expiresAt: new Date(Date.now() + inactivityMs), deadline: new Date(Date.now() + 4 * 3600000), ended: false};
     await sessions().insertOne(row, {session});
     return {id: row.id, ...publicState(row)};

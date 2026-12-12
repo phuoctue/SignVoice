@@ -177,6 +177,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/learning', (await import('./routes/sentence-learning.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/learning.routes')).default);
   app.use('/api/v1/rewards', (await import('./routes/rewards.routes')).default);
+  app.use('/api/v1/collection-teaching', (await import('./routes/collection-permissions.routes')).default);
   app.use('/api/v1/collection-teaching', (await import('./routes/collection-teaching.routes')).default);
   app.use('/api/v1/sign-collections', (await import('./routes/sign-collection.routes')).default);
   const presentations = await import('./routes/presentation-live.routes');

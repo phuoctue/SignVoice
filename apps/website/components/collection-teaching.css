@@ -19,4 +19,21 @@
 .collection-grant-row p {white-space:pre-wrap;line-height:1.6;margin:.5rem 0 0;}
 .collection-grant-actions {display:flex;flex-wrap:wrap;gap:.5rem;flex-shrink:0;}
 .collection-attribution {padding:.75rem 1rem;background:var(--ui-secondary);border-radius:.75rem;line-height:1.6;}
+.collection-permission-settings {margin-top:1.5rem;padding-top:1.25rem;border-top:1px solid var(--ui-border);}
+.collection-permission-settings h3 {font-size:1.05rem;font-weight:650;}
+.collection-permission-settings>p {color:var(--ui-muted-foreground);margin:.5rem 0;}
+.collection-permission-switches {display:grid;gap:1rem;margin:1rem 0;}
+.collection-permission-setting {display:flex;gap:1rem;align-items:flex-start;min-width:0;padding:1rem;border:1px solid var(--ui-border);border-radius:.875rem;background:var(--ui-background);}
+.collection-permission-setting>div {flex:1;min-width:0;}
+.collection-permission-setting label {font-weight:650;cursor:pointer;line-height:1.5;}
+.collection-permission-setting p {color:var(--ui-muted-foreground);font-size:.875rem;line-height:1.6;margin:.4rem 0 0;}
+.collection-permission-setting input {appearance:none;position:relative;width:48px;min-width:48px;height:44px;cursor:pointer;margin:0;padding:0;border:0;background:transparent;}
+.collection-permission-setting input::before {content:"";position:absolute;inset:8px 0;border-radius:1rem;background:var(--ui-muted);}
+.collection-permission-setting input::after {content:"";position:absolute;top:11px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--ui-muted-foreground);}
+.collection-permission-setting input:checked::before {background:var(--ui-primary);}
+.collection-permission-setting input:checked::after {left:23px;background:var(--ui-primary-foreground);}
+.collection-permission-setting input:focus-visible {outline:2px solid var(--ui-ring);outline-offset:3px;}
+.collection-permission-setting input:disabled {opacity:.6;cursor:wait;}
+.collection-request-filter {display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;margin-bottom:1rem;}
+.collection-request-filter select {min-height:44px;padding:.5rem .75rem;border:1px solid var(--ui-border);border-radius:.75rem;background:var(--ui-background);color:var(--ui-foreground);}
 @media(max-width:760px){.collection-manage-grid{grid-template-columns:minmax(0,1fr);}.collection-manage-card>button{width:100%;}.collection-grant-row{align-items:stretch;flex-direction:column;}.collection-grant-actions button{flex:1;}}

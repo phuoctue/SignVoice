@@ -90,7 +90,7 @@ async function setup(browser, admin = false, staff = false) {
         body: body.reason || 'Thông tin đăng ký giáo viên đã cập nhật.', route: action === 'approve' ? '/app/giao-vien' : '/app/ho-so/giao-vien'});
       return ok(application);
     }
-    if (p === '/api/v1/sign-collections') return ok({ items: [], pagination: { page: 1, pages: 1, total: 0 } });
+    if (p === '/api/v1/sign-collections' || p === '/api/v1/collection-teaching/owned') return ok({ items: [], pagination: { page: 1, pages: 1, total: 0 } });
     if (p === '/api/v1/collection-teaching/granted') return ok({items: [], page: 1, pages: 1});
     return route.fallback();
   });

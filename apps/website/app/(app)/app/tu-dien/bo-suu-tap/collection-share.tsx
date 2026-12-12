@@ -11,6 +11,7 @@ import { localePath } from "../../../../../lib/i18n/types";
 import { notify } from "../../../../../lib/notify";
 import { ModalDialog } from "../library-controls";
 import { type decodeCollectionMetadata, decodeCollectionSharing, publicCollectionHref } from "./collection-data";
+import {CollectionPermissionSwitches} from '../../../../../components/collection-permissions';
 
 type Collection = NonNullable<ReturnType<typeof decodeCollectionMetadata>>;
 
@@ -26,7 +27,7 @@ export function CollectionShare({ collection, close }: { collection: Collection;
   const action = useRef<AbortController>(null);
   const blocked = settings.moderation === "BLOCKED";
   const restricted = blocked || settings.moderation === "HIDDEN";
-  const canShare = collection.libraryCount > 0 && !blocked;
+  const canShare = collection.libraryCount > 0 && !blocked && !collection.origin;
   const code = settings.shareCode;
   useEffect(() => () => action.current?.abort(), []);
 
@@ -37,11 +38,14 @@ export function CollectionShare({ collection, close }: { collection: Collection;
     setPending(true);
     setError("");
     try {
+      if (enabled) await request(`/api/v1/collection-teaching/${collection.id}/permissions`, record, {
+        method: 'PATCH', body: {allowSaveForLearning: settings.allowSaveForLearning, allowTeaching: settings.allowTeaching}, signal: controller.signal,
+      });
       const next = await request(`/api/v1/sign-collections/${collection.id}/${target}`, decodeCollectionSharing, {
         method: "POST", body: { enabled }, signal: controller.signal,
       });
       if (!controller.signal.aborted) {
-        setSettings((previous) => ({ ...previous, ...next }));
+        setSettings((previous) => ({ ...previous, ...next, allowSaveForLearning: previous.allowSaveForLearning, allowTeaching: previous.allowTeaching }));
         setConfirm(false);
       }
     } catch (failure) {
@@ -82,6 +86,7 @@ export function CollectionShare({ collection, close }: { collection: Collection;
     <h2>{title}</h2>
     {confirm ? <>
       <p>{t("publishDiscoveryBody")}</p>
+      <CollectionPermissionSwitches value={settings} change={next => setSettings(previous => ({...previous, ...next}))} disabled={pending} />
       {error && <p className="hub-error" role="alert">{error}</p>}
       <div className="learn-dialog-actions">
         <Button variant="ghost" disabled={pending} onClick={() => { setConfirm(false); setError(""); }}>{t("keepPrivate")}</Button>
@@ -92,6 +97,15 @@ export function CollectionShare({ collection, close }: { collection: Collection;
       {code && !blocked && <p className="collection-visible-code">{t("shareCodeSummary")}<code>{code}</code></p>}
       {code && !blocked && <label className="collection-share-link">{tc('shareLinkLabel')}<input readOnly aria-label={tc('shareLinkLabel')} value={typeof window === 'undefined' ? '' : shareUrl()} onFocus={event => event.currentTarget.select()} /></label>}
       <p>{t("sharePublicWarning")}</p>
+      <CollectionPermissionSwitches value={settings} change={next => setSettings(previous => ({...previous, ...next}))} disabled={pending} />
+      {code && <Button variant="outline" disabled={pending} onClick={() => {
+        if (action.current) return;
+        const controller = new AbortController(); action.current = controller; setPending(true); setError('');
+        void request(`/api/v1/collection-teaching/${collection.id}/permissions`, record, {method: 'PATCH', body: {allowSaveForLearning: settings.allowSaveForLearning, allowTeaching: settings.allowTeaching}, signal: controller.signal})
+          .then(() => {if (!controller.signal.aborted) notify.success(tc('permissionsSaved'));})
+          .catch(() => {if (!controller.signal.aborted) setError(t('shareUpdateFailed'));})
+          .finally(() => {if (!controller.signal.aborted) {action.current = null; setPending(false);}});
+      }}>{tc('savePermissions')}</Button>}
       {blocked && <p id="collection-share-blocked" className="hub-error">{t("shareBlockedWarning")}</p>}
       {collection.libraryCount === 0 && <p id="collection-share-empty">{t("shareEmptyWarning")}</p>}
       <div className="collection-panel-actions">

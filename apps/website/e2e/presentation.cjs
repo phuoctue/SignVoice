@@ -225,7 +225,13 @@ async function run() {
       });
       await context.route("**/api/v1/shared-collections/**", route => route.fulfill({ json: { success: true, data: { collection: { _id: topic, name: "Gia đình" }, items: words, pagination: { total: 2, page: 1, pages: 1 } } } }));
       await context.route('**/api/v1/collection-teaching/**', route => {
-        const p = new URL(route.request().url()).pathname;
+        const req = route.request(), p = new URL(req.url()).pathname;
+        assert.ok(req.headers().authorization, 'teaching reads require a verified session');
+        if (p.endsWith('/owned')) return route.fulfill({json: {success: true, data: {items: [{_id: topic, name: 'Gia đình', wordCount: 3, libraryWordCount: 2, personalWordCount: 1, shareCode: shared ? code : ''}], pagination: {total: 1, page: 1, pages: 1}}}});
+        if (p.endsWith('/permissions')) {
+          assert.equal(req.method(), 'PATCH'); assert.deepEqual(req.postDataJSON(), {allowSaveForLearning: false, allowTeaching: false});
+          writes.push(`PATCH ${p}`); return route.fulfill({json: {success: true, data: {allowSaveForLearning: false, allowTeaching: false}}});
+        }
         if (p.endsWith('/granted')) return route.fulfill({json: {success: true, data: {items: [], page: 1, pages: 1}}});
         return route.fulfill({json: {success: true, data: {collection: {_id: topic, name: 'Gia đình', wordCount: 2, libraryWordCount: 2, shareCode: shared ? code : ''}, items: words, pagination: {total: 2, page: 1, pages: 1}, readOnly: false, attribution: '', shareCode: shared ? code : ''}}});
       });
@@ -335,7 +341,7 @@ async function run() {
       assert.equal(await page.getByRole("heading", { name: "Chuẩn bị trong 5 phút", exact: true }).count(), 0);
       await shot("public-intro");
       assert.deepEqual(errors, []);
-      assert.deepEqual(writes, [`POST /api/v1/sign-collections/${topic}/share`]);
+      assert.deepEqual(writes, [`PATCH /api/v1/collection-teaching/${topic}/permissions`, `POST /api/v1/sign-collections/${topic}/share`]);
       await context.close();
       console.log(`PASS TEACHUI VI/${width}/${theme}: permissions, selection, teacher entry, mask, reveal, student quiz, private guide, public intro, one control row, sharing opt-in, axe`);
     }
