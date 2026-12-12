@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {automaticBox, measurement, captionBox, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion} from '../lib/presentation-captions.ts';
+import {automaticBox, measurement, captionBox, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
+import {answerMaskRectsForKind} from '../lib/learning-text.ts';
 import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
 
 test('lesson mask choices stay on public word IDs through selection and student URLs', () => {
@@ -47,4 +48,16 @@ test('automatic masks require a matching decoded clip with no hand overlap', () 
   const anh = '/sign-media/cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4.mp4';
   assert.equal(automaticBox(anh, 'top'), undefined);
   assert.equal(automaticBox(anh, 'bottom')?.w, 74 / 640);
+});
+
+test('presentation reuses review quiz solid masks and unsafe clips reject every override', () => {
+  const clock = '/sign-media/1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab.mp4';
+  for (const override of [undefined, 'top', 'bottom', 'none'] as const) assert.equal(presentationMaskRects(clock, 'bottom', override), undefined);
+  const qipedc = '/sign-media/65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470.mp4';
+  const anh = '/sign-media/cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4.mp4';
+  assert.deepEqual(presentationMaskRects(qipedc, 'top'), answerMaskRectsForKind('QIPEDC_TOP_RIGHT'));
+  assert.deepEqual(presentationMaskRects(anh, 'bottom'), answerMaskRectsForKind('VIESIGN_BOTTOM_RIGHT'));
+  assert.deepEqual(presentationMaskRects(anh, 'bottom', 'top'), answerMaskRectsForKind('QIPEDC_TOP_RIGHT'));
+  assert.equal(presentationMaskRects(anh, 'bottom', 'none'), undefined);
+  assert.equal(presentationMaskRects('/sign-media/unknown.mp4', 'top'), undefined);
 });

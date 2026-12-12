@@ -36,7 +36,7 @@ def measure(path, region):
             hits.append(index)
     print(path.stem[:8], len(rows), (140+x, top+y, w, h), len(hits))
     if path.stem.startswith("1a0b51ca"):
-        assert {33, 36, 39}.issubset(hits)
+        assert {33, 36, 39, 68}.issubset(hits)
     if hits:
         return "unsafe"
     return dict(region=region, x=(140+x)/640, y=(top+y)/360, w=w/640, h=h/360)

@@ -213,13 +213,13 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
           <div className="teacher-caption-options">
           <label><input type="checkbox" checked={selected?.includes(item.id) ?? false} onChange={event => setSelected(previous => event.target.checked ? [...(previous ?? []), item.id] : previous?.filter(value => value !== item.id))} /><span>{item.word}</span></label>
           {item.videoPath && <>
-            <label className="teacher-caption-label">{t('captionRegion')}<select value={captionChoices[item.id] ?? 'auto'} onChange={event => setCaptionChoices(previous => {
+            <label className="teacher-caption-label">{t('captionRegion')}<select aria-describedby={`caption-hint-${item.id}`} value={measurement(item.videoPath) === 'unsafe' ? 'none' : captionChoices[item.id] ?? 'auto'} onChange={event => setCaptionChoices(previous => {
               const next = {...previous};
               if (event.target.value === 'auto') delete next[item.id];
               else next[item.id] = event.target.value as CaptionChoice;
               return next;
-            })}><option value="auto">{t('captionAutomatic')}</option><option value="top">{t('captionTop')}</option><option value="bottom">{t('captionBottom')}</option><option value="none">{t('captionNone')}</option></select></label>
-            <p className="teacher-caption-hint">{t(measurement(item.videoPath) === 'unsafe' ? 'captionUnsafe' :
+            })}><option value="auto" disabled={measurement(item.videoPath) === 'unsafe'}>{t('captionAutomatic')}</option><option value="top" disabled={measurement(item.videoPath) === 'unsafe'}>{t('captionTop')}</option><option value="bottom" disabled={measurement(item.videoPath) === 'unsafe'}>{t('captionBottom')}</option><option value="none">{t('captionNone')}</option></select></label>
+            <p id={`caption-hint-${item.id}`} className="teacher-caption-hint">{t(measurement(item.videoPath) === 'unsafe' ? 'captionUnsafe' :
               item.captionRegion !== 'none' && !automaticBox(item.videoPath, item.captionRegion ?? 'unknown') ? 'captionUnknown' :
               item.captionRegion === 'top' ? 'captionSourceTop' : item.captionRegion === 'bottom' ? 'captionSourceBottom' : item.captionRegion === 'none' ? 'captionSourceNone' : 'captionUnknown')}</p>
           </>}

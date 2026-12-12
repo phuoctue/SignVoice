@@ -79,7 +79,7 @@ async function liveFollow(browser, origin, fixtures, audit) {
     // Install before the hook creates intervals so advancing the clock drives the real renewal timer.
     await teacherPage.clock.install();
     await teacherPage.goto(`${origin}/app/giao-vien/trinh-chieu?collection=${id}&mode=quiz&share=1`);
-    await teacherPage.getByTestId('present-answer-mask').waitFor();
+    await teacherPage.getByTestId('present-answer-mask').first().waitFor();
     await teacherPage.getByRole('button', {name: 'Mã cho học viên', exact: true}).click();
     await teacherPage.waitForFunction(() => document.querySelector('.present-share a')?.getAttribute('href')?.includes('&session='));
     const link = await teacherPage.locator('.present-share a').getAttribute('href');
@@ -109,13 +109,13 @@ async function liveFollow(browser, origin, fixtures, audit) {
     await studentPage.goto(new URL(link, origin).href);
     await studentPage.getByText('Đang theo thầy cô · Không ghi tiến độ.', {exact: true}).waitFor();
     assert.equal(await studentPage.evaluate(() => window.presentationFixture.credentials), 'omit');
-    await studentPage.getByTestId('present-answer-mask').waitFor();
+    await studentPage.getByTestId('present-answer-mask').first().waitFor();
     if (audit) await audit(studentPage, 'RTSCALE/live-follow/390');
     await studentPage.screenshot({path: require('node:path').join(process.env.TEACHP0_IMAGE_DIR || 'E:/WorkSpace/SignVoice/Image', 'RTSCALE-live-follow.png'), fullPage: true});
     await teacherPage.getByRole('button', {name: 'Hiện đáp án', exact: true}).click();
     await studentPage.getByTestId('present-term').filter({hasText: 'Mẹ'}).waitFor();
     await teacherPage.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
-    await studentPage.getByTestId('present-answer-mask').waitFor();
+    await studentPage.getByTestId('present-answer-mask').first().waitFor();
     await studentPage.waitForURL(/sign=2/);
     await teacherPage.getByRole('button', {name: 'Hiện đáp án', exact: true}).click();
     await studentPage.getByTestId('present-term').filter({hasText: 'Cha'}).waitFor();
@@ -125,10 +125,10 @@ async function liveFollow(browser, origin, fixtures, audit) {
     await teacherPage.waitForFunction(() => document.querySelector('.present-navigation [role=status]')?.textContent === '1/2');
     assert.equal(await studentPage.getByTestId('present-term').innerText(), 'Cha', 'manual student keeps their own sign');
     await studentPage.getByRole('button', {name: 'Ký hiệu trước', exact: true}).click();
-    await studentPage.getByTestId('present-answer-mask').waitFor();
+    await studentPage.getByTestId('present-answer-mask').first().waitFor();
     await toggle.check();
     await studentPage.getByText('Đang theo thầy cô · Không ghi tiến độ.', {exact: true}).waitFor();
-    await studentPage.getByTestId('present-answer-mask').waitFor();
+    await studentPage.getByTestId('present-answer-mask').first().waitFor();
     // Failed SSE makes one attempt, leaves manual navigation, and never starts browser polling.
     await toggle.uncheck();
     await studentPage.evaluate(() => sessionStorage.setItem('fixture:fail-live', 'yes'));

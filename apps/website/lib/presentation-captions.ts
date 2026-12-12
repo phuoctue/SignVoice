@@ -1,5 +1,6 @@
 import measured from './measured-captions.json' with {type: 'json'};
 import config from '../../../backend/src/config/presentation-caption-regions.json' with {type: 'json'};
+import {answerMaskKindForWord, answerMaskRectsForKind} from './learning-text.ts';
 
 export type CaptionRegion = 'top' | 'bottom' | 'none' | 'unknown';
 export type CaptionChoice = Exclude<CaptionRegion, 'unknown'>;
@@ -20,6 +21,12 @@ export function automaticBox(path: string | undefined, region: CaptionRegion) {
 }
 export function captionBox(region: CaptionRegion) {
   return region === 'top' || region === 'bottom' ? config.regions[region] : undefined;
+}
+export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion) {
+  if (measurement(path) === 'unsafe' || (!override && !automaticBox(path, region))) return undefined;
+  const placement = override ?? region;
+  if (placement !== 'top' && placement !== 'bottom') return undefined;
+  return answerMaskRectsForKind(answerMaskKindForWord(placement === 'top' ? 'QIPEDC' : 'VieSign-10K'));
 }
 // Public sign IDs keep overrides attached to the same word after filtering or reordering.
 export function decodeCaptionChoices(value: string | null | undefined): Record<string, CaptionChoice> {

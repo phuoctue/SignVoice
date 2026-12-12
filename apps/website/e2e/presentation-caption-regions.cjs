@@ -86,13 +86,20 @@ async function run() {
         const region = name === 'blue-long-caption' ? 'none' : source;
         await page.goto(`${origin}/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${index + 1}`);
         await settleVideo(page);
-        if (region !== 'none') await page.getByTestId('present-answer-mask').waitFor();
+        if (region !== 'none') await page.getByTestId('present-answer-mask').first().waitFor();
         else assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
         const hiddenBox = await page.locator('.present-media video').boundingBox();
         await shot(`${name}-after`);
         if (region !== 'none') {
-          const mask = page.getByTestId('present-answer-mask');
+          const mask = page.getByTestId('present-answer-mask').first();
           assert.equal(await mask.getAttribute('data-caption-region'), region);
+          assert.equal(await page.getByTestId('present-answer-mask').count(), 2, 'same two solid regions as review quiz');
+          for (const block of await page.getByTestId('present-answer-mask').all()) {
+            assert.deepEqual(await block.evaluate(element => {
+              const style = getComputedStyle(element);
+              return [style.backgroundColor, style.backdropFilter, style.borderRadius];
+            }), [region === 'top' ? 'rgb(31, 111, 139)' : 'rgb(25, 73, 157)', 'none', '0px']);
+          }
           const maskBox = await mask.boundingBox();
           assert.ok(maskBox.width * maskBox.height < hiddenBox.width * hiddenBox.height * .07, 'mask covers under 7% of the video box');
           assert.ok(maskBox.x > hiddenBox.x + hiddenBox.width * (region === 'top' ? .3 : .45), 'only the source caption region is covered');
@@ -109,20 +116,22 @@ async function run() {
       await page.getByText('Video này có thể có chữ — xem trước khi đố.', {exact: true}).waitFor();
       await page.waitForFunction(() => [...document.querySelectorAll('.teacher-caption-frame video')].every(video => video.readyState >= 2));
       for (const preview of await page.locator('.teacher-caption-frame video').all()) await preview.evaluate(decodeFrame);
-      await page.locator('.teacher-sign').first().getByTestId('present-answer-mask').waitFor();
-      assert.equal(await page.getByTestId('present-answer-mask').count(), 3);
+      await page.locator('.teacher-sign').first().getByTestId('present-answer-mask').first().waitFor();
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 6);
       await page.getByText(/Chữ trong video trùng vị trí tay/).waitFor();
       await shot('prepare-profiles');
       const cards = page.locator('.teacher-sign');
       await cards.nth(0).getByRole('combobox').selectOption('none');
       await cards.nth(1).getByRole('combobox').selectOption('top');
       await cards.nth(2).getByRole('combobox').selectOption('bottom');
-      await cards.nth(4).getByRole('combobox').selectOption('bottom');
-      await cards.nth(4).getByTestId('present-answer-mask').waitFor();
-      await cards.nth(4).getByRole('combobox').selectOption('auto');
-      await cards.nth(4).getByTestId('present-answer-mask').waitFor({state: 'detached'});
+      const unsafeChoice = cards.nth(4).getByRole('combobox');
+      assert.equal(await unsafeChoice.inputValue(), 'none');
+      for (const choice of ['auto', 'top', 'bottom']) assert.ok(await unsafeChoice.locator(`option[value="${choice}"]`).isDisabled());
+      assert.ok(await unsafeChoice.locator('option[value="none"]').isEnabled());
+      assert.match(await cards.nth(4).locator('.teacher-caption-hint').innerText(), /Chữ trong video trùng vị trí tay nên không thể che/);
+      assert.equal(await cards.nth(4).getByTestId('present-answer-mask').count(), 0);
       await cards.nth(5).getByRole('combobox').selectOption('none');
-      await cards.nth(2).getByTestId('present-answer-mask').waitFor();
+      await cards.nth(2).getByTestId('present-answer-mask').first().waitFor();
       await shot('prepare-overrides');
       await page.getByRole('radio', {name: /Đố lớp/}).check();
       await page.getByRole('checkbox', {name: /Chia sẻ.*học viên/}).check();
@@ -131,11 +140,11 @@ async function run() {
       assert.equal(await page.getByTestId('present-answer-mask').count(), 0, 'explicit no-mask applies to the first selected sign');
       await page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
       await settleVideo(page);
-      await page.getByTestId('present-answer-mask').waitFor();
-      assert.equal(await page.getByTestId('present-answer-mask').getAttribute('data-caption-region'), 'top');
+      await page.getByTestId('present-answer-mask').first().waitFor();
+      assert.equal(await page.getByTestId('present-answer-mask').first().getAttribute('data-caption-region'), 'top');
       await page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
       await settleVideo(page);
-      assert.equal(await page.getByTestId('present-answer-mask').getAttribute('data-caption-region'), 'bottom');
+      assert.equal(await page.getByTestId('present-answer-mask').first().getAttribute('data-caption-region'), 'bottom');
       await shot('teacher-override');
       await page.getByRole('button', {name: 'Mã cho học viên', exact: true}).click();
       const link = await page.locator('.present-share > a').getAttribute('href');
@@ -144,10 +153,44 @@ async function run() {
       follow.searchParams.delete('session'); // Region capability works for manual followers as well as the existing SSE position stream.
       await page.goto(follow.href);
       await settleVideo(page);
-      assert.equal(await page.getByTestId('present-answer-mask').getAttribute('data-caption-region'), 'bottom');
+      assert.equal(await page.getByTestId('present-answer-mask').first().getAttribute('data-caption-region'), 'bottom');
       await shot('student-override');
       await page.evaluate(() => {document.documentElement.style.fontSize = '200%';});
       await audit(page, 'student override 200% text');
+      // Regress the decoded clock frames from the review with stale/forged choices in every shared render path.
+      for (const choice of ['t', 'b']) {
+        const masks = `${words[4]._id}:${choice}`;
+        for (const route of [
+          `/app/giao-vien/chuan-bi?collection=${id}&masks=${masks}`,
+          `/app/giao-vien/trinh-chieu?collection=${id}&mode=quiz&sign=5&masks=${masks}`,
+          `/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=5&masks=${masks}`,
+        ]) {
+          await page.goto(`${origin}${route}`);
+          const preview = route.includes('chuan-bi');
+          if (route.includes('trinh-chieu')) {
+            await settleVideo(page);
+            for (let index = 0; index < 4; index++) {
+              const next = page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true});
+              await next.click();
+              await settleVideo(page);
+            }
+          }
+          const container = preview ? page.locator('.teacher-sign').nth(4) : page.locator('.present-media');
+          const video = container.locator('video');
+          await video.waitFor();
+          await page.waitForFunction(element => element.readyState >= 2, await video.elementHandle());
+          assert.ok((await video.getAttribute('src')).includes(examples[4][1]), 'regression decodes the clock clip');
+          for (const frame of [33, 68]) {
+            await video.evaluate(async (element, frame) => {
+              element.pause();
+              await new Promise(resolve => {element.addEventListener('seeked', resolve, {once: true}); element.currentTime = frame / 30;});
+            }, frame);
+            assert.equal(await container.getByTestId('present-answer-mask').count(), 0, `${route}: clock frame ${frame} stays uncovered`);
+          }
+          if (preview) assert.equal(await container.getByRole('combobox').inputValue(), 'none', 'stale choice cannot select an unsafe mask');
+          await shot(`clock-locked-${preview ? 'prepare' : route.includes('follow=1') ? 'follow' : 'teacher'}-${choice}`);
+        }
+      }
       assert.deepEqual(errors, []);
       assert.ok(writes.every(value => /^(POST|PATCH|DELETE) \/api\/v1\/presentations/.test(value)), 'only isolated presentation session writes');
       await context.close();

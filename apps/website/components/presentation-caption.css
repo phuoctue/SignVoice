@@ -1,4 +1,4 @@
-.present-caption-mask { position:absolute; pointer-events:none; z-index:1; backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); border-radius:.2rem; }
+.present-caption-mask { position:absolute; pointer-events:none; z-index:1; }
 .teacher-caption-preview { margin:0; width:100%; min-width:0; }
 .teacher-caption-preview figcaption { font-size:.875rem; color:var(--muted); margin-bottom:.5rem; }
 .teacher-caption-frame { position:relative; overflow:hidden; border-radius:.5rem; line-height:0; background:#101827; }
