@@ -12,11 +12,15 @@ export async function notice(row: Grant, userId: Types.ObjectId, title: string, 
   await UserNotification.create([{userId, key: `COLLECTION_TEACHING:${row.id}:${row.version}`, kind: 'TEACHER',
     title, body, route, read: false, expiresAt: new Date(Date.now() + 90 * 86400000)}], {session});
 }
+export async function collectionCopies(collectionId: string | Types.ObjectId): Promise<{_id: Types.ObjectId; userId: Types.ObjectId}[]> {
+  const copies = await SignCollection.aggregate([{$match: {_id: new Types.ObjectId(collectionId)}},
+    {$graphLookup: {from: SignCollection.collection.name, startWith: '$_id', connectFromField: '_id', connectToField: 'importedFrom', as: 'copies', maxDepth: 99}}, {$project: {'copies._id': 1, 'copies.userId': 1}}]);
+  return copies[0]?.copies ?? [];
+}
 export async function endGrantedPresentations(collectionId: string, teacherId?: string, exemptUsers: string[] = []) {
   const db = CollectionTeachingGrant.db.db!;
-  const copies = await SignCollection.aggregate([{$match: {_id: new Types.ObjectId(collectionId)}},
-    {$graphLookup: {from: SignCollection.collection.name, startWith: '$_id', connectFromField: '_id', connectToField: 'importedFrom', as: 'copies', maxDepth: 99}}, {$project: {'copies._id': 1}}]);
-  const ids = [collectionId, ...(copies[0]?.copies ?? []).map((row: {_id: Types.ObjectId}) => String(row._id))];
+  const copies = await collectionCopies(collectionId);
+  const ids = [collectionId, ...copies.map(row => String(row._id))];
   const filter = {collectionId: {$in: ids}, ended: false, ...(teacherId ? {userId: teacherId} : exemptUsers.length ? {userId: {$nin: exemptUsers}} : {})};
   const rows = await db.collection('presentation_sessions').find(filter).project({id: 1, userId: 1}).toArray();
   await db.collection('presentation_sessions').updateMany(filter, {$set: {ended: true, expiresAt: new Date()}});

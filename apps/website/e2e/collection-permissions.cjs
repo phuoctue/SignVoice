@@ -25,7 +25,7 @@ async function run() {
     for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
       let permissions = {allowSaveForLearning: false, allowTeaching: false}, discovery = false, saved = false;
       let withdrawOnPatch = false;
-      const grants = {}, writes = [], errors = [], contexts = [];
+      const grants = {}, writes = [], permissionWrites = [], errors = [], contexts = [];
       const collection = (copy = false) => ({_id: copy ? copyId : id, name: 'Giao tiếp mỗi ngày', description: 'Những ký hiệu gần gũi để bắt đầu một cuộc trò chuyện.', ownerName, wordCount: 3, libraryWordCount: 3, personalWordCount: 0, shared: !copy, shareCode: copy ? '' : code, discoverable: discovery, moderationState: 'CLEAR', ...permissions, origin: copy ? {collectionId: id, ownerName} : null});
       const data = (search = '', copy = false) => {const items = words.filter(word => word.word.toLowerCase().includes(search.toLowerCase())); return {collection: collection(copy), items, pagination: {page: 1, pages: 1, total: items.length}};};
       async function setup(role) {
@@ -56,6 +56,7 @@ async function run() {
           if (p === `/api/v1/collection-teaching/${id}/permissions`) {
             assert.equal(role, 'owner'); assert.equal(req.method(), 'PATCH');
             const changes = req.postDataJSON();
+            permissionWrites.push(changes);
             assert.ok(Object.keys(changes).length > 0);
             for (const [field, value] of Object.entries(changes)) {assert.ok(['allowSaveForLearning', 'allowTeaching'].includes(field)); assert.equal(typeof value, 'boolean');}
             if (withdrawOnPatch) {assert.equal(changes.allowTeaching, undefined); permissions.allowTeaching = false; withdrawOnPatch = false;}
@@ -96,6 +97,38 @@ async function run() {
         await page.screenshot({path: path.join(images, `R4A-VI-${width}-${theme}-${label}.png`), fullPage: await page.getByRole('dialog').count() === 0}); screenshots++;
       }
       try {
+        // A delayed event must not let an unrelated edit restore a revoked flag.
+        for (const [edited, revoked] of [['allowSaveForLearning', 'allowTeaching'], ['allowTeaching', 'allowSaveForLearning']]) {
+          for (const eventBeforeSave of [false, true]) {
+            permissions = {[edited]: false, [revoked]: true};
+            await owner.goto(`${origin}/app/tu-dien/bo-suu-tap/${id}`);
+            const panel = owner.locator('.collection-permission-settings');
+            await panel.locator(`input[id$="${revoked}"]:checked`).waitFor({state: 'attached'});
+            await panel.locator(`input[id$="${edited}"]`).check();
+            permissions[revoked] = false;
+            if (eventBeforeSave) {
+              await update(owner);
+              await owner.waitForFunction(field => document.querySelector(`.collection-permission-settings input[id$="${field}"]`)?.checked === false, revoked);
+              assert.equal(await panel.locator(`input[id$="${edited}"]`).isChecked(), true, 'fresh props preserve the active edit');
+            }
+            const response = owner.waitForResponse(response => response.request().method() === 'PATCH');
+            await panel.getByRole('button').click();
+            await response;
+            await owner.waitForFunction(() => !document.querySelector('.collection-permission-settings button')?.disabled);
+            assert.deepEqual(permissionWrites.at(-1), {[edited]: true});
+            assert.deepEqual(permissions, {[edited]: true, [revoked]: false});
+            await update(owner);
+            await owner.waitForFunction(field => document.querySelector(`.collection-permission-settings input[id$="${field}"]`)?.checked === false, revoked);
+            const count = permissionWrites.length;
+            // Saving twice or toggling back to the baseline must issue no PATCH.
+            await panel.getByRole('button').click();
+            await panel.locator(`input[id$="${edited}"]`).uncheck();
+            await panel.locator(`input[id$="${edited}"]`).check();
+            await panel.getByRole('button').click();
+            assert.equal(permissionWrites.length, count, 'unchanged settings skip the request');
+          }
+        }
+        permissions = {allowSaveForLearning: false, allowTeaching: false};
         await learner.goto(`${origin}/app/tu-dien/bo-suu-tap/chia-se/${code}`);
         await learner.getByRole('button', {name: 'Xin lưu về để học', exact: true}).waitFor();
         await learner.locator('.collection-report-menu>summary').focus(); await learner.keyboard.press('Enter');

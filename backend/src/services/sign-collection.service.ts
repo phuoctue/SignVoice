@@ -14,7 +14,7 @@ import {pagination,regexLiteral,withAvailableMedia} from './learning.service';
 import {avatarImage as validateImage} from './avatar-media.service';
 import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
 import {AuditLog} from '../models/AuditLog.model';
-import {revokeCollectionTeaching, endGrantedPresentations} from './collection-teaching-lifecycle.service';
+import {collectionCopies, revokeCollectionTeaching, endGrantedPresentations} from './collection-teaching-lifecycle.service';
 import {publishRealtime} from './realtime.service';
 import {collectionPermission, originalCollection} from './collection-permission-access.service';
 
@@ -267,7 +267,7 @@ export async function shareCollection(userId:Types.ObjectId,id:Types.ObjectId,en
   if(!enabled) {
     await endGrantedPresentations(String(id));
     for(const teacherId of teachers) {publishRealtime(teacherId,'collection-teaching');publishRealtime(teacherId,'notification');}
-    const copies=await SignCollection.find({importedFrom:id}).select('userId').lean();
+    const copies=await collectionCopies(id);
     for(const holder of new Set(copies.map(copy=>String(copy.userId)))) if(!teachers.includes(holder))publishRealtime(holder,'collection-teaching');
     publishRealtime(String(userId),'collection-teaching');
   }

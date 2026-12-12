@@ -54,20 +54,23 @@ it('patches only changed flags without restoring a concurrent TEACH withdrawal a
   await request(app).patch(path).set(auth(owner)).send({allowTeaching: true, ownerId: learnerId}).expect(400);
   await SignCollection.deleteOne({_id: row._id});
 });
-it('notifies idle automatic copy holders on unshare without needing a grant or live presentation', async () => {
+it.each(['unshare', 'permissions'])('notifies idle direct and legacy indirect copy holders on %s without grants or live presentations', async action => {
   const original = await SignCollection.create({userId: ownerId, name: 'Automatic', shareToken: '9'.repeat(32), allowSaveForLearning: true, allowTeaching: true});
   const saved = await SignCollection.create({userId: teacherId, name: 'Automatic copy', importedFrom: original._id});
+  const indirect = await SignCollection.create({userId: learnerId, name: 'Legacy copy of copy', importedFrom: saved._id});
   expect(await CollectionTeachingGrant.countDocuments({collectionId: original._id})).toBe(0);
   const publish = vi.spyOn(realtimeBus, 'publish');
   try {
-    await request(app).post(`/api/v1/sign-collections/${original.id}/share`).set(auth(owner)).send({enabled: false}).expect(200);
+    if (action === 'unshare') await request(app).post(`/api/v1/sign-collections/${original.id}/share`).set(auth(owner)).send({enabled: false}).expect(200);
+    else await request(app).patch(`${base}/${original.id}/permissions`).set(auth(owner)).send({allowTeaching: false}).expect(200);
     expect(publish).toHaveBeenCalledWith(`user:${teacherId}`, 'collection-teaching');
     expect(publish).toHaveBeenCalledWith(`user:${ownerId}`, 'collection-teaching');
-    expect(publish.mock.calls.filter(([scope, event]) => scope === `user:${learnerId}` && event === 'collection-teaching')).toHaveLength(0);
+    expect(publish).toHaveBeenCalledWith(`user:${learnerId}`, 'collection-teaching');
+    expect(publish.mock.calls.filter(([, event]) => event === 'collection-teaching')).toHaveLength(3);
     expect((await request(app).get(`${base}/owned`).set(auth(teacher)).expect(200)).body.data.items.map((row: {_id: string}) => row._id)).not.toContain(saved.id);
     await request(app).get(`/api/v1/sign-collections/${saved.id}`).set(auth(teacher)).expect(200);
   } finally {
-    publish.mockRestore(); await SignCollection.deleteMany({_id: {$in: [original._id, saved._id]}});
+    publish.mockRestore(); await SignCollection.deleteMany({_id: {$in: [original._id, saved._id, indirect._id]}});
   }
 });
 it('defaults to view only and prevents saving without LEARN permission', async () => {

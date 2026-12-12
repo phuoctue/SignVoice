@@ -6,7 +6,7 @@ import {AppError} from '../common/errors/AppError';
 import {ownedCollection, collectionDto, listCollections} from './sign-collection.service';
 import {userTransaction} from './user-data.service';
 import {collectionPermission, originalCollection} from './collection-permission-access.service';
-import {endGrantedPresentations} from './collection-teaching-lifecycle.service';
+import {collectionCopies, endGrantedPresentations} from './collection-teaching-lifecycle.service';
 import {publishRealtime} from './realtime.service';
 
 export async function updateCollectionPermissions(userId: Types.ObjectId, id: Types.ObjectId, input: {allowSaveForLearning?: boolean; allowTeaching?: boolean}) {
@@ -21,7 +21,7 @@ export async function updateCollectionPermissions(userId: Types.ObjectId, id: Ty
     const approved = await CollectionTeachingGrant.find({collectionId: id, ownerId: userId, kind: 'TEACH', status: 'APPROVED', shareToken: result.previous.shareToken}).select('teacherId').lean();
     await endGrantedPresentations(String(id), undefined, [String(userId), ...approved.map(row => String(row.teacherId))]);
   }
-  const copies = await SignCollection.find({importedFrom: id}).select('userId').lean();
+  const copies = await collectionCopies(id);
   const grants = await CollectionTeachingGrant.find({collectionId: id}).select('teacherId').lean();
   for (const recipient of new Set([String(userId), ...copies.map(row => String(row.userId)), ...grants.map(row => String(row.teacherId))])) publishRealtime(recipient, 'collection-teaching');
   return result.collection;
