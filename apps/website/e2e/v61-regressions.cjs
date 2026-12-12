@@ -205,11 +205,16 @@ async function prehydrationSwitch(browser) {
       window.addEventListener("storage", () => { window.v66StorageEvents++; });
     });
     let held = 0;
-    await page.route("**/_next/static/chunks/*.js", async route => { held++; await gate; await route.continue(); });
-    await page.goto(site + "/", { waitUntil: "commit" });
+    let markHeld;
+    const scriptHeld = new Promise(resolve => { markHeld = resolve; });
+    await page.route("**/_next/static/chunks/*.js", async route => { held++; markHeld(); await gate; await route.continue(); });
+    const scriptRequested = page.waitForRequest("**/_next/static/chunks/*.js");
+    // Observe the document and held scripts independently: Chromium may defer
+    // the navigation acknowledgement while its preload requests are intercepted.
+    const navigation = page.goto(site + "/", { waitUntil: "commit" });
     await page.waitForFunction(() => window.v66StorageEvents === 0);
-    const deadline = Date.now() + 10000;
-    while (!held && Date.now() < deadline) await page.waitForTimeout(20);
+    await scriptRequested;
+    await scriptHeld;
     assert.ok(held > 0, "client scripts are held before hydration");
     state.id = other;
     await second.evaluate(other => {
@@ -222,6 +227,7 @@ async function prehydrationSwitch(browser) {
     await page.waitForFunction(() => window.v66StorageEvents === 5);
     assert.notEqual(await page.evaluate(key => sessionStorage.getItem(key), prefix + uid), null, "old snapshot exists before hydration");
     release();
+    await navigation;
     await page.waitForLoadState("networkidle");
     await page.waitForFunction(prefix => !Object.keys(sessionStorage).some(key => key.startsWith(prefix)), prefix);
     await page.evaluate(() => {

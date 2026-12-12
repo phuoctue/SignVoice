@@ -402,12 +402,27 @@ async function runLibraryChecks(browser, site, seed) {
     await page.emulateMedia({ colorScheme: "light" });
 
     // Mobile list screenshots (AppShell switches layout at 900px, remounting children)
+    await page.evaluate(() => {
+      window.libraryResizeMetrics = [];
+      const sample = () => window.libraryResizeMetrics.push({ width: innerWidth, scroll: document.documentElement.scrollWidth,
+        outside: [...document.querySelectorAll("body *")].filter(element => element.getBoundingClientRect().right > innerWidth + 1)
+          .map(element => ({ tag: element.tagName, className: element.className, right: element.getBoundingClientRect().right })) });
+      window.addEventListener("resize", () => { sample(); requestAnimationFrame(sample); }, { once: true });
+    });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.getByTestId("library-grid").waitFor();
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="library-grid"] article').length === 20);
     await page.waitForFunction(() => document.querySelectorAll('[data-testid="library-grid"] img[data-ready="true"]').length >= 1);
     assert.equal(await page.getByTestId("app-nav").locator('a[href="/app/tu-dien"]').getAttribute("aria-current"), "page");
-    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    const mobileOverflow = await page.evaluate(() => ({
+      width: document.documentElement.scrollWidth,
+      outside: [...document.querySelectorAll("body *")].filter(element => element.getBoundingClientRect().right > innerWidth)
+        .map(element => ({ tag: element.tagName, className: element.className, right: element.getBoundingClientRect().right })),
+    }));
+    assert.equal(mobileOverflow.width, 390, JSON.stringify(mobileOverflow.outside));
+    await page.waitForFunction(() => window.libraryResizeMetrics.length >= 2);
+    const resizeMetrics = await page.evaluate(() => window.libraryResizeMetrics);
+    assert.deepEqual(resizeMetrics.filter(metric => metric.scroll > metric.width), [], "the shell fits before React applies the mobile layout");
     await saveShot(page, "LIB-mobile-light.png");
     await saveShot(page, "LIB-fix1-mobile-light.png");
     await page.emulateMedia({ colorScheme: "dark" });

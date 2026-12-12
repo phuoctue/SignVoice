@@ -220,6 +220,7 @@ async function setTheme(page, theme) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 1000 } });
     await context.addInitScript(
       ({ user }) => {
+        if (location.origin === "null") return;
         localStorage.setItem("flutter.user_id", JSON.stringify(user));
         localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
         localStorage.setItem("signvoice.member", JSON.stringify(user));
@@ -833,18 +834,21 @@ async function setTheme(page, theme) {
     await page.getByRole("heading", { name: /B\u1ea1n \u0111\u00e3 xem h\u1ebft ch\u1ee7 \u0111\u1ec1/ }).waitFor();
 
     // With no server cursor, corrupted local storage falls back to the first lesson.
-    cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
+    const studyUrl = page.url();
     await page.evaluate(
       ({ u, t }) => localStorage.setItem(`signvoice.study.position.v1:${u}:${t}`, "{corrupted-json"),
       { u: user, t: topic },
     );
     topicRequests.length = 0;
-    await page.reload();
+    // Unmount before resetting the server fixture so a pending autosave cannot
+    // replace the intended no-cursor state during viewport/theme changes.
+    await page.goto("about:blank");
+    cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
+    await page.goto(studyUrl);
     await page.getByRole("heading", { name: /B\u00e0i 01/ }).waitFor();
     assert.deepEqual([...new Set(topicRequests.map((r) => r.page))], [1]);
 
     // 8. Mobile 390 lesson view + REVIEW label "Cần ôn" + zero legacy requests
-    cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
     for (const word of words.slice(0, 12)) word.stage = "REMEMBERED";
     words[10].stage = "REVIEW";
     words[12].stage = "LEARNING";
@@ -852,8 +856,10 @@ async function setTheme(page, theme) {
       ({ u, t }) => { localStorage.removeItem(`signvoice.study.position.v1:${u}:${t}`); localStorage.removeItem(`signvoice.study.seen.v1:${u}:${t}`); },
       { u: user, t: topic },
     );
+    await page.goto("about:blank");
+    cursor = { entryId: null, version: 0, page: 1, ordinal: 0, pageSize: 20 };
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.reload();
+    await page.goto(studyUrl);
     await page.getByRole("heading", { name: "Bài 13 – V102 extra word", exact: true }).waitFor();
     const mobileMetrics = await page.evaluate(() => {
       const content = document.querySelector(".study-content")?.getBoundingClientRect();
