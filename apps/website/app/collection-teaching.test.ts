@@ -3,11 +3,13 @@ import {test} from 'node:test';
 import {decodeTeachingGrant, decodeTeachingStatus, decodeGrantedCollections, decodeTeachingRequests} from '../lib/collection-teaching.ts';
 import {decodeInbox} from '../lib/notifications.ts';
 
-const row = {id: '1'.repeat(24), collectionId: '2'.repeat(24), teacherId: '3'.repeat(24), status: 'PENDING', version: 1, message: 'Xin phép dạy.'};
+const row = {id: '1'.repeat(24), collectionId: '2'.repeat(24), status: 'PENDING', version: 1, message: 'Xin phép dạy.'};
 test('teaching permission decoders reject unknown statuses and incomplete grants rather than enabling actions', () => {
   assert.equal(decodeTeachingGrant({...row, status: 'OWNER'}), undefined);
   assert.equal(decodeTeachingGrant({...row, version: 0}), undefined);
-  assert.equal(decodeTeachingGrant({...row, teacherId: 'foreign'}), undefined);
+  assert.equal(decodeTeachingGrant(row)?.id, row.id);
+  assert.equal('teacherId' in (decodeTeachingGrant({...row, teacherId: '3'.repeat(24)}) ?? {}), false);
+  assert.equal('ownerId' in (decodeTeachingGrant({...row, ownerId: '4'.repeat(24)}) ?? {}), false);
   assert.equal(decodeTeachingStatus({collectionId: row.collectionId, own: false, ownerName: 'An', grant: {}}), undefined);
   assert.equal(decodeTeachingStatus({collectionId: row.collectionId, own: false, ownerName: 'An', grant: null})?.grant, null);
   assert.equal(decodeTeachingRequests({items: [{...row, status: 'APPROVED'}], pages: 1})?.items[0].status, 'APPROVED');

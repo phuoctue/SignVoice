@@ -2,11 +2,11 @@ import {record} from './auth-session.ts';
 import {isObjectId} from '../app/(app)/app/tu-dien/library.ts';
 import {decodeCollection} from '../app/(app)/app/tu-dien/bo-suu-tap/collection-data.ts';
 
-export type TeachingGrant = {id: string; collectionId: string; teacherId: string; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED'; version: number; message: string; teacherName: string};
+export type TeachingGrant = {id: string; collectionId: string; status: 'PENDING' | 'APPROVED' | 'REJECTED' | 'REVOKED'; version: number; message: string; teacherName: string};
 export function decodeTeachingGrant(value: unknown): TeachingGrant | undefined {
   const row = record(value);
-  if (!row || !isObjectId(row.id) || !isObjectId(row.collectionId) || !isObjectId(row.teacherId) || !['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'].includes(String(row.status)) || !Number.isSafeInteger(row.version) || Number(row.version) < 1) return;
-  return {id: row.id, collectionId: row.collectionId, teacherId: row.teacherId, status: row.status as TeachingGrant['status'], version: Number(row.version), message: typeof row.message === 'string' ? row.message : '', teacherName: typeof row.teacherName === 'string' ? row.teacherName : ''};
+  if (!row || !isObjectId(row.id) || !isObjectId(row.collectionId) || !['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'].includes(String(row.status)) || !Number.isSafeInteger(row.version) || Number(row.version) < 1) return;
+  return {id: row.id, collectionId: row.collectionId, status: row.status as TeachingGrant['status'], version: Number(row.version), message: typeof row.message === 'string' ? row.message : '', teacherName: typeof row.teacherName === 'string' ? row.teacherName : ''};
 }
 export function decodeTeachingStatus(value: unknown) {
   const row = record(value);

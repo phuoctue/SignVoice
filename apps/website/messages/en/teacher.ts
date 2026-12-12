@@ -1,4 +1,5 @@
 const teacher = {
+  grantCooldown: 'Please wait 24 hours after your request is rejected or your teaching permission is revoked before requesting again.',
   grantRequest: 'Request teaching permission', grantRequestHelp: 'The owner will receive your request. Once approved, this read-only collection appears in your teacher workspace with owner attribution.',
   grantMessage: 'Message to the owner (optional)', grantSend: 'Send request', grantSent: 'Request sent to the owner.',
   grantPENDING: 'Waiting for owner approval', grantAPPROVED: 'Approved for teaching', grantREJECTED: 'The owner declined your request', grantREVOKED: 'Teaching permission revoked',

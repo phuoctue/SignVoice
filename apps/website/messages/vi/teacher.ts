@@ -1,4 +1,5 @@
 const teacher = {
+  grantCooldown: 'Vui lòng chờ 24 giờ sau khi yêu cầu bị từ chối hoặc quyền dùng bộ để dạy bị thu hồi để gửi lại yêu cầu.',
   grantRequest: 'Xin phép dùng để dạy', grantRequestHelp: 'Chủ bộ sẽ nhận yêu cầu. Chỉ khi được đồng ý, bộ mới xuất hiện trong Không gian Giáo viên của bạn. Nội dung chỉ xem, có ghi tên chủ bộ.',
   grantMessage: 'Lời nhắn cho chủ bộ (tùy chọn)', grantSend: 'Gửi yêu cầu', grantSent: 'Đã gửi yêu cầu đến chủ bộ.',
   grantPENDING: 'Đang chờ chủ bộ đồng ý', grantAPPROVED: 'Đã được phép dùng để dạy', grantREJECTED: 'Chủ bộ đã từ chối yêu cầu', grantREVOKED: 'Quyền dùng để dạy đã bị thu hồi',

@@ -218,7 +218,7 @@ export default {
   shareDialogIntro: "Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.",
   shareBlockedWarning: "Bộ đang bị chặn. Liên kết không thể mở cho người khác. Hãy chỉnh sửa và gửi lại để kiểm tra.",
   shareEmptyWarning: "Thêm ít nhất một ký hiệu thư viện trước khi chia sẻ hoặc trình chiếu. Từ riêng chỉ dành cho bạn.",
-  sharePublicWarning: "Bật chia sẻ nghĩa là bất kỳ ai có liên kết hoặc mã bộ đều có thể xem các ký hiệu thư viện trong bộ, không cần đăng nhập. Bạn có thể tắt chia sẻ khi kết thúc buổi học.",
+  sharePublicWarning: "Bật chia sẻ nghĩa là bất kỳ ai có liên kết hoặc mã bộ đều có thể xem các ký hiệu thư viện trong bộ, không cần đăng nhập. Bạn có thể ngừng chia sẻ bất cứ lúc nào.",
   shareModerationBlockedError: "Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.",
   shareEmptyError: "Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.",
   shareUpdateFailed: "Chưa cập nhật được chia sẻ. Hãy thử lại.",

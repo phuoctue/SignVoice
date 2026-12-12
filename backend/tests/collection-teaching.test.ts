@@ -13,6 +13,7 @@ import {CollectionTeachingGrant} from '../src/models/CollectionTeachingGrant.mod
 import {ensureCollectionTeachingIndexes} from '../src/services/collection-teaching-indexes.service';
 import {clearOwnedData} from '../src/services/user-data.service';
 import {openPresentation} from '../src/services/presentation-live.service';
+import {authClock} from '../src/services/auth-clock';
 import {EventEmitter} from 'node:events';
 import type {Response} from 'express';
 
@@ -45,11 +46,14 @@ it('requires teacher approval, an effective share capability and never permits s
 it('requests once, notifies the owner and restricts the request list and decisions to the owner', async () => {
   const row = (await request(app).post(`${base}/shared/${code}/request`).set(auth(teacher)).send({message: 'Xin dùng cho buổi dạy.'}).expect(200)).body.data;
   grant = row.id; expect(row.status).toBe('PENDING');
+  expect(row).not.toHaveProperty('ownerId'); expect(row).not.toHaveProperty('teacherId');
   await request(app).post(`${base}/shared/${code}/request`).set(auth(teacher)).send({}).expect(409);
   await request(app).get(`${base}/${id}/requests`).set(auth(teacher)).expect(404);
   await request(app).post(`${base}/requests/${grant}/approve`).set(auth(outsider)).send({version: 1}).expect(404);
   const list = (await request(app).get(`${base}/${id}/requests`).set(auth(owner)).expect(200)).body.data;
   expect(list.items[0].message).toBe('Xin dùng cho buổi dạy.');
+  expect(list.items[0].teacherName).toBe('Giáo viên');
+  expect(list.items[0]).not.toHaveProperty('ownerId'); expect(list.items[0]).not.toHaveProperty('teacherId');
   expect((await UserNotification.findOne({userId: ownerId, key: {$regex: '^COLLECTION_TEACHING:'}}))?.route).toBe(`/app/tu-dien/bo-suu-tap/${id}`);
 });
 it('rolls back approval on audit failure and serializes concurrent decisions', async () => {
@@ -80,6 +84,7 @@ it('exposes approved read-only lessons with attribution, then stops publish and 
   expect((await UserNotification.find({userId: teacherId, key: {$regex: '^COLLECTION_TEACHING:'}})).length).toBe(2);
 });
 it('revokes on unshare permanently, even if the owner re-enables sharing later', async () => {
+  await CollectionTeachingGrant.updateOne({_id: grant}, {$set: {reviewedAt: new Date(Date.now() - 86400000)}});
   await request(app).post(`${base}/shared/${code}/request`).set(auth(teacher)).send({}).expect(200);
   await request(app).post(`${base}/requests/${grant}/approve`).set(auth(owner)).send({version: 4}).expect(200);
   await request(app).post(`/api/v1/sign-collections/${id}/share`).set(auth(owner)).send({enabled: false}).expect(200);
@@ -89,12 +94,42 @@ it('revokes on unshare permanently, even if the owner re-enables sharing later',
   expect(await mongoose.connection.db!.collection('collection_teaching_grants').countDocuments({collectionId: new mongoose.Types.ObjectId(id), status: 'REVOKED'})).toBe(1);
 });
 it('rejects requests, supports retry and fails closed on missing indexes and malformed messages', async () => {
+  await CollectionTeachingGrant.updateOne({_id: grant}, {$set: {reviewedAt: new Date(Date.now() - 86400000)}});
   const row = (await request(app).post(`${base}/shared/${code}/request`).set(auth(teacher)).send({}).expect(200)).body.data;
   await request(app).post(`${base}/requests/${grant}/reject`).set(auth(owner)).send({version: row.version}).expect(200);
   await request(app).post(`${base}/shared/${code}/request`).set(auth(teacher)).send({message: 'a\nb'}).expect(400);
   await CollectionTeachingGrant.collection.dropIndex('collectionId_1_teacherId_1');
   try {await request(app).post(`${base}/shared/${code}/request`).set(auth(teacher)).send({}).expect(503);}
   finally {await ensureCollectionTeachingIndexes({provision: true}); await ensureCollectionTeachingIndexes({provision: true});}
+});
+it.each(['REJECTED', 'REVOKED'] as const)('enforces a 24h cooldown after %s without notifications, then permits a new owner approval', async status => {
+  const actor = (await legacyGuestResponse()).body.data;
+  await User.updateOne({_id: actor.user.id}, {$set: {isGuest: false}});
+  await TeacherApplication.create({userId: actor.user.id, displayName: 'Teacher', organisation: 'School', role: 'TEACHER', status: 'APPROVED'});
+  const teacherId = actor.user.id, teacher = actor.tokens.accessToken;
+  const collection = await SignCollection.create({userId: ownerId, name: 'Cooldown', shareToken: (status === 'REJECTED' ? 'a' : 'b').repeat(32)});
+  const reviewedAt = new Date(Date.now() - 86400000 + 1000);
+  const row = await CollectionTeachingGrant.create({collectionId: collection._id, ownerId, teacherId, shareToken: collection.shareToken, status, reviewedAt});
+  const notices = await UserNotification.countDocuments({userId: ownerId});
+  const clock = vi.spyOn(authClock, 'now').mockReturnValue(new Date(+reviewedAt + 86400000 - 1));
+  try {
+    const denied = await request(app).post(`${base}/shared/${collection.shareToken}/request`).set(auth(teacher)).send({}).expect(409);
+    expect(denied.body.error.code).toBe('COLLECTION_TEACHING_REAPPLY_COOLDOWN');
+    expect(denied.body.error.message).toContain('24 giờ');
+    expect(await UserNotification.countDocuments({userId: ownerId})).toBe(notices);
+    expect((await CollectionTeachingGrant.findById(row._id))?.version).toBe(1);
+    const current = (await request(app).get(`${base}/shared/${collection.shareToken}`).set(auth(teacher)).expect(200)).body.data;
+    expect(current.ownerName).toBe('Chủ bộ');
+    expect(current.grant).not.toHaveProperty('ownerId'); expect(current.grant).not.toHaveProperty('teacherId');
+    clock.mockReturnValue(new Date(+reviewedAt + 86400000));
+    const retried = (await request(app).post(`${base}/shared/${collection.shareToken}/request`).set(auth(teacher)).send({}).expect(200)).body.data;
+    const approved = (await request(app).post(`${base}/requests/${row.id}/approve`).set(auth(owner)).send({version: retried.version}).expect(200)).body.data;
+    expect(approved.status).toBe('APPROVED');
+    expect(approved).not.toHaveProperty('ownerId'); expect(approved).not.toHaveProperty('teacherId');
+  } finally {
+    clock.mockRestore();
+    await CollectionTeachingGrant.deleteOne({_id: row._id}); await SignCollection.deleteOne({_id: collection._id});
+  }
 });
 it('exports grants for both parties without the share capability and cascades on teacher account purge', async () => {
   for (const token of [owner, teacher]) {

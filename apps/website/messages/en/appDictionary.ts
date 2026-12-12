@@ -220,7 +220,7 @@ export default {
   shareDialogIntro: "Share this collection's cover photo and library words. Your personal words, notes, and learning progress are never shared.",
   shareBlockedWarning: "This collection is blocked. Others cannot open the link. Edit the collection and resubmit it for review.",
   shareEmptyWarning: "Add at least one library sign before sharing or presenting. Personal words are only for you.",
-  sharePublicWarning: "Enabling sharing lets anyone with the link or collection code view the library signs without signing in. You can disable sharing after the lesson.",
+  sharePublicWarning: "Enabling sharing lets anyone with the link or collection code view the library signs without signing in. You can stop sharing at any time.",
   shareModerationBlockedError: "This collection is under moderation. Edit it and resubmit for review.",
   shareEmptyError: "Add at least one public sign before publishing.",
   shareUpdateFailed: "Unable to update sharing settings. Please try again.",

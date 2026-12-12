@@ -14,7 +14,7 @@ async function collectionTeaching(browser, origin, fixtures, audit) {
     const collection = () => ({_id: id, name: 'Giao tiếp mỗi ngày', description: 'Cùng cộng đồng tìm hiểu những ký hiệu gần gũi trong cuộc sống.', wordCount: 1, libraryWordCount: 1, personalWordCount: 0, shared, shareCode: shared ? code : '', discoverable: false, moderationState: 'CLEAR'});
     const pageData = () => ({collection: collection(), items: words, pagination: {total: 1, page: 1, pages: 1}});
     async function setup(kind) {
-      const context = await browser.newContext({viewport: {width, height: 900}, colorScheme: theme, reducedMotion: 'reduce'});
+      const context = await browser.newContext({viewport: {width, height: width === 390 ? 844 : 900}, colorScheme: theme, reducedMotion: 'reduce'});
       contexts.push(context); await fixtures(context);
       await context.addInitScript(theme => {
         localStorage.setItem('signvoice.theme', theme);
@@ -45,8 +45,9 @@ async function collectionTeaching(browser, origin, fixtures, audit) {
         if (p === '/api/v1/shared-collections') return ok({items: [{...collection(), shareCode: code}], topics: [], pagination: {page: 1, pages: 1, total: 1}});
         if (p === `/api/v1/collection-teaching/shared/${code}`) return ok({collectionId: id, own: kind === 'owner', ownerName: 'Nguyễn Minh An', grant: grant || null});
         if (p === `/api/v1/collection-teaching/shared/${code}/request`) {
+          if (grant?.status === 'REVOKED') return route.fulfill({status: 409, json: {success: false, error: {code: 'COLLECTION_TEACHING_REAPPLY_COOLDOWN', message: 'Vui lòng chờ 24 giờ.'}}});
           assert.equal(kind, 'teacher'); assert.equal(method, 'POST'); writes.push('request');
-          grant = {id: grantId, collectionId: id, ownerId, teacherId, status: 'PENDING', version: (grant?.version || 0) + 1, message: req.postDataJSON().message, teacherName: 'Trần Thu Hà'};
+          grant = {id: grantId, collectionId: id, status: 'PENDING', version: (grant?.version || 0) + 1, message: req.postDataJSON().message, teacherName: 'Trần Thu Hà'};
           notices.owner.push({_id: '5'.repeat(24), title: 'Có yêu cầu dùng bộ để dạy', body: 'Trần Thu Hà xin phép dùng bộ Giao tiếp mỗi ngày.', route: `/app/tu-dien/bo-suu-tap/${id}`, read: false, kind: 'TEACHER'});
           return ok(grant);
         }
@@ -83,6 +84,15 @@ async function collectionTeaching(browser, origin, fixtures, audit) {
       await shot(owner, 'owner');
       await owner.getByTestId('collection-sharing-management').getByRole('button', {name: 'Chia sẻ', exact: true}).click();
       await owner.getByRole('dialog').getByRole('button', {name: 'Sao chép liên kết', exact: true}).waitFor();
+      const dialog = owner.getByRole('dialog');
+      assert.ok((await dialog.innerText()).includes('Bạn có thể ngừng chia sẻ bất cứ lúc nào.'));
+      assert.ok(!(await dialog.innerText()).includes('kết thúc buổi học'));
+      const bounds = await dialog.boundingBox();
+      assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= (width === 390 ? 844 : 900), 'share modal fits viewport');
+      const copyCode = dialog.getByRole('button', {name: 'Sao chép mã', exact: true});
+      await copyCode.focus();
+      assert.ok(await copyCode.evaluate(el => {const b = el.getBoundingClientRect(); const panel = el.closest('[role=dialog]').getBoundingClientRect(); return b.top >= panel.top && b.bottom <= panel.bottom;}), 'copy code remains reachable with keyboard and scroll');
+      await dialog.getByRole('button', {name: 'Đóng', exact: true}).focus();
       assert.equal(await owner.getByRole('dialog').getByRole('link', {name: /Trình chiếu|Hướng dẫn/}).count(), 0);
       await shot(owner, 'share-manage'); await owner.getByRole('dialog').getByRole('button', {name: 'Đóng', exact: true}).click();
       await owner.getByTestId('collection-sharing-management').getByRole('button', {name: 'Xóa bộ', exact: true}).click();
@@ -120,6 +130,15 @@ async function collectionTeaching(browser, origin, fixtures, audit) {
       await owner.getByText('Quyền dùng để dạy đã bị thu hồi', {exact: true}).waitFor(); await shot(owner, 'owner-revoked');
       await update(teacher); await teacher.locator('.present-state[role=alert]').waitFor(); assert.equal(await teacher.getByTestId('present-term').count(), 0); await shot(teacher, 'teacher-stopped');
       await teacher.goto(`${origin}/app/giao-vien`); await teacher.getByText('Chưa có bộ được cấp phép.', {exact: false}).waitFor();
+      await teacher.goto(`${origin}/app/tu-dien/bo-suu-tap/chia-se/${code}`);
+      await teacher.getByRole('button', {name: 'Xin phép dùng để dạy', exact: true}).click();
+      await teacher.getByRole('button', {name: 'Gửi yêu cầu', exact: true}).click();
+      await teacher.getByRole('dialog').getByText('Vui lòng chờ 24 giờ sau khi yêu cầu bị từ chối hoặc quyền dùng bộ để dạy bị thu hồi để gửi lại yêu cầu.', {exact: true}).waitFor();
+      await shot(teacher, 'request-cooldown'); await teacher.keyboard.press('Escape');
+      for (const prefix of ['', '/en']) {
+        await owner.goto(`${origin}${prefix}/app/tu-dien/bo-suu-tap/${id}?present=1`);
+        await owner.waitForURL(`${origin}${prefix}/app/giao-vien/chuan-bi?collection=${id}`);
+      }
       assert.equal(await teacher.getByTestId('teacher-granted-collections').getByRole('heading', {name: 'Giao tiếp mỗi ngày'}).count(), 0);
       assert.deepEqual(writes, ['request', 'approve', 'present', 'revoke']); assert.equal(notices.owner.length, 1); assert.equal(notices.teacher.length, 2); assert.deepEqual(errors, []);
       console.log(`PASS COLSPLIT VI/${width}/${theme}: owner/visitor, visible management, confirmation, request -> approve -> read-only attributed presentation -> revoke/stopped, realtime, notifications`);

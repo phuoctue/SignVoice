@@ -105,12 +105,11 @@ components:
   schemas:
     CollectionTeachingGrant:
       type: object
-      required: [id, collectionId, ownerId, teacherId, status, message, version, createdAt, updatedAt]
+      description: Grant không trả ownerId/teacherId; phía giáo viên nhận ownerName hoặc attribution, danh sách của chủ bộ nhận teacherName.
+      required: [id, collectionId, status, message, version, createdAt, updatedAt]
       properties:
         id: {type: string, pattern: '^[a-f0-9]{24}$'}
         collectionId: {type: string, pattern: '^[a-f0-9]{24}$'}
-        ownerId: {type: string, pattern: '^[a-f0-9]{24}$'}
-        teacherId: {type: string, pattern: '^[a-f0-9]{24}$'}
         status: {type: string, enum: [PENDING, APPROVED, REJECTED, REVOKED]}
         message: {type: string, maxLength: 500}
         version: {type: integer, minimum: 1}
@@ -1524,6 +1523,9 @@ paths:
         teacher:use; 10 lần/giờ/người (gồm request không hợp lệ). Không tự xin phép; mã phải còn hiệu lực.
         Một bản ghi duy nhất cho collectionId+teacherId. Chỉ REJECTED/REVOKED được gửi lại; tăng version.
         Transaction cùng audit và thông báo có route đến trang bộ của chủ bộ; realtime collection-teaching và notification.
+        Sau REJECTED hoặc REVOKED, chờ 24 giờ kể từ reviewedAt (fallback updatedAt) trước khi gửi lại;
+        trả 409 COLLECTION_TEACHING_REAPPLY_COOLDOWN với thông báo tiếng Việt, không tạo thông báo cho chủ bộ trong thời gian chờ.
+        Sau thời gian chờ, yêu cầu mới ở trạng thái PENDING và chủ bộ có thể duyệt như bình thường.
         Không thay đổi quyền sở hữu/chia sẻ. Không nhận status, ownerId hoặc teacherId từ client.
       security: [{bearerAuth: []}]
       parameters: [{in: path, name: code, required: true, schema: {type: string, pattern: '^[a-f0-9]{32}$'}}]
@@ -1538,7 +1540,7 @@ paths:
         '401': {description: AUTH_REQUIRED}
         '403': {description: AUTH_FORBIDDEN or COLLECTION_TEACHING_SELF}
         '404': {description: COLLECTION_SHARE_NOT_FOUND}
-        '409': {description: COLLECTION_TEACHING_CONFLICT}
+        '409': {description: COLLECTION_TEACHING_CONFLICT hoặc COLLECTION_TEACHING_REAPPLY_COOLDOWN}
         '423': {description: ACCOUNT_DELETION_PENDING}
         '429': {description: Too many requests}
         '503': {description: COLLECTION_TEACHING_INDEXES_NOT_READY}

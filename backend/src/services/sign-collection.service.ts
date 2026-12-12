@@ -14,7 +14,7 @@ import {pagination,regexLiteral,withAvailableMedia} from './learning.service';
 import {avatarImage as validateImage} from './avatar-media.service';
 import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
 import {AuditLog} from '../models/AuditLog.model';
-import {revokeCollectionTeaching, endGrantedPresentations} from './collection-teaching.service';
+import {revokeCollectionTeaching, endGrantedPresentations} from './collection-teaching-lifecycle.service';
 import {publishRealtime} from './realtime.service';
 
 export const COLLECTION_LIMIT=100, COLLECTION_WORD_LIMIT=200;

@@ -38,7 +38,7 @@ function RequestTeaching({code}: {code: string}) {
         const controller = new AbortController(); action.current = controller; setPending(true); setError('');
         void request(`/api/v1/collection-teaching/shared/${code}/request`, decodeTeachingGrant, {method: 'POST', body: {message: message.trim()}, signal: controller.signal})
           .then(() => {if (!controller.signal.aborted) {setOpen(false); reload(); notify.success(t('grantSent'));}})
-          .catch(err => {if (!controller.signal.aborted) setError(err instanceof ApiError && err.status === 409 ? t('grantConflict') : t('grantSaveFailed'));})
+          .catch(err => {if (!controller.signal.aborted) setError(err instanceof ApiError && err.code === 'COLLECTION_TEACHING_REAPPLY_COOLDOWN' ? t('grantCooldown') : err instanceof ApiError && err.status === 409 ? t('grantConflict') : t('grantSaveFailed'));})
           .finally(() => {if (!controller.signal.aborted) {action.current = null; setPending(false);}});
       }} />}
   </div>;
