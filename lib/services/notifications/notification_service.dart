@@ -47,6 +47,8 @@ class NotificationService extends ChangeNotifier {
   int inboxRevision = 0;
   void refreshInbox() {
     inboxRevision++;
+    _badgeCount = null;
+    unawaited(loadInbox(force: true));
     _notify();
   }
 
@@ -57,6 +59,9 @@ class NotificationService extends ChangeNotifier {
   Future<void> _pushQueue = Future.value();
   Future<void>? _pushInitializing;
   Future<void> _ownerWrites = Future.value();
+  Future<void> _badgeQueue = Future.value();
+  int? _badgeCount;
+  bool _reloadInbox = false;
   StreamSubscription<String>? _tokens;
   StreamSubscription<RemoteMessage>? _messages, _opened;
   String? _signature, _owner;
@@ -88,8 +93,11 @@ class NotificationService extends ChangeNotifier {
         !state.ready ||
         state.guest ||
         state.accountId == null ||
-        inboxLoading ||
         deleting) {
+      return;
+    }
+    if (inboxLoading) {
+      if (force) _reloadInbox = true;
       return;
     }
     if (!force &&
@@ -125,6 +133,10 @@ class NotificationService extends ChangeNotifier {
       if (!_disposed && generation == _inboxGeneration) {
         inboxLoading = false;
         _notify();
+        if (_reloadInbox) {
+          _reloadInbox = false;
+          unawaited(loadInbox(force: true));
+        }
       }
     }
   }
@@ -257,7 +269,47 @@ class NotificationService extends ChangeNotifier {
   }
 
   void _notify() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    notifyListeners();
+    if (!supported ||
+        !permissionGranted ||
+        !state.ready ||
+        state.guest ||
+        !state.notificationsEnabled ||
+        inboxLoading ||
+        _inboxLoadedAt == null ||
+        _badgeCount == unreadCount) {
+      return;
+    }
+    final count = unreadCount, epoch = state.accountEpoch;
+    _badgeCount = count;
+    _badgeQueue = _badgeQueue
+        .then((_) async {
+          await _ownerWrites;
+          if (_disposed ||
+              !state.isCurrent(epoch) ||
+              !state.ready ||
+              state.guest ||
+              !state.notificationsEnabled ||
+              !permissionGranted) {
+            return;
+          }
+          await showPushNotice(
+            _local,
+            PushNotice(
+              '000000000000000000000000',
+              _copy.notifications,
+              _copy.unreadNotifications(count),
+              '/notifications',
+              unreadCount: count,
+            ),
+            locale: state.locale,
+            silent: true,
+          );
+        })
+        .catchError((Object _) {
+          _badgeCount = null;
+        });
   }
 
   void _open(String? route) {
@@ -295,12 +347,15 @@ class NotificationService extends ChangeNotifier {
         >()!;
     await android.createNotificationChannel(
       AndroidNotificationChannel(
-        'signvoice_updates',
+        PushNotice.channelId,
         _copy.noticeUpdatesChannel,
         description: _copy.noticeUpdatesDescription,
-        importance: Importance.defaultImportance,
+        importance: Importance.high,
+        showBadge: true,
       ),
     );
+    // Channel importance is immutable; retire the previous default-importance channel.
+    await android.deleteNotificationChannel(channelId: 'signvoice_updates');
     permissionGranted = await android.areNotificationsEnabled() ?? false;
     exact = await android.canScheduleExactNotifications() ?? false;
     final launch = await _local.getNotificationAppLaunchDetails();
@@ -381,7 +436,6 @@ class NotificationService extends ChangeNotifier {
         }
       });
       _messages = FirebaseMessaging.onMessage.listen((message) {
-        refreshInbox();
         final notice = pushNoticeFor(message.data, state.accountId);
         if (notice != null &&
             state.ready &&
@@ -391,18 +445,21 @@ class NotificationService extends ChangeNotifier {
             state.notificationsEnabled &&
             _owner == state.accountId) {
           unawaited(
-            showPushNotice(_local, notice, locale: state.locale).catchError((
-              Object _,
-            ) {
-              error = _copy.noticeDisplayError;
-              _notify();
-            }),
+            showPushNotice(_local, notice, locale: state.locale)
+                .then((_) {
+                  if (!_disposed && state.accountId == _owner) refreshInbox();
+                })
+                .catchError((Object _) {
+                  error = _copy.noticeDisplayError;
+                  _notify();
+                }),
           );
         }
       });
-      _opened = FirebaseMessaging.onMessageOpenedApp.listen(
-        (message) => _open(message.data['route'] as String?),
-      );
+      _opened = FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        final notice = pushNoticeFor(message.data, state.accountId);
+        if (notice != null) _open(notice.route);
+      });
       final initial = await FirebaseMessaging.instance
           .getInitialMessage()
           .timeout(const Duration(seconds: 10));
@@ -412,7 +469,10 @@ class NotificationService extends ChangeNotifier {
         await _opened?.cancel();
         return;
       }
-      if (initial != null) _open(initial.data['route'] as String?);
+      if (initial != null) {
+        final notice = pushNoticeFor(initial.data, state.accountId);
+        if (notice != null) _open(notice.route);
+      }
       pushReady = true;
     } catch (_) {
       await _tokens?.cancel();
@@ -452,8 +512,11 @@ class NotificationService extends ChangeNotifier {
       inboxLoading = false;
       deleting = false;
       _inboxLoadedAt = null;
+      _badgeCount = null;
+      _reloadInbox = false;
       _notify();
     }
+    if (state.ready && !state.guest) unawaited(loadInbox());
     if (!supported || !state.persisted || _disposed) return;
     final signature =
         '${state.accountId}:${state.ready}:${state.guest}:${state.notificationsEnabled}:${state.locale.languageCode}:${jsonEncode(state.studyReminder.toJson())}';
@@ -463,6 +526,7 @@ class NotificationService extends ChangeNotifier {
     final activeOwner = state.notificationsEnabled && !state.guest
         ? state.accountId
         : null;
+    if (activeOwner == null) _badgeCount = null;
     // Persist ownership independently of network operations so a background
     // message cannot display for an account that just logged out offline.
     _ownerWrites = _ownerWrites
@@ -552,7 +616,7 @@ class NotificationService extends ChangeNotifier {
         }
         if (generation != _generation || _disposed) return;
         final plan = jsonEncode([
-          'V68B-weekly',
+          'APPBADGE-weekly',
           state.accountId,
           state.locale.languageCode,
           reminder.toJson(),
@@ -601,8 +665,9 @@ class NotificationService extends ChangeNotifier {
               scheduledDate: date,
               notificationDetails: NotificationDetails(
                 android: AndroidNotificationDetails(
-                  'signvoice_study',
+                  'signvoice_study_v2',
                   _copy.noticeStudyChannel,
+                  channelShowBadge: false,
                   channelDescription: _copy.noticeStudyChannelDescription,
                   icon: 'ic_stat_study',
                   importance: Importance.high,
@@ -629,6 +694,7 @@ class NotificationService extends ChangeNotifier {
           }
           await preferences.setString('signvoice_alarm_plan', plan);
         }
+        await android.deleteNotificationChannel(channelId: 'signvoice_study');
         scheduledReminderCount = days.length;
         final upcoming =
             days
@@ -677,8 +743,9 @@ class NotificationService extends ChangeNotifier {
       body: _copy.noticeTestBody,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'signvoice_study',
+          'signvoice_study_v2',
           _copy.noticeStudyChannel,
+          channelShowBadge: false,
           icon: 'ic_stat_study',
           importance: Importance.high,
         ),
@@ -699,8 +766,9 @@ class NotificationService extends ChangeNotifier {
           .add(const Duration(minutes: 1)),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'signvoice_study',
+          'signvoice_study_v2',
           _copy.noticeStudyChannel,
+          channelShowBadge: false,
           icon: 'ic_stat_study',
           importance: Importance.high,
         ),

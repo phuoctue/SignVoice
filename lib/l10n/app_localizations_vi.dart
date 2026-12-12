@@ -64,6 +64,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hãy cho phép thông báo trong Cài đặt ứng dụng.';
 
   @override
+  String get noticePermissionExplanation =>
+      'Cho phép SignVoice gửi thông báo để nhận nhắc học và cập nhật trên thanh thông báo, kể cả khi đóng ứng dụng. Biểu tượng ứng dụng hiển thị số chưa đọc hoặc dấu chấm tùy trình khởi chạy. Bạn có thể tắt quyền này trong Cài đặt điện thoại.';
+
+  @override
   String get noticeInboxError => 'Chưa tải được thông báo. Hãy thử lại.';
 
   @override

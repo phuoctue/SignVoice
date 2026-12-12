@@ -1,8 +1,20 @@
 class PushNotice {
-  const PushNotice(this.notificationId, this.title, this.body, this.route);
+  const PushNotice(
+    this.notificationId,
+    this.title,
+    this.body,
+    this.route, {
+    this.unreadCount = 1,
+    this.silent = false,
+  });
   final String notificationId, title, body, route;
-  int get id =>
-      int.parse(notificationId.substring(0, 8), radix: 16) & 0x7fffffff;
+  final int unreadCount;
+  final bool silent;
+  // One notification represents the inbox so launchers do not sum its count repeatedly.
+  static const systemId = 7200;
+  static const systemTag = 'signvoice_inbox';
+  static const channelId = 'signvoice_updates_v2';
+  int get id => systemId;
 }
 
 PushNotice? pushNoticeFor(
@@ -12,11 +24,20 @@ PushNotice? pushNoticeFor(
 }) {
   if (owner == null || data['userId'] != owner) return null;
   final expires = int.tryParse('${data['expiresAt']}');
+  final unread = data.containsKey('unreadCount')
+      ? int.tryParse('${data['unreadCount']}')
+      : 1;
   final id = data['notificationId'],
       title = data['title'],
       body = data['body'],
       route = data['route'];
-  if (expires == null ||
+  if ((data.containsKey('silent') &&
+          data['silent'] != 'true' &&
+          data['silent'] != 'false') ||
+      unread == null ||
+      unread < 0 ||
+      unread > 0x7fffffff ||
+      expires == null ||
       expires <= (now ?? DateTime.now()).millisecondsSinceEpoch ||
       id is! String ||
       !RegExp(r'^[a-f0-9]{24}$').hasMatch(id) ||
@@ -25,8 +46,20 @@ PushNotice? pushNoticeFor(
       title.length > 160 ||
       body is! String ||
       body.length > 1024 ||
-      !const {'/notifications', '/learn', '/learn?tab=1', '/rewards'}.contains(route)) {
+      !const {
+        '/notifications',
+        '/learn',
+        '/learn?tab=1',
+        '/rewards',
+      }.contains(route)) {
     return null;
   }
-  return PushNotice(id, title, body, route as String);
+  return PushNotice(
+    id,
+    title,
+    body,
+    route as String,
+    unreadCount: unread,
+    silent: data['silent'] == 'true',
+  );
 }

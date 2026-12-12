@@ -42,6 +42,32 @@ class InboxFixture extends UserDataFixture {
 }
 
 void main() {
+  test(
+    'a push refresh during an inbox request fetches a fresh unread snapshot',
+    () async {
+      final fixture = InboxFixture();
+      final state = AppState(service: fixture.service)
+        ..bindAccount(testUser().id, asGuest: false);
+      await state.synchronize();
+      final service = NotificationService(state, onOpen: (_) {});
+      final pending = Completer<http.Response>();
+      fixture.pending = pending;
+      final loading = service.loadInbox(force: true);
+      await Future<void>.delayed(Duration.zero);
+      expect(fixture.calls, 1);
+      service.refreshInbox();
+      fixture.pending = null;
+      fixture.due = true;
+      pending.complete(ok({'items': [], 'unread': 0}));
+      await loading;
+      await Future<void>.delayed(Duration.zero);
+      expect(fixture.calls, 2);
+      expect(service.unreadCount, 1);
+      service.dispose();
+      state.dispose();
+      fixture.api.dispose();
+    },
+  );
   testWidgets(
     'due schedule updates the bell and opens an inbox dialog on the current page',
     (tester) async {

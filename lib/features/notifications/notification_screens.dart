@@ -139,6 +139,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               context.l10n.restPhoneNotificationsAreAvailableInTheAndroidApp,
             ),
           if (device.supported && !device.permissionGranted)
+            Notice(context.l10n.noticePermissionExplanation),
+          if (device.supported && !device.permissionGranted)
             AppButton(
               context.l10n.restAllowNotifications,
               icon: Icons.notifications_active_outlined,

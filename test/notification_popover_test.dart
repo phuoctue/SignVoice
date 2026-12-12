@@ -81,6 +81,28 @@ void main() {
         .toIso8601String(),
   });
 
+  testWidgets(
+    'bell shows exact counts through 20, then red 20+, and hides at zero',
+    (tester) async {
+      for (var i = 0; i < 20; i++) {
+        addItem();
+      }
+      await open(tester, scale: 2);
+      expect(find.text('20'), findsOneWidget);
+      final badge = tester.widget<Badge>(find.byType(Badge));
+      expect(badge.backgroundColor, const Color(0xFFB3261E));
+      addItem();
+      inbox.update();
+      await tester.pump();
+      expect(find.text('20+'), findsOneWidget);
+      inbox.inbox.clear();
+      inbox.update();
+      await tester.pump();
+      expect(tester.widget<Badge>(find.byType(Badge)).isLabelVisible, false);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('empty panel anchors under bell and dismisses outside and back', (
     tester,
   ) async {

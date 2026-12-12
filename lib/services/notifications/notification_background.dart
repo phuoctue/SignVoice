@@ -12,20 +12,35 @@ Future<void> showPushNotice(
   FlutterLocalNotificationsPlugin plugin,
   PushNotice notice, {
   Locale locale = const Locale('vi'),
-}) => plugin.show(
-  id: notice.id,
-  title: notice.title,
-  body: notice.body,
-  notificationDetails: NotificationDetails(
-    android: AndroidNotificationDetails(
-      'signvoice_updates',
-      lookupAppLocalizations(locale).noticeUpdatesChannel,
-      icon: 'ic_stat_study',
-      tag: notice.notificationId,
-    ),
-  ),
-  payload: notice.route,
-);
+  bool silent = false,
+}) => notice.unreadCount == 0
+    ? plugin.cancel(id: PushNotice.systemId, tag: PushNotice.systemTag)
+    : plugin.show(
+        id: notice.id,
+        title: notice.silent
+            ? lookupAppLocalizations(locale).notifications
+            : notice.title,
+        body: notice.silent
+            ? lookupAppLocalizations(locale)
+                  .unreadNotifications(notice.unreadCount)
+            : notice.body,
+        notificationDetails: NotificationDetails(
+          android: AndroidNotificationDetails(
+            PushNotice.channelId,
+            lookupAppLocalizations(locale).noticeUpdatesChannel,
+            icon: 'ic_stat_study',
+            tag: PushNotice.systemTag,
+            importance: Importance.high,
+            priority: Priority.high,
+            channelShowBadge: true,
+            number: notice.unreadCount,
+            autoCancel: false,
+            onlyAlertOnce: silent || notice.silent,
+            silent: silent || notice.silent,
+          ),
+        ),
+        payload: notice.silent ? '/notifications' : notice.route,
+      );
 
 /// Rejects notifications for an old account after logout, including messages
 /// already queued by FCM while the device was offline.

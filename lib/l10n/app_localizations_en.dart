@@ -64,6 +64,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Allow notifications in the app settings.';
 
   @override
+  String get noticePermissionExplanation =>
+      'Allow SignVoice notifications to receive study reminders and updates in your notification shade, even when the app is closed. Your app icon shows an unread count or dot depending on your launcher. You can turn this permission off in your phone settings.';
+
+  @override
   String get noticeInboxError => 'Could not load notifications. Try again.';
 
   @override

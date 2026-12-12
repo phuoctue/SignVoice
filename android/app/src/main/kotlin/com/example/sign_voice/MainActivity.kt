@@ -80,7 +80,7 @@ class MainActivity : FlutterActivity() {
                 when (call.method) {
                     "status" -> {
                         val manager = getSystemService(NotificationManager::class.java)
-                        val blocked = Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel("signvoice_study")?.importance == NotificationManager.IMPORTANCE_NONE
+                        val blocked = Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel("signvoice_study_v2")?.importance == NotificationManager.IMPORTANCE_NONE
                         result.success(mapOf("channelBlocked" to blocked))
                     }
                     "openNotificationSettings", "openBatterySettings" -> {

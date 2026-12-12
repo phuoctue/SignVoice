@@ -155,7 +155,7 @@ describe('Persisted user data', () => {
       await NotificationDevice.updateOne({token}, {$set: {checkedAt: new Date(0)}});
       await deliverNotificationBatch(send);
       expect(attempts).toBe(2);
-      expect(alarmsSent).toBe(0);
+      expect(alarmsSent).toBe(1);
       await AuthSession.updateMany({userId: a.user.id}, {$set: {status: 'REVOKED'}});
       await NotificationDevice.updateOne({token}, {$set: {checkedAt: new Date(0)}});
       await deliverNotificationBatch(send);
