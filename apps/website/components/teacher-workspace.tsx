@@ -16,7 +16,7 @@ import {useRealtime} from '../lib/realtime';
 import {decodeGrantedCollections, decodeTeachingLesson} from '../lib/collection-teaching';
 import { readOwnerPresentation } from "../lib/owner-presentation-data";
 import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
-import {decodeCaptionChoices, encodeCaptionChoices, type CaptionChoice} from '../lib/presentation-captions';
+import {automaticBox, measurement, decodeCaptionChoices, encodeCaptionChoices, type CaptionChoice} from '../lib/presentation-captions';
 import {PresentationCaptionPreview} from './presentation-caption';
 import { decodeCollection, decodeCollections } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data";
 import { CollectionShare } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-share";
@@ -209,7 +209,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
     {failed ? <LearningError message={t("collectionsLoadFailed")} retry={() => setRetry(value => value + 1)} /> : !lesson ? <p role="status">{t("loadingCollectionsStatus")}</p> : <div className="teacher-prepare-grid"><section aria-label={t("teacherSelectSigns")} className="teacher-signs">
         <h2>{t("teacherSelectSigns")}</h2><p>{t("teacherSelected", { count: String(selected?.length ?? 0), total: String(lesson.total) })}</p>
         {lesson.items.map(item => <article key={item.id} className="teacher-sign">
-          {item.videoPath && <PresentationCaptionPreview item={item} region={captionChoices[item.id] ?? item.captionRegion ?? 'unknown'} />}
+          {item.videoPath && <PresentationCaptionPreview item={item} override={captionChoices[item.id]} />}
           <div className="teacher-caption-options">
           <label><input type="checkbox" checked={selected?.includes(item.id) ?? false} onChange={event => setSelected(previous => event.target.checked ? [...(previous ?? []), item.id] : previous?.filter(value => value !== item.id))} /><span>{item.word}</span></label>
           {item.videoPath && <>
@@ -219,7 +219,9 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
               else next[item.id] = event.target.value as CaptionChoice;
               return next;
             })}><option value="auto">{t('captionAutomatic')}</option><option value="top">{t('captionTop')}</option><option value="bottom">{t('captionBottom')}</option><option value="none">{t('captionNone')}</option></select></label>
-            <p className="teacher-caption-hint">{t(item.captionRegion === 'top' ? 'captionSourceTop' : item.captionRegion === 'bottom' ? 'captionSourceBottom' : item.captionRegion === 'none' ? 'captionSourceNone' : 'captionUnknown')}</p>
+            <p className="teacher-caption-hint">{t(measurement(item.videoPath) === 'unsafe' ? 'captionUnsafe' :
+              item.captionRegion !== 'none' && !automaticBox(item.videoPath, item.captionRegion ?? 'unknown') ? 'captionUnknown' :
+              item.captionRegion === 'top' ? 'captionSourceTop' : item.captionRegion === 'bottom' ? 'captionSourceBottom' : item.captionRegion === 'none' ? 'captionSourceNone' : 'captionUnknown')}</p>
           </>}
           </div>
         </article>)}

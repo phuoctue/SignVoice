@@ -1,4 +1,4 @@
-﻿// Anonymous, read-only presentation acceptance. APIs and media are local fixtures only.
+// Anonymous, read-only presentation acceptance. APIs and media are local fixtures only.
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -22,7 +22,7 @@ const topic = "1".repeat(24);
 const imageDir = process.env.TEACHP0_IMAGE_DIR || "E:/WorkSpace/SignVoice/Image";
 const words = ["Mẹ", "Cha"].map((word, index) => ({
   _id: String(index + 2).repeat(24), word, definition: index ? "Người cha trong gia đình." : "Người mẹ trong gia đình.",
-  categoryId: { _id: topic, name: "Gia đình" }, videoUrl: `/sign-media/${"b".repeat(64)}.mp4`,
+  categoryId: { _id: topic, name: "Gia đình" }, videoUrl: `/sign-media/65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470.mp4`,
   reviewStatus: index ? undefined : "UNREVIEWED", contentSource: "AI_DRAFT",
   meaningEn: { text: index ? "Father" : "Mother", source: index ? "EDITOR" : "AI_DRAFT", status: index ? "APPROVED" : "DRAFT", updatedAt: "2026-12-10T00:00:00Z" },
   notes: "private-notes", captionRegion: "top", updatedBy: "private-reviewer",

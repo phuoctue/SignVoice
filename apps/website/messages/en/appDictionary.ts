@@ -11,6 +11,7 @@ export default {
   captionSourceTop: "This source has text at the top right. Preview to check the mask region.",
   captionSourceBottom: "This source has text at the bottom right. Preview to check the mask region.",
   captionSourceNone: "This source has no answer caption; keep the full signing frame.",
+  captionUnsafe: "The text overlaps the signing hand. Leave this sign out of the quiz or use Introduction mode.",
   captionUnknown: "This video may contain text — preview it before quizzing.",
   cameraNoCameraCount: "Not applicable: no camera",
   cameraPermissionDeniedCount: "Not applicable: camera permission not granted",

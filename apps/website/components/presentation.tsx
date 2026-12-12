@@ -16,7 +16,7 @@ import type {createAppSession} from '../lib/app-session';
 import type {LivePosition} from '../lib/presentation-live';
 import {useTeacherPresentation, useStudentPresentation} from './use-presentation-live';
 
-function PresentationMedia({ item, hidden, follow = false, classroom = false }: { item: PresentationWord; hidden: boolean; follow?: boolean; classroom?: boolean }) {
+function PresentationMedia({ item, override, hidden, follow = false, classroom = false }: { item: PresentationWord; override?: PresentationWord['captionRegion']; hidden: boolean; follow?: boolean; classroom?: boolean }) {
   const t = useT("appDictionary");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -40,7 +40,7 @@ function PresentationMedia({ item, hidden, follow = false, classroom = false }: 
       <div className="present-video-frame"><video key={attempt} ref={video} src={item.videoPath} poster={hidden ? undefined : item.posterPath}
         controls controlsList={hidden ? "nofullscreen nodownload noremoteplayback" : undefined} disablePictureInPicture={hidden} loop muted playsInline autoPlay={reduceMotion === false} preload="metadata"
         aria-label={t("presentVideo")} aria-describedby="present-caption" onError={() => setFailed(true)} />
-        {hidden && <PresentationCaptionMask video={video} region={item.captionRegion ?? 'unknown'} />}
+        {hidden && <PresentationCaptionMask video={video} item={item} override={override} />}
       </div>
     </> : <div className="present-media-fallback">
       {!hidden && (item.posterPath || item.imagePaths[0]) &&
@@ -375,7 +375,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
           {!hidden && english && <EnglishMeaningSection meaning={item.meaningEn} locale="en" labels={{ label: tDict("englishMeaningLabel"), machineTranslated: tDict("machineTranslated"), unavailable: tDict("englishMeaningUnavailable") }} />}
           {!follow && !hidden && item.definition && <p lang="vi">{item.definition}</p>}
         </div>
-        <PresentationMedia key={`${page}:${item.id}`} item={{...item, captionRegion: decodeCaptionChoices(captionChoices)[item.id] ?? item.captionRegion}} hidden={hidden} follow={follow} classroom={classroom} />
+        <PresentationMedia key={`${page}:${item.id}`} item={item} override={decodeCaptionChoices(captionChoices)[item.id]} hidden={hidden} follow={follow} classroom={classroom} />
       </> : <div className="present-state"><h2>{t("publicSharedEmptyText")}</h2><a href={backHref}>{t("presentExit")}</a></div>}
     </section>
     <nav className="present-navigation" aria-label={t("presentNavigation")}>

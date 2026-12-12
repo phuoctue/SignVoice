@@ -1,3 +1,4 @@
+import measured from './measured-captions.json' with {type: 'json'};
 import config from '../../../backend/src/config/presentation-caption-regions.json' with {type: 'json'};
 
 export type CaptionRegion = 'top' | 'bottom' | 'none' | 'unknown';
@@ -7,6 +8,15 @@ export function decodeCaptionRegion(value: unknown): CaptionRegion | undefined {
 }
 export function sourceCaptionRegion(notes = ''): CaptionRegion {
   return decodeCaptionRegion(config.profiles.find(profile => new RegExp(profile.sourcePattern, 'iu').test(notes.normalize('NFC')))?.region) ?? 'unknown';
+}
+type Measurement = (typeof measured)[keyof typeof measured] | 'unsafe';
+export function measurement(path?: string): Measurement | undefined {
+  const hash = path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1];
+  return hash ? measured[hash as keyof typeof measured] : undefined;
+}
+export function automaticBox(path: string | undefined, region: CaptionRegion) {
+  const box = measurement(path);
+  return box && typeof box !== 'string' && box.region === region ? box : undefined;
 }
 export function captionBox(region: CaptionRegion) {
   return region === 'top' || region === 'bottom' ? config.regions[region] : undefined;

@@ -9,6 +9,7 @@ export default {
   captionSourceTop: "Nguồn này có chữ ở góc trên phải. Hãy xem trước để kiểm tra vùng che.",
   captionSourceBottom: "Nguồn này có chữ ở góc dưới phải. Hãy xem trước để kiểm tra vùng che.",
   captionSourceNone: "Nguồn này không có chữ đáp án; giữ trọn khung ký hiệu.",
+  captionUnsafe: "Chữ trong video trùng vị trí tay - không thể che, nên bỏ ký hiệu này khỏi phần đố hoặc dùng chế độ Giới thiệu.",
   captionUnknown: "Video này có thể có chữ — xem trước khi đố.",
   cameraNoCameraCount: "Không áp dụng: không có camera",
   cameraPermissionDeniedCount: "Không áp dụng: chưa cấp quyền camera",

@@ -82,7 +82,8 @@ async function run() {
       page.on('pageerror', error => errors.push(error.message));
       const shot = async name => {await audit(page, name); await page.screenshot({path: path.join(images, `R4B-VI-${width}-${theme}-${name}.png`), fullPage: true});};
       // Before = original unmasked source; after = hidden-answer regional overlay, same video bounds.
-      for (const [index, [, , region, name]] of examples.entries()) {
+      for (const [index, [, , source, name]] of examples.entries()) {
+        const region = name === 'blue-long-caption' ? 'none' : source;
         await page.goto(`${origin}/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${index + 1}`);
         await settleVideo(page);
         if (region !== 'none') await page.getByTestId('present-answer-mask').waitFor();
@@ -109,12 +110,17 @@ async function run() {
       await page.waitForFunction(() => [...document.querySelectorAll('.teacher-caption-frame video')].every(video => video.readyState >= 2));
       for (const preview of await page.locator('.teacher-caption-frame video').all()) await preview.evaluate(decodeFrame);
       await page.locator('.teacher-sign').first().getByTestId('present-answer-mask').waitFor();
-      assert.equal(await page.getByTestId('present-answer-mask').count(), 4);
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 3);
+      await page.getByText(/Chữ trong video trùng vị trí tay/).waitFor();
       await shot('prepare-profiles');
       const cards = page.locator('.teacher-sign');
       await cards.nth(0).getByRole('combobox').selectOption('none');
       await cards.nth(1).getByRole('combobox').selectOption('top');
       await cards.nth(2).getByRole('combobox').selectOption('bottom');
+      await cards.nth(4).getByRole('combobox').selectOption('bottom');
+      await cards.nth(4).getByTestId('present-answer-mask').waitFor();
+      await cards.nth(4).getByRole('combobox').selectOption('auto');
+      await cards.nth(4).getByTestId('present-answer-mask').waitFor({state: 'detached'});
       await cards.nth(5).getByRole('combobox').selectOption('none');
       await cards.nth(2).getByTestId('present-answer-mask').waitFor();
       await shot('prepare-overrides');

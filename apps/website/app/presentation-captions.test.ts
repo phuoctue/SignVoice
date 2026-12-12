@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {captionBox, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion} from '../lib/presentation-captions.ts';
+import {automaticBox, measurement, captionBox, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion} from '../lib/presentation-captions.ts';
 import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
 
 test('lesson mask choices stay on public word IDs through selection and student URLs', () => {
@@ -37,4 +37,14 @@ test('source regions cover the observed long QIPEDC and blue anh captions withou
     assert.ok((box.x + box.w) * 640 >= right && (box.y + box.h) * 360 >= bottom);
     assert.ok(box.w * box.h < .07, 'the region covers less than 7% of the image');
   }
+});
+
+test('automatic masks require a matching decoded clip with no hand overlap', () => {
+  const clock = '/sign-media/1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab.mp4';
+  assert.equal(measurement(clock), 'unsafe');
+  assert.equal(automaticBox(clock, 'bottom'), undefined);
+  assert.equal(automaticBox('/sign-media/unknown.mp4', 'top'), undefined);
+  const anh = '/sign-media/cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4.mp4';
+  assert.equal(automaticBox(anh, 'top'), undefined);
+  assert.equal(automaticBox(anh, 'bottom')?.w, 74 / 640);
 });
