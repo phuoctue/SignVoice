@@ -147,7 +147,7 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 	const staffModules = buildAdminModules(staffAuth);
 	assert.deepEqual(
 		staffModules.map((item) => item.key),
-		["teachers", "dictionary", "contentReview", "categories", "collections", "learning"],
+		["teachers", "rewards", "dictionary", "contentReview", "categories", "collections", "learning"],
 	);
 	assert.equal(
 		staffModules.find((item) => item.key === "dictionary")?.href,
