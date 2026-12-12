@@ -21,6 +21,7 @@ class _Fixture extends DeleteFixture {
   bool failLoad = false;
   Completer<http.Response>? pending;
   Completer<http.Response>? mutation;
+  List<Map<String, dynamic>>? rows;
   int loads = 0;
   final registrations = <String>[];
   @override
@@ -39,6 +40,9 @@ class _Fixture extends DeleteFixture {
       loads++;
       if (pending != null) return pending!.future;
       if (failLoad) return http.Response('{}', 503);
+      if (rows != null) {
+        return ok({'items': rows, 'unread': unread, 'total': total});
+      }
     }
     return super.handle(request);
   }
@@ -291,30 +295,197 @@ void main() {
     },
   );
 
-  for (final alreadyRead in [false, true]) {
+  for (final getFirst in [false, true]) {
     test(
-      'PATCH reconciles a refreshed snapshot with read=$alreadyRead once',
+      'overlapping GET with old rows and new total is discarded (GET first: $getFirst)',
       () async {
         final (service, _, fixture) = await host();
-        fixture.failLoad = true;
-        await push('/rewards', count: 2);
+        fixture.rows = [
+          {'_id': 'notice', 'read': false},
+          {'_id': 'other', 'read': false},
+        ];
+        fixture.unread = 2;
+        await service.loadInbox(force: true);
+        await drain();
+        calls.clear();
+        fixture.pending = Completer<http.Response>();
+        if (getFirst) unawaited(service.loadInbox(force: true));
         fixture.mutation = Completer<http.Response>();
-        final reading = service.markRead(service.inbox.single);
+        final reading = service.markRead(service.inbox.first);
         await drain();
-        fixture.failLoad = false;
-        fixture.read = alreadyRead;
-        fixture.unread = alreadyRead ? 1 : 2;
-        service.refreshInbox();
+        if (!getFirst) unawaited(service.loadInbox(force: true));
         await drain();
-        fixture.mutation!.complete(ok({}));
-        expect(await reading, true);
+        final loads = fixture.loads;
+        final pending = fixture.pending!;
+        fixture.pending = null;
+        pending.complete(
+          ok({
+            'items': [
+              {'_id': 'notice', 'read': false},
+              {'_id': 'other', 'read': false},
+            ],
+            'unread': 1,
+            'total': 2,
+          }),
+        );
         await drain();
         expect(service.unreadCount, 1);
         expect(badgeCalls().last.arguments['platformSpecifics']['number'], 1);
-        expect(service.inbox.single['read'], true);
+        expect(badgeCalls().where((call) => call.method == 'cancel'), isEmpty);
+        expect(fixture.loads, loads);
+        fixture.rows = [
+          {'_id': 'notice', 'read': true, 'title': 'Fresh server row'},
+          {'_id': 'other', 'read': false},
+        ];
+        fixture.unread = 1;
+        fixture.mutation!.complete(ok({}));
+        expect(await reading, true);
+        await drain();
+        expect(fixture.loads, loads + 1);
+        expect(service.unreadCount, 1);
+        expect(badgeCalls().last.arguments['platformSpecifics']['number'], 1);
+        expect(service.inbox.first['title'], 'Fresh server row');
+        expect(badgeCalls().where((call) => call.method == 'cancel'), isEmpty);
       },
     );
   }
+
+  for (final getFirst in [true, false]) {
+    test(
+      'a GET outliving PATCH is discarded before the fresh GET applies (GET first: $getFirst)',
+      () async {
+        final (service, _, fixture) = await host();
+        fixture.unread = 2;
+        await service.loadInbox(force: true);
+        fixture.pending = Completer<http.Response>();
+        final loading = getFirst ? service.loadInbox(force: true) : null;
+        fixture.mutation = Completer<http.Response>();
+        final reading = service.markRead(service.inbox.single);
+        await drain();
+        final duringPatch = getFirst ? null : service.loadInbox(force: true);
+        await drain();
+        fixture.mutation!.complete(ok({}));
+        expect(await reading, true);
+        final loads = fixture.loads;
+        final stale = fixture.pending!;
+        fixture.pending = Completer<http.Response>();
+        stale.complete(ok({'items': [], 'unread': 0, 'total': 0}));
+        await loading;
+        await duringPatch;
+        await drain();
+        expect(service.unreadCount, 1);
+        expect(fixture.loads, loads + 1);
+        final fresh = fixture.pending!;
+        fixture.pending = null;
+        fresh.complete(
+          ok({
+            'items': [
+              {'_id': 'server', 'read': false},
+            ],
+            'unread': 3,
+            'total': 3,
+          }),
+        );
+        await drain();
+        expect(service.unreadCount, 3);
+        expect(service.inbox.single['_id'], 'server');
+      },
+    );
+  }
+
+  test(
+    'a read pushed off the 50-row page is reconciled by the server',
+    () async {
+      final (service, _, fixture) = await host();
+      fixture.unread = 51;
+      fixture.total = 51;
+      await service.loadInbox(force: true);
+      fixture.mutation = Completer<http.Response>();
+      final reading = service.markRead(service.inbox.single);
+      fixture.rows = List.generate(50, (i) => {'_id': 'new-$i', 'read': false});
+      await service.loadInbox(force: true);
+      await drain();
+      expect(service.unreadCount, 50);
+      expect(service.inbox.single['_id'], 'notice');
+      final loads = fixture.loads;
+      fixture.unread = 50;
+      fixture.mutation!.complete(ok({}));
+      expect(await reading, true);
+      await drain();
+      expect(fixture.loads, loads + 1);
+      expect(service.inbox, hasLength(50));
+      expect(service.unreadCount, 50);
+      expect(badgeCalls().last.arguments['platformSpecifics']['number'], 50);
+    },
+  );
+
+  test(
+    'failed post-mutation GET keeps the optimistic value until a normal load',
+    () async {
+      final (service, _, fixture) = await host();
+      fixture.unread = 2;
+      await service.loadInbox(force: true);
+      fixture.failLoad = true;
+      final loads = fixture.loads;
+      expect(await service.markRead(service.inbox.single), true);
+      await drain();
+      expect(fixture.loads, loads + 1);
+      expect(service.inboxError, isNotNull);
+      expect(service.unreadCount, 1);
+      expect(badgeCalls().last.arguments['platformSpecifics']['number'], 1);
+      await drain();
+      expect(fixture.loads, loads + 1);
+      fixture.failLoad = false;
+      fixture.unread = 3;
+      await service.loadInbox();
+      await drain();
+      expect(fixture.loads, loads + 2);
+      expect(service.unreadCount, 3);
+    },
+  );
+
+  test(
+    'delete-all overlapping a GET and PATCH refetches after the last mutation',
+    () async {
+      final (service, _, fixture) = await host();
+      fixture.unread = 2;
+      await service.loadInbox(force: true);
+      fixture.pending = Completer<http.Response>();
+      final loading = service.loadInbox(force: true);
+      fixture.mutation = Completer<http.Response>();
+      final patch = fixture.mutation!;
+      final reading = service.markRead(service.inbox.single);
+      await drain();
+      fixture.mutation = Completer<http.Response>();
+      final clearing = service.clearNotifications();
+      await drain();
+      final stale = fixture.pending!;
+      fixture.pending = null;
+      stale.complete(
+        ok({
+          'items': [
+            {'_id': 'stale', 'read': false},
+          ],
+          'unread': 2,
+        }),
+      );
+      await loading;
+      final loads = fixture.loads;
+      fixture.mutation!.complete(ok({}));
+      expect(await clearing, true);
+      await drain();
+      expect(fixture.loads, loads);
+      expect(service.inbox, isEmpty);
+      expect(service.unreadCount, 0);
+      fixture.deleted = true;
+      patch.complete(ok({}));
+      expect(await reading, true);
+      await drain();
+      expect(fixture.loads, loads + 1);
+      expect(service.inbox, isEmpty);
+      expect(service.unreadCount, 0);
+    },
+  );
 
   for (final clear in [false, true]) {
     test(
@@ -415,9 +586,11 @@ void main() {
               : service.markRead(service.inbox.single);
           await drain();
           await push('/learn', count: 4);
+          final loads = fixture.loads;
           fixture.mutation!.complete(fails ? http.Response('{}', 503) : ok({}));
           expect(await mutation, !fails);
           await drain();
+          expect(fixture.loads, loads + 1);
           expect(service.unreadCount, 4);
           expect(badgeCalls().last.arguments['platformSpecifics']['number'], 4);
         },

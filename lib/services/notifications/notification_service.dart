@@ -49,6 +49,8 @@ class NotificationService extends ChangeNotifier {
   static const _settings = MethodChannel('signvoice/notifications');
   int inboxRevision = 0;
   int _pushRevision = 0;
+  int _mutationRevision = 0;
+  int _mutationsInFlight = 0;
   void refreshInbox() {
     inboxRevision++;
     unawaited(loadInbox(force: true));
@@ -107,6 +109,7 @@ class NotificationService extends ChangeNotifier {
       return;
     }
     if (!force &&
+        inboxError == null &&
         _inboxLoadedAt != null &&
         DateTime.now().difference(_inboxLoadedAt!) <
             const Duration(seconds: 25)) {
@@ -114,7 +117,10 @@ class NotificationService extends ChangeNotifier {
     }
     final epoch = state.accountEpoch,
         generation = ++_inboxGeneration,
-        revision = inboxRevision;
+        pushRevision = _pushRevision,
+        mutationRevision = _mutationRevision,
+        mutationPending = _mutationsInFlight > 0;
+    _reloadInbox = false;
     inboxLoading = true;
     inboxError = null;
     _notify();
@@ -125,7 +131,14 @@ class NotificationService extends ChangeNotifier {
           !state.isCurrent(epoch)) {
         return;
       }
-      if (revision != inboxRevision) return;
+      // Rows and totals can straddle a mutation on the server.
+      if (mutationPending ||
+          mutationRevision != _mutationRevision ||
+          _mutationsInFlight > 0) {
+        _reloadInbox = true;
+        return;
+      }
+      if (pushRevision != _pushRevision) return;
       inboxTotal = (result['total'] as num?)?.toInt();
       _unread = (result['unread'] as num?)?.toInt();
       inbox = (result['items'] as List? ?? [])
@@ -145,21 +158,30 @@ class NotificationService extends ChangeNotifier {
       if (!_disposed && generation == _inboxGeneration) {
         inboxLoading = false;
         _notify();
-        if (_reloadInbox) {
-          _reloadInbox = false;
+        if (_reloadInbox && _mutationsInFlight == 0 && !deleting) {
           unawaited(loadInbox(force: true));
         }
       }
     }
   }
 
-  void _finishDelete() {
-    deleting = false;
+  void _beginMutation() {
+    _mutationRevision++;
+    _mutationsInFlight++;
+  }
+
+  void _finishMutation(int epoch) {
+    if (_disposed || !state.isCurrent(epoch)) return;
+    _mutationsInFlight--;
     _notify();
-    if (_reloadInbox) {
-      _reloadInbox = false;
+    if (_mutationsInFlight == 0) {
       unawaited(loadInbox(force: true));
     }
+  }
+
+  void _finishDelete(int epoch) {
+    deleting = false;
+    _finishMutation(epoch);
   }
 
   ({VoidCallback undo, Future<bool> done}) deleteNotification(
@@ -198,7 +220,7 @@ class NotificationService extends ChangeNotifier {
       state.removeListener(onAccountChange);
       _undoDelete = null;
       restore();
-      _finishDelete();
+      _finishDelete(epoch);
       done.complete(true);
     }
 
@@ -207,8 +229,7 @@ class NotificationService extends ChangeNotifier {
     };
     state.addListener(onAccountChange);
     _undoDelete = undo;
-    _inboxGeneration++;
-    inboxLoading = false;
+    _beginMutation();
     deleting = true;
     _unread = (unreadCount - (item['read'] == true ? 0 : 1)).clamp(
       0,
@@ -232,7 +253,7 @@ class NotificationService extends ChangeNotifier {
         restore();
       }
       if (!_disposed && state.isCurrent(epoch)) {
-        _finishDelete();
+        _finishDelete(epoch);
       }
       done.complete(success);
     });
@@ -248,8 +269,7 @@ class NotificationService extends ChangeNotifier {
         overflowUnread =
             (unreadCount - inbox.where((row) => row['read'] != true).length)
                 .clamp(0, unreadCount);
-    _inboxGeneration++;
-    inboxLoading = false;
+    _beginMutation();
     deleting = true;
     inbox = [];
     inboxTotal = 0;
@@ -271,39 +291,41 @@ class NotificationService extends ChangeNotifier {
       return false;
     } finally {
       if (!_disposed && state.isCurrent(epoch)) {
-        _finishDelete();
+        _finishDelete(epoch);
       }
     }
   }
 
   Future<bool> markRead(Map<String, dynamic> item) async {
+    if (_disposed || state.service == null) return false;
     final epoch = state.accountEpoch,
-        pushRevision = _pushRevision,
-        previous = inbox;
-    try {
-      await state.service?.readNotification('${item['_id']}');
-      if (_disposed || !state.isCurrent(epoch)) return false;
-      if (item['read'] != true) {
-        final current = inbox
-            .where((row) => row['_id'] == item['_id'])
-            .firstOrNull;
-        // A newer snapshot may already include this read; a retry is not a new push.
-        if ((pushRevision == _pushRevision || _pushUnread == null) &&
-            current?['read'] != true &&
-            (identical(previous, inbox) || current != null)) {
-          _unread = (unreadCount - 1).clamp(0, unreadCount);
-          _pushUnread = null;
-        }
-        if (current != null) current['read'] = true;
-      }
+        wasRead = item['read'],
+        current = inbox.where((row) => row['_id'] == item['_id']).firstOrNull,
+        decrement = item['read'] != true && current?['read'] != true
+            ? unreadCount.clamp(0, 1)
+            : 0;
+    _beginMutation();
+    if (item['read'] != true) {
+      _unread = unreadCount - decrement;
+      _pushUnread = null;
       item['read'] = true;
+      if (current != null) current['read'] = true;
+    }
+    _notify();
+    try {
+      await state.service!.readNotification('${item['_id']}');
+      if (_disposed || !state.isCurrent(epoch)) return false;
       inboxRevision++;
-      if (inboxLoading) _reloadInbox = true;
-      _notify();
-      if (pushRevision != _pushRevision) unawaited(loadInbox(force: true));
       return true;
     } catch (_) {
+      if (!_disposed && state.isCurrent(epoch) && wasRead != true) {
+        item['read'] = wasRead;
+        if (current != null) current['read'] = wasRead;
+        _unread = (_unread ?? 0) + decrement;
+      }
       return false;
+    } finally {
+      _finishMutation(epoch);
     }
   }
 
@@ -624,6 +646,8 @@ class NotificationService extends ChangeNotifier {
       _inboxLoadedAt = null;
       _badgeCount = null;
       _reloadInbox = false;
+      _mutationsInFlight = 0;
+      _mutationRevision++;
       _notify();
     }
     if (state.ready && !state.guest) unawaited(loadInbox());
