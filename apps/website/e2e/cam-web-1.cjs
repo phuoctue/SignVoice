@@ -518,7 +518,7 @@ async function candidateCoverage(browser, origin) {
     const words = ["xin chào", "cảm ơn", "bạn"];
     fixture.candidates = words.map((label, index) => ({ label, score: [.82, .12, .04][index] }));
     for (const key of [1, 2, 3]) {
-      fixture.result = words[key - 1];
+      fixture.result = words[0];
       await page.getByTestId("camera-candidate-3").waitFor();
       const field = page.getByLabel("Giọng đọc", { exact: true });
       await field.focus();

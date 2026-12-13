@@ -43,8 +43,8 @@ export function useSignCamera(language: SignLanguage = "vsl") {
   const [blocked, setBlocked] = useState(false);
   const [status, setStatus] = useState<StreamState>();
   const [hands, setHands] = useState<number | null>(null);
-  const [recognition, setRecognition] = useState<{ label: string | null; candidates: SignCandidate[] }>({ label: null, candidates: [] });
-  const { label, candidates } = recognition;
+  const [recognition, setRecognition] = useState<{ label: string | null; candidates: SignCandidate[]; notSure: boolean }>({ label: null, candidates: [], notSure: false });
+  const { label, candidates, notSure } = recognition;
   const [resting, setResting] = useState(false);
   const [mode, setMode] = useState<CameraMode>("words");
   const [target, setTarget] = useState<CameraTarget>(defaultCamera);
@@ -56,7 +56,6 @@ export function useSignCamera(language: SignLanguage = "vsl") {
   const rest = useRef<SignRest | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
-  const [notSure, setNotSure] = useState(false);
   const attachVideo = useCallback((element: HTMLVideoElement | null) => {
     video.current = element;
     if (element) element.srcObject = stream.current;
@@ -83,8 +82,7 @@ export function useSignCamera(language: SignLanguage = "vsl") {
     setStatus(undefined);
     setProblem(null);
     setBlocked(false);
-    setRecognition({ label: null, candidates: [] });
-    setNotSure(false);
+    setRecognition({ label: null, candidates: [], notSure: false });
     setHands(null);
     setAlternate(null);
   }, [endRest, release]);
@@ -132,8 +130,7 @@ export function useSignCamera(language: SignLanguage = "vsl") {
     ai.current = controller;
     endRest();
     setHands(null);
-    setRecognition({ label: null, candidates: [] });
-    setNotSure(false);
+    setRecognition({ label: null, candidates: [], notSure: false });
     if (language === "asl") {
       setStatus("connecting");
       void import("../../../../../lib/asl/live").then(({startAsl}) => {
@@ -145,9 +142,8 @@ export function useSignCamera(language: SignLanguage = "vsl") {
             if (rest.current && !count) endRest();
           },
           result: (word, unsure, ranked) => {
-            setNotSure(unsure);
             if (rest.current) endRest();
-            setRecognition(current => current.candidates.length ? current : { label: word, candidates: ranked });
+            setRecognition(current => current.candidates.length ? current : { label: word, candidates: ranked, notSure: unsure });
           },
           error: () => setStatus("offline"),
         });
@@ -179,7 +175,7 @@ export function useSignCamera(language: SignLanguage = "vsl") {
           if (isResting(rest.current, result.label, performance.now())) return;
           endRest();
         }
-        if (result.label) setRecognition(current => current.candidates.length ? current : { label: result.label, candidates: result.candidates });
+        if (result.label) setRecognition(current => current.candidates.length ? current : { label: result.label, candidates: result.candidates, notSure: false });
       },
     });
   }
@@ -252,8 +248,7 @@ export function useSignCamera(language: SignLanguage = "vsl") {
     const now = performance.now();
     rest.current = { label: label ?? candidates[0].label, start: now, seen: now };
     setResting(true);
-    setRecognition({ label: null, candidates: [] });
-    setNotSure(false);
+    setRecognition({ label: null, candidates: [], notSure: false });
   }
 
   function changeMode(next: CameraMode) {

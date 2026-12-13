@@ -260,7 +260,7 @@ class VideoSession:
         candidates=[]
         if confirmed is not None and scores is not None:
             candidates=ranked_candidates(self.recognizer.labels,scores,self.allowed)
-        return dict(confirmed=confirmed,events=events,status=status,score=score,**(dict(candidates=candidates) if candidates else {}),
+        return dict(confirmed=confirmed,events=events,status=status,score=score,candidates=candidates,
             inference=inference,prediction_age_ms=prediction_age)
 
     def recognition_update(self):
