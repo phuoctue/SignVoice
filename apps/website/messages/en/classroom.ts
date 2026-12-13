@@ -1,5 +1,7 @@
 const classroom = {
   previous: 'Previous page', next: 'Next page',
+  studentsTab: 'Students', requestsTab: 'Requests', inviteTab: 'Invite',
+  consentSummary: 'You agree to share your class name and assignment progress, including earlier learning, with the teacher; email, videos and personal activity stay private. Leave to stop sharing; CSV files already downloaded cannot be recalled.',
   students: 'Students', title: 'Your classrooms', intro: 'Invite students, manage memberships and learn signs together.',
   create: 'Create a class', createHelp: 'Students always review consent before joining.', name: 'Class name', description: 'Short description (optional)',
   mode: 'Joining mode', APPROVE: 'Teacher approval required', OPEN: 'Join after giving consent', createSubmit: 'Create class', cancel: 'Cancel', save: 'Save changes',
@@ -22,7 +24,8 @@ const classroom = {
   consentCsv: 'The teacher can download your class alias and assignment progress as CSV. Downloaded files outside the system cannot be recalled when you leave.',
   consentLeave: 'You may withdraw consent by leaving the class at any time. Your information stops being shown immediately; your personal learning data is retained.',
   consentPhase: 'Classes currently manage memberships only. Assignments and progress reports will be added later.',
-  alias: 'Your class alias', aliasHelp: 'Use an alias instead of your real name, email or a link. Aliases can be duplicated or changed later.', eligibility: 'I confirm that I am at least 16 years old or a learning-centre student.', accept: 'Agree and join', renew: 'Review and renew consent', renewHelp: 'The consent text has changed. Your teacher cannot see your information until you renew consent.',
+  aliasInvalid: 'Please edit your class alias: use 1–40 characters without an email, link or control characters.',
+  alias: 'Your class alias', aliasHelp: 'Your account name is filled in when available. You can edit it, up to 40 characters; do not use an email or link.', eligibility: 'I confirm that I am at least 16 years old or a learning-centre student.', accept: 'Agree and join', renew: 'Review and renew consent', renewHelp: 'The consent text has changed. Your teacher cannot see your information until you renew consent.',
   leave: 'Leave class', leaveConfirm: 'Leave and withdraw sharing consent? Your information stops being shown immediately. Your personal learning data is retained.', aliasEdit: 'Change class alias', aliasClear: 'Use a safe random name',
   waiting: 'Awaiting teacher approval. You may cancel your request at any time.', archivedHelp: 'This class has been archived.', suspended: 'This class is paused.',
   understood: 'Got it', guide: 'View guide', more: 'More options', loading: 'Loading classes…', saving: 'Saving…', retry: 'Retry', loadFailed: 'Unable to load classes. Check your connection and retry.', actionFailed: 'Unable to complete this action. Reload and try again.', saved: 'Changes saved.', joined: 'Your join request has been sent.',

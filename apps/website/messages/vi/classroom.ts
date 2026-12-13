@@ -1,5 +1,7 @@
 const classroom = {
   previous: 'Trang trước', next: 'Trang tiếp',
+  studentsTab: 'Học sinh', requestsTab: 'Yêu cầu', inviteTab: 'Mời',
+  consentSummary: 'Bạn đồng ý chia sẻ tên và tiến độ bài giao, kể cả đã học trước, cho giáo viên; không chia sẻ email, video hay hoạt động riêng. Bạn có thể rời lớp để dừng chia sẻ; CSV giáo viên đã tải không thể thu hồi.',
   students: 'Học sinh', title: 'Lớp học của bạn', intro: 'Mời học sinh, quản lý thành viên và cùng học ký hiệu.',
   create: 'Tạo lớp mới', createHelp: 'Học sinh luôn xem và đồng ý trước khi tham gia.', name: 'Tên lớp', description: 'Mô tả ngắn (tùy chọn)',
   mode: 'Cách tham gia', APPROVE: 'Chờ giáo viên duyệt', OPEN: 'Tự vào sau khi đồng ý', createSubmit: 'Tạo lớp', cancel: 'Hủy', save: 'Lưu thay đổi',
@@ -22,7 +24,8 @@ const classroom = {
   consentCsv: 'Giáo viên có thể tải tên trong lớp và tiến độ bài giao thành CSV về máy. Bản tải đã rời hệ thống không thể thu hồi khi bạn rời lớp.',
   consentLeave: 'Bạn có thể rút đồng ý bằng cách rời lớp bất cứ lúc nào. Thông tin ngừng hiển thị ngay; dữ liệu học cá nhân vẫn được giữ.',
   consentPhase: 'Hiện tại lớp chỉ quản lý thành viên; bài giao và bảng tiến độ sẽ được bổ sung sau.',
-  alias: 'Tên bạn muốn dùng trong lớp', aliasHelp: 'Dùng bí danh, không nhập tên thật, email hoặc đường dẫn. Bí danh có thể trùng hoặc đổi sau.', eligibility: 'Tôi xác nhận mình từ 16 tuổi hoặc là học viên trung tâm.', accept: 'Đồng ý và tham gia', renew: 'Xem lại và đồng ý', renewHelp: 'Nội dung đồng ý đã thay đổi. Giáo viên chưa thấy thông tin của bạn cho tới khi bạn đồng ý lại.',
+  aliasInvalid: 'Vui lòng sửa tên trong lớp: dùng 1–40 ký tự, không nhập email, đường dẫn hoặc ký tự điều khiển.',
+  alias: 'Tên bạn muốn dùng trong lớp', aliasHelp: 'Điền sẵn tên tài khoản nếu có. Bạn có thể sửa tên này, tối đa 40 ký tự; không dùng email hoặc đường dẫn.', eligibility: 'Tôi xác nhận mình từ 16 tuổi hoặc là học viên trung tâm.', accept: 'Đồng ý và tham gia', renew: 'Xem lại và đồng ý', renewHelp: 'Nội dung đồng ý đã thay đổi. Giáo viên chưa thấy thông tin của bạn cho tới khi bạn đồng ý lại.',
   leave: 'Rời lớp', leaveConfirm: 'Rời lớp và rút đồng ý chia sẻ? Thông tin ngừng hiển thị ngay, dữ liệu học cá nhân vẫn được giữ.', aliasEdit: 'Đổi tên trong lớp', aliasClear: 'Dùng tên ngẫu nhiên an toàn',
   waiting: 'Đang chờ giáo viên duyệt. Bạn có thể hủy yêu cầu bất cứ lúc nào.', archivedHelp: 'Lớp đã được lưu trữ.', suspended: 'Lớp đang tạm dừng.',
   understood: 'Đã hiểu', guide: 'Xem hướng dẫn', more: 'Thêm lựa chọn', loading: 'Đang tải lớp học…', saving: 'Đang lưu…', retry: 'Thử lại', loadFailed: 'Chưa tải được lớp học. Kiểm tra kết nối rồi thử lại.', actionFailed: 'Chưa thực hiện được. Vui lòng tải lại và thử lại.', saved: 'Đã lưu thay đổi.', joined: 'Đã gửi yêu cầu tham gia lớp.',
