@@ -27,6 +27,7 @@ const app = {
   "appearanceAccessibility": "Giao diện & Trợ năng",
   "signOut": "Đăng xuất",
   "unableToVerifyYourSessionPleaseTry": "Không thể xác minh phiên đăng nhập. Vui lòng thử lại.",
+  "sessionVerificationUnavailable": "Chưa thể kết nối tài khoản",
   "tryAgain": "Thử lại",
   "verifyingYourSession": "Đang xác minh phiên đăng nhập…",
   "notificationDeleted": "Đã xóa thông báo",

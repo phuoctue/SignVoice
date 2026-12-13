@@ -514,7 +514,41 @@ test("terminal 401 ends the session once and exposes a fixed Vietnamese message"
   await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
   await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
   assert.equal(ended, 1);
-  assert.equal(refreshes, 1);
+  assert.equal(refreshes, 2);
+});
+
+for (const format of ["json", "text", "realtime"] as const) {
+  test(`a rotated access token recovers once with the shared cookie (${format})`, async () => {
+    let refreshes = 0;
+    const session = createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
+      if (path.endsWith("/refresh")) return tokens(`fixture-${++refreshes}`);
+      if (path.endsWith("/me")) return success(user);
+      // Another tab rotated and revoked this access token before the broadcast arrived.
+      if (new Headers(init?.headers).get("Authorization") === "Bearer fixture-1") return rejected(401, "AUTH_SESSION_INVALID");
+      return format === "realtime" ? new Response("", { headers: { "Content-Type": "text/event-stream" } })
+        : format === "text" ? new Response("export") : success({ ok: true });
+    }));
+    await session.restore(true);
+    const read = () => format === "realtime" ? session.openRealtime(new AbortController().signal)
+      : format === "text" ? session.requestText("/api/v1/export") : session.request("/api/v1/protected", readObject);
+    await Promise.all([read(), read()]);
+    assert.equal(refreshes, 2);
+    session.close();
+  });
+}
+
+test("a refresh 503 preserves the session and a later request recovers", async () => {
+  let refreshes = 0;
+  const session = createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
+    if (path.endsWith("/refresh")) return ++refreshes === 2 ? rejected(503, "UNAVAILABLE") : tokens(`fixture-${refreshes}`);
+    if (path.endsWith("/me")) return success(user);
+    return new Headers(init?.headers).get("Authorization") === "Bearer fixture-1"
+      ? rejected(401, "AUTH_SESSION_INVALID") : success({ ok: true });
+  }));
+  await session.restore(true);
+  await assert.rejects(session.request("/api/v1/protected", readObject), error => error instanceof Error && "status" in error && error.status === 503);
+  assert.deepEqual(await session.request("/api/v1/protected", readObject), { ok: true });
+  session.close();
 });
 
 test("logout uses the bearer, handles expiry, and discards access even when the server fails", async () => {

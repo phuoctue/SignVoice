@@ -58,6 +58,11 @@ function tokenUser(token: string) {
   }
 }
 
+// Rotation in another tab revokes the old access row before its broadcast necessarily arrives.
+function refreshable(code: unknown) {
+  return code === "AUTH_TOKEN_EXPIRED" || code === "TOKEN_EXPIRED" || code === "AUTH_SESSION_INVALID";
+}
+
 export function createAppSession(
   onExpired: () => void,
   fetchApi: typeof fetch = fetch,
@@ -239,7 +244,7 @@ export function createAppSession(
           throw error;
         }
         if (signingOut && !duringLogout) throw new Error(sessionExpired);
-        if ((error.code !== "AUTH_TOKEN_EXPIRED" && error.code !== "TOKEN_EXPIRED") || attempt > 0) expire();
+        if (!refreshable(error.code) || attempt > 0) expire();
         if (access === used) await refresh();
       }
     }
@@ -327,7 +332,7 @@ export function createAppSession(
           throw error;
         }
         if (signingOut) throw new Error(sessionExpired);
-        if ((error.code !== "AUTH_TOKEN_EXPIRED" && error.code !== "TOKEN_EXPIRED") || attempt > 0) expire();
+        if (!refreshable(error.code) || attempt > 0) expire();
         if (access === used) await refresh();
       }
     }
@@ -403,7 +408,7 @@ export function createAppSession(
       if (response.status === 401 && attempt === 0) {
         const payload = record(await response.json());
         const code = record(payload?.error)?.code;
-        if (code === 'AUTH_TOKEN_EXPIRED' || code === 'TOKEN_EXPIRED') {
+        if (refreshable(code)) {
           if (access === used) await refresh();
           continue;
         }

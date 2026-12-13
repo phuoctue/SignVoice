@@ -27,6 +27,7 @@ const app = {
   "appearanceAccessibility": "Appearance & Accessibility",
   "signOut": "Sign out",
   "unableToVerifyYourSessionPleaseTry": "Unable to verify your session. Please try again.",
+  "sessionVerificationUnavailable": "Unable to connect to your account",
   "tryAgain": "Try again",
   "verifyingYourSession": "Verifying your session…",
   "notificationDeleted": "Notification deleted",
