@@ -14,9 +14,10 @@ export function useNavigationCounts() {
   const path = usePathname();
   const accountKey = `${id}/${isGuest}/${permissions.join(',')}`;
   const [snapshot, setSnapshot] = useState<{accountKey: string; counts: NavigationCounts}>({accountKey, counts: {}});
-  const refresh = useRef<(() => void) | undefined>(undefined);
+  const refresh = useRef<((invalidate?: boolean) => void) | undefined>(undefined);
+  const previousPath = useRef(path);
   useRealtime(event => {
-    if (event === 'refetch' || event === 'notification' || event === 'collection-teaching' || event === 'teacher-application' || event === 'teacher-review' || event === 'classroom') refresh.current?.();
+    if (event === 'refetch' || event === 'notification' || event === 'collection-teaching' || event === 'teacher-application' || event === 'teacher-review' || event === 'classroom') refresh.current?.(event !== 'refetch');
   });
   useEffect(() => {
     setSnapshot({accountKey, counts: {}});
@@ -24,10 +25,10 @@ export function useNavigationCounts() {
     const controller = new AbortController();
     let busy = false, lastStarted = -Infinity;
     let queued: ReturnType<typeof setTimeout> | undefined;
-    async function load() {
+    async function load(invalidate = false) {
       if (document.hidden || controller.signal.aborted) return;
       if (busy || Date.now() - lastStarted < 1000) {
-        queued ??= setTimeout(() => {queued = undefined; void load();}, Math.max(100, 1000 - (Date.now() - lastStarted)));
+        if (invalidate) queued ??= setTimeout(() => {queued = undefined; void load(true);}, Math.max(100, 1000 - (Date.now() - lastStarted)));
         return;
       }
       busy = true; lastStarted = Date.now();
@@ -39,7 +40,7 @@ export function useNavigationCounts() {
         if (!controller.signal.aborted) setSnapshot({accountKey, counts: {}});
       } finally {busy = false;}
     }
-    refresh.current = () => {void load();};
+    refresh.current = (invalidate = true) => {void load(invalidate);};
     void load();
     const timer = window.setInterval(() => {void load();}, 60000);
     const focus = () => {if (Date.now() - lastStarted > 15000) void load();};
@@ -52,8 +53,11 @@ export function useNavigationCounts() {
       document.removeEventListener('visibilitychange', focus);
     };
   }, [request, isGuest, accountKey]);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Navigating after a review invalidates the counts.
-  useEffect(() => {refresh.current?.();}, [path]);
+  useEffect(() => {
+    if (previousPath.current === path) return;
+    previousPath.current = path;
+    refresh.current?.();
+  }, [path]);
   return snapshot.accountKey === accountKey ? snapshot.counts : {};
 }
 

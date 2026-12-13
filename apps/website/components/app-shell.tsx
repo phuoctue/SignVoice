@@ -316,7 +316,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
 
   const actions = (
     <div className="app-header-actions">
-      {teacher && staff && !desktop && <AppLink href="/app/giao-vien" className="app-header-action">{t("teacherNav")}</AppLink>}
+      {teacher && staff && !desktop && <AppLink href="/app/giao-vien" className="app-header-action">{t("teacherNav")}<ClassRequestsBadge /></AppLink>}
       <div className="flex items-center" ref={setHeaderActions} />
       {showFavorites ? (
         <HeaderLink href={favoritesRoute.next} label={label(favoritesRoute.label)} icon="favorite_border" />

@@ -12,11 +12,11 @@ const permissions = ['admin:access', 'staff:access', 'dictionary:read', 'diction
 const errors = [];
 let screenshots = 0;
 
-async function setup(browser, width, theme, admin = true, teacher = false) {
+async function setup(browser, width, theme, admin = true, teacher = false, role = admin ? 'ADMIN' : 'USER') {
   const user = {id: '0123456789abcdef01234567', displayName: 'Nguyễn Minh An', email: 'badgeweb@example.test',
-    isGuest: false, role: admin ? 'ADMIN' : 'USER', permissions: admin ? permissions : teacher ? ['teacher:use'] : []};
+    isGuest: false, role, permissions: [...(admin ? permissions : role === 'STAFF' ? ['staff:access'] : []), ...(teacher ? ['teacher:use'] : [])]};
   const context = await browser.newContext({viewport: {width, height: width < 900 ? 812 : 1000}, locale: 'vi-VN', colorScheme: theme, reducedMotion: 'reduce'});
-  const state = {unread: 5, counts: admin ? {contentReview: 12, teachers: 3, collections: 100, collectionRequests: 2} : {collectionRequests: 2, classInvitations: 1, ...(teacher ? {classRequests: 4} : {})}, reads: 0, offline: false, delay: 0};
+  const state = {unread: 5, counts: {...(admin ? {contentReview: 12, teachers: 3, collections: 100, collectionRequests: 2} : {collectionRequests: 2, classInvitations: 1}), ...(teacher ? {classRequests: 4} : {})}, reads: 0, offline: false, delay: 0};
   await context.addInitScript(({user, theme}) => {
     localStorage.setItem('flutter.user_id', JSON.stringify(user.id));
     localStorage.setItem('flutter.user_role', JSON.stringify(user.role));
@@ -184,21 +184,25 @@ async function invalidate(page, state) {
       await capture(page, `user-${theme}-invitation`);
       await context.close();
     }
-    for (const width of [1440, 360]) {
-      const {context, page, state} = await setup(browser, width, 'dark', false, true);
+    for (const role of ['USER', 'STAFF', 'ADMIN']) for (const width of [1440, 360]) {
+      const {context, page, state} = await setup(browser, width, 'dark', false, true, role);
       const tab = page.locator('.teacher-tabs [href="/app/giao-vien/hoc-sinh"]');
       await tab.locator('.app-count-badge').waitFor();
       assert.equal(await tab.locator('.app-count-badge > [aria-hidden]').innerText(), '4');
       assert.match(await tab.innerText(), /4/);
-      const navigation = page.locator(`${width === 1440 ? '.app-nav-sidebar' : '.app-nav-bottom'}[href="/app/giao-vien"]`);
+      const selector = width === 1440 ? '.app-nav-sidebar' : role === 'USER' ? '.app-nav-bottom' : '.app-header-action';
+      const navigation = page.locator(`${selector}[href="/app/giao-vien"]`);
       assert.equal(await navigation.locator('.app-count-badge > [aria-hidden]').innerText(), '4');
       await tab.focus();
       assert.ok(await tab.evaluate(link => link === document.activeElement), 'teacher navigation is keyboard focusable');
-      await capture(page, `teacher-${width}-class-requests`);
+      await page.waitForTimeout(1500);
+      assert.equal(state.reads, 1, `${role} ${width}: idle mount makes one count request`);
+      await capture(page, `teacher-${role}-${width}-class-requests`);
       state.counts.classRequests = 0;
       await page.waitForTimeout(1100);
       await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture:realtime', {detail: 'classroom'})));
       await page.waitForFunction(() => document.querySelectorAll('.teacher-tabs .app-count-badge').length === 0);
+      assert.equal(await navigation.locator('.app-count-badge').count(), 0, `${role}: mobile/desktop navigation clears zero counts`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'teacher navigation fits 360px');
       await context.close();
     }
