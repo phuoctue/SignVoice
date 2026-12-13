@@ -66,7 +66,7 @@ export function decodeCollections(value: unknown) {
     const id = collectionId(item);
     if (!item || !id || typeof item.name !== "string") return [];
     return [{
-      id, name: item.name,
+      id, name: item.name, ...(isObjectId(record(item.origin)?.collectionId) ? {originName: text(record(item.origin)?.ownerName)} : {}),
       avatar: collectionAvatar(item.avatarImage),
       thumbnail: managedMedia(item.thumbnailUrl, picture),
       total: count(item.wordCount), review: count(item.reviewCount), personal: count(item.personalWordCount),
@@ -121,6 +121,9 @@ export function decodeCollectionMetadata(value: unknown) {
     moderation: text(row.moderationState),
     moderationReason: text(row.moderationReason),
     reviewRequested: Boolean(row.reviewRequestedAt),
+    allowSaveForLearning: row.allowSaveForLearning === true, allowTeaching: row.allowTeaching === true,
+    ownerName: text(row.ownerName),
+    origin: isObjectId(record(row.origin)?.collectionId) ? {collectionId: String(record(row.origin)?.collectionId), ownerName: text(record(row.origin)?.ownerName)} : undefined,
   };
 }
 

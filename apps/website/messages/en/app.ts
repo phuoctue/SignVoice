@@ -1,4 +1,9 @@
 const app = {
+  notificationSummaryUnread: '{count} unread notifications',
+  notificationSummaryRead: 'You are all caught up',
+  notificationReadGroup: 'Read',
+  notificationEmptyHint: 'Application results and learning reminders will appear here.',
+  notificationUnavailable: 'Unable to connect to your inbox',
   "exploreDictionary": "Explore dictionary",
   "unableToOpenTheAccountMenuPlease": "Unable to open the account menu. Please try again.",
   "accountMenu": "Account menu",
@@ -238,6 +243,7 @@ const app = {
   "previewVoice": "Preview voice",
   "theVietnameseVoiceDependsOnYourBrowser": "The Vietnamese voice depends on your browser or device.",
   "notificationUnread": "Notifications, {unread} unread",
+  "pendingActionCount": "{count, plural, =100 {more than 99 pending actions} other {# pending actions}}",
   "reminderAt": "Study reminder at {time}",
   "dataDeletedCount": "Data deleted ({count} records). Your account is still signed in.",
   "avatarColorNumber": "Avatar color {number}",
@@ -365,6 +371,7 @@ const app = {
   "learnPagerPage": "Page {page}/{pages}",
   "continueLearning": "Continue",
   "continueAccessibleTopicOnly": "Continue: {topic}",
-  "nextUpLabel": "Next up"
+  "nextUpLabel": "Next up",
+  "teacherNav": "Teachers"
 };
 export default app;

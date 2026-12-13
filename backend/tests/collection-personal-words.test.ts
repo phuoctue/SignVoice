@@ -29,7 +29,9 @@ afterAll(async()=>{
   await disconnectDatabase();
 });
 async function create(name='Bộ riêng',extra={}) {
-  return (await request(app).post(base).set('Authorization',auth).send({name,...extra}).expect(201)).body.data._id as string;
+  const id=(await request(app).post(base).set('Authorization',auth).send({name,...extra}).expect(201)).body.data._id as string;
+  await SignCollection.updateOne({_id:id},{$set:{allowSaveForLearning:true}});
+  return id;
 }
 it('preserves large personal image writes on both legacy and collection endpoints',async()=>{
   const imageUrl='data:image/png;base64,'+'A'.repeat(1499976);

@@ -60,7 +60,7 @@ describe('Admin custom roles and resource management',()=>{
       'roles:read', 'roles:write', 'dictionary:read', 'dictionary:write', 'content:publish',
       'categories:read', 'categories:write', 'sessions:read', 'sessions:write',
       'collections:read', 'collections:moderate', 'rewards:read', 'rewards:write',
-      'learning:read', 'learning:write'];
+      'learning:read', 'learning:write', 'teachers:review'];
     expect(permissions).toEqual(active);
     const retired = 'retired:permission';
     const legacy = new Role({name: 'Existing role', key: `LEGACY_${prefix}`});
@@ -156,6 +156,10 @@ describe('Admin custom roles and resource management',()=>{
     const me=await request(app).get('/api/v1/auth/me').set(auth(token)).expect(200);
     expect(me.body.data.role).toBe('STAFF');
     expect(me.body.data.permissions).toContain('content:publish');
+    expect(me.body.data.permissions).toEqual(expect.arrayContaining(['rewards:read','rewards:write']));
+    const reward = await request(app).post('/api/v1/admin/rewards').set(auth(token)).send({name:'Staff reward',kind:'BADGE',criteria:{type:'STREAK_DAYS',threshold:365}}).expect(201);
+    await request(app).get('/api/v1/admin/rewards').set(auth(token)).expect(200);
+    await request(app).patch(`/api/v1/admin/rewards/${reward.body.data._id}`).set(auth(token)).send({active:false}).expect(200);
     expect(me.body.data.permissions).not.toContain('admin:access');
     expect(me.body.data.permissions).not.toContain('users:read');
     await request(app).get('/api/v1/admin/stats').set(auth(token)).expect(403);

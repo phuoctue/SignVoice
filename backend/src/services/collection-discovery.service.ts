@@ -54,7 +54,7 @@ export async function publicCollectionDiscovery(input:Query) {
     {...(input.sort==='popular'?{score:cursor.score}:{}),publishedAt:new Date(cursor.published),_id:{$gt:new Types.ObjectId(cursor.id)}},
   ]}:{};
   const stages:PipelineStage[]=[
-    {$match:{discoverable:true,moderationState:{$nin:['HIDDEN','BLOCKED']},shareToken:{$type:'string'},'entryIds.0':{$exists:true},publishedAt:{$lte:until},createdAt:{$lte:until},...(input.search?{name:{$regex:regexLiteral(input.search),$options:'i'}}:{})}},
+    {$match:{importedFrom:{$exists:false},discoverable:true,moderationState:{$nin:['HIDDEN','BLOCKED']},shareToken:{$type:'string'},'entryIds.0':{$exists:true},publishedAt:{$lte:until},createdAt:{$lte:until},...(input.search?{name:{$regex:regexLiteral(input.search),$options:'i'}}:{})}},
     {$sort:{publishedAt:-1,_id:1}},{$limit:DISCOVERY_CANDIDATE_CAP},
     {$lookup:{from:User.collection.name,localField:'userId',foreignField:'_id',pipeline:[{$match:{status:'ACTIVE',isGuest:false}},{$project:{_id:1}}],as:'author'}},
     {$match:{'author.0':{$exists:true}}},

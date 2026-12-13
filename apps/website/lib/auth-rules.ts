@@ -71,6 +71,7 @@ const appPaths = new Set([
   "/app/tu-dien/yeu-thich",
   "/app/tu-dien/on-tap",
   "/app/ho-so",
+  "/app/ho-so/giao-vien",
   "/app/ho-so/chuyen-tai-khoan",
   "/app/ho-so/chinh-sua",
   "/app/ho-so/mat-khau",
@@ -102,7 +103,8 @@ export function safeReturn(value: unknown): string | undefined {
   if (typeof value !== "string") return;
   const path = unprefixedPath(value);
   const profileSection = /^\/app\/ho-so\?muc=(?:ho-so|phan-thuong|giong-doc|giao-dien|lich-hoc|dong-bo|quyen-rieng-tu|thong-tin|mat-khau|chinh-sua)$/;
-  const allowed = appPaths.has(path) || appDetails.test(path) || profileSection.test(path) ? path : nextRoute(path);
+  const classroomReturn = /^\/app\/(?:lop-cua-toi(?:\?code=[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4}-?[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{4})?|giao-vien\/hoc-sinh(?:\?class=[a-fA-F0-9]{24})?)$/;
+  const allowed = appPaths.has(path) || appDetails.test(path) || profileSection.test(path) || classroomReturn.test(path) ? path : nextRoute(path);
   return allowed ? localePath(allowed, pathLocale(value)) : undefined;
 }
 

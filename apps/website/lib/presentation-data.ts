@@ -1,10 +1,11 @@
 import { readSharedCollection, type SharedProblem } from "../app/bo-suu-tap/chia-se/[code]/shared-data.ts";
 import { isShareCode } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data.ts";
 import { decodeLibraryPage, isObjectId, libraryPageSize, type LibraryEntry } from "../app/(app)/app/tu-dien/library.ts";
+import {sourceCaptionRegion, type CaptionRegion} from './presentation-captions.ts';
 
 export type PresentationSource = { kind: "shared" | "topic" | "owner"; id: string };
-export type PresentationWord = Pick<LibraryEntry, "id" | "word" | "definition" | "meaningEn" | "videoPath" | "posterPath" | "imagePaths" | "instructionText" | "contentSource" | "reviewStatus">;
-export type PresentationData = { title: string; items: PresentationWord[]; total: number; pages: number; page: number };
+export type PresentationWord = Pick<LibraryEntry, "id" | "word" | "definition" | "meaningEn" | "videoPath" | "posterPath" | "imagePaths" | "instructionText" | "contentSource" | "reviewStatus"> & { studentPosition?: number; captionRegion?: CaptionRegion };
+export type PresentationData = { title: string; items: PresentationWord[]; total: number; pages: number; page: number; attribution?: string };
 export type PresentationResult = { data: PresentationData; problem?: undefined } | { data?: undefined; problem: SharedProblem };
 
 export function presentationCursor(value: string | undefined, size: number, total = 50_000) {
@@ -13,11 +14,13 @@ export function presentationCursor(value: string | undefined, size: number, tota
   return { page: Math.floor((position - 1) / size) + 1, index: (position - 1) % size };
 }
 
-export function presentationStudentHref(href: string, position: number) {
+export function presentationStudentHref(href: string, position: number, quiz = false) {
   const url = new URL(href, "https://signvoice.invalid");
   url.searchParams.delete("present");
   url.searchParams.set("follow", "1");
   url.searchParams.set("sign", String(position));
+  if (quiz) url.searchParams.set("mode", "quiz");
+  else url.searchParams.delete("mode");
   return url.pathname + url.search;
 }
 
@@ -25,9 +28,9 @@ export function needsPresentationReview(status: PresentationWord["reviewStatus"]
   return status === "UNREVIEWED" || status === "CHANGES_REQUESTED" || status === "NEEDS_EXPERT_REVIEW";
 }
 
-export function presentationWord({ id, word, definition, meaningEn, videoPath, posterPath, imagePaths, instructionText, contentSource, reviewStatus }: LibraryEntry): PresentationWord {
+export function presentationWord({ id, word, definition, meaningEn, videoPath, posterPath, imagePaths, instructionText, contentSource, reviewStatus, captionRegion, notes }: LibraryEntry): PresentationWord {
   const meaning = meaningEn ? { text: meaningEn.text, source: meaningEn.source, status: meaningEn.status, updatedAt: meaningEn.updatedAt } : undefined;
-  return { id, word, definition, meaningEn: meaning, videoPath, posterPath, imagePaths, instructionText, contentSource, reviewStatus };
+  return { id, word, definition, meaningEn: meaning, videoPath, posterPath, imagePaths, instructionText, contentSource, reviewStatus, captionRegion: captionRegion ?? sourceCaptionRegion(notes) };
 }
 
 export async function readPresentation(source: PresentationSource, page: number, signal: AbortSignal): Promise<PresentationResult> {

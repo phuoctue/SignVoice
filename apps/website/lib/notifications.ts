@@ -12,8 +12,12 @@ export function decodeInbox(value: unknown, locale: Locale = "vi") {
     const row = record(raw);
     if (typeof row?._id !== "string" || !objectId.test(row._id) || typeof row.title !== "string" || typeof row.body !== "string") return [];
     const text = notificationText(row.title, row.body, locale);
-    return [{ id: row._id, ...text, read: row.read === true, ...(row.kind === 'STUDY_REMINDER' && row.browserReminder === true ? {reminder: true} : {}),
-      review: row.kind === "REVIEW", learning: row.route === "/learn" || row.route === "/learn?tab=1", ...(row.route === '/rewards' ? {reward: true} : {}) }];
+    return [{ id: row._id, ...text, read: row.read === true,
+      ...(typeof row.kind === 'string' ? {kind: row.kind} : {}),
+      ...(typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt)) ? {createdAt: row.createdAt} : {}),
+      ...(row.kind === 'STUDY_REMINDER' && row.browserReminder === true ? {reminder: true} : {}),
+      review: row.kind === "REVIEW", learning: row.route === "/learn" || row.route === "/learn?tab=1", ...(row.route === '/rewards' ? {reward: true} : {}),
+      ...((['/app/giao-vien', '/app/ho-so/giao-vien', '/app/lop-cua-toi'].includes(String(row.route)) || /^\/app\/tu-dien\/bo-suu-tap\/(?:[a-f\d]{24}|chia-se\/[a-f\d]{32})$/.test(String(row.route))) ? {href: row.route as string} : {}) }];
   });
 }
 
@@ -36,3 +40,12 @@ function notificationText(title: string, body: string, locale: Locale) {
 }
 
 export type Notice = NonNullable<ReturnType<typeof decodeInbox>>[number];
+
+export function notificationAge(createdAt: string | undefined, now: number): {value: number; unit: Intl.RelativeTimeFormatUnit} | undefined {
+  if (!createdAt) return;
+  const time = Date.parse(createdAt);
+  if (!Number.isFinite(time)) return;
+  const elapsed = Math.max(0, now - time);
+  const [unit, length] = elapsed >= 86400000 ? ['day', 86400000] as const : elapsed >= 3600000 ? ['hour', 3600000] as const : ['minute', 60000] as const;
+  return {value: -Math.floor(elapsed / length), unit};
+}

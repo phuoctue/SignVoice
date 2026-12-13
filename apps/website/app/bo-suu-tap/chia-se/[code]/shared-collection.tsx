@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale } from "next-intl";
+import {BookOpen, Play, X, MoreHorizontal, Search} from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   EnglishMeaningSection,
@@ -8,6 +9,7 @@ import {
   VslDisclaimer,
 } from "../../../../components/ui/dictionary-meaning";
 import { SignVideo } from "../../../../components/ui/sign-video";
+import {PublicTeachingEntry} from '../../../../components/public-teaching-entry';
 import { useT } from "../../../../lib/i18n/client";
 import { localePath } from "../../../../lib/i18n/types";
 import { createPresentationCache } from "../../../../lib/presentation-data";
@@ -48,6 +50,10 @@ function Word({ item }: { item: SharedCollectionData["items"][number] }) {
   const locale = useLocale();
   const t = useT("appDictionary");
   const tDict = useT("dictionary");
+  const tc = useT('teacher');
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {if (open) dialog.current?.showModal(); else dialog.current?.close();}, [open]);
   const cover = item.posterPath ?? item.imagePaths[0];
   const meaningText = item.meaningEn?.text.trim();
   const meaningLabels = {
@@ -56,12 +62,13 @@ function Word({ item }: { item: SharedCollectionData["items"][number] }) {
     unavailable: tDict("englishMeaningUnavailable"),
   };
   return <li>
-    <details className="shared-word">
-      <summary>
+    <article className="shared-word">
+      <button type="button" className="shared-word-cover" aria-label={tc('viewVideo', {word: item.word})} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         {cover
           // biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
           ? <img src={cover} alt="" width={72} height={54} loading="lazy" decoding="async" />
-          : <span className="shared-word-blank" aria-hidden="true" />}
+          : <span className="shared-word-blank" aria-hidden="true"><BookOpen size={48} /></span>}
+        <span className="shared-play"><Play size={22} aria-hidden="true" /></span>
         <span className="shared-word-name">
           <span lang="vi">{item.word}</span>
           {locale === "en" && meaningText && (
@@ -71,8 +78,11 @@ function Word({ item }: { item: SharedCollectionData["items"][number] }) {
             </small>
           )}
         </span>
-      </summary>
-      <div className="shared-word-body">
+      </button>
+      <dialog ref={dialog} className="shared-video-dialog" aria-label={tc('viewVideo', {word: item.word})} onClose={() => setOpen(false)}>
+      <button type="button" className="button secondary shared-video-close" onClick={() => setOpen(false)} aria-label={tc('closeVideo')}><X size={20} aria-hidden="true" />{tc('closeVideo')}</button>
+      {open && <div className="shared-word-body">
+        <h2 lang="vi">{item.word}</h2>
         {item.videoPath && <SignVideo src={item.videoPath} poster={item.posterPath} label={t("publicSharedVideoAria", { word: item.word })} />}
         {item.imagePaths.length > 0 && <div className="sign-gallery">{item.imagePaths.map((src, index) =>
           // biome-ignore lint/performance/noImgElement: Managed media is served and cached by Express.
@@ -82,19 +92,22 @@ function Word({ item }: { item: SharedCollectionData["items"][number] }) {
         {locale === "vi" && <EnglishMeaningSection meaning={item.meaningEn} locale="vi" labels={meaningLabels} />}
         {item.usageExample && <><h3>{t("publicSharedExampleHeading")}</h3><p lang="vi">{item.usageExample}</p></>}
         <a href={localePath(`/tu-dien/${item.id}`, locale)}>{t("viewInDictionary")}</a>
-      </div>
-    </details>
+      </div>}
+      </dialog>
+    </article>
   </li>;
 }
 
 export function SharedCollection({ code, login }: { code: string; login: string }) {
   const locale = useLocale();
   const t = useT("appDictionary");
+  const tc = useT('teacher');
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState(''), [query, setQuery] = useState('');
   const [result, setResult] = useState<SharedResult>();
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState(true);
-  const cache = useMemo(() => createPresentationCache<SharedResult>((page, signal) => readSharedCollection(code, page, signal)), [code]);
+  const cache = useMemo(() => createPresentationCache<SharedResult>((page, signal) => readSharedCollection(code, page, signal, search)), [code, search]);
   const refresh = useRef<() => void>(() => {});
   const moved = useRef(false);
   const list = useRef<HTMLHeadingElement>(null);
@@ -149,21 +162,24 @@ export function SharedCollection({ code, login }: { code: string; login: string 
   const problem = !busy && result?.problem ? problemKeys[result.problem] : undefined;
   return <div aria-busy={busy}>
     <section className="shared-intro">
-      {data?.collection.avatar && <Avatar source={data.collection.avatar} label={t("collectionAvatarAlt", { name: data.collection.name })} />}
+      {data?.collection.avatar ? <Avatar source={data.collection.avatar} label={t("collectionAvatarAlt", { name: data.collection.name })} /> : <span className="shared-avatar shared-avatar-fallback" aria-hidden="true"><BookOpen size={42} /></span>}
       <div className="shared-intro-copy">
         <h1>{data?.collection.name ?? t("publicSharedHeadingFallback")}</h1>
+        {data && <p className="shared-owner">{tc('ownerBy', {name: data.collection.ownerName})}</p>}
         {data?.collection.description && <p className="shared-description">{data.collection.description}</p>}
-        <p role="status" className="shared-count">{busy ? t("publicSharedLoading") : data ? t("publicSignCount", { count: data.total }) : ""}</p>
+        <p role="status" className="shared-count">{busy ? t("publicSharedLoading") : data ? t("publicSignCount", { count: data.collection.total }) : ""}</p>
+        {data && <div className="shared-permission-badges">{data.collection.allowSaveForLearning && <span>{tc('badgeLearn')}</span>}{data.collection.allowTeaching && <span>{tc('badgeTeach')}</span>}{!data.collection.allowSaveForLearning && !data.collection.allowTeaching && <span>{tc('badgeView')}</span>}</div>}
         {data && <div className="shared-actions">
-          {data.total > 0 && <a className="button secondary" href={localePath(`/bo-suu-tap/chia-se/${code}?present=1`, locale)}>{t("presentStart")}</a>}
+          <PublicTeachingEntry code={code} />
           {data.total > 0 && <a className="button secondary" href={localePath(`/bo-suu-tap/chia-se/${code}?follow=1&sign=1`, locale)}>{t("presentFollow")}</a>}
           {data.total > 0 && <a className="button primary" href={login} data-testid="shared-public-login">{t("signInToSaveCopy")}</a>}
-          <a className="shared-report" href={login}>{t("signInToReportCollection")}</a>
+          <details className="shared-secondary-menu"><summary aria-label={t('reportCollection')}><MoreHorizontal size={24} aria-hidden="true" /></summary><a className="shared-report" href={login}>{t("signInToReportCollection")}</a></details>
         </div>}
-        <p className="shared-note">{t("publicSharedCopyNote")}</p>
+        <p className="shared-note">{tc('savedCopyHelp')}</p>
         {data && <button type="button" className="button secondary" disabled={busy} onClick={() => refresh.current()}>{t("presentRefresh")}</button>}
       </div>
     </section>
+    {data && <search><form className="shared-search" onSubmit={event => {event.preventDefault(); setPage(1); setSearch(query.trim());}}><label htmlFor="shared-collection-search">{t('searchInCollectionLabel')}</label><div><input id="shared-collection-search" type="search" maxLength={80} value={query} onChange={event => setQuery(event.currentTarget.value)} /><button type="submit" className="button secondary" aria-label={t('searchSubmitAria')}><Search size={20} aria-hidden="true" /></button></div></form></search>}
 
     {locale === "en" && data && data.items.length > 0 && (
       <div className="shared-vsl-wrap">

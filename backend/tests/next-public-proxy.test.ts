@@ -31,6 +31,20 @@ let ai: Server;
 let enabled: Application;
 let disabled: Application;
 
+it('leaves private realtime authentication in Express instead of forwarding it to Next', async () => {
+  const before = hits.length;
+  await request(enabled).get('/api/v1/realtime').expect(401);
+  expect(hits).toHaveLength(before);
+});
+
+it('keeps public presentation events in Express and never widens the Next page allowlist', async () => {
+  const before = hits.length;
+  await request(enabled).get('/api/v1/shared-collections/bad/presentations/bad/events').expect(400);
+  await request(enabled).get(`/en/api/v1/shared-collections/${'a'.repeat(32)}/presentations/${'b'.repeat(32)}/events`).expect(404);
+  await request(enabled).post(`/api/v1/shared-collections/${'a'.repeat(32)}/presentations/${'b'.repeat(32)}/events`).expect(404);
+  expect(hits).toHaveLength(before);
+});
+
 async function listen(server: Server): Promise<string> {
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -180,6 +194,24 @@ describe('opt-in Next public routing', () => {
     await request(enabled).post('/tu-dien').send({ private: true }).expect(405);
     await request(enabled).get('/tu-dien/%2fapi/v1').expect(400);
     expect(hits).toHaveLength(count);
+  });
+
+  it('serves teacher workspace routes through ingress with no caching and rejects unknown siblings', async () => {
+    const app = await createApp();
+    for (const prefix of ['', '/en']) {
+      for (const page of ['/app/giao-vien', '/app/giao-vien/chuan-bi', '/app/giao-vien/trinh-chieu', '/app/giao-vien/huong-dan']) {
+        const path = prefix + page;
+        await request(app).get(path).expect(200).expect('Cache-Control', 'no-store');
+        expect(hits.at(-1)?.url).toBe(path);
+        await request(app).head(path).expect(200);
+        await request(app).post(path).expect(405);
+      }
+      const count = hits.length;
+      for (const page of ['/app/giao-vien-khac', '/app/giao-vien/', '/app/giao-vien/unknown', '/app/giao-vien/huong-dan/extra']) {
+        await request(app).get(prefix + page).expect(404);
+      }
+      expect(hits).toHaveLength(count);
+    }
   });
 
   it('serves both teacher guide locales through ingress without allowing unknown sibling pages', async () => {
@@ -438,7 +470,7 @@ describe('opt-in Next public routing', () => {
       '/app/tu-dien/bo-suu-tap/kham-pha', `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}`,
       '/app/tu-dien/so-loi', '/app/tu-dien/on-tap/hom-nay', '/app/quan-tri/hoc-tap',
       '/app/tu-dien/yeu-thich', '/app/tu-dien/on-tap', `/app/tu-dien/on-tap/${id}`,
-      '/app/ho-so', '/app/ho-so/chuyen-tai-khoan', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/ho-so/giong-doc', '/app/ho-so/giao-dien', '/app/ho-so/dong-bo', '/app/ho-so/lich-hoc', '/app/ho-so/thong-tin', '/app/thong-bao',
+      '/app/ho-so/giao-vien', '/en/app/ho-so/giao-vien', '/app/quan-tri/giao-vien', '/en/app/quan-tri/giao-vien', '/app/ho-so', '/app/ho-so/chuyen-tai-khoan', '/app/ho-so/chinh-sua', '/app/ho-so/mat-khau', '/app/ho-so/quyen-rieng-tu', '/app/ho-so/giong-doc', '/app/ho-so/giao-dien', '/app/ho-so/dong-bo', '/app/ho-so/lich-hoc', '/app/ho-so/thong-tin', '/app/thong-bao',
       '/app/giao-tiep', '/app/giao-tiep/ky-hieu-thanh-giong-noi', '/app/giao-tiep/giong-noi-thanh-ky-hieu', '/app/hoi-thoai', `/app/hoi-thoai/${id}`,
       '/app/quan-tri', '/app/quan-tri/noi-dung', `/app/quan-tri/noi-dung/${id}`, '/app/quan-tri/nguoi-dung', `/app/quan-tri/nguoi-dung/${id}`,
       '/app/quan-tri/tai-khoan', '/app/quan-tri/vai-tro', '/app/quan-tri/tu-dien', '/app/quan-tri/danh-muc', '/app/quan-tri/phien-dang-nhap',
@@ -460,7 +492,7 @@ describe('opt-in Next public routing', () => {
       '/app/tu-dien/bo-suu-tap/kham-pha/', '/app/tu-dien/bo-suu-tap/kham-pha/extra', '/app/tu-dien/bo-suu-tap/chia-se',
       `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.toUpperCase()}`, `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.slice(1)}`,
       `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}0`, `/app/tu-dien/bo-suu-tap/chia-se/${shareCode}/extra`,
-      `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.slice(0, -1)}g`, '/app/ho-so/other', '/app/ho-so/chuyen-tai-khoan/', '/app/ho-so/chuyen-tai-khoan/extra', '/app/ho-so/chuyen-tai-khoanx', '/app/ho-so/xchuyen-tai-khoan', '/app/ho-so/%63huyen-tai-khoan', '/x/app/ho-so/chuyen-tai-khoan', '/app/ho-so/giong-doc/extra', '/app/ho-so/dong-bo/', '/app/ho-so/lich-hoc/', '/app/ho-so/thong-tin/x', '/app/thong-bao/extra', '/app/tu-dien/on-tap/unknown',
+      `/app/tu-dien/bo-suu-tap/chia-se/${shareCode.slice(0, -1)}g`, '/app/ho-so/giao-vien/', '/app/ho-so/giao-vien/extra', '/app/quan-tri/giao-vien/', '/app/quan-tri/giao-vien/extra', '/app/quan-tri/giao-vienx', '/app/ho-so/other', '/app/ho-so/chuyen-tai-khoan/', '/app/ho-so/chuyen-tai-khoan/extra', '/app/ho-so/chuyen-tai-khoanx', '/app/ho-so/xchuyen-tai-khoan', '/app/ho-so/%63huyen-tai-khoan', '/x/app/ho-so/chuyen-tai-khoan', '/app/ho-so/giong-doc/extra', '/app/ho-so/dong-bo/', '/app/ho-so/lich-hoc/', '/app/ho-so/thong-tin/x', '/app/thong-bao/extra', '/app/tu-dien/on-tap/unknown',
       '/app/giao-tiep/extra', '/app/giao-tiep/ky-hieu-thanh-giong-noi/', '/app/giao-tiep/giong-noi-thanh-ky-hieu/extra', '/app/hoi-thoai/unknown', `/app/hoi-thoai/${id}/extra`,
       '/app/quan-tri/', '/app/quan-tri/extra', '/app/quan-tri/noi-dung/', `/app/quan-tri/noi-dung/${id}/extra`, '/app/quan-tri/nguoi-dung/unknown',
       '/app/quan-tri/tai-khoan/', `/app/quan-tri/tai-khoan/${id}`, '/app/quan-tri/vai-tro/extra', '/app/quan-tri/tu-dien/', '/app/quan-tri/danh-muc/extra',

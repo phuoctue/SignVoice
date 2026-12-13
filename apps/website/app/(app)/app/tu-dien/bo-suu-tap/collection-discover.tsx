@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import { CollectionTeachingRequest } from "../../../../../components/collection-teaching";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
 import { collectionSharedHref } from "../../../../../lib/app-routes";
 import { ApiError } from "../../../../../lib/app-session";
@@ -157,6 +158,7 @@ export function CollectionDiscover() {
                     </span>
                     <ChevronRight size={20} aria-hidden="true" />
                   </AppLink>
+                  <CollectionTeachingRequest code={row.shareCode} />
                 </article>
               ))}
             </div>

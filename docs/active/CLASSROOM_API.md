@@ -6,6 +6,10 @@ Căn cứ: TEACH-DESIGN §14–16 và §22 (quyết định chủ dự án 2026-
 
 ## 0. Quyết định đã chốt (ràng buộc cứng của hợp đồng)
 
+**R4C (2026-12-12), phạm vi đã triển khai:** lớp/thành viên C1–C8, J1–J3, M1–M7, P4/D1; chưa có bài giao, bảng tiến độ hoặc CSV tiến độ. Tái sử dụng `teacher_applications` và trạng thái `APPROVED/REVOKED` của Pha 0 thay vì thêm `teacher_profiles` song song. Cờ hướng dẫn lưu theo tài khoản tại `GET/POST /teachers/onboarding`. Quyết định mới mục3 của TEACHER-FLOW-R4 thêm mô tả lớp, lời mời bằng email (`POST /classes/:id/invitations`, `POST /class-invitations/:id/accept|decline`) và `PATCH /classes/:id/members/:memberId` cho tên/ghi chú **riêng của giáo viên**; không thay bí danh hoặc sự đồng ý do học sinh tự đặt. Lời mời chỉ vào lớp sau khi học sinh chấp nhận cùng màn đồng ý, vẫn áp dụng APPROVE/OPEN; tối đa30 lời mời/lớp, hạn7 ngày, biên nhận202 cố định không lộ tài khoản có tồn tại. Mã cần `CLASS_JOIN_CODE_PEPPER` riêng (ít nhất32 ký tự); limiter hiện dành cho một instance. Hợp đồng bài giao bên dưới vẫn là kế hoạch tương lai.
+
+**R4C-R1:** cờ nội bộ `teacher_applications.classroomAccessSuspended` giữ đình chỉ qua nộp lại/từ chối đơn; chỉ duyệt lại mới xóa cờ, không phục hồi mã cũ. Ngoại lệ lớp nháp PENDING chỉ dành cho hồ sơ không bị đình chỉ. Mời lại tài khoản đã REMOVED thực hiện M7 (xóa marker và audit) cùng transaction tạo lời mời nếu còn chỗ; không khôi phục alias/ghi chú/consent hay tự vào lớp. Đây là đường phục hồi sau tải lại trang, vẫn dùng biên nhận202 cố định và yêu cầu đồng ý mới. Job retention dùng ngân sách30s, lô tối đa20 lớp, abort signal và thời gian còn lại cho truy vấn/commit/rollback; CLASS_DATA_PURGE chỉ lưu số lượng lớp/membership/lời mời/thông báo bị xóa trong cùng transaction.
+
 | Quyết định | Hệ quả trong API |
 |---|---|
 | Phương án B, Pha 0 làm trước | Tài liệu này chỉ là Pha 1; không có đường quay lại sửa Pha 0 |

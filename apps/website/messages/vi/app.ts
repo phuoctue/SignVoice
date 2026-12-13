@@ -1,4 +1,9 @@
 const app = {
+  notificationSummaryUnread: '{count} thông báo chưa đọc',
+  notificationSummaryRead: 'Bạn đã xem hết thông báo',
+  notificationReadGroup: 'Đã đọc',
+  notificationEmptyHint: 'Kết quả xét duyệt và lời nhắc học tập sẽ xuất hiện tại đây.',
+  notificationUnavailable: 'Chưa thể kết nối hộp thông báo',
   "exploreDictionary": "Khám phá từ điển",
   "unableToOpenTheAccountMenuPlease": "Không mở được menu tài khoản. Vui lòng thử lại.",
   "accountMenu": "Menu tài khoản",
@@ -237,7 +242,8 @@ const app = {
   "readAloudWhenConfirmingASentence": "Tự đọc khi xác nhận câu",
   "previewVoice": "Nghe thử giọng đọc",
   "theVietnameseVoiceDependsOnYourBrowser": "Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.",
-  "notificationUnread": "Thông báo, {unread} chưa đọc",
+  "notificationUnread": "{unread} thông báo chưa đọc",
+  "pendingActionCount": "{count, plural, =100 {hơn 99 việc cần xử lý} other {# việc cần xử lý}}",
   "reminderAt": "Nhắc học lúc {time}",
   "dataDeletedCount": "Đã xóa dữ liệu ({count} bản ghi). Tài khoản vẫn đăng nhập.",
   "avatarColorNumber": "Màu đại diện {number}",
@@ -365,6 +371,7 @@ const app = {
   "learnPagerPage": "Trang {page}/{pages}",
   "continueLearning": "Học tiếp",
   "continueAccessibleTopicOnly": "Học tiếp: {topic}",
-  "nextUpLabel": "Bài tiếp theo"
+  "nextUpLabel": "Bài tiếp theo",
+  "teacherNav": "Giáo viên"
 };
 export default app;

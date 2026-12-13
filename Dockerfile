@@ -12,6 +12,8 @@ COPY apps/website/package.json apps/website/
 RUN npm ci --no-audit --no-fund
 COPY packages/api-client packages/api-client
 COPY apps/website apps/website
+# Website reads the shared caption-region profile (R4B answer masks).
+COPY backend/src/config/presentation-caption-regions.json backend/src/config/
 COPY android/app/hand-model/assets/hand_landmarker.task android/app/hand-model/assets/
 RUN npm run build --workspace @signvoice/api-client && npm run build --workspace @signvoice/website
 

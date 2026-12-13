@@ -12,6 +12,13 @@ import {startGuestLedgerExporter} from './services/guest-ledger.service';
 import {startGuestCleanup} from './services/guest-cleanup.service';
 import { warmNextDocuments } from './next-document-warmup';
 import {startAccountDeletionJob} from './services/account-deletion-request.service';
+import {ensureTeacherApplicationIndexes} from './services/teacher-indexes.service';
+import {ensureClassroomIndexes} from './services/class-indexes.service';
+import {startClassroomJob} from './services/class-lifecycle.service';
+import {ensureCollectionTeachingIndexes} from './services/collection-teaching-indexes.service';
+import {closeRealtime} from './services/realtime.service';
+import {ensureRealtimeCollections, realtimeBus} from './services/realtime-bus.service';
+import {closePresentationStreams} from './services/presentation-live.service';
 
 /**
  * Start the server
@@ -31,11 +38,17 @@ async function startServer(): Promise<void> {
     // Connect to database
     console.log('🔌 Connecting to MongoDB...');
     await connectDatabase();
+    await ensureTeacherApplicationIndexes({provision: true});
+    await ensureClassroomIndexes({provision: true});
+    await ensureCollectionTeachingIndexes({provision: true});
+    await ensureRealtimeCollections();
+    await realtimeBus.start();
     await loadChainTransition();
     if (!env.isLocalAtlas) await ensureLearningIndexes();
     await ensureSentenceIndexes({provision: !env.isLocalAtlas && !env.isProduction});
     await initializeRewards();
     const stopAccountDeletions = await startAccountDeletionJob();
+    const stopClassrooms = await startClassroomJob();
 
     // Create Express app
     const app = await createApp();
@@ -64,32 +77,39 @@ async function startServer(): Promise<void> {
     } : undefined;
 
     // Graceful shutdown
+    let shuttingDown = false;
     const shutdown = async (signal: string) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
       jobs?.stopNotifications();
       jobs?.stopRewards();
       console.log(`\n⚠️  ${signal} received, shutting down gracefully...`);
       
+      const timeout = setTimeout(() => {
+        console.error('❌ Forced shutdown after timeout');
+        process.exit(1);
+      }, 10000);
       server.close(async () => {
         console.log('✅ HTTP server closed');
         
         try {
+          await realtimeBus.stop();
           await jobs?.guestCleanup.stop();
           await jobs?.guestLedger.stop();
           await stopAccountDeletions();
+          await stopClassrooms();
           await disconnectDatabase();
+          clearTimeout(timeout);
           console.log('✅ Database disconnected');
           process.exit(0);
         } catch (error) {
+          clearTimeout(timeout);
           console.error('❌ Error during shutdown:', error instanceof Error ? error.name : 'UnknownError');
           process.exit(1);
         }
       });
-
-      // Force shutdown after 10 seconds
-      setTimeout(() => {
-        console.error('❌ Forced shutdown after timeout');
-        process.exit(1);
-      }, 10000);
+      closePresentationStreams();
+      closeRealtime();
     };
 
     process.on('SIGTERM', () => shutdown('SIGTERM'));

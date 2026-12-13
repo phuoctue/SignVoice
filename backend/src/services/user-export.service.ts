@@ -2,6 +2,9 @@ import {once} from 'node:events';
 import type {Response} from 'express';
 import type {Model, Types} from 'mongoose';
 import {User} from '../models/User.model';
+import {TeacherApplication} from '../models/TeacherApplication.model';
+import {Classroom, ClassMembership, ClassInvitation} from '../models/Class.model';
+import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {Favorite} from '../models/Favorite.model';
 import {Conversation} from '../models/Conversation.model';
@@ -20,7 +23,7 @@ const exportFailure = () => new AppError('Chưa xuất được dữ liệu. D�
 const queryBudgetMs = 5000;
 const totalBudgetMs = 60000;
 type Row = Record<string, unknown>;
-type Group = {key: string; model: {modelName: string}; select?: string; sort?: Record<string, 1 | -1>; dto?: (row: Row) => Row};
+type Group = {key: string; model: {modelName: string}; select?: string; sort?: Record<string, 1 | -1>; dto?: (row: Row) => Row; filter?: (id: Types.ObjectId) => Row; classroom?: boolean};
 
 function reviewDto(row: Row) {
   return {...row, questions: (row.questions as Row[] | undefined)?.map(question => {
@@ -41,6 +44,13 @@ function practiceDto(row: Row) {
   })};
 }
 const groups: Group[] = [
+  {key: 'classMemberships', model: ClassMembership, classroom: true, select: '-_id classId role state classAlias consentAt consentVersion eligibilityConfirmedAt joinedAt pendingExpiresAt'},
+  {key: 'classesOwned', model: Classroom, classroom: true, filter: id => ({ownerUserId: id}), select: '_id name description level joinMode status createdAt', dto: row => {
+    const {_id, ...rest} = row; return {classId: String(_id), ...rest};
+  }},
+  {key: 'classInvitations', model: ClassInvitation, classroom: true, select: '-_id classId expiresAt createdAt'},
+  {key: 'collectionTeachingGrants', model: CollectionTeachingGrant, select: '-shareToken -__v', filter: id => ({$or: [{ownerId: id}, {teacherId: id}]})},
+  {key: 'teacherApplications', model: TeacherApplication, select: '-userId -reviewedBy -activeClassCount -__v'},
   {key: 'favorites', model: Favorite, select: 'entryId notes createdAt updatedAt'},
   {key: 'conversations', model: Conversation, sort: {createdAt: -1}, dto: row => conversationDto(row as Parameters<typeof conversationDto>[0])},
   {key: 'searchHistory', model: SearchHistory, select: 'entryId viewedAt'},
@@ -70,7 +80,7 @@ async function abortable<T>(operation: PromiseLike<T>, signal: AbortSignal): Pro
 }
 
 /** One JSON document; memory is bounded by one cursor batch and one serialized document. */
-export async function streamUserExport(userId: Types.ObjectId, res: Response): Promise<void> {
+export async function streamUserExport(userId: Types.ObjectId, res: Response, classroomOnly = false): Promise<void> {
   const startedAt = Date.now(), controller = new AbortController(), {signal} = controller;
   let failureCode = 'EXPORT_UNAVAILABLE';
   const timer = setTimeout(() => { failureCode = 'EXPORT_TIMEOUT'; controller.abort(exportFailure()); }, totalBudgetMs);
@@ -84,15 +94,18 @@ export async function streamUserExport(userId: Types.ObjectId, res: Response): P
   try {
     const user = await abortable(User.findById(userId).maxTimeMS(queryBudgetMs).exec(), signal);
     if (!user) throw missing();
-    const profile = await abortable(safeUser(user), signal);
-    const settings = await abortable(UserSettings.findOne({userId}).maxTimeMS(queryBudgetMs).exec(), signal);
+    const account = classroomOnly ? {} : {
+      profile: await abortable(safeUser(user), signal),
+      settings: await abortable(UserSettings.findOne({userId}).maxTimeMS(queryBudgetMs).exec(), signal),
+    };
     res.type('application/json');
     phase = 'stream';
-    await write(`{"success":true,"data":${JSON.stringify({profile, settings, exportVersion: 2}).slice(0, -1)}`);
+    await write(`{"success":true,"data":${JSON.stringify({...account, exportVersion: 2}).slice(0, -1)}`);
     for (const group of groups) {
+      if (classroomOnly && !group.classroom) continue;
       signal.throwIfAborted();
       // Hydrate only this batch to preserve v1 defaults and DTOs for legacy documents.
-      const query = (group.model as Model<Row>).find({userId}).select(group.select ?? '-userId -__v').maxTimeMS(queryBudgetMs).setOptions({signal});
+      const query = (group.model as Model<Row>).find(group.filter ? group.filter(userId) : {userId}).select(group.select ?? '-userId -__v').maxTimeMS(queryBudgetMs).setOptions({signal});
       if (group.sort) query.sort(group.sort);
       const cursor = query.cursor({batchSize: 10});
       try {
@@ -100,10 +113,20 @@ export async function streamUserExport(userId: Types.ObjectId, res: Response): P
         let first = true;
         let document = await abortable(cursor.next(), signal);
         while (document) {
-          const row = document.toJSON() as Row;
-          await write(`${first ? '' : ','}${JSON.stringify(group.dto ? group.dto(row) : row)}`);
-          first = false;
-          document = await abortable(cursor.next(), signal);
+          const batch: Row[] = [];
+          do {
+            batch.push(document.toJSON() as Row);
+            document = await abortable(cursor.next(), signal);
+          } while (document && group.key === 'classMemberships' && batch.length < 10);
+          const classes = group.key === 'classMemberships' ? new Map((await abortable(Classroom.find({_id: {$in: batch.map(row => row.classId)}})
+            .select('name ownerUserId').maxTimeMS(queryBudgetMs).lean().exec(), signal)).map(row => [String(row._id), row])) : undefined;
+          for (const row of batch) {
+            const classroom = classes?.get(String(row.classId));
+            if (classes && row.role === 'TEACHER' && (row.state !== 'ACTIVE' || !classroom?.ownerUserId.equals(userId))) continue;
+            if (classes && row.state !== 'REMOVED') row.className = classroom?.name ?? '';
+            await write(`${first ? '' : ','}${JSON.stringify(group.dto ? group.dto(row) : row)}`);
+            first = false;
+          }
         }
         await write(']');
       } finally { await cursor.close(); }

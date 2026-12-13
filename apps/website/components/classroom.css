@@ -1,0 +1,61 @@
+.class-workspace { gap: 1.5rem; }
+.class-page-heading { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; }
+.class-page-heading h1 { font-size: clamp(1.9rem,4vw,2.6rem); line-height: 1.2; letter-spacing: -.025em; margin-block: .4rem .75rem; }
+.class-page-heading p, .class-panel > p, .class-side-card > p { color: var(--muted); line-height: 1.65; }
+.class-page-heading .class-eyebrow { display: flex; align-items: center; gap: .5rem; color: var(--primary-hover); font-weight: 600; }
+.class-overview-grid, .class-details-grid, .class-student-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(16rem,22rem); gap: 1.5rem; align-items: start; }
+.class-list, .class-main-stack, .class-side-stack { display: grid; gap: 1rem; min-width: 0; }
+.class-panel, .class-side-card, .class-card { padding: 1.5rem; border: 1px solid var(--control-border); background: var(--surface); border-radius: 1.25rem; min-width: 0; }
+.class-panel h2, .class-side-card h2 { margin-bottom: .75rem; }
+.class-side-card { background: color-mix(in srgb,var(--brand-primary) 6%,var(--surface)); display: grid; gap: .75rem; }
+.class-side-card > svg { color: var(--primary-hover); }
+.class-card { display: flex; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.class-card-body { flex: 1 1 10rem; min-width: 0; overflow-wrap: anywhere; }
+.class-card-body p { color: var(--muted); margin-block: .5rem .75rem; }
+.class-card-icon, .class-avatar { display: grid; place-items: center; flex-shrink: 0; width: 3rem; height: 3rem; border-radius: 1rem; color: var(--primary-hover); background: color-mix(in srgb,var(--brand-primary) 10%,var(--surface)); font-weight: 600; }
+.class-badges { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.class-badges span, .class-state { border-radius: 2rem; padding: .35rem .7rem; background: var(--app-canvas,var(--surface)); font-size: .875rem; border: 1px solid var(--control-border); }
+.class-badges .class-pending { color: var(--primary-hover); font-weight: 600; }
+.class-empty { padding: 3rem 1.5rem; display: grid; justify-items: center; gap: 1rem; text-align: center; border: 1px dashed var(--control-border); border-radius: 1.25rem; }
+.class-empty p { color: var(--muted); max-width: 48ch; line-height: 1.7; }
+.class-empty-small { border: 0; padding-block: 2rem; }
+.class-illustration { display: flex; align-items: end; gap: .5rem; padding: 1.5rem; border-radius: 2rem; background: color-mix(in srgb,var(--brand-primary) 9%,var(--surface)); color: var(--primary-hover); }
+.class-form { display: grid; gap: 1rem; }
+.class-form label { display: grid; gap: .5rem; font-weight: 600; }
+.class-form :is(input:not([type=checkbox]),select,textarea), .class-copy-url { width: 100%; min-height: 2.75rem; padding: .7rem .8rem; border: 1px solid var(--control-border); border-radius: .7rem; color: var(--ink); background: var(--app-canvas,var(--surface)); font: inherit; }
+.class-form small { color: var(--muted); font-size: .875rem; font-weight: 400; line-height: 1.6; }
+.class-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.class-workspace button.teacher-secondary { background: var(--surface); border: 1px solid var(--control-border); }
+.class-danger { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: .65rem .8rem; border: 1px solid var(--control-border); border-radius: .7rem; background: var(--surface); color: var(--ink); cursor: pointer; }
+.class-danger:hover { background: color-mix(in srgb,var(--ink) 8%,var(--surface)); }
+.class-filter { border: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.class-filter button { min-height: 2.75rem; border-radius: .75rem; padding: .65rem .8rem; border: 1px solid var(--control-border); background: var(--surface); color: var(--ink); cursor: pointer; }
+.class-filter button[aria-pressed=true] { background: var(--brand-primary); color: var(--brand-primary-fg); border-color: var(--brand-primary); }
+.class-member-list, .class-invitation-list { list-style: none; padding: 0; margin: 0; }
+.class-member, .class-invitation-list li { border-top: 1px solid var(--control-border); padding-block: 1.25rem; display: grid; gap: 1rem; }
+.class-member-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
+.class-member-summary > div { flex: 1; min-width: 7rem; overflow-wrap: anywhere; }
+.class-member small, .class-muted { font-size: .875rem; color: var(--muted); line-height: 1.6; }
+.class-code { display: grid; justify-items: start; gap: .8rem; }
+.class-code h2 { margin-bottom: 0; }
+.class-code-value { font-size: 1.75rem; letter-spacing: .12em; overflow-wrap: anywhere; }
+.class-qr { width: 12rem; max-width: 100%; height: auto; border-radius: .5rem; }
+.class-workspace .class-copy-url { font-size: .875rem; min-width: 0; width: 100%; height: auto; }
+.class-notice, .class-error { border: 1px solid var(--control-border); border-radius: .8rem; padding: 1rem; background: var(--surface); color: var(--ink); }
+.class-error { border-left: 4px solid var(--brand-primary); }
+.class-consent { border-top: 4px solid var(--brand-primary); }
+.class-consent-heading { color: var(--primary-hover); display: flex; gap: .75rem; align-items: center; font-weight: 600; }
+.class-consent-copy { display: grid; gap: 1rem; padding-left: 1.25rem; line-height: 1.75; }
+.class-form .class-checkbox { display: flex; align-items: flex-start; gap: .75rem; padding-block: .5rem; }
+.class-checkbox input { width: 1.2rem; height: 1.2rem; margin-top: .2rem; flex-shrink: 0; accent-color: var(--brand-primary); }
+.class-alias { margin-block: 1rem; }
+.class-alias .class-form { margin-block: 1rem; }
+.class-back { justify-self: start; }
+.class-workspace :is(button,input,textarea,select,a,summary):focus-visible { outline: 3px solid var(--brand-primary); outline-offset: 3px; }
+.class-workspace button:disabled { opacity: .55; cursor: wait; }
+.teacher-onboarding { padding: 1.5rem; border: 1px solid var(--control-border); border-radius: 1.25rem; }
+.teacher-guide-menu { margin-left: auto; position: relative; align-self: center; }
+.teacher-guide-menu summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; padding: .65rem; color: var(--muted); }
+.teacher-guide-menu[open] > a { position: absolute; z-index: 2; right: 0; min-width: 13rem; background: var(--surface); border: 1px solid var(--control-border); box-shadow: 0 .5rem 1.5rem #0002; }
+@media(max-width: 900px) { .class-overview-grid, .class-details-grid, .class-student-grid { grid-template-columns: minmax(0,1fr); } .class-student-grid > aside { grid-row: 1; } .class-student-grid > aside .class-side-card { display: none; } }
+@media(max-width: 480px) { .class-panel, .class-side-card, .class-card { padding: 1rem; } .class-page-heading > button { width: 100%; } .class-card > .teacher-secondary { width: 100%; } .class-member-summary .class-state { margin-left: 3.75rem; } .teacher-onboarding { padding: 1rem; } .teacher-guide-menu { margin-left: 0; } }

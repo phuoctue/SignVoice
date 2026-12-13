@@ -1,12 +1,14 @@
 "use client";
 
-import { ArrowLeft, BookmarkPlus, ChevronDown, Flag } from "lucide-react";
+import { ArrowLeft, Play, Flag, MoreHorizontal } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import { CollectionTeachingRequest, CollectionLearningRequest } from "../../../../../components/collection-teaching";
+import {useRealtime} from '../../../../../lib/realtime';
 import { isMachineTranslatedMeaning, VslDisclaimer } from "../../../../../components/ui/dictionary-meaning";
 import { Button } from "../../../../../components/ui-app/button";
 import { MaterialIcon } from "../../../../../components/ui-app/material-icon";
@@ -24,6 +26,7 @@ import {
   validateReportForm,
 } from "./collection-data";
 import { CollectionPhoto } from "./collection-editor";
+import {CollectionSearch} from './collection-detail';
 import "./collection-detail.css";
 
 const reportCategoryKeys = [
@@ -185,20 +188,23 @@ export function SharedCollectionPreview({ code }: { code: string }) {
   const locale = useLocale();
   const t = useT("appDictionary");
   const tDict = useT("dictionary");
+  const tc = useT('teacher');
   const router = useRouter();
   const { request } = useAppAccount();
   const [page, setPage] = useState(1);
+  const [search, setSearch] = useState('');
   const [expanded, setExpanded] = useState<string>();
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState("");
   const [reportOpen, setReportOpen] = useState(false);
   const action = useRef<AbortController>(null);
 
-  const params = new URLSearchParams({ page: String(page) });
+  const params = new URLSearchParams({ page: String(page), search });
   const { data, busy, failed, reload } = useLearningPage(
     `/api/v1/shared-collections/${code}?${params}`,
     decodeSharedCollection,
   );
+  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
 
   useEffect(() => () => action.current?.abort(), []);
   useEffect(() => {
@@ -206,7 +212,7 @@ export function SharedCollectionPreview({ code }: { code: string }) {
   }, [data, page]);
 
   async function saveCopy() {
-    if (importing || action.current || !data || data.total === 0) return;
+    if (importing || action.current || !data || data.collection.total === 0) return;
     const controller = new AbortController();
     action.current = controller;
     setImporting(true);
@@ -233,7 +239,7 @@ export function SharedCollectionPreview({ code }: { code: string }) {
       if (!controller.signal.aborted) {
         const errCode = record(failure)?.code;
         setImportError(
-          errCode === "COLLECTION_SHARE_NOT_FOUND"
+          errCode === 'COLLECTION_LEARN_PERMISSION_REQUIRED' ? tc('learnPermissionRequired') : errCode === "COLLECTION_SHARE_NOT_FOUND"
             ? t("shareNotFoundError")
             : errCode === "COLLECTION_LIMIT"
               ? t("collectionLimitError")
@@ -250,47 +256,20 @@ export function SharedCollectionPreview({ code }: { code: string }) {
     }
   }
 
+  const selectedWord = data?.items.find(item => item.id === expanded);
   return (
     <div className="app-learning-hub collection-detail collection-shared" data-testid="collection-shared" aria-busy={busy || importing}>
-      <AppHeaderContent
-        title={t("sharedCollectionTitle")}
-        actions={
-          data && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="collection-menu hub-refresh-mobile"
-              aria-label={t("reportCollection")}
-              title={t("reportCollection")}
-              disabled={importing}
-              data-testid="shared-report-open"
-              onClick={() => setReportOpen(true)}
-            >
-              <Flag size={20} aria-hidden="true" />
-            </Button>
-          )
-        }
-      />
+      <AppHeaderContent title={t("sharedCollectionTitle")} />
 
       <div className="collection-shared-bar">
         <AppLink href={collectionDiscoverPath} className="hub-text-button collection-shared-back">
           <ArrowLeft size={18} aria-hidden="true" />
           <span>{t("publicCollectionsTitle")}</span>
         </AppLink>
-        {data && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="collection-shared-report-desktop"
-            disabled={importing}
-            data-testid="shared-report-open-desktop"
-            onClick={() => setReportOpen(true)}
-          >
-            <Flag size={18} aria-hidden="true" />
-            <span>{t("reportCollection")}</span>
-          </Button>
-        )}
+        {data && <details className="collection-report-menu" data-testid="shared-report-open-desktop">
+          <summary aria-label={tc('secondaryMenu')}><MoreHorizontal size={22} aria-hidden="true" /></summary>
+          <Button variant="outline" disabled={importing} data-testid="shared-report-open" onClick={event => {event.currentTarget.closest('details')?.removeAttribute('open'); setReportOpen(true);}}><Flag size={18} aria-hidden="true" />{t('reportCollection')}</Button>
+        </details>}
       </div>
 
       {busy && <div className="lib-progress" role="progressbar" aria-label={t("loadingSharedCollectionAria")} />}
@@ -304,27 +283,15 @@ export function SharedCollectionPreview({ code }: { code: string }) {
       {data && (
         <>
           <header className="collection-shared-header">
-            {data.collection.avatar && (
-              <div className="collection-shared-avatar">
-                <CollectionPhoto avatar={data.collection.avatar} label={t("collectionAvatarAlt", { name: data.collection.name })} />
-              </div>
-            )}
+            <div className="collection-shared-avatar"><CollectionPhoto avatar={data.collection.avatar} thumbnail={data.items[0]?.posterPath} label={t("collectionAvatarAlt", { name: data.collection.name })} /></div>
             <h2>{data.collection.name}</h2>
+            <p className="collection-shared-owner">{tc('ownerBy', {name: data.collection.ownerName})}</p>
             {data.collection.description && <p className="collection-shared-desc">{data.collection.description}</p>}
-            <p className="collection-shared-count">{t("publicSignCount", { count: data.total })}</p>
-            <div className="collection-shared-cta">
-              <Button
-                type="button"
-                disabled={importing || data.total === 0}
-                data-testid="shared-import-button"
-                onClick={() => void saveCopy()}
-              >
-                <BookmarkPlus size={20} aria-hidden="true" />
-                {importing ? t("savingCollection") : t("saveToMyCollections")}
-              </Button>
-            </div>
+            <p className="collection-shared-count">{t("publicSignCount", { count: data.collection.total })}</p>
+            <div className="collection-permission-badges">{data.collection.allowSaveForLearning && <span>{tc('badgeLearn')}</span>}{data.collection.allowTeaching && <span>{tc('badgeTeach')}</span>}{!data.collection.allowSaveForLearning && !data.collection.allowTeaching && <span>{tc('badgeView')}</span>}</div>
+            <div className="collection-shared-cta"><CollectionLearningRequest code={code} save={() => void saveCopy()} busy={importing || data.collection.total === 0} /><CollectionTeachingRequest code={code} /></div>
             <p className="collection-shared-note">
-              {t("sharedImportNote")}
+              {tc('savedCopyHelp')}
             </p>
             {importError && (
               <p className="hub-error" role="alert" data-testid="shared-import-error">
@@ -332,6 +299,7 @@ export function SharedCollectionPreview({ code }: { code: string }) {
               </p>
             )}
           </header>
+          <CollectionSearch label={t('searchInCollectionLabel')} search={search} change={next => {setSearch(next); setPage(1);}} />
 
           {locale === "en" && data.items.length > 0 && <VslDisclaimer locale="en" variant="app" />}
 
@@ -344,16 +312,15 @@ export function SharedCollectionPreview({ code }: { code: string }) {
           ) : (
             <div className="learn-word-grid" data-testid="shared-collection-items">
               {data.items.map((item) => {
-                const isOpen = expanded === item.id;
                 const meaningText = item.meaningEn?.text.trim();
                 return (
                   <article className="learn-word-card collection-shared-word" key={item.id}>
                     <button
                       type="button"
                       className="collection-shared-toggle"
-                      aria-expanded={isOpen}
-                      aria-controls={`shared-sample-${item.id}`}
-                      onClick={() => setExpanded((prev) => (prev === item.id ? undefined : item.id))}
+                      aria-haspopup="dialog"
+                      aria-label={tc('viewVideo', {word: item.word})}
+                      onClick={() => setExpanded(item.id)}
                     >
                       <CollectionPhoto thumbnail={item.posterPath ?? item.imagePaths[0]} />
                       <span className="collection-shared-word-title">
@@ -367,11 +334,8 @@ export function SharedCollectionPreview({ code }: { code: string }) {
                           </span>
                         )}
                       </span>
-                      <ChevronDown size={20} aria-hidden="true" />
+                      <span className="collection-video-play"><Play size={20} aria-hidden="true" /></span>
                     </button>
-                    <div className="collection-example" id={`shared-sample-${item.id}`} hidden={!isOpen}>
-                      {isOpen && <WordPreviewContent word={item} />}
-                    </div>
                   </article>
                 );
               })}
@@ -387,6 +351,10 @@ export function SharedCollectionPreview({ code }: { code: string }) {
       )}
 
       {reportOpen && <ReportCollectionDialog code={code} close={() => setReportOpen(false)} />}
+      {selectedWord && <ModalDialog open ariaLabel={tc('viewVideo', {word: selectedWord.word})} onClose={() => setExpanded(undefined)} panelClassName="collection-video-dialog">
+        <Button variant="outline" onClick={() => setExpanded(undefined)}>{tc('closeVideo')}</Button>
+        <WordPreviewContent word={selectedWord} />
+      </ModalDialog>}
     </div>
   );
 }

@@ -5,11 +5,11 @@ import { useLocale } from "next-intl";
 
 import {RewardAchievements} from './reward-achievements';
 import { clsx } from "clsx";
-import { Bell, Trash2, X } from "lucide-react";
+import { ArrowRight, Bell, BookOpen, CheckCheck, Clock3, GraduationCap, RotateCcw, Trash2, Trophy, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { notificationsRoute, studyingRoute } from "../lib/app-routes";
 import { record } from "../lib/auth-session";
-import { decodeInbox, type Notice } from "../lib/notifications";
+import { decodeInbox, notificationAge, type Notice } from "../lib/notifications";
 import { notify } from "../lib/notify";
 import {showBrowserReminders} from '../lib/browser-reminders';
 import { stageNotificationDelete } from "../lib/notification-delete";
@@ -17,6 +17,8 @@ import { DeleteAllNotifications } from "./notification-delete-all";
 import { AppLink } from "./app-link";
 import { useAppAccount } from "./app-session-guard";
 import { useDismiss } from "./ui-app/use-dismiss";
+import { badgeText } from "../lib/navigation-counts";
+import './app-notifications.css';
 
 const NOTIFICATION_INTERVAL = 60_000;
 const NOTIFICATION_VISIBILITY_AGE = 30_000;
@@ -150,21 +152,30 @@ export function useNotifications(): Inbox | null {
 /** The bell with its popover, placed inside a positioned header. */
 export function NotificationBell() {
   const t = useT("app");
+  const locale = useLocale();
   const inbox = useContext(NotificationContext);
   const { request } = useAppAccount();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  const [now, setNow] = useState(Date.now);
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
 
   function close(returnFocus: boolean) {
     setOpen(false);
-    if (returnFocus) trigger.current?.focus();
+    if (returnFocus) trigger.current?.focus({preventScroll: true});
   }
 
   useDismiss(root, open && !confirming, (by) => close(by === "escape"));
-  useEffect(() => { if (open) panel.current?.focus(); }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    // The tall, in-place panel must not scroll its sticky header's document into view.
+    panel.current?.focus({preventScroll: true});
+    setNow(Date.now());
+    const timer = window.setInterval(() => setNow(Date.now()), 60000);
+    return () => window.clearInterval(timer);
+  }, [open]);
 
   if (!inbox) return null;
   const { unread, items, failed } = inbox;
@@ -173,7 +184,7 @@ export function NotificationBell() {
   function markRead({ id, read }: Notice) {
     if (read) return;
     // A read notice is no longer a button, so focus stays in the popover.
-    panel.current?.focus();
+    panel.current?.focus({preventScroll: true});
     request(`/api/v1/users/notifications/${id}`, record, { method: "PATCH", body: { read: true } })
       .then(() => window.dispatchEvent(new Event("signvoice:notifications-read")))
       .catch(() => notify.error(t("unableToMarkTheNotificationAsRead")));
@@ -199,41 +210,50 @@ export function NotificationBell() {
         }}
       >
         <Bell size={20} aria-hidden="true" />
-        {unread > 0 && <span className="app-notification-badge" aria-hidden="true" />}
+        {unread > 0 && <span className="app-count-badge app-notification-badge" aria-hidden="true">{badgeText(unread, 20)}</span>}
       </button>
 
       {open && (
         <div ref={panel} role="dialog" aria-label={t("notifications")} tabIndex={-1} className="app-notifications-panel" data-testid="app-notifications-panel">
           <div className="app-notifications-head">
-            <h2>{t("notifications")}</h2>
-            <DeleteAllNotifications count={inbox.total ?? items?.length ?? 0} disabled={inbox.deleting || !items} onConfirm={inbox.clear} onOpenChange={setConfirming} />
+            <span className="app-notifications-title-icon"><Bell size={22} aria-hidden="true" /></span>
+            <div><h2>{t("notifications")}</h2><p>{t(unread ? 'notificationSummaryUnread' : 'notificationSummaryRead', {count: unread})}</p></div>
             <button type="button" aria-label={t("closeNotifications")} title={t("closeNotifications")} onClick={() => close(true)}><X size={18} aria-hidden="true" /></button>
           </div>
+          {failed && <div className="app-notifications-error" role="alert"><p>{t('unableToLoadNotificationsPleaseTryAgain')}</p><button type="button" onClick={inbox.reload}>{t('tryAgain')}</button></div>}
           {items?.length ? (
-            <ul>
-              {items.slice(0, NOTIFICATION_PREVIEW).map((item) => {
+            <div className="app-notifications-groups">
+              {[false, true].map(read => {
+                const group = [...items].sort((a,b) => Number(a.read) - Number(b.read)).slice(0, NOTIFICATION_PREVIEW).filter(item => item.read === read);
+                return group.length > 0 && <section key={String(read)} aria-label={t(read ? 'notificationReadGroup' : 'unread')}><h3>{t(read ? 'notificationReadGroup' : 'unread')}<span>{group.length}</span></h3><ul>{group.map((item) => {
+                const Icon = item.kind?.startsWith('TEACHER') ? GraduationCap : item.reward || item.kind === 'REWARD' ? Trophy : item.review ? RotateCcw : item.learning || item.kind === 'NEW_WORDS' ? BookOpen : item.reminder ? Clock3 : Bell;
+                const age = notificationAge(item.createdAt, now);
                 const content = <>
-                  <span className={clsx("app-notice-dot", item.read && "invisible")} aria-hidden="true" />
-                  <span><strong>{item.title}</strong><span className="app-notice-body">{item.body}</span>{!item.read && <span className="sr-only">{t("unread")}</span>}</span>
+                  <span className="app-notice-icon"><Icon size={20} aria-hidden="true" /></span>
+                  <span className="app-notice-copy"><strong>{item.title}</strong><span className="app-notice-body">{item.body}</span>{age && <time dateTime={item.createdAt} title={new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'}).format(new Date(item.createdAt ?? ''))}>{new Intl.RelativeTimeFormat(locale, {numeric: 'auto'}).format(age.value, age.unit)}</time>}{!item.read && <span className="sr-only">{t("unread")}</span>}</span>
+                  {!item.read && <span className="app-notice-dot" aria-hidden="true" />}
                 </>;
                 return (
-                  <li key={item.id} className="notification-row">
-                    {item.reward
+                  <li key={item.id} className={clsx('notification-row', !item.read && 'app-notice-unread')}>
+                    {item.href
+                      ? <AppLink href={item.href} className="app-notice" onClick={() => {markRead(item); close(false);}}>{content}</AppLink>
+                      : item.reward
                       ? <AppLink href="/app/phan-thuong" className="app-notice" onClick={() => { markRead(item); close(false); }}>{content}</AppLink>
                       : item.learning
                       ? <AppLink href={studyingRoute.next} className="app-notice" onClick={() => { markRead(item); close(false); }}>{content}</AppLink>
                       : item.read
                         ? <div className="app-notice">{content}</div>
                         : <button type="button" className="app-notice" onClick={() => markRead(item)}>{content}</button>}
-                    <button type="button" className="notification-delete" aria-label={t("deleteNotifications")} title={t("deleteNotifications")} disabled={inbox.deleting} onClick={() => {panel.current?.focus(); inbox.remove?.(item.id);}}><Trash2 size={18} aria-hidden="true" /></button>
+                    <button type="button" className="notification-delete" aria-label={t("deleteNotifications")} title={t("deleteNotifications")} disabled={inbox.deleting} onClick={() => {panel.current?.focus({preventScroll: true}); inbox.remove?.(item.id);}}><Trash2 size={18} aria-hidden="true" /></button>
                   </li>
                 );
+              })}</ul></section>;
               })}
-            </ul>
+            </div>
           ) : (
-            <p role="status">{items ? t("noNotificationsYet") : failed ? t("unableToLoadNotificationsPleaseTryAgain") : t("loadingNotifications")}</p>
+            <div className="app-notifications-empty" role="status"><span aria-hidden="true"><Bell size={40} /><CheckCheck size={20} /></span><strong>{items ? t("noNotificationsYet") : failed ? t('notificationUnavailable') : t("loadingNotifications")}</strong>{items && <p>{t('notificationEmptyHint')}</p>}</div>
           )}
-          <AppLink href={notificationsRoute.next} className="app-notifications-all" onClick={() => close(false)}>{t("viewAll")}</AppLink>
+          <footer className="app-notifications-footer"><AppLink href={notificationsRoute.next} className="app-notifications-all" onClick={() => close(false)}>{t("viewAll")}<ArrowRight size={16} aria-hidden="true" /></AppLink><DeleteAllNotifications count={inbox.total ?? items?.length ?? 0} disabled={inbox.deleting || !items} onConfirm={inbox.clear} onOpenChange={setConfirming} /></footer>
         </div>
       )}
     </div>

@@ -177,7 +177,12 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/learning', (await import('./routes/sentence-learning.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/learning.routes')).default);
   app.use('/api/v1/rewards', (await import('./routes/rewards.routes')).default);
+  app.use('/api/v1/collection-teaching', (await import('./routes/collection-permissions.routes')).default);
+  app.use('/api/v1/collection-teaching', (await import('./routes/collection-teaching.routes')).default);
   app.use('/api/v1/sign-collections', (await import('./routes/sign-collection.routes')).default);
+  const presentations = await import('./routes/presentation-live.routes');
+  app.use('/api/v1/presentations', presentations.presentationRouter);
+  app.use('/api/v1/shared-collections', presentations.publicPresentationRouter);
   app.use('/api/v1/shared-collections', (await import('./routes/collection-discovery.routes')).default);
   app.use('/api/v1/shared-collections', (await import('./routes/sign-collection.routes')).sharedCollectionRouter);
   app.use('/api/v1/sign-notes', (await import('./routes/sign-collection.routes')).signNoteRouter);
@@ -189,6 +194,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/favorites', (await import('./routes/favorites.routes')).default);
   app.use('/api/v1/history', (await import('./routes/history.routes')).default);
   app.use('/api/v1/conversations', (await import('./routes/conversation.routes')).default);
+  app.use('/api/v1/users/navigation-counts', (await import('./routes/navigation-counts.routes')).default);
   app.use('/api/v1/users', (await import('./routes/user.routes')).default);
   app.use('/api/v1/users', (await import('./routes/notification.routes')).default);
   app.use('/api/v1', (await import('./routes/notification.routes')).notificationDeletionRouter);
@@ -199,7 +205,10 @@ export async function createApp(): Promise<Application> {
   const deletionRoutes = await import('./routes/account-deletion.routes');
   app.use('/api/v1/users/me/deletion-request', deletionRoutes.accountDeletionRouter);
   app.use('/api/v1/admin/account-deletions', deletionRoutes.adminAccountDeletionRouter);
+  app.use('/api/v1', (await import('./routes/teacher.routes')).default);
+  app.use('/api/v1', (await import('./routes/class.routes')).default);
   app.use('/api/v1/admin', (await import('./routes/admin.routes')).default);
+  app.use('/api/v1/realtime', (await import('./routes/realtime.routes')).default);
 
   // Browsers with an old registration need an update that unregisters it.
   app.get(/^\/flutter_service_worker\.js$/, (_req, res) => {

@@ -48,7 +48,8 @@ export default function NotificationsPage() {
 
   function open(item: Notice) {
     if (item.read || acknowledged.has(item.id)) {
-      if (item.reward) router.push("/app/phan-thuong");
+      if (item.href) router.push(item.href);
+      else if (item.reward) router.push("/app/phan-thuong");
       else if (item.learning) router.push(studyingRoute.next);
       return;
     }
@@ -57,7 +58,8 @@ export default function NotificationsPage() {
       if (signal.aborted) return;
       setAcknowledged((previous) => new Set([...previous, item.id]));
       window.dispatchEvent(new Event("signvoice:notifications-read"));
-      if (item.reward) router.push("/app/phan-thuong");
+      if (item.href) router.push(item.href);
+      else if (item.reward) router.push("/app/phan-thuong");
       else if (item.learning) router.push(studyingRoute.next);
     }, t("unableToOpenTheNotificationPleaseTry"));
   }

@@ -6,10 +6,12 @@ export type SharedProblem = "gone" | "busy" | "failed";
 export type SharedResult = { data: SharedCollectionData; problem?: undefined } | { data?: undefined; problem: SharedProblem };
 
 /** Anonymous read. It runs in the browser because the API limits each client address. */
-export async function readSharedCollection(code: string, page: number, signal: AbortSignal): Promise<SharedResult> {
+export async function readSharedCollection(code: string, page: number, signal: AbortSignal, search = ''): Promise<SharedResult> {
   if (!isShareCode(code)) return { problem: "gone" };
   try {
-    const response = await fetch(`/api/v1/shared-collections/${code}?page=${page}`, {
+    const params = new URLSearchParams({page: String(page)});
+    if (search) params.set('search', search);
+    const response = await fetch(`/api/v1/shared-collections/${code}?${params}`, {
       cache: "no-store", credentials: "omit", redirect: "error", headers: { Accept: "application/json" },
       signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
     });

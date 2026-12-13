@@ -147,7 +147,7 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 	const staffModules = buildAdminModules(staffAuth);
 	assert.deepEqual(
 		staffModules.map((item) => item.key),
-		["dictionary", "contentReview", "categories", "collections", "learning"],
+		["teachers", "rewards", "dictionary", "contentReview", "categories", "collections", "learning"],
 	);
 	assert.equal(
 		staffModules.find((item) => item.key === "dictionary")?.href,
@@ -170,6 +170,7 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 	assert.deepEqual(
 		adminModules.map((item) => [item.key, item.href]),
 		[
+      ['teachers', '/app/quan-tri/giao-vien'],
       ["rewards", "/app/quan-tri/phan-thuong"],
 			["users", "/app/quan-tri/tai-khoan"],
 			["roles", "/app/quan-tri/vai-tro"],

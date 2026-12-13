@@ -1,4 +1,8 @@
 import {ScoringReport} from '../models/ScoringReport.model';
+import {TeacherApplication} from '../models/TeacherApplication.model';
+import {detachClassroomAccount} from './class-lifecycle.service';
+import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
+import {AuditLog} from '../models/AuditLog.model';
 import mongoose, { ClientSession, Types } from 'mongoose';
 import { User, IUser, AccountStatus, AccountType } from '../models/User.model';
 import { UserSettings } from '../models/UserSettings.model';
@@ -55,6 +59,10 @@ export async function userTransaction<T>(userId: Types.ObjectId, operation: (ses
 }
 export async function clearOwnedData(userId: Types.ObjectId, session: ClientSession, deletingAccount = false) {
   const collections=await SignCollection.find({userId}).select('_id').session(session).lean();
+  const grantFilter = {$or: [{collectionId: {$in: collections.map(row => row._id)}}, ...(deletingAccount ? [{ownerId: userId}, {teacherId: userId}] : [])]};
+  const grants = await CollectionTeachingGrant.find(grantFilter).select('_id').session(session);
+  await AuditLog.deleteMany({resourceType: 'CollectionTeachingGrant', resourceId: {$in: grants.map(row => row._id)}}, {session});
+  await CollectionTeachingGrant.deleteMany(grantFilter, {session});
   const reports = await CollectionReport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
   const imports = await CollectionImport.deleteMany({$or:[{userId},{collectionId:{$in:collections.map(row=>row._id)}}]},{session});
   const favorites = await Favorite.find({userId}).session(session);
@@ -68,6 +76,11 @@ export async function clearOwnedData(userId: Types.ObjectId, session: ClientSess
   const settings = await UserSettings.deleteOne({userId}, {session});
   await NotificationDismissal.collection.deleteMany({userId}, {session});
   if (deletingAccount) {
+    await detachClassroomAccount(userId, session, new Date());
+    const applications = await TeacherApplication.find({userId}).select('_id').session(session);
+    await AuditLog.deleteMany({resourceType: 'TeacherApplication', resourceId: {$in: applications.map(row => row._id)}}, {session});
+    await TeacherApplication.deleteMany({userId}, {session});
+    await TeacherApplication.updateMany({reviewedBy: userId}, {$set: {reviewedBy: null}}, {session});
     await RewardGrant.deleteMany({userId}, {session});
     await RewardEvaluation.deleteOne({userId}, {session});
     // Spent codes are never returned to the pool, even after account deletion.

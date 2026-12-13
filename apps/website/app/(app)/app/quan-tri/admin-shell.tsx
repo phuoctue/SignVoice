@@ -21,7 +21,8 @@ import {
 	X,
 } from "lucide-react";
 import { usePathname } from "../../../../lib/i18n/app-navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useContext, useEffect, useState } from "react";
+import { NavigationCountBadge, NavigationCountsContext } from "../../../../components/navigation-counts";
 import { AppLink } from "../../../../components/app-link";
 import { NotificationBell } from "../../../../components/app-notifications";
 import { useAppAccount } from "../../../../components/app-session-guard";
@@ -44,6 +45,7 @@ import "./quan-tri.css";
 type NavKey = AdminModuleCard["key"];
 
 const navIcons: Record<NavKey, LucideIcon> = {
+  teachers: GraduationCap,
   rewards: Award,
 	content: FileCheck2,
 	contentReview: FileCheck2,
@@ -61,7 +63,7 @@ const navGroups: { title: string; keys: NavKey[] }[] = [
 		title: "Quản trị nội dung",
 		keys: ["contentReview", "content", "dictionary", "categories", "collections", "learning"],
 	},
-	{ title: "Quản trị hệ thống", keys: ["users", "roles", "sessions", "rewards"] },
+	{ title: "Quản trị hệ thống", keys: ["teachers", "users", "roles", "sessions", "rewards"] },
 ];
 
 function resolveRoleBadge(auth: AdminAuth | null): {
@@ -109,6 +111,7 @@ function resolveRouteCrumb(path: string): {
 		return { currentLabel: "Tổng quan" };
 	}
   if (path === "/app/quan-tri/phan-thuong") return { currentLabel: "Phần thưởng" };
+  if (path === '/app/quan-tri/giao-vien') return {currentLabel: 'Duyệt giáo viên'};
 	if (path === "/app/quan-tri/hoc-tap") {
 		return { currentLabel: "Học tập" };
 	}
@@ -170,6 +173,7 @@ function NavItem({
 	testId,
 	current,
 	onNavigate,
+	count,
 }: {
 	href: string;
 	label: string;
@@ -177,6 +181,7 @@ function NavItem({
 	testId: string;
 	current: boolean;
 	onNavigate: () => void;
+	count?: number;
 }) {
 	const { label: adminLabel } = useAdminCopy();
 	return (
@@ -188,8 +193,9 @@ function NavItem({
 				className="qt-nav-link"
 				onClick={onNavigate}
 			>
-				<Icon size={19} aria-hidden="true" />
-				<span className="truncate">{adminLabel(label)}</span>
+				<Icon size={22} aria-hidden="true" />
+				<span className="qt-nav-label">{adminLabel(label)}</span>
+				<NavigationCountBadge count={count} />
 			</AppLink>
 		</li>
 	);
@@ -200,6 +206,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 	const { t: adminT, label: adminLabel } = useAdminCopy();
 	const path = usePathname();
 	const { request } = useAppAccount();
+	const counts = useContext(NavigationCountsContext);
 	const desktop = useDesktopLayout();
 	const [auth, setAuth] = useState<AdminAuth | null>(null);
 	const [menuOpen, setMenuOpen] = useState(false);
@@ -222,7 +229,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 		return () => controller.abort();
 	}, [request, retryKey]);
 
-	const modules = auth?.isStaff ? buildAdminModules(auth) : [];
+	const modules = auth ? buildAdminModules(auth) : [];
 	const role = resolveRoleBadge(auth);
 	const crumb = resolveRouteCrumb(path);
 	useEffect(() => {
@@ -276,6 +283,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
 										label={adminLabel(item.title)}
 										icon={navIcons[item.key]}
 										testId={`admin-nav-${item.key}`}
+										count={item.key === 'contentReview' ? (auth?.can('dictionary:write') ? counts.contentReview : undefined)
+                      : item.key === 'teachers' ? counts.teachers
+                      : item.key === 'collections' && auth?.can('collections:moderate') ? counts.collections : undefined}
 										current={
 											path === item.href || path.startsWith(`${item.href}/`)
 										}
