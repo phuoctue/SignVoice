@@ -1,14 +1,37 @@
-# CLASSROOM_API — Hợp đồng API lớp học Pha 1
+# CLASSROOM_API — Lớp đã triển khai và hợp đồng đề xuất
 
-Trạng thái: **ĐỀ XUẤT, chưa triển khai, chưa có code** · Ngày: 2026-12-12 · Task: TEACH-API / TEACH-API-R1 / APIDOCFIX (chỉ tài liệu)
+Trạng thái: **ĐÃ CÓ lớp/thành viên; CHƯA CÓ bài giao, bảng tiến độ và CSV tiến độ** · Ngày hợp đồng gốc: 2026-12-12 · Đối chiếu P4: 2026-12-13, `dev` tại `bf6e7a56` (chỉ tài liệu).
 Căn cứ: TEACH-DESIGN §14–16 và §22 (quyết định chủ dự án 2026-12-11, chat). Tài liệu thiết kế/audit gốc nằm ngoài repo (`E:\WorkSpace\SignVoice\TEACH-DESIGN.md`, `TEACH-AUDIT.md`); mọi điều cần thiết đã được chép lại bên dưới để tài liệu này tự đứng được.
-Đối chiếu lại tại `gitlab/dev` (`846d32ed`) cho review round 1: nguồn và hành vi đã xác minh ở mục 15. Đây là hợp đồng cho thay đổi tương lai, **không khẳng định backend hiện đã có lớp học**. Mục 6/9 chỉ rõ phần phải sửa khi triển khai; task R1 không sửa source. Các khuyến nghị Q1–Q14 đã được nhận ở mục 13; chỉ điểm xung đột quyết định chủ dự án mới đánh dấu **OWNER QUESTION**.
+Mục **Hiện trạng đã đối chiếu** dưới đây mô tả code hiện có. Mục 0–16 giữ hợp đồng thiết kế và lịch sử review tại `846d32ed`; đó **không phải đặc tả đầy đủ của runtime hiện tại**, kể cả khi đường dẫn trùng route đã có. Khi khác nhau, dùng source được dẫn ở phần hiện trạng; không dùng DTO, trạng thái hoặc acceptance cũ để khẳng định tính năng đã chạy. P4 chỉ đọc source/test, không chạy backend, trình duyệt hay nghiệm thu TEST.
+
+## Hiện trạng đã đối chiếu
+
+Các đường API dưới đây có tiền tố `/api/v1`. Nguồn đăng ký route và validation: [backend/src/routes/class.routes.ts](../../backend/src/routes/class.routes.ts). Router yêu cầu đăng nhập, tài khoản thường và đặt `Cache-Control: no-store` cho các tiền tố lớp; không mở quyền lớp cho khách.
+
+| Phần đã có code | Route và giới hạn hiện tại | Nguồn đối chiếu |
+|---|---|---|
+| Hướng dẫn giáo viên | `GET/POST /teachers/onboarding` lưu cờ đã hiểu theo tài khoản. | [class.routes.ts](../../backend/src/routes/class.routes.ts) |
+| Quản lý lớp | `POST/GET /classes`, `GET/PATCH /classes/:id`, `POST /classes/:id/archive`; tên, mô tả tùy chọn, cấp độ và chế độ `APPROVE/OPEN`. Không có bài giao hay số liệu tiến độ trong DTO lớp. | [class.routes.ts](../../backend/src/routes/class.routes.ts), [class.service.ts](../../backend/src/services/class.service.ts) (`classDto`, `createClass`, `updateClass`) |
+| Mã lớp | `POST/DELETE /classes/:id/join-code`; mã rõ chỉ trả khi tạo lớp/đổi mã. Đây là mã tham gia lớp, **khác mã/QR chia sẻ bộ ký hiệu** của [pilot Pha 0](TEACHER_PILOT.md). | [class.routes.ts](../../backend/src/routes/class.routes.ts), [class.service.ts](../../backend/src/services/class.service.ts) |
+| Xem lớp và tham gia | `POST /classes/join/preview` chỉ xem trước; `POST /classes/join` mới tham gia sau đồng ý. `OPEN` vào `ACTIVE`, `APPROVE` chờ `PENDING`; không tự ghi danh khi mở liên kết/QR. | [student-classes.tsx](../../apps/website/components/student-classes.tsx), [class-membership.service.ts](../../backend/src/services/class-membership.service.ts) (`enrol`) |
+| Lời mời | `POST /classes/:id/invitations` nhận email làm địa chỉ mời, trả biên nhận `202`; `POST /class-invitations/:id/accept` vẫn cần bí danh và đồng ý, hoặc `/decline` để từ chối. Email nhập để mời không phải trường email trả trong danh sách học viên. | [class.routes.ts](../../backend/src/routes/class.routes.ts), [student-classes.tsx](../../apps/website/components/student-classes.tsx) |
+| Thành viên | `GET /classes/:id/members`, duyệt/từ chối/gỡ/cho phép tham gia lại và `PATCH /classes/:id/members/:memberId` cho tên/ghi chú riêng của giáo viên. DTO hiện có `memberId,displayName,note,state,joinedAt`; ngày tham gia **không phải thời gian hoạt động học**. Không trả email, `userId`, video/điểm camera hay tiến độ học. | [class.routes.ts](../../backend/src/routes/class.routes.ts), [class-membership.service.ts](../../backend/src/services/class-membership.service.ts) (`memberDto`) |
+| Lớp của tôi | `GET /me/classes`; `PATCH /classes/:id/membership` đổi/xóa bí danh; `POST /classes/:id/consent` đồng ý lại; `DELETE /classes/:id/membership` tự rời hoặc hủy yêu cầu. UI có hộp xác nhận rời lớp; service xóa membership/thông báo lớp, giữ dữ liệu học cá nhân. | [student-classes.tsx](../../apps/website/components/student-classes.tsx), [class-membership.service.ts](../../backend/src/services/class-membership.service.ts) (`ownClassMembership`) |
+| Quyền riêng tư và xuất của chính mình | `GET /classes/:id/privacy` trả thông tin consent cho thành viên `ACTIVE/PENDING`; `GET /me/classes/export` gọi luồng xuất dữ liệu chính chủ. **Đây không phải CSV tiến độ dành cho giáo viên.** | [class.routes.ts](../../backend/src/routes/class.routes.ts) |
+
+**Đồng ý trước khi vào lớp:** trên web `/app/lop-cua-toi`, nhập mã hoặc mở `?code=…` chỉ xem tên lớp/giáo viên trước. Người học đọc nội dung chia sẻ, tự đặt bí danh (không email/URL), xác nhận **“Tôi xác nhận mình từ 16 tuổi hoặc là học viên trung tâm.”**, rồi bấm **Đồng ý và tham gia**; có thể hủy màn đồng ý hoặc từ chối lời mời. Server kiểm `eligibilityConfirmed:true` và `consentVersion`; phiên bản hiện tại là `2026-12-11`. Khi nội dung đổi, UI cho xem lại và đồng ý; có thể rút đồng ý bằng **Rời lớp**, kể cả yêu cầu đang chờ duyệt. Nguồn: [student-classes.tsx](../../apps/website/components/student-classes.tsx), [class-policy.ts](../../backend/src/services/class-policy.ts), [class-membership.service.ts](../../backend/src/services/class-membership.service.ts).
+
+**Giới hạn dữ liệu và phần còn chờ:** `classConsent.shows` hiện vẫn chứa `COMPLETION_PERCENT`, `SIGNS_MEMORISED`, `HARD_WORDS`, `CSV_EXPORT`, `PRIOR_ASSIGNED_ITEM_PROGRESS`; UI cũng có lời văn về tiến độ/CSV, đồng thời nói rõ hiện chỉ quản lý thành viên. Đây là phạm vi đồng ý dự kiến, **không phải bằng chứng đã có bài giao, bảng tiến độ, từ khó của lớp hay CSV tiến độ**. Router hiện không đăng ký A1–A7, P1–P3 dưới đây; `neverShows` nêu email, video camera, thời gian hoạt động, mục ngoài bài và lớp khác không được chia sẻ. Tên/ghi chú do giáo viên đặt không thay bí danh hay sự đồng ý của người học. Nguồn: [class-policy.ts](../../backend/src/services/class-policy.ts), [student-classes.tsx](../../apps/website/components/student-classes.tsx), [messages/vi/classroom.ts](../../apps/website/messages/vi/classroom.ts), [class.routes.ts](../../backend/src/routes/class.routes.ts), [class-membership.service.ts](../../backend/src/services/class-membership.service.ts).
+
+**Cấu hình mã lớp:** `classCodeHash` yêu cầu `CLASS_JOIN_CODE_PEPPER` riêng, ít nhất **32 ký tự**; thiếu/ngắn hơn trả `503 CLASSROOM_NOT_READY`. Không ghi giá trị bí mật vào tài liệu/log. Chưa kiểm biến môi trường trên TEST; cần người phụ trách xác nhận trước buổi thử mã lớp. Nguồn: [backend/src/services/class-policy.ts](../../backend/src/services/class-policy.ts).
+
+**Giới hạn bằng chứng:** [apps/website/e2e/classroom.cjs](../../apps/website/e2e/classroom.cjs) dùng API fixture trên host local, có ca QR chỉ preview, consent, chờ duyệt, mời lại, rời lớp và lỗi/thử lại; script có kiểm trợ năng và ảnh ở 1440/390 px. Việc đọc script không xác nhận test PASS, backend thật hay bản TEST đã sẵn sàng. Không dùng ảnh Pha 0 ngày 2026-12-11 làm bằng chứng cho R4C.
 
 ## 0. Quyết định đã chốt (ràng buộc cứng của hợp đồng)
 
-**R4C (2026-12-12), phạm vi đã triển khai:** lớp/thành viên C1–C8, J1–J3, M1–M7, P4/D1; chưa có bài giao, bảng tiến độ hoặc CSV tiến độ. Tái sử dụng `teacher_applications` và trạng thái `APPROVED/REVOKED` của Pha 0 thay vì thêm `teacher_profiles` song song. Cờ hướng dẫn lưu theo tài khoản tại `GET/POST /teachers/onboarding`. Quyết định mới mục3 của TEACHER-FLOW-R4 thêm mô tả lớp, lời mời bằng email (`POST /classes/:id/invitations`, `POST /class-invitations/:id/accept|decline`) và `PATCH /classes/:id/members/:memberId` cho tên/ghi chú **riêng của giáo viên**; không thay bí danh hoặc sự đồng ý do học sinh tự đặt. Lời mời chỉ vào lớp sau khi học sinh chấp nhận cùng màn đồng ý, vẫn áp dụng APPROVE/OPEN; tối đa30 lời mời/lớp, hạn7 ngày, biên nhận202 cố định không lộ tài khoản có tồn tại. Mã cần `CLASS_JOIN_CODE_PEPPER` riêng (ít nhất32 ký tự); limiter hiện dành cho một instance. Hợp đồng bài giao bên dưới vẫn là kế hoạch tương lai.
+**Ranh giới R4C:** C1–C8, J1–J3, M1–M7, P4/D1 có route; chi tiết hiện hành nằm ở phần hiện trạng bên trên. `teacher_applications` với trạng thái `APPROVED/REVOKED` được tái sử dụng thay cho `teacher_profiles`/`VERIFIED/SUSPENDED` trong thiết kế cũ; nguồn: [class-access.service.ts](../../backend/src/services/class-access.service.ts). Bảng quyết định và mục 1–16 bên dưới là **hợp đồng thiết kế gốc**, không cập nhật ngược mọi DTO/schema theo R4C. Đặc biệt các trường tiến độ/CSV ở đây vẫn là đề xuất.
 
-**R4C-R1:** cờ nội bộ `teacher_applications.classroomAccessSuspended` giữ đình chỉ qua nộp lại/từ chối đơn; chỉ duyệt lại mới xóa cờ, không phục hồi mã cũ. Ngoại lệ lớp nháp PENDING chỉ dành cho hồ sơ không bị đình chỉ. Mời lại tài khoản đã REMOVED thực hiện M7 (xóa marker và audit) cùng transaction tạo lời mời nếu còn chỗ; không khôi phục alias/ghi chú/consent hay tự vào lớp. Đây là đường phục hồi sau tải lại trang, vẫn dùng biên nhận202 cố định và yêu cầu đồng ý mới. Job retention dùng ngân sách30s, lô tối đa20 lớp, abort signal và thời gian còn lại cho truy vấn/commit/rollback; CLASS_DATA_PURGE chỉ lưu số lượng lớp/membership/lời mời/thông báo bị xóa trong cùng transaction.
+**Ghi nhận lịch sử R4C-R1 (2026-12-12):** bổ sung đình chỉ quyền lớp, mời lại người đã bị gỡ và retention. P4 không nghiệm thu các job, transaction hoặc môi trường; không coi ghi nhận lịch sử này là kết quả chạy mới.
 
 | Quyết định | Hệ quả trong API |
 |---|---|
@@ -36,6 +59,9 @@ Căn cứ: TEACH-DESIGN §14–16 và §22 (quyết định chủ dự án 2026-
 Tên collection theo kiểu hiện có (`snake_case`). Các model sở hữu trực tiếp theo người dùng (`teacher_profiles`, `class_memberships`, `assignment_progress`) mang **`userId`**. `classes.ownerUserId`, `assignments.createdBy`, `teacher_profiles.reviewedBy` là tham chiếu khác, **không** được quét tự động bằng `userId`; phải detach/xuất theo mục 9. Không đổi tên `classes.ownerUserId` thành `userId` vì sẽ xóa lớp còn HS khi purge GV. Model đặt trong `backend/src/models/Class.model.ts` (một file, như `Learning.model.ts`); `timestamps: true` trừ khi ghi chú khác. Khai báo `.index()` trong schema; triển khai phải có kiểm tra/provision index riêng theo mẫu `ensureSentenceIndexes` ở `server.ts`: production và local Atlas đang tắt autoIndex/autoCreate, không giả định schema tự tạo index. Không tự sửa index DB thật; thiếu unique/counter index thì module chưa được mở.
 
 ### 2.1 `teacher_profiles`
+
+**Thiết kế cũ, không phải model đang dùng:** R4C dùng `teacher_applications` như phần hiện trạng; không tạo model song song theo bảng này.
+
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
 | `userId` | ObjectId, required | 1 hồ sơ/người |
@@ -87,6 +113,9 @@ Khi rời (`LEFT`): xóa hàng ngay, vào lại tự do. Khi `REMOVED`: chỉ gi
 Giới hạn cần **ghi chung một document**, không chỉ count trong snapshot transaction: J2 OPEN tăng có điều kiện `memberCount < cap` (60/nháp5), không khớp → CLASS_FULL; J2 APPROVE tăng có điều kiện `pendingCount < pendingCap` (30/nháp5), không khớp → CLASS_PENDING_LIMIT. PENDING không giữ một trong 60 chỗ. M2 chuyển yêu cầu chưa hết hạn bằng một update có điều kiện `memberCount < cap`, tăng memberCount và giảm pendingCount cùng transaction chuyển membership; đầy → CLASS_FULL và giữ yêu cầu tới hạn. M3/M4/M5/purge HS giảm đúng counter theo trạng thái cũ, retry không giảm hai lần. Hết hạn PENDING xóa như LEFT, giảm pendingCount trong cùng transaction; lọc hết hạn ngay khi đọc/duyệt, dọn trước J2/M2 và bằng job startup+6h có budget/idempotency (không TTL-delete riêng làm lệch counter). Thêm index `{state:1,pendingExpiresAt:1}` cho job. C1 tuần tự hóa tương tự trên `teacher_profiles.activeClassCount`; race 10 lớp/60 ACTIVE/30 PENDING chỉ một thắng ở chỗ cuối. Counter lưu trong DB không xuất trực tiếp trong DTO và không dùng cho thống kê đủ đồng ý; trường DTO pendingCount cùng tên phải tính lại từ yêu cầu chưa hết hạn đủ consent/User theo7.0.
 
 ### 2.4 `assignments`
+
+**CHƯA TRIỂN KHAI** — schema đề xuất cho bài giao.
+
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
 | `classId`, `createdBy` | ObjectId | |
@@ -103,6 +132,9 @@ Giới hạn cần **ghi chung một document**, không chỉ count trong snapsh
 Index: `{classId:1,status:1,dueAt:1}`; `{'items.refId':1}` multikey (tìm bài tập chứa một mục — dùng cho thông báo/đối soát v2, không cần trên đường nóng MVP).
 
 ### 2.5 `assignment_progress` (chỉ giữ cái **không suy ra được** — khác design §14)
+
+**CHƯA TRIỂN KHAI** — không suy ra có tiến độ lớp từ dữ liệu học cá nhân đã có.
+
 Design đề xuất `assignment_progress` là **cache** cập nhật bằng hook sau mutation học. Hợp đồng này **bỏ cache**: tiến độ luôn **tính khi đọc** từ `WordProgress`/`SentenceProgress` (mục 7), nên không có hook vào `learning.routes.ts`, không có lệch dữ liệu (R6), không cần job đối soát. Bảng chỉ lưu trạng thái do người dùng/hệ thống đặt:
 
 | Trường | Kiểu | Ghi chú |
@@ -119,6 +151,8 @@ Index: `{assignmentId:1,userId:1}` **unique**; `{classId:1,userId:1}` (xóa khi 
 Audit dùng `AuditLog` hiện có (mục 10), không thêm collection.
 
 ## 3. Ma trận quyền
+
+**Ma trận thiết kế:** các quyền giao bài/tiến độ/CSV bên dưới chưa có; trạng thái giáo viên hiện hành dùng `APPROVED/REVOKED`, không phải tên trạng thái cũ trong bảng.
 
 Ký hiệu: ✔ được · ✖ bị từ chối · `404` trả "không tìm thấy" (không lộ tồn tại). "Chủ lớp" = `ownerUserId` trùng người gọi và membership `TEACHER ACTIVE` cùng lớp; thao tác cần VERIFIED kiểm thêm hồ sơ. Ngoại lệ PENDING được ghi rõ trong bảng.
 
@@ -148,6 +182,8 @@ Nguyên tắc cô lập chéo lớp (bắt buộc có test phủ định, mục 
 5. GV chuyển sang `SUSPENDED` → mọi route GV của lớp đó trả `403 TEACHER_SUSPENDED`; HS thấy lớp ở trạng thái "tạm dừng" (không thấy bài mới). Dữ liệu không bị xóa.
 
 ## 4. Danh sách endpoint
+
+**Danh sách thiết kế, không phải danh mục API runtime.** C1–C8/J1–J3/M1–M7/P4/D1 có route nhưng DTO hiện hành khác các ví dụ cũ (ví dụ C2 không có `assignmentCount/dueSoonCount`). A1–A7 và P1–P3 **chưa triển khai**; lời mời và chỉnh ghi chú bổ sung trong phần hiện trạng, không có trong bảng gốc này.
 
 Định dạng lỗi chung (HTTP + `code`): `401 AUTH_REQUIRED`, `403 AUTH_GUEST_RESTRICTED`, `422 VALIDATION_ERROR`, `404 NOT_FOUND`, `429 CLASS_RATE_LIMITED`, `423 ACCOUNT_DELETION_PENDING` (mã hiện có: authenticate chặn non-GET/HEAD/OPTIONS, kể cả POST preview J1; `userTransaction` chặn mutation. Module còn chặn mọi route GV, kể cả GET P1/P2, khi chờ xóa; mục 7.0). Chỉ liệt kê thêm lỗi riêng từng endpoint. Mọi endpoint ghi (POST/PATCH/DELETE) chạy trong `userTransaction`/`mongoose.connection.transaction` để tránh va chạm xóa tài khoản đang chạy.
 
@@ -188,7 +224,7 @@ Rate limit mặc định (`express-rate-limit`, `keyGenerator: req => String(req
 
 ### 4.3 Tham gia bằng mã (kèm đồng ý)
 
-**Owner approved 2026-12-11 (chat)** — chủ dự án đã duyệt nội dung đồng ý VI/EN của mục này tại bản `636211cd`; ghi nhận trạng thái, không thay đổi lời văn. Cổng phát hành vẫn giữ: phải có tư vấn pháp lý phù hợp trước bất kỳ việc sử dụng nào với học viên dưới 16 tuổi. Chờ pilot Pha 0 với giáo viên thật và quyết định của chủ dự án trước khi code Pha 1.
+**Owner approved 2026-12-11 (chat), lịch sử hợp đồng** — chủ dự án đã duyệt nội dung đồng ý VI/EN của mục này tại bản `636211cd`; không thay đổi lời văn trong P4. Cổng tư vấn pháp lý trước sử dụng dưới 16 tuổi vẫn được giữ. Điều kiện chờ pilot trước khi code Pha 1 là quyết định ở thời điểm thiết kế; hiện R4C đã có code lớp/thành viên, chưa có bài giao/tiến độ/CSV. Ghi nhận này không xác nhận pilot đã diễn ra hay cho phép mở tính năng tiếp theo.
 
 | # | Method + path | Ai | Rate limit |
 |---|---|---|---|
@@ -232,6 +268,9 @@ Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVW
 - **M7** chỉ marker REMOVED trong lớp mình: xóa marker → `{restored:true}`; **không** tạo ACTIVE/khôi phục alias, consent hay progress; HS nhập mã và đồng ý lại, APPROVE vẫn cần M2. Membership TEACHER/khác lớp →404; trạng thái khác →409 MEMBERSHIP_STATE_INVALID. Audit CLASS_MEMBER_RESTORE.
 
 ### 4.5 Bài tập
+
+**CHƯA TRIỂN KHAI** — A1–A7 và các DTO dưới đây chỉ là đề xuất.
+
 | # | Method + path | Ai | Rate limit |
 |---|---|---|---|
 | A1 | `POST /classes/:id/assignments` | GV VERIFIED chủ lớp | 30/giờ/lớp |
@@ -263,6 +302,9 @@ Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVW
 - **A7** body `{reason:'NO_CAMERA'|'PERMISSION_DENIED'|'ACCESSIBILITY'|'DEVICE_UNSUPPORTED'}` → `{cameraNotApplicable:true}`. Chỉ hợp lệ khi bài có `cameraRequired=true` (khác → `409 CAMERA_NOT_REQUIRED`). Idempotent. Hiệu lực phải được `assertCameraProgress` đọc trong đúng ngữ cảnh bài (6.1), không chỉ đổi cách tính bảng. Không tự đặt REMEMBERED/trao thưởng. Không cần xin phép GV; GV chỉ thấy cờ tổng hợp "không áp dụng" (7.3), không thấy lý do.
 
 ### 4.6 Bảng tiến độ, xuất, nhắc
+
+**P1–P3 CHƯA TRIỂN KHAI** (tiến độ/CSV/nhắc bài). P4 có route quyền riêng tư; response thật lấy từ `classConsent` (`version`, không phải trường `consentVersion` của ví dụ cũ), xem [class.routes.ts](../../backend/src/routes/class.routes.ts).
+
 | # | Method + path | Ai | Rate limit |
 |---|---|---|---|
 | P1 | `GET /classes/:id/assignments/:aid/progress` | GV VERIFIED chủ lớp | 20/phút/người |
@@ -309,6 +351,8 @@ Thêm các mã này vào `errorCodes.ts` hoặc dùng chuỗi trực tiếp như
 
 ## 6. Tương thích với dữ liệu/route hiện có
 
+**Kế hoạch tích hợp bài giao, chưa triển khai:** mô tả nền và việc cần làm ở thời điểm thiết kế, không phải kết quả rà lại toàn bộ hệ thống học tập trong P4.
+
 Thuật toán SRS và tiêu chí practice/mastery giữ nguyên; WordProgress/LearningEvent cần provenance tối thiểu và evaluator thưởng phải phân biệt mastery với camera thật theo6.1. **Không thể giữ nguyên toàn bộ route/service học tập** mà đáp ứng §22 #9: các thay đổi giới hạn dưới đây là dependency bắt buộc của feature task, chưa được triển khai trong task docs.
 
 ### 6.1 Ngữ cảnh học bài giao và camera (chọn hướng 1 của M1)
@@ -329,6 +373,8 @@ Backend hiện bật `CAMERA_GATE_ENABLED` mặc định; `assertCameraProgress`
 File mới lớp học/services/models/router; `AuditLog.model.ts` thêm action; `Notification.model.ts` + `notification-copy.ts` + `notification.service.ts` thêm in-app kind và **loại kind lớp khỏi batch push**; `user-data.service.ts`, `account-deletion-request.service.ts` (cả import đăng ký model và purgeDue), `user-export.service.ts` theo mục9; `app.ts` mount đúng phạm vi; `server.ts` đăng ký job retention/stop và kiểm index; `backend/docs/openapi.yaml` mô tả đầy đủ. Quyền duyệt GV vẫn dùng `users:write`, không thêm UserRole/permission. Mọi thay đổi source là feature task sau khi hợp đồng được review/owner duyệt, không thuộc task docs R1.
 
 ## 7. Cách tính tiến độ bài tập (tái dùng dữ liệu có sẵn)
+
+**CHƯA TRIỂN KHAI** — toàn bộ công thức, bảng giáo viên và ngưỡng từ khó ở mục 7 là thiết kế tương lai.
 
 Tính khi đọc; không ghi vào `WordProgress`/`SentenceProgress`; không tạo bài kiểm tra thứ hai.
 
@@ -365,6 +411,8 @@ Các trường **không bao giờ** xuất hiện trong DTO GV/CSV: email, `user
 
 ## 8. Thông báo (chỉ trong app)
 
+**Thiết kế hỗn hợp:** `ASSIGNMENT_*` vẫn chưa có tính năng bài giao. Phần hiện tại có thông báo mời/duyệt/gỡ thành viên trong [class.service.ts](../../backend/src/services/class.service.ts) (`classNotice`); bảng gốc không phải danh sách đầy đủ các kind đang dùng.
+
 Dùng `UserNotification` hiện có (`user_notifications`, TTL theo `expiresAt`, key duy nhất `{userId,key}`); kind lớp đặt expiresAt=now+30 ngày (schema không có TTL cố định30 ngày; reward hiện90 ngày); **không** gửi email/push (batch hiện đọc mọi kind, phải thêm filter loại `ASSIGNMENT_*`/`CLASS_*` cả khi batch được gọi cho notification khác; quyết định #14: chỉ trong app; hạ tầng push `deliverNotificationBatch` không được gọi cho kind lớp — **[Q9]**).
 
 | `kind` mới | Khi nào | `key` (idempotent) | `route` |
@@ -380,6 +428,8 @@ Dùng `UserNotification` hiện có (`user_notifications`, TTL theo `expiresAt`,
 - Nội dung thông báo **không** chứa dữ liệu tiến độ của người khác.
 
 ## 9. Xuất, xóa dữ liệu và lưu giữ
+
+**Hợp đồng thiết kế:** mọi nhắc đến `assignments/assignment_progress` và CSV trong mục này vẫn chờ triển khai. D1 là xuất chính chủ đã có route, không phải CSV P2; P4 không kiểm chứng lại job/purge/export runtime.
 
 ### 9.1 Khi HS rời/bị gỡ (M3/M4/M5)
 Trong cùng transaction: xóa assignment_progress của HS/lớp và UserNotification kind lớp liên quan; giảm memberCount nếu ACTIVE hoặc pendingCount nếu PENDING. M3/M5 xóa membership ngay. M4 chỉ còn marker REMOVED tối thiểu mục2.3; M7 bỏ marker để HS join/đồng ý mới. Không động WordProgress/SentenceProgress/LearningEvent. Mọi truy vấn GV loại ngay người rời/gỡ/chưa đồng ý, gồm tổng hợp. Không thể thu hồi CSV đã tải (copy đồng ý ghi rõ).
@@ -427,6 +477,8 @@ Mỗi bản ghi: `userId` (người thực hiện), `actorRole` (`TEACHER|STUDEN
 Xem bảng tiến độ (P1) **không** ghi audit (số lượng lớn, dữ liệu tổng hợp). Xuất CSV và nhắc có audit. Màn "ai đã xem tiến độ của tôi" của HS: v2.
 
 ## 11. OpenAPI
+
+**Mẫu đề xuất, không phải OpenAPI hiện hành:** schema bài giao/tiến độ/CSV dưới đây chưa có chức năng tương ứng. Không chép toàn bộ mẫu thành tài liệu API đã phát hành.
 
 `backend/docs/openapi.yaml` được kiểm bởi `backend/scripts/validate-openapi.ts` và `check-api-coverage.ts`: **mọi route thật phải có path tương ứng** — task triển khai phải thêm đủ các path trong mục 4. Đoạn dưới là phần cố định để dán (components) và đại diện cho từng nhóm; các path còn lại theo cùng khuôn (`security`, `parameters`, `$ref` response) và bảng mục 4–5.
 
@@ -589,7 +641,9 @@ ClassProgress:
 
 Tag mới `Classes` (và `Teachers` cho T1–T4) thêm vào mục `tags`. Cập nhật nhóm vai trò trong phần mô tả đầu file: "Giáo viên" = user thường có hồ sơ GV `VERIFIED`, **không** phải role `STAFF/ADMIN`.
 
-## 12. Kế hoạch kiểm thử khi triển khai (chưa có source ở R1)
+## 12. Kế hoạch kiểm thử khi triển khai (lịch sử R1)
+
+Đây là acceptance thiết kế, **không phải kết quả test đã chạy**. Source lớp/thành viên đã có ở R4C; acceptance bài giao/tiến độ/CSV vẫn chờ feature task.
 
 Backend dùng `node scripts/test-isolated.cjs` (Mongo isolated), không DB thật; viết test trước source. Các ca acceptance dưới đây là bắt buộc, không phải kết quả test đã chạy ở task docs.
 
@@ -632,6 +686,8 @@ Không có **OWNER QUESTION** mới do xung đột: M1 chọn sửa ngữ cảnh
 
 ## 14. Thứ tự triển khai gợi ý (cho Lead chia task)
 
+**Thứ tự thiết kế gốc, không phải backlog hiện tại:** lớp/thành viên đã có. Chỉ lập task tiếp theo sau quyết định của chủ dự án; không làm lại các bước đã có hay tự mở bài giao/CSV.
+
 1. Model + index + `AuditAction` + `Notification` kind + `notification-copy` (không route).
 2. Dịch vụ quyền (`class-access.service.ts`) + teacher profile + admin duyệt (T1–T4) kèm test A.
 3. Lớp + mã + join/consent + thành viên (C*, J*, M*) kèm test A/C.
@@ -668,7 +724,7 @@ Nguồn đối chiếu tại846d32ed (đường dẫn từ tài liệu này):
 
 ## 16. Review round 2 changes
 
-APIDOCFIX đóng bốn SHOULD FIX của REV-CLASSROOM-API-R2, giữ nguyên TEACH-DESIGN §22 và điều kiện thử Pha0 với GV thật trước khi code Pha1. Đây chỉ là hợp đồng, chưa triển khai hay cho phép phát hành.
+Ghi nhận lịch sử: APIDOCFIX sửa bốn SHOULD FIX của REV-CLASSROOM-API-R2, giữ nguyên TEACH-DESIGN §22 và cổng pilot tại thời điểm đó. Không coi ghi nhận này là verdict review P4, trạng thái runtime R4C hay cho phép phát hành.
 
 | Finding | Quy tắc và acceptance bổ sung |
 |---|---|
