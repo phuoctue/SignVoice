@@ -812,9 +812,45 @@ async function assertMaskMatchesVideoFrame(container, label, expected = ANSWER_M
     // Q2 ("Xin lỗi" - answerMasked: true before check): type close answer -> self-assess SAME_MEANING
     await page.getByRole("button", { name: "Câu tiếp theo" }).click();
     await assertMaskMatchesVideoFrame(page.getByRole("region", { name: "Video ký hiệu câu hỏi" }), "VIDEO_RECALL Q2 (answerMasked=true)");
+    const recallAttempt = page.getByTestId("review-quiz-attempt");
+    const recallInput = page.getByLabel("Nghĩa của ký hiệu");
+    const assertRecallAnswerHidden = async (label) => {
+      assert.equal(await page.getByTestId("review-recall-feedback").count(), 0, `${label}: no feedback before successful check`);
+      assert.ok(!(await recallAttempt.innerText()).includes("Xin lỗi"), `${label}: answer absent from visible text`);
+      assert.ok(!(await recallAttempt.ariaSnapshot()).includes("Xin lỗi"), `${label}: answer absent from accessible names and text`);
+      await assertMaskMatchesVideoFrame(page.getByRole("region", { name: "Video ký hiệu câu hỏi" }), label);
+    };
+    await assertRecallAnswerHidden("recall before typing");
     await page.getByLabel("Nghĩa của ký hiệu").fill("Xin lo");
+
+    // A failed check must retain the learner's input without revealing the answer.
+    await page.route(`**/learning/quizzes/${recallQuizId}/check`, (route) =>
+      route.fulfill({ status: 503, json: { success: false, error: { code: "SERVICE_UNAVAILABLE" } } }),
+      { times: 1 });
+    allowExpectedStatus = true;
+    await page.getByRole("button", { name: "Kiểm tra", exact: true }).click();
+    await page.getByTestId("review-action-error").waitFor();
+    allowExpectedStatus = false;
+    assert.equal(await recallInput.inputValue(), "Xin lo", "failed check retains typed answer");
+    await assertRecallAnswerHidden("recall after failed check");
+
+    // Navigation saves the draft; reopening it must restore the input and keep the mask.
+    await page.getByRole("button", { name: "Câu trước" }).click();
+    await page.getByRole("heading", { name: /Câu 1 \/ 2/ }).waitFor();
+    await page.reload();
+    await page.getByRole("heading", { name: /Câu 2 \/ 2/ }).waitFor();
+    assert.equal(await recallInput.inputValue(), "Xin lo", "reopened draft restores typed answer");
+    await assertRecallAnswerHidden("reopened unchecked recall draft");
     await page.getByRole("button", { name: "Kiểm tra", exact: true }).click();
     await page.getByTestId("review-recall-feedback").filter({ hasText: /Khá gần đáp án/ }).waitFor();
+    const recallFeedback = page.getByTestId("review-recall-feedback");
+    assert.ok((await recallFeedback.innerText()).includes("Xin lỗi"), "successful check reveals correct answer");
+    assert.ok((await recallFeedback.innerText()).includes("Xin lo"), "successful check retains learner's response");
+    assert.ok((await recallFeedback.ariaSnapshot()).includes("Xin lỗi"), "revealed answer is accessible after successful check");
+    await page.reload();
+    await page.getByRole("heading", { name: /Câu 2 \/ 2/ }).waitFor();
+    await recallFeedback.filter({ hasText: /Khá gần đáp án/ }).waitFor();
+    assert.ok((await recallFeedback.innerText()).includes("Xin lo"), "checked draft restores learner's response");
     assert.equal(await page.getByTestId("sign-video-answer-mask").count(), 0, "recall Q2 unmasks once answer is revealed");
     await page.getByRole("button", { name: "Tôi diễn đạt cùng nghĩa" }).click();
 

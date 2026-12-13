@@ -5557,5 +5557,23 @@
   "learnRecoveryBusy1": "Đóng các ứng dụng đang dùng camera, như cuộc gọi video hoặc phần mềm quay.",
   "learnRecoveryBusy2": "Sau đó bấm Thử lại.",
   "learnRecoveryUnsupported1": "Cập nhật ứng dụng và hệ thống, hoặc thử thiết bị khác.",
-  "learnRecoveryUnsupported2": "Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác."
+  "learnRecoveryUnsupported2": "Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác.",
+  "learnSelectMistakeWord": "Chọn {word} để luyện",
+  "learnChooseMistakeWords": "Chọn từ muốn luyện. Nếu không chọn, bạn sẽ luyện tất cả từ đang hiển thị.",
+  "learnSelectedMistakeWords": "Đã chọn {count} từ",
+  "learnPractiseSelectedMistakeWords": "Luyện các từ đã chọn",
+  "@learnSelectMistakeWord": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "@learnSelectedMistakeWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }

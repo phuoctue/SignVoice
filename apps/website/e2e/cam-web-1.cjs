@@ -23,7 +23,11 @@ const ticket = "fixture.fake.signature";
 const user = { id: "a".repeat(24), email: "camera@example.invalid", displayName: "Học viên", role: "USER", isGuest: false };
 
 async function setUp(context, { switchSources = false } = {}) {
-  const fixture = { signedIn: true, transport: "ready", result: null, tickets: 0, connected: 0, closed: 0, frames: 0, modes: [], saved: [] };
+  const fixture = { signedIn: true, transport: "ready", result: null, tickets: 0, connected: 0, closed: 0, frames: 0, modes: [], saved: [], translations: [], translationStatus: 200, heldTranslation: null };
+  await context.route("**/*", (route) => {
+    assert.equal(new URL(route.request().url()).hostname, "127.0.0.1", "Fixtures must never contact external services, including Google/Gemini");
+    return route.continue();
+  });
   await context.addInitScript(({ id, switchSources }) => {
     if (!sessionStorage.getItem("camera-fixture")) {
       localStorage.setItem("flutter.user_id", JSON.stringify(id));
@@ -86,7 +90,7 @@ async function setUp(context, { switchSources = false } = {}) {
     window.speechSynthesis.speak = ({ lang, text }) => { checks.speech.push({ lang, text }); };
   }, { id: user.id, switchSources });
 
-  await context.route("**/api/v1/**", (route) => {
+  await context.route("**/api/v1/**", async (route) => {
     const api = new URL(route.request().url()).pathname;
     const reply = (data) => route.fulfill({ json: { success: true, data } });
     if (api.endsWith("/auth/logout")) { fixture.signedIn = false; return reply(null); }
@@ -96,6 +100,23 @@ async function setUp(context, { switchSources = false } = {}) {
     if (api.endsWith("/users/me/deletion-request")) return reply({ status: "NONE" });
     if (api.endsWith("/auth/refresh")) return reply({ accessToken: "fixture-access" });
     if (api.endsWith("/auth/me")) return reply(user);
+    if (api.endsWith("/sign-translate")) {
+      assert.equal(route.request().method(), "POST");
+      fixture.translations.push(route.request().postDataJSON());
+      const status = fixture.translationStatus;
+      const held = fixture.heldTranslation;
+      if (held) {
+        held.received.resolve(route.request());
+        await held.release.promise;
+        // Exercise responses later than the old 250 ms assertion window.
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      }
+      const fulfillment = route.fulfill({ status, json: status === 503
+        ? { success: false, error: { code: "TRANSLATION_UNAVAILABLE", message: "Fixture unavailable" } }
+        : { success: true, data: { text: "Xin chào, cảm ơn bạn." } } });
+      if (held) held.fulfilled.resolve(fulfillment);
+      return fulfillment;
+    }
     if (api.endsWith("/ai/stream-ticket")) { fixture.tickets++; return reply({ ticket }); }
     if (api.endsWith("/conversations") && route.request().method() === "POST") {
       const body = route.request().postDataJSON();
@@ -130,6 +151,90 @@ async function setUp(context, { switchSources = false } = {}) {
 }
 
 const grant = (page) => page.getByRole("button", { name: "Cho phép camera", exact: true });
+
+async function translationCoverage(browser, origin) {
+  const context = await browser.newContext();
+  const fixture = await setUp(context, { switchSources: true });
+  const page = await context.newPage();
+  await page.goto(origin + camera);
+  await grant(page).waitFor();
+  const translate = page.getByRole("button", { name: "Dịch câu", exact: true });
+  assert.deepEqual(await page.evaluate(() => window.cameraChecks.calls), []);
+  assert.equal(fixture.tickets, 0);
+  assert.equal(fixture.frames, 0);
+  assert.deepEqual(fixture.translations, []);
+  assert.equal(await translate.isDisabled(), true);
+
+  await grant(page).click();
+  for (const word of ["xin chào", "cảm ơn"]) {
+    fixture.result = word;
+    await page.getByTestId("camera-result").filter({ hasText: word }).waitFor();
+    await page.getByRole("button", { name: "Thêm vào câu" }).click();
+  }
+  await page.getByRole("button", { name: "Dừng camera" }).click();
+  const chips = page.locator(".camera-chips button");
+  const words = ["xin chào", "cảm ơn"];
+  const assertWords = async (expected) => assert.deepEqual(
+    await chips.evaluateAll((items) => items.map((item) => item.firstChild.textContent.trim())), expected);
+  await assertWords(words);
+  assert.deepEqual(fixture.translations, [], "Recognizing/adding signs never translates automatically");
+
+  await translate.click();
+  await page.locator(".camera-translation").getByText("Xin chào, cảm ơn bạn.", { exact: true }).waitFor();
+  // Exact body equality excludes camera frames, images and any other private fields.
+  assert.deepEqual(fixture.translations, [{ words, from: "vi", to: "vi" }]);
+  await assertWords(words);
+  assert.deepEqual(await page.evaluate(() => window.cameraChecks.speech), [{ lang: "vi-VN", text: "Xin chào, cảm ơn bạn." }]);
+
+  fixture.translationStatus = 503;
+  await translate.click();
+  await page.getByRole("status").filter({ hasText: "Dịch câu chưa khả dụng. Đang dùng từ điển." }).waitFor();
+  await assertWords(words);
+  await page.waitForFunction(() => window.cameraChecks.speech.length === 2);
+  assert.deepEqual(await page.evaluate(() => window.cameraChecks.speech.at(-1)), { lang: "vi-VN", text: words.join(" ") });
+  assert.equal(await page.locator(".camera-translation").innerText(), words.join(" "));
+
+  for (const status of [200, 503]) {
+    fixture.translationStatus = status;
+    const held = fixture.heldTranslation = {
+      received: Promise.withResolvers(), release: Promise.withResolvers(), fulfilled: Promise.withResolvers(),
+    };
+    const count = fixture.translations.length;
+    const beforeSpeech = await page.evaluate(() => window.cameraChecks.speech.length);
+    await translate.click();
+    await page.getByRole("button", { name: "Đang dịch…", exact: true }).waitFor();
+    const request = await held.received.promise;
+    // Subscribe before editing: abort can fail this exact request during the click.
+    const settled = Promise.race([
+      page.waitForEvent("requestfinished", { predicate: (finished) => finished === request }),
+      page.waitForEvent("requestfailed", { predicate: (failed) => failed === request }),
+    ]);
+    assert.deepEqual(fixture.translations[count], { words: words.slice(), from: "vi", to: "vi" });
+    await chips.first().click();
+    words.shift();
+    await assertWords(words);
+    assert.equal(await translate.isEnabled(), words.length > 0);
+    held.release.resolve();
+    await held.fulfilled.promise;
+    await settled;
+    await page.waitForFunction(() => !Array.from(document.querySelectorAll("button"))
+      .some((button) => button.textContent.trim() === "Đang dịch…"));
+    // Flush browser continuations and React's next paint after network settlement.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await assertWords(words);
+    assert.equal(await page.locator(".camera-translation").count(), 0);
+    assert.equal(await page.getByText("Dịch câu chưa khả dụng. Đang dùng từ điển.", { exact: true }).count(), 0);
+    assert.equal(await page.evaluate(() => window.cameraChecks.speech.length), beforeSpeech, "A stale success/error must never speak");
+    console.log(`Stale translation ${status} settled after the mock's 600 ms delay; no stale UI or TTS.`);
+    if (words.length) {
+      await page.getByRole("button", { name: "Phát giọng nói" }).click();
+      assert.deepEqual(await page.evaluate(() => window.cameraChecks.speech.at(-1)), { lang: "vi-VN", text: words.join(" ") });
+    }
+  }
+  assert.equal(fixture.translations.length, 4);
+  await context.close();
+  console.log("Optional translation E2E passed (opt-in, gloss-only payload, 503 fallback, stale success/error and TTS).");
+}
 
 async function documentClick(page, nextURL, click) {
   const navigated = page.waitForResponse((response) =>
@@ -449,6 +554,7 @@ async function run() {
   try {
     const origin = `http://127.0.0.1:${server.address().port}`;
     await screenshots(browser, origin);
+    await translationCoverage(browser, origin);
     await browserCoverage(browser, origin);
   } catch (error) {
     console.error(error);

@@ -24,6 +24,7 @@ class _MistakesScreenState extends State<MistakesScreen> {
   bool loading = true, opening = false, unresolvedOnly = true;
   String? error, practiceError;
   int page = 1, request = 0;
+  final selectedIds = <String>{};
   List<Map<String, dynamic>> get visible =>
       data?.items
           .where((row) => !unresolvedOnly || row['resolved'] == false)
@@ -44,7 +45,13 @@ class _MistakesScreenState extends State<MistakesScreen> {
     });
     try {
       final result = await widget.service.mistakes(page: page);
-      if (mounted && ticket == request) setState(() => data = result);
+      if (mounted && ticket == request) {
+        setState(() {
+          data = result;
+          final ids = visible.map((row) => row['entryId']).toSet();
+          selectedIds.removeWhere((id) => !ids.contains(id));
+        });
+      }
     } catch (_) {
       if (mounted && ticket == request) {
         setState(
@@ -58,7 +65,10 @@ class _MistakesScreenState extends State<MistakesScreen> {
 
   Future<void> practice() async {
     if (opening || visible.isEmpty) return;
-    final ids = visible.map((row) => row['entryId'] as String).toList();
+    final ids = visible
+        .map((row) => row['entryId'] as String)
+        .where((id) => selectedIds.isEmpty || selectedIds.contains(id))
+        .toList();
     setState(() {
       opening = true;
       practiceError = null;
@@ -125,7 +135,10 @@ class _MistakesScreenState extends State<MistakesScreen> {
                 materialTapTargetSize: MaterialTapTargetSize.padded,
                 onSelected: opening
                     ? null
-                    : (_) => setState(() => unresolvedOnly = value.$1),
+                    : (_) => setState(() {
+                        if (unresolvedOnly != value.$1) selectedIds.clear();
+                        unresolvedOnly = value.$1;
+                      }),
               ),
           ],
         ),
@@ -158,9 +171,27 @@ class _MistakesScreenState extends State<MistakesScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(
-                      row['word'] as String,
-                      style: Theme.of(context).textTheme.titleMedium,
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      controlAffinity: ListTileControlAffinity.leading,
+                      title: Text(
+                        row['word'] as String,
+                        semanticsLabel: context.l10n.learnSelectMistakeWord(
+                          row['word'] as String,
+                        ),
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      value: selectedIds.contains(row['entryId']),
+                      onChanged: opening
+                          ? null
+                          : (checked) => setState(() {
+                              final id = row['entryId'] as String;
+                              if (checked == true) {
+                                selectedIds.add(id);
+                              } else {
+                                selectedIds.remove(id);
+                              }
+                            }),
                     ),
                     const SizedBox(height: 4),
                     Text(context.l10n.learnTopicP0Variant2(row['topicName'])),
@@ -195,9 +226,18 @@ class _MistakesScreenState extends State<MistakesScreen> {
               ),
             ),
           if (visible.isNotEmpty) ...[
-            Text(
-              context.l10n.learnPractiseTheP0WordsShownOnThis(visible.length),
-            ),
+            Text(context.l10n.learnChooseMistakeWords),
+            if (selectedIds.isNotEmpty)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  context.l10n.learnSelectedMistakeWords(selectedIds.length),
+                ),
+              ),
+            if (selectedIds.isEmpty)
+              Text(
+                context.l10n.learnPractiseTheP0WordsShownOnThis(visible.length),
+              ),
             const SizedBox(height: 8),
             FilledButton(
               style: notebookButtonStyle,
@@ -205,6 +245,8 @@ class _MistakesScreenState extends State<MistakesScreen> {
               child: Text(
                 opening
                     ? context.l10n.learnOpeningPractice
+                    : selectedIds.isNotEmpty
+                    ? context.l10n.learnPractiseSelectedMistakeWords
                     : context.l10n.learnPractiseTheseWords,
               ),
             ),
@@ -225,6 +267,7 @@ class _MistakesScreenState extends State<MistakesScreen> {
             onPage: opening
                 ? null
                 : (value) {
+                    selectedIds.clear();
                     page = value;
                     load();
                   },
