@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { dictionarySentence, selectVoice, voiceLocale } from '../lib/sign-languages.ts';
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'));
 
-test('offline dictionary covers every original ASL label and current VSL demo word', () => {
+test('offline dictionary covers every original ASL label and current VSL model word', () => {
   const dictionary = read('../lib/sign-dictionary.json');
   const labels = read('../public/asl/models/labels.json').signs;
   assert.equal(labels.length, 250);
@@ -12,7 +12,6 @@ test('offline dictionary covers every original ASL label and current VSL demo wo
     assert.ok(dictionary.en[sign]?.text, sign);
     assert.ok(dictionarySentence([label], "en", "vi"), label);
   }
-  for (const word of read('../../../backend/src/config/demo-vocab.json')) assert.ok(dictionary.vi[word]?.text, word);
   for (const word of read('../lib/vsl-model-labels.json')) assert.ok(dictionary.vi[word]?.text, word);
 });
 test('voice locale is independent from sign language and translates whole glosses', () => {
