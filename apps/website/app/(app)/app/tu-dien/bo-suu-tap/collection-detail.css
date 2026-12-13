@@ -106,6 +106,9 @@ button.collection-picker-clear:hover:not(:disabled) { background: var(--ui-accen
 .collection-shared-owner {color:var(--ui-primary);margin:0;}
 .collection-shared-cta > button { width: min(100%, 560px); min-height: 48px; border-radius: 12px; border: 1px solid transparent; }
 .collection-shared-word { padding:0;overflow:hidden; }
+.collection-shared .learn-word-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 768px) { .collection-shared .learn-word-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .collection-shared .learn-word-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .collection-shared-toggle {
   display: grid;
   width: 100%;
@@ -119,12 +122,12 @@ button.collection-picker-clear:hover:not(:disabled) { background: var(--ui-accen
   text-align: left;
   cursor: pointer;
 }
-.collection-shared-toggle {position:relative;}
+.collection-shared-toggle {grid-template-columns:minmax(0,1fr) auto;}
 .collection-shared-toggle:focus-visible {outline:3px solid var(--ui-ring);outline-offset:-4px;}
-.collection-shared-toggle .collection-photo {width:100%;height:auto;aspect-ratio:16/10;border-radius:0;background:var(--ui-muted);}
+.collection-shared-toggle .collection-photo {grid-column:1 / -1;width:100%;height:auto;aspect-ratio:16/10;border-radius:0;background:var(--ui-muted);}
 .collection-shared-toggle .collection-photo img {width:100%;height:100%;object-fit:cover;object-position:center 15%;}
-.collection-shared-word-title {min-width:0;font-size:17px;font-weight:600;overflow-wrap:anywhere;padding:1rem;}
-.collection-video-play {position:absolute;right:1rem;top:1rem;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--ui-primary);color:var(--ui-primary-foreground);}
+.collection-shared-word-title {min-width:0;font-size:1rem;font-weight:600;overflow-wrap:anywhere;padding:.75rem;}
+.collection-video-play {display:grid;place-items:center;width:44px;height:44px;margin:.5rem .5rem .5rem 0;border-radius:50%;background:var(--ui-primary);color:var(--ui-primary-foreground);}
 .collection-video-dialog {width:min(100%,720px);padding:1.25rem;max-height:calc(100dvh - 2rem);overflow-y:auto;background:var(--ui-card);color:var(--ui-foreground);border-radius:1rem;}
 .collection-video-dialog>button {margin-bottom:1rem;}
 @media(max-width:560px){.collection-shared-cta{flex-direction:column;}.collection-shared-cta button{width:100%;}}

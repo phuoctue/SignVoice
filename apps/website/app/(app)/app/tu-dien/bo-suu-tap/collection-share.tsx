@@ -65,7 +65,7 @@ export function CollectionShare({ collection, close }: { collection: Collection;
     setPending(true);
     setError("");
     try {
-      if (enabled) await savePermissions(controller);
+      if (target === "discovery" && enabled) await savePermissions(controller);
       const next = await request(`/api/v1/sign-collections/${collection.id}/${target}`, decodeCollectionSharing, {
         method: "POST", body: { enabled }, signal: controller.signal,
       });
@@ -122,15 +122,6 @@ export function CollectionShare({ collection, close }: { collection: Collection;
       {code && !blocked && <p className="collection-visible-code">{t("shareCodeSummary")}<code>{code}</code></p>}
       {code && !blocked && <label className="collection-share-link">{tc('shareLinkLabel')}<input readOnly aria-label={tc('shareLinkLabel')} value={typeof window === 'undefined' ? '' : shareUrl()} onFocus={event => event.currentTarget.select()} /></label>}
       <p>{t("sharePublicWarning")}</p>
-      <CollectionPermissionSwitches value={settings} change={next => setSettings(previous => ({...previous, ...next}))} disabled={pending || !ready} />
-      {code && <Button variant="outline" disabled={pending || !ready} onClick={() => {
-        if (action.current) return;
-        const controller = new AbortController(); action.current = controller; setPending(true); setError('');
-        void savePermissions(controller)
-          .then(() => {if (!controller.signal.aborted) notify.success(tc('permissionsSaved'));})
-          .catch(failure => {if (!controller.signal.aborted) setError(failure instanceof Error && failure.message === 'COLLECTION_PERMISSIONS_CHANGED' ? tc('permissionsChanged') : t('shareUpdateFailed'));})
-          .finally(() => {if (!controller.signal.aborted) {action.current = null; setPending(false);}});
-      }}>{tc('savePermissions')}</Button>}
       {blocked && <p id="collection-share-blocked" className="hub-error">{t("shareBlockedWarning")}</p>}
       {collection.libraryCount === 0 && <p id="collection-share-empty">{t("shareEmptyWarning")}</p>}
       <div className="collection-panel-actions">
