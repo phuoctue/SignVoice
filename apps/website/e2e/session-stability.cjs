@@ -48,7 +48,9 @@ async function run() {
   const { MongoMemoryReplSet } = backend('mongodb-memory-server-core');
   const { MongoClient } = backend('mongodb');
   const { startWebsite, nextOrigin } = backend('./scripts/test-website.cjs');
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'signvoice-tauth-'));
+  const scratchRoot = path.join(os.tmpdir(), 'signvoice-tauth');
+  fs.mkdirSync(scratchRoot, { recursive: true });
+  const scratch = fs.mkdtempSync(path.join(scratchRoot, 'session-'));
   fs.writeFileSync(path.join(scratch, 'empty.env'), '');
   let db, browser, server, stopWebsite, debugPage;
   const authFailures = [];
@@ -88,12 +90,16 @@ async function run() {
       let cookie = registered.headers.get('set-cookie').split(';')[0];
       let refreshes = 0;
       let expiredReads = 0;
+      const trace = [];
+      let logoutCookie;
       let overlap = false, arrivals = 0, release;
       let refreshReplies = [];
       const both = new Promise(resolve => { release = resolve; });
       const expiredToken = backend('jsonwebtoken').sign({ userId: (await registered.json()).data.user.id, sessionType: 'ACCESS', role: 'USER', sid: 'expired-fixture',
         exp: Math.floor(Date.now() / 1000) - 1 }, environment.JWT_ACCESS_SECRET, { issuer: 'signvoice-api', audience: 'signvoice-app', algorithm: 'HS256' });
       const transport = async (url, init) => {
+        trace.push(url.split('/').at(-1));
+        if (url.endsWith('/logout')) logoutCookie = cookie;
         const headers = new Headers(init.headers);
         headers.set('Cookie', cookie);
         headers.set('Origin', origin);
@@ -146,6 +152,28 @@ async function run() {
           console.log('PASS HTTP: overlapping clients with dropped broadcasts share one usable successor pair');
         } finally { c.close(); d.close(); }
         console.log('PASS HTTP: temporary network failure and backend process restart preserve the shared cookie/session');
+        let receive;
+        const loggingOut = createAppSession(() => assert.fail('unexpected logout notice'), transport, {
+          channel: { addEventListener(_type, listener) { receive = listener; }, postMessage() {}, close() {} },
+        });
+        try {
+          assert.equal((await loggingOut.restore(true)).status, 'ready');
+          const expired = await fetch(origin + '/api/v1/auth/me', { headers: { Authorization: `Bearer ${expiredToken}` } });
+          assert.equal(expired.status, 401);
+          assert.equal((await expired.json()).error.code, 'AUTH_TOKEN_EXPIRED');
+          receive({ data: { accessToken: expiredToken } });
+          const oldCookie = cookie;
+          trace.length = 0;
+          await loggingOut.logout();
+          assert.deepEqual(trace, ['refresh', 'logout'], 'one fresh bearer, one logout POST, no mutation replay');
+          assert.equal(cookie, 'signvoice_refresh=', 'server expires the refresh cookie');
+          for (const retained of [oldCookie, logoutCookie]) {
+            const response = await fetch(origin + '/api/v1/auth/refresh', { method: 'POST',
+              headers: { Cookie: retained, Origin: origin, 'User-Agent': 'TAUTH HTTP fixture', 'Content-Type': 'application/json' }, body: '{}' });
+            assert.equal(response.status, 401, 'retained predecessor and successor cookies are both revoked');
+          }
+          console.log('PASS HTTP: expired-JWT explicit logout refreshes once, logs out once, clears cookie and revokes retained cookies');
+        } finally { loggingOut.close(); }
       } finally { a.close(); b.close(); }
       return;
     }
@@ -254,6 +282,26 @@ async function run() {
     assert.ok(!a.url().includes('dang-nhap'));
     assert.equal(await a.evaluate(() => Object.keys(localStorage).some(key => /(?:access|refresh)[_-]?token/i.test(key))), false);
     console.log('PASS: persistent 503 shows styled keyboard retry; automatic retry bounded; credentials absent from localStorage');
+    // Make the visible tab's access stale before its explicit logout action.
+    assert.equal((await refresh()).status(), 200);
+    const retained = (await context.cookies()).find(row => row.name === 'signvoice_refresh');
+    const userAgent = await a.evaluate(() => navigator.userAgent);
+    refreshes = 0;
+    let logoutPosts = 0;
+    a.on('request', req => { if (new URL(req.url()).pathname === '/api/v1/auth/logout') logoutPosts++; });
+    await a.getByTestId('app-account-menu').click();
+    const loggedOut = a.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/auth/logout');
+    await a.getByTestId('app-logout').click();
+    assert.equal((await loggedOut).status(), 200);
+    await a.waitForURL(origin + '/');
+    assert.equal(refreshes, 1);
+    assert.equal(logoutPosts, 1);
+    assert.equal((await context.cookies()).some(row => row.name === 'signvoice_refresh'), false);
+    const replay = await context.request.post(origin + '/api/v1/auth/refresh', { data: {}, headers: {
+      Origin: origin, Cookie: `${retained.name}=${retained.value}`, 'User-Agent': userAgent,
+    } });
+    assert.equal(replay.status(), 401);
+    console.log('PASS: explicit browser logout with stale access refreshes once, posts once, clears cookie and rejects retained refresh');
   } catch (error) {
     process.exitCode = 1;
     console.error('E2E failed before cleanup:', error.message, authFailures);

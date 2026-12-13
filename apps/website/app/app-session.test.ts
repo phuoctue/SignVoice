@@ -552,7 +552,7 @@ test("a refresh 503 preserves the session and a later request recovers", async (
   session.close();
 });
 
-test("logout uses the bearer once and discards access even when the server fails", async () => {
+test("logout uses a fresh same-account bearer once and discards access when the server is unavailable", async () => {
   const attempts: (string | null)[] = [];
   let refreshes = 0;
   const session = createAppSession(() => assert.fail("unexpected expiry notice"), request((path, init) => {
@@ -561,12 +561,66 @@ test("logout uses the bearer once and discards access even when the server fails
     assert.equal(path, "/api/v1/auth/logout");
     assert.equal(init?.method, "POST");
     attempts.push(new Headers(init?.headers).get("Authorization"));
-    return attempts.length === 1 ? rejected(401, "AUTH_TOKEN_EXPIRED") : rejected(503, "FIXTURE");
+    return rejected(503, "FIXTURE");
   }));
   await session.restore(true);
   await session.logout();
   await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
-  assert.deepEqual(attempts, [`Bearer ${fixtureToken("fixture-1")}`]);
+  assert.deepEqual(attempts, [`Bearer ${fixtureToken("fixture-2")}`]);
+});
+
+test("explicit logout refreshes an expired bearer before its single POST and revokes the cookie", async () => {
+  const trace: string[] = [];
+  let refreshes = 0;
+  let revoked = false;
+  let cookie = "live";
+  const transport = request((path, init) => {
+    const route = path.slice(path.lastIndexOf("/") + 1);
+    trace.push(route);
+    if (route === "refresh") {
+      if (cookie !== "live" || revoked) return rejected(401, "AUTH_SESSION_INVALID");
+      return tokens(`fixture-${++refreshes}`);
+    }
+    if (route === "me") return success(user);
+    assert.equal(route, "logout");
+    assert.equal(init?.method, "POST");
+    if (new Headers(init?.headers).get("Authorization") === `Bearer ${fixtureToken("fixture-1")}`) {
+      return rejected(401, "AUTH_TOKEN_EXPIRED");
+    }
+    revoked = true;
+    cookie = "";
+    return success({});
+  });
+  const session = createAppSession(() => assert.fail("unexpected expiry notice"), transport);
+  await session.restore(true);
+  await session.logout();
+  assert.deepEqual(trace, ["refresh", "me", "refresh", "logout"]);
+  assert.equal(cookie, "");
+  assert.equal(revoked, true);
+  cookie = "live"; // Even a retained copy cannot restore the revoked server session.
+  const restored = createAppSession(() => {}, transport);
+  assert.equal((await restored.restore(true)).status, "expired");
+  restored.close();
+  await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
+});
+
+test("logout never sends a mutation or broadcasts credentials for a different refreshed account", async () => {
+  let refreshes = 0;
+  let logouts = 0;
+  const broadcasts: unknown[] = [];
+  const session = createAppSession(() => assert.fail("logout must suppress the expiry notice"), request(path => {
+    if (path.endsWith("/refresh")) return tokens(++refreshes === 1 ? "fixture" : "fixture-b");
+    if (path.endsWith("/me")) return success(user);
+    logouts++;
+    return success({});
+  }), { channel: { addEventListener() {}, postMessage(value) { broadcasts.push(value); }, close() {} } });
+  await session.restore(true);
+  broadcasts.length = 0;
+  await session.logout();
+  assert.equal(refreshes, 2);
+  assert.equal(logouts, 0);
+  assert.deepEqual(broadcasts, []);
+  await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
 });
 
 test("API client rejects paths outside the API namespace before sending credentials", async () => {

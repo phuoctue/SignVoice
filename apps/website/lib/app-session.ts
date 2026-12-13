@@ -387,7 +387,8 @@ export function createAppSession(
     signingOut = true;
     summaryLifetime.abort();
     try {
-      await refreshing;
+      // Explicit logout needs a current same-account bearer before its one mutation.
+      await refresh();
       if (access) await authorized("/api/v1/auth/logout", { method: "POST" }, true);
     } catch {
       // Local logout still completes when the server is unreachable or the session is already invalid.
