@@ -291,7 +291,7 @@ async function browserCoverage(browser, origin) {
   await page.getByRole("heading", { name: "Câu đang ghép (1 cụm)" }).waitFor();
   await page.getByRole("button", { name: "Lưu hội thoại" }).click();
   await page.getByTestId("communicate-saved-banner").getByRole("link").waitFor();
-  assert.deepEqual(fixture.saved, [{ content: "xin chào", direction: "SIGN_TO_SPEECH" }]);
+  assert.deepEqual(fixture.saved, [{ content: "xin chào", direction: "SIGN_TO_SPEECH", signLanguage: "vsl", voiceLanguage: "vi" }]);
   await page.getByRole("button", { name: "Xóa câu" }).click();
   await page.getByRole("heading", { name: "Câu đang ghép (0 cụm)" }).waitFor();
   assert.equal(await page.getByRole("button", { name: "Lưu hội thoại" }).isDisabled(), true);
