@@ -15,7 +15,7 @@ export function PresentationClassShare({request, session, studentHref}: {request
   const {data, busy, failed, reload} = useLearningPage(`/api/v1/classes${cursor ? `?cursor=${cursor}` : ''}`, decodeClasses);
   const action = useClassAction();
   const nextCursor = data?.nextCursor;
-  return <section className="present-class-share"><h3>{t('teacherShareClass')}</h3><p>{t('teacherShareClassHelp')}</p>
+  return <section className="present-class-share"><h3>{t('teacherShareClass')}</h3>
     {busy && <p role="status">{t('loadingCollectionsStatus')}</p>}
     {failed && <LearningError message={t('collectionsLoadFailed')} retry={reload} />}
     {data && <><label>{t('teacherShareClassSelect')}<select value={classId} onChange={event => setClassId(event.target.value)}>

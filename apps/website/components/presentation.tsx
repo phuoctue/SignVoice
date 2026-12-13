@@ -17,6 +17,7 @@ import type {LivePosition} from '../lib/presentation-live';
 import {useTeacherPresentation, useStudentPresentation} from './use-presentation-live';
 import {quizAnswers} from '../lib/teaching-quiz';
 import {PresentationClassShare} from './presentation-class-share';
+import {TeacherStudentSharingHelp} from './teacher-student-sharing-help';
 
 function QuizChoices({answers, correct, hidden}: {answers: PresentationWord[]; correct: PresentationWord; hidden: boolean}) {
   const t = useT('appDictionary');
@@ -104,6 +105,8 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   const settingsButton = useRef<HTMLButtonElement>(null);
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const shareDialog = useRef<HTMLDialogElement>(null);
+  const shareCopy = useRef<HTMLButtonElement>(null);
+  const shareEnable = useRef<HTMLButtonElement>(null);
   const [sharing, setSharing] = useState(false);
   const moving = useRef(false);
   const [largeText, setLargeText] = useState(false);
@@ -339,12 +342,13 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   const answerLabel = t(hidden ? follow ? "teacherStudentReveal" : "presentShow" : "presentHide");
   const answerButton = <button type="button" disabled={autoLive} aria-label={answerLabel} title={answerLabel} data-answers-hidden={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" /><span className="present-control-label">{answerLabel}</span></button>;
   const sharePanel = <section className="present-share" aria-label={t("presentStudentLink")}>
-    <div><h2>{t("presentStudentLink")}</h2><p>{t(kind === "owner" && !shareCode ? "presentOwnerShareHint" : shareCode ? "presentSharedLinkHint" : "presentTopicLinkHint")}</p></div>
-    {kind === "owner" && !shareCode ? <button type="button" onClick={() => void openOwnerSharing()}>{t("enableSharing")}</button> : <>
+    <div><h2>{t("presentStudentLink")}</h2>{!classroom && <p>{t(kind === "owner" && !shareCode ? "presentOwnerShareHint" : shareCode ? "presentSharedLinkHint" : "presentTopicLinkHint")}</p>}</div>
+    {classroom && sharing && <TeacherStudentSharingHelp onUnderstood={() => (shareCopy.current ?? shareEnable.current)?.focus()} />}
+    {kind === "owner" && !shareCode ? <button ref={shareEnable} type="button" onClick={() => void openOwnerSharing()}>{t("enableSharing")}</button> : <>
       {shareCode && <div className="present-share-code"><span>{t("presentCollectionCode")}</span><code>{shareCode}</code></div>}
       <a href={studentHref}>{shareLink}</a>
-      <button type="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{t("copyLink")}</button>
-      {classroom && liveRequest && <PresentationClassShare request={liveRequest} session={teacherLive.session} studentHref={studentHref} />}
+      <button ref={shareCopy} type="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{t("copyLink")}</button>
+      {classroom && sharing && liveRequest && <PresentationClassShare request={liveRequest} session={teacherLive.session} studentHref={studentHref} />}
     </>}
   </section>;
   return <main ref={root} className="presentation" data-testid="presentation" data-follow={follow} data-classroom={classroom} data-settings-open={settings} data-large-text={largeText} data-high-contrast={highContrast}>

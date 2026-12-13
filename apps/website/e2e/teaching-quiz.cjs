@@ -33,7 +33,9 @@ async function audit(page, label) {
 }
 async function run() {
   const browser = await chromium.launch({executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true});
-  const errors = [], writes = [];
+  const errors = [], writes = [], teacherRequests = [];
+  const firstTeacherId = (9999).toString(16).padStart(24, '0');
+  let teacherId = firstTeacherId;
   let studentPath, state = {position: 1, hidden: true, quiz: true, version: 1};
   try {
     const teacher = await browser.newContext({viewport: {width: 1440, height: 1000}, colorScheme: 'dark', reducedMotion: 'reduce'});
@@ -65,8 +67,9 @@ async function run() {
     });
     for (const [context, isTeacher] of [[teacher, true], [student, false]]) await context.route('**/api/v1/**', async route => {
       const request = route.request(), url = new URL(request.url()), p = url.pathname;
+      if (isTeacher) teacherRequests.push(`${request.method()} ${p}`);
       const ok = (data, status = 200) => route.fulfill({status, json: {success: true, data}});
-      if (p === '/api/v1/auth/me') return ok({id: (9999).toString(16).padStart(24, '0'), displayName: 'Fixture', isGuest: false, role: 'USER', permissions: isTeacher ? ['teacher:use'] : []});
+      if (p === '/api/v1/auth/me') return ok({id: isTeacher ? teacherId : firstTeacherId, displayName: 'Fixture', isGuest: false, role: 'USER', permissions: isTeacher ? ['teacher:use'] : []});
       if (p === `/api/v1/sign-collections/${id}` || p === `/api/v1/shared-collections/${code}`) return ok(contents);
       if (p === `/api/v1/collection-teaching/${id}/lesson`) return ok({...contents, readOnly: false, attribution: '', shareCode: code});
       if (p === '/api/v1/classes') return ok({items: [classroom], nextCursor: null});
@@ -94,6 +97,28 @@ async function run() {
       return route.fallback();
     });
     await teacherPage.goto(`${origin}/app/giao-vien/chuan-bi?collection=${id}`);
+    await teacherPage.getByTestId('teacher-sharing-help').waitFor();
+    await audit(teacherPage, 'sharing-once-1440');
+    await teacherPage.setViewportSize({width: 390, height: 844});
+    await audit(teacherPage, 'sharing-once-390');
+    await teacherPage.setViewportSize({width: 1440, height: 1000});
+    const peer = await teacher.newPage();
+    await peer.goto(`${origin}/app/giao-vien/chuan-bi?collection=${id}`);
+    await peer.getByTestId('teacher-sharing-help').waitFor();
+    // These fixture pages have no live stream yet; allow shell idle reads to finish before measuring.
+    await Promise.all([teacherPage.waitForLoadState('networkidle'), peer.waitForLoadState('networkidle')]);
+    const beforeAck = teacherRequests.length;
+    await teacherPage.getByRole('button', {name: 'Đã hiểu', exact: true}).focus();
+    await teacherPage.keyboard.press('Enter');
+    await teacherPage.getByTestId('teacher-sharing-help').waitFor({state: 'hidden'});
+    await peer.getByTestId('teacher-sharing-help').waitFor({state: 'hidden'});
+    assert.equal(teacherRequests.length, beforeAck, `acknowledgement sends no requests: ${JSON.stringify(teacherRequests.slice(beforeAck))}`);
+    assert.equal(await teacherPage.getByRole('checkbox', {name: 'Chia sẻ cho học viên', exact: true}).evaluate(element => element === document.activeElement), true);
+    assert.equal(await teacherPage.evaluate(id => localStorage.getItem(`signvoice:teacher:student-sharing-understood:${id}`), firstTeacherId), '1');
+    await peer.close();
+    await teacherPage.reload();
+    await teacherPage.getByRole('checkbox', {name: 'Chia sẻ cho học viên', exact: true}).waitFor();
+    assert.equal(await teacherPage.getByTestId('teacher-sharing-help').count(), 0, 'acknowledgement survives reload');
     await teacherPage.getByRole('radio', {name: /Đố lớp/}).check();
     await teacherPage.getByRole('radio', {name: 'Trắc nghiệm · 4 lựa chọn', exact: true}).check();
     await teacherPage.getByRole('checkbox', {name: 'Xáo thứ tự video'}).check();
@@ -109,10 +134,12 @@ async function run() {
     assert.equal(await choices.locator('[data-correct=true]').count(), 0);
     await choices.getByRole('radio').first().focus(); await teacherPage.keyboard.press('Space');
     await audit(teacherPage, 'quiz-hidden-1440');
+    assert.equal(teacherRequests.filter(value => value === 'GET /api/v1/classes').length, 0, 'presentation does not load classes before the share dialog opens');
     await teacherPage.getByRole('button', {name: 'Mã cho học viên', exact: true}).click();
+    assert.equal(await teacherPage.getByTestId('teacher-sharing-help').count(), 0, 'acknowledged account never repeats the explanation in presentation');
     await teacherPage.getByRole('combobox', {name: /Chọn lớp đang mở/}).selectOption(classId);
     await teacherPage.getByRole('button', {name: 'Chia sẻ vào lớp đã chọn'}).click();
-    await teacherPage.getByText('Đã chia sẻ. Nhắc học viên mở Lớp của tôi → Vào phiên cùng xem.', {exact: true}).waitFor();
+    await teacherPage.getByText('Đã chia sẻ phiên vào lớp.', {exact: true}).waitFor();
     await audit(teacherPage, 'share-class-1440');
     await teacherPage.getByRole('dialog').getByRole('button', {name: 'Đóng', exact: true}).click();
     await studentPage.goto(`${origin}/app/lop-cua-toi`);
@@ -135,9 +162,41 @@ async function run() {
     await teacherPage.goto(`${origin}/en/app/giao-vien/chuan-bi?collection=${id}`);
     await teacherPage.getByRole('radio', {name: /Quiz the class/}).check();
     await teacherPage.getByRole('radio', {name: 'Multiple choice · 4 options', exact: true}).waitFor();
+    assert.equal(await teacherPage.getByTestId('teacher-sharing-help').count(), 0, 'changing locale does not repeat the explanation');
     await audit(teacherPage, 'prepare-en-1440');
+    teacherId = '7'.repeat(24);
+    await teacherPage.goto(`${origin}/app/giao-vien/chuan-bi?collection=${id}`);
+    await teacherPage.getByTestId('teacher-sharing-help').waitFor();
+    await teacherPage.evaluate(() => {
+      window.tquizOriginalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(key, value) {
+        if (key.startsWith('signvoice:teacher:student-sharing-understood:')) throw new DOMException('Fixture storage denied', 'SecurityError');
+        return window.tquizOriginalSetItem.call(this, key, value);
+      };
+    });
+    await teacherPage.getByRole('button', {name: 'Đã hiểu', exact: true}).click();
+    await teacherPage.getByTestId('teacher-sharing-help').getByRole('alert').waitFor();
+    assert.equal(await teacherPage.getByTestId('teacher-sharing-help').isVisible(), true, 'failed persistence does not falsely acknowledge');
+    await teacherPage.evaluate(() => {Storage.prototype.setItem = window.tquizOriginalSetItem; delete window.tquizOriginalSetItem;});
+    await teacherPage.getByRole('button', {name: 'Đã hiểu', exact: true}).click();
+    await teacherPage.getByTestId('teacher-sharing-help').waitFor({state: 'hidden'});
+    assert.equal(await teacherPage.evaluate(id => localStorage.getItem(`signvoice:teacher:student-sharing-understood:${id}`), teacherId), '1');
+    teacherId = firstTeacherId;
+    await teacherPage.goto(`${origin}/app/giao-vien/chuan-bi?collection=${id}`);
+    await teacherPage.getByRole('checkbox', {name: 'Chia sẻ cho học viên', exact: true}).waitFor();
+    assert.equal(await teacherPage.getByTestId('teacher-sharing-help').count(), 0, 'returning to the first account preserves its acknowledgement');
+    teacherId = '6'.repeat(24);
+    await teacherPage.goto(`${origin}/en/app/giao-vien/trinh-chieu?collection=${id}&share=1`);
+    await teacherPage.getByRole('button', {name: 'Student code', exact: true}).click();
+    await teacherPage.getByTestId('teacher-sharing-help').waitFor();
+    await teacherPage.getByRole('button', {name: 'Got it', exact: true}).click();
+    await teacherPage.getByTestId('teacher-sharing-help').waitFor({state: 'hidden'});
+    assert.equal(await teacherPage.getByRole('button', {name: 'Copy link', exact: true}).evaluate(element => element === document.activeElement), true);
+    await teacherPage.getByRole('dialog').getByRole('button', {name: 'Close', exact: true}).click();
+    await teacherPage.getByRole('button', {name: 'Student code', exact: true}).click();
+    assert.equal(await teacherPage.getByTestId('teacher-sharing-help').count(), 0, 'direct presentation acknowledgement survives reopening the dialog');
     assert.deepEqual(errors, []);
-    console.log('PASS TQUIZ: VI/EN, 390/1440, axe, keyboard choice, four stable answers, teacher reveal/reset, class sharing in one POST, student discovery/follow and no student answer writes.');
+    console.log('PASS TQUIZ: VI/EN, 390/1440, axe, keyboard choice, four stable answers, teacher reveal/reset, one-POST class sharing, student follow, once-per-account help, cross-tab/reload/locale persistence, storage failure/retry, focus restoration and zero acknowledgement requests.');
   } finally {await browser.close();}
 }
 run().catch(error => {console.error(error); process.exitCode = 1;});

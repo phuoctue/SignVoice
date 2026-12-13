@@ -2,13 +2,14 @@
 
 import { ArrowRight, BookOpen, Check, Clock3, GraduationCap, Monitor, Play, Plus, Share2, ShieldAlert } from "lucide-react";
 import { useLocale } from "next-intl";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAppAccount } from "./app-session-guard";
 import { AppLink } from "./app-link";
 import { ClassRequestsBadge, CollectionRequestsBadge } from "./navigation-counts";
 import { Presentation } from "./presentation";
 import {quizAnswers, quizOrder} from '../lib/teaching-quiz';
+import {TeacherStudentSharingHelp} from './teacher-student-sharing-help';
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
 import { usePathname, useRouter } from "../lib/i18n/app-navigation";
@@ -174,6 +175,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const [fourChoices, setFourChoices] = useState(false);
   const [randomOrder, setRandomOrder] = useState(false);
   const [shareStudents, setShareStudents] = useState(false);
+  const shareToggle = useRef<HTMLInputElement>(null);
   const [sharing, setSharing] = useState(false);
   const { data: collection, reload } = useLearningPage(`/api/v1/collection-teaching/${id}/lesson?page=1`, decodeTeachingLesson);
   useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') {setRetry(value => value + 1); reload();}});
@@ -245,9 +247,8 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
           <small>{t('teacherQuizFourHint')}</small>
           <label><input type="checkbox" checked={randomOrder} onChange={event => setRandomOrder(event.target.checked)} />{t('teacherQuizRandom')}</label>
         </fieldset>}
-        <label className="teacher-share-toggle"><input type="checkbox" checked={shareStudents} onChange={event => setShareStudents(event.target.checked)} aria-describedby="teacher-share-help" />{t("teacherShareStudents")}</label>
-        <p id="teacher-share-help">{t('teacherShareExplanation')}</p>
-        {shareStudents && <p>{t("teacherShareOptIn")}</p>}
+        <label className="teacher-share-toggle"><input ref={shareToggle} type="checkbox" checked={shareStudents} onChange={event => setShareStudents(event.target.checked)} />{t("teacherShareStudents")}</label>
+        <TeacherStudentSharingHelp onUnderstood={() => shareToggle.current?.focus()} />
         <button className="teacher-primary" type="button" disabled={!selected?.length} onClick={() => {
           const params = new URLSearchParams({ collection: id, mode: quiz ? "quiz" : "intro", share: shareStudents ? "1" : "0", signs: selected?.join(",") ?? "" });
           if (quiz && fourChoices) params.set('choices', '4');
