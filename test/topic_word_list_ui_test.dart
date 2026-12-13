@@ -698,15 +698,25 @@ void main() {
   }
 
   testWidgets(
-    'compact hub filters and group expansion fit a 360dp dark phone',
+    'compact hub menu and filters fit a 360dp dark phone',
     (tester) async {
       await mountApp(
         tester,
         screen: 'S22',
         size: const Size(360, 780),
         themeMode: ThemeMode.dark,
-        fontScale: 1.4,
+        fontScale: 2,
       );
+      final menu = find.byKey(const ValueKey('learning-menu'));
+      expect(tester.getSize(menu).height, greaterThanOrEqualTo(48));
+      await tester.tap(menu);
+      await tester.pumpAndSettle();
+      expect(find.text('Mở rộng tất cả'), findsNothing);
+      expect(find.text('Thu gọn tất cả'), findsNothing);
+      expect(find.text('Lịch sử học tập'), findsOneWidget);
+      expect(find.text('Thống kê & mục tiêu'), findsOneWidget);
+      await tester.tapAt(const Offset(340, 750));
+      await tester.pumpAndSettle();
       expect(find.byTooltip('Từ điển công khai'), findsOneWidget);
       expect(find.byTooltip('Làm mới'), findsOneWidget);
       expect(find.byTooltip('Ký hiệu yêu thích'), findsOneWidget);
@@ -718,11 +728,6 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.getSize(filter).height, greaterThanOrEqualTo(48));
-      expect(find.text('Mở rộng tất cả'), findsNothing);
-      await tester.tap(find.byTooltip('Tùy chọn học tập'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Mở rộng tất cả'));
-      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
     },
   );

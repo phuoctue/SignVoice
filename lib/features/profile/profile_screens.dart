@@ -107,6 +107,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final settings = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        IconTile(
+          icon: Icons.person_outline,
+          title: context.l10n.editProfile,
+          subtitle: context.l10n.accountDetails,
+          onTap: () => openScreen(context, 'S26'),
+        ),
+        const SizedBox(height: 8),
         if (!state.guest)
           IconTile(
             icon: Icons.emoji_events_outlined,
@@ -124,18 +131,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onTap: () => openFirstRun(context),
           ),
         group(context.l10n.account, [
-          (
-            context.l10n.adminArea,
-            context.l10n.adminPermissions,
-            Icons.admin_panel_settings_outlined,
-            'admin',
-          ),
-          (
-            context.l10n.editProfile,
-            context.l10n.accountDetails,
-            Icons.person_outline,
-            'S26',
-          ),
           (
             context.l10n.privacy,
             context.l10n.privacyDescription,
@@ -222,18 +217,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = context.watch<AuthProvider>();
     if (isDesktopLayout(context)) return desktopProfile(context, state, auth);
     final items = <(String, String, IconData, String)>[
-      (
-        context.l10n.adminArea,
-        context.l10n.adminPermissions,
-        Icons.admin_panel_settings_outlined,
-        'admin',
-      ),
-      (
-        context.l10n.editProfile,
-        context.l10n.accountDetails,
-        Icons.person_outline,
-        'S26',
-      ),
       (
         context.l10n.voiceSettings,
         context.l10n.voiceDescription,
@@ -358,6 +341,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
           const SizedBox(height: 12),
+          IconTile(
+            icon: Icons.person_outline,
+            title: context.l10n.editProfile,
+            subtitle: context.l10n.accountDetails,
+            onTap: () => openScreen(context, 'S26'),
+          ),
+          const SizedBox(height: 8),
           OfflineProfileTile(onTap: () => openOfflineLibrary(context)),
           if (!state.guest)
             IconTile(
