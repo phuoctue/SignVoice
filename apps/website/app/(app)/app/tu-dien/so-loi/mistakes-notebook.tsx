@@ -96,6 +96,7 @@ export function MistakesNotebookScreen() {
 
 	const startAbort = useRef<AbortController | null>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
+	const selectionHeadingRef = useRef<HTMLHeadingElement>(null);
 
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly triggers reload.
@@ -386,6 +387,42 @@ export function MistakesNotebookScreen() {
 				<p className="mistakes-selection-hint" role="status">
 					{t("mkSelectionHint", { count: selectedIds.length, max: MISTAKES_MAX_PRACTICE_LIMIT })}
 				</p>
+			)}
+			{selectedIds.length > 0 && (
+				<section className="mistakes-selection" aria-labelledby="mistakes-selection-heading">
+					<h2 id="mistakes-selection-heading" ref={selectionHeadingRef} tabIndex={-1}>
+						{t("mkSelectedHeading", { count: selectedIds.length })}
+					</h2>
+					<ul className="mistakes-selected-list" data-testid="mistakes-selected-list">
+						{selectedIds.map((id) => {
+							const word = knownWords.get(id);
+							return (
+								<li key={id} data-entry-id={id}>
+									<span className="mistakes-selected-word">
+										<strong>{word?.word ?? id}</strong>
+										<span>{word?.categoryName || t("mkDefaultTopic")}</span>
+									</span>
+									<Button
+										type="button"
+										variant="outline"
+										size="sm"
+										disabled={startingPractice}
+										aria-label={t("mkRemoveSelectedAria", {
+											word: word?.word ?? id,
+											topic: word?.categoryName || t("mkDefaultTopic"),
+										})}
+										onClick={() => {
+											setSelectedIds((prev) => prev.filter((selected) => selected !== id));
+											requestAnimationFrame(() => (selectionHeadingRef.current ?? headingRef.current)?.focus());
+										}}
+									>
+										{t("mkRemoveSelected")}
+									</Button>
+								</li>
+							);
+						})}
+					</ul>
+				</section>
 			)}
 
 			{startError && (

@@ -531,3 +531,40 @@
     transition: none;
   }
 }
+
+.mistakes-selection {
+  padding: 16px;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-card);
+}
+
+.mistakes-page .mistakes-selection h2 { font-size: 16px; }
+
+.mistakes-selected-list {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mistakes-selected-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.mistakes-selected-word {
+  display: grid;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mistakes-selected-word > span {
+  color: var(--ui-muted-foreground);
+  font-size: 12.5px;
+}
+
+.mistakes-selected-list button { min-height: 44px; flex-shrink: 0; }
