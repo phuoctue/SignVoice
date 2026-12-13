@@ -24,6 +24,7 @@ const classroom = {
   consentCsv: 'Giáo viên có thể tải tên trong lớp và tiến độ bài giao thành CSV về máy. Bản tải đã rời hệ thống không thể thu hồi khi bạn rời lớp.',
   consentLeave: 'Bạn có thể rút đồng ý bằng cách rời lớp bất cứ lúc nào. Thông tin ngừng hiển thị ngay; dữ liệu học cá nhân vẫn được giữ.',
   consentPhase: 'Hiện tại lớp chỉ quản lý thành viên; bài giao và bảng tiến độ sẽ được bổ sung sau.',
+  aliasInvalid: 'Vui lòng sửa tên trong lớp: dùng 1–40 ký tự, không nhập email, đường dẫn hoặc ký tự điều khiển.',
   alias: 'Tên bạn muốn dùng trong lớp', aliasHelp: 'Điền sẵn tên tài khoản nếu có. Bạn có thể sửa tên này, tối đa 40 ký tự; không dùng email hoặc đường dẫn.', eligibility: 'Tôi xác nhận mình từ 16 tuổi hoặc là học viên trung tâm.', accept: 'Đồng ý và tham gia', renew: 'Xem lại và đồng ý', renewHelp: 'Nội dung đồng ý đã thay đổi. Giáo viên chưa thấy thông tin của bạn cho tới khi bạn đồng ý lại.',
   leave: 'Rời lớp', leaveConfirm: 'Rời lớp và rút đồng ý chia sẻ? Thông tin ngừng hiển thị ngay, dữ liệu học cá nhân vẫn được giữ.', aliasEdit: 'Đổi tên trong lớp', aliasClear: 'Dùng tên ngẫu nhiên an toàn',
   waiting: 'Đang chờ giáo viên duyệt. Bạn có thể hủy yêu cầu bất cứ lúc nào.', archivedHelp: 'Lớp đã được lưu trữ.', suspended: 'Lớp đang tạm dừng.',

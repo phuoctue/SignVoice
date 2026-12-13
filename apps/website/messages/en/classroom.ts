@@ -24,6 +24,7 @@ const classroom = {
   consentCsv: 'The teacher can download your class alias and assignment progress as CSV. Downloaded files outside the system cannot be recalled when you leave.',
   consentLeave: 'You may withdraw consent by leaving the class at any time. Your information stops being shown immediately; your personal learning data is retained.',
   consentPhase: 'Classes currently manage memberships only. Assignments and progress reports will be added later.',
+  aliasInvalid: 'Please edit your class alias: use 1–40 characters without an email, link or control characters.',
   alias: 'Your class alias', aliasHelp: 'Your account name is filled in when available. You can edit it, up to 40 characters; do not use an email or link.', eligibility: 'I confirm that I am at least 16 years old or a learning-centre student.', accept: 'Agree and join', renew: 'Review and renew consent', renewHelp: 'The consent text has changed. Your teacher cannot see your information until you renew consent.',
   leave: 'Leave class', leaveConfirm: 'Leave and withdraw sharing consent? Your information stops being shown immediately. Your personal learning data is retained.', aliasEdit: 'Change class alias', aliasClear: 'Use a safe random name',
   waiting: 'Awaiting teacher approval. You may cancel your request at any time.', archivedHelp: 'This class has been archived.', suspended: 'This class is paused.',

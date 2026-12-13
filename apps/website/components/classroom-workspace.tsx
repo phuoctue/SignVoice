@@ -60,8 +60,9 @@ function ModeField({value = 'APPROVE'}: {value?: string}) {
 }
 function ClassDetails({classroom, initialCode, changed}: {classroom: ClassSummary; initialCode?: string; changed: () => void}) {
   const t = useT('classroom'), locale = useLocale(), {request} = useAppAccount(), router = useRouter();
-  const [code, setCode] = useState(initialCode), [tab, setTab] = useState<'ACTIVE' | 'PENDING' | 'INVITE'>(initialCode ? 'INVITE' : 'ACTIVE'), [editing, setEditing] = useState(false);
-  const state = tab === 'PENDING' ? 'PENDING' : 'ACTIVE';
+  const [code, setCode] = useState(initialCode), [tab, updateTab] = useState<'ACTIVE' | 'PENDING' | 'INVITE'>(initialCode ? 'INVITE' : 'ACTIVE'), [editing, setEditing] = useState(false);
+  const [state, setState] = useState<'ACTIVE' | 'PENDING'>('ACTIVE');
+  const setTab = (value: typeof tab) => {updateTab(value); if (value !== 'INVITE') setState(value);};
   const tabs = classroom.status === 'ACTIVE' ? ['ACTIVE', 'PENDING', 'INVITE'] as const : ['ACTIVE', 'PENDING'] as const;
   const [confirm, setConfirm] = useState<Confirmation>(), [removed, setRemoved] = useState<string>();
   const action = useClassAction(), base = `/api/v1/classes/${classroom.id}` as const;

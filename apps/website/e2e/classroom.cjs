@@ -23,7 +23,7 @@ let screenshots = 0;
 const writes = [], errors = [], members = [];
 const removedMembers = new Set();
 const preview = () => ({className: classroom.name, teacherName: 'Cô Mai', teacherVerified: true, joinMode: classroom.joinMode, consent});
-async function setup(browser, teacher) {
+async function setup(browser, teacher, displayName = 'Phạm Phước Tuệ') {
   const context = await browser.newContext({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});
   await fixtures(context);
   await context.route('**/api/v1/**', route => {
@@ -31,7 +31,7 @@ async function setup(browser, teacher) {
     const body = method === 'GET' ? null : req.postDataJSON();
     const ok = (data, status = 200) => route.fulfill({status, json: {success: true, data}});
     const fail = (code, status = 503) => route.fulfill({status, json: {success: false, error: {code, message: code}}});
-    if (p.endsWith('/auth/me')) return ok({id: (9999).toString(16).padStart(24, '0'), displayName: teacher ? 'Cô Mai' : 'Phạm Phước Tuệ', isGuest: false, role: 'USER', permissions: teacher ? ['teacher:use'] : []});
+    if (p.endsWith('/auth/me')) return ok({id: (9999).toString(16).padStart(24, '0'), displayName: teacher ? 'Cô Mai' : displayName, isGuest: false, role: 'USER', permissions: teacher ? ['teacher:use'] : []});
     if (p === '/api/v1/teachers/onboarding') {
       if (method === 'POST') {understood = true; writes.push('onboarding');}
       return ok({understood});
@@ -89,7 +89,69 @@ async function audit(page) {
   const overflow = await page.evaluate(() => ({width: innerWidth, scroll: document.documentElement.scrollWidth, nodes: [...document.querySelectorAll('main *')].filter(el => el.getBoundingClientRect().right > innerWidth + 1).slice(0, 12).map(el => ({tag: el.tagName, class: el.className, width: el.getBoundingClientRect().width}))}));
   assert.ok(overflow.scroll <= overflow.width + 1, JSON.stringify(overflow));
 }
-async function shot(page, name) {await page.screenshot({path: path.join(images, `UI1213-TCLASS-${name}.png`), fullPage: true}); screenshots++;}
+async function shot(page, name) {await page.screenshot({path: path.join(images, `UI1214-TCLASS-FIX1-${name}.png`), fullPage: true}); screenshots++;}
+async function aliasRegressions(browser) {
+  for (const invited of [false, true]) for (const displayName of ['A'.repeat(40), 'A'.repeat(41), 'student@example.test', 'HTTPS://example.test']) {
+    const {context, page} = await setup(browser, false, displayName);
+    const submitted = [];
+    await context.route('**/api/v1/me/classes', route => route.fulfill({json: {success: true, data: {items: [], invitations: invited ? [{id: inviteId, className: 'Alias class', teacherName: 'Teacher', teacherVerified: true, joinMode: 'OPEN', consent}] : []}}}));
+    await context.route('**/api/v1/classes/join/preview', route => route.fulfill({json: {success: true, data: {className: 'Alias class', teacherName: 'Teacher', teacherVerified: true, joinMode: 'OPEN', consent}}}));
+    const endpoint = invited ? `/class-invitations/${inviteId}/accept` : '/classes/join';
+    await context.route(`**/api/v1${endpoint}`, route => {
+      submitted.push(route.request().postDataJSON());
+      return route.fulfill({status: 201, json: {success: true, data: {membership: {state: 'ACTIVE'}}}});
+    });
+    await page.goto(origin + '/en/app/lop-cua-toi' + (invited ? '' : '?code=' + code));
+    if (invited) await page.getByRole('button', {name: 'Review and consent', exact: true}).click();
+    const form = page.locator('.class-consent'), alias = form.locator('input[name="classAlias"]'), submit = form.locator('button[type="submit"]');
+    await alias.waitFor();
+    assert.equal(await alias.inputValue(), displayName);
+    await form.locator('input[type="checkbox"]').check();
+    if (displayName.length === 40 && !displayName.includes('@')) {
+      assert.equal(await submit.isEnabled(), true);
+    } else {
+      await form.getByRole('alert').getByText('Please edit your class alias:', {exact: false}).waitFor();
+      assert.equal(await alias.getAttribute('aria-invalid'), 'true');
+      assert.equal(await submit.isEnabled(), false);
+      if (!invited && displayName.length === 41) {await audit(page); await shot(page, 'invalid-default-alias');}
+      // Bypass native form validation to exercise the submit guard as well.
+      await form.evaluate(element => element.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true})));
+      assert.deepEqual(submitted, [], 'an invalid untouched account name never reaches the API');
+      await alias.fill('  Hoa  ');
+      assert.equal(await alias.getAttribute('aria-invalid'), 'false');
+      assert.equal(await form.getByRole('alert').count(), 0);
+    }
+    await submit.click();
+    await form.waitFor({state: 'detached'});
+    assert.equal(submitted.length, 1);
+    assert.equal(submitted[0].classAlias, displayName.length === 40 ? displayName : 'Hoa');
+    await context.close();
+  }
+}
+async function rosterRegressions(page) {
+  const requests = [];
+  const record = request => {if (request.method() === 'GET' && new URL(request.url()).pathname === `/api/v1/classes/${id}/members`) requests.push(new URL(request.url()).searchParams.get('state'));};
+  page.on('request', record);
+  try {
+    await page.reload();
+    await page.locator('#class-panel-members .class-empty').waitFor();
+    assert.deepEqual(requests, ['ACTIVE']);
+    await page.locator('#class-tab-PENDING').click();
+    await page.locator('#class-panel-members .class-empty').waitFor();
+    assert.deepEqual(requests, ['ACTIVE', 'PENDING']);
+    for (const keyboard of [false, true]) {
+      if (keyboard) await page.keyboard.press('End'); else await page.locator('#class-tab-INVITE').click();
+      assert.equal(await page.locator('#class-panel-members').isVisible(), false);
+      // Let effects and network requests run before testing the absence of a hidden fetch.
+      await page.waitForTimeout(150);
+      assert.deepEqual(requests, ['ACTIVE', 'PENDING']);
+      if (keyboard) await page.keyboard.press('ArrowLeft'); else await page.locator('#class-tab-PENDING').click();
+      await page.locator('#class-panel-members .class-empty').waitFor();
+      await page.waitForTimeout(150);
+      assert.deepEqual(requests, ['ACTIVE', 'PENDING'], 'Requests → Invite → Requests reuses the roster');
+    }
+  } finally {page.off('request', record);}
+}
 async function consentRegressions(browser) {
   const codeB = 'JKLM-NPQR';
   for (const qr of [false, true]) {
@@ -146,6 +208,7 @@ async function run() {
   fs.mkdirSync(images, {recursive: true});
   const browser = await chromium.launch({executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true});
   try {
+    await aliasRegressions(browser);
     await consentRegressions(browser);
     const signedOut = await browser.newContext();
     await signedOut.route('**/api/v1/**', route => route.fulfill({status: 401, json: {success: false, error: {code: 'AUTH_REQUIRED', message: 'Login required'}}}));
@@ -182,6 +245,7 @@ async function run() {
     await audit(page); await shot(page, 'requests-empty');
     await page.keyboard.press('End');
     assert.equal(await inviteTab.getAttribute('aria-selected'), 'true');
+    await rosterRegressions(page);
     for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
       await page.setViewportSize({width, height: 1000}); await page.emulateMedia({colorScheme: theme});
       for (const [tab, name] of [['ACTIVE', 'students'], ['PENDING', 'requests'], ['INVITE', 'invite']]) {
