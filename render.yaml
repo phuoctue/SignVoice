@@ -48,7 +48,7 @@ services:
       - key: DEMO_RECORDERS
         sync: false
 
-      # Optional sentence translation; default model is gemini-2.5-flash.
+      # Optional sentence translation; default model is gemini-3.5-flash-lite.
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_MODEL
