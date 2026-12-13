@@ -25,9 +25,12 @@ const examples = [
   ['chị gái', '0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449', 'none', 'no-caption-chi-gai'],
   ['ngày thành lập quân đội nhân dân việt nam', '0fd730d69c10f62d5a872602175a8d7e2a4264443edda2de213f663504fdcfd9', 'top', 'qipedc-long-caption'],
   ['đồng hồ treo tường', '1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab', 'bottom', 'blue-long-caption'],
+  ['mẹ', '1f1be4d30fb1d1d2ac33106c2ebfca2939e25accb2d347bf85dbb9d76ede91e7', 'bottom', 'owner-me'],
+  ['em', '1ed5bf82e340648d39e0b74449f070a97c0bd3eaa61a4d179b72d904a497e077', 'bottom', 'owner-em'],
+  ['chị', 'e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a', 'top', 'owner-chi-qipedc'],
 ];
 const words = examples.map(([word, hash, captionRegion], index) => ({_id: String(index + 2).repeat(24), word, definition: '', isPersonal: false, videoUrl: `/sign-media/${hash}.mp4`, captionRegion}));
-words.push({...words[0], _id: '7'.repeat(24), word: 'Video chưa rõ nguồn', captionRegion: 'unknown'});
+words.push({...words[0], _id: 'a'.repeat(24), word: 'Video chưa rõ nguồn', captionRegion: 'unknown'});
 const collection = {_id: id, name: 'Gia đình · Kiểm tra vùng che', wordCount: words.length, libraryWordCount: words.length, shareCode: code};
 const lesson = {collection, items: words, pagination: {total: words.length, page: 1, pages: 1}, readOnly: false, attribution: '', shareCode: code};
 
@@ -80,7 +83,23 @@ async function run() {
       });
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
-      const shot = async name => {await audit(page, name); await page.screenshot({path: path.join(images, `R4B-VI-${width}-${theme}-${name}.png`), fullPage: true});};
+      const shot = async name => {await audit(page, name); await page.screenshot({path: path.join(images, `UI1213-TMASK-VI-${width}-${theme}-${name}.png`), fullPage: true});};
+      for (const index of [5, 6, 7]) {
+        await page.goto(`${origin}/en/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${index + 1}`);
+        await settleVideo(page);
+        assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+        assert.equal(await page.getByTestId('present-answer-mask').count(), 1);
+        await audit(page, `EN/${examples[index][3]}`);
+        await page.screenshot({path: path.join(images, `UI1213-TMASK-EN-${width}-${theme}-${examples[index][3]}.png`), fullPage: true});
+        await page.getByRole('button', {name: 'View answer', exact: true}).press('Enter');
+        assert.equal(await page.getByTestId('present-answer-mask').count(), 0, 'English keyboard reveal removes caption mask');
+      }
+      if (process.argv.includes('--english-only')) {
+        assert.deepEqual(errors, []);
+        await context.close();
+        console.log(`PASS TMASK EN/${width}/${theme}: owner clips, keyboard reveal and accessibility`);
+        continue;
+      }
       // Before = original unmasked source; after = hidden-answer regional overlay, same video bounds.
       for (const [index, [, , source, name]] of examples.entries()) {
         const region = name === 'blue-long-caption' ? 'none' : source;
@@ -93,7 +112,7 @@ async function run() {
         if (region !== 'none') {
           const mask = page.getByTestId('present-answer-mask').first();
           assert.equal(await mask.getAttribute('data-caption-region'), region);
-          assert.equal(await page.getByTestId('present-answer-mask').count(), 2, 'same two solid regions as review quiz');
+          assert.equal(await page.getByTestId('present-answer-mask').count(), 1, 'one measured lettering region per clip');
           for (const block of await page.getByTestId('present-answer-mask').all()) {
             assert.deepEqual(await block.evaluate(element => {
               const style = getComputedStyle(element);
@@ -123,7 +142,7 @@ async function run() {
       const cards = page.locator('.teacher-sign');
       await cards.nth(0).getByRole('combobox').selectOption('none');
       await cards.nth(1).getByRole('combobox').selectOption('bottom');
-      for (const [index, choices] of [[0, ['auto', 'top', 'none']], [1, ['auto', 'bottom', 'none']], [2, ['none']], [5, ['none']]]) {
+      for (const [index, choices] of [[0, ['auto', 'top', 'none']], [1, ['auto', 'bottom', 'none']], [2, ['none']], [examples.length, ['none']]]) {
         assert.deepEqual(await cards.nth(index).getByRole('combobox').locator('option').evaluateAll(options => options.map(option => option.value)), choices);
       }
       const unsafeChoice = cards.nth(4).getByRole('combobox');
@@ -132,7 +151,7 @@ async function run() {
       assert.ok(await unsafeChoice.locator('option[value="none"]').isEnabled());
       assert.match(await cards.nth(4).locator('.teacher-caption-hint').innerText(), /Chữ trong video trùng vị trí tay nên không thể che/);
       assert.equal(await cards.nth(4).getByTestId('present-answer-mask').count(), 0);
-      await cards.nth(5).getByRole('combobox').selectOption('none');
+      await cards.nth(examples.length).getByRole('combobox').selectOption('none');
       assert.equal(await cards.nth(2).getByTestId('present-answer-mask').count(), 0);
       await shot('prepare-overrides');
       await page.getByRole('radio', {name: /Đố lớp/}).check();

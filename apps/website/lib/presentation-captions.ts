@@ -23,10 +23,12 @@ export function captionBox(region: CaptionRegion) {
   return region === 'top' || region === 'bottom' ? config.regions[region] : undefined;
 }
 export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion) {
-  if (!automaticBox(path, region) || (override !== undefined && override !== region)) return undefined;
+  const box = automaticBox(path, region);
+  if (!box || (override !== undefined && override !== region)) return undefined;
   const placement = override ?? region;
   if (placement !== 'top' && placement !== 'bottom') return undefined;
-  return answerMaskRectsForKind(answerMaskKindForWord(placement === 'top' ? 'QIPEDC' : 'VieSign-10K'));
+  // Each decoded clip has its own lettering bounds; source-wide masks can cover resting arms.
+  return [{...box, color: answerMaskRectsForKind(answerMaskKindForWord(placement === 'top' ? 'QIPEDC' : 'VieSign-10K'))[0].color}];
 }
 // Public sign IDs keep overrides attached to the same word after filtering or reordering.
 export function decodeCaptionChoices(value: string | null | undefined): Record<string, CaptionChoice> {
