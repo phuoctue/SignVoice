@@ -292,7 +292,6 @@ class AuthScreen extends StatefulWidget {
 
 class _AuthScreenState extends State<AuthScreen> {
   late bool registering = widget.register;
-  Map<String, bool>? oauth;
   String? oauthError;
   String? formMessage;
   final fieldErrors = <String, String>{};
@@ -304,10 +303,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> loadOAuth() async {
     try {
-      final value = await context.read<AuthProvider>().oauthProviders();
+      await context.read<AuthProvider>().oauthProviders();
       if (mounted) {
         setState(() {
-          oauth = value;
           oauthError = null;
         });
       }
@@ -320,13 +318,13 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
-  Future<void> socialLogin(String provider) async {
+  Future<void> loginWithGoogle() async {
     if (busy) return;
     if (registering && !accepted) {
       toast(context, context.l10n.termsRequired);
       return;
     }
-    if (provider == 'google' && NativeGoogleSignIn.supported) {
+    if (NativeGoogleSignIn.supported) {
       setState(() => busy = true);
       final auth = context.read<AuthProvider>();
       try {
@@ -610,7 +608,7 @@ class _AuthScreenState extends State<AuthScreen> {
               context.l10n.googleContinue,
               outlined: true,
               icon: Icons.account_circle_outlined,
-              onPressed: busy ? null : () => socialLogin('google'),
+              onPressed: busy ? null : loginWithGoogle,
             ),
           ],
           if (!registering) ...[
