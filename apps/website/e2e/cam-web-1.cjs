@@ -23,7 +23,7 @@ const ticket = "fixture.fake.signature";
 const user = { id: "a".repeat(24), email: "camera@example.invalid", displayName: "Học viên", role: "USER", isGuest: false };
 
 async function setUp(context, { switchSources = false } = {}) {
-  const fixture = { signedIn: true, transport: "ready", result: null, tickets: 0, connected: 0, closed: 0, frames: 0, modes: [], saved: [], translations: [], translationStatus: 200, delayTranslation: false };
+  const fixture = { signedIn: true, transport: "ready", result: null, tickets: 0, connected: 0, closed: 0, frames: 0, modes: [], saved: [], translations: [], translationStatus: 200, heldTranslation: null };
   await context.route("**/*", (route) => {
     assert.equal(new URL(route.request().url()).hostname, "127.0.0.1", "Fixtures must never contact external services, including Google/Gemini");
     return route.continue();
@@ -104,10 +104,18 @@ async function setUp(context, { switchSources = false } = {}) {
       assert.equal(route.request().method(), "POST");
       fixture.translations.push(route.request().postDataJSON());
       const status = fixture.translationStatus;
-      if (fixture.delayTranslation) await new Promise((resolve) => { fixture.releaseTranslation = resolve; });
-      return route.fulfill({ status, json: status === 503
+      const held = fixture.heldTranslation;
+      if (held) {
+        held.received.resolve(route.request());
+        await held.release.promise;
+        // Exercise responses later than the old 250 ms assertion window.
+        await new Promise((resolve) => setTimeout(resolve, 600));
+      }
+      const fulfillment = route.fulfill({ status, json: status === 503
         ? { success: false, error: { code: "TRANSLATION_UNAVAILABLE", message: "Fixture unavailable" } }
         : { success: true, data: { text: "Xin chào, cảm ơn bạn." } } });
+      if (held) held.fulfilled.resolve(fulfillment);
+      return fulfillment;
     }
     if (api.endsWith("/ai/stream-ticket")) { fixture.tickets++; return reply({ ticket }); }
     if (api.endsWith("/conversations") && route.request().method() === "POST") {
@@ -188,26 +196,36 @@ async function translationCoverage(browser, origin) {
 
   for (const status of [200, 503]) {
     fixture.translationStatus = status;
-    fixture.delayTranslation = true;
-    fixture.releaseTranslation = null;
+    const held = fixture.heldTranslation = {
+      received: Promise.withResolvers(), release: Promise.withResolvers(), fulfilled: Promise.withResolvers(),
+    };
     const count = fixture.translations.length;
     const beforeSpeech = await page.evaluate(() => window.cameraChecks.speech.length);
     await translate.click();
     await page.getByRole("button", { name: "Đang dịch…", exact: true }).waitFor();
-    for (let attempt = 0; !fixture.releaseTranslation && attempt < 100; attempt++) await page.waitForTimeout(10);
-    assert.equal(typeof fixture.releaseTranslation, "function", "The translation request reached the held mock");
+    const request = await held.received.promise;
+    // Subscribe before editing: abort can fail this exact request during the click.
+    const settled = Promise.race([
+      page.waitForEvent("requestfinished", { predicate: (finished) => finished === request }),
+      page.waitForEvent("requestfailed", { predicate: (failed) => failed === request }),
+    ]);
     assert.deepEqual(fixture.translations[count], { words: words.slice(), from: "vi", to: "vi" });
     await chips.first().click();
     words.shift();
     await assertWords(words);
     assert.equal(await translate.isEnabled(), words.length > 0);
-    await fixture.releaseTranslation();
-    // Allow the held response and its React continuations to settle after abort.
-    await page.waitForTimeout(250);
+    held.release.resolve();
+    await held.fulfilled.promise;
+    await settled;
+    await page.waitForFunction(() => !Array.from(document.querySelectorAll("button"))
+      .some((button) => button.textContent.trim() === "Đang dịch…"));
+    // Flush browser continuations and React's next paint after network settlement.
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await assertWords(words);
     assert.equal(await page.locator(".camera-translation").count(), 0);
     assert.equal(await page.getByText("Dịch câu chưa khả dụng. Đang dùng từ điển.", { exact: true }).count(), 0);
     assert.equal(await page.evaluate(() => window.cameraChecks.speech.length), beforeSpeech, "A stale success/error must never speak");
+    console.log(`Stale translation ${status} settled after the mock's 600 ms delay; no stale UI or TTS.`);
     if (words.length) {
       await page.getByRole("button", { name: "Phát giọng nói" }).click();
       assert.deepEqual(await page.evaluate(() => window.cameraChecks.speech.at(-1)), { lang: "vi-VN", text: words.join(" ") });
