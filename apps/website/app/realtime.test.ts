@@ -3,6 +3,39 @@ import {test} from 'node:test';
 import {createAppSession} from '../lib/app-session.ts';
 import {consumeRealtime} from '../lib/realtime-stream.ts';
 import {createAccountRealtime} from '../lib/realtime-connection.ts';
+import {sessionExpired} from '../lib/auth-rules.ts';
+const token = (tag: string) => `h.${Buffer.from(JSON.stringify({userId: 'a'.repeat(24), tag})).toString('base64url')}.s`;
+
+test('a second realtime 401 expires once and stops reconnect and fallback polling', async t => {
+  const previousWindow = globalThis.window, previousDocument = globalThis.document;
+  const browser = new EventTarget(), document = Object.assign(new EventTarget(), {hidden: false});
+  Object.assign(globalThis, {window: browser, document});
+  t.mock.timers.enable({apis: ['setTimeout', 'setInterval', 'Date']});
+  let expired = 0, streams = 0, refreshes = 0, refetches = 0;
+  const session = createAppSession(() => {expired++;}, async input => {
+    const path = String(input);
+    if (path.endsWith('/refresh')) {refreshes++; return Response.json({success: true, data: {accessToken: token('fixture')}});}
+    if (path.endsWith('/me')) return Response.json({success: true, data: {id: 'a'.repeat(24), displayName: 'An', isGuest: false}});
+    streams++;
+    return Response.json({error: {code: 'AUTH_SESSION_INVALID'}}, {status: 401});
+  }, {});
+  const channel = createAccountRealtime(session.openRealtime);
+  channel.subscribe(() => {refetches++;});
+  try {
+    await session.restore(true);
+    channel.start();
+    for (let i = 0; i < 100; i++) await Promise.resolve();
+    assert.deepEqual([expired, streams, refreshes], [1, 2, 2]);
+    await assert.rejects(session.openRealtime(new AbortController().signal), {message: sessionExpired});
+    for (let i = 0; i < 10; i++) {
+      t.mock.timers.tick(60000);
+      browser.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      for (let j = 0; j < 30; j++) await Promise.resolve();
+    }
+    assert.deepEqual([expired, streams, refreshes, refetches], [1, 2, 2, 0]);
+  } finally {channel.stop(); session.close(); Object.assign(globalThis, {window: previousWindow, document: previousDocument});}
+});
 
 test('one account owner shares one stream with page subscribers and cleans up on unmount', async t => {
   const previousWindow = globalThis.window, previousDocument = globalThis.document;
@@ -71,10 +104,10 @@ test('authenticated streams use the in-memory token, refresh expired auth and ab
   let streamSignal: AbortSignal | null | undefined;
   const session = createAppSession(() => assert.fail('unexpected expiry'), async (input, init) => {
     const path = String(input);
-    if (path.endsWith('/refresh')) return Response.json({success: true, data: {accessToken: `token-${++refreshes}`}});
+    if (path.endsWith('/refresh')) return Response.json({success: true, data: {accessToken: token(`token-${++refreshes}`)}});
     if (path.endsWith('/me')) return Response.json({success: true, data: {id: 'a'.repeat(24), displayName: 'An', isGuest: false, permissions: []}});
     assert.equal(path, '/api/v1/realtime');
-    assert.equal(new Headers(init?.headers).get('Authorization'), `Bearer token-${refreshes}`);
+    assert.equal(new Headers(init?.headers).get('Authorization'), `Bearer ${token(`token-${refreshes}`)}`);
     assert.equal(path.includes('token'), false);
     streamSignal = init?.signal;
     if (++streams === 1) return Response.json({error: {code: 'AUTH_TOKEN_EXPIRED'}}, {status: 401});

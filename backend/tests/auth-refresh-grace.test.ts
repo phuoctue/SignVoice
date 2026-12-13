@@ -42,6 +42,31 @@ function later(milliseconds: number) {
 }
 
 describe('refresh token grace window', () => {
+  it.each(['context', 'expiry', 'limit'] as const)('rejects %s reuse without disabling the live successor chain', async reason => {
+    const { tokens } = await signIn();
+    const original = await stored(tokens.refreshToken);
+    const first = await refresh(tokens.refreshToken).expect(200);
+    if (reason === 'expiry') later(REFRESH_GRACE_MS + 1000);
+    if (reason === 'limit') {
+      for (let i = 0; i < REFRESH_GRACE_MAX_REPLAYS; i += 1) await refresh(tokens.refreshToken).expect(200);
+    }
+    const denied = await refresh(tokens.refreshToken, reason === 'context' ? 'other browser' : browser).expect(401);
+    expect(denied.body.error.code).toBe('AUTH_SESSION_INVALID');
+    await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${tokens.accessToken}`).expect(401);
+    await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${first.body.data.accessToken}`).expect(200);
+    const next = await refresh(first.body.data.refreshToken).expect(200);
+    expect((await stored(next.body.data.refreshToken))?.chainId).toEqual(original?.chainId);
+    await refresh(tokens.refreshToken).expect(401);
+    const replay = await refresh(first.body.data.refreshToken).expect(200);
+    expect(replay.body.data.refreshToken).toBe(next.body.data.refreshToken);
+    await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${next.body.data.accessToken}`).expect(200);
+    // Explicit logout-all, unlike a rejected stale token, revokes the live chain.
+    await request(app).post('/api/v1/auth/logout-all').set('Authorization', `Bearer ${next.body.data.accessToken}`).expect(200);
+    await refresh(next.body.data.refreshToken).expect(401);
+    await refresh(tokens.refreshToken).expect(401);
+    await request(app).get('/api/v1/auth/me').set('Authorization', `Bearer ${next.body.data.accessToken}`).expect(401);
+  });
+
   it('reproduces the lost response: the dropped rotation can be fetched again with the same pair', async () => {
     const { tokens } = await signIn();
     const lost = await refresh(tokens.refreshToken).expect(200);

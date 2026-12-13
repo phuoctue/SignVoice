@@ -51,6 +51,7 @@ async function run() {
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'signvoice-tauth-'));
   fs.writeFileSync(path.join(scratch, 'empty.env'), '');
   let db, browser, server, stopWebsite, debugPage;
+  const authFailures = [];
   const stopBackend = async () => {
     if (!server || server.exitCode !== null) return;
     const exit = once(server, 'exit');
@@ -87,6 +88,9 @@ async function run() {
       let cookie = registered.headers.get('set-cookie').split(';')[0];
       let refreshes = 0;
       let expiredReads = 0;
+      let overlap = false, arrivals = 0, release;
+      let refreshReplies = [];
+      const both = new Promise(resolve => { release = resolve; });
       const expiredToken = backend('jsonwebtoken').sign({ userId: (await registered.json()).data.user.id, sessionType: 'ACCESS', role: 'USER', sid: 'expired-fixture',
         exp: Math.floor(Date.now() / 1000) - 1 }, environment.JWT_ACCESS_SECRET, { issuer: 'signvoice-api', audience: 'signvoice-app', algorithm: 'HS256' });
       const transport = async (url, init) => {
@@ -95,8 +99,12 @@ async function run() {
         headers.set('Origin', origin);
         headers.set('User-Agent', 'TAUTH HTTP fixture');
         if (expiredReads > 0 && headers.has('Authorization')) { expiredReads--; headers.set('Authorization', `Bearer ${expiredToken}`); }
-        if (url.endsWith('/refresh')) refreshes++;
+        if (url.endsWith('/refresh')) {
+          refreshes++;
+          if (overlap) { if (++arrivals === 2) release(); await both; }
+        }
         const response = await fetch(origin + url, { ...init, headers });
+        if (overlap && url.endsWith('/refresh')) refreshReplies.push((await response.clone().json()).data);
         if (response.headers.has('set-cookie')) cookie = response.headers.get('set-cookie').split(';')[0];
         return response;
       };
@@ -122,6 +130,21 @@ async function run() {
         const restored = createAppSession(() => assert.fail('unexpected logout after restart'), transport);
         assert.equal((await restored.restore(true)).status, 'ready');
         restored.close();
+        overlap = true; refreshes = 0;
+        const c = createAppSession(() => assert.fail('overlapping tab expired'), transport, { channel: { addEventListener() {}, postMessage() {}, close() {} } });
+        const d = createAppSession(() => assert.fail('overlapping tab expired'), transport, { channel: { addEventListener() {}, postMessage() {}, close() {} } });
+        try {
+          const results = await Promise.all([c.restore(true), d.restore(true)]);
+          assert.deepEqual(results.map(result => result.status), ['ready', 'ready']);
+          assert.equal(refreshes, 2, 'globally one refresh per tab');
+          assert.equal(refreshReplies.length, 2);
+          assert.equal(refreshReplies[0].accessToken, refreshReplies[1].accessToken);
+          assert.equal(refreshReplies[0].refreshToken, refreshReplies[1].refreshToken);
+          overlap = false;
+          await Promise.all([c.request('/api/v1/auth/me', value => value), d.request('/api/v1/auth/me', value => value)]);
+          assert.equal(refreshes, 2, 'both successor access tokens remain usable');
+          console.log('PASS HTTP: overlapping clients with dropped broadcasts share one usable successor pair');
+        } finally { c.close(); d.close(); }
         console.log('PASS HTTP: temporary network failure and backend process restart preserve the shared cookie/session');
       } finally { a.close(); b.close(); }
       return;
@@ -130,6 +153,10 @@ async function run() {
     browser = await chromium.launch({ executablePath: chrome });
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     context.setDefaultTimeout(60000);
+    context.on('response', async response => {
+      if (response.status() === 401) authFailures.push({path: new URL(response.url()).pathname,
+        code: (await response.json().catch(() => null))?.error?.code});
+    });
     context.setDefaultNavigationTimeout(90000);
     const email = 'session-stability@example.invalid', password = 'SessionStability123!';
     const registered = await context.request.post(origin + '/api/v1/auth/register', { data: { email, password, displayName: 'Session fixture' } });
@@ -141,20 +168,41 @@ async function run() {
     }, { id: data.user.id });
     const a = await context.newPage(), b = await context.newPage();
     debugPage = a;
-    // A misses inbound messages like a suspended tab, but can notify B when it resumes.
-    await a.addInitScript(() => {
+    // Both tabs deliberately miss broadcasts, including the refresh announcements.
+    for (const page of [a, b]) await page.addInitScript(() => {
       const Channel = window.BroadcastChannel;
       window.BroadcastChannel = class extends Channel {
         addEventListener(type, ...args) { if (type !== 'message') super.addEventListener(type, ...args); }
       };
     });
+    let globalRefreshes = 0, initialArrivals = 0;
+    let releaseInitial;
+    const initialBoth = new Promise(resolve => { releaseInitial = resolve; });
+    const initialReplies = [];
+    context.on('request', req => { if (new URL(req.url()).pathname === '/api/v1/auth/refresh') globalRefreshes++; });
+    await context.route('**/api/v1/auth/refresh', async route => {
+      if (++initialArrivals === 2) releaseInitial();
+      await initialBoth;
+      // Both held browser requests carry the original shared cookie.
+      const response = await route.fetch();
+      initialReplies.push((await response.json()).data);
+      await route.fulfill({response});
+    });
     const ready = page => page.getByTestId('app-account-menu').waitFor({ timeout: 30000 });
-    await a.goto(origin + '/app/giao-vien/hoc-sinh?class=' + 'a'.repeat(24), { waitUntil: 'domcontentloaded' });
-    await ready(a);
-    console.log('Fixture: first tab ready');
-    await b.goto(origin + '/app', { waitUntil: 'domcontentloaded' });
-    await ready(b);
-    console.log('Fixture: second tab ready');
+    await Promise.all([
+      a.goto(origin + '/app/giao-vien/hoc-sinh?class=' + 'a'.repeat(24), { waitUntil: 'domcontentloaded' }),
+      b.goto(origin + '/app', { waitUntil: 'domcontentloaded' }),
+    ]);
+    await Promise.all([ready(a), ready(b)]);
+    assert.equal(globalRefreshes, 2);
+    assert.equal(initialReplies.length, 2);
+    assert.equal(initialReplies[0].accessToken, initialReplies[1].accessToken);
+    assert.equal(initialReplies[0].refreshToken, initialReplies[1].refreshToken);
+    await context.unroute('**/api/v1/auth/refresh');
+    assert.ok(!a.url().includes('dang-nhap') && !b.url().includes('dang-nhap'));
+    console.log('PASS: overlapping browser tabs with dropped broadcasts use one successor pair; two global refresh calls');
+    // Rotate once outside the clients so A now has revoked access.
+    await context.request.post(origin + '/api/v1/auth/refresh', { headers: { Origin: origin }, data: {} });
     let refreshes = 0;
     a.on('request', req => { if (new URL(req.url()).pathname === '/api/v1/auth/refresh') refreshes++; });
     // A still holds its revoked access token. Trigger several protected reads from the profile.
@@ -207,7 +255,8 @@ async function run() {
     assert.equal(await a.evaluate(() => Object.keys(localStorage).some(key => /(?:access|refresh)[_-]?token/i.test(key))), false);
     console.log('PASS: persistent 503 shows styled keyboard retry; automatic retry bounded; credentials absent from localStorage');
   } catch (error) {
-    console.error('E2E failed before cleanup:', error.message);
+    process.exitCode = 1;
+    console.error('E2E failed before cleanup:', error.message, authFailures);
     if (debugPage && !debugPage.isClosed()) console.error('Fixture page:', debugPage.url(),
       await debugPage.locator('body').innerText({ timeout: 1000 }).then(value => value.slice(0, 700)).catch(() => 'Body unavailable'));
     throw error;

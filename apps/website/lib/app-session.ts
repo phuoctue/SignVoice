@@ -13,11 +13,10 @@ const earlyLifetime = 10_000;
 // The server replays a lost rotation for 10 s, so a timed-out first try (5 s) still leaves the retry well inside it.
 const refreshTimeout = 5_000;
 const refreshRetryDelay = 300;
-const refreshLockName = "signvoice-auth-refresh";
+const refreshChannelName = "signvoice-auth-refresh";
 type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; timeoutMs?: number };
-/** Tabs of one browser share one refresh cookie, so they take turns and hand each other the new access token. */
+/** Token broadcasts are an optimization; correctness relies on per-tab single-flight and backend grace. */
 export type RefreshCoordination = {
-  locks?: { request<T>(name: string, job: () => Promise<T>): Promise<T> };
   channel?: Pick<BroadcastChannel, "postMessage" | "close" | "addEventListener">;
 };
 type GuardResult =
@@ -42,11 +41,10 @@ export class ApiError extends Error {
 }
 
 function browserCoordination(): RefreshCoordination {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(refreshLockName) : undefined;
+  const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(refreshChannelName) : undefined;
   // Node (tests, SSR tools) would otherwise wait for this channel to close; browsers have no unref.
   (channel as { unref?: () => void } | undefined)?.unref?.();
-  return { locks, channel };
+  return { channel };
 }
 
 function tokenUser(token: string) {
@@ -72,6 +70,7 @@ export function createAppSession(
   let refreshing: Promise<void> | undefined;
   let signingOut = false;
   let verified = false;
+  let accountId: string | undefined;
   const learningMetrics = new LearningMetrics(Date.now, typeof window === 'undefined' ? undefined : line => console.debug(line));
   const early = new Map<string, { startedAt: number; token: string | undefined; data: Promise<unknown> }>();
   const lifetime = new AbortController();
@@ -84,7 +83,7 @@ export function createAppSession(
   coordination.channel?.addEventListener("message", (event) => {
     const token = (event as MessageEvent).data?.accessToken;
     if (typeof token !== "string" || !token || lifetime.signal.aborted || signingOut || !(access || refreshing)) return;
-    if (access && tokenUser(access) !== tokenUser(token)) return;
+    if (!accountId || tokenUser(token) !== accountId) return;
     access = token;
   });
 
@@ -208,20 +207,13 @@ export function createAppSession(
   }
 
   function refresh() {
-    const before = access;
     refreshing ??= (async () => {
-      const asked = Date.now();
-      const job = async () => {
-        // A tab holding the lock before us may already have refreshed; its message can trail the lock hand-over.
-        if (Date.now() - asked > 2) await new Promise((resolve) => setTimeout(resolve, 30));
-        if (access !== before) return;
-        const token = record(await requestRefresh())?.accessToken;
-        if (lifetime.signal.aborted) expire();
-        if (typeof token !== "string" || !token) throw new ApiError(200, undefined);
-        access = token;
-        coordination.channel?.postMessage({ accessToken: token });
-      };
-      await (coordination.locks ? coordination.locks.request(refreshLockName, job) : job());
+      const token = record(await requestRefresh())?.accessToken;
+      if (lifetime.signal.aborted) expire();
+      if (typeof token !== "string" || !token) throw new ApiError(200, undefined);
+      if (accountId && tokenUser(token) !== accountId) expire();
+      access = token;
+      coordination.channel?.postMessage({ accessToken: token });
     })()
       .catch((error: unknown) => {
         if (error instanceof ApiError && [400, 401, 403].includes(error.status)) expire();
@@ -245,6 +237,8 @@ export function createAppSession(
         }
         if (signingOut && !duringLogout) throw new Error(sessionExpired);
         if (!refreshable(error.code) || attempt > 0) expire();
+        // A mutation may have side effects; only the caller can decide to submit it again.
+        if ((options?.method ?? "GET") !== "GET") throw error;
         if (access === used) await refresh();
       }
     }
@@ -333,6 +327,8 @@ export function createAppSession(
         }
         if (signingOut) throw new Error(sessionExpired);
         if (!refreshable(error.code) || attempt > 0) expire();
+        // A mutation may have side effects; only the caller can decide to submit it again.
+        if ((options?.method ?? "GET") !== "GET") throw error;
         if (access === used) await refresh();
       }
     }
@@ -354,6 +350,8 @@ export function createAppSession(
       if (user?.isGuest === true) expire();
       const id = typeof user?.id === "string" && user.id ? user.id : null;
       if (typeof user?.isGuest === "boolean" && (id || !user.isGuest) && typeof user.displayName === "string" && user.displayName.trim()) {
+        if (accountId && id !== accountId) expire();
+        accountId = id ?? undefined;
         verified = true;
         return {
           status: "ready", id, displayName: user.displayName,
@@ -405,13 +403,13 @@ export function createAppSession(
       const used = access;
       const response = await fetchApi('/api/v1/realtime', {...browserRequest, signal: combined,
         headers: {Authorization: `Bearer ${used}`, Accept: 'text/event-stream'}});
-      if (response.status === 401 && attempt === 0) {
-        const payload = record(await response.json());
+      if (response.status === 401) {
+        const payload = record(await response.json().catch(() => null));
         const code = record(payload?.error)?.code;
-        if (refreshable(code)) {
-          if (access === used) await refresh();
-          continue;
-        }
+        if (code === "REAUTH_REQUIRED") throw new ApiError(401, code);
+        if (!refreshable(code) || attempt > 0) expire();
+        if (access === used) await refresh();
+        continue;
       }
       if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream')) throw new Error('REALTIME_UNAVAILABLE');
       return response;
