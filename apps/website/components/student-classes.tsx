@@ -64,10 +64,10 @@ export function StudentClasses() {
   </div>;
 }
 function ClassConsent({preview, busy, cancel, accept}: {preview: ConsentTarget; busy: boolean; cancel: () => void; accept: (alias: string, eligible: boolean) => void}) {
-  const t = useT('classroom');
-  const [alias, setAlias] = useState(''), [eligible, setEligible] = useState(false);
+  const t = useT('classroom'), {displayName} = useAppAccount();
+  const [alias, setAlias] = useState(displayName.trim()), [eligible, setEligible] = useState(false);
   return <form className="class-panel class-consent class-form" aria-label={t('consentTitle')} aria-busy={busy} onSubmit={event => {event.preventDefault(); accept(alias.trim(), eligible);}}><div className="class-consent-heading"><ShieldCheck size={30} aria-hidden="true" /><p>{t('consentTitle')}</p></div><h2>{preview.className}</h2><p>{t('teacher', {name: preview.teacherName})}</p>{!preview.teacherVerified && <p className="class-notice">{t('unverified')}</p>}
-    <p>{t('consentIntro')}</p><ul className="class-consent-copy">{(['consentShows', 'consentNever', 'consentCsv', 'consentLeave'] as const).map(key => <li key={key}>{t(key)}</li>)}</ul><p className="class-muted">{t('consentPhase')}</p>
+    <p className="class-muted">{t('consentSummary')}</p><p className="class-muted">{t('consentPhase')}</p>
     {!preview.classId && <div className="class-field"><label>{t('alias')}<input name="classAlias" required maxLength={40} minLength={1} value={alias} aria-describedby="class-alias-help" onChange={event => {
       setAlias(event.target.value); event.target.setCustomValidity(/@|http|\p{Cc}/iu.test(event.target.value) ? t('aliasHelp') : '');
     }} autoComplete="off" /></label><small id="class-alias-help">{t('aliasHelp')}</small></div>}
