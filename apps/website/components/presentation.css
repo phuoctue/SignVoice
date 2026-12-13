@@ -44,6 +44,16 @@
 .present-classroom-options { display:flex; flex-wrap:wrap; gap:.5rem 1.5rem; border:0; margin:1rem 0; padding:0; }
 .present-classroom-options legend { margin-bottom:.5rem; font-weight:600; }
 .present-share { display:grid; gap:1rem; }
+.present-class-share { display:grid; gap:.75rem; padding-top:1rem; border-top:1px solid var(--control-border); }
+.present-class-share label { display:grid; gap:.5rem; }
+.present-class-share select { min-height:2.75rem; max-width:100%; background:var(--surface); color:var(--ink); border:1px solid var(--control-border); border-radius:.5rem; padding:.5rem; }
+.present-quiz-choices { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.75rem; border:1px solid var(--control-border); border-radius:.75rem; padding:1rem; min-width:0; }
+.present-quiz-choices legend { font-weight:600; }
+.present-quiz-choices label { display:flex; align-items:center; flex-wrap:wrap; gap:.75rem; min-height:2.75rem; padding:.75rem; border:1px solid var(--control-border); border-radius:.5rem; cursor:pointer; overflow-wrap:anywhere; }
+.present-quiz-choices label[data-correct=true] { border:2px solid var(--brand-primary); }
+.present-quiz-choices p { grid-column:1/-1; }
+.present-quiz-choices input { accent-color:var(--brand-primary); }
+@media(max-width:500px) { .present-quiz-choices { grid-template-columns:minmax(0,1fr); } }
 .presentation .present-share h2 { font-size:1rem; letter-spacing:0; }
 .present-share a { display:flex; align-items:center; min-height:2.75rem; overflow-wrap:anywhere; }
 .present-share-code { display:grid; gap:.5rem; }

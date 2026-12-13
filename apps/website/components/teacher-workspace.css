@@ -48,6 +48,9 @@
 .teacher-empty-art { position: relative; color: var(--primary-hover); padding: 1.5rem; border-radius: 50%; background: color-mix(in srgb,var(--brand-primary) 10%,var(--surface)); }
 .teacher-empty-art > svg:last-child { position: absolute; right: .5rem; bottom: .5rem; background: var(--surface); border-radius: 50%; }
 .teacher-prepare-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(16rem,21rem); align-items: start; gap: 2rem; }
+.teacher-quiz-options { border-top:1px solid var(--control-border); padding-top:1rem; }
+.teacher-quiz-options small { color:var(--muted); line-height:1.5; }
+.class-live-presentation { display:grid; gap:.75rem; padding-block:1rem; }
 .teacher-signs { display: grid; gap: 1rem; }
 .teacher-sign { display: flex; align-items: center; gap: 1rem; padding: .75rem; border: 1px solid var(--control-border); border-radius: .75rem; background: var(--surface); }
 .teacher-sign video { width: 10rem; max-width: 45%; aspect-ratio: 4/3; object-fit: contain; background: #101827; border-radius: .5rem; }

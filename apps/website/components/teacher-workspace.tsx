@@ -8,6 +8,7 @@ import { useAppAccount } from "./app-session-guard";
 import { AppLink } from "./app-link";
 import { ClassRequestsBadge, CollectionRequestsBadge } from "./navigation-counts";
 import { Presentation } from "./presentation";
+import {quizAnswers, quizOrder} from '../lib/teaching-quiz';
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
 import { usePathname, useRouter } from "../lib/i18n/app-navigation";
@@ -170,6 +171,8 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const [selected, setSelected] = useState<string[]>();
   const [captionChoices, setCaptionChoices] = useState<Record<string, CaptionChoice>>(() => decodeCaptionChoices(query.get('masks')));
   const [quiz, setQuiz] = useState(false);
+  const [fourChoices, setFourChoices] = useState(false);
+  const [randomOrder, setRandomOrder] = useState(false);
   const [shareStudents, setShareStudents] = useState(false);
   const [sharing, setSharing] = useState(false);
   const { data: collection, reload } = useLearningPage(`/api/v1/collection-teaching/${id}/lesson?page=1`, decodeTeachingLesson);
@@ -191,6 +194,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   }, [id, request, retry, presenting]);
   const selection = query.get("signs")?.split(",");
   const selectedKey = selection?.join(",");
+  const orderSeed = query.get('order') ?? '';
   const loadPage: PresentationLoader = useCallback(async (_page, signal) => {
     void retry;
     const result = await readOwnerPresentation(id, request, signal, true);
@@ -201,8 +205,8 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
       localStorage.setItem(key, session); localStorage.setItem(`${key}:${id}`, session);
     } catch { /* Teaching remains available with device history disabled. */ }
     const items = selectLessonWords(result.data.items.map((item, index) => ({ ...item, studentPosition: index + 1 })), selectedKey?.split(","));
-    return { data: { ...result.data, items, total: items.length } };
-  }, [id, request, selectedKey, accountId, retry]);
+    return { data: { ...result.data, items: orderSeed ? quizOrder(items, orderSeed) : items, quizPool: result.data.items, total: items.length } };
+  }, [id, request, selectedKey, accountId, retry, orderSeed]);
   if (presenting) return <>
     <Presentation source={{ kind: "owner", id }} teacher quiz={query.get("mode") === "quiz"} shareStudents={query.get("share") === "1"}
       liveRequest={request} loadPage={loadPage} backHref={localePath(`/app/giao-vien/chuan-bi?collection=${id}&masks=${encodeURIComponent(encodeCaptionChoices(decodeCaptionChoices(query.get('masks'))))}`, locale)} href={`/app/giao-vien/trinh-chieu?${query}`}
@@ -234,10 +238,20 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
       </section><aside className="teacher-lesson-options"><fieldset><legend>{t("teacherMode")}</legend>
         <label><input type="radio" name="lesson-mode" checked={!quiz} onChange={() => setQuiz(false)} /><span><strong>{t("teacherIntroduce")}</strong><small>{t("teacherIntroduceHint")}</small></span></label>
         <label><input type="radio" name="lesson-mode" checked={quiz} onChange={() => setQuiz(true)} /><span><strong>{t("teacherQuiz")}</strong><small>{t("teacherQuizHint")}</small></span></label>
-      </fieldset><label className="teacher-share-toggle"><input type="checkbox" checked={shareStudents} onChange={event => setShareStudents(event.target.checked)} />{t("teacherShareStudents")}</label>
+      </fieldset>
+        {quiz && <fieldset className="teacher-quiz-options"><legend>{t('teacherQuizOptions')}</legend>
+          <label><input type="radio" name="quiz-answer-mode" checked={!fourChoices} onChange={() => setFourChoices(false)} /><span>{t('teacherQuizRecall')}</span></label>
+          <label><input type="radio" name="quiz-answer-mode" checked={fourChoices} disabled={!lesson.items[0] || quizAnswers(lesson.items, lesson.items[0], '').length < 4} onChange={() => setFourChoices(true)} /><span>{t('teacherQuizFour')}</span></label>
+          <small>{t('teacherQuizFourHint')}</small>
+          <label><input type="checkbox" checked={randomOrder} onChange={event => setRandomOrder(event.target.checked)} />{t('teacherQuizRandom')}</label>
+        </fieldset>}
+        <label className="teacher-share-toggle"><input type="checkbox" checked={shareStudents} onChange={event => setShareStudents(event.target.checked)} aria-describedby="teacher-share-help" />{t("teacherShareStudents")}</label>
+        <p id="teacher-share-help">{t('teacherShareExplanation')}</p>
         {shareStudents && <p>{t("teacherShareOptIn")}</p>}
         <button className="teacher-primary" type="button" disabled={!selected?.length} onClick={() => {
           const params = new URLSearchParams({ collection: id, mode: quiz ? "quiz" : "intro", share: shareStudents ? "1" : "0", signs: selected?.join(",") ?? "" });
+          if (quiz && fourChoices) params.set('choices', '4');
+          if (quiz && randomOrder) params.set('order', crypto.randomUUID());
           const masks = encodeCaptionChoices(captionChoices);
           if (masks) params.set('masks', masks);
           router.push(`/app/giao-vien/trinh-chieu?${params}`);

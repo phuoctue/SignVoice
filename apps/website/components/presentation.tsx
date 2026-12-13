@@ -15,6 +15,21 @@ import "./presentation.css";
 import type {createAppSession} from '../lib/app-session';
 import type {LivePosition} from '../lib/presentation-live';
 import {useTeacherPresentation, useStudentPresentation} from './use-presentation-live';
+import {quizAnswers} from '../lib/teaching-quiz';
+import {PresentationClassShare} from './presentation-class-share';
+
+function QuizChoices({answers, correct, hidden}: {answers: PresentationWord[]; correct: PresentationWord; hidden: boolean}) {
+  const t = useT('appDictionary');
+  const [selected, setSelected] = useState('');
+  return <fieldset className="present-quiz-choices"><legend>{t('teacherQuizFour')}</legend>
+    {answers.map((answer, index) => <label key={answer.id} data-correct={!hidden && answer.id === correct.id}>
+      <input type="radio" name="presentation-answer" value={answer.id} checked={selected === answer.id} disabled={!hidden} onChange={() => setSelected(answer.id)} />
+      <span lang="vi">{String.fromCharCode(65 + index)}. {answer.word}</span>
+      {!hidden && answer.id === correct.id && <strong>{t('teacherQuizCorrect')}</strong>}
+    </label>)}
+    <p role="status">{hidden ? t('teacherQuizWait') : t('teacherQuizAnswer', {answer: correct.word})}</p>
+  </fieldset>;
+}
 
 function PresentationMedia({ item, override, hidden, follow = false, classroom = false }: { item: PresentationWord; override?: PresentationWord['captionRegion']; hidden: boolean; follow?: boolean; classroom?: boolean }) {
   const t = useT("appDictionary");
@@ -62,7 +77,11 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
 }) {
   const t = useT("appDictionary");
   const tDict = useT("dictionary");
-  const captionChoices = encodeCaptionChoices(decodeCaptionChoices(useSearchParams().get('masks')));
+  const query = useSearchParams();
+  const captionChoices = encodeCaptionChoices(decodeCaptionChoices(query.get('masks')));
+  const fourChoices = quiz && query.get('choices') === '4';
+  const quizSeed = query.get('order') ?? 'lesson';
+  const [quizPool, setQuizPool] = useState<PresentationWord[]>();
   const locale = useLocale();
   const root = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -114,7 +133,24 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   }, []);
   const liveStatus = useStudentPresentation(kind === 'shared' ? id : '', liveSession, follow && automatic, applyLive);
   const autoLive = follow && automatic && liveStatus === 'live';
-  const studentHref = presentationStudentHref(studentBase, data?.items[currentIndex]?.studentPosition ?? position, quiz) + (captionChoices ? `&masks=${encodeURIComponent(captionChoices)}` : '') + (teacherLive.session ? `&session=${teacherLive.session}` : '');
+  const studentHref = presentationStudentHref(studentBase, data?.items[currentIndex]?.studentPosition ?? position, quiz) + (captionChoices ? `&masks=${encodeURIComponent(captionChoices)}` : '') + (fourChoices ? '&choices=4' : '') + (query.get('order') ? `&order=${encodeURIComponent(quizSeed)}` : '') + (teacherLive.session ? `&session=${teacherLive.session}` : '');
+
+  useEffect(() => {
+    if (!fourChoices || !data || data.quizPool) return;
+    const controller = new AbortController();
+    setQuizPool(undefined);
+    void (async () => {
+      const items: PresentationWord[] = [];
+      for (let number = 1; number <= Math.min(data.pages, 20); number++) {
+        const value = await pages.read(number, controller.signal);
+        if (controller.signal.aborted) return;
+        if (!value.data) {setQuizPool([]); return;}
+        items.push(...value.data.items);
+      }
+      if (!controller.signal.aborted) setQuizPool(items);
+    })();
+    return () => controller.abort();
+  }, [fourChoices, data, pages]);
 
   useEffect(() => {
     if (settings) settingsDialog.current?.showModal();
@@ -308,6 +344,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
       {shareCode && <div className="present-share-code"><span>{t("presentCollectionCode")}</span><code>{shareCode}</code></div>}
       <a href={studentHref}>{shareLink}</a>
       <button type="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{t("copyLink")}</button>
+      {classroom && liveRequest && <PresentationClassShare request={liveRequest} session={teacherLive.session} studentHref={studentHref} />}
     </>}
   </section>;
   return <main ref={root} className="presentation" data-testid="presentation" data-follow={follow} data-classroom={classroom} data-settings-open={settings} data-large-text={largeText} data-high-contrast={highContrast}>
@@ -376,6 +413,11 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
           {!follow && !hidden && item.definition && <p lang="vi">{item.definition}</p>}
         </div>
         <PresentationMedia key={`${page}:${item.id}`} item={item} override={decodeCaptionChoices(captionChoices)[item.id]} hidden={hidden} follow={follow} classroom={classroom} />
+        {fourChoices && (() => {
+          const pool = data?.quizPool ?? quizPool;
+          const answers = pool ? quizAnswers(pool, item, quizSeed) : [];
+          return answers.length === 4 ? <QuizChoices key={item.id} answers={answers} correct={item} hidden={hidden} /> : <p role="status">{t(pool ? 'teacherQuizUnavailable' : 'teacherQuizLoading')}</p>;
+        })()}
       </> : <div className="present-state"><h2>{t("publicSharedEmptyText")}</h2><a href={backHref}>{t("presentExit")}</a></div>}
     </section>
     <nav className="present-navigation" aria-label={t("presentNavigation")}>

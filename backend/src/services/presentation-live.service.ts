@@ -7,9 +7,12 @@ import {SignCollection} from '../models/SignCollection.model';
 import {realtimeBus} from './realtime-bus.service';
 import {teachingCollection} from './collection-teaching.service';
 import {userTransaction} from './user-data.service';
+import {Classroom, ClassMembership} from '../models/Class.model';
+import {loadClassForTeacher, classMissing} from './class-access.service';
+import {classConsentVersion} from './class-policy';
 
 type Session = {id: string; userId: string; collectionId: string; code: string; position: number; hidden: boolean;
-  quiz: boolean; version: number; expiresAt: Date; deadline: Date; ended: boolean};
+  quiz: boolean; version: number; expiresAt: Date; deadline: Date; ended: boolean; classId?: string; studentPath?: string};
 export type PresentationState = Pick<Session, 'position' | 'hidden' | 'quiz'>;
 const sessions = () => mongoose.connection.db!.collection<Session>('presentation_sessions');
 const missing = () => new AppError('Phiên cùng xem đã kết thúc hoặc không còn hiệu lực.', 404, 'PRESENTATION_NOT_FOUND');
@@ -65,6 +68,48 @@ async function readSession(code: string, id: string) {
     throw error;
   }
   return row;
+}
+
+export async function shareClassPresentation(userId: Types.ObjectId, classId: string, sessionId: string, studentPath: string) {
+  classId = new Types.ObjectId(classId).toHexString();
+  return userTransaction(userId, async transaction => {
+    await loadClassForTeacher(classId, userId, transaction, true);
+    const row = await sessions().findOne({id: sessionId, userId: String(userId), ...live()}, {session: transaction});
+    if (!row) throw missing();
+    await teachingCollection(userId, row.collectionId, transaction);
+    await sharedCollection(row.code, transaction);
+    const url = new URL(studentPath, 'https://signvoice.invalid');
+    const allowed = new Set(['follow', 'sign', 'mode', 'session', 'choices', 'order', 'masks']);
+    if (!/^\/(?:en\/)?bo-suu-tap\/chia-se\/[a-f0-9]{32}$/.test(url.pathname) || !url.pathname.endsWith(`/${row.code}`) ||
+      url.origin !== 'https://signvoice.invalid' || url.hash || url.searchParams.get('session') !== row.id || url.searchParams.get('follow') !== '1' ||
+      [...url.searchParams.keys()].some(key => !allowed.has(key) || url.searchParams.getAll(key).length !== 1) ||
+      (url.searchParams.has('sign') && !/^(?:[1-9]\d?|1\d\d|200)$/.test(url.searchParams.get('sign')!)) ||
+      (url.searchParams.has('mode') && url.searchParams.get('mode') !== 'quiz') ||
+      (url.searchParams.has('choices') && url.searchParams.get('choices') !== '4') ||
+      (url.searchParams.has('order') && !/^[a-zA-Z0-9-]{1,64}$/.test(url.searchParams.get('order')!)) ||
+      (url.searchParams.has('masks') && !/^[a-f0-9]{24}:[tbn](?:,[a-f0-9]{24}:[tbn]){0,199}$/.test(url.searchParams.get('masks')!))) {
+      throw new AppError('Liên kết trình chiếu không hợp lệ.', 422, 'VALIDATION_ERROR');
+    }
+    // Serialize publication with class archive/removal operations.
+    await Classroom.updateOne({_id: classId, status: 'ACTIVE'}, {$set: {updatedAt: new Date()}}, {session: transaction});
+    await sessions().updateOne({id: row.id, userId: String(userId), ...live()}, {$set: {classId, studentPath: url.pathname + url.search}}, {session: transaction});
+    return {shared: true};
+  });
+}
+
+export async function classPresentation(userId: Types.ObjectId, classId: string) {
+  classId = new Types.ObjectId(classId).toHexString();
+  const classroom = await Classroom.findOne({_id: classId, status: 'ACTIVE'});
+  if (!classroom) throw classMissing();
+  const member = await ClassMembership.findOne({classId, userId, state: 'ACTIVE'});
+  if (!member || (member.role !== 'TEACHER' && (member.role !== 'STUDENT' || member.consentVersion !== classConsentVersion || !member.consentAt || !member.eligibilityConfirmedAt))) throw classMissing();
+  await loadClassForTeacher(classId, classroom.ownerUserId);
+  const rows = await sessions().find({classId, userId: String(classroom.ownerUserId), ...live()}).sort({deadline: -1}).limit(1).toArray();
+  const row = rows[0];
+  if (!row?.studentPath) return {studentPath: null};
+  try {await readSession(row.code, row.id); await sharedCollection(row.code);}
+  catch (error) {if (error instanceof AppError && [403, 404, 410].includes(error.statusCode)) return {studentPath: null}; throw error;}
+  return {studentPath: row.studentPath};
 }
 
 const connections = new Set<Response>();

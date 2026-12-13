@@ -1,4 +1,8 @@
 const classroom = {
+  teacherClassLiveHelp: 'Giáo viên đang chia sẻ phiên cùng xem. Bạn xem cùng ký hiệu và chờ giáo viên mở đáp án; không bật camera hay ghi tiến độ.',
+  teacherClassLiveJoin: 'Vào phiên cùng xem',
+  teacherClassLiveWaiting: 'Chưa có phiên cùng xem được chia sẻ vào lớp. Trang tự kiểm tra mỗi phút.',
+  teacherClassLiveFailed: 'Chưa tải được phiên cùng xem của lớp.',
   previous: 'Trang trước', next: 'Trang tiếp',
   students: 'Học sinh', title: 'Lớp học của bạn', intro: 'Mời học sinh, quản lý thành viên và cùng học ký hiệu.',
   create: 'Tạo lớp mới', createHelp: 'Học sinh luôn xem và đồng ý trước khi tham gia.', name: 'Tên lớp', description: 'Mô tả ngắn (tùy chọn)',
