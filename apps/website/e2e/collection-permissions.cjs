@@ -249,9 +249,20 @@ async function run() {
           assert.equal(await element.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length), width >= 1280 ? 4 : width >= 768 ? 3 : 2);
           const bounds = await buttons.evaluateAll((elements, {title, play}) => elements.map(el => {
             const a = el.querySelector(title).getBoundingClientRect(), b = el.querySelector(play).getBoundingClientRect();
-            return {separate: a.right <= b.left + 1, focusable: el.tabIndex === 0};
+            return {separate: a.right <= b.left + 1 || b.bottom <= a.top + 1, focusable: el.tabIndex === 0};
           }), {title, play});
           assert.ok(bounds.every(row => row.separate && row.focusable));
+          if (selector.includes('public') && label?.endsWith('200pct')) {
+            const captions = await buttons.evaluateAll(elements => elements.map(el => {
+              const title = el.querySelector('.shared-word-name > span'), caption = el.querySelector('.shared-word-name');
+              const style = getComputedStyle(title), box = title.getBoundingClientRect();
+              const range = document.createRange(); range.setStart(title.firstChild, 0); range.setEnd(title.firstChild, title.textContent.split(' ')[0].length);
+              return {lines: range.getClientRects().length, height: box.height, maxHeight: parseFloat(style.lineHeight) * 3, fullTitle: el.getAttribute('aria-label').includes(title.textContent), fullWidth: caption.getBoundingClientRect().width >= el.clientWidth - 1};
+            }));
+            assert.ok(captions.every(row => row.lines === 1), 'first words stay on one line');
+            assert.ok(captions.every(row => row.height <= row.maxHeight + 1 && row.fullTitle), 'three-line clamp retains full accessible title');
+            if (width === 360) assert.ok(captions.every(row => row.fullWidth), 'narrow cards use full-width captions');
+          }
           await shot(learner, label || (selector.includes('public') ? 'public-grid' : 'shared-grid'));
         }
         await grid('[data-testid=shared-collection-items]', '.collection-shared-word-title', '.collection-video-play');
@@ -266,6 +277,9 @@ async function run() {
         await learner.getByTestId('shared-public-words').getByRole('button', {name: 'Xem video ký hiệu Xin chào'}).waitFor();
         assert.equal((await learner.locator('body').innerText()).includes('teacher.'), false, 'public page loads translated permission labels');
         await grid('[data-testid=shared-public-words]', '.shared-word-name', '.shared-play');
+        await learner.evaluate(() => {document.documentElement.style.fontSize = '200%';});
+        await grid('[data-testid=shared-public-words]', '.shared-word-name', '.shared-play', 'vietnamese-public-200pct');
+        await learner.evaluate(() => {document.documentElement.style.fontSize = '';});
         await learner.getByTestId('shared-public-words').getByRole('button', {name: 'Xem video ký hiệu Xin chào'}).click();
         await learner.getByRole('dialog').waitFor(); await learner.keyboard.press('Escape');
         assert.equal(await learner.getByRole('dialog').count(), 0);
