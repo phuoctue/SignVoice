@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
 import { useAppAccount } from "./app-session-guard";
 import { AppLink } from "./app-link";
-import { CollectionRequestsBadge } from "./navigation-counts";
+import { ClassRequestsBadge, CollectionRequestsBadge } from "./navigation-counts";
 import { Presentation } from "./presentation";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
@@ -64,7 +64,7 @@ export function TeacherNavigation() {
   const pathname = usePathname();
   const routes = [["/app/giao-vien", t('teacherOverview')], ["/app/giao-vien/chuan-bi", t('teacherPrepare')], ["/app/giao-vien/trinh-chieu", t('presentTitle')], ["/app/giao-vien/hoc-sinh", tc('students')]] as const;
   return <nav className="teacher-tabs" aria-label={t("teacherWorkspaceTitle")}>
-    {routes.map(([href, label]) => <AppLink key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{label}</AppLink>)}
+    {routes.map(([href, label]) => <AppLink key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{label}{href === '/app/giao-vien/hoc-sinh' && <ClassRequestsBadge />}</AppLink>)}
     <details className="teacher-guide-menu"><summary>{tc('more')}</summary><AppLink href="/app/giao-vien/huong-dan">{tc('guide')}</AppLink></details>
   </nav>;
 }

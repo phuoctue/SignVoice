@@ -9,6 +9,7 @@ import type { ReactElement } from "react";
 import type { accountMenuLinks } from "../lib/app-account-menu";
 import { AppLanguageSwitch } from "./app-language-switch";
 import { AppLink } from "./app-link";
+import { ClassInvitationsBadge } from "./navigation-counts";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -72,6 +73,7 @@ export function AccountMenu({
           <AppLink data-slot="dropdown-menu-item" href={profile.href} className="no-underline">
             <MaterialIcon name="person_outline" className="size-5 shrink-0 text-muted-foreground" />
             <span>{label(profile.label)}</span>
+            <ClassInvitationsBadge />
           </AppLink>
         </DropdownMenuItem>
         {full && (

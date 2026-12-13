@@ -5,6 +5,7 @@ import {DictionaryEntry, EntryStatus} from '../models/DictionaryEntry.model';
 import {TeacherApplication} from '../models/TeacherApplication.model';
 import {CollectionReport, SignCollection} from '../models/SignCollection.model';
 import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
+import {countClassRequests, countClassInvitations} from '../services/navigation-counts.service';
 
 const router = Router();
 // Navigation displays 99+; stop counting after the first 100 matching records.
@@ -43,7 +44,11 @@ router.get('/', requireAuth, requirePermanentAccount,
       reads.push(CollectionTeachingGrant.countDocuments({ownerId: id, status: 'PENDING'})
         .hint({ownerId: 1, collectionId: 1, _id: 1}).limit(cap).maxTimeMS(3000)
         .then(count => {counts.collectionRequests = count;}));
-      await Promise.all(reads);
+      if (can('teacher:use')) reads.push(countClassRequests(id).then(count => {counts.classRequests = count;}));
+      reads.push(countClassInvitations(id).then(count => {counts.classInvitations = count;}));
+      // One unavailable optional section must not erase unrelated pending work.
+      const results = await Promise.allSettled(reads);
+      if (results.some(result => result.status === 'rejected')) console.warn('Some navigation counts are unavailable');
       res.json({success: true, data: counts});
     } catch (error) {next(error);}
   });

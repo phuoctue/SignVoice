@@ -28,7 +28,7 @@ import { NotificationBell, NotificationContext, useNotifications } from "./app-n
 import { useAppAccount } from "./app-session-guard";
 import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
 import { canTeach } from "../lib/teacher-workspace";
-import { CollectionRequestsBadge, NavigationCountsContext, useNavigationCounts } from "./navigation-counts";
+import { ClassInvitationsBadge, ClassRequestsBadge, CollectionRequestsBadge, NavigationCountsContext, useNavigationCounts } from "./navigation-counts";
 
 export { AppLanguageSwitch };
 
@@ -387,6 +387,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                       <Icon size={20} aria-hidden="true" />
                       <span>{label(route.label)}</span>
                       {route.id === 'dictionary' && <CollectionRequestsBadge />}
+                      {route.id === 'teacher' && <ClassRequestsBadge />}
                     </AppLink>
                   </li>
                 );
@@ -478,6 +479,8 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                     <Icon size={20} aria-hidden="true" />
                     <span>{label(route.label)}</span>
                     {route.id === 'dictionary' && <CollectionRequestsBadge />}
+                    {route.id === 'teacher' && <ClassRequestsBadge />}
+                    {route.id === 'profile' && <ClassInvitationsBadge />}
                   </AppLink>
                 </li>
               );

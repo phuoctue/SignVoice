@@ -12,6 +12,7 @@ test('bell caps above 20 and navigation caps above 99 without losing the boundar
 
 test('only known, nonnegative integer counts are accepted; omitted permissions stay omitted', () => {
   assert.deepEqual(decodeNavigationCounts({collectionRequests: 0}), {collectionRequests: 0});
+  assert.deepEqual(decodeNavigationCounts({classRequests: 3, classInvitations: 1}), {classRequests: 3, classInvitations: 1});
   assert.deepEqual(decodeNavigationCounts({teachers: 5, collections: -1, contentReview: 1.5, users: 90}), {teachers: 5});
   assert.deepEqual(decodeNavigationCounts({teachers: Infinity, collections: '2'}), {});
   assert.throws(() => decodeNavigationCounts(null));

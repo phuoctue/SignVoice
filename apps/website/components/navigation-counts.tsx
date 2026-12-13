@@ -16,15 +16,20 @@ export function useNavigationCounts() {
   const [snapshot, setSnapshot] = useState<{accountKey: string; counts: NavigationCounts}>({accountKey, counts: {}});
   const refresh = useRef<(() => void) | undefined>(undefined);
   useRealtime(event => {
-    if (event === 'refetch' || event === 'notification' || event === 'collection-teaching' || event === 'teacher-application' || event === 'teacher-review') refresh.current?.();
+    if (event === 'refetch' || event === 'notification' || event === 'collection-teaching' || event === 'teacher-application' || event === 'teacher-review' || event === 'classroom') refresh.current?.();
   });
   useEffect(() => {
     setSnapshot({accountKey, counts: {}});
     if (isGuest) return;
     const controller = new AbortController();
     let busy = false, lastStarted = -Infinity;
+    let queued: ReturnType<typeof setTimeout> | undefined;
     async function load() {
-      if (busy || document.hidden || controller.signal.aborted || Date.now() - lastStarted < 1000) return;
+      if (document.hidden || controller.signal.aborted) return;
+      if (busy || Date.now() - lastStarted < 1000) {
+        queued ??= setTimeout(() => {queued = undefined; void load();}, Math.max(100, 1000 - (Date.now() - lastStarted)));
+        return;
+      }
       busy = true; lastStarted = Date.now();
       try {
         const next = await request('/api/v1/users/navigation-counts', decodeNavigationCounts, {signal: controller.signal});
@@ -42,6 +47,7 @@ export function useNavigationCounts() {
     document.addEventListener('visibilitychange', focus);
     return () => {
       controller.abort(); refresh.current = undefined; window.clearInterval(timer);
+      clearTimeout(queued);
       window.removeEventListener('focus', focus);
       document.removeEventListener('visibilitychange', focus);
     };
@@ -60,4 +66,14 @@ export function NavigationCountBadge({count}: {count?: number}) {
 export function CollectionRequestsBadge() {
   const counts = useContext(NavigationCountsContext);
   return <NavigationCountBadge count={counts.collectionRequests} />;
+}
+
+export function ClassRequestsBadge() {
+  const counts = useContext(NavigationCountsContext);
+  return <NavigationCountBadge count={counts.classRequests} />;
+}
+
+export function ClassInvitationsBadge() {
+  const counts = useContext(NavigationCountsContext);
+  return <NavigationCountBadge count={counts.classInvitations} />;
 }
