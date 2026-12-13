@@ -3,10 +3,12 @@ import { TrackerClient } from "./tracker-client";
 import { Recognizer } from "./recognizer";
 import { LEFT_HAND_START, RIGHT_HAND_START, N_HAND, type Frame } from "./landmarks";
 
+import type { SignCandidate } from "../sign-candidates";
+
 export type AslCallbacks = {
   ready(): void;
   frame(frame: Frame, hands: number): void;
-  result(word: string | null, notSure: boolean): void;
+  result(word: string | null, notSure: boolean, candidates: SignCandidate[]): void;
   error(): void;
 };
 export function handCount(frame: Frame) {
@@ -38,7 +40,7 @@ export async function startAsl(video: () => HTMLVideoElement | null, signal: Abo
       if (event.type === "result") {
         const decision = event.result.decision;
         const best = decision.top[0];
-        callbacks.result(decision.kind === "sign" && best ? loaded.labels[best.index].label : null, decision.kind === "not-sure");
+        callbacks.result(decision.kind === "sign" && best ? loaded.labels[best.index].label : null, decision.kind === "not-sure", decision.top.map(guess => ({ label: loaded.labels[guess.index].label, score: guess.probability })));
       } else if (event.type === "error") { callbacks.error(); cancel(); }
     });
     const begin = () => {

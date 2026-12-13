@@ -1,4 +1,14 @@
 export default {
+  candidateResultsReady: "Chọn kết quả nhận diện: {signs}.",
+  recognitionCandidates: "Chọn kết quả nhận diện",
+  candidateKeys: "Phím 1 / 2 / 3",
+  otherCandidates: "Khác",
+  scoreUnavailable: "Chưa có điểm",
+  modelScoreHint: "Điểm mô hình là gợi ý, không phải độ chính xác. Chọn từ phù hợp.",
+  nextWordSuggestions: "Gợi ý từ tiếp theo",
+  suggestionsHint: "Chạm để thêm vào câu, không cần ký lại. Gợi ý từ dữ liệu có sẵn trên máy.",
+  noLocalSuggestions: "Chưa có gợi ý từ dữ liệu cục bộ.",
+
   nextImageButton: "Sau",
   sentenceCount: "Câu đang ghép ({count} cụm)",
   twoWayCommunication: "Giao tiếp hai chiều",

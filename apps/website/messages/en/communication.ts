@@ -1,6 +1,16 @@
 import type vi from "../vi/communication.ts";
 
 export default {
+  candidateResultsReady: "Choose a recognition result: {signs}.",
+  recognitionCandidates: "Choose a recognition result",
+  candidateKeys: "Keys 1 / 2 / 3",
+  otherCandidates: "More",
+  scoreUnavailable: "Score unavailable",
+  modelScoreHint: "Model scores are suggestions, not accuracy. Choose the matching word.",
+  nextWordSuggestions: "Next word suggestions",
+  suggestionsHint: "Tap to add without signing again. Suggestions use bundled local sentences.",
+  noLocalSuggestions: "No local suggestions available.",
+
   nextImageButton: "Next",
   sentenceCount: "Current sentence ({count, plural, one {# phrase} other {# phrases}})",
   twoWayCommunication: "Two-way communication",
