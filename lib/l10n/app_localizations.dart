@@ -12131,6 +12131,30 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác.'**
   String get learnRecoveryUnsupported2;
+
+  /// No description provided for @learnSelectMistakeWord.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn {word} để luyện'**
+  String learnSelectMistakeWord(String word);
+
+  /// No description provided for @learnChooseMistakeWords.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn từ muốn luyện. Nếu không chọn, bạn sẽ luyện tất cả từ đang hiển thị.'**
+  String get learnChooseMistakeWords;
+
+  /// No description provided for @learnSelectedMistakeWords.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã chọn {count} từ'**
+  String learnSelectedMistakeWords(int count);
+
+  /// No description provided for @learnPractiseSelectedMistakeWords.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luyện các từ đã chọn'**
+  String get learnPractiseSelectedMistakeWords;
 }
 
 class _AppLocalizationsDelegate

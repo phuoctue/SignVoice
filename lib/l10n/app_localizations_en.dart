@@ -7659,4 +7659,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get learnRecoveryUnsupported2 =>
       'You can still watch the sample video and come back on another device.';
+
+  @override
+  String learnSelectMistakeWord(String word) {
+    return 'Select $word to practise';
+  }
+
+  @override
+  String get learnChooseMistakeWords =>
+      'Choose words to practise. With none selected, you will practise all words shown.';
+
+  @override
+  String learnSelectedMistakeWords(int count) {
+    return '$count words selected';
+  }
+
+  @override
+  String get learnPractiseSelectedMistakeWords => 'Practise selected words';
 }
