@@ -16,6 +16,7 @@
   "noticeScheduleTestTitle": "Thử lịch nhắc học SignVoice",
   "noticeScheduleTestBody": "Lịch nhắc trên điện thoại đã hoạt động.",
   "noticePermissionRequired": "Hãy cho phép thông báo trong Cài đặt ứng dụng.",
+  "noticePermissionExplanation": "Cho phép SignVoice gửi thông báo để nhận nhắc học và cập nhật trên thanh thông báo, kể cả khi đóng ứng dụng. Biểu tượng ứng dụng hiển thị số chưa đọc hoặc dấu chấm tùy trình khởi chạy. Bạn có thể tắt quyền này trong Cài đặt điện thoại.",
   "noticeInboxError": "Chưa tải được thông báo. Hãy thử lại.",
   "noticePushRegisterError": "Chưa đăng ký được push. Nhắc học trên máy vẫn hoạt động độc lập.",
   "noticePushRetryError": "Chưa đăng ký được push. Hãy thử lại khi có mạng.",

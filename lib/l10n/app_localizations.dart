@@ -194,6 +194,12 @@ abstract class AppLocalizations {
   /// **'Hãy cho phép thông báo trong Cài đặt ứng dụng.'**
   String get noticePermissionRequired;
 
+  /// No description provided for @noticePermissionExplanation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép SignVoice gửi thông báo để nhận nhắc học và cập nhật trên thanh thông báo, kể cả khi đóng ứng dụng. Biểu tượng ứng dụng hiển thị số chưa đọc hoặc dấu chấm tùy trình khởi chạy. Bạn có thể tắt quyền này trong Cài đặt điện thoại.'**
+  String get noticePermissionExplanation;
+
   /// No description provided for @noticeInboxError.
   ///
   /// In vi, this message translates to:

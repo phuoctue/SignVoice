@@ -38,4 +38,55 @@ void main() {
       isNull,
     );
   });
+  test('validates the server unread count and retains legacy push support', () {
+    expect(pushNoticeFor(payload, 'a' * 24, now: now)?.unreadCount, 1);
+    for (final count in [0, 1, 20, 21, 125]) {
+      expect(
+        pushNoticeFor(
+          {...payload, 'unreadCount': '$count'},
+          'a' * 24,
+          now: now,
+        )?.unreadCount,
+        count,
+      );
+    }
+    for (final count in ['-1', '1.5', 'oops', '2147483648', null]) {
+      expect(
+        pushNoticeFor({...payload, 'unreadCount': count}, 'a' * 24, now: now),
+        isNull,
+      );
+    }
+  });
+  test('study badge sync is silent and malformed flags are rejected', () {
+    final sync = {
+      ...payload,
+      'route': '/badge-sync',
+      'silent': 'true',
+      'unreadCount': '2',
+    };
+    final notice = pushNoticeFor(sync, 'a' * 24, now: now);
+    expect(notice?.route, '/notifications');
+    expect(notice?.silent, true);
+    expect(notice?.unreadCount, 2);
+    expect(
+      pushNoticeFor({...sync, 'silent': 'false'}, 'a' * 24, now: now),
+      isNull,
+    );
+    expect(
+      pushNoticeFor({...payload, 'silent': 'true'}, 'a' * 24, now: now)?.silent,
+      true,
+    );
+    expect(
+      pushNoticeFor(
+        {...payload, 'silent': 'false'},
+        'a' * 24,
+        now: now,
+      )?.silent,
+      false,
+    );
+    expect(
+      pushNoticeFor({...payload, 'silent': 'invalid'}, 'a' * 24, now: now),
+      isNull,
+    );
+  });
 }
