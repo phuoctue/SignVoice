@@ -7358,4 +7358,21 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get learnRecoveryUnsupported2 =>
       'Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác.';
+
+  @override
+  String learnSelectMistakeWord(String word) {
+    return 'Chọn $word để luyện';
+  }
+
+  @override
+  String get learnChooseMistakeWords =>
+      'Chọn từ muốn luyện. Nếu không chọn, bạn sẽ luyện tất cả từ đang hiển thị.';
+
+  @override
+  String learnSelectedMistakeWords(int count) {
+    return 'Đã chọn $count từ';
+  }
+
+  @override
+  String get learnPractiseSelectedMistakeWords => 'Luyện các từ đã chọn';
 }

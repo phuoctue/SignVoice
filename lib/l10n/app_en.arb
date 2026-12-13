@@ -4977,5 +4977,23 @@
   "learnRecoveryBusy1": "Close other apps that use the camera, such as video calls or recorders.",
   "learnRecoveryBusy2": "Then press Try again.",
   "learnRecoveryUnsupported1": "Update the app and your system, or try another device.",
-  "learnRecoveryUnsupported2": "You can still watch the sample video and come back on another device."
+  "learnRecoveryUnsupported2": "You can still watch the sample video and come back on another device.",
+  "learnSelectMistakeWord": "Select {word} to practise",
+  "learnChooseMistakeWords": "Choose words to practise. With none selected, you will practise all words shown.",
+  "learnSelectedMistakeWords": "{count, plural, one{1 word selected} other{{count} words selected}}",
+  "learnPractiseSelectedMistakeWords": "Practise selected words",
+  "@learnSelectMistakeWord": {
+    "placeholders": {
+      "word": {
+        "type": "String"
+      }
+    }
+  },
+  "@learnSelectedMistakeWords": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  }
 }
