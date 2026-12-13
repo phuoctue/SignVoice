@@ -227,41 +227,31 @@ void main() {
     expect(find.text('Ôn tập'), findsOneWidget);
   });
 
-  testWidgets('compact shortcuts keep existing destinations', (tester) async {
-    final routes = <String>[];
-    await showCard(tester, HomeLearningService(), routes: routes);
-    for (final shortcut in {
-      'Từ điển': '/dictionary/browse',
-      'Lịch sử': '/history',
-      'Thống kê & mục tiêu': '/learn/insights',
-    }.entries) {
-      await tester.tap(find.text(shortcut.key));
-      await tester.pumpAndSettle();
-      expect(routes.last, shortcut.value);
-      Navigator.of(tester.element(find.text('Destination'))).pop();
-      await tester.pumpAndSettle();
-    }
-  });
-
-  testWidgets('key daily information and shortcuts fit a small phone', (
-    tester,
-  ) async {
-    tester.view.physicalSize = const Size(360, 800);
-    tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await showCard(tester, HomeLearningService());
-    expect(find.text('Hôm nay'), findsOneWidget);
-    expect(find.text('1/10 lượt ôn từ/câu'), findsOneWidget);
-    expect(find.text('Từ điển').hitTestable(), findsOneWidget);
-    expect(find.text('Lịch sử').hitTestable(), findsOneWidget);
-    expect(find.text('Thống kê & mục tiêu').hitTestable(), findsOneWidget);
-    expect(
-      tester.getBottomLeft(find.text('Thống kê & mục tiêu')).dy,
-      lessThan(500),
-    );
-    expect(tester.takeException(), isNull);
-  });
+  testWidgets(
+    'daily summary fits a 360px phone at 200 percent without shortcuts',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await showCard(tester, HomeLearningService(), scale: 2);
+      expect(find.text('Hôm nay'), findsOneWidget);
+      expect(find.text('1/10 lượt ôn từ/câu'), findsOneWidget);
+      expect(find.text('Từ điển'), findsNothing);
+      expect(find.text('Lịch sử'), findsNothing);
+      expect(find.text('Thống kê & mục tiêu'), findsNothing);
+      final card = find.byKey(const ValueKey('home-learning-summary'));
+      expect(
+        find.descendant(of: card, matching: find.text('Mục tiêu tuần')),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: card, matching: find.text('Hôm nay')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('weekly goal precedes daily summary and edit opens settings', (
     tester,

@@ -230,63 +230,6 @@ class _TodayReviewCardState extends State<TodayReviewCard>
     );
   }
 
-  Widget shortcuts() => IntrinsicHeight(
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final item in [
-          (
-            Icons.menu_book_outlined,
-            context.l10n.learnDictionary,
-            '/dictionary/browse',
-          ),
-          (Icons.history_rounded, context.l10n.history, '/history'),
-          (
-            Icons.bar_chart_rounded,
-            context.l10n.restStatsGoals,
-            '/learn/insights',
-          ),
-        ])
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: TextButton(
-                style: TextButton.styleFrom(
-                  minimumSize: const Size(48, 76),
-                  backgroundColor: Theme.of(context)
-                      .colorScheme
-                      .surfaceContainerLow,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 10,
-                  ),
-                ),
-                onPressed: () => navigate(item.$3),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(item.$1, size: 22),
-                    const SizedBox(height: 6),
-                    Text(
-                      item.$2,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      softWrap: true,
-                      style: const TextStyle(fontSize: 13, height: 1.25),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    ),
-  );
-
   Widget _continueSection(
     ColorScheme scheme, {
     required bool primary,
@@ -443,160 +386,117 @@ class _TodayReviewCardState extends State<TodayReviewCard>
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
     );
 
-    final reviewCard = AppCard(
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+    final reviewCard = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                label: context.l10n.restTodaySReview,
+                child: Heading(context.l10n.restToday, size: 18),
+              ),
+            ),
+            if (widget.enabled)
+              IconButton(
+                tooltip: context.l10n.restRefreshReviews,
+                onPressed: refreshing || busy ? null : load,
+                icon: const Icon(Icons.refresh),
+              ),
+          ],
+        ),
+        if (insights != null) ...[
           Row(
             children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  label: context.l10n.restTodaySReview,
-                  child: Heading(context.l10n.restToday, size: 18),
-                ),
+              dailyProgress(
+                context.l10n.learnNewWords,
+                count(today, 'newWords'),
+                count(goals, 'newWords'),
               ),
-              if (widget.enabled)
-                IconButton(
-                  tooltip: context.l10n.restRefreshReviews,
-                  onPressed: refreshing || busy ? null : load,
-                  icon: const Icon(Icons.refresh),
-                ),
+              const SizedBox(width: 20),
+              dailyProgress(
+                context.l10n.restWordSentenceReviews,
+                count(today, 'reviewed'),
+                count(goals, 'reviewWords'),
+              ),
             ],
           ),
-          if (insights != null) ...[
-            Row(
-              children: [
-                dailyProgress(
-                  context.l10n.learnNewWords,
-                  count(today, 'newWords'),
-                  count(goals, 'newWords'),
-                ),
-                const SizedBox(width: 20),
-                dailyProgress(
-                  context.l10n.restWordSentenceReviews,
-                  count(today, 'reviewed'),
-                  count(goals, 'reviewWords'),
-                ),
-              ],
+          const SizedBox(height: 12),
+        ],
+        if (loading && data == null)
+          _loadingSkeleton(scheme)
+        else if (!widget.enabled ||
+            (data != null &&
+                !reviewUnknown &&
+                totalEnrolled == 0 &&
+                sentenceDue == 0)) ...[
+          const SizedBox(height: 6),
+          Text(
+            context.l10n.restStartWithAFewFamiliarSigns,
+            style: TextStyle(
+              fontSize: 14,
+              height: 1.45,
+              color: scheme.onSurfaceVariant,
             ),
-            const SizedBox(height: 12),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            context.l10n.restChooseAPublishedTopicToWatchExampleVideos,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            style: buttonStyle,
+            onPressed: () => navigate('/learn'),
+            icon: const Icon(Icons.play_arrow_rounded, size: 20),
+            label: Text(context.l10n.learnStartLearning),
+          ),
+          if (widget.enabled && starterTopic != null) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const ValueKey('home-first-lesson-direct'),
+              style: secondaryButtonStyle,
+              onPressed: () => navigate('/learn/topic/${starterTopic!.id}'),
+              icon: const Icon(Icons.menu_book_outlined, size: 18),
+              label: Text(
+                context.l10n.restLearnNowP0P1Words(
+                  starterTopic!.name,
+                  starterTopic!.wordCount,
+                ),
+              ),
+            ),
           ],
-          if (loading && data == null)
-            _loadingSkeleton(scheme)
-          else if (!widget.enabled ||
-              (data != null &&
-                  !reviewUnknown &&
-                  totalEnrolled == 0 &&
-                  sentenceDue == 0)) ...[
+          if (widget.enabled && context.read<AuthProvider?>() != null) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                key: const ValueKey('home-open-first-run'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: () => openFirstRun(context),
+                icon: const Icon(Icons.explore_outlined, size: 18),
+                label: Text(context.l10n.restViewTheQuickGuide),
+              ),
+            ),
+          ],
+        ] else if (data != null && due > 0) ...[
+          const SizedBox(height: 6),
+          Text(
+            context.l10n.restP0WordsDueForReview(due),
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          if (firstDue != null) ...[
             const SizedBox(height: 6),
             Text(
-              context.l10n.restStartWithAFewFamiliarSigns,
-              style: TextStyle(
-                fontSize: 14,
-                height: 1.45,
-                color: scheme.onSurfaceVariant,
+              context.l10n.restP0P1WordsPerSessionUpTo10(
+                topic(firstDue)['name'],
+                batch,
               ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              context.l10n.restChooseAPublishedTopicToWatchExampleVideos,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 14),
-            FilledButton.icon(
-              style: buttonStyle,
-              onPressed: () => navigate('/learn'),
-              icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: Text(context.l10n.learnStartLearning),
-            ),
-            if (widget.enabled && starterTopic != null) ...[
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                key: const ValueKey('home-first-lesson-direct'),
-                style: secondaryButtonStyle,
-                onPressed: () => navigate('/learn/topic/${starterTopic!.id}'),
-                icon: const Icon(Icons.menu_book_outlined, size: 18),
-                label: Text(
-                  context.l10n.restLearnNowP0P1Words(
-                    starterTopic!.name,
-                    starterTopic!.wordCount,
-                  ),
-                ),
-              ),
-            ],
-            if (widget.enabled && context.read<AuthProvider?>() != null) ...[
-              const SizedBox(height: 6),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  key: const ValueKey('home-open-first-run'),
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  onPressed: () => openFirstRun(context),
-                  icon: const Icon(Icons.explore_outlined, size: 18),
-                  label: Text(context.l10n.restViewTheQuickGuide),
-                ),
-              ),
-            ],
-          ] else if (data != null && due > 0) ...[
-            const SizedBox(height: 6),
-            Text(
-              context.l10n.restP0WordsDueForReview(due),
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            if (firstDue != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                context.l10n.restP0P1WordsPerSessionUpTo10(
-                  topic(firstDue)['name'],
-                  batch,
-                ),
-                style: TextStyle(
-                  fontSize: 13.5,
-                  height: 1.45,
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                style: buttonStyle,
-                onPressed: busy || loading ? null : () => review(firstDue),
-                icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                label: Text(
-                  busy
-                      ? context.l10n.restOpeningReview
-                      : context.l10n.learnReviewVariant2,
-                ),
-              ),
-            ],
-            if (sentenceDue > 0) ...[
-              const SizedBox(height: 10),
-              OutlinedButton.icon(
-                key: const ValueKey('home-review-sentence-cta'),
-                style: secondaryButtonStyle,
-                onPressed: busy || loading
-                    ? null
-                    : () => navigate(sentenceReviewRoute()),
-                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                label: Text(
-                  context.l10n.learnReviewP0DueSentences(sentenceDue),
-                ),
-              ),
-            ],
-          ] else if (data != null && sentenceDue > 0) ...[
-            const SizedBox(height: 6),
-            Text(
-              context.l10n.restP0SentencesDueForReview(sentenceDue),
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              context.l10n.restWatchTheVideoAndChooseTheCorrectMeaning,
               style: TextStyle(
                 fontSize: 13.5,
                 height: 1.45,
@@ -605,118 +505,164 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             ),
             const SizedBox(height: 14),
             FilledButton.icon(
-              key: const ValueKey('home-review-sentence-cta'),
               style: buttonStyle,
+              onPressed: busy || loading ? null : () => review(firstDue),
+              icon: const Icon(Icons.play_arrow_rounded, size: 20),
+              label: Text(
+                busy
+                    ? context.l10n.restOpeningReview
+                    : context.l10n.learnReviewVariant2,
+              ),
+            ),
+          ],
+          if (sentenceDue > 0) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const ValueKey('home-review-sentence-cta'),
+              style: secondaryButtonStyle,
               onPressed: busy || loading
                   ? null
                   : () => navigate(sentenceReviewRoute()),
+              icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+              label: Text(context.l10n.learnReviewP0DueSentences(sentenceDue)),
+            ),
+          ],
+        ] else if (data != null && sentenceDue > 0) ...[
+          const SizedBox(height: 6),
+          Text(
+            context.l10n.restP0SentencesDueForReview(sentenceDue),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            context.l10n.restWatchTheVideoAndChooseTheCorrectMeaning,
+            style: TextStyle(
+              fontSize: 13.5,
+              height: 1.45,
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            key: const ValueKey('home-review-sentence-cta'),
+            style: buttonStyle,
+            onPressed: busy || loading
+                ? null
+                : () => navigate(sentenceReviewRoute()),
+            icon: const Icon(Icons.play_arrow_rounded, size: 20),
+            label: Text(context.l10n.restReviewP0Sentences(sentenceDue)),
+          ),
+          if (continuation != null) ...[
+            const SizedBox(height: 10),
+            _continueSection(
+              scheme,
+              primary: false,
+              style: secondaryButtonStyle,
+            ),
+          ],
+        ] else if (data != null && !reviewUnknown) ...[
+          const SizedBox(height: 6),
+          Text(
+            context.l10n.restYouReAllCaughtUp,
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 14),
+          if (continuation == null)
+            FilledButton.icon(
+              style: buttonStyle,
+              onPressed: () => navigate('/learn'),
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: Text(context.l10n.restReviewP0Sentences(sentenceDue)),
+              label: Text(context.l10n.restExploreANewTopic),
+            )
+          else
+            _continueSection(scheme, primary: true, style: buttonStyle),
+        ],
+        if (reviewUnknown) ...[
+          const SizedBox(height: 12),
+          Semantics(
+            liveRegion: true,
+            child: Text(context.l10n.restSomeReviewsCouldNotBeLoaded),
+          ),
+          if (error == null && insightError == null)
+            TextButton(
+              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+              onPressed: refreshing ? null : load,
+              child: Text(context.l10n.retry),
             ),
-            if (continuation != null) ...[
-              const SizedBox(height: 10),
-              _continueSection(
-                scheme,
-                primary: false,
-                style: secondaryButtonStyle,
-              ),
-            ],
-          ] else if (data != null && !reviewUnknown) ...[
-            const SizedBox(height: 6),
-            Text(
-              context.l10n.restYouReAllCaughtUp,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        ],
+        if (error != null || insightError != null) ...[
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: scheme.surfaceContainerLow,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: scheme.outlineVariant),
             ),
-            const SizedBox(height: 14),
-            if (continuation == null)
-              FilledButton.icon(
-                style: buttonStyle,
-                onPressed: () => navigate('/learn'),
-                icon: const Icon(Icons.play_arrow_rounded, size: 20),
-                label: Text(context.l10n.restExploreANewTopic),
-              )
-            else
-              _continueSection(scheme, primary: true, style: buttonStyle),
-          ],
-          if (reviewUnknown) ...[
-            const SizedBox(height: 12),
-            Semantics(
-              liveRegion: true,
-              child: Text(context.l10n.restSomeReviewsCouldNotBeLoaded),
-            ),
-            if (error == null && insightError == null)
-              TextButton(
-                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                onPressed: refreshing ? null : load,
-                child: Text(context.l10n.retry),
-              ),
-          ],
-          if (error != null || insightError != null) ...[
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerLow,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: scheme.outlineVariant),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  error ?? insightError!,
+                  style: TextStyle(fontSize: 13, color: scheme.onSurface),
+                ),
+                if (data != null || insights != null) ...[
+                  const SizedBox(height: 4),
                   Text(
-                    error ?? insightError!,
-                    style: TextStyle(fontSize: 13, color: scheme.onSurface),
-                  ),
-                  if (data != null || insights != null) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      context.l10n.restPreviouslyLoadedDataMayBeOutOfDate,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: scheme.onSurfaceVariant,
-                      ),
+                    context.l10n.restPreviouslyLoadedDataMayBeOutOfDate,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: scheme.onSurfaceVariant,
                     ),
-                  ],
-                  const SizedBox(height: 6),
-                  TextButton(
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(48, 48),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                    ),
-                    onPressed: refreshing ? null : load,
-                    child: Text(context.l10n.retry),
                   ),
                 ],
-              ),
+                const SizedBox(height: 6),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: refreshing ? null : load,
+                  child: Text(context.l10n.retry),
+                ),
+              ],
             ),
-          ],
-          if (quizError != null) ...[
-            const SizedBox(height: 10),
-            Semantics(liveRegion: true, child: Notice(quizError!)),
-          ],
+          ),
         ],
-      ),
+        if (quizError != null) ...[
+          const SizedBox(height: 10),
+          Semantics(liveRegion: true, child: Notice(quizError!)),
+        ],
+      ],
     );
     final retention = insights?['retention'] as Map?;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (retention != null) ...[
-          RetentionSummary(
-            data: retention,
-            onEdit: () => navigate('/study-reminder'),
-          ),
-          const SizedBox(height: 8),
-        ],
-        reviewCard,
-        const SizedBox(height: 8),
-        Text(
-          context.l10n.restEveryLearningSessionIsAStepForward,
-          style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+    return Container(
+      key: const ValueKey('home-learning-summary'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: LinearGradient(
+          colors: [scheme.primaryContainer, scheme.surfaceContainerLow],
         ),
-        const SizedBox(height: 8),
-        shortcuts(),
-      ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (retention != null) ...[
+            RetentionSummary(
+              data: retention,
+              onEdit: () => navigate('/study-reminder'),
+            ),
+            const SizedBox(height: 8),
+          ],
+          reviewCard,
+          const SizedBox(height: 8),
+          Text(
+            context.l10n.restEveryLearningSessionIsAStepForward,
+            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          ),
+        ],
+      ),
     );
   }
 }

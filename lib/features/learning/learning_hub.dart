@@ -1031,6 +1031,88 @@ class _LearningHubState extends State<LearningHub> {
       (sum, g) => sum + g.items.length,
     );
 
+    final learningMenu = PopupMenuButton<String>(
+      key: const ValueKey('learning-menu'),
+      tooltip: context.l10n.learnLearningOptions,
+      color: Theme.of(context).colorScheme.surfaceContainerHigh,
+      surfaceTintColor: Colors.transparent,
+      elevation: 8,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      constraints: const BoxConstraints(minWidth: 224, maxWidth: 280),
+      menuPadding: const EdgeInsets.symmetric(vertical: 4),
+      style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.padded),
+      onSelected: (value) {
+        if (value == 'offline') {
+          openOfflineLibrary(context);
+        } else {
+          pushAppRoute(context, value);
+        }
+      },
+      itemBuilder: (_) {
+        final signedIn = context.read<AuthProvider?>()?.user?.id != null;
+        final scheme = Theme.of(context).colorScheme;
+        Widget row(IconData icon, String label) => Row(
+          children: [
+            Icon(icon, size: 20, color: scheme.onSurfaceVariant),
+            const SizedBox(width: 12),
+            Flexible(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: scheme.onSurface,
+                ),
+              ),
+            ),
+          ],
+        );
+        return [
+          if (signedIn) ...[
+            PopupMenuItem(
+              value: 'offline',
+              height: 48,
+              child: row(
+                Icons.download_for_offline_outlined,
+                context.l10n.offlineLearning,
+              ),
+            ),
+            const PopupMenuDivider(height: 1),
+          ],
+          PopupMenuItem(
+            value: '/learn/history',
+            height: 48,
+            child: row(Icons.history, context.l10n.learnLearningHistory),
+          ),
+          const PopupMenuDivider(height: 1),
+          PopupMenuItem(
+            value: '/learn/insights',
+            height: 48,
+            child: row(
+              Icons.bar_chart_outlined,
+              context.l10n.learnStatisticsGoals,
+            ),
+          ),
+        ];
+      },
+      child: Ink(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.menu_rounded),
+            const SizedBox(width: 8),
+            Flexible(child: Text(context.l10n.learnLearningOptions)),
+            const SizedBox(width: 8),
+            const Icon(Icons.expand_more, size: 20),
+          ],
+        ),
+      ),
+    );
     return AppPage(
       title: widget.personalOnly
           ? context.l10n.learnPrivateCards
@@ -1040,96 +1122,6 @@ class _LearningHubState extends State<LearningHub> {
       showBack: widget.personalOnly,
       tabIndex: widget.personalOnly ? null : 1,
       actions: [
-        PopupMenuButton<String>(
-          tooltip: context.l10n.learnLearningOptions,
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          surfaceTintColor: Colors.transparent,
-          elevation: 8,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          constraints: const BoxConstraints(minWidth: 224, maxWidth: 280),
-          menuPadding: const EdgeInsets.symmetric(vertical: 4),
-          style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.padded),
-          onSelected: (value) {
-            if (value == 'expand') {
-              setState(() {
-                if (treeGroups.every((g) => _expandedGroups.contains(g.key))) {
-                  _expandedGroups.clear();
-                } else {
-                  _expandedGroups.addAll(treeGroups.map((g) => g.key));
-                }
-              });
-            } else if (value == 'offline') {
-              openOfflineLibrary(context);
-            } else {
-              pushAppRoute(context, value);
-            }
-          },
-          itemBuilder: (_) {
-            final signedIn = context.read<AuthProvider?>()?.user?.id != null;
-            final collapsed = treeGroups.every(
-              (g) => _expandedGroups.contains(g.key),
-            );
-            final scheme = Theme.of(context).colorScheme;
-            Widget row(IconData icon, String label) => Row(
-              children: [
-                Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-                const SizedBox(width: 12),
-                Flexible(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                ),
-              ],
-            );
-            return [
-              if (treeMode) ...[
-                PopupMenuItem(
-                  value: 'expand',
-                  height: 48,
-                  child: row(
-                    collapsed ? Icons.unfold_less : Icons.unfold_more,
-                    collapsed
-                        ? context.l10n.learnCollapseAll
-                        : context.l10n.learnExpandAll,
-                  ),
-                ),
-                const PopupMenuDivider(height: 1),
-              ],
-              if (signedIn) ...[
-                PopupMenuItem(
-                  value: 'offline',
-                  height: 48,
-                  child: row(
-                    Icons.download_for_offline_outlined,
-                    context.l10n.offlineLearning,
-                  ),
-                ),
-                const PopupMenuDivider(height: 1),
-              ],
-              PopupMenuItem(
-                value: '/learn/history',
-                height: 48,
-                child: row(Icons.history, context.l10n.learnLearningHistory),
-              ),
-              const PopupMenuDivider(height: 1),
-              PopupMenuItem(
-                value: '/learn/insights',
-                height: 48,
-                child: row(
-                  Icons.bar_chart_outlined,
-                  context.l10n.learnStatisticsGoals,
-                ),
-              ),
-            ];
-          },
-        ),
         IconButton(
           tooltip: context.l10n.learnPublicDictionary,
           onPressed: () => pushAppRoute(context, '/dictionary/browse'),
@@ -1151,6 +1143,8 @@ class _LearningHubState extends State<LearningHub> {
       child: CustomScrollView(
         key: PageStorageKey('learning-hub-$tab'),
         slivers: learningSlivers([
+          Align(alignment: Alignment.centerLeft, child: learningMenu),
+          const SizedBox(height: 12),
           if (!widget.personalOnly) LearningTabs(selected: tab),
           if (!widget.personalOnly) const OfflineDiscoveryBanner(),
           if (!widget.personalOnly && tab == 0 && starterTopic == null) ...[

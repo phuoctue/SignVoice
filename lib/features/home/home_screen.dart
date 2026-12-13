@@ -97,6 +97,13 @@ class _HomeScreenState extends State<HomeScreen> {
       showBack: false,
       tabIndex: 0,
       actions: [
+        IconButton(
+          key: const ValueKey('home-dictionary'),
+          tooltip: context.l10n.learnDictionary,
+          style: IconButton.styleFrom(minimumSize: const Size(48, 48)),
+          onPressed: () => pushAppRoute(context, '/dictionary/browse'),
+          icon: const Icon(Icons.menu_book_outlined),
+        ),
         const NotificationBell(),
         Padding(
           padding: const EdgeInsets.only(right: 14),
