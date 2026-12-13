@@ -234,11 +234,10 @@ class _MistakesScreenState extends State<MistakesScreen> {
                   context.l10n.learnSelectedMistakeWords(selectedIds.length),
                 ),
               ),
-            Text(
-              context.l10n.learnPractiseTheP0WordsShownOnThis(
-                selectedIds.isEmpty ? visible.length : selectedIds.length,
+            if (selectedIds.isEmpty)
+              Text(
+                context.l10n.learnPractiseTheP0WordsShownOnThis(visible.length),
               ),
-            ),
             const SizedBox(height: 8),
             FilledButton(
               style: notebookButtonStyle,

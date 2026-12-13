@@ -7671,7 +7671,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String learnSelectedMistakeWords(int count) {
-    return '$count words selected';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count words selected',
+      one: '1 word selected',
+    );
+    return '$_temp0';
   }
 
   @override

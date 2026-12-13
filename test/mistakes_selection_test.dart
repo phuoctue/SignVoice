@@ -209,6 +209,38 @@ void main() {
   );
 
   for (final locale in ['vi', 'en']) {
+    testWidgets('1/5 and 2/5 selection text is accurate in $locale', (
+      tester,
+    ) async {
+      await pumpSelection(tester, SelectionService(), locale: locale);
+      final pageDescription = find.textContaining(
+        locale == 'vi'
+            ? 'đang hiển thị trên trang này.'
+            : 'shown on this page.',
+      );
+      final allWordsText = locale == 'vi'
+          ? 'Luyện 5 từ đang hiển thị trên trang này.'
+          : 'Practise the 5 words shown on this page.';
+      expect(find.byType(CheckboxListTile), findsNWidgets(5));
+      expect(find.text(allWordsText), findsOneWidget);
+      await tapSelection(tester, checkbox(0));
+      expect(
+        find.text(locale == 'vi' ? 'Đã chọn 1 từ' : '1 word selected'),
+        findsOneWidget,
+      );
+      expect(pageDescription, findsNothing);
+      await tapSelection(tester, checkbox(1));
+      expect(
+        find.text(locale == 'vi' ? 'Đã chọn 2 từ' : '2 words selected'),
+        findsOneWidget,
+      );
+      expect(pageDescription, findsNothing);
+      await tapSelection(tester, checkbox(0));
+      await tapSelection(tester, checkbox(1));
+      expect(find.text(allWordsText), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('20 words at 200% text have labelled checkboxes in $locale', (
       tester,
     ) async {
