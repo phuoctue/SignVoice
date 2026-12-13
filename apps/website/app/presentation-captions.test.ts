@@ -3,8 +3,30 @@ import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
 import measured from '../lib/measured-captions.json' with {type: 'json'};
 import {automaticBox, measurement, captionBox, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
-import {answerMaskRectsForKind} from '../lib/learning-text.ts';
 import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
+
+test('owner blue clips cover their caption bounds without reaching the signer', () => {
+  for (const [hash, x, y, w, h] of [
+    ['1f1be4d30fb1d1d2ac33106c2ebfca2939e25accb2d347bf85dbb9d76ede91e7', 481, 293, 63, 33],
+    ['cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4', 474, 286, 74, 33],
+    ['1ed5bf82e340648d39e0b74449f070a97c0bd3eaa61a4d179b72d904a497e077', 480, 293, 63, 25],
+  ] as const) {
+    const rects = presentationMaskRects(`/sign-media/${hash}.mp4`, 'bottom');
+    assert.ok(rects, hash);
+    assert.equal(rects.length, 1);
+    const rect = rects[0];
+    assert.deepEqual([rect.x * 640, rect.y * 360, rect.w * 640, rect.h * 360], [x, y, w, h]);
+  }
+});
+
+test('QIPEDC chị keeps its measured caption region when the text fades out', () => {
+  const path = '/sign-media/e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a.mp4';
+  const rects = presentationMaskRects(path, sourceCaptionRegion('Nguồn: QIPEDC'));
+  assert.ok(rects);
+  assert.equal(rects.length, 1);
+  assert.deepEqual([rects[0].x * 640, rects[0].y * 360, rects[0].w * 640, rects[0].h * 360].map(Math.round), [596, 26, 28, 23]);
+  assert.equal(presentationMaskRects(path, 'none'), undefined);
+});
 
 test('every measured clip fails closed for unsafe and mismatched regions', () => {
   for (const [id, box] of Object.entries(measured)) {
@@ -18,7 +40,7 @@ test('every measured clip fails closed for unsafe and mismatched regions', () =>
   }
 });
 
-test('measurement detects a fingertip only in each rendered mask extension', t => {
+test('measurement checks caption pixels without covering the old mask extensions', t => {
   const available = spawnSync('python', ['-c', 'import cv2, numpy'], {encoding: 'utf8'});
   if (available.error || /No module named/.test(available.stderr ?? '')) {
     t.skip('Offline pixel verification requires Python, OpenCV and NumPy');
@@ -26,12 +48,12 @@ test('measurement detects a fingertip only in each rendered mask extension', t =
   }
   assert.equal(available.status, 0, available.stderr);
   const fixtures = [
-    ['65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470', 'top', [[240, 20], [400, 60]]],
-    ['cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4', 'bottom', [[310, 300], [390, 282]]],
+    ['65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470', 'top', [[240, 20], [400, 60]], [592, 28]],
+    ['cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4', 'bottom', [[310, 300], [390, 282]], [476, 288]],
   ] as const;
-  const input = fixtures.map(([id, region, points]) => ({
+  const input = fixtures.map(([id, region, points, caption]) => ({
     rects: presentationMaskRects(`/sign-media/${id}.mp4`, region),
-    box: measurement(`/sign-media/${id}.mp4`), points,
+    box: measurement(`/sign-media/${id}.mp4`), points, caption,
   }));
   const check = spawnSync('python', ['-B', '-c', `
 import importlib.util, json, sys
@@ -44,8 +66,11 @@ for fixture in json.load(sys.stdin):
         frame = np.zeros((360, 640, 3), dtype=np.uint8)
         frame[y:y+2, x:x+2] = [30, 70, 140]
         assert not captions.skin_hit(frame, [fixture['box']]), 'lettering alone must miss the fingertip'
-        assert captions.skin_hit(frame, [fixture['rects'][index]]), 'each extension must detect the fingertip'
-        assert captions.skin_hit(frame, fixture['rects']), 'rendered union must detect the fingertip'
+        assert not captions.skin_hit(frame, fixture['rects']), 'old extensions must stay uncovered'
+        frame[:] = 0
+        x, y = fixture['caption']
+        frame[y:y+2, x:x+2] = [30, 70, 140]
+        assert captions.skin_hit(frame, fixture['rects']), 'caption pixels must be checked'
         frame[y, x] = 0
         assert not captions.skin_hit(frame, fixture['rects']), 'three warm pixels are below the existing threshold'
         frame[:] = 0
@@ -101,16 +126,22 @@ test('automatic masks require a matching decoded clip with no hand overlap', () 
   assert.equal(automaticBox(anh, 'bottom')?.w, 74 / 640);
 });
 
-test('presentation reuses review quiz solid masks and unsafe clips reject every override', () => {
+test('presentation covers only measured lettering and unsafe clips reject every override', () => {
   const clock = '/sign-media/1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab.mp4';
   for (const override of [undefined, 'top', 'bottom', 'none'] as const) assert.equal(presentationMaskRects(clock, 'bottom', override), undefined);
   const qipedc = '/sign-media/65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470.mp4';
   const anh = '/sign-media/cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4.mp4';
-  assert.deepEqual(presentationMaskRects(qipedc, 'top'), answerMaskRectsForKind('QIPEDC_TOP_RIGHT'));
-  assert.deepEqual(presentationMaskRects(anh, 'bottom'), answerMaskRectsForKind('VIESIGN_BOTTOM_RIGHT'));
+  const qipedcMask = presentationMaskRects(qipedc, 'top');
+  const anhMask = presentationMaskRects(anh, 'bottom');
+  assert.ok(qipedcMask);
+  assert.ok(anhMask);
+  assert.equal(qipedcMask.length, 1);
+  assert.equal(anhMask.length, 1);
+  assert.ok(anhMask[0].x > .7, 'resting forearm left of caption stays visible');
+  assert.ok(qipedcMask[0].x > .9, 'unused top row stays visible');
   assert.equal(presentationMaskRects(anh, 'bottom', 'top'), undefined);
-  assert.deepEqual(presentationMaskRects(anh, 'bottom', 'bottom'), answerMaskRectsForKind('VIESIGN_BOTTOM_RIGHT'));
-  assert.deepEqual(presentationMaskRects(qipedc, 'top', 'top'), answerMaskRectsForKind('QIPEDC_TOP_RIGHT'));
+  assert.deepEqual(presentationMaskRects(anh, 'bottom', 'bottom'), anhMask);
+  assert.deepEqual(presentationMaskRects(qipedc, 'top', 'top'), qipedcMask);
   assert.equal(presentationMaskRects(qipedc, 'top', 'bottom'), undefined);
   assert.equal(presentationMaskRects(anh, 'bottom', 'none'), undefined);
   assert.equal(presentationMaskRects('/sign-media/unknown.mp4', 'top'), undefined);

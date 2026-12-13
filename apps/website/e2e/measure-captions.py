@@ -1,9 +1,10 @@
 """Run from apps/website with Node, Python, OpenCV and NumPy:
-python e2e/measure-captions.py manifest.json media-dir [--check].
-Lettering data is checked separately from runtime-mask hits requiring visual triage.
+python e2e/measure-captions.py [manifest.json media-dir] --check.
+Defaults to the checked-in fixtures and SIGNVOICE_CAPTION_MEDIA_DIR.
 """
 import json
 import math
+import os
 import re
 import subprocess
 import sys
@@ -69,6 +70,7 @@ def measure(path, region, rects):
     print(path.stem[:8], len(rows), (140+x, top+y, w, h), len(hits))
     if rects:
         print('  runtime mask hits:', len(mask_hits), 'frames:', mask_hits)
+        assert not mask_hits, 'Rendered mask intersects warm pixels; inspect and lock the clip before enabling it'
     else:
         print('  runtime mask locked; no rendered rectangles')
     if path.stem.startswith("1a0b51ca"):
@@ -81,7 +83,10 @@ def measure(path, region, rects):
 def main():
     masks = runtime_masks()
     result = {}
-    for item in json.loads(Path(sys.argv[1]).read_text(encoding="utf8")):
+    args = [arg for arg in sys.argv[1:] if arg != '--check']
+    manifest = Path(args[0]) if args else Path('e2e/fixtures/presentation-captions.json')
+    media = Path(args[1]) if len(args) > 1 else Path(os.environ.get('SIGNVOICE_CAPTION_MEDIA_DIR', '../../../SignVoice/.runtime/sign-library-media'))
+    for item in json.loads(manifest.read_text(encoding="utf8")):
         notes = item["notes"]
         if "Dataset.tgz" in notes or "QIPEDC" in notes:
             region = "top"
@@ -91,7 +96,7 @@ def main():
             continue
         name = Path(item["videoUrl"]).name
         assert re.fullmatch(r"[a-f0-9]{64}\.mp4", name)
-        result[name[:-4]] = measure(Path(sys.argv[2]) / name, region, masks.get(name[:-4], []))
+        result[name[:-4]] = measure(media / name, region, masks.get(name[:-4], []))
 
     # Keep lettering measurements separate: warm pixels need anatomical triage,
     # and resting forearms must not silently rewrite the runtime allowlist.
