@@ -15,16 +15,16 @@
 .shared-problem { display: grid; justify-items: start; gap: var(--space-3); margin-top: var(--space-5); }
 .shared-list-title { margin: var(--space-8) 0 var(--space-4); font-size: 1.35rem; letter-spacing: -.02em; }
 .shared-words {
-  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: var(--space-3);
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; gap: var(--space-3);
   margin: 0; padding: 0; list-style: none;
 }
 .shared-word { border:1px solid var(--border);border-radius:var(--radius-media);background:var(--surface);overflow:hidden; }
-.shared-word-cover {display:grid;width:100%;position:relative;text-align:start;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer;}
+.shared-word-cover {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;width:100%;text-align:start;padding:0;border:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer;}
 .shared-word-cover:hover {color:var(--primary-hover);}
 .shared-word-cover:focus-visible {outline:3px solid var(--focus);outline-offset:-4px;}
-.shared-word-cover>:is(img,.shared-word-blank) {width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:50% 10%;background:var(--media-surface);display:grid;place-items:center;color:var(--muted);}
-.shared-play {position:absolute;right:1rem;top:1rem;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--blue);color:var(--on-primary);}
-.shared-word-name {display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;padding:1rem;font-weight:650;}
+.shared-word-cover>:is(img,.shared-word-blank) {grid-column:1 / -1;width:100%;height:auto;aspect-ratio:16/10;object-fit:cover;object-position:50% 10%;background:var(--media-surface);display:grid;place-items:center;color:var(--muted);}
+.shared-play {grid-column:2;grid-row:2;display:grid;place-items:center;width:44px;height:44px;margin:.5rem .5rem .5rem 0;border-radius:50%;background:var(--blue);color:var(--on-primary);}
+.shared-word-name {grid-column:1;grid-row:2;display:grid;gap:2px;min-width:0;overflow-wrap:anywhere;padding:.75rem;font-weight:650;}
 .shared-owner {color:var(--muted);margin-top:.5rem;}
 .shared-avatar-fallback {display:grid;place-items:center;color:var(--blue);}
 .shared-permission-badges {display:flex;flex-wrap:wrap;gap:.5rem;}
@@ -54,8 +54,11 @@
   .shared-problem.shared-no-script { display: grid; }
   .shared-count { display: none; }
 }
-@media (max-width: 760px) {
-  .shared-words { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 1279px) {
+  .shared-words { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 767px) {
+  .shared-words { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
   .shared-intro { flex-direction: column; gap: var(--space-4); }
