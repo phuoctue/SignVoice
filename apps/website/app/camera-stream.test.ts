@@ -123,7 +123,7 @@ test("only a matching ACK unlocks a fresh frame and queued bytes block capture",
   socket.message({ type: "frame_received", sequence: 99 });
   await tick();
   assert.equal(socket.sent.length, 2);
-  assert.deepEqual(state.results, [{ hands: 1, label: "a", landmarks: [[1, 2]], opencv: undefined }]);
+  assert.deepEqual(state.results, [{ hands: 1, label: "a", candidates: [{ label: "a", score: null }], landmarks: [[1, 2]], opencv: undefined }]);
   socket.message({ type: "frame_received", sequence: 0 });
   await tick();
   assert.equal(socket.sent.length, 3);

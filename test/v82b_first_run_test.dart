@@ -421,10 +421,8 @@ void main() {
         findsOneWidget,
       );
       expect(find.textContaining('Học ngay: Chào hỏi'), findsOneWidget);
-      final statsLabel = tester.widget<Text>(find.text('Thống kê & mục tiêu'));
-      expect(statsLabel.maxLines, 2);
-      expect(statsLabel.overflow, TextOverflow.ellipsis);
-      expect(find.text('Thống kê & mục tiêu').hitTestable(), findsOneWidget);
+      expect(find.text('Thống kê & mục tiêu'), findsNothing);
+      expect(find.byTooltip('Từ điển'), findsOneWidget);
 
       final output = Platform.environment['W1_SCREENSHOTS'];
       if (output != null) {
@@ -604,9 +602,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.byKey(const ValueKey('today-queue-card')), findsNothing);
       expect(find.text('Bắt đầu học'), findsOneWidget);
-      final statsLabel = tester.widget<Text>(find.text('Thống kê & mục tiêu'));
-      expect(statsLabel.maxLines, 2);
-      expect(statsLabel.overflow, TextOverflow.ellipsis);
+      expect(find.text('Thống kê & mục tiêu'), findsNothing);
+      expect(find.byTooltip('Từ điển'), findsOneWidget);
 
       final output = Platform.environment['W1_SCREENSHOTS'];
       if (output != null) {
@@ -621,7 +618,7 @@ void main() {
           image.dispose();
         });
       }
-      await tester.ensureVisible(find.text('Thống kê & mục tiêu'));
+      await tester.ensureVisible(find.text('Hôm nay'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());

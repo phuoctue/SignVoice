@@ -1,4 +1,3 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sign_voice/models/user_model.dart';
 
@@ -20,18 +19,10 @@ void main() {
     expect(find.text('Đã xuất bản'), findsNothing);
     expect(find.text('Bản nháp'), findsOneWidget);
   });
-  testWidgets('USER can open admin from profile and retry denied route', (
+  testWidgets('USER opening a direct admin route can retry the denied route', (
     tester,
   ) async {
-    await pumpApp(tester, user: testUser(role: UserRole.user));
-    final entry = find.text('Khu vực quản trị');
-    await tester.scrollUntilVisible(
-      entry,
-      250,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(entry);
-    await tester.pumpAndSettle();
+    await pumpApp(tester, user: testUser(role: UserRole.user), screen: '/admin/users');
     expect(find.textContaining('Bạn không có quyền'), findsOneWidget);
     expect(find.text('403'), findsOneWidget);
     await tester.tap(find.text('Thử lại'));

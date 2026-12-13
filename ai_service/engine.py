@@ -15,6 +15,12 @@ from .protocol import browser_hand_result, browser_hand_history
 from .ensemble import load_ensemble, embedded_ensemble
 from .session_trace import SessionTrace
 
+def ranked_candidates(labels,scores,allowed):
+    ranked=[dict(label=label,score=float(score)) for label,score in zip(labels,scores)
+        if label in allowed and np.isfinite(score) and 0<=score<=1]
+    return sorted(ranked,key=lambda item:item['score'],reverse=True)[:3]
+
+
 class Engine:
     def __init__(self,model_dir):
         import tensorflow as tf
@@ -251,7 +257,10 @@ class VideoSession:
                 self.last_event_label=confirmed;self.event_index+=1
                 self.last_event_key=event_key
                 events=[dict(id=self.event_index,label=confirmed,timestamp_ms=stamp,verification='colab')]
-        return dict(confirmed=confirmed,events=events,status=status,score=score,
+        candidates=[]
+        if confirmed is not None and scores is not None:
+            candidates=ranked_candidates(self.recognizer.labels,scores,self.allowed)
+        return dict(confirmed=confirmed,events=events,status=status,score=score,candidates=candidates,
             inference=inference,prediction_age_ms=prediction_age)
 
     def recognition_update(self):

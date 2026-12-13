@@ -1798,15 +1798,20 @@ paths:
       summary: Permission-filtered pending navigation work for the caller
       description: >-
         Permanent authenticated accounts only; no-store; 60 requests per minute per caller.
-        Counts stop at 100 (render 99+). Omitted keys mean no permission, never zero access.
+        Counts stop at 100 (render 99+). Omitted keys mean no permission or an unavailable
+        optional section; unrelated successful counts remain available if one query fails.
         contentReview requires dictionary:read and dictionary:write and counts needsReview=true
         within the caller's existing edit/publish scope. teachers requires teachers:review,
         counts PENDING applications and excludes the caller's own application.
         collections requires management access, collections:read and collections:moderate;
         it sums OPEN reports and public/snapshotted review requests (two separate actions can
         belong to the same collection). collectionRequests counts only PENDING teaching grants
-        owned by the caller, without requiring teacher approval. Uses bounded existing-index
-        counts with a 3-second query deadline; no process cache of authorization or results.
+        owned by the caller, without requiring teacher approval. classRequests requires
+        teacher:use and counts eligible, unexpired PENDING student memberships in active
+        classes the caller owns with an active teacher binding and an eligible teacher profile.
+        classInvitations counts unexpired invitations addressed to the caller in active classes
+        whose owner is active, eligible and still bound. Counts use existing indexes and
+        stop at 100; no process cache of authorization or results.
       security: [{bearerAuth: []}]
       responses:
         '200':
@@ -1826,10 +1831,12 @@ paths:
                       teachers: {type: integer, minimum: 0, maximum: 100}
                       collections: {type: integer, minimum: 0, maximum: 100}
                       collectionRequests: {type: integer, minimum: 0, maximum: 100}
+                      classRequests: {type: integer, minimum: 0, maximum: 100}
+                      classInvitations: {type: integer, minimum: 0, maximum: 100}
         '401': {description: AUTH_REQUIRED}
         '403': {description: AUTH_GUEST_RESTRICTED or inactive trial}
         '429': {description: Caller request limit exceeded}
-        '500': {description: Count query failed or exceeded its deadline}
+        '500': {description: Unexpected navigation response failure}
   /teachers/apply:
     post:
       tags: [Teachers]

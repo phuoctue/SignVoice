@@ -8,9 +8,8 @@ import { useAppAccount } from "../../../../../components/app-session-guard";
 import { record } from "../../../../../lib/auth-session";
 import { type CameraMode, captureCameraFrame, isCameraSessionExpired, isResting, openCameraStream, type SignRest, type StreamState } from "./camera-stream";
 import type { SignLanguage } from "../../../../../lib/sign-languages";
-import { drawHands, readAslHands } from "./hand-landmarks";
+import type { SignCandidate } from "../../../../../lib/sign-candidates";
 
-import { useHandOverlay } from "./use-hand-overlay";
 
 type CameraTarget = { facing: "user" | "environment"; deviceId?: string };
 type CameraPhase = "permission" | "requesting" | "preview";
@@ -35,7 +34,7 @@ function cameraError(error: unknown, locale: Locale) {
   return cameraFailure(error, locale)?.message ?? c("checkYourCameraConnectionAndTryAgain");
 }
 
-export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl") {
+export function useSignCamera(language: SignLanguage = "vsl") {
   const c = useT("communication");
   const locale = useLocale();
   const { request, isGuest } = useAppAccount();
@@ -44,7 +43,8 @@ export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl"
   const [blocked, setBlocked] = useState(false);
   const [status, setStatus] = useState<StreamState>();
   const [hands, setHands] = useState<number | null>(null);
-  const [label, setLabel] = useState<string | null>(null);
+  const [recognition, setRecognition] = useState<{ label: string | null; candidates: SignCandidate[]; notSure: boolean }>({ label: null, candidates: [], notSure: false });
+  const { label, candidates, notSure } = recognition;
   const [resting, setResting] = useState(false);
   const [mode, setMode] = useState<CameraMode>("words");
   const [target, setTarget] = useState<CameraTarget>(defaultCamera);
@@ -56,11 +56,6 @@ export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl"
   const rest = useRef<SignRest | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
-  const [notSure, setNotSure] = useState(false);
-  const showSkeleton = useRef(showHands);
-  showSkeleton.current = showHands;
-  const { canvas: overlay, openCvCanvas, preparing: preparingOverlay, drawService } = useHandOverlay(video, language === "vsl" && showHands && phase === "preview");
-
   const attachVideo = useCallback((element: HTMLVideoElement | null) => {
     video.current = element;
     if (element) element.srcObject = stream.current;
@@ -87,8 +82,7 @@ export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl"
     setStatus(undefined);
     setProblem(null);
     setBlocked(false);
-    setLabel(null);
-    setNotSure(false);
+    setRecognition({ label: null, candidates: [], notSure: false });
     setHands(null);
     setAlternate(null);
   }, [endRest, release]);
@@ -136,27 +130,20 @@ export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl"
     ai.current = controller;
     endRest();
     setHands(null);
-    setLabel(null);
-    setNotSure(false);
+    setRecognition({ label: null, candidates: [], notSure: false });
     if (language === "asl") {
       setStatus("connecting");
       void import("../../../../../lib/asl/live").then(({startAsl}) => {
         if (controller.signal.aborted) return;
         return startAsl(() => video.current, controller.signal, {
           ready: () => setStatus("ready"),
-          frame: (frame, count) => {
+          frame: (_frame, count) => {
             setHands(count);
             if (rest.current && !count) endRest();
-            const canvas = overlay.current;
-            const element = video.current;
-            if (!canvas || !element) return;
-            const detected = showSkeleton.current ? readAslHands(frame) : [];
-            drawHands(canvas, detected, element.videoWidth, element.videoHeight);
           },
-          result: (word, unsure) => {
-            setNotSure(unsure);
+          result: (word, unsure, ranked) => {
             if (rest.current) endRest();
-            setLabel(current => current ?? word);
+            setRecognition(current => current.candidates.length ? current : { label: word, candidates: ranked, notSure: unsure });
           },
           error: () => setStatus("offline"),
         });
@@ -180,17 +167,15 @@ export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl"
         : Promise.resolve(null),
       onState: (next) => {
         if (next === "expired") stop();
-        drawService();
         setStatus(next);
       },
       onResult: (result) => {
         setHands(result.hands);
-        drawService(result);
         if (rest.current) {
           if (isResting(rest.current, result.label, performance.now())) return;
           endRest();
         }
-        if (result.label) setLabel((current) => current ?? result.label);
+        if (result.label) setRecognition(current => current.candidates.length ? current : { label: result.label, candidates: result.candidates, notSure: false });
       },
     });
   }
@@ -259,12 +244,11 @@ export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl"
 
   /** The open stream goes on to the next sign. */
   function next() {
-    if (!label) return;
+    if (!candidates.length) return;
     const now = performance.now();
-    rest.current = { label, start: now, seen: now };
+    rest.current = { label: label ?? candidates[0].label, start: now, seen: now };
     setResting(true);
-    setLabel(null);
-    setNotSure(false);
+    setRecognition({ label: null, candidates: [], notSure: false });
   }
 
   function changeMode(next: CameraMode) {
@@ -278,6 +262,6 @@ export function useSignCamera(showHands: boolean, language: SignLanguage = "vsl"
     stop();
   }
 
-  return { notSure, phase, problem, blocked, status, hands, label, resting, mode, mirrored, quality, canSwitch: alternate !== null,
-    overlay, openCvCanvas, preparingOverlay, attachVideo, allow, stop, switchCamera, changeMode, next, retry: () => recognize(mode) };
+  return { notSure, phase, problem, blocked, status, hands, label, candidates, resting, mode, mirrored, quality, canSwitch: alternate !== null,
+    attachVideo, allow, stop, switchCamera, changeMode, next, retry: () => recognize(mode) };
 }

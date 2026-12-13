@@ -1,6 +1,6 @@
 import { record } from './auth-session.ts';
 
-export const navigationCountKeys = ['contentReview', 'teachers', 'collections', 'collectionRequests'] as const;
+export const navigationCountKeys = ['contentReview', 'teachers', 'collections', 'collectionRequests', 'classRequests', 'classInvitations'] as const;
 export type NavigationCounts = Partial<Record<typeof navigationCountKeys[number], number>>;
 
 export function decodeNavigationCounts(value: unknown): NavigationCounts {
