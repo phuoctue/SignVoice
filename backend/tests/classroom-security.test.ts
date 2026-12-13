@@ -233,6 +233,45 @@ it('exports only ACTIVE owner teacher bindings while preserving student rows and
     expect(exported.classMemberships).toEqual([{classId: id, state: 'REMOVED'}]);
   }
 });
+it.each(['PENDING', 'REMOVED', 'wrong-owner'])('filters a mixed export batch with a %s teacher binding and missing classrooms', async binding => {
+  const {owner, id} = await fixture(), foreign = await fixture();
+  const invalid = await Classroom.create({ownerUserId: binding === 'wrong-owner' ? foreign.owner.id : owner.id, name: 'Invalid binding', consentVersion: classConsentVersion});
+  const missingTeacher = new mongoose.Types.ObjectId(), missingStudent = new mongoose.Types.ObjectId(), missingRemoved = new mongoose.Types.ObjectId();
+  const removedClass = await Classroom.create({ownerUserId: foreign.owner.id, name: 'Removed class name', consentVersion: classConsentVersion});
+  await ClassMembership.deleteOne({classId: id, userId: owner.id});
+  // Keep rejected rows before and between allowed rows in the same ten-row export batch.
+  await ClassMembership.insertMany([
+    {classId: missingTeacher, userId: owner.id, role: 'TEACHER', state: 'ACTIVE', classAlias: 'Missing teacher alias'},
+    {classId: foreign.id, userId: owner.id, role: 'STUDENT', state: 'ACTIVE', classAlias: 'Own student alias', teacherNote: 'Private teacher note', teacherDisplayName: 'Private teacher name'},
+    {classId: invalid._id, userId: owner.id, role: 'TEACHER', state: binding === 'wrong-owner' ? 'ACTIVE' : binding, classAlias: 'Invalid teacher alias'},
+    {classId: missingStudent, userId: owner.id, role: 'STUDENT', state: 'PENDING', classAlias: 'Own orphan alias'},
+    {classId: removedClass._id, userId: owner.id, state: 'REMOVED'},
+    {classId: missingRemoved, userId: owner.id, state: 'REMOVED'},
+    {classId: id, userId: owner.id, role: 'TEACHER', state: 'ACTIVE'},
+    {classId: id, userId: foreign.owner.id, role: 'STUDENT', state: 'ACTIVE', classAlias: 'Foreign student alias'},
+  ]);
+  const expected = [
+    {classId: foreign.id, className: 'Class', role: 'STUDENT', state: 'ACTIVE', classAlias: 'Own student alias'},
+    {classId: String(missingStudent), className: '', role: 'STUDENT', state: 'PENDING', classAlias: 'Own orphan alias'},
+    {classId: String(removedClass._id), state: 'REMOVED'},
+    {classId: String(missingRemoved), state: 'REMOVED'},
+    {classId: id, className: 'Class', role: 'TEACHER', state: 'ACTIVE'},
+  ];
+  for (const path of ['/api/v1/me/classes/export', '/api/v1/users/data/export']) {
+    const response = await request(app).get(path).set(headers(owner)).expect(200);
+    const exported = response.body.data;
+    expect(exported.classMemberships).toHaveLength(expected.length);
+    expect(exported.classMemberships).toEqual(expect.arrayContaining(expected));
+    const ownedIds = binding === 'wrong-owner' ? [id] : [id, String(invalid._id)];
+    expect(exported.classesOwned.map((row: {classId: string}) => row.classId).sort()).toEqual(ownedIds.sort());
+    expect(exported.classInvitations).toEqual([]);
+    for (const row of exported.classMemberships) {
+      if (row.state === 'REMOVED') expect(Object.keys(row).sort()).toEqual(['classId', 'state']);
+    }
+    expect(JSON.stringify({classMemberships: exported.classMemberships, classesOwned: exported.classesOwned})).not.toMatch(/teacherNote|teacherDisplayName|joinCodeHash|ownerUserId|userId|_id|Private teacher|Foreign student alias|Invalid teacher alias|Missing teacher alias|Removed class name/);
+    if (path.endsWith('/users/data/export')) expect(exported.profile.id).toBe(owner.id);
+  }
+});
 it.each(['REVOKED', 'REJECTED', 'PENDING'] as const)('omits teacher entries without usable teacher permission (%s)', async status => {
   const {owner, id} = await fixture();
   await TeacherApplication.updateOne({userId: owner.id}, {$set: {status, classroomAccessSuspended: true}});

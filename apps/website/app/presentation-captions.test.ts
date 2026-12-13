@@ -1,8 +1,59 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {spawnSync} from 'node:child_process';
+import measured from '../lib/measured-captions.json' with {type: 'json'};
 import {automaticBox, measurement, captionBox, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
 import {answerMaskRectsForKind} from '../lib/learning-text.ts';
 import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
+
+test('every measured clip fails closed for unsafe and mismatched regions', () => {
+  for (const [id, box] of Object.entries(measured)) {
+    const path = `/sign-media/${id}.mp4`;
+    for (const region of ['top', 'bottom', 'none', 'unknown'] as const) {
+      for (const override of [undefined, 'top', 'bottom', 'none'] as const) {
+        const allowed = typeof box !== 'string' && box.region === region && (override === undefined || override === region);
+        assert.equal(Boolean(presentationMaskRects(path, region, override)?.length), allowed, `${id}: ${region}/${override}`);
+      }
+    }
+  }
+});
+
+test('measurement detects a fingertip only in each rendered mask extension', t => {
+  const available = spawnSync('python', ['-c', 'import cv2, numpy'], {encoding: 'utf8'});
+  if (available.error || /No module named/.test(available.stderr ?? '')) {
+    t.skip('Offline pixel verification requires Python, OpenCV and NumPy');
+    return;
+  }
+  assert.equal(available.status, 0, available.stderr);
+  const fixtures = [
+    ['65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470', 'top', [[240, 20], [400, 60]]],
+    ['cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4', 'bottom', [[310, 300], [390, 282]]],
+  ] as const;
+  const input = fixtures.map(([id, region, points]) => ({
+    rects: presentationMaskRects(`/sign-media/${id}.mp4`, region),
+    box: measurement(`/sign-media/${id}.mp4`), points,
+  }));
+  const check = spawnSync('python', ['-B', '-c', `
+import importlib.util, json, sys
+import numpy as np
+spec = importlib.util.spec_from_file_location('captions', 'e2e/measure-captions.py')
+captions = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(captions)
+for fixture in json.load(sys.stdin):
+    for index, (x, y) in enumerate(fixture['points']):
+        frame = np.zeros((360, 640, 3), dtype=np.uint8)
+        frame[y:y+2, x:x+2] = [30, 70, 140]
+        assert not captions.skin_hit(frame, [fixture['box']]), 'lettering alone must miss the fingertip'
+        assert captions.skin_hit(frame, [fixture['rects'][index]]), 'each extension must detect the fingertip'
+        assert captions.skin_hit(frame, fixture['rects']), 'rendered union must detect the fingertip'
+        frame[y, x] = 0
+        assert not captions.skin_hit(frame, fixture['rects']), 'three warm pixels are below the existing threshold'
+        frame[:] = 0
+        frame[180:182, 100:102] = [30, 70, 140]
+        assert not captions.skin_hit(frame, fixture['rects']), 'pixels outside the masks must not count'
+`], {input: JSON.stringify(input), encoding: 'utf8'});
+  assert.equal(check.status, 0, check.stderr || String(check.error));
+});
 
 test('lesson mask choices stay on public word IDs through selection and student URLs', () => {
   const a = 'a'.repeat(24), b = 'b'.repeat(24), c = 'c'.repeat(24);
