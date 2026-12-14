@@ -21,6 +21,8 @@ import { FirstRunGate } from "./first-run-gate";
 import {AccountDeletionBanner} from './account-deletion-banner';
 import { AccountLocaleSync } from "./account-locale-sync";
 import {AccountRealtime} from './account-realtime';
+import { ShieldAlert } from 'lucide-react';
+import { Button } from './ui-app/button';
 
 const RewardCelebrationHost = dynamic(
   () => import("../app/(app)/app/ho-so/celebration-dialog").then((module) => module.RewardCelebrationHost),
@@ -59,6 +61,7 @@ export function useAppAccount() {
 
 type View =
   | { status: "loading" | "unavailable" }
+  | { status: "logout-unconfirmed"; retry: () => Promise<void> }
   | { status: "ready"; account: AppAccount; logout: () => Promise<void> };
 
 export function AppSessionGuard({ children }: { children: ReactNode }) {
@@ -66,12 +69,14 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
   const locale = useLocale();
   const pathname = usePathname();
   const [view, setView] = useState<View>({ status: "loading" });
+  const [retry, setRetry] = useState(0);
 
   useEffect(() => {
     let hints: ReturnType<typeof readSessionHints> | undefined;
     let active = true;
     let leaving = false;
     let notice: AuthNotice = "expired";
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const cover = () => {
       document.documentElement.style.display = "none";
       setView({ status: "loading" });
@@ -122,8 +127,17 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       clearDisplayPrefs();
       clearLearningCache();
       clearHints();
-      await session.logout();
-      purgeAppHistory(localePath(destination, locale));
+      async function confirmLogout() {
+        setView({ status: "loading" });
+        const confirmed = await session.logout();
+        if (!active) return;
+        if (confirmed) purgeAppHistory(localePath(destination, locale));
+        else {
+          document.documentElement.style.display = "";
+          setView({ status: "logout-unconfirmed", retry: confirmLogout });
+        }
+      }
+      await confirmLogout();
     }
 
     function hide() {
@@ -156,7 +170,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
     window.addEventListener("pageshow", restorePage);
     window.addEventListener("storage", checkHints);
 
-    async function restore() {
+    async function restore(attempt = 0) {
       if (!active) return;
       let early: ReturnType<typeof earlyReads>;
       try {
@@ -199,6 +213,11 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
       } else if (result.status === "unavailable") {
         setView({ status: "unavailable" });
+        if (attempt === 0) retryTimer = setTimeout(() => {
+          if (!active || leaving) return;
+          setView({ status: "loading" });
+          void restore(1);
+        }, 1000);
       } else if (result.status !== "expired") {
         writeCommunicateDraft(null, "");
         clearDisplayPrefs();
@@ -206,16 +225,17 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         window.location.replace(authUrl("login", currentReturnPath()));
       }
     }
-    queueMicrotask(() => { void restore(); });
+    queueMicrotask(() => { void restore(retry > 0 ? 1 : 0); });
 
     return () => {
       active = false;
+      clearTimeout(retryTimer);
       session.close();
       window.removeEventListener("pagehide", hide);
       window.removeEventListener("pageshow", restorePage);
       window.removeEventListener("storage", checkHints);
     };
-  }, [locale]);
+  }, [locale, retry]);
 
   if (view.status === "ready") {
     return <AccountContext.Provider value={view.account}>
@@ -225,10 +245,14 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       </AccountRealtime>
     </AccountContext.Provider>;
   }
-  if (view.status === "unavailable") {
-    return <main data-testid="app-session-error">
-      <p role="status">{t("unableToVerifyYourSessionPleaseTry")}</p>
-      <button type="button" onClick={() => window.location.reload()}>{t("tryAgain")}</button>
+  if (view.status === "unavailable" || view.status === "logout-unconfirmed") {
+    return <main className="app-ui-scope app-session-error" data-testid="app-session-error">
+      <section aria-labelledby="session-error-title">
+        <ShieldAlert size={36} aria-hidden="true" />
+        <h1 id="session-error-title">{t(view.status === "logout-unconfirmed" ? "serverLogoutUnconfirmed" : "sessionVerificationUnavailable")}</h1>
+        <p role="status">{t(view.status === "logout-unconfirmed" ? "localSessionClearedRetryLogout" : "unableToVerifyYourSessionPleaseTry")}</p>
+        <Button type="button" onClick={() => { if (view.status === "logout-unconfirmed") void view.retry(); else { setView({ status: "loading" }); setRetry(value => value + 1); } }}>{t("tryAgain")}</Button>
+      </section>
     </main>;
   }
   return <SessionPreview path={pathname} />;

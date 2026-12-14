@@ -1,4 +1,6 @@
 const app = {
+  serverLogoutUnconfirmed: "Chưa xác nhận được đăng xuất trên máy chủ",
+  localSessionClearedRetryLogout: "Phiên trên trình duyệt đã được xóa. Vui lòng thử lại để xác nhận đăng xuất trên máy chủ.",
   notificationSummaryUnread: '{count} thông báo chưa đọc',
   notificationSummaryRead: 'Bạn đã xem hết thông báo',
   notificationReadGroup: 'Đã đọc',
@@ -27,6 +29,7 @@ const app = {
   "appearanceAccessibility": "Giao diện & Trợ năng",
   "signOut": "Đăng xuất",
   "unableToVerifyYourSessionPleaseTry": "Không thể xác minh phiên đăng nhập. Vui lòng thử lại.",
+  "sessionVerificationUnavailable": "Chưa thể kết nối tài khoản",
   "tryAgain": "Thử lại",
   "verifyingYourSession": "Đang xác minh phiên đăng nhập…",
   "notificationDeleted": "Đã xóa thông báo",

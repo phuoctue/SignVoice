@@ -1,3 +1,4 @@
+import {sessionExpired} from './auth-rules.ts';
 import {consumeRealtime, type RealtimeEvent} from './realtime-stream.ts';
 
 export type AccountRealtimeEvent = RealtimeEvent | 'refetch';
@@ -19,7 +20,7 @@ export function createAccountRealtime(openRealtime?: (signal: AbortSignal) => Pr
       let controller: AbortController | undefined, retry: ReturnType<typeof setTimeout> | undefined;
       let hidden: ReturnType<typeof setTimeout> | undefined;
       const refetch = () => {
-        if (document.hidden || Date.now() - lastRefetch < 1000) return;
+        if (!active || document.hidden || Date.now() - lastRefetch < 1000) return;
         lastRefetch = Date.now(); emit('refetch');
       };
       async function connect() {
@@ -36,7 +37,15 @@ export function createAccountRealtime(openRealtime?: (signal: AbortSignal) => Pr
             failures = 0;
             clearTimeout(watchdog); watchdog = setTimeout(() => current.abort(), 45000);
           });
-        } catch { /* Refetch remains available while SSE is blocked or offline. */ }
+        } catch (error) {
+          if (error instanceof Error && error.message === sessionExpired) {
+            active = false;
+            clearInterval(poll);
+            window.removeEventListener('focus', focus);
+            document.removeEventListener('visibilitychange', focus);
+          }
+          // Refetch remains available while SSE is blocked or offline.
+        }
         finally {
           clearTimeout(watchdog); running = false;
           if (active && !document.hidden) {

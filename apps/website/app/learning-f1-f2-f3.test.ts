@@ -718,6 +718,7 @@ test("createAppSession.requestText sends Bearer token, refreshes on 401, and par
 	let refreshCalls = 0;
 	let exportCalls = 0;
 	const seenAuth: string[] = [];
+	const token = (tag: number) => `h.${Buffer.from(JSON.stringify({ userId: user.id, tag })).toString("base64url")}.s`;
 
 	const session = createAppSession(
 		() => assert.fail("should not expire"),
@@ -726,7 +727,7 @@ test("createAppSession.requestText sends Bearer token, refreshes on 401, and par
 			if (path.endsWith("/refresh")) {
 				refreshCalls += 1;
 				return Promise.resolve(
-					Response.json({ success: true, data: { accessToken: `tok-${refreshCalls}` } }),
+					Response.json({ success: true, data: { accessToken: token(refreshCalls) } }),
 				);
 			}
 			if (path.endsWith("/me")) {
@@ -767,7 +768,7 @@ test("createAppSession.requestText sends Bearer token, refreshes on 401, and par
 	const res = await session.requestText("/api/v1/admin/learning/export?type=funnel");
 	assert.equal(res.text, '"Mã chủ đề","Chủ đề"\r\n');
 	assert.equal(res.contentDisposition, 'attachment; filename="hoc-tap-funnel.csv"');
-	assert.deepEqual(seenAuth, ["Bearer tok-1", "Bearer tok-2"]);
+	assert.deepEqual(seenAuth, [`Bearer ${token(1)}`, `Bearer ${token(2)}`]);
 
 	await assert.rejects(
 		session.requestText("/api/v1/admin/learning/export?type=learners"),
