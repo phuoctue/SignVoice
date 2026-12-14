@@ -28,9 +28,14 @@
 .class-workspace button.teacher-secondary { background: var(--surface); border: 1px solid var(--control-border); }
 .class-danger { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; padding: .65rem .8rem; border: 1px solid var(--control-border); border-radius: .7rem; background: var(--surface); color: var(--ink); cursor: pointer; }
 .class-danger:hover { background: color-mix(in srgb,var(--ink) 8%,var(--surface)); }
-.class-filter { border: 0; padding: 0; min-width: 0; display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
-.class-filter button { min-height: 2.75rem; border-radius: .75rem; padding: .65rem .8rem; border: 1px solid var(--control-border); background: var(--surface); color: var(--ink); cursor: pointer; }
-.class-filter button[aria-pressed=true] { background: var(--brand-primary); color: var(--brand-primary-fg); border-color: var(--brand-primary); }
+.class-detail-tabs { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: .35rem; padding: .35rem; border: 1px solid var(--control-border); border-radius: 1rem; background: var(--surface); }
+.class-detail-tabs button { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: .5rem; min-height: 3rem; padding: .65rem .5rem; border: 1px solid transparent; border-radius: .7rem; background: transparent; color: var(--muted); font: inherit; font-weight: 600; cursor: pointer; }
+.class-detail-tabs button[aria-selected=true] { background: var(--brand-primary); color: var(--brand-primary-fg); }
+.class-tab-count { font-size: .8em; padding: .1rem .45rem; border: 1px solid currentColor; border-radius: 1rem; }
+.class-invite-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); align-items: start; gap: 1.5rem; }
+.class-workspace [hidden] { display: none; }
+.class-workspace [role=tabpanel]:focus-visible { outline: 3px solid var(--brand-primary); outline-offset: 3px; }
+@media(max-width: 700px) { .class-invite-grid { grid-template-columns: minmax(0,1fr); } }
 .class-member-list, .class-invitation-list { list-style: none; padding: 0; margin: 0; }
 .class-member, .class-invitation-list li { border-top: 1px solid var(--control-border); padding-block: 1.25rem; display: grid; gap: 1rem; }
 .class-member-summary { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; }
@@ -45,7 +50,6 @@
 .class-error { border-left: 4px solid var(--brand-primary); }
 .class-consent { border-top: 4px solid var(--brand-primary); }
 .class-consent-heading { color: var(--primary-hover); display: flex; gap: .75rem; align-items: center; font-weight: 600; }
-.class-consent-copy { display: grid; gap: 1rem; padding-left: 1.25rem; line-height: 1.75; }
 .class-form .class-checkbox { display: flex; align-items: flex-start; gap: .75rem; padding-block: .5rem; }
 .class-checkbox input { width: 1.2rem; height: 1.2rem; margin-top: .2rem; flex-shrink: 0; accent-color: var(--brand-primary); }
 .class-alias { margin-block: 1rem; }

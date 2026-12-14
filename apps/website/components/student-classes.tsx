@@ -11,6 +11,7 @@ import {useAppAccount} from './app-session-guard';
 import {AppLink} from './app-link';
 import {ClassFeedback, ClassPages, useClassAction} from './classroom-controls';
 import {ConfirmDialog} from './confirm-dialog';
+import {StudentClassPresentation} from './student-class-presentation';
 import './teacher-workspace.css';
 import './classroom.css';
 
@@ -36,6 +37,7 @@ export function StudentClasses() {
   }, [request, suppliedCode, isGuest]);
   return <div className="teacher-workspace class-workspace"><header className="class-page-heading"><div><p className="class-eyebrow"><GraduationCap size={20} aria-hidden="true" />{t('myTitle')}</p><h1>{t('myTitle')}</h1><p>{t('myIntro')}</p></div></header>
     <ClassFeedback action={action} />
+    <button type="button" className="teacher-secondary" disabled={busy} onClick={reload}>{t('refreshClasses')}</button>
     <div className="class-student-grid"><section className="class-main-stack">
       {preview && <ClassConsent key={`${preview.invitationId ?? preview.classId ?? preview.code}:${preview.consentVersion}`} preview={preview} busy={action.busy} cancel={() => {previewSequence.current++; setPreview(undefined);}} accept={(classAlias, eligibilityConfirmed) => {
         void action.run(async () => {
@@ -51,6 +53,7 @@ export function StudentClasses() {
       {data?.items.map(item => <section className="class-panel" key={item.classId}><div className="class-page-heading"><div><h2>{item.name}</h2><p>{t('teacher', {name: item.teacherName})}</p></div><span className="class-state">{t(item.archived ? 'ARCHIVED' : item.state)}</span></div>
         {item.suspended && <p>{t('suspended')}</p>}{item.archived && <p>{t('archivedHelp')}</p>}{item.state === 'PENDING' && <p>{t('waiting')}</p>}
         {item.role === 'STUDENT' ? <>{!item.consentCurrent && <div className="class-notice"><p>{t('renewHelp')}</p><button type="button" className="teacher-primary" onClick={() => {previewSequence.current++; setPreview({className: item.name, teacherName: item.teacherName, teacherVerified: item.teacherVerified, consentVersion: item.consentVersion, classId: item.classId});}}>{t('renew')}</button></div>}
+          {item.state === 'ACTIVE' && item.consentCurrent && !item.archived && !item.suspended && <StudentClassPresentation studentPath={item.studentPath} />}
           <StudentAlias item={item} saved={reload} /><button className="class-danger" type="button" onClick={() => setLeaving(item)}><LogOut size={16} aria-hidden="true" />{t('leave')}</button></> : <AppLink className="teacher-secondary" href={`/app/giao-vien/hoc-sinh?class=${item.classId}`}>{t('manage')}<ArrowRight size={18} aria-hidden="true" /></AppLink>}
       </section>)}
       <ClassPages busy={busy} previous={cursors.length ? () => setCursors(rows => rows.slice(0, -1)) : undefined} next={nextCursor ? () => setCursors(rows => [...rows, nextCursor]) : undefined} />
@@ -64,14 +67,13 @@ export function StudentClasses() {
   </div>;
 }
 function ClassConsent({preview, busy, cancel, accept}: {preview: ConsentTarget; busy: boolean; cancel: () => void; accept: (alias: string, eligible: boolean) => void}) {
-  const t = useT('classroom');
-  const [alias, setAlias] = useState(''), [eligible, setEligible] = useState(false);
-  return <form className="class-panel class-consent class-form" aria-label={t('consentTitle')} aria-busy={busy} onSubmit={event => {event.preventDefault(); accept(alias.trim(), eligible);}}><div className="class-consent-heading"><ShieldCheck size={30} aria-hidden="true" /><p>{t('consentTitle')}</p></div><h2>{preview.className}</h2><p>{t('teacher', {name: preview.teacherName})}</p>{!preview.teacherVerified && <p className="class-notice">{t('unverified')}</p>}
-    <p>{t('consentIntro')}</p><ul className="class-consent-copy">{(['consentShows', 'consentNever', 'consentCsv', 'consentLeave'] as const).map(key => <li key={key}>{t(key)}</li>)}</ul><p className="class-muted">{t('consentPhase')}</p>
-    {!preview.classId && <div className="class-field"><label>{t('alias')}<input name="classAlias" required maxLength={40} minLength={1} value={alias} aria-describedby="class-alias-help" onChange={event => {
-      setAlias(event.target.value); event.target.setCustomValidity(/@|http|\p{Cc}/iu.test(event.target.value) ? t('aliasHelp') : '');
-    }} autoComplete="off" /></label><small id="class-alias-help">{t('aliasHelp')}</small></div>}
-    <label className="class-checkbox"><input type="checkbox" required checked={eligible} onChange={event => setEligible(event.target.checked)} />{t('eligibility')}</label>{!preview.classId && preview.joinMode && <p>{t(preview.joinMode)}</p>}<div className="class-actions"><button className="teacher-primary" type="submit" disabled={busy || !eligible || (!preview.classId && !alias.trim())}>{t(busy ? 'saving' : preview.classId ? 'renew' : 'accept')}</button><button className="teacher-secondary" type="button" disabled={busy} onClick={cancel}>{t('cancel')}</button></div>
+  const t = useT('classroom'), {displayName} = useAppAccount();
+  const [alias, setAlias] = useState(displayName.trim()), [eligible, setEligible] = useState(false);
+  const trimmedAlias = alias.trim(), aliasInvalid = !trimmedAlias || trimmedAlias.length > 40 || /@|http|\p{Cc}/iu.test(trimmedAlias);
+  return <form className="class-panel class-consent class-form" aria-label={t('consentTitle')} aria-busy={busy} onSubmit={event => {event.preventDefault(); if (!eligible || (!preview.classId && aliasInvalid)) return; accept(trimmedAlias, eligible);}}><div className="class-consent-heading"><ShieldCheck size={30} aria-hidden="true" /><p>{t('consentTitle')}</p></div><h2>{preview.className}</h2><p>{t('teacher', {name: preview.teacherName})}</p>{!preview.teacherVerified && <p className="class-notice">{t('unverified')}</p>}
+    <p className="class-muted">{t('consentSummary')}</p><p className="class-muted">{t('consentPhase')}</p>
+    {!preview.classId && <div className="class-field"><label>{t('alias')}<input name="classAlias" required maxLength={40} minLength={1} value={alias} aria-invalid={aliasInvalid} aria-describedby={aliasInvalid ? 'class-alias-help class-alias-error' : 'class-alias-help'} onChange={event => setAlias(event.target.value)} autoComplete="off" /></label><small id="class-alias-help">{t('aliasHelp')}</small>{aliasInvalid && <p id="class-alias-error" role="alert">{t('aliasInvalid')}</p>}</div>}
+    <label className="class-checkbox"><input type="checkbox" required checked={eligible} onChange={event => setEligible(event.target.checked)} />{t('eligibility')}</label>{!preview.classId && preview.joinMode && <p>{t(preview.joinMode)}</p>}<div className="class-actions"><button className="teacher-primary" type="submit" disabled={busy || !eligible || (!preview.classId && aliasInvalid)}>{t(busy ? 'saving' : preview.classId ? 'renew' : 'accept')}</button><button className="teacher-secondary" type="button" disabled={busy} onClick={cancel}>{t('cancel')}</button></div>
   </form>;
 }
 function StudentAlias({item, saved}: {item: MyClass; saved: () => void}) {

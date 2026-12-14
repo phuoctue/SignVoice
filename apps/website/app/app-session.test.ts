@@ -14,7 +14,8 @@ const request = (handle: (path: string, init?: RequestInit) => Response | Promis
   (input, init) => Promise.resolve(handle(String(input), init));
 const success = (data: unknown) => Response.json({ success: true, data });
 const rejected = (status: number, code: string) => Response.json({ success: false, error: { code } }, { status });
-const tokens = (accessToken: string) => success({ accessToken, refreshToken: "unused-fixture" });
+const fixtureToken = (tag: string) => jwtFor(tag === "fixture-b" ? "b".repeat(24) : user.id, tag);
+const tokens = (accessToken: string) => success({ accessToken: accessToken.includes(".") ? accessToken : fixtureToken(accessToken), refreshToken: "unused-fixture" });
 const readObject = (value: unknown) => value && typeof value === "object" ? value : undefined;
 const test = (name: string, run: TestFn) => nodeTest(name, { timeout: 10_000 }, run);
 
@@ -177,7 +178,7 @@ test("different summary scopes serialize, and a closed account never hands its r
   const pending: ((response: Response) => void)[] = [];
   const paths: string[] = [];
   const fixture = (id: string) => createAppSession(() => assert.fail(), request((path) => {
-    if (path.endsWith("/refresh")) return tokens("fixture");
+    if (path.endsWith("/refresh")) return tokens(jwtFor(id, "fixture"));
     if (path.endsWith("/me")) return success({ ...user, id });
     paths.push(path);
     return new Promise<Response>((resolve) => { pending.push(resolve); });
@@ -444,7 +445,7 @@ test("guard only fetches with a hint and returns verified account or guest detai
       assert.equal(new Headers(init?.headers).get("Authorization"), null);
       return tokens("fixture");
     }
-    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer fixture");
+    assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${fixtureToken("fixture")}`);
     return success({ ...user, isGuest });
   }));
   assert.deepEqual(await fixture(false).restore(false), { status: "anonymous" });
@@ -478,7 +479,7 @@ test("restores verified account display settings in the background and ignores a
     if (path === "/api/v1/auth/me") return success(user);
     assert.equal(path, "/api/v1/users/settings");
     assert.equal(init?.method, "GET");
-    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer fixture");
+    assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${fixtureToken("fixture")}`);
     return ++reads === 1 ? pending.promise : rejected(401, "AUTH_SESSION_INVALID");
   }));
   const result = await session.restore(true);
@@ -558,14 +559,14 @@ test("concurrent expired requests refresh once and retry with the new access tok
     if (path.endsWith("/refresh")) return tokens(`fixture-${++refreshes}`);
     if (path.endsWith("/me")) return success(user);
     const access = new Headers(init?.headers).get("Authorization");
-    return access === "Bearer fixture-1" ? rejected(401, "AUTH_TOKEN_EXPIRED") : success({ access });
+    return access === `Bearer ${fixtureToken("fixture-1")}` ? rejected(401, "AUTH_TOKEN_EXPIRED") : success({ access });
   }));
   await session.restore(true);
   const calls = await Promise.all([
     session.request("/api/v1/protected", readObject),
     session.request("/api/v1/protected", readObject),
   ]);
-  assert.deepEqual(calls, [{ access: "Bearer fixture-2" }, { access: "Bearer fixture-2" }]);
+  assert.deepEqual(calls, [{ access: `Bearer ${fixtureToken("fixture-2")}` }, { access: `Bearer ${fixtureToken("fixture-2")}` }]);
   assert.equal(refreshes, 2);
 });
 
@@ -581,24 +582,257 @@ test("terminal 401 ends the session once and exposes a fixed Vietnamese message"
   await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
   await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
   assert.equal(ended, 1);
-  assert.equal(refreshes, 1);
+  assert.equal(refreshes, 2);
 });
 
-test("logout uses the bearer, handles expiry, and discards access even when the server fails", async () => {
-  const attempts: (string | null)[] = [];
+for (const format of ["json", "text", "realtime"] as const) {
+  test(`a rotated access token recovers once with the shared cookie (${format})`, async () => {
+    let refreshes = 0;
+    const session = createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
+      if (path.endsWith("/refresh")) return tokens(`fixture-${++refreshes}`);
+      if (path.endsWith("/me")) return success(user);
+      // Another tab rotated and revoked this access token before the broadcast arrived.
+      if (new Headers(init?.headers).get("Authorization") === `Bearer ${fixtureToken("fixture-1")}`) return rejected(401, "AUTH_SESSION_INVALID");
+      return format === "realtime" ? new Response("", { headers: { "Content-Type": "text/event-stream" } })
+        : format === "text" ? new Response("export") : success({ ok: true });
+    }));
+    await session.restore(true);
+    const read = () => format === "realtime" ? session.openRealtime(new AbortController().signal)
+      : format === "text" ? session.requestText("/api/v1/export") : session.request("/api/v1/protected", readObject);
+    await Promise.all([read(), read()]);
+    assert.equal(refreshes, 2);
+    session.close();
+  });
+}
+
+test("a refresh 503 preserves the session and a later request recovers", async () => {
   let refreshes = 0;
-  const session = createAppSession(() => assert.fail("unexpected expiry notice"), request((path, init) => {
-    if (path.endsWith("/refresh")) return tokens(`fixture-${++refreshes}`);
+  const session = createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
+    if (path.endsWith("/refresh")) return ++refreshes === 2 ? rejected(503, "UNAVAILABLE") : tokens(`fixture-${refreshes}`);
     if (path.endsWith("/me")) return success(user);
-    assert.equal(path, "/api/v1/auth/logout");
-    assert.equal(init?.method, "POST");
-    attempts.push(new Headers(init?.headers).get("Authorization"));
-    return attempts.length === 1 ? rejected(401, "AUTH_TOKEN_EXPIRED") : rejected(503, "FIXTURE");
+    return new Headers(init?.headers).get("Authorization") === `Bearer ${fixtureToken("fixture-1")}`
+      ? rejected(401, "AUTH_SESSION_INVALID") : success({ ok: true });
   }));
   await session.restore(true);
+  await assert.rejects(session.request("/api/v1/protected", readObject), error => error instanceof Error && "status" in error && error.status === 503);
+  assert.deepEqual(await session.request("/api/v1/protected", readObject), { ok: true });
+  session.close();
+});
+
+for (const status of [429, 503, "network"] as const) {
+  for (const expired of [false, true]) {
+    test(`logout retries ${status} with ${expired ? "expired" : "valid"} access and allows explicit retry`, async () => {
+      let refreshes = 0, posts = 0, fail = true;
+      const session = createAppSession(() => assert.fail("unexpected expiry"), request(path => {
+        if (path.endsWith("/me")) return success(user);
+        if (path.endsWith("/refresh")) {
+          refreshes++;
+          if (refreshes === 1) return tokens(jwtFor(user.id, "initial", expired ? 0 : undefined));
+          if (!expired || !fail) return tokens("fresh");
+        } else posts++;
+        if (fail) {
+          if (status === "network") throw new TypeError("offline");
+          return rejected(status, "TEMPORARY");
+        }
+        return success({});
+      }));
+      await session.restore(true);
+      assert.equal(await session.logout(), false);
+      assert.equal(refreshes, expired ? 4 : 1);
+      assert.equal(posts, expired ? 0 : 3);
+      await assert.rejects(session.request("/api/v1/protected", readObject), {message: sessionExpired});
+      fail = false;
+      assert.equal(await session.logout(), true);
+      assert.equal(posts, expired ? 1 : 4);
+    });
+  }
+}
+
+for (const status of [429, 503]) {
+  test(`valid access skips refresh despite refresh ${status}`, async () => {
+    let refreshes = 0, posts = 0;
+    const session = createAppSession(() => {}, request(path => {
+      if (path.endsWith("/refresh")) return ++refreshes === 1 ? tokens("valid") : rejected(status, "TEMPORARY");
+      if (path.endsWith("/me")) return success(user);
+      posts++;
+      return success({});
+    }));
+    await session.restore(true);
+    assert.equal(await session.logout(), true);
+    assert.equal(refreshes, 1);
+    assert.equal(posts, 1);
+  });
+}
+
+for (const status of [429, 503]) {
+  for (const stage of ["refresh", "logout"]) {
+    test(`logout recovers from one ${status} at ${stage} with single-flight`, async () => {
+      let refreshes = 0, posts = 0;
+      const session = createAppSession(() => {}, request(path => {
+        if (path.endsWith("/me")) return success(user);
+        if (path.endsWith("/refresh")) {
+          refreshes++;
+          if (refreshes === 1) return tokens(jwtFor(user.id, "initial", stage === "refresh" ? 0 : undefined));
+          if (refreshes === 2 && stage === "refresh") return rejected(status, "TEMPORARY");
+          return tokens("fresh");
+        }
+        return ++posts === 1 && stage === "logout" ? rejected(status, "TEMPORARY") : success({});
+      }));
+      await session.restore(true);
+      const first = session.logout();
+      assert.equal(session.logout(), first);
+      assert.equal(await first, true);
+      assert.equal(refreshes, stage === "refresh" ? 3 : 1);
+      assert.equal(posts, stage === "logout" ? 2 : 1);
+    });
+  }
+}
+
+for (const status of [429, 502, 503, 504]) {
+  for (const expired of [false, true]) {
+    for (const persistent of [false, true]) {
+      test(`logout handles ${status} without JSON with ${expired ? "expired" : "valid"} access (${persistent ? "bounded failure" : "recovery"})`, async () => {
+        let refreshes = 0, posts = 0, failures = 0;
+        const session = createAppSession(() => assert.fail("unexpected expiry"), request(path => {
+          if (path.endsWith("/me")) return success(user);
+          if (path.endsWith("/refresh")) {
+            refreshes++;
+            if (refreshes === 1) return tokens(jwtFor(user.id, "initial", expired ? 0 : undefined));
+          } else posts++;
+          if ((expired ? path.endsWith("/refresh") : path.endsWith("/logout")) && (persistent || failures === 0)) {
+            failures++;
+            return new Response(status === 429 ? null : "<html>Unavailable</html>", {
+              status, headers: { "Content-Type": "text/html" },
+            });
+          }
+          return path.endsWith("/refresh") ? tokens("fresh") : success({});
+        }));
+        await session.restore(true);
+        assert.equal(await session.logout(), !persistent);
+        assert.equal(failures, persistent ? 3 : 1);
+        assert.equal(refreshes, expired ? (persistent ? 4 : 3) : 1);
+        assert.equal(posts, expired ? (persistent ? 0 : 1) : (persistent ? 3 : 2));
+        await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
+      });
+    }
+  }
+}
+
+for (const expired of [false, true]) {
+  test(`empty refresh 401 confirms logout with initially ${expired ? "expired" : "valid"} access`, async () => {
+    let refreshes = 0, posts = 0;
+    const session = createAppSession(() => assert.fail("unexpected expiry"), request(path => {
+      if (path.endsWith("/me")) return success(user);
+      if (path.endsWith("/refresh")) return ++refreshes === 1
+        ? tokens(jwtFor(user.id, "initial", expired ? 0 : undefined)) : new Response(null, { status: 401 });
+      posts++;
+      return rejected(401, "AUTH_SESSION_INVALID");
+    }));
+    await session.restore(true);
+    assert.equal(await session.logout(), true);
+    assert.equal(refreshes, 2);
+    assert.equal(posts, expired ? 0 : 1);
+    await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
+  });
+}
+
+test("malformed success bodies remain invalid responses", async () => {
+  const session = createAppSession(() => assert.fail("unexpected expiry"), request(path => {
+    if (path.endsWith("/refresh")) return tokens("valid");
+    if (path.endsWith("/me")) return success(user);
+    return new Response("<html>Invalid success</html>");
+  }));
+  await session.restore(true);
+  await assert.rejects(session.request("/api/v1/protected", readObject), error =>
+    error instanceof Error && "status" in error && error.status === 502 && "code" in error && error.code === "INVALID_RESPONSE");
+  session.close();
+});
+
+test("valid access logout does not wait for another read's failing refresh", async () => {
+  let refreshes = 0, posts = 0;
+  let deny: (response: Response) => void = () => assert.fail("refresh not started");
+  const session = createAppSession(() => {}, request(path => {
+    if (path.endsWith("/refresh")) return ++refreshes === 1 ? tokens("valid") : new Promise<Response>(resolve => { deny = resolve; });
+    if (path.endsWith("/me")) return success(user);
+    if (path.endsWith("/logout")) { posts++; return success({}); }
+    return rejected(401, "AUTH_SESSION_INVALID");
+  }));
+  await session.restore(true);
+  const reading = session.request("/api/v1/protected", readObject);
+  const rejectedRead = assert.rejects(reading);
+  await new Promise(resolve => setImmediate(resolve));
+  const leaving = session.logout();
+  const immediatePosts = posts;
+  deny(rejected(503, "TEMPORARY"));
+  await rejectedRead;
+  assert.equal(await leaving, true);
+  assert.equal(immediatePosts, 1);
+});
+
+test("logout terminal refresh 401 confirms invalid session", async () => {
+  let refreshes = 0;
+  const session = createAppSession(() => assert.fail("no expiry notice"), request(path => {
+    if (path.endsWith("/refresh")) return ++refreshes === 1 ? tokens(jwtFor(user.id, "expired", 0)) : rejected(401, "AUTH_SESSION_INVALID");
+    assert.equal(path, "/api/v1/auth/me");
+    return success(user);
+  }));
+  await session.restore(true);
+  assert.equal(await session.logout(), true);
+  assert.equal(refreshes, 2);
+});
+
+test("explicit logout refreshes an expired bearer before its single POST and revokes the cookie", async () => {
+  const trace: string[] = [];
+  let refreshes = 0;
+  let revoked = false;
+  let cookie = "live";
+  const transport = request((path, init) => {
+    const route = path.slice(path.lastIndexOf("/") + 1);
+    trace.push(route);
+    if (route === "refresh") {
+      if (cookie !== "live" || revoked) return rejected(401, "AUTH_SESSION_INVALID");
+      return tokens(jwtFor(user.id, `fixture-${++refreshes}`, refreshes === 1 ? 0 : undefined));
+    }
+    if (route === "me") return success(user);
+    assert.equal(route, "logout");
+    assert.equal(init?.method, "POST");
+    if (new Headers(init?.headers).get("Authorization") === `Bearer ${fixtureToken("fixture-1")}`) {
+      return rejected(401, "AUTH_TOKEN_EXPIRED");
+    }
+    revoked = true;
+    cookie = "";
+    return success({});
+  });
+  const session = createAppSession(() => assert.fail("unexpected expiry notice"), transport);
+  await session.restore(true);
   await session.logout();
+  assert.deepEqual(trace, ["refresh", "me", "refresh", "logout"]);
+  assert.equal(cookie, "");
+  assert.equal(revoked, true);
+  cookie = "live"; // Even a retained copy cannot restore the revoked server session.
+  const restored = createAppSession(() => {}, transport);
+  assert.equal((await restored.restore(true)).status, "expired");
+  restored.close();
   await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
-  assert.deepEqual(attempts, ["Bearer fixture-1", "Bearer fixture-2"]);
+});
+
+test("logout never sends a mutation or broadcasts credentials for a different refreshed account", async () => {
+  let refreshes = 0;
+  let logouts = 0;
+  const broadcasts: unknown[] = [];
+  const session = createAppSession(() => assert.fail("logout must suppress the expiry notice"), request(path => {
+    if (path.endsWith("/refresh")) return tokens(++refreshes === 1 ? jwtFor(user.id, "expired", 0) : "fixture-b");
+    if (path.endsWith("/me")) return success(user);
+    logouts++;
+    return success({});
+  }), { channel: { addEventListener() {}, postMessage(value) { broadcasts.push(value); }, close() {} } });
+  await session.restore(true);
+  broadcasts.length = 0;
+  await session.logout();
+  assert.equal(refreshes, 2);
+  assert.equal(logouts, 0);
+  assert.deepEqual(broadcasts, []);
+  await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
 });
 
 test("API client rejects paths outside the API namespace before sending credentials", async () => {
@@ -618,7 +852,7 @@ test("early reads start beside /me, wait for it, and serve one request each", as
   const reads: string[] = [];
   const session = createAppSession(() => assert.fail("unexpected expiry"), request((path, init) => {
     if (path.endsWith("/refresh")) return tokens("fixture");
-    assert.equal(new Headers(init?.headers).get("Authorization"), "Bearer fixture");
+    assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${fixtureToken("fixture")}`);
     if (path.endsWith("/me")) return me.promise;
     reads.push(path);
     return success({ read: reads.length });
@@ -718,8 +952,42 @@ test("early reads match the first requests of their screens", () => {
 });
 
 // A token fixture the tab-sharing code can read the account from.
-const jwtFor = (userId: string, tag: string) =>
-  `h.${Buffer.from(JSON.stringify({ userId, tag })).toString("base64url")}.s`;
+const jwtFor = (userId: string, tag: string, exp = Math.floor(Date.now() / 1000) + 900) =>
+  `h.${Buffer.from(JSON.stringify({ userId, tag, exp })).toString("base64url")}.s`;
+
+for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"] as const) {
+  test(`recovery cannot switch the verified account (${method})`, async () => {
+    let refreshes = 0, expired = 0;
+    const sent: string[] = [], posted: unknown[] = [];
+    const session = createAppSession(() => { expired++; }, request((path, init) => {
+      if (path.endsWith("/refresh")) return tokens(jwtFor(++refreshes === 1 ? user.id : "b".repeat(24), "rotation"));
+      if (path.endsWith("/me")) return success(user);
+      sent.push(new Headers(init?.headers).get("Authorization") ?? "");
+      return rejected(401, "AUTH_SESSION_INVALID");
+    }), { channel: { addEventListener() {}, close() {}, postMessage(value: unknown) { posted.push(value); } } });
+    await session.restore(true);
+    posted.length = 0;
+    await assert.rejects(session.request("/api/v1/private", readObject, { method }));
+    assert.equal(sent.length, 1);
+    assert.equal(posted.length, 0, "never announce a different account");
+    assert.equal(expired, method === "GET" ? 1 : 0);
+    session.close();
+  });
+}
+
+test("a rejected mutation is never automatically replayed even for the same account", async () => {
+  let writes = 0, refreshes = 0;
+  const session = createAppSession(() => assert.fail("unexpected expiry"), request(path => {
+    if (path.endsWith("/refresh")) { refreshes++; return tokens(jwtFor(user.id, "own")); }
+    if (path.endsWith("/me")) return success(user);
+    writes++;
+    return writes === 1 ? rejected(401, "AUTH_SESSION_INVALID") : success({});
+  }));
+  await session.restore(true);
+  await assert.rejects(session.request("/api/v1/private", readObject, { method: "POST", body: {} }));
+  assert.deepEqual([writes, refreshes], [1, 1]);
+  session.close();
+});
 
 test("leaving the page does not cancel a refresh the server may already have rotated", async () => {
   let refreshInit: RequestInit | undefined;
@@ -768,34 +1036,38 @@ test("a network failure during refresh is retried once, a rejection is not", asy
   assert.deepEqual([attempts, ended], [1, 1]);
 });
 
-test("tabs take turns refreshing and share one rotation", async (t) => {
-  let held: Promise<unknown> = Promise.resolve();
-  const locks = {
-    request<T>(_name: string, job: () => Promise<T>) {
-      const turn = held.then(job, job);
-      held = turn.catch(() => {});
-      return turn;
-    },
-  };
-  const calls: string[] = [];
-  const account = "a".repeat(24);
-  const tab = (name: string) => {
-    const session = createAppSession(() => assert.fail("unexpected expiry"), request(async (path, init) => {
-      calls.push(`${name} ${path}`);
-      if (path.endsWith("/refresh")) {
-        await new Promise((resolve) => setTimeout(resolve, 40));
-        return tokens(jwtFor(account, `rotated-${calls.filter((call) => call.endsWith("/refresh")).length}`));
-      }
-      assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${jwtFor(account, "rotated-1")}`);
-      return success(user);
-    }), { locks, channel: new BroadcastChannel("signvoice-test-tabs") });
-    t.after(() => session.close());
-    return session;
-  };
-  const results = await Promise.all([tab("A").restore(true), tab("B").restore(true)]);
-  assert.deepEqual(results.map((result) => result.status), ["ready", "ready"]);
-  assert.equal(calls.filter((call) => call.endsWith("/refresh")).length, 1);
-});
+for (const delivery of ["dropped", "delayed"] as const) {
+  test(`overlapping tabs with ${delivery} broadcasts use the backend successor without serial rotations`, async (t) => {
+    let arrivals = 0;
+    const both = Promise.withResolvers<void>();
+    const successor = jwtFor(user.id, "one-successor");
+    const pending: (() => void)[] = [];
+    const listeners: ((event: MessageEvent) => void)[] = [];
+    const tab = () => {
+      const session = createAppSession(() => assert.fail("unexpected expiry"), request(async (path, init) => {
+        if (path.endsWith("/refresh")) {
+          if (++arrivals === 2) both.resolve();
+          await both.promise;
+          return tokens(successor); // The server replays the same-cookie concurrent rotation.
+        }
+        assert.equal(new Headers(init?.headers).get("Authorization"), `Bearer ${successor}`);
+        return success(user);
+      }), {channel: {
+        addEventListener(_type: string, listener: EventListenerOrEventListenerObject) { listeners.push(listener as (event: MessageEvent) => void); },
+        postMessage(value: unknown) { if (delivery === "delayed") pending.push(() => listeners.forEach(listener => { listener({data: value} as MessageEvent); })); },
+        close() {},
+      }});
+      t.after(() => session.close());
+      return session;
+    };
+    const a = tab(), b = tab();
+    const results = await within(Promise.all([a.restore(true), b.restore(true)]), "overlapping tabs");
+    assert.deepEqual(results.map(result => result.status), ["ready", "ready"]);
+    pending.forEach(deliver => { deliver(); });
+    await Promise.all([a.request("/api/v1/private", readObject), b.request("/api/v1/private", readObject)]);
+    assert.equal(arrivals, 2, "one HTTP refresh per tab, without serialization");
+  });
+}
 
 test("a tab ignores an access token that belongs to another account", async (t) => {
   const channel = new BroadcastChannel("signvoice-test-accounts");
@@ -821,51 +1093,10 @@ test("a tab ignores an access token that belongs to another account", async (t) 
   assert.deepEqual(seen.at(-1), `Bearer ${jwtFor("a".repeat(24), "shared")}`);
 });
 
-const mutexLocks = () => {
-  let held: Promise<unknown> = Promise.resolve();
-  return {
-    request<T>(_name: string, job: () => Promise<T>) {
-      const turn = held.then(job, job);
-      held = turn.catch(() => {});
-      return turn;
-    },
-  };
-};
 const within = <T>(promise: Promise<T>, label: string) => Promise.race([
   promise,
   new Promise<never>((_, reject) => setTimeout(() => reject(new Error(`${label} hung`)), 2_000).unref()),
 ]);
-
-test("a tab waiting for the refresh lock is released when the holder is rejected", async (t) => {
-  const locks = mutexLocks();
-  let refreshCalls = 0;
-  const ended: string[] = [];
-  const tab = (name: string, answer: (call: number) => Response) => {
-    const session = createAppSession(() => { ended.push(name); }, request((path) => {
-      if (!path.endsWith("/refresh")) return success(user);
-      return answer(++refreshCalls);
-    }), { locks, channel: new BroadcastChannel("signvoice-test-rejected") });
-    t.after(() => session.close());
-    return session;
-  };
-
-  // The holder is told the session is gone; the waiter then gets its own turn, is told the same, and ends too.
-  const holder = tab("holder", () => rejected(401, "AUTH_SESSION_INVALID"));
-  const waiter = tab("waiter", () => rejected(401, "AUTH_SESSION_INVALID"));
-  const rejectedResults = await within(Promise.all([holder.restore(true), waiter.restore(true)]), "waiting tab");
-  assert.deepEqual(rejectedResults.map((result) => result.status), ["expired", "expired"]);
-  assert.deepEqual(ended.sort(), ["holder", "waiter"]);
-  assert.equal(refreshCalls, 2);
-
-  // Or the holder fails and the waiter's own attempt succeeds: the rejection does not poison the queue.
-  refreshCalls = 0;
-  ended.length = 0;
-  const failing = tab("failing", () => rejected(401, "AUTH_SESSION_INVALID"));
-  const recovering = tab("recovering", () => tokens(jwtFor("a".repeat(24), "fresh")));
-  const mixed = await within(Promise.all([failing.restore(true), recovering.restore(true)]), "queue after a rejection");
-  assert.deepEqual(mixed.map((result) => result.status), ["expired", "ready"]);
-  assert.deepEqual(ended, ["failing"]);
-});
 
 test("closing the page while a refresh is in flight never posts on the closed channel", async () => {
   let closed = false;
@@ -880,7 +1111,7 @@ test("closing the page while a refresh is in flight never posts on the closed ch
   } as unknown as NonNullable<Parameters<typeof createAppSession>[2]>["channel"];
   const reply = Promise.withResolvers<Response>();
   const session = createAppSession(() => assert.fail("unexpected expiry"), request((path) =>
-    path.endsWith("/refresh") ? reply.promise : success(user)), { locks: mutexLocks(), channel });
+    path.endsWith("/refresh") ? reply.promise : success(user)), { channel });
   const restoring = session.restore(true);
   await new Promise((resolve) => setTimeout(resolve, 20));
   session.close();
@@ -892,7 +1123,7 @@ test("closing the page while a refresh is in flight never posts on the closed ch
   // Control: an open page does announce its new access token to the other tabs.
   closed = false;
   const live = createAppSession(() => assert.fail("unexpected expiry"), request((path) =>
-    path.endsWith("/refresh") ? tokens(jwtFor("a".repeat(24), "live")) : success(user)), { locks: mutexLocks(), channel });
+    path.endsWith("/refresh") ? tokens(jwtFor("a".repeat(24), "live")) : success(user)), { channel });
   assert.equal((await live.restore(true)).status, "ready");
   assert.deepEqual(posted, [{ accessToken: jwtFor("a".repeat(24), "live") }]);
   live.close();

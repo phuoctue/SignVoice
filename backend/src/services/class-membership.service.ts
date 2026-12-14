@@ -10,6 +10,7 @@ import {classMissing, activeAccount, classOwnerBound, classTeacherProfile, eligi
 import {classConsent, classConsentVersion, classCodeHash, confirmClassConsent, invalidClassCode, normalizeClassCode, codeAlphabet} from './class-policy';
 import {mutateClass, classAudit, classNotice, type ClassMutation} from './class.service';
 import {clearClassNotices, expireClassPending} from './class-lifecycle.service';
+import {classPresentationPaths} from './presentation-live.service';
 
 export async function resolveClassCode(code: string, session: ClientSession | null = null) {
   const now = authClock.now(), hash = classCodeHash(code);
@@ -149,6 +150,7 @@ export async function myClasses(req: Request) {
   const combined = [...members, ...invites].sort((a, b) => String(a._id).localeCompare(String(b._id)));
   const selected = new Set(combined.slice(0, limit).map(row => String(row._id)));
   const items = [];
+  const presentationClasses: {classId: string; userId: string}[] = [];
   for (const member of members) {
     if (!selected.has(String(member._id))) continue;
     const row = await Classroom.findById(member.classId); if (!row) continue;
@@ -156,6 +158,8 @@ export async function myClasses(req: Request) {
     const owner = await User.findOne({_id: row.ownerUserId, ...activeAccount}).select('_id');
     if (member.role === 'TEACHER' && (!row.ownerUserId.equals(member.userId) || member.state !== 'ACTIVE' || !owner ||
       !profile || !['APPROVED', 'PENDING'].includes(profile.status) || profile.classroomAccessSuspended)) continue;
+    if (member.role === 'STUDENT' && member.state === 'ACTIVE' && member.consentVersion === classConsentVersion && member.consentAt && member.eligibilityConfirmedAt &&
+      row.status === 'ACTIVE' && owner && profile?.status === 'APPROVED' && !profile.classroomAccessSuspended) presentationClasses.push({classId: String(row._id), userId: String(row.ownerUserId)});
     items.push({classId: String(row._id), name: row.name, description: row.description, role: member.role, state: member.state, classAlias: member.classAlias,
       consentCurrent: member.role === 'TEACHER' || member.consentVersion === classConsentVersion, consentVersion: classConsentVersion,
       teacherName: owner ? safeTeacherName(profile?.displayName) : 'Giáo viên đã xóa tài khoản', teacherVerified: Boolean(owner && profile?.status === 'APPROVED'),
@@ -169,7 +173,8 @@ export async function myClasses(req: Request) {
     if (!profile || profile.classroomAccessSuspended || !await User.exists({_id: row.ownerUserId, ...activeAccount}) || !await classOwnerBound(row._id, row.ownerUserId)) continue;
     invitations.push({id: String(invite._id), className: row.name, teacherName: safeTeacherName(profile.displayName), teacherVerified: profile.status === 'APPROVED', joinMode: row.joinMode, consent: classConsent, expiresAt: invite.expiresAt});
   }
-  return {items, invitations, nextCursor: combined.length > limit ? String(combined[limit - 1]._id) : null};
+  const paths = await classPresentationPaths(presentationClasses);
+  return {items: items.map(item => ({...item, studentPath: paths.get(item.classId) ?? null})), invitations, nextCursor: combined.length > limit ? String(combined[limit - 1]._id) : null};
 }
 export async function inviteToClass(req: Request) {
   return mutateClass(req, async context => {

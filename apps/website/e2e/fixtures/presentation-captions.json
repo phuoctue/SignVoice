@@ -1,0 +1,62 @@
+[
+  {
+    "word": "bố",
+    "notes": "Nguồn: Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz). Archive không kèm văn bản giấy phép riêng. Video bỏ âm thanh, chuyển H.264; 5 ảnh theo thứ tự thời gian. Nhãn theo nguồn; chưa xác nhận chuyên gia về nghĩa và phương ngữ. SHA256 gốc: f73b7d752792b83e578ef3de4ff457b380a6e8cda32825ef3352f709b5ccbd12.",
+    "videoUrl": "/sign-media/246b316087ab603200f19ef05ca5595dc580743ac7fdd604620d38c7cea0fb46.mp4"
+  },
+  {
+    "word": "cha",
+    "notes": "Nguồn: Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz). Archive không kèm văn bản giấy phép riêng. Video bỏ âm thanh, chuyển H.264; 5 ảnh theo thứ tự thời gian. Nhãn theo nguồn; chưa xác nhận chuyên gia về nghĩa và phương ngữ. SHA256 gốc: 60d9ea107b77145e8ae07255e0ee347f61b734be9ffd6344a1d0ce7f99a486ed.",
+    "videoUrl": "/sign-media/65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470.mp4"
+  },
+  {
+    "word": "chị gái",
+    "notes": "Nguồn: VieSign-10K (CC BY 4.0), clip A0556. Video không âm thanh, H.264; 5 ảnh theo thứ tự thời gian.",
+    "videoUrl": "/sign-media/0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449.mp4"
+  },
+  {
+    "word": "mẹ",
+    "notes": "Nguồn: VieSign-10K (CC BY 4.0), clip T0135. Video không âm thanh, H.264; 5 ảnh theo thứ tự thời gian.",
+    "videoUrl": "/sign-media/1f1be4d30fb1d1d2ac33106c2ebfca2939e25accb2d347bf85dbb9d76ede91e7.mp4"
+  },
+  {
+    "word": "anh",
+    "notes": "Nguồn: VieSign-10K (CC BY 4.0), clip T0010. Video không âm thanh, H.264; 5 ảnh theo thứ tự thời gian.",
+    "videoUrl": "/sign-media/cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4.mp4"
+  },
+  {
+    "word": "em",
+    "notes": "Nguồn: VieSign-10K (CC BY 4.0), clip T0076. Video không âm thanh, H.264; 5 ảnh theo thứ tự thời gian.",
+    "videoUrl": "/sign-media/1ed5bf82e340648d39e0b74449f070a97c0bd3eaa61a4d179b72d904a497e077.mp4"
+  },
+  {
+    "word": "khối hộp chữ nhật",
+    "notes": "Nguồn: VieSign-10K (CC BY 4.0), clip T0114. Video không âm thanh, H.264; 5 ảnh theo thứ tự thời gian.",
+    "videoUrl": "/sign-media/88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d.mp4"
+  },
+  {
+    "word": "ngày giỗ tổ hùng vương (âm lịch 10/3)",
+    "notes": "Nguồn: Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz). Archive không kèm văn bản giấy phép riêng. Video bỏ âm thanh, chuyển H.264; 5 ảnh theo thứ tự thời gian. Nhãn theo nguồn; chưa xác nhận chuyên gia về nghĩa và phương ngữ. SHA256 gốc: ead09e64d0a15078858ad3feba8fe53c4d2bc17b92d53fd1e96bc90571326d84.",
+    "videoUrl": "/sign-media/254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64.mp4"
+  },
+  {
+    "word": "ngày thành lập quân đội nhân dân việt nam",
+    "notes": "Nguồn: Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz). Archive không kèm văn bản giấy phép riêng. Video bỏ âm thanh, chuyển H.264; 5 ảnh theo thứ tự thời gian. Nhãn theo nguồn; chưa xác nhận chuyên gia về nghĩa và phương ngữ. SHA256 gốc: c92da4e13a3bf86daba0137ae7f03af745609a3a0ee4cf95a6684f2f3e7820c0.",
+    "videoUrl": "/sign-media/0fd730d69c10f62d5a872602175a8d7e2a4264443edda2de213f663504fdcfd9.mp4"
+  },
+  {
+    "word": "ngày người khuyết tật việt nam 18/4",
+    "notes": "Nguồn: Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz). Archive không kèm văn bản giấy phép riêng. Video bỏ âm thanh, chuyển H.264; 5 ảnh theo thứ tự thời gian. Nhãn theo nguồn; chưa xác nhận chuyên gia về nghĩa và phương ngữ. SHA256 gốc: a21e3015a73c1ad8ea3a327f6b1ba9c41564000c7b37ca50fe801c1ca79cfd2a.",
+    "videoUrl": "/sign-media/beae13e97ca51fef5d4c283c49879a267f639d859aea2814ccef769a3e74e600.mp4"
+  },
+  {
+    "word": "đồng hồ treo tường",
+    "notes": "Nguồn: VieSign-10K (CC BY 4.0), clip T0227. Video không âm thanh, H.264; 5 ảnh theo thứ tự thời gian.",
+    "videoUrl": "/sign-media/1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab.mp4"
+  },
+  {
+    "word": "chị",
+    "notes": "Nguồn: Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz). Archive không kèm văn bản giấy phép riêng. Video bỏ âm thanh, chuyển H.264; 5 ảnh theo thứ tự thời gian. Nhãn theo nguồn; chưa xác nhận chuyên gia về nghĩa và phương ngữ. SHA256 gốc: 4ba41480c285ef8dd2c00210bcc2f5476ae9574ac8d09f21f8f780212cd405e5.",
+    "videoUrl": "/sign-media/e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a.mp4"
+  }
+]

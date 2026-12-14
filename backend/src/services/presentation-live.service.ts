@@ -1,4 +1,5 @@
 import {randomBytes} from 'node:crypto';
+import {presentationQuestion} from './presentation-question.service';
 import mongoose, {Types} from 'mongoose';
 import {Response} from 'express';
 import {AppError} from '../common/errors/AppError';
@@ -7,13 +8,17 @@ import {SignCollection} from '../models/SignCollection.model';
 import {realtimeBus} from './realtime-bus.service';
 import {teachingCollection} from './collection-teaching.service';
 import {userTransaction} from './user-data.service';
+import {Classroom, ClassMembership} from '../models/Class.model';
+import {loadClassForTeacher, classMissing, eligibleClassMembers} from './class-access.service';
+import {classConsentVersion} from './class-policy';
+import {publishRealtime} from './realtime.service';
 
-type Session = {id: string; userId: string; collectionId: string; code: string; position: number; hidden: boolean;
-  quiz: boolean; version: number; expiresAt: Date; deadline: Date; ended: boolean};
+type Session = {secret?: string; question?: Awaited<ReturnType<typeof presentationQuestion>>; id: string; userId: string; collectionId: string; code: string; position: number; hidden: boolean;
+  quiz: boolean; version: number; expiresAt: Date; deadline: Date; ended: boolean; classId?: string; studentPath?: string};
 export type PresentationState = Pick<Session, 'position' | 'hidden' | 'quiz'>;
 const sessions = () => mongoose.connection.db!.collection<Session>('presentation_sessions');
 const missing = () => new AppError('Phiên cùng xem đã kết thúc hoặc không còn hiệu lực.', 404, 'PRESENTATION_NOT_FOUND');
-const publicState = (row: Session) => ({position: row.position, hidden: row.hidden, quiz: row.quiz, version: row.version});
+const publicState = (row: Session) => ({...(!row.quiz && !row.hidden ? {position: row.position} : {}), hidden: row.hidden, quiz: row.quiz, version: row.version, question: row.question});
 const live = () => ({ended: false, expiresAt: {$gt: new Date()}, deadline: {$gt: new Date()}});
 const scope = (id: string) => `presentation:${id}`;
 const signal = async (id: string) => {await realtimeBus.publish(scope(id), 'position').catch(() => console.warn('Presentation publication unavailable'));};
@@ -28,9 +33,10 @@ export async function createPresentation(userId: Types.ObjectId, collectionId: s
     await sharedCollection(owner.shareToken, session);
     // Serialize admission with owner revoke/unshare so a late start cannot survive revocation.
     await SignCollection.updateOne({_id: owner._id}, {$inc: {moderationVersion: 1}}, {session});
-    const row: Session = {id: randomBytes(16).toString('hex'), userId: String(userId), collectionId: String(owner._id), code: owner.shareToken,
+    const row: Session = {id: randomBytes(16).toString('hex'), secret: randomBytes(32).toString('hex'), userId: String(userId), collectionId: String(owner._id), code: owner.shareToken,
       ...state, version: 1, expiresAt: new Date(Date.now() + inactivityMs), deadline: new Date(Date.now() + 4 * 3600000), ended: false};
     await sessions().insertOne(row, {session});
+    row.question = await presentationQuestion(row);
     return {id: row.id, ...publicState(row)};
   });
 }
@@ -48,23 +54,83 @@ export async function updatePresentation(userId: Types.ObjectId, id: string, sta
       $set: {...state, expiresAt: new Date(Math.min(Date.now() + inactivityMs, +current.deadline))}, $inc: {version: 1},
     }, {returnDocument: 'after'});
     if (!row) throw missing();
+    row.question = await presentationQuestion(row);
     await signal(id); return publicState(row);
   }
   await sessions().updateOne({id, userId: String(userId)}, {$set: {ended: true, expiresAt: new Date()}});
   await signal(id); return undefined;
 }
 
-async function readSession(code: string, id: string) {
+async function readSession(code: string, id: string, includeQuestion = true) {
   const row = await sessions().findOne({id, code, ...live()});
   if (!row) throw missing();
   try {
     const shared = await teachingCollection(new Types.ObjectId(row.userId), row.collectionId);
     if (shared.shareToken !== code || shared.moderationState === 'BLOCKED') throw missing();
+    if (includeQuestion) row.question = await presentationQuestion(row, shared);
   } catch (error) {
     if (error instanceof AppError && error.statusCode === 404) throw missing();
     throw error;
   }
   return row;
+}
+
+export async function shareClassPresentation(userId: Types.ObjectId, classId: string, sessionId: string, studentPath: string) {
+  classId = new Types.ObjectId(classId).toHexString();
+  const result = await userTransaction(userId, async transaction => {
+    await loadClassForTeacher(classId, userId, transaction, true);
+    const row = await sessions().findOne({id: sessionId, userId: String(userId), ...live()}, {session: transaction});
+    if (!row) throw missing();
+    await teachingCollection(userId, row.collectionId, transaction);
+    await sharedCollection(row.code, transaction);
+    const url = new URL(studentPath, 'https://signvoice.invalid');
+    const allowed = new Set(['follow', 'sign', 'mode', 'session', 'choices', 'order', 'masks']);
+    if (!/^\/(?:en\/)?bo-suu-tap\/chia-se\/[a-f0-9]{32}$/.test(url.pathname) || !url.pathname.endsWith(`/${row.code}`) ||
+      url.origin !== 'https://signvoice.invalid' || url.hash || url.searchParams.get('session') !== row.id || url.searchParams.get('follow') !== '1' ||
+      [...url.searchParams.keys()].some(key => !allowed.has(key) || url.searchParams.getAll(key).length !== 1) ||
+      (url.searchParams.has('sign') && !/^(?:[1-9]\d?|1\d\d|200)$/.test(url.searchParams.get('sign')!)) ||
+      (url.searchParams.has('mode') && url.searchParams.get('mode') !== 'quiz') ||
+      (url.searchParams.has('choices') && url.searchParams.get('choices') !== '4') ||
+      (url.searchParams.has('order') && !/^[a-zA-Z0-9-]{1,64}$/.test(url.searchParams.get('order')!)) ||
+      (url.searchParams.has('masks') && !/^[a-f0-9]{24}:[tbn](?:,[a-f0-9]{24}:[tbn]){0,199}$/.test(url.searchParams.get('masks')!))) {
+      throw new AppError('Liên kết trình chiếu không hợp lệ.', 422, 'VALIDATION_ERROR');
+    }
+    // Serialize publication with class archive/removal operations.
+    if (row.quiz) for (const key of ['sign', 'order', 'masks']) url.searchParams.delete(key);
+    await Classroom.updateOne({_id: classId, status: 'ACTIVE'}, {$set: {updatedAt: new Date()}}, {session: transaction});
+    await sessions().updateOne({id: row.id, userId: String(userId), ...live()}, {$set: {classId, studentPath: url.pathname + url.search}}, {session: transaction});
+    return {shared: true};
+  });
+  for (const member of await eligibleClassMembers(new Types.ObjectId(classId), 'ACTIVE')) publishRealtime(String(member.userId), 'classroom');
+  return result;
+}
+
+export async function classPresentation(userId: Types.ObjectId, classId: string) {
+  classId = new Types.ObjectId(classId).toHexString();
+  const classroom = await Classroom.findOne({_id: classId, status: 'ACTIVE'});
+  if (!classroom) throw classMissing();
+  const member = await ClassMembership.findOne({classId, userId, state: 'ACTIVE'});
+  if (!member || (member.role !== 'TEACHER' && (member.role !== 'STUDENT' || member.consentVersion !== classConsentVersion || !member.consentAt || !member.eligibilityConfirmedAt))) throw classMissing();
+  await loadClassForTeacher(classId, classroom.ownerUserId);
+  const rows = await sessions().find({classId, userId: String(classroom.ownerUserId), ...live()}).sort({deadline: -1}).limit(1).toArray();
+  const row = rows[0];
+  if (!row?.studentPath) return {studentPath: null};
+  try {await readSession(row.code, row.id, false); await sharedCollection(row.code);}
+  catch (error) {if (error instanceof AppError && [403, 404, 410].includes(error.statusCode)) return {studentPath: null}; throw error;}
+  return {studentPath: row.studentPath};
+}
+
+export async function classPresentationPaths(classes: {classId: string; userId: string}[]) {
+  const paths = new Map<string, string>();
+  if (!classes.length) return paths;
+  const rows = await sessions().aggregate<Session>([{$match: {$or: classes.map(({classId, userId}) => ({classId, userId})), ...live()}}, {$sort: {deadline: -1}},
+    {$group: {_id: '$classId', row: {$first: '$$ROOT'}}}, {$replaceRoot: {newRoot: '$row'}}, {$limit: 60}]).toArray();
+  for (const row of rows) {
+    if (!row.classId || !row.studentPath || paths.has(row.classId)) continue;
+    try {await loadClassForTeacher(row.classId, new Types.ObjectId(row.userId)); await readSession(row.code, row.id, false); await sharedCollection(row.code); paths.set(row.classId, row.studentPath);}
+    catch (error) {if (!(error instanceof AppError && [403, 404, 410].includes(error.statusCode))) throw error;}
+  }
+  return paths;
 }
 
 const connections = new Set<Response>();

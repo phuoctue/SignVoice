@@ -5,7 +5,7 @@ const objectId = /^[a-f\d]{24}$/i;
 export type ClassSummary = {id: string; name: string; description: string; joinMode: 'OPEN' | 'APPROVE'; status: 'ACTIVE' | 'ARCHIVED'; studentCount: number; pendingCount: number; joinCodeActive: boolean};
 export type ClassMember = {memberId: string; displayName: string; note: string; state: 'ACTIVE' | 'PENDING'; joinedAt?: string};
 export type ClassPreview = {className: string; teacherName: string; teacherVerified: boolean; joinMode: 'OPEN' | 'APPROVE'; consentVersion: string};
-export type MyClass = {classId: string; name: string; teacherName: string; teacherVerified: boolean; state: 'ACTIVE' | 'PENDING'; role: 'TEACHER' | 'STUDENT'; classAlias: string; archived: boolean; suspended: boolean; consentCurrent: boolean; consentVersion: string};
+export type MyClass = {classId: string; name: string; teacherName: string; teacherVerified: boolean; state: 'ACTIVE' | 'PENDING'; role: 'TEACHER' | 'STUDENT'; classAlias: string; archived: boolean; suspended: boolean; consentCurrent: boolean; consentVersion: string; studentPath: string | null};
 export type ClassInvite = ClassPreview & {id: string};
 function list<T>(value: unknown, decode: (row: unknown) => T | undefined): T[] | undefined {
   if (!Array.isArray(value)) return;
@@ -48,7 +48,8 @@ export function decodeMyClasses(value: unknown) {
     const item = record(raw);
     if (typeof item?.classId !== 'string' || !objectId.test(item.classId) || typeof item.name !== 'string' || typeof item.teacherName !== 'string' || !['ACTIVE', 'PENDING'].includes(String(item.state)) || !['TEACHER', 'STUDENT'].includes(String(item.role)) || typeof item.consentVersion !== 'string') return;
     return {classId: item.classId, name: item.name, teacherName: item.teacherName, teacherVerified: item.teacherVerified === true, state: item.state as MyClass['state'], role: item.role as MyClass['role'], classAlias: typeof item.classAlias === 'string' ? item.classAlias : '',
-      archived: item.archived === true, suspended: item.suspended === true, consentCurrent: item.consentCurrent === true, consentVersion: item.consentVersion};
+      archived: item.archived === true, suspended: item.suspended === true, consentCurrent: item.consentCurrent === true, consentVersion: item.consentVersion,
+      studentPath: typeof item.studentPath === 'string' && /^\/(?:en\/)?bo-suu-tap\/chia-se\/[a-f0-9]{32}\?/.test(item.studentPath) ? item.studentPath : null};
   });
   const invitations = list(row?.invitations, (raw): ClassInvite | undefined => {
     const item = record(raw), preview = decodeClassPreview(raw);

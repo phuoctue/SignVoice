@@ -1,6 +1,6 @@
 "use client";
 
-import {useEffect, useRef, useState, type RefObject} from 'react';
+import {useEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import {computeVideoMaskRect, type VideoMaskRect} from '../app/(app)/app/tu-dien/study-model';
 import {presentationMaskRects, type CaptionRegion} from '../lib/presentation-captions';
 import type {PresentationWord} from '../lib/presentation-data';
@@ -9,7 +9,7 @@ import './presentation-caption.css';
 
 export function PresentationCaptionMask({video, item, override}: {item: PresentationWord; override?: CaptionRegion; video: RefObject<HTMLVideoElement | null>}) {
   const region = override ?? item.captionRegion ?? 'unknown';
-  const boxes = presentationMaskRects(item.videoPath, item.captionRegion ?? 'unknown', override);
+  const boxes = useMemo(() => presentationMaskRects(item.videoPath, item.captionRegion ?? 'unknown', override), [item.videoPath, item.captionRegion, override]);
   const [rects, setRects] = useState<(VideoMaskRect | null)[]>([]);
   useEffect(() => {
     const element = video.current;

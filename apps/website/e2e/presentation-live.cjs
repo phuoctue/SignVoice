@@ -1,5 +1,6 @@
 // Shared two-context acceptance for both presentation and teacher-role journeys.
 const assert = require('node:assert/strict');
+const {publicQuestion} = require('./presentation-question.cjs');
 
 async function liveFollow(browser, origin, fixtures, audit) {
   const code = 'a'.repeat(32), id = '1'.repeat(24), session = 'c'.repeat(32);
@@ -7,6 +8,7 @@ async function liveFollow(browser, origin, fixtures, audit) {
   const teacher = await browser.newContext({viewport: {width: 1440, height: 900}, reducedMotion: 'reduce'});
   const student = await browser.newContext({viewport: {width: 390, height: 844}, reducedMotion: 'reduce'});
   let state = {position: 1, hidden: true, quiz: true, version: 1}, ended = false;
+  const publicState = () => publicQuestion(state, words, code, session);
   const writes = [], errors = [], publicReads = [];
   await fixtures(teacher);
   for (const context of [teacher, student]) await context.route('**/sign-media/**', route => route.fulfill({path: require('node:path').join(__dirname, 'fixtures/sign.mp4'), contentType: 'video/mp4'}));
@@ -39,7 +41,7 @@ async function liveFollow(browser, origin, fixtures, audit) {
   }, {code, session});
   const studentPage = await student.newPage();
   await studentPage.exposeFunction('fixtureCurrentPresentation', async () => {
-    await studentPage.evaluate(value => window.dispatchEvent(new CustomEvent('fixture:presentation', {detail: value})), ended ? {ended: true} : state);
+    await studentPage.evaluate(value => window.dispatchEvent(new CustomEvent('fixture:presentation', {detail: value})), ended ? {ended: true} : publicState());
   });
   await studentPage.addInitScript(() => {window.addEventListener('fixture:connected', () => {void window.fixtureCurrentPresentation();});});
   const contents = {collection: {_id: id, name: 'Fixture live lesson', wordCount: 2, libraryWordCount: 2, personalWordCount: 0, shareCode: code}, items: words,
@@ -56,18 +58,19 @@ async function liveFollow(browser, origin, fixtures, audit) {
       assert.equal(request.method(), 'POST'); assert.ok(request.headers().authorization);
       const body = request.postDataJSON(); assert.equal(body.collectionId, id);
       state = {...state, position: body.position, hidden: body.hidden, quiz: body.quiz}; writes.push('start');
-      return ok({id: session, ...state}, 201);
+      return ok({id: session, ...publicState()}, 201);
     }
     if (path === `/api/v1/presentations/${session}`) {
       assert.ok(request.headers().authorization);
-      if (request.method() === 'PATCH') {state = {...state, ...request.postDataJSON(), version: state.version + 1}; writes.push('position'); await ok(state);}
+      if (request.method() === 'PATCH') {state = {...state, ...request.postDataJSON(), version: state.version + 1}; writes.push('position'); await ok(publicState());}
       else {assert.equal(request.method(), 'DELETE'); ended = true; writes.push('end'); await route.fulfill({status: 204});}
-      if (!studentPage.isClosed()) await studentPage.evaluate(value => window.dispatchEvent(new CustomEvent('fixture:presentation', {detail: value})), ended ? {ended: true} : state);
+      if (!studentPage.isClosed()) await studentPage.evaluate(value => window.dispatchEvent(new CustomEvent('fixture:presentation', {detail: value})), ended ? {ended: true} : publicState());
       return;
     }
     return route.fallback();
   });
   await student.route('**/api/v1/**', route => {
+    if (route.request().url().includes(`/presentations/${session}/media/`)) return route.fulfill({path: require('node:path').join(__dirname, 'fixtures/sign.mp4'), contentType: 'video/mp4'});
     assert.equal(route.request().method(), 'GET', 'anonymous student only reads');
     assert.equal(route.request().headers().authorization, undefined);
     publicReads.push(route.request().url());
@@ -109,43 +112,38 @@ async function liveFollow(browser, origin, fixtures, audit) {
     await studentPage.goto(new URL(link, origin).href);
     await studentPage.getByText('Đang theo thầy cô · Không ghi tiến độ.', {exact: true}).waitFor();
     assert.equal(await studentPage.evaluate(() => window.presentationFixture.credentials), 'omit');
-    await studentPage.getByTestId('present-answer-mask').first().waitFor();
+    await studentPage.getByText(/Xem ký hiệu trên màn hình/).waitFor();
     if (audit) await audit(studentPage, 'RTSCALE/live-follow/390');
     await studentPage.screenshot({path: require('node:path').join(process.env.TEACHP0_IMAGE_DIR || 'E:/WorkSpace/SignVoice/Image', 'RTSCALE-live-follow.png'), fullPage: true});
     await teacherPage.getByRole('button', {name: 'Hiện đáp án', exact: true}).click();
     await studentPage.getByTestId('present-term').filter({hasText: 'Mẹ'}).waitFor();
     await teacherPage.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
-    await studentPage.getByTestId('present-answer-mask').first().waitFor();
-    await studentPage.waitForURL(/sign=2/);
+    await studentPage.getByTestId('present-term').filter({hasText: 'Đoán ký hiệu'}).waitFor();
+    assert.equal(new URL(studentPage.url()).searchParams.has('sign'), false, 'live links do not reveal source position');
     await teacherPage.getByRole('button', {name: 'Hiện đáp án', exact: true}).click();
     await studentPage.getByTestId('present-term').filter({hasText: 'Cha'}).waitFor();
-    const toggle = studentPage.getByRole('checkbox', {name: 'Tự theo thầy cô', exact: true});
-    await toggle.uncheck();
+    assert.equal(await studentPage.getByRole('checkbox', {name: 'Tự theo thầy cô', exact: true}).count(), 0);
     await teacherPage.getByRole('button', {name: 'Ký hiệu trước', exact: true}).click();
     await teacherPage.waitForFunction(() => document.querySelector('.present-navigation [role=status]')?.textContent === '1/2');
-    assert.equal(await studentPage.getByTestId('present-term').innerText(), 'Cha', 'manual student keeps their own sign');
-    await studentPage.getByRole('button', {name: 'Ký hiệu trước', exact: true}).click();
-    await studentPage.getByTestId('present-answer-mask').first().waitFor();
-    await toggle.check();
-    await studentPage.getByText('Đang theo thầy cô · Không ghi tiến độ.', {exact: true}).waitFor();
-    await studentPage.getByTestId('present-answer-mask').first().waitFor();
-    // Failed SSE makes one attempt, leaves manual navigation, and never starts browser polling.
-    await toggle.uncheck();
+    await studentPage.getByTestId('present-term').filter({hasText: 'Đoán ký hiệu'}).waitFor();
+    // Failed SSE makes one attempt, keeps local controls unavailable, and never starts browser polling.
     await studentPage.evaluate(() => sessionStorage.setItem('fixture:fail-live', 'yes'));
-    await toggle.check();
+    await studentPage.reload();
     await studentPage.getByText(/Chưa kết nối cùng xem/).waitFor();
     const before = await studentPage.evaluate(() => window.presentationFixture.opened), reads = publicReads.length;
     await studentPage.clock.install(); await studentPage.clock.fastForward(600000);
     assert.equal(await studentPage.evaluate(() => window.presentationFixture.opened), before);
     assert.equal(publicReads.length, reads, 'failed SSE does not poll content');
-    assert.equal(await studentPage.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).isEnabled(), true);
-    await toggle.uncheck(); await studentPage.evaluate(() => sessionStorage.removeItem('fixture:fail-live')); await toggle.check();
+    assert.equal(await studentPage.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).count(), 0);
+    assert.equal(await studentPage.getByRole('button', {name: /Hiện đáp án|Xem đáp án/}).count(), 0);
+    await studentPage.evaluate(() => sessionStorage.removeItem('fixture:fail-live')); await studentPage.reload();
     await studentPage.getByText('Đang theo thầy cô · Không ghi tiến độ.', {exact: true}).waitFor();
     await teacherPage.getByRole('link', {name: 'Kết thúc', exact: true}).click();
-    await studentPage.getByText('Buổi cùng xem đã kết thúc. Bạn có thể tự xem tiếp.', {exact: true}).waitFor();
+    await studentPage.getByText('Buổi cùng xem đã kết thúc. Đóng trang này hoặc quay lại bộ sưu tập.', {exact: true}).first().waitFor();
     assert.ok(writes.includes('start') && writes.includes('position') && writes.includes('end'));
     assert.deepEqual(errors, []);
-    console.log('PASS RTSCALE: two contexts, teacher moves/reveals, student follows, opt out/in, SSE failure manual fallback without polling, end');
+    assert.equal(publicReads.length, 0, 'session students never load public collection pages');
+    console.log('PASS RTSCALE: teacher moves/reveals, opaque student questions, no local reveal or opt out, SSE failure stays locked without polling, end');
   } finally {await student.close(); await teacher.close();}
 }
 

@@ -13,11 +13,10 @@ const earlyLifetime = 10_000;
 // The server replays a lost rotation for 10 s, so a timed-out first try (5 s) still leaves the retry well inside it.
 const refreshTimeout = 5_000;
 const refreshRetryDelay = 300;
-const refreshLockName = "signvoice-auth-refresh";
+const refreshChannelName = "signvoice-auth-refresh";
 type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; responseType?: "blob"; timeoutMs?: number };
-/** Tabs of one browser share one refresh cookie, so they take turns and hand each other the new access token. */
+/** Token broadcasts are an optimization; correctness relies on per-tab single-flight and backend grace. */
 export type RefreshCoordination = {
-  locks?: { request<T>(name: string, job: () => Promise<T>): Promise<T> };
   channel?: Pick<BroadcastChannel, "postMessage" | "close" | "addEventListener">;
 };
 type GuardResult =
@@ -42,11 +41,10 @@ export class ApiError extends Error {
 }
 
 function browserCoordination(): RefreshCoordination {
-  const locks = typeof navigator === "undefined" ? undefined : navigator.locks;
-  const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(refreshLockName) : undefined;
+  const channel = typeof BroadcastChannel === "function" ? new BroadcastChannel(refreshChannelName) : undefined;
   // Node (tests, SSR tools) would otherwise wait for this channel to close; browsers have no unref.
   (channel as { unref?: () => void } | undefined)?.unref?.();
-  return { locks, channel };
+  return { channel };
 }
 
 function tokenUser(token: string) {
@@ -58,6 +56,11 @@ function tokenUser(token: string) {
   }
 }
 
+// Rotation in another tab revokes the old access row before its broadcast necessarily arrives.
+function refreshable(code: unknown) {
+  return code === "AUTH_TOKEN_EXPIRED" || code === "TOKEN_EXPIRED" || code === "AUTH_SESSION_INVALID";
+}
+
 export function createAppSession(
   onExpired: () => void,
   fetchApi: typeof fetch = fetch,
@@ -66,7 +69,9 @@ export function createAppSession(
   let access: string | undefined;
   let refreshing: Promise<void> | undefined;
   let signingOut = false;
+  let logoutPending: Promise<boolean> | undefined;
   let verified = false;
+  let accountId: string | undefined;
   const learningMetrics = new LearningMetrics(Date.now, typeof window === 'undefined' ? undefined : line => console.debug(line));
   const early = new Map<string, { startedAt: number; token: string | undefined; data: Promise<unknown> }>();
   const lifetime = new AbortController();
@@ -79,7 +84,7 @@ export function createAppSession(
   coordination.channel?.addEventListener("message", (event) => {
     const token = (event as MessageEvent).data?.accessToken;
     if (typeof token !== "string" || !token || lifetime.signal.aborted || signingOut || !(access || refreshing)) return;
-    if (access && tokenUser(access) !== tokenUser(token)) return;
+    if (!accountId || tokenUser(token) !== accountId) return;
     access = token;
   });
 
@@ -130,7 +135,7 @@ export function createAppSession(
       });
       if (response.ok && options.responseType === "blob") return await response.blob();
       const payload = record(await response.json().catch(() => null));
-      if (!payload) throw new ApiError(502, "INVALID_RESPONSE");
+      if (response.ok && !payload) throw new ApiError(502, "INVALID_RESPONSE");
       if (!response.ok || payload?.success !== true) {
         const err = record(payload?.error);
         const serverMessage = typeof err?.message === "string" && err.message.trim() ? err.message.trim() : undefined;
@@ -192,35 +197,31 @@ export function createAppSession(
   }
 
   /** One network failure is retried; the server hands back the same pair if the first attempt had already rotated. */
-  async function requestRefresh() {
+  async function requestRefresh(duringLogout = false) {
     for (let attempt = 0; ; attempt++) {
       try {
         return await send("/api/v1/auth/refresh", { method: "POST", body: {} }, undefined, true);
       } catch (error) {
-        if (error instanceof ApiError || attempt > 0 || lifetime.signal.aborted) throw error;
+        if (duringLogout || error instanceof ApiError || attempt > 0 || lifetime.signal.aborted) throw error;
         await new Promise((resolve) => setTimeout(resolve, refreshRetryDelay));
       }
     }
   }
 
-  function refresh() {
-    const before = access;
+  function refresh(duringLogout = false) {
     refreshing ??= (async () => {
-      const asked = Date.now();
-      const job = async () => {
-        // A tab holding the lock before us may already have refreshed; its message can trail the lock hand-over.
-        if (Date.now() - asked > 2) await new Promise((resolve) => setTimeout(resolve, 30));
-        if (access !== before) return;
-        const token = record(await requestRefresh())?.accessToken;
-        if (lifetime.signal.aborted) expire();
-        if (typeof token !== "string" || !token) throw new ApiError(200, undefined);
-        access = token;
-        coordination.channel?.postMessage({ accessToken: token });
-      };
-      await (coordination.locks ? coordination.locks.request(refreshLockName, job) : job());
+      const token = record(await requestRefresh(duringLogout))?.accessToken;
+      if (lifetime.signal.aborted && !duringLogout) expire();
+      if (typeof token !== "string" || !token) throw new ApiError(200, undefined);
+      if (accountId && tokenUser(token) !== accountId) {
+        if (duringLogout) throw new ApiError(403, "ACCOUNT_CHANGED");
+        expire();
+      }
+      access = token;
+      if (!signingOut) coordination.channel?.postMessage({ accessToken: token });
     })()
       .catch((error: unknown) => {
-        if (error instanceof ApiError && [400, 401, 403].includes(error.status)) expire();
+        if (!duringLogout && error instanceof ApiError && [400, 401, 403].includes(error.status)) expire();
         throw error;
       })
       .finally(() => { refreshing = undefined; });
@@ -240,7 +241,9 @@ export function createAppSession(
           throw error;
         }
         if (signingOut && !duringLogout) throw new Error(sessionExpired);
-        if ((error.code !== "AUTH_TOKEN_EXPIRED" && error.code !== "TOKEN_EXPIRED") || attempt > 0) expire();
+        if (!refreshable(error.code) || attempt > 0) expire();
+        // A mutation may have side effects; only the caller can decide to submit it again.
+        if ((options?.method ?? "GET") !== "GET") throw error;
         if (access === used) await refresh();
       }
     }
@@ -336,7 +339,9 @@ export function createAppSession(
           throw error;
         }
         if (signingOut) throw new Error(sessionExpired);
-        if ((error.code !== "AUTH_TOKEN_EXPIRED" && error.code !== "TOKEN_EXPIRED") || attempt > 0) expire();
+        if (!refreshable(error.code) || attempt > 0) expire();
+        // A mutation may have side effects; only the caller can decide to submit it again.
+        if ((options?.method ?? "GET") !== "GET") throw error;
         if (access === used) await refresh();
       }
     }
@@ -358,6 +363,8 @@ export function createAppSession(
       if (user?.isGuest === true) expire();
       const id = typeof user?.id === "string" && user.id ? user.id : null;
       if (typeof user?.isGuest === "boolean" && (id || !user.isGuest) && typeof user.displayName === "string" && user.displayName.trim()) {
+        if (accountId && id !== accountId) expire();
+        accountId = id ?? undefined;
         verified = true;
         return {
           status: "ready", id, displayName: user.displayName,
@@ -388,18 +395,50 @@ export function createAppSession(
     );
   }
 
-  async function logout() {
-    if (signingOut) return;
+  function validLogoutAccess() {
+    if (!access || !accountId || tokenUser(access) !== accountId) return false;
+    try {
+      const payload = JSON.parse(atob(access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      return typeof payload.exp === "number" && payload.exp * 1000 > Date.now();
+    } catch { return false; }
+  }
+
+  function logout(): Promise<boolean> {
+    if (logoutPending) return logoutPending;
     signingOut = true;
     summaryLifetime.abort();
-    try {
-      await refreshing;
-      if (access) await authorized("/api/v1/auth/logout", { method: "POST" }, true);
-    } catch {
-      // Local logout still completes when the server is unreachable or the session is already invalid.
-    } finally {
-      close();
-    }
+    logoutPending = (async () => {
+      try {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            if (!accountId) throw new ApiError(403, "UNVERIFIED_ACCOUNT");
+            if (!validLogoutAccess()) {
+              if (refreshing) await refreshing;
+              if (!validLogoutAccess()) {
+                access = undefined;
+                await refresh(true);
+              }
+            }
+            await send("/api/v1/auth/logout", { method: "POST" }, access, true);
+            return true;
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+              // A stale access row can still have a live refresh cookie in another tab.
+              if (!access || !refreshable(error.code)) return true;
+              access = undefined;
+            } else if (error instanceof ApiError && ![429, 502, 503, 504].includes(error.status)) {
+              break;
+            }
+            if (attempt < 2) await new Promise(resolve => setTimeout(resolve, refreshRetryDelay));
+          }
+        }
+        console.warn("Server logout could not be confirmed after bounded retries");
+        return false;
+      } finally {
+        close();
+      }
+    })().finally(() => { logoutPending = undefined; });
+    return logoutPending;
   }
 
   async function openRealtime(signal: AbortSignal): Promise<Response> {
@@ -409,13 +448,13 @@ export function createAppSession(
       const used = access;
       const response = await fetchApi('/api/v1/realtime', {...browserRequest, signal: combined,
         headers: {Authorization: `Bearer ${used}`, Accept: 'text/event-stream'}});
-      if (response.status === 401 && attempt === 0) {
-        const payload = record(await response.json());
+      if (response.status === 401) {
+        const payload = record(await response.json().catch(() => null));
         const code = record(payload?.error)?.code;
-        if (code === 'AUTH_TOKEN_EXPIRED' || code === 'TOKEN_EXPIRED') {
-          if (access === used) await refresh();
-          continue;
-        }
+        if (code === "REAUTH_REQUIRED") throw new ApiError(401, code);
+        if (!refreshable(code) || attempt > 0) expire();
+        if (access === used) await refresh();
+        continue;
       }
       if (!response.ok || !response.headers.get('content-type')?.includes('text/event-stream')) throw new Error('REALTIME_UNAVAILABLE');
       return response;
