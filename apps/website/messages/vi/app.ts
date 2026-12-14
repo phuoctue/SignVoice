@@ -1,4 +1,6 @@
 const app = {
+  serverLogoutUnconfirmed: "Chưa xác nhận được đăng xuất trên máy chủ",
+  localSessionClearedRetryLogout: "Phiên trên trình duyệt đã được xóa. Vui lòng thử lại để xác nhận đăng xuất trên máy chủ.",
   notificationSummaryUnread: '{count} thông báo chưa đọc',
   notificationSummaryRead: 'Bạn đã xem hết thông báo',
   notificationReadGroup: 'Đã đọc',

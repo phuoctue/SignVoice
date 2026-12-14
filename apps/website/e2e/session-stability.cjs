@@ -48,7 +48,7 @@ async function run() {
   const { MongoMemoryReplSet } = backend('mongodb-memory-server-core');
   const { MongoClient } = backend('mongodb');
   const { startWebsite, nextOrigin } = backend('./scripts/test-website.cjs');
-  const scratchRoot = path.join(os.tmpdir(), 'signvoice-tauth');
+  const scratchRoot = path.join(os.tmpdir(), 'signvoice-tauth-fix3');
   fs.mkdirSync(scratchRoot, { recursive: true });
   const scratch = fs.mkdtempSync(path.join(scratchRoot, 'session-'));
   fs.writeFileSync(path.join(scratch, 'empty.env'), '');
@@ -174,6 +174,44 @@ async function run() {
           }
           console.log('PASS HTTP: expired-JWT explicit logout refreshes once, logs out once, clears cookie and revokes retained cookies');
         } finally { loggingOut.close(); }
+        for (const status of [429, 503]) {
+          for (const expiredAccess of [false, true]) {
+            const login = await fetch(origin + '/api/v1/auth/login', { method: 'POST',
+              headers: { 'Content-Type': 'application/json', Origin: origin, 'User-Agent': 'TAUTH HTTP fixture' },
+              body: JSON.stringify({ email: 'http-session@example.invalid', password: 'SessionStability123!' }) });
+            assert.equal(login.status, 200);
+            cookie = login.headers.get('set-cookie').split(';')[0];
+            let denyRefresh = false, denials = 0, posts = 0, receiveToken;
+            const client = createAppSession(() => assert.fail('unexpected expiry notice'), async (url, init) => {
+              if (url.endsWith('/refresh') && denyRefresh) {
+                denials++;
+                return Response.json({ success: false, error: { code: 'TEMPORARY' } }, { status });
+              }
+              if (url.endsWith('/logout')) posts++;
+              return transport(url, init);
+            }, { channel: { addEventListener(_type, listener) { receiveToken = listener; }, postMessage() {}, close() {} } });
+            try {
+              assert.equal((await client.restore(true)).status, 'ready');
+              if (expiredAccess) receiveToken({ data: { accessToken: expiredToken } });
+              const retainedCookie = cookie;
+              denyRefresh = true;
+              assert.equal(await client.logout(), !expiredAccess);
+              assert.equal(denials, expiredAccess ? 3 : 0);
+              assert.equal(posts, expiredAccess ? 0 : 1);
+              if (expiredAccess) {
+                assert.equal(cookie, retainedCookie, 'failed refresh leaves server session explicitly unconfirmed');
+                denyRefresh = false;
+                assert.equal(await client.logout(), true);
+                assert.equal(posts, 1);
+              }
+              assert.equal(cookie, 'signvoice_refresh=');
+              const replay = await fetch(origin + '/api/v1/auth/refresh', { method: 'POST',
+                headers: { Cookie: retainedCookie, Origin: origin, 'User-Agent': 'TAUTH HTTP fixture', 'Content-Type': 'application/json' }, body: '{}' });
+              assert.equal(replay.status, 401);
+              console.log(`PASS HTTP: refresh ${status}, ${expiredAccess ? 'expired' : 'valid'} access, bounded attempts and confirmed cookie revocation`);
+            } finally { client.close(); }
+          }
+        }
       } finally { a.close(); b.close(); }
       return;
     }
@@ -282,26 +320,63 @@ async function run() {
     assert.ok(!a.url().includes('dang-nhap'));
     assert.equal(await a.evaluate(() => Object.keys(localStorage).some(key => /(?:access|refresh)[_-]?token/i.test(key))), false);
     console.log('PASS: persistent 503 shows styled keyboard retry; automatic retry bounded; credentials absent from localStorage');
-    // Make the visible tab's access stale before its explicit logout action.
-    assert.equal((await refresh()).status(), 200);
+    // A current bearer must log out even while refresh is rate-limited.
+    await a.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 429, contentType: 'application/json',
+      body: JSON.stringify({ success: false, error: { code: 'RATE_LIMITED' } }) }));
     const retained = (await context.cookies()).find(row => row.name === 'signvoice_refresh');
     const userAgent = await a.evaluate(() => navigator.userAgent);
     refreshes = 0;
     let logoutPosts = 0;
     a.on('request', req => { if (new URL(req.url()).pathname === '/api/v1/auth/logout') logoutPosts++; });
     await a.getByTestId('app-account-menu').click();
-    const loggedOut = a.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/auth/logout');
+    const loggedOut = a.waitForResponse(response => new URL(response.url()).pathname === '/api/v1/auth/logout' && response.status() === 200);
     await a.getByTestId('app-logout').click();
     assert.equal((await loggedOut).status(), 200);
     await a.waitForURL(origin + '/');
-    assert.equal(refreshes, 1);
+    assert.equal(refreshes, 0);
     assert.equal(logoutPosts, 1);
+    await a.unroute("**/api/v1/auth/refresh");
     assert.equal((await context.cookies()).some(row => row.name === 'signvoice_refresh'), false);
     const replay = await context.request.post(origin + '/api/v1/auth/refresh', { data: {}, headers: {
       Origin: origin, Cookie: `${retained.name}=${retained.value}`, 'User-Agent': userAgent,
     } });
     assert.equal(replay.status(), 401);
-    console.log('PASS: explicit browser logout with stale access refreshes once, posts once, clears cookie and rejects retained refresh');
+    console.log('PASS: valid-access browser logout bypasses denied refresh, confirms one POST, clears cookie and rejects retained refresh');
+    const login = await context.request.post(origin + '/api/v1/auth/login', { data: { email, password } });
+    assert.equal(login.status(), 200);
+    await a.goto(origin + '/app', { waitUntil: 'domcontentloaded' });
+    await ready(a);
+    let refreshDenials = 0, logoutDenials = 0;
+    const warningLogs = [];
+    a.on('console', message => { if (message.type() === 'warning') warningLogs.push(message.text()); });
+    await a.route('**/api/v1/auth/refresh', route => {
+      refreshDenials++;
+      return route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ success: false, error: { code: 'RATE_LIMITED' } }) });
+    });
+    await a.route('**/api/v1/auth/logout', route => {
+      logoutDenials++;
+      return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ success: false, error: { code: 'UNAVAILABLE' } }) });
+    });
+    await a.getByTestId('app-account-menu').click();
+    await a.getByTestId('app-logout').click();
+    await a.getByRole('heading', { name: 'Chưa xác nhận được đăng xuất trên máy chủ' }).waitFor();
+    assert.equal(refreshDenials, 0, 'valid access sends logout immediately');
+    assert.equal(logoutDenials, 3, 'logout transient retries are bounded');
+    assert.ok((await context.cookies()).some(row => row.name === 'signvoice_refresh'), 'failure does not claim cookie removal');
+    assert.equal(await a.getByTestId('app-account-menu').count(), 0, 'protected shell removed');
+    assert.equal(await a.evaluate(() => localStorage.getItem('flutter.user_id')), null);
+    await a.getByRole('button', { name: 'Thử lại', exact: true }).focus();
+    await a.keyboard.press('Enter');
+    await a.getByRole('heading', { name: 'Chưa xác nhận được đăng xuất trên máy chủ' }).waitFor();
+    assert.equal(refreshDenials, 3, 'explicit retry without access has bounded refresh attempts');
+    assert.equal(logoutDenials, 3);
+    assert.ok(warningLogs.some(line => line.includes('Server logout could not be confirmed')));
+    await a.unroute('**/api/v1/auth/refresh');
+    await a.unroute('**/api/v1/auth/logout');
+    await a.getByRole('button', { name: 'Thử lại', exact: true }).click();
+    await a.waitForURL(origin + '/');
+    assert.equal((await context.cookies()).some(row => row.name === 'signvoice_refresh'), false);
+    console.log('PASS: logout 503/refresh 429 show visible failure, clear local session, log, bound retries and allow keyboard retry to confirmed server logout');
   } catch (error) {
     process.exitCode = 1;
     console.error('E2E failed before cleanup:', error.message, authFailures);

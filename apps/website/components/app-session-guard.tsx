@@ -61,6 +61,7 @@ export function useAppAccount() {
 
 type View =
   | { status: "loading" | "unavailable" }
+  | { status: "logout-unconfirmed"; retry: () => Promise<void> }
   | { status: "ready"; account: AppAccount; logout: () => Promise<void> };
 
 export function AppSessionGuard({ children }: { children: ReactNode }) {
@@ -126,8 +127,17 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       clearDisplayPrefs();
       clearLearningCache();
       clearHints();
-      await session.logout();
-      purgeAppHistory(localePath(destination, locale));
+      async function confirmLogout() {
+        setView({ status: "loading" });
+        const confirmed = await session.logout();
+        if (!active) return;
+        if (confirmed) purgeAppHistory(localePath(destination, locale));
+        else {
+          document.documentElement.style.display = "";
+          setView({ status: "logout-unconfirmed", retry: confirmLogout });
+        }
+      }
+      await confirmLogout();
     }
 
     function hide() {
@@ -235,13 +245,13 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
       </AccountRealtime>
     </AccountContext.Provider>;
   }
-  if (view.status === "unavailable") {
+  if (view.status === "unavailable" || view.status === "logout-unconfirmed") {
     return <main className="app-ui-scope app-session-error" data-testid="app-session-error">
       <section aria-labelledby="session-error-title">
         <ShieldAlert size={36} aria-hidden="true" />
-        <h1 id="session-error-title">{t("sessionVerificationUnavailable")}</h1>
-        <p role="status">{t("unableToVerifyYourSessionPleaseTry")}</p>
-        <Button type="button" onClick={() => { setView({ status: "loading" }); setRetry(value => value + 1); }}>{t("tryAgain")}</Button>
+        <h1 id="session-error-title">{t(view.status === "logout-unconfirmed" ? "serverLogoutUnconfirmed" : "sessionVerificationUnavailable")}</h1>
+        <p role="status">{t(view.status === "logout-unconfirmed" ? "localSessionClearedRetryLogout" : "unableToVerifyYourSessionPleaseTry")}</p>
+        <Button type="button" onClick={() => { if (view.status === "logout-unconfirmed") void view.retry(); else { setView({ status: "loading" }); setRetry(value => value + 1); } }}>{t("tryAgain")}</Button>
       </section>
     </main>;
   }

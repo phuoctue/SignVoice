@@ -1,4 +1,6 @@
 const app = {
+  serverLogoutUnconfirmed: "Server sign-out could not be confirmed",
+  localSessionClearedRetryLogout: "Your local session has been cleared. Please retry to confirm sign-out on the server.",
   notificationSummaryUnread: '{count} unread notifications',
   notificationSummaryRead: 'You are all caught up',
   notificationReadGroup: 'Read',

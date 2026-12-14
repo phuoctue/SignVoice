@@ -69,6 +69,7 @@ export function createAppSession(
   let access: string | undefined;
   let refreshing: Promise<void> | undefined;
   let signingOut = false;
+  let logoutPending: Promise<boolean> | undefined;
   let verified = false;
   let accountId: string | undefined;
   const learningMetrics = new LearningMetrics(Date.now, typeof window === 'undefined' ? undefined : line => console.debug(line));
@@ -195,28 +196,31 @@ export function createAppSession(
   }
 
   /** One network failure is retried; the server hands back the same pair if the first attempt had already rotated. */
-  async function requestRefresh() {
+  async function requestRefresh(duringLogout = false) {
     for (let attempt = 0; ; attempt++) {
       try {
         return await send("/api/v1/auth/refresh", { method: "POST", body: {} }, undefined, true);
       } catch (error) {
-        if (error instanceof ApiError || attempt > 0 || lifetime.signal.aborted) throw error;
+        if (duringLogout || error instanceof ApiError || attempt > 0 || lifetime.signal.aborted) throw error;
         await new Promise((resolve) => setTimeout(resolve, refreshRetryDelay));
       }
     }
   }
 
-  function refresh() {
+  function refresh(duringLogout = false) {
     refreshing ??= (async () => {
-      const token = record(await requestRefresh())?.accessToken;
-      if (lifetime.signal.aborted) expire();
+      const token = record(await requestRefresh(duringLogout))?.accessToken;
+      if (lifetime.signal.aborted && !duringLogout) expire();
       if (typeof token !== "string" || !token) throw new ApiError(200, undefined);
-      if (accountId && tokenUser(token) !== accountId) expire();
+      if (accountId && tokenUser(token) !== accountId) {
+        if (duringLogout) throw new ApiError(403, "ACCOUNT_CHANGED");
+        expire();
+      }
       access = token;
-      coordination.channel?.postMessage({ accessToken: token });
+      if (!signingOut) coordination.channel?.postMessage({ accessToken: token });
     })()
       .catch((error: unknown) => {
-        if (error instanceof ApiError && [400, 401, 403].includes(error.status)) expire();
+        if (!duringLogout && error instanceof ApiError && [400, 401, 403].includes(error.status)) expire();
         throw error;
       })
       .finally(() => { refreshing = undefined; });
@@ -382,19 +386,50 @@ export function createAppSession(
     );
   }
 
-  async function logout() {
-    if (signingOut) return;
+  function validLogoutAccess() {
+    if (!access || !accountId || tokenUser(access) !== accountId) return false;
+    try {
+      const payload = JSON.parse(atob(access.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+      return typeof payload.exp === "number" && payload.exp * 1000 > Date.now();
+    } catch { return false; }
+  }
+
+  function logout(): Promise<boolean> {
+    if (logoutPending) return logoutPending;
     signingOut = true;
     summaryLifetime.abort();
-    try {
-      // Explicit logout needs a current same-account bearer before its one mutation.
-      await refresh();
-      if (access) await authorized("/api/v1/auth/logout", { method: "POST" }, true);
-    } catch {
-      // Local logout still completes when the server is unreachable or the session is already invalid.
-    } finally {
-      close();
-    }
+    logoutPending = (async () => {
+      try {
+        for (let attempt = 0; attempt < 3; attempt++) {
+          try {
+            if (!accountId) throw new ApiError(403, "UNVERIFIED_ACCOUNT");
+            if (!validLogoutAccess()) {
+              if (refreshing) await refreshing;
+              if (!validLogoutAccess()) {
+                access = undefined;
+                await refresh(true);
+              }
+            }
+            await send("/api/v1/auth/logout", { method: "POST" }, access, true);
+            return true;
+          } catch (error) {
+            if (error instanceof ApiError && error.status === 401) {
+              // A stale access row can still have a live refresh cookie in another tab.
+              if (!access || !refreshable(error.code)) return true;
+              access = undefined;
+            } else if (error instanceof ApiError && ![429, 503].includes(error.status)) {
+              break;
+            }
+            if (attempt < 2) await new Promise(resolve => setTimeout(resolve, refreshRetryDelay));
+          }
+        }
+        console.warn("Server logout could not be confirmed after bounded retries");
+        return false;
+      } finally {
+        close();
+      }
+    })().finally(() => { logoutPending = undefined; });
+    return logoutPending;
   }
 
   async function openRealtime(signal: AbortSignal): Promise<Response> {

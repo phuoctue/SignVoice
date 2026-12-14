@@ -552,21 +552,106 @@ test("a refresh 503 preserves the session and a later request recovers", async (
   session.close();
 });
 
-test("logout uses a fresh same-account bearer once and discards access when the server is unavailable", async () => {
-  const attempts: (string | null)[] = [];
-  let refreshes = 0;
-  const session = createAppSession(() => assert.fail("unexpected expiry notice"), request((path, init) => {
-    if (path.endsWith("/refresh")) return tokens(`fixture-${++refreshes}`);
+for (const status of [429, 503, "network"] as const) {
+  for (const expired of [false, true]) {
+    test(`logout retries ${status} with ${expired ? "expired" : "valid"} access and allows explicit retry`, async () => {
+      let refreshes = 0, posts = 0, fail = true;
+      const session = createAppSession(() => assert.fail("unexpected expiry"), request(path => {
+        if (path.endsWith("/me")) return success(user);
+        if (path.endsWith("/refresh")) {
+          refreshes++;
+          if (refreshes === 1) return tokens(jwtFor(user.id, "initial", expired ? 0 : undefined));
+          if (!expired || !fail) return tokens("fresh");
+        } else posts++;
+        if (fail) {
+          if (status === "network") throw new TypeError("offline");
+          return rejected(status, "TEMPORARY");
+        }
+        return success({});
+      }));
+      await session.restore(true);
+      assert.equal(await session.logout(), false);
+      assert.equal(refreshes, expired ? 4 : 1);
+      assert.equal(posts, expired ? 0 : 3);
+      await assert.rejects(session.request("/api/v1/protected", readObject), {message: sessionExpired});
+      fail = false;
+      assert.equal(await session.logout(), true);
+      assert.equal(posts, expired ? 1 : 4);
+    });
+  }
+}
+
+for (const status of [429, 503]) {
+  test(`valid access skips refresh despite refresh ${status}`, async () => {
+    let refreshes = 0, posts = 0;
+    const session = createAppSession(() => {}, request(path => {
+      if (path.endsWith("/refresh")) return ++refreshes === 1 ? tokens("valid") : rejected(status, "TEMPORARY");
+      if (path.endsWith("/me")) return success(user);
+      posts++;
+      return success({});
+    }));
+    await session.restore(true);
+    assert.equal(await session.logout(), true);
+    assert.equal(refreshes, 1);
+    assert.equal(posts, 1);
+  });
+}
+
+for (const status of [429, 503]) {
+  for (const stage of ["refresh", "logout"]) {
+    test(`logout recovers from one ${status} at ${stage} with single-flight`, async () => {
+      let refreshes = 0, posts = 0;
+      const session = createAppSession(() => {}, request(path => {
+        if (path.endsWith("/me")) return success(user);
+        if (path.endsWith("/refresh")) {
+          refreshes++;
+          if (refreshes === 1) return tokens(jwtFor(user.id, "initial", stage === "refresh" ? 0 : undefined));
+          if (refreshes === 2 && stage === "refresh") return rejected(status, "TEMPORARY");
+          return tokens("fresh");
+        }
+        return ++posts === 1 && stage === "logout" ? rejected(status, "TEMPORARY") : success({});
+      }));
+      await session.restore(true);
+      const first = session.logout();
+      assert.equal(session.logout(), first);
+      assert.equal(await first, true);
+      assert.equal(refreshes, stage === "refresh" ? 3 : 1);
+      assert.equal(posts, stage === "logout" ? 2 : 1);
+    });
+  }
+}
+
+test("valid access logout does not wait for another read's failing refresh", async () => {
+  let refreshes = 0, posts = 0;
+  let deny: (response: Response) => void = () => assert.fail("refresh not started");
+  const session = createAppSession(() => {}, request(path => {
+    if (path.endsWith("/refresh")) return ++refreshes === 1 ? tokens("valid") : new Promise<Response>(resolve => { deny = resolve; });
     if (path.endsWith("/me")) return success(user);
-    assert.equal(path, "/api/v1/auth/logout");
-    assert.equal(init?.method, "POST");
-    attempts.push(new Headers(init?.headers).get("Authorization"));
-    return rejected(503, "FIXTURE");
+    if (path.endsWith("/logout")) { posts++; return success({}); }
+    return rejected(401, "AUTH_SESSION_INVALID");
   }));
   await session.restore(true);
-  await session.logout();
-  await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
-  assert.deepEqual(attempts, [`Bearer ${fixtureToken("fixture-2")}`]);
+  const reading = session.request("/api/v1/protected", readObject);
+  const rejectedRead = assert.rejects(reading);
+  await new Promise(resolve => setImmediate(resolve));
+  const leaving = session.logout();
+  const immediatePosts = posts;
+  deny(rejected(503, "TEMPORARY"));
+  await rejectedRead;
+  assert.equal(await leaving, true);
+  assert.equal(immediatePosts, 1);
+});
+
+test("logout terminal refresh 401 confirms invalid session", async () => {
+  let refreshes = 0;
+  const session = createAppSession(() => assert.fail("no expiry notice"), request(path => {
+    if (path.endsWith("/refresh")) return ++refreshes === 1 ? tokens(jwtFor(user.id, "expired", 0)) : rejected(401, "AUTH_SESSION_INVALID");
+    assert.equal(path, "/api/v1/auth/me");
+    return success(user);
+  }));
+  await session.restore(true);
+  assert.equal(await session.logout(), true);
+  assert.equal(refreshes, 2);
 });
 
 test("explicit logout refreshes an expired bearer before its single POST and revokes the cookie", async () => {
@@ -579,7 +664,7 @@ test("explicit logout refreshes an expired bearer before its single POST and rev
     trace.push(route);
     if (route === "refresh") {
       if (cookie !== "live" || revoked) return rejected(401, "AUTH_SESSION_INVALID");
-      return tokens(`fixture-${++refreshes}`);
+      return tokens(jwtFor(user.id, `fixture-${++refreshes}`, refreshes === 1 ? 0 : undefined));
     }
     if (route === "me") return success(user);
     assert.equal(route, "logout");
@@ -609,7 +694,7 @@ test("logout never sends a mutation or broadcasts credentials for a different re
   let logouts = 0;
   const broadcasts: unknown[] = [];
   const session = createAppSession(() => assert.fail("logout must suppress the expiry notice"), request(path => {
-    if (path.endsWith("/refresh")) return tokens(++refreshes === 1 ? "fixture" : "fixture-b");
+    if (path.endsWith("/refresh")) return tokens(++refreshes === 1 ? jwtFor(user.id, "expired", 0) : "fixture-b");
     if (path.endsWith("/me")) return success(user);
     logouts++;
     return success({});
@@ -740,8 +825,8 @@ test("early reads match the first requests of their screens", () => {
 });
 
 // A token fixture the tab-sharing code can read the account from.
-const jwtFor = (userId: string, tag: string) =>
-  `h.${Buffer.from(JSON.stringify({ userId, tag })).toString("base64url")}.s`;
+const jwtFor = (userId: string, tag: string, exp = Math.floor(Date.now() / 1000) + 900) =>
+  `h.${Buffer.from(JSON.stringify({ userId, tag, exp })).toString("base64url")}.s`;
 
 for (const method of ["GET", "POST", "PUT", "PATCH", "DELETE"] as const) {
   test(`recovery cannot switch the verified account (${method})`, async () => {
