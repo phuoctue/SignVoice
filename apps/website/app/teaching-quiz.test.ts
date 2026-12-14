@@ -2,6 +2,17 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {quizAnswers, quizOrder} from '../lib/teaching-quiz.ts';
 import type {PresentationWord} from '../lib/presentation-data.ts';
+import vi from '../messages/vi/appDictionary.ts';
+import en from '../messages/en/appDictionary.ts';
+
+test('class sharing help describes explicit refresh and live failure offers retry', () => {
+  assert.match(vi.teacherShareClassHelp, /Tải lại/);
+  assert.match(en.teacherShareClassHelp, /Refresh/);
+  assert.doesNotMatch(vi.teacherShareClassHelp, /một phút/);
+  assert.doesNotMatch(en.teacherShareClassHelp, /minute/);
+  assert.doesNotMatch(vi.presentLiveFailed, /tự chuyển/);
+  assert.doesNotMatch(en.presentLiveFailed, /browse manually/);
+});
 
 const words: PresentationWord[] = ['Mẹ', 'Cha', 'Anh', 'Chị', 'Em', ' MẸ '].map((word, i) => ({id: String(i), word, definition: '', imagePaths: []}));
 test('four answers are distinct, stable, include the correct sign and use only collection items', () => {

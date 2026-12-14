@@ -204,6 +204,18 @@ async function run() {
       let teacher = true;
       let shared = false;
       const writes = [];
+      const session = 'c'.repeat(32), presentationPositions = [];
+      let liveState, ended = false;
+      await context.route('**/api/v1/presentations**', route => {
+        const request = route.request();
+        if (request.method() === 'DELETE') {ended = true; return route.fulfill({status: 204});}
+        if (request.method() === 'POST') ended = false;
+        const body = request.postDataJSON();
+        presentationPositions.push(body.position);
+        liveState = {...liveState, ...body, version: (liveState?.version ?? 0) + 1};
+        return route.fulfill({status: request.method() === 'POST' ? 201 : 200, json: {success: true,
+          data: {id: session, ...require('./presentation-question.cjs').publicQuestion(liveState, words, code, session)}}});
+      });
       await context.route("**/api/v1/auth/me", route => route.fulfill({ json: { success: true, data: {
         id: (9999).toString(16).padStart(24, "0"), displayName: "Giáo viên", isGuest: false, role: "USER", permissions: teacher ? ["teacher:use"] : [],
       } } }));
@@ -224,7 +236,11 @@ async function run() {
         };
         return route.fulfill({ json: { success: true, data } });
       });
-      await context.route("**/api/v1/shared-collections/**", route => route.fulfill({ json: { success: true, data: { collection: { _id: topic, name: "Gia đình" }, items: words, pagination: { total: 2, page: 1, pages: 1 } } } }));
+      await context.route("**/api/v1/shared-collections/**", route => {
+        if (new URL(route.request().url()).pathname.endsWith('/events')) return route.fulfill({contentType: 'text/event-stream',
+          body: ended ? 'event: ended\ndata: {}\n\n' : `event: position\ndata: ${JSON.stringify(require('./presentation-question.cjs').publicQuestion(liveState, words, code, session))}\n\n`});
+        return route.fulfill({ json: { success: true, data: { collection: { _id: topic, name: "Gia đình" }, items: words, pagination: { total: 2, page: 1, pages: 1 } } } });
+      });
       await context.route('**/api/v1/collection-teaching/**', route => {
         const req = route.request(), p = new URL(req.url()).pathname;
         assert.ok(req.headers().authorization, 'teaching reads require a verified session');
@@ -291,7 +307,9 @@ async function run() {
       await page.getByRole("button", { name: "Mã cho học viên", exact: true }).click();
       const link = await page.locator(".present-share a").getAttribute("href");
       assert.equal(new URL(link, origin).searchParams.get("mode"), "quiz");
-      assert.equal(new URL(link, origin).searchParams.get("sign"), "2", "student position retains the original collection order after filtering");
+      assert.equal(new URL(link, origin).searchParams.get('sign'), null, 'quiz link never discloses the source position');
+      assert.equal(new URL(link, origin).searchParams.get('session'), session);
+      assert.ok(presentationPositions.includes(2), 'private teacher synchronization retains source position after filtering');
       await shot("student-code");
       await page.getByRole("dialog").getByRole("button", { name: "Đóng", exact: true }).click();
       await page.getByRole("button", { name: "Cài đặt · C", exact: true }).click();
@@ -312,13 +330,10 @@ async function run() {
       await page.getByRole("heading", { name: "Chuẩn bị trong 5 phút", exact: true }).waitFor();
       await shot("private-guide");
       await page.goto(new URL(link, origin).href);
-      await page.getByTestId("present-answer-mask").first().waitFor();
+      await page.waitForFunction(() => document.querySelector('.present-stage')?.textContent.includes('kết thúc'));
       assert.equal(await page.getByRole("button", { name: "Mã cho học viên", exact: true }).count(), 0);
-      await shot("student-masked");
-      await page.getByRole("button", { name: "Xem đáp án", exact: true }).click();
-      await page.getByTestId("present-term").filter({ hasText: "Cha" }).waitFor();
-      await page.getByRole("button", { name: "Ký hiệu trước", exact: true }).click();
-      await page.getByTestId("present-answer-mask").first().waitFor();
+      assert.equal(await page.locator('video, .present-navigation button, .present-quiz-choices').count(), 0, 'ended session never falls back to local video, reveal or navigation');
+      await shot("student-ended");
       teacher = false;
       await page.goto(`${origin}/app/giao-vien/huong-dan`);
       await page.getByTestId("teacher-access-denied").waitFor();

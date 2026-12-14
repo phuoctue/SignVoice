@@ -210,6 +210,7 @@ async function run() {
     await teacherPage.getByRole('dialog').getByRole('button', {name: 'Close', exact: true}).click();
     await teacherPage.getByRole('button', {name: 'Student code', exact: true}).click();
     assert.equal(await teacherPage.getByTestId('teacher-sharing-help').count(), 0, 'direct presentation acknowledgement survives reopening the dialog');
+    await require('./teaching-sync.cjs').teachingSync(browser, origin, fixtures);
     assert.deepEqual(errors, []);
     console.log('PASS TQUIZ: VI/EN, 390/1440, axe, keyboard choice, four stable answers, teacher reveal/reset, one-POST class sharing, student follow, once-per-account help, cross-tab/reload/locale persistence, storage failure/retry, focus restoration and zero acknowledgement requests.');
   } finally {await browser.close();}

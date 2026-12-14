@@ -10,17 +10,19 @@ export function useTeacherPresentation(request: Request | undefined, collectionI
   const latest = useRef({position, hidden});
   const [session, setSession] = useState<string>();
   const [failed, setFailed] = useState(false);
-  const [question, setQuestion] = useState<LiveQuestion>();
+  const [confirmed, setConfirmed] = useState<{position: number; hidden: boolean; question?: LiveQuestion}>();
+  const [attempt, setAttempt] = useState(0);
   const publish = useRef<(() => void) | undefined>(undefined);
   const end = useRef<(() => Promise<void>) | undefined>(undefined);
   useEffect(() => {latest.current = {position, hidden}; publish.current?.();}, [position, hidden]);
   useEffect(() => {
+    void attempt;
     if (!request || !enabled || !ready) return;
     const send = request;
     const controller = new AbortController();
     let stopped = false, id: string | undefined, pending = false, dirty = false;
     let timer: ReturnType<typeof setTimeout> | undefined, heartbeat: ReturnType<typeof setInterval> | undefined;
-    setFailed(false); setSession(undefined);
+    setFailed(false); setSession(undefined); setConfirmed(undefined);
     const close = async () => {
       if (stopped) return;
       stopped = true; clearTimeout(timer); clearInterval(heartbeat); controller.abort();
@@ -33,26 +35,30 @@ export function useTeacherPresentation(request: Request | undefined, collectionI
       if (!id || stopped) return;
       if (pending) {dirty = true; return;}
       pending = true;
+      const sent = {...latest.current};
       try {
-        const value = await send(`/api/v1/presentations/${id}`, value => ({question: decodeLiveQuestion((value as {question?: unknown})?.question)}), {method: 'PATCH', body: latest.current, signal: controller.signal});
-        if (!stopped) setQuestion(value.question);
+        const value = await send(`/api/v1/presentations/${id}`, value => ({question: decodeLiveQuestion((value as {question?: unknown})?.question)}), {method: 'PATCH', body: sent, signal: controller.signal});
+        if (!stopped) setConfirmed({...sent, question: value.question});
       } catch {if (!stopped) {setFailed(true); setSession(undefined); void close();}}
       finally {pending = false; if (dirty && !stopped) {dirty = false; schedule();}}
     }
     function schedule() {clearTimeout(timer); timer = setTimeout(() => {void flush();}, 100);}
     publish.current = schedule;
+    const started = {...latest.current};
     void send('/api/v1/presentations', value => {
       const id = decodePresentationSession(value);
       return id ? {id, question: decodeLiveQuestion((value as {question?: unknown}).question)} : undefined;
-    }, {method: 'POST', body: {collectionId, ...latest.current, quiz}}).then(async value => {
+    }, {method: 'POST', body: {collectionId, ...started, quiz}}).then(async value => {
       id = value.id;
       if (stopped) {await send(`/api/v1/presentations/${id}`, () => true, {method: 'DELETE'}).catch(() => undefined); return;}
-      setSession(id); setQuestion(value.question); schedule();
+      setSession(id); setConfirmed({...started, question: value.question}); schedule();
       heartbeat = setInterval(schedule, 30000);
     }).catch(() => {if (!stopped) setFailed(true);});
     return () => {document.removeEventListener('visibilitychange', visible); publish.current = undefined; end.current = undefined; void close();};
-  }, [request, collectionId, enabled, ready, quiz]);
-  return {session, question, failed, end: () => end.current?.()};
+  }, [request, collectionId, enabled, ready, quiz, attempt]);
+  const synchronized = confirmed?.position === position && confirmed.hidden === hidden;
+  return {session, confirmed, question: synchronized ? confirmed?.question : undefined, synchronized, failed,
+    retry: () => setAttempt(value => value + 1), end: () => end.current?.()};
 }
 
 export function useStudentPresentation(code: string, session: string | undefined, enabled: boolean, update: (state: LivePosition) => void) {
