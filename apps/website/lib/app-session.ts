@@ -134,7 +134,7 @@ export function createAppSession(
         ...(detached ? { keepalive: true } : {}),
       });
       const payload = record(await response.json().catch(() => null));
-      if (!payload) throw new ApiError(502, "INVALID_RESPONSE");
+      if (response.ok && !payload) throw new ApiError(502, "INVALID_RESPONSE");
       if (!response.ok || payload?.success !== true) {
         const err = record(payload?.error);
         const serverMessage = typeof err?.message === "string" && err.message.trim() ? err.message.trim() : undefined;
@@ -417,7 +417,7 @@ export function createAppSession(
               // A stale access row can still have a live refresh cookie in another tab.
               if (!access || !refreshable(error.code)) return true;
               access = undefined;
-            } else if (error instanceof ApiError && ![429, 503].includes(error.status)) {
+            } else if (error instanceof ApiError && ![429, 502, 503, 504].includes(error.status)) {
               break;
             }
             if (attempt < 2) await new Promise(resolve => setTimeout(resolve, refreshRetryDelay));

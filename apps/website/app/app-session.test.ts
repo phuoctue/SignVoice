@@ -621,6 +621,66 @@ for (const status of [429, 503]) {
   }
 }
 
+for (const status of [429, 502, 503, 504]) {
+  for (const expired of [false, true]) {
+    for (const persistent of [false, true]) {
+      test(`logout handles ${status} without JSON with ${expired ? "expired" : "valid"} access (${persistent ? "bounded failure" : "recovery"})`, async () => {
+        let refreshes = 0, posts = 0, failures = 0;
+        const session = createAppSession(() => assert.fail("unexpected expiry"), request(path => {
+          if (path.endsWith("/me")) return success(user);
+          if (path.endsWith("/refresh")) {
+            refreshes++;
+            if (refreshes === 1) return tokens(jwtFor(user.id, "initial", expired ? 0 : undefined));
+          } else posts++;
+          if ((expired ? path.endsWith("/refresh") : path.endsWith("/logout")) && (persistent || failures === 0)) {
+            failures++;
+            return new Response(status === 429 ? null : "<html>Unavailable</html>", {
+              status, headers: { "Content-Type": "text/html" },
+            });
+          }
+          return path.endsWith("/refresh") ? tokens("fresh") : success({});
+        }));
+        await session.restore(true);
+        assert.equal(await session.logout(), !persistent);
+        assert.equal(failures, persistent ? 3 : 1);
+        assert.equal(refreshes, expired ? (persistent ? 4 : 3) : 1);
+        assert.equal(posts, expired ? (persistent ? 0 : 1) : (persistent ? 3 : 2));
+        await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
+      });
+    }
+  }
+}
+
+for (const expired of [false, true]) {
+  test(`empty refresh 401 confirms logout with initially ${expired ? "expired" : "valid"} access`, async () => {
+    let refreshes = 0, posts = 0;
+    const session = createAppSession(() => assert.fail("unexpected expiry"), request(path => {
+      if (path.endsWith("/me")) return success(user);
+      if (path.endsWith("/refresh")) return ++refreshes === 1
+        ? tokens(jwtFor(user.id, "initial", expired ? 0 : undefined)) : new Response(null, { status: 401 });
+      posts++;
+      return rejected(401, "AUTH_SESSION_INVALID");
+    }));
+    await session.restore(true);
+    assert.equal(await session.logout(), true);
+    assert.equal(refreshes, 2);
+    assert.equal(posts, expired ? 0 : 1);
+    await assert.rejects(session.request("/api/v1/protected", readObject), { message: sessionExpired });
+  });
+}
+
+test("malformed success bodies remain invalid responses", async () => {
+  const session = createAppSession(() => assert.fail("unexpected expiry"), request(path => {
+    if (path.endsWith("/refresh")) return tokens("valid");
+    if (path.endsWith("/me")) return success(user);
+    return new Response("<html>Invalid success</html>");
+  }));
+  await session.restore(true);
+  await assert.rejects(session.request("/api/v1/protected", readObject), error =>
+    error instanceof Error && "status" in error && error.status === 502 && "code" in error && error.code === "INVALID_RESPONSE");
+  session.close();
+});
+
 test("valid access logout does not wait for another read's failing refresh", async () => {
   let refreshes = 0, posts = 0;
   let deny: (response: Response) => void = () => assert.fail("refresh not started");
