@@ -60,8 +60,8 @@ test("private media uses bearer auth, refreshes expired access and returns bytes
     if (path.endsWith("/refresh")) return tokens(`fixture-${++refreshes}`);
     if (path.endsWith("/me")) return success(user);
     const auth = new Headers(init?.headers).get("Authorization");
-    if (auth === "Bearer fixture-1") return rejected(401, "AUTH_TOKEN_EXPIRED");
-    assert.equal(auth, "Bearer fixture-2");
+    if (auth === `Bearer ${fixtureToken("fixture-1")}`) return rejected(401, "AUTH_TOKEN_EXPIRED");
+    assert.equal(auth, `Bearer ${fixtureToken("fixture-2")}`);
     return new Response(new Uint8Array([0, 255, 42]), { headers: { "Content-Type": "video/mp4" } });
   }));
   await session.restore(true);
