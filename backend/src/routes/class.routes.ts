@@ -12,6 +12,7 @@ import {classDto, createClass, listClasses, mutateClass, updateClass} from '../s
 import {previewClass, joinClass, myClasses, listClassMembers, changeClassMember, ownClassMembership, inviteToClass, answerClassInvitation} from '../services/class-membership.service';
 import {ensureClassroomIndexes} from '../services/class-indexes.service';
 import {streamUserExport} from '../services/user-export.service';
+import {classPresentation, shareClassPresentation} from '../services/presentation-live.service';
 
 const router = Router();
 const prefixes = ['/classes', '/me/classes', '/class-invitations', '/teachers/onboarding'];
@@ -72,6 +73,8 @@ router.get('/me/classes/export', limit(5, 3600000), check(), async (req, res, ne
 });
 router.get('/me/classes', check(empty, empty, z.object(page).strict()), handle(myClasses));
 router.get('/classes/:id', check(empty, params), handle(async req => classDto((await loadClassForTeacher(req.params.id, req.user!.id)).row)));
+router.get('/classes/:id/presentation', check(empty, params), handle(req => classPresentation(req.user!.id, req.params.id)));
+router.post('/classes/:id/presentation', check(z.object({sessionId: z.string().regex(/^[a-f0-9]{32}$/), studentPath: z.string().startsWith('/').max(10000)}).strict(), params), handle(req => shareClassPresentation(req.user!.id, req.params.id, req.body.sessionId, req.body.studentPath)));
 router.patch('/classes/:id', check(z.object(fields).partial().strict().refine(value => Object.keys(value).length > 0), params), handle(req => updateClass(req, 'update')));
 router.post('/classes/:id/archive', check(empty, params), handle(req => updateClass(req, 'archive')));
 router.post('/classes/:id/join-code', limit(10, 3600000, true), check(z.object({expiresInDays: z.number().int().min(1).max(30).optional()}).strict(), params), handle(req => updateClass(req, 'rotate')));

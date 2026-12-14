@@ -1,4 +1,9 @@
 const classroom = {
+  teacherClassLiveHelp: 'Giáo viên đang chia sẻ phiên cùng xem. Bạn xem cùng ký hiệu và chờ giáo viên mở đáp án; không bật camera hay ghi tiến độ.',
+  teacherClassLiveJoin: 'Vào phiên cùng xem',
+  teacherClassLiveWaiting: 'Chưa có phiên cùng xem được chia sẻ vào lớp. Tải lại danh sách để kiểm tra.',
+  refreshClasses: 'Tải lại danh sách lớp',
+  teacherClassLiveFailed: 'Chưa tải được phiên cùng xem của lớp.',
   previous: 'Trang trước', next: 'Trang tiếp',
   studentsTab: 'Học sinh', requestsTab: 'Yêu cầu', inviteTab: 'Mời',
   consentSummary: 'Bạn đồng ý chia sẻ tên và tiến độ bài giao, kể cả đã học trước, cho giáo viên; không chia sẻ email, video hay hoạt động riêng. Bạn có thể rời lớp để dừng chia sẻ; CSV giáo viên đã tải không thể thu hồi.',

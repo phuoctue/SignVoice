@@ -293,6 +293,11 @@ components:
           type: boolean
         consentVersion:
           type: string
+        studentPath:
+          type: string
+          nullable: true
+          maxLength: 10000
+          description: Live session path for an eligible student, or null; included in this class-list response without per-class polling.
         teacherName:
           type: string
         teacherVerified:
@@ -8665,6 +8670,87 @@ paths:
           description: CLASS_RATE_LIMITED / CLASS_CODE_RATE_LIMITED; Retry-After provided
         "503":
           description: CLASSROOM_NOT_READY / CLASS_INDEXES_NOT_READY
+  /api/v1/classes/{id}/presentation:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          pattern: ^[a-fA-F0-9]{24}$
+    get:
+      tags: [Classes]
+      operationId: readClassPresentation
+      summary: Read the live presentation shared with a class
+      description: >-
+        Permanent account required; active class owner or active student with current
+        consent and adult eligibility confirmation. Rechecks teacher access and collection
+        sharing. Returns only a public follow-along path, or null after expiry/end/revocation.
+        No student choices, camera, identity or progress are collected. The collection link
+        remains a transferable public capability; class discovery does not make it private.
+        GET 120/min/user; Cache-Control no-store.
+      security: [{bearerAuth: []}]
+      responses:
+        '200':
+          description: Current presentation or none
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, data]
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data:
+                    type: object
+                    required: [studentPath]
+                    properties:
+                      studentPath: {type: string, nullable: true, maxLength: 10000}
+        '401': {description: Authentication required}
+        '403': {description: Permanent account or teacher access required}
+        '404': {description: Class or eligible membership not found}
+        '429': {description: Rate limited}
+    post:
+      tags: [Classes]
+      operationId: shareClassPresentation
+      summary: Share an owned live presentation with an existing class
+      description: >-
+        Active class owner and owned valid live session required. The collection must
+        already allow link sharing. Stores one class target on the expiring session;
+        replaces that session's previous class target. No invitations or enrolment.
+        Only the matching public collection path and allowlisted follow, sign, mode,
+        choices, order, masks and session query fields are accepted; quiz publication
+        removes sign, order and masks to avoid exposing the question mapping. Writes 30/min/user.
+      security: [{bearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sessionId, studentPath]
+              properties:
+                sessionId: {type: string, pattern: '^[a-f0-9]{32}$'}
+                studentPath: {type: string, maxLength: 10000, pattern: '^/'}
+      responses:
+        '200':
+          description: Shared; Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean, enum: [true]}
+                  data:
+                    type: object
+                    properties:
+                      shared: {type: boolean, enum: [true]}
+        '401': {description: Authentication required}
+        '403': {description: Class owner required}
+        '404': {description: Class or owned live session not found}
+        '409': {description: Class archived}
+        '422': {description: Invalid session or follow path}
+        '429': {description: Rate limited}
   /api/v1/classes/{id}:
     get:
       tags:

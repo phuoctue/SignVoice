@@ -11,6 +11,7 @@ import {useAppAccount} from './app-session-guard';
 import {AppLink} from './app-link';
 import {ClassFeedback, ClassPages, useClassAction} from './classroom-controls';
 import {ConfirmDialog} from './confirm-dialog';
+import {StudentClassPresentation} from './student-class-presentation';
 import './teacher-workspace.css';
 import './classroom.css';
 
@@ -36,6 +37,7 @@ export function StudentClasses() {
   }, [request, suppliedCode, isGuest]);
   return <div className="teacher-workspace class-workspace"><header className="class-page-heading"><div><p className="class-eyebrow"><GraduationCap size={20} aria-hidden="true" />{t('myTitle')}</p><h1>{t('myTitle')}</h1><p>{t('myIntro')}</p></div></header>
     <ClassFeedback action={action} />
+    <button type="button" className="teacher-secondary" disabled={busy} onClick={reload}>{t('refreshClasses')}</button>
     <div className="class-student-grid"><section className="class-main-stack">
       {preview && <ClassConsent key={`${preview.invitationId ?? preview.classId ?? preview.code}:${preview.consentVersion}`} preview={preview} busy={action.busy} cancel={() => {previewSequence.current++; setPreview(undefined);}} accept={(classAlias, eligibilityConfirmed) => {
         void action.run(async () => {
@@ -51,6 +53,7 @@ export function StudentClasses() {
       {data?.items.map(item => <section className="class-panel" key={item.classId}><div className="class-page-heading"><div><h2>{item.name}</h2><p>{t('teacher', {name: item.teacherName})}</p></div><span className="class-state">{t(item.archived ? 'ARCHIVED' : item.state)}</span></div>
         {item.suspended && <p>{t('suspended')}</p>}{item.archived && <p>{t('archivedHelp')}</p>}{item.state === 'PENDING' && <p>{t('waiting')}</p>}
         {item.role === 'STUDENT' ? <>{!item.consentCurrent && <div className="class-notice"><p>{t('renewHelp')}</p><button type="button" className="teacher-primary" onClick={() => {previewSequence.current++; setPreview({className: item.name, teacherName: item.teacherName, teacherVerified: item.teacherVerified, consentVersion: item.consentVersion, classId: item.classId});}}>{t('renew')}</button></div>}
+          {item.state === 'ACTIVE' && item.consentCurrent && !item.archived && !item.suspended && <StudentClassPresentation studentPath={item.studentPath} />}
           <StudentAlias item={item} saved={reload} /><button className="class-danger" type="button" onClick={() => setLeaving(item)}><LogOut size={16} aria-hidden="true" />{t('leave')}</button></> : <AppLink className="teacher-secondary" href={`/app/giao-vien/hoc-sinh?class=${item.classId}`}>{t('manage')}<ArrowRight size={18} aria-hidden="true" /></AppLink>}
       </section>)}
       <ClassPages busy={busy} previous={cursors.length ? () => setCursors(rows => rows.slice(0, -1)) : undefined} next={nextCursor ? () => setCursors(rows => [...rows, nextCursor]) : undefined} />

@@ -1,4 +1,9 @@
 const classroom = {
+  teacherClassLiveHelp: 'Your teacher has shared a live presentation. Follow the same sign and wait for the teacher to reveal answers; no camera or progress recording.',
+  teacherClassLiveJoin: 'Join live presentation',
+  teacherClassLiveWaiting: 'No live presentation has been shared with this class. Refresh the list to check.',
+  refreshClasses: 'Refresh class list',
+  teacherClassLiveFailed: 'Could not load the class presentation.',
   previous: 'Previous page', next: 'Next page',
   studentsTab: 'Students', requestsTab: 'Requests', inviteTab: 'Invite',
   consentSummary: 'You agree to share your class name and assignment progress, including earlier learning, with the teacher; email, videos and personal activity stay private. Leave to stop sharing; CSV files already downloaded cannot be recalled.',
