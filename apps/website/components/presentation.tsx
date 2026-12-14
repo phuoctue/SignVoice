@@ -19,7 +19,7 @@ import {quizAnswers} from '../lib/teaching-quiz';
 import {PresentationClassShare} from './presentation-class-share';
 import {TeacherStudentSharingHelp} from './teacher-student-sharing-help';
 
-function QuizChoices({answers, correct, hidden}: {answers: PresentationWord[]; correct: PresentationWord; hidden: boolean}) {
+export function QuizChoices({answers, correct, hidden}: {answers: PresentationWord[]; correct: PresentationWord; hidden: boolean}) {
   const t = useT('appDictionary');
   const [selected, setSelected] = useState('');
   return <fieldset className="present-quiz-choices"><legend>{t('teacherQuizFour')}</legend>
@@ -32,7 +32,7 @@ function QuizChoices({answers, correct, hidden}: {answers: PresentationWord[]; c
   </fieldset>;
 }
 
-function PresentationMedia({ item, override, hidden, follow = false, classroom = false }: { item: PresentationWord; override?: PresentationWord['captionRegion']; hidden: boolean; follow?: boolean; classroom?: boolean }) {
+export function PresentationMedia({ item, override, hidden, follow = false, classroom = false }: { item: PresentationWord; override?: PresentationWord['captionRegion']; hidden: boolean; follow?: boolean; classroom?: boolean }) {
   const t = useT("appDictionary");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -82,7 +82,6 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   const captionChoices = encodeCaptionChoices(decodeCaptionChoices(query.get('masks')));
   const fourChoices = quiz && query.get('choices') === '4';
   const quizSeed = query.get('order') ?? 'lesson';
-  const [quizPool, setQuizPool] = useState<PresentationWord[]>();
   const locale = useLocale();
   const root = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -136,24 +135,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   }, []);
   const liveStatus = useStudentPresentation(kind === 'shared' ? id : '', liveSession, follow && automatic, applyLive);
   const autoLive = follow && automatic && liveStatus === 'live';
-  const studentHref = presentationStudentHref(studentBase, data?.items[currentIndex]?.studentPosition ?? position, quiz) + (captionChoices ? `&masks=${encodeURIComponent(captionChoices)}` : '') + (fourChoices ? '&choices=4' : '') + (query.get('order') ? `&order=${encodeURIComponent(quizSeed)}` : '') + (teacherLive.session ? `&session=${teacherLive.session}` : '');
-
-  useEffect(() => {
-    if (!fourChoices || !data || data.quizPool) return;
-    const controller = new AbortController();
-    setQuizPool(undefined);
-    void (async () => {
-      const items: PresentationWord[] = [];
-      for (let number = 1; number <= Math.min(data.pages, 20); number++) {
-        const value = await pages.read(number, controller.signal);
-        if (controller.signal.aborted) return;
-        if (!value.data) {setQuizPool([]); return;}
-        items.push(...value.data.items);
-      }
-      if (!controller.signal.aborted) setQuizPool(items);
-    })();
-    return () => controller.abort();
-  }, [fourChoices, data, pages]);
+  const studentHref = teacherLive.session ? `${studentBase}?follow=1&session=${teacherLive.session}${quiz ? '&mode=quiz' : ''}${fourChoices ? '&choices=4' : ''}` : presentationStudentHref(studentBase, data?.items[currentIndex]?.studentPosition ?? position, quiz) + (captionChoices ? `&masks=${encodeURIComponent(captionChoices)}` : '') + (fourChoices ? '&choices=4' : '') + (query.get('order') ? `&order=${encodeURIComponent(quizSeed)}` : '');
 
   useEffect(() => {
     if (settings) settingsDialog.current?.showModal();
@@ -418,9 +400,10 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
         </div>
         <PresentationMedia key={`${page}:${item.id}`} item={item} override={decodeCaptionChoices(captionChoices)[item.id]} hidden={hidden} follow={follow} classroom={classroom} />
         {fourChoices && (() => {
-          const pool = data?.quizPool ?? quizPool;
-          const answers = pool ? quizAnswers(pool, item, quizSeed) : [];
-          return answers.length === 4 ? <QuizChoices key={item.id} answers={answers} correct={item} hidden={hidden} /> : <p role="status">{t(pool ? 'teacherQuizUnavailable' : 'teacherQuizLoading')}</p>;
+          const pool = data?.quizPool ?? data?.items;
+          const answers = teacherLive.question ? teacherLive.question.answers.map(answer => ({...item, ...answer})) : pool ? quizAnswers(pool, item, quizSeed) : [];
+          const correct = teacherLive.question ? {...item, id: answers.find(answer => answer.word === item.word)?.id ?? ''} : item;
+          return answers.length === 4 ? <QuizChoices key={item.id} answers={answers} correct={correct} hidden={hidden} /> : <p role="status">{t(pool ? 'teacherQuizUnavailable' : 'teacherQuizLoading')}</p>;
         })()}
       </> : <div className="present-state"><h2>{t("publicSharedEmptyText")}</h2><a href={backHref}>{t("presentExit")}</a></div>}
     </section>

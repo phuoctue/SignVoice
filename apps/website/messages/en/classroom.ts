@@ -1,7 +1,8 @@
 const classroom = {
   teacherClassLiveHelp: 'Your teacher has shared a live presentation. Follow the same sign and wait for the teacher to reveal answers; no camera or progress recording.',
   teacherClassLiveJoin: 'Join live presentation',
-  teacherClassLiveWaiting: 'No live presentation has been shared with this class. This page checks every minute.',
+  teacherClassLiveWaiting: 'No live presentation has been shared with this class. Refresh the list to check.',
+  refreshClasses: 'Refresh class list',
   teacherClassLiveFailed: 'Could not load the class presentation.',
   previous: 'Previous page', next: 'Next page',
   students: 'Students', title: 'Your classrooms', intro: 'Invite students, manage memberships and learn signs together.',

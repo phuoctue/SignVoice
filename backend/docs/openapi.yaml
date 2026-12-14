@@ -293,6 +293,11 @@ components:
           type: boolean
         consentVersion:
           type: string
+        studentPath:
+          type: string
+          nullable: true
+          maxLength: 10000
+          description: Live session path for an eligible student, or null; included in this class-list response without per-class polling.
         teacherName:
           type: string
         teacherVerified:
@@ -8713,7 +8718,8 @@ paths:
         already allow link sharing. Stores one class target on the expiring session;
         replaces that session's previous class target. No invitations or enrolment.
         Only the matching public collection path and allowlisted follow, sign, mode,
-        choices, order, masks and session query fields are accepted. Writes 30/min/user.
+        choices, order, masks and session query fields are accepted; quiz publication
+        removes sign, order and masks to avoid exposing the question mapping. Writes 30/min/user.
       security: [{bearerAuth: []}]
       requestBody:
         required: true

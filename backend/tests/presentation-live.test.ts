@@ -36,7 +36,7 @@ it('requires an approved teacher and an owned shared collection, with strict rea
 });
 
 it('streams only safe state, follows teacher changes, ends on delete and rejects expired or mismatched sessions', async () => {
-  const session = (await request(app).post(base).set(auth()).send({collectionId, position: 1, hidden: true, quiz: true}).expect(201)).body.data;
+  const session = (await request(app).post(base).set(auth()).send({collectionId, position: 1, hidden: true, quiz: false}).expect(201)).body.data;
   expect(session.id).toMatch(/^[a-f0-9]{32}$/);
   const server = app.listen(0, '127.0.0.1');
   await new Promise<void>(resolve => server.once('listening', resolve));
@@ -51,7 +51,7 @@ it('streams only safe state, follows teacher changes, ends on delete and rejects
     expect(response.headers.get('cache-control')).toContain('no-store');
     const reader = response.body!.getReader(), decoder = new TextDecoder();
     let text = decoder.decode((await reader.read()).value);
-    expect(text).toContain('"position":1'); expect(text).toContain('"hidden":true');
+    expect(text).not.toContain('"position"'); expect(text).toContain('"hidden":true');
     for (const privateField of ['userId', 'collectionId', 'displayName', 'organisation']) expect(text).not.toContain(privateField);
     await request(app).patch(`${base}/${session.id}`).set('Authorization', `Bearer ${other}`).send({position: 2, hidden: false}).expect(403);
     await request(app).patch(`${base}/${session.id}`).set(auth()).send({position: 2, hidden: false}).expect(200);

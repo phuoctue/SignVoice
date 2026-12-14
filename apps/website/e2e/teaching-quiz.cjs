@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const {fixtures} = require('./web-performance.cjs');
+const {publicQuestion} = require('./presentation-question.cjs');
 function installed(name) {
   const cache = path.join(os.homedir(), 'AppData/Local/npm-cache/_npx');
   for (const entry of fs.readdirSync(cache)) {
@@ -33,7 +34,7 @@ async function audit(page, label) {
 }
 async function run() {
   const browser = await chromium.launch({executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true});
-  const errors = [], writes = [], teacherRequests = [];
+  const errors = [], writes = [], teacherRequests = [], studentRequests = [];
   const firstTeacherId = (9999).toString(16).padStart(24, '0');
   let teacherId = firstTeacherId;
   let studentPath, state = {position: 1, hidden: true, quiz: true, version: 1};
@@ -50,7 +51,8 @@ async function run() {
     });
     const teacherPage = await teacher.newPage(), studentPage = await student.newPage();
     for (const page of [teacherPage, studentPage]) page.on('pageerror', error => errors.push(error.message));
-    await studentPage.exposeFunction('currentFixture', () => state);
+    const publicState = () => publicQuestion(state, words, code, session);
+    await studentPage.exposeFunction('currentFixture', publicState);
     await student.addInitScript(() => {
       const original = window.fetch;
       window.fetch = async (url, init) => {
@@ -68,28 +70,31 @@ async function run() {
     for (const [context, isTeacher] of [[teacher, true], [student, false]]) await context.route('**/api/v1/**', async route => {
       const request = route.request(), url = new URL(request.url()), p = url.pathname;
       if (isTeacher) teacherRequests.push(`${request.method()} ${p}`);
+      else studentRequests.push(`${request.method()} ${p}`);
+      if (!isTeacher && p === `/api/v1/shared-collections/${code}`) throw new Error('Session student must never load collection contents');
+      if (p.includes(`/presentations/${session}/media/`)) return route.fulfill({path: path.join(__dirname, 'fixtures/sign.mp4'), contentType: 'video/mp4'});
       const ok = (data, status = 200) => route.fulfill({status, json: {success: true, data}});
       if (p === '/api/v1/auth/me') return ok({id: isTeacher ? teacherId : firstTeacherId, displayName: 'Fixture', isGuest: false, role: 'USER', permissions: isTeacher ? ['teacher:use'] : []});
       if (p === `/api/v1/sign-collections/${id}` || p === `/api/v1/shared-collections/${code}`) return ok(contents);
       if (p === `/api/v1/collection-teaching/${id}/lesson`) return ok({...contents, readOnly: false, attribution: '', shareCode: code});
       if (p === '/api/v1/classes') return ok({items: [classroom], nextCursor: null});
-      if (p === '/api/v1/me/classes') return ok({items: [{classId, name: classroom.name, teacherName: 'Cô Mai', state: 'ACTIVE', role: 'STUDENT', consentCurrent: true, consentVersion: '2026-12-11', classAlias: 'Hoa'}], invitations: [], nextCursor: null});
+      if (p === '/api/v1/me/classes') return ok({items: [{classId, name: classroom.name, teacherName: 'Cô Mai', state: 'ACTIVE', role: 'STUDENT', consentCurrent: true, consentVersion: '2026-12-11', classAlias: 'Hoa', studentPath: studentPath ?? null}], invitations: [], nextCursor: null});
       if (p === `/api/v1/classes/${classId}/presentation`) {
         if (request.method() === 'POST') {
           assert.ok(isTeacher); writes.push('share');
           const body = request.postDataJSON(); assert.equal(body.sessionId, session); studentPath = body.studentPath;
-          assert.ok(studentPath.includes('choices=4') && studentPath.includes('order='));
+          assert.ok(studentPath.includes('choices=4') && !studentPath.includes('order=') && !studentPath.includes('sign=') && !studentPath.includes('masks='));
           return ok({shared: true});
         }
         return ok({studentPath: studentPath ?? null});
       }
-      if (p === '/api/v1/presentations') {assert.ok(isTeacher); state = {...state, ...request.postDataJSON()}; return ok({id: session, ...state}, 201);}
+      if (p === '/api/v1/presentations') {assert.ok(isTeacher); state = {...state, ...request.postDataJSON()}; return ok({id: session, ...publicState()}, 201);}
       if (p === `/api/v1/presentations/${session}`) {
         assert.ok(isTeacher);
         if (request.method() === 'PATCH') {
           state = {...state, ...request.postDataJSON(), version: state.version + 1};
-          if (!studentPage.isClosed()) await studentPage.evaluate(value => window.dispatchEvent(new CustomEvent('fixture:live', {detail: value})), state);
-          return ok(state);
+          if (!studentPage.isClosed()) await studentPage.evaluate(value => window.dispatchEvent(new CustomEvent('fixture:live', {detail: value})), publicState());
+          return ok(publicState());
         }
         return route.fulfill({status: 204});
       }
@@ -144,10 +149,20 @@ async function run() {
     await teacherPage.getByRole('dialog').getByRole('button', {name: 'Đóng', exact: true}).click();
     await studentPage.goto(`${origin}/app/lop-cua-toi`);
     await studentPage.getByRole('link', {name: 'Vào phiên cùng xem', exact: true}).waitFor();
+    const classReads = studentRequests.filter(value => value === 'GET /api/v1/me/classes').length;
+    await studentPage.clock.install();
+    await studentPage.clock.fastForward(180000);
+    assert.equal(studentRequests.filter(value => value === 'GET /api/v1/me/classes').length, classReads, 'class list has no polling timer');
+    assert.equal(studentRequests.filter(value => /^GET \/api\/v1\/classes\/[^/]+\/presentation$/.test(value)).length, 0, 'class status arrives with the list');
     await audit(studentPage, 'student-class-390');
     await studentPage.getByRole('link', {name: 'Vào phiên cùng xem', exact: true}).click();
     await studentPage.getByText('Đang theo thầy cô · Không ghi tiến độ.', {exact: true}).waitFor();
     await studentPage.locator('.present-quiz-choices input').first().waitFor();
+    assert.equal(await studentPage.getByRole('checkbox').count(), 0, 'no opt out can unlock local answers');
+    assert.equal(await studentPage.locator('.present-navigation button').count(), 0, 'no local navigation or reveal');
+    assert.equal(await studentPage.locator('video').count(), 0, 'captioned source bytes stay on teacher screen before reveal');
+    assert.equal(await studentPage.locator('[data-correct=true]').count(), 0);
+    for (const word of words) assert.equal((await studentPage.locator('main').innerHTML()).includes(word._id), false, 'no public word IDs in DOM');
     assert.deepEqual(await studentPage.locator('.present-quiz-choices label span').allTextContents(), await teacherPage.locator('.present-quiz-choices label span').allTextContents());
     await audit(studentPage, 'student-quiz-hidden-390');
     await teacherPage.getByRole('button', {name: 'Hiện đáp án', exact: true}).click();

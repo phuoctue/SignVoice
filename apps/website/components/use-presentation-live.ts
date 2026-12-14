@@ -1,7 +1,7 @@
 "use client";
 import {useEffect, useRef, useState} from 'react';
 import type {createAppSession} from '../lib/app-session';
-import {consumePresentation, decodePresentationSession, presentationEventsPath, type LivePosition} from '../lib/presentation-live';
+import {consumePresentation, decodePresentationSession, decodeLiveQuestion, presentationEventsPath, type LiveQuestion, type LivePosition} from '../lib/presentation-live';
 
 type Request = ReturnType<typeof createAppSession>['request'];
 
@@ -10,6 +10,7 @@ export function useTeacherPresentation(request: Request | undefined, collectionI
   const latest = useRef({position, hidden});
   const [session, setSession] = useState<string>();
   const [failed, setFailed] = useState(false);
+  const [question, setQuestion] = useState<LiveQuestion>();
   const publish = useRef<(() => void) | undefined>(undefined);
   const end = useRef<(() => Promise<void>) | undefined>(undefined);
   useEffect(() => {latest.current = {position, hidden}; publish.current?.();}, [position, hidden]);
@@ -33,21 +34,25 @@ export function useTeacherPresentation(request: Request | undefined, collectionI
       if (pending) {dirty = true; return;}
       pending = true;
       try {
-        await send(`/api/v1/presentations/${id}`, () => true, {method: 'PATCH', body: latest.current, signal: controller.signal});
+        const value = await send(`/api/v1/presentations/${id}`, value => ({question: decodeLiveQuestion((value as {question?: unknown})?.question)}), {method: 'PATCH', body: latest.current, signal: controller.signal});
+        if (!stopped) setQuestion(value.question);
       } catch {if (!stopped) {setFailed(true); setSession(undefined); void close();}}
       finally {pending = false; if (dirty && !stopped) {dirty = false; schedule();}}
     }
     function schedule() {clearTimeout(timer); timer = setTimeout(() => {void flush();}, 100);}
     publish.current = schedule;
-    void send('/api/v1/presentations', decodePresentationSession, {method: 'POST', body: {collectionId, ...latest.current, quiz}}).then(async value => {
-      id = value;
+    void send('/api/v1/presentations', value => {
+      const id = decodePresentationSession(value);
+      return id ? {id, question: decodeLiveQuestion((value as {question?: unknown}).question)} : undefined;
+    }, {method: 'POST', body: {collectionId, ...latest.current, quiz}}).then(async value => {
+      id = value.id;
       if (stopped) {await send(`/api/v1/presentations/${id}`, () => true, {method: 'DELETE'}).catch(() => undefined); return;}
-      setSession(id); schedule();
+      setSession(id); setQuestion(value.question); schedule();
       heartbeat = setInterval(schedule, 30000);
     }).catch(() => {if (!stopped) setFailed(true);});
     return () => {document.removeEventListener('visibilitychange', visible); publish.current = undefined; end.current = undefined; void close();};
   }, [request, collectionId, enabled, ready, quiz]);
-  return {session, failed, end: () => end.current?.()};
+  return {session, question, failed, end: () => end.current?.()};
 }
 
 export function useStudentPresentation(code: string, session: string | undefined, enabled: boolean, update: (state: LivePosition) => void) {
