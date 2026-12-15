@@ -176,7 +176,7 @@ void main() {
     },
   );
 
-  nativeTest('native diagnostic message is capped at 120 characters', (
+  nativeTest('unknown native messages use fixed bounded vocabulary', (
     tester,
   ) async {
     await open(tester, 'vi');
@@ -188,7 +188,7 @@ void main() {
         .data!;
     expect(
       line,
-      'Mã lỗi: MediaPipeException: ${'x' * 120} (640x480, 90°, CPU)',
+      'Mã lỗi: MediaPipeException: Detector failure (640x480, 90°, CPU)',
     );
     await tester.pumpWidget(const SizedBox());
     await tester.pump();

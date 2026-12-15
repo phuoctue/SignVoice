@@ -158,25 +158,39 @@ class NativeLandmarkSource implements LandmarkSource {
         width is! int ||
         height is! int ||
         rotation is! int ||
+        width < 1 ||
+        width > 16384 ||
+        height < 1 ||
+        height > 16384 ||
+        rotation < 0 ||
+        rotation > 359 ||
         (delegate != 'CPU' && delegate != 'GPU')) {
       return null;
     }
-    final safeMessage = message
-        .replaceAll(
-          RegExp(r'[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]'),
-          ' ',
-        )
-        .replaceAll(
-          RegExp(
-            r'https?://\S+|[^\s@]+@[^\s@]*|\bbearer\s+\S+|\b(?:token|password|phone|email|cookie|authorization)\s*[:=]\s*\S+|\+?\d[\d ()-]{6,}\d',
-            caseSensitive: false,
-          ),
-          '…',
-        )
-        .replaceAll(RegExp(r'(?:[A-Za-z]:[\\/]|/).*'), '…')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
-    return '$type: ${String.fromCharCodes(safeMessage.runes.take(120))} '
+    const classes = {
+      'MediaPipeException',
+      'IllegalArgumentException',
+      'IllegalStateException',
+      'RuntimeException',
+      'IOException',
+      'SecurityException',
+      'UnsatisfiedLinkError',
+      'LinkageError',
+      'Exception',
+    };
+    // Only fixed diagnostic vocabulary crosses the native/display boundary.
+    const messages = [
+      'GL_INVALID_ENUM',
+      'GL_INVALID_VALUE',
+      'GL_INVALID_OPERATION',
+      'GL_OUT_OF_MEMORY',
+      'Invalid rotation',
+      'Model checksum mismatch',
+    ];
+    final safeType = classes.contains(type) ? type : 'Exception';
+    final safeMessage =
+        messages.where(message.contains).firstOrNull ?? 'Detector failure';
+    return '$safeType: ${String.fromCharCodes(safeMessage.runes.take(120))} '
         '(${width}x$height, $rotation°, $delegate)';
   }
 

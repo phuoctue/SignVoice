@@ -260,4 +260,54 @@ void main() {
     await source.stop();
     await sub.cancel();
   });
+
+  test('diagnostic allowlist drops embedded payloads, credentials and arbitrary classes', () async {
+    final source = NativeLandmarkSource();
+    final errors = <LandmarkSourceException>[];
+    final sub = source.frames.listen(
+      (_) {},
+      onError: (Object error) => errors.add(error as LandmarkSourceException),
+    );
+    for (final message in [
+      'access_token=demo landmarks=[0.12,0.34] pixels=[123] owner@example.com https://private.test C:\\private /data/owner 0987654321',
+      'GL_INVALID_ENUM access_token=demo landmarks=[0.12,0.34]',
+      '${'x' * 300}\n\u202e',
+    ]) {
+      await source.start();
+      await emit({
+        'type': 'unavailable',
+        'code': 'detector_failed',
+        'message': 'Detector failed',
+        'diagnostic': {
+          'exceptionClass': 'SecretOwner123',
+          'message': message,
+          'width': 640,
+          'height': 480,
+          'rotation': 90,
+          'delegate': 'CPU',
+        },
+      });
+      expect(
+        errors.last.diagnostic,
+        'Exception: ${message.startsWith('GL_') ? 'GL_INVALID_ENUM' : 'Detector failure'} (640x480, 90°, CPU)',
+      );
+    }
+    await source.start();
+    await emit({
+      'type': 'unavailable',
+      'code': 'detector_failed',
+      'message': 'Detector failed',
+      'diagnostic': {
+        'exceptionClass': 'RuntimeException',
+        'message': 'GL_INVALID_ENUM',
+        'width': 123456789,
+        'height': -1,
+        'rotation': 999,
+        'delegate': 'CPU',
+      },
+    });
+    expect(errors.last.diagnostic, isNull);
+    await source.stop();
+    await sub.cancel();
+  });
 }

@@ -2,6 +2,7 @@ package com.example.sign_voice
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Build
@@ -103,7 +104,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
                 main.post { if (token == generation) bindCamera(token) }
             } catch (error: Throwable) {
                 if (error !is Exception && error !is LinkageError) throw error
-                Log.e("SignVoicePractice", "Detector initialization failed", error)
+                logFailure("Detector initialization failed", error)
                 closeDetectors()
                 main.post { fail(token, "unavailable", "Không thể khởi tạo bộ trích tay và tư thế trên thiết bị này.") }
             }
@@ -127,7 +128,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         try { createDetectors(Delegate.GPU) }
         catch (error: Throwable) {
             if (error !is RuntimeException && error !is LinkageError) throw error
-            Log.w("SignVoicePractice", "GPU initialization failed; using CPU", error)
+            logFailure("GPU initialization failed; using CPU", error)
             closeDetectors(); createDetectors(Delegate.CPU)
         }
     }
@@ -228,7 +229,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
             catch (error: Throwable) {
                 if (error !is RuntimeException && error !is LinkageError) throw error
                 if (delegate != "GPU") throw error
-                Log.w("SignVoicePractice", "GPU inference failed; using CPU", error)
+                logFailure("GPU inference failed; using CPU", error, frame.width, frame.height, frame.imageInfo.rotationDegrees)
                 closeDetectors()
                 createDetectors(Delegate.CPU)
                 detect(image, stamp, bitmap.width, bitmap.height)
@@ -240,15 +241,23 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
             emit(event + mapOf("fps" to fps, "processingMs" to (now - begin) / 1e6), token)
         } catch (error: Throwable) {
             if (error !is Exception && error !is LinkageError) throw error
-            Log.e("SignVoicePractice", "Frame processing failed ($delegate, ${frame.width}x${frame.height}, rotation=${frame.imageInfo.rotationDegrees})", error)
-            val diagnostic = mapOf("exceptionClass" to error.javaClass.simpleName,
-                "message" to error.message.orEmpty(), "width" to frame.width, "height" to frame.height,
-                "rotation" to frame.imageInfo.rotationDegrees, "delegate" to delegate)
+            val diagnostic = logFailure("Frame processing failed", error, frame.width, frame.height, frame.imageInfo.rotationDegrees)
             main.post { fail(token, "detector_failed", "Bộ trích tay và tư thế gặp lỗi. Hãy thử mở camera lại.", diagnostic) }
         } finally {
             if (image != null) image.close() else bitmap?.recycle()
             frame.close()
         }
+    }
+
+    private fun logFailure(stage: String, error: Throwable, width: Int? = null, height: Int? = null,
+                           rotation: Int? = null): Map<String, Any> {
+        val diagnostic = PracticeDiagnostic.details(error.javaClass.simpleName, error.message,
+            width, height, rotation, delegate)
+        Log.e("SignVoicePractice", "$stage: $diagnostic")
+        if (activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Log.d("SignVoicePractice", stage, error)
+        }
+        return diagnostic
     }
 
     private fun detect(image: MPImage, stamp: Long, width: Int, height: Int): Map<String, Any?> {
