@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import Image from "next/image";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
@@ -82,9 +83,9 @@ function TopicPhoto({
 			aria-hidden="true"
 		>
 			{hasImg ? (
-				// biome-ignore lint/performance/noImgElement: Managed photos are served by Express.
-				<img
-					src={src}
+				<Image
+					src={src ?? ""}
+					sizes={`${width}px`}
 					alt=""
 					loading="lazy"
 					decoding="async"
