@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Size
+import android.util.Log
 import android.view.OrientationEventListener
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
@@ -102,6 +103,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
                 main.post { if (token == generation) bindCamera(token) }
             } catch (error: Throwable) {
                 if (error !is Exception && error !is LinkageError) throw error
+                Log.e("SignVoicePractice", "Detector initialization failed", error)
                 closeDetectors()
                 main.post { fail(token, "unavailable", "Không thể khởi tạo bộ trích tay và tư thế trên thiết bị này.") }
             }
@@ -125,6 +127,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         try { createDetectors(Delegate.GPU) }
         catch (error: Throwable) {
             if (error !is RuntimeException && error !is LinkageError) throw error
+            Log.w("SignVoicePractice", "GPU initialization failed; using CPU", error)
             closeDetectors(); createDetectors(Delegate.CPU)
         }
     }
@@ -225,6 +228,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
             catch (error: Throwable) {
                 if (error !is RuntimeException && error !is LinkageError) throw error
                 if (delegate != "GPU") throw error
+                Log.w("SignVoicePractice", "GPU inference failed; using CPU", error)
                 closeDetectors()
                 createDetectors(Delegate.CPU)
                 detect(image, stamp, bitmap.width, bitmap.height)
@@ -236,6 +240,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
             emit(event + mapOf("fps" to fps, "processingMs" to (now - begin) / 1e6), token)
         } catch (error: Throwable) {
             if (error !is Exception && error !is LinkageError) throw error
+            Log.e("SignVoicePractice", "Frame processing failed ($delegate, ${frame.width}x${frame.height}, rotation=${frame.imageInfo.rotationDegrees})", error)
             main.post { fail(token, "detector_failed", "Bộ trích tay và tư thế gặp lỗi. Hãy thử mở camera lại.") }
         } finally {
             if (image != null) image.close() else bitmap?.recycle()

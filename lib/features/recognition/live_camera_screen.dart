@@ -500,7 +500,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     } catch (error) {
       if (mounted) {
         if (stage == 'service') {
-          _fail(userError(error, fallback: 'Tính năng AI tạm thời không khả dụng. Vui lòng thử lại sau.'));
+          _fail(signAiError(error, context.l10n), sanitized: true);
         } else {
           final failure = error is MediaAccessException
               ? error
@@ -567,7 +567,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     }
   }
 
-  void _fail(String error, {bool cameraError = false}) {
+  void _fail(String error, {bool cameraError = false, bool sanitized = false}) {
     if (!mounted) return;
     if (cameraError) {
       unawaited(_stop());
@@ -585,7 +585,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       unawaited(_releaseTransport(subscription, channel));
     }
     setState(() {
-      _error = userError(error);
+      _error = sanitized ? error : userError(error);
       _cameraError = cameraError;
       _opening = false;
       _status = 'error';
@@ -1933,23 +1933,25 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: statusTone.withValues(
-                                  alpha: dark ? 0.18 : 0.10,
+                            Flexible(
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
                                 ),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                statusBadge,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: statusTone,
+                                decoration: BoxDecoration(
+                                  color: statusTone.withValues(
+                                    alpha: dark ? 0.18 : 0.10,
+                                  ),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  statusBadge,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: statusTone,
+                                  ),
                                 ),
                               ),
                             ),

@@ -10,6 +10,18 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get aiServiceUnavailable =>
+      'AI recognition is currently unavailable. Please try again later.';
+
+  @override
+  String get aiServiceSlow =>
+      'AI recognition is taking too long to respond. Please try again later.';
+
+  @override
+  String get aiServiceConnectionFailed =>
+      'Could not connect to AI recognition. Please try again.';
+
+  @override
   String get collectionPublishTitle => 'Publish collection to Explore?';
 
   @override

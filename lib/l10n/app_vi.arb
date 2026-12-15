@@ -1,5 +1,8 @@
 {
   "@@locale": "vi",
+  "aiServiceUnavailable": "Dịch vụ nhận diện AI hiện chưa sẵn sàng. Hãy thử lại sau.",
+  "aiServiceSlow": "Dịch vụ nhận diện AI phản hồi quá chậm. Hãy thử lại sau.",
+  "aiServiceConnectionFailed": "Chưa kết nối được dịch vụ nhận diện AI. Hãy thử lại.",
   "collectionPublishTitle": "Đăng bộ lên khám phá?",
   "collectionAllowLearn": "Cho phép lưu về để học",
   "collectionAllowLearnHelp": "Khi tắt, người học cần xin phép bạn trước khi lưu bản sao.",
