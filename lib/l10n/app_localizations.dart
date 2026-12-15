@@ -134,6 +134,36 @@ abstract class AppLocalizations {
   /// **'Không mở được cài đặt. Hãy cấp quyền camera trong cài đặt ứng dụng.'**
   String get classQrSettingsFailed;
 
+  /// No description provided for @classCodeShortHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ xem trước, chưa tham gia ngay.'**
+  String get classCodeShortHint;
+
+  /// No description provided for @classAliasShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên trong lớp'**
+  String get classAliasShort;
+
+  /// No description provided for @classQrHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đưa mã QR lớp vào khung'**
+  String get classQrHint;
+
+  /// No description provided for @classQrTorchOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật đèn pin'**
+  String get classQrTorchOn;
+
+  /// No description provided for @classQrTorchOff.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tắt đèn pin'**
+  String get classQrTorchOff;
+
   /// No description provided for @collectionPublishTitle.
   ///
   /// In vi, this message translates to:

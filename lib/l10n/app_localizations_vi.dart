@@ -29,6 +29,21 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không mở được cài đặt. Hãy cấp quyền camera trong cài đặt ứng dụng.';
 
   @override
+  String get classCodeShortHint => 'Chỉ xem trước, chưa tham gia ngay.';
+
+  @override
+  String get classAliasShort => 'Tên trong lớp';
+
+  @override
+  String get classQrHint => 'Đưa mã QR lớp vào khung';
+
+  @override
+  String get classQrTorchOn => 'Bật đèn pin';
+
+  @override
+  String get classQrTorchOff => 'Tắt đèn pin';
+
+  @override
   String get collectionPublishTitle => 'Đăng bộ lên khám phá?';
 
   @override

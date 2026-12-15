@@ -30,6 +30,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not open settings. Allow camera access in the app settings.';
 
   @override
+  String get classCodeShortHint => 'Preview only — you won\'t join yet.';
+
+  @override
+  String get classAliasShort => 'Name in class';
+
+  @override
+  String get classQrHint => 'Point the camera at the class QR code';
+
+  @override
+  String get classQrTorchOn => 'Turn on flashlight';
+
+  @override
+  String get classQrTorchOff => 'Turn off flashlight';
+
+  @override
   String get collectionPublishTitle => 'Publish collection to Explore?';
 
   @override

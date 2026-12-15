@@ -309,21 +309,26 @@ void main() {
     (tester) async {
       final fixture = ClassroomFixture()..items = [myClassJson()];
       await mount(tester, fixture);
-      await tap(tester, button('Rời lớp'));
+      final leaveAction = find.byKey(const Key('class-leave'));
+      final confirmLeave = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, 'Rời lớp'),
+      );
+      await tap(tester, leaveAction);
       expect(fixture.writes, isEmpty);
       await tap(tester, find.widgetWithText(TextButton, 'Hủy'));
       expect(fixture.writes, isEmpty);
-      await tap(tester, button('Rời lớp'));
+      await tap(tester, leaveAction);
       fixture.failPath = '/membership';
-      await tap(tester, find.widgetWithText(TextButton, 'Rời lớp'));
+      await tap(tester, confirmLeave);
       expect(find.text('Lớp ký hiệu'), findsOneWidget);
       expect(
         find.text('Lớp hoặc danh sách chờ đã đầy. Vui lòng liên hệ giáo viên.'),
         findsOneWidget,
       );
       fixture.failPath = null;
-      await tap(tester, button('Rời lớp'));
-      await tap(tester, find.widgetWithText(TextButton, 'Rời lớp'));
+      await tap(tester, leaveAction);
+      await tap(tester, confirmLeave);
       expect(find.text('Lớp ký hiệu'), findsNothing);
       expect(fixture.items, isEmpty);
     },
@@ -333,7 +338,7 @@ void main() {
   ) async {
     final fixture = ClassroomFixture()..items = [myClassJson()];
     await mount(tester, fixture);
-    await tap(tester, button('Đổi tên trong lớp'));
+    await tap(tester, find.byTooltip('Đổi tên trong lớp'));
     final field = find.byType(TextField).last;
     await tester.enterText(field, 'http://example.com');
     await tester.pumpAndSettle();
@@ -342,7 +347,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, button('Lưu'));
     expect(fixture.items.single['classAlias'], 'Tên mới');
-    await tap(tester, button('Đổi tên trong lớp'));
+    await tap(tester, find.byTooltip('Đổi tên trong lớp'));
     await tap(tester, button('Dùng tên ngẫu nhiên an toàn'));
     expect(jsonDecode(fixture.writes.last.body), {'classAlias': null});
     expect(find.textContaining('Học viên aaaaaa'), findsOneWidget);
