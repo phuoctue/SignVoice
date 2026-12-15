@@ -112,13 +112,27 @@ class SpeechOutput {
     }
   }
 
-  Future<void> speak(String text, {double speed = 1, double pitch = 1}) async {
+  Future<void> speak(
+    String text, {
+    double speed = 1,
+    double pitch = 1,
+    String language = 'vi',
+  }) async {
     if (text.trim().isEmpty) {
       return;
     }
     final generation = ++_generation;
     await _tts.stop();
-    await _selectVietnamese();
+    if (language == 'vi') {
+      await _selectVietnamese();
+    } else if (language == 'en') {
+      if (await _tts.isLanguageAvailable('en-US') != true ||
+          await _tts.setLanguage('en-US') != 1) {
+        throw const SpeechOutputException('Chưa dùng được giọng tiếng Anh.');
+      }
+    } else {
+      throw const SpeechOutputException('Ngôn ngữ giọng nói chưa được hỗ trợ.');
+    }
     await _tts.awaitSpeakCompletion(true);
     await _tts.setSpeechRate((speed * 0.5).clamp(0.1, 1.0));
     await _tts.setPitch(pitch.clamp(0.5, 2.0));
