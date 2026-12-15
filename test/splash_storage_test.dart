@@ -39,6 +39,46 @@ class IntroStorage extends InMemorySharedPreferencesStore {
 }
 
 void main() {
+  for (final failure in ['pending read', 'pending write']) {
+    testWidgets('ready session does not wait for intro $failure', (tester) async {
+      final auth = await authenticatedProvider();
+      addTearDown(auth.dispose);
+      SharedPreferences.resetStatic();
+      final storage = IntroStorage(failure);
+      final previous = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = storage;
+      addTearDown(() async {
+        await tester.pumpWidget(const SizedBox.shrink());
+        if (!storage.pendingRead.isCompleted) storage.pendingRead.complete({});
+        if (!storage.pendingWrite.isCompleted) {
+          storage.pendingWrite.complete(true);
+        }
+        await tester.pump();
+        SharedPreferences.resetStatic();
+        SharedPreferencesStorePlatform.instance = previous;
+      });
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: auth,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const SplashScreen(),
+            routes: {'S08': (_) => const Scaffold(body: Text('home'))},
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+      expect(find.text('home'), findsOneWidget);
+      await tester.pumpAndSettle();
+      expect(find.byType(SplashScreen), findsNothing);
+      storage.pendingRead.complete({});
+      storage.pendingWrite.complete(true);
+      await tester.pump();
+    });
+  }
+
   for (final failure in [
     'read',
     'write',

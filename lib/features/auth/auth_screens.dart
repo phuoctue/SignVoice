@@ -83,8 +83,8 @@ class _SplashScreenState extends State<SplashScreen> {
   void _restoreSession() {
     if (!mounted ||
         scheduled ||
-        introSeen == null ||
         auth == null ||
+        (introSeen == null && !auth!.isAuthenticated) ||
         auth!.isLoading ||
         auth!.state == AuthState.initial) {
       return;
@@ -92,8 +92,10 @@ class _SplashScreenState extends State<SplashScreen> {
     scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (!auth!.isLoading && auth!.state != AuthState.initial) {
-        final showIntro = !introSeen! && !auth!.isAuthenticated;
+      if (!auth!.isLoading &&
+          auth!.state != AuthState.initial &&
+          (auth!.isAuthenticated || introSeen != null)) {
+        final showIntro = introSeen == false && !auth!.isAuthenticated;
         openRoot(
           context,
           auth!.user?.isGuest == true
