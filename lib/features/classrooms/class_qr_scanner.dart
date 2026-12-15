@@ -54,13 +54,21 @@ class _ClassQrScannerState extends State<ClassQrScanner>
   }
 
   Future<void> _detected(BarcodeCapture capture) async {
-    if (!mounted || completed) return;
+    if (!mounted || completed || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
     for (final barcode in capture.barcodes) {
       final code = classCodeFromQr(barcode.rawValue ?? '');
       if (code == null) continue;
       completed = true;
-      await controller.stop();
-      if (mounted) Navigator.pop(context, code);
+      try {
+        await controller.stop();
+      } catch (_) {
+        // Return the code even if native stop fails; disposal still runs.
+      }
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.pop(context, code);
+      }
       return;
     }
     if (mounted) setState(() => invalid = context.l10n.classQrInvalid);

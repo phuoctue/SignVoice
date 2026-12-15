@@ -46,9 +46,25 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _loadIntro() async {
-    final prefs = await SharedPreferences.getInstance();
+    var seen = true;
+    try {
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 2),
+      );
+      seen = prefs.getBool('signvoice.introSeen') ?? false;
+      if (!seen) {
+        // Installation preference survives logout and account switches.
+        final saved = await prefs
+            .setBool('signvoice.introSeen', true)
+            .timeout(const Duration(seconds: 2));
+        if (!saved) seen = true;
+      }
+    } catch (_) {
+      // Optional onboarding must not block startup when storage is unavailable.
+      seen = true;
+    }
     if (!mounted) return;
-    introSeen = prefs.getBool('signvoice.introSeen') ?? false;
+    introSeen = seen;
     _restoreSession();
   }
 
@@ -74,14 +90,10 @@ class _SplashScreenState extends State<SplashScreen> {
       return;
     }
     scheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (!auth!.isLoading && auth!.state != AuthState.initial) {
         final showIntro = !introSeen! && !auth!.isAuthenticated;
-        // Installation preference survives logout and account switches.
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setBool('signvoice.introSeen', true);
-        if (!mounted) return;
         openRoot(
           context,
           auth!.user?.isGuest == true
