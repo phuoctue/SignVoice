@@ -436,9 +436,9 @@ void main() {
           final speechLabel = cfg.locale.languageCode == 'en'
               ? 'Speech → Sign'
               : 'Giọng nói → Ký hiệu';
-          final modeTriggerLabel = cfg.locale.languageCode == 'en'
-              ? 'Mode: Words/phrases'
-              : 'Chế độ: Từ/cụm từ';
+          final modeTriggerLabel = AppLocalizations.of(
+            tester.element(find.byType(LiveCameraScreen)),
+          )!.restRecognitionSettings;
           final signSem = tester.getSemantics(
             find.byKey(const ValueKey('comm-mode-sign-to-speech')),
           );
@@ -446,15 +446,20 @@ void main() {
             find.byKey(const ValueKey('comm-mode-speech-to-sign')),
           );
           final modeTriggerSem = tester.getSemantics(
-            find.byKey(const ValueKey('camera-mode-trigger')),
+            find.byKey(const ValueKey('camera-settings-trigger')),
           );
+          final settingsRect = tester.getRect(
+            find.byKey(const ValueKey('camera-settings-trigger')),
+          );
+          expect(settingsRect.width, greaterThanOrEqualTo(48));
+          expect(settingsRect.height, greaterThanOrEqualTo(48));
           expect(signSem.label, signLabel);
           expect(speechSem.label, speechLabel);
           expect(
             speechSem.getSemanticsData().hasAction(SemanticsAction.tap),
             isTrue,
           );
-          expect(modeTriggerSem.label, modeTriggerLabel);
+          expect(modeTriggerSem.getSemanticsData().tooltip, modeTriggerLabel);
           expect(
             modeTriggerSem.getSemanticsData().hasAction(SemanticsAction.tap),
             isTrue,

@@ -143,7 +143,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       final state = AppState();
       addTearDown(state.dispose);
-        await tester.runAsync(SignSuggestions.load);
+      await tester.runAsync(SignSuggestions.load);
       final capture = GlobalKey();
       const evidence = String.fromEnvironment('COMMSET_SCREENSHOTS');
       if (evidence.isNotEmpty) {
@@ -204,11 +204,21 @@ void main() {
       expect(find.byKey(const ValueKey('camera-suggestions')), findsNothing);
       expect(find.byKey(const ValueKey('camera-mode-trigger')), findsNothing);
       await screenshot('empty');
-        if (evidence.isNotEmpty) {
-          await tester.tap(find.byKey(const ValueKey('camera-allow-button')));
-          await tester.pumpAndSettle();
-          await screenshot('recording');
-        }
+      await tester.tap(find.byKey(const ValueKey('camera-allow-button')));
+      await tester.pumpAndSettle();
+      final actions = tester.getRect(
+        find.byKey(const ValueKey('camera-live-actions')),
+      );
+      final preview = tester.getRect(
+        find.byKey(const ValueKey('camera-preview-box')),
+      );
+      final results = tester.getRect(
+        find.byKey(const ValueKey('camera-result-section')),
+      );
+      expect(actions.bottom, lessThanOrEqualTo(preview.top));
+      expect(results.top - preview.bottom, 8);
+      expect(tester.takeException(), isNull);
+      await screenshot('recording');
       await tester.tap(find.byTooltip('Cài đặt nhận diện'));
       await tester.pumpAndSettle();
       expect(find.text('Nâng cao & chẩn đoán'), findsNothing);

@@ -304,7 +304,9 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     if (label && autoSpeak) speakWords([label]);
   }, [autoSpeak, label, speakWords]);
 
-  useEffect(() => { if (status === "expired") clearTranslation(); }, [status, clearTranslation]);
+  useEffect(() => {
+    if (status === "expired") { clearTranslation(); stopReading(); }
+  }, [status, clearTranslation, stopReading]);
 
   async function translateSentence() {
     clearTranslation();

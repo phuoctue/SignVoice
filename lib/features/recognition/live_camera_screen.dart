@@ -1274,6 +1274,52 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                   const SizedBox(height: 10),
                   // Compact camera launcher when idle; live viewfinder when camera is active.
                   if (live) ...[
+                    Row(
+                      key: const ValueKey('camera-live-actions'),
+                      children: [
+                        Expanded(
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppColors.blue,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: _opening ? null : _start,
+                            icon: const Icon(Icons.refresh, size: 18),
+                            label: Text(l10n.retry),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(48, 48),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 10,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: _opening ? null : _stop,
+                            icon: const Icon(
+                              Icons.videocam_off_outlined,
+                              size: 18,
+                            ),
+                            label: Text(l10n.restStopCamera),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
                     Container(
                       key: const ValueKey('camera-preview-box'),
                       height: cameraHeight,
@@ -1451,60 +1497,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                           ),
                         ],
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      key: const ValueKey('camera-live-actions'),
-                      children: [
-                        Expanded(
-                          child: FilledButton.icon(
-                            style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.blue,
-                              foregroundColor: Colors.white,
-                              minimumSize: const Size(48, 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 10,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            onPressed: _opening ? null : _start,
-                            icon: const Icon(Icons.refresh, size: 18),
-                            label: Text(
-                              l10n.retry,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: OutlinedButton.icon(
-                            style: OutlinedButton.styleFrom(
-                              minimumSize: const Size(48, 48),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 10,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            onPressed: _opening ? null : _stop,
-                            icon: const Icon(
-                              Icons.videocam_off_outlined,
-                              size: 18,
-                            ),
-                            label: Text(
-                              l10n.restStopCamera,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                        ),
-                      ],
                     ),
                   ] else
                     Container(
