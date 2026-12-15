@@ -1,4 +1,9 @@
 export default {
+  recognitionSettings: "Cài đặt nhận diện",
+  translationLanguage: "Ngôn ngữ dịch câu",
+  usingEnglishVoice: "Thiết bị thiếu giọng Tiếng Việt. Đang dùng giọng English.",
+  usingVietnameseVoice: "Thiết bị thiếu giọng English. Đang dùng giọng Tiếng Việt.",
+
   candidateResultsReady: "Chọn kết quả nhận diện: {signs}.",
   recognitionCandidates: "Chọn kết quả nhận diện",
   candidateKeys: "Phím 1 / 2 / 3",

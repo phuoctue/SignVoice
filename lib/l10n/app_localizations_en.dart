@@ -8017,4 +8017,48 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collectionPublishEmpty =>
       'Add at least one public sign before publishing.';
+
+  @override
+  String get commMode => 'Mode';
+
+  @override
+  String get commAutoSpeak => 'Read results aloud';
+
+  @override
+  String get commTranslationLanguage => 'Sentence translation language';
+
+  @override
+  String get commSignLanguage => 'Sign language';
+
+  @override
+  String get commVoiceLanguage => 'Voice language';
+
+  @override
+  String get commVietnamese => 'Vietnamese';
+
+  @override
+  String get commCloseSettings => 'Close settings';
+
+  @override
+  String get commSaveSettings => 'Save';
+
+  @override
+  String get commNextWordSuggestions => 'Next word suggestions';
+
+  @override
+  String get commTranslateSentence => 'Translate sentence';
+
+  @override
+  String get commTranslating => 'Translating…';
+
+  @override
+  String get commVoiceUnavailable => 'Speech is unavailable on this device.';
+
+  @override
+  String get commUsingEnglishVoice =>
+      'Vietnamese voice unavailable. Using English.';
+
+  @override
+  String get commUsingVietnameseVoice =>
+      'English voice unavailable. Using Vietnamese.';
 }

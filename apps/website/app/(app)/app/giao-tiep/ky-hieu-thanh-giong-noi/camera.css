@@ -751,3 +751,23 @@
 @media (max-width: 340px) {
   .camera-result-footer { grid-template-columns: minmax(0, 1fr); }
 }
+
+.camera-settings-toolbar { display: flex; justify-content: flex-end; margin-block: 8px; }
+.camera-settings-toolbar .camera-mode-popover { width: min(100%, 340px); }
+.camera-settings-toolbar .camera-mode-panel {
+  top: calc(100% + 8px); bottom: auto;
+  z-index: 30; width: min(340px, calc(100vw - 32px)); max-height: 65dvh; overflow-y: auto;
+}
+.camera-settings-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-left: 10px; }
+.camera-settings-head button { min-width: 48px; min-height: 48px; }
+.camera-settings-languages { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; padding: 12px; }
+.camera-settings-languages label { min-width: 0; display: grid; gap: 6px; }
+.camera-settings-languages select { width: 100%; min-width: 0; min-height: 48px; }
+.camera-mode-option, .camera-switch, .camera-tools button { min-height: 48px; min-width: 48px; }
+.camera-mode-trigger { min-height: 48px; }
+.camera-settings-toolbar .camera-mode-trigger-label { white-space: normal; }
+@media (max-width: 639px) {
+  .camera-settings-toolbar .camera-mode-panel {
+    position: fixed; inset: 72px 16px 88px; width: auto; max-height: none;
+  }
+}

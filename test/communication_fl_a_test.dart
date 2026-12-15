@@ -129,7 +129,10 @@ void main() {
       expect(find.textContaining('Giữ mặt và cả hai tay'), findsOneWidget);
       expect(find.text('tay trái'), findsOneWidget);
       expect(find.text('tay phải'), findsOneWidget);
-      expect(find.textContaining('gửi tới dịch vụ AI, không lưu'), findsOneWidget);
+      expect(
+        find.textContaining('gửi tới dịch vụ AI, không lưu'),
+        findsOneWidget,
+      );
       expect(find.text('Hướng dẫn và cài đặt nhận diện'), findsNothing);
       expect(find.text('Tìm hiểu thêm'), findsNothing);
 
@@ -180,19 +183,24 @@ void main() {
       expect(find.byType(LiveCameraScreen), findsOneWidget);
       expect(find.text('Dừng camera'), findsOneWidget);
 
-      // (2) Compact mode trigger opens bottom sheet, selecting mode closes it immediately.
-      await tester.tap(find.byKey(const ValueKey('camera-mode-trigger')));
+      expect(find.byKey(const ValueKey('camera-mode-trigger')), findsNothing);
+      await tester.tap(find.byTooltip('Cài đặt nhận diện'));
       await tester.pumpAndSettle();
-      expect(find.text('Chế độ nhận diện'), findsOneWidget);
       expect(find.text('Tự đọc kết quả'), findsOneWidget);
-      expect(find.text('Hiện phân tích OpenCV'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('camera-mode-option-letters')));
+      expect(find.text('Hiện phân tích OpenCV'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('camera-settings-mode')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Chữ cái').last);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('camera-settings-save')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('camera-settings-save')));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 20)),
       );
       await tester.pumpAndSettle();
-      expect(find.text('Chế độ nhận diện'), findsNothing);
-      expect(find.textContaining('Chữ cái'), findsOneWidget);
       expect(channels.last.sent.last['mode'], 'letters');
 
       // Continuous recognition receives the next sign on the active stream.
@@ -270,9 +278,7 @@ void main() {
               input: speech,
               sequenceLoader: fakeLoader,
             ),
-            routes: {
-              'S19': (_) => const TranscriptScreen(fullscreen: true),
-            },
+            routes: {'S19': (_) => const TranscriptScreen(fullscreen: true)},
           ),
         ),
       );
@@ -294,7 +300,9 @@ void main() {
 
       // (4) Mic dock is at the top (below mode switch, above translate row).
       final modeBottom = tester
-          .getBottomLeft(find.byKey(const ValueKey('communication-mode-switch')))
+          .getBottomLeft(
+            find.byKey(const ValueKey('communication-mode-switch')),
+          )
           .dy;
       final micTop = tester
           .getTopLeft(find.byKey(const ValueKey('speech-mic-panel')))
@@ -372,26 +380,27 @@ void main() {
     },
   );
 
-  testWidgets('dictionary SignReferenceImages (enableZoom=false) does not open lightbox', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: SignReferenceImages(
-            urls: ['https://example.org/1.jpg', 'https://example.org/2.jpg'],
-            word: 'xin chào',
+  testWidgets(
+    'dictionary SignReferenceImages (enableZoom=false) does not open lightbox',
+    (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SignReferenceImages(
+              urls: ['https://example.org/1.jpg', 'https://example.org/2.jpg'],
+              word: 'xin chào',
+            ),
           ),
         ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('sign-image-zoom-0')), findsNothing);
-    expect(find.byKey(const ValueKey('sign-step-thumb-0')), findsNothing);
-    await tester.tap(find.byType(PageView));
-    await tester.pumpAndSettle();
-    expect(find.byType(SignImageLightbox), findsNothing);
-  });
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sign-image-zoom-0')), findsNothing);
+      expect(find.byKey(const ValueKey('sign-step-thumb-0')), findsNothing);
+      await tester.tap(find.byType(PageView));
+      await tester.pumpAndSettle();
+      expect(find.byType(SignImageLightbox), findsNothing);
+    },
+  );
 
   testWidgets(
     'no RenderFlex overflow at 360dp and 412dp in light/dark mode with TextScale 1.3',
@@ -432,9 +441,8 @@ void main() {
                 child: MaterialApp(
                   theme: makeTheme(dark: dark, highContrast: false),
                   builder: (context, child) => MediaQuery(
-                    data: MediaQuery.of(
-                      context,
-                    ).copyWith(textScaler: const TextScaler.linear(1.3)),
+                    data: MediaQuery.of(context)
+                        .copyWith(textScaler: const TextScaler.linear(1.3)),
                     child: child!,
                   ),
                   home: entry.$2,

@@ -5680,5 +5680,19 @@
   "restSavingConversation": "Đang lưu…",
   "restRecognitionSettings": "Cài đặt nhận diện",
   "collectionPublishModerationBlocked": "Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.",
-  "collectionPublishEmpty": "Thêm ít nhất một ký hiệu công khai trước khi đăng bộ."
+  "collectionPublishEmpty": "Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.",
+  "commMode": "Chế độ",
+  "commAutoSpeak": "Tự đọc kết quả",
+  "commTranslationLanguage": "Ngôn ngữ dịch câu",
+  "commSignLanguage": "Ngôn ngữ ký hiệu",
+  "commVoiceLanguage": "Giọng đọc",
+  "commVietnamese": "Tiếng Việt",
+  "commCloseSettings": "Đóng cài đặt",
+  "commSaveSettings": "Lưu",
+  "commNextWordSuggestions": "Gợi ý từ tiếp theo",
+  "commTranslateSentence": "Dịch câu",
+  "commTranslating": "Đang dịch…",
+  "commVoiceUnavailable": "Chưa phát được giọng đọc trên thiết bị này.",
+  "commUsingEnglishVoice": "Thiết bị thiếu giọng Tiếng Việt. Đang dùng giọng English.",
+  "commUsingVietnameseVoice": "Thiết bị thiếu giọng English. Đang dùng giọng Tiếng Việt."
 }

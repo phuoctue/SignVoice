@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -13,6 +16,7 @@ import 'package:sign_voice/core/theme.dart';
 import 'package:sign_voice/features/recognition/live_camera_screen.dart';
 import 'package:sign_voice/services/sign_ai/speech_output.dart';
 import 'package:sign_voice/services/sign_ai/camera_sentence.dart';
+import 'package:sign_voice/l10n/app_localizations.dart';
 
 import 'media_permissions_test.dart' show FakeCamera;
 
@@ -98,6 +102,203 @@ void main() {
     () => binding.defaultBinaryMessenger.setMockMethodCallHandler(tts, null),
   );
 
+  for (final missing in ['vi', 'en']) {
+    test('camera speech falls back when $missing is unavailable', () async {
+      binding.defaultBinaryMessenger.setMockMethodCallHandler(tts, (
+        call,
+      ) async {
+        calls.add(call);
+        if (call.method == 'isLanguageAvailable') {
+          return !'${call.arguments}'.startsWith(missing);
+        }
+        if (call.method == 'getVoices' || call.method == 'getEngines') {
+          return [];
+        }
+        return 1;
+      });
+      final notices = <String>[];
+      await SpeechOutput().speak(
+        'Hello',
+        language: missing,
+        allowFallback: true,
+        onFallback: notices.add,
+      );
+      final other = missing == 'vi' ? 'en' : 'vi';
+      expect(notices, [other]);
+      expect(
+        calls.lastWhere((call) => call.method == 'setLanguage').arguments,
+        other == 'en' ? 'en-US' : 'vi-VN',
+      );
+      expect(calls.where((call) => call.method == 'speak'), hasLength(1));
+    });
+  }
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('settings persist and suggestions clear at scale $scale', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final state = AppState();
+      addTearDown(state.dispose);
+        await tester.runAsync(SignSuggestions.load);
+      final capture = GlobalKey();
+      const evidence = String.fromEnvironment('COMMSET_SCREENSHOTS');
+      if (evidence.isNotEmpty) {
+        await tester.runAsync(() async {
+          final font = FontLoader('Roboto')
+            ..addFont(
+              File('C:/Windows/Fonts/arial.ttf')
+                  .readAsBytes()
+                  .then((b) => ByteData.sublistView(b)),
+            );
+          await font.load();
+          final icons = FontLoader('MaterialIcons')
+            ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+          await icons.load();
+        });
+      }
+      Future<void> screenshot(String name) async {
+        if (evidence.isEmpty) return;
+        await tester.runAsync(() async {
+          final boundary =
+              capture.currentContext!.findRenderObject()!
+                  as RenderRepaintBoundary;
+          final image = await boundary.toImage();
+          final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+          await File('$evidence/COMMSET-app-$name-$scale.png')
+              .writeAsBytes(bytes!.buffer.asUint8List());
+          image.dispose();
+        });
+      }
+
+      Widget app() => RepaintBoundary(
+        key: capture,
+        child: MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: makeTheme(dark: false, highContrast: false),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          locale: const Locale('vi'),
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: AppScope(
+            state: state,
+            child: LiveCameraScreen(
+              cameraFactory: ({required front}) => FakeCamera(() async {}),
+              ticketLoader: () async => 'fixture-only',
+              channelFactory: (_) => _Channel(),
+              translateSentence: (_, _, to) async =>
+                  to == 'en' ? 'Thank you.' : 'Cảm ơn.',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('camera-suggestions')), findsNothing);
+      expect(find.byKey(const ValueKey('camera-mode-trigger')), findsNothing);
+      await screenshot('empty');
+        if (evidence.isNotEmpty) {
+          await tester.tap(find.byKey(const ValueKey('camera-allow-button')));
+          await tester.pumpAndSettle();
+          await screenshot('recording');
+        }
+      await tester.tap(find.byTooltip('Cài đặt nhận diện'));
+      await tester.pumpAndSettle();
+      expect(find.text('Nâng cao & chẩn đoán'), findsNothing);
+      expect(find.text('Hiện phân tích OpenCV'), findsNothing);
+      expect(find.text('VSL'), findsOneWidget);
+      expect(find.text('ASL'), findsNothing);
+      await screenshot('settings');
+      await tester.tap(find.byKey(const ValueKey('camera-switch-auto-speak')));
+      for (final key in [
+        'camera-settings-translation',
+        'camera-settings-voice',
+      ]) {
+        final field = find.byKey(ValueKey(key));
+        await tester.ensureVisible(field);
+        await tester.pumpAndSettle();
+        await tester.tap(field);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('English').last);
+        await tester.pumpAndSettle();
+      }
+      final save = find.byKey(const ValueKey('camera-settings-save'));
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getBool('sign_camera_auto_speak'), isTrue);
+      expect(prefs.getString('sign_camera_translation_language'), 'en');
+      expect(prefs.getString('sign_camera_voice_language'), 'en');
+      state.addWord('cảm ơn');
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('camera-suggestions')), findsOneWidget);
+      await prefs.setBool('sign_sentence_translation_privacy_seen', true);
+      final translate = find.byKey(const ValueKey('camera-translate'));
+      await tester.ensureVisible(translate);
+      await tester.pumpAndSettle();
+      await tester.tap(translate);
+      await tester.pumpAndSettle();
+      expect(find.text('Thank you.'), findsOneWidget);
+      await tester.ensureVisible(find.text('Phát giọng nói'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Phát giọng nói'));
+      await tester.pumpAndSettle();
+      expect(
+        calls.lastWhere((call) => call.method == 'setLanguage').arguments,
+        'en-US',
+      );
+      expect(
+        calls.lastWhere((call) => call.method == 'speak').arguments.toString(),
+        contains('Thank you.'),
+      );
+      state.update(() => state.sentence.clear());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('camera-suggestions')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Cài đặt nhận diện'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<SwitchListTile>(
+              find.byKey(const ValueKey('camera-switch-auto-speak')),
+            )
+            .value,
+        isTrue,
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const ValueKey('camera-settings-translation')),
+            )
+            .initialValue,
+        'en',
+      );
+      expect(
+        tester
+            .widget<DropdownButtonFormField<String>>(
+              find.byKey(const ValueKey('camera-settings-voice')),
+            )
+            .initialValue,
+        'en',
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    });
+  }
+
   test(
     'English speech selects its language and stop cancels pending voice setup',
     () async {
@@ -124,7 +325,7 @@ void main() {
   );
 
   for (final scale in [1.0, 2.0]) {
-    for (final settings in [false, true]) {
+    for (final settings in [true]) {
       testWidgets(
         'scale $scale ${settings ? "settings" : "mode sheet"} rejects old stream during settings write',
         (tester) async {
@@ -180,7 +381,9 @@ void main() {
           if (settings) {
             await tester.tap(find.byTooltip('Cài đặt nhận diện'));
             await tester.pumpAndSettle();
-            await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+            await tester.tap(
+              find.byKey(const ValueKey('camera-settings-mode')),
+            );
             await tester.pumpAndSettle();
             await tester.tap(find.text('Chữ cái').last);
             await tester.pumpAndSettle();
@@ -190,15 +393,11 @@ void main() {
             await tester.pumpAndSettle();
             await tester.pump(const Duration(milliseconds: 300));
             await tester.pumpAndSettle();
-          } else {
-            await tester.tap(find.byKey(const ValueKey('camera-mode-trigger')));
-            await tester.pumpAndSettle();
-            await tester.tap(
-              find.byKey(const ValueKey('camera-mode-option-letters')),
-            );
-            await tester.pumpAndSettle();
           }
-          expect(find.textContaining('Chữ cái'), findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('camera-mode-trigger')),
+            findsNothing,
+          );
           expect(candidate, findsNothing);
           await tester.runAsync(
             () => Future<void>.delayed(const Duration(milliseconds: 20)),
@@ -285,15 +484,15 @@ void main() {
         await tester.pumpAndSettle();
         channel.result('A', [
           {'label': 'A', 'score': .8},
-          {'label': 'B', 'score': .1},
+          {'label': 'cảm ơn', 'score': .1},
           {'label': 'C', 'score': .06},
           {'label': 'D', 'score': .04},
         ]);
         await tester.pumpAndSettle();
-        final candidate = find.byKey(const ValueKey('camera-candidate-B'));
+        final candidate = find.byKey(const ValueKey('camera-candidate-cảm ơn'));
         await tester.ensureVisible(candidate);
         await tester.pumpAndSettle();
-        expect(find.text('B · 10%'), findsOneWidget);
+        expect(find.text('cảm ơn · 10%'), findsOneWidget);
         final staleChoice = tester.widget<ActionChip>(candidate).onPressed!;
         expect(
           find.byKey(const ValueKey('camera-other-candidates')),
@@ -307,8 +506,11 @@ void main() {
         expect(find.textContaining('wrong ·'), findsNothing);
         await tester.tap(candidate);
         await tester.pumpAndSettle();
-        expect(state.sentence, ['B']);
-        expect(find.byKey(const ValueKey('camera-candidate-B')), findsNothing);
+        expect(state.sentence, ['cảm ơn']);
+        expect(
+          find.byKey(const ValueKey('camera-candidate-cảm ơn')),
+          findsNothing,
+        );
         // A different confirmation without scores cannot inherit the prior shortlist.
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 850)),
@@ -321,7 +523,7 @@ void main() {
         );
         expect(find.byKey(const ValueKey('camera-candidate-A')), findsNothing);
         staleChoice();
-        expect(state.sentence, ['B']);
+        expect(state.sentence, ['cảm ơn']);
         final suggestions = find.byKey(const ValueKey('camera-suggestions'));
         final suggestion = find
             .descendant(of: suggestions, matching: find.byType(ActionChip))

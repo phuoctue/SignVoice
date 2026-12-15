@@ -5101,5 +5101,19 @@
   "restSavingConversation": "Saving…",
   "restRecognitionSettings": "Recognition settings",
   "collectionPublishModerationBlocked": "This collection is under moderation. Edit it and resubmit for review.",
-  "collectionPublishEmpty": "Add at least one public sign before publishing."
+  "collectionPublishEmpty": "Add at least one public sign before publishing.",
+  "commMode": "Mode",
+  "commAutoSpeak": "Read results aloud",
+  "commTranslationLanguage": "Sentence translation language",
+  "commSignLanguage": "Sign language",
+  "commVoiceLanguage": "Voice language",
+  "commVietnamese": "Vietnamese",
+  "commCloseSettings": "Close settings",
+  "commSaveSettings": "Save",
+  "commNextWordSuggestions": "Next word suggestions",
+  "commTranslateSentence": "Translate sentence",
+  "commTranslating": "Translating…",
+  "commVoiceUnavailable": "Speech is unavailable on this device.",
+  "commUsingEnglishVoice": "Vietnamese voice unavailable. Using English.",
+  "commUsingVietnameseVoice": "English voice unavailable. Using Vietnamese."
 }

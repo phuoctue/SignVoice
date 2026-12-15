@@ -7704,4 +7704,49 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get collectionPublishEmpty =>
       'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.';
+
+  @override
+  String get commMode => 'Chế độ';
+
+  @override
+  String get commAutoSpeak => 'Tự đọc kết quả';
+
+  @override
+  String get commTranslationLanguage => 'Ngôn ngữ dịch câu';
+
+  @override
+  String get commSignLanguage => 'Ngôn ngữ ký hiệu';
+
+  @override
+  String get commVoiceLanguage => 'Giọng đọc';
+
+  @override
+  String get commVietnamese => 'Tiếng Việt';
+
+  @override
+  String get commCloseSettings => 'Đóng cài đặt';
+
+  @override
+  String get commSaveSettings => 'Lưu';
+
+  @override
+  String get commNextWordSuggestions => 'Gợi ý từ tiếp theo';
+
+  @override
+  String get commTranslateSentence => 'Dịch câu';
+
+  @override
+  String get commTranslating => 'Đang dịch…';
+
+  @override
+  String get commVoiceUnavailable =>
+      'Chưa phát được giọng đọc trên thiết bị này.';
+
+  @override
+  String get commUsingEnglishVoice =>
+      'Thiết bị thiếu giọng Tiếng Việt. Đang dùng giọng English.';
+
+  @override
+  String get commUsingVietnameseVoice =>
+      'Thiết bị thiếu giọng English. Đang dùng giọng Tiếng Việt.';
 }

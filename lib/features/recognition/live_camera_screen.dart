@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
@@ -96,11 +95,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   bool _privacyOpening = false;
   String _url = SignAiConfig.defaultUrl, _mode = 'words', _status = 'idle';
   String? _error, _confirmed, _speechError;
-  String _landmarkSource = 'cpu';
   bool _localTrackingActive = false;
   int _lastUiUpdate = -1000;
-  String _wordEngine = '';
-  double _embeddingWeight = 0;
   bool _front = true, _opening = false, _ready = false, _pending = false;
   bool _cameraReady = false, _cameraError = false, _starting = false;
   bool _liveObservations = false;
@@ -113,19 +109,18 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   );
   num? _pendingObservation;
   LocalHandObservation? _waitingObservation;
-  bool _autoSpeak = false, _showOpenCv = false, _resume = false;
+  bool _autoSpeak = false, _resume = false;
+  String _voiceLanguage = 'vi';
+  final _voiceFallbackNotices = <String>{};
   bool _guideSeen = true, _showSkeleton = true;
   bool _savingConversation = false, _savedConversation = false;
   String? _restingLabel;
   int _restStartMs = 0, _restSeenMs = 0;
   final List<String> _fallbackSentence = [];
   int _generation = 0, _sequence = 0, _lastSend = -100, _lastResult = 0;
-  int _protocol = 1, _hands = 0, _classes = 0, _dropped = 0, _lastEvent = 0;
-  double _processingMs = 0, _fps = 0;
+  int _protocol = 1, _hands = 0, _lastEvent = 0;
   StreamTiming _streamTiming = StreamTiming();
   List<dynamic> _landmarks = [];
-  Map<String, dynamic> _opencv = {};
-  Map<String, dynamic> _inference = {};
   Timer? _watchdog;
 
   @override
@@ -225,6 +220,17 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     setState(() {
       _guideSeen = seen;
       _showSkeleton = skeleton;
+      _autoSpeak = prefs.getBool('sign_camera_auto_speak') ?? false;
+      _voiceLanguage = prefs.getString('sign_camera_voice_language') == 'en'
+          ? 'en'
+          : 'vi';
+      _translation.setInput(
+        _currentSentence(_sentenceState),
+        to: prefs.getString('sign_camera_translation_language') == 'en'
+            ? 'en'
+            : 'vi',
+        notify: false,
+      );
       if (!_opening && _camera == null) {
         if (SignAiConfig.configuredUrl.isEmpty) {
           _url = prefs.getString('sign_ai_service_url') ?? _url;
@@ -291,8 +297,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       setState(() {
         _opening = false;
         _landmarks = [];
-        _opencv = {};
-        _inference = {};
         _confirmed = null;
         _recognition = null;
         _hands = 0;
@@ -500,7 +504,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     } catch (error) {
       if (mounted) {
         if (stage == 'service') {
-          _fail(userError(error, fallback: 'Tính năng AI tạm thời không khả dụng. Vui lòng thử lại sau.'));
+          _fail(
+            userError(
+              error,
+              fallback:
+                  'Tính năng AI tạm thời không khả dụng. Vui lòng thử lại sau.',
+            ),
+          );
         } else {
           final failure = error is MediaAccessException
               ? error
@@ -593,8 +603,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _recognition = null;
       _restingLabel = null;
       _landmarks = [];
-      _opencv = {};
-      _inference = {};
       _hands = 0;
     });
   }
@@ -632,12 +640,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         _protocol = (message['stream_protocol'] as num?)?.toInt() ?? 1;
         _liveObservations = message['live_glyph_observations'] == true;
         _liveWordObservations = message['live_word_observations'] == true;
-        _classes = (message['word_classes'] as num?)?.toInt() ?? 0;
-        _wordEngine = message['word_engine']?.toString() ?? '';
-        _embeddingWeight =
-            ((message['word_policy'] as Map?)?['embed_weight'] as num?)
-                ?.toDouble() ??
-            0;
       });
       return;
     }
@@ -692,8 +694,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
 
     void updateUi() {
       _landmarks = message['landmarks'] as List? ?? [];
-      _opencv = message['opencv'] as Map<String, dynamic>? ?? {};
-      _inference = message['inference'] as Map<String, dynamic>? ?? {};
       _confirmed = nextConfirmed;
       if (stillResting) {
         _recognition = null;
@@ -701,11 +701,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         _recognition = incomingRecognition;
       }
       _hands = (message['hands'] as num?)?.toInt() ?? 0;
-      _processingMs = (message['processing_ms'] as num?)?.toDouble() ?? 0;
-      _fps = (message['detection_fps'] as num?)?.toDouble() ?? 0;
-      _dropped = (message['dropped_frames'] as num?)?.toInt() ?? 0;
       _status = message['status']?.toString() ?? 'tracking';
-      _landmarkSource = message['landmark_source']?.toString() ?? 'cpu';
     }
 
     // Joints use their own notifier. Do not rebuild the whole screen for every
@@ -889,7 +885,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     }
   }
 
-  Future<void> _speak(String text, {String language = 'vi'}) async {
+  Future<void> _speak(String text) async {
     if (text.trim().isEmpty) return;
     final revision = _translation.revision;
     setState(() => _speechError = null);
@@ -899,297 +895,150 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         text,
         speed: state?.speechSpeed ?? 1,
         pitch: state?.speechPitch ?? 1,
-        language: language,
+        language: _voiceLanguage,
+        allowFallback: true,
+        onFallback: (language) {
+          if (mounted && _voiceFallbackNotices.add(_voiceLanguage)) {
+            toast(
+              context,
+              language == 'en'
+                  ? context.l10n.commUsingEnglishVoice
+                  : context.l10n.commUsingVietnameseVoice,
+            );
+          }
+        },
       );
     } catch (_) {
       if (mounted && revision == _translation.revision) {
-        setState(
-          () => _speechError =
-              'Chưa phát được giọng nói đã chọn trên thiết bị này.',
-        );
+        setState(() => _speechError = context.l10n.commVoiceUnavailable);
       }
     }
   }
 
-  Future<void> _selectMode(String nextMode) async {
-    final changed = nextMode != _mode;
-    final reconnect = _camera != null && changed;
-    setState(() => _mode = nextMode);
-    if (changed) {
-      setState(() {
-        _confirmed = null;
-        _recognition = null;
-      });
-      await _stop();
-    }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('sign_ai_mode', nextMode);
-    if (reconnect && mounted) await _start();
-  }
-
-  Future<void> _openModeSheet() async {
-    final scheme = Theme.of(context).colorScheme;
-    await showAdaptivePanel<void>(
-      context: context,
-      backgroundColor: scheme.surface,
-      maxWidth: 480,
-      builder: (sheetContext) => StatefulBuilder(
-        builder: (context, updateSheet) => SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Chế độ nhận diện',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Đóng',
-                      onPressed: () => Navigator.pop(sheetContext),
-                      icon: const Icon(Icons.close, size: 20),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                for (final (value, label) in _cameraModeOptions)
-                  ListTile(
-                    key: ValueKey('camera-mode-option-$value'),
-                    dense: true,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    selected: _mode == value,
-                    selectedTileColor: scheme.primary.withValues(alpha: 0.12),
-                    title: Text(
-                      label,
-                      style: TextStyle(
-                        fontWeight: _mode == value
-                            ? FontWeight.w700
-                            : FontWeight.w500,
-                      ),
-                    ),
-                    trailing: _mode == value
-                        ? Icon(Icons.check, color: scheme.primary, size: 20)
-                        : null,
-                    onTap: () {
-                      Navigator.pop(sheetContext);
-                      unawaited(_selectMode(value));
-                    },
-                  ),
-                const Divider(height: 20),
-                SwitchListTile(
-                  key: const ValueKey('camera-switch-auto-speak'),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  title: const Text('Tự đọc kết quả'),
-                  value: _autoSpeak,
-                  onChanged: (value) {
-                    setState(() => _autoSpeak = value);
-                    updateSheet(() {});
-                  },
-                ),
-                SwitchListTile(
-                  key: const ValueKey('camera-switch-opencv'),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                  title: const Text('Hiện phân tích OpenCV'),
-                  subtitle: const Text(
-                    'OpenCV vẫn xử lý chuyển động khi ẩn lớp vẽ.',
-                  ),
-                  value: _showOpenCv,
-                  onChanged: (value) {
-                    setState(() => _showOpenCv = value);
-                    updateSheet(() {});
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   Future<void> _settings() async {
-    final controller = TextEditingController(text: _url);
-    var mode = _mode, overlays = _showOpenCv, speak = _autoSpeak;
+    final l10n = context.l10n;
+    var mode = _mode, speak = _autoSpeak;
+    var target = _translation.target, voice = _voiceLanguage;
     final saved = await showAdaptivePanel<bool>(
       context: context,
-      backgroundColor: _card,
       builder: (sheetContext) => StatefulBuilder(
-        builder: (context, update) => SafeArea(
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              24,
-              20,
-              24,
-              20 + MediaQuery.viewInsetsOf(context).bottom,
+        builder: (context, update) {
+          Widget languageField(
+            String key,
+            String label,
+            String value,
+            ValueChanged<String?> onChanged,
+          ) => Padding(
+            padding: const EdgeInsets.only(top: 16),
+            child: DropdownButtonFormField<String>(
+              key: ValueKey(key),
+              initialValue: value,
+              isExpanded: true,
+              itemHeight: null,
+              decoration: InputDecoration(labelText: label),
+              items: [
+                DropdownMenuItem(value: 'vi', child: Text(l10n.commVietnamese)),
+                const DropdownMenuItem(value: 'en', child: Text('English')),
+              ],
+              onChanged: onChanged,
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Cài đặt nhận diện',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 21,
-                          fontWeight: FontWeight.bold,
+          );
+          return SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.restRecognitionSettings,
+                          style: Theme.of(context).textTheme.titleLarge,
                         ),
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Đóng cài đặt',
-                      onPressed: () => Navigator.pop(sheetContext, false),
-                      icon: const Icon(Icons.close, color: Colors.white),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                DropdownButtonFormField<String>(
-                  initialValue: mode,
-                  dropdownColor: _card,
-                  style: const TextStyle(color: Colors.white),
-                  decoration: const InputDecoration(
-                    labelText: 'Chế độ',
-                    labelStyle: TextStyle(color: _muted),
-                    fillColor: _ink,
+                      IconButton(
+                        tooltip: l10n.commCloseSettings,
+                        onPressed: () => Navigator.pop(sheetContext, false),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
                   ),
-                  items: [
-                    for (final (value, label) in _cameraModeOptions)
-                      DropdownMenuItem(value: value, child: Text(label)),
-                  ],
-                  onChanged: (value) => update(() => mode = value ?? mode),
-                ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  activeThumbColor: _blue,
-                  title: const Text(
-                    'Tự đọc kết quả',
-                    style: TextStyle(color: Colors.white),
+                  const SizedBox(height: 16),
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('camera-settings-mode'),
+                    initialValue: mode,
+                    isExpanded: true,
+                    itemHeight: null,
+                    decoration: InputDecoration(labelText: l10n.commMode),
+                    items: [
+                      for (final (value, _) in _cameraModeOptions)
+                        DropdownMenuItem(
+                          value: value,
+                          child: Text(_cameraModeLabel(context, value)),
+                        ),
+                    ],
+                    onChanged: (value) => update(() => mode = value ?? mode),
                   ),
-                  value: speak,
-                  onChanged: (v) => update(() => speak = v),
-                ),
-                ExpansionTile(
-                  tilePadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Nâng cao & chẩn đoán',
-                    style: TextStyle(color: Colors.white),
+                  SwitchListTile(
+                    key: const ValueKey('camera-switch-auto-speak'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(l10n.commAutoSpeak),
+                    value: speak,
+                    onChanged: (value) => update(() => speak = value),
                   ),
-                  children: [
-                if (kDebugMode) TextField(
-                  controller: controller,
-                      style: const TextStyle(color: Colors.white),
-                      keyboardType: TextInputType.url,
-                      decoration: const InputDecoration(
-                        labelText: 'Địa chỉ service AI',
-                        labelStyle: TextStyle(color: _muted),
-                        fillColor: _ink,
+                  languageField(
+                    'camera-settings-translation',
+                    l10n.commTranslationLanguage,
+                    target,
+                    (value) => update(() => target = value ?? target),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: InputDecorator(
+                      key: const ValueKey('camera-settings-sign-language'),
+                      decoration: InputDecoration(
+                        labelText: l10n.commSignLanguage,
                       ),
+                      child: const Text('VSL'),
                     ),
-                    const SizedBox(height: 12),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      activeThumbColor: _blue,
-                      title: const Text(
-                        'Hiện phân tích OpenCV',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                      subtitle: const Text(
-                        'OpenCV vẫn xử lý chuyển động khi ẩn lớp vẽ.',
-                        style: TextStyle(color: _muted),
-                      ),
-                      value: overlays,
-                      onChanged: (v) => update(() => overlays = v),
+                  ),
+                  languageField(
+                    'camera-settings-voice',
+                    l10n.commVoiceLanguage,
+                    voice,
+                    (value) => update(() => voice = value ?? voice),
+                  ),
+                  const SizedBox(height: 20),
+                  FilledButton(
+                    key: const ValueKey('camera-settings-save'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(48, 48),
                     ),
-                    Text(
-                      '$_hands tay · ${_fps.toStringAsFixed(1)} FPS dò tay · ${_processingMs.round()} ms xử lý AI\n'
-                      '${_streamTiming.sendFps.toStringAsFixed(1)} ảnh/giây gửi đi · ${_streamTiming.encodeMs.round()} ms mã hóa ảnh\n'
-                      '${_streamTiming.resultMs == null ? "Chưa có" : _streamTiming.resultMs.toString()} ms gửi → kết quả (gồm hàng chờ và xử lý)\n'
-                      '$_classes từ trong model · $_dropped khung cũ được bỏ qua',
-                      style: const TextStyle(color: _muted, fontSize: 12),
-                    ),
-                    if (_inference.isNotEmpty)
-                      Text(
-                        '${_inference["inference_ms"] ?? "—"} ms nhận diện chuỗi · '
-                        '${_inference["observation_overruns"] ?? 0} quan sát bị quá tải',
-                        style: const TextStyle(color: _muted, fontSize: 12),
-                      ),
-                    if (_wordEngine.isNotEmpty)
-                      Text(
-                        'Bộ nhận diện từ: ${_wordEngine.toUpperCase()} · '
-                        'trọng số embedding ${(_embeddingWeight * 100).round()}%',
-                        style: const TextStyle(color: _muted, fontSize: 12),
-                      ),
-                    const SizedBox(height: 8),
-                    Text(
-                      (_landmarkSource == 'browser_gpu' ||
-                              _landmarkSource == 'android_gpu')
-                          ? 'AI dùng landmark GPU cùng khung hình'
-                          : 'AI dùng landmark CPU (dự phòng)',
-                      style: const TextStyle(color: _muted),
-                    ),
-                    ValueListenableBuilder<LocalHandObservation?>(
-                      valueListenable: _localHands,
-                      builder: (_, observation, _) => Text(
-                        observation?.captureSource == 'initializing'
-                            ? 'Đang khởi tạo bộ dò tay…'
-                            : observation == null
-                            ? 'Landmark từ service AI.'
-                            : '${observation.fps.toStringAsFixed(1)} FPS landmark tại thiết bị · ${observation.processingMs.round()} ms. '
-                                  '${observation.captureSource.startsWith("android_")
-                                      ? "MediaPipe Android ${observation.captureSource.substring(8).toUpperCase()}."
-                                      : observation.captureSource == "track_processor"
-                                      ? "Luồng camera trực tiếp."
-                                      : "Luồng ảnh từ video."} '
-                                  'Model Colab xác nhận ký hiệu. '
-                                  '${observation.captureAgeMs == null ? "" : "Ảnh → mốc tay ${observation.captureAgeMs!.round()} ms. "}'
-                                  '${observation.initializationMs == null ? "" : "Khởi tạo ${(observation.initializationMs! / 1000).toStringAsFixed(1)} s."}',
-                        style: const TextStyle(color: _muted, fontSize: 12),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                FilledButton(
-                  onPressed: () => Navigator.pop(sheetContext, true),
-                  child: const Text('Lưu'),
-                ),
-              ],
+                    onPressed: () => Navigator.pop(sheetContext, true),
+                    child: Text(l10n.commSaveSettings),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
-    await Future<void>.delayed(const Duration(milliseconds: 300));
-    final value = controller.text.trim();
-    controller.dispose();
     if (!mounted || saved != true) return;
-    try {
-      SignAiConfig.socketUri(value);
-    } on FormatException catch (error) {
-      toast(context, userError(error.message));
-      return;
-    }
-    final changed = mode != _mode || value != _url;
+    final changed = mode != _mode;
     final reconnect = _camera != null && changed;
+    unawaited(_speech.stop());
     setState(() {
       _mode = mode;
-      _showOpenCv = overlays;
       _autoSpeak = speak;
-      _url = value;
+      _voiceLanguage = voice;
+      _translation.setInput(
+        _currentSentence(_sentenceState),
+        to: target,
+        notify: false,
+      );
       if (changed) {
         _confirmed = null;
         _recognition = null;
@@ -1197,8 +1046,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     });
     if (changed) await _stop();
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('sign_ai_service_url', value);
     await prefs.setString('sign_ai_mode', mode);
+    await prefs.setBool('sign_camera_auto_speak', speak);
+    await prefs.setString('sign_camera_translation_language', target);
+    await prefs.setString('sign_camera_voice_language', voice);
     if (reconnect && mounted) await _start();
   }
 
@@ -1324,14 +1175,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
           ? null
           : () {
               if (sentenceRevision != _translation.revision) return;
-              unawaited(
-                _speak(
-                  _translation.text ?? phrase,
-                  language: _translation.text == null
-                      ? 'vi'
-                      : _translation.target,
-                ),
-              );
+              unawaited(_speak(_translation.text ?? phrase));
             },
       icon: const Icon(Icons.volume_up_outlined, size: 18),
       label: Text(
@@ -1382,6 +1226,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
               ),
             ),
           IconButton(
+            key: const ValueKey('camera-settings-trigger'),
             onPressed: _opening ? null : _settings,
             tooltip: l10n.restRecognitionSettings,
             icon: const Icon(Icons.tune),
@@ -1451,15 +1296,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                 fit: StackFit.expand,
                                 children: [
                                   _camera!.preview(),
-                                  if (_showOpenCv)
-                                    IgnorePointer(
-                                      child: CustomPaint(
-                                        painter: OpenCvOverlayPainter(
-                                          _opencv,
-                                          mirror: _front,
-                                        ),
-                                      ),
-                                    ),
                                   if (_showSkeleton)
                                     IgnorePointer(
                                       child:
@@ -1473,8 +1309,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                                     'sign-hand-landmarks',
                                                   ),
                                                   painter: _HandPainter(
-                                                    observation
-                                                                ?.captureSource ==
+                                                    observation?.captureSource ==
                                                             'initializing'
                                                         ? _landmarks
                                                         : observation
@@ -1567,46 +1402,52 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                             bottom: 8,
                             left: 8,
                             right: 8,
-                            child: ValueListenableBuilder<LocalHandObservation?>(
-                              valueListenable: _localHands,
-                              builder: (_, observation, _) =>
-                                  observation?.captureSource == 'initializing'
-                                  ? Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 10,
-                                        vertical: 7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xDD202938),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      child: const Row(
-                                        children: [
-                                          SizedBox(
-                                            width: 14,
-                                            height: 14,
-                                            child: CircularProgressIndicator(
-                                              strokeWidth: 2,
-                                              color: Colors.white,
+                            child:
+                                ValueListenableBuilder<LocalHandObservation?>(
+                                  valueListenable: _localHands,
+                                  builder: (_, observation, _) =>
+                                      observation?.captureSource ==
+                                          'initializing'
+                                      ? Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 7,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xDD202938),
+                                            borderRadius: BorderRadius.circular(
+                                              10,
                                             ),
                                           ),
-                                          SizedBox(width: 8),
-                                          Expanded(
-                                            child: Text(
-                                              'Đang khởi tạo bộ dò tay…',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12,
+                                          child: const Row(
+                                            children: [
+                                              SizedBox(
+                                                width: 14,
+                                                height: 14,
+                                                child:
+                                                    CircularProgressIndicator(
+                                                      strokeWidth: 2,
+                                                      color: Colors.white,
+                                                    ),
                                               ),
-                                            ),
+                                              SizedBox(width: 8),
+                                              Expanded(
+                                                child: Text(
+                                                  'Đang khởi tạo bộ dò tay…',
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 12,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        ],
-                                      ),
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
+                                        )
+                                      : const SizedBox.shrink(),
+                                ),
                           ),
                         ],
                       ),
@@ -1844,73 +1685,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                     ),
                   ],
                   const SizedBox(height: 8),
-                  // Compact single trigger for Mode + Auto-speak + OpenCV.
-                  Semantics(
-                    container: true,
-                    button: true,
-                    child: Material(
-                      key: const ValueKey('camera-mode-trigger'),
-                      color: scheme.surface,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(color: scheme.outlineVariant),
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: _opening ? null : _openModeSheet,
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.tune,
-                                  size: 18,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text.rich(
-                                    TextSpan(
-                                      text: l10n.restModePrefix,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                      children: [
-                                        TextSpan(
-                                          text: _cameraModeLabel(
-                                            context,
-                                            _mode,
-                                          ),
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                            color: scheme.onSurface,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.keyboard_arrow_down,
-                                  size: 20,
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
                   // Compact Result & Sentence Builder visible without scrolling.
                   AppCard(
                     key: const ValueKey('camera-result-section'),
@@ -2256,49 +2030,26 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         const SizedBox(height: 10),
-                        const Text(
-                          'Gợi ý từ tiếp theo',
-                          style: TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                        const Text(
-                          'Gợi ý từ dữ liệu có sẵn trên máy. Chạm để thêm vào câu.',
-                        ),
-                        Wrap(
-                          key: const ValueKey('camera-suggestions'),
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: [
-                            for (final word in suggestions)
-                              ActionChip(
-                                label: Text(word),
-                                onPressed: () => _addToSentence(word),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
-                          initialValue: _translation.target,
-                          isExpanded: true,
-                          itemHeight: null,
-                          decoration: const InputDecoration(
-                            labelText: 'Ngôn ngữ dịch câu',
+                        if (sentence.isNotEmpty) ...[
+                          Text(
+                            l10n.commNextWordSuggestions,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                          items: const [
-                            DropdownMenuItem(
-                              value: 'vi',
-                              child: Text('Tiếng Việt'),
-                            ),
-                            DropdownMenuItem(
-                              value: 'en',
-                              child: Text('Tiếng Anh'),
-                            ),
-                          ],
-                          onChanged: (target) {
-                            if (target == null) return;
-                            _translation.setInput(sentence, to: target);
-                            unawaited(_speech.stop());
-                          },
-                        ),
+                          Wrap(
+                            key: const ValueKey('camera-suggestions'),
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              for (final word in suggestions)
+                                ActionChip(
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  label: Text(word),
+                                  onPressed: () => _addToSentence(word),
+                                ),
+                            ],
+                          ),
+                        ],
                         const SizedBox(height: 8),
                         OutlinedButton.icon(
                           key: const ValueKey('camera-translate'),
@@ -2310,7 +2061,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                               : _translateSentence,
                           icon: const Icon(Icons.translate),
                           label: Text(
-                            _translation.busy ? 'Đang dịch…' : 'Dịch câu',
+                            _translation.busy
+                                ? l10n.commTranslating
+                                : l10n.commTranslateSentence,
                           ),
                         ),
                         if (_translation.text != null)
@@ -2489,7 +2242,11 @@ class _CameraOverlayIconButton extends StatelessWidget {
         shape: BoxShape.circle,
       ),
       alignment: Alignment.center,
-      child: Icon(icon, size: 19, color: active ? _leftHandColor : Colors.white),
+      child: Icon(
+        icon,
+        size: 19,
+        color: active ? _leftHandColor : Colors.white,
+      ),
     ),
   );
 }
@@ -2563,74 +2320,6 @@ class RecognitionResultCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class OpenCvOverlayPainter extends CustomPainter {
-  OpenCvOverlayPainter(this.analysis, {required this.mirror});
-  final Map<String, dynamic> analysis;
-  final bool mirror;
-
-  Offset point(List<dynamic> xy, Size size) {
-    final x = (xy[0] as num).toDouble();
-    return Offset(
-      (mirror ? 1 - x : x) * size.width,
-      (xy[1] as num).toDouble() * size.height,
-    );
-  }
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final regionPaint = Paint()
-      ..color = Colors.cyanAccent
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final flowPaint = Paint()
-      ..color = Colors.amberAccent
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2;
-    for (final value in analysis['regions'] as List? ?? []) {
-      final region = value as Map;
-      final box = region['box'] as List;
-      final x = (box[0] as num).toDouble(), y = (box[1] as num).toDouble();
-      final w = (box[2] as num).toDouble(), h = (box[3] as num).toDouble();
-      final a = point([x, y], size), b = point([x + w, y + h], size);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromPoints(a, b),
-          const Radius.circular(6),
-        ),
-        regionPaint,
-      );
-      final hull = region['hull'] as List;
-      if (hull.length >= 3) {
-        final first = point(hull.first as List, size);
-        final path = Path()..moveTo(first.dx, first.dy);
-        for (final p in hull.skip(1)) {
-          final next = point(p as List, size);
-          path.lineTo(next.dx, next.dy);
-        }
-        path.close();
-        canvas.drawPath(path, regionPaint);
-      }
-    }
-    for (final vector in analysis['flow_vectors'] as List? ?? []) {
-      final ends = vector as List;
-      final a = point(ends[0] as List, size), b = point(ends[1] as List, size);
-      final delta = b - a;
-      if (delta.distance < .5) {
-        continue;
-      }
-      canvas.drawLine(a, b, flowPaint);
-      final unit = delta / delta.distance;
-      final normal = Offset(-unit.dy, unit.dx);
-      canvas.drawLine(b, b - unit * 6 + normal * 3, flowPaint);
-      canvas.drawLine(b, b - unit * 6 - normal * 3, flowPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant OpenCvOverlayPainter old) =>
-      analysis != old.analysis || mirror != old.mirror;
 }
 
 class _HandPainter extends CustomPainter {
