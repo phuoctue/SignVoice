@@ -148,7 +148,6 @@
 	justify-content: space-between;
 	gap: 8px 12px;
 	margin-bottom: 12px;
-	padding: 10px 14px;
 }
 .study-step-switcher {
 	display: none;
@@ -1318,6 +1317,17 @@ dialog.study-sidebar:not([open]) { display: none; }
 	}
 	.app-ui-scope:has(.app-bottom-nav) .topic-study.has-sticky-bar {
 		padding-bottom: calc(214px + env(safe-area-inset-bottom, 0px));
+	}
+	.study-cursor-bar {
+		padding: 8px 12px;
+		margin-bottom: 8px;
+	}
+	.study-cursor-bar[data-empty="true"] {
+		margin-bottom: 0;
+		padding: 0;
+		border: 0;
+		background: transparent;
+		box-shadow: none;
 	}
 	.study-step-switcher {
 		display: grid;

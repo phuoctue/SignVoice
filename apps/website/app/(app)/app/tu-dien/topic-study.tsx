@@ -972,8 +972,12 @@ function TopicStudySession({
 				</div>
 			</header>
 			<progress className="study-top-track" value={complete} max={total || 1} aria-label={t("topicMemoryProgress")} />
-			{!busy && data?.enrolled && (cursorConflict || cursorStatus === "cursorKept" || cursorStatus === "cursorPending" ? (
-				<section className="study-panel study-cursor-bar" aria-label={t("studyPosition")}>
+			{!busy && data?.enrolled && (
+				<section
+					className="study-panel study-cursor-bar"
+					aria-label={t("studyPosition")}
+					data-empty={!cursorConflict && !cursorStatus ? "true" : undefined}
+				>
 					<p role="status" aria-atomic="true">{cursorConflict ? t("positionChangedOnAnotherDevice") : cursorStatus && t(cursorStatus)}</p>
 					{cursorConflict ? <div className="study-footer">
 						<button type="button" className="study-button" onClick={() => {
@@ -985,12 +989,10 @@ function TopicStudySession({
 						<button type="button" className="study-button" onClick={() => {
 							cursorRef.current = cursorConflict; resumeAnchor.current = cursorConflict.entryId; setCursorConflict(null); setCursorRetry(value => value + 1);
 						}}>{t("continueFromHere")}</button>
-					</div> : <button type="button" className="study-button"
+					</div> : (cursorStatus === 'cursorKept' || cursorStatus === 'cursorPending') && <button type="button" className="study-button"
 						onClick={() => setCursorRetry(value => value + 1)}>{t("retrySync")}</button>}
 				</section>
-			) : (
-				<p className="sr-only" role="status" aria-atomic="true">{cursorStatus && t(cursorStatus)}</p>
-			))}
+			)}
 			{busy && (
 				<div className="study-layout" role="status" aria-label={t("loadingLesson")}>
 					<div className="study-content">

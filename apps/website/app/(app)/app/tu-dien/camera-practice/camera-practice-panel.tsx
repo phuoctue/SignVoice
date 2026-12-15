@@ -181,16 +181,49 @@ function CameraPermissionSteps() {
 /** Pre-check: which hands THIS sign needs (from the v2 template classification), plus distance and light. */
 function FramingGuide({ need }: { need: HandsNeeded | null }) {
 	const t = useT("learningStudy");
-	const [open, setOpen] = useState(
+	const [desktop, setDesktop] = useState(
 		() => typeof window === "undefined" || window.matchMedia("(min-width: 900px)").matches,
 	);
+	useEffect(() => {
+		if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+		const media = window.matchMedia("(min-width: 900px)");
+		const sync = () => setDesktop(media.matches);
+		sync();
+		media.addEventListener("change", sync);
+		return () => media.removeEventListener("change", sync);
+	}, []);
 	const alt = need === "one" ? t("framingDiagramOne") : need === "two" ? t("framingDiagramTwo") : t("framingDiagramGeneric");
+	const diagram = (
+		<svg viewBox="0 0 120 90" role="img" aria-label={alt} className="cam-framing-svg">
+			<circle cx="60" cy="24" r="12" className="cam-fg-body" />
+			<path d="M24 82 C24 56 40 46 60 46 C80 46 96 56 96 82" className="cam-fg-body" />
+			<circle cx={need === "two" ? 38 : 82} cy="58" r="8" className="cam-fg-hand" />
+			{need !== "one" && <circle cx={need === "two" ? 82 : 38} cy="58" r="8" className={need === "two" ? "cam-fg-hand" : "cam-fg-hand is-optional"} />}
+			{need === "one" && <circle cx="38" cy="70" r="8" className="cam-fg-hand is-optional" />}
+		</svg>
+	);
+	const list = (
+		<ul className="cam-guide-list">
+			<li><strong>{need === "one" ? t("framingOneHand") : need === "two" ? t("framingTwoHands") : t("framingHandsGeneric")}</strong></li>
+			<li>{t("framingLight")}</li>
+			<li>{t("framingEyeLevel")}</li>
+		</ul>
+	);
+	if (desktop) {
+		return (
+			<div className="cam-framing-guide" data-testid="camera-framing-guide" data-hands={need ?? "unknown"}>
+				{diagram}
+				<div>
+					<p className="cam-framing-title">{t("framingGuideTitle")}</p>
+					{list}
+				</div>
+			</div>
+		);
+	}
 	const handPill = need === "one" ? t("framingHandPillOne") : need === "two" ? t("framingHandPillTwo") : null;
 	return (
 		<details
 			className="cam-framing-guide"
-			open={open}
-			onToggle={(event) => setOpen(event.currentTarget.open)}
 			data-testid="camera-framing-guide"
 			data-hands={need ?? "unknown"}
 		>
@@ -203,18 +236,8 @@ function FramingGuide({ need }: { need: HandsNeeded | null }) {
 				<ChevronDown size={16} className="cam-framing-chevron" aria-hidden="true" />
 			</summary>
 			<div className="cam-framing-body">
-				<svg viewBox="0 0 120 90" role="img" aria-label={alt} className="cam-framing-svg">
-					<circle cx="60" cy="24" r="12" className="cam-fg-body" />
-					<path d="M24 82 C24 56 40 46 60 46 C80 46 96 56 96 82" className="cam-fg-body" />
-					<circle cx={need === "two" ? 38 : 82} cy="58" r="8" className="cam-fg-hand" />
-					{need !== "one" && <circle cx={need === "two" ? 82 : 38} cy="58" r="8" className={need === "two" ? "cam-fg-hand" : "cam-fg-hand is-optional"} />}
-					{need === "one" && <circle cx="38" cy="70" r="8" className="cam-fg-hand is-optional" />}
-				</svg>
-				<ul className="cam-guide-list">
-					<li><strong>{need === "one" ? t("framingOneHand") : need === "two" ? t("framingTwoHands") : t("framingHandsGeneric")}</strong></li>
-					<li>{t("framingLight")}</li>
-					<li>{t("framingEyeLevel")}</li>
-				</ul>
+				{diagram}
+				{list}
 			</div>
 		</details>
 	);
