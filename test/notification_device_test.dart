@@ -91,6 +91,7 @@ void main() {
     service.start();
     await service.retry();
     expect(installed[7101]?['title'], 'Đến giờ học ký hiệu');
+    expect(installed[7101]?['platformSpecifics']['channelShowBadge'], false);
     final before = Map<String, dynamic>.from(installed[7101]!);
     calls.clear();
     await state.setLocale(const Locale('en'));

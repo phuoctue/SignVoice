@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/l10n.dart';
 
@@ -97,6 +98,40 @@ class _NotificationBellState extends State<NotificationBell>
     if (state.guest || state.service == null) return;
     checking = true;
     try {
+      final device = context.read<NotificationService>();
+      if (device.supported && state.ready && state.notificationsEnabled) {
+        await device.initialize();
+        final preferences = await SharedPreferences.getInstance();
+        if (!mounted || !state.isCurrent(owner)) return;
+        if (!device.permissionGranted &&
+            preferences.getBool('notification_permission_explained') != true) {
+          await preferences.setBool('notification_permission_explained', true);
+          if (!mounted || !state.isCurrent(owner)) return;
+          final allow = await showDialog<bool>(
+            context: context,
+            builder: (context) => AlertDialog(
+              title: Text(context.l10n.restAllowNotifications),
+              content: Text(context.l10n.noticePermissionExplanation),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context, false),
+                  child: Text(context.l10n.cancel),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text(context.l10n.restAllowNotifications),
+                ),
+              ],
+            ),
+          );
+          if (!mounted || !state.isCurrent(owner)) return;
+          if (allow == true) {
+            await device.requestPermission();
+            await device.retry();
+          }
+        }
+      }
+      if (!mounted || !state.isCurrent(owner)) return;
       final result = await state.service!.api.get('/rewards');
       if (!mounted || !state.isCurrent(owner)) return;
       final grants = (((result['data'] as Map?)?['grants'] as List?) ?? [])
@@ -190,7 +225,9 @@ class _NotificationBellState extends State<NotificationBell>
       onPressed: () => showNotificationInbox(context),
       icon: Badge(
         isLabelVisible: unread > 0,
-        label: Text(unread > 99 ? '99+' : '$unread'),
+        backgroundColor: const Color(0xFFB3261E),
+        textColor: Colors.white,
+        label: Text(unread > 20 ? '20+' : '$unread'),
         child: const Icon(Icons.notifications_none),
       ),
     );

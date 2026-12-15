@@ -17,11 +17,12 @@ Future<void> scheduleDeferredStudyReminder(
   AppLocalizations copy,
 ) {
   final details = AndroidNotificationDetails(
-    'signvoice_study',
+    'signvoice_study_v2',
     copy.noticeStudyChannel,
     channelDescription: copy.noticeStudyChannelDescription,
     icon: 'ic_stat_study',
     importance: Importance.high,
+    channelShowBadge: false,
   );
   return const MethodChannel('dexterous.com/flutter/local_notifications')
       .invokeMethod<void>('zonedSchedule', {
