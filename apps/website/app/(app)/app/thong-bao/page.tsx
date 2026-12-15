@@ -11,9 +11,8 @@ import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
 import { ListSkeleton } from "../../../../components/ui-app/list-skeleton";
-import { studyingRoute } from "../../../../lib/app-routes";
 import { record } from "../../../../lib/auth-session";
-import type { Notice } from "../../../../lib/notifications";
+import { notificationDestination, type Notice } from "../../../../lib/notifications";
 import { AccountLoading, decodeAccountSettings } from "../ho-so/account-ui";
 import { LearningError, LearningRefresh } from "../tu-dien/learn-controls";
 import { useLearningPage } from "../tu-dien/use-learning-page";
@@ -48,9 +47,7 @@ export default function NotificationsPage() {
 
   function open(item: Notice) {
     if (item.read || acknowledged.has(item.id)) {
-      if (item.href) router.push(item.href);
-      else if (item.reward) router.push("/app/phan-thuong");
-      else if (item.learning) router.push(studyingRoute.next);
+      router.push(notificationDestination(item));
       return;
     }
     void write(async (signal) => {
@@ -58,9 +55,7 @@ export default function NotificationsPage() {
       if (signal.aborted) return;
       setAcknowledged((previous) => new Set([...previous, item.id]));
       window.dispatchEvent(new Event("signvoice:notifications-read"));
-      if (item.href) router.push(item.href);
-      else if (item.reward) router.push("/app/phan-thuong");
-      else if (item.learning) router.push(studyingRoute.next);
+      router.push(notificationDestination(item));
     }, t("unableToOpenTheNotificationPleaseTry"));
   }
 

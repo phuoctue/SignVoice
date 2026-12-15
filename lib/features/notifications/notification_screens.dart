@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
 import '../../services/notifications/notification_service.dart';
+import '../../services/notifications/notification_destination.dart';
+import '../../services/notifications/notification_navigation.dart';
 import '../../services/notifications/study_reminder.dart';
 import '../../widgets/ui.dart';
 import '../../widgets/notification_updates_switch.dart';
@@ -72,9 +74,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       }
       if (!mounted || (state.persisted && !state.isCurrent(epoch))) return;
       setState(() => item['read'] = true);
-      final route = item['route'];
-      if (route == '/learn' || route == '/learn?tab=1' || route == '/rewards') {
-        await pushAppRoute(context, route as String);
+      final route = notificationDestination(item);
+      if (route != '/notifications') {
+        await openNotificationRoute(
+          Navigator.of(context),
+          route,
+          languageCode: state.locale.languageCode,
+        );
       }
     } catch (_) {
       if (mounted) {

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+// Mock the installed launcher's platform boundary without a new test dependency.
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/services/notifications/notification_service.dart';
 import 'package:sign_voice/widgets/notification_bell.dart';
@@ -23,6 +26,17 @@ class PopoverInbox extends NotificationService {
   }
 
   void update() => notifyListeners();
+}
+
+class NoticeLauncher extends UrlLauncherPlatform {
+  @override
+  Null get linkDelegate => null;
+  void Function(String, LaunchOptions)? onLaunch;
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    onLaunch?.call(url, options);
+    return true;
+  }
 }
 
 void main() {
@@ -173,6 +187,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Trang hiện tại'), findsOneWidget);
   });
+  testWidgets('unknown notification marks read and opens full inbox', (
+    tester,
+  ) async {
+    inbox.inbox.add({
+      '_id': 'unknown',
+      'kind': 'UNKNOWN',
+      'title': 'Unknown notice',
+      'read': false,
+    });
+    await open(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Unknown notice'));
+    await tester.pumpAndSettle();
+    expect(inbox.unreadCount, 0);
+    expect(find.text('Full inbox route'), findsOneWidget);
+  });
+  for (final route in [
+    '/app/giao-vien',
+    '/app/ho-so/giao-vien',
+    '/app/lop-cua-toi',
+    '/app/tu-dien/bo-suu-tap/${'a' * 24}',
+  ]) {
+    testWidgets(
+      'website notification marks read before opening $route externally',
+      (tester) async {
+        final previous = UrlLauncherPlatform.instance;
+        final launcher = NoticeLauncher();
+        UrlLauncherPlatform.instance = launcher;
+        addTearDown(() => UrlLauncherPlatform.instance = previous);
+        var launched = false;
+        launcher.onLaunch = (url, options) {
+          expect(inbox.inbox.single['read'], true);
+          expect(Uri.parse(url).path, route);
+          expect(options.mode, PreferredLaunchMode.externalApplication);
+          launched = true;
+        };
+        inbox.inbox.add({
+          '_id': 'web',
+          'title': 'Website notice',
+          'kind': route == '/app/lop-cua-toi' ? 'CLASS_INVITATION' : 'TEACHER',
+          'route': route,
+          'read': false,
+        });
+        await open(tester);
+        await tester.pumpAndSettle();
+        inbox.failRead = true;
+        await tester.tap(find.text('Website notice'));
+        await tester.pumpAndSettle();
+        expect(launched, false);
+        inbox.failRead = false;
+        await tester.tap(find.text('Website notice'));
+        await tester.pumpAndSettle();
+        expect(launched, true);
+        expect(find.byType(NotificationInboxDialog), findsNothing);
+      },
+    );
+  }
   testWidgets('loading error retry and read failure give feedback', (
     tester,
   ) async {

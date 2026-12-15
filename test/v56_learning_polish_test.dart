@@ -281,6 +281,11 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.enterText(find.byType(TextField), 'không có kết quả');
     tester.testTextInput.hide();
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
@@ -296,6 +301,16 @@ void main() {
     await tester.tap(action);
     await tester.pumpAndSettle();
     expect(find.text('Chưa tìm thấy kết quả'), findsNothing);
+    tester
+        .state<ScrollableState>(find.byType(Scrollable).first)
+        .position
+        .jumpTo(0);
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byType(TextField),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(
       tester
           .widget<TextField>(

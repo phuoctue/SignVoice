@@ -9,6 +9,8 @@ import '../core/navigation.dart';
 import 'user_avatar.dart';
 import 'notification_delete.dart';
 import '../services/notifications/notification_service.dart';
+import '../services/notifications/notification_destination.dart';
+import '../services/notifications/notification_navigation.dart';
 
 Future<void> showNotificationInbox(BuildContext context) async {
   final service = context.read<NotificationService>();
@@ -303,12 +305,18 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
       );
       return;
     }
-    final route = item['route'];
+    final route = notificationDestination(item);
     // Capture the navigator before dismissing the popover's context.
     final navigator = Navigator.of(context);
     navigator.pop();
-    if (route == '/learn' || route == '/learn?tab=1' || route == '/rewards') {
-      navigator.pushNamed(route as String);
+    try {
+      await openNotificationRoute(
+        navigator,
+        route,
+        languageCode: inbox.state.locale.languageCode,
+      );
+    } catch (_) {
+      if (navigator.mounted) navigator.pushNamed('/notifications');
     }
   }
 

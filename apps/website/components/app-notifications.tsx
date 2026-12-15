@@ -1,15 +1,16 @@
 "use client";
 import { useT } from "../lib/i18n/client";
 import { useLocale } from "next-intl";
+import { useRouter } from "../lib/i18n/app-navigation";
 
 
 import {RewardAchievements} from './reward-achievements';
 import { clsx } from "clsx";
 import { ArrowRight, Bell, BookOpen, CheckCheck, Clock3, GraduationCap, RotateCcw, Trash2, Trophy, X } from "lucide-react";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
-import { notificationsRoute, studyingRoute } from "../lib/app-routes";
+import { notificationsRoute } from "../lib/app-routes";
 import { record } from "../lib/auth-session";
-import { decodeInbox, notificationAge, type Notice } from "../lib/notifications";
+import { decodeInbox, notificationAge, notificationDestination, type Notice } from "../lib/notifications";
 import { notify } from "../lib/notify";
 import {showBrowserReminders} from '../lib/browser-reminders';
 import { stageNotificationDelete } from "../lib/notification-delete";
@@ -153,6 +154,8 @@ export function useNotifications(): Inbox | null {
 export function NotificationBell() {
   const t = useT("app");
   const locale = useLocale();
+  const router = useRouter();
+  const opening = useRef(false);
   const inbox = useContext(NotificationContext);
   const { request } = useAppAccount();
   const [open, setOpen] = useState(false);
@@ -181,13 +184,21 @@ export function NotificationBell() {
   const { unread, items, failed } = inbox;
   const label = unread ? t("notificationUnread", { unread: unread }) : t("notifications");
 
-  function markRead({ id, read }: Notice) {
-    if (read) return;
-    // A read notice is no longer a button, so focus stays in the popover.
-    panel.current?.focus({preventScroll: true});
-    request(`/api/v1/users/notifications/${id}`, record, { method: "PATCH", body: { read: true } })
-      .then(() => window.dispatchEvent(new Event("signvoice:notifications-read")))
-      .catch(() => notify.error(t("unableToMarkTheNotificationAsRead")));
+  async function openItem(item: Notice) {
+    if (opening.current) return;
+    opening.current = true;
+    try {
+      if (!item.read) {
+        await request(`/api/v1/users/notifications/${item.id}`, record, { method: "PATCH", body: { read: true } });
+        window.dispatchEvent(new Event("signvoice:notifications-read"));
+      }
+      close(false);
+      router.push(notificationDestination(item));
+    } catch {
+      notify.error(t("unableToMarkTheNotificationAsRead"));
+    } finally {
+      opening.current = false;
+    }
   }
 
   return (
@@ -235,15 +246,10 @@ export function NotificationBell() {
                 </>;
                 return (
                   <li key={item.id} className={clsx('notification-row', !item.read && 'app-notice-unread')}>
-                    {item.href
-                      ? <AppLink href={item.href} className="app-notice" onClick={() => {markRead(item); close(false);}}>{content}</AppLink>
-                      : item.reward
-                      ? <AppLink href="/app/phan-thuong" className="app-notice" onClick={() => { markRead(item); close(false); }}>{content}</AppLink>
-                      : item.learning
-                      ? <AppLink href={studyingRoute.next} className="app-notice" onClick={() => { markRead(item); close(false); }}>{content}</AppLink>
-                      : item.read
-                        ? <div className="app-notice">{content}</div>
-                        : <button type="button" className="app-notice" onClick={() => markRead(item)}>{content}</button>}
+                    <AppLink href={notificationDestination(item)} className="app-notice" onClick={event => {
+                      if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                      event.preventDefault(); void openItem(item);
+                    }}>{content}</AppLink>
                     <button type="button" className="notification-delete" aria-label={t("deleteNotifications")} title={t("deleteNotifications")} disabled={inbox.deleting} onClick={() => {panel.current?.focus({preventScroll: true}); inbox.remove?.(item.id);}}><Trash2 size={18} aria-hidden="true" /></button>
                   </li>
                 );

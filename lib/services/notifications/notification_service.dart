@@ -5,6 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart'
+    show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,10 +18,11 @@ import '../../l10n/app_localizations.dart';
 import 'notification_background.dart';
 import 'push_notice.dart';
 import 'deferred_study_reminder.dart';
+import 'notification_destination.dart';
 
 /// Coordinates one device with the current account. Operations are serialized so
 /// a late save or login cannot leave the previous account's alarms installed.
-class NotificationService extends ChangeNotifier {
+class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
   NotificationService(this.state, {required this.onOpen});
   List<Map<String, dynamic>> inbox = [];
   bool inboxLoading = false;
@@ -73,6 +76,7 @@ class NotificationService extends ChangeNotifier {
   int _generation = 0;
   bool _disposed = false;
   Timer? _reminderTimer;
+  bool _foreground = true;
   ValueNotifier<int>? _learningChanges;
   void _refreshLearning() {
     if (state.studyReminder.enabled) {
@@ -82,14 +86,23 @@ class NotificationService extends ChangeNotifier {
   }
 
   void start() {
+    WidgetsBinding.instance.addObserver(this);
+    _foreground =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     state.addListener(refresh);
     _learningChanges = state.service?.api.learningChanged;
     _learningChanges?.addListener(_refreshLearning);
-    _reminderTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _refreshLearning(),
-    );
+    _reminderTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_foreground) unawaited(loadInbox(force: true));
+      _refreshLearning();
+    });
     refresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
   }
 
   Future<void> loadInbox({bool force = false}) async {
@@ -381,7 +394,7 @@ class NotificationService extends ChangeNotifier {
           await showPushNotice(
             _local,
             PushNotice(
-              '000000000000000000000000',
+              tap?['notificationId'] as String? ?? '000000000000000000000000',
               notice?.title ?? _copy.notifications,
               summary
                   ? _copy.unreadNotifications(count)
@@ -394,6 +407,7 @@ class NotificationService extends ChangeNotifier {
             ),
             locale: state.locale,
             silent: true,
+            owner: state.accountId,
           );
         })
         .catchError((Object _) {
@@ -401,14 +415,52 @@ class NotificationService extends ChangeNotifier {
         });
   }
 
-  void _open(String? route, {bool consumeInbox = false}) {
-    // Remote payloads can only open existing learning destinations.
-    if (route == '/learn' ||
-        route == '/rewards' ||
-        route == '/learn?tab=1' ||
-        route == '/notifications') {
+  void _openLocalPayload(String? payload, {bool consumeInbox = false}) {
+    if (payload?.startsWith('{') != true) {
+      unawaited(_open(payload, consumeInbox: consumeInbox));
+      return;
+    }
+    try {
+      final data = jsonDecode(payload!) as Map;
+      final id = data['notificationId'];
+      if (data['owner'] is! String ||
+          data['owner'] != state.accountId ||
+          state.guest ||
+          !state.ready ||
+          id is! String ||
+          !RegExp(r'^[a-f0-9]{24}$').hasMatch(id)) {
+        return;
+      }
+      unawaited(
+        _open(
+          data['route'] as String?,
+          consumeInbox: consumeInbox,
+          notificationId: id,
+        ),
+      );
+    } catch (_) {
+      // Malformed or stale native tap payloads cannot navigate or mark a notice.
+    }
+  }
+
+  Future<void> _open(
+    String? route, {
+    bool consumeInbox = false,
+    String? notificationId,
+  }) async {
+    if (route != null && isNotificationDestination(route)) {
+      final epoch = state.accountEpoch;
+      if (notificationId != null) {
+        final item =
+            inbox.where((row) => row['_id'] == notificationId).firstOrNull ??
+            {'_id': notificationId};
+        if (!await markRead(item)) {
+          if (!_disposed && state.isCurrent(epoch)) onOpen('/notifications');
+          return;
+        }
+        if (_disposed || !state.isCurrent(epoch)) return;
+      }
       if (consumeInbox) {
-        final epoch = state.accountEpoch;
         _badgeCount = null;
         _badgeQueue = _badgeQueue
             .then((_) async {
@@ -424,7 +476,7 @@ class NotificationService extends ChangeNotifier {
             });
         _notify();
       }
-      onOpen(route!);
+      onOpen(route);
     }
   }
 
@@ -445,7 +497,7 @@ class NotificationService extends ChangeNotifier {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_stat_study'),
       ),
-      onDidReceiveNotificationResponse: (response) => _open(
+      onDidReceiveNotificationResponse: (response) => _openLocalPayload(
         response.payload,
         consumeInbox: response.id == PushNotice.systemId,
       ),
@@ -469,7 +521,7 @@ class NotificationService extends ChangeNotifier {
     exact = await android.canScheduleExactNotifications() ?? false;
     final launch = await _local.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
-      _open(
+      _openLocalPayload(
         launch?.notificationResponse?.payload,
         consumeInbox: launch?.notificationResponse?.id == PushNotice.systemId,
       );
@@ -570,7 +622,12 @@ class NotificationService extends ChangeNotifier {
                 if (_disposed || !state.isCurrent(epoch)) return;
                 await _ownerWrites;
                 if (_disposed || !state.isCurrent(epoch)) return;
-                await showPushNotice(_local, notice, locale: state.locale);
+                await showPushNotice(
+                  _local,
+                  notice,
+                  locale: state.locale,
+                  owner: state.accountId,
+                );
               })
               .catchError((Object _) {
                 error = _copy.noticeDisplayError;
@@ -590,7 +647,15 @@ class NotificationService extends ChangeNotifier {
       });
       _opened = FirebaseMessaging.onMessageOpenedApp.listen((message) {
         final notice = pushNoticeFor(message.data, state.accountId);
-        if (notice != null) _open(notice.route, consumeInbox: true);
+        if (notice != null) {
+          unawaited(
+            _open(
+              notice.route,
+              consumeInbox: true,
+              notificationId: notice.silent ? null : notice.notificationId,
+            ),
+          );
+        }
       });
       final initial = await FirebaseMessaging.instance
           .getInitialMessage()
@@ -603,7 +668,15 @@ class NotificationService extends ChangeNotifier {
       }
       if (initial != null) {
         final notice = pushNoticeFor(initial.data, state.accountId);
-        if (notice != null) _open(notice.route, consumeInbox: true);
+        if (notice != null) {
+          unawaited(
+            _open(
+              notice.route,
+              consumeInbox: true,
+              notificationId: notice.silent ? null : notice.notificationId,
+            ),
+          );
+        }
       }
       pushReady = true;
     } catch (_) {
@@ -651,7 +724,7 @@ class NotificationService extends ChangeNotifier {
       _mutationRevision++;
       _notify();
     }
-    if (state.ready && !state.guest) unawaited(loadInbox());
+    if (_foreground && state.ready && !state.guest) unawaited(loadInbox());
     if (!supported || !state.persisted || _disposed) return;
     final signature =
         '${state.accountId}:${state.ready}:${state.guest}:${state.notificationsEnabled}:${state.locale.languageCode}:${jsonEncode(state.studyReminder.toJson())}';
@@ -935,6 +1008,7 @@ class NotificationService extends ChangeNotifier {
     _inboxGeneration++;
     _generation++;
     state.removeListener(refresh);
+    WidgetsBinding.instance.removeObserver(this);
     _learningChanges?.removeListener(_refreshLearning);
     _reminderTimer?.cancel();
     _tokens?.cancel();

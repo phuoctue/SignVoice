@@ -49,6 +49,7 @@ import 'services/learning/learning_service.dart';
 import 'services/learning/sentence_service.dart';
 import 'services/api/api_client.dart';
 import 'services/notifications/notification_service.dart';
+import 'services/notifications/notification_navigation.dart';
 import 'features/notifications/notification_screens.dart';
 import 'features/rewards/rewards_screen.dart';
 
@@ -81,7 +82,17 @@ class _SignVoiceAppState extends State<SignVoiceApp>
   static final _adminResources = [...adminModules.keys, 'content'];
   final navigatorKey = GlobalKey<NavigatorState>();
   void _openNotification(String route) {
-    navigatorKey.currentState?.pushNamed(route);
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) return;
+    unawaited(
+      openNotificationRoute(
+        navigator,
+        route,
+        languageCode: state.locale.languageCode,
+      ).catchError((Object _) {
+        if (navigator.mounted) navigator.pushNamed('/notifications');
+      }),
+    );
   }
 
   String? pendingNotificationRoute;
