@@ -43,6 +43,80 @@ MyClassesPage pageWith(List<Map<String, dynamic>> items) =>
     });
 
 void main() {
+  test(
+    'retry after leave on page two requests the failed first page once',
+    () async {
+      final fixture = ClassroomFixture()
+        ..items = [myClassJson()]
+        ..nextCursor = classId;
+      addTearDown(fixture.api.dispose);
+      final model = ClassroomProvider(fixture.service);
+      addTearDown(model.dispose);
+      await model.load();
+      await model.load(next: true);
+      fixture.failReads = true;
+      expect(await model.leave(classId), isTrue);
+      expect(model.loadError, isNotNull);
+      fixture.failReads = false;
+      fixture.items = [myClassJson()];
+      await model.load();
+      expect(
+        fixture.calls
+            .where((call) => call.method == 'GET')
+            .map((call) => call.url.queryParameters['cursor'])
+            .toList(),
+        [null, classId, null, null],
+      );
+      expect(model.hasPrevious, isFalse);
+      expect(model.page!.items, hasLength(1));
+      expect(fixture.writes, hasLength(1));
+    },
+  );
+  for (final previous in [false, true]) {
+    test(
+      'plain retry retains failed ${previous ? 'previous' : 'next'} destination',
+      () async {
+        final fixture = ClassroomFixture()..nextCursor = classId;
+        addTearDown(fixture.api.dispose);
+        final model = ClassroomProvider(fixture.service);
+        addTearDown(model.dispose);
+        await model.load();
+        if (previous) await model.load(next: true);
+        fixture.failReads = true;
+        await model.load(next: !previous, previous: previous);
+        expect(model.loadError, isNotNull);
+        expect(model.hasPrevious, previous);
+        fixture.failReads = false;
+        await model.load();
+        expect(
+          fixture.calls.last.url.queryParameters['cursor'],
+          previous ? null : classId,
+        );
+        expect(model.hasPrevious, !previous);
+        expect(model.loadError, isNull);
+        expect(fixture.writes, isEmpty);
+      },
+    );
+  }
+  for (final id in [null, '', 'invalid', 123]) {
+    test(
+      'invalid invitation ID $id fails the list without allowing writes',
+      () async {
+        final fixture = ClassroomFixture()
+          ..invitations = [
+            {...classPreviewJson(), 'id': ?id},
+          ];
+        addTearDown(fixture.api.dispose);
+        final model = ClassroomProvider(fixture.service);
+        addTearDown(model.dispose);
+        await model.load();
+        expect(model.loadError, isA<FormatException>());
+        expect(model.page, isNull);
+        expect(await model.accept('An', true), isFalse);
+        expect(fixture.writes, isEmpty);
+      },
+    );
+  }
   test('duplicate consent is blocked and an old write cannot refresh a new account', () async {
     final service = DelayedClassroom();
     final model = ClassroomProvider(service);

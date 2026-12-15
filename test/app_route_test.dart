@@ -3,6 +3,21 @@ import 'package:sign_voice/core/app_route.dart';
 import 'package:sign_voice/core/navigation.dart';
 
 void main() {
+  test(
+    'classroom named routes reject malformed and duplicate query values',
+    () {
+      for (final location in [
+        '/app/lop-cua-toi?code=%FF',
+        '/app/lop-cua-toi?code=A&code=B',
+        '/app/lop-cua-toi?code=%00',
+        '/app/lop-cua-toi?consent=true',
+      ]) {
+        expect(AppRoute.parse(location).known, isFalse, reason: location);
+      }
+      expect(AppRoute.parse('/app/lop-cua-toi').known, isTrue);
+      expect(AppRoute.parse('/app/lop-cua-toi?code=ABCD-2345').known, isTrue);
+    },
+  );
   test('change password public URL resolves to the existing screen', () {
     expect(webLocation('change-password'), '/change-password');
     expect(legacyLocation('/change-password'), 'change-password');

@@ -1,4 +1,5 @@
 import 'navigation.dart';
+import 'classroom_link.dart';
 
 class AppRoute {
   const AppRoute._(this.uri, {this.screenId, this.known = false});
@@ -18,7 +19,8 @@ class AppRoute {
       }
       final path = uri.path;
       if (path == '/app/lop-cua-toi') {
-        return AppRoute._(uri, screenId: uri.toString(), known: true);
+        final route = validatedClassroomRoute(location);
+        return AppRoute._(uri, screenId: route, known: route != null);
       }
       if (screenNames.containsKey(path) ||
           const {

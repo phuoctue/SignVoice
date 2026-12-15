@@ -14,6 +14,7 @@ class ClassroomProvider extends ChangeNotifier {
   int _generation = 0, _previewSequence = 0;
   bool _disposed = false;
   final _cursors = <String>[];
+  List<String>? _retryCursors;
   bool get hasPrevious => _cursors.isNotEmpty;
   void _notify() {
     if (!_disposed) notifyListeners();
@@ -31,6 +32,7 @@ class ClassroomProvider extends ChangeNotifier {
     busy = false;
     loading = false;
     _cursors.clear();
+    _retryCursors = null;
     // The account boundary rebuilds the screen immediately.
   }
 
@@ -40,13 +42,15 @@ class ClassroomProvider extends ChangeNotifier {
     bool previous = false,
   }) async {
     if (busy || loading) return;
-    final cursor = first
-        ? null
+    final cursors = first
+        ? <String>[]
         : next
-        ? page?.nextCursor
+        ? [..._cursors, ?page?.nextCursor]
         : previous
-        ? (_cursors.length > 1 ? _cursors[_cursors.length - 2] : null)
-        : (_cursors.isEmpty ? null : _cursors.last);
+        ? _cursors.take(_cursors.isEmpty ? 0 : _cursors.length - 1).toList()
+        : List<String>.of(_retryCursors ?? _cursors);
+    final cursor = cursors.isEmpty ? null : cursors.last;
+    _retryCursors = cursors;
     final generation = _generation;
     loading = true;
     loadError = null;
@@ -54,9 +58,10 @@ class ClassroomProvider extends ChangeNotifier {
     try {
       final result = await service.list(cursor: cursor);
       if (!_current(generation)) return;
-      if (first) _cursors.clear();
-      if (next && cursor != null) _cursors.add(cursor);
-      if (previous && _cursors.isNotEmpty) _cursors.removeLast();
+      _cursors
+        ..clear()
+        ..addAll(cursors);
+      _retryCursors = null;
       page = result;
     } catch (error) {
       if (_current(generation)) loadError = error;

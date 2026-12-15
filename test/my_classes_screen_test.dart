@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/core/theme.dart';
 import 'package:sign_voice/features/classrooms/my_classes_screen.dart';
@@ -22,6 +23,7 @@ void main() {
     bool dark = false,
     bool guest = false,
     String locale = 'vi',
+    String? gateRoute,
   }) async {
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
@@ -50,7 +52,9 @@ void main() {
                   .copyWith(textScaler: TextScaler.linear(scale)),
               child: child!,
             ),
-            home: MyClassesScreen(service: fixture.service, code: code),
+            home: gateRoute == null
+                ? MyClassesScreen(service: fixture.service, code: code)
+                : AccessGate(screenId: gateRoute),
           ),
         ),
       ),
@@ -67,6 +71,32 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  for (final route in [
+    '/app/lop-cua-toi?code=%FF',
+    '/app/lop-cua-toi?code=A&code=B',
+  ]) {
+    testWidgets('AccessGate safely rejects $route', (tester) async {
+      final fixture = ClassroomFixture();
+      await mount(tester, fixture, gateRoute: route);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(MyClassesScreen), findsNothing);
+      final context = tester.element(find.byType(AccessGate));
+      expect(find.text(context.l10n.invalidLink), findsOneWidget);
+      expect(fixture.calls, isEmpty);
+    });
+  }
+  testWidgets('missing invitation ID shows retry without invitation actions', (
+    tester,
+  ) async {
+    final fixture = ClassroomFixture()..invitations = [classPreviewJson()];
+    await mount(tester, fixture);
+    final context = tester.element(find.byType(MyClassesScreen));
+    expect(button(context.l10n.retry), findsOneWidget);
+    expect(button(context.l10n.classReview), findsNothing);
+    expect(button(context.l10n.classDecline), findsNothing);
+    expect(fixture.writes, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'preview failure keeps editable input and retries without joining',
     (tester) async {

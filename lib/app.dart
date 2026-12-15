@@ -502,7 +502,17 @@ class AccessGate extends StatelessWidget {
       );
     }
     if (Uri.parse(screenId).path == '/app/lop-cua-toi') {
-      return MyClassesScreen(code: Uri.parse(screenId).queryParameters['code']);
+      final route = validatedClassroomRoute(screenId);
+      if (route == null) {
+        return AppPage(
+          title: context.l10n.notFound,
+          child: EmptyView(
+            title: context.l10n.invalidLink,
+            description: context.l10n.missingPage,
+          ),
+        );
+      }
+      return MyClassesScreen(code: Uri.parse(route).queryParameters['code']);
     }
     if (screenId.startsWith('/collections/')) {
       final parts = Uri.parse(screenId).pathSegments;

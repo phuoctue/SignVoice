@@ -69,7 +69,11 @@ class ClassPreview {
   final bool verified;
   final String? joinMode, code, invitationId, classId;
 
-  factory ClassPreview.decode(dynamic value, {String? code}) {
+  factory ClassPreview.decode(
+    dynamic value, {
+    String? code,
+    bool invitation = false,
+  }) {
     final row = _record(value);
     if (!{'OPEN', 'APPROVE'}.contains(row['joinMode'])) {
       throw const FormatException('classroom');
@@ -81,7 +85,7 @@ class ClassPreview {
       version: _text(_record(row['consent']), 'version'),
       joinMode: row['joinMode'],
       code: code,
-      invitationId: row.containsKey('id') ? _id(row, 'id') : null,
+      invitationId: invitation || row.containsKey('id') ? _id(row, 'id') : null,
     );
   }
 }
@@ -124,7 +128,7 @@ class MyClassesPage {
     }
     items = (row['items'] as List).map(MyClass.decode).toList();
     invitations = (row['invitations'] as List)
-        .map((v) => ClassPreview.decode(v))
+        .map((v) => ClassPreview.decode(v, invitation: true))
         .toList();
     nextCursor = row['nextCursor'] == null ? null : _id(row, 'nextCursor');
   }
