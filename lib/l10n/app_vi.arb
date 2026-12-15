@@ -5574,5 +5574,37 @@
         "type": "int"
       }
     }
-  }
+  },
+  "learnExpandCameraTips": "Mở hướng dẫn trước khi quay",
+  "learnCollapseCameraTips": "Thu gọn hướng dẫn trước khi quay",
+  "restAllowCameraTitle": "Cho phép sử dụng camera",
+  "restAllowCameraHint": "Đặt bàn tay và phần thân trên vào giữa khung hình để bắt đầu nhận diện.",
+  "restAllowCameraButton": "Cho phép camera",
+  "restStopCamera": "Dừng camera",
+  "restModePrefix": "Chế độ: ",
+  "restModeWords": "Từ/cụm từ",
+  "restModeLetters": "Chữ cái",
+  "restModeDigits": "Chữ số",
+  "restModeAll": "Tất cả",
+  "restResultsAndSentence": "Kết quả & Tạo câu",
+  "restRecognizedSign": "Ký hiệu vừa nhận diện",
+  "restWaitingResult": "Chờ kết quả",
+  "restRecognized": "Đã nhận diện",
+  "restUnclearRecognition": "Chưa nhận diện rõ",
+  "restCameraNotOpened": "Chưa mở được camera",
+  "restAiNotConnected": "Chưa kết nối AI",
+  "restAddToSentence": "Thêm vào câu",
+  "restSentenceDraftCount": "Câu đang ghép ({count} cụm)",
+  "@restSentenceDraftCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restSentenceEmptyHint": "Chưa có từ nào. Nhấn “Thêm vào câu” để ghép câu hoàn chỉnh.",
+  "restClearSentence": "Xóa câu",
+  "restSaveConversation": "Lưu hội thoại",
+  "restSavingConversation": "Đang lưu…",
+  "restRecognitionSettings": "Cài đặt nhận diện"
 }

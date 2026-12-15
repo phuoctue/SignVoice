@@ -12155,6 +12155,156 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Luyện các từ đã chọn'**
   String get learnPractiseSelectedMistakeWords;
+
+  /// No description provided for @learnExpandCameraTips.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở hướng dẫn trước khi quay'**
+  String get learnExpandCameraTips;
+
+  /// No description provided for @learnCollapseCameraTips.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu gọn hướng dẫn trước khi quay'**
+  String get learnCollapseCameraTips;
+
+  /// No description provided for @restAllowCameraTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép sử dụng camera'**
+  String get restAllowCameraTitle;
+
+  /// No description provided for @restAllowCameraHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt bàn tay và phần thân trên vào giữa khung hình để bắt đầu nhận diện.'**
+  String get restAllowCameraHint;
+
+  /// No description provided for @restAllowCameraButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép camera'**
+  String get restAllowCameraButton;
+
+  /// No description provided for @restStopCamera.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dừng camera'**
+  String get restStopCamera;
+
+  /// No description provided for @restModePrefix.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chế độ: '**
+  String get restModePrefix;
+
+  /// No description provided for @restModeWords.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ/cụm từ'**
+  String get restModeWords;
+
+  /// No description provided for @restModeLetters.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chữ cái'**
+  String get restModeLetters;
+
+  /// No description provided for @restModeDigits.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chữ số'**
+  String get restModeDigits;
+
+  /// No description provided for @restModeAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả'**
+  String get restModeAll;
+
+  /// No description provided for @restResultsAndSentence.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết quả & Tạo câu'**
+  String get restResultsAndSentence;
+
+  /// No description provided for @restRecognizedSign.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký hiệu vừa nhận diện'**
+  String get restRecognizedSign;
+
+  /// No description provided for @restWaitingResult.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ kết quả'**
+  String get restWaitingResult;
+
+  /// No description provided for @restRecognized.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã nhận diện'**
+  String get restRecognized;
+
+  /// No description provided for @restUnclearRecognition.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa nhận diện rõ'**
+  String get restUnclearRecognition;
+
+  /// No description provided for @restCameraNotOpened.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa mở được camera'**
+  String get restCameraNotOpened;
+
+  /// No description provided for @restAiNotConnected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa kết nối AI'**
+  String get restAiNotConnected;
+
+  /// No description provided for @restAddToSentence.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm vào câu'**
+  String get restAddToSentence;
+
+  /// No description provided for @restSentenceDraftCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Câu đang ghép ({count} cụm)'**
+  String restSentenceDraftCount(int count);
+
+  /// No description provided for @restSentenceEmptyHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có từ nào. Nhấn “Thêm vào câu” để ghép câu hoàn chỉnh.'**
+  String get restSentenceEmptyHint;
+
+  /// No description provided for @restClearSentence.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa câu'**
+  String get restClearSentence;
+
+  /// No description provided for @restSaveConversation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu hội thoại'**
+  String get restSaveConversation;
+
+  /// No description provided for @restSavingConversation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang lưu…'**
+  String get restSavingConversation;
+
+  /// No description provided for @restRecognitionSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cài đặt nhận diện'**
+  String get restRecognitionSettings;
 }
 
 class _AppLocalizationsDelegate

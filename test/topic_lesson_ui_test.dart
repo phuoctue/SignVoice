@@ -422,26 +422,47 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  for (final size in [const Size(360, 640), const Size(412, 892)]) {
-    testWidgets('W7 lesson controls never overlap chat at $size', (tester) async {
+  for (final size in [
+    const Size(360, 640),
+    const Size(360, 780),
+    const Size(412, 892),
+  ]) {
+    testWidgets('W7 lesson uses full width and chat never overlaps content at $size', (tester) async {
       await mountStudy(tester, _LessonFixtureService(), size: size);
       final list = find.byWidgetPredicate((w) => w is ListView && w.controller != null).first;
       final position = tester.widget<ListView>(list).controller!.position;
       Future<void> checkScroll() async {
-        final max = position.maxScrollExtent;
-        for (double offset = 0; offset <= max + 24; offset += 24) {
-          position.jumpTo(offset.clamp(0, max));
+        final listRect = tester.getRect(list);
+        final modeRect = tester.getRect(find.byKey(const ValueKey('lesson-mode-control')));
+        expect(modeRect.left, closeTo(16, 2));
+        expect(size.width - modeRect.right, closeTo(16, 2));
+        double offset = 0;
+        while (true) {
+          final currentMax = position.maxScrollExtent;
+          final target = offset.clamp(0.0, currentMax);
+          position.jumpTo(target);
           await tester.pump();
+          final updatedMax = position.maxScrollExtent;
+          final atBottom = target >= updatedMax;
           final fab = tester.getRect(find.byTooltip('Hỏi trợ lý'));
+          final bottomBar = tester.getRect(find.byKey(const ValueKey('lesson-bottom-bar')));
+          expect(listRect.bottom, lessThanOrEqualTo(fab.top));
+          expect(fab.bottom, lessThan(bottomBar.top));
           for (final control in find.descendant(of: list, matching: find.byWidgetPredicate((w) => w is ButtonStyleButton || w is IconButton || w is InkWell)).evaluate()) {
             final box = control.renderObject;
             if (box is RenderBox && box.hasSize) {
               final rect = box.localToGlobal(Offset.zero) & box.size;
-              expect(rect.overlaps(fab), isFalse, reason: '${control.widget.runtimeType} overlaps chat at $offset');
-              expect(rect.right, lessThanOrEqualTo(fab.left - 16));
+              final visible = rect.intersect(listRect);
+              if (!visible.isEmpty) {
+                expect(visible.overlaps(fab), isFalse, reason: '${control.widget.runtimeType} overlaps chat at $target');
+              }
+              if (atBottom && rect.bottom > listRect.top && rect.top < size.height) {
+                expect(rect.overlaps(fab), isFalse, reason: '${control.widget.runtimeType} unclipped rect overlaps chat at max scroll');
+              }
             }
           }
-          expect(fab.bottom, lessThan(tester.getRect(find.byKey(const ValueKey('lesson-bottom-bar'))).top));
+          if (atBottom) break;
+          offset += 24;
         }
       }
       await checkScroll();

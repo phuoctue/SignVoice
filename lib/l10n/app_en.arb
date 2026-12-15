@@ -4995,5 +4995,37 @@
         "type": "int"
       }
     }
-  }
+  },
+  "learnExpandCameraTips": "Expand pre-recording tips",
+  "learnCollapseCameraTips": "Collapse pre-recording tips",
+  "restAllowCameraTitle": "Allow camera access",
+  "restAllowCameraHint": "Keep your hands and upper body centered in the frame to begin.",
+  "restAllowCameraButton": "Allow camera",
+  "restStopCamera": "Stop camera",
+  "restModePrefix": "Mode: ",
+  "restModeWords": "Words/phrases",
+  "restModeLetters": "Letters",
+  "restModeDigits": "Digits",
+  "restModeAll": "All",
+  "restResultsAndSentence": "Results & Sentence",
+  "restRecognizedSign": "Recognized sign",
+  "restWaitingResult": "Waiting",
+  "restRecognized": "Recognized",
+  "restUnclearRecognition": "Not clear",
+  "restCameraNotOpened": "Camera unavailable",
+  "restAiNotConnected": "AI offline",
+  "restAddToSentence": "Add to sentence",
+  "restSentenceDraftCount": "{count, plural, one{Sentence draft (1 item)} other{Sentence draft ({count} items)}}",
+  "@restSentenceDraftCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "restSentenceEmptyHint": "No words yet. Tap “Add to sentence” to build a sentence.",
+  "restClearSentence": "Clear",
+  "restSaveConversation": "Save",
+  "restSavingConversation": "Saving…",
+  "restRecognitionSettings": "Recognition settings"
 }
