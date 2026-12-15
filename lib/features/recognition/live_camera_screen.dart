@@ -114,6 +114,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   final _voiceFallbackNotices = <String>{};
   bool _guideSeen = true, _showSkeleton = true;
   bool _savingConversation = false, _savedConversation = false;
+  bool _showOtherCandidates = false;
   String? _restingLabel;
   int _restStartMs = 0, _restSeenMs = 0;
   final List<String> _fallbackSentence = [];
@@ -299,6 +300,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         _landmarks = [];
         _confirmed = null;
         _recognition = null;
+        _showOtherCandidates = false;
         _hands = 0;
         _status = 'idle';
       });
@@ -697,8 +699,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _confirmed = nextConfirmed;
       if (stillResting) {
         _recognition = null;
+        _showOtherCandidates = false;
       } else if (recognitionChanged) {
         _recognition = incomingRecognition;
+        _showOtherCandidates = false;
       }
       _hands = (message['hands'] as num?)?.toInt() ?? 0;
       _status = message['status']?.toString() ?? 'tracking';
@@ -754,6 +758,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _restSeenMs = now;
       _confirmed = null;
       _recognition = null;
+      _showOtherCandidates = false;
       _savedConversation = false;
       _speechError = null;
     });
@@ -923,33 +928,70 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       context: context,
       builder: (sheetContext) => StatefulBuilder(
         builder: (context, update) {
-          Widget languageField(
-            String key,
-            String label,
-            String value,
-            ValueChanged<String?> onChanged,
-          ) => Padding(
-            padding: const EdgeInsets.only(top: 16),
-            child: DropdownButtonFormField<String>(
-              key: ValueKey(key),
-              initialValue: value,
-              isExpanded: true,
-              itemHeight: null,
-              decoration: InputDecoration(labelText: label),
-              items: [
-                DropdownMenuItem(value: 'vi', child: Text(l10n.commVietnamese)),
-                const DropdownMenuItem(value: 'en', child: Text('English')),
-              ],
-              onChanged: onChanged,
+          final scheme = Theme.of(context).colorScheme;
+          final dark = Theme.of(context).brightness == Brightness.dark;
+          final sectionBg = dark
+              ? scheme.surfaceContainerHigh.withValues(alpha: 0.6)
+              : scheme.surfaceContainerLow;
+          Widget section(String title, List<Widget> children) => Material(
+            color: sectionBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ...children,
+                ],
+              ),
             ),
           );
+          Widget fieldLabel(String text) => Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Text(
+              text,
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: scheme.onSurface,
+              ),
+            ),
+          );
+          final languageItems = <(String, String)>[
+            ('vi', l10n.commVietnamese),
+            ('en', 'English'),
+          ];
           return SafeArea(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Center(
+                    child: Container(
+                      width: 36,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 10),
+                      decoration: BoxDecoration(
+                        color: scheme.outlineVariant,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                    ),
+                  ),
                   Row(
                     children: [
                       Expanded(
@@ -959,62 +1001,112 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                         ),
                       ),
                       IconButton(
+                        constraints: const BoxConstraints(
+                          minWidth: 48,
+                          minHeight: 48,
+                        ),
                         tooltip: l10n.commCloseSettings,
                         onPressed: () => Navigator.pop(sheetContext, false),
                         icon: const Icon(Icons.close),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 16),
-                  DropdownButtonFormField<String>(
-                    key: const ValueKey('camera-settings-mode'),
-                    initialValue: mode,
-                    isExpanded: true,
-                    itemHeight: null,
-                    decoration: InputDecoration(labelText: l10n.commMode),
-                    items: [
-                      for (final (value, _) in _cameraModeOptions)
-                        DropdownMenuItem(
-                          value: value,
-                          child: Text(_cameraModeLabel(context, value)),
-                        ),
-                    ],
-                    onChanged: (value) => update(() => mode = value ?? mode),
-                  ),
-                  SwitchListTile(
-                    key: const ValueKey('camera-switch-auto-speak'),
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(l10n.commAutoSpeak),
-                    value: speak,
-                    onChanged: (value) => update(() => speak = value),
-                  ),
-                  languageField(
-                    'camera-settings-translation',
-                    l10n.commTranslationLanguage,
-                    target,
-                    (value) => update(() => target = value ?? target),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: InputDecorator(
-                      key: const ValueKey('camera-settings-sign-language'),
-                      decoration: InputDecoration(
-                        labelText: l10n.commSignLanguage,
-                      ),
-                      child: const Text('VSL'),
+                  const SizedBox(height: 12),
+                  section(l10n.commSettingsRecognitionGroup, [
+                    fieldLabel(l10n.commMode),
+                    _SettingsSegmentGroup<String>(
+                      key: const ValueKey('camera-settings-mode'),
+                      value: mode,
+                      columns: 2,
+                      options: [
+                        for (final (value, _) in _cameraModeOptions)
+                          (value, _cameraModeLabel(context, value)),
+                      ],
+                      onChanged: (value) => update(() => mode = value),
                     ),
-                  ),
-                  languageField(
-                    'camera-settings-voice',
-                    l10n.commVoiceLanguage,
-                    voice,
-                    (value) => update(() => voice = value ?? voice),
-                  ),
-                  const SizedBox(height: 20),
+                    const SizedBox(height: 12),
+                    Divider(height: 1, color: scheme.outlineVariant),
+                    const SizedBox(height: 10),
+                    Row(
+                      key: const ValueKey('camera-settings-sign-language'),
+                      children: [
+                        Expanded(
+                          child: Text(
+                            l10n.commSignLanguage,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w600,
+                              color: scheme.onSurface,
+                            ),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.blue.withValues(
+                              alpha: dark ? 0.24 : 0.12,
+                            ),
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: AppColors.blue.withValues(alpha: 0.45),
+                            ),
+                          ),
+                          child: Text(
+                            'VSL',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: dark
+                                  ? const Color(0xFF93C5FD)
+                                  : AppColors.blue,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ]),
+                  const SizedBox(height: 12),
+                  section(l10n.commSettingsSpeechGroup, [
+                    fieldLabel(l10n.commTranslationLanguage),
+                    _SettingsSegmentGroup<String>(
+                      key: const ValueKey('camera-settings-translation'),
+                      value: target,
+                      columns: 2,
+                      options: languageItems,
+                      onChanged: (value) => update(() => target = value),
+                    ),
+                    const SizedBox(height: 12),
+                    fieldLabel(l10n.commVoiceLanguage),
+                    _SettingsSegmentGroup<String>(
+                      key: const ValueKey('camera-settings-voice'),
+                      value: voice,
+                      columns: 2,
+                      options: languageItems,
+                      onChanged: (value) => update(() => voice = value),
+                    ),
+                    const SizedBox(height: 8),
+                    Divider(height: 1, color: scheme.outlineVariant),
+                    SwitchListTile(
+                      key: const ValueKey('camera-switch-auto-speak'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(l10n.commAutoSpeak),
+                      value: speak,
+                      onChanged: (value) => update(() => speak = value),
+                    ),
+                  ]),
+                  const SizedBox(height: 16),
                   FilledButton(
                     key: const ValueKey('camera-settings-save'),
                     style: FilledButton.styleFrom(
+                      backgroundColor: AppColors.blue,
+                      foregroundColor: Colors.white,
                       minimumSize: const Size(48, 48),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                     onPressed: () => Navigator.pop(sheetContext, true),
                     child: Text(l10n.commSaveSettings),
@@ -1042,6 +1134,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       if (changed) {
         _confirmed = null;
         _recognition = null;
+        _showOtherCandidates = false;
       }
     });
     if (changed) await _stop();
@@ -1077,10 +1170,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final stackCompact =
-        textScale >= 1.4 ||
-        (_confirmed != null && MediaQuery.sizeOf(context).width < 400);
-    final stackBottomButtons = textScale >= 1.5;
+    final stackCompact = textScale >= 1.4;
+    final stackBottomButtons = textScale >= 1.35;
     final state = context
         .dependOnInheritedWidgetOfExactType<AppScope>()
         ?.notifier;
@@ -1137,12 +1228,23 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
             ? 'Đưa một hoặc hai tay vào khung hình'
             : waiting);
     final viewportHeight = MediaQuery.sizeOf(context).height;
-    final cameraHeight = (viewportHeight * 0.24).clamp(156.0, 224.0);
+    final cameraHeight = (viewportHeight * 0.215).clamp(148.0, 200.0);
     final statusTone = success
         ? _green
         : unclear
         ? _red
         : scheme.onSurfaceVariant;
+    final livePillLabel = success
+        ? l10n.restRecognized
+        : _error != null
+        ? (_cameraError ? l10n.restCameraNotOpened : l10n.restAiNotConnected)
+        : lost
+        ? 'Không thấy tay'
+        : unclear
+        ? l10n.restUnclearRecognition
+        : _status == 'verifying'
+        ? 'Đang đối chiếu ảnh'
+        : l10n.restWaitingResult;
 
     final addToSentenceButton = FilledButton.icon(
       key: const ValueKey('camera-add-to-sentence'),
@@ -1150,17 +1252,18 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         backgroundColor: AppColors.blue,
         foregroundColor: Colors.white,
         minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
       onPressed: success && recognition != null
           ? () => _addToSentence(recognition.label, recognition)
           : null,
-      icon: const Icon(Icons.add, size: 18),
+      icon: const Icon(Icons.add, size: 17),
       label: Text(
         l10n.restAddToSentence,
         maxLines: stackCompact ? 2 : 1,
         overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 13),
       ),
     );
     final speakSentenceButton = FilledButton.icon(
@@ -1168,7 +1271,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         backgroundColor: AppColors.blue,
         foregroundColor: Colors.white,
         minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: stackBottomButtons ? 12 : 8,
+          vertical: 8,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       onPressed: phrase.isEmpty
@@ -1177,29 +1283,63 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
               if (sentenceRevision != _translation.revision) return;
               unawaited(_speak(_translation.text ?? phrase));
             },
-      icon: const Icon(Icons.volume_up_outlined, size: 18),
+      icon: const Icon(Icons.volume_up_outlined, size: 17),
       label: Text(
         l10n.restSpeakAloud,
         maxLines: stackBottomButtons ? 2 : 1,
         overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: stackBottomButtons ? 13.5 : 12.5),
       ),
     );
-    final saveSentenceButton = OutlinedButton.icon(
+    final saveSentenceButton = Tooltip(
+      message: l10n.restSaveConversation,
+      child: OutlinedButton.icon(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: EdgeInsets.symmetric(
+            horizontal: stackBottomButtons ? 12 : 6,
+            vertical: 8,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+        ),
+        onPressed: phrase.isEmpty || _savingConversation || state == null
+            ? null
+            : _saveSentence,
+        icon: const Icon(Icons.bookmark_added_outlined, size: 17),
+        label: Text(
+          _savingConversation
+              ? l10n.restSavingConversation
+              : (stackBottomButtons
+                    ? l10n.restSaveConversation
+                    : l10n.commSaveSettings),
+          maxLines: stackBottomButtons ? 2 : 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: stackBottomButtons ? 13.5 : 12.5),
+        ),
+      ),
+    );
+    final translateSentenceButton = OutlinedButton.icon(
+      key: const ValueKey('camera-translate'),
       style: OutlinedButton.styleFrom(
         minimumSize: const Size(48, 48),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: stackBottomButtons ? 12 : 8,
+          vertical: 8,
+        ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      onPressed: phrase.isEmpty || _savingConversation || state == null
+      onPressed:
+          sentence.isEmpty || sentence.length > 40 || _translation.busy
           ? null
-          : _saveSentence,
-      icon: const Icon(Icons.bookmark_added_outlined, size: 18),
+          : _translateSentence,
+      icon: const Icon(Icons.translate, size: 17),
       label: Text(
-        _savingConversation
-            ? l10n.restSavingConversation
-            : l10n.restSaveConversation,
+        _translation.busy ? l10n.commTranslating : l10n.commTranslateSentence,
         maxLines: stackBottomButtons ? 2 : 1,
         overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: stackBottomButtons ? 13.5 : 12.5),
       ),
     );
 
@@ -1240,7 +1380,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 960),
@@ -1271,7 +1411,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                         ),
                       ),
                     ),
-                  const SizedBox(height: 10),
+                  const SizedBox(height: 8),
                   // Compact camera launcher when idle; live viewfinder when camera is active.
                   if (live) ...[
                     Row(
@@ -1372,49 +1512,39 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                               ),
                             ),
                           ),
-                          if (success || unclear || _status == 'verifying')
-                            Positioned(
-                              top: 8,
-                              left: 8,
-                              right: 108,
-                              child: Align(
-                                alignment: Alignment.centerLeft,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: success
-                                        ? _green
-                                        : unclear
-                                        ? _red
-                                        : _card,
-                                    borderRadius: BorderRadius.circular(18),
-                                  ),
-                                  child: Text(
-                                    success
-                                        ? '● Nhận diện thành công'
-                                        : _error != null
-                                        ? (_cameraError
-                                              ? l10n.restCameraNotOpened
-                                              : l10n.restAiNotConnected)
-                                        : lost
-                                        ? 'Không thấy tay'
-                                        : unclear
-                                        ? l10n.restUnclearRecognition
-                                        : 'Đang đối chiếu ảnh',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                          Positioned(
+                            top: 8,
+                            left: 8,
+                            right: 104,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: Container(
+                                key: const ValueKey('camera-status-pill'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: success
+                                      ? _green
+                                      : unclear
+                                      ? _red
+                                      : _card.withValues(alpha: 0.88),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  livePillLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
                             ),
+                          ),
                           Positioned(
                             top: 4,
                             right: 4,
@@ -1677,10 +1807,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                     ),
                   ],
                   const SizedBox(height: 8),
-                  // Compact Result & Sentence Builder visible without scrolling.
+                  // Compact Result & Sentence Builder pinned beneath camera preview.
                   AppCard(
                     key: const ValueKey('camera-result-section'),
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(10),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
@@ -1692,40 +1822,43 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                 child: Text(
                                   l10n.restResultsAndSentence,
                                   style: const TextStyle(
-                                    fontSize: 15,
+                                    fontSize: 14,
                                     fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: statusTone.withValues(
-                                  alpha: dark ? 0.18 : 0.10,
+                            if (!live && !_cameraError) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                key: const ValueKey('camera-status-pill'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
                                 ),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Text(
-                                statusBadge,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: statusTone,
+                                decoration: BoxDecoration(
+                                  color: statusTone.withValues(
+                                    alpha: dark ? 0.18 : 0.10,
+                                  ),
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                                child: Text(
+                                  statusBadge,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: statusTone,
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                           ],
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 6),
                         Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
+                            horizontal: 10,
+                            vertical: 8,
                           ),
                           decoration: BoxDecoration(
                             color: success
@@ -1751,24 +1884,18 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      l10n.restRecognizedSign,
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w600,
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      _confirmed ?? '—',
-                                      key: const ValueKey(
-                                        'camera-recognized-label',
-                                      ),
-                                      style: TextStyle(
-                                        fontSize: success ? 22 : 18,
-                                        fontWeight: FontWeight.w800,
-                                        color: scheme.onSurface,
+                                    Semantics(
+                                      label: l10n.restRecognizedSign,
+                                      child: Text(
+                                        _confirmed ?? '—',
+                                        key: const ValueKey(
+                                          'camera-recognized-label',
+                                        ),
+                                        style: TextStyle(
+                                          fontSize: success ? 20 : 17,
+                                          fontWeight: FontWeight.w800,
+                                          color: scheme.onSurface,
+                                        ),
                                       ),
                                     ),
                                     if (!success &&
@@ -1778,14 +1905,16 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                       const SizedBox(height: 2),
                                       Text(
                                         detail,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           fontSize: 12,
                                           color: scheme.onSurfaceVariant,
-                                          height: 1.35,
+                                          height: 1.3,
                                         ),
                                       ),
                                     ],
-                                    const SizedBox(height: 8),
+                                    const SizedBox(height: 6),
                                     Row(
                                       children: [
                                         Expanded(child: addToSentenceButton),
@@ -1817,24 +1946,20 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
-                                          Text(
-                                            l10n.restRecognizedSign,
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: scheme.onSurfaceVariant,
-                                            ),
-                                          ),
-                                          const SizedBox(height: 2),
-                                          Text(
-                                            _confirmed ?? '—',
-                                            key: const ValueKey(
-                                              'camera-recognized-label',
-                                            ),
-                                            style: TextStyle(
-                                              fontSize: success ? 22 : 18,
-                                              fontWeight: FontWeight.w800,
-                                              color: scheme.onSurface,
+                                          Semantics(
+                                            label: l10n.restRecognizedSign,
+                                            child: Text(
+                                              _confirmed ?? '—',
+                                              key: const ValueKey(
+                                                'camera-recognized-label',
+                                              ),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontSize: success ? 20 : 17,
+                                                fontWeight: FontWeight.w800,
+                                                color: scheme.onSurface,
+                                              ),
                                             ),
                                           ),
                                           if (!success &&
@@ -1844,10 +1969,12 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                             const SizedBox(height: 2),
                                             Text(
                                               detail,
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
                                               style: TextStyle(
-                                                fontSize: 12,
+                                                fontSize: 11.5,
                                                 color: scheme.onSurfaceVariant,
-                                                height: 1.3,
+                                                height: 1.25,
                                               ),
                                             ),
                                           ],
@@ -1857,7 +1984,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                     const SizedBox(width: 8),
                                     addToSentenceButton,
                                     if (success) ...[
-                                      const SizedBox(width: 6),
+                                      const SizedBox(width: 4),
                                       IconButton.outlined(
                                         constraints: const BoxConstraints(
                                           minWidth: 48,
@@ -1875,62 +2002,138 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                 ),
                         ),
                         if (candidates.isNotEmpty) ...[
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Chọn kết quả nhận diện',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              for (final candidate in candidates.take(3))
-                                ActionChip(
-                                  key: ValueKey(
-                                    'camera-candidate-${candidate.label}',
-                                  ),
-                                  label: Text(
-                                    '${candidate.label} · ${candidate.score == null ? '—' : '${(candidate.score! * 100).round()}%'}',
-                                  ),
-                                  onPressed: () => _addToSentence(
-                                    candidate.label,
-                                    recognition,
-                                  ),
-                                ),
-                            ],
-                          ),
-                          if (candidates.length > 3)
-                            ExpansionTile(
-                              key: const ValueKey('camera-other-candidates'),
-                              title: const Text('Khác'),
+                          const SizedBox(height: 6),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
                               children: [
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 4,
-                                  children: [
-                                    for (final candidate in candidates.skip(3))
-                                      ActionChip(
-                                        label: Text(
-                                          '${candidate.label} · ${(candidate.score! * 100).round()}%',
-                                        ),
-                                        onPressed: () => _addToSentence(
-                                          candidate.label,
-                                          recognition,
-                                        ),
+                                for (var i = 0;
+                                    i < candidates.take(3).length;
+                                    i++) ...[
+                                  if (i > 0) const SizedBox(width: 6),
+                                  ActionChip(
+                                    key: ValueKey(
+                                      'camera-candidate-${candidates[i].label}',
+                                    ),
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.padded,
+                                    visualDensity: VisualDensity.compact,
+                                    backgroundColor: i == 0
+                                        ? scheme.primaryContainer
+                                        : null,
+                                    side: BorderSide(
+                                      color: i == 0
+                                          ? scheme.primary
+                                          : scheme.outlineVariant,
+                                    ),
+                                    label: Text(
+                                      '${candidates[i].label} · ${candidates[i].score == null ? '—' : '${(candidates[i].score! * 100).round()}%'}',
+                                      style: TextStyle(
+                                        fontWeight: i == 0
+                                            ? FontWeight.w700
+                                            : FontWeight.w500,
                                       ),
-                                  ],
-                                ),
+                                    ),
+                                    onPressed: () => _addToSentence(
+                                      candidates[i].label,
+                                      recognition,
+                                    ),
+                                  ),
+                                ],
+                                if (candidates.length > 3) ...[
+                                  const SizedBox(width: 6),
+                                  ActionChip(
+                                    key: const ValueKey(
+                                      'camera-other-candidates',
+                                    ),
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.padded,
+                                    visualDensity: VisualDensity.compact,
+                                    label: const Text('Khác'),
+                                    onPressed: () => setState(
+                                      () => _showOtherCandidates =
+                                          !_showOtherCandidates,
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
+                          ),
+                          if (candidates.length > 3 &&
+                              _showOtherCandidates) ...[
+                            const SizedBox(height: 4),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                for (final candidate in candidates.skip(3))
+                                  ActionChip(
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.padded,
+                                    visualDensity: VisualDensity.compact,
+                                    label: Text(
+                                      '${candidate.label} · ${candidate.score == null ? '—' : '${(candidate.score! * 100).round()}%'}',
+                                    ),
+                                    onPressed: () => _addToSentence(
+                                      candidate.label,
+                                      recognition,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
                         ],
-                        const SizedBox(height: 10),
+                        if (sentence.isNotEmpty) ...[
+                          if (suggestions.isNotEmpty) const SizedBox(height: 6),
+                          SingleChildScrollView(
+                            key: const ValueKey('camera-suggestions'),
+                            scrollDirection: Axis.horizontal,
+                            child: suggestions.isEmpty
+                                ? const SizedBox.shrink()
+                                : Row(
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 6,
+                                        ),
+                                        child: Text(
+                                          l10n.commNextWordSuggestions,
+                                          style: TextStyle(
+                                            fontSize: 11.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                      for (
+                                        var i = 0;
+                                        i < suggestions.length;
+                                        i++
+                                      ) ...[
+                                        if (i > 0) const SizedBox(width: 6),
+                                        ActionChip(
+                                          materialTapTargetSize:
+                                              MaterialTapTargetSize.padded,
+                                          visualDensity: VisualDensity.compact,
+                                          label: Text(suggestions[i]),
+                                          onPressed: () =>
+                                              _addToSentence(suggestions[i]),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                          ),
+                        ],
+                        const SizedBox(height: 6),
+                        Divider(height: 1, color: scheme.outlineVariant),
+                        const SizedBox(height: 6),
                         Row(
                           children: [
                             Expanded(
                               child: Text(
                                 l10n.restSentenceDraftCount(sentence.length),
                                 style: const TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -1940,6 +2143,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                 style: TextButton.styleFrom(
                                   foregroundColor: AppColors.red,
                                   minimumSize: const Size(48, 48),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
                                   visualDensity: VisualDensity.compact,
                                 ),
                                 onPressed: _clearSentence,
@@ -1951,127 +2157,143 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                               ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 2),
                         if (sentence.isEmpty)
                           Text(
                             l10n.restSentenceEmptyHint,
+                            maxLines: stackCompact ? 2 : 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 12,
                               color: scheme.onSurfaceVariant,
-                              height: 1.35,
+                              height: 1.3,
                             ),
                           )
-                        else
+                        else if (stackCompact)
                           Wrap(
                             spacing: 6,
-                            runSpacing: 6,
+                            runSpacing: 4,
                             children: [
                               for (var i = 0; i < sentence.length; i++)
                                 InputChip(
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.padded,
+                                  visualDensity: VisualDensity.compact,
                                   label: Text(sentence[i]),
                                   onDeleted: () => _removeWordAt(i),
                                 ),
                             ],
+                          )
+                        else
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                for (var i = 0; i < sentence.length; i++) ...[
+                                  if (i > 0) const SizedBox(width: 6),
+                                  InputChip(
+                                    materialTapTargetSize:
+                                        MaterialTapTargetSize.padded,
+                                    visualDensity: VisualDensity.compact,
+                                    label: Text(sentence[i]),
+                                    onDeleted: () => _removeWordAt(i),
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
+                        if (_translation.text != null) ...[
+                          const SizedBox(height: 6),
+                          Semantics(
+                            liveRegion: true,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.primaryContainer.withValues(
+                                  alpha: 0.45,
+                                ),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                _translation.text!,
+                                key: const ValueKey('camera-translation'),
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: scheme.onSurface,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (_translation.error != null) ...[
+                          const SizedBox(height: 6),
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _translation.error!,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                color: AppColors.red,
+                              ),
+                            ),
+                          ),
+                        ],
                         if (_savedConversation) ...[
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           const Text(
                             'Đã lưu câu vào lịch sử hội thoại.',
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                               color: AppColors.green,
                             ),
                           ),
                         ],
                         if (_speechError != null) ...[
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 6),
                           Text(
                             _speechError!,
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               color: AppColors.red,
                             ),
                           ),
                         ],
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
                         if (stackBottomButtons)
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
                               speakSentenceButton,
-                              const SizedBox(height: 8),
-                              saveSentenceButton,
+                              const SizedBox(height: 6),
+                              if (textScale >= 1.75) ...[
+                                saveSentenceButton,
+                                const SizedBox(height: 6),
+                                translateSentenceButton,
+                              ] else
+                                Row(
+                                  children: [
+                                    Expanded(child: saveSentenceButton),
+                                    const SizedBox(width: 6),
+                                    Expanded(child: translateSentenceButton),
+                                  ],
+                                ),
                             ],
                           )
                         else
                           Row(
                             children: [
-                              Expanded(child: speakSentenceButton),
-                              const SizedBox(width: 8),
-                              Expanded(child: saveSentenceButton),
+                              Expanded(flex: 5, child: speakSentenceButton),
+                              const SizedBox(width: 6),
+                              Expanded(flex: 3, child: saveSentenceButton),
+                              const SizedBox(width: 6),
+                              Expanded(flex: 4, child: translateSentenceButton),
                             ],
                           ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  AppCard(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const SizedBox(height: 10),
-                        if (sentence.isNotEmpty) ...[
-                          Text(
-                            l10n.commNextWordSuggestions,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                          Wrap(
-                            key: const ValueKey('camera-suggestions'),
-                            spacing: 8,
-                            runSpacing: 4,
-                            children: [
-                              for (final word in suggestions)
-                                ActionChip(
-                                  materialTapTargetSize:
-                                      MaterialTapTargetSize.padded,
-                                  label: Text(word),
-                                  onPressed: () => _addToSentence(word),
-                                ),
-                            ],
-                          ),
-                        ],
-                        const SizedBox(height: 8),
-                        OutlinedButton.icon(
-                          key: const ValueKey('camera-translate'),
-                          onPressed:
-                              sentence.isEmpty ||
-                                  sentence.length > 40 ||
-                                  _translation.busy
-                              ? null
-                              : _translateSentence,
-                          icon: const Icon(Icons.translate),
-                          label: Text(
-                            _translation.busy
-                                ? l10n.commTranslating
-                                : l10n.commTranslateSentence,
-                          ),
-                        ),
-                        if (_translation.text != null)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              _translation.text!,
-                              key: const ValueKey('camera-translation'),
-                            ),
-                          ),
-                        if (_translation.error != null)
-                          Semantics(
-                            liveRegion: true,
-                            child: Text(_translation.error!),
-                          ),
-                        const SizedBox(height: 8),
                       ],
                     ),
                   ),
@@ -2080,6 +2302,118 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _SettingsSegmentGroup<T> extends StatelessWidget {
+  const _SettingsSegmentGroup({
+    super.key,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.columns = 2,
+  });
+
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T> onChanged;
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final effectiveColumns = textScale >= 1.65 ? 1 : columns;
+    final trackColor = dark
+        ? scheme.surface.withValues(alpha: 0.7)
+        : scheme.surface;
+
+    Widget segment(T optionValue, String label) {
+      final selected = optionValue == value;
+      return Semantics(
+        container: true,
+        button: true,
+        selected: selected,
+        child: Material(
+          color: selected ? AppColors.blue : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => onChanged(optionValue),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (selected) ...[
+                      const Icon(Icons.check, size: 16, color: Colors.white),
+                      const SizedBox(width: 5),
+                    ],
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: selected
+                              ? FontWeight.w700
+                              : FontWeight.w600,
+                          color: selected ? Colors.white : scheme.onSurface,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    final rows = <Widget>[];
+    for (var i = 0; i < options.length; i += effectiveColumns) {
+      final slice = options.sublist(
+        i,
+        (i + effectiveColumns).clamp(0, options.length),
+      );
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 4));
+      if (effectiveColumns == 1) {
+        rows.add(segment(slice.first.$1, slice.first.$2));
+      } else {
+        rows.add(
+          Row(
+            children: [
+              for (var j = 0; j < slice.length; j++) ...[
+                if (j > 0) const SizedBox(width: 4),
+                Expanded(child: segment(slice[j].$1, slice[j].$2)),
+              ],
+            ],
+          ),
+        );
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: trackColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: rows,
       ),
     );
   }

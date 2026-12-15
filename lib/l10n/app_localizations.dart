@@ -12833,6 +12833,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thiết bị thiếu giọng English. Đang dùng giọng Tiếng Việt.'**
   String get commUsingVietnameseVoice;
+
+  /// No description provided for @commSettingsRecognitionGroup.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận diện'**
+  String get commSettingsRecognitionGroup;
+
+  /// No description provided for @commSettingsSpeechGroup.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch & giọng đọc'**
+  String get commSettingsSpeechGroup;
 }
 
 class _AppLocalizationsDelegate

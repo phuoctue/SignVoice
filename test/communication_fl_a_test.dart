@@ -188,9 +188,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Tự đọc kết quả'), findsOneWidget);
       expect(find.text('Hiện phân tích OpenCV'), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('camera-settings-mode')));
+      final letters = find.descendant(
+        of: find.byKey(const ValueKey('camera-settings-mode')),
+        matching: find.text('Chữ cái'),
+      );
+      await tester.ensureVisible(letters);
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Chữ cái').last);
+      await tester.tap(letters);
       await tester.pumpAndSettle();
       await tester.ensureVisible(
         find.byKey(const ValueKey('camera-settings-save')),

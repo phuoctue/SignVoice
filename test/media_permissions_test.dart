@@ -275,7 +275,7 @@ void main() {
       expect(state.cameraAllowed, isTrue);
       expect(camera.closed, isFalse);
       expect(find.text('Live camera preview'), findsOneWidget);
-      expect(find.textContaining('Chưa kết nối AI'), findsAtLeastNWidgets(2));
+      expect(find.textContaining('Chưa kết nối AI'), findsOneWidget);
       expect(find.text('Không thấy tay'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -307,7 +307,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(connections, 0);
       expect(find.text('Hướng dẫn cấp quyền'), findsOneWidget);
-      expect(find.text('Chưa mở được camera'), findsNWidgets(2));
+      expect(find.text('Chưa mở được camera'), findsOneWidget);
       expect(find.text('Chưa nhận diện rõ'), findsNothing);
       expect(camera.closed, isTrue);
       await tester.pumpWidget(const SizedBox.shrink());

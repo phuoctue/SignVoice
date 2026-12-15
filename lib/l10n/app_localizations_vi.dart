@@ -7749,4 +7749,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get commUsingVietnameseVoice =>
       'Thiết bị thiếu giọng English. Đang dùng giọng Tiếng Việt.';
+
+  @override
+  String get commSettingsRecognitionGroup => 'Nhận diện';
+
+  @override
+  String get commSettingsSpeechGroup => 'Dịch & giọng đọc';
 }

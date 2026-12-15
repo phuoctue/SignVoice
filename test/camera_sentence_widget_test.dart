@@ -217,6 +217,10 @@ void main() {
       );
       expect(actions.bottom, lessThanOrEqualTo(preview.top));
       expect(results.top - preview.bottom, 8);
+      expect(find.byKey(const ValueKey('camera-status-pill')), findsOneWidget);
+      if (scale == 1.0) {
+        expect(results.bottom, lessThanOrEqualTo(780));
+      }
       expect(tester.takeException(), isNull);
       await screenshot('recording');
       await tester.tap(find.byTooltip('Cài đặt nhận diện'));
@@ -226,17 +230,23 @@ void main() {
       expect(find.text('VSL'), findsOneWidget);
       expect(find.text('ASL'), findsNothing);
       await screenshot('settings');
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('camera-switch-auto-speak')),
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('camera-switch-auto-speak')));
+      await tester.pumpAndSettle();
       for (final key in [
         'camera-settings-translation',
         'camera-settings-voice',
       ]) {
-        final field = find.byKey(ValueKey(key));
-        await tester.ensureVisible(field);
+        final option = find.descendant(
+          of: find.byKey(ValueKey(key)),
+          matching: find.text('English'),
+        );
+        await tester.ensureVisible(option);
         await tester.pumpAndSettle();
-        await tester.tap(field);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('English').last);
+        await tester.tap(option);
         await tester.pumpAndSettle();
       }
       final save = find.byKey(const ValueKey('camera-settings-save'));
@@ -287,22 +297,21 @@ void main() {
             .value,
         isTrue,
       );
-      expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(
-              find.byKey(const ValueKey('camera-settings-translation')),
-            )
-            .initialValue,
-        'en',
-      );
-      expect(
-        tester
-            .widget<DropdownButtonFormField<String>>(
-              find.byKey(const ValueKey('camera-settings-voice')),
-            )
-            .initialValue,
-        'en',
-      );
+      for (final key in [
+        'camera-settings-translation',
+        'camera-settings-voice',
+      ]) {
+        final selectedEnglish = find.descendant(
+          of: find.descendant(
+            of: find.byKey(ValueKey(key)),
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.selected == true,
+            ),
+          ),
+          matching: find.text('English'),
+        );
+        expect(selectedEnglish, findsOneWidget);
+      }
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await tester.pumpAndSettle();
@@ -391,13 +400,15 @@ void main() {
           if (settings) {
             await tester.tap(find.byTooltip('Cài đặt nhận diện'));
             await tester.pumpAndSettle();
-            await tester.tap(
-              find.byKey(const ValueKey('camera-settings-mode')),
+            final letters = find.descendant(
+              of: find.byKey(const ValueKey('camera-settings-mode')),
+              matching: find.text('Chữ cái'),
             );
+            await tester.ensureVisible(letters);
             await tester.pumpAndSettle();
-            await tester.tap(find.text('Chữ cái').last);
+            await tester.tap(letters);
             await tester.pumpAndSettle();
-            final save = find.text('Lưu');
+            final save = find.byKey(const ValueKey('camera-settings-save'));
             await tester.ensureVisible(save);
             await tester.tap(save);
             await tester.pumpAndSettle();

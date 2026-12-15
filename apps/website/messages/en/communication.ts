@@ -2,6 +2,8 @@ import type vi from "../vi/communication.ts";
 
 export default {
   recognitionSettings: "Recognition settings",
+  settingsRecognitionGroup: "Recognition",
+  settingsSpeechGroup: "Translation & speech",
   translationLanguage: "Sentence translation language",
   usingEnglishVoice: "Vietnamese voice unavailable. Using English.",
   usingVietnameseVoice: "English voice unavailable. Using Vietnamese.",

@@ -1,5 +1,7 @@
 export default {
   recognitionSettings: "Cài đặt nhận diện",
+  settingsRecognitionGroup: "Nhận diện",
+  settingsSpeechGroup: "Dịch & giọng đọc",
   translationLanguage: "Ngôn ngữ dịch câu",
   usingEnglishVoice: "Thiết bị thiếu giọng Tiếng Việt. Đang dùng giọng English.",
   usingVietnameseVoice: "Thiết bị thiếu giọng English. Đang dùng giọng Tiếng Việt.",

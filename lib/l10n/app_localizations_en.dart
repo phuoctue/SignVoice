@@ -8061,4 +8061,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get commUsingVietnameseVoice =>
       'English voice unavailable. Using Vietnamese.';
+
+  @override
+  String get commSettingsRecognitionGroup => 'Recognition';
+
+  @override
+  String get commSettingsSpeechGroup => 'Translation & speech';
 }
