@@ -311,15 +311,37 @@ test("BrandIntro and landing styles keep CSP nonce, fallback safety, and image r
   assert.match(introCss, /brand-intro-brand-fallback\s+0\.3s\s+ease\s+9s/);
   assert.match(introCss, /brand-intro-aura/);
   assert.match(introCss, /brand-intro-word-sheen/);
-  assert.match(introCss, /\.brand-intro-tagline-lead\s*\{\s*color:\s*var\(--ink\);/);
-  assert.match(introCss, /\.brand-intro-tagline-accent\s*\{\s*color:\s*var\(--primary-hover\);/);
-  assert.match(introCss, /@keyframes brand-intro-tagline-rise/);
-  assert.match(introCss, /:root\[data-intro-stage="flight"\] \.brand-intro-tagline/);
   assert.match(introCss, /:root\[data-intro-reveal="home"\]/);
   assert.match(introCss, /:root\[data-intro="handoff"\] \.brand-handoff/);
   assert.doesNotMatch(introCss, /data-motion/);
-  assert.match(introCss, /prefers-reduced-motion: reduce[\s\S]*\.brand-intro-tagline,\s*\.brand-intro-tagline-word\s*\{[\s\S]*animation:\s*none;[\s\S]*opacity:\s*1;[\s\S]*transform:\s*none;/);
+  assert.match(introCss, /prefers-reduced-motion: reduce/);
 
+  const globalsCss = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
+  assert.match(globalsCss, /img\[data-reveal="waiting"\]/);
+  assert.match(globalsCss, /img\[data-reveal="shown"\]/);
+  assert.match(globalsCss, /blur\(8px\)/);
+});
+
+test("reduced motion skips splash on / and /dang-nhap while normal motion renders animated tagline under lockup", () => {
+  // Reduced motion: splash is skipped on both "/" and signed-out "/dang-nhap" (VI & EN); signed-in handoff stays active.
+  for (const pathname of ["/", "/en", "/dang-nhap", "/en/dang-nhap"]) {
+    const boot = runBootstrap({ pathname, prefersReducedMotion: true });
+    assert.equal(boot.dataset.intro, undefined, `reduced motion must skip splash on ${pathname}`);
+    assert.equal(boot.session.size, 0, `reduced motion must not mark intro seen on ${pathname}`);
+    assert.equal(consumeIntroForPath(pathname, createMemoryStorage(), true), null);
+  }
+  const signedInReduced = runBootstrap({
+    pathname: "/dang-nhap",
+    local: { "flutter.user_role": '"USER"' },
+    prefersReducedMotion: true,
+  });
+  assert.equal(signedInReduced.dataset.intro, "handoff");
+
+  // Normal motion: first visit activates splash on both "/" and "/dang-nhap".
+  assert.equal(runBootstrap({ pathname: "/" }).dataset.intro, "home");
+  assert.equal(runBootstrap({ pathname: "/dang-nhap" }).dataset.intro, "login");
+
+  // Both routes pass hero i18n tagline strings into BrandIntro.
   const homePage = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
   const loginPage = readFileSync(new URL("./(auth)/dang-nhap/page.tsx", import.meta.url), "utf8");
   for (const pageSrc of [homePage, loginPage]) {
@@ -328,10 +350,27 @@ test("BrandIntro and landing styles keep CSP nonce, fallback safety, and image r
     assert.match(pageSrc, /tagline=\{tagline\}/);
   }
 
-  const globalsCss = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
-  assert.match(globalsCss, /img\[data-reveal="waiting"\]/);
-  assert.match(globalsCss, /img\[data-reveal="shown"\]/);
-  assert.match(globalsCss, /blur\(8px\)/);
+  // BrandIntro renders the tagline under the lockup inside a vertical stage with staggered word spans.
+  const introSrc = readFileSync(new URL("../components/ui/brand-intro.tsx", import.meta.url), "utf8");
+  const lockupIdx = introSrc.indexOf('className="brand-intro-lockup"');
+  const taglineIdx = introSrc.indexOf('className="brand-intro-tagline"');
+  assert.ok(lockupIdx > -1 && taglineIdx > lockupIdx, "tagline must render below lockup in BrandIntro");
+  assert.match(introSrc, /brand-intro-tagline-lead/);
+  assert.match(introSrc, /brand-intro-tagline-accent/);
+  assert.match(introSrc, /brand-intro-tagline-word/);
+  assert.match(introSrc, /taglineWordStyle/);
+
+  // CSS stacks lockup + tagline vertically, animates tagline words, hides splash under reduced motion (no dead tagline rule).
+  const introCss = readFileSync(new URL("../components/ui/brand-intro.css", import.meta.url), "utf8");
+  assert.match(introCss, /\.brand-intro-stage\s*\{[^}]*flex-direction:\s*column;/s);
+  assert.match(introCss, /\.brand-intro-tagline-lead\s*\{\s*color:\s*var\(--ink\);/);
+  assert.match(introCss, /\.brand-intro-tagline-accent\s*\{\s*color:\s*var\(--primary-hover\);/);
+  assert.match(introCss, /\.brand-intro-tagline-word\s*\{[^}]*animation:\s*brand-intro-tagline-rise\b/s);
+  assert.match(introCss, /@keyframes brand-intro-tagline-rise/);
+  assert.match(introCss, /:root\[data-intro-stage="flight"\] \.brand-intro-tagline/);
+  const reducedMotionBlock = introCss.slice(introCss.indexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.match(reducedMotionBlock, /:root\[data-intro\] \.brand-intro\s*\{\s*display:\s*none;/);
+  assert.doesNotMatch(reducedMotionBlock, /\.brand-intro-tagline/);
 });
 
 test("INTRO2+INTROTAG timings stay within budget (+350ms tagline hold) and 1.0-1.4s signed-in hand-off", () => {

@@ -765,13 +765,6 @@
     transform: none;
     animation: none;
   }
-  .brand-intro-tagline,
-  .brand-intro-tagline-word {
-    animation: none;
-    transition: none;
-    opacity: 1;
-    transform: none;
-  }
   .brand-handoff-aura,
   .brand-handoff-mark,
   .brand-handoff-ring,
