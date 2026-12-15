@@ -20,6 +20,7 @@ import '../../widgets/public_catalog_page.dart';
 import '../auth/auth_screens.dart';
 import 'collection_widgets.dart';
 import 'collection_links.dart';
+import 'collection_permissions.dart';
 import 'learning_widgets.dart';
 import 'personal_word_form.dart';
 
@@ -805,6 +806,7 @@ class _SignCollectionScreenState
       if (!mounted) return;
       await showDialog<void>(
         context: context,
+        barrierDismissible: false,
         builder: (_) => _CollectionShareDialog(
           id: widget.id,
           initial: collection,
@@ -812,6 +814,15 @@ class _SignCollectionScreenState
         ),
       );
       if (mounted) await load(force: true);
+    }
+    if (value == 'requests') {
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) =>
+            CollectionRequestsDialog(id: widget.id, service: service),
+      );
     }
     if (value == 'delete' &&
         await confirm(
@@ -892,10 +903,16 @@ class _SignCollectionScreenState
               value: 'edit',
               child: Text(context.l10n.restEditCollection),
             ),
-            PopupMenuItem(
-              value: 'share',
-              child: Text(context.l10n.restShareCollection),
-            ),
+            if (collection['origin'] == null)
+              PopupMenuItem(
+                value: 'share',
+                child: Text(context.l10n.restShareCollection),
+              ),
+            if (collection['origin'] == null)
+              PopupMenuItem(
+                value: 'requests',
+                child: Text(context.l10n.collectionRequestsTitle),
+              ),
             PopupMenuItem(
               value: 'delete',
               child: Text(context.l10n.restDeleteCollection),
@@ -1007,6 +1024,15 @@ class _SignCollectionScreenState
               ],
             ),
           ),
+          if (data != null && collection['origin'] == null) ...[
+            const SizedBox(height: 12),
+            CollectionAction(
+              context.l10n.collectionRequestsTitle,
+              outlined: true,
+              icon: Icons.how_to_reg_outlined,
+              onPressed: action == null ? () => menu('requests') : null,
+            ),
+          ],
           if (total > 0 || query.isNotEmpty) ...[
             const SizedBox(height: 20),
             searchField(context.l10n.restSearchSignsInCollection),
@@ -1317,25 +1343,64 @@ class _CollectionShareDialog extends StatefulWidget {
 }
 
 class _CollectionShareDialogState extends State<_CollectionShareDialog> {
+  late LearningRecord settings = {...widget.initial};
   late String code = '${widget.initial['shareCode'] ?? ''}';
   late bool discoverable =
       (widget.initial['discoveryRequested'] ??
           widget.initial['discoverable']) ==
       true;
-  bool busy = false;
+  bool busy = true, ready = false, confirming = false;
   bool showQr = false;
   String? error;
-  bool get blocked => widget.initial['moderationState'] == 'BLOCKED';
+  bool get blocked => settings['moderationState'] == 'BLOCKED';
   bool get restricted =>
-      const {'BLOCKED', 'HIDDEN'}.contains(widget.initial['moderationState']);
+      const {'BLOCKED', 'HIDDEN'}.contains(settings['moderationState']);
   bool get hasLibraryWords =>
-      (widget.initial['libraryWordCount'] as num? ??
-          widget.initial['wordCount'] as num? ??
-          0) >
+      (settings['libraryWordCount'] as num? ??
+          ((settings['wordCount'] as num? ?? 0) -
+              (settings['personalWordCount'] as num? ?? 0))) >
       0;
   String get link =>
       '${Uri.base.resolve(ApiConfig.baseUrl).origin}/bo-suu-tap/chia-se/$code';
-  bool get canShare => hasLibraryWords && !blocked;
+  bool get canShare =>
+      ready && hasLibraryWords && !blocked && settings['origin'] == null;
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+  }
+
+  Future<void> refresh() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      widget.service.invalidatePages();
+      final value = await widget.service.collectionRead(
+        '/sign-collections/${widget.id}',
+      );
+      if (!mounted) return;
+      setState(() {
+        settings = LearningRecord.from(value['collection'] as Map);
+        code = '${settings['shareCode'] ?? ''}';
+        discoverable =
+            (settings['discoveryRequested'] ?? settings['discoverable']) ==
+            true;
+        ready = true;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          ready = false;
+          error = collectionError(e, context: context);
+        });
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> change(bool enabled) async {
     if (busy) return;
     setState(() {
@@ -1412,47 +1477,41 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
   }
 
   Future<void> publish(bool enabled) async {
-    if (busy) return;
-    if (enabled) {
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          scrollable: true,
-          title: Text(context.l10n.restPublishCollectionInExplore),
-          content: Text(
-            context.l10n.restEveryoneCanFindTheNameCoverImageDescription,
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text(context.l10n.restKeepPrivate),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text(context.l10n.restPublish),
-            ),
-          ],
-        ),
-      );
-      if (!mounted || confirmed != true) return;
-    }
+    if (busy || confirming || !ready) return;
     setState(() {
-      busy = true;
+      busy = !enabled;
+      confirming = enabled;
       error = null;
     });
     try {
-      final value = await widget.service.publishCollection(widget.id, enabled);
-      if (mounted) {
+      final value = enabled
+          ? await showDialog<LearningRecord>(
+              context: context,
+              barrierDismissible: false,
+              builder: (_) => CollectionPublishDialog(
+                id: widget.id,
+                initial: settings,
+                service: widget.service,
+              ),
+            )
+          : await widget.service.publishCollection(widget.id, false);
+      if (mounted && value != null) {
         setState(() {
           code = '${value['shareCode'] ?? ''}';
           discoverable =
               (value['discoveryRequested'] ?? value['discoverable']) == true;
         });
       }
+      if (mounted) await refresh();
     } catch (e) {
       if (mounted) setState(() => error = collectionError(e, context: context));
     } finally {
-      if (mounted) setState(() => busy = false);
+      if (mounted) {
+        setState(() {
+          busy = false;
+          confirming = false;
+        });
+      }
     }
   }
 
@@ -1495,7 +1554,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
                 context.l10n.restCopyLink,
                 outlined: true,
                 icon: Icons.link,
-                onPressed: busy || blocked ? null : () => copy(true),
+                onPressed: busy || !canShare ? null : () => copy(true),
               ),
               const SizedBox(height: 12),
               CollectionAction(
@@ -1503,7 +1562,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
                     ? context.l10n.restHideQRCode
                     : context.l10n.restShowQRCode,
                 outlined: true,
-                onPressed: busy || blocked
+                onPressed: busy || !canShare
                     ? null
                     : () => setState(() => showQr = !showQr),
                 icon: Icons.qr_code_2,
@@ -1559,7 +1618,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
                 context.l10n.restCopyCode,
                 outlined: true,
                 icon: Icons.content_copy,
-                onPressed: busy || blocked ? null : () => copy(false),
+                onPressed: busy || !canShare ? null : () => copy(false),
               ),
               const SizedBox(height: 12),
               CollectionAction(
@@ -1589,10 +1648,14 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
                 context.l10n.restLetPeopleFindThisCollectionInSignVoiceTurning,
               ),
               value: discoverable,
-              onChanged: busy || (!canShare || restricted) && !discoverable
+              onChanged:
+                  busy || !ready || (!canShare || restricted) && !discoverable
                   ? null
                   : publish,
             ),
+            if (busy) const LinearProgressIndicator(),
+            if (!ready && !busy)
+              TextButton(onPressed: refresh, child: Text(context.l10n.retry)),
             if (error != null) Notice(error!),
           ],
         ),
@@ -1902,7 +1965,7 @@ class _SharedSignCollectionScreenState
 
   Future<void> save() => perform('import', () async {
     final auth = context.read<AuthProvider>();
-    if (!auth.isAuthenticated) {
+    if (!auth.isAuthenticated || auth.user?.isGuest == true) {
       await Navigator.push(
         context,
         MaterialPageRoute<void>(
@@ -1996,16 +2059,27 @@ class _SharedSignCollectionScreenState
               const SizedBox(height: 12),
               Text(context.l10n.restP0PublicSigns(total)),
               const SizedBox(height: 16),
-              CollectionAction(
-                action == 'import'
-                    ? context.l10n.restSavingCollection
-                    : auth.isAuthenticated
-                    ? context.l10n.restSaveToMyCollections
-                    : context.l10n.restSignInToSaveCollection,
-                icon: Icons.bookmark_add_outlined,
-                busy: action == 'import',
-                onPressed: action == null && total > 0 ? save : null,
-              ),
+              if (auth.isAuthenticated &&
+                  auth.user?.isGuest != true &&
+                  total > 0)
+                CollectionLearningPermission(
+                  key: ValueKey(widget.code),
+                  code: widget.code,
+                  service: service,
+                  save: save,
+                  saving: action == 'import',
+                )
+              else
+                CollectionAction(
+                  action == 'import'
+                      ? context.l10n.restSavingCollection
+                      : auth.isAuthenticated && auth.user?.isGuest != true
+                      ? context.l10n.restSaveToMyCollections
+                      : context.l10n.restSignInToSaveCollection,
+                  icon: Icons.bookmark_add_outlined,
+                  busy: action == 'import',
+                  onPressed: action == null && total > 0 ? save : null,
+                ),
               const SizedBox(height: 8),
               BodyText(
                 context.l10n.restYouReceiveAnIndependentCopyOfTheLibrary,

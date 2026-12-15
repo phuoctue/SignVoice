@@ -33,6 +33,7 @@ class CollectionsFixture extends LearningService {
   ];
   final notes = <String, String>{entry: 'Ghi chú chỉ của tôi'};
   final privateWords = <LearningRecord>[];
+  final permissionPatches = <LearningRecord>[];
   int privateWrites = 0, attachments = 0;
   final dictionary = List.generate(
     12,
@@ -235,6 +236,40 @@ class CollectionsFixture extends LearningService {
     imports++;
     return {'_id': id};
   }
+
+  @override
+  Future<LearningRecord> updateCollectionPermissions(
+    String id, {
+    bool? allowSaveForLearning,
+    bool? allowTeaching,
+  }) async {
+    final row = collections.firstWhere((row) => row['_id'] == id);
+    final patch = <String, dynamic>{
+      'allowSaveForLearning': ?allowSaveForLearning,
+      'allowTeaching': ?allowTeaching,
+    };
+    if (patch.isNotEmpty) permissionPatches.add(patch);
+    if (allowSaveForLearning != null) {
+      row['allowSaveForLearning'] = allowSaveForLearning;
+    }
+    if (allowTeaching != null) row['allowTeaching'] = allowTeaching;
+    return {};
+  }
+
+  @override
+  Future<LearningRecord> collectionPermissionStatus(String code) async => {
+    'collectionId': id,
+    'own': false,
+    'ownerName': 'Chủ bộ',
+    'allowed': true,
+    'grant': null,
+  };
+
+  @override
+  Future<LearningRecord> collectionPermissionRequests(
+    String id, {
+    int page = 1,
+  }) async => {'items': <LearningRecord>[], 'pages': 1};
 
   @override
   Future<LearningRecord> signNote(String id) async {
@@ -732,6 +767,10 @@ void main() {
     'public listing is a separate opt-in and QR encodes the revocable preview link',
     (tester) async {
       final service = CollectionsFixture();
+      service.collections.first.addAll({
+        'allowSaveForLearning': true,
+        'allowTeaching': true,
+      });
       await mount(
         tester,
         service,
@@ -739,7 +778,14 @@ void main() {
       );
       await tap(tester, find.byTooltip('Quản lý bộ'));
       await tap(tester, find.text('Chia sẻ bộ'));
+      expect(find.text('Cho phép lưu về để học'), findsNothing);
+      expect(find.text('Cho phép dùng để dạy'), findsNothing);
       await tap(tester, find.text('Hiện trong khám phá công khai'));
+      expect(find.text('Cho phép lưu về để học'), findsOneWidget);
+      expect(
+        tester.widget<SwitchListTile>(find.byType(SwitchListTile).last).value,
+        isTrue,
+      );
       expect(service.publishes, 0);
       await tap(tester, find.text('Để riêng tư'));
       expect(service.publishes, 0);
@@ -754,9 +800,27 @@ void main() {
       );
       await tap(tester, find.text('Hiện trong khám phá công khai'));
       expect(service.publishes, 2);
+      expect(service.permissionPatches, isEmpty);
       expect(find.text('Sao chép liên kết'), findsOneWidget);
       await tap(tester, find.text('Tắt mã chia sẻ'));
       expect(find.byType(QrImageView), findsNothing);
+    },
+  );
+  testWidgets(
+    'collection notification destination exposes incoming permission requests',
+    (tester) async {
+      final service = CollectionsFixture();
+      await mount(
+        tester,
+        service,
+        route: '/collections/${CollectionsFixture.id}',
+        size: const Size(360, 780),
+        scale: 2,
+        dark: true,
+      );
+      await tap(tester, find.text('Yêu cầu quyền dùng bộ'));
+      expect(find.text('Chưa có yêu cầu nào.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     },
   );
   testWidgets(
@@ -913,6 +977,8 @@ void main() {
       for (final prefix in [
         '/bo-suu-tap/chia-se/',
         '/app/tu-dien/bo-suu-tap/chia-se/',
+        '/en/bo-suu-tap/chia-se/',
+        '/en/app/tu-dien/bo-suu-tap/chia-se/',
         '/#/collections/shared/',
       ]) {
         expect(
