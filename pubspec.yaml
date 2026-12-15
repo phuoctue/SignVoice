@@ -102,6 +102,7 @@ flutter:
   # the material Icons class.
   uses-material-design: true
   assets:
+    - assets/sign_ai/sign-sentences.json
     - assets/rewards/badges/
     - assets/rewards/frames/
     - assets/avatars/

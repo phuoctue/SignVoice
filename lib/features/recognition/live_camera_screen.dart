@@ -14,6 +14,7 @@ import '../../services/api/sign_stream_connection.dart';
 import '../../services/api/user_error.dart';
 import '../../services/sign_ai/camera_capture.dart';
 import '../../services/sign_ai/camera_diagnostic.dart';
+import '../../services/sign_ai/camera_sentence.dart';
 import '../../services/sign_ai/diagnostic_export.dart';
 import '../../services/sign_ai/media_access_error.dart';
 import '../../services/sign_ai/observation_pacer.dart';
@@ -62,12 +63,14 @@ class LiveCameraScreen extends StatefulWidget {
     this.ticketLoader = loadAiStreamTicket,
     this.diagnosticsEnabled = const bool.fromEnvironment('CAMERA_DIAGNOSTICS'),
     this.diagnosticExporter = exportDiagnostic,
+    this.translateSentence,
   });
   final SignCamera Function({required bool front}) cameraFactory;
   final WebSocketChannel Function(Uri) channelFactory;
   final Future<String> Function() ticketLoader;
   final bool diagnosticsEnabled;
   final Future<String> Function(String) diagnosticExporter;
+  final TranslateSignSentence? translateSentence;
   @override
   State<LiveCameraScreen> createState() => _LiveCameraScreenState();
 }
@@ -86,6 +89,11 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   final _diagnostic = CameraDiagnostic();
   bool _diagnosticBusy = false;
   final _speech = SpeechOutput();
+  late final CameraSentenceTranslation _translation;
+  AppState? _sentenceState;
+  SignSuggestions? _suggestions;
+  CameraRecognition? _recognition;
+  bool _privacyOpening = false;
   String _url = SignAiConfig.defaultUrl, _mode = 'words', _status = 'idle';
   String? _error, _confirmed, _speechError;
   String _landmarkSource = 'cpu';
@@ -124,7 +132,88 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _translation = CameraSentenceTranslation(
+      widget.translateSentence ?? SignSentenceTranslator().translate,
+    )..addListener(_translationChanged);
+    unawaited(_loadSuggestions());
     unawaited(_loadPreferences());
+  }
+
+  void _translationChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _loadSuggestions() async {
+    try {
+      final suggestions = await SignSuggestions.load();
+      if (mounted) setState(() => _suggestions = suggestions);
+    } catch (_) {
+      // The camera and sentence remain usable if the optional asset is missing.
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final state = context
+        .dependOnInheritedWidgetOfExactType<AppScope>()
+        ?.notifier;
+    if (!identical(state, _sentenceState)) {
+      _sentenceState?.removeListener(_syncSentence);
+      _sentenceState = state;
+      state?.addListener(_syncSentence);
+    }
+    if (_translation.setInput(_currentSentence(state), notify: false)) {
+      unawaited(_speech.stop());
+    }
+  }
+
+  void _syncSentence() {
+    if (_translation.setInput(_currentSentence(_sentenceState))) {
+      unawaited(_speech.stop());
+    }
+  }
+
+  Future<void> _translateSentence() async {
+    if (_privacyOpening) return;
+    final revision = _translation.revision;
+    _privacyOpening = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted) return;
+      if (prefs.getBool('sign_sentence_translation_privacy_seen') != true) {
+        final accepted = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            scrollable: true,
+            title: const Text('Quyền riêng tư khi dịch câu'),
+            content: const Text(
+              'Chỉ các từ trong câu và ngôn ngữ được gửi tới máy chủ SignVoice '
+              'và dịch vụ dịch để ghép câu. Không gửi ảnh hoặc khung hình camera '
+              'cho yêu cầu dịch câu.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Hủy'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Tiếp tục'),
+              ),
+            ],
+          ),
+        );
+        if (accepted != true || !mounted) return;
+        await prefs.setBool('sign_sentence_translation_privacy_seen', true);
+      }
+      if (!mounted || revision != _translation.revision) return;
+      _privacyOpening = false;
+      unawaited(_speech.stop());
+      await _translation.run();
+    } finally {
+      _privacyOpening = false;
+    }
   }
 
   Future<void> _loadPreferences() async {
@@ -205,6 +294,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         _opencv = {};
         _inference = {};
         _confirmed = null;
+        _recognition = null;
         _hands = 0;
         _status = 'idle';
       });
@@ -500,6 +590,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _opening = false;
       _status = 'error';
       _confirmed = null;
+      _recognition = null;
       _restingLabel = null;
       _landmarks = [];
       _opencv = {};
@@ -591,13 +682,24 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         ? rawConfirmed.trim()
         : null;
     final stillResting = _checkRest(incomingConfirmed, _lastResult);
-    final nextConfirmed = stillResting ? null : (incomingConfirmed ?? _confirmed);
+    final nextConfirmed = stillResting
+        ? null
+        : (incomingConfirmed ?? _confirmed);
+    final incomingRecognition = CameraRecognition.read(message);
+    final recognitionChanged =
+        incomingRecognition != null &&
+        !incomingRecognition.sameDecision(_recognition);
 
     void updateUi() {
       _landmarks = message['landmarks'] as List? ?? [];
       _opencv = message['opencv'] as Map<String, dynamic>? ?? {};
       _inference = message['inference'] as Map<String, dynamic>? ?? {};
       _confirmed = nextConfirmed;
+      if (stillResting) {
+        _recognition = null;
+      } else if (recognitionChanged) {
+        _recognition = incomingRecognition;
+      }
       _hands = (message['hands'] as num?)?.toInt() ?? 0;
       _processingMs = (message['processing_ms'] as num?)?.toDouble() ?? 0;
       _fps = (message['detection_fps'] as num?)?.toDouble() ?? 0;
@@ -609,6 +711,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     // Joints use their own notifier. Do not rebuild the whole screen for every
     // service frame; status/confirmed-word transitions still appear immediately.
     final changed =
+        recognitionChanged ||
         nextConfirmed != _confirmed ||
         (message['status']?.toString() ?? 'tracking') != _status ||
         ((message['hands'] as num?)?.toInt() ?? 0) != _hands;
@@ -636,21 +739,25 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     return RegExp(r'[.!?…]$').hasMatch(text) ? text : '$text.';
   }
 
-  void _addToSentence() {
-    final label = _confirmed;
+  void _addToSentence([String? word, CameraRecognition? recognition]) {
+    if (recognition != null && !identical(recognition, _recognition)) return;
+    final label = word ?? _confirmed;
     if (label == null || label.isEmpty) return;
+    final recognizedLabel = _confirmed;
     final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
     if (state != null) {
       state.addWord(label);
     } else {
       _fallbackSentence.add(label);
     }
+    _syncSentence();
     final now = _clock.elapsedMilliseconds;
     setState(() {
-      _restingLabel = label;
+      _restingLabel = recognizedLabel;
       _restStartMs = now;
       _restSeenMs = now;
       _confirmed = null;
+      _recognition = null;
       _savedConversation = false;
       _speechError = null;
     });
@@ -663,6 +770,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     } else {
       _fallbackSentence.removeAt(index);
     }
+    _syncSentence();
     setState(() {
       _savedConversation = false;
       _speechError = null;
@@ -676,6 +784,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     } else {
       _fallbackSentence.clear();
     }
+    _syncSentence();
     setState(() {
       _savedConversation = false;
       _speechError = null;
@@ -780,8 +889,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     }
   }
 
-  Future<void> _speak(String text) async {
+  Future<void> _speak(String text, {String language = 'vi'}) async {
     if (text.trim().isEmpty) return;
+    final revision = _translation.revision;
     setState(() => _speechError = null);
     try {
       final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
@@ -789,12 +899,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         text,
         speed: state?.speechSpeed ?? 1,
         pitch: state?.speechPitch ?? 1,
+        language: language,
       );
     } catch (_) {
-      if (mounted) {
+      if (mounted && revision == _translation.revision) {
         setState(
           () => _speechError =
-              'Chưa phát được giọng nói tiếng Việt trên thiết bị này.',
+              'Chưa phát được giọng nói đã chọn trên thiết bị này.',
         );
       }
     }
@@ -804,6 +915,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     final changed = nextMode != _mode;
     final reconnect = _camera != null && changed;
     setState(() => _mode = nextMode);
+    if (changed) {
+      setState(() {
+        _confirmed = null;
+        _recognition = null;
+      });
+      await _stop();
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sign_ai_mode', nextMode);
     if (reconnect && mounted) await _start();
@@ -1065,13 +1183,19 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       toast(context, userError(error.message));
       return;
     }
-    final reconnect = _camera != null && (mode != _mode || value != _url);
+    final changed = mode != _mode || value != _url;
+    final reconnect = _camera != null && changed;
     setState(() {
       _mode = mode;
       _showOpenCv = overlays;
       _autoSpeak = speak;
       _url = value;
+      if (changed) {
+        _confirmed = null;
+        _recognition = null;
+      }
     });
+    if (changed) await _stop();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sign_ai_service_url', value);
     await prefs.setString('sign_ai_mode', mode);
@@ -1081,6 +1205,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _sentenceState?.removeListener(_syncSentence);
+    _translation.dispose();
     _generation++;
     _watchdog?.cancel();
     _localStale?.cancel();
@@ -1100,13 +1226,19 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final stackCompact = textScale >= 1.4;
+    final stackCompact =
+        textScale >= 1.4 ||
+        (_confirmed != null && MediaQuery.sizeOf(context).width < 400);
     final stackBottomButtons = textScale >= 1.5;
     final state = context
         .dependOnInheritedWidgetOfExactType<AppScope>()
         ?.notifier;
     final sentence = _currentSentence(state);
     final phrase = _currentSentenceText(state);
+    final sentenceRevision = _translation.revision;
+    final recognition = _recognition;
+    final candidates = recognition?.candidates ?? const <SignCandidate>[];
+    final suggestions = _suggestions?.next(sentence) ?? const <String>[];
     final live = _camera != null && _cameraReady;
     final success = _confirmed != null;
     final resting = _restingLabel != null && !success;
@@ -1170,7 +1302,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       ),
-      onPressed: success ? _addToSentence : null,
+      onPressed: success && recognition != null
+          ? () => _addToSentence(recognition.label, recognition)
+          : null,
       icon: const Icon(Icons.add, size: 18),
       label: Text(
         l10n.restAddToSentence,
@@ -1186,7 +1320,19 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      onPressed: phrase.isEmpty ? null : () => _speak(phrase),
+      onPressed: phrase.isEmpty
+          ? null
+          : () {
+              if (sentenceRevision != _translation.revision) return;
+              unawaited(
+                _speak(
+                  _translation.text ?? phrase,
+                  language: _translation.text == null
+                      ? 'vi'
+                      : _translation.target,
+                ),
+              );
+            },
       icon: const Icon(Icons.volume_up_outlined, size: 18),
       label: Text(
         l10n.restSpeakAloud,
@@ -1962,6 +2108,55 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                   ],
                                 ),
                         ),
+                        if (candidates.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          const Text(
+                            'Chọn kết quả nhận diện',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              for (final candidate in candidates.take(3))
+                                ActionChip(
+                                  key: ValueKey(
+                                    'camera-candidate-${candidate.label}',
+                                  ),
+                                  label: Text(
+                                    '${candidate.label} · ${candidate.score == null ? '—' : '${(candidate.score! * 100).round()}%'}',
+                                  ),
+                                  onPressed: () => _addToSentence(
+                                    candidate.label,
+                                    recognition,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          if (candidates.length > 3)
+                            ExpansionTile(
+                              key: const ValueKey('camera-other-candidates'),
+                              title: const Text('Khác'),
+                              children: [
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  children: [
+                                    for (final candidate in candidates.skip(3))
+                                      ActionChip(
+                                        label: Text(
+                                          '${candidate.label} · ${(candidate.score! * 100).round()}%',
+                                        ),
+                                        onPressed: () => _addToSentence(
+                                          candidate.label,
+                                          recognition,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                        ],
                         const SizedBox(height: 10),
                         Row(
                           children: [
@@ -2051,6 +2246,87 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                               Expanded(child: saveSentenceButton),
                             ],
                           ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AppCard(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: 10),
+                        const Text(
+                          'Gợi ý từ tiếp theo',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                        const Text(
+                          'Gợi ý từ dữ liệu có sẵn trên máy. Chạm để thêm vào câu.',
+                        ),
+                        Wrap(
+                          key: const ValueKey('camera-suggestions'),
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            for (final word in suggestions)
+                              ActionChip(
+                                label: Text(word),
+                                onPressed: () => _addToSentence(word),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: _translation.target,
+                          isExpanded: true,
+                          itemHeight: null,
+                          decoration: const InputDecoration(
+                            labelText: 'Ngôn ngữ dịch câu',
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: 'vi',
+                              child: Text('Tiếng Việt'),
+                            ),
+                            DropdownMenuItem(
+                              value: 'en',
+                              child: Text('Tiếng Anh'),
+                            ),
+                          ],
+                          onChanged: (target) {
+                            if (target == null) return;
+                            _translation.setInput(sentence, to: target);
+                            unawaited(_speech.stop());
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton.icon(
+                          key: const ValueKey('camera-translate'),
+                          onPressed:
+                              sentence.isEmpty ||
+                                  sentence.length > 40 ||
+                                  _translation.busy
+                              ? null
+                              : _translateSentence,
+                          icon: const Icon(Icons.translate),
+                          label: Text(
+                            _translation.busy ? 'Đang dịch…' : 'Dịch câu',
+                          ),
+                        ),
+                        if (_translation.text != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              _translation.text!,
+                              key: const ValueKey('camera-translation'),
+                            ),
+                          ),
+                        if (_translation.error != null)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(_translation.error!),
+                          ),
+                        const SizedBox(height: 8),
                       ],
                     ),
                   ),
