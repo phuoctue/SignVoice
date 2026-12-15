@@ -12,8 +12,7 @@ class AppColors {
 }
 
 ThemeData makeTheme({required bool dark, bool highContrast = true}) {
-  // High contrast is always enabled (crisp text without thick outline borders);
-  // keep the optional parameter only so existing callers do not break.
+  // shortcut: ignored compatibility param kept until the 20 test callers migrate together.
   final scheme =
       ColorScheme.fromSeed(
         seedColor: AppColors.blue,

@@ -219,7 +219,6 @@
   "lightTheme": "Light",
   "darkTheme": "Dark",
   "fontSize": "Text size",
-  "highContrast": "High contrast",
   "settingsSync": "Applies immediately and syncs with your account.",
   "language": "Language / Ngôn ngữ",
   "languageScope": "Interface language. Sign content and speech remain Vietnamese.",
@@ -3974,7 +3973,6 @@
   },
   "restDeleteNotification": "Delete notification",
   "restSaveFavoriteSigns": "Save favorite signs",
-  "restDisableHighContrast": "Disable high contrast",
   "restPurposeAndProcessors": "Purpose and processors",
   "restTranscriptReceived": "Transcript received",
   "restCancelExport": "Cancel export",
@@ -4620,7 +4618,6 @@
   "restSelectAtLeastOneStudyDay": "Select at least one study day.",
   "restAMilestoneToBeProudOf": "A milestone to be proud of",
   "restShareTheCoverImageAndLibraryWordsYour": "Share the cover image and library words. Your personal words, notes and progress are not shared.",
-  "restEnableHighContrast": "Enable high contrast",
   "restPleaseEnterADescription": "Please enter a description.",
   "restReviewP0Sentences": "Review {p0, plural, =0{{p0} sentences} one{{p0} sentence} other{{p0} sentences}}",
   "@restReviewP0Sentences": {

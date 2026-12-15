@@ -729,9 +729,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fontSize => 'Text size';
 
   @override
-  String get highContrast => 'High contrast';
-
-  @override
   String get settingsSync => 'Applies immediately and syncs with your account.';
 
   @override
@@ -5674,9 +5671,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restSaveFavoriteSigns => 'Save favorite signs';
 
   @override
-  String get restDisableHighContrast => 'Disable high contrast';
-
-  @override
   String get restPurposeAndProcessors => 'Purpose and processors';
 
   @override
@@ -6982,9 +6976,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get restShareTheCoverImageAndLibraryWordsYour =>
       'Share the cover image and library words. Your personal words, notes and progress are not shared.';
-
-  @override
-  String get restEnableHighContrast => 'Enable high contrast';
 
   @override
   String get restPleaseEnterADescription => 'Please enter a description.';

@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/core/theme.dart';
+import 'package:sign_voice/features/auth/auth_screens.dart';
 import 'package:sign_voice/features/classrooms/my_classes_screen.dart';
 import 'package:sign_voice/features/library/library_screens.dart';
 import 'package:sign_voice/features/onboarding/first_run.dart';
@@ -279,10 +280,14 @@ void main() {
               : 'Dark mode, text size and language',
         );
 
-        // Touch target >= 48dp on visible rows.
-        for (final tile in tiles.take(6)) {
+        // Touch target >= 48dp on all 9 profile rows.
+        for (final tile in tiles) {
           final size = tester.getSize(find.byWidget(tile));
-          expect(size.height, greaterThanOrEqualTo(48));
+          expect(
+            size.height,
+            greaterThanOrEqualTo(48),
+            reason: 'row=${tile.title}',
+          );
         }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
@@ -296,6 +301,17 @@ void main() {
       await mountApp(tester, 'S25', scale: 2);
       expect(find.byType(ProfileScreen), findsOneWidget);
       expect(find.byType(NavigationDestination), findsNWidgets(5));
+      final tiles = tester.widgetList<IconTile>(find.byType(IconTile)).toList();
+      expect(tiles, hasLength(9));
+      for (final tile in tiles) {
+        expect(
+          tester.getSize(find.byWidget(tile)).height,
+          greaterThanOrEqualTo(48),
+          reason: '2x row=${tile.title}',
+        );
+      }
+      await tester.drag(find.byType(SingleChildScrollView), const Offset(0, -400));
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -336,6 +352,32 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'screen=$screen');
       await tester.pumpWidget(const SizedBox.shrink());
     }
+
+    // Verify Splash renders the white frosted SignVoice logo variant.
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final auth = AuthProvider(authService: FakeAuthService());
+    addTearDown(auth.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: auth,
+        child: MaterialApp(
+          locale: const Locale('vi'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          theme: makeTheme(dark: true),
+          home: const SplashScreen(),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(SplashScreen), findsOneWidget);
+    final splashLogo = tester.widget<Logo>(find.byType(Logo));
+    expect(splashLogo.white, isTrue);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 
   testWidgets('captures APPSHELL screenshots when APPSHELL_PHASE is set', (

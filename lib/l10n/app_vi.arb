@@ -597,10 +597,6 @@
   "@fontSize": {
     "description": "SignVoice interface: fontSize"
   },
-  "highContrast": "Tương phản cao",
-  "@highContrast": {
-    "description": "SignVoice interface: highContrast"
-  },
   "settingsSync": "Áp dụng ngay và đồng bộ theo tài khoản.",
   "@settingsSync": {
     "description": "SignVoice interface: settingsSync"
@@ -4556,7 +4552,6 @@
   },
   "restDeleteNotification": "Xóa thông báo",
   "restSaveFavoriteSigns": "Lưu ký hiệu yêu thích",
-  "restDisableHighContrast": "Tắt tương phản cao",
   "restPurposeAndProcessors": "Mục đích và bên xử lý",
   "restTranscriptReceived": "Đã nhận bản chép lời",
   "restCancelExport": "Hủy xuất dữ liệu",
@@ -5202,7 +5197,6 @@
   "restSelectAtLeastOneStudyDay": "Chọn ít nhất một ngày học.",
   "restAMilestoneToBeProudOf": "Một dấu mốc đáng tự hào",
   "restShareTheCoverImageAndLibraryWordsYour": "Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.",
-  "restEnableHighContrast": "Bật tương phản cao",
   "restPleaseEnterADescription": "Vui lòng nhập mô tả.",
   "restReviewP0Sentences": "Ôn {p0} câu",
   "@restReviewP0Sentences": {
