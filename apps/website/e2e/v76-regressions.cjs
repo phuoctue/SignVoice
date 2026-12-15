@@ -44,6 +44,16 @@ async function discovery(browser, width, theme) {
   await page.getByText('Đã tải 12 bộ',{exact:true}).waitFor();
   assert.equal(new URL(page.url()).searchParams.get('cursor'),cursor);
   const shared = page.url();
+  const sortBoxes = await page.locator('[data-testid="collection-discover-sort"] button').evaluateAll((els) => els.map((el) => ({
+    label: el.textContent?.trim(),
+    width: el.getBoundingClientRect().width,
+    height: el.getBoundingClientRect().height,
+  })));
+  assert.equal(sortBoxes.length, 2);
+  for (const box of sortBoxes) {
+    assert.ok(box.height >= 48, `sort button "${box.label}" height ${box.height}px < 48px at ${width}px`);
+    assert.ok(box.width >= 48, `sort button "${box.label}" width ${box.width}px < 48px at ${width}px`);
+  }
   const callsAfterMore = calls.length;
   await page.getByRole('button',{name:'Phổ biến',exact:true}).click();
   await page.waitForTimeout(150);

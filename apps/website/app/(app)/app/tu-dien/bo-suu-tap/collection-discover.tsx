@@ -126,8 +126,8 @@ export function CollectionDiscover() {
         ))}
       </fieldset>
       <fieldset className="collection-discover-topics" aria-label={t("topicLabel")}>
-        <button type="button" className="hub-text-button min-h-11" aria-pressed={!topic} onClick={() => navigate({topic: ""})}>{t("allTopics")}</button>
-        {topics.map((row) => <button key={row.id} type="button" className="hub-text-button min-h-11" lang="vi" aria-pressed={topic === row.id} onClick={() => navigate({topic: row.id})}>{row.name}</button>)}
+        <button type="button" className="hub-text-button min-h-12" aria-pressed={!topic} onClick={() => navigate({topic: ""})}>{t("allTopics")}</button>
+        {topics.map((row) => <button key={row.id} type="button" className="hub-text-button min-h-12" lang="vi" aria-pressed={topic === row.id} onClick={() => navigate({topic: row.id})}>{row.name}</button>)}
       </fieldset>
       <section aria-label={t("publicCollectionsRegionAria")} aria-busy={busy}>
         {busy && <div className="lib-progress" role="progressbar" aria-label={t("loadingPublicCollectionsAria")} />}

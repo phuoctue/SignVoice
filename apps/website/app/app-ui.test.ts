@@ -244,4 +244,18 @@ test("webshell layout, profile order, always-on contrast without thick borders, 
   const homeCss = readFileSync(new URL("./(app)/app/home.css", import.meta.url), "utf8");
   const subBlock = homeCss.slice(homeCss.indexOf(".home-feature-sub {"), homeCss.indexOf(".home-feature-arrow {"));
   assert.doesNotMatch(subBlock, /line-clamp/);
+
+  const collectionCss = readFileSync(new URL("./(app)/app/tu-dien/bo-suu-tap/collection-detail.css", import.meta.url), "utf8");
+  const sortBtnBlock = collectionCss.slice(
+    collectionCss.indexOf(".collection-discover fieldset.collection-discover-sort .collection-sort-btn {"),
+    collectionCss.indexOf(".collection-discover fieldset.collection-discover-sort .collection-sort-btn[aria-pressed=\"true\"]"),
+  );
+  assert.match(sortBtnBlock, /min-height:\s*48px;/);
+  const refreshBlock = collectionCss.slice(
+    collectionCss.indexOf(".collection-discover-refresh {"),
+    collectionCss.indexOf(".collection-discover-refresh:hover"),
+  );
+  assert.match(refreshBlock, /min-width:\s*48px;/);
+  assert.match(refreshBlock, /min-height:\s*48px;/);
+  assert.match(collectionCss, /\.collection-discover fieldset\.collection-discover-topics button \{[^}]*min-height:\s*48px;/);
 });
