@@ -60,6 +60,7 @@ class _LearningHubState extends State<LearningHub> {
   _HubProgressFilter _hubFilter = _HubProgressFilter.all;
   String _treeSearch = '';
   LearningPage? _learnerProgress;
+  bool _learnerProgressFailed = false;
   int _progressRequest = 0;
 
   bool get _useCategoryTree => tab == 0 && hasCategoryHierarchy(_categoryNodes);
@@ -113,10 +114,15 @@ class _LearningHubState extends State<LearningHub> {
       // Use the account-wide summary, never a catalog page or warmup cache.
       final progress = await service.progress();
       if (mounted && request == _progressRequest) {
-        setState(() => _learnerProgress = progress);
+        setState(() {
+          _learnerProgress = progress;
+          _learnerProgressFailed = false;
+        });
       }
     } catch (_) {
-      // Unknown progress keeps the review entry; refresh retries the summary.
+      if (mounted && request == _progressRequest) {
+        setState(() => _learnerProgressFailed = true);
+      }
     }
   }
 
@@ -997,7 +1003,8 @@ class _LearningHubState extends State<LearningHub> {
       return null;
     }
     final progress = _learnerProgress;
-    if (progress == null ||
+    if (_learnerProgressFailed ||
+        progress == null ||
         progress.degraded ||
         progress.summary['total'] != 0 ||
         progress.summary['sentenceReview'] != 0) {
@@ -1152,6 +1159,23 @@ class _LearningHubState extends State<LearningHub> {
           const SizedBox(height: 12),
           if (!widget.personalOnly) LearningTabs(selected: tab),
           if (!widget.personalOnly) const OfflineDiscoveryBanner(),
+          if (!widget.personalOnly && tab == 0 && _learnerProgressFailed) ...[
+            Semantics(
+              liveRegion: true,
+              child: Notice(
+                context.l10n.learnUnableToLoadStatisticsPleaseTryAgain,
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('hub-progress-retry'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: _loadLearnerProgress,
+                child: Text(context.l10n.retry),
+              ),
+            ),
+          ],
           if (!widget.personalOnly && tab == 0 && starterTopic == null) ...[
             const SizedBox(height: 12),
             TodayQueueCard(service: service),

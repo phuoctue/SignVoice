@@ -76,6 +76,32 @@ void main() {
     },
   );
 
+  testWidgets('failed refresh hides stale first lesson and retry recovers', (
+    tester,
+  ) async {
+    final service = LearnerFixture();
+    await openHub(tester, service);
+    expect(find.byKey(const ValueKey('hub-first-lesson-card')), findsOneWidget);
+
+    service.pending = Completer<LearningPage>();
+    await tester.tap(find.byIcon(Icons.refresh).first);
+    await tester.pump();
+    service.pending!.completeError(StateError('offline'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('hub-first-lesson-card')), findsNothing);
+    expect(find.byType(TodayQueueCard), findsOneWidget);
+    final retry = find.byKey(const ValueKey('hub-progress-retry'));
+    await tester.ensureVisible(retry);
+    expect(retry, findsOneWidget);
+
+    service.pending = null;
+    await tester.tap(retry);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('hub-first-lesson-card')), findsOneWidget);
+    expect(retry, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   for (final snapshot in [
     LearningPage(items: [], summary: {'total': 0}),
     LearningPage(

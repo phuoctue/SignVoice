@@ -22,3 +22,14 @@ test('inbox destinations cover learning, rewards, permission requests, teachers,
     assert.equal(notificationDestination(notice), destination);
   }
 });
+
+for (const [kind, route, destination] of [
+  ['TEACHER', '/app/tu-dien/bo-suu-tap', '/app/tu-dien/bo-suu-tap'],
+  ['TEST', '/notifications', '/app/thong-bao'],
+]) {
+  test(`${kind} backend payload ${route} opens ${destination}`, () => {
+    const notice = decodeInbox({items: [{_id: 'a'.repeat(24), title: 'Title', body: 'Body', kind, route}]})?.[0];
+    assert.ok(notice);
+    assert.equal(notificationDestination(notice), destination);
+  });
+}
