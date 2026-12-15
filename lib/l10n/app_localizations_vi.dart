@@ -10,6 +10,81 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get collectionPublishTitle => 'Đăng bộ lên khám phá?';
+
+  @override
+  String get collectionAllowLearn => 'Cho phép lưu về để học';
+
+  @override
+  String get collectionAllowLearnHelp =>
+      'Khi tắt, người học cần xin phép bạn trước khi lưu bản sao.';
+
+  @override
+  String get collectionAllowTeach => 'Cho phép dùng để dạy';
+
+  @override
+  String get collectionAllowTeachHelp =>
+      'Khi tắt, giáo viên cần xin phép bạn trước khi dùng bộ để dạy.';
+
+  @override
+  String get collectionPermissionsChanged =>
+      'Quyền đã thay đổi ở nơi khác. Đã tải lại giá trị mới; hãy kiểm tra rồi đăng lại.';
+
+  @override
+  String get collectionPermissionConflict =>
+      'Yêu cầu đã thay đổi hoặc chưa thể gửi lại. Hãy tải lại và kiểm tra trạng thái.';
+
+  @override
+  String get collectionRequestLearn => 'Xin lưu về để học';
+
+  @override
+  String get collectionRequestLearnHelp =>
+      'Gửi yêu cầu tới chủ bộ. Khi được đồng ý, bạn có thể lưu một bản sao để học.';
+
+  @override
+  String get collectionRequestMessage => 'Lời nhắn (không bắt buộc)';
+
+  @override
+  String get collectionRequestSend => 'Gửi yêu cầu';
+
+  @override
+  String get collectionRequestPending => 'Đang chờ chủ bộ duyệt';
+
+  @override
+  String get collectionRequestApproved => 'Yêu cầu đã được đồng ý';
+
+  @override
+  String get collectionRequestRejected => 'Yêu cầu đã bị từ chối';
+
+  @override
+  String get collectionRequestRevoked => 'Quyền đã bị thu hồi';
+
+  @override
+  String get collectionRequestCooldown =>
+      'Bạn có thể gửi lại sau 24 giờ kể từ khi bị từ chối hoặc thu hồi quyền.';
+
+  @override
+  String get collectionRequestsTitle => 'Yêu cầu quyền dùng bộ';
+
+  @override
+  String get collectionRequestsEmpty => 'Chưa có yêu cầu nào.';
+
+  @override
+  String get collectionRequestKindLearn => 'Lưu về để học';
+
+  @override
+  String get collectionRequestKindTeach => 'Dùng để dạy';
+
+  @override
+  String get collectionRequestApprove => 'Đồng ý';
+
+  @override
+  String get collectionRequestDecline => 'Từ chối';
+
+  @override
+  String get collectionRequestConfirm => 'Xác nhận';
+
+  @override
   String get learnCameraNoCameraCount => 'Không áp dụng: không có camera';
 
   @override
@@ -7472,4 +7547,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get restRecognitionSettings => 'Cài đặt nhận diện';
+
+  @override
+  String get collectionPublishModerationBlocked =>
+      'Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.';
+
+  @override
+  String get collectionPublishEmpty =>
+      'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.';
 }

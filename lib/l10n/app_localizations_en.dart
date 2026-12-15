@@ -10,6 +10,81 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get collectionPublishTitle => 'Publish collection to Explore?';
+
+  @override
+  String get collectionAllowLearn => 'Allow saving for learning';
+
+  @override
+  String get collectionAllowLearnHelp =>
+      'When off, learners must ask you before saving a copy.';
+
+  @override
+  String get collectionAllowTeach => 'Allow use for teaching';
+
+  @override
+  String get collectionAllowTeachHelp =>
+      'When off, teachers must ask you before using this collection to teach.';
+
+  @override
+  String get collectionPermissionsChanged =>
+      'Permissions changed elsewhere. The latest values are shown; review them and publish again.';
+
+  @override
+  String get collectionPermissionConflict =>
+      'The request changed or cannot be sent again yet. Refresh and check its status.';
+
+  @override
+  String get collectionRequestLearn => 'Ask to save for learning';
+
+  @override
+  String get collectionRequestLearnHelp =>
+      'Send a request to the owner. Once approved, you can save a copy to learn.';
+
+  @override
+  String get collectionRequestMessage => 'Message (optional)';
+
+  @override
+  String get collectionRequestSend => 'Send request';
+
+  @override
+  String get collectionRequestPending => 'Waiting for the owner\'s approval';
+
+  @override
+  String get collectionRequestApproved => 'Request approved';
+
+  @override
+  String get collectionRequestRejected => 'Request declined';
+
+  @override
+  String get collectionRequestRevoked => 'Permission revoked';
+
+  @override
+  String get collectionRequestCooldown =>
+      'You can reapply 24 hours after a request was declined or permission was revoked.';
+
+  @override
+  String get collectionRequestsTitle => 'Collection permission requests';
+
+  @override
+  String get collectionRequestsEmpty => 'No requests yet.';
+
+  @override
+  String get collectionRequestKindLearn => 'Save for learning';
+
+  @override
+  String get collectionRequestKindTeach => 'Use for teaching';
+
+  @override
+  String get collectionRequestApprove => 'Approve';
+
+  @override
+  String get collectionRequestDecline => 'Decline';
+
+  @override
+  String get collectionRequestConfirm => 'Confirm';
+
+  @override
   String get learnCameraNoCameraCount => 'Not applicable: no camera';
 
   @override
@@ -7785,4 +7860,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restRecognitionSettings => 'Recognition settings';
+
+  @override
+  String get collectionPublishModerationBlocked =>
+      'This collection is under moderation. Edit it and resubmit for review.';
+
+  @override
+  String get collectionPublishEmpty =>
+      'Add at least one public sign before publishing.';
 }

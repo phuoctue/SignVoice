@@ -98,6 +98,144 @@ abstract class AppLocalizations {
     Locale('vi'),
   ];
 
+  /// No description provided for @collectionPublishTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng bộ lên khám phá?'**
+  String get collectionPublishTitle;
+
+  /// No description provided for @collectionAllowLearn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép lưu về để học'**
+  String get collectionAllowLearn;
+
+  /// No description provided for @collectionAllowLearnHelp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khi tắt, người học cần xin phép bạn trước khi lưu bản sao.'**
+  String get collectionAllowLearnHelp;
+
+  /// No description provided for @collectionAllowTeach.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép dùng để dạy'**
+  String get collectionAllowTeach;
+
+  /// No description provided for @collectionAllowTeachHelp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khi tắt, giáo viên cần xin phép bạn trước khi dùng bộ để dạy.'**
+  String get collectionAllowTeachHelp;
+
+  /// No description provided for @collectionPermissionsChanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quyền đã thay đổi ở nơi khác. Đã tải lại giá trị mới; hãy kiểm tra rồi đăng lại.'**
+  String get collectionPermissionsChanged;
+
+  /// No description provided for @collectionPermissionConflict.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu đã thay đổi hoặc chưa thể gửi lại. Hãy tải lại và kiểm tra trạng thái.'**
+  String get collectionPermissionConflict;
+
+  /// No description provided for @collectionRequestLearn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xin lưu về để học'**
+  String get collectionRequestLearn;
+
+  /// No description provided for @collectionRequestLearnHelp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi yêu cầu tới chủ bộ. Khi được đồng ý, bạn có thể lưu một bản sao để học.'**
+  String get collectionRequestLearnHelp;
+
+  /// No description provided for @collectionRequestMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lời nhắn (không bắt buộc)'**
+  String get collectionRequestMessage;
+
+  /// No description provided for @collectionRequestSend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi yêu cầu'**
+  String get collectionRequestSend;
+
+  /// No description provided for @collectionRequestPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ chủ bộ duyệt'**
+  String get collectionRequestPending;
+
+  /// No description provided for @collectionRequestApproved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu đã được đồng ý'**
+  String get collectionRequestApproved;
+
+  /// No description provided for @collectionRequestRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu đã bị từ chối'**
+  String get collectionRequestRejected;
+
+  /// No description provided for @collectionRequestRevoked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quyền đã bị thu hồi'**
+  String get collectionRequestRevoked;
+
+  /// No description provided for @collectionRequestCooldown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn có thể gửi lại sau 24 giờ kể từ khi bị từ chối hoặc thu hồi quyền.'**
+  String get collectionRequestCooldown;
+
+  /// No description provided for @collectionRequestsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu quyền dùng bộ'**
+  String get collectionRequestsTitle;
+
+  /// No description provided for @collectionRequestsEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có yêu cầu nào.'**
+  String get collectionRequestsEmpty;
+
+  /// No description provided for @collectionRequestKindLearn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu về để học'**
+  String get collectionRequestKindLearn;
+
+  /// No description provided for @collectionRequestKindTeach.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng để dạy'**
+  String get collectionRequestKindTeach;
+
+  /// No description provided for @collectionRequestApprove.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đồng ý'**
+  String get collectionRequestApprove;
+
+  /// No description provided for @collectionRequestDecline.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ chối'**
+  String get collectionRequestDecline;
+
+  /// No description provided for @collectionRequestConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận'**
+  String get collectionRequestConfirm;
+
   /// No description provided for @learnCameraNoCameraCount.
   ///
   /// In vi, this message translates to:
@@ -12335,6 +12473,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Cài đặt nhận diện'**
   String get restRecognitionSettings;
+
+  /// No description provided for @collectionPublishModerationBlocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.'**
+  String get collectionPublishModerationBlocked;
+
+  /// No description provided for @collectionPublishEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.'**
+  String get collectionPublishEmpty;
 }
 
 class _AppLocalizationsDelegate

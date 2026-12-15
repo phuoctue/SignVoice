@@ -13,6 +13,6 @@ String? parseCollectionLink(String input) {
       ? Uri.tryParse(uri.fragment)?.path
       : uri.path;
   return RegExp(
-    r'^(?:/collections/shared/|(?:/app/tu-dien)?/bo-suu-tap/chia-se/)([a-f0-9]{32})$',
+    r'^(?:/collections/shared/|(?:/en)?(?:/app/tu-dien)?/bo-suu-tap/chia-se/)([a-f0-9]{32})$',
   ).firstMatch(path ?? '')?.group(1);
 }

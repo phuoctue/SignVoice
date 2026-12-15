@@ -877,6 +877,61 @@ class LearningService {
       });
   Future<LearningRecord> importCollection(String code) =>
       _collectionWrite('POST', '/sign-collections/import', {'code': code});
+  Future<LearningRecord> updateCollectionPermissions(
+    String id, {
+    bool? allowSaveForLearning,
+    bool? allowTeaching,
+  }) async {
+    final changes = <String, dynamic>{
+      'allowSaveForLearning': ?allowSaveForLearning,
+      'allowTeaching': ?allowTeaching,
+    };
+    if (changes.isEmpty) return {};
+    return _collectionWrite(
+      'PATCH',
+      '/collection-teaching/$id/permissions',
+      changes,
+    );
+  }
+
+  Future<LearningRecord> collectionPermissionStatus(String code) async =>
+      LearningRecord.from(
+        (await _client.get(
+              '/collection-teaching/shared/$code',
+              queryParameters: {'kind': 'LEARN'},
+            ))['data']
+            as Map,
+      );
+
+  Future<LearningRecord> requestCollectionPermission(
+    String code,
+    String message,
+  ) => _collectionWrite('POST', '/collection-teaching/shared/$code/request', {
+    'kind': 'LEARN',
+    'message': message.trim(),
+  });
+
+  Future<LearningRecord> collectionPermissionRequests(
+    String id, {
+    int page = 1,
+  }) async => LearningRecord.from(
+    (await _client.get(
+          '/collection-teaching/$id/requests',
+          queryParameters: {'page': '$page'},
+        ))['data']
+        as Map,
+  );
+
+  Future<LearningRecord> reviewCollectionPermission(
+    String requestId,
+    int version, {
+    required bool approve,
+  }) => _collectionWrite(
+    'POST',
+    '/collection-teaching/requests/$requestId/${approve ? 'approve' : 'reject'}',
+    {'version': version},
+  );
+
   Future<LearningRecord> publishCollection(String id, bool enabled) =>
       _collectionWrite('POST', '/sign-collections/$id/discovery', {
         'enabled': enabled,
