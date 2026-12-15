@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { ApiError } from "../lib/app-session.ts";
 import { sessionExpired } from "../lib/auth-rules.ts";
@@ -532,4 +533,24 @@ test("hasCameraPracticeStep enables Step 2 only for non-exempt words with allowe
 	);
 	assert.equal(hasCameraPracticeStep(noTpl, GATE_ON_POLICY), false);
 	assert.equal(hasCameraPracticeStep(exemptWithTpl, GATE_ON_POLICY), false);
+});
+
+test("camera duration stepper keeps >=44px touch targets across all breakpoints", () => {
+	const css = readFileSync(
+		new URL("./(app)/app/tu-dien/camera-practice/camera-practice.css", import.meta.url),
+		"utf8",
+	);
+	const stepBlocks = [...css.matchAll(/\.cam-duration-step\s*\{([^}]*)\}/g)];
+	assert.ok(stepBlocks.length >= 1, "expected .cam-duration-step rule");
+	for (const [, body] of stepBlocks) {
+		const minW = Number(body.match(/min-width:\s*(\d+)px/)?.[1] ?? 0);
+		const minH = Number(body.match(/min-height:\s*(\d+)px/)?.[1] ?? 0);
+		assert.ok(minW >= 44, `.cam-duration-step min-width must be >= 44px, got ${minW}`);
+		assert.ok(minH >= 44, `.cam-duration-step min-height must be >= 44px, got ${minH}`);
+	}
+	const inputBlock = css.match(/\.cam-duration-setting\s+input\[type="number"\]\s*\{([^}]*)\}/)?.[1] ?? "";
+	const inputMinW = Number(inputBlock.match(/min-width:\s*(\d+)px/)?.[1] ?? 0);
+	const inputMinH = Number(inputBlock.match(/min-height:\s*(\d+)px/)?.[1] ?? 0);
+	assert.ok(inputMinW >= 44, `duration input min-width must be >= 44px, got ${inputMinW}`);
+	assert.ok(inputMinH >= 44, `duration input min-height must be >= 44px, got ${inputMinH}`);
 });

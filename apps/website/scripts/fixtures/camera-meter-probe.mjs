@@ -309,10 +309,31 @@ customInput.props.onChange({ target: { valueAsNumber: NaN } });
 assert.equal(customMs, 5500, "empty input must not overwrite the saved duration");
 const stepButtons = nodes(durationTree).filter(n => n.type === "button" && n.props?.className === "cam-duration-step");
 assert.equal(stepButtons.length, 2, "compact duration stepper exposes decrease and increase buttons");
+assert.equal(stepButtons[0].props.disabled, false);
+assert.equal(stepButtons[1].props.disabled, false);
 stepButtons[0].props.onClick();
 assert.equal(customMs, 4000, "decrease button steps duration down by 0.5s");
 stepButtons[1].props.onClick();
 assert.equal(customMs, 5000, "increase button steps duration up by 0.5s");
+customInput.props.onChange({ target: { valueAsNumber: 1.5 } });
+assert.equal(customMs, 5000, "below-min input must not overwrite saved duration");
+customInput.props.onChange({ target: { valueAsNumber: 8.5 } });
+assert.equal(customMs, 5000, "above-max input must not overwrite saved duration");
+
+for (const [edgeMs, decDisabled, incDisabled] of [
+	[2000, true, false],
+	[8000, false, true],
+]) {
+	globalThis.__mockPractice = basePractice({
+		phase: "preview", durationPreference: "custom", recordingCapMs: edgeMs, customDurationMs: edgeMs,
+		changeCustomDuration: value => { customMs = value; },
+	});
+	const edgeTree = expand(CameraPracticePanel({ ...commonProps, signTemplate: template }));
+	const edgeBtns = nodes(edgeTree).filter(n => n.type === "button" && n.props?.className === "cam-duration-step");
+	assert.equal(edgeBtns[0].props.disabled, decDisabled, `decrease disabled at ${edgeMs}ms`);
+	assert.equal(edgeBtns[1].props.disabled, incDisabled, `increase disabled at ${edgeMs}ms`);
+}
+
 assert.equal(
 	nodes(durationTree).some(n => n.props?.className === "cam-guide-label"),
 	false,

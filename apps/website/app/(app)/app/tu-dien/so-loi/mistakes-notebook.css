@@ -129,8 +129,8 @@
 }
 
 .mistakes-segmented {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  display: flex;
+  flex-wrap: wrap;
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--ui-border);
@@ -138,6 +138,7 @@
   background: var(--ui-muted);
   margin: 0;
   min-width: 0;
+  max-width: 100%;
   flex: 0 1 360px;
 }
 
@@ -146,16 +147,21 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
+  flex: 1 1 140px;
+  max-width: 100%;
   min-height: 48px;
-  padding: 6px 12px;
+  padding: 8px 12px;
   border: 1px solid transparent;
   border-radius: 9px;
   background: transparent;
   color: var(--ui-muted-foreground);
   font-size: 13.5px;
   font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: break-word;
   cursor: pointer;
-  white-space: nowrap;
 }
 
 .mistakes-filter-btn:hover:not([aria-pressed="true"]) {
