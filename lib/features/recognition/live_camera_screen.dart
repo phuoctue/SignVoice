@@ -920,6 +920,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         _confirmed = null;
         _recognition = null;
       });
+      await _stop();
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sign_ai_mode', nextMode);
@@ -1182,13 +1183,19 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       toast(context, userError(error.message));
       return;
     }
-    final reconnect = _camera != null && (mode != _mode || value != _url);
+    final changed = mode != _mode || value != _url;
+    final reconnect = _camera != null && changed;
     setState(() {
       _mode = mode;
       _showOpenCv = overlays;
       _autoSpeak = speak;
       _url = value;
+      if (changed) {
+        _confirmed = null;
+        _recognition = null;
+      }
     });
+    if (changed) await _stop();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sign_ai_service_url', value);
     await prefs.setString('sign_ai_mode', mode);

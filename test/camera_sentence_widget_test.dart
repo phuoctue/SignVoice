@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/core/theme.dart';
@@ -15,6 +17,8 @@ import 'package:sign_voice/services/sign_ai/camera_sentence.dart';
 import 'media_permissions_test.dart' show FakeCamera;
 
 class _Channel implements WebSocketChannel {
+  _Channel({this.keepOpen = false});
+  final bool keepOpen;
   final incoming = StreamController<dynamic>.broadcast();
   late final _Sink output = _Sink(this);
   @override
@@ -55,11 +59,26 @@ class _Sink implements WebSocketSink {
 
   @override
   Future<void> close([int? code, String? reason]) async {
-    unawaited(channel.incoming.close());
+    if (!channel.keepOpen) unawaited(channel.incoming.close());
   }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _DelayedPreferences extends InMemorySharedPreferencesStore {
+  _DelayedPreferences() : super.empty();
+  final write = Completer<void>();
+  bool waiting = false;
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    if (key == 'flutter.sign_ai_mode' || key == 'flutter.sign_ai_service_url') {
+      waiting = true;
+      await write.future;
+    }
+    return super.setValue(valueType, key, value);
+  }
 }
 
 void main() {
@@ -105,6 +124,124 @@ void main() {
   );
 
   for (final scale in [1.0, 2.0]) {
+    for (final settings in [false, true]) {
+      testWidgets(
+        'scale $scale ${settings ? "settings" : "mode sheet"} rejects old stream during settings write',
+        (tester) async {
+          tester.view.physicalSize = const Size(360, 780);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          final state = AppState();
+          addTearDown(state.dispose);
+          final channels = <_Channel>[];
+          final preferences = _DelayedPreferences();
+          final original = SharedPreferencesStorePlatform.instance;
+          // Initialize the cached preferences before delaying platform writes.
+          await SharedPreferences.getInstance();
+          SharedPreferencesStorePlatform.instance = preferences;
+          addTearDown(() {
+            SharedPreferencesStorePlatform.instance = original;
+            if (!preferences.write.isCompleted) preferences.write.complete();
+          });
+          await tester.runAsync(SignSuggestions.load);
+          await tester.pumpWidget(
+            MaterialApp(
+              theme: makeTheme(dark: false, highContrast: false),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(textScaler: TextScaler.linear(scale)),
+                child: child!,
+              ),
+              home: AppScope(
+                state: state,
+                child: LiveCameraScreen(
+                  cameraFactory: ({required front}) => FakeCamera(() async {}),
+                  ticketLoader: () async => 'fake-ticket',
+                  channelFactory: (_) {
+                    final channel = _Channel(keepOpen: true);
+                    channels.add(channel);
+                    return channel;
+                  },
+                ),
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+          await tester.tap(find.byKey(const ValueKey('camera-allow-button')));
+          await tester.pumpAndSettle();
+          final old = channels.single;
+          old.result('B', [
+            {'label': 'B', 'score': .9},
+          ]);
+          await tester.pumpAndSettle();
+          final candidate = find.byKey(const ValueKey('camera-candidate-B'));
+          final staleChoice = tester.widget<ActionChip>(candidate).onPressed!;
+          if (settings) {
+            await tester.tap(find.byTooltip('Cài đặt nhận diện'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.byType(DropdownButtonFormField<String>).last);
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Chữ cái').last);
+            await tester.pumpAndSettle();
+            final save = find.text('Lưu');
+            await tester.ensureVisible(save);
+            await tester.tap(save);
+            await tester.pumpAndSettle();
+            await tester.pump(const Duration(milliseconds: 300));
+            await tester.pumpAndSettle();
+          } else {
+            await tester.tap(find.byKey(const ValueKey('camera-mode-trigger')));
+            await tester.pumpAndSettle();
+            await tester.tap(
+              find.byKey(const ValueKey('camera-mode-option-letters')),
+            );
+            await tester.pumpAndSettle();
+          }
+          expect(find.textContaining('Chữ cái'), findsOneWidget);
+          expect(candidate, findsNothing);
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 20)),
+          );
+          await tester.pumpAndSettle();
+          expect(preferences.waiting, isTrue);
+          expect(preferences.write.isCompleted, isFalse);
+          staleChoice();
+          old.result('xin chào', [
+            {'label': 'xin chào', 'score': .9},
+          ]);
+          await tester.pumpAndSettle();
+          final late = find.byKey(const ValueKey('camera-candidate-xin chào'));
+          if (late.evaluate().isNotEmpty) {
+            await tester.ensureVisible(late);
+            await tester.tap(late);
+            await tester.pumpAndSettle();
+          }
+          expect(state.sentence, isEmpty);
+          expect(late, findsNothing);
+          expect(channels, hasLength(1));
+          preferences.write.complete();
+          await tester.pumpAndSettle();
+          expect(channels, hasLength(2));
+          channels.last.result('A', [
+            {'label': 'A', 'score': .9},
+          ]);
+          await tester.pumpAndSettle();
+          final fresh = find.byKey(const ValueKey('camera-candidate-A'));
+          await tester.ensureVisible(fresh);
+          await tester.pumpAndSettle();
+          await tester.tap(fresh);
+          await tester.pumpAndSettle();
+          expect(state.sentence, ['A']);
+          expect(tester.takeException(), isNull);
+          await tester.pumpWidget(const SizedBox());
+          await tester.pumpAndSettle();
+          for (final channel in channels) {
+            await channel.incoming.close();
+          }
+        },
+      );
+    }
     testWidgets(
       '360x780 scale $scale binds candidates and edits translated sentence',
       (tester) async {
