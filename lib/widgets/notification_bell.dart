@@ -15,16 +15,19 @@ Future<void> showNotificationInbox(BuildContext context) async {
   final origin = box?.localToGlobal(Offset.zero) ?? Offset.zero;
   final size = MediaQuery.sizeOf(context);
   final safe = MediaQuery.paddingOf(context);
-  final bottom = size.height - safe.bottom - 8;
-  final top = (origin.dy + (box?.size.height ?? 48) + 8).clamp(
+  const margin = 12.0;
+  final bottom = size.height - safe.bottom - margin;
+  final top = (origin.dy + (box?.size.height ?? 48) + 4).clamp(
     safe.top + 8,
     bottom,
   );
-  final width = (size.width - 16).clamp(0.0, 340.0);
-  final right = (size.width - origin.dx - (box?.size.width ?? 48)).clamp(
-    8.0,
-    (size.width - width - 8).clamp(8.0, double.infinity),
-  );
+  final width = (size.width - margin * 2).clamp(0.0, 312.0);
+  final right = size.width <= 400
+      ? ((size.width - width) / 2).clamp(margin, double.infinity)
+      : (size.width - origin.dx - (box?.size.width ?? 48)).clamp(
+          margin,
+          (size.width - width - margin).clamp(margin, double.infinity),
+        );
   await showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -42,7 +45,7 @@ Future<void> showNotificationInbox(BuildContext context) async {
           child: ChangeNotifierProvider.value(
             value: service,
             child: NotificationInboxDialog(
-              maxHeight: (bottom - top).clamp(0.0, size.height * .6),
+              maxHeight: (bottom - top).clamp(0.0, size.height * .55),
             ),
           ),
         ),
@@ -281,14 +284,18 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
     final theme = Theme.of(context), colors = Theme.of(context).colorScheme;
     final buttonStyle = TextButton.styleFrom(
       minimumSize: const Size(48, 48),
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      textStyle: const TextStyle(fontSize: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      textStyle: theme.textTheme.labelLarge?.copyWith(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+      ),
     );
     return Semantics(
       namesRoute: true,
       label: context.l10n.notifications,
       child: Material(
-        elevation: 12,
+        elevation: 6,
+        shadowColor: Colors.black.withValues(alpha: 0.35),
         color: colors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -302,49 +309,63 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Padding(
-                padding: const EdgeInsets.only(left: 12, right: 4),
+                padding: const EdgeInsets.only(left: 12, right: 2),
                 child: Row(
                   children: [
                     Expanded(
                       child: Text(
                         context.l10n.notifications,
-                        style: theme.textTheme.titleSmall,
-                      ),
-                    ),
-                    Flexible(
-                      child: TextButton(
-                        style: buttonStyle,
-                        onPressed:
-                            marking ||
-                                inbox.inboxLoading ||
-                                inbox.unreadCount == 0
-                            ? null
-                            : markAll,
-                        child: Text(context.l10n.restMarkAsRead),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                     IconButton(
+                      key: const ValueKey('notif-mark-all-read'),
+                      tooltip: context.l10n.restMarkAsRead,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.done_all_rounded, size: 18),
+                      onPressed:
+                          marking ||
+                              inbox.inboxLoading ||
+                              inbox.unreadCount == 0
+                          ? null
+                          : markAll,
+                    ),
+                    IconButton(
+                      key: const ValueKey('notif-clear-all'),
+                      tooltip: context.l10n.restDeleteAll,
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: 48,
+                      ),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                      onPressed:
+                          inbox.deleting ||
+                              inbox.inboxLoading ||
+                              inbox.inbox.isEmpty
+                          ? null
+                          : () => clearInboxNotifications(context),
+                    ),
+                    IconButton(
+                      key: const ValueKey('notif-close'),
                       tooltip: context.l10n.restCloseNotification,
                       constraints: const BoxConstraints(
                         minWidth: 48,
                         minHeight: 48,
                       ),
-                      icon: const Icon(Icons.close, size: 18),
+                      padding: EdgeInsets.zero,
+                      icon: const Icon(Icons.close_rounded, size: 18),
                       onPressed: () => Navigator.pop(context),
                     ),
                   ],
-                ),
-              ),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed:
-                      inbox.deleting ||
-                          inbox.inboxLoading ||
-                          inbox.inbox.isEmpty
-                      ? null
-                      : () => clearInboxNotifications(context),
-                  child: Text(context.l10n.restDeleteAll),
                 ),
               ),
               const Divider(height: 1),
@@ -379,7 +400,10 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                       ),
                     if (readError != null)
                       Padding(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                         child: Semantics(
                           liveRegion: true,
                           child: Text(
@@ -392,112 +416,28 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                         inbox.inboxError == null &&
                         inbox.inbox.isEmpty)
                       Padding(
-                        padding: EdgeInsets.all(24),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 18,
+                        ),
                         child: Text(
                           context.l10n.restNoNotificationsYet,
                           textAlign: TextAlign.center,
-                        ),
-                      ),
-                    for (final item in inbox.inbox)
-                      InkWell(
-                        onTap: marking ? null : () => openItem(item),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(minHeight: 48),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Icon(
-                                  item['kind'] == 'STUDY_REMINDER'
-                                      ? Icons.alarm
-                                      : Icons.notifications_outlined,
-                                  size: 20,
-                                  color: colors.primary,
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        '${item['title'] ?? ''}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodyMedium
-                                            ?.copyWith(
-                                              fontWeight: item['read'] == true
-                                                  ? FontWeight.w500
-                                                  : FontWeight.w700,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        '${item['body'] ?? ''}',
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodySmall,
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        timestamp(item),
-                                        style: theme.textTheme.labelSmall
-                                            ?.copyWith(
-                                              color: colors.onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: context.l10n.restDeleteNotification,
-                                  constraints: const BoxConstraints(
-                                    minWidth: 48,
-                                    minHeight: 48,
-                                  ),
-                                  onPressed: marking || inbox.deleting
-                                      ? null
-                                      : () => deleteInboxNotification(
-                                          context,
-                                          item,
-                                          closePopover: true,
-                                        ),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    size: 20,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Semantics(
-                                  label: item['read'] == true
-                                      ? context.l10n.restRead
-                                      : context.l10n.restUnread,
-                                  child: SizedBox(
-                                    width: 8,
-                                    height: 16,
-                                    child: item['read'] == true
-                                        ? null
-                                        : Center(
-                                            child: Container(
-                                              width: 7,
-                                              height: 7,
-                                              decoration: BoxDecoration(
-                                                color: colors.primary,
-                                                shape: BoxShape.circle,
-                                              ),
-                                            ),
-                                          ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
                           ),
                         ),
                       ),
+                    for (var i = 0; i < inbox.inbox.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          indent: 44,
+                          endIndent: 10,
+                          color: colors.outlineVariant.withValues(alpha: 0.45),
+                        ),
+                      _buildPopoverItem(context, inbox, inbox.inbox[i]),
+                    ],
                   ],
                 ),
               ),
@@ -512,6 +452,146 @@ class _NotificationInboxDialogState extends State<NotificationInboxDialog> {
                 child: Text(context.l10n.restViewAll),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPopoverItem(
+    BuildContext context,
+    NotificationService inbox,
+    Map<String, dynamic> item,
+  ) {
+    final theme = Theme.of(context), colors = theme.colorScheme;
+    final isRead = item['read'] == true;
+    final time = timestamp(item);
+    return ColoredBox(
+      color: isRead
+          ? Colors.transparent
+          : colors.primaryContainer.withValues(alpha: 0.14),
+      child: InkWell(
+        onTap: marking ? null : () => openItem(item),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 7, 2, 7),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ExcludeSemantics(
+                  child: Container(
+                    width: 28,
+                    height: 28,
+                    margin: const EdgeInsets.only(top: 1),
+                    decoration: BoxDecoration(
+                      color: colors.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Icon(
+                      item['kind'] == 'STUDY_REMINDER'
+                          ? Icons.alarm
+                          : Icons.notifications_outlined,
+                      size: 16,
+                      color: colors.primary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${item['title'] ?? ''}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                fontSize: 13,
+                                color: colors.onSurface,
+                                fontWeight: isRead
+                                    ? FontWeight.w500
+                                    : FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Semantics(
+                            label: isRead
+                                ? context.l10n.restRead
+                                : context.l10n.restUnread,
+                            child: SizedBox(
+                              width: 7,
+                              height: 14,
+                              child: isRead
+                                  ? null
+                                  : Center(
+                                      child: Container(
+                                        width: 6,
+                                        height: 6,
+                                        decoration: BoxDecoration(
+                                          color: colors.primary,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${item['body'] ?? ''}',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontSize: 12,
+                          height: 1.3,
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                      if (time.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          time,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            fontSize: 10.5,
+                            color: colors.onSurfaceVariant.withValues(
+                              alpha: 0.85,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: context.l10n.restDeleteNotification,
+                  constraints: const BoxConstraints(
+                    minWidth: 48,
+                    minHeight: 48,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: marking || inbox.deleting
+                      ? null
+                      : () => deleteInboxNotification(
+                          context,
+                          item,
+                          closePopover: true,
+                        ),
+                  icon: Icon(
+                    Icons.delete_outline,
+                    size: 17,
+                    color: colors.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

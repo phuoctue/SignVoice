@@ -178,7 +178,60 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 16),
+          Column(
+            key: const ValueKey('home-communicate-section'),
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Heading(context.l10n.restCommunicate, size: 18),
+              const SizedBox(height: 10),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final width =
+                      constraints.maxWidth >= 720 &&
+                          MediaQuery.textScalerOf(context).scale(1) < 1.6
+                      ? (constraints.maxWidth - 12) / 2
+                      : constraints.maxWidth;
+                  return Wrap(
+                    spacing: 12,
+                    runSpacing: 10,
+                    children: [
+                      SizedBox(
+                        width: width,
+                        child: _FeatureCard(
+                          key: const ValueKey('home-comm-sign-to-speech'),
+                          title: context.l10n.restSignSpeech,
+                          description:
+                              context.l10n.restTurnHandSignsIntoTextAndSpeech,
+                          actionLabel: context.l10n.restStartRecognition,
+                          color: AppColors.blue,
+                          endColor: const Color(0xFF1D4ED8),
+                          icon: Icons.back_hand_outlined,
+                          onTap: () => openScreen(context, 'S10'),
+                        ),
+                      ),
+                      SizedBox(
+                        width: width,
+                        child: _FeatureCard(
+                          key: const ValueKey('home-comm-speech-to-sign'),
+                          title: context.l10n.restSpeechImages,
+                          description: context
+                              .l10n
+                              .restSpeakOrTypeVietnameseToSeeSignImages,
+                          actionLabel: context.l10n.restSpeakOrType,
+                          color: const Color(0xFF0D9488),
+                          endColor: const Color(0xFF0F766E),
+                          icon: Icons.mic_none,
+                          onTap: () => openScreen(context, 'S15'),
+                        ),
+                      ),
+                    ],
+                  );
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
           Visibility(
             visible: !hideEmptyQueue,
             maintainState: true,
@@ -218,48 +271,6 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           const SizedBox(height: 24),
-          Heading(context.l10n.restCommunicate, size: 18),
-          const SizedBox(height: 16),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width =
-                  constraints.maxWidth >= 720 &&
-                      MediaQuery.textScalerOf(context).scale(1) < 1.6
-                  ? (constraints.maxWidth - 16) / 2
-                  : constraints.maxWidth;
-              return Wrap(
-                spacing: 16,
-                runSpacing: 16,
-                children: [
-                  SizedBox(
-                    width: width,
-                    child: _FeatureCard(
-                      title: context.l10n.restSignSpeech,
-                      description:
-                          context.l10n.restTurnHandSignsIntoTextAndSpeech,
-                      label: context.l10n.restStartRecognition,
-                      color: AppColors.blue,
-                      icon: Icons.back_hand_outlined,
-                      onTap: () => openScreen(context, 'S10'),
-                    ),
-                  ),
-                  SizedBox(
-                    width: width,
-                    child: _FeatureCard(
-                      title: context.l10n.restSpeechImages,
-                      description:
-                          context.l10n.restSpeakOrTypeVietnameseToSeeSignImages,
-                      label: context.l10n.restSpeakOrType,
-                      color: AppColors.teal,
-                      icon: Icons.mic_none,
-                      onTap: () => openScreen(context, 'S15'),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-          const SizedBox(height: 24),
           _SectionTitle(
             context.l10n.restExploreTheDictionary,
             () => openRoot(context, 'S22'),
@@ -289,74 +300,117 @@ class _SectionTitle extends StatelessWidget {
 
 class _FeatureCard extends StatelessWidget {
   const _FeatureCard({
+    super.key,
     required this.title,
     required this.description,
-    required this.label,
+    required this.actionLabel,
     required this.color,
+    required this.endColor,
     required this.icon,
     required this.onTap,
   });
-  final String title, description, label;
-  final Color color;
+  final String title, description, actionLabel;
+  final Color color, endColor;
   final IconData icon;
   final VoidCallback onTap;
   @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(16),
-    width: double.infinity,
-    decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(22),
-      gradient: LinearGradient(
-        colors: [color, Color.lerp(color, Colors.black, .18)!],
-      ),
-    ),
-    child: Stack(
-      children: [
-        Positioned(
-          right: 0,
-          top: 0,
-          child: Icon(icon, size: 40, color: Colors.white.withAlpha(40)),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: Colors.white, size: 26),
-            const SizedBox(height: 12),
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-              ),
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      hint: actionLabel,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [color, endColor],
             ),
-            const SizedBox(height: 6),
-            Text(
-              description,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                height: 1.5,
-              ),
-            ),
-            const SizedBox(height: 12),
-            FilledButton(
-              onPressed: onTap,
-              style: FilledButton.styleFrom(
-                backgroundColor: Colors.white,
-                foregroundColor: color,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            splashColor: Colors.white.withValues(alpha: 0.14),
+            highlightColor: Colors.white.withValues(alpha: 0.08),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 68),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 11,
+                ),
+                child: Row(
+                  children: [
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(icon, color: Colors.white, size: 22),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15.5,
+                              height: 1.2,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            description,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.92),
+                              fontSize: 12.5,
+                              height: 1.25,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ExcludeSemantics(
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.arrow_forward_rounded,
+                          color: Colors.white,
+                          size: 18,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              child: Text(
-                '$label →',
-                style: const TextStyle(fontWeight: FontWeight.w700),
-              ),
             ),
-          ],
+          ),
         ),
-      ],
-    ),
-  );
+      ),
+    );
+  }
 }

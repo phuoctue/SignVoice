@@ -682,8 +682,19 @@ void main() {
       expect(find.text(destination), findsNothing);
       await tester.tap(find.byTooltip('Tùy chọn học tập'));
       await tester.pumpAndSettle();
-      expect(find.descendant(of: find.byType(PopupMenuItem<String>), matching: find.byIcon(Icons.history)), findsOneWidget);
-      expect(find.descendant(of: find.byType(PopupMenuItem<String>), matching: find.byIcon(Icons.bar_chart_outlined)), findsOneWidget);
+      final sheet = find.byKey(const ValueKey('learning-options-sheet'));
+      expect(sheet, findsOneWidget);
+      expect(
+        find.descendant(of: sheet, matching: find.byIcon(Icons.history)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: sheet,
+          matching: find.byIcon(Icons.bar_chart_outlined),
+        ),
+        findsOneWidget,
+      );
       expect(tester.getSize(find.text(destination)).height, lessThan(48));
       await tester.tap(find.text(destination));
       await tester.pumpAndSettle();
@@ -715,7 +726,7 @@ void main() {
       expect(find.text('Thu gọn tất cả'), findsNothing);
       expect(find.text('Lịch sử học tập'), findsOneWidget);
       expect(find.text('Thống kê & mục tiêu'), findsOneWidget);
-      await tester.tapAt(const Offset(340, 750));
+      await tester.tapAt(const Offset(340, 100));
       await tester.pumpAndSettle();
       expect(find.byTooltip('Từ điển công khai'), findsOneWidget);
       expect(find.byTooltip('Làm mới'), findsOneWidget);

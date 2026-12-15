@@ -80,7 +80,7 @@ void main() {
           tester.getRect(find.byType(NotificationBell)).bottom,
         ),
       );
-      await tester.tap(find.text('Đánh dấu đã đọc'));
+      await tester.tap(find.byTooltip('Đánh dấu đã đọc'));
       await tester.pumpAndSettle();
       expect(service.unreadCount, 0);
       expect(find.text('Trang hiện tại'), findsOneWidget);

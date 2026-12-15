@@ -5561,6 +5561,9 @@
   "learnChooseMistakeWords": "Chọn từ muốn luyện. Nếu không chọn, bạn sẽ luyện tất cả từ đang hiển thị.",
   "learnSelectedMistakeWords": "Đã chọn {count} từ",
   "learnPractiseSelectedMistakeWords": "Luyện các từ đã chọn",
+  "learnOfflineLearningOptionDesc": "Tải chủ đề về máy để xem và ôn từ khi không có mạng.",
+  "learnLearningHistoryOptionDesc": "Xem lại các từ đã học và kết quả luyện tập gần đây.",
+  "learnStatisticsGoalsOptionDesc": "Theo dõi tiến độ, chuỗi ngày và mục tiêu hằng ngày.",
   "@learnSelectMistakeWord": {
     "placeholders": {
       "word": {

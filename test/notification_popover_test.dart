@@ -88,10 +88,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chưa có thông báo'), findsOneWidget);
     final panel = tester.getRect(find.byType(NotificationInboxDialog));
-    expect(panel.width, lessThanOrEqualTo(340));
+    expect(panel.width, lessThanOrEqualTo(312));
     expect(panel.height, lessThanOrEqualTo(480));
-    expect(panel.left, greaterThanOrEqualTo(8));
-    expect(panel.right, lessThanOrEqualTo(352));
+    expect(panel.left, greaterThanOrEqualTo(12));
+    expect(panel.right, lessThanOrEqualTo(348));
     expect(
       panel.top,
       greaterThan(tester.getRect(find.byType(NotificationBell)).bottom),
@@ -118,7 +118,19 @@ void main() {
     expect(find.text('5 phút trước'), findsOneWidget);
     expect(tester.widget<Text>(find.text('Đến giờ học rồi!')).maxLines, 1);
     expect(tester.widget<Text>(find.text('Lịch học lúc 19:30')).maxLines, 2);
-    await tester.tap(find.text('Đánh dấu đã đọc'));
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('notif-mark-all-read')))
+          .shortestSide,
+      greaterThanOrEqualTo(48),
+    );
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('notif-clear-all')))
+          .shortestSide,
+      greaterThanOrEqualTo(48),
+    );
+    await tester.tap(find.byTooltip('Đánh dấu đã đọc'));
     await tester.pumpAndSettle();
     expect(inbox.unreadCount, 0);
     expect(find.byType(NotificationInboxDialog), findsOneWidget);
@@ -202,7 +214,7 @@ void main() {
     await open(tester, size: const Size(800, 360));
     await tester.pumpAndSettle();
     final panel = tester.getRect(find.byType(NotificationInboxDialog));
-    expect(panel.width, 340);
+    expect(panel.width, 312);
     expect(panel.height, lessThanOrEqualTo(216));
     expect(panel.bottom, lessThanOrEqualTo(352));
     expect(find.text('Xem tất cả').hitTestable(), findsOneWidget);
@@ -228,7 +240,7 @@ void main() {
     inbox.failRead = true;
     await open(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Đánh dấu đã đọc'));
+    await tester.tap(find.byTooltip('Đánh dấu đã đọc'));
     await tester.pumpAndSettle();
     expect(inbox.unreadCount, 1);
     expect(
@@ -236,7 +248,7 @@ void main() {
       findsOneWidget,
     );
     inbox.failRead = false;
-    await tester.tap(find.text('Đánh dấu đã đọc'));
+    await tester.tap(find.byTooltip('Đánh dấu đã đọc'));
     await tester.pumpAndSettle();
     expect(inbox.unreadCount, 0);
   });

@@ -7682,4 +7682,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnPractiseSelectedMistakeWords => 'Practise selected words';
+
+  @override
+  String get learnOfflineLearningOptionDesc =>
+      'Download topics to view and review signs offline.';
+
+  @override
+  String get learnLearningHistoryOptionDesc =>
+      'Review studied words and recent practice results.';
+
+  @override
+  String get learnStatisticsGoalsOptionDesc =>
+      'Track progress, streaks, and daily study goals.';
 }
