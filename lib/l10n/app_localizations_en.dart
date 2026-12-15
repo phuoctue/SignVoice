@@ -10,6 +10,9 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get learnCameraDiagnosticCode => 'Error code';
+
+  @override
   String get aiServiceUnavailable =>
       'AI recognition is currently unavailable. Please try again later.';
 

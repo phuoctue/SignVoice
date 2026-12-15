@@ -85,6 +85,7 @@ class CameraPracticeController extends ChangeNotifier {
   LearningRecord? reportAttempt;
   String? error;
   String? errorCode;
+  String? errorDiagnostic;
   List<String> reasons = [];
   int countdown = 3;
   bool waiting = false;
@@ -190,6 +191,7 @@ class CameraPracticeController extends ChangeNotifier {
     final token = ++_generation;
     error = null;
     errorCode = null;
+    errorDiagnostic = null;
     match = null;
     verdict = null;
     reasons = [];
@@ -328,6 +330,7 @@ class CameraPracticeController extends ChangeNotifier {
     }
     _span?.clear();
     _span = null;
+    errorDiagnostic = e is LandmarkSourceException ? e.diagnostic : null;
     if (e is LandmarkSourceException) {
       final normalized = e.code.toLowerCase();
       if (normalized == 'permission_denied' ||
@@ -484,6 +487,7 @@ class CameraPracticeController extends ChangeNotifier {
     _sendingToken = token;
     error = null;
     errorCode = null;
+    errorDiagnostic = null;
     _phase(CameraPracticePhase.scoring);
     try {
       service.checkCameraSession(_sessionEpoch);
@@ -571,6 +575,7 @@ class CameraPracticeController extends ChangeNotifier {
     pending = null;
     error = null;
     errorCode = null;
+    errorDiagnostic = null;
     _span?.clear();
     _span = null;
     await _stopCapture();

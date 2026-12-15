@@ -64,6 +64,7 @@ class NativeLandmarkSource implements LandmarkSource {
                 event['code'] as String? ?? 'unavailable',
                 event['message'] as String? ??
                     'Camera tạm thời không khả dụng.',
+                diagnostic: _diagnostic(event['diagnostic']),
               );
             }
             final frame = _decode(event);
@@ -146,11 +147,45 @@ class NativeLandmarkSource implements LandmarkSource {
     }
   }
 
+  static String? _diagnostic(Object? value) {
+    if (value is! Map) return null;
+    final type = value['exceptionClass'], message = value['message'];
+    final width = value['width'], height = value['height'];
+    final rotation = value['rotation'], delegate = value['delegate'];
+    if (type is! String ||
+        !RegExp(r'^[A-Za-z][A-Za-z0-9_$]{0,79}$').hasMatch(type) ||
+        message is! String ||
+        width is! int ||
+        height is! int ||
+        rotation is! int ||
+        (delegate != 'CPU' && delegate != 'GPU')) {
+      return null;
+    }
+    final safeMessage = message
+        .replaceAll(
+          RegExp(r'[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]'),
+          ' ',
+        )
+        .replaceAll(
+          RegExp(
+            r'https?://\S+|[^\s@]+@[^\s@]*|\bbearer\s+\S+|\b(?:token|password|phone|email|cookie|authorization)\s*[:=]\s*\S+|\+?\d[\d ()-]{6,}\d',
+            caseSensitive: false,
+          ),
+          '…',
+        )
+        .replaceAll(RegExp(r'(?:[A-Za-z]:[\\/]|/).*'), '…')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+    return '$type: ${String.fromCharCodes(safeMessage.runes.take(120))} '
+        '(${width}x$height, $rotation°, $delegate)';
+  }
+
   static LandmarkSourceException _exception(Object error) => switch (error) {
     LandmarkSourceException() => error,
     PlatformException() => LandmarkSourceException(
       error.code,
       error.message ?? 'Camera tạm thời không khả dụng.',
+      diagnostic: _diagnostic(error.details),
     ),
     MissingPluginException() => const LandmarkSourceException(
       'unsupported',

@@ -10,6 +10,9 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get learnCameraDiagnosticCode => 'Mã lỗi';
+
+  @override
   String get aiServiceUnavailable =>
       'Dịch vụ nhận diện AI hiện chưa sẵn sàng. Hãy thử lại sau.';
 

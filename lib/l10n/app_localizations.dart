@@ -98,6 +98,12 @@ abstract class AppLocalizations {
     Locale('vi'),
   ];
 
+  /// No description provided for @learnCameraDiagnosticCode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã lỗi'**
+  String get learnCameraDiagnosticCode;
+
   /// No description provided for @aiServiceUnavailable.
   ///
   /// In vi, this message translates to:

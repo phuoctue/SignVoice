@@ -1,5 +1,6 @@
 {
   "@@locale": "vi",
+  "learnCameraDiagnosticCode": "Mã lỗi",
   "aiServiceUnavailable": "Dịch vụ nhận diện AI hiện chưa sẵn sàng. Hãy thử lại sau.",
   "aiServiceSlow": "Dịch vụ nhận diện AI phản hồi quá chậm. Hãy thử lại sau.",
   "aiServiceConnectionFailed": "Chưa kết nối được dịch vụ nhận diện AI. Hãy thử lại.",

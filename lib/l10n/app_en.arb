@@ -1,5 +1,6 @@
 {
   "@@locale": "en",
+  "learnCameraDiagnosticCode": "Error code",
   "aiServiceUnavailable": "AI recognition is currently unavailable. Please try again later.",
   "aiServiceSlow": "AI recognition is taking too long to respond. Please try again later.",
   "aiServiceConnectionFailed": "Could not connect to AI recognition. Please try again.",
