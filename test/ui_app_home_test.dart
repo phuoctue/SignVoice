@@ -37,8 +37,29 @@ class _ReplayLearningService extends DemoLearningService {
   }
 }
 
-Future<void> _loadCaptureFonts() async {
-  const fonts = 'E:/WorkSpace/flutter/bin/cache/artifacts/material_fonts';
+String? _findMaterialFontsDir() {
+  final candidates = <String>[
+    if (Platform.environment['FLUTTER_ROOT'] case final root?)
+      '$root/bin/cache/artifacts/material_fonts',
+    'E:/WorkSpace/flutter/bin/cache/artifacts/material_fonts',
+  ];
+  var dir = File(Platform.resolvedExecutable).parent;
+  for (var i = 0; i < 8; i++) {
+    candidates.add('${dir.path}/artifacts/material_fonts');
+    candidates.add('${dir.path}/bin/cache/artifacts/material_fonts');
+    final parent = dir.parent;
+    if (parent.path == dir.path) break;
+    dir = parent;
+  }
+  for (final path in candidates) {
+    if (File('$path/roboto-regular.ttf').existsSync()) return path;
+  }
+  return null;
+}
+
+Future<bool> _loadRealFonts() async {
+  final fonts = _findMaterialFontsDir();
+  if (fonts == null) return false;
   final text = FontLoader('Roboto');
   final fallback = FontLoader('Ahem');
   for (final name in [
@@ -54,12 +75,14 @@ Future<void> _loadCaptureFonts() async {
   }
   await text.load();
   await fallback.load();
-  await (FontLoader('MaterialIcons')..addFont(
-        File('$fonts/materialicons-regular.otf')
-            .readAsBytes()
-            .then(ByteData.sublistView),
-      ))
-      .load();
+  final iconsFile = File('$fonts/materialicons-regular.otf');
+  if (iconsFile.existsSync()) {
+    await (FontLoader('MaterialIcons')..addFont(
+          iconsFile.readAsBytes().then(ByteData.sublistView),
+        ))
+        .load();
+  }
+  return true;
 }
 
 Future<void> _saveCapture(
@@ -80,9 +103,10 @@ Future<void> _saveCapture(
 }
 
 void main() {
+  var realFontsLoaded = false;
+
   setUpAll(() async {
-    if (!const bool.fromEnvironment('APPHOMEUI_SCREENSHOTS')) return;
-    await _loadCaptureFonts();
+    realFontsLoaded = await _loadRealFonts();
   });
 
   Future<void> mount(
@@ -90,9 +114,10 @@ void main() {
     String screen, {
     String language = 'vi',
     double scale = 2,
+    Size size = const Size(360, 800),
     LearningService? learning,
   }) async {
-    tester.view.physicalSize = const Size(360, 800);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -181,9 +206,15 @@ void main() {
 
   for (final language in ['vi', 'en']) {
     testWidgets(
-      'Home puts Communicate above learning with compact tappable cards in $language',
+      'Home puts Communicate above learning with single-line compact cards at 360x780 1x in $language',
       (tester) async {
-        await mount(tester, 'S08', language: language, scale: 1);
+        await mount(
+          tester,
+          'S08',
+          language: language,
+          scale: 1,
+          size: const Size(360, 780),
+        );
         final comm = find.byKey(const ValueKey('home-communicate-section'));
         final signCard = find.byKey(const ValueKey('home-comm-sign-to-speech'));
         final speechCard = find.byKey(
@@ -199,6 +230,31 @@ void main() {
         expect(signRect.height, lessThanOrEqualTo(100));
         expect(speechRect.height, greaterThanOrEqualTo(48));
         expect(speechRect.height, lessThanOrEqualTo(100));
+
+        // Verify both card titles and descriptions fit one complete line at 360x780 1x.
+        expect(realFontsLoaded, isTrue);
+        final signDesc = language == 'vi'
+            ? 'Dịch ký hiệu tay sang lời nói.'
+            : 'Turn hand signs into speech.';
+        final speechDesc = language == 'vi'
+            ? 'Nói hoặc gõ để xem ký hiệu.'
+            : 'Speak or type to see signs.';
+        for (final label in [signDesc, speechDesc]) {
+          final para = tester.renderObject<RenderParagraph>(find.text(label));
+          expect(para.didExceedMaxLines, isFalse, reason: '$language: $label');
+          final painter = TextPainter(
+            text: para.text,
+            textDirection: para.textDirection,
+            textScaler: para.textScaler,
+          )..layout(maxWidth: para.constraints.maxWidth);
+          expect(
+            painter.computeLineMetrics().length,
+            1,
+            reason: '$language: $label should fit one line at 360dp/1x',
+          );
+          painter.dispose();
+        }
+
         final reviewCard = find.byType(TodayReviewCard);
         expect(reviewCard, findsOneWidget);
         expect(
@@ -212,6 +268,7 @@ void main() {
           find.text(language == 'vi' ? 'Ký hiệu → Giọng nói' : 'Sign → Speech'),
           findsWidgets,
         );
+        expect(tester.takeException(), isNull);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
         await tester.tap(speechCard);
@@ -222,14 +279,23 @@ void main() {
           ),
           findsWidgets,
         );
-        // Clear any pre-existing layout overflow on the target S15 screen.
-        tester.takeException();
+        final s15Error = tester.takeException();
+        if (language == 'en' && s15Error != null) {
+          // Only tolerate the known pre-existing English overflow on S15 at 360dp.
+          expect(s15Error, isA<FlutterError>());
+          expect(
+            '$s15Error',
+            contains('A RenderFlex overflowed by 36 pixels on the right.'),
+          );
+        } else {
+          expect(s15Error, isNull);
+        }
         await tester.pumpWidget(const SizedBox.shrink());
       },
     );
 
     testWidgets(
-      'Home Communicate cards stay overflow-free at 360px/2x in $language',
+      'Home Communicate cards wrap without clipping or overflow at 360px/2x in $language',
       (tester) async {
         await mount(tester, 'S08', language: language, scale: 2);
         expect(
@@ -240,6 +306,20 @@ void main() {
           find.byKey(const ValueKey('home-comm-speech-to-sign')),
           findsOneWidget,
         );
+        final signDesc = language == 'vi'
+            ? 'Dịch ký hiệu tay sang lời nói.'
+            : 'Turn hand signs into speech.';
+        final speechDesc = language == 'vi'
+            ? 'Nói hoặc gõ để xem ký hiệu.'
+            : 'Speak or type to see signs.';
+        for (final label in [signDesc, speechDesc]) {
+          final para = tester.renderObject<RenderParagraph>(find.text(label));
+          expect(
+            para.didExceedMaxLines,
+            isFalse,
+            reason: '$language 2x: $label must wrap completely without clipping',
+          );
+        }
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox.shrink());
       },

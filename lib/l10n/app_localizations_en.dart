@@ -7694,4 +7694,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get learnStatisticsGoalsOptionDesc =>
       'Track progress, streaks, and daily study goals.';
+
+  @override
+  String get homeSignSpeechShortDesc => 'Turn hand signs into speech.';
+
+  @override
+  String get homeSpeechImagesShortDesc => 'Speak or type to see signs.';
 }

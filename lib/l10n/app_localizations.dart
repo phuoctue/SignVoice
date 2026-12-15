@@ -12173,6 +12173,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Theo dõi tiến độ, chuỗi ngày và mục tiêu hằng ngày.'**
   String get learnStatisticsGoalsOptionDesc;
+
+  /// No description provided for @homeSignSpeechShortDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch ký hiệu tay sang lời nói.'**
+  String get homeSignSpeechShortDesc;
+
+  /// No description provided for @homeSpeechImagesShortDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nói hoặc gõ để xem ký hiệu.'**
+  String get homeSpeechImagesShortDesc;
 }
 
 class _AppLocalizationsDelegate

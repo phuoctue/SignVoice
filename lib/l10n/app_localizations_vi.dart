@@ -7387,4 +7387,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get learnStatisticsGoalsOptionDesc =>
       'Theo dõi tiến độ, chuỗi ngày và mục tiêu hằng ngày.';
+
+  @override
+  String get homeSignSpeechShortDesc => 'Dịch ký hiệu tay sang lời nói.';
+
+  @override
+  String get homeSpeechImagesShortDesc => 'Nói hoặc gõ để xem ký hiệu.';
 }

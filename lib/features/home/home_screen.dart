@@ -201,8 +201,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: _FeatureCard(
                           key: const ValueKey('home-comm-sign-to-speech'),
                           title: context.l10n.restSignSpeech,
-                          description:
-                              context.l10n.restTurnHandSignsIntoTextAndSpeech,
+                          description: context.l10n.homeSignSpeechShortDesc,
                           actionLabel: context.l10n.restStartRecognition,
                           color: AppColors.blue,
                           endColor: const Color(0xFF1D4ED8),
@@ -215,9 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         child: _FeatureCard(
                           key: const ValueKey('home-comm-speech-to-sign'),
                           title: context.l10n.restSpeechImages,
-                          description: context
-                              .l10n
-                              .restSpeakOrTypeVietnameseToSeeSignImages,
+                          description: context.l10n.homeSpeechImagesShortDesc,
                           actionLabel: context.l10n.restSpeakOrType,
                           color: const Color(0xFF0D9488),
                           endColor: const Color(0xFF0F766E),
@@ -315,6 +312,7 @@ class _FeatureCard extends StatelessWidget {
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) {
+    final allowWrap = MediaQuery.textScalerOf(context).scale(1) > 1.25;
     return Semantics(
       button: true,
       hint: actionLabel,
@@ -365,8 +363,10 @@ class _FeatureCard extends StatelessWidget {
                         children: [
                           Text(
                             title,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: allowWrap ? null : 1,
+                            overflow: allowWrap
+                                ? TextOverflow.visible
+                                : TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 15.5,
@@ -377,8 +377,10 @@ class _FeatureCard extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             description,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
+                            maxLines: allowWrap ? null : 1,
+                            overflow: allowWrap
+                                ? TextOverflow.visible
+                                : TextOverflow.ellipsis,
                             style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.92),
                               fontSize: 12.5,

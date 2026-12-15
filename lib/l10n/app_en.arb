@@ -4985,6 +4985,8 @@
   "learnOfflineLearningOptionDesc": "Download topics to view and review signs offline.",
   "learnLearningHistoryOptionDesc": "Review studied words and recent practice results.",
   "learnStatisticsGoalsOptionDesc": "Track progress, streaks, and daily study goals.",
+  "homeSignSpeechShortDesc": "Turn hand signs into speech.",
+  "homeSpeechImagesShortDesc": "Speak or type to see signs.",
   "@learnSelectMistakeWord": {
     "placeholders": {
       "word": {
