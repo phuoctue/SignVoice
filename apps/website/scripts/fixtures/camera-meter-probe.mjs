@@ -7,7 +7,7 @@ import { loadBindings, transformSync } from "next/dist/build/swc/index.js";
 // Run the real meter renderer; device hooks are unused in this focused probe.
 const data = (s) => `data:text/javascript,${encodeURIComponent(s)}`;
 const react = data(
-	"export const memo=(fn)=>fn; export const useEffect=()=>{}; export const useRef=()=>({current:null});",
+	"export const memo=(fn)=>fn; export const useEffect=()=>{}; export const useRef=()=>({current:null}); export const useState=(v)=>[typeof v==='function'?v():v,()=>{}];",
 );
 const jsx = data(
 	"export const Fragment='fragment';export const jsx=(type,props,key)=>({type,props,key});export const jsxs=jsx;",
@@ -32,7 +32,7 @@ const stubs = {
 	"learning-support": "AttemptAdvice",
 	"scoring-report-button": "ScoringReportButton",
 	"lucide-react":
-		"AlertCircle Camera CameraOff CheckCircle2 Eye Gauge Info Loader2 Maximize RefreshCw ShieldCheck Sparkles Square TriangleAlert Video X",
+		"AlertCircle Camera CameraOff CheckCircle2 ChevronDown Eye Gauge Info Loader2 Maximize RefreshCw ShieldCheck Sparkles Square TriangleAlert Video X",
 	"app-link": "AppLink",
 	button: "Button",
 	"learn-controls": "LearningError LearningRefresh",

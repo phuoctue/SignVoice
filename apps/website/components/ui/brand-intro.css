@@ -596,10 +596,23 @@
   }
 }
 
+@keyframes brand-intro-centre-mobile {
+  0% {
+    transform: translate3d(0, var(--shift-y, 0.72em), 0);
+  }
+}
+
 @keyframes brand-intro-name {
   0% {
     opacity: 0;
     transform: translate3d(-100%, 0, 0);
+  }
+}
+
+@keyframes brand-intro-name-mobile {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 65%, 0);
   }
 }
 
@@ -711,11 +724,49 @@
   }
 }
 
-/* Responsive scale */
+/* Responsive scale: stack lockup on mobile so mark, wordmark and tagline share one centered axis */
 @media (max-width: 40rem) {
   :root[data-intro="home"] .brand-intro[data-scope="home"],
   :root[data-intro="login"] .brand-intro[data-scope="login"] {
-    --s: 1.85;
+    --s: 1.95;
+  }
+  .brand-intro-stage {
+    gap: clamp(16px, 2.6vh, 22px);
+    padding-inline: 24px;
+  }
+  .brand-intro-lockup {
+    justify-content: center;
+    max-width: 100%;
+    font-size: clamp(1.85rem, 9.2vw, 2.35rem);
+  }
+  .brand-intro-slide {
+    --shift-y: 0.68em;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    animation-name: brand-intro-centre-mobile;
+  }
+  .brand-intro-word {
+    margin-left: 0;
+    padding-right: 0;
+    max-width: 100%;
+    text-align: center;
+  }
+  .brand-intro-word-text {
+    animation-name: brand-intro-name-mobile;
+  }
+  :root[data-intro-stage="flight"] .brand-intro-word,
+  :root[data-intro-stage="reveal"] .brand-intro-word {
+    opacity: 0;
+    transition: opacity 220ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .brand-intro-tagline {
+    flex-direction: column;
+    align-items: center;
+    max-width: min(100%, 22rem);
+    font-size: clamp(1rem, 4.4vw, 1.1875rem);
+    line-height: 1.4;
+    row-gap: 0.18em;
   }
   .brand-handoff-mark,
   .brand-handoff-mark img {
@@ -725,17 +776,13 @@
   }
 }
 
-@media (max-width: 30rem) {
-  .brand-intro-tagline {
-    flex-direction: column;
-    align-items: center;
-  }
-}
-
 @media (max-width: 23rem) {
   :root[data-intro="home"] .brand-intro[data-scope="home"],
   :root[data-intro="login"] .brand-intro[data-scope="login"] {
-    --s: 1.6;
+    --s: 1.75;
+  }
+  .brand-intro-slide {
+    gap: 12px;
   }
 }
 

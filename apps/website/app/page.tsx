@@ -21,8 +21,8 @@ export default async function Home() {
     getT("landing"),
   ]);
   const tagline = {
-    lead: locale === "vi" ? `${t("heroLine1")},` : t("heroLine1"),
-    accent: t("heroLine2"),
+    lead: t("introTaglineLead"),
+    accent: t("introTaglineAccent"),
   };
   const { samples, total, topics, greeting, observe } = await Promise.resolve()
     .then(() => loadLandingDictionary())

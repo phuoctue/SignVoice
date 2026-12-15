@@ -405,16 +405,26 @@ if (isCursorMode) {
 	await new Promise(resolve => setTimeout(resolve, 650)); flush(); await settle();
 	assert.equal(cursorWrites.length, 1);
 	assert.equal(JSON.parse(memStore.get(positionKey)).wordId, '000000000000000000000016');
+	function assertVisibleCursorStatus(expectedText) {
+		const sections = nodes(tree).filter(n => n.type === 'section' && n.props?.['aria-label'] === 'Vị trí học');
+		assert.equal(sections.length, 1, 'must keep a single visible studyPosition section');
+		assert.equal(sections[0].props['data-empty'], undefined, 'non-empty save feedback must not be marked empty');
+		const statusNodes = nodes(sections[0]).filter(n => n.type === 'p' && n.props?.role === 'status');
+		assert.equal(statusNodes.length, 1, 'must keep a single role=status live region inside studyPosition');
+		assert.ok(!String(statusNodes[0].props?.className ?? '').includes('sr-only'), 'save feedback must stay visible, not sr-only');
+		assert.ok(text(statusNodes[0]).includes(expectedText), `expected visible status "${expectedText}", got "${text(statusNodes[0])}"`);
+	}
 	if (mode === 'cursor-conflict') {
-		assert.ok(text(tree).includes('Vị trí đã thay đổi trên thiết bị khác'));
+		assertVisibleCursorStatus('Vị trí đã thay đổi trên thiết bị khác');
 		assert.ok(nodes(tree).some(n => n.type === 'button' && text(n) === 'Tiếp tục từ đây'));
 		const useSaved = nodes(tree).find(n => n.type === 'button' && text(n) === 'Dùng vị trí đã lưu');
 		useSaved.props.onClick(); flush(); await settle();
 		assert.equal(JSON.parse(memStore.get(positionKey)).wordId, cursorRemote.entryId);
 		assert.equal(cursorWrites.length, 1, 'adopting remote cursor must not overwrite it');
+		assertVisibleCursorStatus('Đã dùng vị trí đã lưu');
 	} else if (mode === 'cursor-offline') {
-		assert.ok(text(tree).includes('vị trí đang chờ đồng bộ'));
-	} else assert.ok(text(tree).includes('Đã lưu vị trí'));
+		assertVisibleCursorStatus('vị trí đang chờ đồng bộ');
+	} else assertVisibleCursorStatus('Đã lưu vị trí');
 	process.stdout.write(JSON.stringify({ok: true, mode})); process.exit(0);
 }
 

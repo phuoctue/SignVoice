@@ -1205,21 +1205,135 @@
 .cam-fullscreen { position: absolute; right: 12px; bottom: 80px; z-index: 3; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; border: 1px solid #94a3b8; background: #0b1325cc; color: white; cursor: pointer; }
 .cam-viewport:fullscreen { width: 100%; height: 100%; max-height: none; border-radius: 0; }
 
-.cam-framing-guide {
+div.cam-framing-guide {
 	display: grid;
 	grid-template-columns: 120px minmax(0, 1fr);
 	gap: 14px;
 	align-items: center;
 	text-align: left;
 }
+details.cam-framing-guide {
+	border: 1px solid var(--study-line);
+	border-radius: 12px;
+	background: var(--study-media-bg);
+	overflow: hidden;
+}
+.cam-framing-summary {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-height: 48px;
+	padding: 8px 12px;
+	color: var(--study-ink);
+	cursor: pointer;
+	list-style: none;
+}
+.cam-framing-summary::-webkit-details-marker {
+	display: none;
+}
+.cam-framing-summary-lead {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+}
+.cam-framing-summary-lead svg {
+	flex-shrink: 0;
+	color: var(--study-blue);
+}
+.cam-framing-pill {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: var(--study-tint);
+	color: var(--study-tint-ink);
+	font-size: calc(0.75rem * var(--app-font-scale, 1));
+	font-weight: 650;
+}
+.cam-framing-chevron {
+	flex-shrink: 0;
+	color: var(--study-muted);
+	transition: transform 160ms ease;
+}
+details.cam-framing-guide[open] .cam-framing-chevron {
+	transform: rotate(180deg);
+}
+.cam-framing-body {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	justify-items: start;
+	gap: 8px;
+	border-top: 1px solid var(--study-line);
+	padding: 10px 12px 12px;
+	text-align: left;
+}
 .cam-framing-svg { width: 100%; height: auto; }
+details.cam-framing-guide .cam-framing-svg { width: 72px; }
 .cam-fg-body { fill: none; stroke: var(--study-muted); stroke-width: 3; }
 .cam-fg-hand { fill: var(--study-tint); stroke: var(--study-tint-ink); stroke-width: 3; }
 .cam-fg-hand.is-optional { fill: none; stroke-dasharray: 3 3; opacity: 0.7; }
 .cam-framing-title { margin: 0 0 4px; font-weight: 700; font-size: calc(0.875rem * var(--app-font-scale, 1)); }
-@media (max-width: 480px) {
-	.cam-framing-guide { grid-template-columns: 1fr; justify-items: start; }
-	.cam-framing-svg { width: 104px; }
+details.cam-framing-guide .cam-framing-title { margin: 0; }
+@media (max-width: 639px) {
+	.cam-practice-panel {
+		padding: 12px;
+		gap: 10px;
+	}
+	.cam-launchpad {
+		gap: 10px;
+	}
+	.cam-launchpad-visual {
+		min-height: 148px;
+		padding: 16px 12px;
+	}
+	details.cam-framing-guide .cam-guide-list {
+		width: 100%;
+		padding-left: 16px;
+		gap: 6px;
+		font-size: calc(0.84rem * var(--app-font-scale, 1));
+		line-height: 1.5;
+	}
+	.cam-actions {
+		gap: 8px;
+	}
+	.cam-actions > button {
+		min-height: 48px;
+		flex: 1 1 140px;
+	}
+	.cam-result-card {
+		padding: 12px;
+		gap: 10px;
+	}
+	.cam-metrics-row {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+		gap: 8px;
+	}
+	.cam-metric {
+		min-width: 0;
+	}
+	.cam-tips-box summary {
+		min-height: 48px;
+	}
+	.cam-result-card .cam-actions {
+		flex-wrap: wrap;
+	}
+	.cam-result-card .cam-actions > button {
+		flex: 1 1 140px;
+		min-height: 48px;
+	}
+	.cam-duration-setting {
+		width: 100%;
+		justify-content: space-between;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.cam-framing-chevron {
+		transition: none;
+	}
 }
 
 .cam-live-chips {
