@@ -7684,6 +7684,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnPractiseSelectedMistakeWords => 'Practise selected words';
 
   @override
+  String get learnOfflineLearningOptionDesc =>
+      'Download topics to view and review signs offline.';
+
+  @override
+  String get learnLearningHistoryOptionDesc =>
+      'Review studied words and recent practice results.';
+
+  @override
+  String get learnStatisticsGoalsOptionDesc =>
+      'Track progress, streaks, and daily study goals.';
+
+  @override
+  String get homeSignSpeechShortDesc => 'Turn hand signs into speech.';
+
+  @override
+  String get homeSpeechImagesShortDesc => 'Speak or type to see signs.';
+
+  @override
   String get learnExpandCameraTips => 'Expand pre-recording tips';
 
   @override

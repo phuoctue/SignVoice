@@ -12156,6 +12156,36 @@ abstract class AppLocalizations {
   /// **'Luyện các từ đã chọn'**
   String get learnPractiseSelectedMistakeWords;
 
+  /// No description provided for @learnOfflineLearningOptionDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải chủ đề về máy để xem và ôn từ khi không có mạng.'**
+  String get learnOfflineLearningOptionDesc;
+
+  /// No description provided for @learnLearningHistoryOptionDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem lại các từ đã học và kết quả luyện tập gần đây.'**
+  String get learnLearningHistoryOptionDesc;
+
+  /// No description provided for @learnStatisticsGoalsOptionDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Theo dõi tiến độ, chuỗi ngày và mục tiêu hằng ngày.'**
+  String get learnStatisticsGoalsOptionDesc;
+
+  /// No description provided for @homeSignSpeechShortDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch ký hiệu tay sang lời nói.'**
+  String get homeSignSpeechShortDesc;
+
+  /// No description provided for @homeSpeechImagesShortDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nói hoặc gõ để xem ký hiệu.'**
+  String get homeSpeechImagesShortDesc;
+
   /// No description provided for @learnExpandCameraTips.
   ///
   /// In vi, this message translates to:

@@ -7377,6 +7377,24 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnPractiseSelectedMistakeWords => 'Luyện các từ đã chọn';
 
   @override
+  String get learnOfflineLearningOptionDesc =>
+      'Tải chủ đề về máy để xem và ôn từ khi không có mạng.';
+
+  @override
+  String get learnLearningHistoryOptionDesc =>
+      'Xem lại các từ đã học và kết quả luyện tập gần đây.';
+
+  @override
+  String get learnStatisticsGoalsOptionDesc =>
+      'Theo dõi tiến độ, chuỗi ngày và mục tiêu hằng ngày.';
+
+  @override
+  String get homeSignSpeechShortDesc => 'Dịch ký hiệu tay sang lời nói.';
+
+  @override
+  String get homeSpeechImagesShortDesc => 'Nói hoặc gõ để xem ký hiệu.';
+
+  @override
   String get learnExpandCameraTips => 'Mở hướng dẫn trước khi quay';
 
   @override

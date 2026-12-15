@@ -252,8 +252,11 @@ void main() {
       'clear all confirms, cancels and reaches empty state on ${page ? 'page' : 'popover'}',
       (tester) async {
         final (fixture, inbox) = await host(tester, page: page);
-        await tester.ensureVisible(find.text('Xóa tất cả'));
-        await tester.tap(find.text('Xóa tất cả'));
+        final clearTrigger = page
+            ? find.text('Xóa tất cả')
+            : find.byTooltip('Xóa tất cả');
+        await tester.ensureVisible(clearTrigger);
+        await tester.tap(clearTrigger);
         await tester.pumpAndSettle();
         expect(
           find.text('Xóa toàn bộ 1 thông báo? Không thể hoàn tác.'),
@@ -263,7 +266,7 @@ void main() {
         await tester.tap(find.text('Hủy'));
         await tester.pumpAndSettle();
         expect(fixture.writes, 0);
-        await tester.tap(find.text('Xóa tất cả'));
+        await tester.tap(clearTrigger);
         await tester.pumpAndSettle();
         await tester.tap(find.widgetWithText(TextButton, 'Xóa tất cả').last);
         await tester.pumpAndSettle();

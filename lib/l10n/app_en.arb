@@ -4982,6 +4982,11 @@
   "learnChooseMistakeWords": "Choose words to practise. With none selected, you will practise all words shown.",
   "learnSelectedMistakeWords": "{count, plural, one{1 word selected} other{{count} words selected}}",
   "learnPractiseSelectedMistakeWords": "Practise selected words",
+  "learnOfflineLearningOptionDesc": "Download topics to view and review signs offline.",
+  "learnLearningHistoryOptionDesc": "Review studied words and recent practice results.",
+  "learnStatisticsGoalsOptionDesc": "Track progress, streaks, and daily study goals.",
+  "homeSignSpeechShortDesc": "Turn hand signs into speech.",
+  "homeSpeechImagesShortDesc": "Speak or type to see signs.",
   "@learnSelectMistakeWord": {
     "placeholders": {
       "word": {
