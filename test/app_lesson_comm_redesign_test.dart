@@ -438,7 +438,7 @@ void main() {
               : 'Giọng nói → Ký hiệu';
           final modeTriggerLabel = AppLocalizations.of(
             tester.element(find.byType(LiveCameraScreen)),
-          )!.restRecognitionSettings;
+          ).restRecognitionSettings;
           final signSem = tester.getSemantics(
             find.byKey(const ValueKey('comm-mode-sign-to-speech')),
           );

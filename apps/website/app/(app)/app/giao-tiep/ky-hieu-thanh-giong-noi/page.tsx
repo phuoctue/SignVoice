@@ -84,6 +84,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const [translationMessage, setTranslationMessage] = useState("");
   const [translating, setTranslating] = useState(false);
   const translationRequest = useRef<AbortController | null>(null);
+  const translationPrivacySeen = useRef(false);
 
   const [words, setWords] = useState<string[]>([]);
   const sentence = camera.status === "expired" ? [] : words;
@@ -309,6 +310,10 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   }, [status, clearTranslation, stopReading]);
 
   async function translateSentence() {
+    if (!translationPrivacySeen.current) {
+      if (!window.confirm(c("translatePrivacy"))) return;
+      translationPrivacySeen.current = true;
+    }
     clearTranslation();
     stopReading();
     const controller = new AbortController();

@@ -17,6 +17,8 @@ function page() {
   let resolveTranslation: (text: string) => void = () => {};
   let translationSignal: AbortSignal | undefined;
   const spoken: string[] = [];
+  const events: string[] = [];
+  let acceptPrivacy = true;
   const exports = {} as { default: () => Node };
   const jsx = (type: unknown, props: Node["props"]) => ({ type, props });
   const c = (key: string) => key;
@@ -25,6 +27,7 @@ function page() {
   runInNewContext(compiled, { exports, AbortController, Set, Date,
     SpeechSynthesisUtterance: class { text: string; constructor(text: string) { this.text = text; } },
     window: { localStorage: { getItem: () => null, setItem() {} }, sessionStorage: { getItem: () => null, removeItem() {} },
+      confirm(message: string) { events.push(message); return acceptPrivacy; },
       addEventListener() {}, removeEventListener() {},
       speechSynthesis: { getVoices: () => [], speak: (reading: { text: string }) => spoken.push(reading.text), cancel: () => { cancellations++; } } },
     document: { hidden: false, addEventListener() {}, removeEventListener() {} },
@@ -44,6 +47,7 @@ function page() {
       if (name.endsWith("/use-save-conversation")) return { useSaveConversation: () => conversation };
       if (name === "./use-sign-camera") return { useSignCamera: () => ({ ...camera, status }) };
       if (name.endsWith("/app-session-guard")) return { useAppAccount: () => ({ id: "account", request: (_url: string, _decode: unknown, options: {signal: AbortSignal}) => {
+        events.push(_url);
         translationSignal = options.signal;
         return new Promise<string>(resolve => { resolveTranslation = resolve; });
       } }) };
@@ -67,10 +71,30 @@ function page() {
   }
   render();
   click("addToSentence");
-  return { click, spoken, resolve: (text: string) => resolveTranslation(text),
+  return { click, spoken, events, acceptPrivacy(value: boolean) { acceptPrivacy = value; }, resolve: (text: string) => resolveTranslation(text),
     expire() { status = "expired"; render(); },
     get cancellations() { return cancellations; }, get signal() { return translationSignal; } };
 }
+
+test("first translation discloses privacy before submission with settings closed", async () => {
+  const view = page();
+  assert.deepEqual(view.events, []);
+  view.acceptPrivacy(false);
+  await view.click("translateSentence");
+  assert.deepEqual(view.events, ["translatePrivacy"]);
+  assert.equal(view.signal, undefined, "cancelling must send no conversation content");
+
+  view.acceptPrivacy(true);
+  const first = view.click("translateSentence");
+  assert.deepEqual(view.events, ["translatePrivacy", "translatePrivacy", "/api/v1/sign-translate"]);
+  view.resolve("Hello");
+  await first;
+
+  const next = view.click("translateSentence");
+  assert.deepEqual(view.events, ["translatePrivacy", "translatePrivacy", "/api/v1/sign-translate", "/api/v1/sign-translate"]);
+  view.resolve("Hello again");
+  await next;
+});
 
 test("session expiry cancels an active sentence utterance", () => {
   const view = page();
