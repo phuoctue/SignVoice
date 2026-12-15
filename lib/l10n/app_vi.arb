@@ -5682,6 +5682,22 @@
   "collectionPublishModerationBlocked": "Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.",
   "collectionPublishEmpty": "Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.",
   "learnDueSummaryZero": "0 đến hạn",
+  "learnDueCountChip": "{p0} đến hạn",
+  "@learnDueCountChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDueDailyLimitChip": "{p0} đến hạn · Đạt mục tiêu",
+  "@learnDueDailyLimitChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
   "learnDueSummaryChip": "{p0} đến hạn · ~{p1} phút",
   "@learnDueSummaryChip": {
     "placeholders": {

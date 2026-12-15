@@ -828,7 +828,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   ),
                 )
               : null,
-          targetLabel: context.l10n.learnSignPassAtP0(thresholdPct),
+          targetLabel: c.phase == CameraPracticePhase.idle && c.hasTemplate
+              ? null
+              : context.l10n.learnSignPassAtP0(thresholdPct),
           phaseBadge: phaseBadge,
           phaseBadgeColor: badgeColor,
           child: stageBody,
@@ -1396,8 +1398,12 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                               ? () => _stepDuration(-500)
                               : null,
                         ),
-                        SizedBox(
-                          width: 72,
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 72,
+                            maxWidth: 72,
+                            minHeight: 48,
+                          ),
                           child: Semantics(
                             label: context.l10n.learnRecordingDurationRangeLabel,
                             child: TextFormField(
@@ -1405,20 +1411,23 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                               controller: _durationInput,
                               enabled: enabled && !c.busy,
                               textAlign: TextAlign.center,
+                              textAlignVertical: TextAlignVertical.center,
                               keyboardType:
                                   const TextInputType.numberWithOptions(
                                     decimal: true,
                                   ),
                               decoration: InputDecoration(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
                                 filled: false,
                                 border: InputBorder.none,
                                 enabledBorder: InputBorder.none,
                                 focusedBorder: InputBorder.none,
                                 disabledBorder: InputBorder.none,
-                                isDense: true,
                                 contentPadding: const EdgeInsets.symmetric(
                                   horizontal: 2,
-                                  vertical: 8,
+                                  vertical: 12,
                                 ),
                                 suffix: Text(
                                   context.l10n.learnSeconds,

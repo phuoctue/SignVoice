@@ -7709,6 +7709,16 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnDueSummaryZero => '0 đến hạn';
 
   @override
+  String learnDueCountChip(int p0) {
+    return '$p0 đến hạn';
+  }
+
+  @override
+  String learnDueDailyLimitChip(int p0) {
+    return '$p0 đến hạn · Đạt mục tiêu';
+  }
+
+  @override
   String learnDueSummaryChip(int p0, int p1) {
     return '$p0 đến hạn · ~$p1 phút';
   }

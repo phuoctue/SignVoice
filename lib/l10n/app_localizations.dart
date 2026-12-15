@@ -12756,6 +12756,18 @@ abstract class AppLocalizations {
   /// **'0 đến hạn'**
   String get learnDueSummaryZero;
 
+  /// No description provided for @learnDueCountChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} đến hạn'**
+  String learnDueCountChip(int p0);
+
+  /// No description provided for @learnDueDailyLimitChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} đến hạn · Đạt mục tiêu'**
+  String learnDueDailyLimitChip(int p0);
+
   /// No description provided for @learnDueSummaryChip.
   ///
   /// In vi, this message translates to:

@@ -5103,6 +5103,22 @@
   "collectionPublishModerationBlocked": "This collection is under moderation. Edit it and resubmit for review.",
   "collectionPublishEmpty": "Add at least one public sign before publishing.",
   "learnDueSummaryZero": "0 due",
+  "learnDueCountChip": "{p0} due",
+  "@learnDueCountChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDueDailyLimitChip": "{p0} due · Goal met",
+  "@learnDueDailyLimitChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
   "learnDueSummaryChip": "{p0} due · ~{p1} min",
   "@learnDueSummaryChip": {
     "placeholders": {

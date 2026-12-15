@@ -309,7 +309,7 @@ class CameraStageFrame extends StatelessWidget {
   const CameraStageFrame({
     super.key,
     required this.height,
-    required this.targetLabel,
+    this.targetLabel,
     this.phaseBadge,
     this.phaseBadgeColor,
     required this.child,
@@ -317,7 +317,7 @@ class CameraStageFrame extends StatelessWidget {
   });
 
   final double height;
-  final String targetLabel;
+  final String? targetLabel;
   final String? phaseBadge;
   final Color? phaseBadgeColor;
   final Widget child;
@@ -326,6 +326,8 @@ class CameraStageFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = CameraVisualPalette.of(context);
+    final showTarget = targetLabel != null && targetLabel!.isNotEmpty;
+    final showPhase = phaseBadge != null && phaseBadge!.isNotEmpty;
     return ClipRRect(
       key: const ValueKey('camera-stage-frame'),
       borderRadius: BorderRadius.circular(18),
@@ -339,26 +341,28 @@ class CameraStageFrame extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 6,
-                children: [
-                  _ViewfinderChip(
-                    label: targetLabel,
-                    dotColor: palette.bracketColor,
-                  ),
-                  if (phaseBadge != null && phaseBadge!.isNotEmpty)
-                    _ViewfinderChip(
-                      label: phaseBadge!,
-                      dotColor: phaseBadgeColor ?? palette.infoFg,
-                    ),
-                ],
+            if (showTarget || showPhase)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (showTarget)
+                      _ViewfinderChip(
+                        label: targetLabel!,
+                        dotColor: palette.bracketColor,
+                      ),
+                    if (showPhase)
+                      _ViewfinderChip(
+                        label: phaseBadge!,
+                        dotColor: phaseBadgeColor ?? palette.infoFg,
+                      ),
+                  ],
+                ),
               ),
-            ),
             SizedBox(
               height: height,
               child: Stack(

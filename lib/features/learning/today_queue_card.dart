@@ -95,14 +95,25 @@ class _TodayQueueCardState extends State<TodayQueueCard>
   Widget _buildDueChip(BuildContext context, ReviewQueue data) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final caughtUp = data.items.isEmpty && !data.degraded;
+    final limitReached = data.isLimitReached;
+    final caughtUp = !data.degraded && !limitReached && data.total == 0;
     final accent = caughtUp
         ? (dark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E))
+        : limitReached
+        ? (dark ? const Color(0xFFFCD34D) : const Color(0xFFB45309))
         : scheme.primary;
-    final label = caughtUp
+    final dueTotal = data.total;
+    final label = limitReached
+        ? context.l10n.learnDueDailyLimitChip(dueTotal ?? data.words!)
+        : caughtUp
         ? context.l10n.learnDueSummaryZero
-        : data.total != null
-        ? context.l10n.learnDueSummaryChip(data.total!, data.estimatedMinutes)
+        : dueTotal != null
+        ? (data.items.isNotEmpty
+              ? context.l10n.learnDueSummaryChip(
+                  dueTotal,
+                  data.estimatedMinutes,
+                )
+              : context.l10n.learnDueCountChip(dueTotal))
         : context.l10n.learnDueWordsChip(data.words!);
     return Container(
       key: const ValueKey('today-queue-chip'),
@@ -115,9 +126,15 @@ class _TodayQueueCardState extends State<TodayQueueCard>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (caughtUp) ...[
+          if (caughtUp || limitReached) ...[
             ExcludeSemantics(
-              child: Icon(Icons.check_circle_outline, size: 14, color: accent),
+              child: Icon(
+                limitReached
+                    ? Icons.flag_outlined
+                    : Icons.check_circle_outline,
+                size: 14,
+                color: accent,
+              ),
             ),
             const SizedBox(width: 5),
           ],

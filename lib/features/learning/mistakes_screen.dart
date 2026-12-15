@@ -46,6 +46,15 @@ class _MistakesScreenState extends State<MistakesScreen> {
     try {
       final result = await widget.service.mistakes(page: page);
       if (mounted && ticket == request) {
+        final lastPage = result.pagination.totalPages < 1
+            ? 1
+            : result.pagination.totalPages;
+        if (page > lastPage) {
+          page = lastPage;
+          selectedIds.clear();
+          await load();
+          return;
+        }
         setState(() {
           data = result;
           final ids = visible.map((row) => row['entryId']).toSet();
@@ -173,6 +182,7 @@ class _MistakesScreenState extends State<MistakesScreen> {
         IconButton(
           key: const ValueKey('mistakes-refresh'),
           tooltip: context.l10n.refresh,
+          constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
           onPressed: loading || opening ? null : load,
           icon: const Icon(Icons.refresh),
         ),
@@ -258,30 +268,32 @@ class _MistakesScreenState extends State<MistakesScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      CheckboxListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        visualDensity: VisualDensity.compact,
-                        controlAffinity: ListTileControlAffinity.leading,
-                        title: Text(
-                          row['word'] as String,
-                          semanticsLabel: context.l10n.learnSelectMistakeWord(
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 48),
+                        child: CheckboxListTile(
+                          contentPadding: EdgeInsets.zero,
+                          visualDensity: VisualDensity.standard,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text(
                             row['word'] as String,
+                            semanticsLabel: context.l10n.learnSelectMistakeWord(
+                              row['word'] as String,
+                            ),
+                            style: Theme.of(context).textTheme.titleMedium
+                                ?.copyWith(fontWeight: FontWeight.w700),
                           ),
-                          style: Theme.of(context).textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                          value: selectedIds.contains(row['entryId']),
+                          onChanged: opening
+                              ? null
+                              : (checked) => setState(() {
+                                  final id = row['entryId'] as String;
+                                  if (checked == true) {
+                                    selectedIds.add(id);
+                                  } else {
+                                    selectedIds.remove(id);
+                                  }
+                                }),
                         ),
-                        value: selectedIds.contains(row['entryId']),
-                        onChanged: opening
-                            ? null
-                            : (checked) => setState(() {
-                                final id = row['entryId'] as String;
-                                if (checked == true) {
-                                  selectedIds.add(id);
-                                } else {
-                                  selectedIds.remove(id);
-                                }
-                              }),
                       ),
                       Padding(
                         padding: const EdgeInsets.only(left: 12),

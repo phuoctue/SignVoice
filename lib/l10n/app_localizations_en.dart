@@ -8022,6 +8022,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnDueSummaryZero => '0 due';
 
   @override
+  String learnDueCountChip(int p0) {
+    return '$p0 due';
+  }
+
+  @override
+  String learnDueDailyLimitChip(int p0) {
+    return '$p0 due · Goal met';
+  }
+
+  @override
   String learnDueSummaryChip(int p0, int p1) {
     return '$p0 due · ~$p1 min';
   }
