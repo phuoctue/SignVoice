@@ -24,7 +24,8 @@ class MainActivity : FlutterActivity() {
     private var pendingResetRoute: String? = null
 
     private fun resetRoute(intent: Intent?): String? = if (intent?.action == Intent.ACTION_VIEW)
-        PasswordResetLinks.route(intent.dataString, getString(R.string.signvoice_app_link_host)) else null
+        PasswordResetLinks.route(intent.dataString, getString(R.string.signvoice_app_link_host))
+            ?: ClassroomLinks.route(intent.dataString, getString(R.string.signvoice_app_link_host)) else null
 
     override fun getInitialRoute(): String? = resetRoute(intent) ?: super.getInitialRoute()
 

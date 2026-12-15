@@ -85,6 +85,151 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionRequestConfirm => 'Confirm';
 
   @override
+  String get classMyTitle => 'My classes';
+
+  @override
+  String get classMyIntro =>
+      'Join classes, review invitations and manage your consent.';
+
+  @override
+  String get classRefresh => 'Refresh classes';
+
+  @override
+  String get classJoinTitle => 'Join a class';
+
+  @override
+  String get classCode => 'Class code or link';
+
+  @override
+  String get classCodeHelp =>
+      'Paste a class code or a link from a QR code. Opening a link only previews the class.';
+
+  @override
+  String get classPreview => 'Preview class';
+
+  @override
+  String get classInvitations => 'Your invitations';
+
+  @override
+  String get classTeacher => 'Teacher';
+
+  @override
+  String get classReview => 'Review and consent';
+
+  @override
+  String get classDecline => 'Decline invitation';
+
+  @override
+  String get classMyEmpty =>
+      'You have not joined a class yet. Enter a code or open an invitation from your teacher.';
+
+  @override
+  String get classArchived => 'Archived';
+
+  @override
+  String get classPending => 'Pending approval';
+
+  @override
+  String get classActive => 'Active member';
+
+  @override
+  String get classSuspended => 'This class is suspended.';
+
+  @override
+  String get classWaiting =>
+      'Waiting for teacher approval. You can cancel your request at any time.';
+
+  @override
+  String get classRenewHelp =>
+      'The consent terms have changed. Your teacher cannot see your information until you consent again.';
+
+  @override
+  String get classRenew => 'Review and renew consent';
+
+  @override
+  String get classLeave => 'Leave class';
+
+  @override
+  String get classLeaveConfirm =>
+      'Leave this class and withdraw consent? Your information stops being shown immediately. Your personal learning data is kept.';
+
+  @override
+  String get classPrevious => 'Previous page';
+
+  @override
+  String get classNext => 'Next page';
+
+  @override
+  String get classLoading => 'Loading classes…';
+
+  @override
+  String get classConsentTitle => 'Before joining this class';
+
+  @override
+  String get classUnverified => 'Draft class · teacher awaiting approval';
+
+  @override
+  String get classConsentSummary =>
+      'You agree to share your name and assigned learning progress, including prior learning, with your teacher. Your email, videos and private activity are not shared. Leave the class to stop sharing; CSV files already downloaded by the teacher cannot be recalled.';
+
+  @override
+  String get classConsentPhase =>
+      'Classes currently support membership only. Assignments and progress dashboards will be added later.';
+
+  @override
+  String get classConsentLeave =>
+      'You can withdraw consent by leaving at any time. Your information stops being shown immediately; your personal learning data is kept.';
+
+  @override
+  String get classAlias => 'Your name in this class';
+
+  @override
+  String get classAliasHelp =>
+      'Your account name is filled in when available. You can edit it, up to 40 characters; do not use an email or link.';
+
+  @override
+  String get classAliasInvalid =>
+      'Use 1–40 characters without email addresses, links or control characters.';
+
+  @override
+  String get classEligibility =>
+      'I confirm that I am at least 16 years old or a learning centre student.';
+
+  @override
+  String get classAccept => 'Consent and join';
+
+  @override
+  String get classOpen => 'Join immediately after consenting';
+
+  @override
+  String get classApprove => 'Teacher approval required';
+
+  @override
+  String get classAliasEdit => 'Change class name';
+
+  @override
+  String get classAliasClear => 'Use a safe random name';
+
+  @override
+  String get classCodeInvalid => 'This class code is invalid or expired.';
+
+  @override
+  String get classFull =>
+      'The class or waiting list is full. Please contact your teacher.';
+
+  @override
+  String get classConsentChanged =>
+      'The consent terms have changed. Preview the class again before joining.';
+
+  @override
+  String get classRemovedError =>
+      'You were removed from this class. Contact your teacher to request permission to rejoin.';
+
+  @override
+  String get classActionFailed =>
+      'The action could not be completed. Refresh and try again.';
+
+  @override
   String get learnCameraNoCameraCount => 'Not applicable: no camera';
 
   @override

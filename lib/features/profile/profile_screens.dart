@@ -131,6 +131,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
             onTap: () => openFirstRun(context),
           ),
         group(context.l10n.account, [
+          if (!state.guest)
+            (context.l10n.classMyTitle, context.l10n.classMyIntro,
+              Icons.groups_outlined, '/app/lop-cua-toi'),
           (
             context.l10n.privacy,
             context.l10n.privacyDescription,
@@ -217,6 +220,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = context.watch<AuthProvider>();
     if (isDesktopLayout(context)) return desktopProfile(context, state, auth);
     final items = <(String, String, IconData, String)>[
+      if (!state.guest)
+        (context.l10n.classMyTitle, context.l10n.classMyIntro,
+          Icons.groups_outlined, '/app/lop-cua-toi'),
       (
         context.l10n.voiceSettings,
         context.l10n.voiceDescription,
