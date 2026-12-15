@@ -456,6 +456,8 @@ class _AuthScreenState extends State<AuthScreen> {
             const SizedBox(height: 24),
           ],
           if (registering) ...[
+            const Center(child: Logo(size: 52)),
+            const SizedBox(height: 16),
             _field(
               context.l10n.fullName,
               TextFormField(

@@ -351,6 +351,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learning => 'Learning';
 
   @override
+  String get classesTab => 'Classes';
+
+  @override
   String get history => 'History';
 
   @override
@@ -812,7 +815,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceDescription => 'Speed, pitch and automatic speech';
 
   @override
-  String get appearanceDescription => 'Dark mode, text size and high contrast';
+  String get appearanceDescription => 'Dark mode, text size and language';
 
   @override
   String get reminder => 'Study reminders';

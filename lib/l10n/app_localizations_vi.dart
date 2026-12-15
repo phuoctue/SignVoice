@@ -348,6 +348,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learning => 'Học tập';
 
   @override
+  String get classesTab => 'Lớp học';
+
+  @override
   String get history => 'Lịch sử';
 
   @override
@@ -808,7 +811,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get voiceDescription => 'Tốc độ, cao độ và tự động phát âm thanh';
 
   @override
-  String get appearanceDescription => 'Chế độ tối, cỡ chữ và độ tương phản cao';
+  String get appearanceDescription => 'Chế độ tối, cỡ chữ và ngôn ngữ';
 
   @override
   String get reminder => 'Lịch nhắc học';

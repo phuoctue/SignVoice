@@ -11,21 +11,21 @@ class AppColors {
   static const canvas = Color(0xFFF8FAFC);
 }
 
-ThemeData makeTheme({required bool dark, required bool highContrast}) {
+ThemeData makeTheme({required bool dark, bool highContrast = true}) {
+  // High contrast is always enabled (crisp text without thick outline borders);
+  // keep the optional parameter only so existing callers do not break.
   final scheme =
       ColorScheme.fromSeed(
         seedColor: AppColors.blue,
         brightness: dark ? Brightness.dark : Brightness.light,
       ).copyWith(
-        primary: highContrast
-            ? (dark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF))
-            : (dark ? const Color(0xFF93B4FF) : AppColors.blue),
+        primary: dark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
         onPrimary: dark ? AppColors.ink : Colors.white,
         surface: dark ? const Color(0xFF1E293B) : Colors.white,
         onSurface: dark ? const Color(0xFFF8FAFC) : AppColors.ink,
-        onSurfaceVariant: highContrast
-            ? (dark ? Colors.white : const Color(0xFF334155))
-            : (dark ? const Color(0xFFCBD5E1) : const Color(0xFF475569)),
+        onSurfaceVariant: dark
+            ? const Color(0xFFE2E8F0)
+            : const Color(0xFF334155),
       );
   final theme = ThemeData(
     useMaterial3: true,

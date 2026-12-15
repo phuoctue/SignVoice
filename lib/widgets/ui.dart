@@ -59,6 +59,7 @@ bool isRootPage(BuildContext context) {
     'S20',
     'S22',
     'S25',
+    '/app/lop-cua-toi',
     '/learn',
     '/learn/insights',
     '/communicate',
@@ -363,9 +364,16 @@ class AppNavigationBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final canManage = auth.isStaff;
-    final screens = ['S08', 'S22', 'S20', 'S25', if (canManage) 'admin'];
+    final screens = [
+      'S08',
+      'S22',
+      '/app/lop-cua-toi',
+      'S20',
+      'S25',
+      if (canManage) 'admin',
+    ];
     return NavigationBar(
-      selectedIndex: selectedIndex < screens.length ? selectedIndex : 3,
+      selectedIndex: selectedIndex < screens.length ? selectedIndex : 4,
       onDestinationSelected: (index) {
         if (index != selectedIndex) {
           openRoot(context, screens[index]);
@@ -373,28 +381,33 @@ class AppNavigationBar extends StatelessWidget {
       },
       destinations: [
         NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home),
+          icon: const Icon(Icons.home_outlined),
+          selectedIcon: const Icon(Icons.home),
           label: context.l10n.home,
         ),
         NavigationDestination(
-          icon: Icon(Icons.school_outlined),
-          selectedIcon: Icon(Icons.school_rounded),
+          icon: const Icon(Icons.school_outlined),
+          selectedIcon: const Icon(Icons.school_rounded),
           label: context.l10n.learning,
         ),
         NavigationDestination(
-          icon: Icon(Icons.history),
+          icon: const Icon(Icons.groups_outlined),
+          selectedIcon: const Icon(Icons.groups),
+          label: context.l10n.classesTab,
+        ),
+        NavigationDestination(
+          icon: const Icon(Icons.history),
           label: context.l10n.history,
         ),
         NavigationDestination(
-          icon: Icon(Icons.person_outline),
-          selectedIcon: Icon(Icons.person),
+          icon: const Icon(Icons.person_outline),
+          selectedIcon: const Icon(Icons.person),
           label: context.l10n.profile,
         ),
         if (canManage)
           NavigationDestination(
-            icon: Icon(Icons.admin_panel_settings_outlined),
-            selectedIcon: Icon(Icons.admin_panel_settings),
+            icon: const Icon(Icons.admin_panel_settings_outlined),
+            selectedIcon: const Icon(Icons.admin_panel_settings),
             label: context.l10n.admin,
           ),
       ],
@@ -690,42 +703,76 @@ class IconTile extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.onTap,
-    this.color = AppColors.blue,
+    this.color,
     this.trailing,
+    this.compact = false,
   });
   final IconData icon;
   final String title;
   final String? subtitle;
-  final Color color;
+  final Color? color;
   final VoidCallback? onTap;
   final Widget? trailing;
+  final bool compact;
   @override
-  Widget build(BuildContext context) => AppCard(
-    padding: EdgeInsets.zero,
-    onTap: onTap,
-    child: ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final tint = color ?? scheme.primary;
+    final boxSize = compact ? 36.0 : 42.0;
+    final tile = ListTile(
+      dense: compact,
+      visualDensity: compact ? const VisualDensity(vertical: -2) : null,
+      minVerticalPadding: compact ? 6 : null,
+      horizontalTitleGap: compact ? 12 : null,
+      minLeadingWidth: compact ? boxSize : null,
+      contentPadding: compact
+          ? const EdgeInsets.symmetric(horizontal: 12, vertical: 2)
+          : const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
       leading: Container(
-        width: 42,
-        height: 42,
+        width: boxSize,
+        height: boxSize,
         decoration: BoxDecoration(
-          color: color.withAlpha(20),
-          borderRadius: BorderRadius.circular(12),
+          color: tint.withAlpha(compact ? 28 : 20),
+          borderRadius: BorderRadius.circular(compact ? 10 : 12),
         ),
-        child: Icon(icon, color: color),
+        child: Icon(icon, color: tint, size: compact ? 20 : 24),
       ),
       title: Text(
         title,
-        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        style: TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          height: compact ? 1.25 : null,
+          color: scheme.onSurface,
+        ),
       ),
       subtitle: subtitle == null
           ? null
-          : Text(subtitle!, style: const TextStyle(fontSize: 12)),
+          : Text(
+              subtitle!,
+              style: TextStyle(
+                fontSize: 12,
+                height: compact ? 1.25 : null,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
       trailing:
           trailing ??
-          (onTap != null ? const Icon(Icons.chevron_right, size: 20) : null),
-    ),
-  );
+          (onTap != null
+              ? Icon(Icons.chevron_right, size: compact ? 18 : 20)
+              : null),
+    );
+    return AppCard(
+      padding: EdgeInsets.zero,
+      onTap: onTap,
+      child: compact
+          ? ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: tile,
+            )
+          : tile,
+    );
+  }
 }
 
 class EmptyView extends StatelessWidget {
@@ -757,20 +804,48 @@ class EmptyView extends StatelessWidget {
 
 class Logo extends StatelessWidget {
   const Logo({super.key, this.size = 48, this.white = false});
+  static const brandTileStart = Color(0xFF2563EB);
+  static const brandTileEnd = Color(0xFF1D4ED8);
+  static const markColor = Colors.white;
   final double size;
   final bool white;
   @override
-  Widget build(BuildContext context) => Container(
-    width: size,
-    height: size,
-    decoration: BoxDecoration(
-      color: white ? Colors.white.withAlpha(35) : AppColors.blue.withAlpha(18),
-      borderRadius: BorderRadius.circular(size * .3),
-    ),
-    child: CustomPaint(
-      painter: _LogoPainter(white ? Colors.white : AppColors.blue),
-    ),
-  );
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: white ? Colors.white.withAlpha(46) : brandTileStart,
+        gradient: white
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [brandTileStart, brandTileEnd],
+              ),
+        borderRadius: BorderRadius.circular(size * .3),
+        border: white
+            ? Border.all(color: Colors.white.withAlpha(115), width: 1.2)
+            : dark
+            ? Border.all(
+                color: const Color(0xFF60A5FA).withAlpha(115),
+                width: 1,
+              )
+            : null,
+        boxShadow: white
+            ? null
+            : [
+                BoxShadow(
+                  color: brandTileEnd.withAlpha(dark ? 110 : 65),
+                  blurRadius: size * .24,
+                  offset: Offset(0, size * .08),
+                ),
+              ],
+      ),
+      child: CustomPaint(painter: _LogoPainter(markColor)),
+    );
+  }
 }
 
 class _LogoPainter extends CustomPainter {
@@ -783,7 +858,7 @@ class _LogoPainter extends CustomPainter {
     final p = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
+      ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(
       Path()
@@ -806,7 +881,7 @@ class _LogoPainter extends CustomPainter {
         ..quadraticBezierTo(33, 25, 31, 27),
       p,
     );
-    p.strokeWidth = 1.5;
+    p.strokeWidth = 1.8;
     canvas.drawPath(
       Path()
         ..moveTo(31, 28)

@@ -125,6 +125,10 @@
   "@learning": {
     "description": "SignVoice interface: learning"
   },
+  "classesTab": "Lớp học",
+  "@classesTab": {
+    "description": "SignVoice interface: classesTab"
+  },
   "history": "Lịch sử",
   "@history": {
     "description": "SignVoice interface: history"
@@ -705,7 +709,7 @@
   "@voiceDescription": {
     "description": "SignVoice interface: voiceDescription"
   },
-  "appearanceDescription": "Chế độ tối, cỡ chữ và độ tương phản cao",
+  "appearanceDescription": "Chế độ tối, cỡ chữ và ngôn ngữ",
   "@appearanceDescription": {
     "description": "SignVoice interface: appearanceDescription"
   },

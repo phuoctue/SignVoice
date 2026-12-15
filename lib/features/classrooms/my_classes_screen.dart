@@ -323,6 +323,8 @@ class _MyClassesScreenState extends State<MyClassesScreen>
         final disabled = model.busy || model.loading;
         return AppPage(
           title: t.classMyTitle,
+          showBack: false,
+          tabIndex: 2,
           contentMaxWidth: 760,
           actions: [
             if (_allowed)

@@ -704,6 +704,12 @@ abstract class AppLocalizations {
   /// **'Học tập'**
   String get learning;
 
+  /// SignVoice interface: classesTab
+  ///
+  /// In vi, this message translates to:
+  /// **'Lớp học'**
+  String get classesTab;
+
   /// SignVoice interface: history
   ///
   /// In vi, this message translates to:
@@ -1577,7 +1583,7 @@ abstract class AppLocalizations {
   /// SignVoice interface: appearanceDescription
   ///
   /// In vi, this message translates to:
-  /// **'Chế độ tối, cỡ chữ và độ tương phản cao'**
+  /// **'Chế độ tối, cỡ chữ và ngôn ngữ'**
   String get appearanceDescription;
 
   /// SignVoice interface: reminder
