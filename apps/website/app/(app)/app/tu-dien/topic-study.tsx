@@ -972,21 +972,27 @@ function TopicStudySession({
 				</div>
 			</header>
 			<progress className="study-top-track" value={complete} max={total || 1} aria-label={t("topicMemoryProgress")} />
-			{!busy && data?.enrolled && <section className="study-panel" aria-label={t("studyPosition")}>
-				<p role="status" aria-atomic="true">{cursorConflict ? t("positionChangedOnAnotherDevice") : cursorStatus && t(cursorStatus)}</p>
-				{cursorConflict ? <div className="study-footer">
-					<button type="button" className="study-button" style={{minHeight: 44}} onClick={() => {
-						cursorRef.current = cursorConflict; resumeAnchor.current = cursorConflict.entryId;
-						initialWordPending.current = cursorConflict.entryId ?? undefined;
-						setCursorConflict(null); setCursorStatus('cursorUsedSaved');
-						setPage(cursorConflict.page); setRevision(value => value + 1); setFocusTick(value => value + 1);
-					}}>{t("useSavedPosition")}</button>
-					<button type="button" className="study-button" style={{minHeight: 44}} onClick={() => {
-						cursorRef.current = cursorConflict; resumeAnchor.current = cursorConflict.entryId; setCursorConflict(null); setCursorRetry(value => value + 1);
-					}}>{t("continueFromHere")}</button>
-				</div> : (cursorStatus === 'cursorKept' || cursorStatus === 'cursorPending') && <button type="button" className="study-button" style={{minHeight: 44}}
-					onClick={() => setCursorRetry(value => value + 1)}>{t("retrySync")}</button>}
-			</section>}
+			{!busy && data?.enrolled && (
+				<section
+					className="study-panel study-cursor-bar"
+					aria-label={t("studyPosition")}
+					data-empty={!cursorConflict && !cursorStatus ? "true" : undefined}
+				>
+					<p role="status" aria-atomic="true">{cursorConflict ? t("positionChangedOnAnotherDevice") : cursorStatus && t(cursorStatus)}</p>
+					{cursorConflict ? <div className="study-footer">
+						<button type="button" className="study-button" onClick={() => {
+							cursorRef.current = cursorConflict; resumeAnchor.current = cursorConflict.entryId;
+							initialWordPending.current = cursorConflict.entryId ?? undefined;
+							setCursorConflict(null); setCursorStatus('cursorUsedSaved');
+							setPage(cursorConflict.page); setRevision(value => value + 1); setFocusTick(value => value + 1);
+						}}>{t("useSavedPosition")}</button>
+						<button type="button" className="study-button" onClick={() => {
+							cursorRef.current = cursorConflict; resumeAnchor.current = cursorConflict.entryId; setCursorConflict(null); setCursorRetry(value => value + 1);
+						}}>{t("continueFromHere")}</button>
+					</div> : (cursorStatus === 'cursorKept' || cursorStatus === 'cursorPending') && <button type="button" className="study-button"
+						onClick={() => setCursorRetry(value => value + 1)}>{t("retrySync")}</button>}
+				</section>
+			)}
 			{busy && (
 				<div className="study-layout" role="status" aria-label={t("loadingLesson")}>
 					<div className="study-content">
@@ -1068,7 +1074,42 @@ function TopicStudySession({
 							</section>
 						) : (
 							word && (
-								lessonStep === "CAMERA" && hasCameraPath ? (
+								<>
+									{hasCameraPath && (
+										<fieldset
+											className="study-step-switcher"
+											data-testid="study-step-switcher"
+										>
+											<legend className="sr-only">{t("lessonStepSwitcher")}</legend>
+											<button
+												type="button"
+												className={`study-step-tab${lessonStep === "WATCH" ? " is-active" : ""}`}
+												aria-pressed={lessonStep === "WATCH"}
+												onClick={() => {
+													if (lessonStep !== "WATCH") handleReviewSample();
+												}}
+											>
+												<Play size={15} aria-hidden="true" />
+												<span>{t("watchSampleTab")}</span>
+											</button>
+											<button
+												type="button"
+												className={`study-step-tab${lessonStep === "CAMERA" ? " is-active" : ""}`}
+												aria-pressed={lessonStep === "CAMERA"}
+												onClick={() => {
+													if (lessonStep !== "CAMERA") {
+														markWordSeen(word);
+														setLessonStep("CAMERA");
+														setFocusTick((tick) => tick + 1);
+													}
+												}}
+											>
+												<Camera size={15} aria-hidden="true" />
+												<span>{t("cameraPractice")}</span>
+											</button>
+										</fieldset>
+									)}
+									{lessonStep === "CAMERA" && hasCameraPath ? (
 									<div className="study-camera-step" data-testid="study-camera-step">
 											<div className="study-camera-step-nav">
 												<button
@@ -1476,7 +1517,8 @@ function TopicStudySession({
 												/>
 											)}
 										</div>
-								)
+									)}
+								</>
 							)
 						)}
 					</div>

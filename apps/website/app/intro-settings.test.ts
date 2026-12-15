@@ -341,14 +341,20 @@ test("reduced motion skips splash on / and /dang-nhap while normal motion render
   assert.equal(runBootstrap({ pathname: "/" }).dataset.intro, "home");
   assert.equal(runBootstrap({ pathname: "/dang-nhap" }).dataset.intro, "login");
 
-  // Both routes pass hero i18n tagline strings into BrandIntro.
+  // Both routes pass dedicated splash i18n tagline strings into BrandIntro (independent of landing hero heading).
   const homePage = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
   const loginPage = readFileSync(new URL("./(auth)/dang-nhap/page.tsx", import.meta.url), "utf8");
   for (const pageSrc of [homePage, loginPage]) {
-    assert.match(pageSrc, /heroLine1/);
-    assert.match(pageSrc, /heroLine2/);
+    assert.match(pageSrc, /introTaglineLead/);
+    assert.match(pageSrc, /introTaglineAccent/);
     assert.match(pageSrc, /tagline=\{tagline\}/);
   }
+  const viLanding = readFileSync(new URL("../messages/vi/landing.ts", import.meta.url), "utf8");
+  const enLanding = readFileSync(new URL("../messages/en/landing.ts", import.meta.url), "utf8");
+  assert.match(viLanding, /introTaglineLead:\s*"Kết nối giao tiếp,"/);
+  assert.match(viLanding, /introTaglineAccent:\s*"xóa nhòa khoảng cách"/);
+  assert.match(enLanding, /introTaglineLead:\s*"Connecting communication,"/);
+  assert.match(enLanding, /introTaglineAccent:\s*"closing the gap"/);
 
   // BrandIntro renders the tagline under the lockup inside a vertical stage with staggered word spans.
   const introSrc = readFileSync(new URL("../components/ui/brand-intro.tsx", import.meta.url), "utf8");
@@ -368,6 +374,10 @@ test("reduced motion skips splash on / and /dang-nhap while normal motion render
   assert.match(introCss, /\.brand-intro-tagline-word\s*\{[^}]*animation:\s*brand-intro-tagline-rise\b/s);
   assert.match(introCss, /@keyframes brand-intro-tagline-rise/);
   assert.match(introCss, /:root\[data-intro-stage="flight"\] \.brand-intro-tagline/);
+  const mobileBlock = introCss.slice(introCss.indexOf("@media (max-width: 40rem)"), introCss.indexOf("@media (prefers-reduced-motion: reduce)"));
+  assert.match(mobileBlock, /\.brand-intro-slide\s*\{[^}]*flex-direction:\s*column;[^}]*align-items:\s*center;/s);
+  assert.match(mobileBlock, /\.brand-intro-word\s*\{[^}]*margin-left:\s*0;[^}]*text-align:\s*center;/s);
+  assert.match(mobileBlock, /\.brand-intro-tagline\s*\{[^}]*flex-direction:\s*column;[^}]*align-items:\s*center;/s);
   const reducedMotionBlock = introCss.slice(introCss.indexOf("@media (prefers-reduced-motion: reduce)"));
   assert.match(reducedMotionBlock, /:root\[data-intro\] \.brand-intro\s*\{\s*display:\s*none;/);
   assert.doesNotMatch(reducedMotionBlock, /\.brand-intro-tagline/);

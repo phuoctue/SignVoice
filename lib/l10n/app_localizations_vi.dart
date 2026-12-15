@@ -10,6 +10,226 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get collectionPublishTitle => 'Đăng bộ lên khám phá?';
+
+  @override
+  String get collectionAllowLearn => 'Cho phép lưu về để học';
+
+  @override
+  String get collectionAllowLearnHelp =>
+      'Khi tắt, người học cần xin phép bạn trước khi lưu bản sao.';
+
+  @override
+  String get collectionAllowTeach => 'Cho phép dùng để dạy';
+
+  @override
+  String get collectionAllowTeachHelp =>
+      'Khi tắt, giáo viên cần xin phép bạn trước khi dùng bộ để dạy.';
+
+  @override
+  String get collectionPermissionsChanged =>
+      'Quyền đã thay đổi ở nơi khác. Đã tải lại giá trị mới; hãy kiểm tra rồi đăng lại.';
+
+  @override
+  String get collectionPermissionConflict =>
+      'Yêu cầu đã thay đổi hoặc chưa thể gửi lại. Hãy tải lại và kiểm tra trạng thái.';
+
+  @override
+  String get collectionRequestLearn => 'Xin lưu về để học';
+
+  @override
+  String get collectionRequestLearnHelp =>
+      'Gửi yêu cầu tới chủ bộ. Khi được đồng ý, bạn có thể lưu một bản sao để học.';
+
+  @override
+  String get collectionRequestMessage => 'Lời nhắn (không bắt buộc)';
+
+  @override
+  String get collectionRequestSend => 'Gửi yêu cầu';
+
+  @override
+  String get collectionRequestPending => 'Đang chờ chủ bộ duyệt';
+
+  @override
+  String get collectionRequestApproved => 'Yêu cầu đã được đồng ý';
+
+  @override
+  String get collectionRequestRejected => 'Yêu cầu đã bị từ chối';
+
+  @override
+  String get collectionRequestRevoked => 'Quyền đã bị thu hồi';
+
+  @override
+  String get collectionRequestCooldown =>
+      'Bạn có thể gửi lại sau 24 giờ kể từ khi bị từ chối hoặc thu hồi quyền.';
+
+  @override
+  String get collectionRequestsTitle => 'Yêu cầu quyền dùng bộ';
+
+  @override
+  String get collectionRequestsEmpty => 'Chưa có yêu cầu nào.';
+
+  @override
+  String get collectionRequestKindLearn => 'Lưu về để học';
+
+  @override
+  String get collectionRequestKindTeach => 'Dùng để dạy';
+
+  @override
+  String get collectionRequestApprove => 'Đồng ý';
+
+  @override
+  String get collectionRequestDecline => 'Từ chối';
+
+  @override
+  String get collectionRequestConfirm => 'Xác nhận';
+
+  @override
+  String get classMyTitle => 'Lớp của tôi';
+
+  @override
+  String get classMyIntro =>
+      'Tham gia lớp, xem lời mời và tự quản lý sự đồng ý.';
+
+  @override
+  String get classRefresh => 'Tải lại danh sách lớp';
+
+  @override
+  String get classJoinTitle => 'Tham gia lớp';
+
+  @override
+  String get classCode => 'Mã lớp hoặc liên kết';
+
+  @override
+  String get classCodeHelp =>
+      'Dán mã lớp hoặc liên kết từ mã QR. Mở liên kết chỉ xem trước, chưa tham gia lớp.';
+
+  @override
+  String get classPreview => 'Xem lớp';
+
+  @override
+  String get classInvitations => 'Lời mời dành cho bạn';
+
+  @override
+  String get classTeacher => 'Giáo viên';
+
+  @override
+  String get classReview => 'Xem và đồng ý';
+
+  @override
+  String get classDecline => 'Từ chối lời mời';
+
+  @override
+  String get classMyEmpty =>
+      'Bạn chưa tham gia lớp nào. Nhập mã hoặc mở lời mời từ giáo viên để bắt đầu.';
+
+  @override
+  String get classArchived => 'Đã lưu trữ';
+
+  @override
+  String get classPending => 'Chờ duyệt';
+
+  @override
+  String get classActive => 'Đang tham gia';
+
+  @override
+  String get classSuspended => 'Lớp đang tạm dừng.';
+
+  @override
+  String get classWaiting =>
+      'Đang chờ giáo viên duyệt. Bạn có thể hủy yêu cầu bất cứ lúc nào.';
+
+  @override
+  String get classRenewHelp =>
+      'Nội dung đồng ý đã thay đổi. Giáo viên chưa thấy thông tin của bạn cho tới khi bạn đồng ý lại.';
+
+  @override
+  String get classRenew => 'Xem lại và đồng ý';
+
+  @override
+  String get classLeave => 'Rời lớp';
+
+  @override
+  String get classLeaveConfirm =>
+      'Rời lớp và rút đồng ý chia sẻ? Thông tin ngừng hiển thị ngay, dữ liệu học cá nhân vẫn được giữ.';
+
+  @override
+  String get classPrevious => 'Trang trước';
+
+  @override
+  String get classNext => 'Trang tiếp';
+
+  @override
+  String get classLoading => 'Đang tải lớp học…';
+
+  @override
+  String get classConsentTitle => 'Trước khi tham gia lớp';
+
+  @override
+  String get classUnverified => 'Lớp nháp · giáo viên đang chờ duyệt';
+
+  @override
+  String get classConsentSummary =>
+      'Bạn đồng ý chia sẻ tên và tiến độ bài giao, kể cả đã học trước, cho giáo viên; không chia sẻ email, video hay hoạt động riêng. Bạn có thể rời lớp để dừng chia sẻ; CSV giáo viên đã tải không thể thu hồi.';
+
+  @override
+  String get classConsentPhase =>
+      'Hiện tại lớp chỉ quản lý thành viên; bài giao và bảng tiến độ sẽ được bổ sung sau.';
+
+  @override
+  String get classConsentLeave =>
+      'Bạn có thể rút đồng ý bằng cách rời lớp bất cứ lúc nào. Thông tin ngừng hiển thị ngay; dữ liệu học cá nhân vẫn được giữ.';
+
+  @override
+  String get classAlias => 'Tên bạn muốn dùng trong lớp';
+
+  @override
+  String get classAliasHelp =>
+      'Điền sẵn tên tài khoản nếu có. Bạn có thể sửa tên này, tối đa 40 ký tự; không dùng email hoặc đường dẫn.';
+
+  @override
+  String get classAliasInvalid =>
+      'Vui lòng dùng 1–40 ký tự, không nhập email, đường dẫn hoặc ký tự điều khiển.';
+
+  @override
+  String get classEligibility =>
+      'Tôi xác nhận mình từ 16 tuổi hoặc là học viên trung tâm.';
+
+  @override
+  String get classAccept => 'Đồng ý và tham gia';
+
+  @override
+  String get classOpen => 'Tự vào sau khi đồng ý';
+
+  @override
+  String get classApprove => 'Chờ giáo viên duyệt';
+
+  @override
+  String get classAliasEdit => 'Đổi tên trong lớp';
+
+  @override
+  String get classAliasClear => 'Dùng tên ngẫu nhiên an toàn';
+
+  @override
+  String get classCodeInvalid => 'Mã lớp không hợp lệ hoặc đã hết hạn.';
+
+  @override
+  String get classFull =>
+      'Lớp hoặc danh sách chờ đã đầy. Vui lòng liên hệ giáo viên.';
+
+  @override
+  String get classConsentChanged =>
+      'Nội dung đồng ý đã thay đổi. Vui lòng xem lại lớp trước khi tham gia.';
+
+  @override
+  String get classRemovedError =>
+      'Bạn đã được gỡ khỏi lớp. Hãy liên hệ giáo viên để được phép tham gia lại.';
+
+  @override
+  String get classActionFailed =>
+      'Chưa thực hiện được. Vui lòng tải lại và thử lại.';
+
+  @override
   String get learnCameraNoCameraCount => 'Không áp dụng: không có camera';
 
   @override
@@ -7379,4 +7599,109 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnPractiseSelectedMistakeWords => 'Luyện các từ đã chọn';
+
+  @override
+  String get learnOfflineLearningOptionDesc =>
+      'Tải chủ đề về máy để xem và ôn từ khi không có mạng.';
+
+  @override
+  String get learnLearningHistoryOptionDesc =>
+      'Xem lại các từ đã học và kết quả luyện tập gần đây.';
+
+  @override
+  String get learnStatisticsGoalsOptionDesc =>
+      'Theo dõi tiến độ, chuỗi ngày và mục tiêu hằng ngày.';
+
+  @override
+  String get homeSignSpeechShortDesc => 'Dịch ký hiệu tay sang lời nói.';
+
+  @override
+  String get homeSpeechImagesShortDesc => 'Nói hoặc gõ để xem ký hiệu.';
+
+  @override
+  String get learnExpandCameraTips => 'Mở hướng dẫn trước khi quay';
+
+  @override
+  String get learnCollapseCameraTips => 'Thu gọn hướng dẫn trước khi quay';
+
+  @override
+  String get restAllowCameraTitle => 'Cho phép sử dụng camera';
+
+  @override
+  String get restAllowCameraHint =>
+      'Đặt bàn tay và phần thân trên vào giữa khung hình để bắt đầu nhận diện.';
+
+  @override
+  String get restAllowCameraButton => 'Cho phép camera';
+
+  @override
+  String get restStopCamera => 'Dừng camera';
+
+  @override
+  String get restModePrefix => 'Chế độ: ';
+
+  @override
+  String get restModeWords => 'Từ/cụm từ';
+
+  @override
+  String get restModeLetters => 'Chữ cái';
+
+  @override
+  String get restModeDigits => 'Chữ số';
+
+  @override
+  String get restModeAll => 'Tất cả';
+
+  @override
+  String get restResultsAndSentence => 'Kết quả & Tạo câu';
+
+  @override
+  String get restRecognizedSign => 'Ký hiệu vừa nhận diện';
+
+  @override
+  String get restWaitingResult => 'Chờ kết quả';
+
+  @override
+  String get restRecognized => 'Đã nhận diện';
+
+  @override
+  String get restUnclearRecognition => 'Chưa nhận diện rõ';
+
+  @override
+  String get restCameraNotOpened => 'Chưa mở được camera';
+
+  @override
+  String get restAiNotConnected => 'Chưa kết nối AI';
+
+  @override
+  String get restAddToSentence => 'Thêm vào câu';
+
+  @override
+  String restSentenceDraftCount(int count) {
+    return 'Câu đang ghép ($count cụm)';
+  }
+
+  @override
+  String get restSentenceEmptyHint =>
+      'Chưa có từ nào. Nhấn “Thêm vào câu” để ghép câu hoàn chỉnh.';
+
+  @override
+  String get restClearSentence => 'Xóa câu';
+
+  @override
+  String get restSaveConversation => 'Lưu hội thoại';
+
+  @override
+  String get restSavingConversation => 'Đang lưu…';
+
+  @override
+  String get restRecognitionSettings => 'Cài đặt nhận diện';
+
+  @override
+  String get collectionPublishModerationBlocked =>
+      'Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.';
+
+  @override
+  String get collectionPublishEmpty =>
+      'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.';
 }

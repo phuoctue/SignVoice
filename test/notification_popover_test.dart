@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+// Mock the installed launcher's platform boundary without a new test dependency.
+// ignore: depend_on_referenced_packages
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/services/notifications/notification_service.dart';
 import 'package:sign_voice/widgets/notification_bell.dart';
@@ -23,6 +26,17 @@ class PopoverInbox extends NotificationService {
   }
 
   void update() => notifyListeners();
+}
+
+class NoticeLauncher extends UrlLauncherPlatform {
+  @override
+  Null get linkDelegate => null;
+  void Function(String, LaunchOptions)? onLaunch;
+  @override
+  Future<bool> launchUrl(String url, LaunchOptions options) async {
+    onLaunch?.call(url, options);
+    return true;
+  }
 }
 
 void main() {
@@ -110,10 +124,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chưa có thông báo'), findsOneWidget);
     final panel = tester.getRect(find.byType(NotificationInboxDialog));
-    expect(panel.width, lessThanOrEqualTo(340));
+    expect(panel.width, lessThanOrEqualTo(312));
     expect(panel.height, lessThanOrEqualTo(480));
-    expect(panel.left, greaterThanOrEqualTo(8));
-    expect(panel.right, lessThanOrEqualTo(352));
+    expect(panel.left, greaterThanOrEqualTo(12));
+    expect(panel.right, lessThanOrEqualTo(348));
     expect(
       panel.top,
       greaterThan(tester.getRect(find.byType(NotificationBell)).bottom),
@@ -140,7 +154,19 @@ void main() {
     expect(find.text('5 phút trước'), findsOneWidget);
     expect(tester.widget<Text>(find.text('Đến giờ học rồi!')).maxLines, 1);
     expect(tester.widget<Text>(find.text('Lịch học lúc 19:30')).maxLines, 2);
-    await tester.tap(find.text('Đánh dấu đã đọc'));
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('notif-mark-all-read')))
+          .shortestSide,
+      greaterThanOrEqualTo(48),
+    );
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('notif-clear-all')))
+          .shortestSide,
+      greaterThanOrEqualTo(48),
+    );
+    await tester.tap(find.byTooltip('Đánh dấu đã đọc'));
     await tester.pumpAndSettle();
     expect(inbox.unreadCount, 0);
     expect(find.byType(NotificationInboxDialog), findsOneWidget);
@@ -173,6 +199,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Trang hiện tại'), findsOneWidget);
   });
+  testWidgets('unknown notification marks read and opens full inbox', (
+    tester,
+  ) async {
+    inbox.inbox.add({
+      '_id': 'unknown',
+      'kind': 'UNKNOWN',
+      'title': 'Unknown notice',
+      'read': false,
+    });
+    await open(tester);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Unknown notice'));
+    await tester.pumpAndSettle();
+    expect(inbox.unreadCount, 0);
+    expect(find.text('Full inbox route'), findsOneWidget);
+  });
+  for (final route in [
+    '/app/giao-vien',
+    '/app/ho-so/giao-vien',
+    '/app/lop-cua-toi',
+    '/app/tu-dien/bo-suu-tap/${'a' * 24}',
+  ]) {
+    testWidgets(
+      'website notification marks read before opening $route externally',
+      (tester) async {
+        final previous = UrlLauncherPlatform.instance;
+        final launcher = NoticeLauncher();
+        UrlLauncherPlatform.instance = launcher;
+        addTearDown(() => UrlLauncherPlatform.instance = previous);
+        var launched = false;
+        launcher.onLaunch = (url, options) {
+          expect(inbox.inbox.single['read'], true);
+          expect(Uri.parse(url).path, route);
+          expect(options.mode, PreferredLaunchMode.externalApplication);
+          launched = true;
+        };
+        inbox.inbox.add({
+          '_id': 'web',
+          'title': 'Website notice',
+          'kind': route == '/app/lop-cua-toi' ? 'CLASS_INVITATION' : 'TEACHER',
+          'route': route,
+          'read': false,
+        });
+        await open(tester);
+        await tester.pumpAndSettle();
+        inbox.failRead = true;
+        await tester.tap(find.text('Website notice'));
+        await tester.pumpAndSettle();
+        expect(launched, false);
+        inbox.failRead = false;
+        await tester.tap(find.text('Website notice'));
+        await tester.pumpAndSettle();
+        expect(launched, true);
+        expect(find.byType(NotificationInboxDialog), findsNothing);
+      },
+    );
+  }
   testWidgets('loading error retry and read failure give feedback', (
     tester,
   ) async {
@@ -224,7 +307,7 @@ void main() {
     await open(tester, size: const Size(800, 360));
     await tester.pumpAndSettle();
     final panel = tester.getRect(find.byType(NotificationInboxDialog));
-    expect(panel.width, 340);
+    expect(panel.width, 312);
     expect(panel.height, lessThanOrEqualTo(216));
     expect(panel.bottom, lessThanOrEqualTo(352));
     expect(find.text('Xem tất cả').hitTestable(), findsOneWidget);
@@ -250,7 +333,7 @@ void main() {
     inbox.failRead = true;
     await open(tester);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Đánh dấu đã đọc'));
+    await tester.tap(find.byTooltip('Đánh dấu đã đọc'));
     await tester.pumpAndSettle();
     expect(inbox.unreadCount, 1);
     expect(
@@ -258,7 +341,7 @@ void main() {
       findsOneWidget,
     );
     inbox.failRead = false;
-    await tester.tap(find.text('Đánh dấu đã đọc'));
+    await tester.tap(find.byTooltip('Đánh dấu đã đọc'));
     await tester.pumpAndSettle();
     expect(inbox.unreadCount, 0);
   });

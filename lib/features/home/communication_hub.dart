@@ -24,6 +24,8 @@ class CommunicationModeSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final stack = textScale >= 1.35;
     final trackColor = dark
         ? scheme.surfaceContainerHighest.withValues(alpha: 0.65)
         : scheme.surfaceContainerLow;
@@ -37,47 +39,59 @@ class CommunicationModeSwitch extends StatelessWidget {
     }) {
       final selected = active == mode;
       final fg = selected ? Colors.white : scheme.onSurface;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: selected,
-          label: label,
-          child: Material(
-            key: buttonKey,
-            color: selected ? activeColor : Colors.transparent,
-            borderRadius: BorderRadius.circular(11),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: selected ? null : () => onChanged(mode),
+      final labelWidget = Text(
+        label,
+        maxLines: stack ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: stack ? 13 : 12.5,
+          letterSpacing: stack ? 0 : -0.1,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
+      );
+      final pill = Semantics(
+        container: true,
+        button: true,
+        selected: selected,
+        child: Material(
+          key: buttonKey,
+          color: selected ? activeColor : Colors.transparent,
+          borderRadius: BorderRadius.circular(11),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: selected ? null : () => onChanged(mode),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+                padding: EdgeInsets.symmetric(
+                  horizontal: stack ? 12 : 6,
+                  vertical: 8,
+                ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       icon,
-                      size: 16,
+                      size: stack ? 17 : 15,
                       color: selected
                           ? Colors.white
                           : (mode == CommunicationMode.speechToSign
                                 ? AppColors.teal
                                 : scheme.primary),
                     ),
-                    const SizedBox(width: 6),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 13,
-                          height: 1.2,
-                          fontWeight: FontWeight.w700,
-                          color: fg,
+                    SizedBox(width: stack ? 6 : 4),
+                    if (stack)
+                      Flexible(child: labelWidget)
+                    else
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: labelWidget,
                         ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -85,7 +99,23 @@ class CommunicationModeSwitch extends StatelessWidget {
           ),
         ),
       );
+      return stack ? pill : Expanded(child: pill);
     }
+
+    final signSegment = segment(
+      mode: CommunicationMode.signToSpeech,
+      buttonKey: const ValueKey('comm-mode-sign-to-speech'),
+      icon: Icons.videocam_outlined,
+      label: context.l10n.restSignSpeech,
+      activeColor: AppColors.blue,
+    );
+    final speechSegment = segment(
+      mode: CommunicationMode.speechToSign,
+      buttonKey: const ValueKey('comm-mode-speech-to-sign'),
+      icon: Icons.mic_none,
+      label: context.l10n.restSpeechSign,
+      activeColor: _activeTeal,
+    );
 
     return Container(
       key: const ValueKey('communication-mode-switch'),
@@ -95,25 +125,22 @@ class CommunicationModeSwitch extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: scheme.outlineVariant),
       ),
-      child: Row(
-        children: [
-          segment(
-            mode: CommunicationMode.signToSpeech,
-            buttonKey: const ValueKey('comm-mode-sign-to-speech'),
-            icon: Icons.videocam_outlined,
-            label: context.l10n.restSignSpeech,
-            activeColor: AppColors.blue,
-          ),
-          const SizedBox(width: 4),
-          segment(
-            mode: CommunicationMode.speechToSign,
-            buttonKey: const ValueKey('comm-mode-speech-to-sign'),
-            icon: Icons.mic_none,
-            label: context.l10n.restSpeechSign,
-            activeColor: _activeTeal,
-          ),
-        ],
-      ),
+      child: stack
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                signSegment,
+                const SizedBox(height: 4),
+                speechSegment,
+              ],
+            )
+          : Row(
+              children: [
+                signSegment,
+                const SizedBox(width: 4),
+                speechSegment,
+              ],
+            ),
     );
   }
 }

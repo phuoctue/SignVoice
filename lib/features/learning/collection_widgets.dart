@@ -45,7 +45,7 @@ class CollectionAction extends StatelessWidget {
     final style = OutlinedButton.styleFrom(
       minimumSize: Size(inline ? 0 : double.infinity, 48),
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       foregroundColor: outlined
           ? color
           : danger
@@ -59,7 +59,12 @@ class CollectionAction extends StatelessWidget {
       side: outlined
           ? BorderSide(color: danger ? scheme.error : scheme.outline)
           : BorderSide.none,
-      textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+      textStyle:
+          Theme.of(context).textTheme.labelLarge?.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ) ??
+          const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
     );
     final content = Row(
       mainAxisAlignment: MainAxisAlignment.center,

@@ -1,3 +1,5 @@
+import 'notification_destination.dart';
+
 class PushNotice {
   const PushNotice(
     this.notificationId,
@@ -48,19 +50,15 @@ PushNotice? pushNoticeFor(
       title.length > 160 ||
       body is! String ||
       body.length > 1024 ||
-      !const {
-        '/notifications',
-        '/learn',
-        '/learn?tab=1',
-        '/rewards',
-      }.contains(route)) {
+      route is! String ||
+      !isNotificationDestination(route)) {
     return null;
   }
   return PushNotice(
     id,
     title,
     body,
-    route as String,
+    route,
     unreadCount: unread,
     silent: data['silent'] == 'true',
   );

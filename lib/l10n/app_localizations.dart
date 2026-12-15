@@ -98,6 +98,402 @@ abstract class AppLocalizations {
     Locale('vi'),
   ];
 
+  /// No description provided for @collectionPublishTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đăng bộ lên khám phá?'**
+  String get collectionPublishTitle;
+
+  /// No description provided for @collectionAllowLearn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép lưu về để học'**
+  String get collectionAllowLearn;
+
+  /// No description provided for @collectionAllowLearnHelp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khi tắt, người học cần xin phép bạn trước khi lưu bản sao.'**
+  String get collectionAllowLearnHelp;
+
+  /// No description provided for @collectionAllowTeach.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép dùng để dạy'**
+  String get collectionAllowTeach;
+
+  /// No description provided for @collectionAllowTeachHelp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khi tắt, giáo viên cần xin phép bạn trước khi dùng bộ để dạy.'**
+  String get collectionAllowTeachHelp;
+
+  /// No description provided for @collectionPermissionsChanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quyền đã thay đổi ở nơi khác. Đã tải lại giá trị mới; hãy kiểm tra rồi đăng lại.'**
+  String get collectionPermissionsChanged;
+
+  /// No description provided for @collectionPermissionConflict.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu đã thay đổi hoặc chưa thể gửi lại. Hãy tải lại và kiểm tra trạng thái.'**
+  String get collectionPermissionConflict;
+
+  /// No description provided for @collectionRequestLearn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xin lưu về để học'**
+  String get collectionRequestLearn;
+
+  /// No description provided for @collectionRequestLearnHelp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi yêu cầu tới chủ bộ. Khi được đồng ý, bạn có thể lưu một bản sao để học.'**
+  String get collectionRequestLearnHelp;
+
+  /// No description provided for @collectionRequestMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lời nhắn (không bắt buộc)'**
+  String get collectionRequestMessage;
+
+  /// No description provided for @collectionRequestSend.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gửi yêu cầu'**
+  String get collectionRequestSend;
+
+  /// No description provided for @collectionRequestPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ chủ bộ duyệt'**
+  String get collectionRequestPending;
+
+  /// No description provided for @collectionRequestApproved.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu đã được đồng ý'**
+  String get collectionRequestApproved;
+
+  /// No description provided for @collectionRequestRejected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu đã bị từ chối'**
+  String get collectionRequestRejected;
+
+  /// No description provided for @collectionRequestRevoked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quyền đã bị thu hồi'**
+  String get collectionRequestRevoked;
+
+  /// No description provided for @collectionRequestCooldown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn có thể gửi lại sau 24 giờ kể từ khi bị từ chối hoặc thu hồi quyền.'**
+  String get collectionRequestCooldown;
+
+  /// No description provided for @collectionRequestsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Yêu cầu quyền dùng bộ'**
+  String get collectionRequestsTitle;
+
+  /// No description provided for @collectionRequestsEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có yêu cầu nào.'**
+  String get collectionRequestsEmpty;
+
+  /// No description provided for @collectionRequestKindLearn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu về để học'**
+  String get collectionRequestKindLearn;
+
+  /// No description provided for @collectionRequestKindTeach.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng để dạy'**
+  String get collectionRequestKindTeach;
+
+  /// No description provided for @collectionRequestApprove.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đồng ý'**
+  String get collectionRequestApprove;
+
+  /// No description provided for @collectionRequestDecline.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ chối'**
+  String get collectionRequestDecline;
+
+  /// No description provided for @collectionRequestConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xác nhận'**
+  String get collectionRequestConfirm;
+
+  /// No description provided for @classMyTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lớp của tôi'**
+  String get classMyTitle;
+
+  /// No description provided for @classMyIntro.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tham gia lớp, xem lời mời và tự quản lý sự đồng ý.'**
+  String get classMyIntro;
+
+  /// No description provided for @classRefresh.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải lại danh sách lớp'**
+  String get classRefresh;
+
+  /// No description provided for @classJoinTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tham gia lớp'**
+  String get classJoinTitle;
+
+  /// No description provided for @classCode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã lớp hoặc liên kết'**
+  String get classCode;
+
+  /// No description provided for @classCodeHelp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dán mã lớp hoặc liên kết từ mã QR. Mở liên kết chỉ xem trước, chưa tham gia lớp.'**
+  String get classCodeHelp;
+
+  /// No description provided for @classPreview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem lớp'**
+  String get classPreview;
+
+  /// No description provided for @classInvitations.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lời mời dành cho bạn'**
+  String get classInvitations;
+
+  /// No description provided for @classTeacher.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giáo viên'**
+  String get classTeacher;
+
+  /// No description provided for @classReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem và đồng ý'**
+  String get classReview;
+
+  /// No description provided for @classDecline.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ chối lời mời'**
+  String get classDecline;
+
+  /// No description provided for @classMyEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn chưa tham gia lớp nào. Nhập mã hoặc mở lời mời từ giáo viên để bắt đầu.'**
+  String get classMyEmpty;
+
+  /// No description provided for @classArchived.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu trữ'**
+  String get classArchived;
+
+  /// No description provided for @classPending.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ duyệt'**
+  String get classPending;
+
+  /// No description provided for @classActive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tham gia'**
+  String get classActive;
+
+  /// No description provided for @classSuspended.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lớp đang tạm dừng.'**
+  String get classSuspended;
+
+  /// No description provided for @classWaiting.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chờ giáo viên duyệt. Bạn có thể hủy yêu cầu bất cứ lúc nào.'**
+  String get classWaiting;
+
+  /// No description provided for @classRenewHelp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nội dung đồng ý đã thay đổi. Giáo viên chưa thấy thông tin của bạn cho tới khi bạn đồng ý lại.'**
+  String get classRenewHelp;
+
+  /// No description provided for @classRenew.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem lại và đồng ý'**
+  String get classRenew;
+
+  /// No description provided for @classLeave.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rời lớp'**
+  String get classLeave;
+
+  /// No description provided for @classLeaveConfirm.
+  ///
+  /// In vi, this message translates to:
+  /// **'Rời lớp và rút đồng ý chia sẻ? Thông tin ngừng hiển thị ngay, dữ liệu học cá nhân vẫn được giữ.'**
+  String get classLeaveConfirm;
+
+  /// No description provided for @classPrevious.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trang trước'**
+  String get classPrevious;
+
+  /// No description provided for @classNext.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trang tiếp'**
+  String get classNext;
+
+  /// No description provided for @classLoading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tải lớp học…'**
+  String get classLoading;
+
+  /// No description provided for @classConsentTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trước khi tham gia lớp'**
+  String get classConsentTitle;
+
+  /// No description provided for @classUnverified.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lớp nháp · giáo viên đang chờ duyệt'**
+  String get classUnverified;
+
+  /// No description provided for @classConsentSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đồng ý chia sẻ tên và tiến độ bài giao, kể cả đã học trước, cho giáo viên; không chia sẻ email, video hay hoạt động riêng. Bạn có thể rời lớp để dừng chia sẻ; CSV giáo viên đã tải không thể thu hồi.'**
+  String get classConsentSummary;
+
+  /// No description provided for @classConsentPhase.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hiện tại lớp chỉ quản lý thành viên; bài giao và bảng tiến độ sẽ được bổ sung sau.'**
+  String get classConsentPhase;
+
+  /// No description provided for @classConsentLeave.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn có thể rút đồng ý bằng cách rời lớp bất cứ lúc nào. Thông tin ngừng hiển thị ngay; dữ liệu học cá nhân vẫn được giữ.'**
+  String get classConsentLeave;
+
+  /// No description provided for @classAlias.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên bạn muốn dùng trong lớp'**
+  String get classAlias;
+
+  /// No description provided for @classAliasHelp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điền sẵn tên tài khoản nếu có. Bạn có thể sửa tên này, tối đa 40 ký tự; không dùng email hoặc đường dẫn.'**
+  String get classAliasHelp;
+
+  /// No description provided for @classAliasInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Vui lòng dùng 1–40 ký tự, không nhập email, đường dẫn hoặc ký tự điều khiển.'**
+  String get classAliasInvalid;
+
+  /// No description provided for @classEligibility.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tôi xác nhận mình từ 16 tuổi hoặc là học viên trung tâm.'**
+  String get classEligibility;
+
+  /// No description provided for @classAccept.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đồng ý và tham gia'**
+  String get classAccept;
+
+  /// No description provided for @classOpen.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự vào sau khi đồng ý'**
+  String get classOpen;
+
+  /// No description provided for @classApprove.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ giáo viên duyệt'**
+  String get classApprove;
+
+  /// No description provided for @classAliasEdit.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi tên trong lớp'**
+  String get classAliasEdit;
+
+  /// No description provided for @classAliasClear.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng tên ngẫu nhiên an toàn'**
+  String get classAliasClear;
+
+  /// No description provided for @classCodeInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã lớp không hợp lệ hoặc đã hết hạn.'**
+  String get classCodeInvalid;
+
+  /// No description provided for @classFull.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lớp hoặc danh sách chờ đã đầy. Vui lòng liên hệ giáo viên.'**
+  String get classFull;
+
+  /// No description provided for @classConsentChanged.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nội dung đồng ý đã thay đổi. Vui lòng xem lại lớp trước khi tham gia.'**
+  String get classConsentChanged;
+
+  /// No description provided for @classRemovedError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã được gỡ khỏi lớp. Hãy liên hệ giáo viên để được phép tham gia lại.'**
+  String get classRemovedError;
+
+  /// No description provided for @classActionFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thực hiện được. Vui lòng tải lại và thử lại.'**
+  String get classActionFailed;
+
   /// No description provided for @learnCameraNoCameraCount.
   ///
   /// In vi, this message translates to:
@@ -12161,6 +12557,198 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Luyện các từ đã chọn'**
   String get learnPractiseSelectedMistakeWords;
+
+  /// No description provided for @learnOfflineLearningOptionDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải chủ đề về máy để xem và ôn từ khi không có mạng.'**
+  String get learnOfflineLearningOptionDesc;
+
+  /// No description provided for @learnLearningHistoryOptionDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem lại các từ đã học và kết quả luyện tập gần đây.'**
+  String get learnLearningHistoryOptionDesc;
+
+  /// No description provided for @learnStatisticsGoalsOptionDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Theo dõi tiến độ, chuỗi ngày và mục tiêu hằng ngày.'**
+  String get learnStatisticsGoalsOptionDesc;
+
+  /// No description provided for @homeSignSpeechShortDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch ký hiệu tay sang lời nói.'**
+  String get homeSignSpeechShortDesc;
+
+  /// No description provided for @homeSpeechImagesShortDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nói hoặc gõ để xem ký hiệu.'**
+  String get homeSpeechImagesShortDesc;
+
+  /// No description provided for @learnExpandCameraTips.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở hướng dẫn trước khi quay'**
+  String get learnExpandCameraTips;
+
+  /// No description provided for @learnCollapseCameraTips.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu gọn hướng dẫn trước khi quay'**
+  String get learnCollapseCameraTips;
+
+  /// No description provided for @restAllowCameraTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép sử dụng camera'**
+  String get restAllowCameraTitle;
+
+  /// No description provided for @restAllowCameraHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt bàn tay và phần thân trên vào giữa khung hình để bắt đầu nhận diện.'**
+  String get restAllowCameraHint;
+
+  /// No description provided for @restAllowCameraButton.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép camera'**
+  String get restAllowCameraButton;
+
+  /// No description provided for @restStopCamera.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dừng camera'**
+  String get restStopCamera;
+
+  /// No description provided for @restModePrefix.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chế độ: '**
+  String get restModePrefix;
+
+  /// No description provided for @restModeWords.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ/cụm từ'**
+  String get restModeWords;
+
+  /// No description provided for @restModeLetters.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chữ cái'**
+  String get restModeLetters;
+
+  /// No description provided for @restModeDigits.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chữ số'**
+  String get restModeDigits;
+
+  /// No description provided for @restModeAll.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tất cả'**
+  String get restModeAll;
+
+  /// No description provided for @restResultsAndSentence.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết quả & Tạo câu'**
+  String get restResultsAndSentence;
+
+  /// No description provided for @restRecognizedSign.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký hiệu vừa nhận diện'**
+  String get restRecognizedSign;
+
+  /// No description provided for @restWaitingResult.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chờ kết quả'**
+  String get restWaitingResult;
+
+  /// No description provided for @restRecognized.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã nhận diện'**
+  String get restRecognized;
+
+  /// No description provided for @restUnclearRecognition.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa nhận diện rõ'**
+  String get restUnclearRecognition;
+
+  /// No description provided for @restCameraNotOpened.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa mở được camera'**
+  String get restCameraNotOpened;
+
+  /// No description provided for @restAiNotConnected.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa kết nối AI'**
+  String get restAiNotConnected;
+
+  /// No description provided for @restAddToSentence.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm vào câu'**
+  String get restAddToSentence;
+
+  /// No description provided for @restSentenceDraftCount.
+  ///
+  /// In vi, this message translates to:
+  /// **'Câu đang ghép ({count} cụm)'**
+  String restSentenceDraftCount(int count);
+
+  /// No description provided for @restSentenceEmptyHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có từ nào. Nhấn “Thêm vào câu” để ghép câu hoàn chỉnh.'**
+  String get restSentenceEmptyHint;
+
+  /// No description provided for @restClearSentence.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa câu'**
+  String get restClearSentence;
+
+  /// No description provided for @restSaveConversation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu hội thoại'**
+  String get restSaveConversation;
+
+  /// No description provided for @restSavingConversation.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang lưu…'**
+  String get restSavingConversation;
+
+  /// No description provided for @restRecognitionSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cài đặt nhận diện'**
+  String get restRecognitionSettings;
+
+  /// No description provided for @collectionPublishModerationBlocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.'**
+  String get collectionPublishModerationBlocked;
+
+  /// No description provided for @collectionPublishEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.'**
+  String get collectionPublishEmpty;
 }
 
 class _AppLocalizationsDelegate

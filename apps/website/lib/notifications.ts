@@ -17,7 +17,7 @@ export function decodeInbox(value: unknown, locale: Locale = "vi") {
       ...(typeof row.createdAt === 'string' && Number.isFinite(Date.parse(row.createdAt)) ? {createdAt: row.createdAt} : {}),
       ...(row.kind === 'STUDY_REMINDER' && row.browserReminder === true ? {reminder: true} : {}),
       review: row.kind === "REVIEW", learning: row.route === "/learn" || row.route === "/learn?tab=1", ...(row.route === '/rewards' ? {reward: true} : {}),
-      ...((['/app/giao-vien', '/app/ho-so/giao-vien', '/app/lop-cua-toi'].includes(String(row.route)) || /^\/app\/tu-dien\/bo-suu-tap\/(?:[a-f\d]{24}|chia-se\/[a-f\d]{32})$/.test(String(row.route))) ? {href: row.route as string} : {}) }];
+      ...((['/app/giao-vien', '/app/ho-so/giao-vien', '/app/lop-cua-toi', '/app/tu-dien/bo-suu-tap'].includes(String(row.route)) || /^\/app\/tu-dien\/bo-suu-tap\/(?:[a-f\d]{24}|chia-se\/[a-f\d]{32})$/.test(String(row.route))) ? {href: row.route as string} : {}) }];
   });
 }
 
@@ -40,6 +40,18 @@ function notificationText(title: string, body: string, locale: Locale) {
 }
 
 export type Notice = NonNullable<ReturnType<typeof decodeInbox>>[number];
+
+export function notificationDestination(item: Notice): string {
+  if (item.kind && !['NEW_WORDS', 'REVIEW', 'TEST', 'STUDY_REMINDER', 'REWARD', 'TEACHER', 'TEACHER_APPROVED', 'TEACHER_REJECTED', 'CLASS_INVITATION', 'CLASS_JOIN_APPROVED', 'CLASS_MEMBER_REMOVED'].includes(item.kind)) return '/app/thong-bao';
+  if (item.href) {
+    return item.kind === 'TEACHER' && /^\/app\/tu-dien\/bo-suu-tap\/[a-f\d]{24}$/.test(item.href)
+      ? `${item.href}#collection-grants-title` : item.href;
+  }
+  if (item.reward || item.kind === 'REWARD') return '/app/phan-thuong';
+  if (item.review || item.kind === 'STUDY_REMINDER') return '/app/tu-dien/dang-hoc';
+  if (item.learning || item.kind === 'NEW_WORDS') return '/app/tu-dien';
+  return '/app/thong-bao';
+}
 
 export function notificationAge(createdAt: string | undefined, now: number): {value: number; unit: Intl.RelativeTimeFormatUnit} | undefined {
   if (!createdAt) return;

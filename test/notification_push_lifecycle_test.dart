@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 // ignore: depend_on_referenced_packages
 import 'package:firebase_core_platform_interface/test.dart';
@@ -57,6 +58,9 @@ void main() {
   final calls = <MethodCall>[];
   Map<String, dynamic>? active;
   String? tapPayload;
+  String? tapRoute() => tapPayload?.startsWith('{') == true
+      ? (jsonDecode(tapPayload!) as Map)['route'] as String?
+      : tapPayload;
   Completer<void>? deletingToken;
   bool offline = false;
   var tokenVersion = 0;
@@ -206,7 +210,10 @@ void main() {
         await push('/rewards');
         expect(service.unreadCount, count);
         final shown = badgeCalls().last.arguments as Map;
-        expect(shown['payload'], '/rewards');
+        expect(
+          (jsonDecode(shown['payload'] as String) as Map)['route'],
+          '/rewards',
+        );
         expect(shown['title'], 'New reward');
         expect(shown['platformSpecifics']['number'], count);
         await native(local, 'didReceiveNotificationResponse', {
@@ -215,9 +222,51 @@ void main() {
           'payload': tapPayload,
         });
         expect(opened, ['/rewards']);
+        expect(fixture.read, true);
       },
     );
   }
+
+  test(
+    'native tap waits for read acknowledgement and rejects a different owner',
+    () async {
+      final opened = <String>[];
+      final (service, _, fixture) = await host(onOpen: opened.add);
+      await push('/app/giao-vien');
+      final payload = tapPayload;
+      fixture.mutation = Completer<http.Response>();
+      await native(local, 'didReceiveNotificationResponse', {
+        'notificationId': PushNotice.systemId,
+        'notificationResponseType': 0,
+        'payload': payload,
+      });
+      expect(opened, isEmpty);
+      fixture.mutation!.complete(http.Response('{}', 503));
+      await drain();
+      expect(opened, ['/notifications']);
+      expect(fixture.read, false);
+      opened.clear();
+      fixture.mutation = null;
+      await native(local, 'didReceiveNotificationResponse', {
+        'notificationId': PushNotice.systemId,
+        'notificationResponseType': 0,
+        'payload': jsonEncode({
+          ...jsonDecode(payload!) as Map,
+          'owner': 'c' * 24,
+        }),
+      });
+      expect(opened, isEmpty);
+      expect(fixture.read, false);
+      await native(local, 'didReceiveNotificationResponse', {
+        'notificationId': PushNotice.systemId,
+        'notificationResponseType': 0,
+        'payload': payload,
+      });
+      expect(opened, ['/app/giao-vien']);
+      expect(fixture.read, true);
+      expect(service.unreadCount, fixture.unread);
+    },
+  );
 
   test(
     'failed GET preserves the push count over a cached zero snapshot',
@@ -631,7 +680,7 @@ void main() {
     expect(badgeCalls(), isEmpty);
     expect(active!['title'], 'Learn now');
     expect(active!['body'], 'New lesson');
-    expect(tapPayload, '/learn');
+    expect(tapRoute(), '/learn');
     freshGet.complete(
       ok({
         'items': [
@@ -649,7 +698,7 @@ void main() {
     expect(badgeCalls().last.arguments['platformSpecifics']['number'], 1);
     expect(active!['title'], 'Learn now');
     expect(active!['body'], 'New lesson');
-    expect(tapPayload, '/learn');
+    expect(tapRoute(), '/learn');
     await native(local, 'didReceiveNotificationResponse', {
       'notificationId': PushNotice.systemId,
       'notificationResponseType': 0,
@@ -677,7 +726,7 @@ void main() {
     await drain();
     expect(active!['title'], 'Learn now');
     expect(active!['body'], 'New lesson');
-    expect(tapPayload, '/learn');
+    expect(tapRoute(), '/learn');
     await native(local, 'didReceiveNotificationResponse', {
       'notificationId': PushNotice.systemId,
       'notificationResponseType': 0,
@@ -721,7 +770,7 @@ void main() {
     fixture.unread = 1;
     await service.loadInbox(force: true);
     await drain();
-    expect(tapPayload, '/notifications');
+    expect(tapRoute(), '/notifications');
     expect(active!['title'], isNot('New reward'));
   });
 
@@ -738,7 +787,7 @@ void main() {
     await service.loadInbox(force: true);
     await drain();
     expect(opened, ['/rewards']);
-    expect(tapPayload, '/notifications');
+    expect(tapRoute(), '/notifications');
     expect(active!['title'], isNot('New reward'));
   });
 

@@ -15,6 +15,7 @@ Future<void> showPushNotice(
   PushNotice notice, {
   Locale locale = const Locale('vi'),
   bool silent = false,
+  String? owner,
 }) async {
   if (notice.unreadCount == 0) {
     await plugin.cancel(id: PushNotice.systemId, tag: PushNotice.systemTag);
@@ -43,7 +44,19 @@ Future<void> showPushNotice(
         silent: silent || notice.silent,
       ),
     ),
-    payload: notice.silent ? '/notifications' : notice.route,
+    payload:
+        !notice.silent &&
+            owner != null &&
+            RegExp(r'^[a-f0-9]{24}$').hasMatch(notice.notificationId) &&
+            notice.notificationId != '000000000000000000000000'
+        ? jsonEncode({
+            'route': notice.route,
+            'notificationId': notice.notificationId,
+            'owner': owner,
+          })
+        : notice.silent
+        ? '/notifications'
+        : notice.route,
   );
   // Android's active-notification query omits payload; share tap data across isolates.
   final preferences = await SharedPreferences.getInstance();
@@ -52,6 +65,7 @@ Future<void> showPushNotice(
     jsonEncode({
       'route': notice.silent ? '/notifications' : notice.route,
       'summary': notice.silent,
+      'notificationId': notice.notificationId,
     }),
   );
 }
@@ -85,5 +99,6 @@ Future<void> handleBackgroundPush(RemoteMessage message) async {
     locale: Locale(
       preferences.getString('signvoice-locale') == 'en' ? 'en' : 'vi',
     ),
+    owner: owner,
   );
 }

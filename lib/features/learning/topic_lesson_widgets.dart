@@ -54,12 +54,12 @@ class LessonHeaderBar extends StatelessWidget {
           header: true,
           child: Heading(
             context.l10n.learnLessonP0P1P2(number, total, wordName),
-            size: 22,
+            size: 20,
           ),
         ),
         if (context.l10n.localeName == 'en')
           Text(context.l10n.learnVietnameseContent),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Wrap(
           spacing: 8,
           runSpacing: 6,
@@ -104,6 +104,149 @@ class _LessonStatusPill extends StatelessWidget {
           color: color,
         ),
       ),
+    );
+  }
+}
+
+/// Compact segmented control for switching between sample video and camera practice.
+class LessonModeSwitch extends StatelessWidget {
+  const LessonModeSwitch({
+    super.key,
+    required this.inCameraStep,
+    required this.onChanged,
+    this.enabled = true,
+  });
+
+  final bool inCameraStep;
+  final ValueChanged<bool> onChanged;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final stack = textScale >= 1.35;
+    final trackColor = dark
+        ? scheme.surfaceContainerHighest.withValues(alpha: 0.65)
+        : scheme.surfaceContainerLow;
+
+    Widget segment({
+      required bool value,
+      required Key buttonKey,
+      required IconData icon,
+      required String label,
+      Key? labelKey,
+    }) {
+      final selected = inCameraStep == value;
+      final fg = selected
+          ? scheme.onPrimary
+          : enabled
+          ? scheme.onSurface
+          : scheme.onSurfaceVariant.withValues(alpha: 0.6);
+      final bg = selected
+          ? (enabled ? scheme.primary : scheme.primary.withValues(alpha: 0.45))
+          : Colors.transparent;
+      final labelWidget = Text(
+        label,
+        key: labelKey,
+        maxLines: stack ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 13,
+          height: 1.2,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
+      );
+      final content = ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: stack ? 12 : 8,
+            vertical: 8,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 17, color: fg),
+              const SizedBox(width: 6),
+              if (stack)
+                Flexible(child: labelWidget)
+              else
+                Flexible(
+                  child: FittedBox(fit: BoxFit.scaleDown, child: labelWidget),
+                ),
+            ],
+          ),
+        ),
+      );
+      final pill = Semantics(
+        container: true,
+        button: true,
+        selected: selected,
+        enabled: enabled,
+        child: Material(
+          key: buttonKey,
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled && !selected ? () => onChanged(value) : null,
+            child: content,
+          ),
+        ),
+      );
+      return stack ? pill : Expanded(child: pill);
+    }
+
+    return Container(
+      key: const ValueKey('lesson-mode-control'),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: trackColor,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: stack
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                segment(
+                  value: false,
+                  buttonKey: const ValueKey('lesson-mode-video'),
+                  icon: Icons.play_circle_outline_rounded,
+                  label: context.l10n.learnReviewSampleVideo,
+                  labelKey: const ValueKey('lesson-back-to-video'),
+                ),
+                const SizedBox(height: 4),
+                segment(
+                  value: true,
+                  buttonKey: const ValueKey('lesson-mode-camera'),
+                  icon: Icons.videocam_outlined,
+                  label: context.l10n.learnCameraPractice,
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                segment(
+                  value: false,
+                  buttonKey: const ValueKey('lesson-mode-video'),
+                  icon: Icons.play_circle_outline_rounded,
+                  label: context.l10n.learnReviewSampleVideo,
+                  labelKey: const ValueKey('lesson-back-to-video'),
+                ),
+                const SizedBox(width: 4),
+                segment(
+                  value: true,
+                  buttonKey: const ValueKey('lesson-mode-camera'),
+                  icon: Icons.videocam_outlined,
+                  label: context.l10n.learnCameraPractice,
+                ),
+              ],
+            ),
     );
   }
 }
@@ -190,7 +333,11 @@ class LessonBottomActionBar extends StatelessWidget {
             tapTargetSize: MaterialTapTargetSize.padded,
           ),
           child: iconOnlyPrev
-              ? const Icon(Icons.chevron_left, size: 22)
+              ? Icon(
+                  Icons.chevron_left,
+                  size: 22,
+                  semanticLabel: context.l10n.learnPreviousLesson,
+                )
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [

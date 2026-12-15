@@ -935,6 +935,10 @@ const learningStudy = {
   "recoveryBusy1": "Close other apps or tabs that use the camera, such as video calls or recorders.",
   "recoveryBusy2": "Then press Try again.",
   "recoveryUnsupported1": "Use a recent version of Chrome, Edge or Safari on a secure (HTTPS) page.",
-  "recoveryUnsupported2": "You can still watch the sample video and come back on another device."
+  "recoveryUnsupported2": "You can still watch the sample video and come back on another device.",
+  "lessonStepSwitcher": "Switch lesson step",
+  "watchSampleTab": "Watch sample video",
+  "framingHandPillOne": "1 hand",
+  "framingHandPillTwo": "2 hands"
 };
 export default learningStudy;

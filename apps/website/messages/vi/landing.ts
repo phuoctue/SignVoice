@@ -4,6 +4,8 @@ export default {
   eyebrow: "Ngôn ngữ ký hiệu Việt Nam",
   heroLine1: "Hiểu nhau hơn",
   heroLine2: "từ một ký hiệu.",
+  introTaglineLead: "Kết nối giao tiếp,",
+  introTaglineAccent: "xóa nhòa khoảng cách",
   heroIntro: "Tra từ, xem video mẫu và luyện giao tiếp ngôn ngữ ký hiệu Việt Nam cho người mới học, người thân và giáo viên.",
   downloadAndroid: "Tải ứng dụng Android",
   downloadAndroidAria: "Tải ứng dụng Android (tệp APK)",

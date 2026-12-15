@@ -26,6 +26,7 @@ class InboxFixture extends UserDataFixture {
             {
               '_id': 'reminder',
               'kind': 'STUDY_REMINDER',
+              'route': '/learn?tab=1',
               'title': 'Đến giờ học rồi!',
               'body': 'Lịch học lúc 19:30',
               'read': read,
@@ -42,6 +43,34 @@ class InboxFixture extends UserDataFixture {
 }
 
 void main() {
+  testWidgets(
+    'startup and light foreground refresh load badge without opening bell',
+    (tester) async {
+      final fixture = InboxFixture()..due = true;
+      final state = AppState(service: fixture.service)
+        ..bindAccount(testUser().id, asGuest: false);
+      await tester.runAsync(state.synchronize);
+      final service = NotificationService(state, onOpen: (_) {})..start();
+      await tester.pump();
+      expect(service.unreadCount, 1);
+      final initial = fixture.calls;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      await tester.pump(const Duration(minutes: 2));
+      expect(fixture.calls, initial);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      service.refreshInbox();
+      await tester.pump();
+      expect(fixture.calls, initial + 1);
+      fixture.due = false;
+      // Force advances the snapshot without relying on the wall-clock cache TTL.
+      await tester.pump(const Duration(minutes: 1));
+      expect(fixture.calls, initial + 2);
+      expect(service.unreadCount, 0);
+      service.dispose();
+      state.dispose();
+      fixture.api.dispose();
+    },
+  );
   test(
     'a push refresh during an inbox request fetches a fresh unread snapshot',
     () async {
@@ -79,8 +108,12 @@ void main() {
       await tester.pumpWidget(
         ChangeNotifierProvider.value(
           value: service,
-          child: const MaterialApp(
-            home: Scaffold(
+          child: MaterialApp(
+            routes: {
+              '/learn?tab=1': (_) =>
+                  const Scaffold(body: Text('Learning route')),
+            },
+            home: const Scaffold(
               body: Column(
                 children: [Text('Trang hiện tại'), NotificationBell()],
               ),
@@ -106,7 +139,7 @@ void main() {
           tester.getRect(find.byType(NotificationBell)).bottom,
         ),
       );
-      await tester.tap(find.text('Đánh dấu đã đọc'));
+      await tester.tap(find.byTooltip('Đánh dấu đã đọc'));
       await tester.pumpAndSettle();
       expect(service.unreadCount, 0);
       expect(find.text('Trang hiện tại'), findsOneWidget);
@@ -115,7 +148,7 @@ void main() {
       expect(find.byType(NotificationInboxDialog), findsNothing);
       expect(service.unreadCount, 0);
       expect(fixture.read, true);
-      expect(find.text('Trang hiện tại'), findsOneWidget);
+      expect(find.text('Learning route'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       service.dispose();
       state.dispose();

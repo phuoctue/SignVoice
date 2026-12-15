@@ -24,6 +24,7 @@ import 'core/app_route.dart';
 import 'core/theme.dart';
 import 'core/navigation.dart';
 import 'core/password_reset_link.dart';
+import 'core/classroom_link.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/auth/change_password_screen.dart';
 import 'features/home/home_screen.dart';
@@ -33,6 +34,7 @@ import 'features/recognition/recognition_screens.dart';
 import 'features/speech/speech_screens.dart';
 import 'features/library/library_screens.dart';
 import 'features/profile/profile_screens.dart';
+import 'features/classrooms/my_classes_screen.dart';
 import 'features/system/system_screens.dart';
 import 'features/recognition/live_camera_screen.dart';
 import 'widgets/ui.dart';
@@ -49,6 +51,7 @@ import 'services/learning/learning_service.dart';
 import 'services/learning/sentence_service.dart';
 import 'services/api/api_client.dart';
 import 'services/notifications/notification_service.dart';
+import 'services/notifications/notification_navigation.dart';
 import 'features/notifications/notification_screens.dart';
 import 'features/rewards/rewards_screen.dart';
 
@@ -81,7 +84,17 @@ class _SignVoiceAppState extends State<SignVoiceApp>
   static final _adminResources = [...adminModules.keys, 'content'];
   final navigatorKey = GlobalKey<NavigatorState>();
   void _openNotification(String route) {
-    navigatorKey.currentState?.pushNamed(route);
+    final navigator = navigatorKey.currentState;
+    if (navigator == null) return;
+    unawaited(
+      openNotificationRoute(
+        navigator,
+        route,
+        languageCode: state.locale.languageCode,
+      ).catchError((Object _) {
+        if (navigator.mounted) navigator.pushNamed('/notifications');
+      }),
+    );
   }
 
   String? pendingNotificationRoute;
@@ -89,7 +102,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
   String? _activeResetLink;
 
   void _receiveResetLink(Object? value) {
-    final route = validatedPasswordResetRoute(value);
+    final route = validatedPasswordResetRoute(value) ?? validatedClassroomRoute(value);
     if (!mounted || route == null || _activeResetLink == route) return;
     _activeResetLink = route;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -498,6 +511,19 @@ class AccessGate extends StatelessWidget {
           ],
         ),
       );
+    }
+    if (Uri.parse(screenId).path == '/app/lop-cua-toi') {
+      final route = validatedClassroomRoute(screenId);
+      if (route == null) {
+        return AppPage(
+          title: context.l10n.notFound,
+          child: EmptyView(
+            title: context.l10n.invalidLink,
+            description: context.l10n.missingPage,
+          ),
+        );
+      }
+      return MyClassesScreen(code: Uri.parse(route).queryParameters['code']);
     }
     if (screenId.startsWith('/collections/')) {
       final parts = Uri.parse(screenId).pathSegments;

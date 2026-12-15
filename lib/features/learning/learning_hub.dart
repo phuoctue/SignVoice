@@ -1,5 +1,6 @@
 import '../../l10n/l10n.dart';
 import '../../core/navigation.dart';
+import '../../core/theme.dart';
 
 import 'dart:async';
 
@@ -59,6 +60,9 @@ class _LearningHubState extends State<LearningHub> {
   String? _selectedGroupKey;
   _HubProgressFilter _hubFilter = _HubProgressFilter.all;
   String _treeSearch = '';
+  LearningPage? _learnerProgress;
+  bool _learnerProgressFailed = false;
+  int _progressRequest = 0;
 
   bool get _useCategoryTree => tab == 0 && hasCategoryHierarchy(_categoryNodes);
 
@@ -99,9 +103,28 @@ class _LearningHubState extends State<LearningHub> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         load();
+        unawaited(_loadLearnerProgress());
         unawaited(_loadCategoryTree());
       }
     });
+  }
+
+  Future<void> _loadLearnerProgress() async {
+    final request = ++_progressRequest;
+    try {
+      // Use the account-wide summary, never a catalog page or warmup cache.
+      final progress = await service.progress();
+      if (mounted && request == _progressRequest) {
+        setState(() {
+          _learnerProgress = progress;
+          _learnerProgressFailed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && request == _progressRequest) {
+        setState(() => _learnerProgressFailed = true);
+      }
+    }
   }
 
   Future<void> _loadCategoryTree() async {
@@ -145,16 +168,11 @@ class _LearningHubState extends State<LearningHub> {
     setState(() {});
     if (controller.loading || controller.error != null) return;
     _warmup?.cancel();
-    if (tab > 1) return;
+    if (tab != 1) return;
     final source = service;
     _warmup = Timer(const Duration(milliseconds: 800), () async {
       try {
-        if (tab == 0) {
-          await source.progress();
-          if (mounted && tab == 0) setState(() {});
-        } else {
-          await source.topics();
-        }
+        await source.topics();
       } catch (_) {
         /* Prefetch must never block navigation or show errors. */
       }
@@ -168,6 +186,7 @@ class _LearningHubState extends State<LearningHub> {
     }
     if (force || background) {
       setState(() => assistantRevision++);
+      unawaited(_loadLearnerProgress());
     }
     return controller.load(page: page, background: background);
   }
@@ -984,12 +1003,15 @@ class _LearningHubState extends State<LearningHub> {
         _treeSearch.isNotEmpty) {
       return null;
     }
+    final progress = _learnerProgress;
+    if (_learnerProgressFailed ||
+        progress == null ||
+        progress.degraded ||
+        progress.summary['total'] != 0 ||
+        progress.summary['sentenceReview'] != 0) {
+      return null;
+    }
     if (treeMode) {
-      final anyEnrolled = treeGroups.any(
-        (group) =>
-            group.items.any((item) => item.enrolled || item.remembered > 0),
-      );
-      if (anyEnrolled) return null;
       for (final group in treeGroups) {
         for (final item in group.items) {
           if (item.id.isNotEmpty &&
@@ -1007,16 +1029,56 @@ class _LearningHubState extends State<LearningHub> {
     }
     final items = data?.items;
     if (items == null || items.isEmpty) return null;
-    if (items.any((item) => item['enrolled'] == true)) return null;
-    final cachedProgress = service.cachedPage('progress', {
-      'page': '1',
-      'stage': 'ALL',
-    });
-    if ((cachedProgress?.summary['total'] as num? ?? 0) > 0 ||
-        (cachedProgress?.summary['sentenceReview'] as num? ?? 0) > 0) {
-      return null;
-    }
     return pickStarterTopicRecord(items);
+  }
+
+  Future<void> _openLearningOptions() async {
+    final signedIn = context.read<AuthProvider?>()?.user?.id != null;
+    final desktop = isDesktopLayout(context);
+    final selected = desktop
+        ? await showDialog<String>(
+            context: context,
+            builder: (panelContext) => Dialog(
+              backgroundColor: Theme.of(panelContext).colorScheme.surface,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+                side: BorderSide(
+                  color: Theme.of(panelContext).colorScheme.outlineVariant,
+                ),
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: 440,
+                  maxHeight: MediaQuery.sizeOf(panelContext).height * 0.8,
+                ),
+                child: _LearningOptionsSheet(
+                  signedIn: signedIn,
+                  showHandle: false,
+                ),
+              ),
+            ),
+          )
+        : await showModalBottomSheet<String>(
+            context: context,
+            isScrollControlled: true,
+            useSafeArea: true,
+            backgroundColor: Theme.of(context).colorScheme.surface,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            builder: (sheetContext) => ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.78,
+              ),
+              child: _LearningOptionsSheet(signedIn: signedIn),
+            ),
+          );
+    if (!mounted || selected == null) return;
+    if (selected == 'offline') {
+      openOfflineLibrary(context);
+    } else {
+      pushAppRoute(context, selected);
+    }
   }
 
   @override
@@ -1030,85 +1092,43 @@ class _LearningHubState extends State<LearningHub> {
       0,
       (sum, g) => sum + g.items.length,
     );
-
-    final learningMenu = PopupMenuButton<String>(
-      key: const ValueKey('learning-menu'),
-      tooltip: context.l10n.learnLearningOptions,
-      color: Theme.of(context).colorScheme.surfaceContainerHigh,
-      surfaceTintColor: Colors.transparent,
-      elevation: 8,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      constraints: const BoxConstraints(minWidth: 224, maxWidth: 280),
-      menuPadding: const EdgeInsets.symmetric(vertical: 4),
-      style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.padded),
-      onSelected: (value) {
-        if (value == 'offline') {
-          openOfflineLibrary(context);
-        } else {
-          pushAppRoute(context, value);
-        }
-      },
-      itemBuilder: (_) {
-        final signedIn = context.read<AuthProvider?>()?.user?.id != null;
-        final scheme = Theme.of(context).colorScheme;
-        Widget row(IconData icon, String label) => Row(
+    final scheme = Theme.of(context).colorScheme;
+    final learningMenu = Tooltip(
+      message: context.l10n.learnLearningOptions,
+      child: OutlinedButton(
+        key: const ValueKey('learning-menu'),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          backgroundColor: scheme.surfaceContainerHigh,
+          foregroundColor: scheme.onSurface,
+          side: BorderSide(color: scheme.outlineVariant),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
+        ),
+        onPressed: _openLearningOptions,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 20, color: scheme.onSurfaceVariant),
-            const SizedBox(width: 12),
+            Icon(Icons.tune_rounded, size: 19, color: scheme.primary),
+            const SizedBox(width: 8),
             Flexible(
               child: Text(
-                label,
+                context.l10n.learnLearningOptions,
                 style: TextStyle(
                   fontSize: 14,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                   color: scheme.onSurface,
                 ),
               ),
             ),
-          ],
-        );
-        return [
-          if (signedIn) ...[
-            PopupMenuItem(
-              value: 'offline',
-              height: 48,
-              child: row(
-                Icons.download_for_offline_outlined,
-                context.l10n.offlineLearning,
-              ),
+            const SizedBox(width: 6),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 20,
+              color: scheme.onSurfaceVariant,
             ),
-            const PopupMenuDivider(height: 1),
-          ],
-          PopupMenuItem(
-            value: '/learn/history',
-            height: 48,
-            child: row(Icons.history, context.l10n.learnLearningHistory),
-          ),
-          const PopupMenuDivider(height: 1),
-          PopupMenuItem(
-            value: '/learn/insights',
-            height: 48,
-            child: row(
-              Icons.bar_chart_outlined,
-              context.l10n.learnStatisticsGoals,
-            ),
-          ),
-        ];
-      },
-      child: Ink(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.menu_rounded),
-            const SizedBox(width: 8),
-            Flexible(child: Text(context.l10n.learnLearningOptions)),
-            const SizedBox(width: 8),
-            const Icon(Icons.expand_more, size: 20),
           ],
         ),
       ),
@@ -1147,6 +1167,23 @@ class _LearningHubState extends State<LearningHub> {
           const SizedBox(height: 12),
           if (!widget.personalOnly) LearningTabs(selected: tab),
           if (!widget.personalOnly) const OfflineDiscoveryBanner(),
+          if (!widget.personalOnly && tab == 0 && _learnerProgressFailed) ...[
+            Semantics(
+              liveRegion: true,
+              child: Notice(
+                context.l10n.learnUnableToLoadStatisticsPleaseTryAgain,
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('hub-progress-retry'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: _loadLearnerProgress,
+                child: Text(context.l10n.retry),
+              ),
+            ),
+          ],
           if (!widget.personalOnly && tab == 0 && starterTopic == null) ...[
             const SizedBox(height: 12),
             TodayQueueCard(service: service),
@@ -1484,6 +1521,229 @@ class _LearningHubState extends State<LearningHub> {
             ],
           ],
         ], padding: pageInsets(context)),
+      ),
+    );
+  }
+}
+
+class _LearningOptionsSheet extends StatelessWidget {
+  const _LearningOptionsSheet({
+    required this.signedIn,
+    this.showHandle = true,
+  });
+
+  final bool signedIn;
+  final bool showHandle;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final options =
+        <
+          ({
+            Key key,
+            String value,
+            IconData icon,
+            Color accent,
+            String title,
+            String description,
+          })
+        >[
+          if (signedIn)
+            (
+              key: const ValueKey('learning-option-offline'),
+              value: 'offline',
+              icon: Icons.download_for_offline_outlined,
+              accent: isDark ? const Color(0xFF5EEAD4) : AppColors.teal,
+              title: context.l10n.offlineLearning,
+              description: context.l10n.learnOfflineLearningOptionDesc,
+            ),
+          (
+            key: const ValueKey('learning-option-history'),
+            value: '/learn/history',
+            icon: Icons.history,
+            accent: scheme.primary,
+            title: context.l10n.learnLearningHistory,
+            description: context.l10n.learnLearningHistoryOptionDesc,
+          ),
+          (
+            key: const ValueKey('learning-option-insights'),
+            value: '/learn/insights',
+            icon: Icons.bar_chart_outlined,
+            accent: isDark ? const Color(0xFFC4B5FD) : AppColors.purple,
+            title: context.l10n.learnStatisticsGoals,
+            description: context.l10n.learnStatisticsGoalsOptionDesc,
+          ),
+        ];
+
+    return Semantics(
+      namesRoute: true,
+      label: context.l10n.learnLearningOptions,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          key: const ValueKey('learning-options-sheet'),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (showHandle) ...[
+                Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: Text(
+                        context.l10n.learnLearningOptions,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const ValueKey('learning-options-close'),
+                    tooltip: context.l10n.learnClose,
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < options.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 10),
+                        _LearningOptionTile(
+                          key: options[i].key,
+                          icon: options[i].icon,
+                          accent: options[i].accent,
+                          title: options[i].title,
+                          description: options[i].description,
+                          onTap: () => Navigator.pop(context, options[i].value),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LearningOptionTile extends StatelessWidget {
+  const _LearningOptionTile({
+    super.key,
+    required this.icon,
+    required this.accent,
+    required this.title,
+    required this.description,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color accent;
+  final String title;
+  final String description;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      child: Material(
+        color: scheme.surfaceContainerHigh,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 62),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              child: Row(
+                children: [
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(icon, size: 20, color: accent),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          description,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            height: 1.3,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ExcludeSemantics(
+                    child: Icon(
+                      Icons.chevron_right_rounded,
+                      size: 20,
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
