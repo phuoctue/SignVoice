@@ -311,10 +311,22 @@ test("BrandIntro and landing styles keep CSP nonce, fallback safety, and image r
   assert.match(introCss, /brand-intro-brand-fallback\s+0\.3s\s+ease\s+9s/);
   assert.match(introCss, /brand-intro-aura/);
   assert.match(introCss, /brand-intro-word-sheen/);
+  assert.match(introCss, /\.brand-intro-tagline-lead\s*\{\s*color:\s*var\(--ink\);/);
+  assert.match(introCss, /\.brand-intro-tagline-accent\s*\{\s*color:\s*var\(--primary-hover\);/);
+  assert.match(introCss, /@keyframes brand-intro-tagline-rise/);
+  assert.match(introCss, /:root\[data-intro-stage="flight"\] \.brand-intro-tagline/);
   assert.match(introCss, /:root\[data-intro-reveal="home"\]/);
   assert.match(introCss, /:root\[data-intro="handoff"\] \.brand-handoff/);
   assert.doesNotMatch(introCss, /data-motion/);
-  assert.match(introCss, /prefers-reduced-motion: reduce/);
+  assert.match(introCss, /prefers-reduced-motion: reduce[\s\S]*\.brand-intro-tagline,\s*\.brand-intro-tagline-word\s*\{[\s\S]*animation:\s*none;[\s\S]*opacity:\s*1;[\s\S]*transform:\s*none;/);
+
+  const homePage = readFileSync(new URL("./page.tsx", import.meta.url), "utf8");
+  const loginPage = readFileSync(new URL("./(auth)/dang-nhap/page.tsx", import.meta.url), "utf8");
+  for (const pageSrc of [homePage, loginPage]) {
+    assert.match(pageSrc, /heroLine1/);
+    assert.match(pageSrc, /heroLine2/);
+    assert.match(pageSrc, /tagline=\{tagline\}/);
+  }
 
   const globalsCss = readFileSync(new URL("./globals.css", import.meta.url), "utf8");
   assert.match(globalsCss, /img\[data-reveal="waiting"\]/);
@@ -322,15 +334,20 @@ test("BrandIntro and landing styles keep CSP nonce, fallback safety, and image r
   assert.match(globalsCss, /blur\(8px\)/);
 });
 
-test("INTRO2 timings match 3.4-3.8s total choreography and 1.0-1.4s signed-in hand-off", () => {
+test("INTRO2+INTROTAG timings stay within budget (+350ms tagline hold) and 1.0-1.4s signed-in hand-off", () => {
   assert.equal(INTRO_TIMINGS.assemblyMs, 1400);
   assert.equal(INTRO_TIMINGS.holdMs, 350);
   assert.equal(INTRO_TIMINGS.wordmarkStartMs, INTRO_TIMINGS.assemblyMs + INTRO_TIMINGS.holdMs);
   assert.equal(INTRO_TIMINGS.wordmarkMs, 900);
-  assert.equal(INTRO_TIMINGS.flipStartMs, INTRO_TIMINGS.wordmarkStartMs + INTRO_TIMINGS.wordmarkMs);
+  assert.ok(INTRO_TIMINGS.taglineStartMs >= INTRO_TIMINGS.wordmarkStartMs);
+  assert.ok(INTRO_TIMINGS.taglineHoldMs <= 400, "tagline extension must stay within +400ms budget");
+  assert.equal(
+    INTRO_TIMINGS.flipStartMs,
+    INTRO_TIMINGS.wordmarkStartMs + INTRO_TIMINGS.wordmarkMs + INTRO_TIMINGS.taglineHoldMs,
+  );
   assert.equal(INTRO_TIMINGS.flipDurationMs, 800);
   const totalMs = INTRO_TIMINGS.flipStartMs + INTRO_TIMINGS.flipDurationMs + INTRO_TIMINGS.veilFadeMs;
-  assert.ok(totalMs >= 3400 && totalMs <= 3800, `Expected total intro ${totalMs}ms within 3400-3800ms`);
+  assert.ok(totalMs >= 3700 && totalMs <= 4130, `Expected total intro ${totalMs}ms within 3700-4130ms`);
   assert.equal(INTRO_TIMINGS.fallbackSeconds, 9);
   assert.ok(INTRO_TIMINGS.handoffMs >= 1000 && INTRO_TIMINGS.handoffMs <= 1400);
 });

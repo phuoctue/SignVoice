@@ -15,10 +15,15 @@ export async function generateMetadata() {
 }
 
 export default async function Home() {
-  const [nonce, locale] = await Promise.all([
+  const [nonce, locale, t] = await Promise.all([
     headers().then((h) => h.get("x-nonce") ?? undefined),
     getLocale(),
+    getT("landing"),
   ]);
+  const tagline = {
+    lead: locale === "vi" ? `${t("heroLine1")},` : t("heroLine1"),
+    accent: t("heroLine2"),
+  };
   const { samples, total, topics, greeting, observe } = await Promise.resolve()
     .then(() => loadLandingDictionary())
     .catch(() => ({ samples: null, total: undefined, topics: undefined, greeting: undefined, observe: undefined }));
@@ -27,7 +32,7 @@ export default async function Home() {
     <script nonce={nonce} dangerouslySetInnerHTML={{ __html: legacyRootScript }} />
     {/* biome-ignore lint/security/noDangerouslySetInnerHtml: Static schema.org WebSite JSON-LD escaped by serializeJsonLd. */}
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: serializeJsonLd(websiteJsonLd(locale)) }} />
-    <BrandIntro scope="home" />
+    <BrandIntro scope="home" tagline={tagline} />
     <SiteFrame current="home"><Landing samples={samples} total={total} topics={topics} greeting={greeting} observe={observe} /></SiteFrame>
   </>;
 }

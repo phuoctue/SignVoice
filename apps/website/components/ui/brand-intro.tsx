@@ -47,6 +47,19 @@ function landmarkStyle(dx: number, dy: number, delayMs: number): CSSProperties {
   } as CSSProperties;
 }
 
+function taglineWordStyle(delayMs: number): CSSProperties {
+  return { "--td": `${delayMs}ms` } as CSSProperties;
+}
+
+function splitTaglineWords(text: string, startMs: number): Array<{ word: string; delayMs: number }> {
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  return words.map((word, offset) => ({
+    word,
+    delayMs: startMs + offset * INTRO_TIMINGS.taglineStaggerMs,
+  }));
+}
+
+type TaglineCopy = { lead: string; accent: string };
 type HandoffCopy = { greeting: string; greetingNamed: string; status: string };
 const defaultHandoffCopy: HandoffCopy = {
   greeting: "Chào mừng trở lại",
@@ -54,7 +67,19 @@ const defaultHandoffCopy: HandoffCopy = {
   status: "Đang vào SignVoice…",
 };
 
-export function BrandIntro({ scope, handoffCopy = defaultHandoffCopy }: { scope: IntroScope; handoffCopy?: HandoffCopy }) {
+export function BrandIntro({
+  scope,
+  handoffCopy = defaultHandoffCopy,
+  tagline,
+}: {
+  scope: IntroScope;
+  handoffCopy?: HandoffCopy;
+  tagline?: TaglineCopy;
+}) {
+  const leadWords = tagline ? splitTaglineWords(tagline.lead, INTRO_TIMINGS.taglineStartMs) : [];
+  const accentStartMs =
+    INTRO_TIMINGS.taglineStartMs + leadWords.length * INTRO_TIMINGS.taglineStaggerMs + 48;
+  const accentWords = tagline ? splitTaglineWords(tagline.accent, accentStartMs) : [];
   const lockupRef = useRef<HTMLDivElement>(null);
   const markRef = useRef<HTMLDivElement>(null);
   const veilRef = useRef<HTMLDivElement>(null);
@@ -225,54 +250,82 @@ export function BrandIntro({ scope, handoffCopy = defaultHandoffCopy }: { scope:
           <div className="brand-intro-aura" />
           <div className="brand-intro-sweep" />
         </div>
-        <div className="brand-intro-lockup" ref={lockupRef}>
-          <div className="brand-intro-slide">
-            <div className="brand-intro-mark" ref={markRef}>
-              <svg className="brand-intro-layer" viewBox="0 0 128 128" fill="none" aria-hidden="true">
-                <g className="brand-intro-landmarks">
-                  {HAND_LANDMARKS.map(([cx, cy, dx, dy, r, delay, tip]) => (
-                    <circle
-                      key={`${cx}-${cy}-${delay}`}
-                      className={tip ? "brand-intro-dot brand-intro-dot-tip" : "brand-intro-dot"}
-                      cx={cx}
-                      cy={cy}
-                      r={r}
-                      style={landmarkStyle(dx, dy, delay)}
-                    />
-                  ))}
-                </g>
-                <rect className="brand-intro-ring" x="2" y="2" width="124" height="124" rx="31" />
-                <rect className="brand-intro-base" width="128" height="128" rx="32" fill="#2563EB" />
-                <g stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round">
-                  <g className="brand-intro-shard brand-intro-shard-1">
-                    <path className="brand-intro-line brand-intro-line-1" pathLength={1} d="M38 84q0-18 18-30" />
+        <div className="brand-intro-stage">
+          <div className="brand-intro-lockup" ref={lockupRef}>
+            <div className="brand-intro-slide">
+              <div className="brand-intro-mark" ref={markRef}>
+                <svg className="brand-intro-layer" viewBox="0 0 128 128" fill="none" aria-hidden="true">
+                  <g className="brand-intro-landmarks">
+                    {HAND_LANDMARKS.map(([cx, cy, dx, dy, r, delay, tip]) => (
+                      <circle
+                        key={`${cx}-${cy}-${delay}`}
+                        className={tip ? "brand-intro-dot brand-intro-dot-tip" : "brand-intro-dot"}
+                        cx={cx}
+                        cy={cy}
+                        r={r}
+                        style={landmarkStyle(dx, dy, delay)}
+                      />
+                    ))}
                   </g>
-                  <g className="brand-intro-shard brand-intro-shard-2">
-                    <path className="brand-intro-line brand-intro-line-2" pathLength={1} d="M56 35v38" />
+                  <rect className="brand-intro-ring" x="2" y="2" width="124" height="124" rx="31" />
+                  <rect className="brand-intro-base" width="128" height="128" rx="32" fill="#2563EB" />
+                  <g stroke="#FFFFFF" strokeWidth="7" strokeLinecap="round">
+                    <g className="brand-intro-shard brand-intro-shard-1">
+                      <path className="brand-intro-line brand-intro-line-1" pathLength={1} d="M38 84q0-18 18-30" />
+                    </g>
+                    <g className="brand-intro-shard brand-intro-shard-2">
+                      <path className="brand-intro-line brand-intro-line-2" pathLength={1} d="M56 35v38" />
+                    </g>
+                    <g className="brand-intro-shard brand-intro-shard-3">
+                      <path className="brand-intro-line brand-intro-line-3" pathLength={1} d="M69 44v30" />
+                    </g>
+                    <g className="brand-intro-shard brand-intro-shard-4">
+                      <path className="brand-intro-line brand-intro-line-4" pathLength={1} d="M82 52v22" />
+                    </g>
+                    <g className="brand-intro-shard brand-intro-shard-5">
+                      <path className="brand-intro-line brand-intro-line-5" pathLength={1} d="M38 84q19 14 39 4" />
+                    </g>
+                    <g className="brand-intro-shard brand-intro-shard-6">
+                      <path className="brand-intro-line brand-intro-line-6" pathLength={1} d="M91 70q12 11 5 20" />
+                      <path className="brand-intro-wave brand-intro-wave-2" pathLength={1} d="M97 95q7 9 1 17" />
+                    </g>
                   </g>
-                  <g className="brand-intro-shard brand-intro-shard-3">
-                    <path className="brand-intro-line brand-intro-line-3" pathLength={1} d="M69 44v30" />
-                  </g>
-                  <g className="brand-intro-shard brand-intro-shard-4">
-                    <path className="brand-intro-line brand-intro-line-4" pathLength={1} d="M82 52v22" />
-                  </g>
-                  <g className="brand-intro-shard brand-intro-shard-5">
-                    <path className="brand-intro-line brand-intro-line-5" pathLength={1} d="M38 84q19 14 39 4" />
-                  </g>
-                  <g className="brand-intro-shard brand-intro-shard-6">
-                    <path className="brand-intro-line brand-intro-line-6" pathLength={1} d="M91 70q12 11 5 20" />
-                    <path className="brand-intro-wave brand-intro-wave-2" pathLength={1} d="M97 95q7 9 1 17" />
-                  </g>
-                </g>
-              </svg>
-            </div>
-            <span className="brand-intro-word">
-              <span className="brand-intro-word-text">
-                SignVoice
-                <span className="brand-intro-word-sheen" aria-hidden="true">SignVoice</span>
+                </svg>
+              </div>
+              <span className="brand-intro-word">
+                <span className="brand-intro-word-text">
+                  SignVoice
+                  <span className="brand-intro-word-sheen" aria-hidden="true">SignVoice</span>
+                </span>
               </span>
-            </span>
+            </div>
           </div>
+          {tagline && (leadWords.length > 0 || accentWords.length > 0) && (
+            <p className="brand-intro-tagline">
+              <span className="brand-intro-tagline-phrase brand-intro-tagline-lead">
+                {leadWords.map(({ word, delayMs }) => (
+                  <span
+                    key={`lead-${delayMs}-${word}`}
+                    className="brand-intro-tagline-word"
+                    style={taglineWordStyle(delayMs)}
+                  >
+                    {word}
+                  </span>
+                ))}
+              </span>
+              <span className="brand-intro-tagline-phrase brand-intro-tagline-accent">
+                {accentWords.map(({ word, delayMs }) => (
+                  <span
+                    key={`accent-${delayMs}-${word}`}
+                    className="brand-intro-tagline-word"
+                    style={taglineWordStyle(delayMs)}
+                  >
+                    {word}
+                  </span>
+                ))}
+              </span>
+            </p>
+          )}
         </div>
       </div>
 
