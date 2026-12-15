@@ -82,6 +82,7 @@
   "noticeScheduleTestTitle": "SignVoice study schedule test",
   "noticeScheduleTestBody": "Your phone's reminder schedule is working.",
   "noticePermissionRequired": "Allow notifications in the app settings.",
+  "noticePermissionExplanation": "Allow SignVoice notifications to receive study reminders and updates in your notification shade, even when the app is closed. Your app icon shows an unread count or dot depending on your launcher. You can turn this permission off in your phone settings.",
   "noticeInboxError": "Could not load notifications. Try again.",
   "noticePushRegisterError": "Could not register push notifications. On-device study reminders still work independently.",
   "noticePushRetryError": "Could not register push notifications. Try again when online.",

@@ -6,7 +6,7 @@ import {connectDatabase, disconnectDatabase} from '../src/config/database';
 import {User, UserSettings, Category, DictionaryEntry} from '../src/models';
 import {WordProgress} from '../src/models/Learning.model';
 import {UserNotification, NotificationDevice} from '../src/models/Notification.model';
-import {createRewardNotification, refreshNotifications} from '../src/services/notification.service';
+import {createRewardNotification, refreshNotifications, deliverNotificationBatch} from '../src/services/notification.service';
 import {grantRewardsBulk} from '../src/services/rewards.service';
 import {RewardDefinition} from '../src/models/Reward.model';
 import {userTransaction} from '../src/services/user-data.service';
@@ -73,8 +73,24 @@ it.each(['vi', 'en'])('creates a localized %s test notification and sends unchan
   const payloads: any[] = [];
   vi.spyOn(GoogleAuth.prototype, 'getClient').mockResolvedValue({request: async (payload: unknown) => {payloads.push(payload); return {};}} as any);
   await request(app).post('/api/v1/users/notification-devices').set('Authorization', auth).send({token: 'fixture-token-for-language', platform: 'android'}).expect(200);
+  await UserNotification.create([
+    {userId: id, key: 'TEST:read', kind: 'TEST', title, body, read: true, route: '/notifications', expiresAt: new Date(Date.now() + 86400000)},
+    {userId: id, key: 'TEST:expired', kind: 'TEST', title, body, route: '/notifications', expiresAt: new Date(Date.now() - 86400000)},
+  ]);
+  // Keep fixtures outside the test endpoint's ten-second creation throttle.
+  await UserNotification.collection.updateMany({userId: id}, {$set: {createdAt: new Date(Date.now() - 60000)}});
   const response = await request(app).post('/api/v1/users/notifications/test').set('Authorization', auth).send({}).expect(201);
   expect(response.body.data.notification).toMatchObject({title, body});
   expect(payloads[0].data.message).toMatchObject({token: 'fixture-token-for-language', data: {userId: String(id), title, body, route: '/notifications', notificationId: response.body.data.notification._id, expiresAt: String(+new Date(response.body.data.notification.expiresAt))}, android: {priority: 'high', ttl: '86400s'}});
+  expect(payloads[0].data.message.data.unreadCount).toBe('1');
+  expect(payloads[0].data.message.notification).toBeUndefined();
+  expect(payloads[0].data.message.data.silent).toBe('false');
+  await UserNotification.create({userId: id, key: 'STUDY_REMINDER:badge-sync', kind: 'STUDY_REMINDER', title, body,
+    route: '/learn?tab=1', createdAt: new Date(Math.max(Date.now(), +new Date(response.body.data.notification.createdAt) + 1)), expiresAt: new Date(Date.now() + 86400000)});
+  await deliverNotificationBatch(undefined, id);
+  const sync = payloads.find(payload => payload.data.message.data.silent === 'true')?.data.message.data;
+  expect(sync).toMatchObject({unreadCount: '2', route: '/badge-sync'});
+  // This is the route allowlist shipped by the previous APK: no duplicate local reminder.
+  expect(['/notifications', '/learn', '/learn?tab=1', '/rewards']).not.toContain(sync.route);
   await NotificationDevice.deleteMany({userId: id});
 });

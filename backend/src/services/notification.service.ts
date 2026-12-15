@@ -95,13 +95,14 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
 
 type PushDeliveryError = {code?: unknown; response?: {data?: {error?: {details?: {errorCode?: unknown}[]}}}} | null | undefined;
 let googleAuth: GoogleAuth | undefined;
-async function sendPush(token: string, notice: Pick<InstanceType<typeof UserNotification>, '_id' | 'userId' | 'title' | 'body' | 'route' | 'expiresAt'>) {
+async function sendPush(token: string, notice: Pick<InstanceType<typeof UserNotification>, '_id' | 'userId' | 'kind' | 'title' | 'body' | 'route' | 'expiresAt'>, unreadCount: number) {
   googleAuth ??= new GoogleAuth({keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
     scopes: ['https://www.googleapis.com/auth/firebase.messaging']});
   const client = await googleAuth.getClient();
   await client.request({url: `https://fcm.googleapis.com/v1/projects/${encodeURIComponent(process.env.FIREBASE_PROJECT_ID!)}/messages:send`, method: 'POST',
     data: {message: {token, data: {userId: String(notice.userId), title: notice.title, body: notice.body,
-      route: notice.route, notificationId: String(notice._id), expiresAt: String(+new Date(notice.expiresAt))},
+      // Legacy clients reject this sync-only route and keep their existing local alarm.
+      route: notice.kind === 'STUDY_REMINDER' ? '/badge-sync' : notice.route, notificationId: String(notice._id), expiresAt: String(+new Date(notice.expiresAt)), unreadCount: String(unreadCount), silent: String(notice.kind === 'STUDY_REMINDER')},
       android: {priority: 'high', ttl: '86400s'}}}, timeout: 15000});
 }
 
@@ -130,8 +131,8 @@ export async function deliverNotificationBatch(send = sendPush, onlyUser?: Types
       await refreshNotifications(device.userId);
       const notices = await UserNotification.find({userId: device.userId, createdAt: {$gt: device.deliveredAt}, expiresAt: {$gt: now}}).sort({createdAt: 1}).limit(10);
       for (const notice of notices) {
-        // Android already schedules this reminder locally, including while offline.
-        const enabled = !notice.kind.startsWith('CLASS_') && notice.kind !== 'STUDY_REMINDER' && (notice.kind === 'TEST' || notice.kind === 'REWARD' ||
+        // Local study alarms alert offline; their push only synchronizes the inbox badge silently.
+        const enabled = !notice.kind.startsWith('CLASS_') && (notice.kind === 'STUDY_REMINDER' || notice.kind === 'TEST' || notice.kind === 'REWARD' ||
           (notice.kind === 'TEACHER' ? settings?.notificationPreferences?.updates !== false :
             notice.kind === 'NEW_WORDS' ? settings?.notificationPreferences?.newWords !== false : settings?.notificationPreferences?.favorites !== false));
         // Re-check ownership immediately before delivery after a token transfer/logout.
@@ -141,9 +142,10 @@ export async function deliverNotificationBatch(send = sendPush, onlyUser?: Types
           if (!currentUser?.isActive() || currentUser.passwordVersion !== activeSession.passwordVersion ||
               sessionEpoch(currentUser.sessionRevocationEpoch) !== sessionEpoch(activeSession.userEpoch)) break;
           await assertSessionChain(activeSession);
+          const unreadCount = await UserNotification.countDocuments({userId: device.userId, read: false, expiresAt: {$gt: new Date()}});
           // Reviewer text stays in the authenticated inbox, never on the lock screen.
           await send(device.token, notice.kind === 'TEACHER' ? {...notice.toObject(),
-            title: 'Cập nhật đăng ký giáo viên', body: 'Mở SignVoice để xem trạng thái đăng ký giáo viên của bạn.'} : notice);
+            title: 'Cập nhật đăng ký giáo viên', body: 'Mở SignVoice để xem trạng thái đăng ký giáo viên của bạn.'} : notice, unreadCount);
         }
         await NotificationDevice.updateOne({_id: device._id, userId: device.userId}, {$set: {deliveredAt: notice.createdAt}});
       }

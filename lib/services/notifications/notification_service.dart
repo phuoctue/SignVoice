@@ -5,6 +5,8 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart'
+    show WidgetsBinding, WidgetsBindingObserver, AppLifecycleState;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -16,21 +18,25 @@ import '../../l10n/app_localizations.dart';
 import 'notification_background.dart';
 import 'push_notice.dart';
 import 'deferred_study_reminder.dart';
+import 'notification_destination.dart';
 
 /// Coordinates one device with the current account. Operations are serialized so
 /// a late save or login cannot leave the previous account's alarms installed.
-class NotificationService extends ChangeNotifier {
+class NotificationService extends ChangeNotifier with WidgetsBindingObserver {
   NotificationService(this.state, {required this.onOpen});
   List<Map<String, dynamic>> inbox = [];
   bool inboxLoading = false;
   bool deleting = false;
   int? inboxTotal;
   int? _unread;
+  int? _pushUnread;
   VoidCallback? _undoDelete;
   int? _inboxEpoch;
   String? inboxError;
   int get unreadCount =>
-      _unread ?? inbox.where((item) => item['read'] != true).length;
+      _pushUnread ??
+      _unread ??
+      inbox.where((item) => item['read'] != true).length;
   DateTime? _inboxLoadedAt;
   int _inboxGeneration = 0;
   final AppState state;
@@ -45,8 +51,12 @@ class NotificationService extends ChangeNotifier {
   String? pushError;
   static const _settings = MethodChannel('signvoice/notifications');
   int inboxRevision = 0;
+  int _pushRevision = 0;
+  int _mutationRevision = 0;
+  int _mutationsInFlight = 0;
   void refreshInbox() {
     inboxRevision++;
+    unawaited(loadInbox(force: true));
     _notify();
   }
 
@@ -57,12 +67,16 @@ class NotificationService extends ChangeNotifier {
   Future<void> _pushQueue = Future.value();
   Future<void>? _pushInitializing;
   Future<void> _ownerWrites = Future.value();
+  Future<void> _badgeQueue = Future.value();
+  int? _badgeCount;
+  bool _reloadInbox = false;
   StreamSubscription<String>? _tokens;
   StreamSubscription<RemoteMessage>? _messages, _opened;
   String? _signature, _owner;
   int _generation = 0;
   bool _disposed = false;
   Timer? _reminderTimer;
+  bool _foreground = true;
   ValueNotifier<int>? _learningChanges;
   void _refreshLearning() {
     if (state.studyReminder.enabled) {
@@ -72,14 +86,23 @@ class NotificationService extends ChangeNotifier {
   }
 
   void start() {
+    WidgetsBinding.instance.addObserver(this);
+    _foreground =
+        WidgetsBinding.instance.lifecycleState == null ||
+        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     state.addListener(refresh);
     _learningChanges = state.service?.api.learningChanged;
     _learningChanges?.addListener(_refreshLearning);
-    _reminderTimer = Timer.periodic(
-      const Duration(minutes: 1),
-      (_) => _refreshLearning(),
-    );
+    _reminderTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (_foreground) unawaited(loadInbox(force: true));
+      _refreshLearning();
+    });
     refresh();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
   }
 
   Future<void> loadInbox({bool force = false}) async {
@@ -87,18 +110,31 @@ class NotificationService extends ChangeNotifier {
         !state.persisted ||
         !state.ready ||
         state.guest ||
-        state.accountId == null ||
-        inboxLoading ||
-        deleting) {
+        state.accountId == null) {
+      return;
+    }
+    if (deleting) {
+      if (force) _reloadInbox = true;
+      return;
+    }
+    if (inboxLoading) {
+      if (force) _reloadInbox = true;
       return;
     }
     if (!force &&
+        inboxError == null &&
         _inboxLoadedAt != null &&
         DateTime.now().difference(_inboxLoadedAt!) <
             const Duration(seconds: 25)) {
       return;
     }
-    final epoch = state.accountEpoch, generation = ++_inboxGeneration;
+    final epoch = state.accountEpoch,
+        generation = ++_inboxGeneration,
+        revision = inboxRevision,
+        pushRevision = _pushRevision,
+        mutationRevision = _mutationRevision,
+        mutationPending = _mutationsInFlight > 0;
+    _reloadInbox = false;
     inboxLoading = true;
     inboxError = null;
     _notify();
@@ -109,12 +145,23 @@ class NotificationService extends ChangeNotifier {
           !state.isCurrent(epoch)) {
         return;
       }
+      // Rows and totals can straddle a mutation on the server.
+      if (mutationPending ||
+          mutationRevision != _mutationRevision ||
+          _mutationsInFlight > 0) {
+        _reloadInbox = true;
+        return;
+      }
+      if (revision != inboxRevision || pushRevision != _pushRevision) return;
       inboxTotal = (result['total'] as num?)?.toInt();
       _unread = (result['unread'] as num?)?.toInt();
       inbox = (result['items'] as List? ?? [])
           .map((item) => Map<String, dynamic>.from(item as Map))
           .toList();
       _inboxLoadedAt = DateTime.now();
+      _pushUnread = null;
+      // A background isolate may have changed the system notice, even at count zero.
+      _badgeCount = null;
     } catch (_) {
       if (!_disposed &&
           generation == _inboxGeneration &&
@@ -125,8 +172,30 @@ class NotificationService extends ChangeNotifier {
       if (!_disposed && generation == _inboxGeneration) {
         inboxLoading = false;
         _notify();
+        if (_reloadInbox && _mutationsInFlight == 0 && !deleting) {
+          unawaited(loadInbox(force: true));
+        }
       }
     }
+  }
+
+  void _beginMutation() {
+    _mutationRevision++;
+    _mutationsInFlight++;
+  }
+
+  void _finishMutation(int epoch) {
+    if (_disposed || !state.isCurrent(epoch)) return;
+    _mutationsInFlight--;
+    _notify();
+    if (_mutationsInFlight == 0) {
+      unawaited(loadInbox(force: true));
+    }
+  }
+
+  void _finishDelete(int epoch) {
+    deleting = false;
+    _finishMutation(epoch);
   }
 
   ({VoidCallback undo, Future<bool> done}) deleteNotification(
@@ -139,6 +208,7 @@ class NotificationService extends ChangeNotifier {
     final epoch = state.accountEpoch,
         previous = [...inbox],
         total = inboxTotal,
+        unreadBefore = unreadCount,
         overflowUnread =
             (unreadCount - inbox.where((row) => row['read'] != true).length)
                 .clamp(0, unreadCount);
@@ -151,8 +221,9 @@ class NotificationService extends ChangeNotifier {
         inbox = previous;
         inboxTotal = total;
         _unread =
-            overflowUnread +
-            previous.where((row) => row['read'] != true).length;
+            (overflowUnread +
+                    previous.where((row) => row['read'] != true).length)
+                .clamp(0, unreadBefore);
       }
     }
 
@@ -163,8 +234,7 @@ class NotificationService extends ChangeNotifier {
       state.removeListener(onAccountChange);
       _undoDelete = null;
       restore();
-      deleting = false;
-      _notify();
+      _finishDelete(epoch);
       done.complete(true);
     }
 
@@ -173,13 +243,13 @@ class NotificationService extends ChangeNotifier {
     };
     state.addListener(onAccountChange);
     _undoDelete = undo;
-    _inboxGeneration++;
-    inboxLoading = false;
+    _beginMutation();
     deleting = true;
     _unread = (unreadCount - (item['read'] == true ? 0 : 1)).clamp(
       0,
       unreadCount,
     );
+    _pushUnread = null;
     inbox = inbox.where((row) => row['_id'] != item['_id']).toList();
     if (inboxTotal != null) {
       inboxTotal = (inboxTotal! - 1).clamp(0, inboxTotal!);
@@ -197,8 +267,7 @@ class NotificationService extends ChangeNotifier {
         restore();
       }
       if (!_disposed && state.isCurrent(epoch)) {
-        deleting = false;
-        _notify();
+        _finishDelete(epoch);
       }
       done.complete(success);
     });
@@ -210,15 +279,16 @@ class NotificationService extends ChangeNotifier {
     final epoch = state.accountEpoch,
         previous = [...inbox],
         total = inboxTotal,
+        unreadBefore = unreadCount,
         overflowUnread =
             (unreadCount - inbox.where((row) => row['read'] != true).length)
                 .clamp(0, unreadCount);
-    _inboxGeneration++;
-    inboxLoading = false;
+    _beginMutation();
     deleting = true;
     inbox = [];
     inboxTotal = 0;
     _unread = 0;
+    _pushUnread = null;
     _notify();
     try {
       await state.service!.clearNotifications();
@@ -228,45 +298,185 @@ class NotificationService extends ChangeNotifier {
         inbox = previous;
         inboxTotal = total;
         _unread =
-            overflowUnread +
-            previous.where((row) => row['read'] != true).length;
+            (overflowUnread +
+                    previous.where((row) => row['read'] != true).length)
+                .clamp(0, unreadBefore);
       }
       return false;
     } finally {
       if (!_disposed && state.isCurrent(epoch)) {
-        deleting = false;
-        _notify();
+        _finishDelete(epoch);
       }
     }
   }
 
   Future<bool> markRead(Map<String, dynamic> item) async {
-    final epoch = state.accountEpoch;
-    try {
-      await state.service?.readNotification('${item['_id']}');
-      if (_disposed || !state.isCurrent(epoch)) return false;
-      if (item['read'] != true && _unread != null) {
-        _unread = (_unread! - 1).clamp(0, _unread!);
-      }
+    if (_disposed || state.service == null) return false;
+    final epoch = state.accountEpoch,
+        wasRead = item['read'],
+        current = inbox.where((row) => row['_id'] == item['_id']).firstOrNull,
+        decrement = item['read'] != true && current?['read'] != true
+            ? unreadCount.clamp(0, 1)
+            : 0;
+    _beginMutation();
+    if (item['read'] != true) {
+      _unread = unreadCount - decrement;
+      _pushUnread = null;
       item['read'] = true;
-      _notify();
+      if (current != null) current['read'] = true;
+    }
+    _notify();
+    try {
+      await state.service!.readNotification('${item['_id']}');
+      if (_disposed || !state.isCurrent(epoch)) return false;
+      inboxRevision++;
       return true;
     } catch (_) {
+      if (!_disposed && state.isCurrent(epoch) && wasRead != true) {
+        item['read'] = wasRead;
+        if (current != null) current['read'] = wasRead;
+        _unread = (_unread ?? 0) + decrement;
+      }
       return false;
+    } finally {
+      _finishMutation(epoch);
     }
   }
 
   void _notify() {
-    if (!_disposed) notifyListeners();
+    if (_disposed) return;
+    notifyListeners();
+    if (!supported ||
+        !permissionGranted ||
+        !state.ready ||
+        state.guest ||
+        !state.notificationsEnabled ||
+        inboxLoading ||
+        _inboxLoadedAt == null ||
+        _badgeCount == unreadCount) {
+      return;
+    }
+    final count = unreadCount, epoch = state.accountEpoch;
+    _badgeCount = count;
+    _badgeQueue = _badgeQueue
+        .then((_) async {
+          await _ownerWrites;
+          if (_disposed ||
+              !state.isCurrent(epoch) ||
+              !state.ready ||
+              state.guest ||
+              !state.notificationsEnabled ||
+              !permissionGranted) {
+            return;
+          }
+          // Android is authoritative: a background push can replace this notice.
+          final notice = (await _local.getActiveNotifications())
+              .where(
+                (item) =>
+                    item.id == PushNotice.systemId &&
+                    item.tag == PushNotice.systemTag,
+              )
+              .firstOrNull;
+          final preferences = await SharedPreferences.getInstance();
+          await preferences.reload();
+          final stored = preferences.getString('notification_inbox_notice');
+          final tap = stored == null ? null : jsonDecode(stored) as Map;
+          if (_disposed ||
+              !state.isCurrent(epoch) ||
+              !state.ready ||
+              state.guest ||
+              !state.notificationsEnabled ||
+              !permissionGranted ||
+              count != unreadCount) {
+            return;
+          }
+          final summary = notice == null || tap?['summary'] == true;
+          await showPushNotice(
+            _local,
+            PushNotice(
+              tap?['notificationId'] as String? ?? '000000000000000000000000',
+              notice?.title ?? _copy.notifications,
+              summary
+                  ? _copy.unreadNotifications(count)
+                  : notice.body ?? _copy.unreadNotifications(count),
+              notice == null
+                  ? '/notifications'
+                  : tap?['route'] ?? '/notifications',
+              unreadCount: count,
+              silent: summary,
+            ),
+            locale: state.locale,
+            silent: true,
+            owner: state.accountId,
+          );
+        })
+        .catchError((Object _) {
+          _badgeCount = null;
+        });
   }
 
-  void _open(String? route) {
-    // Remote payloads can only open existing learning destinations.
-    if (route == '/learn' ||
-        route == '/rewards' ||
-        route == '/learn?tab=1' ||
-        route == '/notifications') {
-      onOpen(route!);
+  void _openLocalPayload(String? payload, {bool consumeInbox = false}) {
+    if (payload?.startsWith('{') != true) {
+      unawaited(_open(payload, consumeInbox: consumeInbox));
+      return;
+    }
+    try {
+      final data = jsonDecode(payload!) as Map;
+      final id = data['notificationId'];
+      if (data['owner'] is! String ||
+          data['owner'] != state.accountId ||
+          state.guest ||
+          !state.ready ||
+          id is! String ||
+          !RegExp(r'^[a-f0-9]{24}$').hasMatch(id)) {
+        return;
+      }
+      unawaited(
+        _open(
+          data['route'] as String?,
+          consumeInbox: consumeInbox,
+          notificationId: id,
+        ),
+      );
+    } catch (_) {
+      // Malformed or stale native tap payloads cannot navigate or mark a notice.
+    }
+  }
+
+  Future<void> _open(
+    String? route, {
+    bool consumeInbox = false,
+    String? notificationId,
+  }) async {
+    if (route != null && isNotificationDestination(route)) {
+      final epoch = state.accountEpoch;
+      if (notificationId != null) {
+        final item =
+            inbox.where((row) => row['_id'] == notificationId).firstOrNull ??
+            {'_id': notificationId};
+        if (!await markRead(item)) {
+          if (!_disposed && state.isCurrent(epoch)) onOpen('/notifications');
+          return;
+        }
+        if (_disposed || !state.isCurrent(epoch)) return;
+      }
+      if (consumeInbox) {
+        _badgeCount = null;
+        _badgeQueue = _badgeQueue
+            .then((_) async {
+              await _ownerWrites;
+              if (_disposed || !state.isCurrent(epoch)) return;
+              await _local.cancel(
+                id: PushNotice.systemId,
+                tag: PushNotice.systemTag,
+              );
+            })
+            .catchError((Object _) {
+              _badgeCount = null;
+            });
+        _notify();
+      }
+      onOpen(route);
     }
   }
 
@@ -287,7 +497,10 @@ class NotificationService extends ChangeNotifier {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_stat_study'),
       ),
-      onDidReceiveNotificationResponse: (response) => _open(response.payload),
+      onDidReceiveNotificationResponse: (response) => _openLocalPayload(
+        response.payload,
+        consumeInbox: response.id == PushNotice.systemId,
+      ),
     );
     final android = _local
         .resolvePlatformSpecificImplementation<
@@ -295,17 +508,23 @@ class NotificationService extends ChangeNotifier {
         >()!;
     await android.createNotificationChannel(
       AndroidNotificationChannel(
-        'signvoice_updates',
+        PushNotice.channelId,
         _copy.noticeUpdatesChannel,
         description: _copy.noticeUpdatesDescription,
-        importance: Importance.defaultImportance,
+        importance: Importance.high,
+        showBadge: true,
       ),
     );
+    // Channel importance is immutable; retire the previous default-importance channel.
+    await android.deleteNotificationChannel(channelId: 'signvoice_updates');
     permissionGranted = await android.areNotificationsEnabled() ?? false;
     exact = await android.canScheduleExactNotifications() ?? false;
     final launch = await _local.getNotificationAppLaunchDetails();
     if (launch?.didNotificationLaunchApp == true) {
-      _open(launch?.notificationResponse?.payload);
+      _openLocalPayload(
+        launch?.notificationResponse?.payload,
+        consumeInbox: launch?.notificationResponse?.id == PushNotice.systemId,
+      );
     }
     _notify();
   }
@@ -321,7 +540,8 @@ class NotificationService extends ChangeNotifier {
   void _enqueuePush(int generation) {
     _pushQueue = _pushQueue
         .then((_) async {
-          if (_disposed || generation != _generation || !state.ready) return;
+          if (_disposed || generation != _generation) return;
+          await _ownerWrites;
           if (!pushReady) {
             final initializing = _pushInitializing ??= _initializePush();
             try {
@@ -331,15 +551,24 @@ class NotificationService extends ChangeNotifier {
             }
           }
           if (_disposed || generation != _generation || !pushReady) return;
-          if (state.guest ||
+          final preferences = await SharedPreferences.getInstance();
+          final inactive =
+              state.guest ||
               state.accountId == null ||
               !state.notificationsEnabled ||
-              !permissionGranted) {
+              !permissionGranted;
+          if (inactive ||
+              preferences.getBool('notification_token_retired') == true) {
             await FirebaseMessaging.instance.setAutoInitEnabled(false);
+            // A timeout cannot cancel native deletion; keep B queued until it settles.
             // ignore: deprecated_member_use
-            await FirebaseMessaging.instance.deleteToken().timeout(
-              const Duration(seconds: 10),
-            );
+            await FirebaseMessaging.instance.deleteToken();
+            await preferences.remove('notification_token_retired');
+          }
+          if (inactive ||
+              !state.ready ||
+              generation != _generation ||
+              _disposed) {
             return;
           }
           await FirebaseMessaging.instance.setAutoInitEnabled(true);
@@ -347,7 +576,10 @@ class NotificationService extends ChangeNotifier {
           final token = await FirebaseMessaging.instance.getToken().timeout(
             const Duration(seconds: 10),
           );
-          if (!_disposed && generation == _generation && token != null) {
+          if (!_disposed &&
+              generation == _generation &&
+              state.ready &&
+              token != null) {
             await state.service!.registerNotificationDevice(token, 'android');
             pushError = null;
           }
@@ -367,21 +599,11 @@ class NotificationService extends ChangeNotifier {
       // HTTP v1 targets registration tokens. Keep the compatible token API
       // until the server moves to the separate FID delivery API.
       // ignore: deprecated_member_use
-      _tokens = FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
-        if (state.ready &&
-            !state.guest &&
-            state.notificationsEnabled &&
-            permissionGranted) {
-          try {
-            await state.service?.registerNotificationDevice(token, 'android');
-          } catch (_) {
-            pushError = _copy.noticePushRetryError;
-            _notify();
-          }
-        }
+      _tokens = FirebaseMessaging.instance.onTokenRefresh.listen((_) {
+        // Share the registration queue with logout so late work cannot remove B's token.
+        _enqueuePush(_generation);
       });
       _messages = FirebaseMessaging.onMessage.listen((message) {
-        refreshInbox();
         final notice = pushNoticeFor(message.data, state.accountId);
         if (notice != null &&
             state.ready &&
@@ -390,19 +612,51 @@ class NotificationService extends ChangeNotifier {
             permissionGranted &&
             state.notificationsEnabled &&
             _owner == state.accountId) {
+          final epoch = state.accountEpoch;
+          inboxRevision++;
+          _pushRevision++;
+          _pushUnread = notice.unreadCount;
+          _badgeCount = notice.unreadCount;
+          _badgeQueue = _badgeQueue
+              .then((_) async {
+                if (_disposed || !state.isCurrent(epoch)) return;
+                await _ownerWrites;
+                if (_disposed || !state.isCurrent(epoch)) return;
+                await showPushNotice(
+                  _local,
+                  notice,
+                  locale: state.locale,
+                  owner: state.accountId,
+                );
+              })
+              .catchError((Object _) {
+                error = _copy.noticeDisplayError;
+                _badgeCount = null;
+              });
           unawaited(
-            showPushNotice(_local, notice, locale: state.locale).catchError((
-              Object _,
-            ) {
-              error = _copy.noticeDisplayError;
-              _notify();
-            }),
+            _badgeQueue
+                .then((_) {
+                  if (!_disposed && state.isCurrent(epoch)) refreshInbox();
+                })
+                .catchError((Object _) {
+                  error = _copy.noticeDisplayError;
+                  _notify();
+                }),
           );
         }
       });
-      _opened = FirebaseMessaging.onMessageOpenedApp.listen(
-        (message) => _open(message.data['route'] as String?),
-      );
+      _opened = FirebaseMessaging.onMessageOpenedApp.listen((message) {
+        final notice = pushNoticeFor(message.data, state.accountId);
+        if (notice != null) {
+          unawaited(
+            _open(
+              notice.route,
+              consumeInbox: true,
+              notificationId: notice.silent ? null : notice.notificationId,
+            ),
+          );
+        }
+      });
       final initial = await FirebaseMessaging.instance
           .getInitialMessage()
           .timeout(const Duration(seconds: 10));
@@ -412,7 +666,18 @@ class NotificationService extends ChangeNotifier {
         await _opened?.cancel();
         return;
       }
-      if (initial != null) _open(initial.data['route'] as String?);
+      if (initial != null) {
+        final notice = pushNoticeFor(initial.data, state.accountId);
+        if (notice != null) {
+          unawaited(
+            _open(
+              notice.route,
+              consumeInbox: true,
+              notificationId: notice.silent ? null : notice.notificationId,
+            ),
+          );
+        }
+      }
       pushReady = true;
     } catch (_) {
       await _tokens?.cancel();
@@ -449,26 +714,41 @@ class NotificationService extends ChangeNotifier {
       inbox = [];
       inboxTotal = null;
       _unread = null;
+      _pushUnread = null;
       inboxLoading = false;
       deleting = false;
       _inboxLoadedAt = null;
+      _badgeCount = null;
+      _reloadInbox = false;
+      _mutationsInFlight = 0;
+      _mutationRevision++;
       _notify();
     }
+    if (_foreground && state.ready && !state.guest) unawaited(loadInbox());
     if (!supported || !state.persisted || _disposed) return;
     final signature =
         '${state.accountId}:${state.ready}:${state.guest}:${state.notificationsEnabled}:${state.locale.languageCode}:${jsonEncode(state.studyReminder.toJson())}';
     if (signature == _signature) return;
     _signature = signature;
     final generation = ++_generation;
+    // Logout sets ready=false before this listener runs. Token deletion must still run.
+    if (state.accountId == null || state.guest || !state.notificationsEnabled) {
+      _enqueuePush(generation);
+    }
     final activeOwner = state.notificationsEnabled && !state.guest
         ? state.accountId
         : null;
+    if (activeOwner == null) _badgeCount = null;
     // Persist ownership independently of network operations so a background
     // message cannot display for an account that just logged out offline.
     _ownerWrites = _ownerWrites
         .then((_) async {
           final preferences = await SharedPreferences.getInstance();
           final previous = preferences.getString('notification_owner');
+          if (previous != null && previous != activeOwner) {
+            // Retry failed/offline FCM deletion before registering the next account.
+            await preferences.setBool('notification_token_retired', true);
+          }
           if (activeOwner == null) {
             await preferences.remove('notification_owner');
           } else {
@@ -552,7 +832,7 @@ class NotificationService extends ChangeNotifier {
         }
         if (generation != _generation || _disposed) return;
         final plan = jsonEncode([
-          'V68B-weekly',
+          'APPBADGE-weekly',
           state.accountId,
           state.locale.languageCode,
           reminder.toJson(),
@@ -601,8 +881,9 @@ class NotificationService extends ChangeNotifier {
               scheduledDate: date,
               notificationDetails: NotificationDetails(
                 android: AndroidNotificationDetails(
-                  'signvoice_study',
+                  'signvoice_study_v2',
                   _copy.noticeStudyChannel,
+                  channelShowBadge: false,
                   channelDescription: _copy.noticeStudyChannelDescription,
                   icon: 'ic_stat_study',
                   importance: Importance.high,
@@ -629,6 +910,7 @@ class NotificationService extends ChangeNotifier {
           }
           await preferences.setString('signvoice_alarm_plan', plan);
         }
+        await android.deleteNotificationChannel(channelId: 'signvoice_study');
         scheduledReminderCount = days.length;
         final upcoming =
             days
@@ -677,8 +959,9 @@ class NotificationService extends ChangeNotifier {
       body: _copy.noticeTestBody,
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'signvoice_study',
+          'signvoice_study_v2',
           _copy.noticeStudyChannel,
+          channelShowBadge: false,
           icon: 'ic_stat_study',
           importance: Importance.high,
         ),
@@ -699,8 +982,9 @@ class NotificationService extends ChangeNotifier {
           .add(const Duration(minutes: 1)),
       notificationDetails: NotificationDetails(
         android: AndroidNotificationDetails(
-          'signvoice_study',
+          'signvoice_study_v2',
           _copy.noticeStudyChannel,
+          channelShowBadge: false,
           icon: 'ic_stat_study',
           importance: Importance.high,
         ),
@@ -724,6 +1008,7 @@ class NotificationService extends ChangeNotifier {
     _inboxGeneration++;
     _generation++;
     state.removeListener(refresh);
+    WidgetsBinding.instance.removeObserver(this);
     _learningChanges?.removeListener(_refreshLearning);
     _reminderTimer?.cancel();
     _tokens?.cancel();

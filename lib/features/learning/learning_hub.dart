@@ -60,6 +60,9 @@ class _LearningHubState extends State<LearningHub> {
   String? _selectedGroupKey;
   _HubProgressFilter _hubFilter = _HubProgressFilter.all;
   String _treeSearch = '';
+  LearningPage? _learnerProgress;
+  bool _learnerProgressFailed = false;
+  int _progressRequest = 0;
 
   bool get _useCategoryTree => tab == 0 && hasCategoryHierarchy(_categoryNodes);
 
@@ -100,9 +103,28 @@ class _LearningHubState extends State<LearningHub> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         load();
+        unawaited(_loadLearnerProgress());
         unawaited(_loadCategoryTree());
       }
     });
+  }
+
+  Future<void> _loadLearnerProgress() async {
+    final request = ++_progressRequest;
+    try {
+      // Use the account-wide summary, never a catalog page or warmup cache.
+      final progress = await service.progress();
+      if (mounted && request == _progressRequest) {
+        setState(() {
+          _learnerProgress = progress;
+          _learnerProgressFailed = false;
+        });
+      }
+    } catch (_) {
+      if (mounted && request == _progressRequest) {
+        setState(() => _learnerProgressFailed = true);
+      }
+    }
   }
 
   Future<void> _loadCategoryTree() async {
@@ -146,16 +168,11 @@ class _LearningHubState extends State<LearningHub> {
     setState(() {});
     if (controller.loading || controller.error != null) return;
     _warmup?.cancel();
-    if (tab > 1) return;
+    if (tab != 1) return;
     final source = service;
     _warmup = Timer(const Duration(milliseconds: 800), () async {
       try {
-        if (tab == 0) {
-          await source.progress();
-          if (mounted && tab == 0) setState(() {});
-        } else {
-          await source.topics();
-        }
+        await source.topics();
       } catch (_) {
         /* Prefetch must never block navigation or show errors. */
       }
@@ -169,6 +186,7 @@ class _LearningHubState extends State<LearningHub> {
     }
     if (force || background) {
       setState(() => assistantRevision++);
+      unawaited(_loadLearnerProgress());
     }
     return controller.load(page: page, background: background);
   }
@@ -985,12 +1003,15 @@ class _LearningHubState extends State<LearningHub> {
         _treeSearch.isNotEmpty) {
       return null;
     }
+    final progress = _learnerProgress;
+    if (_learnerProgressFailed ||
+        progress == null ||
+        progress.degraded ||
+        progress.summary['total'] != 0 ||
+        progress.summary['sentenceReview'] != 0) {
+      return null;
+    }
     if (treeMode) {
-      final anyEnrolled = treeGroups.any(
-        (group) =>
-            group.items.any((item) => item.enrolled || item.remembered > 0),
-      );
-      if (anyEnrolled) return null;
       for (final group in treeGroups) {
         for (final item in group.items) {
           if (item.id.isNotEmpty &&
@@ -1008,15 +1029,6 @@ class _LearningHubState extends State<LearningHub> {
     }
     final items = data?.items;
     if (items == null || items.isEmpty) return null;
-    if (items.any((item) => item['enrolled'] == true)) return null;
-    final cachedProgress = service.cachedPage('progress', {
-      'page': '1',
-      'stage': 'ALL',
-    });
-    if ((cachedProgress?.summary['total'] as num? ?? 0) > 0 ||
-        (cachedProgress?.summary['sentenceReview'] as num? ?? 0) > 0) {
-      return null;
-    }
     return pickStarterTopicRecord(items);
   }
 
@@ -1155,6 +1167,23 @@ class _LearningHubState extends State<LearningHub> {
           const SizedBox(height: 12),
           if (!widget.personalOnly) LearningTabs(selected: tab),
           if (!widget.personalOnly) const OfflineDiscoveryBanner(),
+          if (!widget.personalOnly && tab == 0 && _learnerProgressFailed) ...[
+            Semantics(
+              liveRegion: true,
+              child: Notice(
+                context.l10n.learnUnableToLoadStatisticsPleaseTryAgain,
+              ),
+            ),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                key: const ValueKey('hub-progress-retry'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: _loadLearnerProgress,
+                child: Text(context.l10n.retry),
+              ),
+            ),
+          ],
           if (!widget.personalOnly && tab == 0 && starterTopic == null) ...[
             const SizedBox(height: 12),
             TodayQueueCard(service: service),

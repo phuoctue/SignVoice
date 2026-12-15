@@ -116,6 +116,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 radius: 18,
                 name: name,
                 url: state.avatarUrl,
+                frameStyle: state.rewardFrame,
                 color: AppColors.blue,
               ),
             ),
