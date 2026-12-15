@@ -7704,4 +7704,52 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get collectionPublishEmpty =>
       'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.';
+
+  @override
+  String get learnDueSummaryZero => '0 đến hạn';
+
+  @override
+  String learnDueSummaryChip(int p0, int p1) {
+    return '$p0 đến hạn · ~$p1 phút';
+  }
+
+  @override
+  String learnDueWordsChip(int p0) {
+    return '$p0 từ đến hạn';
+  }
+
+  @override
+  String get learnReadyForTodayReview => 'Sẵn sàng ôn tập hôm nay.';
+
+  @override
+  String get learnMistakesOptionDesc => 'Ôn lại các từ và câu đã trả lời sai.';
+
+  @override
+  String learnLastP0Days(int p0) {
+    return '$p0 ngày';
+  }
+
+  @override
+  String learnP0UnresolvedChip(int p0) {
+    return '$p0 chưa khắc phục';
+  }
+
+  @override
+  String get learnSentenceMistakesShortNote =>
+      'Lượt chấm gần nhất trong 7 ngày, tự động hết hạn.';
+
+  @override
+  String learnTopicGroupCompactStats(int p0, int p1, int p2) {
+    return '$p0 chủ đề · $p1 ký hiệu · $p2/$p0 xong';
+  }
+
+  @override
+  String get learnDecreaseRecordingDuration => 'Giảm thời lượng ghi hình';
+
+  @override
+  String get learnIncreaseRecordingDuration => 'Tăng thời lượng ghi hình';
+
+  @override
+  String get learnRecordingDurationRangeLabel =>
+      'Thời lượng ghi hình (2–8 giây)';
 }

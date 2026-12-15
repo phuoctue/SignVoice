@@ -12749,6 +12749,78 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.'**
   String get collectionPublishEmpty;
+
+  /// No description provided for @learnDueSummaryZero.
+  ///
+  /// In vi, this message translates to:
+  /// **'0 đến hạn'**
+  String get learnDueSummaryZero;
+
+  /// No description provided for @learnDueSummaryChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} đến hạn · ~{p1} phút'**
+  String learnDueSummaryChip(int p0, int p1);
+
+  /// No description provided for @learnDueWordsChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} từ đến hạn'**
+  String learnDueWordsChip(int p0);
+
+  /// No description provided for @learnReadyForTodayReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sẵn sàng ôn tập hôm nay.'**
+  String get learnReadyForTodayReview;
+
+  /// No description provided for @learnMistakesOptionDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn lại các từ và câu đã trả lời sai.'**
+  String get learnMistakesOptionDesc;
+
+  /// No description provided for @learnLastP0Days.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} ngày'**
+  String learnLastP0Days(int p0);
+
+  /// No description provided for @learnP0UnresolvedChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} chưa khắc phục'**
+  String learnP0UnresolvedChip(int p0);
+
+  /// No description provided for @learnSentenceMistakesShortNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lượt chấm gần nhất trong 7 ngày, tự động hết hạn.'**
+  String get learnSentenceMistakesShortNote;
+
+  /// No description provided for @learnTopicGroupCompactStats.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} chủ đề · {p1} ký hiệu · {p2}/{p0} xong'**
+  String learnTopicGroupCompactStats(int p0, int p1, int p2);
+
+  /// No description provided for @learnDecreaseRecordingDuration.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm thời lượng ghi hình'**
+  String get learnDecreaseRecordingDuration;
+
+  /// No description provided for @learnIncreaseRecordingDuration.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tăng thời lượng ghi hình'**
+  String get learnIncreaseRecordingDuration;
+
+  /// No description provided for @learnRecordingDurationRangeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời lượng ghi hình (2–8 giây)'**
+  String get learnRecordingDurationRangeLabel;
 }
 
 class _AppLocalizationsDelegate

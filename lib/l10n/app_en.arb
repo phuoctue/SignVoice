@@ -5101,5 +5101,61 @@
   "restSavingConversation": "Saving…",
   "restRecognitionSettings": "Recognition settings",
   "collectionPublishModerationBlocked": "This collection is under moderation. Edit it and resubmit for review.",
-  "collectionPublishEmpty": "Add at least one public sign before publishing."
+  "collectionPublishEmpty": "Add at least one public sign before publishing.",
+  "learnDueSummaryZero": "0 due",
+  "learnDueSummaryChip": "{p0} due · ~{p1} min",
+  "@learnDueSummaryChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDueWordsChip": "{p0} words due",
+  "@learnDueWordsChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnReadyForTodayReview": "Ready for today’s review.",
+  "learnMistakesOptionDesc": "Review words and sentences you missed.",
+  "learnLastP0Days": "{p0} days",
+  "@learnLastP0Days": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnP0UnresolvedChip": "{p0} unresolved",
+  "@learnP0UnresolvedChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnSentenceMistakesShortNote": "Server-scored answers from the last 7 days; older items expire.",
+  "learnTopicGroupCompactStats": "{p0} topics · {p1} signs · {p2}/{p0} done",
+  "@learnTopicGroupCompactStats": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      },
+      "p2": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDecreaseRecordingDuration": "Decrease recording duration",
+  "learnIncreaseRecordingDuration": "Increase recording duration",
+  "learnRecordingDurationRangeLabel": "Recording duration (2–8 seconds)"
 }

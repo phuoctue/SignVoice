@@ -23,7 +23,7 @@ import 'learning_assistant_card.dart';
 import 'collection_widgets.dart';
 import 'topic_hierarchy.dart';
 import 'topic_word_list_widgets.dart';
-import 'today_queue_card.dart';
+import 'mistakes_screen.dart';
 
 enum _HubProgressFilter { all, learning, notStarted }
 
@@ -1076,6 +1076,12 @@ class _LearningHubState extends State<LearningHub> {
     if (!mounted || selected == null) return;
     if (selected == 'offline') {
       openOfflineLibrary(context);
+    } else if (selected == 'mistakes') {
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => MistakesScreen(service: service),
+        ),
+      );
     } else {
       pushAppRoute(context, selected);
     }
@@ -1183,10 +1189,6 @@ class _LearningHubState extends State<LearningHub> {
                 child: Text(context.l10n.retry),
               ),
             ),
-          ],
-          if (!widget.personalOnly && tab == 0 && starterTopic == null) ...[
-            const SizedBox(height: 12),
-            TodayQueueCard(service: service),
           ],
           if (!widget.personalOnly && tab == 0 && starterTopic != null) ...[
             const SizedBox(height: 12),
@@ -1560,6 +1562,14 @@ class _LearningOptionsSheet extends StatelessWidget {
               title: context.l10n.offlineLearning,
               description: context.l10n.learnOfflineLearningOptionDesc,
             ),
+          (
+            key: const ValueKey('learning-option-mistakes'),
+            value: 'mistakes',
+            icon: Icons.book_outlined,
+            accent: isDark ? const Color(0xFFFCD34D) : const Color(0xFFB45309),
+            title: context.l10n.learnMistakesNotebook,
+            description: context.l10n.learnMistakesOptionDesc,
+          ),
           (
             key: const ValueKey('learning-option-history'),
             value: '/learn/history',

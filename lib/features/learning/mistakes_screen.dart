@@ -106,175 +106,276 @@ class _MistakesScreenState extends State<MistakesScreen> {
     }
   }
 
+  Widget _statChip(
+    BuildContext context,
+    String label, {
+    bool highlight = false,
+  }) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final color = highlight ? scheme.primary : scheme.onSurfaceVariant;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      decoration: BoxDecoration(
+        color: highlight
+            ? color.withValues(alpha: dark ? 0.16 : 0.11)
+            : scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: highlight
+              ? color.withValues(alpha: dark ? 0.42 : 0.3)
+              : scheme.outlineVariant,
+        ),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: highlight ? color : scheme.onSurface,
+        ),
+      ),
+    );
+  }
+
+  Widget _statusPill(BuildContext context, bool resolved) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final color = resolved
+        ? (dark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E))
+        : (dark ? const Color(0xFFFCD34D) : const Color(0xFFB45309));
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: dark ? 0.16 : 0.11),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: dark ? 0.38 : 0.3)),
+      ),
+      child: Text(
+        resolved
+            ? context.l10n.learnResolved
+            : context.l10n.learnNeedsMoreReview,
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          color: color,
+        ),
+      ),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => AppPage(
-    title: context.l10n.learnMistakesNotebook,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (context.l10n.localeName == 'en')
-          Text(context.l10n.learnVietnameseContent),
-        Text(
-          context.l10n.learnWordsAnsweredIncorrectlyInTheLastP0(
-            data?.windowDays ?? 90,
-          ),
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mutedStyle = TextStyle(fontSize: 12.5, color: scheme.onSurfaceVariant);
+    return AppPage(
+      title: context.l10n.learnMistakesNotebook,
+      actions: [
+        IconButton(
+          key: const ValueKey('mistakes-refresh'),
+          tooltip: context.l10n.refresh,
+          onPressed: loading || opening ? null : load,
+          icon: const Icon(Icons.refresh),
         ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final value in [
-              (true, context.l10n.learnUnresolved),
-              (false, context.l10n.learnAll),
-            ])
-              ChoiceChip(
-                label: Text(value.$2),
-                selected: unresolvedOnly == value.$1,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                materialTapTargetSize: MaterialTapTargetSize.padded,
-                onSelected: opening
-                    ? null
-                    : (_) => setState(() {
-                        if (unresolvedOnly != value.$1) selectedIds.clear();
-                        unresolvedOnly = value.$1;
-                      }),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
-        if (loading)
-          Center(
-            child: CircularProgressIndicator(
-              semanticsLabel: context.l10n.learnLoadingMistakes,
-            ),
-          )
-        else if (error != null)
-          NotebookError(message: error!, onRetry: load)
-        else if (data != null) ...[
-          Text(
-            context.l10n.learnP0WordsP1Unresolved(
-              data!.total,
-              data!.unresolved,
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (data!.total == 0)
-            Text(context.l10n.learnNoWordsInYourMistakesNotebookYet)
-          else if (visible.isEmpty)
-            Text(context.l10n.learnNoMatchingWordsOnThisPageChoose),
-          for (final row in visible)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AppCard(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    CheckboxListTile(
-                      contentPadding: EdgeInsets.zero,
-                      controlAffinity: ListTileControlAffinity.leading,
-                      title: Text(
-                        row['word'] as String,
-                        semanticsLabel: context.l10n.learnSelectMistakeWord(
-                          row['word'] as String,
-                        ),
-                        style: Theme.of(context).textTheme.titleMedium,
-                      ),
-                      value: selectedIds.contains(row['entryId']),
-                      onChanged: opening
-                          ? null
-                          : (checked) => setState(() {
-                              final id = row['entryId'] as String;
-                              if (checked == true) {
-                                selectedIds.add(id);
-                              } else {
-                                selectedIds.remove(id);
-                              }
-                            }),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(context.l10n.learnTopicP0Variant2(row['topicName'])),
-                    if (context.l10n.localeName == 'en') LearningMeaning(row),
-                    Text(
-                      context.l10n.learnIncorrectP0P1AttemptsP2(
-                        row['misses'],
-                        row['attempts'],
-                        row['missRate'],
-                      ),
-                    ),
-                    Text(
-                      context.l10n.learnLastIncorrectAttemptP0(
-                        DateFormat('dd/MM/yyyy HH:mm').format(
-                          DateTime.parse(row['lastWrongAt'] as String)
-                              .toLocal(),
-                        ),
-                      ),
-                    ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Chip(
-                        label: Text(
-                          row['resolved'] == true
-                              ? context.l10n.learnResolved
-                              : context.l10n.learnNeedsMoreReview,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          if (visible.isNotEmpty) ...[
-            Text(context.l10n.learnChooseMistakeWords),
-            if (selectedIds.isNotEmpty)
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  context.l10n.learnSelectedMistakeWords(selectedIds.length),
-                ),
-              ),
-            if (selectedIds.isEmpty)
-              Text(
-                context.l10n.learnPractiseTheP0WordsShownOnThis(visible.length),
-              ),
-            const SizedBox(height: 8),
-            FilledButton(
-              style: notebookButtonStyle,
-              onPressed: opening ? null : practice,
-              child: Text(
-                opening
-                    ? context.l10n.learnOpeningPractice
-                    : selectedIds.isNotEmpty
-                    ? context.l10n.learnPractiseSelectedMistakeWords
-                    : context.l10n.learnPractiseTheseWords,
-              ),
-            ),
-          ],
-          if (practiceError != null) ...[
-            const SizedBox(height: 8),
-            Semantics(liveRegion: true, child: Text(practiceError!)),
-            TextButton(
-              style: notebookButtonStyle,
-              onPressed: opening ? null : load,
-              child: Text(context.l10n.learnReloadMistakes),
-            ),
-          ],
-          const SizedBox(height: 12),
-          NotebookPager(
-            page: page,
-            pages: data!.pagination.totalPages,
-            onPage: opening
-                ? null
-                : (value) {
-                    selectedIds.clear();
-                    page = value;
-                    load();
-                  },
-          ),
-        ],
-        SentenceMistakesSection(service: widget.service),
       ],
-    ),
-  );
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (context.l10n.localeName == 'en') ...[
+            Text(context.l10n.learnVietnameseContent, style: mutedStyle),
+            const SizedBox(height: 6),
+          ],
+          Wrap(
+            key: const ValueKey('mistakes-stat-chips'),
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _statChip(
+                context,
+                context.l10n.learnLastP0Days(data?.windowDays ?? 90),
+              ),
+              if (data != null) ...[
+                _statChip(context, context.l10n.learnP0Words(data!.total)),
+                _statChip(
+                  context,
+                  context.l10n.learnP0UnresolvedChip(data!.unresolved),
+                  highlight: data!.unresolved > 0,
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<bool>(
+              key: const ValueKey('mistakes-filter'),
+              showSelectedIcon: false,
+              style: SegmentedButton.styleFrom(
+                minimumSize: const Size(48, 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              ),
+              segments: [
+                ButtonSegment(
+                  value: true,
+                  label: Text(context.l10n.learnUnresolved),
+                ),
+                ButtonSegment(value: false, label: Text(context.l10n.learnAll)),
+              ],
+              selected: {unresolvedOnly},
+              onSelectionChanged: opening
+                  ? null
+                  : (value) => setState(() {
+                      final next = value.single;
+                      if (unresolvedOnly != next) selectedIds.clear();
+                      unresolvedOnly = next;
+                    }),
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (loading)
+            Center(
+              child: CircularProgressIndicator(
+                semanticsLabel: context.l10n.learnLoadingMistakes,
+              ),
+            )
+          else if (error != null)
+            NotebookError(message: error!, onRetry: load)
+          else if (data != null) ...[
+            if (data!.total == 0)
+              Text(
+                context.l10n.learnNoWordsInYourMistakesNotebookYet,
+                style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant),
+              )
+            else if (visible.isEmpty)
+              Text(
+                context.l10n.learnNoMatchingWordsOnThisPageChoose,
+                style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant),
+              ),
+            for (final row in visible)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: AppCard(
+                  padding: const EdgeInsets.fromLTRB(10, 6, 12, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      CheckboxListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        visualDensity: VisualDensity.compact,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text(
+                          row['word'] as String,
+                          semanticsLabel: context.l10n.learnSelectMistakeWord(
+                            row['word'] as String,
+                          ),
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        value: selectedIds.contains(row['entryId']),
+                        onChanged: opening
+                            ? null
+                            : (checked) => setState(() {
+                                final id = row['entryId'] as String;
+                                if (checked == true) {
+                                  selectedIds.add(id);
+                                } else {
+                                  selectedIds.remove(id);
+                                }
+                              }),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (context.l10n.localeName == 'en') ...[
+                              LearningMeaning(row),
+                              const SizedBox(height: 2),
+                            ],
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                _statusPill(context, row['resolved'] == true),
+                                Text(
+                                  '${row['topicName']} · ${context.l10n.learnIncorrectP0P1AttemptsP2(row['misses'], row['attempts'], row['missRate'])}',
+                                  style: mutedStyle,
+                                ),
+                                Text(
+                                  DateFormat('dd/MM/yyyy HH:mm').format(
+                                    DateTime.parse(
+                                      row['lastWrongAt'] as String,
+                                    ).toLocal(),
+                                  ),
+                                  style: mutedStyle,
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (visible.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              if (selectedIds.isNotEmpty)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    context.l10n.learnSelectedMistakeWords(selectedIds.length),
+                    style: mutedStyle,
+                  ),
+                )
+              else
+                Text(
+                  context.l10n.learnPractiseTheP0WordsShownOnThis(
+                    visible.length,
+                  ),
+                  style: mutedStyle,
+                ),
+              const SizedBox(height: 8),
+              FilledButton(
+                style: notebookButtonStyle,
+                onPressed: opening ? null : practice,
+                child: Text(
+                  opening
+                      ? context.l10n.learnOpeningPractice
+                      : selectedIds.isNotEmpty
+                      ? context.l10n.learnPractiseSelectedMistakeWords
+                      : context.l10n.learnPractiseTheseWords,
+                ),
+              ),
+            ],
+            if (practiceError != null) ...[
+              const SizedBox(height: 8),
+              Semantics(liveRegion: true, child: Text(practiceError!)),
+              TextButton(
+                style: notebookButtonStyle,
+                onPressed: opening ? null : load,
+                child: Text(context.l10n.learnReloadMistakes),
+              ),
+            ],
+            if (data!.pagination.totalPages > 1) ...[
+              const SizedBox(height: 12),
+              NotebookPager(
+                page: page,
+                pages: data!.pagination.totalPages,
+                onPage: opening
+                    ? null
+                    : (value) {
+                        selectedIds.clear();
+                        page = value;
+                        load();
+                      },
+              ),
+            ],
+          ],
+          SentenceMistakesSection(service: widget.service),
+        ],
+      ),
+    );
+  }
 }

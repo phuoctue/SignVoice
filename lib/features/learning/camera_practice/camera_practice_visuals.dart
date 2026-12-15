@@ -310,16 +310,16 @@ class CameraStageFrame extends StatelessWidget {
     super.key,
     required this.height,
     required this.targetLabel,
-    required this.phaseBadge,
-    required this.phaseBadgeColor,
+    this.phaseBadge,
+    this.phaseBadgeColor,
     required this.child,
     this.bottomOverlay,
   });
 
   final double height;
   final String targetLabel;
-  final String phaseBadge;
-  final Color phaseBadgeColor;
+  final String? phaseBadge;
+  final Color? phaseBadgeColor;
   final Widget child;
   final Widget? bottomOverlay;
 
@@ -351,7 +351,11 @@ class CameraStageFrame extends StatelessWidget {
                     label: targetLabel,
                     dotColor: palette.bracketColor,
                   ),
-                  _ViewfinderChip(label: phaseBadge, dotColor: phaseBadgeColor),
+                  if (phaseBadge != null && phaseBadge!.isNotEmpty)
+                    _ViewfinderChip(
+                      label: phaseBadge!,
+                      dotColor: phaseBadgeColor ?? palette.infoFg,
+                    ),
                 ],
               ),
             ),
