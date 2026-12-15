@@ -258,6 +258,7 @@ class _LearningHubState extends State<LearningHub> {
     required double width,
     required double height,
     bool completed = false,
+    bool avatar = false,
   }) {
     final trimmed = imageUrl?.trim() ?? '';
     if (trimmed.isNotEmpty) {
@@ -320,34 +321,50 @@ class _LearningHubState extends State<LearningHub> {
                 .withValues(alpha: 0.7),
           ),
         ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              if (completed)
-                Icon(Icons.check_circle_outline, size: 15, color: palette.$3)
-              else
-                Text(
-                  step,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: palette.$3.withValues(alpha: 0.8),
-                  ),
-                ),
-              const SizedBox(height: 2),
-              Text(
-                initials,
-                style: TextStyle(
-                  fontSize: width < 72 ? 16 : 20,
-                  fontWeight: FontWeight.w800,
-                  color: palette.$3,
+        child: avatar
+            ? Icon(
+                [
+                  Icons.chat_bubble_outline,
+                  Icons.people_outline,
+                  Icons.favorite_outline,
+                  Icons.home_outlined,
+                  Icons.school_outlined,
+                  Icons.public,
+                ][(orderIndex - 1) % 6],
+                color: palette.$3,
+              )
+            : FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (completed)
+                      Icon(
+                        Icons.check_circle_outline,
+                        size: 15,
+                        color: palette.$3,
+                      )
+                    else
+                      Text(
+                        step,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: palette.$3.withValues(alpha: 0.8),
+                        ),
+                      ),
+                    const SizedBox(height: 2),
+                    Text(
+                      initials,
+                      style: TextStyle(
+                        fontSize: width < 72 ? 16 : 20,
+                        fontWeight: FontWeight.w800,
+                        color: palette.$3,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -837,12 +854,20 @@ class _LearningHubState extends State<LearningHub> {
           ),
         )
       else
-        for (final group in filteredGroups) _buildTreeGroup(group, needle),
+        for (final group in filteredGroups)
+          _buildTreeGroup(
+            group,
+            needle,
+            imageUrl: allGroups
+                .firstWhere((source) => source.key == group.key)
+                .imageUrl,
+          ),
     ];
   }
 
-  Widget _buildTreeGroup(TopicGroup group, String needle) {
+  Widget _buildTreeGroup(TopicGroup group, String needle, {String? imageUrl}) {
     final scheme = Theme.of(context).colorScheme;
+    final avatarOrder = group.key.runes.fold(0, (sum, rune) => sum + rune) % 6 + 1;
     final expanded = needle.isNotEmpty || _expandedGroups.contains(group.key);
     const previewCap = 6;
     final shouldCap =
@@ -890,10 +915,16 @@ class _LearningHubState extends State<LearningHub> {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.layers_outlined,
-                          size: 20,
-                          color: scheme.primary,
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(12),
+                          child: _topicCardVisual(
+                            imageUrl: imageUrl,
+                            title: group.label,
+                            orderIndex: avatarOrder,
+                            width: 48,
+                            height: 48,
+                            avatar: true,
+                          ),
                         ),
                         const SizedBox(width: 10),
                         Expanded(

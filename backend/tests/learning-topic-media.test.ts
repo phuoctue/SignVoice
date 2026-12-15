@@ -6,7 +6,7 @@ import request from 'supertest';
 import {createApp} from '../src/app';
 import {Types} from 'mongoose';
 import {availableTopicImage, exploreTopics, topicImages} from '../src/services/learning.service';
-vi.mock('node:fs', async () => ({...await vi.importActual<typeof import('node:fs')>('node:fs'), readdirSync:vi.fn(() => ['a'.repeat(64)+'-1.jpg', 'a'.repeat(64)+'-2.jpg'])}));
+vi.mock('node:fs', async () => ({...await vi.importActual<typeof import('node:fs')>('node:fs'), readdirSync:vi.fn(() => ['a'.repeat(64)+'-1.jpg', 'a'.repeat(64)+'-2.jpg', 'c'.repeat(64)+'-2.jpg'])}));
 const firstImage = '/sign-media/' + 'a'.repeat(64) + '-1.jpg';
 const secondImage = '/sign-media/' + 'a'.repeat(64) + '-2.jpg';
 beforeAll(connectDatabase);
@@ -18,7 +18,6 @@ it('uses the first available image across words, including images and derived th
     {word:'First',definition:'Missing image',categoryId:t._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',thumbnailUrl:'/sign-media/'+ 'b'.repeat(64)+'-1.jpg'},
     {word:'Second',definition:'Available image',categoryId:t._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',...(i===0?{thumbnailUrl:firstImage}:i===1?{imageUrls:[secondImage]}:{videoUrl:'https://example.com/sign-media/'+ 'a'.repeat(64)+'.mp4'})},
   ]));
-  await DictionaryEntry.updateOne({categoryId:topics[2]._id,word:'Second'},{$set:{videoUrl:'/sign-media/'+'a'.repeat(64)+'.mp4'}});
   const images=await topicImages(topics.map(t=>t._id));
   const page=await exploreTopics(owner,1,'Media fallback');
   expect(page.items.map((item:any)=>item.imageUrl)).toEqual(topics.map(t=>images.get(String(t._id))));
@@ -64,7 +63,9 @@ it.each([
   '/sign-media/../private.png',
   '/sign-media/%2e%2e/private.png',
   'https://example.invalid/x.jpg',
-  'https://example.invalid/sign-media/' + 'a'.repeat(64) + '-1.jpg',
+  'https://example.invalid/sign-media/../' + 'a'.repeat(64) + '-1.jpg',
+  'https://user@example.invalid/sign-media/' + 'a'.repeat(64) + '-1.jpg',
+  'https://example.invalid/sign-media/' + 'a'.repeat(64) + '-1.jpg?query=1',
   '/sign-media/' + 'a'.repeat(64) + '.mp4',
   '/private.png',
 ])('skips invalid original cover candidate %s before a usable managed image', candidate => {
@@ -72,8 +73,17 @@ it.each([
   expect(availableTopicImage({thumbnailUrl:candidate,imageUrls:[image]})).toBe(image);
   expect(availableTopicImage({thumbnailUrl:candidate})).toBe('');
 });
-it('does not derive cover images from external video URLs', () => {
-  expect(availableTopicImage({videoUrl:'https://example.invalid/sign-media/' + 'a'.repeat(64) + '.mp4'})).toBe('');
+it('normalizes imported absolute managed URLs to local covers without fetching their origin', () => {
+  const origin = 'https://example.invalid';
+  expect(availableTopicImage({thumbnailUrl:origin+firstImage})).toBe(firstImage);
+  expect(availableTopicImage({imageUrls:[origin+secondImage]})).toBe(secondImage);
+  expect(availableTopicImage({videoUrl:origin+'/sign-media/'+'a'.repeat(64)+'.mp4'})).toBe(firstImage);
+  expect(availableTopicImage({videoUrl:origin+'/unmanaged.mp4'})).toBe('');
+  expect(availableTopicImage({thumbnailUrl:origin+'/sign-media/'+'b'.repeat(64)+'-1.jpg'})).toBe('');
+});
+
+it('returns a later existing frame when a video has no first frame', () => {
+  expect(availableTopicImage({videoUrl:'/sign-media/'+'c'.repeat(64)+'.mp4'})).toBe('/sign-media/'+'c'.repeat(64)+'-2.jpg');
 });
 
 it('caches only the public catalog briefly and refreshes it after expiry', async () => {

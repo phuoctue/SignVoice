@@ -390,6 +390,11 @@
   border-radius: 12px;
 }
 .hub-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hub-photo.is-avatar { width: 48px; height: 48px; aspect-ratio: 1; border-radius: 12px; }
+.hub-tree-trigger:has(> .is-avatar) { flex-wrap: wrap; max-width: 100%; }
+.hub-tree-trigger:has(> .is-avatar) > .hub-group-title { flex: 1 1 9rem; min-width: 0; }
+.hub-group-title:has(> .is-avatar) { flex-wrap: wrap; }
+.hub-group-title:has(> .is-avatar) > span:last-child { flex: 1 1 9rem; min-width: 0; }
 .hub-photo.is-placeholder {
   border: 1px solid color-mix(in srgb, var(--ui-border) 75%, transparent);
 }
