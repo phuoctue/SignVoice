@@ -239,4 +239,9 @@ test("webshell layout, profile order, always-on contrast without thick borders, 
   assert.doesNotMatch(discoverSrc, /<select\b|publicCollectionsIntro/);
   assert.match(discoverSrc, /data-testid="collection-discover-sort"/);
   assert.match(discoverSrc, /aria-label=\{t\("refreshPublicCollections"\)\}/);
+  assert.match(discoverSrc, /option !== sort/);
+
+  const homeCss = readFileSync(new URL("./(app)/app/home.css", import.meta.url), "utf8");
+  const subBlock = homeCss.slice(homeCss.indexOf(".home-feature-sub {"), homeCss.indexOf(".home-feature-arrow {"));
+  assert.doesNotMatch(subBlock, /line-clamp/);
 });

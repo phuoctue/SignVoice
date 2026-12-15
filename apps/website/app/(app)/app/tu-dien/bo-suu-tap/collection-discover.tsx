@@ -119,7 +119,7 @@ export function CollectionDiscover() {
             type="button"
             className="collection-sort-btn"
             aria-pressed={sort === option}
-            onClick={() => navigate({ sort: option })}
+            onClick={() => { if (option !== sort) navigate({ sort: option }); }}
           >
             {t(option === "newest" ? "sortNewest" : "sortPopular")}
           </button>

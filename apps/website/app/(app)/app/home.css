@@ -118,17 +118,17 @@ a.home-card:hover { background: color-mix(in srgb, var(--ui-primary) 6%, var(--u
 }
 .home-notice svg { flex: none; color: var(--ui-primary); }
 
-.app-home .home-mobile-greeting { font-size: 13px; line-height: 1.35; }
-.app-home .home-mobile-name { margin-top: 2px; font-size: 20px; line-height: 1.25; }
-.app-home .home-mobile-prompt { margin: 12px 0 10px; font-size: 16px; }
+.app-home .home-mobile-greeting { font-size: calc(0.8125rem * var(--app-font-scale, 1)); line-height: 1.35; }
+.app-home .home-mobile-name { margin-top: 2px; font-size: calc(1.25rem * var(--app-font-scale, 1)); line-height: 1.25; }
+.app-home .home-mobile-prompt { margin: 12px 0 10px; font-size: calc(1rem * var(--app-font-scale, 1)); }
 .home-features { display: grid; gap: 10px; margin-bottom: 16px; }
 .app-home a.home-feature {
   display: flex;
   min-width: 0;
-  min-height: 72px;
+  min-height: 70px;
   align-items: center;
-  gap: 12px;
-  padding: 13px 14px;
+  gap: 10px;
+  padding: 12px;
   border-radius: 18px;
   background: linear-gradient(90deg, #2563eb, #1d4ed8);
   color: #fff;
@@ -140,8 +140,8 @@ a.home-card:hover { background: color-mix(in srgb, var(--ui-primary) 6%, var(--u
 .home-feature-icon {
   display: grid;
   flex: none;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   place-items: center;
   border-radius: 13px;
   background: rgba(255, 255, 255, .2);
@@ -154,26 +154,22 @@ a.home-card:hover { background: color-mix(in srgb, var(--ui-primary) 6%, var(--u
   gap: 2px;
 }
 .home-feature-title {
-  font-size: 16px;
+  font-size: calc(1rem * var(--app-font-scale, 1));
   font-weight: 700;
   line-height: 1.25;
   color: #fff;
 }
 .home-feature-sub {
-  font-size: 12.5px;
+  font-size: calc(0.78125rem * var(--app-font-scale, 1));
   font-weight: 500;
   line-height: 1.35;
   color: rgba(255, 255, 255, .92);
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
 }
 .home-feature-arrow {
   display: grid;
   flex: none;
-  width: 36px;
-  height: 36px;
+  width: 34px;
+  height: 34px;
   place-items: center;
   border-radius: 50%;
   background: rgba(255, 255, 255, .2);
