@@ -1700,8 +1700,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                   const SizedBox(height: 8),
                   // Compact single trigger for Mode + Auto-speak + OpenCV.
                   Semantics(
+                    container: true,
                     button: true,
-                    label: '${l10n.restModePrefix}${_cameraModeLabel(context, _mode)}',
                     child: Material(
                       key: const ValueKey('camera-mode-trigger'),
                       color: scheme.surface,

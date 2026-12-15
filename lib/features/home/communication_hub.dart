@@ -53,9 +53,9 @@ class CommunicationModeSwitch extends StatelessWidget {
         ),
       );
       final pill = Semantics(
+        container: true,
         button: true,
         selected: selected,
-        label: label,
         child: Material(
           key: buttonKey,
           color: selected ? activeColor : Colors.transparent,

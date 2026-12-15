@@ -268,6 +268,58 @@ void main() {
           expect(360 - modeRect.right, closeTo(16, 2));
           expect(modeRect.top, greaterThan(appBarRect.bottom));
 
+          // Verify single semantic labels (no double announcement) and tap action.
+          final videoLabel = cfg.locale.languageCode == 'en'
+              ? 'Review sample video'
+              : 'Xem lại video mẫu';
+          final camLabel = cfg.locale.languageCode == 'en'
+              ? 'Camera practice'
+              : 'Thực hành camera';
+          final videoSem = tester.getSemantics(
+            find.byKey(const ValueKey('lesson-mode-video')),
+          );
+          final camSem = tester.getSemantics(
+            find.byKey(const ValueKey('lesson-mode-camera')),
+          );
+          expect(videoSem.label, videoLabel);
+          expect(camSem.label, camLabel);
+          expect(camSem.getSemanticsData().hasAction(SemanticsAction.tap), isTrue);
+
+          // FAB sits strictly outside the scroll viewport and above bottom bar at 1.0 & 2.0 scale.
+          final listFinder = find
+              .byWidgetPredicate((w) => w is ListView && w.controller != null)
+              .first;
+          final listRect = tester.getRect(listFinder);
+          final fabTooltip = cfg.locale.languageCode == 'en'
+              ? 'Ask assistant'
+              : 'Hỏi trợ lý';
+          final fabRect = tester.getRect(find.byTooltip(fabTooltip));
+          final bottomBarRect = tester.getRect(
+            find.byKey(const ValueKey('lesson-bottom-bar')),
+          );
+          expect(listRect.bottom, lessThanOrEqualTo(fabRect.top));
+          expect(fabRect.bottom, lessThan(bottomBarRect.top));
+
+          // Scroll through start, middle and end in video mode: FAB never covers tips or content.
+          final pos = tester.widget<ListView>(listFinder).controller!.position;
+          for (final frac in [0.0, 0.5, 1.0]) {
+            pos.jumpTo((pos.maxScrollExtent * frac).clamp(0, pos.maxScrollExtent));
+            await tester.pump();
+            final tipsFinder = find.byKey(const ValueKey('lesson-tips-toggle'));
+            if (tipsFinder.evaluate().isNotEmpty) {
+              final tipsVisible = tester.getRect(tipsFinder).intersect(listRect);
+              if (!tipsVisible.isEmpty) {
+                expect(tipsVisible.overlaps(fabRect), isFalse);
+              }
+            }
+          }
+          expect(
+            tester.getRect(find.byKey(const ValueKey('lesson-tips-toggle'))).overlaps(fabRect),
+            isFalse,
+          );
+          pos.jumpTo(0);
+          await tester.pump();
+
           // Title tooltip is wired for long topic names.
           expect(
             find.byTooltip('Giao tiếp: Chào hỏi và phép lịch sự 1'),
@@ -278,10 +330,7 @@ void main() {
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-          // Switch to camera practice and verify collapsible tips start collapsed.
-          final camLabel = cfg.locale.languageCode == 'en'
-              ? 'Camera practice'
-              : 'Thực hành camera';
+          // Switch to camera practice and verify collapsible tips start collapsed and clear FAB.
           await tester.tap(find.text(camLabel));
           await tester.pumpAndSettle();
           expect(find.byType(CameraPracticePanel), findsOneWidget);
@@ -293,6 +342,16 @@ void main() {
             find.byKey(const ValueKey('camera-framing-guide-details')),
             findsNothing,
           );
+          for (final frac in [0.0, 0.5, 1.0]) {
+            pos.jumpTo((pos.maxScrollExtent * frac).clamp(0, pos.maxScrollExtent));
+            await tester.pump();
+            final guideVisible = tester
+                .getRect(find.byKey(const ValueKey('camera-framing-guide-toggle')))
+                .intersect(listRect);
+            if (!guideVisible.isEmpty) {
+              expect(guideVisible.overlaps(fabRect), isFalse);
+            }
+          }
 
           // Expand camera tips and verify lighting/eye-level tips appear.
           final toggle = find.byKey(const ValueKey('camera-framing-guide-toggle'));
@@ -369,6 +428,37 @@ void main() {
           );
           expect(signRect.height, greaterThanOrEqualTo(48));
           expect(speechRect.height, greaterThanOrEqualTo(48));
+
+          // Exact single semantic labels (no double announcement) and tap action preserved.
+          final signLabel = cfg.locale.languageCode == 'en'
+              ? 'Sign → Speech'
+              : 'Ký hiệu → Giọng nói';
+          final speechLabel = cfg.locale.languageCode == 'en'
+              ? 'Speech → Sign'
+              : 'Giọng nói → Ký hiệu';
+          final modeTriggerLabel = cfg.locale.languageCode == 'en'
+              ? 'Mode: Words/phrases'
+              : 'Chế độ: Từ/cụm từ';
+          final signSem = tester.getSemantics(
+            find.byKey(const ValueKey('comm-mode-sign-to-speech')),
+          );
+          final speechSem = tester.getSemantics(
+            find.byKey(const ValueKey('comm-mode-speech-to-sign')),
+          );
+          final modeTriggerSem = tester.getSemantics(
+            find.byKey(const ValueKey('camera-mode-trigger')),
+          );
+          expect(signSem.label, signLabel);
+          expect(speechSem.label, speechLabel);
+          expect(
+            speechSem.getSemanticsData().hasAction(SemanticsAction.tap),
+            isTrue,
+          );
+          expect(modeTriggerSem.label, modeTriggerLabel);
+          expect(
+            modeTriggerSem.getSemanticsData().hasAction(SemanticsAction.tap),
+            isTrue,
+          );
 
           if (cfg.scale == 1.0) {
             // Side-by-side single-line compact mode switch.

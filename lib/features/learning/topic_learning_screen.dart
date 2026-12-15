@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -799,7 +800,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       ),
   ];
 
-  Widget? _buildStudyBottomBar(LearningPage? data) {
+  ({Widget bar, String statusHint})? _buildStudyBottomBar(
+    LearningPage? data, {
+    bool showStatusHintInBar = true,
+  }) {
     if (!widget.study ||
         preparing ||
         controller.loading ||
@@ -857,23 +861,26 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             );
     }
 
-    return LessonBottomActionBar(
-      position: number,
-      total: data.total,
-      primaryLabel: primaryLabel,
-      primaryIcon: primaryIcon,
-      primaryBusy: busy,
-      onPrimary: onPrimary,
-      onPrevious: hasPrevious && !busy
-          ? () {
-              if (_inCameraStep) {
-                setState(() => _inCameraStep = false);
-                scrollToTop();
-              } else {
-                choose(words[index - 1]);
+    return (
+      bar: LessonBottomActionBar(
+        position: number,
+        total: data.total,
+        primaryLabel: primaryLabel,
+        primaryIcon: primaryIcon,
+        primaryBusy: busy,
+        onPrimary: onPrimary,
+        onPrevious: hasPrevious && !busy
+            ? () {
+                if (_inCameraStep) {
+                  setState(() => _inCameraStep = false);
+                  scrollToTop();
+                } else {
+                  choose(words[index - 1]);
+                }
               }
-            }
-          : null,
+            : null,
+        statusHint: showStatusHintInBar ? statusHint : null,
+      ),
       statusHint: statusHint,
     );
   }
@@ -961,7 +968,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           stageTone: stageTone,
         ),
         if (hasCamera) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           LessonModeSwitch(
             inCameraStep: _inCameraStep,
             enabled: !busy && unlocked(words, index),
@@ -982,7 +989,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             },
           ),
         ],
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
       ],
       if (!finished && _inCameraStep && hasCamera && cameraPolicy != null) ...[
         CameraPracticePanel(
@@ -1022,7 +1029,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           ),
         ),
         if (images.length > 1) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           LessonStepFramesTrigger(
             wordName: '${word['word'] ?? ''}',
             images: images,
@@ -1218,8 +1225,8 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   @override
   Widget build(BuildContext context) {
     final data = controller.data;
-    final studyBottomBar = _buildStudyBottomBar(data);
     final wide = MediaQuery.sizeOf(context).width >= 840;
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final showLessons =
         widget.study &&
         !preparing &&
@@ -1227,12 +1234,18 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         data != null &&
         data.enrolled &&
         data.items.isNotEmpty;
+    final showTutorDock = showLessons && !finished && !keyboardOpen;
+    final studyBottom = _buildStudyBottomBar(
+      data,
+      showStatusHintInBar: !showTutorDock,
+    );
+    final studyBottomBar = studyBottom?.bar;
     const insets = EdgeInsets.all(16);
-    // Full-width content with extra bottom padding so scrolled content clears the chat FAB.
-    final listPadding = showLessons && !finished
-        ? const EdgeInsets.fromLTRB(16, 12, 16, 96)
+    // Full-width content; chat FAB is docked outside the scroll viewport below.
+    final listPadding = showTutorDock
+        ? const EdgeInsets.fromLTRB(16, 8, 16, 16)
         : studyBottomBar != null
-        ? EdgeInsets.fromLTRB(insets.left, 12, insets.right, 84)
+        ? EdgeInsets.fromLTRB(insets.left, 8, insets.right, 24)
         : insets;
 
     return AppPage(
@@ -1282,176 +1295,190 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
               child: Column(
                 children: [
                   Expanded(
-                    child: Stack(
+                    child: ListView(
+                      controller: scroll,
+                      scrollCacheExtent: const ScrollCacheExtent.pixels(500),
+                      padding: listPadding,
                       children: [
-                        Positioned.fill(
-                          child: ListView(
-                            controller: scroll,
-                            padding: listPadding,
-                            children: [
-                              if (preparing || controller.loading)
-                                const LinearProgressIndicator()
-                              else if (controller.error
-                                  case final message?) ...[
-                                LoadErrorNotice(
-                                  error: learningMessage(context, message),
-                                  cached: data != null,
-                                  onRetry: () => data == null
-                                      ? initialize()
-                                      : changePage(page),
+                        if (preparing || controller.loading)
+                          const LinearProgressIndicator()
+                        else if (controller.error case final message?) ...[
+                          LoadErrorNotice(
+                            error: learningMessage(context, message),
+                            cached: data != null,
+                            onRetry: () => data == null
+                                ? initialize()
+                                : changePage(page),
+                          ),
+                          if (data == null && accountId != null)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: OutlinedButton.icon(
+                                  key: const ValueKey(
+                                    'lesson-error-open-offline',
+                                  ),
+                                  style: OutlinedButton.styleFrom(
+                                    minimumSize: const Size(48, 48),
+                                  ),
+                                  onPressed: () => openOfflineLibrary(
+                                    context,
+                                    topicId: widget.topicId,
+                                  ),
+                                  icon: const Icon(
+                                    Icons.download_for_offline_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    context.l10n.learnOpenOfflineLearning,
+                                  ),
                                 ),
-                                if (data == null && accountId != null)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 8),
-                                    child: Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: OutlinedButton.icon(
-                                        key: const ValueKey(
-                                          'lesson-error-open-offline',
+                              ),
+                            ),
+                        ],
+                        if (widget.study &&
+                            !preparing &&
+                            data?.enrolled == true &&
+                            (cursorSync.conflict != null ||
+                                cursorSync.status.trim().isNotEmpty))
+                          Semantics(
+                            liveRegion: true,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  cursorSync.conflict != null
+                                      ? context
+                                            .l10n
+                                            .learnYourPositionChangedOnAnotherDevice
+                                      : learningMessage(
+                                          context,
+                                          cursorSync.status,
                                         ),
-                                        style: OutlinedButton.styleFrom(
+                                ),
+                                if (cursorSync.conflict != null)
+                                  Wrap(
+                                    spacing: 8,
+                                    children: [
+                                      TextButton(
+                                        style: TextButton.styleFrom(
                                           minimumSize: const Size(48, 48),
                                         ),
-                                        onPressed: () => openOfflineLibrary(
-                                          context,
-                                          topicId: widget.topicId,
-                                        ),
-                                        icon: const Icon(
-                                          Icons.download_for_offline_outlined,
-                                          size: 18,
-                                        ),
-                                        label: Text(
-                                          context.l10n.learnOpenOfflineLearning,
+                                        onPressed: () async {
+                                          cursorTimer?.cancel();
+                                          final saved = cursorSync.useSaved();
+                                          if (saved == null) return;
+                                          resumeAnchor = saved.entryId;
+                                          selectedId = saved.entryId;
+                                          if (saved.page != page) {
+                                            await controller.load(
+                                              page: saved.page,
+                                            );
+                                          }
+                                          if (mounted) {
+                                            final words =
+                                                controller.data?.items ?? [];
+                                            final index = words.indexWhere(
+                                              (word) =>
+                                                  word['_id'] == saved.entryId,
+                                            );
+                                            if (index >= 0) {
+                                              choose(
+                                                words[index],
+                                                saveCursor: false,
+                                              );
+                                            }
+                                            await localWrite(
+                                              (store) => store.remove(
+                                                '$storageKey:cursorPending',
+                                              ),
+                                            );
+                                          }
+                                        },
+                                        child: Text(
+                                          context.l10n.learnUseSavedPosition,
                                         ),
                                       ),
+                                      TextButton(
+                                        style: TextButton.styleFrom(
+                                          minimumSize: const Size(48, 48),
+                                        ),
+                                        onPressed: () {
+                                          cursorSync.continueHere();
+                                          if (selectedId != null) {
+                                            scheduleCursor(selectedId!);
+                                          }
+                                        },
+                                        child: Text(
+                                          context.l10n.learnContinueFromHere,
+                                        ),
+                                      ),
+                                    ],
+                                  )
+                                else if (cursorSync.status.contains('đồng bộ'))
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(48, 48),
                                     ),
+                                    onPressed: () {
+                                      if (selectedId != null) {
+                                        scheduleCursor(selectedId!);
+                                      }
+                                    },
+                                    child: Text(context.l10n.learnRetrySync),
                                   ),
                               ],
-                              if (widget.study &&
-                                  !preparing &&
-                                  data?.enrolled == true &&
-                                  (cursorSync.conflict != null ||
-                                      cursorSync.status.trim().isNotEmpty))
-                                Semantics(
-                                  liveRegion: true,
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        cursorSync.conflict != null
-                                            ? context
-                                                  .l10n
-                                                  .learnYourPositionChangedOnAnotherDevice
-                                            : learningMessage(
-                                                context,
-                                                cursorSync.status,
-                                              ),
-                                      ),
-                                      if (cursorSync.conflict != null)
-                                        Wrap(
-                                          spacing: 8,
-                                          children: [
-                                            TextButton(
-                                              style: TextButton.styleFrom(
-                                                minimumSize: const Size(48, 48),
-                                              ),
-                                              onPressed: () async {
-                                                cursorTimer?.cancel();
-                                                final saved = cursorSync
-                                                    .useSaved();
-                                                if (saved == null) return;
-                                                resumeAnchor = saved.entryId;
-                                                selectedId = saved.entryId;
-                                                if (saved.page != page) {
-                                                  await controller.load(
-                                                    page: saved.page,
-                                                  );
-                                                }
-                                                if (mounted) {
-                                                  final words =
-                                                      controller.data?.items ??
-                                                      [];
-                                                  final index = words
-                                                      .indexWhere(
-                                                        (word) =>
-                                                            word['_id'] ==
-                                                            saved.entryId,
-                                                      );
-                                                  if (index >= 0) {
-                                                    choose(
-                                                      words[index],
-                                                      saveCursor: false,
-                                                    );
-                                                  }
-                                                  await localWrite(
-                                                    (store) => store.remove(
-                                                      '$storageKey:cursorPending',
-                                                    ),
-                                                  );
-                                                }
-                                              },
-                                              child: Text(
-                                                context
-                                                    .l10n
-                                                    .learnUseSavedPosition,
-                                              ),
-                                            ),
-                                            TextButton(
-                                              style: TextButton.styleFrom(
-                                                minimumSize: const Size(48, 48),
-                                              ),
-                                              onPressed: () {
-                                                cursorSync.continueHere();
-                                                if (selectedId != null) {
-                                                  scheduleCursor(selectedId!);
-                                                }
-                                              },
-                                              child: Text(
-                                                context
-                                                    .l10n
-                                                    .learnContinueFromHere,
-                                              ),
-                                            ),
-                                          ],
-                                        )
-                                      else if (cursorSync.status.contains(
-                                        'đồng bộ',
-                                      ))
-                                        TextButton(
-                                          style: TextButton.styleFrom(
-                                            minimumSize: const Size(48, 48),
-                                          ),
-                                          onPressed: () {
-                                            if (selectedId != null) {
-                                              scheduleCursor(selectedId!);
-                                            }
-                                          },
-                                          child: Text(
-                                            context.l10n.learnRetrySync,
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              if (!preparing &&
-                                  !controller.loading &&
-                                  data != null)
-                                ...widget.study && data.enrolled
-                                    ? studyView(data)
-                                    : topicView(data),
-                            ],
+                            ),
                           ),
-                        ),
-                        if (showLessons && !finished)
-                          Positioned(
-                            right: 16,
-                            bottom: 12,
-                            child: _tutorLauncher(data),
-                          ),
+                        if (!preparing && !controller.loading && data != null)
+                          ...widget.study && data.enrolled
+                              ? studyView(data)
+                              : topicView(data),
                       ],
                     ),
                   ),
+                  if (showTutorDock)
+                    DecoratedBox(
+                      key: const ValueKey('lesson-tutor-dock'),
+                      decoration: BoxDecoration(
+                        color: Theme.of(context).colorScheme.surface,
+                        border: Border(
+                          top: BorderSide(
+                            color: Theme.of(context).colorScheme.outlineVariant,
+                          ),
+                        ),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: studyBottom != null &&
+                                      studyBottom.statusHint.isNotEmpty
+                                  ? Text(
+                                      studyBottom.statusHint,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Theme.of(
+                                          context,
+                                        ).colorScheme.onSurfaceVariant,
+                                      ),
+                                    )
+                                  : const SizedBox.shrink(),
+                            ),
+                            const SizedBox(width: 10),
+                            SizedBox(
+                              width: 48,
+                              height: 48,
+                              child: _tutorLauncher(data),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   if (studyBottomBar != null)
                     MediaQuery(
                       data: MediaQuery.of(context).copyWith(

@@ -133,6 +133,7 @@ class LessonModeSwitch extends StatelessWidget {
 
     Widget segment({
       required bool value,
+      required Key buttonKey,
       required IconData icon,
       required String label,
       Key? labelKey,
@@ -182,11 +183,12 @@ class LessonModeSwitch extends StatelessWidget {
         ),
       );
       final pill = Semantics(
+        container: true,
         button: true,
         selected: selected,
         enabled: enabled,
-        label: label,
         child: Material(
+          key: buttonKey,
           color: bg,
           borderRadius: BorderRadius.circular(10),
           clipBehavior: Clip.antiAlias,
@@ -213,6 +215,7 @@ class LessonModeSwitch extends StatelessWidget {
               children: [
                 segment(
                   value: false,
+                  buttonKey: const ValueKey('lesson-mode-video'),
                   icon: Icons.play_circle_outline_rounded,
                   label: context.l10n.learnReviewSampleVideo,
                   labelKey: const ValueKey('lesson-back-to-video'),
@@ -220,6 +223,7 @@ class LessonModeSwitch extends StatelessWidget {
                 const SizedBox(height: 4),
                 segment(
                   value: true,
+                  buttonKey: const ValueKey('lesson-mode-camera'),
                   icon: Icons.videocam_outlined,
                   label: context.l10n.learnCameraPractice,
                 ),
@@ -229,6 +233,7 @@ class LessonModeSwitch extends StatelessWidget {
               children: [
                 segment(
                   value: false,
+                  buttonKey: const ValueKey('lesson-mode-video'),
                   icon: Icons.play_circle_outline_rounded,
                   label: context.l10n.learnReviewSampleVideo,
                   labelKey: const ValueKey('lesson-back-to-video'),
@@ -236,6 +241,7 @@ class LessonModeSwitch extends StatelessWidget {
                 const SizedBox(width: 4),
                 segment(
                   value: true,
+                  buttonKey: const ValueKey('lesson-mode-camera'),
                   icon: Icons.videocam_outlined,
                   label: context.l10n.learnCameraPractice,
                 ),
