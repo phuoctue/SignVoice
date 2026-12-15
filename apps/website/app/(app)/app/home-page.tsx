@@ -76,7 +76,6 @@ const getTools = (c: (key: keyof typeof homeMessages) => string) => [
 		title: c("signToSpeech"),
 		description: c("openTheCameraToRecognizeSignsAndConvertThem"),
 		mobileDescription: c("convertHandSignsToTextAndSpeech"),
-		action: c("startRecognition"),
 		route: "/app/giao-tiep/ky-hieu-thanh-giong-noi",
 		icon: "back_hand_outlined",
 	},
@@ -84,7 +83,6 @@ const getTools = (c: (key: keyof typeof homeMessages) => string) => [
 		title: c("speechToSign"),
 		description: c("speakOrTypeTextToSeeSignVideos"),
 		mobileDescription: c("speakOrTypeTextToSeeSignImagesAnd"),
-		action: c("speakOrTypeText"),
 		route: speechToSignPath,
 		icon: "mic_none",
 	},
@@ -691,16 +689,37 @@ function MobileGreeting({
 	const hour = new Date().getHours();
 	return (
 		<>
-			<p>
+			<p className="home-mobile-greeting">
 				{hour < 12
 					? c("goodMorning")
 					: hour < 18
 						? c("goodAfternoon")
 						: c("goodEvening")}
 			</p>
-			<h1>
+			<h1 className="home-mobile-name">
 				<span data-testid="app-display-name">{name}</span>
 			</h1>
+			<h2 className="home-mobile-prompt">
+				{c("howWouldYouLikeToCommunicateToday")}
+			</h2>
+			<div className="home-features" data-testid="home-features">
+				{[getTools(c)[0], getTools(c)[1]].map(
+					({ title, mobileDescription, icon, route }) => (
+						<AppLink href={route} className="home-feature" key={route}>
+							<span className="home-feature-icon" aria-hidden="true">
+								<MaterialIcon name={icon} className="size-6" />
+							</span>
+							<span className="home-feature-copy">
+								<span className="home-feature-title">{title}</span>
+								<span className="home-feature-sub">{mobileDescription}</span>
+							</span>
+							<span className="home-feature-arrow" aria-hidden="true">
+								<MaterialIcon name="arrow_forward" className="size-5" />
+							</span>
+						</AppLink>
+					),
+				)}
+			</div>
 			{showReviewCard && (
 				<div className="home-review-mobile-slot">
 					<div className="home-retention-slot">
@@ -725,24 +744,6 @@ function MobileGreeting({
 					/>
 				</div>
 			)}
-			<h2 className="home-mobile-prompt">
-				{c("howWouldYouLikeToCommunicateToday")}
-			</h2>
-			<div className="home-features" data-testid="home-features">
-				{[getTools(c)[0], getTools(c)[1]].map(
-					({ title, mobileDescription, icon, route, action }) => (
-						<article className="home-feature" key={route}>
-							<MaterialIcon name={icon} className="home-feature-watermark" />
-							<MaterialIcon name={icon} className="size-[26px]" />
-							<h3>{title}</h3>
-							<p>{mobileDescription}</p>
-							<Button asChild variant="ghost" className="home-feature-button">
-								<AppLink href={route}>{action} <MaterialIcon name="arrow_forward" className="size-[18px]" /></AppLink>
-							</Button>
-						</article>
-					),
-				)}
-			</div>
 		</>
 	);
 }

@@ -2,10 +2,8 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  applyContrastPreference,
   applyFontSizePreference,
   applyThemePreference,
-  type ContrastPreference,
   DISPLAY_PREFS_EVENT,
   type DisplaySettingsState,
   type FontSizeChoice,
@@ -20,7 +18,6 @@ import "./display-settings.css";
 const defaultSettings: DisplaySettingsState = {
   theme: "auto",
   fontSize: "16",
-  contrast: "standard",
 };
 
 const themeOptions: readonly { value: ThemePreference; label: "light" | "dark" | "automatic"; icon: "sun" | "moon" | "monitor" }[] = [
@@ -32,11 +29,6 @@ const themeOptions: readonly { value: ThemePreference; label: "light" | "dark" |
 const fontSizeOptions: readonly { value: FontSizeChoice; label: "standard" | "large"; previewClass: string }[] = [
   { value: "16", label: "standard", previewClass: "settings-text-standard" },
   { value: "18", label: "large", previewClass: "settings-text-large" },
-];
-
-const contrastOptions: readonly { value: ContrastPreference; label: "standard" | "high" }[] = [
-  { value: "standard", label: "standard" },
-  { value: "high", label: "high" },
 ];
 
 function SlidersIcon() {
@@ -109,11 +101,6 @@ export function DisplaySettings() {
     applyFontSizePreference(Number(value));
   };
 
-  const onContrastChange = (value: ContrastPreference) => {
-    setPrefs((prev) => ({ ...prev, contrast: value }));
-    applyContrastPreference(value);
-  };
-
   return (
     <div className="settings-control" ref={containerRef}>
       <button
@@ -174,24 +161,6 @@ export function DisplaySettings() {
                   <span className={`settings-text-sample ${option.previewClass}`} aria-hidden="true">Aa</span>
                   {t(option.label)}
                 </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <fieldset className="settings-group">
-          <legend>{t("contrast")}</legend>
-          <div className="settings-segment">
-            {contrastOptions.map((option) => (
-              <label key={option.value}>
-                <input
-                  type="radio"
-                  name={`${uid}-contrast`}
-                  value={option.value}
-                  checked={prefs.contrast === option.value}
-                  onChange={() => onContrastChange(option.value)}
-                />
-                <span>{t(option.label)}</span>
               </label>
             ))}
           </div>

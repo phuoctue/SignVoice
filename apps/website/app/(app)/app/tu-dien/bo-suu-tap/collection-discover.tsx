@@ -98,27 +98,33 @@ export function CollectionDiscover() {
           <h2>{t("publicCollectionsTitle")}</h2>
           <button
             type="button"
-            className="hub-text-button collection-discover-refresh"
+            className="collection-discover-refresh"
             disabled={busy}
             onClick={reload}
+            aria-label={t("refreshPublicCollections")}
+            title={t("refreshPublicCollections")}
             data-testid="collection-discover-refresh"
           >
             <MaterialIcon name="refresh" className="size-5" />
-            <span>{t("refreshPublicCollections")}</span>
           </button>
         </div>
-        <p>
-          {t("publicCollectionsIntro")}
-        </p>
       </header>
 
       <CollectionSearch key={restoration} label={t("searchPublicCollectionsLabel")} search={search} change={find} />
 
-      <label className="collection-discover-sort">{t("sortLabel")}
-        <select aria-label={t("sortLabel")} value={sort} onChange={(event) => navigate({sort: event.target.value})}>
-          <option value="newest">{t("sortNewest")}</option><option value="popular">{t("sortPopular")}</option>
-        </select>
-      </label>
+      <fieldset className="collection-discover-sort" aria-label={t("sortLabel")} data-testid="collection-discover-sort">
+        {(["newest", "popular"] as const).map((option) => (
+          <button
+            key={option}
+            type="button"
+            className="collection-sort-btn"
+            aria-pressed={sort === option}
+            onClick={() => navigate({ sort: option })}
+          >
+            {t(option === "newest" ? "sortNewest" : "sortPopular")}
+          </button>
+        ))}
+      </fieldset>
       <fieldset className="collection-discover-topics" aria-label={t("topicLabel")}>
         <button type="button" className="hub-text-button min-h-11" aria-pressed={!topic} onClick={() => navigate({topic: ""})}>{t("allTopics")}</button>
         {topics.map((row) => <button key={row.id} type="button" className="hub-text-button min-h-11" lang="vi" aria-pressed={topic === row.id} onClick={() => navigate({topic: row.id})}>{row.name}</button>)}
@@ -152,9 +158,9 @@ export function CollectionDiscover() {
                       <strong>{row.name}</strong>
                       <span>{t("publicCollectionStats", { total: row.total, saves: row.saves })}</span>
                       {row.description && <span className="collection-discover-desc">{row.description}</span>}
-                      <span className="collection-discover-cta">
-                        {row.total > 0 ? t("previewCollectionShort") : t("waitingForSigns")}
-                      </span>
+                      {row.total === 0 && (
+                        <span className="collection-discover-cta">{t("waitingForSigns")}</span>
+                      )}
                     </span>
                     <ChevronRight size={20} aria-hidden="true" />
                   </AppLink>

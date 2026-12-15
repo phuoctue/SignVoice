@@ -47,13 +47,13 @@ async function discovery(browser, width, theme) {
   await page.reload(); await loaded();
   assert.equal(calls.at(-1).cursor,cursor);
   assert.equal(await input.inputValue(),'Gia dinh');
-  await page.getByRole('combobox').selectOption('newest'); await loaded();
+  await page.getByRole('button',{name:'Mới nhất',exact:true}).click(); await loaded();
   assert.equal(calls.at(-1).cursor,undefined);
   await input.fill('new query'); await input.press('Enter'); await loaded();
   await page.goBack(); await loaded(); assert.equal(await input.inputValue(),'Gia dinh');
   await page.goBack(); await loaded();
   assert.equal(page.url(),shared); assert.equal(calls.at(-1).cursor,cursor);
-  assert.equal(await page.getByRole('combobox').inputValue(),'popular');
+  assert.equal(await page.getByRole('button',{name:'Phổ biến',exact:true}).getAttribute('aria-pressed'),'true');
   assert.equal(await page.getByRole('button',{name:'Gia đình',exact:true}).getAttribute('aria-pressed'),'true');
   await page.goForward(); await loaded(); assert.equal(calls.at(-1).sort,'newest');
   await page.goForward(); await loaded(); assert.equal(await input.inputValue(),'new query');
@@ -77,7 +77,7 @@ async function discovery(browser, width, theme) {
   const errors=[]; page.on('pageerror', error=>errors.push(error.message));
   await page.clock.install(); await page.clock.pauseAt(new Date(Date.now()+100));
   await input.fill('pending');
-  await page.getByRole('combobox').selectOption('newest');
+  await page.getByRole('button',{name:'Mới nhất',exact:true}).click();
   await page.getByRole('button',{name:'Gia đình',exact:true}).click();
   await page.clock.runFor(500); await loaded();
   assert.equal(new URL(page.url()).searchParams.get('topic'),topic);
@@ -85,7 +85,7 @@ async function discovery(browser, width, theme) {
   assert.equal(new URL(page.url()).searchParams.get('search'),'pending');
   assert.equal(calls.at(-1).topic,topic); assert.equal(calls.at(-1).sort,'newest');
   assert.equal(await page.getByRole('button',{name:'Gia đình',exact:true}).getAttribute('aria-pressed'),'true');
-  assert.equal(await page.getByRole('combobox').inputValue(),'newest');
+  assert.equal(await page.getByRole('button',{name:'Mới nhất',exact:true}).getAttribute('aria-pressed'),'true');
   await page.getByText(`Collection 1 newest ${topic} pending`,{exact:true}).waitFor();
   const beforeRapid=calls.length;
   await input.fill('r'); await page.clock.runFor(100);
