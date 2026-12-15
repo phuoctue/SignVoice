@@ -960,21 +960,25 @@
 }
 
 @media (max-width: 899px) {
+	.app-ui-scope:has(.comm-page) main[data-testid="app-main"] {
+		padding: 12px;
+	}
 	.comm-page {
-		margin-top: -8px;
+		margin-top: 0;
+		width: 100%;
 		padding-bottom: calc(28px + env(safe-area-inset-bottom, 0px));
 	}
-	.comm-page :is(a, button, input, textarea, summary) {
-		scroll-margin-bottom: 92px;
+	.comm-page :is(a, button, input, textarea, summary, select) {
+		scroll-margin-bottom: 96px;
 	}
 	.comm-intro h1 {
-		font-size: 19px;
+		font-size: calc(1.1875rem * var(--app-font-scale, 1));
 		line-height: 1.25;
 	}
 	.comm-intro p {
 		margin-top: 2px;
-		font-size: 13px;
-		line-height: 1.35;
+		font-size: calc(0.8125rem * var(--app-font-scale, 1));
+		line-height: 1.4;
 	}
 	.comm-desktop-only {
 		display: none;
@@ -990,10 +994,11 @@
 		background: var(--ui-media-surface);
 	}
 	.app-ui-scope .comm-mode {
-		min-height: 44px;
+		min-height: 48px;
+		min-width: 0;
 		justify-content: center;
 		gap: 6px;
-		padding: 6px 8px;
+		padding: 8px 8px;
 		border-color: transparent;
 		border-radius: 10px;
 		background: transparent;
@@ -1020,23 +1025,26 @@
 	}
 	.comm-mode-text {
 		flex: 0 1 auto;
+		min-width: 0;
 	}
 	.comm-mode strong {
-		font-size: 12px;
-		font-weight: 600;
+		font-size: calc(0.8125rem * var(--app-font-scale, 1));
+		font-weight: 650;
 		line-height: 1.25;
-		white-space: nowrap;
+		text-align: center;
+		white-space: normal;
+		overflow-wrap: break-word;
 	}
 	.comm-mode small,
 	.comm-mode-selected {
 		display: none;
 	}
 	.comm-grid {
-		gap: 10px;
+		gap: 12px;
 		margin-top: 10px;
 	}
 	.comm-card {
-		gap: 10px;
+		gap: 12px;
 		padding: 14px;
 		border-radius: 16px;
 	}
@@ -1044,10 +1052,10 @@
 		padding: 0;
 	}
 	.comm-card-head {
-		flex-wrap: nowrap;
+		flex-wrap: wrap;
 	}
 	.comm-card-head h2 {
-		font-size: 16.5px;
+		font-size: calc(1rem * var(--app-font-scale, 1));
 	}
 	.comm-mic-dock {
 		gap: 8px;

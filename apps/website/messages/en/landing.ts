@@ -6,6 +6,8 @@ export default {
   eyebrow: "Vietnamese Sign Language",
   heroLine1: "Understand more",
   heroLine2: "with every sign.",
+  introTaglineLead: "Connecting communication,",
+  introTaglineAccent: "closing the gap",
   heroIntro: "Look up signs, watch reference videos, and practice Vietnamese Sign Language — built for beginners, families, and teachers.",
   downloadAndroid: "Download Android app",
   downloadAndroidAria: "Download Android app (APK file)",

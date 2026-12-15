@@ -463,10 +463,10 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
             <span className="comm-badge comm-desktop-only" data-mode="camera">{c("signSpeech")}</span>
           </div>
 
-          <div className="camera-candidates-section">
+          <div className="camera-candidates-section" data-empty={camera.candidates.length === 0 ? "true" : undefined}>
             <div className="camera-section-heading">
               <h3>{c("recognitionCandidates")}</h3>
-              <span>{c("candidateKeys")}</span>
+              <span className="comm-desktop-only">{c("candidateKeys")}</span>
             </div>
             {camera.candidates.length > 0 && <>
               <div className="camera-candidates" lang={sourceLanguage}>
@@ -555,7 +555,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
             <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || sentence.length > 40 || translating} onClick={translateSentence}>
               {translating ? c("translating") : c("translateSentence")}
             </button>
-            <button type="button" className="comm-btn comm-btn-primary" disabled={!phrase} onClick={() => translated ? speak(translated) : speakWords(sentence)}>
+            <button type="button" className="comm-btn comm-btn-primary camera-footer-primary" disabled={!phrase} onClick={() => translated ? speak(translated) : speakWords(sentence)}>
               <Volume2 size={17} aria-hidden="true" />{c("playSpeech")}</button>
             <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || conversation.saving} data-testid="communicate-save-history"
               onClick={() => void conversation.save(phrase)}>

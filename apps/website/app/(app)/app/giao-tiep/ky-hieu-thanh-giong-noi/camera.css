@@ -549,98 +549,6 @@
   border-top: 1px solid var(--ui-border);
 }
 
-@media (max-width: 899px) {
-  .camera-controls {
-    gap: 8px;
-    padding: 10px 14px;
-  }
-  .camera-controls-bar {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
-  }
-  .camera-actions .comm-btn {
-    flex: 1;
-    padding: 8px 12px;
-    font-size: 14px;
-    white-space: nowrap;
-  }
-  .camera-mode-panel {
-    left: 0;
-    right: 0;
-    width: auto;
-  }
-  .camera-frame {
-    inset: 10px;
-    border-radius: 12px;
-  }
-  .camera-guide {
-    gap: 4px;
-    padding: 12px 18px;
-    font-size: 14.5px;
-  }
-  .camera-guide p {
-    font-size: 12.5px;
-    line-height: 1.35;
-  }
-  .camera-guide-icon {
-    width: 40px;
-    height: 40px;
-    border-radius: 12px;
-  }
-  .camera-result-card {
-    gap: 8px;
-    padding: 12px 14px;
-  }
-  .camera-result {
-    padding: 10px 12px;
-    gap: 8px 10px;
-  }
-  .camera-word {
-    font-size: 18px;
-  }
-  .camera-result-footer {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    padding-top: 8px;
-  }
-  .camera-result-footer .comm-btn {
-    padding: 8px 10px;
-    font-size: 13.5px;
-    white-space: nowrap;
-  }
-}
-
-@media (max-width: 639px) {
-  .comm-card.camera-card {
-    margin-inline: -20px;
-    border-inline: 0;
-    border-radius: 0;
-  }
-  .camera-preview {
-    aspect-ratio: 16 / 9;
-    max-height: 29dvh;
-    border-radius: 0;
-  }
-  .camera-controls {
-    padding: 10px 16px;
-  }
-}
-
-@media (max-width: 639px) and (max-height: 760px) {
-  .camera-preview {
-    max-height: 22.5dvh;
-  }
-  .camera-guide {
-    gap: 2px;
-    padding: 8px 16px;
-  }
-  .camera-guide-icon {
-    width: 34px;
-    height: 34px;
-  }
-}
-
 .camera-language-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 460px; margin-block: 16px 6px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-card); }
 .camera-language-controls label { display: grid; min-width: 0; gap: 4px; color: var(--ui-muted-foreground); font-size: 12px; font-weight: 600; }
 .camera-language-controls select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--ui-border); border-radius: 8px; color: var(--ui-foreground); background: var(--ui-media-surface); font: inherit; font-size: 14px; }
@@ -666,9 +574,180 @@
 .camera-suggestion-chips > span { font-size: 12px; color: var(--ui-muted-foreground); }
 .camera-suggestion-chips button { display: inline-flex; min-height: 44px; max-width: 100%; align-items: center; justify-content: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--ui-border); border-radius: 999px; background: var(--ui-media-surface); color: var(--ui-primary-text); font: inherit; font-size: 13px; cursor: pointer; overflow-wrap: anywhere; }
 .camera-suggestion-chips svg { flex: none; }
+
+@media (max-width: 899px) {
+  .camera-first-guide {
+    margin-top: 10px;
+    padding: 10px 12px;
+    gap: 6px;
+    border-radius: 14px;
+  }
+  .camera-first-guide .comm-btn-small {
+    min-height: 48px;
+  }
+  .camera-controls {
+    gap: 8px;
+    padding: 12px;
+  }
+  .camera-controls-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  .camera-actions {
+    flex-wrap: wrap;
+  }
+  .camera-actions .comm-btn {
+    flex: 1 1 130px;
+    min-height: 48px;
+    padding: 8px 12px;
+    font-size: calc(0.875rem * var(--app-font-scale, 1));
+    white-space: normal;
+    text-align: center;
+  }
+  .camera-mode-trigger {
+    min-height: 48px;
+    font-size: calc(0.84rem * var(--app-font-scale, 1));
+  }
+  .camera-mode-trigger-label {
+    white-space: normal;
+  }
+  .camera-mode-panel {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+  .camera-mode-option,
+  .camera-switch {
+    min-height: 48px;
+  }
+  .camera-frame {
+    inset: 10px;
+    border-radius: 12px;
+  }
+  .camera-guide {
+    gap: 6px;
+    padding: 16px 18px;
+    font-size: calc(0.92rem * var(--app-font-scale, 1));
+  }
+  .camera-guide p {
+    font-size: calc(0.8rem * var(--app-font-scale, 1));
+    line-height: 1.4;
+  }
+  .camera-guide-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 12px;
+  }
+  .camera-result-card {
+    gap: 10px;
+    padding: 12px 14px;
+  }
+  .camera-candidates-section[data-empty="true"] .camera-section-heading {
+    display: none;
+  }
+  .camera-result {
+    padding: 10px 12px;
+    gap: 8px 10px;
+    background: var(--ui-media-surface);
+    border-color: var(--ui-border);
+  }
+  .camera-result[data-tone="success"] {
+    background: var(--ui-primary-container);
+    border-color: color-mix(in srgb, var(--ui-success) 45%, transparent);
+  }
+  .camera-result-actions {
+    width: 100%;
+    flex-wrap: wrap;
+  }
+  .camera-result-actions .comm-btn {
+    min-height: 48px;
+    flex: 1 1 auto;
+    white-space: normal;
+  }
+  .camera-word {
+    font-size: calc(1.125rem * var(--app-font-scale, 1));
+  }
+  .camera-suggestions {
+    gap: 6px;
+    padding-top: 10px;
+  }
+  .camera-suggestions > p {
+    display: none;
+  }
+  .camera-suggestion-chips button,
+  .camera-chips button {
+    min-height: 48px;
+  }
+  .camera-sentence {
+    padding-top: 10px;
+  }
+  .camera-result-footer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    padding-top: 10px;
+  }
+  .camera-result-footer .camera-footer-primary {
+    grid-column: 1 / -1;
+    order: -1;
+  }
+  .camera-result-footer .comm-btn {
+    min-height: 48px;
+    padding: 8px 10px;
+    font-size: calc(0.84rem * var(--app-font-scale, 1));
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+@media (max-width: 639px) {
+  .comm-card.camera-card {
+    margin-inline: 0;
+    border-radius: 16px;
+  }
+  .camera-preview {
+    aspect-ratio: 4 / 3;
+    min-height: 196px;
+    max-height: 36dvh;
+    border-radius: 15px 15px 0 0;
+  }
+  .camera-controls {
+    padding: 12px;
+  }
+  .camera-language-controls {
+    max-width: none;
+    margin-block: 10px 4px;
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .camera-language-controls select {
+    min-height: 48px;
+  }
+  .camera-language-note {
+    margin-block: 4px 10px;
+  }
+}
+
+@media (max-width: 639px) and (max-height: 760px) {
+  .camera-preview {
+    min-height: 176px;
+    max-height: 30dvh;
+  }
+  .camera-guide {
+    gap: 4px;
+    padding: 12px 16px;
+  }
+  .camera-guide-icon {
+    width: 38px;
+    height: 38px;
+  }
+}
+
 @media (max-width: 399px) {
   .camera-candidates { gap: 6px; }
   .camera-candidate { padding: 8px; }
   .camera-candidate strong { font-size: 13px; }
+}
+@media (max-width: 340px) {
   .camera-result-footer { grid-template-columns: minmax(0, 1fr); }
 }

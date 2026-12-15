@@ -935,6 +935,10 @@ const learningStudy = {
   "recoveryBusy1": "Đóng các ứng dụng hoặc tab đang dùng camera, như cuộc gọi video hoặc phần mềm quay.",
   "recoveryBusy2": "Sau đó bấm Thử lại.",
   "recoveryUnsupported1": "Dùng Chrome, Edge hoặc Safari bản mới trên trang bảo mật (HTTPS).",
-  "recoveryUnsupported2": "Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác."
+  "recoveryUnsupported2": "Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác.",
+  "lessonStepSwitcher": "Chuyển bước học",
+  "watchSampleTab": "Xem lại video mẫu",
+  "framingHandPillOne": "1 tay",
+  "framingHandPillTwo": "2 tay"
 };
 export default learningStudy;

@@ -141,12 +141,28 @@
 	background: var(--study-primary-bg);
 	border-radius: 8px;
 }
+.study-cursor-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px 12px;
+	margin-bottom: 12px;
+	padding: 10px 14px;
+}
+.study-step-switcher {
+	display: none;
+	margin: 0;
+}
 .study-lesson-bar {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
 	gap: 8px 14px;
+}
+.study-lesson-bar .learning-support {
+	margin-block: 0;
 }
 .study-lesson-bar h1 {
 	font-size: 22px;
@@ -646,10 +662,14 @@
 	padding-top: 20px;
 	margin-top: 22px;
 }
-.study-nav-panel .study-footer {
+.study-nav-panel .study-footer,
+.study-cursor-bar .study-footer {
 	border-top: 0;
 	padding-top: 0;
 	margin-top: 0;
+}
+.study-cursor-bar .study-footer {
+	gap: 8px;
 }
 .study-footer-group {
 	display: flex;
@@ -1294,22 +1314,71 @@ dialog.study-sidebar:not([open]) { display: none; }
 
 @media (max-width: 899px) {
 	.topic-study.has-sticky-bar {
-		padding-bottom: 138px;
+		padding-bottom: calc(144px + env(safe-area-inset-bottom, 0px));
+	}
+	.app-ui-scope:has(.app-bottom-nav) .topic-study.has-sticky-bar {
+		padding-bottom: calc(214px + env(safe-area-inset-bottom, 0px));
+	}
+	.study-step-switcher {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 4px;
+		width: 100%;
+		padding: 4px;
+		border: 1px solid var(--study-line);
+		border-radius: 14px;
+		background: var(--study-media-bg);
+		box-sizing: border-box;
+	}
+	.study-step-tab {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		min-width: 0;
+		min-height: 48px;
+		padding: 8px 10px;
+		border: 1px solid transparent;
+		border-radius: 10px;
+		background: transparent;
+		color: var(--study-muted);
+		font: inherit;
+		font-size: calc(0.8125rem * var(--app-font-scale, 1));
+		font-weight: 650;
+		line-height: 1.25;
+		text-align: center;
+		cursor: pointer;
+	}
+	.study-step-tab svg {
+		flex-shrink: 0;
+	}
+	.study-step-tab.is-active {
+		border-color: color-mix(in srgb, var(--study-primary-bg) 55%, var(--study-line));
+		background: var(--study-primary-bg);
+		color: var(--study-primary-fg);
+		box-shadow: 0 2px 6px rgba(15, 23, 42, 0.2);
+	}
+	.study-camera-step-nav {
+		display: none;
 	}
 	.study-action-bar {
 		position: fixed;
 		top: auto;
 		left: 0;
 		right: 0;
-		bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+		bottom: 0;
 		z-index: 9;
 		border-radius: 16px 16px 0 0;
 		border-inline: 0;
 		border-bottom: 0;
-		padding: 10px 14px;
+		padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
 		background: color-mix(in srgb, var(--study-card) 98%, transparent);
 		backdrop-filter: blur(12px);
 		box-shadow: 0 -8px 22px var(--shadow, rgba(15, 23, 42, 0.2));
+	}
+	.app-ui-scope:has(.app-bottom-nav) .study-action-bar {
+		bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+		padding-bottom: 10px;
 	}
 	.study-kbd-hint {
 		display: none;
@@ -1441,13 +1510,54 @@ dialog.study-sidebar:not([open]) { display: none; }
 	}
 }
 
+@media (max-width: 639px) {
+	.app-ui-scope:has(.topic-study) main[data-testid="app-main"] {
+		padding: 10px 12px;
+	}
+	.topic-study,
+	.study-layout,
+	.study-content,
+	.study-watch-step,
+	.study-camera-step,
+	.study-panel {
+		width: 100%;
+		max-width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+	}
+	.study-header {
+		flex-wrap: nowrap;
+		gap: 8px;
+		padding: 2px 0 6px;
+	}
+	.study-back {
+		flex: 1 1 auto;
+		min-width: 0;
+	}
+	.study-list-toggle {
+		padding: 8px 10px;
+		font-size: calc(0.8125rem * var(--app-font-scale, 1));
+		gap: 6px;
+		white-space: nowrap;
+	}
+	.study-panel {
+		padding: 12px 14px;
+	}
+	.study-utility-row > button {
+		flex: 1 1 140px;
+		justify-content: center;
+		min-height: 48px;
+	}
+}
+
 @media (max-width: 520px) {
 	.study-action-row {
 		gap: 8px;
 	}
 	.study-action-prev {
-		padding: 10px 11px;
-		min-width: 44px;
+		padding: 10px 12px;
+		min-width: 48px;
+		min-height: 48px;
 	}
 	.study-action-prev-label {
 		position: absolute;
@@ -1458,13 +1568,14 @@ dialog.study-sidebar:not([open]) { display: none; }
 		white-space: nowrap;
 	}
 	.study-action-next {
-		padding: 10px 12px;
-		font-size: 13px;
+		padding: 10px 14px;
+		min-height: 48px;
+		font-size: calc(0.84rem * var(--app-font-scale, 1));
 		gap: 6px;
 	}
 	.study-position-pill {
-		padding: 3px 8px;
-		font-size: 11.5px;
+		padding: 4px 9px;
+		font-size: calc(0.75rem * var(--app-font-scale, 1));
 	}
 	.study-header-percent {
 		display: none;

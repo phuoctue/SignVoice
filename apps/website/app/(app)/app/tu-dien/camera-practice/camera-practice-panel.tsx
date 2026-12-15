@@ -6,6 +6,7 @@ import {
 	Camera,
 	CameraOff,
 	CheckCircle2,
+	ChevronDown,
 	Eye,
 	Gauge,
 	TriangleAlert,
@@ -19,7 +20,7 @@ import {
 	Video,
 	X,
 } from "lucide-react";
-import { memo, type ReactNode, useEffect, useRef } from "react";
+import { memo, type ReactNode, useEffect, useRef, useState } from "react";
 import { useT } from "../../../../../lib/i18n/client";
 import { useStudyLabel } from "../../../../../lib/i18n/study-label";
 import {
@@ -180,25 +181,42 @@ function CameraPermissionSteps() {
 /** Pre-check: which hands THIS sign needs (from the v2 template classification), plus distance and light. */
 function FramingGuide({ need }: { need: HandsNeeded | null }) {
 	const t = useT("learningStudy");
+	const [open, setOpen] = useState(
+		() => typeof window === "undefined" || window.matchMedia("(min-width: 900px)").matches,
+	);
 	const alt = need === "one" ? t("framingDiagramOne") : need === "two" ? t("framingDiagramTwo") : t("framingDiagramGeneric");
+	const handPill = need === "one" ? t("framingHandPillOne") : need === "two" ? t("framingHandPillTwo") : null;
 	return (
-		<div className="cam-framing-guide" data-testid="camera-framing-guide" data-hands={need ?? "unknown"}>
-			<svg viewBox="0 0 120 90" role="img" aria-label={alt} className="cam-framing-svg">
-				<circle cx="60" cy="24" r="12" className="cam-fg-body" />
-				<path d="M24 82 C24 56 40 46 60 46 C80 46 96 56 96 82" className="cam-fg-body" />
-				<circle cx={need === "two" ? 38 : 82} cy="58" r="8" className="cam-fg-hand" />
-				{need !== "one" && <circle cx={need === "two" ? 82 : 38} cy="58" r="8" className={need === "two" ? "cam-fg-hand" : "cam-fg-hand is-optional"} />}
-				{need === "one" && <circle cx="38" cy="70" r="8" className="cam-fg-hand is-optional" />}
-			</svg>
-			<div>
-				<p className="cam-framing-title">{t("framingGuideTitle")}</p>
+		<details
+			className="cam-framing-guide"
+			open={open}
+			onToggle={(event) => setOpen(event.currentTarget.open)}
+			data-testid="camera-framing-guide"
+			data-hands={need ?? "unknown"}
+		>
+			<summary className="cam-framing-summary">
+				<span className="cam-framing-summary-lead">
+					<Info size={16} aria-hidden="true" />
+					<span className="cam-framing-title">{t("framingGuideTitle")}</span>
+					{handPill && <span className="cam-framing-pill">{handPill}</span>}
+				</span>
+				<ChevronDown size={16} className="cam-framing-chevron" aria-hidden="true" />
+			</summary>
+			<div className="cam-framing-body">
+				<svg viewBox="0 0 120 90" role="img" aria-label={alt} className="cam-framing-svg">
+					<circle cx="60" cy="24" r="12" className="cam-fg-body" />
+					<path d="M24 82 C24 56 40 46 60 46 C80 46 96 56 96 82" className="cam-fg-body" />
+					<circle cx={need === "two" ? 38 : 82} cy="58" r="8" className="cam-fg-hand" />
+					{need !== "one" && <circle cx={need === "two" ? 82 : 38} cy="58" r="8" className={need === "two" ? "cam-fg-hand" : "cam-fg-hand is-optional"} />}
+					{need === "one" && <circle cx="38" cy="70" r="8" className="cam-fg-hand is-optional" />}
+				</svg>
 				<ul className="cam-guide-list">
 					<li><strong>{need === "one" ? t("framingOneHand") : need === "two" ? t("framingTwoHands") : t("framingHandsGeneric")}</strong></li>
 					<li>{t("framingLight")}</li>
 					<li>{t("framingEyeLevel")}</li>
 				</ul>
 			</div>
-		</div>
+		</details>
 	);
 }
 
