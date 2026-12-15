@@ -17,6 +17,9 @@ class AppRoute {
         return AppRoute._(uri);
       }
       final path = uri.path;
+      if (path == '/app/lop-cua-toi') {
+        return AppRoute._(uri, screenId: uri.toString(), known: true);
+      }
       if (screenNames.containsKey(path) ||
           const {
             'admin',

@@ -10,6 +10,151 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get classMyTitle => 'Lớp của tôi';
+
+  @override
+  String get classMyIntro =>
+      'Tham gia lớp, xem lời mời và tự quản lý sự đồng ý.';
+
+  @override
+  String get classRefresh => 'Tải lại danh sách lớp';
+
+  @override
+  String get classJoinTitle => 'Tham gia lớp';
+
+  @override
+  String get classCode => 'Mã lớp hoặc liên kết';
+
+  @override
+  String get classCodeHelp =>
+      'Dán mã lớp hoặc liên kết từ mã QR. Mở liên kết chỉ xem trước, chưa tham gia lớp.';
+
+  @override
+  String get classPreview => 'Xem lớp';
+
+  @override
+  String get classInvitations => 'Lời mời dành cho bạn';
+
+  @override
+  String get classTeacher => 'Giáo viên';
+
+  @override
+  String get classReview => 'Xem và đồng ý';
+
+  @override
+  String get classDecline => 'Từ chối lời mời';
+
+  @override
+  String get classMyEmpty =>
+      'Bạn chưa tham gia lớp nào. Nhập mã hoặc mở lời mời từ giáo viên để bắt đầu.';
+
+  @override
+  String get classArchived => 'Đã lưu trữ';
+
+  @override
+  String get classPending => 'Chờ duyệt';
+
+  @override
+  String get classActive => 'Đang tham gia';
+
+  @override
+  String get classSuspended => 'Lớp đang tạm dừng.';
+
+  @override
+  String get classWaiting =>
+      'Đang chờ giáo viên duyệt. Bạn có thể hủy yêu cầu bất cứ lúc nào.';
+
+  @override
+  String get classRenewHelp =>
+      'Nội dung đồng ý đã thay đổi. Giáo viên chưa thấy thông tin của bạn cho tới khi bạn đồng ý lại.';
+
+  @override
+  String get classRenew => 'Xem lại và đồng ý';
+
+  @override
+  String get classLeave => 'Rời lớp';
+
+  @override
+  String get classLeaveConfirm =>
+      'Rời lớp và rút đồng ý chia sẻ? Thông tin ngừng hiển thị ngay, dữ liệu học cá nhân vẫn được giữ.';
+
+  @override
+  String get classPrevious => 'Trang trước';
+
+  @override
+  String get classNext => 'Trang tiếp';
+
+  @override
+  String get classLoading => 'Đang tải lớp học…';
+
+  @override
+  String get classConsentTitle => 'Trước khi tham gia lớp';
+
+  @override
+  String get classUnverified => 'Lớp nháp · giáo viên đang chờ duyệt';
+
+  @override
+  String get classConsentSummary =>
+      'Bạn đồng ý chia sẻ tên và tiến độ bài giao, kể cả đã học trước, cho giáo viên; không chia sẻ email, video hay hoạt động riêng. Bạn có thể rời lớp để dừng chia sẻ; CSV giáo viên đã tải không thể thu hồi.';
+
+  @override
+  String get classConsentPhase =>
+      'Hiện tại lớp chỉ quản lý thành viên; bài giao và bảng tiến độ sẽ được bổ sung sau.';
+
+  @override
+  String get classConsentLeave =>
+      'Bạn có thể rút đồng ý bằng cách rời lớp bất cứ lúc nào. Thông tin ngừng hiển thị ngay; dữ liệu học cá nhân vẫn được giữ.';
+
+  @override
+  String get classAlias => 'Tên bạn muốn dùng trong lớp';
+
+  @override
+  String get classAliasHelp =>
+      'Điền sẵn tên tài khoản nếu có. Bạn có thể sửa tên này, tối đa 40 ký tự; không dùng email hoặc đường dẫn.';
+
+  @override
+  String get classAliasInvalid =>
+      'Vui lòng dùng 1–40 ký tự, không nhập email, đường dẫn hoặc ký tự điều khiển.';
+
+  @override
+  String get classEligibility =>
+      'Tôi xác nhận mình từ 16 tuổi hoặc là học viên trung tâm.';
+
+  @override
+  String get classAccept => 'Đồng ý và tham gia';
+
+  @override
+  String get classOpen => 'Tự vào sau khi đồng ý';
+
+  @override
+  String get classApprove => 'Chờ giáo viên duyệt';
+
+  @override
+  String get classAliasEdit => 'Đổi tên trong lớp';
+
+  @override
+  String get classAliasClear => 'Dùng tên ngẫu nhiên an toàn';
+
+  @override
+  String get classCodeInvalid => 'Mã lớp không hợp lệ hoặc đã hết hạn.';
+
+  @override
+  String get classFull =>
+      'Lớp hoặc danh sách chờ đã đầy. Vui lòng liên hệ giáo viên.';
+
+  @override
+  String get classConsentChanged =>
+      'Nội dung đồng ý đã thay đổi. Vui lòng xem lại lớp trước khi tham gia.';
+
+  @override
+  String get classRemovedError =>
+      'Bạn đã được gỡ khỏi lớp. Hãy liên hệ giáo viên để được phép tham gia lại.';
+
+  @override
+  String get classActionFailed =>
+      'Chưa thực hiện được. Vui lòng tải lại và thử lại.';
+
+  @override
   String get learnCameraNoCameraCount => 'Không áp dụng: không có camera';
 
   @override

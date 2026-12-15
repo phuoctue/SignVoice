@@ -24,6 +24,7 @@ import 'core/app_route.dart';
 import 'core/theme.dart';
 import 'core/navigation.dart';
 import 'core/password_reset_link.dart';
+import 'core/classroom_link.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/auth/change_password_screen.dart';
 import 'features/home/home_screen.dart';
@@ -33,6 +34,7 @@ import 'features/recognition/recognition_screens.dart';
 import 'features/speech/speech_screens.dart';
 import 'features/library/library_screens.dart';
 import 'features/profile/profile_screens.dart';
+import 'features/classrooms/my_classes_screen.dart';
 import 'features/system/system_screens.dart';
 import 'features/recognition/live_camera_screen.dart';
 import 'widgets/ui.dart';
@@ -89,7 +91,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
   String? _activeResetLink;
 
   void _receiveResetLink(Object? value) {
-    final route = validatedPasswordResetRoute(value);
+    final route = validatedPasswordResetRoute(value) ?? validatedClassroomRoute(value);
     if (!mounted || route == null || _activeResetLink == route) return;
     _activeResetLink = route;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -498,6 +500,9 @@ class AccessGate extends StatelessWidget {
           ],
         ),
       );
+    }
+    if (Uri.parse(screenId).path == '/app/lop-cua-toi') {
+      return MyClassesScreen(code: Uri.parse(screenId).queryParameters['code']);
     }
     if (screenId.startsWith('/collections/')) {
       final parts = Uri.parse(screenId).pathSegments;
