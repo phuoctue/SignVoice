@@ -962,49 +962,27 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         ),
         if (hasCamera) ...[
           const SizedBox(height: 8),
-          SegmentedButton<bool>(
-            key: const ValueKey('lesson-mode-control'),
-            direction: MediaQuery.textScalerOf(context).scale(1) >= 1.4
-                ? Axis.vertical
-                : Axis.horizontal,
-            showSelectedIcon: false,
-            style: const ButtonStyle(
-              minimumSize: WidgetStatePropertyAll(Size(48, 48)),
-            ),
-            segments: [
-              ButtonSegment(
-                value: false,
-                label: Text(
-                  context.l10n.learnReviewSampleVideo,
-                  key: ValueKey('lesson-back-to-video'),
-                ),
-              ),
-              ButtonSegment(
-                value: true,
-                label: Text(context.l10n.learnCameraPractice),
-              ),
-            ],
-            selected: {_inCameraStep},
-            onSelectionChanged: busy || !unlocked(words, index)
-                ? null
-                : (value) {
-                    if (value.single) {
-                      if (!_inCameraStep) {
-                        if (_needsCameraStep(word)) {
-                          nextLesson(data, index);
-                        } else {
-                          setState(() => _inCameraStep = true);
-                          scrollToTop();
-                        }
-                      }
-                    } else {
-                      setState(() => _inCameraStep = false);
-                      scrollToTop();
-                    }
-                  },
+          LessonModeSwitch(
+            inCameraStep: _inCameraStep,
+            enabled: !busy && unlocked(words, index),
+            onChanged: (toCamera) {
+              if (toCamera) {
+                if (!_inCameraStep) {
+                  if (_needsCameraStep(word)) {
+                    nextLesson(data, index);
+                  } else {
+                    setState(() => _inCameraStep = true);
+                    scrollToTop();
+                  }
+                }
+              } else {
+                setState(() => _inCameraStep = false);
+                scrollToTop();
+              }
+            },
           ),
         ],
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
       ],
       if (!finished && _inCameraStep && hasCamera && cameraPolicy != null) ...[
         CameraPracticePanel(
@@ -1250,17 +1228,18 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         data.enrolled &&
         data.items.isNotEmpty;
     const insets = EdgeInsets.all(16);
-    // Keep the chat lane clear even while controls scroll past the launcher.
+    // Full-width content with extra bottom padding so scrolled content clears the chat FAB.
     final listPadding = showLessons && !finished
-        ? const EdgeInsets.fromLTRB(16, 14, 88, 84)
+        ? const EdgeInsets.fromLTRB(16, 12, 16, 96)
         : studyBottomBar != null
-        ? EdgeInsets.fromLTRB(insets.left, 14, insets.right, 84)
+        ? EdgeInsets.fromLTRB(insets.left, 12, insets.right, 84)
         : insets;
 
     return AppPage(
       title: context.l10n.learnP0(
         data?.topic['name'] ?? context.l10n.learnSignTopic,
       ),
+      allowTwoLineTitle: true,
       contentMaxWidth: wide && widget.study ? 1160 : 720,
       actions: [
         if (showLessons && !wide)
@@ -1350,7 +1329,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                               ],
                               if (widget.study &&
                                   !preparing &&
-                                  data?.enrolled == true)
+                                  data?.enrolled == true &&
+                                  (cursorSync.conflict != null ||
+                                      cursorSync.status.trim().isNotEmpty))
                                 Semantics(
                                   liveRegion: true,
                                   child: Column(

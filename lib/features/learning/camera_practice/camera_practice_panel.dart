@@ -695,7 +695,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     } else if ([CameraPracticePhase.scoring].contains(c.phase)) {
       stageBody = Center(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 38, 20, 14),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -739,17 +739,17 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       // Idle launchpad (or no-template state)
       stageBody = Center(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 42, 22, 20),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Container(
-                  width: 54,
-                  height: 54,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
                       color: Colors.white.withValues(alpha: 0.16),
                     ),
@@ -758,13 +758,13 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                     c.hasTemplate
                         ? Icons.videocam_outlined
                         : Icons.videocam_off_outlined,
-                    size: 26,
+                    size: 24,
                     color: c.hasTemplate
                         ? const Color(0xFF93C5FD)
                         : const Color(0xFFFBBF24),
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Text(
                   c.hasTemplate
                       ? (wordName.isNotEmpty
@@ -801,20 +801,21 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       valueListenable: c.preview,
       builder: (context, frame, _) => LayoutBuilder(
         builder: (context, constraints) => CameraStageFrame(
-          height:
-              (constraints.maxWidth /
-                      (frame != null &&
-                              frame.aspect.isFinite &&
-                              frame.aspect > 0
-                          ? frame.aspect
-                          : 4 / 3))
-                  .clamp(
-                    160.0,
-                    (MediaQuery.sizeOf(context).height - 300).clamp(
+          height: liveCamera
+              ? (constraints.maxWidth /
+                        (frame != null &&
+                                frame.aspect.isFinite &&
+                                frame.aspect > 0
+                            ? frame.aspect
+                            : 4 / 3))
+                    .clamp(
                       160.0,
-                      720.0,
-                    ),
-                  ),
+                      (MediaQuery.sizeOf(context).height - 300).clamp(
+                        160.0,
+                        720.0,
+                      ),
+                    )
+              : (constraints.maxWidth * 0.48).clamp(144.0, 176.0),
           bottomOverlay: liveCamera
               ? Padding(
                   padding: EdgeInsets.only(right: 56),
@@ -1050,78 +1051,111 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
           : context.l10n.learnRetryWithCamera;
       action = enabled && c.hasTemplate ? c.prepare : null;
     }
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final showCancel = c.busy || c.phase == CameraPracticePhase.ready;
+    final showReview = widget.onReviewSample != null;
+    final stackAll = textScale >= 1.35;
+
+    Widget buildLabel(String text, {bool wrap = false}) => wrap
+        ? Text(text, textAlign: TextAlign.center)
+        : FittedBox(fit: BoxFit.scaleDown, child: Text(text, maxLines: 1));
+
+    final primaryButton = label == null
+        ? null
+        : FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            ),
+            onPressed: action,
+            child: Semantics(
+              label: label,
+              excludeSemantics: true,
+              child: buildLabel(
+                label,
+                wrap: stackAll || (showCancel && showReview),
+              ),
+            ),
+          );
+    final cancelButton = !showCancel
+        ? null
+        : OutlinedButton(
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            ),
+            onPressed: () => c.cancel(),
+            child: buildLabel(
+              context.l10n.learnCancelAndTurnOffCamera,
+              wrap: stackAll,
+            ),
+          );
+    final reviewButton = !showReview
+        ? null
+        : OutlinedButton(
+            key: const ValueKey('camera-review-sample-btn'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            ),
+            onPressed: widget.onReviewSample,
+            child: buildLabel(
+              c.phase == CameraPracticePhase.result
+                  ? c.unscorableStreak >= 2
+                        ? context.l10n.learnWatchTheSampleAndRetry
+                        : context.l10n.learnReviewSample
+                  : context.l10n.learnReviewSampleVideo,
+              wrap: stackAll,
+            ),
+          );
+    final allButtons = <Widget>[
+      ?primaryButton,
+      ?cancelButton,
+      ?reviewButton,
+    ];
+
+    if (stackAll) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < allButtons.length; i++) ...[
+            if (i > 0) const SizedBox(height: 8),
+            allButtons[i],
+          ],
+        ],
+      );
+    }
+    if (primaryButton != null && cancelButton != null && reviewButton != null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          primaryButton,
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              Expanded(child: cancelButton),
+              const SizedBox(width: 8),
+              Expanded(child: reviewButton),
+            ],
+          ),
+        ],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
-        if (label != null)
-          Expanded(
-            child: FilledButton(
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              ),
-              onPressed: action,
-              child: Semantics(
-                label: label,
-                excludeSemantics: true,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(label, maxLines: 1),
-                ),
-              ),
-            ),
-          ),
-        if (c.busy || c.phase == CameraPracticePhase.ready) ...[
-          if (label != null) const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              ),
-              onPressed: () => c.cancel(),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  context.l10n.learnCancelAndTurnOffCamera,
-                  maxLines: 1,
-                ),
-              ),
-            ),
-          ),
-        ],
-        if (widget.onReviewSample != null) ...[
-          const SizedBox(width: 8),
-          Expanded(
-            child: OutlinedButton(
-              key: const ValueKey('camera-review-sample-btn'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-              ),
-              onPressed: widget.onReviewSample,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  c.phase == CameraPracticePhase.result
-                      ? c.unscorableStreak >= 2
-                            ? context.l10n.learnWatchTheSampleAndRetry
-                            : context.l10n.learnReviewSample
-                      : context.l10n.learnReviewSampleVideo,
-                  maxLines: 1,
-                ),
-              ),
-            ),
-          ),
+        for (var i = 0; i < allButtons.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          Expanded(child: allButtons[i]),
         ],
       ],
     );
@@ -1343,10 +1377,12 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               ),
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: SizedBox(
-                  key: const ValueKey(RecordingDurationMode.custom),
-                  width: 180,
-                  child: TextFormField(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: SizedBox(
+                    key: const ValueKey(RecordingDurationMode.custom),
+                    width: 180,
+                    child: TextFormField(
                     key: const ValueKey('camera-custom-duration'),
                     controller: _durationInput,
                     enabled: enabled && !c.busy,
@@ -1393,6 +1429,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       }
                     },
                   ),
+                ),
                 ),
               ),
               if (widget.onReviewSample == null &&
@@ -1617,79 +1654,138 @@ class _SlowSampleState extends State<_SlowSample> {
   );
 }
 
-/// Pre-check: which hands THIS sign needs (v2 template classification), plus light and distance.
-class _FramingGuide extends StatelessWidget {
+/// Pre-check: collapsible camera tips keeping the sign-specific hand note scannable.
+class _FramingGuide extends StatefulWidget {
   const _FramingGuide({required this.need});
   final HandsNeeded? need;
+
+  @override
+  State<_FramingGuide> createState() => _FramingGuideState();
+}
+
+class _FramingGuideState extends State<_FramingGuide> {
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    final style = TextStyle(
+    final bodyStyle = TextStyle(
       fontSize: 12.5,
-      height: 1.45,
+      height: 1.4,
       color: scheme.onSurfaceVariant,
     );
+    final handNote = switch (widget.need) {
+      HandsNeeded.one => l10n.learnFramingOneHand,
+      HandsNeeded.two => l10n.learnFramingTwoHands,
+      null => l10n.learnFramingHandsGeneric,
+    };
     return Container(
       key: const ValueKey('camera-framing-guide'),
-      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: scheme.surfaceContainerLow,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: scheme.outlineVariant),
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Semantics(
-            image: true,
-            label: switch (need) {
-              HandsNeeded.one => l10n.learnFramingDiagramOne,
-              HandsNeeded.two => l10n.learnFramingDiagramTwo,
-              null => l10n.learnFramingDiagramGeneric,
-            },
-            child: ExcludeSemantics(
-              child: CustomPaint(
-                size: const Size(72, 54),
-                painter: _FramingDiagram(
-                  need,
-                  scheme.onSurfaceVariant,
-                  scheme.primary,
+            button: true,
+            expanded: _expanded,
+            label: _expanded
+                ? l10n.learnCollapseCameraTips
+                : l10n.learnExpandCameraTips,
+            child: InkWell(
+              key: const ValueKey('camera-framing-guide-toggle'),
+              onTap: () => setState(() => _expanded = !_expanded),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.tips_and_updates_outlined,
+                            size: 17,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.learnFramingGuideTitle,
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: scheme.onSurface,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            _expanded
+                                ? Icons.keyboard_arrow_up_rounded
+                                : Icons.keyboard_arrow_down_rounded,
+                            size: 20,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(handNote, style: bodyStyle),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  l10n.learnFramingGuideTitle,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
+          if (_expanded) ...[
+            Divider(height: 1, color: scheme.outlineVariant),
+            Padding(
+              key: const ValueKey('camera-framing-guide-details'),
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Semantics(
+                    image: true,
+                    label: switch (widget.need) {
+                      HandsNeeded.one => l10n.learnFramingDiagramOne,
+                      HandsNeeded.two => l10n.learnFramingDiagramTwo,
+                      null => l10n.learnFramingDiagramGeneric,
+                    },
+                    child: ExcludeSemantics(
+                      child: CustomPaint(
+                        size: const Size(64, 48),
+                        painter: _FramingDiagram(
+                          widget.need,
+                          scheme.onSurfaceVariant,
+                          scheme.primary,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  switch (need) {
-                    HandsNeeded.one => l10n.learnFramingOneHand,
-                    HandsNeeded.two => l10n.learnFramingTwoHands,
-                    null => l10n.learnFramingHandsGeneric,
-                  },
-                  style: style.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('• ${l10n.learnFramingLight}', style: bodyStyle),
+                        const SizedBox(height: 4),
+                        Text(
+                          '• ${l10n.learnFramingEyeLevel}',
+                          style: bodyStyle,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Text(l10n.learnFramingLight, style: style),
-                Text(l10n.learnFramingEyeLevel, style: style),
-              ],
+                ],
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

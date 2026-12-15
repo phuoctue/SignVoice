@@ -7682,4 +7682,89 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnPractiseSelectedMistakeWords => 'Practise selected words';
+
+  @override
+  String get learnExpandCameraTips => 'Expand pre-recording tips';
+
+  @override
+  String get learnCollapseCameraTips => 'Collapse pre-recording tips';
+
+  @override
+  String get restAllowCameraTitle => 'Allow camera access';
+
+  @override
+  String get restAllowCameraHint =>
+      'Keep your hands and upper body centered in the frame to begin.';
+
+  @override
+  String get restAllowCameraButton => 'Allow camera';
+
+  @override
+  String get restStopCamera => 'Stop camera';
+
+  @override
+  String get restModePrefix => 'Mode: ';
+
+  @override
+  String get restModeWords => 'Words/phrases';
+
+  @override
+  String get restModeLetters => 'Letters';
+
+  @override
+  String get restModeDigits => 'Digits';
+
+  @override
+  String get restModeAll => 'All';
+
+  @override
+  String get restResultsAndSentence => 'Results & Sentence';
+
+  @override
+  String get restRecognizedSign => 'Recognized sign';
+
+  @override
+  String get restWaitingResult => 'Waiting';
+
+  @override
+  String get restRecognized => 'Recognized';
+
+  @override
+  String get restUnclearRecognition => 'Not clear';
+
+  @override
+  String get restCameraNotOpened => 'Camera unavailable';
+
+  @override
+  String get restAiNotConnected => 'AI offline';
+
+  @override
+  String get restAddToSentence => 'Add to sentence';
+
+  @override
+  String restSentenceDraftCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'Sentence draft ($count items)',
+      one: 'Sentence draft (1 item)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get restSentenceEmptyHint =>
+      'No words yet. Tap “Add to sentence” to build a sentence.';
+
+  @override
+  String get restClearSentence => 'Clear';
+
+  @override
+  String get restSaveConversation => 'Save';
+
+  @override
+  String get restSavingConversation => 'Saving…';
+
+  @override
+  String get restRecognitionSettings => 'Recognition settings';
 }

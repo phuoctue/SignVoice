@@ -7375,4 +7375,83 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnPractiseSelectedMistakeWords => 'Luyện các từ đã chọn';
+
+  @override
+  String get learnExpandCameraTips => 'Mở hướng dẫn trước khi quay';
+
+  @override
+  String get learnCollapseCameraTips => 'Thu gọn hướng dẫn trước khi quay';
+
+  @override
+  String get restAllowCameraTitle => 'Cho phép sử dụng camera';
+
+  @override
+  String get restAllowCameraHint =>
+      'Đặt bàn tay và phần thân trên vào giữa khung hình để bắt đầu nhận diện.';
+
+  @override
+  String get restAllowCameraButton => 'Cho phép camera';
+
+  @override
+  String get restStopCamera => 'Dừng camera';
+
+  @override
+  String get restModePrefix => 'Chế độ: ';
+
+  @override
+  String get restModeWords => 'Từ/cụm từ';
+
+  @override
+  String get restModeLetters => 'Chữ cái';
+
+  @override
+  String get restModeDigits => 'Chữ số';
+
+  @override
+  String get restModeAll => 'Tất cả';
+
+  @override
+  String get restResultsAndSentence => 'Kết quả & Tạo câu';
+
+  @override
+  String get restRecognizedSign => 'Ký hiệu vừa nhận diện';
+
+  @override
+  String get restWaitingResult => 'Chờ kết quả';
+
+  @override
+  String get restRecognized => 'Đã nhận diện';
+
+  @override
+  String get restUnclearRecognition => 'Chưa nhận diện rõ';
+
+  @override
+  String get restCameraNotOpened => 'Chưa mở được camera';
+
+  @override
+  String get restAiNotConnected => 'Chưa kết nối AI';
+
+  @override
+  String get restAddToSentence => 'Thêm vào câu';
+
+  @override
+  String restSentenceDraftCount(int count) {
+    return 'Câu đang ghép ($count cụm)';
+  }
+
+  @override
+  String get restSentenceEmptyHint =>
+      'Chưa có từ nào. Nhấn “Thêm vào câu” để ghép câu hoàn chỉnh.';
+
+  @override
+  String get restClearSentence => 'Xóa câu';
+
+  @override
+  String get restSaveConversation => 'Lưu hội thoại';
+
+  @override
+  String get restSavingConversation => 'Đang lưu…';
+
+  @override
+  String get restRecognitionSettings => 'Cài đặt nhận diện';
 }

@@ -83,8 +83,10 @@ class AppPage extends StatelessWidget {
     this.padding = const EdgeInsets.all(20),
     this.preferDesktop = false,
     this.contentMaxWidth = 1440,
+    this.allowTwoLineTitle = false,
   });
   final double contentMaxWidth;
+  final bool allowTwoLineTitle;
   final String title;
   final Widget child;
   final bool showBack, scroll;
@@ -181,8 +183,12 @@ class AppPage extends StatelessWidget {
         ),
       ),
     );
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final mobileTwoLine = allowTwoLineTitle && !desktop;
     final page = Scaffold(
       appBar: AppBar(
+        toolbarHeight: mobileTwoLine ? (textScale >= 1.6 ? 68 : 60) : null,
+        titleSpacing: mobileTwoLine && showBack ? 0 : null,
         title: desktop
             ? Row(
                 children: [
@@ -217,6 +223,19 @@ class AppPage extends StatelessWidget {
                     ),
                   ),
                 ],
+              )
+            : mobileTwoLine
+            ? Tooltip(
+                message: title,
+                child: Text(
+                  title,
+                  maxLines: textScale >= 1.6 ? 1 : 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
+                    fontSize: 15.5,
+                    height: 1.2,
+                  ),
+                ),
               )
             : Text(title),
         automaticallyImplyLeading: false,
