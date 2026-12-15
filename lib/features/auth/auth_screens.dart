@@ -1,7 +1,9 @@
 import '../../l10n/l10n.dart';
 import '../../l10n/localized_error.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../services/auth/auth_service.dart';
@@ -35,6 +37,21 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   AuthProvider? auth;
   bool scheduled = false;
+  bool? introSeen;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadIntro();
+  }
+
+  Future<void> _loadIntro() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    introSeen = prefs.getBool('signvoice.introSeen') ?? false;
+    _restoreSession();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -50,23 +67,33 @@ class _SplashScreenState extends State<SplashScreen> {
   void _restoreSession() {
     if (!mounted ||
         scheduled ||
+        introSeen == null ||
+        auth == null ||
         auth!.isLoading ||
         auth!.state == AuthState.initial) {
       return;
     }
     scheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
-      scheduled = false;
       if (!auth!.isLoading && auth!.state != AuthState.initial) {
+        final showIntro = !introSeen! && !auth!.isAuthenticated;
+        // Installation preference survives logout and account switches.
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setBool('signvoice.introSeen', true);
+        if (!mounted) return;
         openRoot(
           context,
           auth!.user?.isGuest == true
               ? 'S05'
               : auth!.isAuthenticated
               ? 'S08'
-              : 'S02',
+              : showIntro
+              ? 'S02'
+              : 'S05',
         );
+      } else {
+        scheduled = false;
       }
     });
   }

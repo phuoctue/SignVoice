@@ -10,6 +10,26 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get classScanQr => 'Scan QR code';
+
+  @override
+  String get classQrInvalid => 'Invalid QR code. Scan a SignVoice class code.';
+
+  @override
+  String get classQrPermission => 'Allow camera access to scan a class code.';
+
+  @override
+  String get classQrUnavailable =>
+      'Could not open the camera. Please try again.';
+
+  @override
+  String get classQrOpenSettings => 'Open settings';
+
+  @override
+  String get classQrSettingsFailed =>
+      'Could not open settings. Allow camera access in the app settings.';
+
+  @override
   String get collectionPublishTitle => 'Publish collection to Explore?';
 
   @override

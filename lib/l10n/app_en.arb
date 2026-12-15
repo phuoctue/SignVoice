@@ -1,5 +1,11 @@
 {
   "@@locale": "en",
+  "classScanQr": "Scan QR code",
+  "classQrInvalid": "Invalid QR code. Scan a SignVoice class code.",
+  "classQrPermission": "Allow camera access to scan a class code.",
+  "classQrUnavailable": "Could not open the camera. Please try again.",
+  "classQrOpenSettings": "Open settings",
+  "classQrSettingsFailed": "Could not open settings. Allow camera access in the app settings.",
   "collectionPublishTitle": "Publish collection to Explore?",
   "collectionAllowLearn": "Allow saving for learning",
   "collectionAllowLearnHelp": "When off, learners must ask you before saving a copy.",

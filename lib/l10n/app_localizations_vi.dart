@@ -10,6 +10,25 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get classScanQr => 'Quét mã QR';
+
+  @override
+  String get classQrInvalid => 'Mã QR không hợp lệ. Hãy quét mã lớp SignVoice.';
+
+  @override
+  String get classQrPermission => 'Cho phép dùng camera để quét mã lớp.';
+
+  @override
+  String get classQrUnavailable => 'Không mở được camera. Vui lòng thử lại.';
+
+  @override
+  String get classQrOpenSettings => 'Mở cài đặt';
+
+  @override
+  String get classQrSettingsFailed =>
+      'Không mở được cài đặt. Hãy cấp quyền camera trong cài đặt ứng dụng.';
+
+  @override
   String get collectionPublishTitle => 'Đăng bộ lên khám phá?';
 
   @override

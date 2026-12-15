@@ -98,6 +98,42 @@ abstract class AppLocalizations {
     Locale('vi'),
   ];
 
+  /// No description provided for @classScanQr.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quét mã QR'**
+  String get classScanQr;
+
+  /// No description provided for @classQrInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã QR không hợp lệ. Hãy quét mã lớp SignVoice.'**
+  String get classQrInvalid;
+
+  /// No description provided for @classQrPermission.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép dùng camera để quét mã lớp.'**
+  String get classQrPermission;
+
+  /// No description provided for @classQrUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được camera. Vui lòng thử lại.'**
+  String get classQrUnavailable;
+
+  /// No description provided for @classQrOpenSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở cài đặt'**
+  String get classQrOpenSettings;
+
+  /// No description provided for @classQrSettingsFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được cài đặt. Hãy cấp quyền camera trong cài đặt ứng dụng.'**
+  String get classQrSettingsFailed;
+
   /// No description provided for @collectionPublishTitle.
   ///
   /// In vi, this message translates to:

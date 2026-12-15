@@ -70,6 +70,7 @@ dependencies:
   file_selector: 1.1.0
   xml: 7.0.1
   flutter_svg: ^2.5.1
+  mobile_scanner: 7.5.1
 
 dev_dependencies:
   integration_test:

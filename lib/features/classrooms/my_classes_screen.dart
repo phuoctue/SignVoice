@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:provider/provider.dart';
 
 import '../../l10n/l10n.dart';
@@ -8,6 +9,7 @@ import '../../services/api/api_exception.dart';
 import '../../widgets/ui.dart';
 import 'classroom_provider.dart';
 import 'classroom_service.dart';
+import 'class_qr_scanner.dart';
 
 Color _classTone(BuildContext context, String tone) {
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -128,6 +130,19 @@ class _MyClassesScreenState extends State<MyClassesScreen>
   late final code = TextEditingController(text: widget.code);
   int? _accountEpoch;
   bool _allowed = false;
+
+  Future<void> _scanQr() async {
+    final epoch = _accountEpoch;
+    final result = await Navigator.of(
+      context,
+    ).push<String>(MaterialPageRoute(builder: (_) => const ClassQrScanner()));
+    if (!mounted || !_allowed || epoch != _accountEpoch || result == null) {
+      return;
+    }
+    code.text = result;
+    await model.preview(result);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -362,6 +377,20 @@ class _MyClassesScreenState extends State<MyClassesScreen>
                           helperMaxLines: 5,
                           counterText: '',
                           prefixIcon: const Icon(Icons.qr_code_2_rounded),
+                          suffixIcon:
+                              !kIsWeb &&
+                                  defaultTargetPlatform ==
+                                      TargetPlatform.android
+                              ? IconButton(
+                                  tooltip: t.classScanQr,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 48,
+                                    minHeight: 48,
+                                  ),
+                                  onPressed: disabled ? null : _scanQr,
+                                  icon: const Icon(Icons.qr_code_scanner),
+                                )
+                              : null,
                         ),
                         onChanged: (_) => model.cancelPreview(),
                       ),
