@@ -1,12 +1,12 @@
 .mistakes-page {
-  width: min(100%, 980px);
+  width: min(100%, 960px);
   margin-inline: auto;
   display: grid;
-  gap: 18px;
+  gap: 14px;
   min-width: 0;
   color: var(--ui-foreground);
   font-size: 14px;
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 .mistakes-page :is(h1, h2, h3, p) {
@@ -40,74 +40,68 @@
   outline-offset: 2px;
 }
 
+.mistakes-header {
+  display: grid;
+  gap: 10px;
+}
+
 .mistakes-topbar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .mistakes-topbar-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
-.mistakes-hero {
-  display: grid;
-  gap: 14px;
-  padding: 20px 22px;
-  border: 1px solid var(--ui-border);
-  border-radius: 20px;
-  background: var(--ui-card);
-  box-shadow: var(--ui-shadow-card);
+.mistakes-topbar-actions > a,
+.mistakes-topbar-actions > button {
+  min-height: 48px;
 }
 
-.mistakes-hero-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.mistakes-hero-copy {
+.mistakes-header-main {
   display: grid;
   gap: 6px;
   min-width: 0;
 }
 
-.mistakes-hero-copy h1 {
-  font-size: 24px;
+.mistakes-header-main h1 {
+  font-size: 22px;
   font-weight: 700;
   line-height: 1.25;
 }
 
-.mistakes-hero-copy p {
+.mistakes-header-sub {
   color: var(--ui-muted-foreground);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.4;
 }
 
 .mistakes-counts-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  margin-top: 2px;
 }
 
 .mistakes-count-pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 5px 11px;
+  gap: 4px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: var(--ui-media-surface);
   color: var(--ui-foreground);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
 }
 
@@ -131,42 +125,48 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--ui-border);
-  border-radius: 16px;
-  background: var(--ui-card);
+  gap: 10px 12px;
 }
 
-.mistakes-filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  border: 0;
+.mistakes-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-muted);
   margin: 0;
-  padding: 0;
+  min-width: 0;
+  flex: 0 1 360px;
 }
 
 .mistakes-filter-btn {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--ui-border);
-  border-radius: 999px;
-  background: var(--ui-background);
-  color: var(--ui-foreground);
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ui-muted-foreground);
   font-size: 13.5px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.mistakes-filter-btn:hover:not([aria-pressed="true"]) {
+  color: var(--ui-foreground);
 }
 
 .mistakes-filter-btn[aria-pressed="true"] {
-  border-color: var(--ui-primary);
-  background: var(--ui-primary-container);
-  color: var(--ui-on-primary-container);
+  border-color: color-mix(in srgb, var(--ui-primary) 32%, var(--ui-border));
+  background: var(--ui-card);
+  color: var(--ui-foreground);
+  box-shadow: 0 1px 2px color-mix(in srgb, #000 10%, transparent);
 }
 
 .mistakes-practice-controls {
@@ -177,8 +177,8 @@
 }
 
 .mistakes-practice-btn {
-  min-height: 44px;
-  padding-inline: 18px;
+  min-height: 48px;
+  padding-inline: 16px;
   font-weight: 700;
 }
 
@@ -190,17 +190,17 @@
 
 .mistakes-list {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 .mistakes-card {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 12px;
+  gap: 10px;
   align-items: start;
-  padding: 16px;
+  padding: 12px 14px;
   border: 1px solid var(--ui-border);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--ui-card);
   box-shadow: var(--ui-shadow-card);
 }
@@ -214,9 +214,9 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 44px;
-  min-height: 44px;
-  margin: -8px 0 -8px -8px;
+  min-width: 48px;
+  min-height: 48px;
+  margin: -10px 0 -10px -10px;
   cursor: pointer;
 }
 
@@ -229,7 +229,7 @@
 
 .mistakes-card-body {
   display: grid;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -238,17 +238,17 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: 6px 10px;
 }
 
 .mistakes-word-block {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
 .mistakes-word-block h2 {
-  font-size: 17px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.3;
   color: var(--ui-foreground);
@@ -256,17 +256,17 @@
 }
 
 .mistakes-topic-name {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--ui-muted-foreground);
 }
 
 .mistakes-status-chip {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 4px 10px;
+  gap: 4px;
+  padding: 2px 9px;
   border-radius: 999px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -290,28 +290,27 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 14px;
-  font-size: 13px;
+  gap: 4px 12px;
+  font-size: 12.5px;
   color: var(--ui-muted-foreground);
   font-variant-numeric: tabular-nums;
 }
 
 .mistakes-meta-row strong {
   color: var(--ui-foreground);
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .mistakes-card-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 12px;
-  padding-top: 2px;
+  gap: 4px 8px;
 }
 
 .mistakes-card-actions > a,
 .mistakes-card-actions > button {
-  min-height: 40px;
+  min-height: 44px;
 }
 
 .mistakes-practice-shell {
@@ -319,51 +318,75 @@
   gap: 14px;
 }
 
-.mistakes-page .review-empty-card {
-  padding: 28px 20px;
+.mistakes-empty-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-card);
+  color: var(--ui-muted-foreground);
+  font-size: 13.5px;
+  line-height: 1.4;
 }
 
-.mistakes-page .review-empty-card h2 {
-  font-size: 18px;
-  line-height: 1.3;
-  letter-spacing: normal;
+.mistakes-empty-line > svg,
+.mistakes-empty-line-text > svg {
+  flex: none;
+  color: var(--ui-success-soft-fg);
 }
 
-.mistakes-empty-icon {
+.mistakes-empty-line.is-with-action {
+  justify-content: space-between;
+}
+
+.mistakes-empty-line-text {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 999px;
-  background: var(--ui-success-soft);
-  color: var(--ui-success-soft-fg);
+  gap: 8px;
+  min-width: 0;
+}
+
+.mistakes-empty-line-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.mistakes-empty-line-actions > button {
+  min-height: 48px;
+}
+
+.mistakes-empty-line.is-secondary {
+  border-style: dashed;
+  background: transparent;
+  padding: 10px 12px;
+  font-size: 13px;
 }
 
 .sentence-mistakes {
   display: grid;
-  gap: 16px;
-  padding: 20px 22px;
-  border: 1px solid var(--ui-border);
-  border-radius: 20px;
-  background: var(--ui-card);
-  box-shadow: var(--ui-shadow-card);
+  gap: 10px;
+  margin-top: 6px;
+  padding-top: 16px;
+  border-top: 1px solid var(--ui-border);
 }
 
 .sentence-mistakes-head {
   display: grid;
-  gap: 12px;
+  gap: 6px;
 }
 
 .sentence-mistakes-copy {
   display: grid;
-  gap: 6px;
+  gap: 3px;
   min-width: 0;
 }
 
 .mistakes-page .sentence-mistakes h2 {
-  font-size: 18px;
+  font-size: 16px;
   font-weight: 700;
   line-height: 1.3;
   letter-spacing: normal;
@@ -371,10 +394,9 @@
 }
 
 .sentence-mistakes-helper {
-  font-size: 13px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.45;
   color: var(--ui-muted-foreground);
-  max-width: 68ch;
 }
 
 .sentence-mistakes-skeleton {
@@ -501,13 +523,9 @@
 }
 
 @media (max-width: 600px) {
-  .mistakes-hero,
-  .sentence-mistakes {
-    padding: 16px;
-  }
-
-  .mistakes-toolbar {
-    padding: 12px;
+  .mistakes-segmented {
+    flex: 1 1 100%;
+    width: 100%;
   }
 
   .mistakes-practice-controls {
@@ -519,8 +537,9 @@
     width: 100%;
   }
 
-  .mistakes-empty-compact > a {
-    width: 100%;
+  .mistakes-card-actions > a,
+  .mistakes-card-actions > button {
+    min-height: 48px;
   }
 }
 

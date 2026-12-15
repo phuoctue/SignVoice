@@ -61,5 +61,13 @@
 .teacher-guide-menu { margin-left: auto; position: relative; align-self: center; }
 .teacher-guide-menu summary { cursor: pointer; min-height: 2.75rem; display: flex; align-items: center; padding: .65rem; color: var(--muted); }
 .teacher-guide-menu[open] > a { position: absolute; z-index: 2; right: 0; min-width: 13rem; background: var(--surface); border: 1px solid var(--control-border); box-shadow: 0 .5rem 1.5rem #0002; }
+.class-student-heading { align-items: center; }
+.class-student-heading h1 { margin-block: 0; font-size: clamp(1.5rem, 3.5vw, 2.2rem); }
+.class-refresh-btn { display: inline-flex; align-items: center; gap: .45rem; min-height: 3rem; width: auto; }
+.class-join-card { padding: 1rem 1.125rem; gap: .65rem; }
+.class-join-card h2 { margin-bottom: 0; font-size: 1rem; }
+.class-join-row { display: flex; flex-wrap: wrap; align-items: stretch; gap: .5rem; }
+.class-join-row input { flex: 1 1 9.5rem; min-width: 0; min-height: 3rem; }
+.class-join-submit { flex: 0 0 auto; min-height: 3rem; white-space: nowrap; }
 @media(max-width: 900px) { .class-overview-grid, .class-details-grid, .class-student-grid { grid-template-columns: minmax(0,1fr); } .class-student-grid > aside { grid-row: 1; } .class-student-grid > aside .class-side-card { display: none; } }
-@media(max-width: 480px) { .class-panel, .class-side-card, .class-card { padding: 1rem; } .class-page-heading > button { width: 100%; } .class-card > .teacher-secondary { width: 100%; } .class-member-summary .class-state { margin-left: 3.75rem; } .teacher-onboarding { padding: 1rem; } .teacher-guide-menu { margin-left: 0; } }
+@media(max-width: 480px) { .class-panel, .class-side-card, .class-card { padding: 1rem; } .class-page-heading:not(.class-student-heading) > button { width: 100%; } .class-card > .teacher-secondary { width: 100%; } .class-member-summary .class-state { margin-left: 3.75rem; } .teacher-onboarding { padding: 1rem; } .teacher-guide-menu { margin-left: 0; } }

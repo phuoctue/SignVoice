@@ -307,6 +307,17 @@ customInput.props.onChange({ target: { valueAsNumber: 5.5 } });
 assert.equal(customMs, 5500, "inline seconds convert to the existing millisecond handler");
 customInput.props.onChange({ target: { valueAsNumber: NaN } });
 assert.equal(customMs, 5500, "empty input must not overwrite the saved duration");
+const stepButtons = nodes(durationTree).filter(n => n.type === "button" && n.props?.className === "cam-duration-step");
+assert.equal(stepButtons.length, 2, "compact duration stepper exposes decrease and increase buttons");
+stepButtons[0].props.onClick();
+assert.equal(customMs, 4000, "decrease button steps duration down by 0.5s");
+stepButtons[1].props.onClick();
+assert.equal(customMs, 5000, "increase button steps duration up by 0.5s");
+assert.equal(
+	nodes(durationTree).some(n => n.props?.className === "cam-guide-label"),
+	false,
+	"camera frame omits framing instruction hint",
+);
 
 const previewVideo = nodes(durationTree).find(n => n.props?.className === "cam-video-mirrored");
 let aspect;

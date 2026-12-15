@@ -472,7 +472,6 @@ function ActiveCameraPracticePanel({
 						<span className="cam-corner tr" />
 						<span className="cam-corner bl" />
 						<span className="cam-corner br" />
-						<span className="cam-guide-label">{practice.needHands === "one" ? t("guideLabelOneHand") : practice.needHands === "two" ? t("keepYourHeadShouldersAnd") : t("guideLabelUnknownHands")}<br />{practice.needHands === "one" ? t("sitBackSoYourHand") : practice.needHands === "two" ? t("sitBackSoBothHands") : t("sitBackSoYourHands")}</span>
 					</div>
 					<button type="button" className="cam-fullscreen" aria-label={t("enlargeCameraToFullScreen")}
 						onClick={(event) => {
@@ -635,7 +634,6 @@ function ActiveCameraPracticePanel({
 										<Camera size={26} />
 									</span>
 									<strong>{t("readyToPractice", { word: wordLabel })}</strong>
-									<span>{t("standAboutAnArmS")}</span>
 								</div>
 							</div>
 
@@ -721,21 +719,49 @@ function ActiveCameraPracticePanel({
 							{t("turnOffCamera")}
 						</button>
 					</div>
-					<fieldset className="cam-duration-setting" data-testid="camera-duration-setting">
-						<legend>{t("recordingTime")}</legend>
-
-						<label className="cam-duration-setting">
-							{t("custom28Seconds")}
-							<input type="number" min="2" max="8" step="0.5"
-								value={practice.customDurationMs / 1000}
-								onChange={event => { const seconds = event.target.valueAsNumber; if (Number.isFinite(seconds) && seconds >= 2 && seconds <= 8) practice.changeCustomDuration(seconds * 1000); }}
-								aria-valuetext={t("seconds", { seconds: (practice.customDurationMs / 1000).toFixed(1) })}
-								data-testid="camera-custom-duration" />
+					<div className="cam-duration-setting" data-testid="camera-duration-setting">
+						<label htmlFor={`cam-duration-${entryId}`} className="cam-duration-label">
+							{t("recordingDuration")}
 						</label>
-					</fieldset>
-					<p className="cam-hint-note">
-						{practice.needHands === "one" ? t("previewHintOneHand") : practice.needHands === "two" ? t("sitBackSoBothHands2") : t("previewHintUnknownHands")}
-					</p>
+						<div className="cam-duration-stepper">
+							<button
+								type="button"
+								className="cam-duration-step"
+								aria-label={t("decreaseRecordingTime")}
+								disabled={practice.customDurationMs <= 2000}
+								onClick={() => practice.changeCustomDuration(Math.max(2000, practice.customDurationMs - 500))}
+							>
+								<span aria-hidden="true">−</span>
+							</button>
+							<input
+								id={`cam-duration-${entryId}`}
+								type="number"
+								min="2"
+								max="8"
+								step="0.5"
+								value={practice.customDurationMs / 1000}
+								onChange={event => {
+									const seconds = event.target.valueAsNumber;
+									if (Number.isFinite(seconds) && seconds >= 2 && seconds <= 8) practice.changeCustomDuration(seconds * 1000);
+								}}
+								aria-valuetext={t("seconds", { seconds: (practice.customDurationMs / 1000).toFixed(1) })}
+								data-testid="camera-custom-duration"
+							/>
+							<span className="cam-duration-unit" aria-hidden="true">{t("secondsShort")}</span>
+							<button
+								type="button"
+								className="cam-duration-step"
+								aria-label={t("increaseRecordingTime")}
+								disabled={practice.customDurationMs >= 8000}
+								onClick={() => practice.changeCustomDuration(Math.min(8000, practice.customDurationMs + 500))}
+							>
+								<span aria-hidden="true">+</span>
+							</button>
+						</div>
+						<output className="cam-sr-only" aria-live="polite">
+							{t("seconds", { seconds: (practice.customDurationMs / 1000).toFixed(1) })}
+						</output>
+					</div>
 				</div>
 			)}
 
