@@ -1402,7 +1402,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
   }
 
   Future<void> change(bool enabled) async {
-    if (busy) return;
+    if (busy || !ready) return;
     setState(() {
       busy = true;
       error = null;
@@ -1540,7 +1540,7 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
               Notice(context.l10n.restAddAtLeastOneLibraryWordForOthers),
               const SizedBox(height: 12),
             ],
-            if (code.isNotEmpty) ...[
+            if (ready && !blocked && code.isNotEmpty) ...[
               Builder(
                 builder: (anchor) => CollectionAction(
                   context.l10n.restShareViaApp,
@@ -1621,6 +1621,8 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
                 onPressed: busy || !canShare ? null : () => copy(false),
               ),
               const SizedBox(height: 12),
+            ],
+            if (code.isNotEmpty)
               CollectionAction(
                 busy
                     ? context.l10n.restUpdating
@@ -1628,9 +1630,9 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
                 outlined: true,
                 danger: true,
                 icon: Icons.link_off,
-                onPressed: busy ? null : () => change(false),
-              ),
-            ] else
+                onPressed: busy || !ready ? null : () => change(false),
+              )
+            else
               CollectionAction(
                 busy
                     ? context.l10n.restEnabling

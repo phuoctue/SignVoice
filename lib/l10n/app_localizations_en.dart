@@ -7757,4 +7757,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnPractiseSelectedMistakeWords => 'Practise selected words';
+
+  @override
+  String get collectionPublishModerationBlocked =>
+      'This collection is under moderation. Edit it and resubmit for review.';
+
+  @override
+  String get collectionPublishEmpty =>
+      'Add at least one public sign before publishing.';
 }

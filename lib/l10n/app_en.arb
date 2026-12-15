@@ -5018,5 +5018,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "collectionPublishModerationBlocked": "This collection is under moderation. Edit it and resubmit for review.",
+  "collectionPublishEmpty": "Add at least one public sign before publishing."
 }

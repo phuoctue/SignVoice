@@ -12293,6 +12293,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Luyện các từ đã chọn'**
   String get learnPractiseSelectedMistakeWords;
+
+  /// No description provided for @collectionPublishModerationBlocked.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.'**
+  String get collectionPublishModerationBlocked;
+
+  /// No description provided for @collectionPublishEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.'**
+  String get collectionPublishEmpty;
 }
 
 class _AppLocalizationsDelegate

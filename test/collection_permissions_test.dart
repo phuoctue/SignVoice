@@ -20,6 +20,7 @@ class PermissionFixture extends LearningService {
       fail = false,
       conflict = false,
       failPublish = false;
+  String? publishErrorCode;
   LearningRecord? grant;
   Completer<void>? gate;
   final rows = <LearningRecord>[
@@ -65,6 +66,13 @@ class PermissionFixture extends LearningService {
   @override
   Future<LearningRecord> publishCollection(String id, bool enabled) async {
     publishes++;
+    if (publishErrorCode != null) {
+      throw ApiException(
+        message: 'Publish failed',
+        statusCode: 409,
+        code: publishErrorCode,
+      );
+    }
     if (failPublish) throw ApiException(message: 'Publish failed');
     return {'discoveryRequested': enabled};
   }
@@ -260,6 +268,55 @@ void main() {
       expect(service.publishes, 2);
     },
   );
+  for (final code in ['COLLECTION_EMPTY', 'COLLECTION_MODERATION_BLOCKED']) {
+    for (final locale in ['vi', 'en']) {
+      testWidgets('publish $code keeps saved permissions on retry, $locale', (
+        tester,
+      ) async {
+        final service = PermissionFixture()..publishErrorCode = code;
+        await mount(
+          tester,
+          CollectionPublishDialog(
+            id: 'id',
+            initial: service.settings,
+            service: service,
+          ),
+          locale: locale,
+        );
+        final l10n = AppLocalizations.of(
+          tester.element(find.byType(CollectionPublishDialog)),
+        );
+        await tap(tester, l10n.collectionAllowTeach);
+        await tap(tester, l10n.restPublish);
+        expect(service.patches, [
+          {'allowTeaching': false},
+        ]);
+        expect(service.settings['allowTeaching'], isFalse);
+        expect(
+          find.text(
+            code == 'COLLECTION_EMPTY'
+                ? l10n.collectionPublishEmpty
+                : l10n.collectionPublishModerationBlocked,
+          ),
+          findsOneWidget,
+        );
+        expect(find.text(l10n.collectionPermissionConflict), findsNothing);
+        expect(find.byType(CollectionPublishDialog), findsOneWidget);
+        expect(
+          tester.widget<SwitchListTile>(find.byType(SwitchListTile).last).value,
+          isFalse,
+        );
+        service.publishErrorCode = null;
+        await tap(tester, l10n.restPublish);
+        expect(service.patches, [
+          {'allowTeaching': false},
+        ]);
+        expect(service.publishes, 2);
+        expect(find.byType(CollectionPublishDialog), findsNothing);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
   testWidgets('cancel publish leaves permissions untouched', (tester) async {
     final service = PermissionFixture();
     await mount(

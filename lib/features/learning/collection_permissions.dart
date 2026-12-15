@@ -88,7 +88,16 @@ class _CollectionPublishDialogState extends State<CollectionPublishDialog> {
       final result = await widget.service.publishCollection(widget.id, true);
       if (mounted) Navigator.pop(context, result);
     } catch (e) {
-      if (mounted) setState(() => error = permissionError(context, e));
+      if (mounted) {
+        setState(
+          () => error =
+              e is ApiException && e.code == 'COLLECTION_MODERATION_BLOCKED'
+              ? context.l10n.collectionPublishModerationBlocked
+              : e is ApiException && e.code == 'COLLECTION_EMPTY'
+              ? context.l10n.collectionPublishEmpty
+              : collectionError(e, context: context),
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }

@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:sign_voice/app.dart';
+import 'package:sign_voice/l10n/app_localizations.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/learning/collection_screens.dart';
 import 'package:sign_voice/features/learning/collection_links.dart';
@@ -896,6 +897,79 @@ void main() {
     await tap(tester, find.text('Tắt mã chia sẻ'));
     expect(service.shares, 2);
     expect(find.text(CollectionsFixture.code), findsNothing);
+  });
+  testWidgets(
+    'failed share refresh hides stale code and blocks disable until retry',
+    (tester) async {
+      final service = CollectionsFixture();
+      service.collections.first.addAll({
+        'shared': true,
+        'shareCode': CollectionsFixture.code,
+      });
+      await mount(
+        tester,
+        service,
+        route: '/collections/${CollectionsFixture.id}',
+      );
+      final l10n = AppLocalizations.of(
+        tester.element(find.byType(Scaffold).first),
+      );
+      await tap(tester, find.byTooltip(l10n.restManageCollection));
+      service.collections.first['shareCode'] =
+          'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee';
+      service.failRead = true;
+      await tap(tester, find.text(l10n.restShareCollection));
+      expect(find.text('Mạng đang gián đoạn'), findsOneWidget);
+      expect(find.text(CollectionsFixture.code), findsNothing);
+      expect(find.byType(QrImageView), findsNothing);
+      final disable = find.widgetWithText(
+        OutlinedButton,
+        l10n.restDisableShareCode,
+      );
+      expect(tester.widget<OutlinedButton>(disable).onPressed, isNull);
+      await tap(tester, find.text(l10n.restDisableShareCode));
+      expect(service.shares, 0);
+      expect(
+        service.collections.first['shareCode'],
+        'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee',
+      );
+      service.failRead = false;
+      await tap(tester, find.text(l10n.retry));
+      expect(tester.widget<OutlinedButton>(disable).onPressed, isNotNull);
+      await tap(tester, find.text(l10n.restShowQRCode));
+      expect(find.byType(QrImageView), findsOneWidget);
+      await tap(tester, find.text(l10n.restShareCode));
+      expect(find.text('eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'), findsOneWidget);
+      await tap(tester, find.text(l10n.restDisableShareCode));
+      expect(service.shares, 1);
+      expect(service.collections.first['shareCode'], isEmpty);
+      expect(find.byType(QrImageView), findsNothing);
+      expect(find.text(l10n.restEnableSharing), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets('blocked sharing hides code and QR controls', (tester) async {
+    final service = CollectionsFixture();
+    service.collections.first.addAll({
+      'shared': true,
+      'shareCode': CollectionsFixture.code,
+      'moderationState': 'BLOCKED',
+    });
+    await mount(
+      tester,
+      service,
+      route: '/collections/${CollectionsFixture.id}',
+    );
+    final l10n = AppLocalizations.of(
+      tester.element(find.byType(Scaffold).first),
+    );
+    await tap(tester, find.byTooltip(l10n.restManageCollection));
+    await tap(tester, find.text(l10n.restShareCollection));
+    expect(find.text(l10n.restShareCode), findsNothing);
+    expect(find.text(l10n.restShowQRCode), findsNothing);
+    expect(find.byType(QrImageView), findsNothing);
+    expect(service.shares, 0);
+    expect(tester.takeException(), isNull);
   });
   testWidgets(
     'a shared preview does not show personal notes and imports into the account',

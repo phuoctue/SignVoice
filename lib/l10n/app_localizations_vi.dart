@@ -7450,4 +7450,12 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnPractiseSelectedMistakeWords => 'Luyện các từ đã chọn';
+
+  @override
+  String get collectionPublishModerationBlocked =>
+      'Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.';
+
+  @override
+  String get collectionPublishEmpty =>
+      'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.';
 }

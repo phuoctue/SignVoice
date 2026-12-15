@@ -5597,5 +5597,7 @@
         "type": "int"
       }
     }
-  }
+  },
+  "collectionPublishModerationBlocked": "Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.",
+  "collectionPublishEmpty": "Thêm ít nhất một ký hiệu công khai trước khi đăng bộ."
 }
