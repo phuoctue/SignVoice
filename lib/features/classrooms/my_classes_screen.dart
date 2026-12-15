@@ -9,6 +9,111 @@ import '../../widgets/ui.dart';
 import 'classroom_provider.dart';
 import 'classroom_service.dart';
 
+Color _classTone(BuildContext context, String tone) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return switch (tone) {
+    'active' => dark ? const Color(0xFF4ADE80) : const Color(0xFF166534),
+    'pending' => dark ? const Color(0xFFFBBF24) : const Color(0xFF92400E),
+    'danger' => dark ? const Color(0xFFF87171) : const Color(0xFFB91C1C),
+    'muted' => dark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+    _ => Theme.of(context).colorScheme.primary,
+  };
+}
+
+Widget _classStatusPill(
+  BuildContext context, {
+  required String text,
+  required Color color,
+  IconData? icon,
+}) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+    decoration: BoxDecoration(
+      color: color.withValues(alpha: dark ? 0.16 : 0.11),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: color.withValues(alpha: dark ? 0.4 : 0.3)),
+    ),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          ExcludeSemantics(child: Icon(icon, size: 14, color: color)),
+          const SizedBox(width: 5),
+        ],
+        Flexible(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _classSectionHeader(
+  BuildContext context, {
+  required IconData icon,
+  required Color color,
+  required String title,
+  Widget? trailing,
+}) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  return Row(
+    children: [
+      ExcludeSemantics(
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: dark ? 0.18 : 0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Icon(icon, size: 19, color: color),
+        ),
+      ),
+      const SizedBox(width: 12),
+      Expanded(child: Heading(title, size: 17)),
+      if (trailing != null) ...[const SizedBox(width: 8), trailing],
+    ],
+  );
+}
+
+Widget _classTeacherRow(BuildContext context, String label) {
+  final scheme = Theme.of(context).colorScheme;
+  return Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.only(top: 2),
+        child: ExcludeSemantics(
+          child: Icon(
+            Icons.person_outline_rounded,
+            size: 16,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+      const SizedBox(width: 6),
+      Expanded(
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13.5,
+            height: 1.4,
+            color: scheme.onSurfaceVariant,
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
 class MyClassesScreen extends StatefulWidget {
   const MyClassesScreen({super.key, this.code, this.service});
   final String? code;
@@ -93,43 +198,111 @@ class _MyClassesScreenState extends State<MyClassesScreen>
     return t.classActionFailed;
   }
 
-  Widget _panel(List<Widget> children) => Padding(
+  Widget _panel(List<Widget> children, {Color? borderColor}) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
     child: AppCard(
+      borderColor: borderColor,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final child in children)
-            Padding(padding: const EdgeInsets.only(bottom: 12), child: child),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(height: 12),
+            children[i],
+          ],
         ],
       ),
     ),
   );
-  Widget _errorView(Object error) =>
-      Semantics(liveRegion: true, child: Notice(_error(error)));
+
+  Widget _errorView(Object error) => Semantics(
+    liveRegion: true,
+    child: Notice(
+      _error(error),
+      color: Theme.of(context).colorScheme.error,
+      icon: Icons.error_outline_rounded,
+    ),
+  );
+
   Future<void> _leave(MyClass item) async {
     final epoch = _accountEpoch;
     final t = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(t.classLeave),
+        backgroundColor: scheme.surface,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: scheme.outlineVariant),
+        ),
+        title: Row(
+          children: [
+            ExcludeSemantics(
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: scheme.error.withValues(alpha: dark ? 0.18 : 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  Icons.logout_rounded,
+                  size: 19,
+                  color: scheme.error,
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(child: Heading(t.classLeave, size: 18)),
+          ],
+        ),
         content: SingleChildScrollView(
-          child: Text('${item.name}\n\n${t.classLeaveConfirm}'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                item.name,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: scheme.onSurface,
+                ),
+              ),
+              const SizedBox(height: 8),
+              BodyText(t.classLeaveConfirm),
+            ],
+          ),
         ),
         actions: [
           TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+            style: TextButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
             onPressed: () => Navigator.pop(dialogContext, false),
             child: Text(t.cancel),
           ),
           TextButton(
             style: TextButton.styleFrom(
               minimumSize: const Size(48, 48),
-              foregroundColor: Theme.of(context).colorScheme.error,
+              backgroundColor: scheme.error.withValues(
+                alpha: dark ? 0.18 : 0.1,
+              ),
+              foregroundColor: scheme.error,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(t.classLeave),
+            child: Text(
+              t.classLeave,
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
           ),
         ],
       ),
@@ -142,6 +315,8 @@ class _MyClassesScreenState extends State<MyClassesScreen>
   @override
   Widget build(BuildContext context) {
     final t = context.l10n;
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return AnimatedBuilder(
       animation: model,
       builder: (context, _) {
@@ -149,25 +324,31 @@ class _MyClassesScreenState extends State<MyClassesScreen>
         return AppPage(
           title: t.classMyTitle,
           contentMaxWidth: 760,
+          actions: [
+            if (_allowed)
+              IconButton(
+                tooltip: t.classRefresh,
+                onPressed: disabled ? null : () => model.load(),
+                icon: const Icon(Icons.refresh),
+              ),
+          ],
           child: !_allowed
               ? Notice(t.pleaseSignIn)
               : Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Text(t.classMyIntro),
+                    BodyText(t.classMyIntro),
                     const SizedBox(height: 16),
-                    AppButton(
-                      t.classRefresh,
-                      secondary: true,
-                      onPressed: disabled ? null : () => model.load(),
-                    ),
-                    const SizedBox(height: 16),
-                    if (model.actionError != null)
+                    if (model.actionError != null) ...[
                       _errorView(model.actionError!),
+                      const SizedBox(height: 16),
+                    ],
                     _panel([
-                      Text(
-                        t.classJoinTitle,
-                        style: Theme.of(context).textTheme.titleLarge,
+                      _classSectionHeader(
+                        context,
+                        icon: Icons.group_add_outlined,
+                        color: scheme.primary,
+                        title: t.classJoinTitle,
                       ),
                       TextField(
                         key: const Key('class-code'),
@@ -179,11 +360,14 @@ class _MyClassesScreenState extends State<MyClassesScreen>
                           labelText: t.classCode,
                           helperText: t.classCodeHelp,
                           helperMaxLines: 5,
+                          counterText: '',
+                          prefixIcon: const Icon(Icons.qr_code_2_rounded),
                         ),
                         onChanged: (_) => model.cancelPreview(),
                       ),
                       AppButton(
                         t.classPreview,
+                        icon: Icons.visibility_outlined,
                         onPressed: disabled
                             ? null
                             : () {
@@ -201,83 +385,225 @@ class _MyClassesScreenState extends State<MyClassesScreen>
                       ),
                     ]),
                     if (model.target case final target?)
-                      _panel([
-                        _ClassConsent(
-                          key: ObjectKey(target),
-                          target: target,
-                          displayName:
-                              context.read<AuthProvider>().user?.displayName ??
-                              '',
-                          busy: disabled,
-                          cancel: model.cancelPreview,
-                          accept: (alias, eligible) =>
-                              model.accept(alias, eligible),
+                      _panel(
+                        [
+                          _ClassConsent(
+                            key: ObjectKey(target),
+                            target: target,
+                            displayName:
+                                context
+                                    .read<AuthProvider>()
+                                    .user
+                                    ?.displayName ??
+                                '',
+                            busy: disabled,
+                            cancel: model.cancelPreview,
+                            accept: (alias, eligible) =>
+                                model.accept(alias, eligible),
+                          ),
+                        ],
+                        borderColor: scheme.primary.withValues(
+                          alpha: dark ? 0.55 : 0.45,
                         ),
-                      ]),
+                      ),
                     if (model.busy || model.loading)
-                      Semantics(liveRegion: true, child: Text(t.classLoading)),
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: AppCard(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          child: Row(
+                            children: [
+                              const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.2,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    t.classLoading,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w500,
+                                      color: scheme.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     if (model.loadError != null)
                       _panel([
                         _errorView(model.loadError!),
                         AppButton(
                           t.retry,
+                          icon: Icons.refresh_rounded,
                           onPressed: disabled ? null : () => model.load(),
                         ),
                       ]),
                     if (model.page case final page?) ...[
                       if (page.invitations.isNotEmpty)
                         _panel([
-                          Text(
-                            t.classInvitations,
-                            style: Theme.of(context).textTheme.titleLarge,
+                          _classSectionHeader(
+                            context,
+                            icon: Icons.mail_outline_rounded,
+                            color: _classTone(context, 'pending'),
+                            title: t.classInvitations,
+                            trailing: page.invitations.length > 1
+                                ? _classStatusPill(
+                                    context,
+                                    text: '${page.invitations.length}',
+                                    color: _classTone(context, 'pending'),
+                                  )
+                                : null,
                           ),
-                          for (final invite in page.invitations) ...[
-                            Text(
-                              invite.name,
-                              style: Theme.of(context).textTheme.titleMedium,
+                          for (final invite in page.invitations)
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: scheme.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: scheme.outlineVariant,
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Heading(invite.name, size: 16),
+                                  const SizedBox(height: 6),
+                                  _classTeacherRow(
+                                    context,
+                                    '${t.classTeacher}: ${invite.teacher}',
+                                  ),
+                                  const SizedBox(height: 12),
+                                  AppButton(
+                                    t.classReview,
+                                    icon: Icons.visibility_outlined,
+                                    onPressed: disabled
+                                        ? null
+                                        : () => model.review(invite),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  AppButton(
+                                    t.classDecline,
+                                    secondary: true,
+                                    icon: Icons.close_rounded,
+                                    onPressed: disabled
+                                        ? null
+                                        : () => model.decline(
+                                            invite.invitationId!,
+                                          ),
+                                  ),
+                                ],
+                              ),
                             ),
-                            Text('${t.classTeacher}: ${invite.teacher}'),
-                            AppButton(
-                              t.classReview,
-                              onPressed: disabled
-                                  ? null
-                                  : () => model.review(invite),
-                            ),
-                            AppButton(
-                              t.classDecline,
-                              secondary: true,
-                              onPressed: disabled
-                                  ? null
-                                  : () => model.decline(invite.invitationId!),
-                            ),
-                          ],
                         ]),
                       if (page.items.isEmpty && model.loadError == null)
-                        Text(t.classMyEmpty),
-                      for (final item in page.items)
-                        _panel([
-                          Semantics(
-                            header: true,
-                            child: Text(
-                              item.name,
-                              style: Theme.of(context).textTheme.titleLarge,
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: AppCard(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 28,
+                            ),
+                            child: Column(
+                              children: [
+                                ExcludeSemantics(
+                                  child: Container(
+                                    width: 52,
+                                    height: 52,
+                                    decoration: BoxDecoration(
+                                      color: scheme.primary.withValues(
+                                        alpha: dark ? 0.16 : 0.1,
+                                      ),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: Icon(
+                                      Icons.groups_outlined,
+                                      size: 26,
+                                      color: scheme.primary,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                BodyText(t.classMyEmpty, center: true),
+                              ],
                             ),
                           ),
-                          Text('${t.classTeacher}: ${item.teacher}'),
-                          Text(
-                            item.archived
-                                ? t.classArchived
-                                : item.state == 'PENDING'
-                                ? t.classPending
-                                : t.classActive,
+                        ),
+                      for (final item in page.items)
+                        _panel([
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Semantics(
+                                header: true,
+                                child: Heading(item.name, size: 18),
+                              ),
+                              const SizedBox(height: 6),
+                              _classTeacherRow(
+                                context,
+                                '${t.classTeacher}: ${item.teacher}',
+                              ),
+                            ],
                           ),
-                          if (item.suspended) Text(t.classSuspended),
-                          if (item.state == 'PENDING') Text(t.classWaiting),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              _classStatusPill(
+                                context,
+                                text: item.archived
+                                    ? t.classArchived
+                                    : item.state == 'PENDING'
+                                    ? t.classPending
+                                    : t.classActive,
+                                color: item.archived
+                                    ? _classTone(context, 'muted')
+                                    : item.state == 'PENDING'
+                                    ? _classTone(context, 'pending')
+                                    : _classTone(context, 'active'),
+                                icon: item.archived
+                                    ? Icons.archive_outlined
+                                    : item.state == 'PENDING'
+                                    ? Icons.schedule_rounded
+                                    : Icons.check_circle_outline_rounded,
+                              ),
+                              if (item.suspended)
+                                _classStatusPill(
+                                  context,
+                                  text: t.classSuspended,
+                                  color: _classTone(context, 'danger'),
+                                  icon: Icons.pause_circle_outline_rounded,
+                                ),
+                            ],
+                          ),
+                          if (item.state == 'PENDING')
+                            Notice(
+                              t.classWaiting,
+                              color: _classTone(context, 'pending'),
+                              icon: Icons.hourglass_top_rounded,
+                            ),
                           if (item.role == 'STUDENT') ...[
                             if (!item.current) ...[
-                              Text(t.classRenewHelp),
+                              Notice(
+                                t.classRenewHelp,
+                                color: _classTone(context, 'pending'),
+                                icon: Icons.policy_outlined,
+                              ),
                               AppButton(
                                 t.classRenew,
+                                icon: Icons.verified_user_outlined,
                                 onPressed: disabled
                                     ? null
                                     : () => model.review(item.renewal),
@@ -290,33 +616,51 @@ class _MyClassesScreenState extends State<MyClassesScreen>
                               save: (alias) =>
                                   model.changeAlias(item.id, alias),
                             ),
+                            Divider(height: 8, color: scheme.outlineVariant),
                             AppButton(
                               t.classLeave,
                               outlined: true,
-                              color: Theme.of(context).colorScheme.error,
+                              color: scheme.error,
+                              icon: Icons.logout_rounded,
                               onPressed: disabled ? null : () => _leave(item),
                             ),
                           ],
                         ]),
-                      if (model.hasPrevious)
-                        AppButton(
-                          t.classPrevious,
-                          secondary: true,
-                          onPressed: disabled
-                              ? null
-                              : () => model.load(previous: true),
-                        ),
-                      if (page.nextCursor != null)
-                        AppButton(
-                          t.classNext,
-                          secondary: true,
-                          onPressed: disabled
-                              ? null
-                              : () => model.load(next: true),
+                      if (model.hasPrevious || page.nextCursor != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (model.hasPrevious)
+                                AppButton(
+                                  t.classPrevious,
+                                  secondary: true,
+                                  icon: Icons.chevron_left_rounded,
+                                  onPressed: disabled
+                                      ? null
+                                      : () => model.load(previous: true),
+                                ),
+                              if (model.hasPrevious && page.nextCursor != null)
+                                const SizedBox(height: 8),
+                              if (page.nextCursor != null)
+                                AppButton(
+                                  t.classNext,
+                                  secondary: true,
+                                  icon: Icons.chevron_right_rounded,
+                                  onPressed: disabled
+                                      ? null
+                                      : () => model.load(next: true),
+                                ),
+                            ],
+                          ),
                         ),
                     ],
-                    const SizedBox(height: 16),
-                    Text(t.classConsentLeave),
+                    Notice(
+                      t.classConsentLeave,
+                      color: scheme.primary,
+                      icon: Icons.shield_outlined,
+                    ),
                   ],
                 ),
         );
@@ -355,24 +699,86 @@ class _ClassConsentState extends State<_ClassConsent> {
   @override
   Widget build(BuildContext context) {
     final t = context.l10n, target = widget.target;
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
           header: true,
-          child: Text(
-            t.classConsentTitle,
-            style: Theme.of(context).textTheme.titleLarge,
+          child: _classSectionHeader(
+            context,
+            icon: Icons.verified_user_outlined,
+            color: scheme.primary,
+            title: t.classConsentTitle,
           ),
         ),
-        Text(target.name, style: Theme.of(context).textTheme.titleMedium),
-        Text('${t.classTeacher}: ${target.teacher}'),
-        if (!target.verified) Text(t.classUnverified),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHigh,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: scheme.outlineVariant),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Heading(target.name, size: 16),
+              const SizedBox(height: 6),
+              _classTeacherRow(context, '${t.classTeacher}: ${target.teacher}'),
+              if (target.joinMode != null || !target.verified) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    if (target.joinMode != null)
+                      _classStatusPill(
+                        context,
+                        text: target.joinMode == 'OPEN'
+                            ? t.classOpen
+                            : t.classApprove,
+                        color: target.joinMode == 'OPEN'
+                            ? _classTone(context, 'active')
+                            : _classTone(context, 'pending'),
+                        icon: target.joinMode == 'OPEN'
+                            ? Icons.bolt_rounded
+                            : Icons.schedule_rounded,
+                      ),
+                    if (!target.verified)
+                      _classStatusPill(
+                        context,
+                        text: t.classUnverified,
+                        color: _classTone(context, 'pending'),
+                        icon: Icons.warning_amber_rounded,
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
-        Text(t.classConsentSummary),
-        const SizedBox(height: 12),
-        Text(t.classConsentPhase),
-        if (target.classId == null)
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: scheme.surfaceContainerHighest.withValues(
+              alpha: dark ? 0.35 : 0.45,
+            ),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BodyText(t.classConsentSummary, color: scheme.onSurface),
+              const SizedBox(height: 8),
+              BodyText(t.classConsentPhase),
+            ],
+          ),
+        ),
+        if (target.classId == null) ...[
+          const SizedBox(height: 16),
           TextField(
             key: const Key('class-alias'),
             controller: alias,
@@ -382,6 +788,7 @@ class _ClassConsentState extends State<_ClassConsent> {
               labelText: t.classAlias,
               helperText: t.classAliasHelp,
               helperMaxLines: 6,
+              prefixIcon: const Icon(Icons.badge_outlined),
               errorText: validClassAlias(alias.text)
                   ? null
                   : t.classAliasInvalid,
@@ -389,20 +796,47 @@ class _ClassConsentState extends State<_ClassConsent> {
             ),
             onChanged: (_) => setState(() {}),
           ),
-        CheckboxListTile(
-          contentPadding: EdgeInsets.zero,
-          value: eligible,
-          controlAffinity: ListTileControlAffinity.leading,
-          title: Text(t.classEligibility),
-          onChanged: widget.busy
-              ? null
-              : (value) => setState(() => eligible = value == true),
-        ),
-        if (target.joinMode != null)
-          Text(target.joinMode == 'OPEN' ? t.classOpen : t.classApprove),
+        ],
         const SizedBox(height: 12),
+        Material(
+          color: eligible
+              ? scheme.primary.withValues(alpha: dark ? 0.14 : 0.08)
+              : scheme.surfaceContainerHigh,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: eligible ? scheme.primary : scheme.outlineVariant,
+            ),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: CheckboxListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 4,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            value: eligible,
+            controlAffinity: ListTileControlAffinity.leading,
+            title: Text(
+              t.classEligibility,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+                color: scheme.onSurface,
+              ),
+            ),
+            onChanged: widget.busy
+                ? null
+                : (value) => setState(() => eligible = value == true),
+          ),
+        ),
+        const SizedBox(height: 14),
         AppButton(
           target.classId == null ? t.classAccept : t.classRenew,
+          icon: Icons.check_circle_outline_rounded,
           onPressed:
               widget.busy ||
                   !eligible ||
@@ -452,47 +886,89 @@ class _ClassAliasState extends State<_ClassAlias> {
   @override
   Widget build(BuildContext context) {
     final t = context.l10n;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Text('${t.classAlias}: ${widget.item.alias}'),
-        AppButton(
-          t.classAliasEdit,
-          secondary: true,
-          onPressed: widget.busy
-              ? null
-              : () => setState(() => editing = !editing),
-        ),
-        if (editing) ...[
-          TextField(
-            controller: alias,
-            maxLength: 40,
-            enabled: !widget.busy,
-            decoration: InputDecoration(
-              labelText: t.classAlias,
-              helperText: t.classAliasHelp,
-              helperMaxLines: 6,
-              errorText: validClassAlias(alias.text)
-                  ? null
-                  : t.classAliasInvalid,
-              errorMaxLines: 5,
-            ),
-            onChanged: (_) => setState(() {}),
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: scheme.outlineVariant),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: ExcludeSemantics(
+                  child: Icon(
+                    Icons.badge_outlined,
+                    size: 18,
+                    color: scheme.primary,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${t.classAlias}: ${widget.item.alias}',
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.4,
+                    fontWeight: FontWeight.w600,
+                    color: scheme.onSurface,
+                  ),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 10),
           AppButton(
-            t.save,
-            onPressed: widget.busy || !validClassAlias(alias.text)
-                ? null
-                : () => _save(alias.text),
-          ),
-          const SizedBox(height: 8),
-          AppButton(
-            t.classAliasClear,
+            t.classAliasEdit,
             secondary: true,
-            onPressed: widget.busy ? null : () => _save(null),
+            icon: editing ? Icons.expand_less_rounded : Icons.edit_outlined,
+            onPressed: widget.busy
+                ? null
+                : () => setState(() => editing = !editing),
           ),
+          if (editing) ...[
+            const SizedBox(height: 12),
+            TextField(
+              controller: alias,
+              maxLength: 40,
+              enabled: !widget.busy,
+              decoration: InputDecoration(
+                labelText: t.classAlias,
+                helperText: t.classAliasHelp,
+                helperMaxLines: 6,
+                prefixIcon: const Icon(Icons.badge_outlined),
+                errorText: validClassAlias(alias.text)
+                    ? null
+                    : t.classAliasInvalid,
+                errorMaxLines: 5,
+              ),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 10),
+            AppButton(
+              t.save,
+              icon: Icons.check_rounded,
+              onPressed: widget.busy || !validClassAlias(alias.text)
+                  ? null
+                  : () => _save(alias.text),
+            ),
+            const SizedBox(height: 8),
+            AppButton(
+              t.classAliasClear,
+              secondary: true,
+              icon: Icons.shuffle_rounded,
+              onPressed: widget.busy ? null : () => _save(null),
+            ),
+          ],
         ],
-      ],
+      ),
     );
   }
 }

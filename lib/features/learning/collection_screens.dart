@@ -804,15 +804,57 @@ class _SignCollectionScreenState
     }
     if (value == 'share') {
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => _CollectionShareDialog(
-          id: widget.id,
-          initial: collection,
-          service: service,
-        ),
-      );
+      final desktop = isDesktopLayout(context);
+      final scheme = Theme.of(context).colorScheme;
+      if (desktop) {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => Dialog(
+            backgroundColor: scheme.surface,
+            surfaceTintColor: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(24),
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 460,
+                maxHeight: MediaQuery.sizeOf(context).height * 0.86,
+              ),
+              child: _CollectionShareDialog(
+                id: widget.id,
+                initial: collection,
+                service: service,
+                showHandle: false,
+              ),
+            ),
+          ),
+        );
+      } else {
+        await showModalBottomSheet<void>(
+          context: context,
+          isScrollControlled: true,
+          useSafeArea: true,
+          isDismissible: false,
+          enableDrag: false,
+          backgroundColor: scheme.surface,
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          builder: (sheetContext) => ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.88,
+            ),
+            child: _CollectionShareDialog(
+              id: widget.id,
+              initial: collection,
+              service: service,
+              showHandle: true,
+            ),
+          ),
+        );
+      }
       if (mounted) await load(force: true);
     }
     if (value == 'requests') {
@@ -950,13 +992,22 @@ class _SignCollectionScreenState
                             size: 24,
                           ),
                           const SizedBox(height: 8),
-                          if ('${collection['description'] ?? ''}'.isNotEmpty)
+                          if ('${collection['description'] ?? ''}'.isNotEmpty) ...[
                             BodyText('${collection['description']}'),
+                            const SizedBox(height: 6),
+                          ],
                           if (data != null)
                             Text(
                               context.l10n.restP0SignsP1DueForReview(
                                 data!['summary']?['total'] ?? total,
                                 data!['summary']?['review'] ?? 0,
+                              ),
+                              style: TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurfaceVariant,
                               ),
                             ),
                         ],
@@ -989,7 +1040,7 @@ class _SignCollectionScreenState
                 ),
                 if ((collection['personalWordCount'] as num? ?? 0) > 0) ...[
                   const SizedBox(height: 12),
-                  Text(
+                  BodyText(
                     context.l10n.restP0PersonalWordsOnlyYouCanSeeThem(
                       collection['personalWordCount'],
                     ),
@@ -1005,6 +1056,8 @@ class _SignCollectionScreenState
                           : context.l10n.restThisCollectionIsHiddenFromExplore,
                       collection['moderationReason'] ?? '',
                     ),
+                    color: Theme.of(context).colorScheme.error,
+                    icon: Icons.warning_amber_rounded,
                   ),
                   const SizedBox(height: 12),
                   CollectionAction(
@@ -1334,10 +1387,12 @@ class _CollectionShareDialog extends StatefulWidget {
     required this.id,
     required this.initial,
     required this.service,
+    this.showHandle = false,
   });
   final String id;
   final LearningRecord initial;
   final LearningService service;
+  final bool showHandle;
   @override
   State<_CollectionShareDialog> createState() => _CollectionShareDialogState();
 }
@@ -1516,160 +1571,448 @@ class _CollectionShareDialogState extends State<_CollectionShareDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !busy,
-    child: AlertDialog(
-      scrollable: true,
-      title: Text(context.l10n.restShareCollectionDialog),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-      content: SizedBox(
-        width: 400,
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final statusColor = discoverable
+        ? (dark ? const Color(0xFF4ADE80) : const Color(0xFF166534))
+        : scheme.primary;
+    final warningColor = dark
+        ? const Color(0xFFFBBF24)
+        : const Color(0xFF92400E);
+    return PopScope(
+      canPop: !busy,
+      child: SafeArea(
+        top: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            BodyText(context.l10n.restShareTheCoverImageAndLibraryWordsYour),
-            const SizedBox(height: 16),
-            if (blocked) ...[
-              Notice(
-                context.l10n.restThisCollectionIsBlockedOthersCannotOpenIts,
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (!hasLibraryWords) ...[
-              Notice(context.l10n.restAddAtLeastOneLibraryWordForOthers),
-              const SizedBox(height: 12),
-            ],
-            if (ready && !blocked && code.isNotEmpty) ...[
-              Builder(
-                builder: (anchor) => CollectionAction(
-                  context.l10n.restShareViaApp,
-                  icon: Icons.share_outlined,
-                  busy: busy,
-                  onPressed: busy || !canShare ? null : () => send(anchor),
-                ),
-              ),
-              const SizedBox(height: 12),
-              CollectionAction(
-                context.l10n.restCopyLink,
-                outlined: true,
-                icon: Icons.link,
-                onPressed: busy || !canShare ? null : () => copy(true),
-              ),
-              const SizedBox(height: 12),
-              CollectionAction(
-                showQr
-                    ? context.l10n.restHideQRCode
-                    : context.l10n.restShowQRCode,
-                outlined: true,
-                onPressed: busy || !canShare
-                    ? null
-                    : () => setState(() => showQr = !showQr),
-                icon: Icons.qr_code_2,
-              ),
-              if (showQr) ...[
-                const SizedBox(height: 16),
-                Center(
-                  child: Semantics(
-                    image: true,
-                    label: context.l10n.restQRCodeOpensTheSharedCollection,
-                    child: SizedBox.square(
-                      dimension: (MediaQuery.sizeOf(context).width - 88)
-                          .clamp(80.0, 220.0)
-                          .toDouble(),
-                      child: QrImageView(
-                        data: link,
-                        backgroundColor: Colors.white,
-                        padding: const EdgeInsets.all(24),
-                      ),
+            if (widget.showHandle)
+              Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 2),
+                child: Center(
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: scheme.outlineVariant,
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-                const SizedBox(height: 8),
-                BodyText(context.l10n.restScanWithAnotherPhoneSCameraToOpen),
-              ],
-              const SizedBox(height: 12),
-              ExpansionTile(
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-                collapsedShape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                  side: BorderSide(
-                    color: Theme.of(context).colorScheme.outline,
-                  ),
-                ),
-                tilePadding: const EdgeInsets.symmetric(horizontal: 16),
-                childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                title: Text(context.l10n.restShareCode),
+              ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                widget.showHandle ? 10 : 20,
+                20,
+                12,
+              ),
+              child: Row(
                 children: [
-                  SelectableText(
-                    code,
-                    semanticsLabel: context.l10n.restShareCodeP0(code),
+                  ExcludeSemantics(
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(
+                          alpha: dark ? 0.18 : 0.12,
+                        ),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        Icons.share_rounded,
+                        size: 19,
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Heading(
+                          context.l10n.restShareCollectionDialog,
+                          size: 18,
+                        ),
+                        if (ready && !blocked && code.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: statusColor.withValues(
+                                alpha: dark ? 0.16 : 0.11,
+                              ),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: statusColor.withValues(
+                                  alpha: dark ? 0.4 : 0.3,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                ExcludeSemantics(
+                                  child: Icon(
+                                    discoverable
+                                        ? Icons.public_rounded
+                                        : Icons.link_rounded,
+                                    size: 13,
+                                    color: statusColor,
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    discoverable
+                                        ? context.l10n.restPublicInExplore
+                                        : context.l10n.restSharedByLink,
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: statusColor,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              CollectionAction(
-                context.l10n.restCopyCode,
-                outlined: true,
-                icon: Icons.content_copy,
-                onPressed: busy || !canShare ? null : () => copy(false),
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (code.isNotEmpty)
-              CollectionAction(
-                busy
-                    ? context.l10n.restUpdating
-                    : context.l10n.restDisableShareCode,
-                outlined: true,
-                danger: true,
-                icon: Icons.link_off,
-                onPressed: busy || !ready ? null : () => change(false),
-              )
-            else
-              CollectionAction(
-                busy
-                    ? context.l10n.restEnabling
-                    : context.l10n.restEnableSharing,
-                busy: busy,
-                icon: Icons.share_outlined,
-                onPressed: busy || !canShare ? null : () => change(true),
-              ),
-            const SizedBox(height: 16),
-            const Divider(),
-            SwitchListTile.adaptive(
-              contentPadding: EdgeInsets.zero,
-              title: Text(context.l10n.restShowInPublicExplore),
-              subtitle: Text(
-                context.l10n.restLetPeopleFindThisCollectionInSignVoiceTurning,
-              ),
-              value: discoverable,
-              onChanged:
-                  busy || !ready || (!canShare || restricted) && !discoverable
-                  ? null
-                  : publish,
             ),
-            if (busy) const LinearProgressIndicator(),
-            if (!ready && !busy)
-              TextButton(onPressed: refresh, child: Text(context.l10n.retry)),
-            if (error != null) Notice(error!),
+            Divider(height: 1, color: scheme.outlineVariant),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    BodyText(
+                      context.l10n.restShareTheCoverImageAndLibraryWordsYour,
+                    ),
+                    const SizedBox(height: 14),
+                    if (busy) ...[
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: const LinearProgressIndicator(),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (blocked) ...[
+                      Notice(
+                        context
+                            .l10n
+                            .restThisCollectionIsBlockedOthersCannotOpenIts,
+                        color: scheme.error,
+                        icon: Icons.block_rounded,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (!hasLibraryWords) ...[
+                      Notice(
+                        context.l10n.restAddAtLeastOneLibraryWordForOthers,
+                        color: warningColor,
+                        icon: Icons.info_outline_rounded,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (error != null) ...[
+                      Semantics(
+                        liveRegion: true,
+                        child: Notice(
+                          error!,
+                          color: scheme.error,
+                          icon: Icons.error_outline_rounded,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                    ],
+                    if (!ready && !busy) ...[
+                      CollectionAction(
+                        context.l10n.retry,
+                        outlined: true,
+                        icon: Icons.refresh_rounded,
+                        onPressed: refresh,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+                    if (ready && !blocked && code.isNotEmpty) ...[
+                      Builder(
+                        builder: (anchor) => CollectionAction(
+                          context.l10n.restShareViaApp,
+                          icon: Icons.share_outlined,
+                          busy: busy,
+                          onPressed: busy || !canShare
+                              ? null
+                              : () => send(anchor),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      CollectionAction(
+                        context.l10n.restCopyLink,
+                        outlined: true,
+                        icon: Icons.link,
+                        onPressed: busy || !canShare ? null : () => copy(true),
+                      ),
+                      const SizedBox(height: 10),
+                      CollectionAction(
+                        showQr
+                            ? context.l10n.restHideQRCode
+                            : context.l10n.restShowQRCode,
+                        outlined: true,
+                        onPressed: busy || !canShare
+                            ? null
+                            : () => setState(() => showQr = !showQr),
+                        icon: Icons.qr_code_2,
+                      ),
+                      if (showQr) ...[
+                        const SizedBox(height: 14),
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: scheme.surfaceContainerHigh,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: scheme.outlineVariant),
+                          ),
+                          child: Column(
+                            children: [
+                              Center(
+                                child: Semantics(
+                                  image: true,
+                                  label: context
+                                      .l10n
+                                      .restQRCodeOpensTheSharedCollection,
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: SizedBox.square(
+                                      dimension:
+                                          (MediaQuery.sizeOf(context).width -
+                                                  112)
+                                              .clamp(80.0, 220.0)
+                                              .toDouble(),
+                                      child: QrImageView(
+                                        data: link,
+                                        backgroundColor: Colors.white,
+                                        padding: const EdgeInsets.all(20),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              BodyText(
+                                context
+                                    .l10n
+                                    .restScanWithAnotherPhoneSCameraToOpen,
+                                center: true,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 12),
+                      Material(
+                        color: scheme.surfaceContainerHigh,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: scheme.outlineVariant),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Theme(
+                              data: Theme.of(
+                                context,
+                              ).copyWith(dividerColor: Colors.transparent),
+                              child: ExpansionTile(
+                                clipBehavior: Clip.antiAlias,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                collapsedShape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                tilePadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 2,
+                                ),
+                                childrenPadding: const EdgeInsets.fromLTRB(
+                                  14,
+                                  0,
+                                  14,
+                                  12,
+                                ),
+                                leading: ExcludeSemantics(
+                                  child: Icon(
+                                    Icons.key_rounded,
+                                    size: 19,
+                                    color: scheme.primary,
+                                  ),
+                                ),
+                                title: Text(
+                                  context.l10n.restShareCode,
+                                  style: TextStyle(
+                                    fontSize: 14.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: scheme.onSurface,
+                                  ),
+                                ),
+                                children: [
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: scheme.surface,
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(
+                                        color: scheme.outlineVariant,
+                                      ),
+                                    ),
+                                    child: SelectableText(
+                                      code,
+                                      semanticsLabel: context.l10n
+                                          .restShareCodeP0(code),
+                                      style: TextStyle(
+                                        fontFamily: 'monospace',
+                                        fontSize: 13,
+                                        color: scheme.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                              child: CollectionAction(
+                                context.l10n.restCopyCode,
+                                outlined: true,
+                                icon: Icons.content_copy,
+                                onPressed: busy || !canShare
+                                    ? null
+                                    : () => copy(false),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    Material(
+                      color: discoverable
+                          ? scheme.primary.withValues(
+                              alpha: dark ? 0.12 : 0.06,
+                            )
+                          : scheme.surfaceContainerHigh,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                        side: BorderSide(
+                          color: discoverable
+                              ? scheme.primary.withValues(
+                                  alpha: dark ? 0.5 : 0.4,
+                                )
+                              : scheme.outlineVariant,
+                        ),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: SwitchListTile.adaptive(
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 6,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        title: Text(
+                          context.l10n.restShowInPublicExplore,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        subtitle: Padding(
+                          padding: const EdgeInsets.only(top: 4),
+                          child: Text(
+                            context
+                                .l10n
+                                .restLetPeopleFindThisCollectionInSignVoiceTurning,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              height: 1.4,
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
+                        value: discoverable,
+                        onChanged:
+                            busy ||
+                                !ready ||
+                                (!canShare || restricted) && !discoverable
+                            ? null
+                            : publish,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    if (code.isNotEmpty)
+                      CollectionAction(
+                        busy
+                            ? context.l10n.restUpdating
+                            : context.l10n.restDisableShareCode,
+                        outlined: true,
+                        danger: true,
+                        icon: Icons.link_off,
+                        onPressed: busy || !ready ? null : () => change(false),
+                      )
+                    else
+                      CollectionAction(
+                        busy
+                            ? context.l10n.restEnabling
+                            : context.l10n.restEnableSharing,
+                        busy: busy,
+                        icon: Icons.share_outlined,
+                        onPressed: busy || !canShare
+                            ? null
+                            : () => change(true),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            Divider(height: 1, color: scheme.outlineVariant),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  style: TextButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  onPressed: busy ? null : () => Navigator.pop(context),
+                  child: Text(context.l10n.learnClose),
+                ),
+              ),
+            ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: busy ? null : () => Navigator.pop(context),
-          child: Text(context.l10n.learnClose),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 }
 
 class PublicSignCollectionsScreen extends StatefulWidget {
@@ -2042,51 +2385,71 @@ class _SharedSignCollectionScreenState
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (data != null) ...[
-              if ('${data!['collection']['avatarImage'] ?? ''}'.isNotEmpty) ...[
-                Center(
-                  child: SignPhoto(
-                    collectionAvatarSource(
-                      LearningRecord.from(data!['collection'] as Map),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if ('${data!['collection']['avatarImage'] ?? ''}'
+                        .isNotEmpty) ...[
+                      Center(
+                        child: SignPhoto(
+                          collectionAvatarSource(
+                            LearningRecord.from(data!['collection'] as Map),
+                          ),
+                          width: 88,
+                          height: 88,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    Heading('${data!['collection']['name']}', size: 22),
+                    if ('${data!['collection']['description'] ?? ''}'
+                        .isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      BodyText('${data!['collection']['description']}'),
+                    ],
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: SignVoiceBadge(
+                        context.l10n.restP0PublicSigns(total),
+                        color: Theme.of(context).colorScheme.primary,
+                        icon: Icons.collections_bookmark_outlined,
+                      ),
                     ),
-                    width: 88,
-                    height: 88,
-                  ),
+                    Divider(
+                      height: 24,
+                      color: Theme.of(context).colorScheme.outlineVariant,
+                    ),
+                    if (auth.isAuthenticated &&
+                        auth.user?.isGuest != true &&
+                        total > 0)
+                      CollectionLearningPermission(
+                        key: ValueKey(widget.code),
+                        code: widget.code,
+                        service: service,
+                        save: save,
+                        saving: action == 'import',
+                      )
+                    else
+                      CollectionAction(
+                        action == 'import'
+                            ? context.l10n.restSavingCollection
+                            : auth.isAuthenticated && auth.user?.isGuest != true
+                            ? context.l10n.restSaveToMyCollections
+                            : context.l10n.restSignInToSaveCollection,
+                        icon: Icons.bookmark_add_outlined,
+                        busy: action == 'import',
+                        onPressed: action == null && total > 0 ? save : null,
+                      ),
+                    const SizedBox(height: 10),
+                    BodyText(
+                      context.l10n.restYouReceiveAnIndependentCopyOfTheLibrary,
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 16),
-              ],
-              Heading('${data!['collection']['name']}', size: 24),
-              const SizedBox(height: 8),
-              if ('${data!['collection']['description'] ?? ''}'.isNotEmpty)
-                BodyText('${data!['collection']['description']}'),
-              const SizedBox(height: 12),
-              Text(context.l10n.restP0PublicSigns(total)),
-              const SizedBox(height: 16),
-              if (auth.isAuthenticated &&
-                  auth.user?.isGuest != true &&
-                  total > 0)
-                CollectionLearningPermission(
-                  key: ValueKey(widget.code),
-                  code: widget.code,
-                  service: service,
-                  save: save,
-                  saving: action == 'import',
-                )
-              else
-                CollectionAction(
-                  action == 'import'
-                      ? context.l10n.restSavingCollection
-                      : auth.isAuthenticated && auth.user?.isGuest != true
-                      ? context.l10n.restSaveToMyCollections
-                      : context.l10n.restSignInToSaveCollection,
-                  icon: Icons.bookmark_add_outlined,
-                  busy: action == 'import',
-                  onPressed: action == null && total > 0 ? save : null,
-                ),
-              const SizedBox(height: 8),
-              BodyText(
-                context.l10n.restYouReceiveAnIndependentCopyOfTheLibrary,
               ),
-              const SizedBox(height: 20),
+              const SizedBox(height: 16),
             ],
           ],
         ),
