@@ -18,6 +18,7 @@ import { assertCameraProgress, withCameraProgressBatch } from './camera-practice
 import {assertCameraAttemptAllowed, assertCameraMetrics} from './learning-attempt-guards';
 
 import {publicMeaningEn, type MeaningEn} from './dictionary-meaning';
+import {assignmentContext, advanceAssignmentTiming, newAssignmentTiming, recordAssignmentWork, recordAssignmentCompletion, type AssignmentTiming} from './assignment-context.service';
 
 type ContentSource = 'AI_DRAFT' | 'HUMAN' | null;
 type MaskFields = { answerMaskKind?: AnswerMaskKind | null; answerMasked?: boolean };
@@ -36,6 +37,7 @@ type QuizPreview = Omit<ReturnType<typeof dto>, 'status' | 'kind' | 'result'> & 
   {status: 'COMPLETED'; kind: 'VIDEO_CHOICE' | 'CAMERA'; result: QuizResult} |
   {status: 'DRAFT' | 'ABANDONED'; kind?: string; result: null});
 type Attempt = { _id: Types.ObjectId; userId: Types.ObjectId; topicId?: Types.ObjectId;collectionId?:Types.ObjectId;collectionName?:string;
+  assignmentId?: Types.ObjectId; assignmentTiming?: AssignmentTiming;
   status: string; kind?: string; questions: Question[]; answers?: string[]; captures?: Capture[]; result: QuizResult | null;
   libraryChanged?:boolean; reviewScope?: 'TODAY';
   hintedEntries?:string[];recallResponses?:RecallResponse[];
@@ -52,7 +54,7 @@ function dto(quiz: Attempt) {
   const captures = quiz.captures || [];
   const choice = quiz.kind === 'VIDEO_CHOICE';
   const recall = quiz.kind === 'VIDEO_RECALL';
-  return { _id: String(quiz._id), ...(quiz.topicId?{topicId:String(quiz.topicId)}:{}),
+  return { _id: String(quiz._id), assignmentId: quiz.assignmentId ? String(quiz.assignmentId) : null, ...(quiz.topicId?{topicId:String(quiz.topicId)}:{}),
     ...(quiz.collectionId?{collectionId:String(quiz.collectionId),collectionName:quiz.collectionName}:{}), status: quiz.status, kind: quiz.kind,
     ...(choice || recall ? { answers: quiz.questions.map((_, i) => quiz.answers?.[i] || '') } : {}),
     questions: quiz.questions.map((q) => {
@@ -79,7 +81,18 @@ function dto(quiz: Attempt) {
 async function owned(userId: Types.ObjectId, id: Types.ObjectId) {
   const quiz = await ReviewQuiz.findOne({ _id: id, userId }).lean() as unknown as Attempt | null;
   if (!quiz) throw missingQuiz();
+  await validateAssignmentQuiz(userId, quiz);
   return quiz;
+}
+async function validateAssignmentQuiz(userId: Types.ObjectId, quiz: Attempt, session: ClientSession | null = null, supplied?: string) {
+  if (supplied && String(quiz.assignmentId) !== supplied) throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
+  if (quiz.assignmentId) await assignmentContext(userId, quiz.assignmentId, session, quiz.topicId, quiz.questions.map(q => q.entryId));
+}
+async function touchAssignmentQuiz(userId: Types.ObjectId, quiz: Attempt, session: ClientSession, answered = 0, correct = 0, complete = false) {
+  if (!quiz.assignmentId) return;
+  const advanced = advanceAssignmentTiming(quiz.assignmentTiming!);
+  await recordAssignmentWork(userId, quiz.assignmentId, session, advanced.added, answered, correct);
+  await ReviewQuiz.updateOne({_id: quiz._id, userId}, {$set: {assignmentTiming: {...advanced.timing, ended: complete || advanced.timing.ended}}}, {session});
 }
 async function dtoWithLegacyMasks(quiz: Attempt) {
   const missing = quiz.questions.filter(q => (q.answerMaskKind === undefined || q.contentSource === undefined) && Types.ObjectId.isValid(q.entryId));
@@ -191,17 +204,18 @@ export async function startCollectionQuiz(userId:Types.ObjectId,collectionId:Typ
   }
 }
 
-export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.ObjectId, format: 'CAMERA' | 'VIDEO_CHOICE' | 'VIDEO_RECALL' = 'CAMERA') {
+export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.ObjectId, format: 'CAMERA' | 'VIDEO_CHOICE' | 'VIDEO_RECALL' = 'CAMERA', assignmentId?: string) {
+  if (assignmentId) return startVideoReviewQuiz(userId, topicId, format === 'CAMERA' ? 'VIDEO_RECALL' : format, assignmentId);
   if (format !== 'CAMERA') return startVideoReviewQuiz(userId, topicId, format);
   await topicOrFail(topicId);
   if (!await TopicEnrollment.exists({ userId, topicId })) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
-  const previous = await ReviewQuiz.findOne({ userId, topicId, status: 'DRAFT' }).lean() as unknown as Attempt | null;
+  const previous = await ReviewQuiz.findOne({ userId, topicId, assignmentId: null, status: 'DRAFT' }).lean() as unknown as Attempt | null;
   if (previous?.kind?.startsWith('VIDEO_')) throw new AppError('Hãy cập nhật ứng dụng để tiếp tục bài ôn tập.', 409, 'QUIZ_UPDATED');
   if (previous?.kind === 'CAMERA') return dtoWithLegacyMasks(previous);
   if (previous) await ReviewQuiz.updateOne({ _id: previous._id, status: 'DRAFT' }, { $set: { status: 'ABANDONED' } });
   const review = await topicWords(userId, topicId, 1, 'REVIEW');
   if (!review.items.length) throw new AppError('Chủ đề chưa có từ cần ôn tập.', 409, 'EMPTY_REVIEW');
-  const lastCompleted = await ReviewQuiz.findOne({ userId, topicId, status: 'COMPLETED', kind: 'CAMERA' })
+  const lastCompleted = await ReviewQuiz.findOne({ userId, topicId, assignmentId: null, status: 'COMPLETED', kind: 'CAMERA' })
     .sort({ completedAt: -1 }).select('questions').lean() as unknown as { questions?: Question[] } | null;
   const seen = new Set((lastCompleted?.questions || []).map(q => q.entryId));
   const selected: Record<string, unknown>[] = [];
@@ -230,7 +244,7 @@ export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.Obj
     return dto(quiz);
   } catch (error) {
     if ((error as { code?: number }).code !== 11000) throw error;
-    const existing = await ReviewQuiz.findOne({ userId, topicId, status: 'DRAFT' }).lean() as unknown as Attempt | null;
+    const existing = await ReviewQuiz.findOne({ userId, topicId, assignmentId: null, status: 'DRAFT' }).lean() as unknown as Attempt | null;
     if (!existing) throw error;
     return dtoWithLegacyMasks(existing);
   }
@@ -243,26 +257,29 @@ function shuffled<T>(items: T[]) {
 }
 
 /** Answers and definitions remain server-side until the attempt is submitted. */
-async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.ObjectId, format:'VIDEO_CHOICE'|'VIDEO_RECALL') {
+async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.ObjectId, format:'VIDEO_CHOICE'|'VIDEO_RECALL', assignmentId?: string) {
+  const context = assignmentId ? await assignmentContext(userId, assignmentId, null, topicId) : null;
+  const scope = {userId, topicId, assignmentId: context?.assignment._id ?? null};
   await topicOrFail(topicId);
-  if (!await TopicEnrollment.exists({ userId, topicId })) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
-  const previous = await ReviewQuiz.findOne({ userId, topicId, status: 'DRAFT' }).lean() as unknown as Attempt | null;
+  if (!context && !await TopicEnrollment.exists({ userId, topicId })) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
+  let previous = await ReviewQuiz.findOne({ ...scope, status: 'DRAFT' }).lean() as unknown as Attempt | null;
+  if (context && previous?.questions.some(q => !context.entryIds.some(id => String(id) === q.entryId))) previous = null;
   if (previous?.kind === format) return previewDto(previous);
   if (previous?.kind === 'VIDEO_RECALL') throw new AppError('Hãy cập nhật ứng dụng để tiếp tục bài tự nhớ nghĩa ký hiệu.',409,'QUIZ_UPDATED');
   const due = await WordProgress.find({ userId, topicId, $or: [
     { stage: 'REVIEW' }, { stage: 'REMEMBERED', nextReviewAt: { $ne: null, $lte: new Date() } },
   ] }).select('entryId').lean();
-  if (!due.length) throw new AppError('Chủ đề chưa có từ cần ôn tập.', 409, 'EMPTY_REVIEW');
+  if (!context && !due.length) throw new AppError('Chủ đề chưa có từ cần ôn tập.', 409, 'EMPTY_REVIEW');
   const active = await Category.find({ status: CategoryStatus.ACTIVE }).select('_id').lean();
   const fields = 'word aliases videoUrl thumbnailUrl imageUrls definition meaningEn usageExample notes contentSource';
   const [sameTopic, otherTopics, last] = await Promise.all([
     DictionaryEntry.find({ categoryId: topicId, status: EntryStatus.PUBLISHED }).select(fields).limit(1000).lean(),
     format==='VIDEO_CHOICE'?DictionaryEntry.find({ categoryId: { $in: active.map(c => c._id).filter(id => !id.equals(topicId)) }, status: EntryStatus.PUBLISHED }).select(fields).limit(500).lean():Promise.resolve([]),
-    ReviewQuiz.findOne({ userId, topicId, kind: format, status: 'COMPLETED' }).sort({ completedAt: -1 }).select('questions').lean(),
+    ReviewQuiz.findOne({ ...scope, kind: format, status: 'COMPLETED' }).sort({ completedAt: -1 }).select('questions').lean(),
   ]);
   const pool = [...shuffled(sameTopic), ...shuffled(otherTopics)];
   const seen = new Set((last?.questions || []).map((q: Question) => q.entryId));
-  const dueIds = new Set(due.map(row => String(row.entryId)));
+  const dueIds = new Set((context ? context.entryIds : due.map(row => row.entryId)).map(String));
   const candidates = sameTopic.filter(row => dueIds.has(String(row._id)))
     .sort((a, b) => Number(seen.has(String(a._id))) - Number(seen.has(String(b._id))) || a.word.localeCompare(b.word, 'vi'));
   const questions: Question[] = [];
@@ -299,27 +316,34 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
   if (!questions.length) throw new AppError(format==='VIDEO_RECALL'?'Chưa có mẫu ký hiệu khả dụng để ôn tập. Bạn có thể học các từ khác trong chủ đề.':'Chưa đủ mẫu ký hiệu và 4 đáp án khác nhau để tạo quiz. Bạn vẫn có thể xem mẫu và học trong chủ đề.', 409, 'QUIZ_MEDIA_UNAVAILABLE');
   try {
     const created = await userTransaction(userId, async session => {
+      if (context) {
+        await assignmentContext(userId, context.assignment._id, session, topicId, questions.map(q => q.entryId));
+        await TopicEnrollment.updateOne({userId, topicId}, {$setOnInsert: {userId, topicId}}, {upsert: true, session});
+      }
       // Convert only the owner's old draft, and only once a valid new quiz is ready.
-      await ReviewQuiz.updateMany({ userId, topicId, status: 'DRAFT', kind: { $ne: format } }, { $set: { status: 'ABANDONED' } }, { session });
-      const rows = await ReviewQuiz.create([{ userId, topicId, kind: format, questions, answers: questions.map(() => '') }], { session });
+      await ReviewQuiz.updateMany({ ...scope, status: 'DRAFT' }, { $set: { status: 'ABANDONED' } }, { session });
+      const rows = await ReviewQuiz.create([{ userId, topicId, kind: format, questions, answers: questions.map(() => ''),
+        ...(context ? {assignmentId: context.assignment._id, assignmentTiming: newAssignmentTiming()} : {}) }], { session });
+      if (context) await recordAssignmentWork(userId, context.assignment._id, session);
       return rows[0].toObject() as unknown as Attempt;
     });
     return previewDto(created);
   } catch (error) {
     if ((error as { code?: number }).code !== 11000) throw error;
-    const existing = await ReviewQuiz.findOne({ userId, topicId, kind: format, status: 'DRAFT' }).lean() as unknown as Attempt | null;
+    const existing = await ReviewQuiz.findOne({ ...scope, kind: format, status: 'DRAFT' }).lean() as unknown as Attempt | null;
     if (!existing) throw error;
     return previewDto(existing);
   }
 }
 
 export async function saveReviewCapture(userId: Types.ObjectId, id: Types.ObjectId, entryId: string, recognizedLabel: string,
-  metrics: {score?: unknown; quality?: unknown; durationMs?: unknown} = {}) {
+  metrics: {score?: unknown; quality?: unknown; durationMs?: unknown} = {}, assignmentId?: string) {
   const label = z.string().trim().max(200).parse(recognizedLabel);
   assertCameraMetrics(userId, 'QUIZ_CAMERA', metrics);
   await userTransaction(userId, async session => {
     const quiz = await ReviewQuiz.findOne({ _id: id, userId }).session(session).lean() as unknown as Attempt | null;
     if (!quiz) throw missingQuiz();
+    await validateAssignmentQuiz(userId, quiz, session, assignmentId);
     if (quiz.kind?.startsWith('VIDEO_')) throw new AppError('Quiz này không dùng kết quả camera.', 409, 'QUIZ_UPDATED');
     if (quiz.status !== 'DRAFT') throw new AppError('Bài đã hoàn tất, không thể sửa kết quả nhận diện.', 409, 'QUIZ_COMPLETED');
     if (quiz.gradingUntil && quiz.gradingUntil > new Date()) throw new AppError('Bài đang được lưu kết quả.', 409, 'QUIZ_GRADING');
@@ -343,10 +367,11 @@ export async function saveReviewCapture(userId: Types.ObjectId, id: Types.Object
   return getReviewQuiz(userId, id);
 }
 
-export async function saveReviewAnswers(userId: Types.ObjectId, id: Types.ObjectId, answers: string[]) {
+export async function saveReviewAnswers(userId: Types.ObjectId, id: Types.ObjectId, answers: string[], assignmentId?: string) {
   const updated = await userTransaction(userId, async session => {
     const quiz = await ReviewQuiz.findOne({ _id: id, userId }).session(session).lean() as unknown as Attempt | null;
     if (!quiz) throw missingQuiz();
+    await validateAssignmentQuiz(userId, quiz, session, assignmentId);
     if (quiz.status !== 'DRAFT') throw new AppError('Bài đã hoàn tất, không thể sửa.', 409, 'QUIZ_COMPLETED');
     if (quiz.gradingUntil && quiz.gradingUntil > new Date()) throw new AppError('Bài đang được lưu kết quả.', 409, 'QUIZ_GRADING');
     if (answers.length !== quiz.questions.length) throw new AppError('Số câu trả lời không khớp bài ôn tập.', 400, 'INVALID_ANSWERS');
@@ -358,6 +383,7 @@ export async function saveReviewAnswers(userId: Types.ObjectId, id: Types.Object
       throw new AppError('Câu đã kiểm tra được giữ nguyên để ghi nhận lần nhớ đầu tiên.',409,'QUIZ_ANSWER_CHECKED');
     }
     await ReviewQuiz.updateOne({ _id: id, userId }, { $set: { answers } }, { session });
+    await touchAssignmentQuiz(userId, quiz, session);
     return { ...quiz, answers };
   });
   return dtoWithLegacyMasks(updated);
@@ -377,12 +403,14 @@ function recallQuestion(quiz:Attempt,entryId:string) {
   return question;
 }
 
-export async function hintReviewRecall(userId:Types.ObjectId,id:Types.ObjectId,entryId:string) {
+export async function hintReviewRecall(userId:Types.ObjectId,id:Types.ObjectId,entryId:string,assignmentId?:string) {
   const updated = await userTransaction(userId,async session=>{
     const quiz=editableRecall(await ReviewQuiz.findOne({_id:id,userId}).session(session).lean() as unknown as Attempt|null);
+    await validateAssignmentQuiz(userId, quiz, session, assignmentId);
     recallQuestion(quiz,entryId);
     if(quiz.recallResponses?.some(row=>row.entryId===entryId))throw new AppError('Câu này đã được đối chiếu.',409,'QUIZ_ANSWER_CHECKED');
     await ReviewQuiz.updateOne({_id:id,userId},{$addToSet:{hintedEntries:entryId}},{session});
+    await touchAssignmentQuiz(userId, quiz, session);
     return { ...quiz, hintedEntries: [...new Set([...(quiz.hintedEntries || []), entryId])] };
   });
   return dtoWithLegacyMasks(updated);
@@ -403,11 +431,12 @@ function nearby(answer:string,expected:string) {
   return previous[expected.length]<=limit;
 }
 
-export async function checkReviewRecall(userId:Types.ObjectId,id:Types.ObjectId,entryId:string,answer:string,skip=false) {
+export async function checkReviewRecall(userId:Types.ObjectId,id:Types.ObjectId,entryId:string,answer:string,skip=false,assignmentId?:string) {
   const text=z.string().trim().max(200).parse(answer);
   if(!skip && !normalizeRecall(text))throw new AppError('Hãy nhập nghĩa bạn nhớ, hoặc chọn Chưa nhớ.',400,'QUIZ_EMPTY_ANSWER');
   const updated = await userTransaction(userId,async session=>{
     const quiz=editableRecall(await ReviewQuiz.findOne({_id:id,userId}).session(session).lean() as unknown as Attempt|null);
+    await validateAssignmentQuiz(userId, quiz, session, assignmentId);
     const question=recallQuestion(quiz,entryId);
     const existing=quiz.recallResponses?.find(row=>row.entryId===entryId);
     if(existing) {
@@ -420,20 +449,23 @@ export async function checkReviewRecall(userId:Types.ObjectId,id:Types.ObjectId,
     const responses: RecallResponse[]=[...(quiz.recallResponses || []),{entryId,answer:text,usedHint:!!quiz.hintedEntries?.includes(entryId),match,assessment:skip?'REVIEW':null}];
     const answers=quiz.questions.map((q,i)=>q.entryId===entryId?text:quiz.answers?.[i] || '');
     await ReviewQuiz.updateOne({_id:id,userId},{$set:{answers,recallResponses:responses}},{session});
+    await touchAssignmentQuiz(userId, quiz, session);
     return { ...quiz, answers, recallResponses: responses };
   });
   return dtoWithLegacyMasks(updated);
 }
 
-export async function assessReviewRecall(userId:Types.ObjectId,id:Types.ObjectId,entryId:string,assessment:'SAME_MEANING'|'REVIEW') {
+export async function assessReviewRecall(userId:Types.ObjectId,id:Types.ObjectId,entryId:string,assessment:'SAME_MEANING'|'REVIEW',assignmentId?:string) {
   const updated = await userTransaction(userId,async session=>{
     const quiz=editableRecall(await ReviewQuiz.findOne({_id:id,userId}).session(session).lean() as unknown as Attempt|null);
+    await validateAssignmentQuiz(userId, quiz, session, assignmentId);
     recallQuestion(quiz,entryId);
     const row=quiz.recallResponses?.find(r=>r.entryId===entryId);
     if(!row || row.match==='EXACT' || row.match==='SKIPPED')throw new AppError('Hãy nhập và kiểm tra nghĩa trước khi tự đối chiếu.',409,'QUIZ_NOT_CHECKED');
     if (row.assessment === assessment) return quiz;
     const responses=quiz.recallResponses!.map(r=>r.entryId===entryId?{...r,assessment}:r);
     await ReviewQuiz.updateOne({_id:id,userId},{$set:{recallResponses:responses}},{session});
+    await touchAssignmentQuiz(userId, quiz, session);
     return { ...quiz, recallResponses: responses };
   });
   return dtoWithLegacyMasks(updated);
@@ -447,8 +479,9 @@ function complete(quiz: Attempt) {
     : quiz.questions.every(q => quiz.captures?.some(c => c.entryId === q.entryId));
 }
 
-export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectId) {
+export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectId, assignmentId?: string) {
   const snapshot = await owned(userId, id);
+  await validateAssignmentQuiz(userId, snapshot, null, assignmentId);
   if (snapshot.status === 'COMPLETED') return previewDto(snapshot);
   if (snapshot.status !== 'DRAFT') throw new AppError('Lượt ôn này không còn khả dụng.',409,'QUIZ_UNAVAILABLE');
   if (!complete(snapshot)) {
@@ -458,6 +491,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
   const quiz = await userTransaction(userId, async session => {
     const current = await ReviewQuiz.findOne({ _id: id, userId }).session(session).lean() as unknown as Attempt | null;
     if (!current) throw missingQuiz();
+    await validateAssignmentQuiz(userId, current, session, assignmentId);
     if (current.status === 'COMPLETED') return current;
     if (current.status !== 'DRAFT') throw new AppError('Lượt ôn này không còn khả dụng.',409,'QUIZ_UNAVAILABLE');
     if (!complete(current)) {
@@ -472,6 +506,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
     const completed = await userTransaction(userId, session => withCameraProgressBatch(async () => {
       const current = await ReviewQuiz.findOne({ _id: id, userId, status: 'DRAFT', gradingToken: token }).session(session);
       if (!current) throw missingQuiz();
+      await validateAssignmentQuiz(userId, quiz, session, assignmentId);
       if (quiz.reviewScope === 'TODAY') {
         const day = await (await import('./learning-review-queue.service')).reviewDayBudget(userId);
         if (quiz.questions.some(q => day.reviewedWordIds.includes(q.entryId)) || day.reviewedToday + quiz.questions.length > day.dailyLimit)
@@ -507,7 +542,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         const stillReview = progress && (progress.stage === 'REVIEW' ||
           progress.stage === 'REMEMBERED' && progress.nextReviewAt && progress.nextReviewAt <= new Date());
         const published=entriesMap.get(question.entryId)?.categoryId.equals(topicId);
-        const eligible=quiz.collectionId?members.has(question.entryId) && topic?.status==='ACTIVE' && (!previous || !!progress):
+        const eligible=quiz.assignmentId ? topic?.status === 'ACTIVE' : quiz.collectionId?members.has(question.entryId) && topic?.status==='ACTIVE' && (!previous || !!progress):
           stillReview && (!queueEnrollments || topic?.status === 'ACTIVE' && queueEnrollments.has(String(topicId)));
         let applied = !!(eligible && published && (!progress?.reviewedAt || progress.reviewedAt <= quiz.createdAt));
         const stage = matched ? 'REMEMBERED' : 'REVIEW';
@@ -515,7 +550,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         let cameraRequired = false;
         if (applied) {
           try {
-            await assertCameraProgress(userId, topicId, new Types.ObjectId(question.entryId), previous, entriesMap.get(question.entryId), session);
+            await assertCameraProgress(userId, topicId, new Types.ObjectId(question.entryId), previous, entriesMap.get(question.entryId), session, quiz.assignmentId);
           } catch (error) {
             if (!(error instanceof AppError) || !['CAMERA_REQUIRED', 'CAMERA_LESSON_LOCKED'].includes(error.code)) throw error;
             applied = false;
@@ -524,11 +559,12 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         }
         if (applied) {
           progressWrites.push({updateOne:{filter:{userId,entryId:new Types.ObjectId(question.entryId)},
-            update:{$set:{topicId,stage,reviewedAt:new Date(),reviewStep,nextReviewAt:matched?nextReviewAt(reviewStep):null}},upsert:!!quiz.collectionId}});
+            update:{$set:{topicId,stage,reviewedAt:new Date(),reviewStep,nextReviewAt:matched?nextReviewAt(reviewStep):null,
+              ...(quiz.assignmentId && matched && !previous?.assignmentMasteryWithoutCameraAt ? {assignmentMasteryWithoutCameraAt: new Date()} : {})}},upsert:!!quiz.collectionId || !!quiz.assignmentId}});
           if(quiz.collectionId)enrollments.set(String(topicId),topicId);
           if(quiz.collectionId && !previous)events.push({userId,topicId,entryId:question.entryId,word:question.word,topicName:topic?.name || question.topicName || 'Chủ đề',kind:'SELF_RATED',stage,firstLearning:true});
         }
-        events.push({ userId, topicId, entryId: question.entryId, quizId: id,
+        events.push({ userId, topicId, entryId: question.entryId, quizId: id, ...(quiz.assignmentId ? {assignmentId: quiz.assignmentId, cameraRequirement: 'NOT_REQUIRED'} : {}),
           word: question.word, topicName: topic?.name || 'Chủ đề đã được gỡ', kind: 'QUIZ_REVIEWED',
           stage, score, applied });
         output.push({ meaningEn:publicMeaningEn(question.meaningEn), entryId: question.entryId, topicId: String(topicId), word: question.word,
@@ -544,6 +580,9 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
       if(events.length)await LearningEvent.insertMany(events,{session});
       const score = Math.round(output.reduce((sum, item) => sum + item.score, 0) / output.length * 10) / 10;
       const independent=output.filter(item=>item.score===10).length;
+      if (quiz.assignmentId) await touchAssignmentQuiz(userId, quiz, session, output.length, independent, true);
+      const newlyRemembered = output.filter(item => item.applied && item.stage === 'REMEMBERED' && progressMap.get(item.entryId)?.stage !== 'REMEMBERED').map(item => new Types.ObjectId(item.entryId));
+      if (newlyRemembered.length) await recordAssignmentCompletion(userId, newlyRemembered, session);
       const assisted=recall?output.filter(item=>item.score===0 && ('matchStatus' in item) && (item.matchStatus==='EXACT' || item.selfAssessment==='SAME_MEANING')).length:0;
       const result = { source: recall?'video-recall':choice ? 'video-choice' : 'sign-ai-camera', score, total: output.length,
         ...(recall?{summary:{independent,assisted,review:output.length-independent-assisted}}:{}),

@@ -6,20 +6,23 @@ import {cameraPolicy, cameraStatus, lessonUnlocks} from './camera-practice.servi
 import {TOPIC_PAGE_SIZE, topicOrFail} from './learning.service';
 import {withSignTemplates} from './sign-template.service';
 import {userTransaction} from './user-data.service';
+import {assignmentContext, recordAssignmentLesson} from './assignment-context.service';
 
 type Cursor = {entryId: Types.ObjectId; version: number; contentVersion: string; updatedAt: Date};
-async function context(userId: Types.ObjectId, topicId: Types.ObjectId) {
+async function context(userId: Types.ObjectId, topicId: Types.ObjectId, assignmentId?: string) {
+  const assignment = assignmentId ? await assignmentContext(userId, assignmentId, null, topicId) : null;
   await topicOrFail(topicId);
   const enrollment = await TopicEnrollment.findOne({userId, topicId}).lean();
   if (!enrollment) throw new AppError('Bạn chưa tham gia chủ đề này.', 404, 'ENROLLMENT_NOT_FOUND');
-  const entries = await DictionaryEntry.find({categoryId: topicId, status: EntryStatus.PUBLISHED})
+  const entries = await DictionaryEntry.find({categoryId: topicId, status: EntryStatus.PUBLISHED, ...(assignment ? {_id: {$in: assignment.entryIds}} : {})})
     .select('word videoUrl updatedAt').sort({word: 1, _id: 1}).lean();
   const progress = await WordProgress.find({userId, entryId: {$in: entries.map(entry => entry._id)}})
-    .select('entryId stage camera').lean();
+    .select('entryId stage camera assignmentMasteryWithoutCameraAt').lean();
   const byId = new Map(progress.map(row => [String(row.entryId), row]));
   const order = entries.map(entry => ({...entry, stage: byId.get(String(entry._id))?.stage ?? 'LEARNING',
     cameraStatus: cameraStatus(byId.get(String(entry._id)), entry)}));
-  const unlocked = await withSignTemplates(order.map(e => e.videoUrl), () => lessonUnlocks(order, cameraPolicy().enabled));
+  const gates = assignment ? order.map(() => true) : await withSignTemplates(order.map(e => e.videoUrl), () => lessonUnlocks(order, cameraPolicy().enabled));
+  const unlocked = gates.map((value, index) => value || Boolean(byId.get(String(order[index]._id))?.assignmentMasteryWithoutCameraAt && ['REMEMBERED', 'REVIEW'].includes(order[index].stage)));
   return {enrollment, order, unlocked};
 }
 type Context = Awaited<ReturnType<typeof context>>;
@@ -39,17 +42,19 @@ function resolved(data: Context, cursor: Cursor | null | undefined, requestedId?
     page: index < 0 ? 1 : Math.floor(index / TOPIC_PAGE_SIZE) + 1, ordinal: index + 1, pageSize: TOPIC_PAGE_SIZE,
     ...(fallbackReason ? {fallbackReason} : {})};
 }
-export async function readStudyCursor(userId: Types.ObjectId, topicId: Types.ObjectId, entryId?: string) {
-  const data = await context(userId, topicId);
+export async function readStudyCursor(userId: Types.ObjectId, topicId: Types.ObjectId, entryId?: string, assignmentId?: string) {
+  if (assignmentId && entryId) await assignmentContext(userId, assignmentId, null, topicId, [entryId]);
+  const data = await context(userId, topicId, assignmentId);
   return resolved(data, data.enrollment.studyCursor, entryId);
 }
-export async function updateStudyCursor(userId: Types.ObjectId, topicId: Types.ObjectId, entryId: Types.ObjectId, expectedVersion: number) {
-  const data = await context(userId, topicId);
+export async function updateStudyCursor(userId: Types.ObjectId, topicId: Types.ObjectId, entryId: Types.ObjectId, expectedVersion: number, assignmentId?: string) {
+  const data = await context(userId, topicId, assignmentId);
   const index = data.order.findIndex(e => e._id.equals(entryId));
   if (index < 0) throw new AppError('Từ không còn khả dụng trong chủ đề này.', 404, 'CURSOR_ENTRY_NOT_FOUND');
   if (!data.unlocked[index]) throw new AppError('Hãy hoàn tất các bài trước để mở bài này.', 409, 'CURSOR_ENTRY_LOCKED');
   // A cursor is navigation only. Never create enrollment, progress, events or grants here.
   return userTransaction(userId, async session => {
+    if (assignmentId) await assignmentContext(userId, assignmentId, session, topicId, [entryId]);
     const current = await TopicEnrollment.findOne({userId, topicId}).session(session).lean();
     if (!current) throw new AppError('Bạn chưa tham gia chủ đề này.', 404, 'ENROLLMENT_NOT_FOUND');
     const previous = current.studyCursor;
@@ -66,6 +71,7 @@ export async function updateStudyCursor(userId: Types.ObjectId, topicId: Types.O
       const latest = await TopicEnrollment.findOne({userId, topicId}).session(session).lean();
       return {conflict: true, cursor: resolved(data, latest?.studyCursor)};
     }
+    if (assignmentId) await recordAssignmentLesson(userId, new Types.ObjectId(assignmentId), session);
     return {conflict: false, cursor: resolved(data, cursor)};
   });
 }

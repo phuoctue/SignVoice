@@ -13,7 +13,14 @@ import {learningAnomaly} from './learning-attempt-guards';
 export interface PracticeUpdate { entryId: string; stage: string; nextReviewAt: Date | null; promoted: boolean }
 
 /** Owner-scoped: only words of an enrolled, active topic; idempotent per (user, practiceId, entry). */
-export async function recordPracticeResults(userId: Types.ObjectId, topicId: Types.ObjectId, practiceId: string | undefined, rows: PracticeRow[]) {
+export async function recordPracticeResults(userId: Types.ObjectId, topicId: Types.ObjectId, practiceId: string | undefined, rows: PracticeRow[], assignmentId?: string) {
+  const bound = practiceId && /^[a-f0-9]{24}$/i.test(practiceId) ? await PracticeSession.findOne({_id: practiceId, userId, topicId}).lean() : null;
+  if (assignmentId || bound?.assignmentId) {
+    if (!bound?.assignmentId || assignmentId && String(bound.assignmentId) !== assignmentId) throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
+    const {completePracticeSession} = await import('./practice-session.service');
+    const result = await completePracticeSession(userId, bound._id, false, assignmentId);
+    return {updated: result.updated, replayed: bound.status === 'COMPLETED'};
+  }
   const topic = await topicOrFail(topicId);
   const submittedByEntry = practicePassedByEntry(rows);
   const ids = [...submittedByEntry.keys()].map(id => new Types.ObjectId(id));
@@ -75,6 +82,8 @@ export async function recordPracticeResults(userId: Types.ObjectId, topicId: Typ
     }
     if (writes.length) await WordProgress.bulkWrite(writes, { session });
     if (events.length) await LearningEvent.insertMany(events, { session });
+    const newlyRemembered = updated.filter(row => row.promoted && progress.get(row.entryId)?.stage !== 'REMEMBERED').map(row => new Types.ObjectId(row.entryId));
+    if (newlyRemembered.length) await (await import('./assignment-context.service')).recordAssignmentCompletion(userId, newlyRemembered, session);
     return { updated, replayed };
   }));
 }
