@@ -81,29 +81,32 @@ test("owned teacher collection cards read cover art from the list payload withou
   assert.match(source, /<TeacherCollectionCover name=\{item\.name\} thumbnail=\{item\.thumbnail\} avatar=\{item\.avatar\} \/>/);
 });
 
-test("teacher picker renders distinct headings and granted cards reuse the compact card structure", () => {
-  const source = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
-  assert.match(source, /if \(teacherLessonView\(id, presenting\) !== 'lesson' \|\| !id\) return <TeacherCollectionPicker presenting=\{presenting\} \/>;/);
-  assert.match(source, /<h1>\{t\(presenting \? 'presentTitle' : 'teacherPrepare'\)\}<\/h1>/);
-  assert.match(source, /function GrantedCollectionCard\b/);
-  assert.match(source, /teacherCardDestinations\(item\.collectionId, mode, 'granted'\)/);
+test("teacher workspace splits presentation and lesson code out of the overview entry", () => {
+  const workspace = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
+  const lesson = readFileSync(new URL("../components/teacher-lesson.tsx", import.meta.url), "utf8");
+  const prepare = readFileSync(new URL("../app/(app)/app/giao-vien/chuan-bi/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(workspace, /\.\/presentation\b|collection-share|presentation-caption|owner-presentation-data|presentation-data/);
+  assert.doesNotMatch(prepare, /\.\/presentation\b|collection-share/);
+  assert.match(workspace, /<h1>\{t\(presenting \? 'presentTitle' : 'teacherPrepare'\)\}<\/h1>/);
+  assert.match(workspace, /function GrantedCollectionCard\b/);
+  assert.match(workspace, /teacherCardDestinations\(item\.collectionId, mode, 'granted'\)/);
+  assert.match(lesson, /if \(teacherLessonView\(id, presenting\) !== "lesson" \|\| !id\) return <TeacherCollectionPicker presenting=\{presenting\} \/>;/);
+  assert.match(prepare, /if \(teacherLessonView\(id, false\) !== "lesson" \|\| !id\) return <TeacherCollectionPicker presenting=\{false\} \/>;/);
 });
 
-test("Lesson reuses page-1 teaching metadata from readOwnerPresentation without a duplicate useLearningPage read", () => {
-  const source = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
-  const lessonStart = source.indexOf("function Lesson(");
-  const guideStart = source.indexOf("export function TeacherGuideContent(");
-  assert.ok(lessonStart > 0 && guideStart > lessonStart);
-  const lessonSource = source.slice(lessonStart, guideStart);
-  assert.doesNotMatch(lessonSource, /useLearningPage\(/);
-  assert.match(lessonSource, /setCollection\(result\.teaching\)/);
-  assert.match(source, /<Lesson key=\{id\} id=\{id\} presenting=\{presenting\} \/>/);
+test("Prepare and Present lessons reuse page-1 teaching metadata from readOwnerPresentation without a duplicate useLearningPage read", () => {
+  for (const rel of ["../components/teacher-lesson.tsx", "../app/(app)/app/giao-vien/chuan-bi/page.tsx"]) {
+    const source = readFileSync(new URL(rel, import.meta.url), "utf8");
+    assert.doesNotMatch(source, /useLearningPage\(/);
+    assert.match(source, /setCollection\(result\.teaching\)/);
+  }
 });
 
 function PresentationStub() { return null; }
 
 function teacherLessonHarness(presenting: boolean) {
-  const source = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
+  const sourcePath = presenting ? "../components/teacher-lesson.tsx" : "../app/(app)/app/giao-vien/chuan-bi/page.tsx";
+  const source = readFileSync(new URL(sourcePath, import.meta.url), "utf8");
   const { transformSync } = createRequire(import.meta.url)("next/dist/build/swc");
   const compiled = transformSync(source, {
     jsc: { target: "es2022", parser: { syntax: "typescript", tsx: true }, transform: { react: { runtime: "automatic" } } },
@@ -115,7 +118,7 @@ function teacherLessonHarness(presenting: boolean) {
   let cursor = 0, time = 0, accountId = "teacher-1";
   let active = 0, maxActive = 0;
   let realtimeHandler: ((event: string) => void) | undefined;
-  let latestPresentationProps: { loadPage?: PresentationLoader } | undefined;
+  let latestPresentationProps: { loadPage?: PresentationLoader; ownerSharing?: { shareCode?: string; open: () => void } } | undefined;
   const waves: Array<{ signal: AbortSignal; resolve: (result: unknown) => void; settled: boolean }> = [];
   const document = {
     hidden: false,
@@ -124,7 +127,7 @@ function teacherLessonHarness(presenting: boolean) {
     },
     removeEventListener(name: string, fn: () => void) { docListeners.get(name)?.delete(fn); },
   };
-  const exports: { TeacherLesson?: (props: { presenting?: boolean }) => unknown } = {};
+  const exports: { TeacherLesson?: (props: { presenting?: boolean }) => unknown; TeacherPrepare?: () => unknown } = {};
   const request = async () => ({});
   const readOwnerPresentation = (_id: string, _req: unknown, signal: AbortSignal) => new Promise(resolve => {
     active++;
@@ -145,7 +148,7 @@ function teacherLessonHarness(presenting: boolean) {
   const jsx = (type: unknown, props: Record<string, unknown>) => {
     if (typeof type === "function") {
       if (type === PresentationStub) {
-        latestPresentationProps = props as { loadPage?: PresentationLoader };
+        latestPresentationProps = props as typeof latestPresentationProps;
         return null;
       }
       return (type as (p: Record<string, unknown>) => unknown)(props);
@@ -180,36 +183,39 @@ function teacherLessonHarness(presenting: boolean) {
           }
         },
       };
+      if (name === "next/dynamic") return () => noop;
       if (name === "lucide-react") return new Proxy({}, { get: () => noop });
       if (name === "next-intl") return { useLocale: () => "vi" };
-      if (name === "../lib/i18n/client") return { useT: () => (key: string) => key };
-      if (name === "../lib/i18n/types") return { localePath: (p: string) => p };
-      if (name === "../lib/i18n/app-navigation") return { usePathname: () => "/app/giao-vien/chuan-bi", useRouter: () => ({ push() {} }) };
+      if (name.endsWith("/lib/i18n/client")) return { useT: () => (key: string) => key };
+      if (name.endsWith("/lib/i18n/types")) return { localePath: (p: string) => p };
+      if (name.endsWith("/lib/i18n/app-navigation")) return { usePathname: () => "/app/giao-vien/chuan-bi", useRouter: () => ({ push() {} }) };
       if (name === "next/navigation") return { useSearchParams: () => new URLSearchParams(`collection=${collectionId}`) };
-      if (name === "./app-session-guard") return { useAppAccount: () => ({ request, id: accountId, permissions: ["teacher:use"] }) };
+      if (name.endsWith("/app-session-guard")) return { useAppAccount: () => ({ request, id: accountId, permissions: ["teacher:use"] }) };
       if (name === "./presentation") return { Presentation: PresentationStub };
-      if (name === "../lib/realtime") return { useRealtime: (cb: (event: string) => void) => { realtimeHandler = cb; } };
-      if (name === "../lib/owner-presentation-data") return { readOwnerPresentation };
-      if (name === "../lib/presentation-data") return { refreshPresentation };
-      if (name === "../lib/teacher-workspace") return { canTeach, collectionInitials, selectLessonWords, teacherCardDestinations, teacherLessonView, decodeTeacherSession: () => undefined, teacherProgress: () => [false, false, false] };
-      if (name === "../lib/presentation-captions") return { automaticBox: () => false, measurement: () => "unknown", decodeCaptionChoices: () => ({}), encodeCaptionChoices: () => "" };
+      if (name.endsWith("/lib/realtime")) return { useRealtime: (cb: (event: string) => void) => { realtimeHandler = cb; } };
+      if (name.endsWith("/lib/owner-presentation-data")) return { readOwnerPresentation };
+      if (name.endsWith("/lib/presentation-data")) return { refreshPresentation };
+      if (name.endsWith("/lib/teacher-workspace")) return { canTeach, collectionInitials, selectLessonWords, teacherCardDestinations, teacherLessonView, decodeTeacherSession: () => undefined, teacherProgress: () => [false, false, false] };
+      if (name.endsWith("/lib/presentation-captions")) return { automaticBox: () => false, measurement: () => "unknown", decodeCaptionChoices: () => ({}), encodeCaptionChoices: () => "" };
       if (name.endsWith(".css")) return {};
       return new Proxy({}, { get: () => noop });
     },
   });
   function render() {
     cursor = 0;
-    exports.TeacherLesson?.({ presenting });
+    if (presenting) exports.TeacherLesson?.({ presenting: true });
+    else exports.TeacherPrepare?.();
     for (const effect of effects.splice(0)) effect();
   }
   const okResult = () => ({
     data: { title: "Lesson", items: [{ id: "w1", word: "Xin chào", imagePaths: [] }], total: 1, pages: 1, page: 1 },
-    teaching: { collection: { id: collectionId, name: "Lesson", total: 1, personal: 0, sharing: false }, attribution: "", readOnly: false },
+    teaching: { collection: { id: collectionId, name: "Lesson", total: 1, personal: 0, sharing: false }, attribution: "", readOnly: false, shareCode: "b".repeat(32) },
   });
   return {
     collectionId, waves, render,
     get maxActive() { return maxActive; },
     get loadPage() { return latestPresentationProps?.loadPage; },
+    get shareCode() { return latestPresentationProps?.ownerSharing?.shareCode; },
     emit(event: string) { realtimeHandler?.(event); },
     advance(ms: number) { time += ms; },
     account(next: string) { accountId = next; render(); },
@@ -305,8 +311,111 @@ test("Present Lesson keeps loadPage stable across realtime events and coalesces 
     assert.equal(h.waves.length, 6);
     await h.resolve(5, { problem: "gone" });
     assert.equal(states.at(-1)?.problem, "gone");
+    // Account switch clears stale collection shareCode immediately in Present mode.
+    await h.resolve(0);
+    h.render();
+    h.account("teacher-2");
+    h.render();
+    assert.equal(h.shareCode, undefined, "Present mode must clear stale collection shareCode on account switch");
   } finally {
     watcher.stop();
     h.unmount();
+  }
+});
+
+test("useCoalescedRealtimeReload flushes hidden invalidations on sub-1s visibilitychange without redundant reloads", () => {
+  const source = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
+  const { transformSync } = createRequire(import.meta.url)("next/dist/build/swc");
+  const compiled = transformSync(source, {
+    jsc: { target: "es2022", parser: { syntax: "typescript", tsx: true }, transform: { react: { runtime: "automatic" } } },
+    module: { type: "commonjs" },
+  }).code;
+  const slots: unknown[] = [], effects: (() => void)[] = [];
+  const docListeners = new Map<string, Set<() => void>>();
+  let cursor = 0, time = 10_000, realtimeHandler: ((event: string) => void) | undefined;
+  let reloads = 0;
+  const document = {
+    hidden: false,
+    addEventListener(name: string, fn: () => void) {
+      let set = docListeners.get(name); if (!set) { set = new Set(); docListeners.set(name, set); } set.add(fn);
+    },
+    removeEventListener(name: string, fn: () => void) { docListeners.get(name)?.delete(fn); },
+  };
+  const exports: {
+    useCoalescedRealtimeReload?: (event: "collection-teaching" | "teacher-application", busy: boolean, loadedAt: Date | undefined, reload: () => void) => void;
+  } = {};
+  const noop = () => null;
+  runInNewContext(compiled, {
+    exports, Date: { now: () => time }, document,
+    require(name: string) {
+      if (name === "react/jsx-runtime") return { jsx: noop, jsxs: noop, Fragment: "Fragment" };
+      if (name === "react") return {
+        useState: (initial: unknown) => [typeof initial === "function" ? (initial as () => unknown)() : initial, noop],
+        useRef(initial: unknown) { const index = cursor++; slots[index] ??= { current: initial }; return slots[index]; },
+        useEffect(effect: () => (() => void) | undefined, deps?: unknown[]) {
+          const index = cursor++;
+          const prev = slots[index] as { deps?: unknown[]; cleanup?: () => void } | undefined;
+          if (!prev || !deps || !prev.deps || deps.some((dep, i) => dep !== prev.deps?.[i])) {
+            const state = { deps, cleanup: undefined as (() => void) | undefined };
+            slots[index] = state;
+            effects.push(() => { prev?.cleanup?.(); state.cleanup = effect(); });
+          }
+        },
+      };
+      if (name === "../lib/realtime") return { useRealtime: (cb: (event: string) => void) => { realtimeHandler = cb; } };
+      if (name.endsWith(".css")) return {};
+      return new Proxy({}, { get: () => noop });
+    },
+  });
+  let busy = false, loadedAt: Date | undefined = new Date(time);
+  const render = () => {
+    cursor = 0;
+    // Pass a fresh unmemoized closure each render, matching useLearningPage.
+    // biome-ignore lint/correctness/useHookAtTopLevel: This harness supplies the hook dispatcher and flushes its effects.
+    exports.useCoalescedRealtimeReload?.("collection-teaching", busy, loadedAt, () => { reloads++; });
+    for (const effect of effects.splice(0)) effect();
+  };
+  const setHidden = (hidden: boolean) => {
+    document.hidden = hidden;
+    for (const fn of [...(docListeners.get("visibilitychange") ?? [])]) fn();
+  };
+  try {
+    render();
+    // Sub-1s hide -> invalidation while hidden -> unhide flushes immediately without waiting for realtime refetch.
+    setHidden(true);
+    time += 200;
+    realtimeHandler?.("collection-teaching");
+    assert.equal(reloads, 0, "hidden tab defers invalidation reload");
+    time += 200;
+    setHidden(false);
+    assert.equal(reloads, 1, "direct visibilitychange flushes pending invalidation even under 1s");
+
+    // Passive refetch within 5s cooldown is suppressed; after 5s it reloads.
+    time += 1_000;
+    realtimeHandler?.("refetch");
+    assert.equal(reloads, 1, "passive refetch within 5s cooldown is coalesced");
+    time += 4_500;
+    realtimeHandler?.("refetch");
+    assert.equal(reloads, 2, "passive refetch after 5s cooldown reloads");
+
+    // Invalidation while busy defers until busy clears, and unmemoized reload identity changes do not double-fire.
+    busy = true;
+    render();
+    realtimeHandler?.("collection-teaching");
+    assert.equal(reloads, 2, "invalidation while busy waits for in-flight read");
+    render();
+    assert.equal(reloads, 2);
+    busy = false;
+    loadedAt = new Date(time);
+    render();
+    assert.equal(reloads, 3, "pending invalidation flushes once when busy clears");
+    render();
+    assert.equal(reloads, 3, "subsequent re-renders with new reload closure do not re-trigger");
+  } finally {
+    for (const slot of slots) {
+      if (slot && typeof slot === "object" && "cleanup" in slot && typeof (slot as { cleanup?: () => void }).cleanup === "function") {
+        (slot as { cleanup: () => void }).cleanup();
+      }
+    }
   }
 });
