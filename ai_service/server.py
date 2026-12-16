@@ -8,6 +8,7 @@ from pathlib import Path
 import secrets
 from fastapi import FastAPI,HTTPException,WebSocket,WebSocketDisconnect,Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel,Field
 from .protocol import decode_frame,read_header,read_live_observation
 from .language import compose
@@ -17,8 +18,8 @@ DEFAULT_ORIGINS=','.join(f'http://{host}:{port}' for host in ('localhost','127.0
 ORIGINS=[x.strip() for x in os.getenv('AI_ALLOWED_ORIGINS',DEFAULT_ORIGINS).split(',') if x.strip()]
 
 def authorized(token):
-    expected=os.getenv('AI_SERVICE_TOKEN','')
-    return not expected or secrets.compare_digest(str(token),expected)
+    expected=os.getenv('AI_UPSTREAM_TOKEN') or os.getenv('AI_SERVICE_TOKEN','')
+    return not expected or secrets.compare_digest(str(token).encode('utf-8'),expected.encode('utf-8'))
 
 @asynccontextmanager
 async def lifespan(app):
@@ -35,10 +36,22 @@ async def lifespan(app):
         if callable(close):await asyncio.to_thread(close)
 
 app=FastAPI(title='SignVoice Camera AI',version='1.0.0',lifespan=lifespan)
+
+@app.middleware('http')
+async def upstream_auth(request,call_next):
+    if (os.getenv('AI_UPSTREAM_TOKEN') and request.url.path!='/health' and
+            not authorized(request.headers.get('authorization','').removeprefix('Bearer '))):
+        return JSONResponse({'detail':'Invalid AI service token'},status_code=401)
+    return await call_next(request)
+
+# Keep CORS outermost so its preflight policy remains independent of credentials.
 app.add_middleware(CORSMiddleware,allow_origins=ORIGINS,allow_methods=['GET','POST'],allow_headers=['Content-Type','Authorization'])
 
 @app.get('/health')
-async def health():return app.state.engine.info()
+async def health(request:Request):
+    info=app.state.engine.info()
+    return {'ready':info['ready']} if (os.getenv('AI_UPSTREAM_TOKEN') and
+        not authorized(request.headers.get('authorization','').removeprefix('Bearer '))) else info
 
 class ComposeRequest(BaseModel):
     words:list[str]=Field(max_length=120)
@@ -51,20 +64,24 @@ async def sentence(body:ComposeRequest,request:Request):
 
 @app.websocket('/v1/stream')
 async def stream(ws:WebSocket):
+    upstream=bool(os.getenv('AI_UPSTREAM_TOKEN'))
+    if upstream and not authorized(ws.headers.get('authorization','').removeprefix('Bearer ')):
+        await ws.close(code=1008);return
     origin=ws.headers.get('origin')
     if origin and origin not in ORIGINS:
         await ws.close(code=1008);return
     await ws.accept()
     session=None;pool=None;counted=False
     try:
-        hello=await asyncio.wait_for(ws.receive_json(),timeout=10.)
-        if not authorized(hello.get('token','')):
-            await ws.close(code=1008,reason='Invalid token');return
-        mode=hello.get('mode','words')
-        if mode not in ('words','letters','digits','all'):raise ValueError('Invalid recognition mode')
+        # Reserve before waiting for hello: idle handshakes cannot bypass the limit.
         if app.state.clients>=app.state.max_clients:
             await ws.close(code=1013,reason='AI service is busy');return
         app.state.clients+=1;counted=True
+        hello=await asyncio.wait_for(ws.receive_json(),timeout=10.)
+        if not upstream and not authorized(hello.get('token','')):
+            await ws.close(code=1008,reason='Invalid token');return
+        mode=hello.get('mode','words')
+        if mode not in ('words','letters','digits','all'):raise ValueError('Invalid recognition mode')
         # One owner thread for each MediaPipe session; no detector state crosses clients.
         pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='signvoice-stream')
         loop=asyncio.get_running_loop()

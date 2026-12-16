@@ -1,0 +1,55 @@
+name: signvoice-ai
+x-logs: &logs
+  driver: json-file
+  options:
+    max-size: 10m
+    max-file: "3"
+services:
+  ai:
+    image: signvoice-ai:${AI_IMAGE_TAG:-local}
+    build:
+      context: ../..
+      dockerfile: deploy/ai-host/Dockerfile
+    restart: unless-stopped
+    init: true
+    mem_limit: 8g
+    cpus: 1.75
+    pids_limit: 256
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+      - /home/app/.cache:size=64m,uid=10001,gid=10001
+    environment:
+      AI_UPSTREAM_TOKEN: ${AI_UPSTREAM_TOKEN:?Set the shared server secret}
+      AI_WORD_GESTURESIGN: ${AI_WORD_GESTURESIGN:-1}
+      AI_MAX_SESSIONS: "1"
+      AI_TRACE_DIR: ""
+    logging: *logs
+    networks: [private]
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.25
+    pids_limit: 64
+    ports:
+      - "0.0.0.0:80:80"
+      - "0.0.0.0:443:443"
+    environment:
+      AI_HOSTNAME: ${AI_HOSTNAME:?Set the public hostname}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      ai:
+        condition: service_healthy
+    logging: *logs
+    networks: [private]
+networks:
+  private:
+volumes:
+  caddy_data:
+  caddy_config:

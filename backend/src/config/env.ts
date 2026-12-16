@@ -87,6 +87,7 @@ export const env = {
   NEXT_PROXY_QUEUE_WAIT_MS: proxyInteger('NEXT_PROXY_QUEUE_WAIT_MS', 0, 0, 30_000),
   NEXT_PROXY_QUEUE_MAX: proxyInteger('NEXT_PROXY_QUEUE_MAX', 0, 0, 128),
   PUBLIC_ORIGIN: process.env.PUBLIC_ORIGIN || '',
+  AI_UPSTREAM_TOKEN: process.env.AI_UPSTREAM_TOKEN || '',
   TRUST_PROXY: parseTrustProxy(process.env.TRUST_PROXY),
 
   // Providers: none (disabled), smtp (default), brevo. Credentials stay on the server.

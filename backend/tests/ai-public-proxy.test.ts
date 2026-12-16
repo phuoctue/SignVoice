@@ -6,7 +6,7 @@ import {UserRole} from '../src/models/User.model';
 import {AppError} from '../src/common/errors/AppError';
 import express from 'express';
 import jwt from 'jsonwebtoken';
-import { createServer, Server } from 'node:http';
+import { createServer, Server, IncomingHttpHeaders } from 'node:http';
 import { AddressInfo } from 'node:net';
 import { once } from 'node:events';
 import WebSocket, { WebSocketServer } from 'ws';
@@ -36,28 +36,31 @@ afterEach(async () => {
     s.closeAllConnections(); s.close(() => resolve());
   })));
 });
-async function stack() {
+async function stack(upstreamToken?: string) {
+  const upstreamHeaders: IncomingHttpHeaders[] = [];
   const requests: { url: string; origin?: string; body: string; protocols?: string }[] = [];
   const proxyRequests: { url?: string; protocols?: string; rawHeaders: string[] }[] = [];
   const upstream = createServer((req, res) => {
+    upstreamHeaders.push(req.headers);
     let body = ''; req.on('data', chunk => { body += chunk; });
     req.on('end', () => { requests.push({ url: req.url!, origin: req.headers.origin, body }); res.setHeader('content-type', 'application/json'); res.end(JSON.stringify({ ready: true })); });
   });
   const target = await listen(upstream);
   const ws = new WebSocketServer({ server: upstream, path: '/v1/stream' });
   ws.on('connection', (socket, req) => {
+    upstreamHeaders.push(req.headers);
     sockets.push(socket);
     requests.push({ url: req.url!, origin: req.headers.origin, body: '', protocols: req.headers['sec-websocket-protocol'] });
     socket.on('message', (data, binary) => socket.send(data, { binary }));
   });
   const app = express();
-  const proxy = attachAiPublicProxy(app, { target, publicOrigin: 'https://phone.conveyor.cloud', port: 3001 });
+  const proxy = attachAiPublicProxy(app, { target, publicOrigin: 'https://phone.conveyor.cloud', port: 3001, upstreamToken });
   app.use(errorHandler);
   const server = createServer(app); proxy.attach(server);
   server.on('upgrade', req => {
     proxyRequests.push({ url: req.url, protocols: req.headers['sec-websocket-protocol'], rawHeaders: [...req.rawHeaders] });
   });
-  return { url: await listen(server), requests, proxyRequests };
+  return { url: await listen(server), requests, proxyRequests, upstreamHeaders };
 }
 
 const streamPath = '/sign-ai/v1/stream';
@@ -83,6 +86,30 @@ async function expectForbidden(url: string, protocols?: string[]) {
 }
 
 describe('Public AI transport proxy', () => {
+  it('replaces browser credentials with the server secret for HTTP and WebSocket', async () => {
+    const token = 'upstream_fixture_secret_12345678901234567890';
+    const {url, upstreamHeaders} = await stack(token);
+    const headers = {authorization: 'Bearer browser-credential', cookie: 'session=private'};
+    expect((await fetch(url + '/sign-ai/health', {headers})).status).toBe(200);
+    const socket = new WebSocket(url.replace('http:', 'ws:') + streamPath + '?ticket=' + validTicket, {headers});
+    sockets.push(socket);
+    await once(socket, 'open');
+    expect(upstreamHeaders).toHaveLength(2);
+    for (const received of upstreamHeaders) {
+      expect(received.authorization).toBe(`Bearer ${token}`);
+      expect(received.cookie).toBeUndefined();
+      expect(received.origin).toBeUndefined();
+    }
+  });
+  it('permits a fixed TLS upstream only with a valid server secret', () => {
+    const options = {publicOrigin: '', port: 3001, upstreamToken: 'a'.repeat(64)};
+    expect(() => attachAiPublicProxy(express(), {...options, target: 'https://192-0-2-1.sslip.io'})).not.toThrow();
+    for (const target of ['https://host.invalid/path', 'https://user:pass@host.invalid', 'https://host.invalid?x=1', 'http://host.invalid']) {
+      expect(() => attachAiPublicProxy(express(), {...options, target})).toThrow();
+    }
+    expect(() => attachAiPublicProxy(express(), {...options, target: 'https://host.invalid', upstreamToken: ''})).toThrow();
+    expect(() => attachAiPublicProxy(express(), {...options, target: 'https://host.invalid', upstreamToken: 'bad\r\nheader'})).toThrow();
+  });
   it('returns sanitized 413 JSON for oversized compose without forwarding it', async () => {
     const {url, requests} = await stack();
     const response = await fetch(url + '/sign-ai/v1/compose', {method: 'POST',

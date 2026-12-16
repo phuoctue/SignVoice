@@ -86,6 +86,7 @@ export async function createApp(): Promise<Application> {
   if (process.env.AI_PUBLIC_PROXY !== 'false') {
     const proxy = attachAiPublicProxy(app, {
       target: process.env.AI_PROXY_TARGET || 'http://127.0.0.1:8001',
+      upstreamToken: env.AI_UPSTREAM_TOKEN,
       publicOrigin: env.PUBLIC_ORIGIN,
       port: env.PORT,
     });

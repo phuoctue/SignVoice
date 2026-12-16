@@ -1,0 +1,1307 @@
+{
+  "schema": 1,
+  "manifest_sha256": "e47651c7d3eff7d9f2dee1581114f34ef1130c4e2e32305d34304155a58173f1",
+  "source_files": 1323,
+  "unique_file_sha256": 1323,
+  "label_count": 245,
+  "metrics": {
+    "windows21": {
+      "all": {
+        "n": 1323,
+        "top1": 938,
+        "top3": 1009,
+        "no_publication": 27,
+        "errors": 0
+      },
+      "in_vocab": {
+        "n": 1101,
+        "top1": 938,
+        "top3": 1009,
+        "no_publication": 27,
+        "errors": 0
+      },
+      "out_of_vocab": {
+        "n": 222,
+        "top1": 0,
+        "top3": 0,
+        "no_publication": 0,
+        "errors": 0
+      },
+      "controls": {
+        "n": 36,
+        "top1": 29,
+        "top3": 33,
+        "no_publication": 0,
+        "errors": 0
+      },
+      "small": {
+        "n": 723,
+        "top1": 515,
+        "top3": 555,
+        "no_publication": 13,
+        "errors": 0
+      },
+      "small_in_vocab": {
+        "n": 612,
+        "top1": 515,
+        "top3": 555,
+        "no_publication": 13,
+        "errors": 0
+      },
+      "drive": {
+        "n": 600,
+        "top1": 423,
+        "top3": 454,
+        "no_publication": 14,
+        "errors": 0
+      },
+      "drive_in_vocab": {
+        "n": 489,
+        "top1": 423,
+        "top3": 454,
+        "no_publication": 14,
+        "errors": 0
+      }
+    },
+    "linux21": {
+      "all": {
+        "n": 1323,
+        "top1": 936,
+        "top3": 1014,
+        "no_publication": 26,
+        "errors": 0
+      },
+      "in_vocab": {
+        "n": 1101,
+        "top1": 936,
+        "top3": 1014,
+        "no_publication": 26,
+        "errors": 0
+      },
+      "out_of_vocab": {
+        "n": 222,
+        "top1": 0,
+        "top3": 0,
+        "no_publication": 0,
+        "errors": 0
+      },
+      "controls": {
+        "n": 36,
+        "top1": 28,
+        "top3": 33,
+        "no_publication": 0,
+        "errors": 0
+      },
+      "small": {
+        "n": 723,
+        "top1": 516,
+        "top3": 557,
+        "no_publication": 14,
+        "errors": 0
+      },
+      "small_in_vocab": {
+        "n": 612,
+        "top1": 516,
+        "top3": 557,
+        "no_publication": 14,
+        "errors": 0
+      },
+      "drive": {
+        "n": 600,
+        "top1": 420,
+        "top3": 457,
+        "no_publication": 12,
+        "errors": 0
+      },
+      "drive_in_vocab": {
+        "n": 489,
+        "top1": 420,
+        "top3": 457,
+        "no_publication": 12,
+        "errors": 0
+      }
+    },
+    "linux18": {
+      "all": {
+        "n": 1323,
+        "top1": 936,
+        "top3": 1014,
+        "no_publication": 26,
+        "errors": 0
+      },
+      "in_vocab": {
+        "n": 1101,
+        "top1": 936,
+        "top3": 1014,
+        "no_publication": 26,
+        "errors": 0
+      },
+      "out_of_vocab": {
+        "n": 222,
+        "top1": 0,
+        "top3": 0,
+        "no_publication": 0,
+        "errors": 0
+      },
+      "controls": {
+        "n": 36,
+        "top1": 28,
+        "top3": 33,
+        "no_publication": 0,
+        "errors": 0
+      },
+      "small": {
+        "n": 723,
+        "top1": 517,
+        "top3": 557,
+        "no_publication": 14,
+        "errors": 0
+      },
+      "small_in_vocab": {
+        "n": 612,
+        "top1": 517,
+        "top3": 557,
+        "no_publication": 14,
+        "errors": 0
+      },
+      "drive": {
+        "n": 600,
+        "top1": 419,
+        "top3": 457,
+        "no_publication": 12,
+        "errors": 0
+      },
+      "drive_in_vocab": {
+        "n": 489,
+        "top1": 419,
+        "top3": 457,
+        "no_publication": 12,
+        "errors": 0
+      }
+    }
+  },
+  "paired": {
+    "linux21": {
+      "all": {
+        "n": 1323,
+        "same_top1": 1271,
+        "same_input": 1323,
+        "both_correct": 927,
+        "windows_only_correct": 11,
+        "linux_only_correct": 9,
+        "both_wrong": 376
+      },
+      "in_vocab": {
+        "n": 1101,
+        "same_top1": 1067,
+        "same_input": 1101,
+        "both_correct": 927,
+        "windows_only_correct": 11,
+        "linux_only_correct": 9,
+        "both_wrong": 154
+      },
+      "out_of_vocab": {
+        "n": 222,
+        "same_top1": 204,
+        "same_input": 222,
+        "both_correct": 0,
+        "windows_only_correct": 0,
+        "linux_only_correct": 0,
+        "both_wrong": 222
+      },
+      "controls": {
+        "n": 36,
+        "same_top1": 35,
+        "same_input": 36,
+        "both_correct": 28,
+        "windows_only_correct": 1,
+        "linux_only_correct": 0,
+        "both_wrong": 7
+      },
+      "small": {
+        "n": 723,
+        "same_top1": 695,
+        "same_input": 723,
+        "both_correct": 510,
+        "windows_only_correct": 5,
+        "linux_only_correct": 6,
+        "both_wrong": 202
+      },
+      "small_in_vocab": {
+        "n": 612,
+        "same_top1": 593,
+        "same_input": 612,
+        "both_correct": 510,
+        "windows_only_correct": 5,
+        "linux_only_correct": 6,
+        "both_wrong": 91
+      },
+      "drive": {
+        "n": 600,
+        "same_top1": 576,
+        "same_input": 600,
+        "both_correct": 417,
+        "windows_only_correct": 6,
+        "linux_only_correct": 3,
+        "both_wrong": 174
+      },
+      "drive_in_vocab": {
+        "n": 489,
+        "same_top1": 474,
+        "same_input": 489,
+        "both_correct": 417,
+        "windows_only_correct": 6,
+        "linux_only_correct": 3,
+        "both_wrong": 63
+      }
+    },
+    "linux18": {
+      "all": {
+        "n": 1323,
+        "same_top1": 1270,
+        "same_input": 1323,
+        "both_correct": 926,
+        "windows_only_correct": 12,
+        "linux_only_correct": 10,
+        "both_wrong": 375
+      },
+      "in_vocab": {
+        "n": 1101,
+        "same_top1": 1065,
+        "same_input": 1101,
+        "both_correct": 926,
+        "windows_only_correct": 12,
+        "linux_only_correct": 10,
+        "both_wrong": 153
+      },
+      "out_of_vocab": {
+        "n": 222,
+        "same_top1": 205,
+        "same_input": 222,
+        "both_correct": 0,
+        "windows_only_correct": 0,
+        "linux_only_correct": 0,
+        "both_wrong": 222
+      },
+      "controls": {
+        "n": 36,
+        "same_top1": 35,
+        "same_input": 36,
+        "both_correct": 28,
+        "windows_only_correct": 1,
+        "linux_only_correct": 0,
+        "both_wrong": 7
+      },
+      "small": {
+        "n": 723,
+        "same_top1": 695,
+        "same_input": 723,
+        "both_correct": 510,
+        "windows_only_correct": 5,
+        "linux_only_correct": 7,
+        "both_wrong": 201
+      },
+      "small_in_vocab": {
+        "n": 612,
+        "same_top1": 592,
+        "same_input": 612,
+        "both_correct": 510,
+        "windows_only_correct": 5,
+        "linux_only_correct": 7,
+        "both_wrong": 90
+      },
+      "drive": {
+        "n": 600,
+        "same_top1": 575,
+        "same_input": 600,
+        "both_correct": 416,
+        "windows_only_correct": 7,
+        "linux_only_correct": 3,
+        "both_wrong": 174
+      },
+      "drive_in_vocab": {
+        "n": 489,
+        "same_top1": 473,
+        "same_input": 489,
+        "both_correct": 416,
+        "windows_only_correct": 7,
+        "linux_only_correct": 3,
+        "both_wrong": 63
+      }
+    }
+  },
+  "metadata": {
+    "windows21": {
+      "python": "3.11.9 (tags/v3.11.9:de54cf5, Apr  2 2024, 10:12:12) [MSC v.1938 64 bit (AMD64)]",
+      "platform": "Windows-10-10.0.26300-SP0",
+      "mediapipe": "0.10.21",
+      "numpy": "1.26.4",
+      "opencv": "4.11.0",
+      "opencv_build": "\nGeneral configuration for OpenCV 4.11.0 =====================================\n  Version control:               4.11.0\n\n  Extra modules:\n    Location (extra):            D:/a/opencv-python/opencv-python/opencv_contrib/modules\n    Version control (extra):     4.11.0\n\n  Platform:\n    Timestamp:                   2025-01-16T09:56:43Z\n    Host:                        Windows 10.0.17763 AMD64\n    CMake:                       3.24.2\n    CMake generator:             Visual Studio 14 2015\n    CMake build tool:            MSBuild.exe\n    MSVC:                        1900\n    Configuration:               Debug Release\n    Algorithm Hint:              ALGO_HINT_ACCURATE\n\n  CPU/HW features:\n    Baseline:                    SSE SSE2 SSE3\n      requested:                 SSE3\n    Dispatched code generation:  SSE4_1 SSE4_2 AVX FP16 AVX2\n      requested:                 SSE4_1 SSE4_2 AVX FP16 AVX2 AVX512_SKX\n      SSE4_1 (16 files):         + SSSE3 SSE4_1\n      SSE4_2 (1 files):          + SSSE3 SSE4_1 POPCNT SSE4_2\n      AVX (8 files):             + SSSE3 SSE4_1 POPCNT SSE4_2 AVX\n      FP16 (0 files):            + SSSE3 SSE4_1 POPCNT SSE4_2 AVX FP16\n      AVX2 (36 files):           + SSSE3 SSE4_1 POPCNT SSE4_2 AVX FP16 AVX2 FMA3\n\n  C/C++:\n    Built as dynamic libs?:      NO\n    C++ standard:                11\n    C++ Compiler:                C:/Program Files (x86)/Microsoft Visual Studio 14.0/VC/bin/x86_amd64/cl.exe  (ver 19.0.24247.2)\n    C++ flags (Release):         /DWIN32 /D_WINDOWS /W4 /GR  /D _CRT_SECURE_NO_DEPRECATE /D _CRT_NONSTDC_NO_DEPRECATE /D _SCL_SECURE_NO_WARNINGS /Gy /bigobj /Oi  /fp:precise    /EHa /wd4127 /wd4251 /wd4324 /wd4275 /wd4512 /wd4589 /wd4819 /MP  /O2 /Ob2 /DNDEBUG \n    C++ flags (Debug):           /DWIN32 /D_WINDOWS /W4 /GR  /D _CRT_SECURE_NO_DEPRECATE /D _CRT_NONSTDC_NO_DEPRECATE /D _SCL_SECURE_NO_WARNINGS /Gy /bigobj /Oi  /fp:precise    /EHa /wd4127 /wd4251 /wd4324 /wd4275 /wd4512 /wd4589 /wd4819 /MP  /Zi /Ob0 /Od /RTC1 \n    C Compiler:                  C:/Program Files (x86)/Microsoft Visual Studio 14.0/VC/bin/x86_amd64/cl.exe\n    C flags (Release):           /DWIN32 /D_WINDOWS /W3  /D _CRT_SECURE_NO_DEPRECATE /D _CRT_NONSTDC_NO_DEPRECATE /D _SCL_SECURE_NO_WARNINGS /Gy /bigobj /Oi  /fp:precise    /MP   /O2 /Ob2 /DNDEBUG \n    C flags (Debug):             /DWIN32 /D_WINDOWS /W3  /D _CRT_SECURE_NO_DEPRECATE /D _CRT_NONSTDC_NO_DEPRECATE /D _SCL_SECURE_NO_WARNINGS /Gy /bigobj /Oi  /fp:precise    /MP /Zi /Ob0 /Od /RTC1 \n    Linker flags (Release):      /machine:x64  /NODEFAULTLIB:atlthunk.lib /INCREMENTAL:NO  /NODEFAULTLIB:libcmtd.lib /NODEFAULTLIB:libcpmtd.lib /NODEFAULTLIB:msvcrtd.lib\n    Linker flags (Debug):        /machine:x64  /NODEFAULTLIB:atlthunk.lib /debug /INCREMENTAL  /NODEFAULTLIB:libcmt.lib /NODEFAULTLIB:libcpmt.lib /NODEFAULTLIB:msvcrt.lib\n    ccache:                      NO\n    Precompiled headers:         YES\n    Extra dependencies:          wsock32 comctl32 gdi32 ole32 setupapi ws2_32\n    3rdparty dependencies:       libprotobuf ade ittnotify libjpeg-turbo libwebp libpng libtiff libopenjp2 IlmImf zlib ippiw ippicv\n\n  OpenCV modules:\n    To be built:                 aruco bgsegm bioinspired calib3d ccalib core datasets dnn dnn_objdetect dnn_superres dpm face features2d flann fuzzy gapi hfs highgui img_hash imgcodecs imgproc intensity_transform line_descriptor mcc ml objdetect optflow phase_unwrapping photo plot python3 quality rapid reg rgbd saliency shape signal stereo stitching structured_light superres surface_matching text tracking video videoio videostab wechat_qrcode xfeatures2d ximgproc xobjdetect xphoto\n    Disabled:                    java world\n    Disabled by dependency:      -\n    Unavailable:                 alphamat cannops cudaarithm cudabgsegm cudacodec cudafeatures2d cudafilters cudaimgproc cudalegacy cudaobjdetect cudaoptflow cudastereo cudawarping cudev cvv fastcv freetype hdf julia matlab ovis python2 sfm ts viz\n    Applications:                -\n    Documentation:               NO\n    Non-free algorithms:         NO\n\n  Windows RT support:            NO\n\n  GUI:                           WIN32UI\n    Win32 UI:                    YES\n    VTK support:                 NO\n\n  Media I/O: \n    ZLib:                        build (ver 1.3.1)\n    JPEG:                        build-libjpeg-turbo (ver 3.0.3-70)\n      SIMD Support Request:      YES\n      SIMD Support:              YES\n    WEBP:                        build (ver decoder: 0x0209, encoder: 0x020f, demux: 0x0107)\n    AVIF:                        NO\n    PNG:                         build (ver 1.6.43)\n      SIMD Support Request:      YES\n      SIMD Support:              YES (Intel SSE)\n    TIFF:                        build (ver 42 - 4.6.0)\n    JPEG 2000:                   build (ver 2.5.0)\n    OpenEXR:                     build (ver 2.3.0)\n    GIF:                         NO\n    HDR:                         YES\n    SUNRASTER:                   YES\n    PXM:                         YES\n    PFM:                         YES\n\n  Video I/O:\n    FFMPEG:                      YES (prebuilt binaries)\n      avcodec:                   YES (58.134.100)\n      avformat:                  YES (58.76.100)\n      avutil:                    YES (56.70.100)\n      swscale:                   YES (5.9.100)\n      avresample:                YES (4.0.0)\n    GStreamer:                   NO\n    DirectShow:                  YES\n    Media Foundation:            YES\n      DXVA:                      YES\n\n  Parallel framework:            Concurrency\n\n  Trace:                         YES (with Intel ITT)\n\n  Other third-party libraries:\n    Intel IPP:                   2021.12.0 [2021.12.0]\n           at:                   D:/a/opencv-python/opencv-python/_skbuild/win-amd64-3.9/cmake-build/3rdparty/ippicv/ippicv_win/icv\n    Intel IPP IW:                sources (2021.12.0)\n              at:                D:/a/opencv-python/opencv-python/_skbuild/win-amd64-3.9/cmake-build/3rdparty/ippicv/ippicv_win/iw\n    Lapack:                      NO\n    Eigen:                       NO\n    Custom HAL:                  NO\n    Protobuf:                    build (3.19.1)\n    Flatbuffers:                 builtin/3rdparty (23.5.9)\n\n  OpenCL:                        YES (NVD3D11)\n    Include path:                D:/a/opencv-python/opencv-python/opencv/3rdparty/include/opencl/1.2\n    Link libraries:              Dynamic load\n\n  Python 3:\n    Interpreter:                 C:/hostedtoolcache/windows/Python/3.9.13/x64/python.exe (ver 3.9.13)\n    Libraries:                   C:/hostedtoolcache/windows/Python/3.9.13/x64/libs/python39.lib (ver 3.9.13)\n    Limited API:                 YES (ver 0x03060000)\n    numpy:                       C:/hostedtoolcache/windows/Python/3.9.13/x64/lib/site-packages/numpy/_core/include (ver 2.0.2)\n    install path:                python/cv2/python-3\n\n  Python (for build):            C:\\hostedtoolcache\\windows\\Python\\3.9.13\\x64\\python.exe\n\n  Java:                          \n    ant:                         NO\n    Java:                        YES (ver 1.8.0.432)\n    JNI:                         C:/hostedtoolcache/windows/Java_Temurin-Hotspot_jdk/8.0.432-6/x64/include C:/hostedtoolcache/windows/Java_Temurin-Hotspot_jdk/8.0.432-6/x64/include/win32 C:/hostedtoolcache/windows/Java_Temurin-Hotspot_jdk/8.0.432-6/x64/include\n    Java wrappers:               NO\n    Java tests:                  NO\n\n  Install to:                    D:/a/opencv-python/opencv-python/_skbuild/win-amd64-3.9/cmake-install\n-----------------------------------------------------------------\n\n",
+      "onnxruntime": "1.24.4",
+      "options": {
+        "static_image_mode": false,
+        "model_complexity": 1,
+        "smooth_landmarks": true,
+        "enable_segmentation": false,
+        "refine_face_landmarks": false,
+        "min_detection_confidence": 0.5,
+        "min_tracking_confidence": 0.5
+      },
+      "source_sha256": {
+        "gesturesign_word.py": "ef6db1f1c2a4a19d93be1221d14be2e4cbf4f06b0ca5aa1837d82b68fbb23214",
+        "gesturesign_stream.py": "ca90177ed9c115c6950302d74cdd982bc5c73bd04a889a4512282a9e8fcbe951"
+      },
+      "vendor_sha256": {
+        "__init__.py": "3ec6804686337b53475601a053a145422d60c269571edc38622a6fcd27e152d9",
+        "features.py": "defb96a88bf954ff1b73e4c3e0e986f6cb4b5fb1c81972a73cc3eb57bd87c7e0",
+        "landmarks.py": "abafba4a5e928dbaf6fc07544e6b13f3db5529f9ae7b0e9e1c614d0c470ba3e9",
+        "resample.py": "44360ad37ed7bbf3df6d35be1f871b3ecbaa7f35d8d38e96455144678060a1d0",
+        "types.py": "b3508528c41fa300a3f8694570dc84b5e23403770cae2c1c2a0dc824f78f93ee"
+      },
+      "mediapipe_resources": {
+        "modules/face_detection/face_detection_full_range_sparse.tflite": "2c3728e6da56f21e21a320433396fb06d40d9088f2247c05e5635a688d45dfe1",
+        "modules/face_detection/face_detection_short_range.tflite": "bbff11cebd1eb27a1e004cae0b0e63ec8c551cbf34a4451148b4908b8db3eca8",
+        "modules/face_landmark/face_landmark.tflite": "1055cb9d4a9ca8b8c688902a3a5194311138ba256bcc94e336d8373a5f30c814",
+        "modules/face_landmark/face_landmark_with_attention.tflite": "e06a804e0144f9929eda782122916b35d60c697c3c9344013ca2bbe76a6ce2b4",
+        "modules/hand_landmark/hand_landmark_full.tflite": "11c272b891e1a99ab034208e23937a8008388cf11ed2a9d776ed3d01d0ba00e3",
+        "modules/hand_landmark/hand_landmark_lite.tflite": "048edd3645c9bf7397d19a9f6e3a42957d6e414c9bea6598030a2e9b624156e6",
+        "modules/holistic_landmark/hand_recrop.tflite": "67d996ce96f9d36fe17d2693022c6da93168026ab2f028f9e2365398d8ac7d5d",
+        "modules/iris_landmark/iris_landmark.tflite": "d1744d2a09c25f501d39eba4faff47e53ecca8852c5ce19bce8eeac39357521f",
+        "modules/palm_detection/palm_detection_full.tflite": "1b14e9422c6ad006cde6581a46c8b90dd573c07ab7f3934b5589e7cea3f89a54",
+        "modules/palm_detection/palm_detection_lite.tflite": "e9a4aaddf90dda56a87235303cf00e4c2d3fb28725f68fd88772997dac905c18",
+        "modules/pose_detection/pose_detection.tflite": "9ba9dd3d42efaaba86b4ff0122b06f29c4122e756b329d89dca1e297fd8f866c",
+        "modules/pose_landmark/pose_landmark_full.tflite": "e9a5c5cb17f736fafd4c2ec1da3b3d331d6edbe8a0d32395855aeb2cdfd64b9f",
+        "modules/selfie_segmentation/selfie_segmentation.tflite": "9ee168ec7c8f2a16c56fe8e1cfbc514974cbbb7e434051b455635f1bd1462f5c",
+        "modules/selfie_segmentation/selfie_segmentation_landscape.tflite": "a77d03f4659b9f6b6c1f5106947bf40e99d7655094b6527f214ea7d451106edd",
+        "modules/face_detection/face_detection_full_range_cpu.binarypb": "00f072e71a9752536aa4b09216c6bf8d9cc7493222a8d3a472e563eb0e23163b",
+        "modules/face_detection/face_detection_short_range_cpu.binarypb": "84e65794d4e1d1c6d56896f4dfaab97bc769033205475c1bb9967a22f0da469c",
+        "modules/face_landmark/face_landmark_front_cpu.binarypb": "fa3c092da27d031d54ddd61a29b0e3dd521d53f55fa8898cb0f2b64d79cd6573",
+        "modules/hand_landmark/hand_landmark_tracking_cpu.binarypb": "942ad4e6b3ecd1903fd2743ad2255a341854de975ef9c90418a4c7b64f0b4425",
+        "modules/holistic_landmark/holistic_landmark_cpu.binarypb": "c1da3ea92cd0dfaeb35a1b3863a3a34202c6f4beffe410eff4a337569c808fbd",
+        "modules/objectron/objectron_cpu.binarypb": "96edc7f375830458587845d5e30de898f39c21f528ec5c58bafda1bd65b2a18a",
+        "modules/pose_landmark/pose_landmark_cpu.binarypb": "90ddc717625a3c1aedfdca124212a36ce595cdbbe46513fd93adca5202d8ff21",
+        "modules/selfie_segmentation/selfie_segmentation_cpu.binarypb": "df9f291eadc2ad77a4a0fabd83d4f2c0c2b4d8626c8f44fb0d14efc2fc81f46d"
+      }
+    },
+    "linux21": {
+      "python": "3.11.18 (main, Nov 24 2026, 05:04:59) [GCC 12.2.0]",
+      "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+      "mediapipe": "0.10.21",
+      "numpy": "1.26.4",
+      "opencv": "4.11.0",
+      "opencv_build": "\nGeneral configuration for OpenCV 4.11.0 =====================================\n  Version control:               4.11.0-dirty\n\n  Extra modules:\n    Location (extra):            /io/opencv_contrib/modules\n    Version control (extra):     4.11.0\n\n  Platform:\n    Timestamp:                   2025-01-16T09:53:15Z\n    Host:                        Linux 5.15.0-1074-azure x86_64\n    CMake:                       3.31.1\n    CMake generator:             Unix Makefiles\n    CMake build tool:            /bin/gmake\n    Configuration:               Release\n    Algorithm Hint:              ALGO_HINT_ACCURATE\n\n  CPU/HW features:\n    Baseline:                    SSE SSE2 SSE3\n      requested:                 SSE3\n    Dispatched code generation:  SSE4_1 SSE4_2 AVX FP16 AVX2 AVX512_SKX\n      SSE4_1 (16 files):         + SSSE3 SSE4_1\n      SSE4_2 (1 files):          + SSSE3 SSE4_1 POPCNT SSE4_2\n      AVX (8 files):             + SSSE3 SSE4_1 POPCNT SSE4_2 AVX\n      FP16 (0 files):            + SSSE3 SSE4_1 POPCNT SSE4_2 AVX FP16\n      AVX2 (36 files):           + SSSE3 SSE4_1 POPCNT SSE4_2 AVX FP16 AVX2 FMA3\n      AVX512_SKX (5 files):      + SSSE3 SSE4_1 POPCNT SSE4_2 AVX FP16 AVX2 FMA3 AVX_512F AVX512_COMMON AVX512_SKX\n\n  C/C++:\n    Built as dynamic libs?:      NO\n    C++ standard:                11\n    C++ Compiler:                /opt/rh/devtoolset-10/root/usr/bin/c++  (ver 10.2.1)\n    C++ flags (Release):         -Wl,-strip-all   -fsigned-char -W -Wall -Wreturn-type -Wnon-virtual-dtor -Waddress -Wsequence-point -Wformat -Wformat-security -Wmissing-declarations -Wundef -Winit-self -Wpointer-arith -Wshadow -Wsign-promo -Wuninitialized -Wsuggest-override -Wno-delete-non-virtual-dtor -Wno-comment -Wimplicit-fallthrough=3 -Wno-strict-overflow -fdiagnostics-show-option -pthread -fomit-frame-pointer -ffunction-sections -fdata-sections  -msse3 -fvisibility=hidden -fvisibility-inlines-hidden -O3 -DNDEBUG  -DNDEBUG\n    C++ flags (Debug):           -Wl,-strip-all   -fsigned-char -W -Wall -Wreturn-type -Wnon-virtual-dtor -Waddress -Wsequence-point -Wformat -Wformat-security -Wmissing-declarations -Wundef -Winit-self -Wpointer-arith -Wshadow -Wsign-promo -Wuninitialized -Wsuggest-override -Wno-delete-non-virtual-dtor -Wno-comment -Wimplicit-fallthrough=3 -Wno-strict-overflow -fdiagnostics-show-option -pthread -fomit-frame-pointer -ffunction-sections -fdata-sections  -msse3 -fvisibility=hidden -fvisibility-inlines-hidden -g  -O0 -DDEBUG -D_DEBUG\n    C Compiler:                  /opt/rh/devtoolset-10/root/usr/bin/cc\n    C flags (Release):           -Wl,-strip-all   -fsigned-char -W -Wall -Wreturn-type -Waddress -Wsequence-point -Wformat -Wformat-security -Wmissing-declarations -Wmissing-prototypes -Wstrict-prototypes -Wundef -Winit-self -Wpointer-arith -Wshadow -Wuninitialized -Wno-comment -Wimplicit-fallthrough=3 -Wno-strict-overflow -fdiagnostics-show-option -pthread -fomit-frame-pointer -ffunction-sections -fdata-sections  -msse3 -fvisibility=hidden -O3 -DNDEBUG  -DNDEBUG\n    C flags (Debug):             -Wl,-strip-all   -fsigned-char -W -Wall -Wreturn-type -Waddress -Wsequence-point -Wformat -Wformat-security -Wmissing-declarations -Wmissing-prototypes -Wstrict-prototypes -Wundef -Winit-self -Wpointer-arith -Wshadow -Wuninitialized -Wno-comment -Wimplicit-fallthrough=3 -Wno-strict-overflow -fdiagnostics-show-option -pthread -fomit-frame-pointer -ffunction-sections -fdata-sections  -msse3 -fvisibility=hidden -g  -O0 -DDEBUG -D_DEBUG\n    Linker flags (Release):      -Wl,--exclude-libs,libippicv.a -Wl,--exclude-libs,libippiw.a -L/ffmpeg_build/lib  -Wl,--gc-sections -Wl,--as-needed -Wl,--no-undefined  \n    Linker flags (Debug):        -Wl,--exclude-libs,libippicv.a -Wl,--exclude-libs,libippiw.a -L/ffmpeg_build/lib  -Wl,--gc-sections -Wl,--as-needed -Wl,--no-undefined  \n    ccache:                      YES\n    Precompiled headers:         NO\n    Extra dependencies:          /lib64/libopenblas.so Qt5::Test Qt5::Concurrent /usr/local/lib/libpng.so /usr/lib64/libz.so Qt5::Core Qt5::Gui Qt5::Widgets Iconv::Iconv dl m pthread rt\n    3rdparty dependencies:       libprotobuf ade ittnotify libjpeg-turbo libwebp libtiff libopenjp2 IlmImf ippiw ippicv\n\n  OpenCV modules:\n    To be built:                 aruco bgsegm bioinspired calib3d ccalib core cvv datasets dnn dnn_objdetect dnn_superres dpm face features2d flann fuzzy gapi hfs highgui img_hash imgcodecs imgproc intensity_transform line_descriptor mcc ml objdetect optflow phase_unwrapping photo plot python3 quality rapid reg rgbd saliency shape signal stereo stitching structured_light superres surface_matching text tracking video videoio videostab wechat_qrcode xfeatures2d ximgproc xobjdetect xphoto\n    Disabled:                    world\n    Disabled by dependency:      -\n    Unavailable:                 alphamat cannops cudaarithm cudabgsegm cudacodec cudafeatures2d cudafilters cudaimgproc cudalegacy cudaobjdetect cudaoptflow cudastereo cudawarping cudev fastcv freetype hdf java julia matlab ovis python2 sfm ts viz\n    Applications:                -\n    Documentation:               NO\n    Non-free algorithms:         NO\n\n  GUI:                           QT5\n    QT:                          YES (ver 5.15.16 )\n      QT OpenGL support:         NO\n    GTK+:                        NO\n    VTK support:                 NO\n\n  Media I/O: \n    ZLib:                        /usr/lib64/libz.so (ver 1.2.7)\n    JPEG:                        build-libjpeg-turbo (ver 3.0.3-70)\n      SIMD Support Request:      YES\n      SIMD Support:              YES\n    WEBP:                        build (ver decoder: 0x0209, encoder: 0x020f, demux: 0x0107)\n    AVIF:                        NO\n    PNG:                         /usr/local/lib/libpng.so (ver 1.6.44)\n    TIFF:                        build (ver 42 - 4.6.0)\n    JPEG 2000:                   build (ver 2.5.0)\n    OpenEXR:                     build (ver 2.3.0)\n    GIF:                         NO\n    HDR:                         YES\n    SUNRASTER:                   YES\n    PXM:                         YES\n    PFM:                         YES\n\n  Video I/O:\n    FFMPEG:                      YES\n      avcodec:                   YES (59.37.100)\n      avformat:                  YES (59.27.100)\n      avutil:                    YES (57.28.100)\n      swscale:                   YES (6.7.100)\n      avresample:                NO\n    GStreamer:                   NO\n    v4l/v4l2:                    YES (linux/videodev2.h)\n\n  Parallel framework:            pthreads\n\n  Trace:                         YES (with Intel ITT)\n\n  Other third-party libraries:\n    Intel IPP:                   2021.12.0 [2021.12.0]\n           at:                   /io/_skbuild/linux-x86_64-3.9/cmake-build/3rdparty/ippicv/ippicv_lnx/icv\n    Intel IPP IW:                sources (2021.12.0)\n              at:                /io/_skbuild/linux-x86_64-3.9/cmake-build/3rdparty/ippicv/ippicv_lnx/iw\n    VA:                          NO\n    Lapack:                      YES (/lib64/libopenblas.so)\n    Eigen:                       NO\n    Custom HAL:                  NO\n    Protobuf:                    build (3.19.1)\n    Flatbuffers:                 builtin/3rdparty (23.5.9)\n\n  OpenCL:                        YES (no extra features)\n    Include path:                /io/opencv/3rdparty/include/opencl/1.2\n    Link libraries:              Dynamic load\n\n  Python 3:\n    Interpreter:                 /opt/python/cp39-cp39/bin/python3.9 (ver 3.9.20)\n    Libraries:                   libpython3.9m.a (ver 3.9.20)\n    Limited API:                 YES (ver 0x03060000)\n    numpy:                       /home/ci/.local/lib/python3.9/site-packages/numpy/_core/include (ver 2.0.2)\n    install path:                python/cv2/python-3\n\n  Python (for build):            /opt/python/cp39-cp39/bin/python3.9\n\n  Java:                          \n    ant:                         NO\n    Java:                        NO\n    JNI:                         NO\n    Java wrappers:               NO\n    Java tests:                  NO\n\n  Install to:                    /io/_skbuild/linux-x86_64-3.9/cmake-install\n-----------------------------------------------------------------\n\n",
+      "onnxruntime": "1.24.4",
+      "options": {
+        "static_image_mode": false,
+        "model_complexity": 1,
+        "smooth_landmarks": true,
+        "enable_segmentation": false,
+        "refine_face_landmarks": false,
+        "min_detection_confidence": 0.5,
+        "min_tracking_confidence": 0.5
+      },
+      "source_sha256": {
+        "gesturesign_word.py": "ef6db1f1c2a4a19d93be1221d14be2e4cbf4f06b0ca5aa1837d82b68fbb23214",
+        "gesturesign_stream.py": "ca90177ed9c115c6950302d74cdd982bc5c73bd04a889a4512282a9e8fcbe951"
+      },
+      "vendor_sha256": {
+        "__init__.py": "3ec6804686337b53475601a053a145422d60c269571edc38622a6fcd27e152d9",
+        "features.py": "defb96a88bf954ff1b73e4c3e0e986f6cb4b5fb1c81972a73cc3eb57bd87c7e0",
+        "landmarks.py": "abafba4a5e928dbaf6fc07544e6b13f3db5529f9ae7b0e9e1c614d0c470ba3e9",
+        "resample.py": "44360ad37ed7bbf3df6d35be1f871b3ecbaa7f35d8d38e96455144678060a1d0",
+        "types.py": "b3508528c41fa300a3f8694570dc84b5e23403770cae2c1c2a0dc824f78f93ee"
+      },
+      "mediapipe_resources": {
+        "modules/pose_detection/pose_detection.tflite": "9ba9dd3d42efaaba86b4ff0122b06f29c4122e756b329d89dca1e297fd8f866c",
+        "modules/holistic_landmark/hand_recrop.tflite": "67d996ce96f9d36fe17d2693022c6da93168026ab2f028f9e2365398d8ac7d5d",
+        "modules/iris_landmark/iris_landmark.tflite": "d1744d2a09c25f501d39eba4faff47e53ecca8852c5ce19bce8eeac39357521f",
+        "modules/pose_landmark/pose_landmark_full.tflite": "e9a5c5cb17f736fafd4c2ec1da3b3d331d6edbe8a0d32395855aeb2cdfd64b9f",
+        "modules/face_detection/face_detection_short_range.tflite": "bbff11cebd1eb27a1e004cae0b0e63ec8c551cbf34a4451148b4908b8db3eca8",
+        "modules/face_detection/face_detection_full_range_sparse.tflite": "2c3728e6da56f21e21a320433396fb06d40d9088f2247c05e5635a688d45dfe1",
+        "modules/palm_detection/palm_detection_full.tflite": "1b14e9422c6ad006cde6581a46c8b90dd573c07ab7f3934b5589e7cea3f89a54",
+        "modules/palm_detection/palm_detection_lite.tflite": "e9a4aaddf90dda56a87235303cf00e4c2d3fb28725f68fd88772997dac905c18",
+        "modules/hand_landmark/hand_landmark_lite.tflite": "048edd3645c9bf7397d19a9f6e3a42957d6e414c9bea6598030a2e9b624156e6",
+        "modules/hand_landmark/hand_landmark_full.tflite": "11c272b891e1a99ab034208e23937a8008388cf11ed2a9d776ed3d01d0ba00e3",
+        "modules/face_landmark/face_landmark_with_attention.tflite": "e06a804e0144f9929eda782122916b35d60c697c3c9344013ca2bbe76a6ce2b4",
+        "modules/face_landmark/face_landmark.tflite": "1055cb9d4a9ca8b8c688902a3a5194311138ba256bcc94e336d8373a5f30c814",
+        "modules/selfie_segmentation/selfie_segmentation.tflite": "9ee168ec7c8f2a16c56fe8e1cfbc514974cbbb7e434051b455635f1bd1462f5c",
+        "modules/selfie_segmentation/selfie_segmentation_landscape.tflite": "a77d03f4659b9f6b6c1f5106947bf40e99d7655094b6527f214ea7d451106edd",
+        "modules/holistic_landmark/holistic_landmark_cpu.binarypb": "c1da3ea92cd0dfaeb35a1b3863a3a34202c6f4beffe410eff4a337569c808fbd",
+        "modules/pose_landmark/pose_landmark_cpu.binarypb": "90ddc717625a3c1aedfdca124212a36ce595cdbbe46513fd93adca5202d8ff21",
+        "modules/face_detection/face_detection_short_range_cpu.binarypb": "84e65794d4e1d1c6d56896f4dfaab97bc769033205475c1bb9967a22f0da469c",
+        "modules/face_detection/face_detection_full_range_cpu.binarypb": "00f072e71a9752536aa4b09216c6bf8d9cc7493222a8d3a472e563eb0e23163b",
+        "modules/hand_landmark/hand_landmark_tracking_cpu.binarypb": "942ad4e6b3ecd1903fd2743ad2255a341854de975ef9c90418a4c7b64f0b4425",
+        "modules/objectron/objectron_cpu.binarypb": "96edc7f375830458587845d5e30de898f39c21f528ec5c58bafda1bd65b2a18a",
+        "modules/face_landmark/face_landmark_front_cpu.binarypb": "fa3c092da27d031d54ddd61a29b0e3dd521d53f55fa8898cb0f2b64d79cd6573",
+        "modules/selfie_segmentation/selfie_segmentation_cpu.binarypb": "df9f291eadc2ad77a4a0fabd83d4f2c0c2b4d8626c8f44fb0d14efc2fc81f46d"
+      }
+    },
+    "linux18": {
+      "python": "3.11.18 (main, Nov 24 2026, 05:04:59) [GCC 12.2.0]",
+      "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.36",
+      "mediapipe": "0.10.18",
+      "numpy": "1.26.4",
+      "opencv": "4.11.0",
+      "opencv_build": "\nGeneral configuration for OpenCV 4.11.0 =====================================\n  Version control:               4.11.0-dirty\n\n  Extra modules:\n    Location (extra):            /io/opencv_contrib/modules\n    Version control (extra):     4.11.0\n\n  Platform:\n    Timestamp:                   2025-01-16T09:53:15Z\n    Host:                        Linux 5.15.0-1074-azure x86_64\n    CMake:                       3.31.1\n    CMake generator:             Unix Makefiles\n    CMake build tool:            /bin/gmake\n    Configuration:               Release\n    Algorithm Hint:              ALGO_HINT_ACCURATE\n\n  CPU/HW features:\n    Baseline:                    SSE SSE2 SSE3\n      requested:                 SSE3\n    Dispatched code generation:  SSE4_1 SSE4_2 AVX FP16 AVX2 AVX512_SKX\n      SSE4_1 (16 files):         + SSSE3 SSE4_1\n      SSE4_2 (1 files):          + SSSE3 SSE4_1 POPCNT SSE4_2\n      AVX (8 files):             + SSSE3 SSE4_1 POPCNT SSE4_2 AVX\n      FP16 (0 files):            + SSSE3 SSE4_1 POPCNT SSE4_2 AVX FP16\n      AVX2 (36 files):           + SSSE3 SSE4_1 POPCNT SSE4_2 AVX FP16 AVX2 FMA3\n      AVX512_SKX (5 files):      + SSSE3 SSE4_1 POPCNT SSE4_2 AVX FP16 AVX2 FMA3 AVX_512F AVX512_COMMON AVX512_SKX\n\n  C/C++:\n    Built as dynamic libs?:      NO\n    C++ standard:                11\n    C++ Compiler:                /opt/rh/devtoolset-10/root/usr/bin/c++  (ver 10.2.1)\n    C++ flags (Release):         -Wl,-strip-all   -fsigned-char -W -Wall -Wreturn-type -Wnon-virtual-dtor -Waddress -Wsequence-point -Wformat -Wformat-security -Wmissing-declarations -Wundef -Winit-self -Wpointer-arith -Wshadow -Wsign-promo -Wuninitialized -Wsuggest-override -Wno-delete-non-virtual-dtor -Wno-comment -Wimplicit-fallthrough=3 -Wno-strict-overflow -fdiagnostics-show-option -pthread -fomit-frame-pointer -ffunction-sections -fdata-sections  -msse3 -fvisibility=hidden -fvisibility-inlines-hidden -O3 -DNDEBUG  -DNDEBUG\n    C++ flags (Debug):           -Wl,-strip-all   -fsigned-char -W -Wall -Wreturn-type -Wnon-virtual-dtor -Waddress -Wsequence-point -Wformat -Wformat-security -Wmissing-declarations -Wundef -Winit-self -Wpointer-arith -Wshadow -Wsign-promo -Wuninitialized -Wsuggest-override -Wno-delete-non-virtual-dtor -Wno-comment -Wimplicit-fallthrough=3 -Wno-strict-overflow -fdiagnostics-show-option -pthread -fomit-frame-pointer -ffunction-sections -fdata-sections  -msse3 -fvisibility=hidden -fvisibility-inlines-hidden -g  -O0 -DDEBUG -D_DEBUG\n    C Compiler:                  /opt/rh/devtoolset-10/root/usr/bin/cc\n    C flags (Release):           -Wl,-strip-all   -fsigned-char -W -Wall -Wreturn-type -Waddress -Wsequence-point -Wformat -Wformat-security -Wmissing-declarations -Wmissing-prototypes -Wstrict-prototypes -Wundef -Winit-self -Wpointer-arith -Wshadow -Wuninitialized -Wno-comment -Wimplicit-fallthrough=3 -Wno-strict-overflow -fdiagnostics-show-option -pthread -fomit-frame-pointer -ffunction-sections -fdata-sections  -msse3 -fvisibility=hidden -O3 -DNDEBUG  -DNDEBUG\n    C flags (Debug):             -Wl,-strip-all   -fsigned-char -W -Wall -Wreturn-type -Waddress -Wsequence-point -Wformat -Wformat-security -Wmissing-declarations -Wmissing-prototypes -Wstrict-prototypes -Wundef -Winit-self -Wpointer-arith -Wshadow -Wuninitialized -Wno-comment -Wimplicit-fallthrough=3 -Wno-strict-overflow -fdiagnostics-show-option -pthread -fomit-frame-pointer -ffunction-sections -fdata-sections  -msse3 -fvisibility=hidden -g  -O0 -DDEBUG -D_DEBUG\n    Linker flags (Release):      -Wl,--exclude-libs,libippicv.a -Wl,--exclude-libs,libippiw.a -L/ffmpeg_build/lib  -Wl,--gc-sections -Wl,--as-needed -Wl,--no-undefined  \n    Linker flags (Debug):        -Wl,--exclude-libs,libippicv.a -Wl,--exclude-libs,libippiw.a -L/ffmpeg_build/lib  -Wl,--gc-sections -Wl,--as-needed -Wl,--no-undefined  \n    ccache:                      YES\n    Precompiled headers:         NO\n    Extra dependencies:          /lib64/libopenblas.so Qt5::Test Qt5::Concurrent /usr/local/lib/libpng.so /usr/lib64/libz.so Qt5::Core Qt5::Gui Qt5::Widgets Iconv::Iconv dl m pthread rt\n    3rdparty dependencies:       libprotobuf ade ittnotify libjpeg-turbo libwebp libtiff libopenjp2 IlmImf ippiw ippicv\n\n  OpenCV modules:\n    To be built:                 aruco bgsegm bioinspired calib3d ccalib core cvv datasets dnn dnn_objdetect dnn_superres dpm face features2d flann fuzzy gapi hfs highgui img_hash imgcodecs imgproc intensity_transform line_descriptor mcc ml objdetect optflow phase_unwrapping photo plot python3 quality rapid reg rgbd saliency shape signal stereo stitching structured_light superres surface_matching text tracking video videoio videostab wechat_qrcode xfeatures2d ximgproc xobjdetect xphoto\n    Disabled:                    world\n    Disabled by dependency:      -\n    Unavailable:                 alphamat cannops cudaarithm cudabgsegm cudacodec cudafeatures2d cudafilters cudaimgproc cudalegacy cudaobjdetect cudaoptflow cudastereo cudawarping cudev fastcv freetype hdf java julia matlab ovis python2 sfm ts viz\n    Applications:                -\n    Documentation:               NO\n    Non-free algorithms:         NO\n\n  GUI:                           QT5\n    QT:                          YES (ver 5.15.16 )\n      QT OpenGL support:         NO\n    GTK+:                        NO\n    VTK support:                 NO\n\n  Media I/O: \n    ZLib:                        /usr/lib64/libz.so (ver 1.2.7)\n    JPEG:                        build-libjpeg-turbo (ver 3.0.3-70)\n      SIMD Support Request:      YES\n      SIMD Support:              YES\n    WEBP:                        build (ver decoder: 0x0209, encoder: 0x020f, demux: 0x0107)\n    AVIF:                        NO\n    PNG:                         /usr/local/lib/libpng.so (ver 1.6.44)\n    TIFF:                        build (ver 42 - 4.6.0)\n    JPEG 2000:                   build (ver 2.5.0)\n    OpenEXR:                     build (ver 2.3.0)\n    GIF:                         NO\n    HDR:                         YES\n    SUNRASTER:                   YES\n    PXM:                         YES\n    PFM:                         YES\n\n  Video I/O:\n    FFMPEG:                      YES\n      avcodec:                   YES (59.37.100)\n      avformat:                  YES (59.27.100)\n      avutil:                    YES (57.28.100)\n      swscale:                   YES (6.7.100)\n      avresample:                NO\n    GStreamer:                   NO\n    v4l/v4l2:                    YES (linux/videodev2.h)\n\n  Parallel framework:            pthreads\n\n  Trace:                         YES (with Intel ITT)\n\n  Other third-party libraries:\n    Intel IPP:                   2021.12.0 [2021.12.0]\n           at:                   /io/_skbuild/linux-x86_64-3.9/cmake-build/3rdparty/ippicv/ippicv_lnx/icv\n    Intel IPP IW:                sources (2021.12.0)\n              at:                /io/_skbuild/linux-x86_64-3.9/cmake-build/3rdparty/ippicv/ippicv_lnx/iw\n    VA:                          NO\n    Lapack:                      YES (/lib64/libopenblas.so)\n    Eigen:                       NO\n    Custom HAL:                  NO\n    Protobuf:                    build (3.19.1)\n    Flatbuffers:                 builtin/3rdparty (23.5.9)\n\n  OpenCL:                        YES (no extra features)\n    Include path:                /io/opencv/3rdparty/include/opencl/1.2\n    Link libraries:              Dynamic load\n\n  Python 3:\n    Interpreter:                 /opt/python/cp39-cp39/bin/python3.9 (ver 3.9.20)\n    Libraries:                   libpython3.9m.a (ver 3.9.20)\n    Limited API:                 YES (ver 0x03060000)\n    numpy:                       /home/ci/.local/lib/python3.9/site-packages/numpy/_core/include (ver 2.0.2)\n    install path:                python/cv2/python-3\n\n  Python (for build):            /opt/python/cp39-cp39/bin/python3.9\n\n  Java:                          \n    ant:                         NO\n    Java:                        NO\n    JNI:                         NO\n    Java wrappers:               NO\n    Java tests:                  NO\n\n  Install to:                    /io/_skbuild/linux-x86_64-3.9/cmake-install\n-----------------------------------------------------------------\n\n",
+      "onnxruntime": "1.24.4",
+      "options": {
+        "static_image_mode": false,
+        "model_complexity": 1,
+        "smooth_landmarks": true,
+        "enable_segmentation": false,
+        "refine_face_landmarks": false,
+        "min_detection_confidence": 0.5,
+        "min_tracking_confidence": 0.5
+      },
+      "source_sha256": {
+        "gesturesign_word.py": "2de116c6023dd6423a82208184576484f735a45bba24a5c0e1ea8d49113903c7",
+        "gesturesign_stream.py": "ca90177ed9c115c6950302d74cdd982bc5c73bd04a889a4512282a9e8fcbe951"
+      },
+      "vendor_sha256": {
+        "__init__.py": "3ec6804686337b53475601a053a145422d60c269571edc38622a6fcd27e152d9",
+        "features.py": "defb96a88bf954ff1b73e4c3e0e986f6cb4b5fb1c81972a73cc3eb57bd87c7e0",
+        "landmarks.py": "abafba4a5e928dbaf6fc07544e6b13f3db5529f9ae7b0e9e1c614d0c470ba3e9",
+        "resample.py": "44360ad37ed7bbf3df6d35be1f871b3ecbaa7f35d8d38e96455144678060a1d0",
+        "types.py": "b3508528c41fa300a3f8694570dc84b5e23403770cae2c1c2a0dc824f78f93ee"
+      },
+      "mediapipe_resources": {
+        "modules/pose_detection/pose_detection.tflite": "9ba9dd3d42efaaba86b4ff0122b06f29c4122e756b329d89dca1e297fd8f866c",
+        "modules/holistic_landmark/hand_recrop.tflite": "67d996ce96f9d36fe17d2693022c6da93168026ab2f028f9e2365398d8ac7d5d",
+        "modules/iris_landmark/iris_landmark.tflite": "d1744d2a09c25f501d39eba4faff47e53ecca8852c5ce19bce8eeac39357521f",
+        "modules/pose_landmark/pose_landmark_full.tflite": "e9a5c5cb17f736fafd4c2ec1da3b3d331d6edbe8a0d32395855aeb2cdfd64b9f",
+        "modules/face_detection/face_detection_short_range.tflite": "bbff11cebd1eb27a1e004cae0b0e63ec8c551cbf34a4451148b4908b8db3eca8",
+        "modules/face_detection/face_detection_full_range_sparse.tflite": "2c3728e6da56f21e21a320433396fb06d40d9088f2247c05e5635a688d45dfe1",
+        "modules/palm_detection/palm_detection_full.tflite": "1b14e9422c6ad006cde6581a46c8b90dd573c07ab7f3934b5589e7cea3f89a54",
+        "modules/palm_detection/palm_detection_lite.tflite": "e9a4aaddf90dda56a87235303cf00e4c2d3fb28725f68fd88772997dac905c18",
+        "modules/hand_landmark/hand_landmark_lite.tflite": "048edd3645c9bf7397d19a9f6e3a42957d6e414c9bea6598030a2e9b624156e6",
+        "modules/hand_landmark/hand_landmark_full.tflite": "11c272b891e1a99ab034208e23937a8008388cf11ed2a9d776ed3d01d0ba00e3",
+        "modules/face_landmark/face_landmark_with_attention.tflite": "e06a804e0144f9929eda782122916b35d60c697c3c9344013ca2bbe76a6ce2b4",
+        "modules/face_landmark/face_landmark.tflite": "1055cb9d4a9ca8b8c688902a3a5194311138ba256bcc94e336d8373a5f30c814",
+        "modules/selfie_segmentation/selfie_segmentation.tflite": "9ee168ec7c8f2a16c56fe8e1cfbc514974cbbb7e434051b455635f1bd1462f5c",
+        "modules/selfie_segmentation/selfie_segmentation_landscape.tflite": "a77d03f4659b9f6b6c1f5106947bf40e99d7655094b6527f214ea7d451106edd",
+        "modules/holistic_landmark/holistic_landmark_cpu.binarypb": "c1da3ea92cd0dfaeb35a1b3863a3a34202c6f4beffe410eff4a337569c808fbd",
+        "modules/pose_landmark/pose_landmark_cpu.binarypb": "90ddc717625a3c1aedfdca124212a36ce595cdbbe46513fd93adca5202d8ff21",
+        "modules/face_detection/face_detection_short_range_cpu.binarypb": "84e65794d4e1d1c6d56896f4dfaab97bc769033205475c1bb9967a22f0da469c",
+        "modules/face_detection/face_detection_full_range_cpu.binarypb": "00f072e71a9752536aa4b09216c6bf8d9cc7493222a8d3a472e563eb0e23163b",
+        "modules/hand_landmark/hand_landmark_tracking_cpu.binarypb": "942ad4e6b3ecd1903fd2743ad2255a341854de975ef9c90418a4c7b64f0b4425",
+        "modules/objectron/objectron_cpu.binarypb": "96edc7f375830458587845d5e30de898f39c21f528ec5c58bafda1bd65b2a18a",
+        "modules/face_landmark/face_landmark_front_cpu.binarypb": "fa3c092da27d031d54ddd61a29b0e3dd521d53f55fa8898cb0f2b64d79cd6573",
+        "modules/selfie_segmentation/selfie_segmentation_cpu.binarypb": "df9f291eadc2ad77a4a0fabd83d4f2c0c2b4d8626c8f44fb0d14efc2fc81f46d"
+      }
+    }
+  },
+  "result_sha256": {
+    "windows21": "798dc97590f97f80da62cd5aa31d1e58fb1add4a24718aeac9d949112ed2efaf",
+    "linux21": "9d9fe657a8f2f04dc2a7b19ca042fc67d075b86235a2c62abe6777fcdb272d0b",
+    "linux18": "a03297224ea085853905601b383cac36355ceaa0938826a575e2b23ee2b76db4"
+  },
+  "cpu-quota-change": {
+    "utc": "2026-12-16T16:44:05Z",
+    "completed": {
+      "linux21": 1007,
+      "linux18": 779
+    },
+    "old_cpu": 1.75,
+    "new_cpu": 4,
+    "memory_gib": 4,
+    "purpose": "Accuracy-only batch; measured WebSocket resource runs stay at1.75CPU"
+  },
+  "quota4-diagnostic-check": {
+    "linux21": {
+      "exit_code": 0,
+      "canonical_landmarks_identical": [
+        true,
+        true,
+        true
+      ],
+      "all_five_top3_scores_identical": true
+    },
+    "linux18": {
+      "exit_code": 0,
+      "canonical_landmarks_identical": [
+        true,
+        true,
+        true
+      ],
+      "all_five_top3_scores_identical": true
+    }
+  },
+  "linux-partition-resume": {
+    "utc": "2026-12-16T16:48:04Z",
+    "preserved": {
+      "linux21": 1055,
+      "linux18": 817
+    },
+    "parts": {
+      "linux21": 2,
+      "linux18": 4
+    },
+    "cpu_per_container": 2,
+    "memory_gib_per_container": 4
+  },
+  "linux-partition-diagnostic-check": {
+    "linux21-part0": {
+      "canonical_repeats_identical": 3,
+      "all_five_top3_scores_identical": true,
+      "all_feature_hashes_identical": true
+    },
+    "linux21-part1": {
+      "canonical_repeats_identical": 3,
+      "all_five_top3_scores_identical": true,
+      "all_feature_hashes_identical": true
+    },
+    "linux18-part0": {
+      "canonical_repeats_identical": 3,
+      "all_five_top3_scores_identical": true,
+      "all_feature_hashes_identical": true
+    },
+    "linux18-part1": {
+      "canonical_repeats_identical": 3,
+      "all_five_top3_scores_identical": true,
+      "all_feature_hashes_identical": true
+    },
+    "linux18-part2": {
+      "canonical_repeats_identical": 3,
+      "all_five_top3_scores_identical": true,
+      "all_feature_hashes_identical": true
+    },
+    "linux18-part3": {
+      "canonical_repeats_identical": 3,
+      "all_five_top3_scores_identical": true,
+      "all_feature_hashes_identical": true
+    }
+  },
+  "chuy": {
+    "frames": 36,
+    "source_frames": 31,
+    "identical_canonical_input": true,
+    "cross": {
+      "linux21": {
+        "face": {
+          "points": 14508,
+          "xy_rms": 2.8355756512610242e-05,
+          "xy_p95": 5.4048810852691524e-05,
+          "xyz_max_abs": 0.00015895836986601353,
+          "nan_mask_different": 0
+        },
+        "lips": {
+          "points": 1240,
+          "xy_rms": 3.270710294600576e-05,
+          "xy_p95": 6.658649290329777e-05,
+          "xyz_max_abs": 0.0001137852668762207,
+          "nan_mask_different": 0
+        },
+        "left": {
+          "points": 651,
+          "xy_rms": 4.088458445039578e-05,
+          "xy_p95": 7.828353045624681e-05,
+          "xyz_max_abs": 0.00026482343673706055,
+          "nan_mask_different": 0
+        },
+        "pose": {
+          "points": 1023,
+          "xy_rms": 0.0011710962280631065,
+          "xy_p95": 0.00027559664158616215,
+          "xyz_max_abs": 0.03587925434112549,
+          "nan_mask_different": 0
+        },
+        "right": {
+          "points": 546,
+          "xy_rms": 0.001687407959252596,
+          "xy_p95": 0.004083892214111984,
+          "xyz_max_abs": 0.009954512119293213,
+          "nan_mask_different": 0
+        }
+      },
+      "linux18": {
+        "face": {
+          "points": 14508,
+          "xy_rms": 2.8355756512610242e-05,
+          "xy_p95": 5.4048810852691524e-05,
+          "xyz_max_abs": 0.00015895836986601353,
+          "nan_mask_different": 0
+        },
+        "lips": {
+          "points": 1240,
+          "xy_rms": 3.270710294600576e-05,
+          "xy_p95": 6.658649290329777e-05,
+          "xyz_max_abs": 0.0001137852668762207,
+          "nan_mask_different": 0
+        },
+        "left": {
+          "points": 651,
+          "xy_rms": 5.336625690688379e-05,
+          "xy_p95": 9.96374583337456e-05,
+          "xyz_max_abs": 0.00020837783813476562,
+          "nan_mask_different": 0
+        },
+        "pose": {
+          "points": 1023,
+          "xy_rms": 0.0011710962280631065,
+          "xy_p95": 0.00027559664158616215,
+          "xyz_max_abs": 0.03587925434112549,
+          "nan_mask_different": 0
+        },
+        "right": {
+          "points": 546,
+          "xy_rms": 0.0016869398532435298,
+          "xy_p95": 0.004112763912416995,
+          "xyz_max_abs": 0.009883388876914978,
+          "nan_mask_different": 0
+        }
+      }
+    },
+    "within": {
+      "windows21": [
+        {
+          "face": {
+            "points": 14508,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "lips": {
+            "points": 1240,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "left": {
+            "points": 651,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "pose": {
+            "points": 1023,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "right": {
+            "points": 546,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          }
+        },
+        {
+          "face": {
+            "points": 14508,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "lips": {
+            "points": 1240,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "left": {
+            "points": 651,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "pose": {
+            "points": 1023,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "right": {
+            "points": 546,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          }
+        }
+      ],
+      "linux21": [
+        {
+          "face": {
+            "points": 14508,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "lips": {
+            "points": 1240,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "left": {
+            "points": 651,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "pose": {
+            "points": 1023,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "right": {
+            "points": 546,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          }
+        },
+        {
+          "face": {
+            "points": 14508,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "lips": {
+            "points": 1240,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "left": {
+            "points": 651,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "pose": {
+            "points": 1023,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "right": {
+            "points": 546,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          }
+        }
+      ],
+      "linux18": [
+        {
+          "face": {
+            "points": 14508,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "lips": {
+            "points": 1240,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "left": {
+            "points": 651,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "pose": {
+            "points": 1023,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "right": {
+            "points": 546,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          }
+        },
+        {
+          "face": {
+            "points": 14508,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "lips": {
+            "points": 1240,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "left": {
+            "points": 651,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "pose": {
+            "points": 1023,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          },
+          "right": {
+            "points": 546,
+            "xy_rms": 0.0,
+            "xy_p95": 0.0,
+            "xyz_max_abs": 0.0,
+            "nan_mask_different": 0
+          }
+        }
+      ]
+    },
+    "resources": {
+      "linux21": {
+        "common": 22,
+        "different": [],
+        "vendor_identical": true
+      },
+      "linux18": {
+        "common": 22,
+        "different": [],
+        "vendor_identical": true
+      }
+    },
+    "linux_arrays_identical": false,
+    "predictions": {
+      "windows21": [
+        {
+          "top": [
+            {
+              "label": "chú ý",
+              "score": 0.06124885752797127
+            },
+            {
+              "label": "bà nội",
+              "score": 0.05927453562617302
+            },
+            {
+              "label": "nói",
+              "score": 0.05495859682559967
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "chú ý",
+              "score": 0.06124885752797127
+            },
+            {
+              "label": "bà nội",
+              "score": 0.05927453562617302
+            },
+            {
+              "label": "nói",
+              "score": 0.05495859682559967
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "chú ý",
+              "score": 0.06124885752797127
+            },
+            {
+              "label": "bà nội",
+              "score": 0.05927453562617302
+            },
+            {
+              "label": "nói",
+              "score": 0.05495859682559967
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "chú ý",
+              "score": 0.06124885752797127
+            },
+            {
+              "label": "bà nội",
+              "score": 0.05927453562617302
+            },
+            {
+              "label": "nói",
+              "score": 0.05495859682559967
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "chú ý",
+              "score": 0.06124885752797127
+            },
+            {
+              "label": "bà nội",
+              "score": 0.05927453562617302
+            },
+            {
+              "label": "nói",
+              "score": 0.05495859682559967
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        }
+      ],
+      "linux21": [
+        {
+          "top": [
+            {
+              "label": "bà nội",
+              "score": 0.0564458854496479
+            },
+            {
+              "label": "ông ngoại",
+              "score": 0.054224997758865356
+            },
+            {
+              "label": "chú ý",
+              "score": 0.05236326903104782
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "bà nội",
+              "score": 0.0564458854496479
+            },
+            {
+              "label": "ông ngoại",
+              "score": 0.054224997758865356
+            },
+            {
+              "label": "chú ý",
+              "score": 0.05236326903104782
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "bà nội",
+              "score": 0.0564458854496479
+            },
+            {
+              "label": "ông ngoại",
+              "score": 0.054224997758865356
+            },
+            {
+              "label": "chú ý",
+              "score": 0.05236326903104782
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "bà nội",
+              "score": 0.0564458854496479
+            },
+            {
+              "label": "ông ngoại",
+              "score": 0.054224997758865356
+            },
+            {
+              "label": "chú ý",
+              "score": 0.05236326903104782
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "chú ý",
+              "score": 0.06124885752797127
+            },
+            {
+              "label": "bà nội",
+              "score": 0.05927453562617302
+            },
+            {
+              "label": "nói",
+              "score": 0.05495859682559967
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        }
+      ],
+      "linux18": [
+        {
+          "top": [
+            {
+              "label": "bà nội",
+              "score": 0.05630573257803917
+            },
+            {
+              "label": "ông ngoại",
+              "score": 0.05464833229780197
+            },
+            {
+              "label": "chú ý",
+              "score": 0.051433369517326355
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "bà nội",
+              "score": 0.05630573257803917
+            },
+            {
+              "label": "ông ngoại",
+              "score": 0.05464833229780197
+            },
+            {
+              "label": "chú ý",
+              "score": 0.051433369517326355
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "bà nội",
+              "score": 0.05630573257803917
+            },
+            {
+              "label": "ông ngoại",
+              "score": 0.05464833229780197
+            },
+            {
+              "label": "chú ý",
+              "score": 0.051433369517326355
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "bà nội",
+              "score": 0.05630573257803917
+            },
+            {
+              "label": "ông ngoại",
+              "score": 0.05464833229780197
+            },
+            {
+              "label": "chú ý",
+              "score": 0.051433369517326355
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        },
+        {
+          "top": [
+            {
+              "label": "chú ý",
+              "score": 0.06124885752797127
+            },
+            {
+              "label": "bà nội",
+              "score": 0.05927453562617302
+            },
+            {
+              "label": "nói",
+              "score": 0.05495859682559967
+            }
+          ],
+          "first_event_sequence": 24,
+          "landmark_presence": {
+            "face": 31,
+            "left": 31,
+            "pose": 31,
+            "right": 26
+          }
+        }
+      ]
+    },
+    "feature_hashes": {
+      "windows21": [
+        [
+          "46a9505b53e5598941d94830b16fd91392c8c6bf1f7e1df80687bf91f4505b18"
+        ],
+        [
+          "46a9505b53e5598941d94830b16fd91392c8c6bf1f7e1df80687bf91f4505b18"
+        ],
+        [
+          "46a9505b53e5598941d94830b16fd91392c8c6bf1f7e1df80687bf91f4505b18"
+        ],
+        [
+          "46a9505b53e5598941d94830b16fd91392c8c6bf1f7e1df80687bf91f4505b18"
+        ],
+        [
+          "46a9505b53e5598941d94830b16fd91392c8c6bf1f7e1df80687bf91f4505b18"
+        ]
+      ],
+      "linux21": [
+        [
+          "7c6a976a5518ecd435f7900631b88ba079b51bab155af3b6c1e9e53f18a97a5c"
+        ],
+        [
+          "7c6a976a5518ecd435f7900631b88ba079b51bab155af3b6c1e9e53f18a97a5c"
+        ],
+        [
+          "7c6a976a5518ecd435f7900631b88ba079b51bab155af3b6c1e9e53f18a97a5c"
+        ],
+        [
+          "7c6a976a5518ecd435f7900631b88ba079b51bab155af3b6c1e9e53f18a97a5c"
+        ],
+        [
+          "46a9505b53e5598941d94830b16fd91392c8c6bf1f7e1df80687bf91f4505b18"
+        ]
+      ],
+      "linux18": [
+        [
+          "7f0e947f683bf4a5b9823055192fcb1fbb5357b8675f5b238d9fd1ab181cb489"
+        ],
+        [
+          "7f0e947f683bf4a5b9823055192fcb1fbb5357b8675f5b238d9fd1ab181cb489"
+        ],
+        [
+          "7f0e947f683bf4a5b9823055192fcb1fbb5357b8675f5b238d9fd1ab181cb489"
+        ],
+        [
+          "7f0e947f683bf4a5b9823055192fcb1fbb5357b8675f5b238d9fd1ab181cb489"
+        ],
+        [
+          "46a9505b53e5598941d94830b16fd91392c8c6bf1f7e1df80687bf91f4505b18"
+        ]
+      ]
+    }
+  },
+  "disagreement_rows": 54,
+  "probe_sha256": "ffd76e17ad5cf85a5d6b0cb49168fb415a44ba2bb26a71254459352ef376e23a"
+}
