@@ -6,8 +6,8 @@ import {automaticBox, measurement, captionBox, decodeCaptionChoices, decodeCapti
 import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
 import {computeVideoMaskRect} from './(app)/app/tu-dien/study-model.ts';
 
-test('hidden answers always have opaque caption coverage despite missing, unsafe or disabled metadata', () => {
-  for (const path of ['/sign-media/unknown.mp4', '/sign-media/1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab.mp4']) {
+test('hidden answers always have opaque caption coverage despite missing or disabled metadata', () => {
+  for (const path of ['/sign-media/unknown.mp4']) {
     for (const region of ['top', 'bottom', 'unknown', 'none'] as const) for (const override of [undefined, 'top', 'bottom', 'none'] as const) {
       const masks = presentationMaskRects(path, region, override, true);
       assert.ok(masks && masks.length >= 2);
@@ -15,6 +15,25 @@ test('hidden answers always have opaque caption coverage despite missing, unsafe
         assert.ok(masks.some(box => box.x <= x && box.x + box.w >= x && box.y <= y && box.y + box.h >= y));
       }
       assert.ok(masks.every(box => /^rgb\([\d, ]+\)$/.test(box.color)), 'no translucent fallback');
+    }
+  }
+});
+
+test('unsafe clips blur only their measured caption band despite missing metadata or forged overrides', () => {
+  for (const [hash, bounds] of [
+    ['1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab', [308, 290, 309, 36]],
+    ['88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d', [342, 292, 264, 34]],
+    ['254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64', [288, 23, 336, 27]],
+  ] as const) for (const region of ['top', 'bottom', 'unknown', 'none'] as const) {
+    for (const override of [undefined, 'top', 'bottom', 'none'] as const) {
+      const masks = presentationMaskRects(`/sign-media/${hash}.mp4`, region, override, true);
+      assert.ok(masks);
+      assert.equal(masks?.length, 1);
+      const mask = masks[0];
+      assert.equal(mask.blur, true, 'overlapping hands must not receive an opaque block');
+      assert.equal(mask.color, 'transparent');
+      assert.deepEqual([mask.x * 640, mask.y * 360, mask.w * 640, mask.h * 360].map(Math.round), bounds);
+      assert.ok(mask.w * mask.h < .05, 'no source-wide fallback over the signer');
     }
   }
 });

@@ -9,3 +9,5 @@
 .teacher-caption-options .teacher-caption-label { display:grid; gap:.35rem; font-size:.8125rem; color:var(--muted); cursor:default; }
 .teacher-caption-hint { font-size:.8125rem; line-height:1.45; color:var(--muted); overflow-wrap:anywhere; }
 @media(max-width:700px) { .teacher-sign:has(.teacher-caption-preview) { grid-template-columns:minmax(0,1fr); } }
+.present-video-frame:has(.present-caption-mask:not([data-positioned])) video,
+.teacher-caption-frame:has(.present-caption-mask:not([data-positioned])) video { visibility:hidden; }

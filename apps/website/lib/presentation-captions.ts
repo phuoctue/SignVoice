@@ -1,6 +1,6 @@
 import measured from './measured-captions.json' with {type: 'json'};
 import config from '../../../backend/src/config/presentation-caption-regions.json' with {type: 'json'};
-import {answerMaskKindForWord, answerMaskRectsForKind} from './learning-text.ts';
+import {answerMaskKindForWord, answerMaskRectsForKind, type AnswerMaskBox} from './learning-text.ts';
 
 export type CaptionRegion = 'top' | 'bottom' | 'none' | 'unknown';
 export type CaptionChoice = Exclude<CaptionRegion, 'unknown'>;
@@ -22,11 +22,19 @@ export function automaticBox(path: string | undefined, region: CaptionRegion) {
 export function captionBox(region: CaptionRegion) {
   return region === 'top' || region === 'bottom' ? config.regions[region] : undefined;
 }
-export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion, hiddenAnswer = false) {
+// Decoded 640x360 lettering bounds (3px padding); these bands intersect moving hands.
+const overlappingCaptions: Record<string, AnswerMaskBox> = {
+  '1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab': {x: 308/640, y: 290/360, w: 309/640, h: 36/360},
+  '88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d': {x: 342/640, y: 292/360, w: 264/640, h: 34/360},
+  '254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64': {x: 288/640, y: 23/360, w: 336/640, h: 27/360},
+};
+export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion, hiddenAnswer = false): readonly (AnswerMaskBox & {color: string; blur?: boolean})[] | undefined {
   if (hiddenAnswer) {
     const measuredBox = measurement(path);
     // Live questions omit source metadata; preview choices must never reveal a hidden answer.
     if (measuredBox && typeof measuredBox !== 'string') return [{...measuredBox, color: answerMaskRectsForKind(measuredBox.region === 'top' ? 'QIPEDC_TOP_RIGHT' : 'VIESIGN_BOTTOM_RIGHT')[0].color}];
+    const overlap = overlappingCaptions[path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1] ?? ''];
+    if (overlap) return [{...overlap, color: 'transparent', blur: true}];
     return answerMaskRectsForKind(true);
   }
   const box = automaticBox(path, region);
