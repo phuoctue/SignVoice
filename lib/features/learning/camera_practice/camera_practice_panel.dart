@@ -83,6 +83,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
   bool _retryingPerformance = false;
   final RecordingDurationMode _durationMode = RecordingDurationMode.custom;
   int _customDurationMs = 4500;
+  bool _durationInvalid = false;
   final _durationInput = TextEditingController(text: '4,5');
   static const _durationKey = 'camera_practice_duration';
   static const _customDurationKey = 'camera_practice_custom_ms';
@@ -128,6 +129,15 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       _customDurationKey,
       _customDurationMs,
     );
+  }
+
+  void _stepDuration(int deltaMs) {
+    final next = customRecordingDurationMs(_customDurationMs + deltaMs);
+    _durationInput.text = (next / 1000)
+        .toStringAsFixed(1)
+        .replaceAll('.', ',');
+    _durationInvalid = false;
+    unawaited(_setCustomDuration(next.toDouble()));
   }
 
   void _preload() {
@@ -580,7 +590,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       CameraPracticePhase.recording,
     ].contains(c.phase);
 
-    final (phaseBadge, badgeColor) = switch (c.phase) {
+    final (String? phaseBadge, Color badgeColor) = switch (c.phase) {
       CameraPracticePhase.ready => (context.l10n.learnReady, palette.passFg),
       CameraPracticePhase.countdown => (
         context.l10n.learnGetReadyP0Variant2(c.countdown),
@@ -603,9 +613,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
         palette.infoFg,
       ),
       _ => (
-        c.hasTemplate
-            ? context.l10n.learnReadyToTurnOnTheCamera
-            : context.l10n.learnSampleMissing,
+        c.hasTemplate ? null : context.l10n.learnSampleMissing,
         c.hasTemplate ? palette.infoFg : palette.retryFg,
       ),
     };
@@ -739,32 +747,11 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       // Idle launchpad (or no-template state)
       stageBody = Center(
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.16),
-                    ),
-                  ),
-                  child: Icon(
-                    c.hasTemplate
-                        ? Icons.videocam_outlined
-                        : Icons.videocam_off_outlined,
-                    size: 24,
-                    color: c.hasTemplate
-                        ? const Color(0xFF93C5FD)
-                        : const Color(0xFFFBBF24),
-                  ),
-                ),
-                const SizedBox(height: 8),
                 Text(
                   c.hasTemplate
                       ? (wordName.isNotEmpty
@@ -778,18 +765,18 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                     color: Color(0xFFF8FAFC),
                   ),
                 ),
-                const SizedBox(height: 6),
-                Text(
-                  c.hasTemplate
-                      ? _headHandsLine(context)
-                      : context.l10n.learnNoCameraSampleIsAvailableForThis,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    height: 1.45,
-                    color: Color(0xFFCBD5E1),
+                if (!c.hasTemplate) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    context.l10n.learnNoCameraSampleIsAvailableForThis,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: Color(0xFFCBD5E1),
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
@@ -841,7 +828,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                   ),
                 )
               : null,
-          targetLabel: context.l10n.learnSignPassAtP0(thresholdPct),
+          targetLabel: c.phase == CameraPracticePhase.idle && c.hasTemplate
+              ? null
+              : context.l10n.learnSignPassAtP0(thresholdPct),
           phaseBadge: phaseBadge,
           phaseBadgeColor: badgeColor,
           child: stageBody,
@@ -1371,67 +1360,145 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 _FramingGuide(need: c.handsNeeded),
               ],
               const SizedBox(height: 8),
-              Text(
-                context.l10n.learnRecordingDuration,
-                style: Theme.of(context).textTheme.labelMedium,
-              ),
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: SizedBox(
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Text(
+                    context.l10n.learnRecordingDuration,
+                    style: Theme.of(context).textTheme.labelMedium,
+                  ),
+                  Container(
                     key: const ValueKey(RecordingDurationMode.custom),
-                    width: 180,
-                    child: TextFormField(
-                    key: const ValueKey('camera-custom-duration'),
-                    controller: _durationInput,
-                    enabled: enabled && !c.busy,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: InputDecoration(
-                      labelText: context.l10n.learnCustom,
-                      helperText: context.l10n.learn28Seconds,
-                      suffix: Text(
-                        context.l10n.learnSeconds,
-                        key: ValueKey('camera-duration-seconds'),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: _durationInvalid
+                            ? scheme.error
+                            : scheme.outlineVariant,
                       ),
-                      border: OutlineInputBorder(),
-                      isDense: true,
                     ),
-                    validator: (value) {
-                      final seconds = double.tryParse(
-                        (value ?? '').replaceAll(',', '.'),
-                      );
-                      return seconds == null ||
-                              !seconds.isFinite ||
-                              seconds < 2 ||
-                              seconds > 8
-                          ? context.l10n.learnEnter28Seconds
-                          : null;
-                    },
-                    autovalidateMode: AutovalidateMode.onUserInteraction,
-                    onEditingComplete: () {
-                      _durationInput.text = (_customDurationMs / 1000)
-                          .toStringAsFixed(1)
-                          .replaceAll('.', ',');
-                      FocusScope.of(context).unfocus();
-                    },
-                    onChanged: (value) {
-                      final seconds = double.tryParse(
-                        value.replaceAll(',', '.'),
-                      );
-                      if (seconds != null &&
-                          seconds.isFinite &&
-                          seconds >= 2 &&
-                          seconds <= 8) {
-                        unawaited(_setCustomDuration(seconds * 1000));
-                      }
-                    },
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          key: const ValueKey('camera-duration-dec'),
+                          tooltip: context.l10n.learnDecreaseRecordingDuration,
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(Icons.remove, size: 18),
+                          onPressed:
+                              enabled && !c.busy && _customDurationMs > 2000
+                              ? () => _stepDuration(-500)
+                              : null,
+                        ),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: 72,
+                            maxWidth: 72,
+                            minHeight: 48,
+                          ),
+                          child: Semantics(
+                            label: context.l10n.learnRecordingDurationRangeLabel,
+                            child: TextFormField(
+                              key: const ValueKey('camera-custom-duration'),
+                              controller: _durationInput,
+                              enabled: enabled && !c.busy,
+                              textAlign: TextAlign.center,
+                              textAlignVertical: TextAlignVertical.center,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: InputDecoration(
+                                constraints: const BoxConstraints(
+                                  minHeight: 48,
+                                ),
+                                filled: false,
+                                border: InputBorder.none,
+                                enabledBorder: InputBorder.none,
+                                focusedBorder: InputBorder.none,
+                                disabledBorder: InputBorder.none,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 2,
+                                  vertical: 12,
+                                ),
+                                suffix: Text(
+                                  context.l10n.learnSeconds,
+                                  key: const ValueKey(
+                                    'camera-duration-seconds',
+                                  ),
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              onEditingComplete: () {
+                                setState(() {
+                                  _durationInvalid = false;
+                                  _durationInput.text =
+                                      (_customDurationMs / 1000)
+                                          .toStringAsFixed(1)
+                                          .replaceAll('.', ',');
+                                });
+                                FocusScope.of(context).unfocus();
+                              },
+                              onChanged: (value) {
+                                final seconds = double.tryParse(
+                                  value.replaceAll(',', '.'),
+                                );
+                                final valid =
+                                    seconds != null &&
+                                    seconds.isFinite &&
+                                    seconds >= 2 &&
+                                    seconds <= 8;
+                                if (_durationInvalid != !valid) {
+                                  setState(() => _durationInvalid = !valid);
+                                }
+                                if (valid) {
+                                  unawaited(_setCustomDuration(seconds * 1000));
+                                }
+                              },
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          key: const ValueKey('camera-duration-inc'),
+                          tooltip: context.l10n.learnIncreaseRecordingDuration,
+                          constraints: const BoxConstraints(
+                            minWidth: 48,
+                            minHeight: 48,
+                          ),
+                          padding: EdgeInsets.zero,
+                          icon: const Icon(Icons.add, size: 18),
+                          onPressed:
+                              enabled && !c.busy && _customDurationMs < 8000
+                              ? () => _stepDuration(500)
+                              : null,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              if (_durationInvalid)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(
+                      context.l10n.learnEnter28Seconds,
+                      style: TextStyle(fontSize: 12, color: scheme.error),
+                    ),
                   ),
                 ),
-                ),
-              ),
               if (widget.onReviewSample == null &&
                   widget.word['videoUrl'] is String &&
                   '${widget.word['videoUrl']}'.isNotEmpty) ...[

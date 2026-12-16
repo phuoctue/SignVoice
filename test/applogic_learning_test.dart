@@ -50,7 +50,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('hub-first-lesson-card')), findsNothing);
-      expect(find.byType(TodayQueueCard), findsOneWidget);
+      expect(find.byType(TodayQueueCard), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -71,7 +71,7 @@ void main() {
       await tester.tap(find.byIcon(Icons.refresh).first);
       await tester.pumpAndSettle();
       expect(find.byKey(const ValueKey('hub-first-lesson-card')), findsNothing);
-      expect(find.byType(TodayQueueCard), findsOneWidget);
+      expect(find.byType(TodayQueueCard), findsNothing);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -89,7 +89,7 @@ void main() {
     service.pending!.completeError(StateError('offline'));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('hub-first-lesson-card')), findsNothing);
-    expect(find.byType(TodayQueueCard), findsOneWidget);
+    expect(find.byType(TodayQueueCard), findsNothing);
     final retry = find.byKey(const ValueKey('hub-progress-retry'));
     await tester.ensureVisible(retry);
     expect(retry, findsOneWidget);
@@ -119,7 +119,7 @@ void main() {
           find.byKey(const ValueKey('hub-first-lesson-card')),
           findsNothing,
         );
-        expect(find.byType(TodayQueueCard), findsOneWidget);
+        expect(find.byType(TodayQueueCard), findsNothing);
         await tester.pumpWidget(const SizedBox());
       },
     );

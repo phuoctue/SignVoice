@@ -8011,4 +8011,63 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collectionPublishEmpty =>
       'Add at least one public sign before publishing.';
+
+  @override
+  String get learnDueSummaryZero => '0 due';
+
+  @override
+  String learnDueCountChip(int p0) {
+    return '$p0 due';
+  }
+
+  @override
+  String learnDueDailyLimitChip(int p0) {
+    return '$p0 due · Goal met';
+  }
+
+  @override
+  String learnDueSummaryChip(int p0, int p1) {
+    return '$p0 due · ~$p1 min';
+  }
+
+  @override
+  String learnDueWordsChip(int p0) {
+    return '$p0 words due';
+  }
+
+  @override
+  String get learnReadyForTodayReview => 'Ready for today’s review.';
+
+  @override
+  String get learnMistakesOptionDesc =>
+      'Review words and sentences you missed.';
+
+  @override
+  String learnLastP0Days(int p0) {
+    return '$p0 days';
+  }
+
+  @override
+  String learnP0UnresolvedChip(int p0) {
+    return '$p0 unresolved';
+  }
+
+  @override
+  String get learnSentenceMistakesShortNote =>
+      'Server-scored answers from the last 7 days; older items expire.';
+
+  @override
+  String learnTopicGroupCompactStats(int p0, int p1, int p2) {
+    return '$p0 topics · $p1 signs · $p2/$p0 done';
+  }
+
+  @override
+  String get learnDecreaseRecordingDuration => 'Decrease recording duration';
+
+  @override
+  String get learnIncreaseRecordingDuration => 'Increase recording duration';
+
+  @override
+  String get learnRecordingDurationRangeLabel =>
+      'Recording duration (2–8 seconds)';
 }
