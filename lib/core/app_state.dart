@@ -263,7 +263,7 @@ class AppState extends ChangeNotifier {
   }
 
   double fontScale = 1, speechSpeed = 1, speechPitch = 1;
-  bool highContrast = false, autoSpeak = false;
+  bool autoSpeak = false;
   bool notificationsEnabled = true;
   StudyReminder studyReminder = const StudyReminder();
   bool cameraAllowed = false,
@@ -366,7 +366,6 @@ class AppState extends ChangeNotifier {
     fontScale = 1;
     speechSpeed = 1;
     speechPitch = 1;
-    highContrast = false;
     autoSpeak = false;
     avatarColor = 0;
     notificationsEnabled = true;
@@ -485,7 +484,6 @@ class AppState extends ChangeNotifier {
     fontScale = ((settings['fontSize'] as num?)?.toDouble() ?? 16) / 16;
     speechSpeed = (settings['speechSpeed'] as num?)?.toDouble() ?? 1;
     speechPitch = (settings['speechPitch'] as num?)?.toDouble() ?? 1;
-    highContrast = settings['highContrast'] == true;
     autoSpeak = settings['autoSpeak'] == true;
     avatarColor = (settings['avatarColor'] as num?)?.toInt() ?? 0;
     notificationsEnabled = settings['notificationsEnabled'] != false;
@@ -691,7 +689,6 @@ class AppState extends ChangeNotifier {
                 'fontSize': (fontScale * 16).round(),
                 'speechSpeed': speechSpeed,
                 'speechPitch': speechPitch,
-                'highContrast': highContrast,
                 'autoSpeak': autoSpeak,
                 'avatarColor': avatarColor,
                 'notificationsEnabled': notificationsEnabled,

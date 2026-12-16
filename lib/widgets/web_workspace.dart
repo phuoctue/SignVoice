@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'ui.dart';
 import 'web_account_menu.dart';
 
 import '../core/navigation.dart';
@@ -204,13 +205,9 @@ class _WebWorkspaceState extends State<WebWorkspace> {
                       height: 64,
                       child: Row(
                         children: [
-                          SizedBox(
+                          const SizedBox(
                             width: 80,
-                            child: Icon(
-                              Icons.sign_language,
-                              color: scheme.primary,
-                              size: 28,
-                            ),
+                            child: Center(child: Logo(size: 36)),
                           ),
                           if (expanded)
                             Expanded(

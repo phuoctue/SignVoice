@@ -72,6 +72,7 @@ export default {
   errorAccountLocked: "Tài khoản tạm thời bị khóa. Vui lòng thử lại sau.",
   errorPasswordlessLogin: "Tài khoản này chưa có mật khẩu. Hãy dùng Google nếu đã liên kết; nếu trước đây chỉ dùng Facebook, xem /privacy để liên hệ hỗ trợ xác minh quyền sở hữu.",
   errorLoginFallback: "Không thể đăng nhập. Vui lòng thử lại.",
+  errorNetwork: "Không thể kết nối máy chủ. Kiểm tra mạng rồi thử lại.",
   errorRegisterFallback: "Không thể tạo tài khoản. Vui lòng thử lại.",
   errorForgotFallback: "Không thể gửi yêu cầu đặt lại mật khẩu. Vui lòng thử lại.",
   errorOAuthFallback: "Không hoàn tất được đăng nhập Google. Vui lòng thử lại.",

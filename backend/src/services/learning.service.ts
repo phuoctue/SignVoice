@@ -38,7 +38,7 @@ export async function withLearningAssets<T>(entries: {videoUrl?: unknown; thumbn
         const filename = new URL(value, 'http://localhost').pathname.split('/sign-media/')[1] || '';
         if (/^[a-f0-9]{64}(?:-[1-5])?\.(?:mp4|jpg)$/.test(filename)) {
           names.add(filename);
-          if (filename.endsWith('.mp4')) names.add(filename.replace('.mp4', '-1.jpg'));
+          if (filename.endsWith('.mp4')) for (let frame = 1; frame <= 5; frame++) names.add(filename.replace('.mp4', `-${frame}.jpg`));
         }
       } catch { /* Invalid media is handled by the existing DTO policy. */ }
     }
@@ -80,12 +80,20 @@ function availableMedia(value: unknown): string {
 }
 export function availableTopicImage(word: Record<string, unknown>): string {
   const candidates = [word.thumbnailUrl, ...(Array.isArray(word.imageUrls) ? word.imageUrls : [])];
-  if (typeof word.videoUrl === 'string' && /^\/sign-media\/[a-f0-9]{64}\.mp4$/.test(word.videoUrl)) {
-    const derived = word.videoUrl.replace(/(\/sign-media\/[a-f0-9]{64})\.mp4(?=[?#]|$)/, '$1-1.jpg');
-    if (derived !== word.videoUrl) candidates.push(derived);
+  const video = managedCoverPath(word.videoUrl, 'mp4');
+  if (video) {
+    for (let frame = 1; frame <= 5; frame++) candidates.push(video.replace('.mp4', `-${frame}.jpg`));
   }
-  return candidates.filter((value): value is string => typeof value === 'string' && /^\/sign-media\/[a-f0-9]{64}(?:-[1-5])?\.jpg$/.test(value))
+  return candidates.map(value => managedCoverPath(value, 'jpg')).filter(Boolean)
     .map(availableMedia).find(Boolean) || '';
+}
+
+// Imports may store an origin; serve only the exact managed path from our local media.
+function managedCoverPath(value: unknown, extension: 'jpg' | 'mp4'): string {
+  if (typeof value !== 'string') return '';
+  const candidate = value.startsWith('/') ? value : /^https?:\/\/[^/?#@\\\s]+(\/.*)$/i.exec(value)?.[1];
+  const pattern = extension === 'jpg' ? /^\/sign-media\/[a-f0-9]{64}(?:-[1-5])?\.jpg$/ : /^\/sign-media\/[a-f0-9]{64}\.mp4$/;
+  return candidate && pattern.test(candidate) && (value.startsWith('/') || URL.canParse(value)) ? candidate : '';
 }
 
 const topicCoverCache = new Map<string, {image:string; expires:number}>();

@@ -1,5 +1,6 @@
 "use client";
 import {
+	BookMarked,
 	BookOpen,
 	ChartNoAxesCombined,
 	Compass,
@@ -10,6 +11,7 @@ import type { ReactNode } from "react";
 import {
 	learningHistoryRoute,
 	learningInsightsRoute,
+	mistakesNotebookRoute,
 	signCollectionsRoute,
 	studyingRoute,
 } from "../lib/app-routes";
@@ -50,6 +52,11 @@ const tabs = [
 		label: "learningHistory",
 		href: learningHistoryRoute.next,
 		Icon: ScrollText,
+	},
+	{
+		label: "mistakes",
+		href: mistakesNotebookRoute.next,
+		Icon: BookMarked,
 	},
 ] as const satisfies ReadonlyArray<{ label: string; href: string; Icon: unknown }>;
 

@@ -10,6 +10,55 @@ class AppLocalizationsVi extends AppLocalizations {
   AppLocalizationsVi([String locale = 'vi']) : super(locale);
 
   @override
+  String get classScanQr => 'Quét mã QR';
+
+  @override
+  String get classQrInvalid => 'Mã QR không hợp lệ. Hãy quét mã lớp SignVoice.';
+
+  @override
+  String get classQrPermission => 'Cho phép dùng camera để quét mã lớp.';
+
+  @override
+  String get classQrUnavailable => 'Không mở được camera. Vui lòng thử lại.';
+
+  @override
+  String get classQrOpenSettings => 'Mở cài đặt';
+
+  @override
+  String get classQrSettingsFailed =>
+      'Không mở được cài đặt. Hãy cấp quyền camera trong cài đặt ứng dụng.';
+
+  @override
+  String get classCodeShortHint => 'Chỉ xem trước, chưa tham gia ngay.';
+
+  @override
+  String get classAliasShort => 'Tên trong lớp';
+
+  @override
+  String get classQrHint => 'Đưa mã QR lớp vào khung';
+
+  @override
+  String get classQrTorchOn => 'Bật đèn pin';
+
+  @override
+  String get classQrTorchOff => 'Tắt đèn pin';
+
+  @override
+  String get learnCameraDiagnosticCode => 'Mã lỗi';
+
+  @override
+  String get aiServiceUnavailable =>
+      'Dịch vụ nhận diện AI hiện chưa sẵn sàng. Hãy thử lại sau.';
+
+  @override
+  String get aiServiceSlow =>
+      'Dịch vụ nhận diện AI phản hồi quá chậm. Hãy thử lại sau.';
+
+  @override
+  String get aiServiceConnectionFailed =>
+      'Chưa kết nối được dịch vụ nhận diện AI. Hãy thử lại.';
+
+  @override
   String get collectionPublishTitle => 'Đăng bộ lên khám phá?';
 
   @override
@@ -346,6 +395,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learning => 'Học tập';
+
+  @override
+  String get classesTab => 'Lớp học';
 
   @override
   String get history => 'Lịch sử';
@@ -721,9 +773,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fontSize => 'Cỡ chữ';
 
   @override
-  String get highContrast => 'Tương phản cao';
-
-  @override
   String get settingsSync => 'Áp dụng ngay và đồng bộ theo tài khoản.';
 
   @override
@@ -808,7 +857,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get voiceDescription => 'Tốc độ, cao độ và tự động phát âm thanh';
 
   @override
-  String get appearanceDescription => 'Chế độ tối, cỡ chữ và độ tương phản cao';
+  String get appearanceDescription => 'Chế độ tối, cỡ chữ và ngôn ngữ';
 
   @override
   String get reminder => 'Lịch nhắc học';
@@ -5576,9 +5625,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSaveFavoriteSigns => 'Lưu ký hiệu yêu thích';
 
   @override
-  String get restDisableHighContrast => 'Tắt tương phản cao';
-
-  @override
   String get restPurposeAndProcessors => 'Mục đích và bên xử lý';
 
   @override
@@ -6761,9 +6807,6 @@ class AppLocalizationsVi extends AppLocalizations {
       'Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.';
 
   @override
-  String get restEnableHighContrast => 'Bật tương phản cao';
-
-  @override
   String get restPleaseEnterADescription => 'Vui lòng nhập mô tả.';
 
   @override
@@ -7761,4 +7804,62 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get commReadEnglish => 'Đọc tiếng Anh';
+
+  @override
+  String get learnDueSummaryZero => '0 đến hạn';
+
+  @override
+  String learnDueCountChip(int p0) {
+    return '$p0 đến hạn';
+  }
+
+  @override
+  String learnDueDailyLimitChip(int p0) {
+    return '$p0 đến hạn · Đạt mục tiêu';
+  }
+
+  @override
+  String learnDueSummaryChip(int p0, int p1) {
+    return '$p0 đến hạn · ~$p1 phút';
+  }
+
+  @override
+  String learnDueWordsChip(int p0) {
+    return '$p0 từ đến hạn';
+  }
+
+  @override
+  String get learnReadyForTodayReview => 'Sẵn sàng ôn tập hôm nay.';
+
+  @override
+  String get learnMistakesOptionDesc => 'Ôn lại các từ và câu đã trả lời sai.';
+
+  @override
+  String learnLastP0Days(int p0) {
+    return '$p0 ngày';
+  }
+
+  @override
+  String learnP0UnresolvedChip(int p0) {
+    return '$p0 chưa khắc phục';
+  }
+
+  @override
+  String get learnSentenceMistakesShortNote =>
+      'Lượt chấm gần nhất trong 7 ngày, tự động hết hạn.';
+
+  @override
+  String learnTopicGroupCompactStats(int p0, int p1, int p2) {
+    return '$p0 chủ đề · $p1 ký hiệu · $p2/$p0 xong';
+  }
+
+  @override
+  String get learnDecreaseRecordingDuration => 'Giảm thời lượng ghi hình';
+
+  @override
+  String get learnIncreaseRecordingDuration => 'Tăng thời lượng ghi hình';
+
+  @override
+  String get learnRecordingDurationRangeLabel =>
+      'Thời lượng ghi hình (2–8 giây)';
 }

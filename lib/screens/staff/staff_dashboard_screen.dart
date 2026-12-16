@@ -30,7 +30,7 @@ class _StaffDashboardScreenState extends State<StaffDashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Khu vực nhân viên')),
-      bottomNavigationBar: const AppNavigationBar(selectedIndex: 4),
+      bottomNavigationBar: const AppNavigationBar(selectedIndex: 5),
       body: RefreshIndicator(
         onRefresh: () => staffProvider.loadStats(),
         child: staffProvider.isLoading && stats == null

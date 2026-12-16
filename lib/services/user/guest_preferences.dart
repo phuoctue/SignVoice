@@ -8,7 +8,6 @@ class GuestPreferences {
     'language',
     'theme',
     'fontSize',
-    'highContrast',
     'speechSpeed',
     'speechPitch',
     'autoSpeak',

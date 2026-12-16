@@ -6,7 +6,7 @@ import { useT } from "../../../../../lib/i18n/client";
 
 import { useEffect } from "react";
 import { applyDisplayPrefs } from "../../../../../lib/display-prefs";
-import { PreferencesFrame, Switch, usePreferences } from "../preferences";
+import { PreferencesFrame, usePreferences } from "../preferences";
 
 const modes = [["SYSTEM", "Hệ thống"], ["LIGHT", "Sáng"], ["DARK", "Tối"]] as const;
 const sizes = [14, 16, 18, 20, 24] as const;
@@ -29,7 +29,7 @@ export function AppearancePanel() {
   const { data, saving, save } = state;
 
   useEffect(() => {
-    if (data) applyDisplayPrefs(data.fontSize, data.highContrast);
+    if (data) applyDisplayPrefs(data.fontSize);
   }, [data]);
 
   return <PreferencesFrame state={state}>
@@ -53,12 +53,8 @@ export function AppearancePanel() {
         </div>
         <fieldset className="account-size-grid" aria-label={t("fontSize")}>
           {sizes.map((size) => <button key={size} type="button" className="account-size-btn" title={`${size}px`} aria-pressed={Math.round(data.fontSize) === size} disabled={saving}
-            onClick={() => void save({ fontSize: size }).then((ok) => ok && applyDisplayPrefs(size, data.highContrast))}>{size}</button>)}
+            onClick={() => void save({ fontSize: size }).then((ok) => ok && applyDisplayPrefs(size))}>{size}</button>)}
         </fieldset>
-      </div>
-      <div className="account-row-divider">
-        <Switch id="high-contrast" label={t("highContrast")} checked={data.highContrast} disabled={saving}
-          change={(highContrast) => void save({ highContrast }).then((ok) => ok && applyDisplayPrefs(data.fontSize, highContrast))} />
       </div>
       <p className="account-hint-note">{t("appliedImmediatelyAndSyncedToYourAccount")}</p>
     </>}

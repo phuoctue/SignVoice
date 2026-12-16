@@ -333,8 +333,8 @@ if (route.uri.path == '/reset-password') {
           locale: state.locale,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          theme: makeTheme(dark: false, highContrast: state.highContrast),
-          darkTheme: makeTheme(dark: true, highContrast: state.highContrast),
+          theme: makeTheme(dark: false),
+          darkTheme: makeTheme(dark: true),
           themeMode: state.themeMode,
           // Share route parsing for startup links and navigation within the app.
           // A reset/OAuth link must never mount a splash timer behind its page.

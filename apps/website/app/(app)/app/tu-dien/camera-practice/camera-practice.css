@@ -1080,29 +1080,82 @@
 .cam-duration-setting {
 	display: flex;
 	align-items: center;
+	justify-content: space-between;
 	flex-wrap: wrap;
-	gap: 8px;
+	gap: 6px 8px;
 	font-size: calc(0.8125rem * var(--app-font-scale, 1));
 	border: 0;
 	padding: 0;
 	margin: 0;
 }
-.cam-duration-setting legend { margin-bottom: 4px; font-weight: 600; }
-.cam-duration-chip { position: relative; display: inline-flex; cursor: pointer; }
-.cam-duration-chip input { position: absolute; opacity: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.cam-duration-chip span {
+.cam-duration-label {
+	font-weight: 600;
+	color: var(--study-ink);
+}
+.cam-duration-stepper {
 	display: inline-flex;
 	align-items: center;
-	min-height: 48px;
-	padding: 6px 12px;
-	color: var(--study-ink);
-	background: var(--study-card);
+	gap: 2px;
+	max-width: 100%;
+	padding: 2px;
 	border: 1px solid var(--study-control-line);
-	border-radius: 999px;
+	border-radius: 12px;
+	background: var(--study-card);
 }
-.cam-duration-chip input:checked + span { background: var(--study-tint); border-color: var(--study-blue); color: var(--study-tint-ink); }
-.cam-duration-chip input:focus-visible + span { outline: 2px solid var(--study-focus); outline-offset: 2px; }
-.cam-duration-setting input[type="number"] { width: 76px; min-height: 48px; padding: 6px 8px; border: 1px solid var(--study-control-line); border-radius: 8px; color: var(--study-ink); background: var(--study-card); }
+.cam-duration-step {
+	display: inline-grid;
+	place-items: center;
+	flex: 0 0 auto;
+	min-width: 48px;
+	min-height: 48px;
+	padding: 0;
+	border: 0;
+	border-radius: 9px;
+	background: transparent;
+	color: var(--study-ink);
+	font-size: 1.125rem;
+	font-weight: 700;
+	line-height: 1;
+	cursor: pointer;
+}
+.cam-duration-step:hover:not(:disabled) {
+	background: var(--study-chip);
+}
+.cam-duration-step:disabled {
+	opacity: 0.4;
+	cursor: not-allowed;
+}
+.cam-duration-step:focus-visible,
+.cam-duration-stepper input[type="number"]:focus-visible {
+	outline: 2px solid var(--study-focus);
+	outline-offset: 2px;
+}
+.cam-duration-setting input[type="number"] {
+	box-sizing: border-box;
+	min-width: 48px;
+	width: 4ch;
+	min-height: 48px;
+	padding: 4px 2px;
+	border: 0;
+	border-radius: 8px;
+	color: var(--study-ink);
+	background: transparent;
+	font-size: inherit;
+	text-align: center;
+	font-weight: 700;
+	font-variant-numeric: tabular-nums;
+	appearance: textfield;
+}
+.cam-duration-setting input[type="number"]::-webkit-outer-spin-button,
+.cam-duration-setting input[type="number"]::-webkit-inner-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+.cam-duration-unit {
+	color: var(--study-muted);
+	font-size: calc(0.78rem * var(--app-font-scale, 1));
+	padding-right: 4px;
+}
 .cam-result-card {
 	gap: 10px;
 	padding: 14px;

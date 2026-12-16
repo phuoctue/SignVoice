@@ -66,14 +66,18 @@ router.get('/:file', async (req, res, next) => {
     }
     const mediaPath = `/sign-media/${filename}`;
     const candidates = candidatesFor(req, filename);
+    // Existing poster frames inherit publication from their exact source video.
+    const videoFile = /^([a-f0-9]{64})-[1-5]\.jpg$/.exec(filename)?.[1];
+    const videoCandidates = videoFile ? candidatesFor(req, `${videoFile}.mp4`) : [];
     const started = performance.now();
     let entry = await DictionaryEntry.findOne({ status: EntryStatus.PUBLISHED, $or: [
-      {videoUrl: {$in: candidates}}, {thumbnailUrl: {$in: candidates}}, {imageUrls: {$in: candidates}},
+      {videoUrl: {$in: [...candidates, ...videoCandidates]}}, {thumbnailUrl: {$in: candidates}}, {imageUrls: {$in: candidates}},
     ] }).select('_id videoUrl thumbnailUrl imageUrls').lean();
     if (!entry) {
       const suffix = new RegExp(`/sign-media/${filename.replace('.', '\\.')}$`);
       entry = await DictionaryEntry.findOne({status: EntryStatus.PUBLISHED, $or: [
         {videoUrl: suffix}, {thumbnailUrl: suffix}, {imageUrls: suffix},
+        ...(videoFile ? [{videoUrl: new RegExp(`/sign-media/${videoFile}\\.mp4$`)}] : []),
       ]}).select('_id videoUrl thumbnailUrl imageUrls').lean();
     }
     const sentence = !entry && /^[a-f0-9]{64}\.mp4$/.test(filename)
@@ -84,6 +88,9 @@ router.get('/:file', async (req, res, next) => {
     const urls = (entry ? [entry.videoUrl, entry.thumbnailUrl, ...(entry.imageUrls ?? [])] : [sentence!.videoUrl])
       .filter((url): url is string => typeof url === 'string' && url.endsWith(mediaPath));
     rememberUrls(filename, urls);
+    if (videoFile && entry?.videoUrl?.endsWith(`/sign-media/${videoFile}.mp4`)) {
+      rememberUrls(`${videoFile}.mp4`, [entry.videoUrl]);
+    }
     res.setHeader('Server-Timing', `media_lookup;dur=${(performance.now() - started).toFixed(1)}`);
     res.setHeader('Cache-Control', sentence ? 'public, max-age=300, must-revalidate' : 'public, max-age=86400, immutable, must-revalidate');
     res.sendFile(filename, { root, dotfiles: 'deny', maxAge: '1d', acceptRanges: true }, error => {

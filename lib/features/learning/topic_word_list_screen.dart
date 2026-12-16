@@ -392,18 +392,15 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
       slivers: learningSlivers([
         AppCard(
           key: const ValueKey('parent-topic-header'),
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              TopicBreadcrumbBar(
-                onOpenDictionary: () => openRoot(context, '/learn?tab=0'),
-              ),
-              const SizedBox(height: 12),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   TopicProgressRing(
+                    size: 50,
                     fraction: fraction,
                     semanticsLabel: context.l10n
                         .learnTopicGroupProgressP0RememberedP1Of(
@@ -413,80 +410,39 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
                           percent,
                         ),
                   ),
-                  const SizedBox(width: 14),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Semantics(
                           header: true,
-                          child: Heading(ctx.parent.name, size: 20),
+                          child: Heading(ctx.parent.name, size: 19),
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          context.l10n.learnP0P1RememberedP2(
-                            rememberedWords,
+                          context.l10n.learnTopicGroupCompactStats(
+                            children.length,
                             totalWords,
-                            percent,
+                            completedCount,
                           ),
                           style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 12.5,
                             color: scheme.onSurfaceVariant,
                           ),
-                        ),
-                        const SizedBox(height: 8),
-                        TopicMultiProgressBar(
-                          total: totalWords,
-                          remembered: rememberedWords,
                         ),
                       ],
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 12,
-                runSpacing: 6,
-                children: [
-                  Text(
-                    context.l10n.learnP0Subtopics(children.length),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(
-                    context.l10n.learnP0Signs(totalWords),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                  Text(
-                    context.l10n.learnP0P1Complete(
-                      completedCount,
-                      children.length,
-                    ),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-              if (ctx.parent.description != null) ...[
-                const SizedBox(height: 8),
-                BodyText(ctx.parent.description!),
-              ],
               if (nextChild != null) ...[
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
                 Container(
                   key: const ValueKey('parent-continue-context'),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 10,
+                    vertical: 8,
                   ),
                   decoration: BoxDecoration(
                     color: scheme.surfaceContainerLow,
@@ -569,39 +525,45 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
           label: context.l10n.learnSearchSubtopics,
         ),
         const SizedBox(height: 10),
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          children: [
-            ChoiceChip(
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: Text(context.l10n.learnAllP0(children.length)),
-              selected: _parentFilter == _ParentChildFilter.all,
-              onSelected: (_) =>
-                  setState(() => _parentFilter = _ParentChildFilter.all),
-            ),
-            ChoiceChip(
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: Text(context.l10n.learnLearning),
-              selected: _parentFilter == _ParentChildFilter.learning,
-              onSelected: (_) =>
-                  setState(() => _parentFilter = _ParentChildFilter.learning),
-            ),
-            ChoiceChip(
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: Text(context.l10n.learnNotStudied),
-              selected: _parentFilter == _ParentChildFilter.unseen,
-              onSelected: (_) =>
-                  setState(() => _parentFilter = _ParentChildFilter.unseen),
-            ),
-            ChoiceChip(
-              materialTapTargetSize: MaterialTapTargetSize.padded,
-              label: Text(context.l10n.learnCompleteP0(completedCount)),
-              selected: _parentFilter == _ParentChildFilter.completed,
-              onSelected: (_) =>
-                  setState(() => _parentFilter = _ParentChildFilter.completed),
-            ),
-          ],
+        SingleChildScrollView(
+          key: const ValueKey('parent-status-filter-rail'),
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                label: Text(context.l10n.learnAllP0(children.length)),
+                selected: _parentFilter == _ParentChildFilter.all,
+                onSelected: (_) =>
+                    setState(() => _parentFilter = _ParentChildFilter.all),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                label: Text(context.l10n.learnLearning),
+                selected: _parentFilter == _ParentChildFilter.learning,
+                onSelected: (_) =>
+                    setState(() => _parentFilter = _ParentChildFilter.learning),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                label: Text(context.l10n.learnNotStudied),
+                selected: _parentFilter == _ParentChildFilter.unseen,
+                onSelected: (_) =>
+                    setState(() => _parentFilter = _ParentChildFilter.unseen),
+              ),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                materialTapTargetSize: MaterialTapTargetSize.padded,
+                label: Text(context.l10n.learnCompleteP0(completedCount)),
+                selected: _parentFilter == _ParentChildFilter.completed,
+                onSelected: (_) => setState(
+                  () => _parentFilter = _ParentChildFilter.completed,
+                ),
+              ),
+            ],
+          ),
         ),
         const SizedBox(height: 14),
         if (filtered.isEmpty)

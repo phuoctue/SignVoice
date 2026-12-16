@@ -221,15 +221,14 @@ function StageGlyph({ stage }: { stage: WordDisplayStage }) {
 	return <CircleDashed size={12} aria-hidden="true" />;
 }
 
-function TopicProgressRing({ percent }: { percent: number }) {
+function TopicProgressRing({ percent, ariaLabel }: { percent: number; ariaLabel?: string }) {
 	const clamped = Math.max(0, Math.min(100, percent));
 	const radius = 21;
 	const circumference = 2 * Math.PI * radius;
 	const offset = circumference - (clamped / 100) * circumference;
 	const complete = clamped >= 100;
-
-	return (
-		<div className={`learn-progress-ring${complete ? " is-complete" : ""}`} aria-hidden="true">
+	const inner = (
+		<>
 			<svg viewBox="0 0 52 52" width="52" height="52" aria-hidden="true" focusable="false">
 				<circle className="learn-progress-ring-track" cx="26" cy="26" r={radius} />
 				<circle
@@ -241,7 +240,28 @@ function TopicProgressRing({ percent }: { percent: number }) {
 					strokeDashoffset={offset}
 				/>
 			</svg>
-			<span className="learn-progress-ring-val">{clamped}%</span>
+			<span className="learn-progress-ring-val" aria-hidden="true">{clamped}%</span>
+		</>
+	);
+
+	if (ariaLabel) {
+		return (
+			<div
+				className={`learn-progress-ring${complete ? " is-complete" : ""}`}
+				role="progressbar"
+				aria-label={ariaLabel}
+				aria-valuenow={clamped}
+				aria-valuemin={0}
+				aria-valuemax={100}
+			>
+				{inner}
+			</div>
+		);
+	}
+
+	return (
+		<div className={`learn-progress-ring${complete ? " is-complete" : ""}`} aria-hidden="true">
+			{inner}
 		</div>
 	);
 }
@@ -573,11 +593,10 @@ function ParentChildMedia({
 function ParentTopicView({
 	context,
 	progress,
-	learners,
 }: {
 	context: Extract<CategoryTopicContext, { kind: "parent" }>;
 	progress?: ReadonlyMap<string, TopicProgressEntry>;
-	learners: number;
+	learners?: number;
 }) {
 	const t = useT("learningStudy");
 	const appT = useT("app");
@@ -637,55 +656,27 @@ function ParentTopicView({
 	return (
 		<div className="learn-parent-view" data-testid="learn-parent-topic">
 			<header className="learn-parent-hero">
-				<nav className="learn-breadcrumb" aria-label={t("topicBreadcrumb")} data-testid="learn-breadcrumb">
-					<AppLink href="/app/tu-dien">{t("dictionary")}</AppLink>
-					<ChevronRight size={13} aria-hidden="true" />
-					<span aria-current="page">{context.parent.name}</span>
-				</nav>
-
 				<div className="learn-topic-head">
 					<div className="learn-topic-head-left">
-						<TopicProgressRing percent={stats.percent} />
+						<TopicProgressRing
+							percent={stats.percent}
+							ariaLabel={t("rememberedOfSignsIn", {
+								remembered: stats.rememberedWords,
+								total: stats.totalWords,
+								parent: context.parent.name,
+							})}
+						/>
 						<div className="learn-topic-head-info">
 							<div className="learn-topic-title-row">
 								<h2>{context.parent.name}</h2>
-								<span className="learn-topic-progress-text">
-									<strong>
-										{stats.rememberedWords}/{stats.totalWords}
-									</strong>{t("remembered3", { percent: stats.percent })}
-								</span>
 							</div>
-							<div
-								className="learn-topic-meter"
-								role="progressbar"
-								aria-valuenow={stats.rememberedWords}
-								aria-valuemin={0}
-								aria-valuemax={stats.totalWords || 1}
-								aria-label={t("rememberedOfSignsIn", { remembered: stats.rememberedWords, total: stats.totalWords, parent: context.parent.name })}
-							>
-								{stats.percent > 0 && (
-									<span className="learn-topic-meter-seg is-remembered" style={{ width: `${stats.percent}%` }} />
-								)}
-							</div>
-							<p className="learn-parent-meta">
-								<span>
-									<Layers size={14} aria-hidden="true" />
-									{t("other3", { count: context.children.length })}
-								</span>
-								<span>
-									<BookOpen size={14} aria-hidden="true" />
-									{t("other4", { count: stats.totalWords })}
-								</span>
-								<span>
-									<CheckCircle2 size={14} aria-hidden="true" />
-									{t("completed", { done: stats.completedCount, total: context.children.length })}
-								</span>
-								{learners > 0 && (
-									<span>
-										<Users size={14} aria-hidden="true" />
-										{t("other5", { count: learners })}
-									</span>
-								)}
+							<p className="learn-parent-stats-line">
+								{t("parentStatsLine", {
+									remembered: stats.rememberedWords,
+									total: stats.totalWords,
+									subtopics: context.children.length,
+									completed: stats.completedCount,
+								})}
 							</p>
 						</div>
 					</div>
@@ -711,8 +702,6 @@ function ParentTopicView({
 						</div>
 					)}
 				</div>
-
-				{context.parent.description && <p className="learn-parent-desc">{context.parent.description}</p>}
 			</header>
 
 			<div className="learn-topic-tools">
@@ -739,7 +728,10 @@ function ParentTopicView({
 					)}
 				</div>
 
-				<fieldset className="learn-subfilter">
+				<fieldset
+					className="learn-subfilter is-horizontal"
+					onFocus={(event) => event.target.scrollIntoView({ block: "nearest", inline: "nearest" })}
+				>
 					<legend className="sr-only">{t("filterSubtopicsByProgress")}</legend>
 					{(
 						[

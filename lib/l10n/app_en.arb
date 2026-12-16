@@ -1,5 +1,20 @@
 {
   "@@locale": "en",
+  "classScanQr": "Scan QR code",
+  "classQrInvalid": "Invalid QR code. Scan a SignVoice class code.",
+  "classQrPermission": "Allow camera access to scan a class code.",
+  "classQrUnavailable": "Could not open the camera. Please try again.",
+  "classQrOpenSettings": "Open settings",
+  "classQrSettingsFailed": "Could not open settings. Allow camera access in the app settings.",
+  "classCodeShortHint": "Preview only — you won't join yet.",
+  "classAliasShort": "Name in class",
+  "classQrHint": "Point the camera at the class QR code",
+  "classQrTorchOn": "Turn on flashlight",
+  "classQrTorchOff": "Turn off flashlight",
+  "learnCameraDiagnosticCode": "Error code",
+  "aiServiceUnavailable": "AI recognition is currently unavailable. Please try again later.",
+  "aiServiceSlow": "AI recognition is taking too long to respond. Please try again later.",
+  "aiServiceConnectionFailed": "Could not connect to AI recognition. Please try again.",
   "collectionPublishTitle": "Publish collection to Explore?",
   "collectionAllowLearn": "Allow saving for learning",
   "collectionAllowLearnHelp": "When off, learners must ask you before saving a copy.",
@@ -101,6 +116,7 @@
   "refresh": "Refresh",
   "home": "Home",
   "learning": "Learning",
+  "classesTab": "Classes",
   "history": "History",
   "profile": "Profile",
   "profilePage": "Profile",
@@ -218,7 +234,6 @@
   "lightTheme": "Light",
   "darkTheme": "Dark",
   "fontSize": "Text size",
-  "highContrast": "High contrast",
   "settingsSync": "Applies immediately and syncs with your account.",
   "language": "Language / Ngôn ngữ",
   "languageScope": "Interface language. Sign content and speech remain Vietnamese.",
@@ -246,7 +261,7 @@
   "privacyDescription": "Policies, sessions and personal data",
   "application": "Application",
   "voiceDescription": "Speed, pitch and automatic speech",
-  "appearanceDescription": "Dark mode, text size and high contrast",
+  "appearanceDescription": "Dark mode, text size and language",
   "reminder": "Study reminders",
   "reminderDescription": "Reminder times and days",
   "dataSync": "Data sync",
@@ -3973,7 +3988,6 @@
   },
   "restDeleteNotification": "Delete notification",
   "restSaveFavoriteSigns": "Save favorite signs",
-  "restDisableHighContrast": "Disable high contrast",
   "restPurposeAndProcessors": "Purpose and processors",
   "restTranscriptReceived": "Transcript received",
   "restCancelExport": "Cancel export",
@@ -4619,7 +4633,6 @@
   "restSelectAtLeastOneStudyDay": "Select at least one study day.",
   "restAMilestoneToBeProudOf": "A milestone to be proud of",
   "restShareTheCoverImageAndLibraryWordsYour": "Share the cover image and library words. Your personal words, notes and progress are not shared.",
-  "restEnableHighContrast": "Enable high contrast",
   "restPleaseEnterADescription": "Please enter a description.",
   "restReviewP0Sentences": "Review {p0, plural, =0{{p0} sentences} one{{p0} sentence} other{{p0} sentences}}",
   "@restReviewP0Sentences": {
@@ -5119,5 +5132,77 @@
   "commSettingsRecognitionGroup": "Recognition",
   "commSettingsSpeechGroup": "Translation & speech",
   "commReadVietnamese": "Speak in Vietnamese",
-  "commReadEnglish": "Speak in English"
+  "commReadEnglish": "Speak in English",
+  "learnDueSummaryZero": "0 due",
+  "learnDueCountChip": "{p0} due",
+  "@learnDueCountChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDueDailyLimitChip": "{p0} due · Goal met",
+  "@learnDueDailyLimitChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDueSummaryChip": "{p0} due · ~{p1} min",
+  "@learnDueSummaryChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDueWordsChip": "{p0} words due",
+  "@learnDueWordsChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnReadyForTodayReview": "Ready for today’s review.",
+  "learnMistakesOptionDesc": "Review words and sentences you missed.",
+  "learnLastP0Days": "{p0} days",
+  "@learnLastP0Days": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnP0UnresolvedChip": "{p0} unresolved",
+  "@learnP0UnresolvedChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnSentenceMistakesShortNote": "Server-scored answers from the last 7 days; older items expire.",
+  "learnTopicGroupCompactStats": "{p0} topics · {p1} signs · {p2}/{p0} done",
+  "@learnTopicGroupCompactStats": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      },
+      "p2": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDecreaseRecordingDuration": "Decrease recording duration",
+  "learnIncreaseRecordingDuration": "Increase recording duration",
+  "learnRecordingDurationRangeLabel": "Recording duration (2–8 seconds)"
 }

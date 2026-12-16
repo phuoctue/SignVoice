@@ -59,14 +59,14 @@ class LiveCameraScreen extends StatefulWidget {
     super.key,
     this.cameraFactory = createSignCamera,
     this.channelFactory = WebSocketChannel.connect,
-    this.ticketLoader = loadAiStreamTicket,
+    this.ticketLoader,
     this.diagnosticsEnabled = const bool.fromEnvironment('CAMERA_DIAGNOSTICS'),
     this.diagnosticExporter = exportDiagnostic,
     this.translateSentence,
   });
   final SignCamera Function({required bool front}) cameraFactory;
   final WebSocketChannel Function(Uri) channelFactory;
-  final Future<String> Function() ticketLoader;
+  final Future<String> Function()? ticketLoader;
   final bool diagnosticsEnabled;
   final Future<String> Function(String) diagnosticExporter;
   final TranslateSignSentence? translateSentence;
@@ -98,6 +98,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   bool _localTrackingActive = false;
   int _lastUiUpdate = -1000;
   bool _front = true, _opening = false, _ready = false, _pending = false;
+  AiAccessRequest? _aiAccess;
   bool _cameraReady = false, _cameraError = false, _starting = false;
   bool _liveObservations = false;
   bool _liveWordObservations = false;
@@ -259,7 +260,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (_opening) return;
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
@@ -273,6 +273,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
 
   Future<void> _stop() async {
     _generation++;
+    _aiAccess?.cancel();
+    _aiAccess = null;
     _ready = false;
     _pending = false;
     _restingLabel = null;
@@ -322,10 +324,11 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     if (_starting) return;
     _starting = true;
     var stage = 'camera';
+    var generation = _generation;
     try {
       await _stop();
       if (!mounted) return;
-      final generation = _generation;
+      generation = _generation;
       setState(() {
         _opening = true;
         _error = null;
@@ -403,10 +406,14 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       state?.update(() => state.cameraAllowed = true);
       stage = 'service';
       if (state?.guest == true) _url = SignAiConfig.gatewayUrl;
+      final access = AiAccessRequest();
+      _aiAccess = access;
       final socketUri = await signStreamSocketUri(
         serviceUrl: _url,
         gatewayUrl: SignAiConfig.gatewayUrl,
-        ticketLoader: widget.ticketLoader,
+        ticketLoader: () => access.wait(
+          widget.ticketLoader?.call() ?? loadAiStreamTicket(request: access),
+        ),
       );
       if (!mounted || generation != _generation) return;
       final channel = widget.channelFactory(socketUri);
@@ -504,15 +511,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         }
       });
     } catch (error) {
-      if (mounted) {
+      if (mounted && generation == _generation) {
         if (stage == 'service') {
-          _fail(
-            userError(
-              error,
-              fallback:
-                  'Tính năng AI tạm thời không khả dụng. Vui lòng thử lại sau.',
-            ),
-          );
+          _fail(signAiError(error, context.l10n), sanitized: true);
         } else {
           final failure = error is MediaAccessException
               ? error
@@ -579,7 +580,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     }
   }
 
-  void _fail(String error, {bool cameraError = false}) {
+  void _fail(String error, {bool cameraError = false, bool sanitized = false}) {
     if (!mounted) return;
     if (cameraError) {
       unawaited(_stop());
@@ -597,7 +598,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       unawaited(_releaseTransport(subscription, channel));
     }
     setState(() {
-      _error = userError(error);
+      _error = sanitized ? error : userError(error);
       _cameraError = cameraError;
       _opening = false;
       _status = 'error';
@@ -1152,6 +1153,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     _sentenceState?.removeListener(_syncSentence);
     _translation.dispose();
     _generation++;
+    _aiAccess?.cancel();
     _watchdog?.cancel();
     _localStale?.cancel();
     unawaited(_subscription?.cancel());
@@ -1330,8 +1332,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      onPressed:
-          sentence.isEmpty || sentence.length > 40 || _translation.busy
+      onPressed: sentence.isEmpty || sentence.length > 40 || _translation.busy
           ? null
           : _translateSentence,
       icon: const Icon(Icons.translate, size: 17),
@@ -1449,7 +1450,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                 borderRadius: BorderRadius.circular(12),
                               ),
                             ),
-                            onPressed: _opening ? null : _stop,
+                            onPressed: _stop,
                             icon: const Icon(
                               Icons.videocam_off_outlined,
                               size: 18,
@@ -2011,9 +2012,11 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                             scrollDirection: Axis.horizontal,
                             child: Row(
                               children: [
-                                for (var i = 0;
-                                    i < candidates.take(3).length;
-                                    i++) ...[
+                                for (
+                                  var i = 0;
+                                  i < candidates.take(3).length;
+                                  i++
+                                ) ...[
                                   if (i > 0) const SizedBox(width: 6),
                                   ActionChip(
                                     key: ValueKey(

@@ -63,11 +63,6 @@ class PublicCatalogPage extends StatelessWidget {
                                       ? ThemeMode.light
                                       : ThemeMode.dark,
                                 );
-                              } else if (path == 'contrast' && state != null) {
-                                state.update(
-                                  () =>
-                                      state.highContrast = !state.highContrast,
-                                );
                               } else {
                                 openRoot(context, path);
                               }
@@ -93,14 +88,6 @@ class PublicCatalogPage extends StatelessWidget {
                                     dark
                                         ? context.l10n.restSwitchToLightMode
                                         : context.l10n.restSwitchToDarkMode,
-                                  ),
-                                ),
-                                PopupMenuItem(
-                                  value: 'contrast',
-                                  child: Text(
-                                    state.highContrast
-                                        ? context.l10n.restDisableHighContrast
-                                        : context.l10n.restEnableHighContrast,
                                   ),
                                 ),
                               ],
@@ -216,20 +203,6 @@ class PublicCatalogPage extends StatelessWidget {
                                       ? Icons.light_mode_outlined
                                       : Icons.dark_mode_outlined,
                                 ),
-                              ),
-                              IconButton(
-                                constraints: const BoxConstraints(
-                                  minWidth: 48,
-                                  minHeight: 48,
-                                ),
-                                tooltip: state.highContrast
-                                    ? context.l10n.restDisableHighContrast
-                                    : context.l10n.restEnableHighContrast,
-                                onPressed: () => state.update(
-                                  () =>
-                                      state.highContrast = !state.highContrast,
-                                ),
-                                icon: const Icon(Icons.contrast),
                               ),
                             ],
                             if (auth.isAuthenticated) ...[

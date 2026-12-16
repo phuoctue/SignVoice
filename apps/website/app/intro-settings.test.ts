@@ -10,10 +10,8 @@ import {
   rememberDisplayName,
 } from "../lib/auth-session.ts";
 import {
-  applyContrastPreference,
   applyFontSizePreference,
   applyThemePreference,
-  CONTRAST_KEY,
   FONT_SIZE_KEY,
   isMotionReduced,
   readDisplaySettings,
@@ -156,22 +154,23 @@ test("layout bootstrap script applies theme, scale, contrast, motion, and first-
   assert.equal(reducedOs.dataset.intro, undefined);
   assert.equal(reducedOs.session.size, 0);
 
-  // The legacy motion key is cleared and never overrides the operating system.
+  // Legacy motion and contrast keys are cleared and never override defaults.
   const reducedSetting = runBootstrap({
     pathname: "/",
     local: {
       [THEME_KEY]: "dark",
       [FONT_SIZE_KEY]: "18",
-      [CONTRAST_KEY]: "high",
+      "signvoice-contrast": "high",
       "signvoice-motion": "reduce",
     },
   });
   assert.equal(reducedSetting.dataset.theme, "dark");
   assert.equal(reducedSetting.styles.get("--app-font-scale"), "1.125");
-  assert.equal(reducedSetting.dataset.contrast, "high");
+  assert.equal(reducedSetting.dataset.contrast, undefined);
   assert.equal(reducedSetting.dataset.motion, undefined);
   assert.equal(reducedSetting.dataset.intro, "home");
   assert.equal(reducedSetting.local.get("signvoice-motion"), undefined);
+  assert.equal(reducedSetting.local.get("signvoice-contrast"), undefined);
 
   // Auto theme leaves data-theme unset; throwing sessionStorage skips intro safely.
   const autoBlocked = runBootstrap({ pathname: "/", throwSessionStorage: true });
@@ -234,7 +233,6 @@ test("display preference helpers persist and clear storage keys cleanly", (t) =>
   assert.deepEqual(readDisplaySettings(store), {
     theme: "auto",
     fontSize: "16",
-    contrast: "standard",
   });
 
   applyThemePreference("dark", store);
@@ -253,14 +251,6 @@ test("display preference helpers persist and clear storage keys cleanly", (t) =>
   assert.equal(store.getItem(FONT_SIZE_KEY), "16");
   assert.equal(styles.get("--app-font-scale"), undefined);
 
-  applyContrastPreference("high", store);
-  assert.equal(store.getItem(CONTRAST_KEY), "high");
-  assert.equal(dataset.contrast, "high");
-
-  applyContrastPreference("standard", store);
-  assert.equal(store.getItem(CONTRAST_KEY), null);
-  assert.equal(dataset.contrast, undefined);
-
   dataset.motion = "reduce";
   assert.equal(isMotionReduced(), false);
   assert.ok(dispatched.includes("signvoice:theme-change"));
@@ -274,7 +264,7 @@ test("DisplaySettings keeps accessible fieldsets and replaces user motion with w
   assert.match(src, /aria-controls=\{panelId\}/);
   assert.match(src, /t\("theme"\)/);
   assert.match(src, /t\("fontSize"\)/);
-  assert.match(src, /t\("contrast"\)/);
+  assert.doesNotMatch(src, /ContrastPreference|contrastOptions|applyContrastPreference|t\("contrast"\)/);
   assert.match(src, /t\("language"\)/);
   assert.match(src, /type="radio"/);
   assert.match(src, /English/);

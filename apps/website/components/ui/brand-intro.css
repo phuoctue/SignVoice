@@ -334,10 +334,6 @@
   animation: brand-intro-sheen 0.62s cubic-bezier(0.4, 0, 0.2, 1) 2.12s 1 normal both;
 }
 
-:root[data-contrast="high"] .brand-intro-word-sheen {
-  display: none;
-}
-
 /* Tagline below lockup: staggered word rise after wordmark settles (~2.12s -> 2.77s) */
 .brand-intro-tagline {
   margin: 0;
