@@ -115,11 +115,19 @@ type TopicStudyProps = {
 	initialPage?: number;
 	initialWordId?: string;
 	initialStep?: "WATCH" | "CAMERA";
+	assignmentId?: string;
 };
 
 export default function TopicStudy(props: TopicStudyProps) {
 	const { id: accountId, request } = useAppAccount();
-	return <TopicStudySession key={seenStorageKey(accountId, props.id)} {...props} accountId={accountId} request={request} />;
+	return (
+		<TopicStudySession
+			key={`${seenStorageKey(accountId, props.id)}:${props.assignmentId ?? ""}`}
+			{...props}
+			accountId={accountId}
+			request={request}
+		/>
+	);
 }
 
 function TopicStudySession({
@@ -127,12 +135,15 @@ function TopicStudySession({
 	initialPage,
 	initialWordId,
 	initialStep,
+	assignmentId,
 	accountId,
 	request,
 }: TopicStudyProps & {
 	accountId: string | null;
 	request: RequestFn;
 }) {
+	const isAssignmentContext = Boolean(assignmentId);
+	const practiceScope = assignmentId ? `${id}:hw:${assignmentId}` : id;
 	const t = useT("learningStudy");
 	const locale = useLocale();
 	const label = useStudyLabel();
@@ -251,12 +262,16 @@ function TopicStudySession({
 			const [loadedTopic, loadedPolicy] = prefetched
 				? [prefetched.topic, prefetched.policy]
 				: await Promise.all([
-						request(topicPageUrl(id, page, "ALL"), decodeTopic, { signal: controller.signal }),
+						request(topicPageUrl(id, page, "ALL", assignmentId), decodeTopic, { signal: controller.signal }),
 						getCameraPolicy(request, controller.signal).catch(() => DEFAULT_CAMERA_POLICY),
 					]);
 			let topic = loadedTopic;
 			if (!topic.enrolled && topic.total > 0) {
-				await request(`/api/v1/learning/topics/${id}/start`, record, { method: "POST", signal: controller.signal });
+				await request(`/api/v1/learning/topics/${id}/start`, record, {
+					method: "POST",
+					...(assignmentId ? { body: { assignmentId } } : {}),
+					signal: controller.signal,
+				});
 				topic = { ...topic, enrolled: true };
 			}
 			if (controller.signal.aborted) return;
@@ -265,7 +280,7 @@ function TopicStudySession({
 			const gateRequired = loadedPolicy.requiredForProgress;
 			if (!cursorLoaded.current && topic.enrolled) {
 				try {
-					const cursor = await readStudyCursor(request, id, controller.signal);
+					const cursor = await readStudyCursor(request, id, controller.signal, undefined, assignmentId);
 					if (controller.signal.aborted) return;
 					cursorRef.current = cursor;
 					resumeAnchor.current = cursor.entryId;
@@ -297,8 +312,8 @@ function TopicStudySession({
 			if (saved || legacyPage !== undefined) {
 				const located = await locateStudyPosition(
 					saved ? { wordId: saved.wordId } : { legacyPage }, page, topic,
-					(candidatePage) => request(topicPageUrl(id, candidatePage, "ALL"), decodeTopic, { signal: controller.signal }),
-					wordId => readStudyCursor(request, id, controller.signal, wordId),
+					(candidatePage) => request(topicPageUrl(id, candidatePage, "ALL", assignmentId), decodeTopic, { signal: controller.signal }),
+					wordId => readStudyCursor(request, id, controller.signal, wordId, assignmentId),
 				);
 				if (controller.signal.aborted) return;
 				legacyPagePending.current = undefined;
@@ -362,8 +377,8 @@ function TopicStudySession({
 				const requestedIdx = topic.items.findIndex((item) => item.id === requestedWord);
 				if (requestedIdx < 0) {
 					const located = await locateStudyPosition({wordId: requestedWord}, page, topic,
-						candidatePage => request(topicPageUrl(id, candidatePage, 'ALL'), decodeTopic, {signal: controller.signal}),
-						wordId => readStudyCursor(request, id, controller.signal, wordId));
+						candidatePage => request(topicPageUrl(id, candidatePage, 'ALL', assignmentId), decodeTopic, {signal: controller.signal}),
+						wordId => readStudyCursor(request, id, controller.signal, wordId, assignmentId));
 					if (controller.signal.aborted) return;
 					if (located && located.page !== page) {
 						prefetchedTopicRef.current = {page: located.page, topic: located.topic, policy: loadedPolicy};
@@ -388,7 +403,7 @@ function TopicStudySession({
 					);
 					return;
 				}
-				if (cursorRef.current?.entryId !== requestedWord && !isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)) {
+				if (!isAssignmentContext && cursorRef.current?.entryId !== requestedWord && !isLessonUnlockedForPolicy(topic.items, requestedIdx, currentSeen, gateRequired, loadedPolicy)) {
 					setData(topic);
 					setSelected("");
 					previousPage.current = false;
@@ -437,7 +452,7 @@ function TopicStudySession({
 					: topic.items.every((item) => isWordSeen(item, currentSeen)));
 			const storedSessionId =
 				pageAllReady && !previousPage.current
-					? readPracticeSessionId(practiceSessionStorageKey(accountId, id, page), { accountId, topicId: id, page })
+					? readPracticeSessionId(practiceSessionStorageKey(accountId, practiceScope, page), { accountId, topicId: practiceScope, page })
 					: undefined;
 
 			setData(topic);
@@ -473,7 +488,7 @@ function TopicStudySession({
 				if (!controller.signal.aborted) setBusy(false);
 			});
 		return () => controller.abort();
-	}, [accountId, id, page, policyRevision, revision, request]);
+	}, [accountId, assignmentId, id, isAssignmentContext, page, policyRevision, practiceScope, revision, request]);
 
 	useEffect(() => {
 		if (busy || !data || !selected || finished) return;
@@ -496,12 +511,12 @@ function TopicStudySession({
 			setCursorStatus('cursorSaving');
 			void (async () => {
 				if (!cursorLoaded.current) {
-					const latest = await readStudyCursor(request, id, controller.signal);
+					const latest = await readStudyCursor(request, id, controller.signal, undefined, assignmentId);
 					if (controller.signal.aborted) return;
 					cursorRef.current = latest; cursorLoaded.current = true;
 					if (latest.version > 0 && latest.entryId !== selected) {setCursorConflict(latest); setCursorStatus(''); return;}
 				}
-				const result = await saveStudyCursor(request, id, selected, cursorRef.current?.version ?? 0, controller.signal);
+				const result = await saveStudyCursor(request, id, selected, cursorRef.current?.version ?? 0, controller.signal, assignmentId);
 				if (controller.signal.aborted) return;
 				if (result.conflict) {setCursorConflict(result.cursor); setCursorStatus('');}
 				else {
@@ -513,7 +528,7 @@ function TopicStudySession({
 			});
 		}, 600);
 		return () => {clearTimeout(timer); controller.abort();};
-	}, [accountId, page, positionKey, busy, data, finished, selected, id, request, cursorConflict, cursorRetry]);
+	}, [accountId, assignmentId, page, positionKey, busy, data, finished, selected, id, request, cursorConflict, cursorRetry]);
 
 	useEffect(() => {
 		const retry = () => setCursorRetry(value => value + 1);
@@ -534,10 +549,11 @@ function TopicStudySession({
 	const copy = word ? lessonCopy(word) : undefined;
 	const guidance = word ? word.instructionText?.trim() || splitSource(word.notes).note : "";
 
-	const requiredForProgress = cameraPolicy.requiredForProgress;
+	const requiredForProgress = isAssignmentContext ? false : cameraPolicy.requiredForProgress;
 	const scoreThresholdPoints = Math.round(cameraPolicy.thresholds.score * 100);
-	const hasPractice = words.length > 0 && page === data?.pages && !unavailablePages.has(page);
+	const hasPractice = words.length > 0 && (isAssignmentContext || page === data?.pages) && !unavailablePages.has(page);
 	function canOpenLesson(position: number, seen: ReadonlySet<string> = seenIds) {
+		if (isAssignmentContext && position >= 0 && position < words.length) return true;
 		if (isLessonUnlockedForPolicy(words, position, seen, requiredForProgress, cameraPolicy)) return true;
 		const anchor = words.findIndex(item => item.id === resumeAnchor.current);
 		return !requiredForProgress && anchor >= 0 && position >= anchor && position < words.length &&
@@ -546,15 +562,16 @@ function TopicStudySession({
 	const wordUnlocked = Boolean(
 		word && canOpenLesson(index),
 	);
-	const hasCameraPath = Boolean(word && hasCameraPracticeStep(word, cameraPolicy));
+	const hasCameraPath = Boolean(!isAssignmentContext && word && hasCameraPracticeStep(word, cameraPolicy));
 	const wordCameraCleared = Boolean(word && isWordCameraCleared(word, cameraPolicy));
 	const needsCameraStep = Boolean(hasCameraPath && !wordCameraCleared);
 	const pageSeenComplete = words.length > 0 && words.every((item) => isWordSeen(item, seenIds));
 	const pageReadyForPractice =
 		words.length > 0 &&
-		pageSeenComplete &&
-		(!requiredForProgress ||
-			words.every((item) => item.unlocked !== false && isWordCameraCleared(item, cameraPolicy)));
+		(isAssignmentContext ||
+			(pageSeenComplete &&
+				(!requiredForProgress ||
+					words.every((item) => item.unlocked !== false && isWordCameraCleared(item, cameraPolicy)))));
 	const canAdvanceAfterCamera = Boolean(
 		word && wordUnlocked && (!requiredForProgress || !hasCameraPath || wordCameraCleared),
 	);
@@ -601,9 +618,9 @@ function TopicStudySession({
 	}, [copy, word, t]);
 
 	function openPractice() {
-		const storedId = readPracticeSessionId(practiceSessionStorageKey(accountId, id, page), {
+		const storedId = readPracticeSessionId(practiceSessionStorageKey(accountId, practiceScope, page), {
 			accountId,
-			topicId: id,
+			topicId: practiceScope,
 			page,
 		});
 		setResumeSessionId(storedId);
@@ -618,7 +635,7 @@ function TopicStudySession({
 		initialWordPending.current = undefined;
 		initialStepPending.current = undefined;
 		setUnresolvedWordMessage("");
-		clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
+		clearPracticeSessionId(practiceSessionStorageKey(accountId, practiceScope, page));
 		setResumeSessionId(undefined);
 		setSelected(wordId);
 		setLessonStep("WATCH");
@@ -679,7 +696,7 @@ function TopicStudySession({
 	}, []);
 
 	function advanceAfterPractice() {
-		clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
+		clearPracticeSessionId(practiceSessionStorageKey(accountId, practiceScope, page));
 		setResumeSessionId(undefined);
 		setLessonStep("WATCH");
 		if (data && page < data.pages) {
@@ -737,7 +754,11 @@ function TopicStudySession({
 					templateVersion: "none",
 					policy: cameraPolicy,
 				});
-				const verdict = await submitCameraAttempt(request, id, payload);
+				const verdict = await submitCameraAttempt(
+					request,
+					id,
+					assignmentId ? { ...payload, assignmentId } : payload,
+				);
 				handleCameraAttemptConfirmed(word.id, { ...verdict, attemptId: payload.attemptId });
 				if (verdict.unlocked) unlockedNext = true;
 			} catch {
@@ -848,7 +869,7 @@ function TopicStudySession({
 			refreshAbortRef.current?.abort();
 			const controller = new AbortController();
 			refreshAbortRef.current = controller;
-			void request(topicPageUrl(id, page, "ALL"), decodeTopic, { signal: controller.signal })
+			void request(topicPageUrl(id, page, "ALL", assignmentId), decodeTopic, { signal: controller.signal })
 				.then((fresh) => {
 					if (controller.signal.aborted) return;
 					for (const item of fresh.items) cachedWordsRef.current.set(item.id, item);
@@ -858,7 +879,7 @@ function TopicStudySession({
 					// Keep the already-applied completion stages when background refresh fails.
 				});
 		},
-		[id, page, request],
+		[assignmentId, id, page, request],
 	);
 
 	const primaryButtonText = label(
@@ -1039,16 +1060,18 @@ function TopicStudySession({
 							</section>
 						) : practice ? (
 							<TopicSentencePractice
-								key={`${id}-${page}`}
+								key={`${practiceScope}-${page}`}
 								topicId={id}
 								accountId={accountId}
 								page={page}
 								pages={data.pages}
 								wordLookup={wordLookup}
 								initialSessionId={resumeSessionId}
+								storageScope={practiceScope}
+								assignmentId={assignmentId}
 								request={request}
 								back={() => {
-									clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
+									clearPracticeSessionId(practiceSessionStorageKey(accountId, practiceScope, page));
 									setResumeSessionId(undefined);
 									setPractice(false);
 									setSelected(words[words.length - 1].id);
@@ -1140,6 +1163,7 @@ function TopicStudySession({
 												key={`${accountId ?? "anon"}:${id}:${word.id}`}
 												topicId={id}
 												entryId={word.id}
+												assignmentId={assignmentId}
 												wordLabel={word.word}
 												wordStage={word.stage}
 												cameraStatus={word.cameraStatus ?? "NONE"}
@@ -1630,7 +1654,7 @@ function TopicStudySession({
 									initialWordPending.current = undefined;
 									initialStepPending.current = undefined;
 									setUnresolvedWordMessage("");
-									clearPracticeSessionId(practiceSessionStorageKey(accountId, id, page));
+									clearPracticeSessionId(practiceSessionStorageKey(accountId, practiceScope, page));
 									setResumeSessionId(undefined);
 									setData(undefined);
 									setPage(next);

@@ -105,34 +105,93 @@ export function createPresentationCache<R extends { data?: unknown; problem?: Sh
   return { peek, refresh, loaded: () => [...pages.values()], read: (page: number, signal: AbortSignal) => Promise.resolve(peek(page) ?? refresh(page, signal)) };
 }
 
+type PresentationRefreshOptions = { force?: boolean; passive?: boolean };
+const presentationWatchers = new Map<string, Set<(options?: PresentationRefreshOptions) => Promise<void>>>();
+
+function presentationKey(source: PresentationSource) {
+  return `${source.kind}:${source.id}`;
+}
+
+export function refreshPresentation(source: PresentationSource, options?: PresentationRefreshOptions) {
+  const watchers = presentationWatchers.get(presentationKey(source));
+  if (!watchers) return Promise.resolve();
+  return Promise.all([...watchers].map(refresh => refresh(options))).then(() => undefined);
+}
+
 export function watchPresentation(source: PresentationSource, page: number, update: (result: PresentationResult, stale: boolean) => void, load?: PresentationLoader, initial?: PresentationResult, follow = false) {
   const controller = new AbortController();
-  let timer: ReturnType<typeof setTimeout>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   let result: PresentationResult | undefined = initial;
-  let pending = false;
+  let inFlight: Promise<void> | undefined;
+  let pendingForce = false;
   let stopped = false;
   let retryAt = 0;
+  let errorRetryAt = 0;
   let failures = 0;
-  const refresh = async () => {
-    if (stopped || pending || Date.now() < retryAt) return;
-    pending = true;
+  const schedulePoll = (delay: number) => {
     clearTimeout(timer);
-    const value = await (load ? load(page, controller.signal) : readPresentation(source, page, controller.signal));
-    pending = false;
-    if (stopped) return;
-    const transient = value.problem === "busy" || value.problem === "failed";
-    result = transient && result?.data ? result : value;
-    update(result, transient && Boolean(result.data));
-    if (value.problem === "gone") { stopped = true; return; }
-    failures = transient ? failures + 1 : 0;
-    const delay = transient ? presentationRetryDelay(failures) : 60_000;
-    // Focus/visibility events cannot bypass a failed request's backoff or duplicate a recent success.
-    retryAt = Date.now() + (transient ? delay : 5_000);
-    if (source.kind !== "shared" && !follow) timer = setTimeout(() => void refresh(), delay);
+    if (!stopped && source.kind !== "shared" && !follow) timer = setTimeout(() => void refresh({ passive: true }), delay);
   };
+  const refresh = (options?: PresentationRefreshOptions): Promise<void> => {
+    const force = Boolean(options?.force);
+    const passive = Boolean(options?.passive);
+    if (stopped) return Promise.resolve();
+    if (typeof document !== "undefined" && document.hidden && result?.data) {
+      if (force) pendingForce = true;
+      if (passive) schedulePoll(60_000);
+      return Promise.resolve();
+    }
+    if (inFlight) {
+      if (force) pendingForce = true;
+      return inFlight;
+    }
+    const now = Date.now();
+    if (now < errorRetryAt) return Promise.resolve();
+    if (!force && !pendingForce && now < retryAt) return Promise.resolve();
+    pendingForce = false;
+    clearTimeout(timer);
+    const run = (async () => {
+      const value = await (load ? load(page, controller.signal) : readPresentation(source, page, controller.signal));
+      if (stopped) return;
+      const transient = value.problem === "busy" || value.problem === "failed";
+      result = transient && result?.data ? result : value;
+      update(result, transient && Boolean(result.data));
+      if (value.problem === "gone") { stopped = true; return; }
+      failures = transient ? failures + 1 : 0;
+      const delay = transient ? presentationRetryDelay(failures) : 60_000;
+      // Focus/visibility events cannot bypass a failed request's backoff or duplicate a recent success.
+      errorRetryAt = transient ? Date.now() + delay : 0;
+      retryAt = Date.now() + (transient ? delay : 5_000);
+      schedulePoll(delay);
+    })().finally(() => {
+      if (inFlight === run) inFlight = undefined;
+      if (pendingForce && !stopped && Date.now() >= errorRetryAt && (typeof document === "undefined" || !document.hidden)) {
+        void refresh({ force: true });
+      }
+    });
+    inFlight = run;
+    return run;
+  };
+  const key = presentationKey(source);
+  let watchers = presentationWatchers.get(key);
+  if (!watchers) {
+    watchers = new Set();
+    presentationWatchers.set(key, watchers);
+  }
+  watchers.add(refresh);
   if (initial?.data) {
     update(initial, false);
-    if (source.kind !== "shared" && !follow) timer = setTimeout(() => void refresh(), 60_000);
+    schedulePoll(60_000);
   } else void refresh();
-  return { refresh, stop: () => { stopped = true; clearTimeout(timer); controller.abort(); } };
+  return {
+    refresh,
+    stop: () => {
+      stopped = true;
+      pendingForce = false;
+      clearTimeout(timer);
+      controller.abort();
+      watchers.delete(refresh);
+      if (!watchers.size) presentationWatchers.delete(key);
+    },
+  };
 }

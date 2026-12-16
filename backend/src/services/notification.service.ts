@@ -132,7 +132,7 @@ export async function deliverNotificationBatch(send = sendPush, onlyUser?: Types
       const notices = await UserNotification.find({userId: device.userId, createdAt: {$gt: device.deliveredAt}, expiresAt: {$gt: now}}).sort({createdAt: 1}).limit(10);
       for (const notice of notices) {
         // Local study alarms alert offline; their push only synchronizes the inbox badge silently.
-        const enabled = !notice.kind.startsWith('CLASS_') && (notice.kind === 'STUDY_REMINDER' || notice.kind === 'TEST' || notice.kind === 'REWARD' ||
+        const enabled = !notice.kind.startsWith('CLASS_') && !notice.kind.startsWith('ASSIGNMENT_') && (notice.kind === 'STUDY_REMINDER' || notice.kind === 'TEST' || notice.kind === 'REWARD' ||
           (notice.kind === 'TEACHER' ? settings?.notificationPreferences?.updates !== false :
             notice.kind === 'NEW_WORDS' ? settings?.notificationPreferences?.newWords !== false : settings?.notificationPreferences?.favorites !== false));
         // Re-check ownership immediately before delivery after a token transfer/logout.
@@ -142,6 +142,7 @@ export async function deliverNotificationBatch(send = sendPush, onlyUser?: Types
           if (!currentUser?.isActive() || currentUser.passwordVersion !== activeSession.passwordVersion ||
               sessionEpoch(currentUser.sessionRevocationEpoch) !== sessionEpoch(activeSession.userEpoch)) break;
           await assertSessionChain(activeSession);
+          // Data-only delivery lets Android reject queued pushes for a logged-out account.
           const unreadCount = await UserNotification.countDocuments({userId: device.userId, read: false, expiresAt: {$gt: new Date()}});
           // Reviewer text stays in the authenticated inbox, never on the lock screen.
           await send(device.token, notice.kind === 'TEACHER' ? {...notice.toObject(),

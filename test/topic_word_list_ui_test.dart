@@ -83,11 +83,21 @@ class _FailingTopicsService extends _TreeLearningService {
 class _OfflineLessonService extends _TreeLearningService {
   bool offline = false;
   @override
-  Future<LearningPage> topic(String id, {int page = 1, String stage = 'ALL'}) {
+  Future<LearningPage> topic(
+    String id, {
+    int page = 1,
+    String stage = 'ALL',
+    String? assignmentId,
+  }) {
     if (offline) {
       return Future.error(Exception('NETWORK_ERROR http://localhost:8001'));
     }
-    return super.topic(id, page: page, stage: stage);
+    return super.topic(
+      id,
+      page: page,
+      stage: stage,
+      assignmentId: assignmentId,
+    );
   }
 }
 
@@ -145,7 +155,7 @@ class _TreeLearningService extends DemoLearningService {
   ];
 
   @override
-  Future<void> start(String id) async {
+  Future<void> start(String id, {String? assignmentId}) async {
     startedIds.add(id);
     enrolled = true;
   }
@@ -200,6 +210,7 @@ class _TreeLearningService extends DemoLearningService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async {
     if (id == _parentCommId) {
       return LearningPage(

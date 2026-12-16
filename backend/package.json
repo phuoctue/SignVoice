@@ -24,6 +24,7 @@
     "db:restore-dictionary-local": "node scripts/restore-dictionary-local.cjs",
     "db:indexes": "tsx scripts/repair-indexes.ts",
     "db:create-indexes:prod": "node --require tsx/cjs -- scripts/create-prod-indexes.ts",
+    "db:import-vsl400:test": "tsx -- scripts/import-vsl400-words-test.ts",
     "db:backfill-editorial:prod": "tsx -- scripts/backfill-editorial-metadata.ts --target production",
     "db:backfill-editorial:test": "tsx -- scripts/backfill-editorial-metadata.ts --target test",
     "db:import-meaning-en:test": "tsx -- scripts/import-meaning-en.ts --target test",

@@ -92,7 +92,7 @@ beforeEach(async () => {
   vi.stubEnv('CAMERA_GATE_ENABLED', 'true');
   const {access: realAccess} = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
   vi.mocked(access).mockImplementation(async file => {
-    if (String(file).endsWith(exemptVideoFile) || ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`))) return;
+    if (String(file).endsWith(exemptVideoFile) || ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`) || String(file).endsWith(`${mediaId(i)}-1.jpg`))) return;
     return realAccess(file);
   });
   vi.mocked(existsSync).mockImplementation(file => String(file).endsWith(exemptVideoFile) || ids.some((_, i) => String(file).endsWith(`${mediaId(i)}.mp4`)) || realExistsSync(file));
@@ -352,7 +352,7 @@ describe('camera evidence and server lesson gate', () => {
     const started = lane === 'session' ? await startPracticeSession(user, topic, { page: 1, review: false }) : null;
     await DictionaryEntry.updateOne({ _id: ids[0] }, { $set: {
       videoUrl: '/sign-media/3b64af5e9829ba67da8002cbe381ceac5e95c8315ac15d9ecb927d5bf659b4af.mp4',
-      thumbnailUrl: 'https://example.com/exempt.jpg',
+      thumbnailUrl: `/sign-media/${mediaId(0)}-1.jpg`,
     } });
     if (lane === 'self-rating') {
       await request(app).patch(`/api/v1/learning/words/${ids[0]}/progress`).set('Authorization', auth).send({ stage: 'REMEMBERED' }).expect(200);

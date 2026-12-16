@@ -2,8 +2,25 @@ import {record} from './auth-session.ts';
 import {localePath, type Locale} from './i18n/types.ts';
 
 const objectId = /^[a-f\d]{24}$/i;
-export type ClassSummary = {id: string; name: string; description: string; joinMode: 'OPEN' | 'APPROVE'; status: 'ACTIVE' | 'ARCHIVED'; studentCount: number; pendingCount: number; joinCodeActive: boolean};
-export type ClassMember = {memberId: string; displayName: string; note: string; state: 'ACTIVE' | 'PENDING'; joinedAt?: string};
+export type ClassSummary = {
+  id: string;
+  name: string;
+  description: string;
+  joinMode: 'OPEN' | 'APPROVE';
+  status: 'ACTIVE' | 'ARCHIVED';
+  studentCount: number;
+  pendingCount: number;
+  joinCodeActive: boolean;
+  assignmentCount?: number;
+  dueSoonCount?: number;
+};
+export type ClassMember = {
+  memberId: string;
+  displayName: string;
+  note: string;
+  state: 'ACTIVE' | 'PENDING';
+  joinedAt?: string;
+};
 export type ClassPreview = {className: string; teacherName: string; teacherVerified: boolean; joinMode: 'OPEN' | 'APPROVE'; consentVersion: string};
 export type MyClass = {classId: string; name: string; teacherName: string; teacherVerified: boolean; state: 'ACTIVE' | 'PENDING'; role: 'TEACHER' | 'STUDENT'; classAlias: string; archived: boolean; suspended: boolean; consentCurrent: boolean; consentVersion: string; studentPath: string | null};
 export type ClassInvite = ClassPreview & {id: string};
@@ -17,8 +34,12 @@ function summary(value: unknown): ClassSummary | undefined {
   const row = record(value);
   if (typeof row?.id !== 'string' || !objectId.test(row.id) || typeof row.name !== 'string' || !['OPEN', 'APPROVE'].includes(String(row.joinMode)) || !['ACTIVE', 'ARCHIVED'].includes(String(row.status))) return;
   if (typeof row.studentCount !== 'number' || typeof row.pendingCount !== 'number') return;
-  return {id: row.id, name: row.name, description: typeof row.description === 'string' ? row.description : '', joinMode: row.joinMode as ClassSummary['joinMode'], status: row.status as ClassSummary['status'],
-    studentCount: row.studentCount, pendingCount: row.pendingCount, joinCodeActive: row.joinCodeActive === true};
+  return {
+    id: row.id, name: row.name, description: typeof row.description === 'string' ? row.description : '', joinMode: row.joinMode as ClassSummary['joinMode'], status: row.status as ClassSummary['status'],
+    studentCount: row.studentCount, pendingCount: row.pendingCount, joinCodeActive: row.joinCodeActive === true,
+    ...(typeof row.assignmentCount === 'number' && row.assignmentCount >= 0 ? {assignmentCount: Math.floor(row.assignmentCount)} : {}),
+    ...(typeof row.dueSoonCount === 'number' && row.dueSoonCount >= 0 ? {dueSoonCount: Math.floor(row.dueSoonCount)} : {}),
+  };
 }
 export function decodeClasses(value: unknown) {
   const row = record(value), items = list(row?.items, summary);
@@ -33,7 +54,10 @@ export function decodeMembers(value: unknown) {
   const items = list(record(value)?.items, (raw): ClassMember | undefined => {
     const row = record(raw);
     if (typeof row?.memberId !== 'string' || !objectId.test(row.memberId) || typeof row.displayName !== 'string' || !['ACTIVE', 'PENDING'].includes(String(row.state))) return;
-    return {memberId: row.memberId, displayName: row.displayName, note: typeof row.note === 'string' ? row.note : '', state: row.state as ClassMember['state'], ...(typeof row.joinedAt === 'string' ? {joinedAt: row.joinedAt} : {})};
+    return {
+      memberId: row.memberId, displayName: row.displayName, note: typeof row.note === 'string' ? row.note : '', state: row.state as ClassMember['state'],
+      ...(typeof row.joinedAt === 'string' ? {joinedAt: row.joinedAt} : {}),
+    };
   });
   return items ? {items} : undefined;
 }

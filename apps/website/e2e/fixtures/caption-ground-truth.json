@@ -1,0 +1,565 @@
+[
+  {
+    "clip": "r5-1151cc8d-cds-bottom",
+    "hash": "1151cc8d3af4e3e290827d47ae96470a7ad2ac3484d9022d0185b62a8a471751",
+    "frame": 39,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "cds-dark-bottom",
+    "textBoxes": [[172, 314, 468, 333]]
+  },
+  {
+    "clip": "r5-0607b565-haily-bottom-left",
+    "hash": "0607b565afa51d07a9e17422f3a18e8cf3fa19afd678148af7fd118a5408a45f",
+    "frame": 50,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-left",
+    "textBoxes": [[6, 298, 195, 340]],
+    "frameRanges": [
+      {"startFrame": 18, "endFrame": 34, "textBoxes": [[0, 289, 205, 340]]},
+      {"startFrame": 35, "endFrame": 99, "textBoxes": [[6, 298, 195, 340]]}
+    ]
+  },
+  {
+    "clip": "r5-f67e4161-nnkh-left-multiline",
+    "hash": "f67e4161a338a57e8b137d8b9f2404a127105e71c6112c506d8ca175d11eae17",
+    "frame": 61,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "nnkh-left-multiline",
+    "textBoxes": [[53, 106, 194, 147], [62, 164, 188, 204]]
+  },
+  {
+    "clip": "r5-2b8869b3-green-2line",
+    "hash": "2b8869b34bd3b307378c1849a412f5cf2f8a36177d893342d3f8d831af8736a0",
+    "frame": 243,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-2line",
+    "textBoxes": [[142, 304, 500, 323], [84, 325, 554, 346]]
+  },
+  {
+    "clip": "r5-31c43166-cds-2line",
+    "hash": "31c43166923d74ced3a87a9282b8662d739fd354926ba2910b64827eb42b367d",
+    "frame": 77,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "cds-dark-2line",
+    "textBoxes": [[80, 294, 562, 315], [204, 322, 436, 344]]
+  },
+  {
+    "clip": "r5-bec3ee0d-qipedc-720p",
+    "hash": "bec3ee0dadda966212cd544c9007ae99c7d5995e7fc599d0e6e89f81fc0c6cc1",
+    "frame": 63,
+    "size": [1280, 720],
+    "v31": false,
+    "layout": "qipedc-teal-720p",
+    "textBoxes": [[1088, 56, 1244, 94]]
+  },
+  {
+    "clip": "v31-2b804008-haily-center",
+    "hash": "2b804008f513c79e5e2a3382737a4322a4dfa2ad1c46b6db509d23d50726b655",
+    "frame": 72,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-center",
+    "textBoxes": [[171, 304, 470, 344]]
+  },
+  {
+    "clip": "v31-97a5dd30-haily-2line",
+    "hash": "97a5dd30676a54f792b4b46876e4950018f1fda2bca7ef9c59d3c1e3d68ebbaa",
+    "frame": 45,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-2line",
+    "textBoxes": [[8, 250, 260, 294], [48, 304, 168, 336]]
+  },
+  {
+    "clip": "v31-9d0c668b-haily-wide",
+    "hash": "9d0c668bcbf58f7b497502105e1619a642eac45a493fb7ffd8fa378f010d0d9d",
+    "frame": 132,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-wide",
+    "textBoxes": [[14, 314, 626, 348]]
+  },
+  {
+    "clip": "v31-dff339c4-haily-wide",
+    "hash": "dff339c4eab0ab0a41d5c733bd2102885978aeb1177da444643691e91aec45e9",
+    "frame": 97,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-wide",
+    "textBoxes": [[72, 314, 568, 350]]
+  },
+  {
+    "clip": "v31-17d63574-nnkh-left",
+    "hash": "17d635745f97ab399efbe7c8b1978b12ed15e4fc5910cca41c31fced4433a918",
+    "frame": 43,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "nnkh-left-multiline",
+    "textBoxes": [[50, 114, 218, 150], [14, 166, 252, 206]]
+  },
+  {
+    "clip": "v31-e0d8be39-nnkh-5line",
+    "hash": "e0d8be39ab77b400230086c6f38010375dc9e44bfe638ac57ba1f31cf12ece67",
+    "frame": 98,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "nnkh-left-5line",
+    "textBoxes": [[29, 56, 311, 97], [26, 100, 208, 142], [28, 152, 186, 186], [26, 204, 240, 244], [38, 326, 283, 347]]
+  },
+  {
+    "clip": "v31-9a9f7108-nnkh-3line",
+    "hash": "9a9f71087c2a0c83e683f8331e1caf78ddb3c42e8c8e8cf6ee36ab7a29d5594d",
+    "frame": 46,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "nnkh-left-3line",
+    "textBoxes": [[18, 110, 274, 154], [56, 166, 236, 206], [82, 218, 208, 256]]
+  },
+  {
+    "clip": "v31-23e68497-cds-red-outline",
+    "hash": "23e684970466165609601f8f9c54f08a6e2c830ca856106547cf6bd4b8f2814a",
+    "frame": 70,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "cds-colored-outline",
+    "textBoxes": [[12, 308, 628, 336]]
+  },
+  {
+    "clip": "v31-51443de0-cds-green-outline",
+    "hash": "51443de0d5af10d81f4726e1cd570bd39e399cd7da92f7c125eb62074ceb8cf8",
+    "frame": 101,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "cds-colored-outline",
+    "textBoxes": [[170, 308, 474, 336]]
+  },
+  {
+    "clip": "v31-914d9bbe-speech-bubble",
+    "hash": "914d9bbe4b1eb265565f1f72763b7a371fac4aa524168d4581a5d1c669c6e229",
+    "frame": 64,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "speech-bubble-top-left",
+    "textBoxes": [[62, 34, 250, 48], [56, 52, 260, 68], [48, 74, 270, 88]]
+  },
+  {
+    "clip": "v31-54c6d824-gray-bar",
+    "hash": "54c6d824883c090c6f792703d8f5fcf2d2f85c415ea136814f4a1a50094f0d5c",
+    "frame": 101,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "gray-bar-bottom",
+    "textBoxes": [[100, 320, 540, 336]],
+    "frameRanges": [
+      {"startFrame": 0, "endFrame": 200, "textBoxes": [[100, 320, 540, 336]]},
+      {"startFrame": 201, "endFrame": 201, "textBoxes": [[57, 319, 583, 336]]}
+    ]
+  },
+  {
+    "clip": "v31-b68c6c88-gray-bar-wide",
+    "hash": "b68c6c88f9271f2445459195d8078903b3295c924d88115547e95e5fa31c277f",
+    "frame": 112,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "gray-bar-wide",
+    "textBoxes": [[26, 320, 616, 336]]
+  },
+  {
+    "clip": "v31-c331257f-changing-pill",
+    "hash": "c331257f5c27eda9b77b1d9a8322fbc1a27220549f139ba4c5717770a95782f5",
+    "frame": 157,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "changing-dark-pill",
+    "textBoxes": [[164, 326, 478, 342]]
+  },
+  {
+    "clip": "v31-960b3923-changing-posters",
+    "hash": "960b3923d507c84de1123cf5943c7269c15e21c26f5795f92b35dac661637da5",
+    "frame": 131,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "changing-bar-cluttered",
+    "textBoxes": [[200, 306, 444, 322], [192, 324, 452, 340]]
+  },
+  {
+    "clip": "v31-c9e7a0bf-green-slide",
+    "hash": "c9e7a0bf0f1c019b9f81869316260978eca77d000852ecda86c944c83684d0d3",
+    "frame": 212,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-slide",
+    "textBoxes": [[22, 302, 616, 322], [80, 324, 560, 346]]
+  },
+  {
+    "clip": "v31-d98a36a0-green-slide",
+    "hash": "d98a36a0972e4fb667bcbe8cd5614134b09e487f038b29e228189a07d94c5e67",
+    "frame": 220,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-slide",
+    "textBoxes": [[120, 302, 520, 322], [112, 324, 528, 346]]
+  },
+  {
+    "clip": "v31-037aec97-qipedc-teal",
+    "hash": "037aec97edc0dae404214a7a7b1e7d7a9a432710928716509952611394676441",
+    "frame": 47,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-teal",
+    "textBoxes": [[512, 29, 621, 46]]
+  },
+  {
+    "clip": "fix-bo",
+    "hash": "246b316087ab603200f19ef05ca5595dc580743ac7fdd604620d38c7cea0fb46",
+    "frame": 48,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[602, 26, 623, 44]]
+  },
+  {
+    "clip": "fix-cha",
+    "hash": "65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470",
+    "frame": 56,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[593, 28, 621, 44]]
+  },
+  {
+    "clip": "fix-A0556-chi-gai",
+    "hash": "0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449",
+    "frame": 49,
+    "size": [598, 640],
+    "v31": false,
+    "layout": "uncaptioned-studio",
+    "textBoxes": []
+  },
+  {
+    "clip": "fix-me",
+    "hash": "1f1be4d30fb1d1d2ac33106c2ebfca2939e25accb2d347bf85dbb9d76ede91e7",
+    "frame": 75,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "viesign-blue",
+    "textBoxes": [[484, 296, 541, 323]]
+  },
+  {
+    "clip": "fix-anh",
+    "hash": "cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4",
+    "frame": 79,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "viesign-blue",
+    "textBoxes": [[477, 289, 545, 316]]
+  },
+  {
+    "clip": "fix-em",
+    "hash": "1ed5bf82e340648d39e0b74449f070a97c0bd3eaa61a4d179b72d904a497e077",
+    "frame": 79,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "viesign-blue",
+    "textBoxes": [[483, 296, 540, 315]]
+  },
+  {
+    "clip": "fix-T0114",
+    "hash": "88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d",
+    "frame": 45,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "viesign-blue",
+    "textBoxes": [[345, 295, 603, 323]]
+  },
+  {
+    "clip": "fix-QIPEDC-254f066e",
+    "hash": "254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64",
+    "frame": 82,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[291, 26, 621, 47]]
+  },
+  {
+    "clip": "fix-long-0fd730d6",
+    "hash": "0fd730d69c10f62d5a872602175a8d7e2a4264443edda2de213f663504fdcfd9",
+    "frame": 79,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[238, 28, 621, 47]]
+  },
+  {
+    "clip": "fix-long-beae13e9",
+    "hash": "beae13e97ca51fef5d4c283c49879a267f639d859aea2814ccef769a3e74e600",
+    "frame": 74,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[300, 26, 622, 47]]
+  },
+  {
+    "clip": "fix-T0227",
+    "hash": "1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab",
+    "frame": 68,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "viesign-blue",
+    "textBoxes": [[311, 293, 614, 323]]
+  },
+  {
+    "clip": "fix-chi",
+    "hash": "e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a",
+    "frame": 59,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[599, 28, 621, 46]]
+  },
+  {
+    "clip": "fix-con-nai",
+    "hash": "0551b795f9679df95e539ba47a0bb2f5d17323e25967fa1b14f8ac0a3a490084",
+    "frame": 76,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[561, 29, 621, 43]]
+  },
+  {
+    "clip": "fix-r4-dong-ho-bao-thuc",
+    "hash": "5ba502a7ed2485e78ef90581c4526c758e0ec69bf4ff3d86d7999c29bcef5181",
+    "frame": 31,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "viesign-blue",
+    "textBoxes": [[317, 291, 609, 323]]
+  },
+  {
+    "clip": "fix-r4-tap-the",
+    "hash": "0a717c6f4f10f39aec69c65b550914cd389a879eb005a03afc5875ab2bb206f8",
+    "frame": 51,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[560, 27, 623, 47]]
+  },
+  {
+    "clip": "fix-green-0c1acb73",
+    "hash": "0c1acb73299f0960068b97977efdf5e2e4746f75194b9f86b0443460bfcec3f4",
+    "frame": 60,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-1line",
+    "textBoxes": [[62, 304, 578, 324]]
+  },
+  {
+    "clip": "fix-green-94a26eb2",
+    "hash": "94a26eb2dac3ff16e15c0c403f78dbd9db7b1dea346f844dbaa0d6703e3f9b17",
+    "frame": 190,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-2line",
+    "textBoxes": [[31, 302, 608, 322], [32, 324, 608, 346]]
+  },
+  {
+    "clip": "ext-outdoor-06bd3c16",
+    "hash": "06bd3c16c682033ca8d08d29ae3b61df909aca97a136aabe950b80b3cc5ca9e2",
+    "frame": 130,
+    "size": [360, 640],
+    "v31": false,
+    "layout": "uncaptioned-outdoor",
+    "textBoxes": []
+  },
+  {
+    "clip": "ext-outdoor-09e2c354",
+    "hash": "09e2c354198d1b51705ade7c3115191c615a2d3c36deedffe684185160d65809",
+    "frame": 37,
+    "size": [360, 640],
+    "v31": false,
+    "layout": "uncaptioned-outdoor",
+    "textBoxes": []
+  },
+  {
+    "clip": "ext-outdoor-0c14b173",
+    "hash": "0c14b1739e051bd07d47833ec27f464912f967b461193f67c28c78c1be611c77",
+    "frame": 40,
+    "size": [360, 640],
+    "v31": false,
+    "layout": "uncaptioned-outdoor",
+    "textBoxes": []
+  },
+  {
+    "clip": "ext-studio-37f91f9a",
+    "hash": "37f91f9a3492faaed9904922a9a8aa6f63e946bb0e2a39d5bbe99994fba42af4",
+    "frame": 34,
+    "size": [544, 640],
+    "v31": false,
+    "layout": "uncaptioned-studio",
+    "textBoxes": []
+  },
+  {
+    "clip": "ext-qipedc-border-0a5dce2a",
+    "hash": "0a5dce2ac68eaea917a06cd5d94e9867ad8ba6540c4084a46d0e2f4a84b32d73",
+    "frame": 67,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[601, 25, 622, 43]]
+  },
+  {
+    "clip": "ext-single-char-00e4d4ed",
+    "hash": "00e4d4ed972b8dbea695bcccc4283817a3cf2992ab51f4750a580bc5801db4b1",
+    "frame": 57,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-single-char",
+    "textBoxes": [[613, 30, 622, 43]]
+  },
+  {
+    "clip": "ext-keo-co-031c6f9b",
+    "hash": "031c6f9bb4e5d7581194551a5bd7252939d403b4c019efb683af60bbe6482d7c",
+    "frame": 49,
+    "size": [640, 360],
+    "v31": false,
+    "layout": "qipedc-teal",
+    "textBoxes": [[569, 29, 622, 43]]
+  },
+  {
+    "clip": "chg-31abb2cb-green-2state",
+    "hash": "31abb2cbe790a0f2380aaa1a8242eaa1674f3d4e0d4ad54230ec0c0872bce0e7",
+    "frame": 60,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-changing",
+    "textBoxes": [[147, 304, 494, 324], [178, 326, 464, 346]],
+    "frameRanges": [
+      {"startFrame": 0, "endFrame": 6, "textBoxes": [[32, 300, 608, 322], [36, 324, 604, 346]]},
+      {"startFrame": 25, "endFrame": 108, "textBoxes": [[147, 304, 494, 324], [178, 326, 464, 346]]}
+    ]
+  },
+  {
+    "clip": "chg-ccb9cc94-green-2state",
+    "hash": "ccb9cc94a2a1f5974f6ac5a98217ebf2a8f82de69599a26bfeeb63d4f72b5ce9",
+    "frame": 235,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-changing",
+    "textBoxes": [[49, 298, 591, 322], [58, 324, 582, 346]],
+    "frameRanges": [
+      {"startFrame": 47, "endFrame": 150, "textBoxes": [[170, 303, 469, 324]]},
+      {"startFrame": 230, "endFrame": 360, "textBoxes": [[49, 298, 591, 322], [58, 324, 582, 346]]}
+    ]
+  },
+  {
+    "clip": "chg-ce3e4733-green-2state",
+    "hash": "ce3e47331e88c8e6638fc3e4f431461e351fb7ac916ede136feeb62ee8d9dc6d",
+    "frame": 417,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-changing",
+    "textBoxes": [[118, 300, 522, 322], [68, 324, 574, 348]],
+    "frameRanges": [
+      {"startFrame": 83, "endFrame": 260, "textBoxes": [[152, 300, 490, 322], [150, 324, 492, 346]]},
+      {"startFrame": 410, "endFrame": 650, "textBoxes": [[118, 300, 522, 322], [68, 324, 574, 348]]}
+    ]
+  },
+  {
+    "clip": "chg-db14e6ee-cds-4state",
+    "hash": "db14e6eee5860a298d722f6cec586e663c9920a0dae9051cf620a5fc5ae5a533",
+    "frame": 220,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "cds-changing-4state",
+    "textBoxes": [[103, 298, 538, 326], [260, 328, 380, 352]],
+    "frameRanges": [
+      {"startFrame": 0, "endFrame": 12, "textBoxes": [[130, 309, 510, 341]]},
+      {"startFrame": 29, "endFrame": 90, "textBoxes": [[208, 310, 438, 341]]},
+      {"startFrame": 140, "endFrame": 170, "textBoxes": [[183, 308, 500, 341]]},
+      {"startFrame": 210, "endFrame": 240, "textBoxes": [[103, 298, 538, 326], [260, 328, 380, 352]]}
+    ]
+  },
+  {
+    "clip": "chg-12772092-haily-zoom",
+    "hash": "1277209216547b13a69c8cf81468541e8b6493ab10316bd08d9ba719e3cf76ec",
+    "frame": 60,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-zoom",
+    "textBoxes": [[4, 306, 214, 344]],
+    "frameRanges": [
+      {"startFrame": 22, "endFrame": 32, "textBoxes": [[2, 302, 224, 344]]},
+      {"startFrame": 40, "endFrame": 98, "textBoxes": [[4, 306, 214, 344]]}
+    ]
+  },
+  {
+    "clip": "chg-2d90c140-haily-zoom",
+    "hash": "2d90c1402d9ca5cf59f8664a5d64d06bfb55c301dcf4549cfffd33172488e248",
+    "frame": 75,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-zoom",
+    "textBoxes": [[10, 304, 228, 344]],
+    "frameRanges": [
+      {"startFrame": 26, "endFrame": 38, "textBoxes": [[2, 298, 240, 344]]},
+      {"startFrame": 45, "endFrame": 122, "textBoxes": [[10, 304, 228, 344]]}
+    ]
+  },
+  {
+    "clip": "chg-421e4472-haily-anim",
+    "hash": "421e4472134e5b4bd5bbb0b98970b017793fdc74020688e76abb77eed1326b6f",
+    "frame": 78,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-anim",
+    "textBoxes": [[135, 314, 506, 350]],
+    "frameRanges": [
+      {"startFrame": 15, "endFrame": 30, "textBoxes": [[136, 314, 502, 350]]},
+      {"startFrame": 35, "endFrame": 155, "textBoxes": [[135, 314, 506, 350]]}
+    ]
+  },
+  {
+    "clip": "chg-5999566c-haily-zoom",
+    "hash": "5999566c737ab092107ed4adda2c40a1e05f9b3a05b57f58f4eda991b56a26ad",
+    "frame": 50,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-zoom",
+    "textBoxes": [[8, 304, 224, 342]],
+    "frameRanges": [
+      {"startFrame": 17, "endFrame": 25, "textBoxes": [[22, 306, 210, 338]]},
+      {"startFrame": 35, "endFrame": 78, "textBoxes": [[8, 304, 224, 342]]}
+    ]
+  },
+  {
+    "clip": "chg-9ec148e2-haily-zoom",
+    "hash": "9ec148e2c4864cd8f6e7264a2edf78264dad076dd4a99919478602c9d912d44e",
+    "frame": 50,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-zoom",
+    "textBoxes": [[8, 304, 190, 342]],
+    "frameRanges": [
+      {"startFrame": 9, "endFrame": 18, "textBoxes": [[20, 308, 178, 340]]},
+      {"startFrame": 23, "endFrame": 93, "textBoxes": [[8, 304, 190, 342]]}
+    ]
+  },
+  {
+    "clip": "chg-c805f132-haily-anim",
+    "hash": "c805f13270dbef5faaac2264b7716c56720707352b921981492141d0c7cc46fa",
+    "frame": 60,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-anim",
+    "textBoxes": [[174, 312, 469, 350]],
+    "frameRanges": [
+      {"startFrame": 10, "endFrame": 24, "textBoxes": [[174, 312, 466, 350]]},
+      {"startFrame": 27, "endFrame": 108, "textBoxes": [[174, 312, 469, 350]]}
+    ]
+  }
+]

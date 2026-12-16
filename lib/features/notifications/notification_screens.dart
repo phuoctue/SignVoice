@@ -250,7 +250,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                      item['kind'] == 'REVIEW'
+                      item['kind'] == 'ASSIGNMENT_NEW'
+                          ? Icons.assignment_outlined
+                          : item['kind'] == 'REVIEW'
                           ? Icons.school_outlined
                           : Icons.menu_book_outlined,
                       color: Theme.of(context).colorScheme.primary,

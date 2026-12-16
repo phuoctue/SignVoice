@@ -1,7 +1,9 @@
 ﻿import { Schema, model } from 'mongoose';
 
 import type {Types} from 'mongoose';
+import {assignmentTimingSchema} from './Class.model';
 export const ReviewQuiz = model('ReviewQuiz', new Schema({
+  assignmentId: Schema.Types.ObjectId, assignmentTiming: assignmentTimingSchema,
   userId: { type: Schema.Types.ObjectId, required: true },
   topicId: { type: Schema.Types.ObjectId, required:function(this:{collectionId?:Types.ObjectId; reviewScope?:string}) { return !this.collectionId && !this.reviewScope; } },
   reviewScope: {type: String, enum: ['TODAY']},
@@ -20,7 +22,7 @@ export const ReviewQuiz = model('ReviewQuiz', new Schema({
   gradingUntil: { type: Date, default: null },
   completedAt: { type: Date, default: null },
 }, { timestamps: true, collection: 'learning_review_quizzes' })
-  .index({ userId: 1, topicId: 1 }, { name:'draft_topic_scope', unique: true, partialFilterExpression: { status: 'DRAFT', topicId:{$exists:true} } })
+  .index({ userId: 1, topicId: 1, assignmentId: 1 }, { name:'draft_topic_context_scope', unique: true, partialFilterExpression: { status: 'DRAFT', topicId:{$exists:true} } })
   .index({ userId: 1, collectionId: 1 }, { name:'draft_collection_scope', unique: true, partialFilterExpression: { status: 'DRAFT', collectionId:{$exists:true} } })
   .index({ userId: 1, createdAt: -1 })
   .index({userId: 1, reviewScope: 1}, {name: 'draft_review_queue_scope', unique: true, partialFilterExpression: {status: 'DRAFT', reviewScope: {$exists: true}}})

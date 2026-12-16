@@ -51,6 +51,7 @@ class _RedesignLessonService extends DemoLearningService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async {
     final labels = ['bạn khỏe không', 'chào', 'chào mừng'];
     return LearningPage(

@@ -192,6 +192,7 @@ function isAbortLike(error: unknown): boolean {
 export type UseCameraPracticeArgs = {
 	topicId: string;
 	entryId: string;
+	assignmentId?: string;
 	signTemplate: SignTemplateRef | null | undefined;
 	policy: CameraPolicy;
 	request: SessionRequest;
@@ -202,6 +203,7 @@ export type UseCameraPracticeArgs = {
 export function useCameraPractice({
 	topicId,
 	entryId,
+	assignmentId,
 	signTemplate,
 	policy,
 	request,
@@ -455,7 +457,7 @@ export function useCameraPractice({
 				const verdict = await submitCameraAttempt(
 					request,
 					topicId,
-					pending.payload,
+					assignmentId ? { ...pending.payload, assignmentId } : pending.payload,
 					controller.signal,
 				);
 				if (controller.signal.aborted || !mountedRef.current) return;
@@ -497,7 +499,7 @@ export function useCameraPractice({
 				if (submitAbortRef.current === controller) submitAbortRef.current = null;
 			}
 		},
-		[entryId, request, startCooldown, topicId, label, t],
+		[assignmentId, entryId, request, startCooldown, topicId, label, t],
 	);
 
 	// Pre-check browser camera permission before click so blocked users see a calm guide immediately.

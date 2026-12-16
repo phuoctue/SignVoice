@@ -23,6 +23,8 @@ def ranked_candidates(labels,scores,allowed):
 
 class Engine:
     def __init__(self,model_dir):
+        from .gesturesign_session import enabled
+        self.gesturesign=enabled()
         import tensorflow as tf
         # Small sequence models should not monopolize the CPU cores needed by
         # MediaPipe and OpenCV. Set this before TensorFlow creates its pools.
@@ -51,8 +53,11 @@ class Engine:
             head.probability_fusion=self.ensemble
         self.model_lock=threading.Lock()
         cv2.setNumThreads(1)
+        if self.gesturesign:
+            from .gesturesign_session import WordSessionPool
+            self.word_sessions=WordSessionPool()
     def info(self):
-        return dict(ready=True,word_classes=len(self.base.word_head.names),feature_pipeline=self.base.config.get('feature_pipeline'),
+        info=dict(ready=True,word_classes=len(self.base.word_head.names),feature_pipeline=self.base.config.get('feature_pipeline'),
             runtime_source='colab_export_with_service_adapter',modes=['words','letters','digits','all'],lm_role='punctuation_only',confidence_calibrated=False,
             stream_protocol=2,detector='on_device_or_service_cpu',
             live_glyph_observations=True,
@@ -65,7 +70,21 @@ class Engine:
             tf_threads=self.compute_threads,camera_runtime='camera_ensemble_v8',camera_adapter_sha256=self.adapter_sha256,
             regression_trace_enabled=bool(os.getenv('AI_TRACE_DIR')),
             opencv=dict(enabled=True,version=cv2.__version__,features=['pixel_conversion','rotation','resize','lk_hand_recovery','hand_roi_hull','lighting_blur_advice']))
-    def session(self,mode,vision=False):return VideoSession(self,mode,vision)
+        if self.gesturesign:
+            from .gesturesign_session import bundle_info
+            descriptor=bundle_info()
+            info.update(word_classes=208,word_engine='gesturesign_208',feature_pipeline='hands_pose_lips_v2',
+                live_word_observations=False,word_model_sha256=descriptor['files']['model200.onnx']['sha256'],
+                word_detector='mediapipe_legacy_holistic_0.10.21',word_fps=8,word_window_ms=3000,
+                legacy_modes=['letters','digits','all'],word_policy=dict(window_ms=3000,sample_fps=8),
+                ensemble_calibration=None)
+        return info
+    def session(self,mode,vision=False):
+        if self.gesturesign and mode=='words':
+            return self.word_sessions.acquire()
+        return VideoSession(self,mode,vision)
+    def close(self):
+        if self.gesturesign:self.word_sessions.close()
 
 class VideoSession:
     def __init__(self,engine,mode,vision=False):

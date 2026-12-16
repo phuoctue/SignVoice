@@ -572,12 +572,19 @@ export function fetchSentenceReviewDue(
 }
 export const sentenceReviewHref = "/app/tu-dien/on-tap/cau";
 
+function validAssignmentId(value?: string): string | undefined {
+	return value && isObjectId(value) ? value.toLowerCase() : undefined;
+}
+
 export function fetchTopicSentences(
 	request: SessionRequest,
 	topicId: string,
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<TopicSentencesData> {
-	return request(`/api/v1/learning/topics/${topicId}/sentences`, decodeTopicSentences, { signal });
+	const aid = validAssignmentId(assignmentId);
+	const qs = aid ? `?assignmentId=${aid}` : "";
+	return request(`/api/v1/learning/topics/${topicId}/sentences${qs}`, decodeTopicSentences, { signal });
 }
 
 export function fetchTopicSentenceSummary(
@@ -594,13 +601,19 @@ export function startSentenceExercise(
 	type: SentenceExerciseType,
 	signal?: AbortSignal,
 	review = false,
+	assignmentId?: string,
 ): Promise<SentenceExerciseData> {
+	const aid = validAssignmentId(assignmentId);
 	return request(
 		`/api/v1/learning/sentences/${unitId}/exercises`,
 		decodeSentenceExercise,
 		{
 			method: "POST",
-			body: review ? { type, mode: "REVIEW" } : { type },
+			body: {
+				type,
+				...(review ? { mode: "REVIEW" } : {}),
+				...(aid ? { assignmentId: aid } : {}),
+			},
 			signal,
 		},
 	);
@@ -611,11 +624,13 @@ export function submitSentenceAnswer(
 	unitId: string,
 	payload: SentenceAnswerPayload,
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<SentenceAnswerVerdict> {
+	const aid = validAssignmentId(assignmentId);
 	const body =
 		"choiceId" in payload
-			? { exerciseId: payload.exerciseId, choiceId: payload.choiceId }
-			: { exerciseId: payload.exerciseId, entryIds: [...payload.entryIds] };
+			? { exerciseId: payload.exerciseId, choiceId: payload.choiceId, ...(aid ? { assignmentId: aid } : {}) }
+			: { exerciseId: payload.exerciseId, entryIds: [...payload.entryIds], ...(aid ? { assignmentId: aid } : {}) };
 	return request(`/api/v1/learning/sentences/${unitId}/answer`, decodeSentenceAnswerVerdict, {
 		method: "POST",
 		body,

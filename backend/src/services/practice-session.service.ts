@@ -15,6 +15,7 @@ import { isCameraExempt } from './camera-exemption';
 import { signTemplateForVideo, withSignTemplates } from './sign-template.service';
 import { assertCameraProgress, cameraPolicy, withCameraProgressBatch } from './camera-practice.service';
 import {LEARNING_READ_OPTIONS, MAX_PRACTICE_WORDS} from './learning-query';
+import {assignmentContext, advanceAssignmentTiming, newAssignmentTiming, recordAssignmentWork, recordAssignmentCompletion} from './assignment-context.service';
 
 const practiceWindow = (page: number) => ({skip: Math.max(0, page * TOPIC_PAGE_SIZE - MAX_PRACTICE_WORDS), limit: Math.min(page * TOPIC_PAGE_SIZE, MAX_PRACTICE_WORDS)});
 
@@ -38,7 +39,7 @@ async function sessionDto(s: StoredPracticeSession & { _id: Types.ObjectId }) {
   return withLearningAssets(current, () => {
     const entryFor = (q: SessionQuestion) => current.find(entry => String(entry._id) === String(q.targetEntryId));
     const cleared = (q: SessionQuestion) => solved(q) || (q.direction === 'CAMERA' && isCameraExempt(entryFor(q)));
-    return { sessionId: String(s._id), status: s.status, page: s.page, expiresAt: s.expiresAt, cameraRequired: s.questions.some(q => q.direction === 'CAMERA' && q.required), remaining: s.questions.filter(q => !cleared(q) && (q.direction !== 'CAMERA' || q.required)).length,
+    return { sessionId: String(s._id), assignmentId: s.assignmentId ? String(s.assignmentId) : null, status: s.status, page: s.page, expiresAt: s.expiresAt, cameraRequired: s.questions.some(q => q.direction === 'CAMERA' && q.required), remaining: s.questions.filter(q => !cleared(q) && (q.direction !== 'CAMERA' || q.required)).length,
       questions: s.questions.map(q => {
         // No target metadata may cross the boundary until every quiz first attempt for this word is immutable.
         if (q.direction === 'CAMERA' && !cameraUnlocked(s, q)) return { questionId: q.questionId, type: 'camera' as const, direction: 'CAMERA' as const, locked: true as const };
@@ -59,9 +60,11 @@ function assertOpen(s: StoredPracticeSession) {
   if (s.status === 'COMPLETED') throw new AppError('Phiên luyện tập đã hoàn tất.', 409, 'PRACTICE_SESSION_COMPLETED');
   if (s.status === 'EXPIRED' || s.expiresAt <= new Date()) throw expired();
 }
-async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session: ClientSession | null = null) {
+async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session: ClientSession | null = null, suppliedAssignment?: string) {
   const s = await PracticeSession.findOne({ _id: id, userId }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session);
   if (!s) throw new AppError('Không tìm thấy phiên luyện tập.', 404, 'PRACTICE_SESSION_NOT_FOUND');
+  if (suppliedAssignment && String(s.assignmentId) !== suppliedAssignment) throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
+  if (s.assignmentId) await assignmentContext(userId, s.assignmentId, session, s.topicId, s.questions.map(q => q.targetEntryId));
   if (s.status !== 'COMPLETED' && (s.status === 'EXPIRED' || s.expiresAt <= new Date())) {
     await PracticeSession.updateOne({ _id: id, userId, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session: session ?? undefined });
     throw expired();
@@ -69,26 +72,29 @@ async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session:
   return s;
 }
 
-/** One active snapshot per owner/topic/page. The account transaction also fences reset and deletion. */
-export async function startPracticeSession(userId: Types.ObjectId, topicId: Types.ObjectId, input: { page: number; review?: boolean; seedSalt?: string }) {
+/** One active snapshot per owner/topic/page/context. The account transaction also fences reset and deletion. */
+export async function startPracticeSession(userId: Types.ObjectId, topicId: Types.ObjectId, input: { page: number; review?: boolean; seedSalt?: string; assignmentId?: string }) {
   return userTransaction(userId, async session => {
+    const context = input.assignmentId ? await assignmentContext(userId, input.assignmentId, session, topicId) : null;
+    const scope = {userId, topicId, page: input.page, assignmentId: context?.assignment._id ?? null};
     const topic = await Category.findOne({ _id: topicId, status: CategoryStatus.ACTIVE }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();
     if (!topic) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
-    if (!await TopicEnrollment.exists({ userId, topicId }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
-    await PracticeSession.updateMany({ userId, topicId, page: input.page, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session });
-    const open = await PracticeSession.findOne({ userId, topicId, page: input.page, status: 'OPEN' }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session);
+    if (context) await TopicEnrollment.updateOne({userId, topicId}, {$setOnInsert: {userId, topicId}}, {upsert: true, session});
+    else if (!await TopicEnrollment.exists({ userId, topicId }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
+    await PracticeSession.updateMany({ ...scope, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session });
+    const open = await PracticeSession.findOne({ ...scope, status: 'OPEN' }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session);
     const window = practiceWindow(input.page);
-    const entries = await DictionaryEntry.find({ categoryId: topicId, status: EntryStatus.PUBLISHED })
+    const entries = await DictionaryEntry.find({ categoryId: topicId, status: EntryStatus.PUBLISHED, ...(context ? {_id: {$in: context.entryIds}} : {}) })
       .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).skip(window.skip).limit(window.limit).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();
     if (open) {
       const targets = new Set(open.questions.map(q => String(q.targetEntryId)));
-      if (targets.size <= MAX_PRACTICE_WORDS && open.questions.length <= MAX_PRACTICE_WORDS * 2 && entries.every(entry => targets.has(String(entry._id)))) return sessionDto(open);
+      if (String(open.assignmentId ?? '') === String(context?.assignment._id ?? '') && (!context || targets.size === entries.length) && targets.size <= MAX_PRACTICE_WORDS && open.questions.length <= MAX_PRACTICE_WORDS * 2 && entries.every(entry => targets.has(String(entry._id)))) return sessionDto(open);
       await PracticeSession.updateOne({_id: open._id, userId}, {$set: {status: 'EXPIRED'}}, {session});
     }
     return withLearningAssets(entries as unknown as Record<string, unknown>[], async () => {
       const pageEntries = entries.slice((input.page - 1) * TOPIC_PAGE_SIZE - window.skip);
       if (!pageEntries.length) throw new AppError('Trang học không tồn tại.', 404, 'PRACTICE_PAGE_NOT_FOUND');
-      const progress = new Map((await WordProgress.find({ userId, entryId: {$in: entries.map(entry => entry._id)} }).select('entryId stage nextReviewAt').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean()).map(p => [String(p.entryId), p]));
+      const progress = new Map((await WordProgress.find({ userId, entryId: {$in: entries.map(entry => entry._id)} }).select('entryId stage nextReviewAt assignmentMasteryWithoutCameraAt').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean()).map(p => [String(p.entryId), p]));
       // One indexed latest receipt per relevant word, never materialize the owner's full practice history.
       const prior = input.review === false ? [] : await DictionaryEntry.aggregate<{_id: Types.ObjectId; score?: number | null}>([
         {$match: {_id: {$in: entries.map(entry => entry._id)}}},
@@ -127,12 +133,14 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
         const q = questions[i], entryId = String(q.targetEntryId), entry = byId.get(entryId)!;
         if (q.direction === 'CAMERA' || selected.has(entryId)) continue;
         selected.add(entryId);
-        if (isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl)) continue;
+        const previous = progress.get(entryId);
+        if (context || previous?.assignmentMasteryWithoutCameraAt && ['REMEMBERED', 'REVIEW'].includes(previous.stage) || isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl)) continue;
         questions.splice(++i, 0, { ...q, questionId: randomUUID(), direction: 'CAMERA',
           required: cameraPolicy().requiredForProgress, options: [], attempts: [] });
       }
       const [created] = await PracticeSession.create([{ userId, topicId, page: input.page, topicName: topic.name,
-        questions, expiresAt: new Date(now.getTime() + 2 * 3600000) }], { session });
+        ...(context ? {assignmentId: context.assignment._id, assignmentTiming: newAssignmentTiming()} : {}), questions, expiresAt: new Date(now.getTime() + 2 * 3600000) }], { session });
+      if (context) await recordAssignmentWork(userId, context.assignment._id, session);
       return sessionDto(created);
     });
   });
@@ -140,7 +148,7 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
 
 export async function getPracticeSession(userId: Types.ObjectId, id: Types.ObjectId) {
   const stored = await ownedSession(userId, id);
-  if (stored.status === 'OPEN' && stored.source !== 'MISTAKES') {
+  if (stored.status === 'OPEN' && stored.source !== 'MISTAKES' && !stored.assignmentId) {
     const window = practiceWindow(stored.page);
     const entries = await DictionaryEntry.find({categoryId: stored.topicId, status: EntryStatus.PUBLISHED})
       .select('_id').sort({word: 1, _id: 1}).skip(window.skip).limit(window.limit).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).lean();
@@ -158,10 +166,10 @@ function answerDto(q: SessionQuestion, attempt: number) {
     ...(a.correct || attempt === MAX_ATTEMPTS ? { correctOptionId: correctOptionId(q) } : {}),
   };
 }
-export async function answerPracticeSession(userId: Types.ObjectId, id: Types.ObjectId, input: { questionId: string; optionId: string; attempt: number }) {
+export async function answerPracticeSession(userId: Types.ObjectId, id: Types.ObjectId, input: { questionId: string; optionId: string; attempt: number; assignmentId?: string }) {
   await ownedSession(userId, id);
   return userTransaction(userId, async session => {
-    const s = await ownedSession(userId, id, session); assertOpen(s);
+    const s = await ownedSession(userId, id, session, input.assignmentId); assertOpen(s);
     const q = s.questions.find(q => q.questionId === input.questionId);
     if (!q) throw new AppError('Câu hỏi không thuộc phiên.', 400, 'INVALID_PRACTICE_QUESTION');
     if (q.direction === 'CAMERA') throw new AppError('Hãy gửi kết quả camera cho câu này.', 400, 'INVALID_PRACTICE_QUESTION');
@@ -171,6 +179,11 @@ export async function answerPracticeSession(userId: Types.ObjectId, id: Types.Ob
     if (old) { if (old.optionId !== input.optionId) throw conflict(); return answerDto(q, input.attempt); }
     if (solved(q) || q.attempts.length >= MAX_ATTEMPTS || input.attempt !== q.attempts.length + 1) throw conflict();
     const correct = input.optionId === correctOptionId(q);
+    if (s.assignmentId) {
+      const advanced = advanceAssignmentTiming(s.assignmentTiming!);
+      s.assignmentTiming = advanced.timing;
+      await recordAssignmentWork(userId, s.assignmentId, session, advanced.added, 1, Number(correct));
+    }
     const count = remaining(s) - Number(correct);
     q.attempts.push({ optionId: input.optionId, correct, remaining: count });
     if (input.attempt === 1) {
@@ -178,17 +191,17 @@ export async function answerPracticeSession(userId: Types.ObjectId, id: Types.Ob
       s.firstAttemptCorrectByEntry.set(entryId, (s.firstAttemptCorrectByEntry.get(entryId) ?? true) && correct);
     }
     const saved = await PracticeSession.findOneAndUpdate({ _id: id, userId, status: 'OPEN', __v: s.__v, expiresAt: { $gt: new Date() } },
-      { $set: { questions: s.questions, firstAttemptCorrectByEntry: s.firstAttemptCorrectByEntry }, $inc: { __v: 1 } }, { session, returnDocument: 'after', runValidators: true });
+      { $set: { questions: s.questions, firstAttemptCorrectByEntry: s.firstAttemptCorrectByEntry, ...(s.assignmentId ? {assignmentTiming: s.assignmentTiming} : {}) }, $inc: { __v: 1 } }, { session, returnDocument: 'after', runValidators: true });
     if (!saved) { if (s.expiresAt <= new Date()) throw expired(); throw conflict(); }
     return answerDto(q, input.attempt);
   });
 }
 
 /** Attach a server receipt, never a client boolean/score, to this session's camera item. */
-export async function answerCameraPracticeSession(userId: Types.ObjectId, id: Types.ObjectId, input: { questionId: string; attemptId: string }) {
+export async function answerCameraPracticeSession(userId: Types.ObjectId, id: Types.ObjectId, input: { questionId: string; attemptId: string; assignmentId?: string }) {
   await ownedSession(userId, id);
   return userTransaction(userId, async session => {
-    const s = await ownedSession(userId, id, session); assertOpen(s);
+    const s = await ownedSession(userId, id, session, input.assignmentId); assertOpen(s);
     const q = s.questions.find(q => q.questionId === input.questionId && q.direction === 'CAMERA');
     if (!q) throw new AppError('Câu camera không thuộc phiên.', 400, 'INVALID_PRACTICE_QUESTION');
     if (!cameraUnlocked(s, q)) throw new AppError('Hãy trả lời mọi quiz của từ này trước khi mở camera.', 409, 'PRACTICE_CAMERA_LOCKED');
@@ -213,10 +226,10 @@ export async function answerCameraPracticeSession(userId: Types.ObjectId, id: Ty
   });
 }
 
-export async function completePracticeSession(userId: Types.ObjectId, id: Types.ObjectId, skipRemaining = false): Promise<PracticeCompletion> {
+export async function completePracticeSession(userId: Types.ObjectId, id: Types.ObjectId, skipRemaining = false, assignmentId?: string): Promise<PracticeCompletion> {
   await ownedSession(userId, id);
   return userTransaction(userId, session => withCameraProgressBatch(async () => {
-    const s = await ownedSession(userId, id, session);
+    const s = await ownedSession(userId, id, session, assignmentId);
     if (s.status === 'COMPLETED') return { summary: { score: s.completion!.summary.score, total: s.completion!.summary.total },
       updated: s.completion!.updated.map(row => ({ entryId: row.entryId, stage: row.stage, nextReviewAt: row.nextReviewAt, promoted: row.promoted })) };
     assertOpen(s);
@@ -248,21 +261,29 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     for (const [entryId, correct] of passed) {
       const previous = progress.get(entryId), promoted = practicePromotes(previous, correct);
       const entryTopic = topicFor(entryId);
-      if (promoted) await assertCameraProgress(userId, entryTopic, new Types.ObjectId(entryId), previous, entries.find(entry => String(entry._id) === entryId), session);
+      if (promoted) await assertCameraProgress(userId, entryTopic, new Types.ObjectId(entryId), previous, entries.find(entry => String(entry._id) === entryId), session, s.assignmentId);
       const stage = promoted ? 'REMEMBERED' : isReviewDue(previous, now) ? 'REVIEW' : previous?.stage ?? 'LEARNING';
       const next = promoted ? nextReviewAt(FIRST_REMEMBER_STEP, now) : previous?.nextReviewAt ?? null;
       result.updated.push({ entryId, stage, nextReviewAt: next, promoted });
       if (promoted) writes.push({ updateOne: { filter: { userId, entryId: new Types.ObjectId(entryId) },
-        update: { $set: { topicId: entryTopic, stage: 'REMEMBERED', reviewedAt: now, nextReviewAt: next, reviewStep: FIRST_REMEMBER_STEP } }, upsert: true } });
-      events.push({ userId, topicId: entryTopic, entryId, word: s.questions.find(q => String(q.targetEntryId) === entryId)!.word,
+        update: { $set: { topicId: entryTopic, stage: 'REMEMBERED', reviewedAt: now, nextReviewAt: next, reviewStep: FIRST_REMEMBER_STEP,
+          ...(s.assignmentId && !previous?.assignmentMasteryWithoutCameraAt ? {assignmentMasteryWithoutCameraAt: now} : {}) } }, upsert: true } });
+      events.push({ userId, topicId: entryTopic, entryId, ...(s.assignmentId ? {assignmentId: s.assignmentId, cameraRequirement: 'NOT_REQUIRED'} : {}), word: s.questions.find(q => String(q.targetEntryId) === entryId)!.word,
         // Colon keeps this namespace outside the legacy client-supplied practiceId pattern.
         topicName: s.questions.find(q => String(q.targetEntryId) === entryId)?.topicName ?? s.topicName, kind: 'PRACTICE', practiceId: `session:${id}`, stage, score: correct ? 10 : 0,
         applied: promoted, firstLearning: promoted && !previous });
     }
     if (writes.length) await WordProgress.bulkWrite(writes, { session });
     await LearningEvent.insertMany(events, { session });
+    if (s.assignmentId) {
+      const advanced = advanceAssignmentTiming(s.assignmentTiming!);
+      s.assignmentTiming = {...advanced.timing, ended: true};
+      await recordAssignmentWork(userId, s.assignmentId, session, advanced.added);
+    }
+    const newlyRemembered = result.updated.filter(row => row.promoted && progress.get(row.entryId)?.stage !== 'REMEMBERED').map(row => new Types.ObjectId(row.entryId));
+    if (newlyRemembered.length) await recordAssignmentCompletion(userId, newlyRemembered, session);
     const saved = await PracticeSession.findOneAndUpdate({ _id: id, userId, status: 'OPEN', __v: s.__v, expiresAt: { $gt: new Date() } },
-      { $set: { status: 'COMPLETED', completion: result }, $inc: { __v: 1 } }, { session });
+      { $set: { status: 'COMPLETED', completion: result, ...(s.assignmentId ? {assignmentTiming: s.assignmentTiming} : {}) }, $inc: { __v: 1 } }, { session });
     if (!saved) { if (s.expiresAt <= new Date()) throw expired(); throw conflict(); }
     return result;
   }));
