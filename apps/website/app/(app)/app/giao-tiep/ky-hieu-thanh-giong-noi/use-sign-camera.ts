@@ -47,6 +47,7 @@ export function useSignCamera(language: SignLanguage = "vsl") {
   const { label, candidates, notSure } = recognition;
   const [resting, setResting] = useState(false);
   const [mode, setMode] = useState<CameraMode>("words");
+  const selectedMode = useRef<CameraMode>("words");
   const [target, setTarget] = useState<CameraTarget>(defaultCamera);
   const [alternate, setAlternate] = useState<CameraTarget | null>(null);
   const [mirrored, setMirrored] = useState(true);
@@ -231,7 +232,7 @@ export function useSignCamera(language: SignLanguage = "vsl") {
     setQuality(height && frameRate ? `${height >= 720 ? "HD" : `${height}p`} • ${Math.round(frameRate)}fps` : c("cameraIsOn"));
     setMirrored((facingMode ?? selected.facing) === "user");
     setPhase("preview");
-    recognize(mode);
+    recognize(selectedMode.current);
 
     // Camera labels and identifiers are available after the permission prompt.
     const devices = await navigator.mediaDevices.enumerateDevices().catch(() => []);
@@ -252,6 +253,7 @@ export function useSignCamera(language: SignLanguage = "vsl") {
   }
 
   function changeMode(next: CameraMode) {
+    selectedMode.current = next;
     setMode(next);
     recognize(next);
   }

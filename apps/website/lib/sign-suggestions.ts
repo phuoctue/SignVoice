@@ -10,19 +10,14 @@ const corpus = {
 };
 const normalize = (word: string) => word.normalize("NFC").trim().toLocaleLowerCase();
 
-/** Longest matching sentence suffix wins, then local occurrence count; no network or history reads. */
+/** Rank local continuations of the last word; an empty sentence has no suggestions. */
 export function nextSignSuggestions(words: readonly string[], language: Language): string[] {
-  const context = words.map(normalize);
+  if (words.length === 0) return [];
+  const last = normalize(words[words.length - 1]);
   const counts = new Map<string, number>();
-  let longest = 0;
   for (const sentence of corpus[language]) {
-    for (let at = 0; at < sentence.length; at++) {
-      let matched = 0;
-      for (let length = 1; length <= Math.min(at, context.length); length++) {
-        if (sentence.slice(at - length, at).every((word, offset) => normalize(word) === context[context.length - length + offset])) matched = length;
-      }
-      if (matched < longest || (context.length === 0 && at !== 0)) continue;
-      if (matched > longest) { longest = matched; counts.clear(); }
+    for (let at = 1; at < sentence.length; at++) {
+      if (normalize(sentence[at - 1]) !== last) continue;
       const word = sentence[at];
       counts.set(word, (counts.get(word) ?? 0) + 1);
     }
