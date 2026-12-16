@@ -34,7 +34,7 @@ it.each(['vi', 'en', undefined, 'fr'])('renders new reminder/new-words/review an
   const category = await Category.create({name: 'Language', slug: `language-${sequence++}`});
   const entry = await DictionaryEntry.create({word: 'Chào', definition: 'Greeting', videoUrl: 'https://example.org/video.mp4', categoryId: category._id, createdBy: id, status: 'PUBLISHED', publishedAt: now});
   await WordProgress.create({userId: id, topicId: category._id, entryId: entry._id, stage: 'REVIEW'});
-  const legacy = await UserNotification.create({userId: id, key: 'TEST:legacy', kind: 'TEST', title: 'Thông báo cũ', body: 'Giữ nguyên', route: '/notifications', expiresAt: new Date(+now + 86400000)});
+  const legacy = await UserNotification.create({userId: id, key: 'TEST:legacy', kind: 'TEST', title: 'Thông báo cũ', body: 'Giữ nguyên', route: '/notifications', expiresAt: new Date(Math.max(+now, Date.now()) + 86400000)}); // future vs the wall clock too, so the TTL monitor cannot remove it mid-test
   await refreshNotifications(id, now);
   const grantId = new Types.ObjectId();
   await userTransaction(id, session => createRewardNotification(id, grantId, 3, 'Huy hiệu', now, session, 'Chúc mừng học viên!'));
