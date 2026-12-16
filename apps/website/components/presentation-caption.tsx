@@ -25,7 +25,6 @@ export function PresentationCaptionMask({video, item, override, hiddenAnswer = f
       mask.style.display = rect ? 'block' : 'none';
       if (rect) Object.assign(mask.style, {
         left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px`,
-        backdropFilter: box.blur ? `blur(${Math.max(1, rect.height / box.h / 30)}px)` : 'none',
       });
       if (rect && element.videoWidth > 0) mask.dataset.positioned = 'true';
       else delete mask.dataset.positioned;
@@ -37,7 +36,7 @@ export function PresentationCaptionMask({video, item, override, hiddenAnswer = f
     return () => {observer.disconnect(); for (const event of ['loadedmetadata', 'resize', 'emptied']) element.removeEventListener(event, update);};
   }, [video, boxes]);
   return boxes ? boxes.map((box, index) => <span key={`${box.x}:${box.y}`} ref={element => {masks.current[index] = element;}} className="present-caption-mask" data-testid="present-answer-mask" data-caption-region={region} aria-hidden="true"
-    style={{backgroundColor: box.blur ? 'transparent' : box.color}} />) : null;
+    style={{backgroundColor: box.color}} />) : null;
 }
 
 export function PresentationCaptionPreview({item, override}: {item: PresentationWord; override?: CaptionRegion}) {

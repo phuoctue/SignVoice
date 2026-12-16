@@ -1,0 +1,132 @@
+[
+  {
+    "clip": "A0556",
+    "hash": "0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449",
+    "frame": 49,
+    "fps": 29.97002997002997,
+    "file": "A0556-49.png",
+    "size": [
+      598,
+      640
+    ],
+    "text": [],
+    "hand": [
+      219,
+      60,
+      246,
+      84
+    ],
+    "allowedOverlap": [],
+    "sha256": "a504f0f9894a69c87fd569623e970b90f910b070987d172ea87ef220fe9e9f92"
+  },
+  {
+    "clip": "A0556",
+    "hash": "0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449",
+    "frame": 50,
+    "fps": 29.97002997002997,
+    "file": "A0556-50.png",
+    "size": [
+      598,
+      640
+    ],
+    "text": [],
+    "hand": [
+      219,
+      37,
+      246,
+      60
+    ],
+    "allowedOverlap": [],
+    "sha256": "956c0b365170c6cb087ee73d8536fedf7f5e6b247e25fe2877d936b337c186b6"
+  },
+  {
+    "clip": "T0227",
+    "hash": "1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab",
+    "frame": 68,
+    "fps": 30,
+    "file": "T0227-68.png",
+    "size": [
+      640,
+      360
+    ],
+    "text": [
+      311,
+      293,
+      614,
+      323
+    ],
+    "hand": [
+      320,
+      300,
+      365,
+      340
+    ],
+    "allowedOverlap": [
+      320,
+      300,
+      365,
+      326
+    ],
+    "sha256": "88524edd996873d0110a0174d070d2dfd7ebf97cb673fc18eaa6ef2e90196be5"
+  },
+  {
+    "clip": "T0114",
+    "hash": "88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d",
+    "frame": 45,
+    "fps": 30,
+    "file": "T0114-45.png",
+    "size": [
+      640,
+      360
+    ],
+    "text": [
+      345,
+      295,
+      603,
+      323
+    ],
+    "hand": [
+      360,
+      290,
+      401,
+      360
+    ],
+    "allowedOverlap": [
+      360,
+      292,
+      401,
+      326
+    ],
+    "sha256": "cdf5659b82333e36abbff26a2bae7c01161c922a2dedbcc99d089edb075d9c70"
+  },
+  {
+    "clip": "QIPEDC",
+    "hash": "254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64",
+    "frame": 82,
+    "fps": 30,
+    "file": "QIPEDC-82.png",
+    "size": [
+      640,
+      360
+    ],
+    "text": [
+      291,
+      26,
+      621,
+      47
+    ],
+    "hand": [
+      278,
+      15,
+      318,
+      60
+    ],
+    "allowedOverlap": [
+      288,
+      23,
+      318,
+      50
+    ],
+    "sha256": "c1c9e66d562b08d5b6379ccfb1bba69a5be502e040b1ff62d1b44a473f87505a"
+  }
+]

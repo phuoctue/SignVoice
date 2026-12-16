@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const {fixtures} = require('./web-performance.cjs');
+const measuredFrames = require('./fixtures/caption-overlap-frames.json');
 function installed(name) {
   const cache = path.join(os.homedir(), 'AppData/Local/npm-cache/_npx');
   for (const entry of fs.readdirSync(cache)) {
@@ -59,7 +60,7 @@ async function settleVideo(page) {
   await page.waitForFunction(() => {const video = document.querySelector('.present-media video'); return video && video.readyState >= 3 && !video.seeking && video.paused;});
 }
 async function assertFallbackGeometry(page) {
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="present-answer-mask"]').length === 4);
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="present-answer-mask"]').length === 3);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const result = await page.locator('.present-video-frame').evaluate(frame => {
     const video = frame.querySelector('video'), bounds = video.getBoundingClientRect();
@@ -135,10 +136,80 @@ async function resizeBeforePaint(page) {
   });
   assert.ok(checks >= 6, 'coverage checked in the resize delivery, before paint');
 }
+async function liveMeasuredRegression(browser) {
+  const session = 'd'.repeat(32);
+  for (const width of [1440, 360]) {
+    const context = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce'});
+    await fixtures(context);
+    await context.route('**/sign-media/**', route => route.fulfill({path: path.join(mediaRoot, new URL(route.request().url()).pathname.split('/').at(-1)), contentType: 'video/mp4'}));
+    await context.addInitScript(({code, session}) => {
+      const original = window.fetch;
+      window.fetch = (url, init) => {
+        if (String(url) !== `/api/v1/shared-collections/${code}/presentations/${session}/events`) return original(url, init);
+        return Promise.resolve(new Response(new ReadableStream({start(controller) {
+          let version = 0;
+          window.selectCaptionFixture = hash => controller.enqueue(new TextEncoder().encode(`event: position\ndata: ${JSON.stringify({hidden: true, quiz: true, version: ++version, question: {id: hash, answers: [], video: `/sign-media/${hash}.mp4`}})}\n\n`));
+          init?.signal?.addEventListener('abort', () => controller.close(), {once: true});
+        }}), {headers: {'Content-Type': 'text/event-stream'}}));
+      };
+    }, {code, session});
+    const page = await context.newPage();
+    await page.goto(`${origin}/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&session=${session}`);
+    await page.waitForFunction(() => typeof window.selectCaptionFixture === 'function');
+    await page.addStyleTag({content: '.present-caption-mask {backdrop-filter:none !important; -webkit-backdrop-filter:none !important;}'});
+    for (const frame of measuredFrames) {
+      await page.evaluate(hash => window.selectCaptionFixture(hash), frame.hash);
+      await settleVideo(page);
+      const video = page.locator('.present-media video');
+      const decodedTime = await video.evaluate(async (element, {target, fps}) => {
+        element.pause();
+        const decoded = new Promise((resolve, reject) => {
+          const timeout = setTimeout(() => reject(new Error(`Live frame ${target} was not presented`)), 10000);
+          const check = (_, metadata) => {
+            if (Math.abs(metadata.mediaTime - target) < .5 / fps) {element.pause(); clearTimeout(timeout); resolve(metadata.mediaTime);}
+            else element.requestVideoFrameCallback(check);
+          };
+          element.requestVideoFrameCallback(check);
+        });
+        await new Promise(resolve => {element.addEventListener('seeked', resolve, {once: true}); element.currentTime = target;});
+        await element.play();
+        return decoded;
+      }, {target: frame.frame / frame.fps, fps: frame.fps});
+      assert.ok(Math.abs(decodedTime - frame.frame / frame.fps) < .5 / frame.fps, 'live regression submits the annotated source frame');
+      const masks = page.getByTestId('present-answer-mask');
+      assert.equal(await masks.count(), frame.text.length ? 1 : 0, `${frame.clip}: live hidden media uses hash-specific measurements`);
+      if (frame.text.length) {
+        const bounds = await masks.evaluate(mask => {
+          const video = mask.parentElement.querySelector('video'), v = video.getBoundingClientRect(), r = mask.getBoundingClientRect();
+          const scale = Math.min(v.width / video.videoWidth, v.height / video.videoHeight);
+          const x = v.x + (v.width - video.videoWidth * scale) / 2, y = v.y + (v.height - video.videoHeight * scale) / 2;
+          const style = getComputedStyle(mask);
+          return {box: [(r.left-x)/scale, (r.top-y)/scale, (r.right-x)/scale, (r.bottom-y)/scale], background: style.backgroundColor, opacity: style.opacity, filter: style.backdropFilter};
+        });
+        assert.ok(bounds.box[0] <= frame.text[0] && bounds.box[1] <= frame.text[1] && bounds.box[2] >= frame.text[2] && bounds.box[3] >= frame.text[3]);
+        assert.match(bounds.background, /^rgb\(/);
+        assert.equal(bounds.opacity, '1');
+        assert.equal(bounds.filter, 'none', 'live concealment survives unavailable filters');
+      }
+      await page.screenshot({path: path.join(images, `FIX2-live-${width}-${frame.clip}-${frame.frame}.png`)});
+    }
+    await context.close();
+    console.log(`PASS FIX2 live/${width}: A0556 unobstructed, measured text opaque without filters or metadata`);
+  }
+}
 async function missingCaptionRegression(browser) {
   const hash = 'b'.repeat(64), session = 'c'.repeat(32);
   for (const width of [1440, 360]) {
     const context = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce'});
+    await context.addInitScript(() => {
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = (...args) => args[0].includes('backdrop-filter') ? false : supports(...args);
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = '.present-caption-mask {backdrop-filter:none !important; -webkit-backdrop-filter:none !important;}';
+        document.head.append(style);
+      });
+    });
     await fixtures(context);
     await context.route('**/sign-media/**', route => route.fulfill({path: path.join(mediaRoot, `${examples[3][1]}.mp4`), contentType: 'video/mp4'}));
     const items = Array.from({length: 4}, (_, index) => ({...words[0], _id: String(index + 2).repeat(24), word: ['10000 (mười nghìn)', '10', 'ức chế', 'cha'][index], videoUrl: `/sign-media/${hash}.mp4`, captionRegion: undefined}));
@@ -212,10 +283,20 @@ async function run() {
   fs.mkdirSync(images, {recursive: true});
   const browser = await chromium.launch({executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true});
   try {
+    await liveMeasuredRegression(browser);
     await missingCaptionRegression(browser);
     if (process.argv.includes('--presmask-only')) return;
     for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
       const context = await browser.newContext({viewport: {width, height: 900}, colorScheme: theme, reducedMotion: 'reduce'});
+      await context.addInitScript(() => {
+        const supports = CSS.supports.bind(CSS);
+        CSS.supports = (...args) => args[0].includes('backdrop-filter') ? false : supports(...args);
+        document.addEventListener('DOMContentLoaded', () => {
+          const style = document.createElement('style');
+          style.textContent = '.present-caption-mask {backdrop-filter:none !important; -webkit-backdrop-filter:none !important;}';
+          document.head.append(style);
+        });
+      });
       await fixtures(context);
       const writes = [], errors = [];
       await context.route('**/sign-media/**', route => {
@@ -262,13 +343,13 @@ async function run() {
         await page.goto(`${origin}/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${index + 1}`);
         await settleVideo(page);
         if (region !== 'none') await page.getByTestId('present-answer-mask').first().waitFor();
-        else assert.equal(await page.getByTestId('present-answer-mask').count(), 4);
+        else assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
         const hiddenBox = await page.locator('.present-media video').boundingBox();
         await shot(`${name}-after`);
         if (region !== 'none' && name !== 'blue-long-caption' && !name.startsWith('unsafe-')) {
           const mask = page.getByTestId('present-answer-mask').first();
           assert.equal(await mask.getAttribute('data-caption-region'), region);
-          assert.equal(await page.getByTestId('present-answer-mask').count(), name === 'blue-long-caption' ? 4 : 1, 'measured lettering or fallback bands');
+          assert.equal(await page.getByTestId('present-answer-mask').count(), 1, 'only measured lettering is covered');
           for (const block of await page.getByTestId('present-answer-mask').all()) {
             assert.deepEqual(await block.evaluate(element => {
               const style = getComputedStyle(element);
@@ -293,7 +374,7 @@ async function run() {
       for (const preview of await page.locator('.teacher-caption-frame video').all()) await preview.evaluate(decodeFrame);
       await page.locator('.teacher-sign').first().getByTestId('present-answer-mask').first().waitFor();
       assert.equal(await page.getByTestId('present-answer-mask').count(), 6);
-      await page.getByText(/Chữ trong video trùng vị trí tay/).first().waitFor();
+      await page.getByText(/Vùng che đáp án có thể che một phần tay/).first().waitFor();
       await shot('prepare-profiles');
       const cards = page.locator('.teacher-sign');
       await cards.nth(0).getByRole('combobox').selectOption('none');
@@ -305,7 +386,7 @@ async function run() {
       assert.equal(await unsafeChoice.inputValue(), 'none');
       assert.deepEqual(await unsafeChoice.locator('option').evaluateAll(options => options.map(option => option.value)), ['none']);
       assert.ok(await unsafeChoice.locator('option[value="none"]').isEnabled());
-      assert.match(await cards.nth(4).locator('.teacher-caption-hint').innerText(), /Chữ trong video trùng vị trí tay nên không thể che/);
+      assert.match(await cards.nth(4).locator('.teacher-caption-hint').innerText(), /Vùng che đáp án có thể che một phần tay/);
       assert.equal(await cards.nth(4).getByTestId('present-answer-mask').count(), 0);
       await cards.nth(examples.length).getByRole('combobox').selectOption('none');
       assert.equal(await cards.nth(2).getByTestId('present-answer-mask').count(), 0);
@@ -321,7 +402,7 @@ async function run() {
       assert.equal(await page.getByTestId('present-answer-mask').first().getAttribute('data-caption-region'), 'bottom');
       await page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
       await settleVideo(page);
-      assert.equal(await page.getByTestId('present-answer-mask').count(), 4);
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
       await shot('teacher-override');
       await page.getByRole('button', {name: 'Mã cho học viên', exact: true}).click();
       const link = await page.locator('.present-share > a').getAttribute('href');
@@ -332,12 +413,12 @@ async function run() {
       follow.searchParams.delete('session'); // Region capability works for manual followers as well as the existing SSE position stream.
       await page.goto(follow.href);
       await settleVideo(page);
-      assert.equal(await page.getByTestId('present-answer-mask').count(), 4);
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
       await shot('student-override');
       await page.evaluate(() => {document.documentElement.style.fontSize = '200%';});
       await audit(page, 'student override 200% text');
       // Regress decoded clock and uncaptioned A0556 frames with forged choices in every shared render path.
-      for (const [clipIndex, frames, choices, name] of [[4, [33, 36, 39, 68], ['t', 'b'], 'clock'], [8, [45], ['t', 'b'], 'T0114'], [9, [45], ['t', 'b'], 'unsafe-qipedc'], [2, [49, 50], ['t', 'b'], 'chi-gai']]) for (const choice of choices) {
+      for (const [clipIndex, frames, choices, name] of [[4, [33, 36, 39, 68], ['t', 'b'], 'clock'], [8, [45], ['t', 'b'], 'T0114'], [9, [45, 82], ['t', 'b'], 'unsafe-qipedc'], [2, [49, 50], ['t', 'b'], 'chi-gai']]) for (const choice of choices) {
         const masks = `${words[clipIndex]._id}:${choice}`;
         for (const route of [
           `/app/giao-vien/chuan-bi?collection=${id}&masks=${masks}`,
@@ -360,22 +441,23 @@ async function run() {
           await page.waitForFunction(element => element.readyState >= 2, await video.elementHandle());
           assert.ok((await video.getAttribute('src')).includes(examples[clipIndex][1]), `regression decodes ${name}`);
           for (const frame of frames) {
-            const decodedTime = await video.evaluate(async (element, frame) => {
+            const fps = clipIndex === 2 ? 30000 / 1001 : 30;
+            const decodedTime = await video.evaluate(async (element, {frame, fps}) => {
               element.pause();
               const decoded = new Promise((resolve, reject) => {
                 const timeout = setTimeout(() => reject(new Error(`Frame ${frame} was not presented`)), 10000);
                 const check = (_, metadata) => {
-                  if (Math.abs(metadata.mediaTime - frame / 30) < 1 / 30) {element.pause(); clearTimeout(timeout); resolve(metadata.mediaTime);}
+                  if (Math.abs(metadata.mediaTime - frame / fps) < .5 / fps) {element.pause(); clearTimeout(timeout); resolve(metadata.mediaTime);}
                   else element.requestVideoFrameCallback(check);
                 };
                 element.requestVideoFrameCallback(check);
               });
-              await new Promise(resolve => {element.addEventListener('seeked', resolve, {once: true}); element.currentTime = frame / 30;});
+              await new Promise(resolve => {element.addEventListener('seeked', resolve, {once: true}); element.currentTime = frame / fps;});
               await element.play();
               return decoded;
-            }, frame);
-            assert.ok(Math.abs(decodedTime - frame / 30) < 1 / 30, `${name}: decoded frame ${frame}`);
-            assert.equal(await container.getByTestId('present-answer-mask').count(), preview ? 0 : clipIndex === 2 ? 4 : 1, `${route}: ${name} frame ${frame} uses only its caption band while hidden`);
+            }, {frame, fps});
+            assert.ok(Math.abs(decodedTime - frame / fps) < .5 / fps, `${name}: decoded frame ${frame}`);
+            assert.equal(await container.getByTestId('present-answer-mask').count(), preview || clipIndex === 2 ? 0 : 1, `${route}: ${name} frame ${frame} uses only its caption band while hidden`);
             if (!preview && clipIndex !== 2) {
               const actual = await container.getByTestId('present-answer-mask').evaluate(mask => {
                 const video = mask.parentElement.querySelector('video'), v = video.getBoundingClientRect(), r = mask.getBoundingClientRect();
@@ -384,12 +466,15 @@ async function run() {
                 return {bounds: [(r.x-x)/scale, (r.y-y)/scale, r.width/scale, r.height/scale], tolerance: 2/scale, background: style.backgroundColor, blur: style.backdropFilter};
               });
               const expected = clipIndex === 4 ? [308, 290, 309, 36] : clipIndex === 8 ? [342, 292, 264, 34] : [288, 23, 336, 27];
-              assert.ok(actual.bounds.every((value, index) => Math.abs(value - expected[index]) <= actual.tolerance), 'only the measured lettering band is filtered');
-              assert.equal(actual.background, 'rgba(0, 0, 0, 0)', 'no opaque block over moving hands');
-              assert.match(actual.blur, /^blur\(/, 'overlapping lettering stays concealed by a band-local blur');
+              assert.ok(actual.bounds.every((value, index) => Math.abs(value - expected[index]) <= actual.tolerance), 'only the measured lettering box is covered');
+              assert.match(actual.background, /^rgb\(/, 'opaque text coverage without backdrop-filter');
+              assert.equal(actual.blur, 'none', 'no filter needed for concealment');
             }
           }
-          if (preview) assert.equal(await container.getByRole('combobox').inputValue(), 'none', 'stale choice cannot select an unsafe mask');
+          if (preview) {
+            assert.equal(await container.getByRole('combobox').inputValue(), 'none', 'stale choice cannot select an unsafe preview mask');
+            assert.equal(await container.getByTestId('caption-overlap-warning').count(), clipIndex === 2 ? 0 : 1);
+          }
           await shot(`${name}-locked-${preview ? 'prepare' : route.includes('follow=1') ? 'follow' : 'teacher'}-${choice}`);
         }
       }

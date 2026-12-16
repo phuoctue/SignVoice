@@ -22,20 +22,32 @@ export function automaticBox(path: string | undefined, region: CaptionRegion) {
 export function captionBox(region: CaptionRegion) {
   return region === 'top' || region === 'bottom' ? config.regions[region] : undefined;
 }
-// Decoded 640x360 lettering bounds (3px padding); these bands intersect moving hands.
-const overlappingCaptions: Record<string, AnswerMaskBox> = {
+// Decoded 640x360 lettering bounds (3px padding); opacity takes priority over hand overlap.
+export const captionOverlapsSigning: Record<string, AnswerMaskBox> = {
   '1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab': {x: 308/640, y: 290/360, w: 309/640, h: 36/360},
   '88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d': {x: 342/640, y: 292/360, w: 264/640, h: 34/360},
   '254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64': {x: 288/640, y: 23/360, w: 336/640, h: 27/360},
 };
-export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion, hiddenAnswer = false): readonly (AnswerMaskBox & {color: string; blur?: boolean})[] | undefined {
+const uncaptionedHash = '0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449';
+export function captionOverlapsSigningForPath(path?: string): boolean {
+  return Boolean(captionOverlapsSigning[path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1] ?? '']);
+}
+// Unknown layouts need both title lines and the subtitle; never mask the full row.
+const fallbackBoxes = [
+  {x: 234/640, y: 23/360, w: 393/640, h: 28/360, color: 'rgb(31, 111, 139)'},
+  {x: .60, y: .137, w: .38, h: .05, color: 'rgb(31, 111, 139)'},
+  {x: 308/640, y: 280/360, w: 309/640, h: 48/360, color: 'rgb(25, 73, 157)'},
+];
+export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion, hiddenAnswer = false): readonly (AnswerMaskBox & {color: string})[] | undefined {
   if (hiddenAnswer) {
+    const hash = path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1];
+    if (hash === uncaptionedHash) return undefined;
     const measuredBox = measurement(path);
     // Live questions omit source metadata; preview choices must never reveal a hidden answer.
     if (measuredBox && typeof measuredBox !== 'string') return [{...measuredBox, color: answerMaskRectsForKind(measuredBox.region === 'top' ? 'QIPEDC_TOP_RIGHT' : 'VIESIGN_BOTTOM_RIGHT')[0].color}];
-    const overlap = overlappingCaptions[path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1] ?? ''];
-    if (overlap) return [{...overlap, color: 'transparent', blur: true}];
-    return answerMaskRectsForKind(true);
+    const overlap = captionOverlapsSigning[hash ?? ''];
+    if (overlap) return [{...overlap, color: answerMaskRectsForKind(hash === '254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64' ? 'QIPEDC_TOP_RIGHT' : 'VIESIGN_BOTTOM_RIGHT')[0].color}];
+    return fallbackBoxes;
   }
   const box = automaticBox(path, region);
   if (!box || (override !== undefined && override !== region)) return undefined;

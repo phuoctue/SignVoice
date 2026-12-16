@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {spawnSync} from 'node:child_process';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import frames from '../e2e/fixtures/caption-overlap-frames.json' with {type: 'json'};
 import measured from '../lib/measured-captions.json' with {type: 'json'};
-import {automaticBox, measurement, captionBox, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
+import {automaticBox, measurement, captionBox, captionOverlapsSigningForPath, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
 import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
 import {computeVideoMaskRect} from './(app)/app/tu-dien/study-model.ts';
 
@@ -19,7 +22,7 @@ test('hidden answers always have opaque caption coverage despite missing or disa
   }
 });
 
-test('unsafe clips blur only their measured caption band despite missing metadata or forged overrides', () => {
+test('overlapping clips use opaque measured text boxes despite missing metadata or forged overrides', () => {
   for (const [hash, bounds] of [
     ['1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab', [308, 290, 309, 36]],
     ['88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d', [342, 292, 264, 34]],
@@ -30,10 +33,30 @@ test('unsafe clips blur only their measured caption band despite missing metadat
       assert.ok(masks);
       assert.equal(masks?.length, 1);
       const mask = masks[0];
-      assert.equal(mask.blur, true, 'overlapping hands must not receive an opaque block');
-      assert.equal(mask.color, 'transparent');
+      assert.match(mask.color, /^rgb\(/, 'caption opacity never depends on filter support');
       assert.deepEqual([mask.x * 640, mask.y * 360, mask.w * 640, mask.h * 360].map(Math.round), bounds);
       assert.ok(mask.w * mask.h < .05, 'no source-wide fallback over the signer');
+    }
+  }
+});
+
+test('real decoded A0556 and T0227 fixtures bound text coverage and signing overlap', () => {
+  const intersection = (a: number[], b: number[]) => [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
+  for (const frame of frames) {
+    const png = readFileSync(new URL(`../e2e/fixtures/caption-frames/${frame.file}`, import.meta.url));
+    assert.equal(createHash('sha256').update(png).digest('hex'), frame.sha256, 'annotations belong to this decoded frame');
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], frame.size);
+    const boxes = presentationMaskRects(`/sign-media/${frame.hash}.mp4`, 'unknown', 'none', true) ?? [];
+    const bounds = boxes.map(box => [box.x * frame.size[0], box.y * frame.size[1], (box.x + box.w) * frame.size[0], (box.y + box.h) * frame.size[1]].map(Math.round));
+    if (frame.text.length === 0) {
+      assert.equal(boxes.length, 0, 'verified uncaptioned A0556 leaves fingertips uncovered');
+      assert.equal(captionOverlapsSigningForPath(`/sign-media/${frame.hash}.mp4`), false);
+    } else {
+      assert.equal(bounds.length, 1);
+      const text = frame.text;
+      assert.deepEqual(intersection(bounds[0], text), text, 'all lettering is concealed');
+      assert.deepEqual(intersection(bounds[0], frame.hand), frame.allowedOverlap, 'overlap stops at the measured text box');
+      assert.equal(captionOverlapsSigningForPath(`/sign-media/${frame.hash}.mp4`), true, 'teachers receive an overlap warning');
     }
   }
 });
