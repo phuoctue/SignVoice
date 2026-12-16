@@ -192,7 +192,8 @@ function teacherLessonHarness(presenting: boolean) {
       if (name === "../lib/owner-presentation-data") return { readOwnerPresentation };
       if (name === "../lib/presentation-data") return { refreshPresentation };
       if (name === "../lib/teacher-workspace") return { canTeach, collectionInitials, selectLessonWords, teacherCardDestinations, teacherLessonView, decodeTeacherSession: () => undefined, teacherProgress: () => [false, false, false] };
-      if (name === "../lib/presentation-captions") return { automaticBox: () => false, measurement: () => "unknown", decodeCaptionChoices: () => ({}), encodeCaptionChoices: () => "" };
+      if (name === "../lib/presentation-captions") return { automaticBox: () => false, measurement: () => "unknown", captionOverlapsSigningForPath: () => false, needsUnverifiedCaptionWarning: () => false, decodeCaptionChoices: () => ({}), encodeCaptionChoices: () => "" };
+      if (name === "../lib/library-captions-client") return { useLibraryCaptions: () => ({ index: null, loading: false }) };
       if (name.endsWith(".css")) return {};
       return new Proxy({}, { get: () => noop });
     },

@@ -1,4 +1,5 @@
 # Tested on CPython 3.11, Windows x64; CPU inference needs no CUDA.
+# Word Holistic/ONNX pins: gesturesign_runtime/requirements.txt (separate venv).
 -c requirements-lock.txt
 fastapi==0.143.3
 uvicorn[standard]==0.54.0

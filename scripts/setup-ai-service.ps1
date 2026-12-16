@@ -23,3 +23,5 @@ if (-not $SkipModelDownload) {
     if ($LASTEXITCODE) { throw 'Khong cai duoc model. Chay lai setup de tiep tuc tai, hoac dung -ModelArchive <ZIP>.' }
   } finally { Pop-Location }
 }
+& (Join-Path $PSScriptRoot 'setup-gesturesign.ps1') -Python $Python
+if ($LASTEXITCODE) { throw 'Khong cai duoc runtime word GestureSign.' }

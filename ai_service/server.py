@@ -27,7 +27,12 @@ async def lifespan(app):
     selection=await asyncio.to_thread(resolve_selection,os.getenv('SIGNVOICE_MODEL_DIR') or None)
     app.state.engine=await asyncio.to_thread(Engine,selection['model_dir'])
     app.state.clients=0
-    yield
+    app.state.max_clients=int(os.getenv('AI_MAX_SESSIONS','1'))
+    if not 1<=app.state.max_clients<=2:raise ValueError('AI_MAX_SESSIONS must be 1..2')
+    try:yield
+    finally:
+        close=getattr(app.state.engine,'close',None)
+        if callable(close):await asyncio.to_thread(close)
 
 app=FastAPI(title='SignVoice Camera AI',version='1.0.0',lifespan=lifespan)
 app.add_middleware(CORSMiddleware,allow_origins=ORIGINS,allow_methods=['GET','POST'],allow_headers=['Content-Type','Authorization'])
@@ -57,7 +62,7 @@ async def stream(ws:WebSocket):
             await ws.close(code=1008,reason='Invalid token');return
         mode=hello.get('mode','words')
         if mode not in ('words','letters','digits','all'):raise ValueError('Invalid recognition mode')
-        if app.state.clients>=2:
+        if app.state.clients>=app.state.max_clients:
             await ws.close(code=1013,reason='AI service is busy');return
         app.state.clients+=1;counted=True
         # One owner thread for each MediaPipe session; no detector state crosses clients.
@@ -71,7 +76,10 @@ async def stream(ws:WebSocket):
         if diagnostic:
             from .diagnostic_replay import identity
             session.worker.enable_diagnostics()
-            diagnostic_identity = identity(app.state.engine, mode)
+            if mode=='words' and app.state.engine.info().get('word_engine')=='gesturesign_208':
+                diagnostic_identity=dict(mode=mode,word_engine='gesturesign_208',
+                    model_sha256=app.state.engine.info()['word_model_sha256'],feature_version=2)
+            else:diagnostic_identity = identity(app.state.engine, mode)
         await ws.send_json(dict(type='ready',**app.state.engine.info(),worker_identity=diagnostic_identity))
         mailbox=LatestFrameMailbox();observations=LatestFrameMailbox();send_lock=asyncio.Lock()
         recognition_ready=asyncio.Event();last_publication=-1
