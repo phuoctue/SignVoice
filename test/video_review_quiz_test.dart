@@ -81,8 +81,9 @@ class VideoQuizService extends LearningService {
   @override
   Future<LearningRecord> saveQuizAnswers(
     String id,
-    List<String> answers,
-  ) async {
+    List<String> answers, {
+    String? assignmentId,
+  }) async {
     writes++;
     await saveGate?.future;
     if (failSave) throw ApiException(message: 'Chưa lưu được lựa chọn');
@@ -91,7 +92,7 @@ class VideoQuizService extends LearningService {
   }
 
   @override
-  Future<LearningRecord> submitQuiz(String id) async {
+  Future<LearningRecord> submitQuiz(String id, {String? assignmentId}) async {
     submits++;
     if (failSubmit) throw ApiException(message: 'Chưa nộp được bài');
     finished = true;
