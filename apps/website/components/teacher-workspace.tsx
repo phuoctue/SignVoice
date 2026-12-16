@@ -13,7 +13,7 @@ import {TeacherStudentSharingHelp} from './teacher-student-sharing-help';
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
 import { usePathname, useRouter } from "../lib/i18n/app-navigation";
-import { canTeach, decodeTeacherSession, teacherCardDestinations, teacherLessonView, teacherProgress, selectLessonWords, type TeacherCardMode, type TeacherSession } from "../lib/teacher-workspace";
+import { canTeach, collectionInitials, decodeTeacherSession, teacherCardDestinations, teacherLessonView, teacherProgress, selectLessonWords, type TeacherCardMode, type TeacherSession } from "../lib/teacher-workspace";
 import { decodeTeacherApplication, teacherRetryAt } from "../lib/teacher-application";
 import {useRealtime} from '../lib/realtime';
 import {TeacherOnboarding} from './classroom-controls';
@@ -22,7 +22,7 @@ import { readOwnerPresentation } from "../lib/owner-presentation-data";
 import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
 import {automaticBox, measurement, decodeCaptionChoices, encodeCaptionChoices, type CaptionChoice} from '../lib/presentation-captions';
 import {PresentationCaptionPreview} from './presentation-caption';
-import { decodeCollection, decodeCollections } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data";
+import { decodeCollections } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data";
 import { CollectionShare } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-share";
 import { useLearningPage } from "../app/(app)/app/tu-dien/use-learning-page";
 import { LearningError, LearningPager } from "../app/(app)/app/tu-dien/learn-controls";
@@ -196,13 +196,69 @@ function GrantedCollectionCard({item, mode, usedAt}: {item: NonNullable<ReturnTy
   </article>;
 }
 
+function TeacherCollectionCover({name, thumbnail, avatar}: {name: string; thumbnail?: string; avatar?: string}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [paintedAvatar, setPaintedAvatar] = useState<string>();
+  const [failedAvatar, setFailedAvatar] = useState<string>();
+  const [failedSrc, setFailedSrc] = useState<string>();
+  useEffect(() => {
+    if (!avatar) return;
+    let active = true;
+    const [header, base64] = avatar.split(',');
+    if (!header || !base64) {
+      setFailedAvatar(avatar);
+      return;
+    }
+    try {
+      const bytes = Uint8Array.from(atob(base64), character => character.charCodeAt(0));
+      // Keep CSP `img-src 'self'` intact by decoding validated inline avatars off-DOM.
+      void createImageBitmap(new Blob([bytes], {type: header.slice(5, -7)})).then(image => {
+        const element = canvasRef.current;
+        const context = element?.getContext('2d');
+        try {
+          if (!active || !element || !context) return;
+          const scale = Math.min(element.width / image.width, element.height / image.height);
+          const width = image.width * scale;
+          const height = image.height * scale;
+          context.clearRect(0, 0, element.width, element.height);
+          context.drawImage(image, (element.width - width) / 2, (element.height - height) / 2, width, height);
+          setPaintedAvatar(avatar);
+        } finally {
+          image.close();
+        }
+      }).catch(() => {
+        if (active) setFailedAvatar(avatar);
+      });
+    } catch {
+      setFailedAvatar(avatar);
+    }
+    return () => {active = false;};
+  }, [avatar]);
+  const avatarPending = Boolean(avatar && paintedAvatar !== avatar && failedAvatar !== avatar);
+  const showAvatar = Boolean(avatar && paintedAvatar === avatar);
+  const showThumbnail = Boolean(!showAvatar && !avatarPending && thumbnail && failedSrc !== thumbnail);
+  const initials = collectionInitials(name);
+  return <div className="teacher-thumbnail-strip" data-single="true" aria-hidden="true">
+    <div>
+      {avatar && <canvas ref={canvasRef} width={320} height={120} hidden={!showAvatar} />}
+      {showThumbnail && (
+        // biome-ignore lint/performance/noImgElement: Private managed-media previews are validated by the collection decoder.
+        <img src={thumbnail} alt="" loading="lazy" onError={() => setFailedSrc(thumbnail)} />
+      )}
+      {!showAvatar && !showThumbnail && <span className="teacher-cover-fallback">
+        <BookOpen size={20} />
+        {initials && <span>{initials}</span>}
+      </span>}
+    </div>
+  </div>;
+}
+
 function TeacherCollectionCard({item, usedAt, mode = 'overview'}: {item: NonNullable<ReturnType<typeof decodeCollections>>['items'][number]; usedAt?: number; mode?: TeacherCardMode}) {
   const t = useT('appDictionary');
   const locale = useLocale();
-  const {data} = useLearningPage(`/api/v1/sign-collections/${item.id}?page=1`, decodeCollection);
   const actions = teacherCardDestinations(item.id, mode, 'owned');
   return <article className="teacher-collection-card">
-    <ThumbnailStrip previews={data?.items.slice(0, 3)} fallback={item.thumbnail || item.avatar} />
+    <TeacherCollectionCover name={item.name} thumbnail={item.thumbnail} avatar={item.avatar} />
     <div className="teacher-card-content">
       <div className="teacher-card-meta">
         <span className="teacher-card-count"><BookOpen size={14} aria-hidden="true" />{t('teacherWordCount', {count: String(item.total)})}</span>

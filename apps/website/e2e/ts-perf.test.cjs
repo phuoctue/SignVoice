@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {execFileSync} = require('node:child_process');
 const {test} = require('node:test');
-const {assertBuildInputs, verifyBuild} = require('./ts-perf.cjs');
+const {assertBuildInputs, screens, selectScreens, verifyBuild} = require('./ts-perf.cjs');
 
 test('exact-SHA build guard rejects dirty inputs and validates clean build reuse', () => {
   // Keep fixtures in ignored build output; worktree cleanup removes them after reparse-point checks.
@@ -50,4 +50,15 @@ test('exact-SHA build guard rejects dirty inputs and validates clean build reuse
   assert.throws(() => verifyBuild(repo, sha, {...build, sha: 'old'}, 'clean-build'), /Build SHA differs/);
   assert.throws(() => verifyBuild(repo, sha, build, 'other-build'), /Build ID differs/);
   assert.throws(() => assertBuildInputs(repo, 'old'), /HEAD changed/);
+});
+
+test('optional --screen filter preserves full default and rejects invalid names', () => {
+  assert.deepEqual(selectScreens([]), screens);
+  assert.deepEqual(selectScreens(['--reuse-build', '--smoke']), screens);
+  assert.deepEqual(selectScreens(['--screen=teacher']).map(row => row[0]), ['teacher']);
+  assert.deepEqual(selectScreens(['--screen', 'teacher', '--screen=prepare,teacher']).map(row => row[0]), ['teacher', 'prepare']);
+  assert.throws(() => selectScreens(['--screen']), /Missing value for --screen/);
+  assert.throws(() => selectScreens(['--screen=']), /Missing value for --screen/);
+  assert.throws(() => selectScreens(['--screen', '--reuse-build']), /Missing value for --screen/);
+  assert.throws(() => selectScreens(['--screen=unknown']), /Unknown --screen "unknown"/);
 });

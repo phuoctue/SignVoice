@@ -55,3 +55,10 @@ export function teacherCardDestinations(
 export function selectLessonWords<T extends { id: string }>(items: T[], selected: readonly string[] | undefined) {
   return selected === undefined ? items : items.filter(item => selected.includes(item.id));
 }
+
+export function collectionInitials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '';
+  if (words.length === 1) return Array.from(words[0]).slice(0, 2).join('').toLocaleUpperCase('vi');
+  return `${Array.from(words[0])[0] ?? ''}${Array.from(words[1])[0] ?? ''}`.toLocaleUpperCase('vi');
+}
