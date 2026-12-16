@@ -52,7 +52,7 @@ export const PracticeSession = model<StoredPracticeSession>('PracticeSession', n
   status: { type: String, enum: ['OPEN', 'COMPLETED', 'EXPIRED'], required: true, default: 'OPEN' },
   expiresAt: { type: Date, required: true }, completion: { type: completion, default: null },
 }, { timestamps: true, collection: 'learning_practice_sessions' })
-  .index({ userId: 1, topicId: 1, page: 1 }, { unique: true, partialFilterExpression: { status: 'OPEN' } })
+  .index({ userId: 1, topicId: 1, page: 1, assignmentId: 1 }, { name: 'open_practice_context_scope', unique: true, partialFilterExpression: { status: 'OPEN' } })
   .index({ userId: 1, topicId: 1, createdAt: -1 })
   // Keep terminal sessions briefly for retry/resume; expiry is enforced in the service, independently of TTL.
   .index({ expiresAt: 1 }, { expireAfterSeconds: 7 * 86400 }));

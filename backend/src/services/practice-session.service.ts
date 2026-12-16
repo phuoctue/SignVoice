@@ -72,16 +72,17 @@ async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session:
   return s;
 }
 
-/** One active snapshot per owner/topic/page. The account transaction also fences reset and deletion. */
+/** One active snapshot per owner/topic/page/context. The account transaction also fences reset and deletion. */
 export async function startPracticeSession(userId: Types.ObjectId, topicId: Types.ObjectId, input: { page: number; review?: boolean; seedSalt?: string; assignmentId?: string }) {
   return userTransaction(userId, async session => {
     const context = input.assignmentId ? await assignmentContext(userId, input.assignmentId, session, topicId) : null;
+    const scope = {userId, topicId, page: input.page, assignmentId: context?.assignment._id ?? null};
     const topic = await Category.findOne({ _id: topicId, status: CategoryStatus.ACTIVE }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();
     if (!topic) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
     if (context) await TopicEnrollment.updateOne({userId, topicId}, {$setOnInsert: {userId, topicId}}, {upsert: true, session});
     else if (!await TopicEnrollment.exists({ userId, topicId }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
-    await PracticeSession.updateMany({ userId, topicId, page: input.page, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session });
-    const open = await PracticeSession.findOne({ userId, topicId, page: input.page, status: 'OPEN' }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session);
+    await PracticeSession.updateMany({ ...scope, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session });
+    const open = await PracticeSession.findOne({ ...scope, status: 'OPEN' }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session);
     const window = practiceWindow(input.page);
     const entries = await DictionaryEntry.find({ categoryId: topicId, status: EntryStatus.PUBLISHED, ...(context ? {_id: {$in: context.entryIds}} : {}) })
       .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).skip(window.skip).limit(window.limit).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();

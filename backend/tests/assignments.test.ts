@@ -23,6 +23,10 @@ import {authClock} from '../src/services/auth-clock';
 import {advanceAssignmentTiming, newAssignmentTiming} from '../src/services/assignment-context.service';
 import {answerPracticeSession, completePracticeSession, startPracticeSession} from '../src/services/practice-session.service';
 import {ensureClassroomIndexes} from '../src/services/class-indexes.service';
+import {topicWords} from '../src/services/learning.service';
+import {readStudyCursor, updateStudyCursor} from '../src/services/learning-cursor.service';
+import {cameraPolicy, recordCameraAttempt} from '../src/services/camera-practice.service';
+import {startReviewQuiz, checkReviewRecall} from '../src/services/review-quiz.service';
 
 type Actor = {id: Types.ObjectId; token: string};
 let app: Awaited<ReturnType<typeof createApp>>, teacher: Actor, other: Actor, student: Actor, old: Actor, peer: Actor;
@@ -54,6 +58,11 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   now = new Date('2026-12-16T06:00:00Z'); vi.spyOn(authClock, 'now').mockImplementation(() => now);
+  // Independent cases must not share the production per-account write quota.
+  const data = (await legacyGuestResponse()).body.data;
+  teacher = {id: new Types.ObjectId(data.user.id), token: data.tokens.accessToken};
+  await User.updateOne({_id: teacher.id}, {$set: {isGuest: false, email: `assignment-owner-${teacher.id}@example.test`}});
+  await TeacherApplication.create({userId: teacher.id, displayName: 'Cô Mai', organisation: 'Trung tâm', role: 'TEACHER', status: 'APPROVED'});
   for (const model of [Assignment, AssignmentProgress, Classroom, ClassMembership, PracticeSession, ReviewQuiz, WordProgress, TopicEnrollment, LearningEvent, UserNotification, SignCollection]) await model.deleteMany({});
   classId = (await Classroom.create({ownerUserId: teacher.id, name: 'Lớp 1', consentVersion: classConsentVersion}))._id;
   foreign = (await Classroom.create({ownerUserId: other.id, name: 'Lớp khác', consentVersion: classConsentVersion}))._id;
@@ -284,4 +293,181 @@ it('does not mark already-complete prior study as late when a bound session is o
   await completePracticeSession(student.id, stored._id);
   const mine = (await board(aid)).students.find((row: {startedAt: string | null}) => row.startedAt !== null);
   expect(mine).toMatchObject({status: 'DONE', late: false, completedAt: null});
+});
+
+it('unlocks later snapshot pages and cursor writes without unlocking personal or unrelated words', async () => {
+  const aid = await create();
+  await Assignment.updateOne({_id: aid}, {$set: {items: words.map(refId => ({kind: 'WORD', refId}))}});
+  await TopicEnrollment.create({userId: student.id, topicId: topic});
+  const assigned = await topicWords(student.id, topic, 2, undefined, {assignmentId: aid, inlineThumbs: false});
+  expect(assigned.items).toHaveLength(5);
+  expect(assigned.items.every(item => item.unlocked)).toBe(true);
+  expect((await topicWords(student.id, topic, 2, undefined, {inlineThumbs: false})).items.every(item => !item.unlocked)).toBe(true);
+  expect(await updateStudyCursor(student.id, topic, words[24], 0, aid)).toMatchObject({conflict: false, cursor: {entryId: String(words[24])}});
+  await expect(updateStudyCursor(student.id, topic, words[23], 1)).rejects.toMatchObject({code: 'CURSOR_ENTRY_LOCKED'});
+  const offset = await create();
+  await expect(readStudyCursor(student.id, topic, String(words[0]), offset)).rejects.toMatchObject({statusCode: 404});
+  await expect(updateStudyCursor(student.id, topic, words[0], 1, offset)).rejects.toMatchObject({statusCode: 404});
+  const camera = {attemptId: 'assignment_camera_1', entryId: String(words[24]), score: 0, quality: 0,
+    templateVersion: '1', scorerVersion: cameraPolicy().scorerVersion, durationMs: 0, outcome: 'BYPASS', bypassReason: 'NO_CAMERA'};
+  await expect(recordCameraAttempt(student.id, topic, camera)).rejects.toMatchObject({code: 'LESSON_PAGE_LOCKED'});
+  expect(await recordCameraAttempt(student.id, topic, {...camera, assignmentId: offset})).toMatchObject({bypass: true, unlocked: true});
+  await expect(recordCameraAttempt(student.id, topic, {...camera, entryId: String(words[0]), assignmentId: offset})).rejects.toMatchObject({statusCode: 404});
+});
+
+it.each([false, true])('preserves practice answers across personal and two assignment contexts (reverse=%s)', async reverse => {
+  const a = await create(), b = await create();
+  await TopicEnrollment.create({userId: student.id, topicId: topic});
+  const contexts = reverse ? [b, a, undefined] : [undefined, a, b];
+  const saved: {assignmentId: string | undefined; id: string; questionId: string}[] = [];
+  for (const assignmentId of contexts) {
+    const draft = await startPracticeSession(student.id, topic, {page: 1, assignmentId});
+    const row = (await PracticeSession.findById(draft.sessionId))!, q = row.questions[0];
+    await answerPracticeSession(student.id, row._id, {questionId: q.questionId,
+      optionId: q.options.find(o => o.entryId.equals(q.targetEntryId))!.optionId, attempt: 1});
+    saved.push({assignmentId, id: draft.sessionId, questionId: q.questionId});
+  }
+  for (const item of saved.reverse()) {
+    expect((await startPracticeSession(student.id, topic, {page: 1, assignmentId: item.assignmentId})).sessionId).toBe(item.id);
+    const row = (await PracticeSession.findById(item.id))!;
+    expect(row.status).toBe('OPEN');
+    expect(row.questions.find(q => q.questionId === item.questionId)!.attempts).toHaveLength(1);
+  }
+  expect(await PracticeSession.countDocuments({userId: student.id, status: 'OPEN'})).toBe(3);
+});
+
+it.each([false, true])('preserves recall answers across personal and two assignment contexts (reverse=%s)', async reverse => {
+  const a = await create(), b = await create();
+  await TopicEnrollment.create({userId: student.id, topicId: topic});
+  await WordProgress.insertMany(words.map(entryId => ({userId: student.id, topicId: topic, entryId, stage: 'REVIEW'})));
+  const contexts = reverse ? [b, a, undefined] : [undefined, a, b];
+  const saved: {assignmentId: string | undefined; id: string}[] = [];
+  for (const assignmentId of contexts) {
+    const quiz = await startReviewQuiz(student.id, topic, 'VIDEO_RECALL', assignmentId);
+    const row = (await ReviewQuiz.findById(quiz._id))!, q = row.questions[0];
+    await checkReviewRecall(student.id, row._id, q.entryId, q.word);
+    saved.push({assignmentId, id: quiz._id});
+  }
+  for (const item of saved.reverse()) {
+    expect((await startReviewQuiz(student.id, topic, 'VIDEO_RECALL', item.assignmentId))._id).toBe(item.id);
+    const row = (await ReviewQuiz.findById(item.id))!;
+    expect(row.status).toBe('DRAFT'); expect(row.recallResponses).toHaveLength(1);
+  }
+  expect(await ReviewQuiz.countDocuments({userId: student.id, status: 'DRAFT'})).toBe(3);
+});
+
+it('does not let cancelled assignment recall block personal camera review', async () => {
+  const aid = await create();
+  await startReviewQuiz(student.id, topic, 'VIDEO_RECALL', aid);
+  await Assignment.updateOne({_id: aid}, {$set: {status: 'CANCELLED'}});
+  await WordProgress.insertMany(words.slice(0, 5).map(entryId => ({userId: student.id, topicId: topic, entryId, stage: 'REVIEW'})));
+  const personal = await startReviewQuiz(student.id, topic, 'CAMERA');
+  expect((await ReviewQuiz.findById(personal._id))!.kind).toBe('CAMERA');
+  expect(await ReviewQuiz.countDocuments({userId: student.id, status: 'DRAFT'})).toBe(2);
+});
+
+it.each(['old consent', 'no consent', 'no eligibility', 'archived class', 'suspended owner', 'unbound owner'])('collects no completion timestamp with %s', async reason => {
+  const actor = reason === 'old consent' ? old : student;
+  const aid = (await request(app).post(base()).set(headers(teacher)).send({...body(), source: {topicId: String(topic), offset: 0, limit: 5}}).expect(201)).body.data.assignment.id;
+  await TopicEnrollment.create({userId: actor.id, topicId: topic});
+  await WordProgress.insertMany(words.slice(0, 4).map(entryId => ({userId: actor.id, topicId: topic, entryId, stage: 'REMEMBERED'})));
+  if (reason === 'no consent') await ClassMembership.updateOne({classId, userId: actor.id}, {$set: {consentAt: null}});
+  if (reason === 'no eligibility') await ClassMembership.updateOne({classId, userId: actor.id}, {$set: {eligibilityConfirmedAt: null}});
+  if (reason === 'archived class') await Classroom.updateOne({_id: classId}, {$set: {status: 'ARCHIVED'}});
+  if (reason === 'suspended owner') await TeacherApplication.updateOne({userId: teacher.id}, {$set: {classroomAccessSuspended: true}});
+  if (reason === 'unbound owner') await ClassMembership.updateOne({classId, userId: teacher.id}, {$set: {state: 'REMOVED'}});
+  try {
+    await request(app).patch(`/api/v1/learning/words/${words[4]}/progress`).set(headers(actor)).send({stage: 'REMEMBERED'}).expect(200);
+    expect(await AssignmentProgress.exists({assignmentId: aid, userId: actor.id})).toBeNull();
+  } finally {
+    await Classroom.updateOne({_id: classId}, {$set: {status: 'ACTIVE'}});
+    await TeacherApplication.updateOne({userId: teacher.id}, {$set: {classroomAccessSuspended: false}});
+    await ClassMembership.updateOne({classId, userId: teacher.id}, {$set: {state: 'ACTIVE'}});
+    await ClassMembership.updateOne({classId, userId: actor.id}, {$set: {consentVersion: classConsentVersion, consentAt: now, eligibilityConfirmedAt: now}});
+  }
+  // Re-consent and an idempotent self-study write must not backfill the earlier completion time.
+  await request(app).patch(`/api/v1/learning/words/${words[4]}/progress`).set(headers(actor)).send({stage: 'REMEMBERED'}).expect(200);
+  const member = (await ClassMembership.findOne({classId, userId: actor.id}))!;
+  expect((await board(aid)).students.find((row: {memberId: string}) => row.memberId === String(member._id))).toMatchObject({status: 'DONE', completedAt: null, startedAt: null});
+});
+
+it('counts eligible self-study completion without assignment time or accuracy', async () => {
+  const aid = (await request(app).post(base()).set(headers(teacher)).send({...body(), source: {topicId: String(topic), offset: 0, limit: 5}}).expect(201)).body.data.assignment.id;
+  await TopicEnrollment.create({userId: student.id, topicId: topic});
+  await WordProgress.insertMany(words.slice(0, 4).map(entryId => ({userId: student.id, topicId: topic, entryId, stage: 'REMEMBERED'})));
+  await request(app).patch(`/api/v1/learning/words/${words[4]}/progress`).set(headers(student)).send({stage: 'REMEMBERED'}).expect(200);
+  expect((await AssignmentProgress.findOne({assignmentId: aid, userId: student.id}))!.completedAt).toEqual(now);
+  expect((await board(aid)).students.find((row: {status: string}) => row.status === 'DONE')).toMatchObject({activeSeconds: 0, startedAt: null, accuracy: null});
+});
+
+it('excludes published words in inactive topics consistently from snapshots, detail, completion and board', async () => {
+  const aid = await create();
+  const inactive = (await Category.create({name: 'Unavailable', slug: `inactive-${new Types.ObjectId()}`, status: 'ARCHIVED'}))._id;
+  await DictionaryEntry.updateOne({_id: words[24]}, {$set: {categoryId: inactive}});
+  try {
+    const collection = await SignCollection.create({userId: teacher.id, name: 'Mixed availability', entryIds: words.slice(20)});
+    const created = (await request(app).post(base()).set(headers(teacher)).send({...body(), kind: 'COLLECTION', source: {collectionId: String(collection._id)}}).expect(201)).body.data;
+    expect(created.skipped).toEqual([String(words[24])]); expect(created.assignment.itemCount).toBe(4);
+    await request(app).patch(`/api/v1/learning/words/${words[20]}/progress`).set(headers(student)).send({stage: 'REMEMBERED', assignmentId: aid}).expect(200);
+    await WordProgress.insertMany(words.slice(21, 23).map(entryId => ({userId: student.id, topicId: topic, entryId, stage: 'REMEMBERED'})));
+    await request(app).patch(`/api/v1/learning/words/${words[23]}/progress`).set(headers(student)).send({stage: 'REMEMBERED', assignmentId: aid}).expect(200);
+    expect((await AssignmentProgress.findOne({assignmentId: aid, userId: student.id}))!.completedAt).toEqual(now);
+    await Category.updateOne({_id: topic}, {$set: {status: 'ARCHIVED'}});
+    const detail = (await request(app).get(`${base()}/${aid}`).set(headers(student)).expect(200)).body.data;
+    expect(detail.items.every((item: {state: string}) => item.state === 'UNAVAILABLE')).toBe(true);
+    expect(detail.my).toMatchObject({done: 0, total: 0});
+    expect((await board(aid)).total).toBe(0);
+  } finally {
+    await Category.updateOne({_id: topic}, {$set: {status: 'ACTIVE'}});
+    await DictionaryEntry.updateOne({_id: words[24]}, {$set: {categoryId: topic}});
+    await Category.deleteOne({_id: inactive});
+  }
+});
+
+it('shares the hourly assignment limit across mixed-case class ids and minute boundaries', async () => {
+  const data = (await legacyGuestResponse()).body.data, id = new Types.ObjectId(data.user.id);
+  await User.updateOne({_id: id}, {$set: {isGuest: false, email: 'rate-owner@example.test'}});
+  await TeacherApplication.create({userId: id, displayName: 'Rate owner', organisation: 'Fixture', role: 'TEACHER', status: 'APPROVED'});
+  const cid = new Types.ObjectId('abcdefabcdefabcdefabcdef');
+  await Classroom.create({_id: cid, ownerUserId: id, name: 'Rate limit', consentVersion: classConsentVersion});
+  await ClassMembership.create({classId: cid, userId: id, role: 'TEACHER', state: 'ACTIVE'});
+  vi.useFakeTimers({toFake: ['Date'], now: Date.now()});
+  try {
+    const post = (upper: boolean) => request(app).post(`/api/v1/classes/${upper ? String(cid).toUpperCase() : cid}/assignments`)
+      .set(headers({id, token: data.tokens.accessToken})).send({...body(), notifyStudents: false});
+    for (let i = 0; i < 20; i++) await post(false).expect(201);
+    vi.setSystemTime(Date.now() + 61000);
+    for (let i = 0; i < 10; i++) await post(true).expect(201);
+    await post(true).expect(429);
+    expect(await Assignment.countDocuments({classId: cid})).toBe(30);
+  } finally {vi.useRealTimers();}
+});
+
+it('rolls legacy draft indexes forward at startup without deleting drafts and fails closed before provisioning', async () => {
+  const aid = await create();
+  await startPracticeSession(student.id, topic, {page: 1, assignmentId: aid});
+  await startReviewQuiz(student.id, topic, 'VIDEO_RECALL', aid);
+  const practiceCount = await PracticeSession.countDocuments(), quizCount = await ReviewQuiz.countDocuments();
+  // Emulate TEST's old indexes after the new model has been loaded.
+  for (const [model, name] of [[PracticeSession, 'open_practice_context_scope'], [ReviewQuiz, 'draft_topic_context_scope']] as const) {
+    if ((await model.collection.indexes()).some(index => index.name === name)) await model.collection.dropIndex(name);
+  }
+  await PracticeSession.collection.createIndex({userId: 1, topicId: 1, page: 1}, {unique: true, partialFilterExpression: {status: 'OPEN'}});
+  await ReviewQuiz.collection.createIndex({userId: 1, topicId: 1}, {name: 'draft_topic_scope', unique: true, partialFilterExpression: {status: 'DRAFT', topicId: {$exists: true}}});
+  try {
+    await expect(ensureClassroomIndexes()).rejects.toMatchObject({code: 'CLASS_INDEXES_NOT_READY'});
+    await ensureClassroomIndexes({provision: true});
+    await ensureClassroomIndexes({provision: true});
+    expect((await PracticeSession.collection.indexes()).some(index => index.name === 'userId_1_topicId_1_page_1')).toBe(false);
+    expect((await ReviewQuiz.collection.indexes()).some(index => index.name === 'draft_topic_scope')).toBe(false);
+    expect(await PracticeSession.countDocuments()).toBe(practiceCount);
+    expect(await ReviewQuiz.countDocuments()).toBe(quizCount);
+    const b = await create();
+    await startPracticeSession(student.id, topic, {page: 1, assignmentId: b});
+    await startReviewQuiz(student.id, topic, 'VIDEO_RECALL', b);
+    expect(await PracticeSession.countDocuments({status: 'OPEN'})).toBe(2);
+    expect(await ReviewQuiz.countDocuments({status: 'DRAFT'})).toBe(2);
+  } finally {
+    await ensureClassroomIndexes({provision: true});
+  }
 });

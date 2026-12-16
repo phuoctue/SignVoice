@@ -209,13 +209,13 @@ export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.Obj
   if (format !== 'CAMERA') return startVideoReviewQuiz(userId, topicId, format);
   await topicOrFail(topicId);
   if (!await TopicEnrollment.exists({ userId, topicId })) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
-  const previous = await ReviewQuiz.findOne({ userId, topicId, status: 'DRAFT' }).lean() as unknown as Attempt | null;
+  const previous = await ReviewQuiz.findOne({ userId, topicId, assignmentId: null, status: 'DRAFT' }).lean() as unknown as Attempt | null;
   if (previous?.kind?.startsWith('VIDEO_')) throw new AppError('Hãy cập nhật ứng dụng để tiếp tục bài ôn tập.', 409, 'QUIZ_UPDATED');
   if (previous?.kind === 'CAMERA') return dtoWithLegacyMasks(previous);
   if (previous) await ReviewQuiz.updateOne({ _id: previous._id, status: 'DRAFT' }, { $set: { status: 'ABANDONED' } });
   const review = await topicWords(userId, topicId, 1, 'REVIEW');
   if (!review.items.length) throw new AppError('Chủ đề chưa có từ cần ôn tập.', 409, 'EMPTY_REVIEW');
-  const lastCompleted = await ReviewQuiz.findOne({ userId, topicId, status: 'COMPLETED', kind: 'CAMERA' })
+  const lastCompleted = await ReviewQuiz.findOne({ userId, topicId, assignmentId: null, status: 'COMPLETED', kind: 'CAMERA' })
     .sort({ completedAt: -1 }).select('questions').lean() as unknown as { questions?: Question[] } | null;
   const seen = new Set((lastCompleted?.questions || []).map(q => q.entryId));
   const selected: Record<string, unknown>[] = [];
@@ -244,7 +244,7 @@ export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.Obj
     return dto(quiz);
   } catch (error) {
     if ((error as { code?: number }).code !== 11000) throw error;
-    const existing = await ReviewQuiz.findOne({ userId, topicId, status: 'DRAFT' }).lean() as unknown as Attempt | null;
+    const existing = await ReviewQuiz.findOne({ userId, topicId, assignmentId: null, status: 'DRAFT' }).lean() as unknown as Attempt | null;
     if (!existing) throw error;
     return dtoWithLegacyMasks(existing);
   }
@@ -259,9 +259,10 @@ function shuffled<T>(items: T[]) {
 /** Answers and definitions remain server-side until the attempt is submitted. */
 async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.ObjectId, format:'VIDEO_CHOICE'|'VIDEO_RECALL', assignmentId?: string) {
   const context = assignmentId ? await assignmentContext(userId, assignmentId, null, topicId) : null;
+  const scope = {userId, topicId, assignmentId: context?.assignment._id ?? null};
   await topicOrFail(topicId);
   if (!context && !await TopicEnrollment.exists({ userId, topicId })) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
-  let previous = await ReviewQuiz.findOne({ userId, topicId, status: 'DRAFT', ...(context ? {assignmentId: context.assignment._id} : {assignmentId: {$exists: false}}) }).lean() as unknown as Attempt | null;
+  let previous = await ReviewQuiz.findOne({ ...scope, status: 'DRAFT' }).lean() as unknown as Attempt | null;
   if (context && previous?.questions.some(q => !context.entryIds.some(id => String(id) === q.entryId))) previous = null;
   if (previous?.kind === format) return previewDto(previous);
   if (previous?.kind === 'VIDEO_RECALL') throw new AppError('Hãy cập nhật ứng dụng để tiếp tục bài tự nhớ nghĩa ký hiệu.',409,'QUIZ_UPDATED');
@@ -274,7 +275,7 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
   const [sameTopic, otherTopics, last] = await Promise.all([
     DictionaryEntry.find({ categoryId: topicId, status: EntryStatus.PUBLISHED }).select(fields).limit(1000).lean(),
     format==='VIDEO_CHOICE'?DictionaryEntry.find({ categoryId: { $in: active.map(c => c._id).filter(id => !id.equals(topicId)) }, status: EntryStatus.PUBLISHED }).select(fields).limit(500).lean():Promise.resolve([]),
-    ReviewQuiz.findOne({ userId, topicId, kind: format, status: 'COMPLETED' }).sort({ completedAt: -1 }).select('questions').lean(),
+    ReviewQuiz.findOne({ ...scope, kind: format, status: 'COMPLETED' }).sort({ completedAt: -1 }).select('questions').lean(),
   ]);
   const pool = [...shuffled(sameTopic), ...shuffled(otherTopics)];
   const seen = new Set((last?.questions || []).map((q: Question) => q.entryId));
@@ -320,7 +321,7 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
         await TopicEnrollment.updateOne({userId, topicId}, {$setOnInsert: {userId, topicId}}, {upsert: true, session});
       }
       // Convert only the owner's old draft, and only once a valid new quiz is ready.
-      await ReviewQuiz.updateMany({ userId, topicId, status: 'DRAFT' }, { $set: { status: 'ABANDONED' } }, { session });
+      await ReviewQuiz.updateMany({ ...scope, status: 'DRAFT' }, { $set: { status: 'ABANDONED' } }, { session });
       const rows = await ReviewQuiz.create([{ userId, topicId, kind: format, questions, answers: questions.map(() => ''),
         ...(context ? {assignmentId: context.assignment._id, assignmentTiming: newAssignmentTiming()} : {}) }], { session });
       if (context) await recordAssignmentWork(userId, context.assignment._id, session);
@@ -329,7 +330,7 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
     return previewDto(created);
   } catch (error) {
     if ((error as { code?: number }).code !== 11000) throw error;
-    const existing = await ReviewQuiz.findOne({ userId, topicId, kind: format, status: 'DRAFT', ...(context ? {assignmentId: context.assignment._id} : {assignmentId: {$exists: false}}) }).lean() as unknown as Attempt | null;
+    const existing = await ReviewQuiz.findOne({ ...scope, kind: format, status: 'DRAFT' }).lean() as unknown as Attempt | null;
     if (!existing) throw error;
     return previewDto(existing);
   }

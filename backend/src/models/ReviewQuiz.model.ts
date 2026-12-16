@@ -22,7 +22,7 @@ export const ReviewQuiz = model('ReviewQuiz', new Schema({
   gradingUntil: { type: Date, default: null },
   completedAt: { type: Date, default: null },
 }, { timestamps: true, collection: 'learning_review_quizzes' })
-  .index({ userId: 1, topicId: 1 }, { name:'draft_topic_scope', unique: true, partialFilterExpression: { status: 'DRAFT', topicId:{$exists:true} } })
+  .index({ userId: 1, topicId: 1, assignmentId: 1 }, { name:'draft_topic_context_scope', unique: true, partialFilterExpression: { status: 'DRAFT', topicId:{$exists:true} } })
   .index({ userId: 1, collectionId: 1 }, { name:'draft_collection_scope', unique: true, partialFilterExpression: { status: 'DRAFT', collectionId:{$exists:true} } })
   .index({ userId: 1, createdAt: -1 })
   .index({userId: 1, reviewScope: 1}, {name: 'draft_review_queue_scope', unique: true, partialFilterExpression: {status: 'DRAFT', reviewScope: {$exists: true}}})

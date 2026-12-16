@@ -157,7 +157,7 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
       const progress = await WordProgress.find({ userId, entryId: { $in: entries.map(entry => entry._id) } }).select('entryId stage camera updatedAt').session(session).lean();
       const byId = new Map(progress.map(row => [String(row.entryId), row]));
       const order = entries.map(entry => ({ videoUrl: entry.videoUrl, stage: byId.get(String(entry._id))?.stage, cameraStatus: cameraStatus(byId.get(String(entry._id)), entry) }));
-      const gate = lessonGates(order, !body.assignmentId && policy.enabled)[index];
+      const gate = body.assignmentId ? {pageUnlocked: true, unlocked: true} : lessonGates(order, policy.enabled)[index];
       if (!gate.pageUnlocked) throw new AppError('Hãy hoàn thành trang học trước để mở trang này.', 409, 'LESSON_PAGE_LOCKED');
       if (!gate.unlocked) throw new AppError('Hãy hoàn tất thực hành các từ trước để mở bài này.', 409, 'CAMERA_LESSON_LOCKED');
       const template = signTemplateForVideo(entries[index].videoUrl);

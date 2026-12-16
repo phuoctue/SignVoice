@@ -19,7 +19,7 @@ const router = Router();
 const prefixes = ['/classes', '/me/classes', '/me/assignments', '/class-invitations', '/teachers/onboarding'];
 router.use(prefixes, (_req, res, next) => {res.set('Cache-Control', 'no-store'); next();}, requireAuth, requirePermanentAccount);
 const limit = (count: number, windowMs = 60000, perClass = false) => rateLimit({windowMs, limit: count,
-  keyGenerator: req => perClass ? `${req.user!.id}:${req.params.id}` : String(req.user!.id), standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: req => perClass ? `${req.user!.id}:${req.params.id.toLowerCase()}` : String(req.user!.id), standardHeaders: 'draft-8', legacyHeaders: false,
   message: {success: false, error: {code: 'CLASS_RATE_LIMITED', message: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'}}});
 const reads = limit(120), writes = limit(30);
 router.use(prefixes, (req, res, next) => (req.method === 'GET' ? reads : writes)(req, res, next));

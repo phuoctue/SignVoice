@@ -13,7 +13,7 @@ import {AuditAction} from '../models/AuditLog.model';
 import {AppError} from '../common/errors/AppError';
 import {activeAccount, classMissing, eligibleClassMembers, loadClassForTeacher, safeTeacherName} from './class-access.service';
 import {classAudit, mutateClass} from './class.service';
-import {assignmentContext} from './assignment-context.service';
+import {assignmentContext, availableAssignmentEntries} from './assignment-context.service';
 import {classConsentVersion} from './class-policy';
 import {authClock} from './auth-clock';
 import {TeacherApplication} from '../models/TeacherApplication.model';
@@ -52,7 +52,7 @@ export async function createAssignment(req: Request) {
       ids = collection.entryIds;
     }
     if (ids.length > 200) throw new AppError('Mỗi bài tập có tối đa 200 mục.', 422, 'ASSIGNMENT_TOO_LARGE');
-    const entries = await DictionaryEntry.find({_id: {$in: ids}, status: EntryStatus.PUBLISHED}).select('_id').session(context.session);
+    const entries = await availableAssignmentEntries(ids, context.session);
     const available = new Set(entries.map(entry => String(entry._id)));
     const skipped = ids.filter(id => !available.has(String(id))).map(String);
     const items = ids.filter(id => available.has(String(id))).map(refId => ({kind: 'WORD', refId}));
@@ -98,11 +98,16 @@ export async function updateAssignment(req: Request, cancel = false) {
 }
 
 async function progressRows(assignment: AssignmentDocument, users: Types.ObjectId[], session: ClientSession | null = null) {
-  const entries = await DictionaryEntry.find({_id: {$in: assignment.items.map(item => item.refId)}, status: EntryStatus.PUBLISHED}).select('_id word').session(session).lean();
+  const entries = await availableAssignmentEntries(assignment.items.map(item => item.refId), session);
   const progress = await WordProgress.find({userId: {$in: users}, entryId: {$in: entries.map(entry => entry._id)}}).select('userId entryId stage').session(session).lean();
   const timing = await AssignmentProgress.find({assignmentId: assignment._id, userId: {$in: users}}).session(session).lean();
+  const byUser = new Map<string, typeof progress>(), timeByUser = new Map(timing.map(row => [String(row.userId), row]));
+  for (const row of progress) {
+    const key = String(row.userId), mine = byUser.get(key) ?? [];
+    mine.push(row); byUser.set(key, mine);
+  }
   return {entries, progress, rows: users.map(userId => {
-    const mine = progress.filter(row => row.userId.equals(userId)), time = timing.find(row => row.userId.equals(userId));
+    const mine = byUser.get(String(userId)) ?? [], time = timeByUser.get(String(userId));
     const done = mine.filter(row => row.stage === 'REMEMBERED').length, total = entries.length;
     const late = Boolean(time?.completedAt && +time.completedAt > +assignment.dueAt) || done !== total && +assignment.dueAt < +authClock.now();
     const status: Status = done === total ? (late ? 'DONE_LATE' : 'DONE') : +assignment.dueAt < +authClock.now() ? 'LATE' : mine.length || time?.startedAt ? 'IN_PROGRESS' : 'NOT_STARTED';
@@ -200,10 +205,16 @@ export async function assignmentBoard(req: Request) {
   if (members.length >= 5 && entries.length) {
     const events = await LearningEvent.find({userId: {$in: members.map(member => member.userId)}, entryId: {$in: entries.map(entry => entry._id)},
       createdAt: {$gte: assignment.openAt}, $or: [{kind: {$in: ['QUIZ_REVIEWED', 'PRACTICE']}, score: 0}, {kind: 'CAMERA', 'camera.outcome': 'FAIL'}]}).select('userId entryId stage').lean();
+    const reviews = new Set(progress.filter(row => row.stage === 'REVIEW').map(row => `${row.userId}:${row.entryId}`));
+    const failures = new Map<string, {count: number; review: boolean}>();
+    for (const event of events) {
+      const key = `${event.userId}:${event.entryId}`, failed = failures.get(key) ?? {count: 0, review: false};
+      failed.count++; failed.review ||= event.stage === 'REVIEW'; failures.set(key, failed);
+    }
     for (const entry of entries) {
       const struggling = members.filter(member => {
-        const failed = events.filter(event => event.userId.equals(member.userId) && event.entryId?.equals(entry._id));
-        return failed.length >= 2 || failed.some(event => event.stage === 'REVIEW') && progress.some(p => p.userId.equals(member.userId) && p.entryId.equals(entry._id) && p.stage === 'REVIEW');
+        const key = `${member.userId}:${entry._id}`, failed = failures.get(key);
+        return failed && (failed.count >= 2 || failed.review && reviews.has(key));
       });
       if (struggling.length >= 5) hard.push({refId: String(entry._id), title: entry.word, kind: 'WORD'});
     }

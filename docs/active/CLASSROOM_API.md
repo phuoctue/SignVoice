@@ -19,7 +19,18 @@ Quyết định chủ dự án trong `PLAN-HOMEWORK-2026-12-16.md` thay thế c�
 - Consent hiện hành `2026-12-16`, shows thêm `ASSIGNMENT_START_COMPLETE_TIME,ASSIGNMENT_ACTIVE_TIME_ESTIMATE,ASSIGNMENT_ACCURACY`; neverShows có email, video/ảnh camera, hoạt động ngoài bài, lần hoạt động cuối ngoài bài, mục không giao/lớp khác. HS consent cũ tiếp tục học cá nhân, không vào bảng GV; pendingConsent chỉ đếm tài khoản ACTIVE chưa đồng ý, không nêu tên. Re-consent dùng POST consent hiện có.
 - ASSIGNMENT_NEW chỉ in-app, tôn trọng notificationsEnabled/language, key `ASSIGNMENT_NEW:<aid>`, route `/assignments/<aid>`, hạn 30 ngày; batch push loại ASSIGNMENT_* kể cả được kích hoạt bởi thông báo khác. Audit ASSIGNMENT_CREATE/UPDATE/CANCEL chỉ chứa ID, không alias/email/nội dung bài.
 
-**Chưa triển khai trong HWBE1:** A7, P2 CSV, P3 nudge, ASSIGNMENT_DUE/NUDGE, SENTENCES; hooks export/xóa/retention dữ liệu assignment ở §9 thuộc HWBE2. Chưa đo p95 ở tải 60×200 và chưa nghiệm thu web/Flutter. Không dùng kết quả đọc code hoặc test API làm bằng chứng đã triển khai dịch vụ.
+**FIX1:** WORD chỉ khả dụng khi PUBLISHED và chủ đề hiện tại ACTIVE, dùng chung cho snapshot, detail, completion và P1. Cursor GET truyền entryId ngoài snapshot trả 404; fallback chỉ dùng khi không yêu cầu entry cụ thể. Mọi mục snapshot đã xác minh được bỏ cả khóa trang lẫn prefix, không mở từ ngoài snapshot. Practice và quiz cá nhân/bài A/bài B giữ draft và đáp án riêng khi chuyển context. completedAt chỉ được thu thập khi người học đủ consent hiện hành, tài khoản/lớp/chủ lớp hợp lệ ngay tại write; tự học vẫn được tính DONE, đồng ý lại không tạo timestamp hồi tố. Counter 30/giờ/lớp dùng ObjectId chữ thường. P1 nhóm failures/REVIEW theo user+entry một lần, giữ nguyên ngưỡng riêng tư §7.3.
+
+### FIX1 — rollout index trên TEST
+
+Chỉ áp dụng sau review/duyệt, chưa chạy DDL trên TEST trong task. Startup hiện có gọi `ensureClassroomIndexes({provision:true})` trước khi nhận request; request chỉ kiểm tra, không thực hiện DDL.
+
+1. Dừng/drain các instance cũ để không có writer dùng scope cũ trong lúc rollout. Không triển khai xen kẽ hai phiên bản.
+2. Startup tạo/kiểm index khai báo: `learning_practice_sessions.open_practice_context_scope` unique `{userId:1,topicId:1,page:1,assignmentId:1}`, partial `{status:'OPEN'}`; `learning_review_quizzes.draft_topic_context_scope` unique `{userId:1,topicId:1,assignmentId:1}`, partial `{status:'DRAFT',topicId:{$exists:true}}`. assignmentId thiếu/null là context cá nhân; mỗi assignment có scope riêng.
+3. Chỉ sau khi tạo index mới thành công, guard gỡ index legacy có đúng key/options đã biết: practice `{userId:1,topicId:1,page:1}`, unique, partial OPEN (tên mặc định `userId_1_topicId_1_page_1`); quiz `{userId:1,topicId:1}`, unique, partial DRAFT + topicId exists (`draft_topic_scope`). Guard kiểm key/options, không đoán theo tên và không `syncIndexes`/drop collection/delete document. Index bất thường hoặc quyền DDL thiếu làm startup thất bại; request còn index legacy/thiếu index mới trả 503 CLASS_INDEXES_NOT_READY.
+4. Xác minh toàn bộ index mới, legacy đã hết, số draft/đáp án không đổi; chạy smoke cá nhân → A → B → cá nhân và chiều ngược lại trước mở traffic. Restart idempotent. Nếu tạo index thất bại, giữ dữ liệu/index cũ để điều tra; không tự xóa duplicate. Sau khi có nhiều draft khác context, không rollback code cũ hay tạo lại unique scope cũ trước khi có kế hoạch riêng; không tự bỏ draft để rollback.
+
+**Chưa triển khai trong HWBE1:** A7, P2 CSV, P3 nudge, ASSIGNMENT_DUE/NUDGE, SENTENCES; hooks export/xóa/retention dữ liệu assignment ở §9 thuộc HWBE2. Kiểm thử hiệu năng local ở [assignments-performance.test.ts](../../backend/tests/assignments-performance.test.ts); số đo ghi trong báo cáo FIX1, không đại diện Render. Chưa nghiệm thu web/Flutter. Không dùng kết quả đọc code hoặc test API làm bằng chứng đã triển khai dịch vụ.
 
 ## Hiện trạng R4C/P4 đã đối chiếu ngày 2026-12-13 (lịch sử)
 

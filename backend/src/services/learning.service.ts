@@ -212,7 +212,7 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     const order = data.order as Array<{ _id: Types.ObjectId; stage: string; videoUrl?: unknown; cameraStatus: ReturnType<typeof cameraStatus> }>;
     const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / TOPIC_PAGE_SIZE) + 1]));
     const enabled = !context && cameraPolicy().enabled;
-    const gates = lessonUnlocks(order, enabled);
+    const gates = context ? order.map(() => true) : lessonUnlocks(order, enabled);
     const unlocked = new Map(order.map(({ _id }, index) => [String(_id), gates[index]]));
     const items = data.items.map((word: Record<string, unknown>) => ({
       ...withAvailableMedia(word), cameraStatus: cameraStatus(word.progress as Parameters<typeof cameraStatus>[0], word), studyPage: studyPages.get(String(word._id)), unlocked: unlocked.get(String(word._id)) || Boolean((word.progress as {assignmentMasteryWithoutCameraAt?: Date})?.assignmentMasteryWithoutCameraAt && ['REMEMBERED', 'REVIEW'].includes(String(word.stage))),

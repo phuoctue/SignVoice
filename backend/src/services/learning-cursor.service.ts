@@ -21,7 +21,7 @@ async function context(userId: Types.ObjectId, topicId: Types.ObjectId, assignme
   const byId = new Map(progress.map(row => [String(row.entryId), row]));
   const order = entries.map(entry => ({...entry, stage: byId.get(String(entry._id))?.stage ?? 'LEARNING',
     cameraStatus: cameraStatus(byId.get(String(entry._id)), entry)}));
-  const gates = await withSignTemplates(order.map(e => e.videoUrl), () => lessonUnlocks(order, !assignment && cameraPolicy().enabled));
+  const gates = assignment ? order.map(() => true) : await withSignTemplates(order.map(e => e.videoUrl), () => lessonUnlocks(order, cameraPolicy().enabled));
   const unlocked = gates.map((value, index) => value || Boolean(byId.get(String(order[index]._id))?.assignmentMasteryWithoutCameraAt && ['REMEMBERED', 'REVIEW'].includes(order[index].stage)));
   return {enrollment, order, unlocked};
 }
@@ -43,6 +43,7 @@ function resolved(data: Context, cursor: Cursor | null | undefined, requestedId?
     ...(fallbackReason ? {fallbackReason} : {})};
 }
 export async function readStudyCursor(userId: Types.ObjectId, topicId: Types.ObjectId, entryId?: string, assignmentId?: string) {
+  if (assignmentId && entryId) await assignmentContext(userId, assignmentId, null, topicId, [entryId]);
   const data = await context(userId, topicId, assignmentId);
   return resolved(data, data.enrollment.studyCursor, entryId);
 }

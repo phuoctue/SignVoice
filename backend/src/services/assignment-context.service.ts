@@ -8,6 +8,15 @@ import {activeAccount, classMissing, classOwnerBound, lockClassAccount} from './
 import {classConsentVersion} from './class-policy';
 import {authClock} from './auth-clock';
 import {WordProgress} from '../models/Learning.model';
+import {AppError} from '../common/errors/AppError';
+
+/** A published word is available only while its current topic is active. */
+export async function availableAssignmentEntries(ids: Types.ObjectId[], session: ClientSession | null = null) {
+  const entries = await DictionaryEntry.find({_id: {$in: ids}, status: EntryStatus.PUBLISHED}).select('_id word categoryId').session(session).lean();
+  const topics = new Set((await Category.find({_id: {$in: entries.map(entry => entry.categoryId)}, status: CategoryStatus.ACTIVE})
+    .select('_id').session(session).lean()).map(row => String(row._id)));
+  return entries.filter(entry => topics.has(String(entry.categoryId)));
+}
 
 /** Resolve again inside every write transaction; a saved binding never grants access by itself. */
 export async function assignmentContext(userId: Types.ObjectId, assignmentId: string | Types.ObjectId,
@@ -23,9 +32,7 @@ export async function assignmentContext(userId: Types.ObjectId, assignmentId: st
       !await User.exists({_id: row.ownerUserId, ...activeAccount}).session(session) ||
       !await TeacherApplication.exists({userId: row.ownerUserId, status: 'APPROVED', classroomAccessSuspended: {$ne: true}}).session(session) ||
       !await classOwnerBound(row._id, row.ownerUserId, session)) throw classMissing();
-  const entries = await DictionaryEntry.find({_id: {$in: assignment.items.map(item => item.refId)}, status: EntryStatus.PUBLISHED}).select('_id categoryId').session(session).lean();
-  const activeTopics = new Set((await Category.find({_id: {$in: entries.map(entry => entry.categoryId)}, status: CategoryStatus.ACTIVE}).select('_id').session(session).lean()).map(row => String(row._id)));
-  const available = entries.filter(entry => activeTopics.has(String(entry.categoryId)));
+  const available = await availableAssignmentEntries(assignment.items.map(item => item.refId), session);
   const selected = topicId ? available.filter(entry => entry.categoryId.equals(topicId)) : available;
   if (topicId && !selected.length || entryIds?.some(id => !selected.some(entry => String(entry._id) === String(id)))) throw classMissing();
   return {assignment, row, member, entryIds: selected.map(entry => entry._id)};
@@ -50,13 +57,17 @@ export async function recordAssignmentWork(userId: Types.ObjectId, assignmentId:
 
 /** Self-study can complete an assigned word, but contributes no time or answers. */
 export async function recordAssignmentCompletion(userId: Types.ObjectId, entryIds: Types.ObjectId[], session: ClientSession, now = authClock.now()) {
-  const memberships = await ClassMembership.find({userId, role: 'STUDENT', state: 'ACTIVE'}).select('classId').session(session);
+  const memberships = await ClassMembership.find({userId, role: 'STUDENT', state: 'ACTIVE', consentVersion: classConsentVersion,
+    consentAt: {$ne: null}, eligibilityConfirmedAt: {$ne: null}}).select('classId').session(session);
   const assignments = await Assignment.find({classId: {$in: memberships.map(row => row.classId)}, status: 'ACTIVE', openAt: {$lte: now},
     'items.refId': {$in: entryIds}}).session(session);
   for (const assignment of assignments) {
-    const entries = await DictionaryEntry.find({_id: {$in: assignment.items.map(item => item.refId)}, status: EntryStatus.PUBLISHED}).select('_id').session(session);
-    const done = await WordProgress.countDocuments({userId, entryId: {$in: entries.map(entry => entry._id)}, stage: 'REMEMBERED'}).session(session);
-    if (done === entries.length) {
+    let available: Types.ObjectId[];
+    try {available = (await assignmentContext(userId, assignment._id, session)).entryIds;}
+    catch (error) {if (error instanceof AppError && error.statusCode === 404) continue; throw error;}
+    if (!entryIds.some(id => available.some(entry => entry.equals(id)))) continue;
+    const done = await WordProgress.countDocuments({userId, entryId: {$in: available}, stage: 'REMEMBERED'}).session(session);
+    if (done === available.length) {
       await AssignmentProgress.updateOne({assignmentId: assignment._id, userId}, {$setOnInsert: {classId: assignment.classId, completedAt: now}}, {upsert: true, session});
       await AssignmentProgress.updateOne({assignmentId: assignment._id, userId, completedAt: null}, {$set: {completedAt: now}}, {session});
     }
