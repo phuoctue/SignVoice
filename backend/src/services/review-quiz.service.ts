@@ -14,7 +14,7 @@ import { addInlineThumbnails } from './sign-media-preview.service';
 import {SignCollection} from '../models/SignCollection.model';
 import {ownedCollection} from './sign-collection.service';
 import {entryAnswerMask, type AnswerMaskKind} from './answer-mask';
-import { assertCameraProgress, withCameraProgressBatch } from './camera-practice.service';
+import { assertCameraProgress, withCameraProgressBatch, consumeCameraReceipt } from './camera-practice.service';
 import {assertCameraAttemptAllowed, assertCameraMetrics} from './learning-attempt-guards';
 import {signTemplateForVideo, withSignTemplates} from './sign-template.service';
 import {isCameraExempt} from './camera-exemption';
@@ -142,12 +142,15 @@ export async function getReviewQuiz(userId: Types.ObjectId, id: Types.ObjectId) 
 
 /** Snapshot đa chủ đề giữ đáp án, mặt nạ và guard nộp bài như quiz bộ sưu tập. */
 export async function createQueueReviewQuiz(userId: Types.ObjectId, entryIds: string[], kind: 'VIDEO_CHOICE' | 'VIDEO_RECALL' | 'CAMERA', session: ClientSession,
-  sentences: Array<Record<string, unknown> & {id: string; topicId: string; contentVersion: number}> = []) {
+  sentences: Array<Record<string, unknown> & {id: string; topicId: string; contentVersion: number}> = [], includeSentences = true) {
   const budget = 1500;
   const previous = await ReviewQuiz.findOne({userId, reviewScope: 'TODAY', status: 'DRAFT'}).maxTimeMS(budget).session(session).lean() as unknown as Attempt | null;
   const answeredSentences = new Set((previous?.captures ?? []).filter(c => c.sentenceResult).map(c => c.entryId));
-  if (previous?.kind === kind && previous.questions.length - answeredSentences.size <= entryIds.length + sentences.length &&
+  const remaining = previous?.questions.filter(q => !q.sentence || !answeredSentences.has(q.entryId)).length ?? 0;
+  if (previous?.kind === kind && (includeSentences || !previous.questions.some(q => q.sentence)) &&
+      (remaining > 0 || entryIds.length + sentences.length === 0) && remaining <= entryIds.length + sentences.length &&
       previous.questions.every(q => q.sentence ? answeredSentences.has(q.entryId) || sentences.some(s => s.id === q.entryId && s.contentVersion === q.sentence!.contentVersion) : entryIds.includes(q.entryId))) return previewDto(previous);
+  if (!entryIds.length && !sentences.length) throw new AppError('Chưa có từ hoặc câu cần ôn trong mục tiêu hôm nay.', 409, 'EMPTY_REVIEW');
   const fields = 'word aliases categoryId videoUrl thumbnailUrl imageUrls definition meaningEn usageExample notes contentSource';
   const entries = await DictionaryEntry.find({_id: {$in: entryIds}, status: EntryStatus.PUBLISHED})
     .select(fields).maxTimeMS(budget).session(session).lean();
@@ -395,8 +398,8 @@ export async function saveReviewCapture(userId: Types.ObjectId, id: Types.Object
     let verifiedCorrect: boolean | undefined;
     const matches = [question.word, ...(question.aliases || [])].map(normalize).includes(normalize(label));
     if (cameraAttemptId) {
-      const receipt = await LearningEvent.findOne({userId, topicId: question.topicId || quiz.topicId, entryId, kind: 'CAMERA',
-        assignmentId: quiz.assignmentId ?? null, 'camera.attemptId': cameraAttemptId, createdAt: {$gte: quiz.createdAt}}).session(session).lean();
+      const receipt = await consumeCameraReceipt(userId, cameraAttemptId, session, {topicId: question.topicId || quiz.topicId!, entryId,
+        assignmentId: quiz.assignmentId ?? null, createdAt: {$gte: quiz.createdAt}});
       if (!receipt?.camera || receipt.camera.bypass) {
         throw new AppError('Kết quả camera không thuộc từ hoặc phiên hiện tại.', 400, 'INVALID_CAMERA_RECEIPT');
       }

@@ -105,9 +105,11 @@ components:
   schemas:
     CameraSentenceWord:
       type: object
-      required: [entryId, word, videoUrl, thumbnailUrl, signTemplate]
+      required: [entryId, topicId, word, videoUrl, thumbnailUrl, signTemplate, cameraExempt]
       properties:
-        entryId: {type: string, pattern: '^[a-f0-9]{24}$'}
+        entryId: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+        topicId: {type: string, pattern: '^[a-fA-F0-9]{24}$', description: The constituent word topic; use it for camera-attempts even when different from the sentence topic.}
+        cameraExempt: {type: boolean}
         word: {type: string}
         videoUrl: {type: string}
         thumbnailUrl: {type: string}
@@ -142,7 +144,7 @@ components:
         entryId: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
         source: {type: string, enum: [CAMERA, SELF_CHECK]}
         outcome: {type: string, enum: [PASS, FAIL]}
-        cameraAttemptId: {type: string, pattern: '^[A-Za-z0-9_-]{8,64}$', description: Required only for CAMERA; must identify an owned word/topic/context receipt no older than the quiz or 30 minutes for standalone submissions.}
+        cameraAttemptId: {type: string, pattern: '^[A-Za-z0-9_-]{8,64}$', description: 'Required only for CAMERA; must identify an owned constituent-word topic/context receipt no older than the quiz or 30 minutes for standalone submissions. Consumed atomically once across sentence reviews and word quizzes; reuse returns INVALID_CAMERA_RECEIPT. Exact submission retries remain idempotent.'}
         bypassReason: {type: string, enum: [NO_CAMERA, PERMISSION_DENIED, NO_TEMPLATE, CAMERA_DISABLED], description: Required only for SELF_CHECK.}
     SentenceCameraReviewInput:
       type: object
@@ -5266,7 +5268,15 @@ paths:
       description: >-
         Authenticated, no-store, active guest trial required, 60
         requests/minute/account/process including invalid submissions and replays.
-        Requires an ACTIVE enrolled topic and a PUBLISHED member entry. Gate on
+        Requires an ACTIVE topic and a PUBLISHED member entry. Enrollment and
+        lesson-prefix gates apply to new learning. Already mastered/due words,
+        previously camera-passed words refreshing a template, verified homework
+        or owned collection contents, and constituents of an unlocked published
+        sentence may record receipts without enrollment or prefix gates. Sentence
+        context requires all constituent topics ACTIVE and entries PUBLISHED,
+        and current-version progress or the usual 80-percent mastery threshold.
+        Optional collectionId verifies ownership and current entry membership
+        inside the transaction; it does not grant access to other words. Gate on
         rejects attempts for a lesson until every earlier published entry (word
         ASC, _id ASC) is explicitly camera-exempt, has PASSED camera or no
         available template evidence or stage REMEMBERED/REVIEW. Gate off preserves
@@ -5283,8 +5293,8 @@ paths:
         permission failure. They are logged as BYPASS and exposed as
         NOT_APPLICABLE, never PASSED or scored camera attempts. They clear
         lesson-order and memorisation/SRS gates only; a later scored PASS takes
-        precedence. Existing account rate limits, cooldown, enrollment and
-        lesson-order guards still apply. Non-BYPASS verdict is PASS iff score and
+        precedence. Existing account rate limits, cooldown and genuinely new
+        learning guards still apply. Non-BYPASS verdict is PASS iff score and
         quality each meet the effective server threshold, regardless of client
         PASS/FAIL. BYPASS requires bypassReason, never counts as camera passed,
         and does not contribute bestScore. Other outcomes must omit bypassReason.
@@ -5413,6 +5423,10 @@ paths:
                     - PERMISSION_DENIED
                   description: Required iff outcome is BYPASS; echoed in bypass receipts including
                     replays
+                collectionId:
+                  type: string
+                  pattern: ^[a-fA-F0-9]{24}$
+                  description: Optional owned collection containing this entry; verified on every write.
                 assignmentId:
                   type: string
                   pattern: ^[a-fA-F0-9]{24}$
@@ -6719,7 +6733,9 @@ paths:
             masks for an unknown source. A null kind with answerMasked false
             requires no mask. Raw notes/source are omitted. Hints and checked
             responses survive resuming. VIDEO_CHOICE retains opaque option values;
-            empty legacy bodies retain camera behavior.
+            empty legacy bodies retain camera behavior. CAMERA questions also
+            include definition, signTemplate, cameraExempt, captured, capturedAt,
+            selfCheck, correct and bypassReason, including resumed captures.
         "409":
           description: Not enrolled
           no due words: null
@@ -6855,7 +6871,7 @@ paths:
                 cameraAttemptId:
                   type: string
                   pattern: '^[A-Za-z0-9_-]{8,64}$'
-                  description: 'Owned CAMERA receipt created after quiz start for this word/topic/assignment. Attach immediately after camera-attempts; no second cooldown/quota debit. Server grades receipt.passed rather than recognizedLabel. Mutually exclusive with selfCheck.'
+                  description: 'Owned CAMERA receipt created after quiz start for this word/topic/assignment. Consumed atomically once across word quizzes and all sentence reviews, including mixed items; exact capture retries remain idempotent. Reuse returns INVALID_CAMERA_RECEIPT, including concurrent submissions. Attach immediately after camera-attempts; no second cooldown/quota debit. Server grades receipt.passed rather than recognizedLabel. Mutually exclusive with selfCheck.'
                 selfCheck: {type: boolean, description: 'When true requires correct and bypassReason, recognizedLabel empty and no cameraAttemptId. May advance due word SRS, never a camera PASS or score 10.'}
                 correct: {type: boolean, description: Only for selfCheck.}
                 bypassReason: {type: string, enum: [NO_CAMERA, PERMISSION_DENIED, NO_TEMPLATE, CAMERA_DISABLED]}
@@ -9516,10 +9532,11 @@ paths:
       tags: [Learning]
       operationId: listTopicCameraSentences
       summary: List sentence text and ordered signing words for camera practice
-      description: 'Same publication, topic, constituent availability and 80-percent unlock rules as the masked sentence lesson. Existing /sentences DTO is unchanged. Unlocked units add vietnameseMeaning, progressAttempts, words and explicit order approval metadata. Provisional order permits SELF_CHECK only. Unknown query fields rejected.'
+      description: 'Same publication, topic, constituent availability and 80-percent unlock rules as the masked sentence lesson. Existing /sentences DTO is unchanged. Unlocked units add vietnameseMeaning, progressAttempts, words and explicit order approval metadata. Each word carries its own topicId and cameraExempt. Inactive constituent topics lock the camera unit and hide words/meaning. Optional assignmentId verifies current membership/consent/class and restricts units to the available assignment snapshot, including cross-topic constituents. Provisional order permits SELF_CHECK only. Unknown query fields rejected.'
       security: [{bearerAuth: []}]
       parameters:
         - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+        - {in: query, name: assignmentId, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
       responses:
         '200':
           description: Camera units plus existing topic summary.

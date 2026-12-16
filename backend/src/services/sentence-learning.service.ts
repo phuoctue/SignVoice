@@ -14,6 +14,7 @@ import {sentencePublicationFilter as visible} from './sentence-publication.servi
 import {withLearningAssets, withAvailableMedia} from './learning.service';
 import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {assignmentContext} from './assignment-context.service';
+import {consumeCameraReceipt} from './camera-practice.service';
 
 const cameraId = z.string().regex(/^[a-f0-9]{24}$/i).transform(value => value.toLowerCase());
 export const sentenceCameraReviewSchema = z.object({
@@ -169,7 +170,7 @@ function reviewSnapshot(userId: Types.ObjectId, topicId?: Types.ObjectId) {
   reviewSnapshots.set(key, snapshot);
   return snapshot;
 }
-export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topicId?: Types.ObjectId, camera = false) {
+export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topicId?: Types.ObjectId, options: {camera?: boolean} = {}) {
   const snapshot = await reviewSnapshot(userId, topicId);
   const result = {...snapshot, items: snapshot.items.slice(0, limit)};
   const ids = new Set<string>(result.items.map((r: {unitId: Types.ObjectId}) => String(r.unitId)));
@@ -177,7 +178,7 @@ export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topi
   const units = topicIds.length ? await userTransaction(userId, async session => {
     const active = await Category.find({_id: {$in: topicIds}, status: CategoryStatus.ACTIVE}).select('_id').session(session).lean();
     const rows = await topicAccess(userId, active.map(topic => topic._id), session);
-    return (camera ? await cameraSentenceDtos(rows, session, ids) : sentenceUnitDtos(rows, ids)).filter(unit => !unit.locked);
+    return (options.camera ? await cameraSentenceDtos(rows, session, ids) : sentenceUnitDtos(rows, ids)).filter(unit => !unit.locked);
   }) : [];
   const order = new Map(result.items.map((r: {unitId: Types.ObjectId}, i: number) => [String(r.unitId), i]));
   units.sort((a, b) => Number(order.get(a.id)) - Number(order.get(b.id)));
@@ -209,11 +210,13 @@ function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds
   }
   return result;
 }
-export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId, unitIds?: Set<string>, camera = false) {
+export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId, unitIds?: Set<string>, options: {camera?: boolean; assignmentId?: string} = {}) {
   return userTransaction(userId, async session => {
     await topicAvailable(topicId, session);
-    const rows = await topicAccess(userId, topicId, session);
-    const result = camera ? await cameraSentenceDtos(rows, session, unitIds) : sentenceUnitDtos(rows, unitIds);
+    const context = options.assignmentId ? await assignmentContext(userId, options.assignmentId, session) : null;
+    const rows = (await topicAccess(userId, topicId, session)).filter(({unit}) => !context ||
+      unit.constituentEntryIds.every(id => context.entryIds.some(entry => entry.equals(id))));
+    const result = options.camera ? await cameraSentenceDtos(rows, session, unitIds) : sentenceUnitDtos(rows, unitIds);
     return { units: result, summary: { total: result.length, unlocked: result.filter(u => !u.locked).length,
       seen: result.filter(u => u.progress?.seen).length, meaningCorrect: result.filter(u => u.progress?.meaningCorrect).length,
       due: result.filter(u => !u.locked && u.progress?.stage === 'REVIEW').length } };
@@ -224,20 +227,40 @@ async function cameraSentenceDtos(rows: Awaited<ReturnType<typeof topicAccess>>,
   const selected = rows.filter(row => base.some(dto => dto.id === String(row.unit._id)));
   const ids = selected.filter(row => !row.state.locked).flatMap(row => row.unit.constituentEntryIds);
   const entries = await DictionaryEntry.find({_id: {$in: ids}, status: EntryStatus.PUBLISHED})
-    .select('word videoUrl thumbnailUrl imageUrls').session(session).lean();
+    .select('word categoryId videoUrl thumbnailUrl imageUrls').session(session).lean();
+  const active = new Set((await Category.find({_id: {$in: entries.map(entry => entry.categoryId)}, status: CategoryStatus.ACTIVE})
+    .select('_id').session(session).lean()).map(topic => String(topic._id)));
   return withLearningAssets(entries, () => {
-    const words = new Map(entries.map(entry => {
+    const words = new Map(entries.filter(entry => active.has(String(entry.categoryId))).map(entry => {
       const media = withAvailableMedia(entry as unknown as Record<string, unknown>);
-      return [String(entry._id), {entryId: String(entry._id), word: entry.word, videoUrl: media.videoUrl,
-        thumbnailUrl: media.thumbnailUrl, signTemplate: media.signTemplate}];
+      return [String(entry._id), {entryId: String(entry._id), topicId: String(entry.categoryId), word: entry.word, videoUrl: media.videoUrl,
+        thumbnailUrl: media.thumbnailUrl, signTemplate: media.signTemplate, cameraExempt: media.cameraExempt}];
     }));
     return base.map(dto => {
       const {unit, state} = selected.find(row => String(row.unit._id) === dto.id)!;
+      if (!state.locked && unit.constituentEntryIds.some(id => !words.has(String(id)))) {
+        return {...dto, videoUrl: undefined, locked: true, lockReason: 'CONTENT_UNAVAILABLE', availableExerciseTypes: [],
+          orderReviewStatus: unit.orderReviewStatus, orderApproved: orderingApproved(unit)};
+      }
       return {...dto, orderReviewStatus: unit.orderReviewStatus, orderApproved: orderingApproved(unit),
         ...(!state.locked ? {vietnameseMeaning: unit.vietnameseMeaning, progressAttempts: state.progress!.attempts,
           words: (orderingApproved(unit) ? unit.allowedOrderings[0] : unit.constituentEntryIds.map(String)).map(id => words.get(id)!)} : {})};
     });
   });
+}
+
+/** Sentence unlocks permit camera practice even before the constituent's lesson prefix. */
+export async function hasUnlockedCameraSentence(userId: Types.ObjectId, entryId: Types.ObjectId, session: ClientSession) {
+  const units = await SentenceUnit.find({...visible, constituentEntryIds: entryId}).session(session);
+  for (const unit of units) {
+    if (!await Category.exists({_id: unit.topicId, status: CategoryStatus.ACTIVE}).session(session)) continue;
+    const entries = await DictionaryEntry.find({_id: {$in: unit.constituentEntryIds}, status: EntryStatus.PUBLISHED}).select('categoryId').session(session).lean();
+    if (entries.length !== unit.constituentEntryIds.length) continue;
+    const topics = [...new Set(entries.map(entry => String(entry.categoryId)))];
+    if (await Category.countDocuments({_id: {$in: topics}, status: CategoryStatus.ACTIVE}).session(session) !== topics.length) continue;
+    if (!(await access(userId, unit, session)).locked) return true;
+  }
+  return false;
 }
 
 export async function reviewSentenceCamera(userId: Types.ObjectId, id: Types.ObjectId, input: SentenceCameraReview) {
@@ -250,7 +273,11 @@ export async function reviewSentenceCamera(userId: Types.ObjectId, id: Types.Obj
     if (unit.contentVersion !== body.contentVersion) throw fail('CONTENT_CHANGED');
     const state = await access(userId, unit, session);
     if (state.locked) throw fail(state.reason!);
-    if (body.assignmentId) await assignmentContext(userId, body.assignmentId, session, unit.topicId, unit.constituentEntryIds);
+    if (body.assignmentId) await assignmentContext(userId, body.assignmentId, session, undefined, unit.constituentEntryIds);
+    const entries = await DictionaryEntry.find({_id: {$in: unit.constituentEntryIds}, status: EntryStatus.PUBLISHED}).select('categoryId').session(session).lean();
+    const topicIds = [...new Set(entries.map(entry => String(entry.categoryId)))];
+    if (await Category.countDocuments({_id: {$in: topicIds}, status: CategoryStatus.ACTIVE}).session(session) !== topicIds.length) throw fail('CONTENT_UNAVAILABLE');
+    const wordTopics = new Map(entries.map(entry => [String(entry._id), entry.categoryId]));
     const quiz = body.quizId ? await ReviewQuiz.findOne({_id: body.quizId, userId, kind: 'CAMERA'}).session(session) : null;
     if (body.quizId && (!quiz || !quiz.questions.some(q => q.sentence?.id === String(id) && q.sentence.contentVersion === body.contentVersion))) throw fail('EXERCISE_NOT_FOUND', 404);
     if (quiz?.assignmentId && String(quiz.assignmentId) !== body.assignmentId) throw fail('EXERCISE_NOT_FOUND', 404);
@@ -270,9 +297,9 @@ export async function reviewSentenceCamera(userId: Types.ObjectId, id: Types.Obj
     const items = [];
     for (const word of body.words) {
       if (word.source === 'CAMERA') {
-        const receipt = await LearningEvent.findOne({userId, entryId: word.entryId, topicId: unit.topicId,
-          kind: 'CAMERA', 'camera.attemptId': word.cameraAttemptId, assignmentId: body.assignmentId ?? null,
-          createdAt: {$gte: quiz?.createdAt ?? new Date(Date.now() - 30 * 60000)}}).session(session).lean();
+        const receipt = await consumeCameraReceipt(userId, word.cameraAttemptId, session, {entryId: word.entryId,
+          topicId: wordTopics.get(word.entryId)!, assignmentId: body.assignmentId ?? null,
+          createdAt: {$gte: quiz?.createdAt ?? new Date(Date.now() - 30 * 60000)}});
         if (!receipt?.camera || receipt.camera.outcome !== word.outcome || word.outcome === 'PASS' && !receipt.camera.passed) {
           throw new AppError('Kết quả camera không thuộc từ hoặc phiên hiện tại.', 400, 'INVALID_CAMERA_RECEIPT');
         }

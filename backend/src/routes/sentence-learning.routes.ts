@@ -26,11 +26,11 @@ router.get('/sentences/review-due', limiter, wrap(async (req, res) => {
 }));
 router.get('/sentences/camera-review-due', limiter, wrap(async (req, res) => {
   const query = parse(z.object({limit: z.coerce.number().int().min(1).max(100).default(30), topicId: oid.optional()}).strict(), req.query);
-  return res.json({success: true, data: await sentenceReviewDue(req.user!.id, query.limit, query.topicId ? objectId(query.topicId) : undefined, true)});
+  return res.json({success: true, data: await sentenceReviewDue(req.user!.id, query.limit, query.topicId ? objectId(query.topicId) : undefined, {camera: true})});
 }));
 router.get('/topics/:id/sentences/camera', wrap(async (req, res) => {
-  parse(z.object({}).strict(), req.query);
-  return res.json({success: true, data: await sentenceTopics(req.user!.id, objectId(req.params.id), undefined, true)});
+  const query = parse(z.object({assignmentId: oid.optional()}).strict(), req.query);
+  return res.json({success: true, data: await sentenceTopics(req.user!.id, objectId(req.params.id), undefined, {camera: true, assignmentId: query.assignmentId})});
 }));
 router.post('/sentences/:id/camera-review', limiter, wrap(async (req, res) => {
   return res.json({success: true, data: await reviewSentenceCamera(req.user!.id, objectId(req.params.id), parse(sentenceCameraReviewSchema, req.body))});
