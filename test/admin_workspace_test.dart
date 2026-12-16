@@ -227,26 +227,26 @@ void main() {
     },
   );
   testWidgets(
-    'admin personal tab has no management cards and opens fifth tab dashboard',
+    'admin personal tab has no management cards and opens sixth tab dashboard',
     (tester) async {
       await pumpApp(tester);
       expect(find.text('Quản trị hệ thống'), findsNothing);
       expect(find.text('Quản lý nội dung'), findsNothing);
-      expect(find.byType(NavigationDestination), findsNWidgets(5));
+      expect(find.byType(NavigationDestination), findsNWidgets(6));
       await tester.tap(find.text('Quản trị'));
       await tester.pumpAndSettle();
       expect(find.byType(AdminDashboardScreen), findsOneWidget);
       expect(find.text('Tổng quan'), findsNothing);
       expect(find.text('Quản lý hệ thống và nội dung'), findsOneWidget);
       final nav = tester.widget<NavigationBar>(find.byType(NavigationBar));
-      expect(nav.selectedIndex, 4);
+      expect(nav.selectedIndex, 5);
     },
   );
-  testWidgets('USER has four tabs and cannot open management deep links', (
+  testWidgets('USER has five tabs and cannot open management deep links', (
     tester,
   ) async {
     await pumpApp(tester, user: testUser());
-    expect(find.byType(NavigationDestination), findsNWidgets(4));
+    expect(find.byType(NavigationDestination), findsNWidgets(5));
     expect(find.text('Quản trị'), findsNothing);
     for (final path in [
       '/admin/roles',

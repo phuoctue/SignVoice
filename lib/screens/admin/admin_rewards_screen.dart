@@ -358,7 +358,7 @@ class _AdminRewardsScreenState extends State<AdminRewardsScreen> {
 
     return AppPage(
       title: 'Phần thưởng',
-      tabIndex: 4,
+      tabIndex: 5,
       scroll: false,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       actions: [

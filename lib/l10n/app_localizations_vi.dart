@@ -348,6 +348,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learning => 'Học tập';
 
   @override
+  String get classesTab => 'Lớp học';
+
+  @override
   String get history => 'Lịch sử';
 
   @override
@@ -721,9 +724,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get fontSize => 'Cỡ chữ';
 
   @override
-  String get highContrast => 'Tương phản cao';
-
-  @override
   String get settingsSync => 'Áp dụng ngay và đồng bộ theo tài khoản.';
 
   @override
@@ -808,7 +808,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get voiceDescription => 'Tốc độ, cao độ và tự động phát âm thanh';
 
   @override
-  String get appearanceDescription => 'Chế độ tối, cỡ chữ và độ tương phản cao';
+  String get appearanceDescription => 'Chế độ tối, cỡ chữ và ngôn ngữ';
 
   @override
   String get reminder => 'Lịch nhắc học';
@@ -5576,9 +5576,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restSaveFavoriteSigns => 'Lưu ký hiệu yêu thích';
 
   @override
-  String get restDisableHighContrast => 'Tắt tương phản cao';
-
-  @override
   String get restPurposeAndProcessors => 'Mục đích và bên xử lý';
 
   @override
@@ -6759,9 +6756,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get restShareTheCoverImageAndLibraryWordsYour =>
       'Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.';
-
-  @override
-  String get restEnableHighContrast => 'Bật tương phản cao';
 
   @override
   String get restPleaseEnterADescription => 'Vui lòng nhập mô tả.';

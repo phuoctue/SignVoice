@@ -278,7 +278,7 @@ class _AdminResourceScreenState extends State<AdminResourceScreen> {
           : resource == 'roles'
           ? 'Vai trò'
           : module.title,
-      tabIndex: 4,
+      tabIndex: 5,
       scroll: false,
       actions: [
         IconButton(

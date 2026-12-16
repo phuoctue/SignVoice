@@ -704,6 +704,12 @@ abstract class AppLocalizations {
   /// **'Học tập'**
   String get learning;
 
+  /// SignVoice interface: classesTab
+  ///
+  /// In vi, this message translates to:
+  /// **'Lớp học'**
+  String get classesTab;
+
   /// SignVoice interface: history
   ///
   /// In vi, this message translates to:
@@ -1406,12 +1412,6 @@ abstract class AppLocalizations {
   /// **'Cỡ chữ'**
   String get fontSize;
 
-  /// SignVoice interface: highContrast
-  ///
-  /// In vi, this message translates to:
-  /// **'Tương phản cao'**
-  String get highContrast;
-
   /// SignVoice interface: settingsSync
   ///
   /// In vi, this message translates to:
@@ -1577,7 +1577,7 @@ abstract class AppLocalizations {
   /// SignVoice interface: appearanceDescription
   ///
   /// In vi, this message translates to:
-  /// **'Chế độ tối, cỡ chữ và độ tương phản cao'**
+  /// **'Chế độ tối, cỡ chữ và ngôn ngữ'**
   String get appearanceDescription;
 
   /// SignVoice interface: reminder
@@ -9108,12 +9108,6 @@ abstract class AppLocalizations {
   /// **'Lưu ký hiệu yêu thích'**
   String get restSaveFavoriteSigns;
 
-  /// No description provided for @restDisableHighContrast.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tắt tương phản cao'**
-  String get restDisableHighContrast;
-
   /// No description provided for @restPurposeAndProcessors.
   ///
   /// In vi, this message translates to:
@@ -11135,12 +11129,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.'**
   String get restShareTheCoverImageAndLibraryWordsYour;
-
-  /// No description provided for @restEnableHighContrast.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bật tương phản cao'**
-  String get restEnableHighContrast;
 
   /// No description provided for @restPleaseEnterADescription.
   ///
