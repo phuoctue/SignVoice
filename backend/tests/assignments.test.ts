@@ -1,0 +1,287 @@
+import {beforeAll, beforeEach, afterAll, afterEach, it, expect, vi} from 'vitest';
+import request from 'supertest';
+import {Types} from 'mongoose';
+import {createApp} from '../src/app';
+import {connectDatabase, disconnectDatabase} from '../src/config/database';
+import {legacyGuestResponse} from './guest-fixture';
+import {User} from '../src/models/User.model';
+import {TeacherApplication} from '../src/models/TeacherApplication.model';
+import {Classroom, ClassMembership, Assignment, AssignmentProgress} from '../src/models/Class.model';
+import {Category} from '../src/models/Category.model';
+import {DictionaryEntry} from '../src/models/DictionaryEntry.model';
+import {SignCollection} from '../src/models/SignCollection.model';
+import {PracticeSession} from '../src/models/PracticeSession.model';
+import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
+import {WordProgress, TopicEnrollment} from '../src/models/Learning.model';
+import {LearningEvent} from '../src/models/LearningEvent.model';
+import {UserNotification, NotificationDevice} from '../src/models/Notification.model';
+import {deliverNotificationBatch} from '../src/services/notification.service';
+import {UserSettings} from '../src/models/UserSettings.model';
+import {AuditLog} from '../src/models/AuditLog.model';
+import {classConsentVersion} from '../src/services/class-policy';
+import {authClock} from '../src/services/auth-clock';
+import {advanceAssignmentTiming, newAssignmentTiming} from '../src/services/assignment-context.service';
+import {answerPracticeSession, completePracticeSession, startPracticeSession} from '../src/services/practice-session.service';
+import {ensureClassroomIndexes} from '../src/services/class-indexes.service';
+
+type Actor = {id: Types.ObjectId; token: string};
+let app: Awaited<ReturnType<typeof createApp>>, teacher: Actor, other: Actor, student: Actor, old: Actor, peer: Actor;
+let classId: Types.ObjectId, foreign: Types.ObjectId, topic: Types.ObjectId, words: Types.ObjectId[];
+let now: Date;
+const headers = (actor: Actor) => ({Authorization: `Bearer ${actor.token}`});
+const base = () => `/api/v1/classes/${classId}/assignments`;
+const body = () => ({kind: 'TOPIC', source: {topicId: String(topic), offset: 20, limit: 5}, title: 'Gia đình', dueAt: new Date(+now + 3600000).toISOString()});
+const create = async () => (await request(app).post(base()).set(headers(teacher)).send(body()).expect(201)).body.data.assignment.id as string;
+const board = async (aid: string) => (await request(app).get(`${base()}/${aid}/progress`).set(headers(teacher)).expect(200)).body.data;
+
+beforeAll(async () => {
+  process.env.CLASS_JOIN_CODE_PEPPER = 'isolated-assignment-test-pepper-at-least-32';
+  await connectDatabase(); app = await createApp();
+  await ensureClassroomIndexes({provision: true});
+  const actors: Actor[] = [];
+  for (let i = 0; i < 5; i++) {
+    const data = (await legacyGuestResponse()).body.data;
+    const id = new Types.ObjectId(data.user.id);
+    await User.updateOne({_id: id}, {$set: {isGuest: false, email: `assignment-${i}@example.test`}});
+    actors.push({id, token: data.tokens.accessToken});
+  }
+  [teacher, other, student, old, peer] = actors;
+  await TeacherApplication.create([{userId: teacher.id, displayName: 'Cô Mai', organisation: 'Trung tâm', role: 'TEACHER', status: 'APPROVED'},
+    {userId: other.id, displayName: 'Cô Lan', organisation: 'Trung tâm', role: 'TEACHER', status: 'APPROVED'}]);
+  topic = (await Category.create({name: 'Gia đình', slug: 'homework-family', status: 'ACTIVE'}))._id;
+  words = (await DictionaryEntry.insertMany(Array.from({length: 25}, (_, i) => ({word: `Word ${String(i).padStart(2, '0')}`,
+    definition: 'Fixture', categoryId: topic, createdBy: teacher.id, status: 'PUBLISHED', videoUrl: `https://example.test/${i}.mp4`})))) .map(row => row._id);
+});
+beforeEach(async () => {
+  now = new Date('2026-12-16T06:00:00Z'); vi.spyOn(authClock, 'now').mockImplementation(() => now);
+  for (const model of [Assignment, AssignmentProgress, Classroom, ClassMembership, PracticeSession, ReviewQuiz, WordProgress, TopicEnrollment, LearningEvent, UserNotification, SignCollection]) await model.deleteMany({});
+  classId = (await Classroom.create({ownerUserId: teacher.id, name: 'Lớp 1', consentVersion: classConsentVersion}))._id;
+  foreign = (await Classroom.create({ownerUserId: other.id, name: 'Lớp khác', consentVersion: classConsentVersion}))._id;
+  await ClassMembership.insertMany([{classId, userId: teacher.id, role: 'TEACHER', state: 'ACTIVE'}, {classId: foreign, userId: other.id, role: 'TEACHER', state: 'ACTIVE'},
+    ...[student, old, peer].map((actor, index) => ({classId, userId: actor.id, role: 'STUDENT', state: 'ACTIVE', classAlias: `Bạn ${index}`,
+      consentVersion: actor === old ? '2026-12-11' : classConsentVersion, consentAt: now, eligibilityConfirmedAt: now, joinedAt: now}))]);
+});
+afterEach(() => {vi.restoreAllMocks(); vi.unstubAllEnvs();});
+afterAll(disconnectDatabase);
+
+it('enforces teacher, class and student permissions, strict input and immutable snapshots', async () => {
+  await request(app).post(base()).set(headers(other)).send(body()).expect(404);
+  await request(app).post(base()).set(headers(student)).send(body()).expect(403);
+  await request(app).post(base()).set(headers(teacher)).send({...body(), requirements: {cameraRequired: true}}).expect(422);
+  await request(app).post(base()).set(headers(teacher)).send({...body(), openAt: new Date(+now + 7200000).toISOString()}).expect(422);
+  const aid = await create();
+  const saved = (await Assignment.findById(aid))!;
+  expect(saved.items.map(item => String(item.refId))).toEqual(words.slice(20).map(String));
+  await request(app).patch(`${base()}/${aid}`).set(headers(teacher)).send({items: []}).expect(422).expect(res => expect(res.body.error.code).toBe('ASSIGNMENT_ITEMS_IMMUTABLE'));
+  await request(app).patch(`${base()}/${aid}`).set(headers(teacher)).send({title: 'Tên mới'}).expect(200);
+  await request(app).get(`/api/v1/classes/${foreign}/assignments/${aid}`).set(headers(other)).expect(404);
+  await request(app).get(`${base()}/${aid}/progress`).set(headers(student)).expect(403);
+  await request(app).get(`${base()}/${aid}`).set(headers(other)).expect(404);
+  const learning = `/api/v1/learning/topics/${topic}?assignmentId=${aid}&inlineThumbs=0`;
+  const list = (await request(app).get(learning).set(headers(student)).expect(200)).body.data;
+  expect(list.items).toHaveLength(5); expect(list.items.every((item: {unlocked: boolean}) => item.unlocked)).toBe(true);
+  await request(app).get(learning).set(headers(other)).expect(404);
+  await request(app).get(learning).set(headers(old)).expect(404);
+  await request(app).patch(`/api/v1/learning/words/${words[0]}/progress`).set(headers(student)).send({stage: 'LEARNING', assignmentId: aid}).expect(404);
+  await ClassMembership.updateOne({classId, userId: student.id}, {$set: {state: 'REMOVED'}});
+  await request(app).get(learning).set(headers(student)).expect(404);
+});
+
+it('only snapshots owned collections and keeps source changes independent', async () => {
+  const source = await SignCollection.create({userId: teacher.id, name: 'Bộ của tôi', entryIds: words.slice(0, 5)});
+  const input = {...body(), kind: 'COLLECTION', source: {collectionId: String(source._id)}};
+  await request(app).post(`/api/v1/classes/${foreign}/assignments`).set(headers(other)).send(input).expect(404);
+  const aid = (await request(app).post(base()).set(headers(teacher)).send(input).expect(201)).body.data.assignment.id;
+  await SignCollection.updateOne({_id: source._id}, {$set: {entryIds: words.slice(10)}});
+  expect((await Assignment.findById(aid))!.items.map(item => String(item.refId))).toEqual(words.slice(0, 5).map(String));
+  await request(app).delete(`${base()}/${aid}`).set(headers(teacher)).send({}).expect(200);
+  await request(app).get(`${base()}/${aid}`).set(headers(student)).expect(404);
+  expect(await UserNotification.exists({key: `ASSIGNMENT_NEW:${aid}`, read: false})).toBeNull();
+  expect(await AuditLog.exists({action: 'ASSIGNMENT_CANCEL', 'details.assignmentId': aid})).toBeTruthy();
+});
+
+it('uses the eligible set and explicit whitelists for P1 and P5', async () => {
+  const aid = await create();
+  await WordProgress.create({userId: student.id, topicId: topic, entryId: words[20], stage: 'REMEMBERED'});
+  await WordProgress.create({userId: old.id, topicId: topic, entryId: words[21], stage: 'REMEMBERED'});
+  const result = await board(aid);
+  expect(result.students).toHaveLength(2); expect(result.summary.pendingConsent).toBe(1);
+  expect(result.summary).toMatchObject({notStarted: 1, inProgress: 1, done: 0, avgActiveSeconds: 0});
+  const whitelist = ['memberId', 'displayName', 'status', 'done', 'total', 'percent', 'signsMemorised', 'startedAt', 'completedAt', 'activeSeconds', 'accuracy', 'late'].sort();
+  for (const row of result.students) expect(Object.keys(row).sort()).toEqual(whitelist);
+  const member = (await ClassMembership.findOne({classId, userId: student.id}))!;
+  const perStudent = (await request(app).get(`/api/v1/classes/${classId}/members/${member._id}/assignments`).set(headers(teacher)).expect(200)).body.data.items[0];
+  expect(Object.keys(perStudent).sort()).toEqual(['assignmentId', 'title', 'dueAt', 'status', 'done', 'total', 'percent', 'startedAt', 'completedAt', 'activeSeconds', 'accuracy'].sort());
+  expect(perStudent.percent).toBe(20);
+  const oldMember = (await ClassMembership.findOne({classId, userId: old.id}))!;
+  await request(app).get(`/api/v1/classes/${classId}/members/${oldMember._id}/assignments`).set(headers(teacher)).expect(404);
+  await ClassMembership.deleteOne({_id: member._id});
+  expect((await board(aid)).students).toHaveLength(1);
+});
+
+it('records DONE and DONE_LATE at the first completing write and preserves completion after regression', async () => {
+  const aid = await create();
+  await Assignment.updateOne({_id: aid}, {$set: {dueAt: new Date(+now + 120000)}});
+  await WordProgress.insertMany(words.slice(20, 24).map(entryId => ({userId: student.id, topicId: topic, entryId, stage: 'REMEMBERED'})));
+  const progress = () => request(app).patch(`/api/v1/learning/words/${words[24]}/progress`).set(headers(student));
+  await progress().send({stage: 'LEARNING', assignmentId: aid}).expect(200);
+  now = new Date(+now + 60000);
+  await progress().send({stage: 'REMEMBERED', assignmentId: aid}).expect(200);
+  const done = (await board(aid)).students.find((row: {status: string}) => row.status === 'DONE');
+  expect(done).toMatchObject({activeSeconds: 60, accuracy: null, late: false, percent: 100, completedAt: now.toISOString()});
+  now = new Date(+now + 120000);
+  expect((await board(aid)).students.find((row: {memberId: string}) => row.memberId === done.memberId).status).toBe('DONE');
+  expect((await board(aid)).students.some((row: {status: string}) => row.status === 'LATE')).toBe(true);
+  for (const entryId of words.slice(20)) await request(app).patch(`/api/v1/learning/words/${entryId}/progress`).set(headers(peer)).send({stage: 'REMEMBERED', assignmentId: aid}).expect(200);
+  expect((await board(aid)).students.some((row: {status: string}) => row.status === 'DONE_LATE' && row.late)).toBe(true);
+  const completeAt = (await AssignmentProgress.findOne({assignmentId: aid, userId: student.id}))!.completedAt;
+  await progress().send({stage: 'REVIEW', assignmentId: aid}).expect(200);
+  expect((await AssignmentProgress.findOne({assignmentId: aid, userId: student.id}))!.completedAt).toEqual(completeAt);
+});
+
+it('caps session estimates at 20 minutes and ends on gaps longer than five minutes', () => {
+  let timing = newAssignmentTiming(), total = 0;
+  for (let i = 0; i < 10; i++) {now = new Date(+now + 180000); const next = advanceAssignmentTiming(timing); total += next.added; timing = next.timing;}
+  expect(total).toBe(1200); expect(timing.ended).toBe(true);
+  timing = newAssignmentTiming(); now = new Date(+now + 300000);
+  const boundary = advanceAssignmentTiming(timing); expect(boundary.added).toBe(300);
+  now = new Date(+now + 300001); const idle = advanceAssignmentTiming(boundary.timing);
+  expect(idle.added).toBe(0); expect(idle.timing.ended).toBe(true);
+});
+
+it('binds server practice answers, isolates accuracy/time and rejects switching or revoked contexts', async () => {
+  const aid = await create();
+  const result = await startPracticeSession(student.id, topic, {page: 1, assignmentId: aid});
+  const stored = (await PracticeSession.findById(result.sessionId))!;
+  expect(stored.assignmentId?.toString()).toBe(aid); expect(result.cameraRequired).toBe(false);
+  expect(stored.questions.every(q => words.slice(20).some(id => id.equals(q.targetEntryId)))).toBe(true);
+  for (const q of stored.questions) {
+    now = new Date(+now + 10000);
+    const input = {questionId: q.questionId, optionId: q.options.find(o => o.entryId.equals(q.targetEntryId))!.optionId, attempt: 1, assignmentId: aid};
+    await answerPracticeSession(student.id, stored._id, input);
+    await answerPracticeSession(student.id, stored._id, input);
+  }
+  await completePracticeSession(student.id, stored._id, false, aid);
+  const stats = (await AssignmentProgress.findOne({assignmentId: aid, userId: student.id}))!;
+  expect(stats.answered).toBe(stored.questions.length); expect(stats.correct).toBe(stored.questions.length); expect(stats.activeSeconds).toBe(stored.questions.length * 10);
+  expect(await WordProgress.countDocuments({userId: student.id, assignmentMasteryWithoutCameraAt: {$exists: true}})).toBeGreaterThan(0);
+  expect(await LearningEvent.exists({userId: student.id, kind: 'CAMERA'})).toBeNull();
+  const another = await create();
+  await expect(completePracticeSession(student.id, stored._id, false, another)).rejects.toMatchObject({statusCode: 404});
+  await ClassMembership.deleteOne({classId, userId: student.id});
+  await expect(completePracticeSession(student.id, stored._id, false, aid)).rejects.toMatchObject({statusCode: 404});
+  expect((await AssignmentProgress.findById(stats._id))!.answered).toBe(stats.answered);
+});
+
+it('binds video recall and validates every answer/submit against the current membership', async () => {
+  const aid = await create();
+  const quiz = (await request(app).post(`/api/v1/learning/topics/${topic}/quiz`).set(headers(student)).send({format: 'VIDEO_RECALL', assignmentId: aid}).expect(200)).body.data;
+  const stored = (await ReviewQuiz.findById(quiz._id))!;
+  expect(String(stored.assignmentId)).toBe(aid); expect(stored.questions).toHaveLength(5);
+  for (const q of stored.questions) {
+    now = new Date(+now + 10000);
+    await request(app).post(`/api/v1/learning/quizzes/${quiz._id}/check`).set(headers(student)).send({entryId: q.entryId, answer: q.word, assignmentId: aid}).expect(200);
+  }
+  await request(app).post(`/api/v1/learning/quizzes/${quiz._id}/submit`).set(headers(student)).send({assignmentId: aid}).expect(200);
+  const stats = (await AssignmentProgress.findOne({assignmentId: aid, userId: student.id}))!;
+  expect(stats).toMatchObject({answered: 5, correct: 5, activeSeconds: 50});
+  await request(app).post(`/api/v1/learning/quizzes/${quiz._id}/submit`).set(headers(student)).send({assignmentId: aid}).expect(200);
+  expect((await AssignmentProgress.findById(stats._id))!.answered).toBe(5);
+  await ClassMembership.updateOne({classId, userId: student.id}, {$set: {consentVersion: 'old'}});
+  await request(app).post(`/api/v1/learning/quizzes/${quiz._id}/submit`).set(headers(student)).send({assignmentId: aid}).expect(404);
+});
+
+it('limits assignments to 200 items and serializes the final active assignment slot', async () => {
+  const more = await DictionaryEntry.insertMany(Array.from({length: 176}, (_, i) => ({word: `Extra ${i}`, definition: 'Fixture', categoryId: topic,
+    createdBy: teacher.id, status: 'PUBLISHED', videoUrl: `https://example.test/extra-${i}.mp4`})));
+  try {await request(app).post(base()).set(headers(teacher)).send({...body(), source: {topicId: String(topic)}}).expect(422);}
+  finally {await DictionaryEntry.deleteMany({_id: {$in: more.map(row => row._id)}});}
+  const aid = await create(), source = (await Assignment.findById(aid))!.toObject();
+  const {_id, ...fields} = source; expect(_id).toBeTruthy();
+  await Assignment.insertMany(Array.from({length: 198}, () => fields));
+  const results = await Promise.all([request(app).post(base()).set(headers(teacher)).send(body()), request(app).post(base()).set(headers(teacher)).send(body())]);
+  expect(results.map(row => row.status).sort()).toEqual([201, 409]);
+  expect(await Assignment.countDocuments({classId, status: 'ACTIVE'})).toBe(200);
+});
+
+it('provisions declared indexes and creates only in-app notifications respecting preferences', async () => {
+  await ensureClassroomIndexes();
+  await UserSettings.updateOne({userId: student.id}, {$set: {notificationsEnabled: false}}, {upsert: true});
+  const aid = await create();
+  expect(await UserNotification.exists({userId: student.id, key: `ASSIGNMENT_NEW:${aid}`})).toBeNull();
+  expect(await UserNotification.exists({userId: peer.id, kind: 'ASSIGNMENT_NEW'})).toBeTruthy();
+  expect(await UserNotification.exists({userId: old.id, kind: 'ASSIGNMENT_NEW'})).toBeNull();
+  expect((await request(app).get(`/api/v1/classes/${classId}/privacy`).set(headers(student)).expect(200)).body.data).toMatchObject({version: '2026-12-16', shows: expect.arrayContaining(['ASSIGNMENT_ACTIVE_TIME_ESTIMATE', 'ASSIGNMENT_ACCURACY'])});
+});
+
+it('keeps pre-existing/self-study mastery separate from context time and hides unavailable items', async () => {
+  await WordProgress.insertMany(words.slice(20).map(entryId => ({userId: student.id, topicId: topic, entryId, stage: 'REMEMBERED'})));
+  const aid = await create();
+  const result = await board(aid);
+  const mine = result.students.find((row: {status: string}) => row.status === 'DONE');
+  expect(mine).toMatchObject({activeSeconds: 0, accuracy: null, startedAt: null, completedAt: null});
+  expect(await AssignmentProgress.exists({assignmentId: aid, userId: student.id})).toBeNull();
+  await DictionaryEntry.updateOne({_id: words[24]}, {$set: {status: 'ARCHIVED'}});
+  try {
+    const detail = (await request(app).get(`${base()}/${aid}`).set(headers(student)).expect(200)).body.data;
+    expect(detail.my).toMatchObject({done: 4, total: 4, percent: 100});
+    expect(detail.items.find((item: {refId: string}) => item.refId === String(words[24])).state).toBe('UNAVAILABLE');
+  } finally {await DictionaryEntry.updateOne({_id: words[24]}, {$set: {status: 'PUBLISHED'}});}
+});
+
+it('only exposes hard words after five eligible students each have enough failures', async () => {
+  const users = [student.id, peer.id, ...Array.from({length: 3}, () => new Types.ObjectId())];
+  await User.collection.insertMany(users.slice(2).map((_id, index) => ({_id, email: `hard-${index}@example.test`, status: 'ACTIVE', isGuest: false})));
+  await ClassMembership.insertMany(users.slice(2).map((userId, index) => ({classId, userId, role: 'STUDENT', state: 'ACTIVE',
+    classAlias: `Nhóm ${index}`, consentVersion: classConsentVersion, consentAt: now, eligibilityConfirmedAt: now})));
+  const aid = await create();
+  await LearningEvent.insertMany(users.flatMap(userId => [1, 2].map(attempt => ({userId, topicId: topic, entryId: words[20],
+    kind: 'PRACTICE', word: 'Word 20', topicName: 'Gia đình', score: 0, practiceId: `hard:${userId}:${attempt}`}))));
+  expect((await board(aid)).hardWords).toEqual({visible: true, items: [{refId: String(words[20]), title: 'Word 20', kind: 'WORD'}]});
+  await ClassMembership.updateOne({classId, userId: users[4]}, {$set: {consentVersion: 'old'}});
+  expect((await board(aid)).hardWords).toEqual({visible: false, items: []});
+});
+
+it('excludes ASSIGNMENT_NEW from a mixed push batch triggered by another notification', async () => {
+  vi.stubEnv('GOOGLE_APPLICATION_CREDENTIALS', 'fixture-only'); vi.stubEnv('FIREBASE_PROJECT_ID', 'fixture-only');
+  await UserSettings.updateOne({userId: student.id}, {$set: {notificationsEnabled: true}}, {upsert: true});
+  await request(app).post('/api/v1/users/notification-devices').set(headers(student)).send({token: 'fixture-homework-push-token', platform: 'android'}).expect(200);
+  const aid = await create();
+  await UserNotification.updateOne({userId: student.id, key: `ASSIGNMENT_NEW:${aid}`}, {$set: {createdAt: new Date(Date.now() + 1)}});
+  await UserNotification.create({userId: student.id, key: 'TEST:homework-mixed', kind: 'TEST', title: 'Test', body: 'Test',
+    route: '/notifications', createdAt: new Date(Date.now() + 2), expiresAt: new Date(Date.now() + 86400000)});
+  const send = vi.fn().mockResolvedValue(undefined);
+  await deliverNotificationBatch(send, student.id);
+  expect(send).toHaveBeenCalled();
+  expect(send.mock.calls.every(call => call[1].kind !== 'ASSIGNMENT_NEW')).toBe(true);
+  expect(await UserNotification.exists({userId: student.id, kind: 'ASSIGNMENT_NEW'})).toBeTruthy();
+  await NotificationDevice.deleteMany({userId: student.id});
+});
+
+it('recreates bound practice and quiz drafts when a snapshotted word becomes unavailable', async () => {
+  const aid = await create();
+  const practice = await startPracticeSession(student.id, topic, {page: 1, assignmentId: aid});
+  const quiz = (await request(app).post(`/api/v1/learning/topics/${topic}/quiz`).set(headers(student)).send({format: 'VIDEO_RECALL', assignmentId: aid}).expect(200)).body.data;
+  await DictionaryEntry.updateOne({_id: words[24]}, {$set: {status: 'ARCHIVED'}});
+  try {
+    const next = await startPracticeSession(student.id, topic, {page: 1, assignmentId: aid});
+    expect(next.sessionId).not.toBe(practice.sessionId);
+    expect((await PracticeSession.findById(next.sessionId))!.questions.every(q => !q.targetEntryId.equals(words[24]))).toBe(true);
+    const retry = (await request(app).post(`/api/v1/learning/topics/${topic}/quiz`).set(headers(student)).send({format: 'VIDEO_RECALL', assignmentId: aid}).expect(200)).body.data;
+    expect(retry._id).not.toBe(quiz._id); expect(retry.questions).toHaveLength(4);
+    expect((await Assignment.findById(aid))!.items).toHaveLength(5);
+  } finally {await DictionaryEntry.updateOne({_id: words[24]}, {$set: {status: 'PUBLISHED'}});}
+});
+
+it('does not mark already-complete prior study as late when a bound session is opened after the deadline', async () => {
+  await WordProgress.insertMany(words.slice(20).map(entryId => ({userId: student.id, topicId: topic, entryId, stage: 'REMEMBERED'})));
+  const aid = await create();
+  await Assignment.updateOne({_id: aid}, {$set: {dueAt: new Date(+now - 1000)}});
+  const result = await startPracticeSession(student.id, topic, {page: 1, assignmentId: aid});
+  const stored = (await PracticeSession.findById(result.sessionId))!;
+  for (const q of stored.questions) await answerPracticeSession(student.id, stored._id, {questionId: q.questionId,
+    optionId: q.options.find(o => o.entryId.equals(q.targetEntryId))!.optionId, attempt: 1});
+  await completePracticeSession(student.id, stored._id);
+  const mine = (await board(aid)).students.find((row: {startedAt: string | null}) => row.startedAt !== null);
+  expect(mine).toMatchObject({status: 'DONE', late: false, completedAt: null});
+});

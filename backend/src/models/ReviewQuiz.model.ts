@@ -1,7 +1,9 @@
 ﻿import { Schema, model } from 'mongoose';
 
 import type {Types} from 'mongoose';
+import {assignmentTimingSchema} from './Class.model';
 export const ReviewQuiz = model('ReviewQuiz', new Schema({
+  assignmentId: Schema.Types.ObjectId, assignmentTiming: assignmentTimingSchema,
   userId: { type: Schema.Types.ObjectId, required: true },
   topicId: { type: Schema.Types.ObjectId, required:function(this:{collectionId?:Types.ObjectId; reviewScope?:string}) { return !this.collectionId && !this.reviewScope; } },
   reviewScope: {type: String, enum: ['TODAY']},

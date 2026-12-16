@@ -30,6 +30,7 @@ export const TopicEnrollment = model('TopicEnrollment', new Schema({
 }, { timestamps: true, collection: 'learning_enrollments' }).index({ userId: 1, topicId: 1 }, { unique: true }).index({ topicId: 1 }));
 
 export const WordProgress = model('WordProgress', new Schema({
+  assignmentMasteryWithoutCameraAt: Date,
   userId: { type: Schema.Types.ObjectId, ref: 'User', required: true },
   entryId: { type: Schema.Types.ObjectId, ref: 'DictionaryEntry', required: true },
   topicId: { type: Schema.Types.ObjectId, ref: 'Category', required: true },

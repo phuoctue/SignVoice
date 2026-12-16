@@ -1,10 +1,27 @@
 # CLASSROOM_API — Lớp đã triển khai và hợp đồng đề xuất
 
-Trạng thái: **ĐÃ CÓ lớp/thành viên; CHƯA CÓ bài giao, bảng tiến độ và CSV tiến độ** · Ngày hợp đồng gốc: 2026-12-12 · Đối chiếu P4: 2026-12-13, `dev` tại `bf6e7a56` (chỉ tài liệu).
+Trạng thái: **HWBE1 có backend A1–A6 (TOPIC/COLLECTION), P1/P5 và consent mới; A7, P2/P3, SENTENCES và hooks dữ liệu bài giao chờ HWBE2** · Cập nhật: 2026-12-16 · Chưa nghiệm thu frontend/thiết bị hay triển khai TEST.
 Căn cứ: TEACH-DESIGN §14–16 và §22 (quyết định chủ dự án 2026-12-11, chat). Tài liệu thiết kế/audit gốc nằm ngoài repo (`E:\WorkSpace\SignVoice\TEACH-DESIGN.md`, `TEACH-AUDIT.md`); mọi điều cần thiết đã được chép lại bên dưới để tài liệu này tự đứng được.
 Mục **Hiện trạng đã đối chiếu** dưới đây mô tả code hiện có. Mục 0–16 giữ hợp đồng thiết kế và lịch sử review tại `846d32ed`; đó **không phải đặc tả đầy đủ của runtime hiện tại**, kể cả khi đường dẫn trùng route đã có. Khi khác nhau, dùng source được dẫn ở phần hiện trạng; không dùng DTO, trạng thái hoặc acceptance cũ để khẳng định tính năng đã chạy. P4 chỉ đọc source/test, không chạy backend, trình duyệt hay nghiệm thu TEST.
 
-## Hiện trạng đã đối chiếu
+## HWBE1 — runtime backend ngày 2026-12-16
+
+Quyết định chủ dự án trong `PLAN-HOMEWORK-2026-12-16.md` thay thế các điều khoản cũ cấm thời gian của bài giao. Phần R4C/P4 và thiết kế bên dưới giữ lịch sử; các delta sau là hợp đồng hiện hành cho phần đã triển khai. Nguồn: [assignment.service.ts](../../backend/src/services/assignment.service.ts), [assignment-context.service.ts](../../backend/src/services/assignment-context.service.ts), [class.routes.ts](../../backend/src/routes/class.routes.ts), [OpenAPI](../../backend/docs/openapi.yaml).
+
+- A1–A6: `TOPIC` lấy từ của chủ đề và các chủ đề con trực tiếp, hoặc `COLLECTION` do chính GV sở hữu; snapshot WORD cố định, tối đa 200 mục, 200 bài ACTIVE/lớp, 30 lần tạo/giờ/lớp. TOPIC sort `word,_id`, cắt offset/limit trước tiến độ. Khi không truyền limit, quá 200 trả `422 ASSIGNMENT_TOO_LARGE`. Bộ người khác trả 404. A4 chỉ đổi title/instructions/dueAt và requirements.cameraRequired=false; đổi items/kind/source trả `422 ASSIGNMENT_ITEMS_IMMUTABLE`. Không hỗ trợ SENTENCES hay cameraRequired=true.
+- A2: `status=ACTIVE|OVERDUE|CANCELLED`, sort dueAt/id; GV nhận `counts`, HS chỉ thấy ACTIVE đã mở, thêm `my` và `teacherName`. A3 HS thêm items `{kind,refId,title,state}`; UNAVAILABLE bỏ khỏi tử/mẫu số. A6 `GET /me/assignments?classId=&status=NOT_STARTED|IN_PROGRESS|DONE|LATE|DONE_LATE`, ≤50, thêm classId/className, không items. Cursor là id phần tử cuối trong thứ tự hiện tại, không phải userId.
+- P1 `GET /classes/:id/assignments/:aid/progress`: GV APPROVED chủ lớp, 20/phút; dùng toàn eligible set để tính summary rồi mới lọc `status`/phân trang ≤60; sort bí danh/memberId. Whitelist hàng GV: `memberId,displayName,status,done,total,percent,signsMemorised,startedAt,completedAt,activeSeconds,accuracy,late`. Không cameraNotApplicable trong pha này. `summary={notStarted,inProgress,done,late,avgActiveSeconds,pendingConsent}`. DONE_LATE được cộng vào cả done và late. avgActiveSeconds chỉ trung bình hàng có thời gian >0; chưa có trả 0. Lớp ARCHIVED trả students=[]; hardWords áp ngưỡng ≥5 như §7.3, không trả số người sai.
+- P5 `GET /classes/:id/members/:memberId/assignments`: GV chủ lớp; `{items:[{assignmentId,title,dueAt,status,done,total,percent,startedAt,completedAt,activeSeconds,accuracy}]}`. Cùng eligible set; memberId không thuộc lớp/chưa consent trả 404; lớp ARCHIVED trả 404; bỏ bài CANCELLED.
+- Tiến độ vẫn tính từ stored WordProgress, gồm tự học cùng từ. startedAt là write hợp lệ đầu tiên trong context; completedAt ghi ở write làm mọi mục khả dụng thành REMEMBERED, kể cả write tự học, không đổi sau khi giảm tiến độ. Dữ liệu hoàn thành có trước ngày giao có thể có completedAt=null. DONE_LATE khi đang done và completedAt>dueAt; nếu chưa done mà quá hạn là LATE; công việc trong context cũng đủ IN_PROGRESS. `my` A3/A6 có startedAt/completedAt/activeSeconds/accuracy/late.
+- Thời gian và accuracy chỉ từ context đã bind. Phiên practice/quiz lưu assignmentId + assignmentTiming; mỗi phiên tối đa 1200 giây, khoảng cách >300 giây kết thúc việc cộng thời gian của phiên đó. Không tính khoảng trống; một phiên mới có bộ đếm mới. Lesson dùng các write start/progress/cursor để ước tính thời gian, idle >300 giây bắt đầu đoạn mới. Không cộng thời gian từ GET. Accuracy=correct/answered×100 hoặc null; practice dùng đáp án server của các lần thử, quiz dùng kết quả server khi submit (retry không đếm lại). Mọi số giây là ước tính, không phải chứng nhận thời gian học.
+- Learning routes nhận assignmentId tùy chọn ở query word-list/cursor và body start/progress/cursor/practice/quiz/camera. Snapshot-only word list và practice page dùng thứ tự trong snapshot, bỏ khóa trang/prefix bên ngoài. Server kiểm STUDENT ACTIVE, consent mới, account/chủ lớp hoạt động, GV APPROVED, lớp/bài ACTIVE, openAt và membership owner đúng; kiểm lại trong transaction ở mỗi write. Phiên giữ binding kể cả request sau bỏ assignmentId; không cho đổi binding. Sai lớp, người học, từ, consent hoặc bài hủy trả 404. Legacy practice-results với context bắt buộc practiceId của phiên server đã bind, không tin số đúng từ client.
+- Camera tắt trong context; quiz format CAMERA/default được chuyển VIDEO_RECALL. Mastery không camera có provenance nội bộ `assignmentMasteryWithoutCameraAt`, sự kiện có assignmentId/cameraRequirement; không tạo camera PASS/bypass giả. SRS/video recall cá nhân giữ quyền ôn sau khi lớp/bài không còn khả dụng; provenance không miễn từ khác. Chưa có A7/cameraRequired=true. Reward hiện chỉ có mastery/streak, không thêm camera-only reward trong pha này.
+- Consent hiện hành `2026-12-16`, shows thêm `ASSIGNMENT_START_COMPLETE_TIME,ASSIGNMENT_ACTIVE_TIME_ESTIMATE,ASSIGNMENT_ACCURACY`; neverShows có email, video/ảnh camera, hoạt động ngoài bài, lần hoạt động cuối ngoài bài, mục không giao/lớp khác. HS consent cũ tiếp tục học cá nhân, không vào bảng GV; pendingConsent chỉ đếm tài khoản ACTIVE chưa đồng ý, không nêu tên. Re-consent dùng POST consent hiện có.
+- ASSIGNMENT_NEW chỉ in-app, tôn trọng notificationsEnabled/language, key `ASSIGNMENT_NEW:<aid>`, route `/assignments/<aid>`, hạn 30 ngày; batch push loại ASSIGNMENT_* kể cả được kích hoạt bởi thông báo khác. Audit ASSIGNMENT_CREATE/UPDATE/CANCEL chỉ chứa ID, không alias/email/nội dung bài.
+
+**Chưa triển khai trong HWBE1:** A7, P2 CSV, P3 nudge, ASSIGNMENT_DUE/NUDGE, SENTENCES; hooks export/xóa/retention dữ liệu assignment ở §9 thuộc HWBE2. Chưa đo p95 ở tải 60×200 và chưa nghiệm thu web/Flutter. Không dùng kết quả đọc code hoặc test API làm bằng chứng đã triển khai dịch vụ.
+
+## Hiện trạng R4C/P4 đã đối chiếu ngày 2026-12-13 (lịch sử)
 
 Các đường API dưới đây có tiền tố `/api/v1`. Nguồn đăng ký route và validation: [backend/src/routes/class.routes.ts](../../backend/src/routes/class.routes.ts). Router yêu cầu đăng nhập, tài khoản thường và đặt `Cache-Control: no-store` cho các tiền tố lớp; không mở quyền lớp cho khách.
 
@@ -114,7 +131,7 @@ Giới hạn cần **ghi chung một document**, không chỉ count trong snapsh
 
 ### 2.4 `assignments`
 
-**CHƯA TRIỂN KHAI** — schema đề xuất cho bài giao.
+**HWBE1 triển khai TOPIC/COLLECTION WORD** trong Class.model.ts; SENTENCES/contentVersion và acknowledgedUnreviewed của thiết kế bên dưới chưa có. Xem delta đầu tài liệu cho runtime hiện hành.
 
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
@@ -133,9 +150,9 @@ Index: `{classId:1,status:1,dueAt:1}`; `{'items.refId':1}` multikey (tìm bài t
 
 ### 2.5 `assignment_progress` (chỉ giữ cái **không suy ra được** — khác design §14)
 
-**CHƯA TRIỂN KHAI** — không suy ra có tiến độ lớp từ dữ liệu học cá nhân đã có.
+**HWBE1 triển khai timing/accuracy** trong assignment_progress: startedAt, completedAt, activeSeconds, attempts, correct, answered, lessonTiming và hai index bên dưới. Các trường cameraNotApplicable/lastNudgeAt trong bảng thiết kế cũ chưa triển khai (HWBE2).
 
-Design đề xuất `assignment_progress` là **cache** cập nhật bằng hook sau mutation học. Hợp đồng này **bỏ cache**: tiến độ luôn **tính khi đọc** từ `WordProgress`/`SentenceProgress` (mục 7), nên không có hook vào `learning.routes.ts`, không có lệch dữ liệu (R6), không cần job đối soát. Bảng chỉ lưu trạng thái do người dùng/hệ thống đặt:
+Tiến độ luôn **tính khi đọc** từ `WordProgress` (mục 7), không lưu cache done/total/percent. HWBE1 có hook ghi timing/accuracy/completedAt trong transaction học; các cột camera/nudge trong bảng thiết kế sau chờ HWBE2, không được hiểu là schema runtime đầy đủ.
 
 | Trường | Kiểu | Ghi chú |
 |---|---|---|
@@ -269,7 +286,7 @@ Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVW
 
 ### 4.5 Bài tập
 
-**CHƯA TRIỂN KHAI** — A1–A7 và các DTO dưới đây chỉ là đề xuất.
+**HWBE1 có A1–A6 TOPIC/COLLECTION; A7/SENTENCES chờ HWBE2.** DTO hiện hành và khác biệt thời gian/consent ở delta đầu tài liệu; các phần cameraRequired=true/SENTENCES dưới đây vẫn là thiết kế.
 
 | # | Method + path | Ai | Rate limit |
 |---|---|---|---|
@@ -303,7 +320,7 @@ Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVW
 
 ### 4.6 Bảng tiến độ, xuất, nhắc
 
-**P1–P3 CHƯA TRIỂN KHAI** (tiến độ/CSV/nhắc bài). P4 có route quyền riêng tư; response thật lấy từ `classConsent` (`version`, không phải trường `consentVersion` của ví dụ cũ), xem [class.routes.ts](../../backend/src/routes/class.routes.ts).
+**HWBE1 có P1 và P5; P2/P3 chưa có.** P1 thêm timing/accuracy, DONE_LATE, avgActiveSeconds/pendingConsent theo delta đầu tài liệu. P4 lấy `classConsent` với `version=2026-12-16` (không phải consentVersion của ví dụ cũ). CSV/nudge dưới đây vẫn là thiết kế HWBE2.
 
 | # | Method + path | Ai | Rate limit |
 |---|---|---|---|
@@ -311,6 +328,7 @@ Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVW
 | P2 | `GET /classes/:id/assignments/:aid/export.csv` | GV VERIFIED chủ lớp | 10/giờ/người |
 | P3 | `POST /classes/:id/nudge` | GV VERIFIED chủ lớp | 20/giờ/lớp |
 | P4 | `GET /classes/:id/privacy` | GV chủ lớp; HS thành viên | mặc định |
+| P5 | `GET /classes/:id/members/:memberId/assignments` | GV APPROVED chủ lớp | mặc định |
 
 - **P1** (xem 7.3 cho cách tính). Response:
   ```json
@@ -320,7 +338,7 @@ Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVW
    "hardWords":{"visible":true,"items":[{"refId":"…","title":"mẹ","kind":"WORD"}]},
    "nextCursor":null}
   ```
-  `signsMemorised` = số mục `DONE` của HS trong **bài này**; `class.memorisedDistinct` (tổng số ký hiệu khác nhau đã nhớ trong mọi bài `ACTIVE` của lớp) có ở `GET /classes/:id` (C3) cho GV. `hardWords.visible=false` khi chưa đủ ngưỡng ẩn danh (7.3); khi đó `items:[]`. Không trả trường thời gian hoạt động nào. Tất cả hàng và số liệu chỉ dùng eligible set (7.0). `summary`/`hardWords` tính trên toàn tập đó; cursor chỉ phân trang `students`, không thay summary.
+  `signsMemorised` = số mục `DONE` của HS trong **bài này**. `class.memorisedDistinct` của thiết kế chưa thêm vào C3 trong HWBE1. `hardWords.visible=false` khi chưa đủ ngưỡng ẩn danh (7.3); khi đó `items:[]`. HWBE1 trả thời gian bắt đầu/hoàn thành và thời lượng ước tính trong bài theo consent mới; không trả hoạt động ngoài bài. Tất cả hàng và số liệu chỉ dùng eligible set (7.0). `summary`/`hardWords` tính trên toàn tập đó; cursor chỉ phân trang `students`, không thay summary.
   Lớp `ARCHIVED` → `students:[]`, chỉ `summary` (số tổng hợp ẩn danh) và `hardWords`.
 - **P2** `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="class-<id>-<aid>-YYYYMMDD.csv"`, BOM UTF-8 để Excel đọc tiếng Việt. Cột: `displayName,done,total,percent,status` + dòng đầu `# SignVoice export YYYY-MM-DD` (watermark). Watermark là bản ghi CSV comment một ô, luôn quote: `"# SignVoice export YYYY-MM-DD"` + CRLF; header kế tiếp, importer phải bỏ dòng đầu (Excel sẽ hiện một hàng chú thích, không tính là dữ liệu). Mọi ô quote và escape `"` thành `""`, dòng CRLF. Ô có ký tự nguy hiểm `= + - @` sau whitespace đầu, hoặc bắt đầu tab/CR/LF, được tiền tố `'` (chống CSV injection — `displayName` do HS đặt). **Không** email/id/thời gian. Audit `CLASS_PROGRESS_EXPORT` (ghi `classId,assignmentId,rowCount`).
 - **P3** body strict chỉ `{assignmentId}`; không nhận `memberIds` hoặc bộ lọc nhóm con (thừa trường →422 VALIDATION_ERROR). Server chọn mọi HS trong eligible set chưa DONE. Mỗi HS tối đa **1 lần/ngày/bài** (`assignment_progress.lastNudgeAt`); tạo `UserNotification` ASSIGNMENT_NUDGE theo mục8, tôn trọng notificationsEnabled. Trả cùng biên nhận `202 {accepted:true}` cho cả tập rỗng, đã nhắc, tắt thông báo hoặc đã gửi; không trả sent/skipped, skippedDisabled/skippedRecentlyNudged, memberIds hay kết quả theo người, kể cả audit/DTO GV. Như vậy lớp chỉ có một HS cũng không lộ preference. Không cho nhắc bài đã hủy/quá hạn >30 ngày. Audit CLASS_NUDGE không chứa kết quả delivery theo HS.
@@ -351,7 +369,7 @@ Thêm các mã này vào `errorCodes.ts` hoặc dùng chuỗi trực tiếp như
 
 ## 6. Tương thích với dữ liệu/route hiện có
 
-**Kế hoạch tích hợp bài giao, chưa triển khai:** mô tả nền và việc cần làm ở thời điểm thiết kế, không phải kết quả rà lại toàn bộ hệ thống học tập trong P4.
+**HWBE1 đã tích hợp WORD với cameraRequired=false**, binding phiên, bỏ khóa ngoài snapshot, thời gian/accuracy và provenance như delta đầu tài liệu. Phần cameraRequired=true/A7/SENTENCES dưới đây vẫn thuộc HWBE2; mô tả P4 là lịch sử.
 
 Thuật toán SRS và tiêu chí practice/mastery giữ nguyên; WordProgress/LearningEvent cần provenance tối thiểu và evaluator thưởng phải phân biệt mastery với camera thật theo6.1. **Không thể giữ nguyên toàn bộ route/service học tập** mà đáp ứng §22 #9: các thay đổi giới hạn dưới đây là dependency bắt buộc của feature task, chưa được triển khai trong task docs.
 
@@ -374,7 +392,7 @@ File mới lớp học/services/models/router; `AuditLog.model.ts` thêm action;
 
 ## 7. Cách tính tiến độ bài tập (tái dùng dữ liệu có sẵn)
 
-**CHƯA TRIỂN KHAI** — toàn bộ công thức, bảng giáo viên và ngưỡng từ khó ở mục 7 là thiết kế tương lai.
+**HWBE1 có WORD, bảng giáo viên và ngưỡng từ khó.** Công thức nền dưới đây được bổ sung bởi timing/accuracy/DONE_LATE/consent 2026-12-16 ở delta đầu tài liệu; SENTENCE và cameraNotApplicable chưa triển khai.
 
 Tính khi đọc; không ghi vào `WordProgress`/`SentenceProgress`; không tạo bài kiểm tra thứ hai.
 
@@ -393,7 +411,7 @@ Chủ lớp phải có User ACTIVE, không deletionPendingAt, hồ sơ hợp l�
 
 ### 7.2 Số liệu một HS trong một bài
 `done = #DONE`, `total = items − #UNAVAILABLE`, `percent = floor(100·done/total)`, `needsReview = #NEEDS_REVIEW`.
-`status`: nếu `done==total` → `DONE`; nếu `dueAt < now` → `LATE`; nếu `done>0` hoặc có bản ghi tiến độ cho bất kỳ mục nào → `IN_PROGRESS`; ngược lại `NOT_STARTED`. (`LATE` ưu tiên hơn `IN_PROGRESS/NOT_STARTED`; không ghi "ai làm lúc nào".)
+`status` HWBE1: nếu `done==total` → `DONE_LATE` khi completedAt>dueAt, còn lại `DONE`; nếu chưa xong và `dueAt < now` → `LATE`; nếu có progress hoặc startedAt trong context → `IN_PROGRESS`; ngược lại `NOT_STARTED`. completedAt không bị xóa khi stored progress giảm. Thời gian trong bài được phép theo consent 2026-12-16; không thời gian hoạt động ngoài bài.
 
 ### 7.3 Bảng GV (P1)
 1. Kiểm quyền và lấy **toàn eligible set** mục7.0 (≤60), không lấy một trang rồi mới tổng hợp.
@@ -407,7 +425,7 @@ Chủ lớp phải có User ACTIVE, không deletionPendingAt, hồ sơ hợp l�
 Cùng 7.1–7.2 cho một `userId`: 1–2 truy vấn nhỏ.
 
 ### 7.5 Giới hạn riêng tư cứng
-Các trường **không bao giờ** xuất hiện trong DTO GV/CSV: email, `userId`, thời gian/lần hoạt động cuối, `lastReviewAt/nextReviewAt`, `camera.*` ngoài cờ `cameraNotApplicable` gộp, video/ảnh, tiến độ ngoài `items` của bài, thông tin lớp khác, bất kỳ dữ liệu sau khi HS `LEFT/REMOVED`. Test contract kiểm tra bằng **whitelist** khóa DTO (mục 12), không bằng blacklist.
+Các trường **không bao giờ** xuất hiện trong DTO GV: email, `userId`, thời gian/lần hoạt động cuối ngoài bài, `lastReviewAt/nextReviewAt`, camera.*, video/ảnh, tiến độ ngoài `items` của bài, thông tin lớp khác, dữ liệu HS `LEFT/REMOVED`. HWBE1 chỉ cho startedAt/completedAt/activeSeconds/accuracy trong bài theo consent mới; CSV và cameraNotApplicable còn chờ HWBE2. Test contract kiểm tra bằng **whitelist** khóa DTO (mục 12), không bằng blacklist.
 
 ## 8. Thông báo (chỉ trong app)
 

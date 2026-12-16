@@ -1,9 +1,9 @@
-import {Classroom, ClassMembership, ClassInvitation} from '../models/Class.model';
+import {Classroom, ClassMembership, ClassInvitation, Assignment, AssignmentProgress} from '../models/Class.model';
 import {AppError} from '../common/errors/AppError';
 
 /** No DDL on requests: startup provisions only this feature's declared indexes. */
 export async function ensureClassroomIndexes({provision = false} = {}) {
-  for (const model of [Classroom, ClassMembership, ClassInvitation]) {
+  for (const model of [Classroom, ClassMembership, ClassInvitation, Assignment, AssignmentProgress]) {
     if (provision) {
       try {await model.createCollection();} catch (error) {if ((error as {code?: number}).code !== 48) throw error;}
       await model.createIndexes();

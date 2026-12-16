@@ -2,6 +2,8 @@ import { Schema, model, Types } from 'mongoose';
 import type { PracticeDirection } from '../services/practice-generator';
 import type { AnswerMaskKind } from '../services/answer-mask';
 import type { PracticeUpdate } from '../services/learning-practice.service';
+import {assignmentTimingSchema} from './Class.model';
+import type {AssignmentTiming} from '../services/assignment-context.service';
 
 export interface PracticeMedia { videoUrl: string; posterUrl: string; answerMaskKind: AnswerMaskKind | null; answerMasked: boolean }
 export interface SessionOption extends PracticeMedia { optionId: string; entryId: Types.ObjectId; label: string }
@@ -13,6 +15,7 @@ export interface SessionQuestion extends PracticeMedia {
 }
 export interface PracticeCompletion { summary: { score: number; total: number }; updated: PracticeUpdate[] }
 export interface StoredPracticeSession {
+  assignmentId?: Types.ObjectId; assignmentTiming?: AssignmentTiming;
   userId: Types.ObjectId; topicId?: Types.ObjectId; source?: 'MISTAKES'; page: number; topicName: string;
   questions: SessionQuestion[]; firstAttemptCorrectByEntry: Map<string, boolean>;
   createdAt: Date; status: 'OPEN' | 'COMPLETED' | 'EXPIRED'; expiresAt: Date; completion?: PracticeCompletion | null; __v: number;
@@ -41,6 +44,7 @@ const completion = new Schema<PracticeCompletion>({
     nextReviewAt: { type: Date, default: null }, promoted: { type: Boolean, required: true } }, { _id: false })], required: true },
 }, { _id: false });
 export const PracticeSession = model<StoredPracticeSession>('PracticeSession', new Schema<StoredPracticeSession>({
+  assignmentId: Schema.Types.ObjectId, assignmentTiming: assignmentTimingSchema,
   userId: { type: Schema.Types.ObjectId, required: true }, topicId: { type: Schema.Types.ObjectId, required: function(this: StoredPracticeSession) {return this.source !== 'MISTAKES';} },
   source: {type: String, enum: ['MISTAKES']},
   page: { type: Number, required: true, min: 1 }, topicName: { type: String, required: true },

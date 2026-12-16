@@ -155,7 +155,7 @@ export function progressStages(userId: Types.ObjectId): PipelineStage.FacetPipel
   return [
     { $lookup: { from: WordProgress.collection.name, let: { entry: '$_id' }, pipeline: [
       { $match: { userId, $expr: { $eq: ['$entryId', '$$entry'] } } },
-      { $project: { stage: 1, nextReviewAt: 1, reviewedAt: 1, camera: 1 } },
+      { $project: { stage: 1, nextReviewAt: 1, reviewedAt: 1, camera: 1, assignmentMasteryWithoutCameraAt: 1 } },
     ], as: 'progress' } },
     { $set: { progress: { $first: '$progress' } } },
     { $set: { stage: { $cond: [
@@ -177,15 +177,16 @@ export function resumePageFromStages(stages: readonly string[]): number | null {
   return index < 0 ? null : Math.floor(index / TOPIC_PAGE_SIZE) + 1;
 }
 
-export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId, page: number, stage?: string, options: { inlineThumbs?: boolean } = {}): Promise<{
+export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId, page: number, stage?: string, options: { inlineThumbs?: boolean; assignmentId?: string } = {}): Promise<{
   topic: Record<string, unknown>; enrolled: boolean; resumePage: number | null;
   summary: { unseen: number; learning: number; remembered: number; review: number; total: number };
   items: Record<string, unknown>[]; pagination: ReturnType<typeof pagination>;
 }> {
+  const context = options.assignmentId ? await (await import('./assignment-context.service')).assignmentContext(userId, options.assignmentId, null, topicId) : null;
   const [topic, enrollment, result, learners] = await Promise.all([
     topicOrFail(topicId), TopicEnrollment.findOne({ userId, topicId }).lean(),
     DictionaryEntry.aggregate([
-      { $match: { categoryId: topicId, status: 'PUBLISHED' } },
+      { $match: { categoryId: topicId, status: 'PUBLISHED', ...(context ? {_id: {$in: context.entryIds}} : {}) } },
       { $project: projectedEntry }, ...progressStages(userId),
       { $set: { displayStage: { $cond: [{ $eq: [{ $ifNull: ['$progress', null] }, null] }, 'UNSEEN', '$stage'] } } },
       { $facet: {
@@ -210,11 +211,11 @@ export async function topicWords(userId: Types.ObjectId, topicId: Types.ObjectId
     }
     const order = data.order as Array<{ _id: Types.ObjectId; stage: string; videoUrl?: unknown; cameraStatus: ReturnType<typeof cameraStatus> }>;
     const studyPages = new Map(order.map(({ _id }, index) => [String(_id), Math.floor(index / TOPIC_PAGE_SIZE) + 1]));
-    const enabled = cameraPolicy().enabled;
+    const enabled = !context && cameraPolicy().enabled;
     const gates = lessonUnlocks(order, enabled);
     const unlocked = new Map(order.map(({ _id }, index) => [String(_id), gates[index]]));
     const items = data.items.map((word: Record<string, unknown>) => ({
-      ...withAvailableMedia(word), cameraStatus: cameraStatus(word.progress as Parameters<typeof cameraStatus>[0], word), studyPage: studyPages.get(String(word._id)), unlocked: unlocked.get(String(word._id)),
+      ...withAvailableMedia(word), cameraStatus: cameraStatus(word.progress as Parameters<typeof cameraStatus>[0], word), studyPage: studyPages.get(String(word._id)), unlocked: unlocked.get(String(word._id)) || Boolean((word.progress as {assignmentMasteryWithoutCameraAt?: Date})?.assignmentMasteryWithoutCameraAt && ['REMEMBERED', 'REVIEW'].includes(String(word.stage))),
     }));
     return { topic: { ...topic, learnerCount: learners, imageUrl: imageFromEntries([...data.order].sort((a: {_id:Types.ObjectId}, b: {_id:Types.ObjectId}) => String(a._id).localeCompare(String(b._id)))) }, enrolled: !!enrollment, summary,
       resumePage: resumePageFromStages(order.map(({ stage }) => stage)),
