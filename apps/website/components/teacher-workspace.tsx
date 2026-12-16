@@ -18,7 +18,7 @@ import { decodeTeacherApplication, teacherRetryAt } from "../lib/teacher-applica
 import {useRealtime} from '../lib/realtime';
 import {TeacherOnboarding} from './classroom-controls';
 import {decodeGrantedCollections, decodeTeachingLesson} from '../lib/collection-teaching';
-import { readOwnerPresentation } from "../lib/owner-presentation-data";
+import { readOwnerPresentation, type TeachingLessonMeta } from "../lib/owner-presentation-data";
 import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
 import {automaticBox, measurement, decodeCaptionChoices, encodeCaptionChoices, type CaptionChoice} from '../lib/presentation-captions';
 import {PresentationCaptionPreview} from './presentation-caption';
@@ -322,6 +322,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const router = useRouter();
   const { request, id: accountId } = useAppAccount();
   const [lesson, setLesson] = useState<PresentationData>();
+  const [collection, setCollection] = useState<TeachingLessonMeta>();
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<string[]>();
@@ -332,8 +333,9 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const [shareStudents, setShareStudents] = useState(false);
   const shareToggle = useRef<HTMLInputElement>(null);
   const [sharing, setSharing] = useState(false);
-  const { data: collection, reload } = useLearningPage(`/api/v1/collection-teaching/${id}/lesson?page=1`, decodeTeachingLesson);
-  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') {setRetry(value => value + 1); reload();}});
+  const shareRefresh = useRef<AbortController | null>(null);
+  useEffect(() => () => shareRefresh.current?.abort(), []);
+  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') setRetry(value => value + 1);});
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly starts a fresh read after a failed preview.
   useEffect(() => {
     if (presenting) return;
@@ -341,7 +343,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
     setFailed(false);
     readOwnerPresentation(id, request, controller.signal, true).then(result => {
       if (controller.signal.aborted) return;
-      setLesson(result.data); setFailed(!result.data);
+      setLesson(result.data); setCollection(result.teaching); setFailed(!result.data);
       setSelected(previous => {
         const available = result.data?.items.map(item => item.id);
         return available ? previous?.filter(value => available.includes(value)) ?? available : undefined;
@@ -354,9 +356,15 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const orderSeed = query.get('order') ?? '';
   const loadPage: PresentationLoader = useCallback(async (_page, signal) => {
     void retry;
+    shareRefresh.current?.abort();
     const result = await readOwnerPresentation(id, request, signal, true);
-    if (!result.data) return result;
-    if (!signal.aborted && result.data.items.length) try {
+    if (signal.aborted) return { problem: "failed" };
+    if (!result.data) {
+      if (result.problem === "gone") setCollection(undefined);
+      return result;
+    }
+    setCollection(result.teaching);
+    if (result.data.items.length) try {
       const key = `signvoice:teacher:last-session:${accountId}`;
       const session = JSON.stringify({id, at: Date.now()});
       localStorage.setItem(key, session); localStorage.setItem(`${key}:${id}`, session);
@@ -364,11 +372,21 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
     const items = selectLessonWords(result.data.items.map((item, index) => ({ ...item, studentPosition: index + 1 })), selectedKey?.split(","));
     return { data: { ...result.data, items: orderSeed ? quizOrder(items, orderSeed) : items, quizPool: result.data.items, total: items.length } };
   }, [id, request, selectedKey, accountId, retry, orderSeed]);
+  const reloadShare = useCallback(() => {
+    shareRefresh.current?.abort();
+    const controller = new AbortController();
+    shareRefresh.current = controller;
+    void request(`/api/v1/collection-teaching/${id}/lesson?page=1`, decodeTeachingLesson, { signal: controller.signal })
+      .then(data => {
+        if (!controller.signal.aborted) setCollection({ collection: data.collection, attribution: data.attribution, readOnly: data.readOnly, shareCode: data.shareCode });
+      })
+      .catch(() => { /* Sharing state refreshes again on the next lesson reload. */ });
+  }, [id, request]);
   if (presenting) return <>
     <Presentation source={{ kind: "owner", id }} teacher quiz={query.get("mode") === "quiz"} shareStudents={query.get("share") === "1"}
       liveRequest={request} loadPage={loadPage} backHref={localePath(`/app/giao-vien/chuan-bi?collection=${id}&masks=${encodeURIComponent(encodeCaptionChoices(decodeCaptionChoices(query.get('masks'))))}`, locale)} href={`/app/giao-vien/trinh-chieu?${query}`}
       ownerSharing={{ shareCode: collection?.shareCode, open: () => {if (!collection?.readOnly) setSharing(true);} }} />
-    {sharing && collection && !collection.readOnly && <CollectionShare collection={collection.collection} close={() => { setSharing(false); reload(); }} />}
+    {sharing && collection && !collection.readOnly && <CollectionShare collection={collection.collection} close={() => { setSharing(false); reloadShare(); }} />}
   </>;
   return <div className="teacher-workspace"><TeacherNavigation />
     <header className="teacher-hero teacher-lesson-header">
