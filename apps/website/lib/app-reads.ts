@@ -14,7 +14,7 @@ export const settingsRead = "/api/v1/users/settings";
 
 export function earlyReads(path: string, desktop: boolean): readonly ApiPath[] {
   switch (path) {
-    case "/app": return [...(desktop ? [insightsRead, progressRead] as const : []), popularRead, conversationsRead];
+    case "/app": return [insightsRead, progressRead, ...(desktop ? [popularRead, conversationsRead] as const : [])];
     case "/app/tu-dien": return [categoriesRead, topicsRead, progressSummaryRead];
     case "/app/tu-dien/on-tap": return [reviewDueRead];
     case "/app/tu-dien/tien-do": return [insightsRead];
