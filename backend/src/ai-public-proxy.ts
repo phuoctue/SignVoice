@@ -10,15 +10,18 @@ import {assertTrialActive, authorizeAiTicket} from './services/guest-trial.servi
 const streamProtocol = 'signvoice-ai.v2';
 const ticketProtocol = /^ticket\.([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)$/;
 
-/** Transport only: model inference remains in the separate loopback AI service. */
+/** Transport only: inference remains in the separately configured AI service. */
 export function attachAiPublicProxy(
   app: Application,
-  options: { target: string; publicOrigin: string; port: number; healthTimeoutMs?: number },
+  options: { target: string; publicOrigin: string; port: number; healthTimeoutMs?: number; upstreamToken?: string },
 ): { attach: (server: Server) => void } {
   const target = new URL(options.target);
-  if (target.protocol !== 'http:' || !['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname) ||
+  const token = options.upstreamToken || '';
+  if (token && !/^[A-Za-z0-9_-]{32,256}$/.test(token)) throw new Error('Invalid AI upstream token configuration');
+  const loopback = target.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(target.hostname);
+  if ((!loopback && !(target.protocol === 'https:' && token)) ||
       target.pathname !== '/' || target.search || target.hash || target.username || target.password) {
-    throw new Error('AI proxy target must be a fixed loopback HTTP service origin');
+    throw new Error('AI proxy target requires loopback HTTP or a fixed HTTPS origin with an upstream token');
   }
   const allowed = new Set([
     options.publicOrigin, ...env.CORS_ALLOWED_ORIGINS,
@@ -48,9 +51,12 @@ export function attachAiPublicProxy(
     proxyTimeout: 60000,
     on: {
       // The edge validates browser origins. The upstream is a server-to-server
-      // loopback connection, so it does not need the public browser Origin.
+      // connection, so it does not need the public browser Origin.
       proxyReq: (outgoing, incoming, response) => {
         outgoing.removeHeader('origin');
+        outgoing.removeHeader('cookie');
+        outgoing.removeHeader('authorization');
+        if (token) outgoing.setHeader('authorization', `Bearer ${token}`);
         outgoing.once('timeout', () => timedOut.add(incoming));
         if (incoming.method === 'POST') fixRequestBody(outgoing, incoming);
         if (incoming.method === 'GET' && incoming.url?.split('?')[0] === '/health') {
@@ -73,6 +79,9 @@ export function attachAiPublicProxy(
       },
       proxyReqWs: (outgoing, incoming, socket) => {
         outgoing.removeHeader('origin');
+        outgoing.removeHeader('cookie');
+        outgoing.removeHeader('authorization');
+        if (token) outgoing.setHeader('authorization', `Bearer ${token}`);
         outgoing.prependOnceListener('upgrade', (response, upstream) => {
           // Negotiate at the public edge without offering the credential or protocol to Python.
           if (negotiatedStreams.has(incoming)) response.headers['sec-websocket-protocol'] = streamProtocol;
@@ -83,13 +92,13 @@ export function attachAiPublicProxy(
       },
     },
   });
-  // Validate compose locally, then restore its JSON body for the loopback proxy.
+  // Validate compose locally, then restore its JSON body for the upstream proxy.
   app.use('/sign-ai', async (req, res, next) => {
     try {
       redactWebSocketProtocols(req);
       if (!originAllowed(req)) { failure(res, 403, 'ORIGIN_NOT_ALLOWED', 'Nguồn truy cập không được phép.'); return; }
       // Conveyor may forward absolute-form request targets. Keep only their path;
-      // the upstream host remains the fixed loopback target above.
+      // the upstream host remains the fixed configured target above.
       const url = new URL(req.url, 'http://localhost');
       req.url = url.pathname + url.search;
       if (!routeAllowed(req)) { failure(res, 404, 'NOT_FOUND', 'Không tìm thấy chức năng AI.'); return; }

@@ -72,10 +72,11 @@ class Engine:
             opencv=dict(enabled=True,version=cv2.__version__,features=['pixel_conversion','rotation','resize','lk_hand_recovery','hand_roi_hull','lighting_blur_advice']))
         if self.gesturesign:
             from .gesturesign_session import bundle_info
+            from .gesturesign_word import holistic_version
             descriptor=bundle_info()
             info.update(word_classes=208,word_engine='gesturesign_208',feature_pipeline='hands_pose_lips_v2',
                 live_word_observations=False,word_model_sha256=descriptor['files']['model200.onnx']['sha256'],
-                word_detector='mediapipe_legacy_holistic_0.10.21',word_fps=8,word_window_ms=3000,
+                word_detector='mediapipe_legacy_holistic_'+holistic_version(),word_fps=8,word_window_ms=3000,
                 legacy_modes=['letters','digits','all'],word_policy=dict(window_ms=3000,sample_fps=8),
                 ensemble_calibration=None)
         return info

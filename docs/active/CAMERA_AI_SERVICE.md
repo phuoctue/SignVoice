@@ -1,5 +1,7 @@
 # Camera và service AI SignVoice
 
+Kit host Oracle ARM64 miễn phí và điều kiện nghiệm thu: [AI_HOST_ORACLE.md](AI_HOST_ORACLE.md). Chỉ triển khai sau khi gate container và review đạt; không thay cấu hình Render từ tài liệu này.
+
 > **GSIGN là bản ứng viên chờ review:** A và B đã đạt (WebSocket 29/36 top-1, 33/36 top-3); E đã chạy engine cũ thật. C được Lead chấp nhận là **không có lỗi mới** sau khi cả bốn lỗi Flutter tái hiện trên base sạch `876cb88f`; full suite đã dừng ở teardown nên không có kết luận hoàn tất. D là **PROVISIONAL PASS** theo quyết định Lead: median sau ký 370 ms so với toolkit 1.985 ms trong năm cặp dưới tải cao; vẫn cần xác nhận khi máy rảnh. Chưa merge/deploy hay nghiệm thu bởi chủ dự án; Render chưa chạy model này.
 
 > Cách cài/chạy hiện hành trên máy khác: [SETUP_AI.md](SETUP_AI.md). Word mode mặc định dùng GestureSign 208 từ; chữ/số và chế độ `all` giữ engine cũ. Không dùng LM Studio trong nhận diện camera. Từ mục **Chạy trên máy này** trở xuống là nhật ký triển khai cũ, gồm giai đoạn 144/234 từ và LM Vision.

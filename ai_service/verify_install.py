@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+import os
 import struct
 
 import cv2
@@ -12,7 +13,9 @@ from websockets.asyncio.client import connect
 
 async def verify(url):
     url = url.rstrip('/')
-    async with httpx.AsyncClient(trust_env=False, timeout=30) as client:
+    token=os.getenv('AI_UPSTREAM_TOKEN','')
+    headers={'Authorization':'Bearer '+token} if token else {}
+    async with httpx.AsyncClient(trust_env=False, timeout=30, headers=headers) as client:
         response = await client.get(url + '/health')
         response.raise_for_status()
         health = response.json()
@@ -27,7 +30,7 @@ async def verify(url):
         raise RuntimeError('OpenCV JPEG encoding failed.')
     checks = []
     for mode in ('words', 'digits', 'letters', 'all'):
-        async with connect(websocket_url, open_timeout=30, max_size=4 * 1024**2) as socket:
+        async with connect(websocket_url, additional_headers=headers, open_timeout=30, max_size=4 * 1024**2) as socket:
             await socket.send(json.dumps(dict(mode=mode, vision=False)))
             ready = json.loads(await asyncio.wait_for(socket.recv(), 30))
             if ready.get('type') != 'ready':

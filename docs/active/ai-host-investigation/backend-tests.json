@@ -1,0 +1,165 @@
+{
+  "command": "node scripts/test-isolated.cjs",
+  "runs": 1,
+  "serialized": true,
+  "exit_code": 1,
+  "test_files": {
+    "total": 194,
+    "passed": 174,
+    "failed": 20
+  },
+  "tests": {
+    "total": 2000,
+    "passed": 1964,
+    "failed": 11,
+    "skipped": 25
+  },
+  "vitest_seconds": 4514.75,
+  "harness_seconds": 4525.907,
+  "log_sha256": "9645be59bc5e289aa028eb4005a4838649b10fd85ffe7547d98eb15b6cdb2535",
+  "touched_proxy": {
+    "file": "tests/ai-public-proxy.test.ts",
+    "passed": 23,
+    "failed": 0
+  },
+  "baseline_for_full_failures": "Not established; do not classify as pre-existing or caused by this change",
+  "mongo_exit_code": 0,
+  "test_folders_removed": true,
+  "failures": [
+    {
+      "file": "tests/account-deletion.test.ts",
+      "title": "tests/account-deletion.test.ts [ tests/account-deletion.test.ts ]",
+      "error": "Error: Hook timed out in 120000ms."
+    },
+    {
+      "file": "tests/assignments-performance.test.ts",
+      "title": "tests/assignments-performance.test.ts [ tests/assignments-performance.test.ts ]",
+      "error": "Error: DB cleanup failed for E:/WorkSpace/SignVoice/SignVoice-aihost/backend/tests/assignments-performance.test.ts: Error: Per-file database cleanup timed out"
+    },
+    {
+      "file": "tests/collection-permissions-openapi.test.ts",
+      "title": "tests/collection-permissions-openapi.test.ts [ tests/collection-permissions-openapi.test.ts ]",
+      "error": "Error: DB cleanup failed for E:/WorkSpace/SignVoice/SignVoice-aihost/backend/tests/collection-permissions-openapi.test.ts: Error: Per-file database cleanup timed out"
+    },
+    {
+      "file": "tests/f7-dashboard-stats.test.ts",
+      "title": "tests/f7-dashboard-stats.test.ts [ tests/f7-dashboard-stats.test.ts ]",
+      "error": "Error: DB cleanup failed for E:/WorkSpace/SignVoice/SignVoice-aihost/backend/tests/f7-dashboard-stats.test.ts: Error: Per-file database cleanup timed out"
+    },
+    {
+      "file": "tests/guest-lifecycle.test.ts",
+      "title": "tests/guest-lifecycle.test.ts [ tests/guest-lifecycle.test.ts ]",
+      "error": "Error: Hook timed out in 120000ms."
+    },
+    {
+      "file": "tests/guest-lifecycle.test.ts",
+      "title": "tests/guest-lifecycle.test.ts [ tests/guest-lifecycle.test.ts ]",
+      "error": "Error: DB cleanup failed for E:/WorkSpace/SignVoice/SignVoice-aihost/backend/tests/guest-lifecycle.test.ts: Error: Per-file database cleanup timed out"
+    },
+    {
+      "file": "tests/H1-progress.test.ts",
+      "title": "tests/H1-progress.test.ts [ tests/H1-progress.test.ts ]",
+      "error": "Error: Hook timed out in 120000ms."
+    },
+    {
+      "file": "tests/learning-assistant.test.ts",
+      "title": "tests/learning-assistant.test.ts [ tests/learning-assistant.test.ts ]",
+      "error": "Error: DB cleanup failed for E:/WorkSpace/SignVoice/SignVoice-aihost/backend/tests/learning-assistant.test.ts: Error: Per-file database cleanup timed out"
+    },
+    {
+      "file": "tests/learning-rate-limits.test.ts",
+      "title": "tests/learning-rate-limits.test.ts [ tests/learning-rate-limits.test.ts ]",
+      "error": "Error: Hook timed out in 120000ms."
+    },
+    {
+      "file": "tests/learning-rate-limits.test.ts",
+      "title": "tests/learning-rate-limits.test.ts [ tests/learning-rate-limits.test.ts ]",
+      "error": "Error: DB cleanup failed for E:/WorkSpace/SignVoice/SignVoice-aihost/backend/tests/learning-rate-limits.test.ts: Error: Per-file database cleanup timed out"
+    },
+    {
+      "file": "tests/mongo-error-handler.test.ts",
+      "title": "tests/mongo-error-handler.test.ts [ tests/mongo-error-handler.test.ts ]",
+      "error": "Error: DB cleanup failed for E:/WorkSpace/SignVoice/SignVoice-aihost/backend/tests/mongo-error-handler.test.ts: Error: Per-file database cleanup timed out"
+    },
+    {
+      "file": "tests/password-reset-links.test.ts",
+      "title": "tests/password-reset-links.test.ts [ tests/password-reset-links.test.ts ]",
+      "error": "Error: DB cleanup failed for E:/WorkSpace/SignVoice/SignVoice-aihost/backend/tests/password-reset-links.test.ts: Error: Per-file database cleanup timed out"
+    },
+    {
+      "file": "tests/registration-login-required.test.ts",
+      "title": "tests/registration-login-required.test.ts [ tests/registration-login-required.test.ts ]",
+      "error": "Error: Hook timed out in 120000ms."
+    },
+    {
+      "file": "tests/review-meaning-en.test.ts",
+      "title": "tests/review-meaning-en.test.ts [ tests/review-meaning-en.test.ts ]",
+      "error": "Error: expected 201 \"Created\", got 503 \"Service Unavailable\""
+    },
+    {
+      "file": "tests/sentence-batch-budget.test.ts",
+      "title": "tests/sentence-batch-budget.test.ts [ tests/sentence-batch-budget.test.ts ]",
+      "error": "Error: Hook timed out in 120000ms."
+    },
+    {
+      "file": "tests/T1-rewards-performance.test.ts",
+      "title": "tests/T1-rewards-performance.test.ts [ tests/T1-rewards-performance.test.ts ]",
+      "error": "Error: Hook timed out in 30000ms."
+    },
+    {
+      "file": "tests/api-efficiency.test.ts",
+      "title": "tests/api-efficiency.test.ts > auth/me reuses the request authentication snapshot and stays non-cacheable",
+      "error": "Error: expected 201 \"Created\", got 503 \"Service Unavailable\""
+    },
+    {
+      "file": "tests/collection-permissions-migration.test.ts",
+      "title": "tests/collection-permissions-migration.test.ts > migrates old TEACH grants and attributed copies without inferring origins from collection names",
+      "error": "MongoServerError: ns not found signvoice_test_app_1b5ea26a35844decaccced89_9107c23e26e5.collection_teaching_grants"
+    },
+    {
+      "file": "tests/database-cleanup-runner.test.ts",
+      "title": "tests/database-cleanup-runner.test.ts > cleans after failed tests and hooks, preserves original errors, and reports cleanup errors separately",
+      "error": "AssertionError: "
+    },
+    {
+      "file": "tests/g2-chain-revoke-race.test.ts",
+      "title": "tests/g2-chain-revoke-race.test.ts > G1 L: tombstone defeats a refresh paused before child insertion",
+      "error": null
+    },
+    {
+      "file": "tests/g2-chain-revoke-race.test.ts",
+      "title": "tests/g2-chain-revoke-race.test.ts > G1 D: tombstone defeats a refresh paused before child insertion",
+      "error": "Error: Test timed out in 25000ms."
+    },
+    {
+      "file": "tests/g2-chain-revoke-race.test.ts",
+      "title": "tests/g2-chain-revoke-race.test.ts > G1 AD: tombstone defeats a refresh paused before child insertion",
+      "error": "RangeError: Maximum call stack size exceeded"
+    },
+    {
+      "file": "tests/realtime.test.ts",
+      "title": "tests/realtime.test.ts > isolates users, only signals reviewers, enforces the connection limit and releases slots on close",
+      "error": "AssertionError: expected 429 to be 200 // Object.is equality"
+    },
+    {
+      "file": "tests/teacher-admin-regression.test.ts",
+      "title": "tests/teacher-admin-regression.test.ts > allows an unapproved admin to password an approved teacher (reviewer probe)",
+      "error": "Error: expected 200 \"OK\", got 503 \"Service Unavailable\""
+    },
+    {
+      "file": "tests/teacher-admin-regression.test.ts",
+      "title": "tests/teacher-admin-regression.test.ts > allows an unapproved admin to delete an approved teacher (reviewer probe)",
+      "error": null
+    },
+    {
+      "file": "tests/teacher-admin-regression.test.ts",
+      "title": "tests/teacher-admin-regression.test.ts > reactivates a suspended teacher and keeps approval effective after activation",
+      "error": "MongoServerError: operation exceeded time limit"
+    },
+    {
+      "file": "tests/teacher-admin-regression.test.ts",
+      "title": "tests/teacher-admin-regression.test.ts > creates and assigns ADMIN without granting teacher access and keeps its role option available",
+      "error": "Error: expected 201 \"Created\", got 503 \"Service Unavailable\""
+    }
+  ]
+}

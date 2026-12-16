@@ -6,6 +6,11 @@ const uri = 'mongodb+srv://u:fixture-secret@cluster-x.example.mongodb.net/signvo
 const base = { DEPLOY_TARGET: 'render-test', MONGODB_URI: uri, PORT: '10000',
   RENDER_EXTERNAL_URL: 'https://signvoice-test.onrender.com' };
 
+test('enables the separate AI proxy only for an explicit true opt-in', () => {
+  assert.equal(renderTestEnvironment({...base, AI_PUBLIC_PROXY: 'true'}).values.AI_PUBLIC_PROXY, 'true');
+  assert.equal(renderTestEnvironment({...base, AI_PUBLIC_PROXY: '1'}).values.AI_PUBLIC_PROXY, 'false');
+});
+
 test('derives one public origin and forces the cloud-test safety settings', () => {
   const { port, nextPort, publicOrigin, values } = renderTestEnvironment(base);
   assert.deepEqual([port, nextPort, publicOrigin], [10000, 3004, 'https://signvoice-test.onrender.com']);

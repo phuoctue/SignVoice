@@ -1,5 +1,7 @@
 # Chạy SignVoice và AI trên máy khác
 
+Host Linux ARM64 trên Oracle Always Free: [AI_HOST_ORACLE.md](AI_HOST_ORACLE.md), gồm cloud-init, HTTPS và biến môi trường proxy. Đây là kit ứng viên cần gate container/review trước khi bật.
+
 > **Ứng viên GSIGN chờ review:** A/B/E đã đạt; C được Lead chấp nhận **không có lỗi mới** vì bốn lỗi Flutter tái hiện trên base sạch `876cb88f`. D **PROVISIONAL PASS** theo năm cặp đo cùng host có tải (370 ms so với toolkit 1.985 ms), còn chờ xác nhận khi máy rảnh. Chỉ dùng trong môi trường kiểm thử riêng cho đến khi được duyệt; chưa merge/deploy và Render TEST chưa có tiến trình AI.
 
 ## 1. Chuẩn bị

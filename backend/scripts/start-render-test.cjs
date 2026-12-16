@@ -38,8 +38,8 @@ function renderTestEnvironment(source) {
     SUPPORT_EMAIL: source.SUPPORT_EMAIL || 'phuoctue0312@gmail.com',
     // Public deployment: keep production-strength auth limits even though NODE_ENV=test.
     AUTH_RATE_LIMIT_ENFORCE_IN_TEST: 'true',
-    // The ~1.4 GB Python AI service does not fit Render Free; /sign-ai answers 503 instead.
-    AI_PUBLIC_PROXY: 'false',
+    // Python stays on the separate host. Enable only after its acceptance gates pass.
+    AI_PUBLIC_PROXY: source.AI_PUBLIC_PROXY === 'true' ? 'true' : 'false',
     NEXT_PROXY_ENABLED: 'true', NEXT_PROXY_ORIGIN: nextOrigin(nextPort),
     SWAGGER_ENABLED: 'false',
     SESSION_CHAIN_MODE: source.SESSION_CHAIN_MODE || 'compat',

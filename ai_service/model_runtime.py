@@ -1745,6 +1745,13 @@ def validate_runtime(config,folder):
         except metadata.PackageNotFoundError:
             actual='chưa cài'
         if actual!=expected:
+            # ARM has no 0.10.32 wheel. Only the pinned legacy bundle may use Tasks 1.0.0.
+            import platform,hashlib
+            if (package=='mediapipe' and expected=='0.10.32' and actual=='1.0.0' and
+                    platform.system()=='Linux' and platform.machine()=='aarch64' and
+                    hashlib.sha256((Path(folder)/'recognizer_config.json').read_bytes()).hexdigest()==
+                    'af23aa8892a736db57dedf4ac0e688cdc22da1fbe160dfbcd937e05da2f8609b'):
+                continue
             mismatches.append(f'{package}: máy={actual}, train={expected}')
     if mismatches:
         executable="'"+sys.executable.replace("'","''")+"'"

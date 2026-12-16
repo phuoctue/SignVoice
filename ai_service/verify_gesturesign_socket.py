@@ -2,6 +2,7 @@
 import argparse
 import asyncio
 import json
+import os
 from pathlib import Path
 import struct
 import time
@@ -42,7 +43,9 @@ async def run(args):
         last_stamp, last_image = frames[-1]
         frames.extend((last_stamp + 125 * i, np.zeros_like(last_image)) for i in range(1, 6))
         row = dict(word=clip['word'], top=[], events=[], frame_ack_ms=[], frame_rtt_ms=[], stages=[])
-        async with connect(args.url, open_timeout=60, max_size=4 * 1024**2) as socket:
+        token=os.getenv('AI_UPSTREAM_TOKEN','')
+        headers={'Authorization':'Bearer '+token} if token else None
+        async with connect(args.url, additional_headers=headers, open_timeout=60, max_size=4 * 1024**2) as socket:
             await socket.send(json.dumps(dict(mode='words')))
             ready = json.loads(await asyncio.wait_for(socket.recv(), 90))
             if ready.get('type') != 'ready':

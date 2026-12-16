@@ -6,6 +6,7 @@ Commit: 26e8fa4aabb238e4ae54483ed49a0b37b1388d34.
 """
 import hashlib
 import json
+import platform
 from pathlib import Path
 import sys
 import time
@@ -76,11 +77,16 @@ class WordRecognizer:
                     timing=dict(features_ms=1000 * (prepared - started), onnx_ms=1000 * (time.perf_counter() - prepared)))
 
 
+def holistic_version():
+    return '0.10.18' if platform.system()=='Linux' and platform.machine()=='aarch64' else '0.10.21'
+
+
 class HolisticDetector:
     def __init__(self):
         import mediapipe as mp
-        if mp.__version__ != '0.10.21' or not hasattr(mp, 'solutions'):
-            raise RuntimeError('GestureSign requires MediaPipe 0.10.21 legacy Holistic')
+        expected=holistic_version()
+        if mp.__version__ != expected or not hasattr(mp, 'solutions'):
+            raise RuntimeError('GestureSign requires MediaPipe '+expected+' legacy Holistic')
         self.model = mp.solutions.holistic.Holistic(static_image_mode=False, model_complexity=1,
             smooth_landmarks=True, enable_segmentation=False, refine_face_landmarks=False,
             min_detection_confidence=.5, min_tracking_confidence=.5)
