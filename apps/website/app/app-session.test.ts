@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test as nodeTest, type TestContext, type TestFn } from "node:test";
 import { accountMenuLinks } from "../lib/app-account-menu.ts";
-import { conversationsRead, earlyReads, topicsRead, progressSummaryRead } from "../lib/app-reads.ts";
+import { conversationsRead, earlyReads, insightsRead, progressRead, topicsRead, progressSummaryRead } from "../lib/app-reads.ts";
 import { appRoutes, appTitle, desktopRoutes, dictionaryBrowseRoute, mobileRoutes } from "../lib/app-routes.ts";
 import { createAppSession } from "../lib/app-session.ts";
 import { safeReturn, sessionExpired, signedInDestination } from "../lib/auth-rules.ts";
@@ -873,10 +873,32 @@ test("only an id the server called a full account may start early reads", () => 
   assert.equal(entries.size, 0);
 });
 
+test("mobile Home restores core reads once before its secondary blocks", async () => {
+  const reads: string[] = [];
+  const session = createAppSession(() => assert.fail(), request(path => {
+    if (path.endsWith("/refresh")) return tokens("fixture");
+    if (path.endsWith("/me")) return success(user);
+    reads.push(path);
+    return success({ items: [] });
+  }));
+  try {
+    await session.restore(true, earlyReads("/app", false));
+    await Promise.all(([insightsRead, progressRead] as const).map(path => session.request(path, readObject)));
+    await session.request("/api/v1/learning/review/queue", readObject);
+    assert.deepEqual(reads, [insightsRead, progressRead, "/api/v1/learning/review/queue"]);
+    await session.request("/api/v1/dictionary/popular?limit=6", readObject);
+    await session.request(conversationsRead, readObject);
+    assert.equal(reads.length, 5);
+    assert.equal(new Set(reads).size, 5);
+  } finally {
+    session.close();
+  }
+});
+
 test("early reads match the first requests of their screens", () => {
   assert.equal(conversationsRead, buildConversationsUrl({}));
   assert.equal(topicsRead, `/api/v1/learning/topics?${new URLSearchParams({ page: "1", search: "" })}`);
-  assert.deepEqual(earlyReads("/app", false), ["/api/v1/dictionary/popular?limit=6", conversationsRead]);
+  assert.deepEqual(earlyReads("/app", false), [insightsRead, progressRead]);
   assert.equal(earlyReads("/app", true).length, 4);
   assert.deepEqual(earlyReads("/app/tu-dien", true), [
     "/api/v1/categories",

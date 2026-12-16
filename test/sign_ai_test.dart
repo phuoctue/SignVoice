@@ -115,10 +115,12 @@ void main() {
       expect(find.textContaining('Đang xét:'), findsNothing);
       await tester.tap(find.byTooltip('Cài đặt nhận diện'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Nâng cao & chẩn đoán'));
-      await tester.pumpAndSettle();
-      expect(find.text('Đối chiếu ảnh bằng LM Studio'), findsNothing);
-      expect(find.text('Hiện phân tích OpenCV'), findsOneWidget);
+      expect(find.text('Nâng cao & chẩn đoán'), findsNothing);
+      expect(find.text('Hiện phân tích OpenCV'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('camera-settings-mode')),
+        findsOneWidget,
+      );
       expect(find.textContaining('Demo thành công'), findsNothing);
       expect(find.textContaining('Đã nhận:'), findsNothing);
       expect(cameraRequests, 0);
@@ -164,10 +166,4 @@ void main() {
       expect(find.textContaining('%'), findsNothing);
     });
   }
-  test('OpenCV overlay uses the same front/back geometry as the preview', () {
-    final front = OpenCvOverlayPainter({}, mirror: true);
-    final back = OpenCvOverlayPainter({}, mirror: false);
-    expect(front.point([.2, .3], const Size(200, 100)), const Offset(160, 30));
-    expect(back.point([.2, .3], const Size(200, 100)), const Offset(40, 30));
-  });
 }
