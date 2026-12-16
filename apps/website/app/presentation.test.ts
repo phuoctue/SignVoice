@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { presentationCursor, presentationStudentHref, presentationWord, needsPresentationReview, createPresentationCache, readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
+import { presentationCursor, presentationShareCodeGroups, presentationStudentHref, presentationWord, needsPresentationReview, createPresentationCache, readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
+import { sharedCode } from "./(app)/app/tu-dien/bo-suu-tap/collection-data.ts";
 import { decodeLibraryEntry } from "./(app)/app/tu-dien/library.ts";
 
 test("presentation masks the source caption only and distinguishes VieSign T from uncaptioned A clips", () => {
@@ -20,6 +21,16 @@ test("shared caption metadata survives the presentation loader with no raw notes
   }})) as typeof fetch;
   const result = await readPresentation({kind: "shared", id: code}, 1, signal());
   assert.equal((result.data?.items[0] as unknown as {captionRegion: string})?.captionRegion, "bottom");
+});
+
+test("presentation share code groups preserve the full lowercase code accepted by sharedCode", () => {
+  const sample = "abcd".repeat(8);
+  const groups = presentationShareCodeGroups(sample);
+  assert.equal(groups.length, 8);
+  assert.ok(groups.every(group => group.text.length === 4));
+  const joined = groups.map(group => group.text).join("");
+  assert.equal(joined, sample);
+  assert.equal(sharedCode(joined), sample);
 });
 
 test("follow-along positions are one-based, bounded and preserve the public route", () => {

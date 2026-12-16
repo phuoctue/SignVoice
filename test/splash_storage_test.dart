@@ -40,6 +40,37 @@ class IntroStorage extends InMemorySharedPreferencesStore {
 
 void main() {
   for (final failure in ['pending read', 'pending write']) {
+    testWidgets('disposing splash cancels intro deadline during $failure', (
+      tester,
+    ) async {
+      final auth = AuthProvider(authService: FakeAuthService());
+      addTearDown(auth.dispose);
+      SharedPreferences.resetStatic();
+      final storage = IntroStorage(failure);
+      final previous = SharedPreferencesStorePlatform.instance;
+      SharedPreferencesStorePlatform.instance = storage;
+      addTearDown(() {
+        SharedPreferences.resetStatic();
+        SharedPreferencesStorePlatform.instance = previous;
+      });
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: auth,
+          child: MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const SplashScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(storage.writes, failure == 'pending write' ? 1 : 0);
+      await tester.pumpWidget(const SizedBox.shrink());
+      // Leave storage pending: test teardown must find no live deadline timer.
+    });
+  }
+
+  for (final failure in ['pending read', 'pending write']) {
     testWidgets('ready session does not wait for intro $failure', (tester) async {
       final auth = await authenticatedProvider();
       addTearDown(auth.dispose);

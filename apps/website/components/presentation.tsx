@@ -1,15 +1,15 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, BookOpen, Copy, Eye, Maximize, Moon, MoreHorizontal, QrCode, Sun, TriangleAlert, X } from "lucide-react";
+import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Download, Eye, EyeOff, Maximize, Minimize, Moon, MoreHorizontal, QrCode, RefreshCw, Sun, TriangleAlert, X } from "lucide-react";
 import { useLocale } from "next-intl";
 import {useSearchParams} from 'next/navigation';
 import {decodeCaptionChoices, encodeCaptionChoices} from '../lib/presentation-captions';
 import {PresentationCaptionMask} from './presentation-caption';
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
 import { authUrl } from "../lib/auth-rules";
-import { presentationCursor, presentationStudentHref, needsPresentationReview, createPresentationCache, readPresentation, watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
+import { presentationCursor, presentationShareCodeGroups, presentationStudentHref, needsPresentationReview, createPresentationCache, readPresentation, watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
 import { EnglishMeaningSection, isMachineTranslatedMeaning, VslDisclaimer } from "./ui/dictionary-meaning";
 import "./presentation.css";
 import type {createAppSession} from '../lib/app-session';
@@ -18,21 +18,32 @@ import {useTeacherPresentation, useStudentPresentation} from './use-presentation
 import {quizAnswers} from '../lib/teaching-quiz';
 import {PresentationClassShare} from './presentation-class-share';
 import {TeacherStudentSharingHelp} from './teacher-student-sharing-help';
+import {ClassroomQr} from './classroom-controls';
 
 export function QuizChoices({answers, correct, hidden}: {answers: PresentationWord[]; correct: PresentationWord; hidden: boolean}) {
   const t = useT('appDictionary');
   const [selected, setSelected] = useState('');
-  return <fieldset className="present-quiz-choices"><legend>{t('teacherQuizFour')}</legend>
-    {answers.map((answer, index) => <label key={answer.id} data-correct={!hidden && answer.id === correct.id}>
-      <input type="radio" name="presentation-answer" value={answer.id} checked={selected === answer.id} disabled={!hidden} onChange={() => setSelected(answer.id)} />
-      <span lang="vi">{String.fromCharCode(65 + index)}. {answer.word}</span>
-      {!hidden && answer.id === correct.id && <strong>{t('teacherQuizCorrect')}</strong>}
-    </label>)}
-    <p role="status">{hidden ? t('teacherQuizWait') : t('teacherQuizAnswer', {answer: correct.word})}</p>
+  return <fieldset className="present-quiz-choices" data-revealed={!hidden}>
+    <legend className="present-quiz-legend">{t('teacherQuizFour')}</legend>
+    <div className="present-quiz-grid">
+      {answers.map((answer, index) => {
+        const letter = String.fromCharCode(65 + index);
+        const isCorrect = !hidden && answer.id === correct.id;
+        const isSelected = selected === answer.id;
+        const isWrong = !hidden && isSelected && answer.id !== correct.id;
+        return <label key={answer.id} className="present-quiz-card" data-selected={isSelected} data-correct={isCorrect} data-wrong={isWrong}>
+          <input className="present-quiz-input" type="radio" name="presentation-answer" value={answer.id} checked={isSelected} disabled={!hidden} onChange={() => setSelected(answer.id)} />
+          <b className="present-quiz-badge" aria-hidden="true">{letter}</b>
+          <span className="present-quiz-text" lang="vi"><em className="sr-only">{letter}. </em>{answer.word}</span>
+          {isCorrect && <strong className="present-quiz-correct"><Check size={15} aria-hidden="true" />{t('teacherQuizCorrect')}</strong>}
+        </label>;
+      })}
+    </div>
+    <p className="present-quiz-hint" role="status">{hidden ? t('teacherQuizWait') : t('teacherQuizAnswer', {answer: correct.word})}</p>
   </fieldset>;
 }
 
-export function PresentationMedia({ item, override, hidden, follow = false, classroom = false }: { item: PresentationWord; override?: PresentationWord['captionRegion']; hidden: boolean; follow?: boolean; classroom?: boolean }) {
+export function PresentationMedia({ item, override, hidden, follow = false, classroom = false, overlayControls }: { item: PresentationWord; override?: PresentationWord['captionRegion']; hidden: boolean; follow?: boolean; classroom?: boolean; overlayControls?: ReactNode }) {
   const t = useT("appDictionary");
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -57,6 +68,7 @@ export function PresentationMedia({ item, override, hidden, follow = false, clas
         controls controlsList={hidden ? "nofullscreen nodownload noremoteplayback" : undefined} disablePictureInPicture={hidden} loop muted playsInline autoPlay={reduceMotion === false} preload="metadata"
         aria-label={t("presentVideo")} aria-describedby="present-caption" onError={() => setFailed(true)} />
         {hidden && <PresentationCaptionMask video={video} item={item} override={override} hiddenAnswer />}
+        {overlayControls}
       </div>
     </> : <div className="present-media-fallback">
       {!hidden && (item.posterPath || item.imagePaths[0]) &&
@@ -99,14 +111,18 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   const [english, setEnglish] = useState(false);
   const [message, setMessage] = useState("");
   const [dark, setDark] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
   const classroom = teacher && !follow;
   const [settings, setSettings] = useState(false);
   const settingsButton = useRef<HTMLButtonElement>(null);
+  const shareButton = useRef<HTMLButtonElement>(null);
   const settingsDialog = useRef<HTMLDialogElement>(null);
   const shareDialog = useRef<HTMLDialogElement>(null);
   const shareCopy = useRef<HTMLButtonElement>(null);
   const shareEnable = useRef<HTMLButtonElement>(null);
   const [sharing, setSharing] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const moving = useRef(false);
   const [largeText, setLargeText] = useState(false);
   const [highContrast, setHighContrast] = useState(false);
@@ -156,15 +172,27 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   }, [settings]);
   useEffect(() => {
     if (sharing) shareDialog.current?.showModal();
-    else shareDialog.current?.close();
+    else {
+      shareDialog.current?.close();
+      setCopied(false);
+    }
   }, [sharing]);
+  useEffect(() => () => { if (copiedTimer.current) clearTimeout(copiedTimer.current); }, []);
+  useEffect(() => {
+    const onFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFullscreen);
+    return () => document.removeEventListener("fullscreenchange", onFullscreen);
+  }, []);
 
   useEffect(() => {
     heading.current?.focus();
     setDark(document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && window.matchMedia("(prefers-color-scheme: dark)").matches));
   }, []);
 
-  useEffect(() => { setShareLink(studentHref ? new URL(studentHref, window.location.origin).href : ''); }, [studentHref]);
+  useEffect(() => {
+    setShareLink(studentHref ? new URL(studentHref, window.location.origin).href : '');
+    setCopied(false);
+  }, [studentHref]);
 
   useEffect(() => {
     const update = () => setOffline(!navigator.onLine);
@@ -318,8 +346,13 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
   }
   async function copy() {
     if (!studentHref) return;
-    try { await navigator.clipboard.writeText(new URL(studentHref, window.location.origin).href); setMessage(t("linkCopied")); }
-    catch { setMessage(t("copyFailed")); }
+    try {
+      await navigator.clipboard.writeText(new URL(studentHref, window.location.origin).href);
+      setMessage(t("linkCopied"));
+      setCopied(true);
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+      copiedTimer.current = setTimeout(() => setCopied(false), 2500);
+    } catch { setMessage(t("copyFailed")); }
   }
   async function openOwnerSharing() {
     try {
@@ -330,61 +363,118 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
       ownerSharing?.open();
     } catch { setMessage(t("presentFullscreenFailed")); }
   }
+  function setThemeMode(nextDark: boolean) {
+    document.documentElement.dataset.theme = nextDark ? "dark" : "light";
+    setDark(nextDark);
+  }
   function theme() {
-    document.documentElement.dataset.theme = dark ? "light" : "dark";
-    setDark(!dark);
+    setThemeMode(!dark);
   }
   const problem = result?.problem;
   const answerLabel = t(hidden ? follow ? "teacherStudentReveal" : "presentShow" : "presentHide");
-  const answerButton = <button type="button" disabled={autoLive || teacherLive.failed} aria-label={answerLabel} title={answerLabel} data-answers-hidden={hidden} onClick={() => setHidden(value => !value)}><Eye size={18} aria-hidden="true" /><span className="present-control-label">{answerLabel}</span></button>;
+  const answerButton = <button type="button" className="present-answer-btn" disabled={autoLive || teacherLive.failed} aria-label={answerLabel} title={answerLabel} data-answers-hidden={hidden} onClick={() => setHidden(value => !value)}>
+    {hidden ? <Eye size={18} aria-hidden="true" /> : <EyeOff size={18} aria-hidden="true" />}
+    <span className="present-control-label">{answerLabel}</span>
+  </button>;
+  const videoOverlay = classroom ? <div className="present-video-pill" role="toolbar" aria-label={t("presentClassroomSettings")}>
+    <button type="button" onClick={theme} aria-label={t("presentTheme")} title={t("presentTheme")}>{dark ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}</button>
+    <button type="button" onClick={() => void fullscreen()} aria-label={t(isFullscreen ? "presentExitFullscreen" : "presentFullscreen")} title={t(isFullscreen ? "presentExitFullscreen" : "presentFullscreen")}>{isFullscreen ? <Minimize size={17} aria-hidden="true" /> : <Maximize size={17} aria-hidden="true" />}</button>
+  </div> : undefined;
   const sharePanel = <section className="present-share" aria-label={t("presentStudentLink")}>
-    <div><h2>{t("presentStudentLink")}</h2>{!classroom && <p>{t(kind === "owner" && !shareCode ? "presentOwnerShareHint" : shareCode ? "presentSharedLinkHint" : "presentTopicLinkHint")}</p>}</div>
+    {!classroom && <div><h2>{t("presentStudentLink")}</h2><p>{t(kind === "owner" && !shareCode ? "presentOwnerShareHint" : shareCode ? "presentSharedLinkHint" : "presentTopicLinkHint")}</p></div>}
     {classroom && sharing && <TeacherStudentSharingHelp onUnderstood={() => (shareCopy.current ?? shareEnable.current)?.focus()} />}
-    {kind === "owner" && !shareCode ? <button ref={shareEnable} type="button" onClick={() => void openOwnerSharing()}>{t("enableSharing")}</button> : !studentHref ? <p role="status">{t(teacherLive.failed ? 'presentLiveFailed' : 'teacherQuizLoading')}</p> : <>
-      {shareCode && <div className="present-share-code"><span>{t("presentCollectionCode")}</span><code>{shareCode}</code></div>}
-      <a href={studentHref}>{shareLink}</a>
-      <button ref={shareCopy} type="button" onClick={() => void copy()}><Copy size={18} aria-hidden="true" />{t("copyLink")}</button>
+    {kind === "owner" && !shareCode ? <button ref={shareEnable} type="button" className="present-primary-btn" onClick={() => void openOwnerSharing()}>{t("enableSharing")}</button> : !studentHref ? <p role="status">{t(teacherLive.failed ? 'presentLiveFailed' : 'teacherQuizLoading')}</p> : <>
+      <div className="present-share-card">
+        {shareLink && <div className="present-share-qr"><ClassroomQr href={shareLink} label={t("presentStudentQr")} /></div>}
+        <div className="present-share-meta">
+          {shareCode && <div className="present-share-code">
+            <span>{t("presentCollectionCode")}</span>
+            <code title={shareCode}>{presentationShareCodeGroups(shareCode).map((group, index, groups) => <Fragment key={group.offset}><span className="present-share-group">{group.text}</span>{index < groups.length - 1 && <wbr />}</Fragment>)}</code>
+          </div>}
+          <button ref={shareCopy} type="button" className="present-primary-btn present-copy-btn" data-copied={copied} onClick={() => void copy()}>
+            {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
+            {t(copied ? "linkCopied" : "copyLink")}
+          </button>
+        </div>
+      </div>
+      <a className="present-share-link" href={studentHref} title={shareLink}>{shareLink}</a>
       {classroom && sharing && liveRequest && <PresentationClassShare request={liveRequest} session={teacherLive.session} studentHref={studentHref} />}
     </>}
   </section>;
   return <main ref={root} className="presentation" data-testid="presentation" data-follow={follow} data-classroom={classroom} data-settings-open={settings} data-large-text={largeText} data-high-contrast={highContrast}>
     <header className="present-toolbar">
       <h1 ref={heading} tabIndex={-1}>{t(follow ? "presentFollow" : "presentTitle")}</h1>
-      {!classroom && <a className="present-exit" href={backHref}><X size={20} aria-hidden="true" />{t("presentExit")}</a>}
-      {follow && <button type="button" onClick={theme} aria-label={t("presentTheme")}>{dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}</button>}
-      {!classroom && !follow && <button type="button" aria-label={t("presentSettings")} onClick={() => setSettings(true)}><MoreHorizontal size={20} aria-hidden="true" /></button>}
+      {!classroom && <a className="present-exit" href={backHref}><X size={18} aria-hidden="true" />{t("presentExit")}</a>}
+      {follow && <button type="button" className="present-icon-btn" onClick={theme} aria-label={t("presentTheme")} title={t("presentTheme")}>{dark ? <Sun size={19} aria-hidden="true" /> : <Moon size={19} aria-hidden="true" />}</button>}
+      {!classroom && !follow && <button type="button" className="present-icon-btn" aria-label={t("presentSettings")} title={t("presentSettings")} onClick={() => setSettings(true)}><MoreHorizontal size={20} aria-hidden="true" /></button>}
     </header>
-    <dialog ref={settingsDialog} id="present-settings" className="present-dialog present-settings" aria-label={t("presentSettings")} onClose={() => setSettings(false)}>
-      <div className="present-dialog-heading"><h2>{t("presentSettings")}</h2><button type="button" aria-label={t("close")} onClick={() => setSettings(false)}><X size={20} aria-hidden="true" /></button></div>
-      <div className="present-tools">
-        <a href={localePath(href, locale === "en" ? "vi" : "en")} lang={locale === "en" ? "vi" : "en"}>{t("presentLocale")}</a>
-        <button type="button" onClick={theme} aria-label={t("presentTheme")}>{dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}</button>
-        <button type="button" onClick={() => void fullscreen()}><Maximize size={18} aria-hidden="true" />{t("presentFullscreen")}</button>
+    <dialog ref={settingsDialog} id="present-settings" className="present-dialog present-settings" aria-label={t("presentSettings")} onClose={() => { setSettings(false); settingsButton.current?.focus(); }}>
+      <div className="present-dialog-heading">
+        <h2>{t("presentSettings")}</h2>
+        <button type="button" className="present-dialog-close" aria-label={t("close")} onClick={() => setSettings(false)}><X size={20} aria-hidden="true" /></button>
       </div>
-    <div className="present-options">
-      <label><input type="checkbox" checked={english} onChange={event => setEnglish(event.target.checked)} />{t("presentEnglish")}</label>
-    </div>
-    <div className="present-network">
-      <p role="status">{data ? t("presentLoaded", { count: String(loaded), total: String(data.total) }) : ""}</p>
-      <button type="button" disabled={!data || preparing || offline} onClick={() => void prepare()}>{t(preparing ? "presentPreparing" : "presentPrepareAll")}</button>
-      <button type="button" disabled={offline} onClick={() => void refresh()}>{t("presentRefresh")}</button>
-      <p>{t("presentPreloadLimit")}</p>
-    </div>
-    {classroom && <>
-      <fieldset className="present-classroom-options">
+      <section className="present-settings-section" aria-label={t("presentSectionDisplay")}>
+        <div className="present-setting-row">
+          <span className="present-setting-label">{t("presentLanguageLabel")}</span>
+          <div className="present-segmented">
+            {locale === "vi" ? <span className="present-seg-active" aria-current="true">{t("presentLocaleVi")}</span> : <a className="present-seg-item" href={localePath(href, "vi")} lang="vi">{t("presentLocaleVi")}</a>}
+            {locale === "en" ? <span className="present-seg-active" aria-current="true">{t("presentLocaleEn")}</span> : <a className="present-seg-item" href={localePath(href, "en")} lang="en">{t("presentLocaleEn")}</a>}
+          </div>
+        </div>
+        <div className="present-setting-row">
+          <span className="present-setting-label">{t("presentThemeLabel")}</span>
+          <div className="present-segmented">
+            <button type="button" className="present-seg-item" aria-pressed={!dark} onClick={() => setThemeMode(false)}><Sun size={16} aria-hidden="true" />{t("presentThemeLight")}</button>
+            <button type="button" className="present-seg-item" aria-pressed={dark} onClick={() => setThemeMode(true)}><Moon size={16} aria-hidden="true" />{t("presentThemeDark")}</button>
+          </div>
+        </div>
+        <button type="button" className="present-secondary-btn present-fullscreen-btn" onClick={() => void fullscreen()}>
+          {isFullscreen ? <Minimize size={18} aria-hidden="true" /> : <Maximize size={18} aria-hidden="true" />}
+          {t(isFullscreen ? "presentExitFullscreen" : "presentFullscreen")}
+        </button>
+      </section>
+      <section className="present-settings-section" aria-label={t("presentSectionContent")}>
+        <label className="present-switch-row">
+          <span>{t("presentEnglish")}</span>
+          <input type="checkbox" role="switch" aria-checked={english} checked={english} onChange={event => setEnglish(event.target.checked)} />
+        </label>
+        <div className="present-network">
+          <div className="present-network-head">
+            <p role="status">{data ? t("presentLoaded", { count: String(loaded), total: String(data.total) }) : ""}</p>
+          </div>
+          <div className="present-network-actions">
+            <button type="button" className="present-secondary-btn" disabled={!data || preparing || offline} onClick={() => void prepare()}><Download size={16} aria-hidden="true" />{t(preparing ? "presentPreparing" : "presentPrepareAll")}</button>
+            <button type="button" className="present-secondary-btn" disabled={offline} onClick={() => void refresh()}><RefreshCw size={16} aria-hidden="true" />{t("presentRefresh")}</button>
+          </div>
+          <p className="present-muted-note">{t("presentPreloadLimit")}</p>
+        </div>
+      </section>
+      {classroom && <fieldset className="present-settings-section present-classroom-options">
         <legend>{t("presentClassroomSettings")}</legend>
-        <label><input type="checkbox" checked={largeText} onChange={event => setLargeText(event.target.checked)} />{t("presentLargeText")}</label>
-        <label><input type="checkbox" checked={highContrast} onChange={event => setHighContrast(event.target.checked)} />{t("presentHighContrast")}</label>
-      </fieldset>
-    </>}
-    {classroom && <footer className="present-footer">
-      {kind === "owner" && <p>{t("presentOwnerPrivacy")}</p>}
-      <p>{t("presentKeys")}</p>
-      <a className="present-guide-link" href={localePath("/app/giao-vien/huong-dan", locale)}><BookOpen size={18} aria-hidden="true" />{t("teacherGuideTitle")}</a>
-    </footer>}
+        <label className="present-switch-row">
+          <span>{t("presentLargeText")}</span>
+          <input type="checkbox" role="switch" aria-checked={largeText} checked={largeText} onChange={event => setLargeText(event.target.checked)} />
+        </label>
+        <label className="present-switch-row">
+          <span>{t("presentHighContrast")}</span>
+          <input type="checkbox" role="switch" aria-checked={highContrast} checked={highContrast} onChange={event => setHighContrast(event.target.checked)} />
+        </label>
+      </fieldset>}
+      {classroom && <footer className="present-dialog-footer">
+        {kind === "owner" && <p className="present-muted-note">{t("presentOwnerPrivacy")}</p>}
+        <p className="present-shortcuts">
+          <span className="present-shortcut"><kbd>←</kbd><kbd>→</kbd><span>{t("presentKeyNav")}</span></span>
+          <span className="present-shortcut"><kbd>C</kbd><span>{t("presentKeySettings")}</span></span>
+          <span className="present-shortcut"><kbd>Esc</kbd><span>{t("presentKeyFullscreen")}</span></span>
+        </p>
+        <a className="present-guide-link" href={localePath("/app/giao-vien/huong-dan", locale)}><BookOpen size={17} aria-hidden="true" />{t("teacherGuideTitle")}</a>
+      </footer>}
     </dialog>
-    {classroom && <dialog ref={shareDialog} className="present-dialog" aria-label={t("presentStudentLink")} onClose={() => setSharing(false)}>
-      <div className="present-dialog-heading"><h2>{t("presentStudentLink")}</h2><button type="button" aria-label={t("close")} onClick={() => setSharing(false)}><X size={20} aria-hidden="true" /></button></div>
+    {classroom && <dialog ref={shareDialog} className="present-dialog present-share-dialog" aria-label={t("presentStudentLink")} onClose={() => { setSharing(false); shareButton.current?.focus(); }}>
+      <div className="present-dialog-heading">
+        <h2>{t("presentStudentLink")}</h2>
+        <button type="button" className="present-dialog-close" aria-label={t("close")} onClick={() => setSharing(false)}><X size={20} aria-hidden="true" /></button>
+      </div>
       {sharePanel}
     </dialog>}
     {(locale === "en" || english) && <VslDisclaimer locale={locale === "en" ? "en" : "vi"} />}
@@ -393,49 +483,53 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
     {message && <p role="status" className="present-status">{message}</p>}
     {teacherLive.failed && <div className="present-status"><p role="status">{t('presentLiveFailed')}</p><button type="button" onClick={teacherLive.retry}>{t('retry')}</button></div>}
     {data?.attribution && <p className="present-status" data-testid="presentation-attribution">{data.attribution}</p>}
-    <section className="present-stage" aria-busy={busy}>
+    <section className="present-stage" aria-busy={busy} data-has-quiz={fourChoices}>
       {busy && !item ? <p role="status">{t(kind === "topic" ? "presentTopicLoading" : "publicSharedLoading")}</p> : problem ? <div className="present-state" role="alert">
         <h2>{t(problem === "gone" ? "publicSharedProblemGone" : problem === "busy" ? "publicSharedProblemBusy" : "publicSharedProblemFailed")}</h2>
         {problem !== "gone" && <button type="button" onClick={() => void refresh()}>{t("retry")}</button>}
         <a href={backHref}>{t("presentExit")}</a>
       </div> : item ? <>
-        <div className="present-word">
-          <p className="present-source" lang="vi">{data?.title}</p>
+        <div className="present-word" data-hidden={hidden}>
+          <div className="present-word-head">
+            {data?.title && <p className="present-source" lang="vi">{data.title}</p>}
+            <h2 lang={hidden ? undefined : "vi"} data-testid="present-term">{hidden ? t("presentHidden") : item.word}</h2>
+          </div>
           {(needsPresentationReview(item.reviewStatus) || item.contentSource === "AI_DRAFT" || isMachineTranslatedMeaning(item.meaningEn)) &&
             <details key={item.id} className="present-warnings" open={classroom || follow ? undefined : true}>
-              <summary><TriangleAlert size={18} aria-hidden="true" />{t("presentContentNotice")}</summary>
-              {needsPresentationReview(item.reviewStatus) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentNeedsExpertReview")}</p>}
-              {item.contentSource === "AI_DRAFT" && !needsPresentationReview(item.reviewStatus) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentAiSource")}</p>}
-              {isMachineTranslatedMeaning(item.meaningEn) && <p><TriangleAlert size={18} aria-hidden="true" />{t("presentMachineEnglish")}</p>}
+              <summary><TriangleAlert size={16} aria-hidden="true" />{t("presentContentNotice")}</summary>
+              {needsPresentationReview(item.reviewStatus) && <p><TriangleAlert size={16} aria-hidden="true" />{t("presentNeedsExpertReview")}</p>}
+              {item.contentSource === "AI_DRAFT" && !needsPresentationReview(item.reviewStatus) && <p><TriangleAlert size={16} aria-hidden="true" />{t("presentAiSource")}</p>}
+              {isMachineTranslatedMeaning(item.meaningEn) && <p><TriangleAlert size={16} aria-hidden="true" />{t("presentMachineEnglish")}</p>}
             </details>}
-          <h2 lang={hidden ? undefined : "vi"} data-testid="present-term">{hidden ? t("presentHidden") : item.word}</h2>
           {!hidden && english && <EnglishMeaningSection meaning={item.meaningEn} locale="en" labels={{ label: tDict("englishMeaningLabel"), machineTranslated: tDict("machineTranslated"), unavailable: tDict("englishMeaningUnavailable") }} />}
-          {!follow && !hidden && item.definition && <p lang="vi">{item.definition}</p>}
+          {!follow && !hidden && item.definition && <p className="present-definition" lang="vi">{item.definition}</p>}
         </div>
-        <PresentationMedia key={`${page}:${item.id}`} item={item} override={decodeCaptionChoices(captionChoices)[item.id]} hidden={hidden} follow={follow} classroom={classroom} />
+        <PresentationMedia key={`${page}:${item.id}`} item={item} override={decodeCaptionChoices(captionChoices)[item.id]} hidden={hidden} follow={follow} classroom={classroom} overlayControls={videoOverlay} />
         {fourChoices && (() => {
           const pool = data?.quizPool ?? data?.items;
           const answers = teacherLive.question ? teacherLive.question.answers.map(answer => ({...item, ...answer})) : !liveEnabled && pool ? quizAnswers(pool, item, quizSeed) : [];
           const correct = teacherLive.question ? {...item, id: answers.find(answer => answer.word === item.word)?.id ?? ''} : item;
-          return answers.length === 4 ? <QuizChoices key={item.id} answers={answers} correct={correct} hidden={hidden} /> : <p role="status">{t(liveEnabled && !teacherLive.synchronized ? 'teacherQuizLoading' : pool ? 'teacherQuizUnavailable' : 'teacherQuizLoading')}</p>;
+          return answers.length === 4 ? <QuizChoices key={item.id} answers={answers} correct={correct} hidden={hidden} /> : <p className="present-quiz-status" role="status">{t(liveEnabled && !teacherLive.synchronized ? 'teacherQuizLoading' : pool ? 'teacherQuizUnavailable' : 'teacherQuizLoading')}</p>;
         })()}
       </> : <div className="present-state"><h2>{t("publicSharedEmptyText")}</h2><a href={backHref}>{t("presentExit")}</a></div>}
     </section>
     <nav className="present-navigation" aria-label={t("presentNavigation")}>
-      <button type="button" aria-label={t("presentPrevious")} title={t("presentPrevious")} disabled={!previous || autoLive || teacherLive.failed} onClick={() => void move(-1)} aria-keyshortcuts="ArrowLeft PageUp"><ArrowLeft aria-hidden="true" /><span className="present-control-label">{t("presentPrevious")}</span></button>
-      <p role="status" aria-live="polite" aria-label={item && data ? t("presentPosition", { index: position, total: data.total }) : undefined}>{item && data ? classroom ? `${position}/${data.total}` : t("presentPosition", { index: position, total: data.total }) : ""}</p>
-      <button type="button" aria-label={t("presentNext")} title={t("presentNext")} disabled={!next || autoLive || teacherLive.failed} onClick={() => void move(1)} aria-keyshortcuts="ArrowRight PageDown"><span className="present-control-label">{t("presentNext")}</span><ArrowRight aria-hidden="true" /></button>
-      {quiz && (classroom || follow) && answerButton}
-      {classroom && <>
-        {shareStudents && data && !problem && <button type="button" aria-label={t("teacherStudentCode")} title={t("teacherStudentCode")} onClick={() => setSharing(true)}><QrCode size={18} aria-hidden="true" /><span className="present-control-label">{t("teacherStudentCode")}</span></button>}
-        <button ref={settingsButton} type="button" aria-label={t("presentSettings")} aria-expanded={settings} aria-controls="present-settings" aria-keyshortcuts="C" onClick={() => setSettings(true)}><MoreHorizontal size={20} aria-hidden="true" /></button>
+      <div className="present-nav-group present-nav-step">
+        <button type="button" aria-label={t("presentPrevious")} title={t("presentPrevious")} disabled={!previous || autoLive || teacherLive.failed} onClick={() => void move(-1)} aria-keyshortcuts="ArrowLeft PageUp"><ChevronLeft size={18} aria-hidden="true" /><span className="present-control-label">{t("presentPrevShort")}</span></button>
+        <p className="present-counter" role="status" aria-live="polite" aria-label={item && data ? t("presentPosition", { index: position, total: data.total }) : undefined}>{item && data ? classroom ? `${position}/${data.total}` : t("presentPosition", { index: position, total: data.total }) : ""}</p>
+        <button type="button" aria-label={t("presentNext")} title={t("presentNext")} disabled={!next || autoLive || teacherLive.failed} onClick={() => void move(1)} aria-keyshortcuts="ArrowRight PageDown"><span className="present-control-label">{t("presentNextShort")}</span><ChevronRight size={18} aria-hidden="true" /></button>
+      </div>
+      {quiz && (classroom || follow) && <div className="present-nav-group present-nav-reveal">{answerButton}</div>}
+      {classroom && <div className="present-nav-group present-nav-actions">
+        {shareStudents && data && !problem && <button ref={shareButton} type="button" aria-label={t("teacherStudentCode")} title={t("teacherStudentCode")} onClick={() => setSharing(true)}><QrCode size={18} aria-hidden="true" /><span className="present-control-label">{t("teacherStudentCode")}</span></button>}
+        <button ref={settingsButton} type="button" className="present-icon-btn" aria-label={t("presentSettings")} title={t("presentSettings")} aria-expanded={settings} aria-controls="present-settings" aria-keyshortcuts="C" onClick={() => setSettings(true)}><MoreHorizontal size={20} aria-hidden="true" /></button>
         <a className="present-exit" href={backHref} onClick={event => { event.preventDefault(); void Promise.resolve(teacherLive.end()).finally(() => window.location.assign(backHref)); }} aria-label={t("teacherEnd")} title={t("teacherEnd")}><X size={18} aria-hidden="true" /><span className="present-control-label">{t("teacherEnd")}</span></a>
-      </>}
+      </div>}
     </nav>
     {follow && <footer className="present-follow-footer">
-      {liveSession && kind === 'shared' && <label><input type="checkbox" checked={automatic} onChange={event => setAutomatic(event.target.checked)} />{t('presentAutoFollow')}</label>}
+      {liveSession && kind === 'shared' && <label className="present-switch-row present-follow-auto"><span>{t('presentAutoFollow')}</span><input type="checkbox" role="switch" aria-checked={automatic} checked={automatic} onChange={event => setAutomatic(event.target.checked)} /></label>}
       <p role="status">{t(liveSession && automatic ? liveStatus === 'live' ? 'presentLiveFollowing' : liveStatus === 'ended' ? 'presentLiveEnded' : 'presentLiveManual' : 'presentFollowHint')}</p>
-      {!next && item && !busy && <div>
+      {!next && item && !busy && <div className="present-follow-links">
         {kind === "shared" && <a href={authUrl("login", backHref)}>{t("presentFollowSave")}</a>}
         <a href={backHref}>{t("presentFollowList")}</a>
       </div>}
