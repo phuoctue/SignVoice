@@ -600,6 +600,22 @@ class LearningService {
     return LearningRecord.from(response['data'] as Map);
   }
 
+  Future<LearningRecord> startCameraQuiz(String topicId) async {
+    _checkCacheOwner();
+    final epoch = _client.sessionEpoch;
+    final response = await _client.post(
+      '/learning/topics/$topicId/quiz',
+      body: {'format': 'CAMERA'},
+    );
+    _client.checkSession(epoch);
+    final quiz = decodeQuizMeanings(
+      LearningRecord.from(response['data'] as Map),
+    );
+    _quizHandoff.clear();
+    _quizHandoff['${quiz['_id']}'] = (quiz: quiz, saved: DateTime.now());
+    return LearningRecord.from(quiz);
+  }
+
   Future<LearningRecord> startQuiz(
     String topicId, {
     bool choice = false,

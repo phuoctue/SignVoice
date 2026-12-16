@@ -8176,4 +8176,149 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get learnRecordingDurationRangeLabel =>
       'Recording duration (2–8 seconds)';
+
+  @override
+  String get learnEndTopicSentenceReview => 'Sentence review';
+
+  @override
+  String get learnEndTopicSentenceReviewHint =>
+      'Sign each word of the sentence in order with your camera.';
+
+  @override
+  String get learnCombinedReview => 'Combined review';
+
+  @override
+  String get learnCombinedReviewDesc =>
+      'Interleaves word camera recall with sentence items.';
+
+  @override
+  String get learnWordCameraReview => 'Word camera recall';
+
+  @override
+  String get learnSentenceCameraReview => 'Sentence camera review';
+
+  @override
+  String get learnReviewWithCamera => 'Review with camera';
+
+  @override
+  String get learnStartCombinedReview => 'Start combined review';
+
+  @override
+  String get learnTurnOnCamera => 'Turn on camera';
+
+  @override
+  String get learnCameraPrivacyNote =>
+      'Camera stays off until you tap \"Turn on camera\". Frames are processed only on your device and never uploaded.';
+
+  @override
+  String get learnStagePrepare => 'Prepare';
+
+  @override
+  String get learnStageSign => 'Sign';
+
+  @override
+  String get learnStageResult => 'Result';
+
+  @override
+  String get learnHandFrameGuide =>
+      'Keep your face, shoulders, and hands inside the frame';
+
+  @override
+  String get learnSignThisMeaning => 'Sign this word with your camera';
+
+  @override
+  String learnSignWordInOrder(int p0, int p1, String p2) {
+    return 'Sign word $p0/$p1: $p2';
+  }
+
+  @override
+  String learnSentenceProgressCounter(int p0, int p1) {
+    return 'Sentence $p0/$p1';
+  }
+
+  @override
+  String learnCombinedItemCounter(int p0, int p1) {
+    return 'Item $p0/$p1';
+  }
+
+  @override
+  String get learnSelfCheckMode => 'Self-check';
+
+  @override
+  String get learnSelfCheckNoTemplateNote =>
+      'No camera template for this word — using self-check with the reference video.';
+
+  @override
+  String get learnSelfCheckNoCameraNote =>
+      'Camera unavailable or permission denied — using self-check with the reference video.';
+
+  @override
+  String get learnSelfCheckSwitchBtn => 'Self-check without camera';
+
+  @override
+  String get learnSelfCheckPrompt =>
+      'Recall and perform the sign first, then open the reference video to compare.';
+
+  @override
+  String get learnSelfCheckRevealVideo => 'Watch reference video';
+
+  @override
+  String get learnSelfCheckQuestion =>
+      'Compare with the reference video — did you sign it correctly?';
+
+  @override
+  String get learnSelfCheckCorrect => 'Correct';
+
+  @override
+  String get learnSelfCheckIncorrect => 'Not yet';
+
+  @override
+  String get learnReferenceVideoCompare => 'Reference video to compare';
+
+  @override
+  String learnCameraMatchPassedP0(int p0) {
+    return 'Passed · $p0%';
+  }
+
+  @override
+  String learnCameraMatchRetryP0(int p0) {
+    return 'Try again · $p0%';
+  }
+
+  @override
+  String get learnSignAgain => 'Sign again';
+
+  @override
+  String get learnNextItem => 'Next item';
+
+  @override
+  String get learnSummaryWordsToRetry => 'Words to retry';
+
+  @override
+  String get learnRetryMissedWords => 'Retry missed words';
+
+  @override
+  String get learnAllWordsPassedSummary =>
+      'Great job! You passed every sign in this session.';
+
+  @override
+  String learnSummaryPassedCountP0P1(int p0, int p1) {
+    return 'Passed $p0/$p1 words';
+  }
+
+  @override
+  String get learnFallbackWordRecallNote =>
+      'This topic has no unlocked sentences yet — falling back to word camera recall.';
+
+  @override
+  String learnCombinedPlanDetailP0P1(int p0, int p1) {
+    return 'Combined session interleaves up to $p0 due words and $p1 due sentences (camera or self-check).';
+  }
+
+  @override
+  String get learnCameraDefaultCombinedNote =>
+      'Combined review (words + sentences with camera) is the default. Without a camera or template, it falls back to self-check.';
+
+  @override
+  String get learnFinishAndBack => 'Finish';
 }

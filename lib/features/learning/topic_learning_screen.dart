@@ -23,7 +23,7 @@ import 'learning_page_controller.dart';
 import 'learning_widgets.dart';
 import 'topic_lesson_widgets.dart';
 import 'learning_support_widgets.dart';
-import 'topic_practice_screen.dart';
+import 'sentence_camera_review_screen.dart';
 import 'camera_practice/camera_api_model.dart';
 import 'camera_practice/camera_practice_panel.dart';
 import 'camera_practice/matcher.dart' show cameraScorerVersion;
@@ -96,7 +96,6 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   late String stage = widget.study ? 'ALL' : widget.initialStage;
   String? selectedId, practiceError, quizError;
   bool preparing = true, busy = false, finished = false, _inCameraStep = false;
-  bool resumeRecall = false;
   CameraPolicy? cameraPolicy;
   String? cameraPolicyError;
   final cameraReceipts = <String, CameraAttemptVerdict>{};
@@ -569,31 +568,18 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       practiceError = null;
     });
     try {
-      final updates = <String, String>{};
       SentenceService? sentenceService;
       try {
         sentenceService = context.read<SentenceService>();
       } catch (_) {
         sentenceService = null;
       }
-      final screen = TopicPracticeScreen(
+      final screen = TopicSentenceCameraReviewScreen(
         topicId: widget.topicId,
-        page: page,
         service: service,
         sentenceService: sentenceService,
-        storageKey: practiceStorageKey,
-        onCompleted: (reply) {
-          if (!mounted ||
-              context.read<AuthProvider?>()?.user?.id != accountId) {
-            return;
-          }
-          updates.addAll({
-            for (final row in reply.updated)
-              if (learningLabelsFor(context).containsKey(row['stage']))
-                '${row['entryId']}': row['stage'] as String,
-          });
-          controller.applyPracticeStages(updates);
-        },
+        initialTopicWords: data.pages <= 1 ? data.items : null,
+        initialPolicy: cameraPolicy,
       );
       final proceed = await Navigator.of(context).push<bool>(
         MediaQuery.disableAnimationsOf(context)
@@ -605,11 +591,8 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             : MaterialPageRoute(builder: (_) => screen),
       );
       if (!mounted) return;
-      if (updates.isNotEmpty) {
-        await reloadPage();
-        if (!mounted) return;
-        controller.applyPracticeStages(updates);
-      }
+      await reloadPage(background: true);
+      if (!mounted) return;
       if (proceed == true) await nextPageOrFinish(controller.data ?? data);
     } catch (_) {
       if (mounted) {
@@ -647,27 +630,30 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     }
   }
 
-  Future<void> openQuiz({required bool choice}) async {
+  Future<void> openCameraReview() async {
     if (busy) return;
     setState(() {
       busy = true;
       quizError = null;
-      resumeRecall = false;
     });
     try {
-      final quiz = await service.startQuiz(widget.topicId, choice: choice);
+      LearningRecord quiz;
+      try {
+        quiz = await service.startCameraQuiz(widget.topicId);
+      } on ApiException catch (e) {
+        if (e.code == 'QUIZ_UPDATED') {
+          quiz = await service.startQuiz(widget.topicId, choice: false);
+        } else {
+          rethrow;
+        }
+      }
       if (!mounted) return;
-      final format = quiz['kind'] == 'VIDEO_CHOICE' ? '?format=choice' : '';
-      await pushAppRoute(context, '/learn/quiz/${quiz['_id']}$format');
+      await pushAppRoute(context, '/learn/quiz/${quiz['_id']}?format=camera');
       if (mounted) await reloadPage();
     } catch (e) {
       if (mounted) {
         setState(() {
-          resumeRecall =
-              choice && e is ApiException && e.code == 'QUIZ_UPDATED';
-          quizError = resumeRecall
-              ? context.l10n.learnThisTopicHasAnUnfinishedRecallReview
-              : e is ApiException
+          quizError = e is ApiException
               ? learningError(context, e)
               : context.l10n.learnUnableToOpenReviewPleaseTryAgain;
         });
@@ -753,7 +739,6 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           setState(() {
             stage = value;
             quizError = null;
-            resumeRecall = false;
           });
           changePage(1);
         },
@@ -762,23 +747,14 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     if (data.enrolled && stage == 'REVIEW' && data.items.isNotEmpty) ...[
       const SizedBox(height: 12),
       AppButton(
-        context.l10n.learnRecallMeaning,
-        onPressed: busy ? null : () => openQuiz(choice: false),
-      ),
-      const SizedBox(height: 8),
-      AppButton(
-        context.l10n.learnWatchVideoAndChooseAnAnswer,
-        secondary: true,
-        onPressed: busy ? null : () => openQuiz(choice: true),
+        context.l10n.learnReviewWithCamera,
+        key: const ValueKey('topic-review-camera-btn'),
+        icon: Icons.videocam_outlined,
+        onPressed: busy ? null : openCameraReview,
       ),
       if (quizError case final message?) ...[
         const SizedBox(height: 8),
         Semantics(liveRegion: true, child: Notice(message)),
-        if (resumeRecall)
-          TextButton(
-            onPressed: busy ? null : () => openQuiz(choice: false),
-            child: Text(context.l10n.learnContinueRecallReview),
-          ),
       ],
     ],
     const SizedBox(height: 16),
@@ -844,11 +820,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       onPrimary = busy || !wordUnlocked ? null : () => nextLesson(data, index);
       statusHint = context.l10n.learnReachP0ToUnlockTheNextLesson(thresholdPct);
     } else if (readyForPractice) {
-      primaryLabel = context.l10n.learnGoToPractice;
-      primaryIcon = Icons.quiz_outlined;
+      primaryLabel = context.l10n.learnEndTopicSentenceReview;
+      primaryIcon = Icons.videocam_outlined;
       onPrimary = busy || !advanceReady ? null : () => nextLesson(data, index);
       statusHint = advanceReady
-          ? context.l10n.learnReadyForEndOfGroupPracticeTo
+          ? context.l10n.learnEndTopicSentenceReviewHint
           : context.l10n.learnReachP0ToUnlockPractice(thresholdPct);
     } else {
       primaryLabel = context.l10n.learnNextLesson;

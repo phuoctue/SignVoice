@@ -262,6 +262,37 @@ class ReviewQueue {
 }
 
 const String _todayReviewFormatPrefsKey = 'signvoice_today_review_format';
+const String _todayReviewModePrefsKey = 'signvoice_today_review_mode';
+
+const String defaultTodayReviewMode = 'COMBINED';
+const List<String> allowedTodayReviewModes = [
+  'COMBINED',
+  'WORD_CAMERA',
+  'SENTENCE_CAMERA',
+];
+
+Future<({String mode, bool remembered})> readPreferredTodayReviewMode() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final stored = prefs.getString(_todayReviewModePrefsKey);
+    if (stored != null && allowedTodayReviewModes.contains(stored)) {
+      return (mode: stored, remembered: true);
+    }
+  } catch (_) {
+    // Keep default mode when SharedPreferences is unavailable (e.g. unit tests).
+  }
+  return (mode: defaultTodayReviewMode, remembered: false);
+}
+
+Future<void> writePreferredTodayReviewMode(String mode) async {
+  if (!allowedTodayReviewModes.contains(mode)) return;
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_todayReviewModePrefsKey, mode);
+  } catch (_) {
+    // Ignore storage failures cleanly.
+  }
+}
 
 Future<({String format, bool remembered})> readPreferredReviewFormat() async {
   try {

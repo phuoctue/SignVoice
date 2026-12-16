@@ -7862,4 +7862,148 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get learnRecordingDurationRangeLabel =>
       'Thời lượng ghi hình (2–8 giây)';
+
+  @override
+  String get learnEndTopicSentenceReview => 'Ôn theo câu';
+
+  @override
+  String get learnEndTopicSentenceReviewHint =>
+      'Ký lần lượt từng từ trong câu bằng camera.';
+
+  @override
+  String get learnCombinedReview => 'Ôn kết hợp';
+
+  @override
+  String get learnCombinedReviewDesc => 'Xen kẽ ôn từ và ôn câu bằng camera.';
+
+  @override
+  String get learnWordCameraReview => 'Ôn từ bằng camera';
+
+  @override
+  String get learnSentenceCameraReview => 'Ôn câu bằng camera';
+
+  @override
+  String get learnReviewWithCamera => 'Ôn bằng camera';
+
+  @override
+  String get learnStartCombinedReview => 'Bắt đầu ôn kết hợp';
+
+  @override
+  String get learnTurnOnCamera => 'Bật camera';
+
+  @override
+  String get learnCameraPrivacyNote =>
+      'Camera chỉ bật khi bạn bấm “Bật camera”. Hình ảnh được xử lý trực tiếp trên thiết bị, không tải lên máy chủ.';
+
+  @override
+  String get learnStagePrepare => 'Chuẩn bị';
+
+  @override
+  String get learnStageSign => 'Ký';
+
+  @override
+  String get learnStageResult => 'Kết quả';
+
+  @override
+  String get learnHandFrameGuide =>
+      'Đặt khuôn mặt, vai và hai tay gọn trong khung hình';
+
+  @override
+  String get learnSignThisMeaning => 'Hãy thực hiện ký hiệu cho từ này';
+
+  @override
+  String learnSignWordInOrder(int p0, int p1, String p2) {
+    return 'Ký từ $p0/$p1: $p2';
+  }
+
+  @override
+  String learnSentenceProgressCounter(int p0, int p1) {
+    return 'Câu $p0/$p1';
+  }
+
+  @override
+  String learnCombinedItemCounter(int p0, int p1) {
+    return 'Mục $p0/$p1';
+  }
+
+  @override
+  String get learnSelfCheckMode => 'Tự kiểm tra';
+
+  @override
+  String get learnSelfCheckNoTemplateNote =>
+      'Từ này chưa có mẫu camera — chuyển sang tự kiểm tra với video mẫu.';
+
+  @override
+  String get learnSelfCheckNoCameraNote =>
+      'Không có camera hoặc chưa cấp quyền — chuyển sang tự kiểm tra với video mẫu.';
+
+  @override
+  String get learnSelfCheckSwitchBtn => 'Tự kiểm tra không cần camera';
+
+  @override
+  String get learnSelfCheckPrompt =>
+      'Hãy tự nhớ và thực hiện ký hiệu, sau đó mở video mẫu để đối chiếu.';
+
+  @override
+  String get learnSelfCheckRevealVideo => 'Xem video mẫu & đối chiếu';
+
+  @override
+  String get learnSelfCheckQuestion =>
+      'So sánh với video mẫu — bạn đã ký đúng chưa?';
+
+  @override
+  String get learnSelfCheckCorrect => 'Đúng';
+
+  @override
+  String get learnSelfCheckIncorrect => 'Chưa đúng';
+
+  @override
+  String get learnReferenceVideoCompare => 'Video mẫu để đối chiếu';
+
+  @override
+  String learnCameraMatchPassedP0(int p0) {
+    return 'Đạt · $p0%';
+  }
+
+  @override
+  String learnCameraMatchRetryP0(int p0) {
+    return 'Chưa đạt · $p0%';
+  }
+
+  @override
+  String get learnSignAgain => 'Ký lại';
+
+  @override
+  String get learnNextItem => 'Mục tiếp theo';
+
+  @override
+  String get learnSummaryWordsToRetry => 'Các từ cần luyện lại';
+
+  @override
+  String get learnRetryMissedWords => 'Luyện lại các từ chưa đạt';
+
+  @override
+  String get learnAllWordsPassedSummary =>
+      'Tuyệt vời! Bạn đã hoàn thành tất cả ký hiệu trong phiên này.';
+
+  @override
+  String learnSummaryPassedCountP0P1(int p0, int p1) {
+    return 'Đã đạt $p0/$p1 từ';
+  }
+
+  @override
+  String get learnFallbackWordRecallNote =>
+      'Chủ đề chưa có bài câu mở khóa — chuyển sang ôn từng từ bằng camera.';
+
+  @override
+  String learnCombinedPlanDetailP0P1(int p0, int p1) {
+    return 'Phiên ôn kết hợp gồm khoảng $p0 từ và $p1 câu đến hạn (bằng camera hoặc tự kiểm tra).';
+  }
+
+  @override
+  String get learnCameraDefaultCombinedNote =>
+      'Mặc định là Ôn kết hợp (từ + câu bằng camera). Nếu chưa có camera hoặc mẫu, ứng dụng tự chuyển sang tự kiểm tra.';
+
+  @override
+  String get learnFinishAndBack => 'Hoàn tất';
 }

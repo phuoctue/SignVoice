@@ -7,12 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/core/theme.dart';
+import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
+import 'package:sign_voice/features/learning/camera_review_screen.dart';
 import 'package:sign_voice/features/learning/learning_notebook_models.dart';
 import 'package:sign_voice/features/learning/sentence_unit_screen.dart';
 import 'package:sign_voice/features/learning/today_review_screen.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/services/learning/sentence_service.dart';
-import 'package:sign_voice/widgets/ui.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'learning_notebook_decoder_test.dart';
@@ -155,6 +156,31 @@ class _N4LearningService extends LearningService {
   }
 
   @override
+  Future<CameraPolicy> getCameraPolicy() async => const CameraPolicy(
+    enabled: true,
+    requiredForProgress: false,
+    scoreThreshold: 0.50,
+    qualityThreshold: 0.80,
+    scorerVersion: 'landmark-dtw-v2',
+    bypassReasons: cameraBypassReasons,
+  );
+
+  @override
+  Future<LearningPage> topic(
+    String id, {
+    int page = 1,
+    String stage = 'ALL',
+  }) async => LearningPage(items: const [], page: 1, pages: 1, total: 0);
+
+  @override
+  Future<LearningRecord> checkQuizAnswer(
+    String id,
+    String entryId,
+    String answer, {
+    bool skip = false,
+  }) async => _quizSnapshot();
+
+  @override
   Future<LearningRecord> quiz(String id) async => _quizSnapshot();
 
   @override
@@ -265,59 +291,36 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Shows daily cap/remaining and 2-step mixed plan
+      // Shows daily cap/remaining and combined plan
       expect(find.text('3/10'), findsOneWidget);
       expect(find.text('7 lượt'), findsOneWidget);
       expect(find.byKey(const ValueKey('today-review-plan-card')), findsOneWidget);
-      expect(find.textContaining('Bước 1 ôn từ (1) · Bước 2 ôn câu (2)'), findsOneWidget);
+      expect(find.textContaining('Phiên ôn kết hợp gồm khoảng 1 từ và 2 câu'), findsOneWidget);
 
-      // Start word review (default RECALL)
+      // Start combined review (interleaves due word + due sentences via camera/self-check)
       await _tap(tester, find.byKey(const ValueKey('today-review-start-btn')));
-      expect(find.text('Hoàn tất lượt ôn'), findsOneWidget);
+      expect(find.byType(CombinedCameraReviewScreen), findsOneWidget);
 
-      // Submit word quiz -> result shows updated cap (4/10, 6 lượt) + direct continue to sentences
-      await _tap(tester, find.widgetWithText(AppButton, 'Hoàn tất lượt ôn'));
+      // Step through every word and sentence item via self-check until summary
+      for (
+        var step = 0;
+        step < 20 &&
+            find.byKey(const ValueKey('selfcheck-reveal-btn')).evaluate().isNotEmpty;
+        step++
+      ) {
+        await _tap(tester, find.byKey(const ValueKey('selfcheck-reveal-btn')));
+        await _tap(tester, find.byKey(const ValueKey('selfcheck-pass-btn')));
+        await _tap(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+      }
+
       expect(learning.submitQuizCalls, 1);
-      expect(
-        find.byKey(const ValueKey('review-today-queue-status')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('4/10 · Còn 6 lượt'), findsOneWidget);
-      expect(
-        find.byKey(const ValueKey('review-continue-sentences-btn')),
-        findsOneWidget,
-      );
-
-      // Tap continue to sentences -> returns through TodayReviewScreen authoritative reload -> opens SentenceUnitScreen
-      await _tap(
-        tester,
-        find.byKey(const ValueKey('review-continue-sentences-btn')),
-      );
-      expect(find.byType(SentenceUnitScreen), findsOneWidget);
-      expect(find.byKey(const ValueKey('sentence-today-context')), findsOneWidget);
-      expect(find.textContaining('Ôn hôm nay: 4/10 · Còn 6 lượt'), findsOneWidget);
-
-      // Answer first sentence, advance, answer second sentence, open completion, return to TodayReviewScreen
-      await _tap(tester, find.byKey(const ValueKey('sentence-option-0')));
-      await _tap(tester, find.byKey(const ValueKey('sentence-submit-btn')));
-      expect(sentences.submittedAnswers.length, 1);
-      expect(find.textContaining('Ôn hôm nay: 5/10 · Còn 5 lượt'), findsOneWidget);
-
-      await _tap(tester, find.byKey(const ValueKey('sentence-next-unit-btn')));
-      await _tap(tester, find.byKey(const ValueKey('sentence-option-0')));
-      await _tap(tester, find.byKey(const ValueKey('sentence-submit-btn')));
-      await _tap(tester, find.byKey(const ValueKey('sentence-finish-btn')));
-      expect(find.text('Hoàn tất đợt ôn câu!'), findsOneWidget);
-      expect(find.text('Về Ôn hôm nay'), findsOneWidget);
+      expect(find.text('Kết quả ôn tập'), findsOneWidget);
 
       final callsBeforeReturn = learning.queueCalls;
-      await _tap(
-        tester,
-        find.byKey(const ValueKey('sentence-completion-back-btn')),
-      );
+      await _tap(tester, find.byKey(const ValueKey('summary-primary-btn')));
       expect(find.byType(TodayReviewScreen), findsOneWidget);
       expect(learning.queueCalls, greaterThan(callsBeforeReturn));
-      expect(find.text('6/10'), findsOneWidget);
+      expect(find.text('4/10'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -333,7 +336,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      // 1) Format preference defaults to RECALL and remembers VIDEO_CHOICE across rebuild
+      // 1) Review mode preference defaults to COMBINED and remembers WORD_CAMERA across rebuild
       final prefLearning = _N4LearningService();
       await tester.pumpWidget(
         Provider<LearningService>.value(
@@ -346,13 +349,22 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Mặc định trên điện thoại là Tự nhớ nghĩa'),
-        findsOneWidget,
+        tester
+            .widget<ChoiceChip>(
+              find.byKey(const ValueKey('today-review-mode-combined')),
+            )
+            .selected,
+        isTrue,
       );
-      await _tap(tester, find.text('Chọn nghĩa đúng'));
+      expect(find.text('Chọn nghĩa đúng'), findsNothing);
+      await _tap(tester, find.byKey(const ValueKey('today-review-mode-words')));
       expect(
-        find.textContaining('Đang dùng hình thức bạn đã chọn trước đó (Chọn nghĩa đúng)'),
-        findsOneWidget,
+        tester
+            .widget<ChoiceChip>(
+              find.byKey(const ValueKey('today-review-mode-words')),
+            )
+            .selected,
+        isTrue,
       );
 
       await tester.pumpWidget(
@@ -366,8 +378,12 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.textContaining('Đang dùng hình thức bạn đã chọn trước đó (Chọn nghĩa đúng)'),
-        findsOneWidget,
+        tester
+            .widget<ChoiceChip>(
+              find.byKey(const ValueKey('today-review-mode-words')),
+            )
+            .selected,
+        isTrue,
       );
 
       // 2) Sentence-only with >30 due sentences and daily cap = 1 remaining
@@ -402,28 +418,16 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.byKey(const ValueKey('today-review-sentences-primary-btn')),
+        find.byKey(const ValueKey('today-review-start-btn')),
         findsOneWidget,
       );
 
       await _tap(
         tester,
-        find.byKey(const ValueKey('today-review-sentences-primary-btn')),
+        find.byKey(const ValueKey('today-review-start-btn')),
       );
-      expect(
-        find.byKey(const ValueKey('sentence-batch-overflow-note')),
-        findsOneWidget,
-      );
-      expect(find.textContaining('2/42 câu đến hạn'), findsOneWidget);
-
-      // Reaching the soft goal preserves feedback and keeps the next sentence available.
-      await _tap(tester, find.byKey(const ValueKey('sentence-option-1')));
-      await _tap(tester, find.byKey(const ValueKey('sentence-submit-btn')));
-      expect(capSentences.submittedAnswers.length, 1);
-      expect(find.text('Chưa đúng'), findsOneWidget);
-      expect(find.byKey(const ValueKey('sentence-next-unit-btn')), findsOneWidget);
-      await _tap(tester, find.byKey(const ValueKey('sentence-next-unit-btn')));
-      expect(find.byKey(const ValueKey('sentence-submit-btn')), findsOneWidget);
+      expect(find.byType(CombinedCameraReviewScreen), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -547,11 +551,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Lộ trình gộp hôm nay: Bước 1 ôn từ (4) · Bước 2 ôn câu (3)'),
+        find.textContaining('Phiên ôn kết hợp gồm khoảng 4 từ và 3 câu'),
         findsOneWidget,
       );
       expect(find.textContaining('Lượt này ước tính tối đa 4 từ'), findsOneWidget);
-      expect(find.text('Bước 2 · Ôn câu đến hạn (3)'), findsOneWidget);
+      expect(find.text('Ôn câu đến hạn (7)'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

@@ -41,6 +41,7 @@ import 'widgets/ui.dart';
 import 'features/learning/learning_hub.dart';
 import 'features/learning/learning_history_screen.dart';
 import 'features/learning/learning_insights_screen.dart';
+import 'features/learning/camera_review_screen.dart';
 import 'features/learning/recall_review_quiz_screen.dart';
 import 'features/learning/video_review_quiz_screen.dart' as video_quiz;
 import 'features/learning/collection_screens.dart';
@@ -577,6 +578,9 @@ class AccessGate extends StatelessWidget {
         return LearningHistoryScreen(entryId: uri.queryParameters['entryId']);
       }
       if (uri.pathSegments.length == 3 && uri.pathSegments[1] == 'quiz') {
+        if (uri.queryParameters['format'] == 'camera') {
+          return CameraRecallReviewScreen(quizId: uri.pathSegments[2]);
+        }
         if (uri.queryParameters['format'] == 'choice') {
           return video_quiz.ReviewQuizScreen(quizId: uri.pathSegments[2]);
         }

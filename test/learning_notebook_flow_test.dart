@@ -1,16 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
+import 'package:sign_voice/features/learning/camera_review_screen.dart';
 import 'package:sign_voice/features/learning/today_review_screen.dart';
 import 'package:sign_voice/features/learning/mistakes_screen.dart';
 import 'package:sign_voice/features/learning/practice_model.dart';
 import 'package:sign_voice/features/learning/topic_practice_screen.dart';
-import 'package:sign_voice/features/learning/video_review_quiz_screen.dart'
-    as choice;
-import 'package:sign_voice/features/learning/recall_review_quiz_screen.dart'
-    as recall;
 import 'package:sign_voice/services/learning/learning_service.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
-import 'package:sign_voice/widgets/ui.dart';
 
 import 'learning_notebook_widget_test.dart';
 import 'learning_notebook_decoder_test.dart';
@@ -54,6 +51,31 @@ class NotebookFlowService extends NotebookService {
 
   @override
   Future<LearningRecord> quiz(String id) async => snapshot();
+  @override
+  Future<CameraPolicy> getCameraPolicy() async => const CameraPolicy(
+    enabled: true,
+    requiredForProgress: false,
+    scoreThreshold: 0.50,
+    qualityThreshold: 0.80,
+    scorerVersion: 'landmark-dtw-v2',
+    bypassReasons: cameraBypassReasons,
+  );
+
+  @override
+  Future<LearningPage> topic(
+    String id, {
+    int page = 1,
+    String stage = 'ALL',
+  }) async => LearningPage(items: const [], page: 1, pages: 1, total: 0);
+
+  @override
+  Future<LearningRecord> checkQuizAnswer(
+    String id,
+    String entryId,
+    String answer, {
+    bool skip = false,
+  }) async => snapshot();
+
   @override
   Future<LearningRecord> submitQuiz(String id) async {
     if (limitReached) {
@@ -100,7 +122,7 @@ Future<void> tapVisible(WidgetTester tester, Finder finder) async {
 
 void main() {
   testWidgets(
-    'today starts selected duration and choice, shows reused result, returns to queue',
+    'today starts selected duration with camera/self-check review, shows summary, returns to queue',
     (tester) async {
       final service = NotebookFlowService();
       await pumpNotebook(
@@ -110,19 +132,29 @@ void main() {
         Brightness.dark,
       );
       await tapVisible(tester, find.text('15 phút'));
-      await tapVisible(tester, find.text('Chọn nghĩa đúng'));
+      expect(find.text('Chọn nghĩa đúng'), findsNothing);
       expect(
         tester.getSize(find.widgetWithText(ChoiceChip, '15 phút')).height,
         greaterThanOrEqualTo(48),
       );
-      await tapVisible(tester, find.text('Bắt đầu ôn'));
-      expect(service.startedMinutes, 15);
-      expect(service.startedFormat, 'VIDEO_CHOICE');
-      expect(find.byType(choice.ReviewQuizScreen), findsOneWidget);
-      await tapVisible(tester, find.widgetWithText(AppButton, 'Nộp bài'));
       await tapVisible(
         tester,
-        find.widgetWithText(FilledButton, 'Nộp bài').last,
+        find.byKey(const ValueKey('today-review-start-btn')),
+      );
+      expect(service.startedMinutes, 15);
+      expect(service.startedFormat, 'RECALL');
+      expect(find.byType(CombinedCameraReviewScreen), findsOneWidget);
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('selfcheck-reveal-btn')),
+      );
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('selfcheck-pass-btn')),
+      );
+      await tapVisible(
+        tester,
+        find.byKey(const ValueKey('camera-review-next-btn')),
       );
       expect(find.text('Kết quả ôn tập'), findsOneWidget);
       await tapVisible(tester, find.text('Về Ôn hôm nay'));
@@ -130,46 +162,38 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
-  for (final format in ['RECALL', 'VIDEO_CHOICE']) {
-    testWidgets('today $format daily limit returns to queue', (tester) async {
-      final service = NotebookFlowService()..limitReached = true;
-      await pumpNotebook(
-        tester,
-        TodayReviewScreen(service: service),
-        service,
-        Brightness.light,
-      );
-      if (format == 'VIDEO_CHOICE') {
-        await tapVisible(tester, find.text('Chọn nghĩa đúng'));
-      }
-      await tapVisible(tester, find.text('Bắt đầu ôn'));
-      expect(
-        find.byType(
-          format == 'RECALL'
-              ? recall.ReviewQuizScreen
-              : choice.ReviewQuizScreen,
-        ),
-        findsOneWidget,
-      );
-      await tapVisible(
-        tester,
-        find.widgetWithText(
-          AppButton,
-          format == 'RECALL' ? 'Hoàn tất lượt ôn' : 'Nộp bài',
-        ),
-      );
-      if (format == 'VIDEO_CHOICE') {
-        await tapVisible(
-          tester,
-          find.widgetWithText(FilledButton, 'Nộp bài').last,
-        );
-      }
-      expect(find.text('Đã đủ mục tiêu hôm nay.'), findsOneWidget);
-      await tapVisible(tester, find.text('Về Ôn hôm nay'));
-      expect(find.text('Ôn hôm nay'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-  }
+  testWidgets('today camera review daily limit returns to queue', (
+    tester,
+  ) async {
+    final service = NotebookFlowService()..limitReached = true;
+    await pumpNotebook(
+      tester,
+      TodayReviewScreen(service: service),
+      service,
+      Brightness.light,
+    );
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('today-review-start-btn')),
+    );
+    expect(find.byType(CombinedCameraReviewScreen), findsOneWidget);
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('selfcheck-reveal-btn')),
+    );
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('selfcheck-pass-btn')),
+    );
+    await tapVisible(
+      tester,
+      find.byKey(const ValueKey('camera-review-next-btn')),
+    );
+    expect(find.text('Đã đủ mục tiêu hôm nay.'), findsOneWidget);
+    await tapVisible(tester, find.text('Về Ôn hôm nay'));
+    expect(find.text('Ôn hôm nay'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
   testWidgets(
     'mistakes practices visible words through existing session without creating topic session',
     (tester) async {

@@ -13019,6 +13019,246 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thời lượng ghi hình (2–8 giây)'**
   String get learnRecordingDurationRangeLabel;
+
+  /// No description provided for @learnEndTopicSentenceReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn theo câu'**
+  String get learnEndTopicSentenceReview;
+
+  /// No description provided for @learnEndTopicSentenceReviewHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký lần lượt từng từ trong câu bằng camera.'**
+  String get learnEndTopicSentenceReviewHint;
+
+  /// No description provided for @learnCombinedReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn kết hợp'**
+  String get learnCombinedReview;
+
+  /// No description provided for @learnCombinedReviewDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xen kẽ ôn từ và ôn câu bằng camera.'**
+  String get learnCombinedReviewDesc;
+
+  /// No description provided for @learnWordCameraReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn từ bằng camera'**
+  String get learnWordCameraReview;
+
+  /// No description provided for @learnSentenceCameraReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn câu bằng camera'**
+  String get learnSentenceCameraReview;
+
+  /// No description provided for @learnReviewWithCamera.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn bằng camera'**
+  String get learnReviewWithCamera;
+
+  /// No description provided for @learnStartCombinedReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt đầu ôn kết hợp'**
+  String get learnStartCombinedReview;
+
+  /// No description provided for @learnTurnOnCamera.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật camera'**
+  String get learnTurnOnCamera;
+
+  /// No description provided for @learnCameraPrivacyNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Camera chỉ bật khi bạn bấm “Bật camera”. Hình ảnh được xử lý trực tiếp trên thiết bị, không tải lên máy chủ.'**
+  String get learnCameraPrivacyNote;
+
+  /// No description provided for @learnStagePrepare.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chuẩn bị'**
+  String get learnStagePrepare;
+
+  /// No description provided for @learnStageSign.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký'**
+  String get learnStageSign;
+
+  /// No description provided for @learnStageResult.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kết quả'**
+  String get learnStageResult;
+
+  /// No description provided for @learnHandFrameGuide.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt khuôn mặt, vai và hai tay gọn trong khung hình'**
+  String get learnHandFrameGuide;
+
+  /// No description provided for @learnSignThisMeaning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy thực hiện ký hiệu cho từ này'**
+  String get learnSignThisMeaning;
+
+  /// No description provided for @learnSignWordInOrder.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký từ {p0}/{p1}: {p2}'**
+  String learnSignWordInOrder(int p0, int p1, String p2);
+
+  /// No description provided for @learnSentenceProgressCounter.
+  ///
+  /// In vi, this message translates to:
+  /// **'Câu {p0}/{p1}'**
+  String learnSentenceProgressCounter(int p0, int p1);
+
+  /// No description provided for @learnCombinedItemCounter.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục {p0}/{p1}'**
+  String learnCombinedItemCounter(int p0, int p1);
+
+  /// No description provided for @learnSelfCheckMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự kiểm tra'**
+  String get learnSelfCheckMode;
+
+  /// No description provided for @learnSelfCheckNoTemplateNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ này chưa có mẫu camera — chuyển sang tự kiểm tra với video mẫu.'**
+  String get learnSelfCheckNoTemplateNote;
+
+  /// No description provided for @learnSelfCheckNoCameraNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không có camera hoặc chưa cấp quyền — chuyển sang tự kiểm tra với video mẫu.'**
+  String get learnSelfCheckNoCameraNote;
+
+  /// No description provided for @learnSelfCheckSwitchBtn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự kiểm tra không cần camera'**
+  String get learnSelfCheckSwitchBtn;
+
+  /// No description provided for @learnSelfCheckPrompt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy tự nhớ và thực hiện ký hiệu, sau đó mở video mẫu để đối chiếu.'**
+  String get learnSelfCheckPrompt;
+
+  /// No description provided for @learnSelfCheckRevealVideo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xem video mẫu & đối chiếu'**
+  String get learnSelfCheckRevealVideo;
+
+  /// No description provided for @learnSelfCheckQuestion.
+  ///
+  /// In vi, this message translates to:
+  /// **'So sánh với video mẫu — bạn đã ký đúng chưa?'**
+  String get learnSelfCheckQuestion;
+
+  /// No description provided for @learnSelfCheckCorrect.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đúng'**
+  String get learnSelfCheckCorrect;
+
+  /// No description provided for @learnSelfCheckIncorrect.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa đúng'**
+  String get learnSelfCheckIncorrect;
+
+  /// No description provided for @learnReferenceVideoCompare.
+  ///
+  /// In vi, this message translates to:
+  /// **'Video mẫu để đối chiếu'**
+  String get learnReferenceVideoCompare;
+
+  /// No description provided for @learnCameraMatchPassedP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đạt · {p0}%'**
+  String learnCameraMatchPassedP0(int p0);
+
+  /// No description provided for @learnCameraMatchRetryP0.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa đạt · {p0}%'**
+  String learnCameraMatchRetryP0(int p0);
+
+  /// No description provided for @learnSignAgain.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ký lại'**
+  String get learnSignAgain;
+
+  /// No description provided for @learnNextItem.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mục tiếp theo'**
+  String get learnNextItem;
+
+  /// No description provided for @learnSummaryWordsToRetry.
+  ///
+  /// In vi, this message translates to:
+  /// **'Các từ cần luyện lại'**
+  String get learnSummaryWordsToRetry;
+
+  /// No description provided for @learnRetryMissedWords.
+  ///
+  /// In vi, this message translates to:
+  /// **'Luyện lại các từ chưa đạt'**
+  String get learnRetryMissedWords;
+
+  /// No description provided for @learnAllWordsPassedSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tuyệt vời! Bạn đã hoàn thành tất cả ký hiệu trong phiên này.'**
+  String get learnAllWordsPassedSummary;
+
+  /// No description provided for @learnSummaryPassedCountP0P1.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã đạt {p0}/{p1} từ'**
+  String learnSummaryPassedCountP0P1(int p0, int p1);
+
+  /// No description provided for @learnFallbackWordRecallNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chủ đề chưa có bài câu mở khóa — chuyển sang ôn từng từ bằng camera.'**
+  String get learnFallbackWordRecallNote;
+
+  /// No description provided for @learnCombinedPlanDetailP0P1.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên ôn kết hợp gồm khoảng {p0} từ và {p1} câu đến hạn (bằng camera hoặc tự kiểm tra).'**
+  String learnCombinedPlanDetailP0P1(int p0, int p1);
+
+  /// No description provided for @learnCameraDefaultCombinedNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mặc định là Ôn kết hợp (từ + câu bằng camera). Nếu chưa có camera hoặc mẫu, ứng dụng tự chuyển sang tự kiểm tra.'**
+  String get learnCameraDefaultCombinedNote;
+
+  /// No description provided for @learnFinishAndBack.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn tất'**
+  String get learnFinishAndBack;
 }
 
 class _AppLocalizationsDelegate
