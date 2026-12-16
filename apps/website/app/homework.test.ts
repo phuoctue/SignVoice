@@ -27,6 +27,8 @@ import {
   formatAccuracy,
   formatActiveDuration,
   getAssignmentProgress,
+  nudgeClassAssignment,
+  exportAssignmentCsv,
   getMemberAssignments,
   getStudentAssignmentDetail,
   isRouteUnimplemented,
@@ -829,4 +831,24 @@ test('classroom and dictionary VI/EN message catalogs match keys and placeholder
   };
   assertParity(viClassroom, enClassroom, 'classroom');
   assertParity(viDictionary, enDictionary, 'dictionary');
+});
+
+test('nudge sends only assignmentId and accepts only the fixed receipt', async () => {
+  const api = makeRecordingRequest(() => ({accepted: true}));
+  assert.deepEqual(await nudgeClassAssignment(api.request, classId, assignmentId), {accepted: true});
+  assert.deepEqual(api.calls[0], {path: `/api/v1/classes/${classId}/nudge`, method: 'POST', body: {assignmentId}});
+  const leaking = makeRecordingRequest(() => ({accepted: true, sent: 1}));
+  await assert.rejects(() => nudgeClassAssignment(leaking.request, classId, assignmentId));
+});
+
+test('CSV uses the authenticated text transport, preserves BOM and rejects HTML', async () => {
+  const paths: string[] = [];
+  const raw: Parameters<typeof exportAssignmentCsv>[0] = async path => {
+    paths.push(path); return {text: '"# SignVoice export 2026-12-16"\r\n', contentType: 'text/csv; charset=utf-8', contentDisposition: null};
+  };
+  const result = await exportAssignmentCsv(raw, classId, assignmentId);
+  assert.equal(paths[0], `/api/v1/classes/${classId}/assignments/${assignmentId}/export.csv`);
+  assert.ok(result.text.startsWith('\uFEFF"# SignVoice export'));
+  assert.equal(result.filename, `class-${classId}-${assignmentId}.csv`);
+  await assert.rejects(() => exportAssignmentCsv(async () => ({text: '<html>login</html>', contentType: 'text/html', contentDisposition: null}), classId, assignmentId));
 });

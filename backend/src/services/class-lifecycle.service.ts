@@ -1,5 +1,5 @@
 import mongoose, {ClientSession, Types} from 'mongoose';
-import {Classroom, ClassMembership, ClassInvitation} from '../models/Class.model';
+import {Classroom, ClassMembership, ClassInvitation, Assignment, AssignmentProgress} from '../models/Class.model';
 import {TeacherApplication} from '../models/TeacherApplication.model';
 import {UserNotification} from '../models/Notification.model';
 import {AuditLog, AuditAction} from '../models/AuditLog.model';
@@ -13,6 +13,9 @@ export async function expireClassPending(classId: Types.ObjectId, session: Clien
 }
 export async function clearClassNotices(userId: Types.ObjectId, classId: Types.ObjectId, session: ClientSession, budget: {maxTimeMS?: number} = {}) {
   await UserNotification.deleteMany({userId, kind: /^CLASS_/, key: {$regex: `^CLASS:${classId}:`}}, {session, ...budget});
+  const assignments = await Assignment.find({classId}).select('_id').session(session).setOptions(budget);
+  await UserNotification.deleteMany({userId, kind: /^ASSIGNMENT_/, route: {$in: assignments.map(a => `/assignments/${a._id}`)}}, {session, ...budget});
+  await AssignmentProgress.deleteMany({classId, userId}, {session, ...budget});
 }
 /** Both deletion entry points call this inside their existing account transaction/fence. */
 export async function detachClassroomAccount(userId: Types.ObjectId, session: ClientSession, now: Date, budget: () => {maxTimeMS?: number} = () => ({})) {
@@ -21,6 +24,7 @@ export async function detachClassroomAccount(userId: Types.ObjectId, session: Cl
     await Classroom.updateOne({_id: row._id}, {$set: {ownerUserId: zero, status: 'ARCHIVED', ...disabledClassCodes,
       ...(row.status === 'ACTIVE' ? {archivedAt: now, retentionUntil: new Date(+now + 90 * 86400000)} : {})}}, {session, ...budget()});
     await ClassInvitation.deleteMany({classId: row._id}, {session, ...budget()});
+    await Assignment.updateMany({classId: row._id, status: 'ACTIVE'}, {$set: {status: 'CANCELLED'}}, {session, ...budget()});
     await ClassMembership.updateMany({classId: row._id}, {$unset: {teacherDisplayName: 1, teacherNote: 1}}, {session, ...budget()});
   }
   const memberships = await ClassMembership.find({userId, role: 'STUDENT', state: {$in: ['ACTIVE', 'PENDING']}}).session(session).setOptions(budget());
@@ -30,6 +34,9 @@ export async function detachClassroomAccount(userId: Types.ObjectId, session: Cl
   }
   await ClassInvitation.deleteMany({$or: [{userId}, {invitedBy: userId}]}, {session, ...budget()});
   await ClassMembership.deleteMany({userId}, {session, ...budget()});
+  await AssignmentProgress.deleteMany({userId}, {session, ...budget()});
+  await Assignment.updateMany({createdBy: userId}, {$set: {createdBy: zero}}, {session, ...budget()});
+  await TeacherApplication.updateMany({reviewedBy: userId}, {$set: {reviewedBy: null}}, {session, ...budget()});
   await TeacherApplication.updateOne({userId}, {$set: {activeClassCount: 0}}, {session, ...budget()});
 }
 /** Bounded, retry-safe cleanup; single-instance deployment, like the account deletion job. */
@@ -77,12 +84,18 @@ export async function sweepClassrooms(now = authClock.now(), deadline = Date.now
   const archived = await Classroom.find({status: 'ARCHIVED', retentionUntil: {$lte: now}}).select('_id').limit(20).setOptions(budget());
   for (const row of archived) {
     await transaction(async session => {
-      if (!(await Classroom.deleteOne({_id: row._id, status: 'ARCHIVED', retentionUntil: {$lte: now}}, {session, ...budget()})).deletedCount) return;
+      if (!await Classroom.exists({_id: row._id, status: 'ARCHIVED', retentionUntil: {$lte: now}}).session(session).setOptions(budget())) return;
+      const assigned = await Assignment.find({classId: row._id}).select('_id').session(session).setOptions(budget());
+      const progress = await AssignmentProgress.deleteMany({classId: row._id}, {session, ...budget()});
+      const assignments = await Assignment.deleteMany({classId: row._id}, {session, ...budget()});
       const memberships = await ClassMembership.deleteMany({classId: row._id}, {session, ...budget()});
       const invitations = await ClassInvitation.deleteMany({classId: row._id}, {session, ...budget()});
-      const notifications = await UserNotification.deleteMany({kind: /^CLASS_/, key: {$regex: `^CLASS:${row._id}:`}}, {session, ...budget()});
+      const notifications = await UserNotification.deleteMany({$or: [{kind: /^CLASS_/, key: {$regex: `^CLASS:${row._id}:`}},
+        {kind: /^ASSIGNMENT_/, route: {$in: assigned.map(a => `/assignments/${a._id}`)}}]}, {session, ...budget()});
+      await Classroom.deleteOne({_id: row._id}, {session, ...budget()});
       const audit = await mongoose.connection.db!.command({insert: AuditLog.collection.name, documents: [new AuditLog({action: AuditAction.CLASS_DATA_PURGE, resourceType: 'Class', success: true,
-        details: {classes: 1, memberships: memberships.deletedCount, invitations: invitations.deletedCount, notifications: notifications.deletedCount}}).toObject()], maxTimeMS: budget().maxTimeMS}, {session, signal});
+        details: {classes: 1, memberships: memberships.deletedCount, invitations: invitations.deletedCount, notifications: notifications.deletedCount,
+          assignments: assignments.deletedCount, assignmentProgress: progress.deletedCount}}).toObject()], maxTimeMS: budget().maxTimeMS}, {session, signal});
       if (audit.writeErrors?.length || audit.writeConcernError) throw new Error('Classroom purge audit write failed');
     });
   }

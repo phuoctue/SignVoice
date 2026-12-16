@@ -25,19 +25,19 @@ router.get('/sentences/review-due', limiter, wrap(async (req, res) => {
   return res.json({success: true, data: await sentenceReviewDue(req.user!.id, query.limit, query.topicId ? objectId(query.topicId) : undefined)});
 }));
 router.get('/topics/:id/sentences', wrap(async (req, res) => {
-  parse(z.object({}).strict(), req.query);
-  return res.json({ success: true, data: await sentenceTopics(req.user!.id, objectId(req.params.id)) });
+  const query = parse(z.object({assignmentId: oid.optional()}).strict(), req.query);
+  return res.json({ success: true, data: await sentenceTopics(req.user!.id, objectId(req.params.id), undefined, query.assignmentId) });
 }));
 router.get('/topics/:id/sentences/summary', wrap(async (req, res) => {
-  parse(z.object({}).strict(), req.query);
-  return res.json({ success: true, data: (await sentenceTopics(req.user!.id, objectId(req.params.id))).summary });
+  const query = parse(z.object({assignmentId: oid.optional()}).strict(), req.query);
+  return res.json({ success: true, data: (await sentenceTopics(req.user!.id, objectId(req.params.id), undefined, query.assignmentId)).summary });
 }));
 router.post('/sentences/:id/exercises', limiter, wrap(async (req, res) => {
-  const body = parse(z.object({ type: z.enum(['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS']), mode: z.enum(['LEARN', 'REVIEW']).default('LEARN') }).strict(), req.body);
-  return res.status(201).json({ success: true, data: await startSentenceExercise(req.user!.id, objectId(req.params.id), body.type, body.mode) });
+  const body = parse(z.object({ type: z.enum(['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS']), mode: z.enum(['LEARN', 'REVIEW']).default('LEARN'), assignmentId: oid.optional() }).strict(), req.body);
+  return res.status(201).json({ success: true, data: await startSentenceExercise(req.user!.id, objectId(req.params.id), body.type, body.mode, body.assignmentId) });
 }));
 router.post('/sentences/:id/answer', limiter, wrap(async (req, res) => {
-  const body = parse(z.object({ exerciseId: oid, choiceId: z.string().uuid().optional(), entryIds: z.array(oid).min(1).max(50).optional() }).strict(), req.body);
+  const body = parse(z.object({ exerciseId: oid, choiceId: z.string().uuid().optional(), entryIds: z.array(oid).min(1).max(50).optional(), assignmentId: oid.transform(s => s.toLowerCase()).optional() }).strict(), req.body);
   return res.json({ success: true, data: await answerSentence(req.user!.id, objectId(req.params.id), body) });
 }));
 export default router;

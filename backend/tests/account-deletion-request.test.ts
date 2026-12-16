@@ -111,7 +111,7 @@ describe('permanent account deletion', () => {
       'conversations', 'search_history', 'learning_enrollments', 'learning_word_progress', 'learning_personal_words',
       'learning_review_quizzes', 'learning_events', 'learning_practice_sessions', 'sentence_progress', 'sentence_exercises',
       'notification_devices', 'user_notifications', 'learning_sign_collections', 'learning_sign_notes',
-      'scoringreports', 'reward_grants', 'reward_evaluations', 'learning_admin_backups', 'class_memberships', 'class_invitations']));
+      'scoringreports', 'reward_grants', 'reward_evaluations', 'learning_admin_backups', 'class_memberships', 'class_invitations', 'assignment_progress']));
     // Raw records exercise every ownership boundary without needing unrelated feature fixtures.
     const inserted: Record<string, Types.ObjectId> = {};
     for (const name of names) {

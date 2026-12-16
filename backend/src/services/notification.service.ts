@@ -66,6 +66,7 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
     });
   }
   if (settings?.notificationsEnabled === false) return;
+  await (await import('./assignment.service')).refreshAssignmentDue(userId, now);
   const date = now.toISOString().slice(0, 10);
   const categories = await Category.find({status: CategoryStatus.ACTIVE}).select('_id').lean();
   const categoryIds = categories.map(item => item._id);

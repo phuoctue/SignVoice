@@ -25,7 +25,14 @@ import {answerPracticeSession, completePracticeSession, startPracticeSession} fr
 import {ensureClassroomIndexes} from '../src/services/class-indexes.service';
 import {topicWords} from '../src/services/learning.service';
 import {readStudyCursor, updateStudyCursor} from '../src/services/learning-cursor.service';
-import {cameraPolicy, recordCameraAttempt} from '../src/services/camera-practice.service';
+import {cameraPolicy, recordCameraAttempt, assertCameraProgress} from '../src/services/camera-practice.service';
+import * as templates from '../src/services/sign-template.service';
+import {SentenceUnit} from '../src/models/SentenceUnit.model';
+import {SentenceProgress, SentenceExercise} from '../src/models/SentenceProgress.model';
+import {userTransaction, clearOwnedData} from '../src/services/user-data.service';
+import {startSentenceExercise, answerSentence} from '../src/services/sentence-learning.service';
+import {sweepClassrooms, detachClassroomAccount} from '../src/services/class-lifecycle.service';
+import {csvCell} from '../src/services/assignment.service';
 import {startReviewQuiz, checkReviewRecall} from '../src/services/review-quiz.service';
 
 type Actor = {id: Types.ObjectId; token: string};
@@ -38,9 +45,194 @@ const body = () => ({kind: 'TOPIC', source: {topicId: String(topic), offset: 20,
 const create = async () => (await request(app).post(base()).set(headers(teacher)).send(body()).expect(201)).body.data.assignment.id as string;
 const board = async (aid: string) => (await request(app).get(`${base()}/${aid}/progress`).set(headers(teacher)).expect(200)).body.data;
 
+it('requires a real camera pass in a camera assignment even with the global gate off; A7 is scoped and creates no evidence', async () => {
+  vi.stubEnv('CAMERA_GATE_ENABLED', 'false');
+  vi.spyOn(templates, 'signTemplateForVideo').mockReturnValue({status: 'READY', url: '/tpl.json', version: '1', hash: 'fixture'});
+  const aid = (await request(app).post(base()).set(headers(teacher)).send({...body(), requirements: {cameraRequired: true}}).expect(201)).body.data.assignment.id;
+  await WordProgress.create({userId: student.id, topicId: topic, entryId: words[20], stage: 'REMEMBERED', assignmentMasteryWithoutCameraAt: now});
+  const guard = () => userTransaction(student.id, session => assertCameraProgress(student.id, topic, words[20], {stage: 'REMEMBERED', assignmentMasteryWithoutCameraAt: now}, {videoUrl: 'fixture'}, session, new Types.ObjectId(aid)));
+  await expect(guard()).rejects.toMatchObject({code: 'CAMERA_REQUIRED'});
+  expect((await board(aid)).students.find((r: any) => r.memberId)).toBeTruthy();
+  expect((await board(aid)).students.every((r: any) => r.done === 0)).toBe(true);
+  const before = JSON.stringify(await WordProgress.find({userId: student.id}).lean());
+  const path = `${base()}/${aid}/camera-not-applicable`;
+  await request(app).post(path).set(headers(other)).send({reason: 'NO_CAMERA'}).expect(404);
+  await request(app).post(path).set(headers(student)).send({reason: 'invalid'}).expect(422);
+  for (let i = 0; i < 2; i++) await request(app).post(path).set(headers(student)).send({reason: 'ACCESSIBILITY'}).expect(200, {success: true, data: {cameraNotApplicable: true}});
+  await expect(guard()).resolves.toBe('NOT_APPLICABLE');
+  expect(JSON.stringify(await WordProgress.find({userId: student.id}).lean())).toBe(before);
+  expect(await LearningEvent.countDocuments({userId: student.id})).toBe(0);
+  expect((await board(aid)).summary.cameraNotApplicable).toBe(1);
+  expect(JSON.stringify(await board(aid))).not.toContain('ACCESSIBILITY');
+  const otherAid = await create();
+  await request(app).post(`${base()}/${otherAid}/camera-not-applicable`).set(headers(student)).send({reason: 'NO_CAMERA'}).expect(409);
+  await Assignment.updateOne({_id: otherAid}, {$set: {'requirements.cameraRequired': true}});
+  await expect(userTransaction(student.id, session => assertCameraProgress(student.id, topic, words[20], null, {videoUrl: 'fixture'}, session, new Types.ObjectId(otherAid)))).rejects.toMatchObject({code: 'CAMERA_REQUIRED'});
+  await expect(userTransaction(student.id, session => assertCameraProgress(student.id, topic, words[20], {camera: {passedAt: now}}, {videoUrl: 'fixture'}, session, new Types.ObjectId(otherAid)))).resolves.toBe('REQUIRED');
+  await expect(userTransaction(student.id, session => assertCameraProgress(student.id, topic, words[20], {camera: {bypass: {at: now, reason: 'NO_CAMERA'}}}, {videoUrl: 'fixture'}, session, new Types.ObjectId(otherAid)))).resolves.toBe('REQUIRED');
+  await TopicEnrollment.create({userId: peer.id, topicId: topic});
+  const failed = await recordCameraAttempt(peer.id, topic, {assignmentId: otherAid, entryId: String(words[20]), attemptId: 'required-camera-fail',
+    outcome: 'FAIL', score: 0, quality: 1, reasons: [], templateVersion: '1', scorerVersion: cameraPolicy().scorerVersion, durationMs: 4000});
+  expect(failed).toMatchObject({passed: false, unlocked: false});
+});
+
+it('applies camera PASS and mid-session A7 through practice completion with distinct provenance', async () => {
+  vi.stubEnv('CAMERA_GATE_ENABLED', 'false');
+  vi.spyOn(templates, 'signTemplateForVideo').mockReturnValue({status: 'READY', url: '/tpl.json', version: '1', hash: 'fixture'});
+  const aid = (await request(app).post(base()).set(headers(teacher)).send({...body(), requirements: {cameraRequired: true}}).expect(201)).body.data.assignment.id;
+  for (const actor of [student, peer]) {
+    const started = await startPracticeSession(actor.id, topic, {page: 1, assignmentId: aid});
+    const stored = (await PracticeSession.findById(started.sessionId))!;
+    expect(stored.questions.some(q => q.direction === 'CAMERA' && q.required)).toBe(true);
+    for (const q of stored.questions.filter(q => q.direction !== 'CAMERA')) await answerPracticeSession(actor.id, stored._id,
+      {questionId: q.questionId, optionId: q.options.find(o => o.entryId.equals(q.targetEntryId))!.optionId, attempt: 1});
+    if (actor === student) {
+      await expect(completePracticeSession(actor.id, stored._id)).rejects.toMatchObject({code: 'PRACTICE_INCOMPLETE'});
+      for (const entryId of words.slice(20)) await recordCameraAttempt(actor.id, topic, {assignmentId: aid, entryId: String(entryId), attemptId: `real-pass-${entryId}`,
+        outcome: 'PASS', score: 1, quality: 1, reasons: [], templateVersion: '1', scorerVersion: cameraPolicy().scorerVersion, durationMs: 4000});
+    } else {
+      await request(app).post(`${base()}/${aid}/camera-not-applicable`).set(headers(actor)).send({reason: 'NO_CAMERA'}).expect(200);
+      expect((await AssignmentProgress.findOne({assignmentId: aid, userId: actor.id}))!.cameraNotApplicableReason).toBe('NO_CAMERA');
+    }
+    await completePracticeSession(actor.id, stored._id);
+    expect(await WordProgress.countDocuments({userId: actor.id, stage: 'REMEMBERED'})).toBe(5);
+    expect(await WordProgress.countDocuments({userId: actor.id, assignmentMasteryWithoutCameraAt: {$exists: true}})).toBe(actor === student ? 0 : 5);
+    expect(await LearningEvent.countDocuments({userId: actor.id, kind: 'CAMERA', 'camera.outcome': 'PASS'})).toBe(actor === student ? 5 : 0);
+    expect(await LearningEvent.countDocuments({userId: actor.id, kind: 'PRACTICE', cameraRequirement: actor === student ? 'REQUIRED' : 'NOT_APPLICABLE'})).toBe(5);
+  }
+});
+
+it('batches A2 A6 and P5 progress reads and rejects empty archived student lists', async () => {
+  const aid = await create(), {_id, ...source} = (await Assignment.findById(aid))!.toObject();
+  expect(_id).toBeTruthy(); await Assignment.insertMany(Array.from({length: 20}, () => source));
+  const find = vi.spyOn(WordProgress, 'find');
+  const member = (await ClassMembership.findOne({classId, userId: student.id}))!;
+  for (const [path, actor] of [[base(), teacher], [`/api/v1/classes/${classId}/members/${member._id}/assignments`, teacher], ['/api/v1/me/assignments', student]] as const) {
+    find.mockClear(); await request(app).get(path).set(headers(actor)).expect(200);
+    // A6 also performs one separate, guarded lazy-due read.
+    expect(find.mock.calls.length).toBeLessThanOrEqual(actor === student ? 2 : 1);
+  }
+  await Classroom.updateOne({_id: classId}, {$set: {status: 'ARCHIVED'}}); await Assignment.deleteMany({classId});
+  await request(app).get(base()).set(headers(student)).expect(404);
+});
+
+it('exports a quoted BOM CSV with injection protection, Vietnam times, eligible rows and an audit', async () => {
+  const aid = await create();
+  await ClassMembership.updateOne({classId, userId: student.id}, {$set: {classAlias: '  =HYPERLINK("x")'}});
+  await AssignmentProgress.create({classId, assignmentId: aid, userId: student.id, startedAt: now, activeSeconds: 90, answered: 4, correct: 3});
+  const csv = await request(app).get(`${base()}/${aid}/export.csv`).set(headers(teacher)).expect(200).expect('Content-Type', /text\/csv/);
+  expect(csv.text.startsWith('\uFEFF"# SignVoice export 2026-12-16"\r\n')).toBe(true);
+  expect(csv.text).toContain('"startedAt","completedAt","activeMinutes","accuracy","late"\r\n');
+  expect(csv.text).toContain('"\'  =HYPERLINK(""x"")"');
+  expect(csv.text).toContain('"2026-12-16T13:00:00+07:00","","1.5","75","false"');
+  for (const secret of [String(student.id), String(old.id), 'Bạn 1', 'assignment-']) expect(csv.text).not.toContain(secret);
+  expect((await AuditLog.findOne({action: 'CLASS_PROGRESS_EXPORT', 'details.assignmentId': aid}))!.details).toEqual({classId: String(classId), assignmentId: aid, rowCount: 2});
+  await request(app).get(`${base()}/${aid}/export.csv`).set(headers(student)).expect(403);
+  const outsider = (await legacyGuestResponse()).body.data;
+  await User.updateOne({_id: outsider.user.id}, {$set: {isGuest: false}});
+  await request(app).get(`${base()}/${aid}/export.csv`).set('Authorization', `Bearer ${outsider.tokens.accessToken}`).expect(404);
+  expect(await AuditLog.exists({userId: outsider.user.id, action: 'SECURITY_ALERT', 'details.classId': String(classId), 'details.route': '/classes/:id/assignments/:aid/export.csv'})).toBeTruthy();
+  await Classroom.updateOne({_id: classId}, {$set: {status: 'ARCHIVED'}});
+  await request(app).get(`${base()}/${aid}/export.csv`).set(headers(teacher)).expect(409);
+  for (const cell of ['=1', ' +1', '-1', '@x', '\ttext', '\rtext', '\ntext']) expect(csvCell(cell)).toBe(`"'${cell}"`);
+});
+
+it('returns a fixed nudge receipt, never selects a subgroup, deduplicates per Vietnam day and respects settings', async () => {
+  const aid = await create(), path = `/api/v1/classes/${classId}/nudge`;
+  await UserSettings.updateOne({userId: peer.id}, {$set: {notificationsEnabled: false}}, {upsert: true});
+  await UserSettings.updateOne({userId: student.id}, {$set: {language: 'en'}}, {upsert: true});
+  await request(app).post(path).set(headers(teacher)).send({assignmentId: aid, memberIds: []}).expect(422);
+  const nudge = () => request(app).post(path).set(headers(teacher)).send({assignmentId: aid}).expect(202, {success: true, data: {accepted: true}});
+  await Promise.all([nudge(), nudge()]);
+  expect(await UserNotification.countDocuments({kind: 'ASSIGNMENT_NUDGE'})).toBe(1);
+  expect((await UserNotification.findOne({kind: 'ASSIGNMENT_NUDGE'}))!.title).toBe('Assignment reminder');
+  expect(await AssignmentProgress.exists({assignmentId: aid, userId: old.id})).toBeNull();
+  await AssignmentProgress.updateOne({assignmentId: aid, userId: student.id}, {$set: {lastNudgeAt: new Date(+now - 86400000)}});
+  await nudge();
+  expect(await UserNotification.countDocuments({kind: 'ASSIGNMENT_NUDGE'})).toBe(1);
+  await WordProgress.insertMany(words.slice(20).map(entryId => ({userId: student.id, topicId: topic, entryId, stage: 'REMEMBERED'})));
+  await nudge();
+  for (const audit of await AuditLog.find({action: 'CLASS_NUDGE', resourceId: classId})) expect(audit.details).toEqual({assignmentId: aid});
+  await request(app).get('/api/v1/me/assignments').set(headers(student)).expect(200);
+  expect(await UserNotification.exists({kind: 'ASSIGNMENT_DUE', userId: student.id})).toBeNull();
+  await request(app).get('/api/v1/me/assignments').set(headers(peer)).expect(200);
+  expect(await UserNotification.exists({kind: 'ASSIGNMENT_DUE', userId: peer.id})).toBeNull();
+});
+
+it('creates lazy due notices once, in-app only, and cancels all unread assignment notice kinds', async () => {
+  const aid = await create();
+  for (let i = 0; i < 2; i++) await request(app).get('/api/v1/me/assignments').set(headers(student)).expect(200);
+  expect(await UserNotification.countDocuments({userId: student.id, kind: 'ASSIGNMENT_DUE'})).toBe(1);
+  await request(app).post(`/api/v1/classes/${classId}/nudge`).set(headers(teacher)).send({assignmentId: aid}).expect(202);
+  await NotificationDevice.create({userId: student.id, token: `be2-${aid}`, platform: 'android', sessionFamily: 'fixture', deliveredAt: new Date(0), expiresAt: new Date(Date.now() + 86400000)});
+  const push = vi.fn(); await deliverNotificationBatch(push);
+  expect(push).not.toHaveBeenCalled();
+  await request(app).delete(`${base()}/${aid}`).set(headers(teacher)).send({}).expect(200);
+  expect(await UserNotification.countDocuments({route: `/assignments/${aid}`, read: false})).toBe(0);
+});
+
+it('snapshots sentence versions, confirms unreviewed content and binds learning without the word prerequisite', async () => {
+  const units = await SentenceUnit.insertMany(Array.from({length: 4}, (_, i) => ({topicId: topic, order: i, title: `Câu ${i}`, vietnameseMeaning: `Nghĩa ${i}`,
+    constituentEntryIds: words.slice(0, 2), videoUrl: `https://example.test/sentence${i}.mp4`, type: 'SENTENCE', status: 'PUBLISHED',
+    contentVersion: 1, reviewStatus: 'NEEDS_EXPERT_REVIEW', license: 'OWNER_RECORDED', orderable: true, orderReviewStatus: 'OWNER_APPROVED', allowedOrderings: [words.slice(0, 2).map(String)]})));
+  const input = {...body(), kind: 'SENTENCES', source: {topicId: String(topic)}, requirements: {cameraRequired: true}};
+  const warning = await request(app).post(base()).set(headers(teacher)).send(input).expect(409);
+  expect(warning.body.error.code).toBe('UNREVIEWED_CONTENT_CONFIRM'); expect(warning.body.data.unitIds).toHaveLength(4);
+  const aid = (await request(app).post(base()).set(headers(teacher)).send({...input, acknowledgeUnreviewed: true}).expect(201)).body.data.assignment.id;
+  const exercise = await startSentenceExercise(student.id, units[0]._id, 'ARRANGE_SIGNS', 'LEARN', aid);
+  const answer = {exerciseId: exercise.exerciseId, entryIds: words.slice(0, 2).map(String)};
+  expect((await answerSentence(student.id, units[0]._id, answer)).correct).toBe(true);
+  expect((await answerSentence(student.id, units[0]._id, answer)).replayed).toBe(true);
+  const stats = await AssignmentProgress.findOne({assignmentId: aid, userId: student.id});
+  expect(stats).toMatchObject({answered: 1, correct: 1});
+  expect((await board(aid)).students.some((r: any) => r.done === 1)).toBe(true);
+  await SentenceUnit.updateMany({_id: {$in: units.map(u => u._id)}}, {$inc: {contentVersion: 1}});
+  const detail = (await request(app).get(`${base()}/${aid}`).set(headers(student)).expect(200)).body.data;
+  expect(detail.my).toMatchObject({done: 0, total: 0, percent: 100, status: 'DONE'});
+  expect(detail.items.every((i: any) => i.state === 'UNAVAILABLE' && i.contentVersion === 1)).toBe(true);
+  await expect(answerSentence(student.id, units[0]._id, answer)).rejects.toMatchObject({statusCode: 404});
+});
+
+it('exports only the caller classroom records through D1 and the full export', async () => {
+  const aid = await create();
+  await AssignmentProgress.create({assignmentId: aid, classId, userId: student.id, cameraNotApplicable: true, cameraNotApplicableReason: 'NO_CAMERA', startedAt: now});
+  const mine = (await request(app).get('/api/v1/me/classes/export').set(headers(student)).expect(200)).body.data;
+  expect(mine.assignmentProgress).toHaveLength(1); expect(mine.assignmentsCreated).toEqual([]);
+  expect(Object.keys(mine.assignmentProgress[0]).sort()).toEqual(['assignmentId', 'cameraNotApplicable', 'cameraNotApplicableReason', 'lastNudgeAt', 'startedAt', 'completedAt', 'activeSeconds', 'attempts', 'answered', 'correct'].sort());
+  expect(JSON.stringify(mine)).not.toContain(String(peer.id));
+  const owner = (await request(app).get('/api/v1/users/data/export').set(headers(teacher)).expect(200)).body.data;
+  expect(owner.assignmentsCreated).toEqual([{assignmentId: aid, classId: String(classId), title: 'Gia đình', kind: 'TOPIC', dueAt: new Date(+now + 3600000).toISOString(), itemCount: 5}]);
+  expect(owner.classesOwned).toHaveLength(1); expect(owner.teacherProfile).toHaveLength(1);
+});
+
+it('cleans assignment data on leave, preserves personal learning and camera flags on reset, and purges archived retention atomically', async () => {
+  const aid = await create();
+  await WordProgress.create({userId: student.id, topicId: topic, entryId: words[20], stage: 'REMEMBERED'});
+  await AssignmentProgress.create({assignmentId: aid, classId, userId: student.id, cameraNotApplicable: true});
+  const before = JSON.stringify(await WordProgress.find({userId: student.id}).lean());
+  await request(app).delete(`/api/v1/classes/${classId}/membership`).set(headers(student)).send({}).expect(200);
+  expect(await AssignmentProgress.countDocuments({userId: student.id})).toBe(0);
+  expect(await UserNotification.countDocuments({userId: student.id, route: `/assignments/${aid}`})).toBe(0);
+  expect(JSON.stringify(await WordProgress.find({userId: student.id}).lean())).toBe(before);
+  await AssignmentProgress.create({assignmentId: aid, classId, userId: peer.id, cameraNotApplicable: true});
+  await userTransaction(peer.id, session => clearOwnedData(peer.id, session, false));
+  expect((await AssignmentProgress.findOne({userId: peer.id}))!.cameraNotApplicable).toBe(true);
+  await userTransaction(teacher.id, session => detachClassroomAccount(teacher.id, session, now));
+  const archived = (await Classroom.findById(classId))!;
+  expect(String(archived.ownerUserId)).toBe('000000000000000000000000'); expect(archived.status).toBe('ARCHIVED');
+  expect((await Assignment.findById(aid))!).toMatchObject({status: 'CANCELLED'});
+  expect(String((await Assignment.findById(aid))!.createdBy)).toBe('000000000000000000000000');
+  await userTransaction(teacher.id, session => detachClassroomAccount(teacher.id, session, new Date(+now + 86400000)));
+  expect(+(await Classroom.findById(classId))!.retentionUntil!).toBe(+archived.retentionUntil!);
+  await sweepClassrooms(new Date(+now + 91 * 86400000)); await sweepClassrooms(new Date(+now + 91 * 86400000));
+  expect(await Assignment.countDocuments({classId})).toBe(0); expect(await AssignmentProgress.countDocuments({classId})).toBe(0);
+  expect(await Classroom.exists({_id: classId})).toBeNull(); expect(await Classroom.exists({_id: foreign})).toBeTruthy();
+});
+
 beforeAll(async () => {
   process.env.CLASS_JOIN_CODE_PEPPER = 'isolated-assignment-test-pepper-at-least-32';
   await connectDatabase(); app = await createApp();
+  await Promise.all([DictionaryEntry.init(), TopicEnrollment.init(), WordProgress.init(), LearningEvent.init(), SentenceUnit.init(), SentenceProgress.init(), SentenceExercise.init()]);
   await ensureClassroomIndexes({provision: true});
   const actors: Actor[] = [];
   for (let i = 0; i < 5; i++) {
@@ -63,7 +255,8 @@ beforeEach(async () => {
   teacher = {id: new Types.ObjectId(data.user.id), token: data.tokens.accessToken};
   await User.updateOne({_id: teacher.id}, {$set: {isGuest: false, email: `assignment-owner-${teacher.id}@example.test`}});
   await TeacherApplication.create({userId: teacher.id, displayName: 'Cô Mai', organisation: 'Trung tâm', role: 'TEACHER', status: 'APPROVED'});
-  for (const model of [Assignment, AssignmentProgress, Classroom, ClassMembership, PracticeSession, ReviewQuiz, WordProgress, TopicEnrollment, LearningEvent, UserNotification, SignCollection]) await model.deleteMany({});
+  for (const model of [Assignment, AssignmentProgress, Classroom, ClassMembership, PracticeSession, ReviewQuiz, WordProgress, TopicEnrollment, LearningEvent, UserNotification, SignCollection, SentenceUnit, SentenceProgress, SentenceExercise]) await model.deleteMany({});
+  await UserSettings.deleteMany({userId: {$in: [student.id, peer.id]}});
   classId = (await Classroom.create({ownerUserId: teacher.id, name: 'Lớp 1', consentVersion: classConsentVersion}))._id;
   foreign = (await Classroom.create({ownerUserId: other.id, name: 'Lớp khác', consentVersion: classConsentVersion}))._id;
   await ClassMembership.insertMany([{classId, userId: teacher.id, role: 'TEACHER', state: 'ACTIVE'}, {classId: foreign, userId: other.id, role: 'TEACHER', state: 'ACTIVE'},
@@ -76,7 +269,7 @@ afterAll(disconnectDatabase);
 it('enforces teacher, class and student permissions, strict input and immutable snapshots', async () => {
   await request(app).post(base()).set(headers(other)).send(body()).expect(404);
   await request(app).post(base()).set(headers(student)).send(body()).expect(403);
-  await request(app).post(base()).set(headers(teacher)).send({...body(), requirements: {cameraRequired: true}}).expect(422);
+  await request(app).post(base()).set(headers(teacher)).send({...body(), requirements: {cameraRequired: 'yes'}}).expect(422);
   await request(app).post(base()).set(headers(teacher)).send({...body(), openAt: new Date(+now + 7200000).toISOString()}).expect(422);
   const aid = await create();
   const saved = (await Assignment.findById(aid))!;
@@ -116,7 +309,7 @@ it('uses the eligible set and explicit whitelists for P1 and P5', async () => {
   const result = await board(aid);
   expect(result.students).toHaveLength(2); expect(result.summary.pendingConsent).toBe(1);
   expect(result.summary).toMatchObject({notStarted: 1, inProgress: 1, done: 0, avgActiveSeconds: 0});
-  const whitelist = ['memberId', 'displayName', 'status', 'done', 'total', 'percent', 'signsMemorised', 'startedAt', 'completedAt', 'activeSeconds', 'accuracy', 'late'].sort();
+  const whitelist = ['memberId', 'displayName', 'status', 'done', 'total', 'percent', 'signsMemorised', 'startedAt', 'completedAt', 'activeSeconds', 'accuracy', 'late', 'cameraNotApplicable'].sort();
   for (const row of result.students) expect(Object.keys(row).sort()).toEqual(whitelist);
   const member = (await ClassMembership.findOne({classId, userId: student.id}))!;
   const perStudent = (await request(app).get(`/api/v1/classes/${classId}/members/${member._id}/assignments`).set(headers(teacher)).expect(200)).body.data.items[0];

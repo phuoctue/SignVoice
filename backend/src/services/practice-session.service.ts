@@ -13,7 +13,7 @@ import { TOPIC_PAGE_SIZE, withAvailableMedia, withLearningAssets } from './learn
 import { userTransaction } from './user-data.service';
 import { isCameraExempt } from './camera-exemption';
 import { signTemplateForVideo, withSignTemplates } from './sign-template.service';
-import { assertCameraProgress, cameraPolicy, withCameraProgressBatch } from './camera-practice.service';
+import { assertCameraProgress, cameraPolicy, cameraStatus, withCameraProgressBatch } from './camera-practice.service';
 import {LEARNING_READ_OPTIONS, MAX_PRACTICE_WORDS} from './learning-query';
 import {assignmentContext, advanceAssignmentTiming, newAssignmentTiming, recordAssignmentWork, recordAssignmentCompletion} from './assignment-context.service';
 
@@ -64,7 +64,17 @@ async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session:
   const s = await PracticeSession.findOne({ _id: id, userId }).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session);
   if (!s) throw new AppError('Không tìm thấy phiên luyện tập.', 404, 'PRACTICE_SESSION_NOT_FOUND');
   if (suppliedAssignment && String(s.assignmentId) !== suppliedAssignment) throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
-  if (s.assignmentId) await assignmentContext(userId, s.assignmentId, session, s.topicId, s.questions.map(q => q.targetEntryId));
+  if (s.assignmentId) {
+    const context = await assignmentContext(userId, s.assignmentId, session, s.topicId, s.questions.map(q => q.targetEntryId));
+    const cameras = s.questions.filter(q => q.direction === 'CAMERA');
+    if (cameras.length) {
+      const progress = new Map((await WordProgress.find({userId, entryId: {$in: cameras.map(q => q.targetEntryId)}}).select('entryId camera').session(session).lean()).map(p => [String(p.entryId), p]));
+      await withSignTemplates(cameras.map(q => q.videoUrl), () => {
+        for (const q of cameras) q.required = context.cameraRequirement === 'REQUIRED' && !isCameraExempt(q) &&
+          Boolean(signTemplateForVideo(q.videoUrl)) && !['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(progress.get(String(q.targetEntryId)), q));
+      });
+    }
+  }
   if (s.status !== 'COMPLETED' && (s.status === 'EXPIRED' || s.expiresAt <= new Date())) {
     await PracticeSession.updateOne({ _id: id, userId, status: 'OPEN', expiresAt: { $lte: new Date() } }, { $set: { status: 'EXPIRED' } }, { session: session ?? undefined });
     throw expired();
@@ -94,7 +104,7 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
     return withLearningAssets(entries as unknown as Record<string, unknown>[], async () => {
       const pageEntries = entries.slice((input.page - 1) * TOPIC_PAGE_SIZE - window.skip);
       if (!pageEntries.length) throw new AppError('Trang học không tồn tại.', 404, 'PRACTICE_PAGE_NOT_FOUND');
-      const progress = new Map((await WordProgress.find({ userId, entryId: {$in: entries.map(entry => entry._id)} }).select('entryId stage nextReviewAt assignmentMasteryWithoutCameraAt').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean()).map(p => [String(p.entryId), p]));
+      const progress = new Map((await WordProgress.find({ userId, entryId: {$in: entries.map(entry => entry._id)} }).select('entryId stage camera nextReviewAt assignmentMasteryWithoutCameraAt').maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean()).map(p => [String(p.entryId), p]));
       // One indexed latest receipt per relevant word, never materialize the owner's full practice history.
       const prior = input.review === false ? [] : await DictionaryEntry.aggregate<{_id: Types.ObjectId; score?: number | null}>([
         {$match: {_id: {$in: entries.map(entry => entry._id)}}},
@@ -134,9 +144,10 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
         if (q.direction === 'CAMERA' || selected.has(entryId)) continue;
         selected.add(entryId);
         const previous = progress.get(entryId);
-        if (context || previous?.assignmentMasteryWithoutCameraAt && ['REMEMBERED', 'REVIEW'].includes(previous.stage) || isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl)) continue;
+        if (context && context.cameraRequirement !== 'REQUIRED' || !context && previous?.assignmentMasteryWithoutCameraAt && ['REMEMBERED', 'REVIEW'].includes(previous.stage) ||
+          context && ['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(previous, entry)) || isCameraExempt(entry) || !signTemplateForVideo(entry.videoUrl)) continue;
         questions.splice(++i, 0, { ...q, questionId: randomUUID(), direction: 'CAMERA',
-          required: cameraPolicy().requiredForProgress, options: [], attempts: [] });
+          required: context ? context.cameraRequirement === 'REQUIRED' : cameraPolicy().requiredForProgress, options: [], attempts: [] });
       }
       const [created] = await PracticeSession.create([{ userId, topicId, page: input.page, topicName: topic.name,
         ...(context ? {assignmentId: context.assignment._id, assignmentTiming: newAssignmentTiming()} : {}), questions, expiresAt: new Date(now.getTime() + 2 * 3600000) }], { session });
@@ -261,14 +272,15 @@ export async function completePracticeSession(userId: Types.ObjectId, id: Types.
     for (const [entryId, correct] of passed) {
       const previous = progress.get(entryId), promoted = practicePromotes(previous, correct);
       const entryTopic = topicFor(entryId);
-      if (promoted) await assertCameraProgress(userId, entryTopic, new Types.ObjectId(entryId), previous, entries.find(entry => String(entry._id) === entryId), session, s.assignmentId);
+      const cameraRequirement = promoted ? await assertCameraProgress(userId, entryTopic, new Types.ObjectId(entryId), previous, entries.find(entry => String(entry._id) === entryId), session, s.assignmentId) :
+        s.assignmentId ? (await assignmentContext(userId, s.assignmentId, session)).cameraRequirement : undefined;
       const stage = promoted ? 'REMEMBERED' : isReviewDue(previous, now) ? 'REVIEW' : previous?.stage ?? 'LEARNING';
       const next = promoted ? nextReviewAt(FIRST_REMEMBER_STEP, now) : previous?.nextReviewAt ?? null;
       result.updated.push({ entryId, stage, nextReviewAt: next, promoted });
       if (promoted) writes.push({ updateOne: { filter: { userId, entryId: new Types.ObjectId(entryId) },
         update: { $set: { topicId: entryTopic, stage: 'REMEMBERED', reviewedAt: now, nextReviewAt: next, reviewStep: FIRST_REMEMBER_STEP,
-          ...(s.assignmentId && !previous?.assignmentMasteryWithoutCameraAt ? {assignmentMasteryWithoutCameraAt: now} : {}) } }, upsert: true } });
-      events.push({ userId, topicId: entryTopic, entryId, ...(s.assignmentId ? {assignmentId: s.assignmentId, cameraRequirement: 'NOT_REQUIRED'} : {}), word: s.questions.find(q => String(q.targetEntryId) === entryId)!.word,
+          ...(s.assignmentId && cameraRequirement !== 'REQUIRED' && !previous?.assignmentMasteryWithoutCameraAt ? {assignmentMasteryWithoutCameraAt: now} : {}) } }, upsert: true } });
+      events.push({ userId, topicId: entryTopic, entryId, ...(s.assignmentId ? {assignmentId: s.assignmentId, cameraRequirement} : {}), word: s.questions.find(q => String(q.targetEntryId) === entryId)!.word,
         // Colon keeps this namespace outside the legacy client-supplied practiceId pattern.
         topicName: s.questions.find(q => String(q.targetEntryId) === entryId)?.topicName ?? s.topicName, kind: 'PRACTICE', practiceId: `session:${id}`, stage, score: correct ? 10 : 0,
         applied: promoted, firstLearning: promoted && !previous });
