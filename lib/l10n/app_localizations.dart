@@ -12845,6 +12845,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Dịch & giọng đọc'**
   String get commSettingsSpeechGroup;
+
+  /// No description provided for @commReadVietnamese.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đọc tiếng Việt'**
+  String get commReadVietnamese;
+
+  /// No description provided for @commReadEnglish.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đọc tiếng Anh'**
+  String get commReadEnglish;
 }
 
 class _AppLocalizationsDelegate

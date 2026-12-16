@@ -114,3 +114,10 @@ test("session expiry aborts a delayed translation and prevents later speech", as
   await pending;
   assert.deepEqual(view.spoken, []);
 });
+
+test("mobile camera CSS accounts for fixed 72px bottom nav, safe-area, single-row chips, and 200% zoom settings", () => {
+  const css = readFileSync(new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera.css", import.meta.url), "utf8");
+  assert.match(css, /100dvh\s*-\s*72px\s*-\s*env\(safe-area-inset-bottom,\s*0px\)/, "must budget above 72px bottom nav + safe-area");
+  assert.match(css, /\.camera-chips\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto;/s, "sentence chips must stay single-row horizontally scrollable on mobile");
+  assert.match(css, /@media\s*\(max-width:\s*340px\)\s*\{[\s\S]*\.camera-mode-panel\s*\{[^}]*left:\s*8px;[^}]*padding:\s*10px;/, "200% zoom settings panel must tighten horizontal padding");
+});

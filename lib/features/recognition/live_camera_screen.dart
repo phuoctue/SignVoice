@@ -1927,7 +1927,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                             ),
                                             onPressed: () =>
                                                 _speak(_confirmed!),
-                                            tooltip: 'Đọc tiếng Việt',
+                                            tooltip: _voiceLanguage == 'en'
+                                                ? l10n.commReadEnglish
+                                                : l10n.commReadVietnamese,
                                             icon: const Icon(
                                               Icons.volume_up_outlined,
                                               size: 20,
@@ -1991,7 +1993,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                           minHeight: 48,
                                         ),
                                         onPressed: () => _speak(_confirmed!),
-                                        tooltip: 'Đọc tiếng Việt',
+                                        tooltip: _voiceLanguage == 'en'
+                                            ? l10n.commReadEnglish
+                                            : l10n.commReadVietnamese,
                                         icon: const Icon(
                                           Icons.volume_up_outlined,
                                           size: 20,
@@ -2002,7 +2006,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                 ),
                         ),
                         if (candidates.isNotEmpty) ...[
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 2),
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
                             child: Row(
@@ -2017,7 +2021,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                     ),
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.padded,
-                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 0,
+                                    ),
+                                    labelPadding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
                                     backgroundColor: i == 0
                                         ? scheme.primaryContainer
                                         : null,
@@ -2048,7 +2058,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                     ),
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.padded,
-                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 0,
+                                    ),
+                                    labelPadding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
                                     label: const Text('Khác'),
                                     onPressed: () => setState(
                                       () => _showOtherCandidates =
@@ -2061,16 +2077,21 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                           ),
                           if (candidates.length > 3 &&
                               _showOtherCandidates) ...[
-                            const SizedBox(height: 4),
                             Wrap(
                               spacing: 6,
-                              runSpacing: 4,
+                              runSpacing: 0,
                               children: [
                                 for (final candidate in candidates.skip(3))
                                   ActionChip(
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.padded,
-                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 0,
+                                    ),
+                                    labelPadding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
                                     label: Text(
                                       '${candidate.label} · ${candidate.score == null ? '—' : '${(candidate.score! * 100).round()}%'}',
                                     ),
@@ -2084,7 +2105,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                           ],
                         ],
                         if (sentence.isNotEmpty) ...[
-                          if (suggestions.isNotEmpty) const SizedBox(height: 6),
                           SingleChildScrollView(
                             key: const ValueKey('camera-suggestions'),
                             scrollDirection: Axis.horizontal,
@@ -2114,7 +2134,14 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                         ActionChip(
                                           materialTapTargetSize:
                                               MaterialTapTargetSize.padded,
-                                          visualDensity: VisualDensity.compact,
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 6,
+                                            vertical: 0,
+                                          ),
+                                          labelPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 4,
+                                              ),
                                           label: Text(suggestions[i]),
                                           onPressed: () =>
                                               _addToSentence(suggestions[i]),
@@ -2124,9 +2151,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                   ),
                           ),
                         ],
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 4),
                         Divider(height: 1, color: scheme.outlineVariant),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 2),
                         Row(
                           children: [
                             Expanded(
@@ -2143,10 +2170,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                 style: TextButton.styleFrom(
                                   foregroundColor: AppColors.red,
                                   minimumSize: const Size(48, 48),
+                                  tapTargetSize: MaterialTapTargetSize.padded,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 8,
                                   ),
-                                  visualDensity: VisualDensity.compact,
                                 ),
                                 onPressed: _clearSentence,
                                 icon: const Icon(
@@ -2157,28 +2184,36 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                               ),
                           ],
                         ),
-                        const SizedBox(height: 2),
                         if (sentence.isEmpty)
-                          Text(
-                            l10n.restSentenceEmptyHint,
-                            maxLines: stackCompact ? 2 : 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: scheme.onSurfaceVariant,
-                              height: 1.3,
+                          Padding(
+                            padding: const EdgeInsets.only(top: 2),
+                            child: Text(
+                              l10n.restSentenceEmptyHint,
+                              maxLines: stackCompact ? 2 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: scheme.onSurfaceVariant,
+                                height: 1.3,
+                              ),
                             ),
                           )
                         else if (stackCompact)
                           Wrap(
                             spacing: 6,
-                            runSpacing: 4,
+                            runSpacing: 0,
                             children: [
                               for (var i = 0; i < sentence.length; i++)
                                 InputChip(
                                   materialTapTargetSize:
                                       MaterialTapTargetSize.padded,
-                                  visualDensity: VisualDensity.compact,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 0,
+                                  ),
+                                  labelPadding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                  ),
                                   label: Text(sentence[i]),
                                   onDeleted: () => _removeWordAt(i),
                                 ),
@@ -2194,7 +2229,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                   InputChip(
                                     materialTapTargetSize:
                                         MaterialTapTargetSize.padded,
-                                    visualDensity: VisualDensity.compact,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 6,
+                                      vertical: 0,
+                                    ),
+                                    labelPadding: const EdgeInsets.symmetric(
+                                      horizontal: 4,
+                                    ),
                                     label: Text(sentence[i]),
                                     onDeleted: () => _removeWordAt(i),
                                   ),
@@ -2263,7 +2304,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                             ),
                           ),
                         ],
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 4),
                         if (stackBottomButtons)
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,

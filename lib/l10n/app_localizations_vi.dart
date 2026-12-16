@@ -7755,4 +7755,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get commSettingsSpeechGroup => 'Dịch & giọng đọc';
+
+  @override
+  String get commReadVietnamese => 'Đọc tiếng Việt';
+
+  @override
+  String get commReadEnglish => 'Đọc tiếng Anh';
 }

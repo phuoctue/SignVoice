@@ -5117,5 +5117,7 @@
   "commUsingEnglishVoice": "Vietnamese voice unavailable. Using English.",
   "commUsingVietnameseVoice": "English voice unavailable. Using Vietnamese.",
   "commSettingsRecognitionGroup": "Recognition",
-  "commSettingsSpeechGroup": "Translation & speech"
+  "commSettingsSpeechGroup": "Translation & speech",
+  "commReadVietnamese": "Speak in Vietnamese",
+  "commReadEnglish": "Speak in English"
 }

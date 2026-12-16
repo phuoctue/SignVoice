@@ -607,4 +607,158 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'active recording meets 48dp androidTapTargetGuideline and fits 360x780 for 1, 5, and 12 words',
+    (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+      tester.view.physicalSize = const Size(360, 780);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final state = AppState();
+      addTearDown(state.dispose);
+      final channel = _Channel(keepOpen: true);
+      await tester.runAsync(SignSuggestions.load);
+      final capture = GlobalKey();
+      const shotDir = String.fromEnvironment('COMMUI_FIX1_SCREENSHOTS');
+      if (shotDir.isNotEmpty) {
+        await tester.runAsync(() async {
+          final fontFile = File('C:/Windows/Fonts/segoeui.ttf').existsSync()
+              ? File('C:/Windows/Fonts/segoeui.ttf')
+              : File('C:/Windows/Fonts/arial.ttf');
+          final font = FontLoader('Roboto')
+            ..addFont(fontFile.readAsBytes().then((b) => ByteData.sublistView(b)));
+          await font.load();
+          final icons = FontLoader('MaterialIcons')
+            ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
+          await icons.load();
+        });
+      }
+
+      await tester.pumpWidget(
+        RepaintBoundary(
+          key: capture,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: makeTheme(dark: false, highContrast: false),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            locale: const Locale('vi'),
+            home: AppScope(
+              state: state,
+              child: LiveCameraScreen(
+                cameraFactory: ({required front}) => FakeCamera(() async {}),
+                ticketLoader: () async => 'fixture-only',
+                channelFactory: (_) => channel,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('camera-allow-button')));
+      await tester.pumpAndSettle();
+
+      channel.result('xin chào', [
+        {'label': 'xin chào', 'score': 0.86},
+        {'label': 'bạn', 'score': 0.09},
+        {'label': 'khỏe', 'score': 0.03},
+        {'label': 'cảm ơn', 'score': 0.02},
+      ]);
+      await tester.pumpAndSettle();
+
+      expect(find.byTooltip('Đọc tiếng Việt'), findsOneWidget);
+
+      final words = [
+        'cảm ơn',
+        'xin chào',
+        'bạn',
+        'khỏe',
+        'cảm ơn',
+        'tôi',
+        'rất',
+        'vui',
+        'được',
+        'gặp',
+        'mọi',
+        'cảm ơn',
+      ];
+      for (final count in [1, 5, 12]) {
+        state.update(() {
+          state.sentence
+            ..clear()
+            ..addAll(words.take(count));
+        });
+        await tester.pumpAndSettle();
+
+        expect(find.byKey(const ValueKey('camera-suggestions')), findsOneWidget);
+        expect(find.byKey(const ValueKey('camera-other-candidates')), findsOneWidget);
+        expect(find.text('Xóa câu'), findsOneWidget);
+
+        final resultsRect = tester.getRect(
+          find.byKey(const ValueKey('camera-result-section')),
+        );
+        expect(
+          resultsRect.bottom,
+          lessThanOrEqualTo(780),
+          reason: 'Expected camera + result + sentence ($count words) to fit in 360x780',
+        );
+
+        for (final finder in [
+          find.byKey(const ValueKey('camera-candidate-xin chào')),
+          find.byKey(const ValueKey('camera-other-candidates')),
+          find.descendant(
+            of: find.byKey(const ValueKey('camera-suggestions')),
+            matching: find.byType(ActionChip),
+          ).first,
+          find.ancestor(
+            of: find.text('Xóa câu'),
+            matching: find.byWidgetPredicate((w) => w is TextButton),
+          ),
+          find.byType(InputChip).first,
+        ]) {
+          final size = tester.getSize(finder);
+          expect(size.width, greaterThanOrEqualTo(48.0));
+          expect(size.height, greaterThanOrEqualTo(48.0));
+        }
+        await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+        if (shotDir.isNotEmpty && count == 5) {
+          await tester.runAsync(() async {
+            final boundary =
+                capture.currentContext!.findRenderObject()!
+                    as RenderRepaintBoundary;
+            final image = await boundary.toImage(pixelRatio: 2.0);
+            final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+            await File('$shotDir/COMMUI-after-app-recording-360.png')
+                .writeAsBytes(bytes!.buffer.asUint8List());
+            image.dispose();
+          });
+        }
+      }
+
+      // Expand overflow candidates and verify they also keep >= 48dp tap targets.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('camera-other-candidates')),
+      );
+      await tester.tap(find.byKey(const ValueKey('camera-other-candidates')));
+      await tester.pumpAndSettle();
+      for (final chip in tester.elementList(find.byType(ActionChip))) {
+        final size = chip.size!;
+        expect(size.height, greaterThanOrEqualTo(48.0));
+      }
+
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+      } finally {
+        semantics.dispose();
+      }
+    },
+  );
 }
