@@ -86,3 +86,14 @@ test("teacher picker renders distinct headings and granted cards reuse the compa
   assert.match(source, /function GrantedCollectionCard\b/);
   assert.match(source, /teacherCardDestinations\(item\.collectionId, mode, 'granted'\)/);
 });
+
+test("Lesson reuses page-1 teaching metadata from readOwnerPresentation without a duplicate useLearningPage read", () => {
+  const source = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
+  const lessonStart = source.indexOf("function Lesson(");
+  const guideStart = source.indexOf("export function TeacherGuideContent(");
+  assert.ok(lessonStart > 0 && guideStart > lessonStart);
+  const lessonSource = source.slice(lessonStart, guideStart);
+  assert.doesNotMatch(lessonSource, /useLearningPage\(/);
+  assert.match(lessonSource, /setCollection\(result\.teaching\)/);
+  assert.match(source, /<Lesson key=\{id\} id=\{id\} presenting=\{presenting\} \/>/);
+});
