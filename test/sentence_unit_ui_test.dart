@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
+import 'package:sign_voice/core/theme.dart';
+import 'package:sign_voice/features/learning/camera_review_screen.dart';
 import 'package:sign_voice/features/learning/sentence_unit_screen.dart';
 import 'package:sign_voice/features/learning/topic_word_list_screen.dart';
+import 'package:sign_voice/l10n/l10n.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/learning/sentence_service.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
@@ -49,13 +53,48 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> mountLegacyReviewScreen(
+    WidgetTester tester, {
+    required FakeSentenceService sentenceService,
+    Size size = const Size(1024, 900),
+    double fontScale = 1.0,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final state = AppState()..fontScale = fontScale;
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      Provider<SentenceService>.value(
+        value: sentenceService,
+        child: AppScope(
+          state: state,
+          child: MaterialApp(
+            locale: const Locale('vi'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: makeTheme(dark: true),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context).copyWith(
+                textScaler: TextScaler.linear(fontScale),
+              ),
+              child: child!,
+            ),
+            home: const SentenceUnitScreen(reviewOnly: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
   testWidgets(
-    'sentence review route loads only due units and submits through the reused screen',
+    'sentence review screen loads only due units and submits cleanly',
     (tester) async {
       final service = _ReviewSentenceService();
-      await mountApp(
+      await mountLegacyReviewScreen(
         tester,
-        screen: sentenceReviewRoute(),
         sentenceService: service,
         size: const Size(1024, 900),
       );
@@ -105,14 +144,20 @@ void main() {
       'F4 refresh offline preserves exercise and retries (review=$review)',
       (tester) async {
         final service = _OfflineSentenceService();
-        await mountApp(
-          tester,
-          screen: review
-              ? sentenceReviewRoute()
-              : topicSentencesRoute(kSentenceTopicId),
-          sentenceService: service,
-          size: const Size(1024, 900),
-        );
+        if (review) {
+          await mountLegacyReviewScreen(
+            tester,
+            sentenceService: service,
+            size: const Size(1024, 900),
+          );
+        } else {
+          await mountApp(
+            tester,
+            screen: topicSentencesRoute(kSentenceTopicId),
+            sentenceService: service,
+            size: const Size(1024, 900),
+          );
+        }
         final question = find.byKey(const ValueKey('sentence-watch-question'));
         expect(question, findsOneWidget);
         await tester.ensureVisible(
@@ -156,9 +201,8 @@ void main() {
     'F4 conflict then offline discards stale receipt and offers reload',
     (tester) async {
       final service = _OfflineSentenceService();
-      await mountApp(
+      await mountLegacyReviewScreen(
         tester,
-        screen: sentenceReviewRoute(),
         sentenceService: service,
         size: const Size(1024, 900),
       );
@@ -200,9 +244,8 @@ void main() {
   testWidgets(
     'F4 review at 360px and 200 percent text fits video and feedback',
     (tester) async {
-      await mountApp(
+      await mountLegacyReviewScreen(
         tester,
-        screen: sentenceReviewRoute(),
         sentenceService: _ReviewSentenceService(),
         size: const Size(360, 800),
         fontScale: 2,
@@ -253,8 +296,8 @@ void main() {
       await tester.ensureVisible(entry);
       await tester.tap(entry);
       await tester.pumpAndSettle();
-      expect(service.reviewCalls, 1);
-      expect(service.reviewStarts, 1);
+      expect(find.byType(CombinedCameraReviewScreen), findsOneWidget);
+      expect(service.cameraReviewDueCalls, 1);
       expect(tester.takeException(), isNull);
     },
   );
@@ -664,7 +707,16 @@ class _ReviewSentenceService extends FakeSentenceService {
           due: 1,
         ),
       );
-  int reviewCalls = 0, reviewStarts = 0;
+  int reviewCalls = 0, reviewStarts = 0, cameraReviewDueCalls = 0;
+
+  @override
+  Future<CameraSentenceListData> reviewDueCamera({
+    int limit = 30,
+    String? topicId,
+  }) async {
+    cameraReviewDueCalls++;
+    return super.reviewDueCamera(limit: limit, topicId: topicId);
+  }
   @override
   Future<TopicSentencesData> reviewDue({String? topicId}) async {
     reviewCalls++;

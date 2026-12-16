@@ -1,21 +1,27 @@
-import '../../l10n/l10n.dart';
-
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import 'learning_localizations.dart';
+import '../../l10n/l10n.dart';
 import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
+import 'camera_practice/landmark_frame.dart';
+import 'camera_review_model.dart';
+import 'camera_review_screen.dart';
+import 'learning_localizations.dart';
 import 'learning_notebook_models.dart';
 import 'notebook_widgets.dart';
-import 'recall_review_quiz_screen.dart' as recall;
-import 'video_review_quiz_screen.dart' as choice;
-import 'sentence_unit_screen.dart';
 
 class TodayReviewScreen extends StatefulWidget {
-  const TodayReviewScreen({super.key, required this.service});
+  const TodayReviewScreen({
+    super.key,
+    required this.service,
+    this.landmarkSourceFactory,
+  });
+
   final LearningService service;
+  final LandmarkSource Function()? landmarkSourceFactory;
+
   @override
   State<TodayReviewScreen> createState() => _TodayReviewScreenState();
 }
@@ -23,35 +29,32 @@ class TodayReviewScreen extends StatefulWidget {
 class _TodayReviewScreenState extends State<TodayReviewScreen> {
   ReviewQueue? queue;
   bool loading = true, starting = false;
-  String? error, startError;
+  String? error;
   int minutes = 5, request = 0;
-  String format = ReviewQueue.mobileDefaultReviewFormat;
-  bool formatRemembered = false;
-  bool _userChangedFormat = false;
+  CombinedReviewMode mode = CombinedReviewMode.combined;
+  bool _userChangedMode = false;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_loadPreferredFormat());
+    unawaited(_loadPreferredMode());
     load();
   }
 
-  Future<void> _loadPreferredFormat() async {
-    final pref = await readPreferredReviewFormat();
-    if (!mounted || _userChangedFormat) return;
+  Future<void> _loadPreferredMode() async {
+    final pref = await readPreferredTodayReviewMode();
+    if (!mounted || _userChangedMode) return;
     setState(() {
-      format = pref.format;
-      formatRemembered = pref.remembered;
+      mode = parseCombinedReviewMode(pref.mode);
     });
   }
 
-  void _selectFormat(String nextFormat) {
-    _userChangedFormat = true;
-    setState(() {
-      format = nextFormat;
-      formatRemembered = true;
-    });
-    unawaited(writePreferredReviewFormat(nextFormat));
+  void _selectMode(CombinedReviewMode nextMode) {
+    _userChangedMode = true;
+    setState(() => mode = nextMode);
+    unawaited(
+      writePreferredTodayReviewMode(combinedReviewModeApiValue(nextMode)),
+    );
   }
 
   Future<void> load() async {
@@ -59,7 +62,6 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
     setState(() {
       loading = true;
       error = null;
-      startError = null;
     });
     try {
       final data = await widget.service.reviewQueue();
@@ -79,63 +81,30 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
     }
   }
 
-  Future<void> start() async {
-    if (starting) return;
-    setState(() {
-      starting = true;
-      startError = null;
-    });
-    String? nextAction;
-    try {
-      final quiz = await widget.service.startReview(
-        format: format,
-        minutes: minutes,
-      );
-      if (!mounted) return;
-      nextAction = await Navigator.of(context).push<String>(
-        MaterialPageRoute<String>(
-          builder: (_) => format == 'RECALL'
-              ? recall.ReviewQuizScreen(
-                  quizId: quiz['_id'] as String,
-                  todayReview: true,
-                )
-              : choice.ReviewQuizScreen(
-                  quizId: quiz['_id'] as String,
-                  todayReview: true,
-                ),
-        ),
-      );
-      if (mounted) await load();
-    } catch (e) {
-      if (mounted) {
-        setState(
-          () => startError = learningError(
-            context,
-            e,
-            fallback: context.l10n.learnUnableToOpenReviewUpdateTheSchedule,
-          ),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => starting = false);
-    }
-    if (mounted &&
-        nextAction == 'continue_sentences' &&
-        queue?.canStartSentenceSession == true) {
-      await openSentenceBatch();
-    }
+  CombinedReviewMode _effectiveMode(ReviewQueue data) {
+    if (data.isWordsOnly) return CombinedReviewMode.wordCamera;
+    if (data.isSentencesOnly) return CombinedReviewMode.sentenceCamera;
+    return mode;
   }
 
-  Future<void> openSentenceBatch({String? initialUnitId}) async {
-    if (starting) return;
+  Future<void> _openReviewSession({
+    CombinedReviewMode? overrideMode,
+    String? initialUnitId,
+  }) async {
+    final data = queue;
+    if (starting || data == null) return;
+    final resolvedMode = overrideMode ?? _effectiveMode(data);
     setState(() => starting = true);
     try {
       await Navigator.of(context).push<void>(
         MaterialPageRoute<void>(
-          builder: (_) => SentenceUnitScreen(
-            reviewOnly: true,
-            fromTodayReview: true,
+          builder: (_) => CombinedCameraReviewScreen(
+            service: widget.service,
+            queue: data,
+            minutes: minutes,
+            mode: resolvedMode,
             initialUnitId: initialUnitId,
+            landmarkSourceFactory: widget.landmarkSourceFactory,
           ),
         ),
       );
@@ -287,7 +256,11 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
           if (remaining == 0 && data.totalDueSentences > 0) ...[
             const SizedBox(height: 12),
             OutlinedButton(
-              onPressed: starting ? null : () => openSentenceBatch(),
+              onPressed: starting
+                  ? null
+                  : () => _openReviewSession(
+                      overrideMode: CombinedReviewMode.sentenceCamera,
+                    ),
               child: Text(context.l10n.learnContinueSentenceReviewFlexibleGoal),
             ),
           ],
@@ -308,15 +281,12 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                 children: [
                   Text(
                     data.isMixed
-                        ? stepSentences > 0
-                              ? context.l10n.learnTodaySCombinedPlanStep1Review(
-                                  stepWords,
-                                  stepSentences,
-                                )
-                              : context.l10n
-                                    .learnTodaySCombinedPlanStep1ReviewVariant2(
-                                      stepWords,
-                                    )
+                        ? context.l10n.learnCombinedPlanDetailP0P1(
+                            stepWords,
+                            stepSentences > 0
+                                ? stepSentences
+                                : data.sentenceBatchCount,
+                          )
                         : data.isSentencesOnly
                         ? context.l10n.learnTodaySPlanReviewP0DueSentences(
                             data.sentenceBatchCount,
@@ -332,11 +302,7 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    data.isMixed
-                        ? context.l10n.learnWordsAndSentencesShareTheDailyGoal
-                        : context
-                              .l10n
-                              .learnFinishingAReviewImmediatelyUpdatesWhatRemains,
+                    context.l10n.learnCameraDefaultCombinedNote,
                     style: TextStyle(
                       fontSize: 12.5,
                       color: scheme.onSurfaceVariant,
@@ -373,6 +339,10 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
     final sentenceItems = data == null
         ? const <Map<String, dynamic>>[]
         : data.items.where((item) => item['type'] == 'SENTENCE').toList();
+    final canStartAny =
+        data != null &&
+        (data.canStartWordSession || data.canStartSentenceSession);
+    final activeMode = data == null ? mode : _effectiveMode(data);
 
     return AppPage(
       title: context.l10n.learnTodaySReview,
@@ -395,31 +365,7 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
                 onPressed: starting ? null : load,
                 child: Text(context.l10n.learnUpdateReviewSchedule),
               ),
-            if (data.canStartWordSession) ...[
-              const SizedBox(height: 16),
-              Text(
-                data.isMixed
-                    ? context.l10n.learnStep1WordReviewDuration
-                    : context.l10n.learnDuration,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (final value in [5, 10, 15])
-                    ChoiceChip(
-                      label: Text(context.l10n.learnP0Minutes(value)),
-                      selected: minutes == value,
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      materialTapTargetSize: MaterialTapTargetSize.padded,
-                      onSelected: starting
-                          ? null
-                          : (_) => setState(() => minutes = value),
-                    ),
-                ],
-              ),
+            if (canStartAny) ...[
               const SizedBox(height: 16),
               Text(
                 context.l10n.learnFormat,
@@ -427,110 +373,130 @@ class _TodayReviewScreenState extends State<TodayReviewScreen> {
               ),
               const SizedBox(height: 8),
               Wrap(
+                key: const ValueKey('today-review-mode-chips'),
                 spacing: 8,
                 runSpacing: 8,
                 children: [
-                  for (final value in [
-                    ('RECALL', context.l10n.learnRecallMeaning),
-                    ('VIDEO_CHOICE', context.l10n.learnChooseCorrectMeaning),
-                  ])
+                  if (data.isMixed)
                     ChoiceChip(
-                      label: Text(value.$2),
-                      selected: format == value.$1,
+                      key: const ValueKey('today-review-mode-combined'),
+                      label: Text(context.l10n.learnCombinedReview),
+                      selected: activeMode == CombinedReviewMode.combined,
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       materialTapTargetSize: MaterialTapTargetSize.padded,
                       onSelected: starting
                           ? null
-                          : (_) => _selectFormat(value.$1),
+                          : (_) => _selectMode(CombinedReviewMode.combined),
+                    ),
+                  if (data.canStartWordSession)
+                    ChoiceChip(
+                      key: const ValueKey('today-review-mode-words'),
+                      label: Text(context.l10n.learnWordCameraReview),
+                      selected: activeMode == CombinedReviewMode.wordCamera,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      onSelected: starting
+                          ? null
+                          : (_) => _selectMode(CombinedReviewMode.wordCamera),
+                    ),
+                  if (data.canStartSentenceSession)
+                    ChoiceChip(
+                      key: const ValueKey('today-review-mode-sentences'),
+                      label: Text(context.l10n.learnSentenceCameraReview),
+                      selected: activeMode == CombinedReviewMode.sentenceCamera,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      materialTapTargetSize: MaterialTapTargetSize.padded,
+                      onSelected: starting
+                          ? null
+                          : (_) =>
+                                _selectMode(CombinedReviewMode.sentenceCamera),
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
-              Text(
-                key: const ValueKey('today-review-format-note'),
-                formatRemembered
-                    ? context.l10n.learnUsingYourPreviousFormatP0YourNew(
-                        format == 'RECALL'
-                            ? context.l10n.learnRecallMeaning
-                            : context.l10n.learnChooseCorrectMeaning,
-                      )
-                    : context.l10n.learnTheMobileDefaultIsRecallMeaningFor,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: scheme.onSurfaceVariant,
+              if (data.canStartWordSession &&
+                  activeMode != CombinedReviewMode.sentenceCamera) ...[
+                const SizedBox(height: 16),
+                Text(
+                  context.l10n.learnDuration,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                context.l10n.learnThisSessionHasUpToP0Words(
-                  data.estimateWordQuestions(minutes),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final value in [5, 10, 15])
+                      ChoiceChip(
+                        label: Text(context.l10n.learnP0Minutes(value)),
+                        selected: minutes == value,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        materialTapTargetSize: MaterialTapTargetSize.padded,
+                        onSelected: starting
+                            ? null
+                            : (_) => setState(() => minutes = value),
+                      ),
+                  ],
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  context.l10n.learnThisSessionHasUpToP0Words(
+                    data.estimateWordQuestions(minutes),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Row(
+                key: const ValueKey('today-review-privacy-note'),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    Icons.verified_user_outlined,
+                    size: 16,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      context.l10n.learnCameraPrivacyNote,
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 16),
-              FilledButton(
+              FilledButton.icon(
                 key: const ValueKey('today-review-start-btn'),
                 style: notebookButtonStyle,
-                onPressed: starting ? null : start,
-                child: Text(
+                onPressed: starting ? null : () => _openReviewSession(),
+                icon: const Icon(Icons.videocam_outlined),
+                label: Text(
                   starting
                       ? context.l10n.learnOpeningReview
-                      : context.l10n.learnStartReview,
+                      : activeMode == CombinedReviewMode.combined
+                      ? context.l10n.learnStartCombinedReview
+                      : activeMode == CombinedReviewMode.sentenceCamera
+                      ? context.l10n.learnEndTopicSentenceReview
+                      : context.l10n.learnReviewWithCamera,
                 ),
               ),
             ],
-            if (startError != null) ...[
-              const SizedBox(height: 12),
-              Semantics(liveRegion: true, child: Text(startError!)),
-              TextButton(
-                style: notebookButtonStyle,
-                onPressed: starting ? null : load,
-                child: Text(context.l10n.learnUpdateReviewSchedule),
-              ),
-            ],
-            if (data.canStartSentenceSession) ...[
+            if (data.canStartSentenceSession && sentenceItems.isNotEmpty) ...[
               const SizedBox(height: 20),
               Text(
-                data.isMixed
-                    ? context.l10n.learnStep2ReviewDueSentencesP0(
-                        data.sentenceStepCount(minutes),
-                      )
-                    : context.l10n.learnReviewDueSentencesP0(
-                        data.sentenceBatchCount,
-                      ),
+                context.l10n.learnReviewDueSentencesP0(data.sentenceBatchCount),
                 style: Theme.of(context).textTheme.titleMedium,
               ),
-              const SizedBox(height: 10),
-              if (data.isSentencesOnly)
-                FilledButton.icon(
-                  key: const ValueKey('today-review-sentences-primary-btn'),
-                  style: notebookButtonStyle,
-                  onPressed: starting ? null : () => openSentenceBatch(),
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                  label: Text(
-                    context.l10n.learnReviewDueSentencesP0Sentences(
-                      data.sentenceBatchCount,
-                    ),
-                  ),
-                )
-              else
-                OutlinedButton.icon(
-                  key: const ValueKey('today-review-sentences-primary-btn'),
-                  style: notebookButtonStyle,
-                  onPressed: starting ? null : () => openSentenceBatch(),
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
-                  label: Text(
-                    context.l10n.learnReviewP0DueSentencesNow(
-                      data.sentenceBatchCount,
-                    ),
-                  ),
-                ),
               for (final item in sentenceItems) ...[
                 const SizedBox(height: 10),
                 OutlinedButton(
                   style: notebookButtonStyle,
                   onPressed: starting
                       ? null
-                      : () => openSentenceBatch(
+                      : () => _openReviewSession(
+                          overrideMode: CombinedReviewMode.sentenceCamera,
                           initialUnitId: item['unitId'] as String?,
                         ),
                   child: Text(

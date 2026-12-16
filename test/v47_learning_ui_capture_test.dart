@@ -8,7 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/home/today_review_card.dart';
-import 'package:sign_voice/features/learning/learning_widgets.dart';
+import 'package:sign_voice/features/learning/camera_review_widgets.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
 
 import 'auth_fixtures.dart';
@@ -98,7 +98,7 @@ void main() {
             lessThan(tester.getTopLeft(find.text('Hôm nay')).dy),
           );
         } else if (name == 'choice' || name == 'recall') {
-          expect(find.byType(LearningWordContent), findsOneWidget);
+          expect(find.byType(CameraReviewStageCard), findsOneWidget);
         }
         expect(tester.takeException(), isNull);
         expect(find.byType(ErrorWidget), findsNothing);

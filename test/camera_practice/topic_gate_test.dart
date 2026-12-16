@@ -215,7 +215,7 @@ void main() {
         );
         expect(tester.widget<AppButton>(next).onPressed, isNotNull);
         await tap(tester, next);
-        final practice = find.widgetWithText(AppButton, 'Sang luyện tập');
+        final practice = find.widgetWithText(AppButton, 'Ôn theo câu');
         await tester.scrollUntilVisible(
           practice,
           250,

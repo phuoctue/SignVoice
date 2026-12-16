@@ -5784,6 +5784,116 @@
   "learnDecreaseRecordingDuration": "Giảm thời lượng ghi hình",
   "learnIncreaseRecordingDuration": "Tăng thời lượng ghi hình",
   "learnRecordingDurationRangeLabel": "Thời lượng ghi hình (2–8 giây)",
+  "learnEndTopicSentenceReview": "Ôn theo câu",
+  "learnEndTopicSentenceReviewHint": "Ký lần lượt từng từ trong câu bằng camera.",
+  "learnCombinedReview": "Ôn kết hợp",
+  "learnCombinedReviewDesc": "Xen kẽ ôn từ và ôn câu bằng camera.",
+  "learnWordCameraReview": "Ôn từ bằng camera",
+  "learnSentenceCameraReview": "Ôn câu bằng camera",
+  "learnReviewWithCamera": "Ôn bằng camera",
+  "learnStartCombinedReview": "Bắt đầu ôn kết hợp",
+  "learnTurnOnCamera": "Bật camera",
+  "learnTurnOffCamera": "Tắt camera",
+  "learnCameraPrivacyNote": "Camera chỉ bật khi bạn bấm “Bật camera”. Hình ảnh được xử lý trực tiếp trên thiết bị, không tải lên máy chủ.",
+  "learnStagePrepare": "Chuẩn bị",
+  "learnStageSign": "Ký",
+  "learnStageResult": "Kết quả",
+  "learnHandFrameGuide": "Đặt khuôn mặt, vai và hai tay gọn trong khung hình",
+  "learnSignThisMeaning": "Hãy thực hiện ký hiệu cho từ này",
+  "learnSignWordInOrder": "Ký từ {p0}/{p1}: {p2}",
+  "@learnSignWordInOrder": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "learnSentenceProgressCounter": "Câu {p0}/{p1}",
+  "@learnSentenceProgressCounter": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnCombinedItemCounter": "Mục {p0}/{p1}",
+  "@learnCombinedItemCounter": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnSelfCheckMode": "Tự kiểm tra",
+  "learnSelfCheckNoTemplateNote": "Từ này chưa có mẫu camera — chuyển sang tự kiểm tra với video mẫu.",
+  "learnSelfCheckNoCameraNote": "Không có camera hoặc chưa cấp quyền — chuyển sang tự kiểm tra với video mẫu.",
+  "learnProvisionalOrderSelfCheckNote": "Danh sách từ thành phần tạm thời (thứ tự ký hiệu chưa được duyệt chính thức) — dùng tự kiểm tra cho câu này.",
+  "learnSelfCheckSwitchBtn": "Tự kiểm tra không cần camera",
+  "learnSelfCheckPrompt": "Hãy tự nhớ và thực hiện ký hiệu, sau đó mở video mẫu để đối chiếu.",
+  "learnSelfCheckRevealVideo": "Xem video mẫu & đối chiếu",
+  "learnSelfCheckQuestion": "So sánh với video mẫu — bạn đã ký đúng chưa?",
+  "learnSelfCheckCorrect": "Đúng",
+  "learnSelfCheckIncorrect": "Chưa đúng",
+  "learnReferenceVideoCompare": "Video mẫu để đối chiếu",
+  "learnCameraMatchPassedP0": "Đạt · {p0}%",
+  "@learnCameraMatchPassedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnCameraMatchRetryP0": "Chưa đạt · {p0}%",
+  "@learnCameraMatchRetryP0": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnSignAgain": "Ký lại",
+  "learnNextWord": "Từ tiếp theo",
+  "learnNextItem": "Mục tiếp theo",
+  "learnSummaryWordsToRetry": "Các từ cần luyện lại",
+  "learnRetryMissedWords": "Luyện lại các từ chưa đạt",
+  "learnAllWordsPassedSummary": "Tuyệt vời! Bạn đã hoàn thành tất cả ký hiệu trong phiên này.",
+  "learnSummaryPassedCountP0P1": "Đã đạt {p0}/{p1} từ",
+  "@learnSummaryPassedCountP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnFallbackWordRecallNote": "Chủ đề chưa có bài câu mở khóa — chuyển sang ôn từng từ bằng camera.",
+  "learnCombinedPlanDetailP0P1": "Phiên ôn kết hợp gồm khoảng {p0} từ và {p1} câu đến hạn (bằng camera hoặc tự kiểm tra).",
+  "@learnCombinedPlanDetailP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnCameraDefaultCombinedNote": "Mặc định là Ôn kết hợp (từ + câu bằng camera). Nếu chưa có camera hoặc mẫu, ứng dụng tự chuyển sang tự kiểm tra.",
+  "learnFinishAndBack": "Hoàn tất",
   "hwStudentSection": "Bài tập",
   "hwStudentTodo": "Cần làm",
   "hwStudentOverdue": "Trễ hạn",

@@ -3,16 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
+import 'package:sign_voice/features/learning/camera_review_screen.dart';
 import 'package:sign_voice/features/learning/learning_hub.dart';
-import 'package:sign_voice/features/learning/learning_widgets.dart';
 import 'package:sign_voice/features/learning/practice_model.dart';
-import 'package:sign_voice/features/learning/recall_review_quiz_screen.dart'
-    as recall;
-import 'package:sign_voice/features/learning/video_review_quiz_screen.dart'
-    as choice;
+import 'package:sign_voice/features/learning/sentence_camera_review_screen.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
-import 'package:sign_voice/widgets/ui.dart';
 
 import 'auth_fixtures.dart';
 import 'practice_session_widget_test.dart' show SessionLearningService;
@@ -151,6 +147,23 @@ class PracticeLearningService extends DemoLearningService {
     return result;
   }
 
+  final List<String> captures = [];
+  bool lastSelfCheck = false;
+  int cameraQuizStarts = 0;
+
+  @override
+  Future<LearningRecord> startCameraQuiz(
+    String topicId, {
+    String? assignmentId,
+  }) async {
+    cameraQuizStarts++;
+    if (recallDraft) {
+      throw ApiException(message: 'Draft', code: 'QUIZ_UPDATED');
+    }
+    quizKind = 'CAMERA';
+    return quiz('quiz');
+  }
+
   @override
   Future<LearningRecord> startQuiz(
     String topicId, {
@@ -175,8 +188,9 @@ class PracticeLearningService extends DemoLearningService {
     'questions': [
       {
         'entryId': 'word-1',
+        'word': 'Từ 1',
         'answerMaskKind': 'VIESIGN_BOTTOM_RIGHT',
-        'videoUrl': 'https://example.com/review.mp4',
+        'videoUrl': '',
         if (quizKind == 'VIDEO_CHOICE')
           'options': [
             for (var i = 1; i <= 4; i++)
@@ -185,6 +199,42 @@ class PracticeLearningService extends DemoLearningService {
       },
     ],
   };
+
+  @override
+  Future<LearningRecord> saveQuizCapture(
+    String id, {
+    required String entryId,
+    String recognizedLabel = '',
+    String? cameraAttemptId,
+    bool? selfCheck,
+    bool? correct,
+    String? bypassReason,
+    String? assignmentId,
+  }) async {
+    captures.add(recognizedLabel);
+    lastSelfCheck = selfCheck == true;
+    return quiz(id);
+  }
+
+  @override
+  Future<LearningRecord> checkQuizAnswer(
+    String id,
+    String entryId,
+    String answer, {
+    bool skip = false,
+    String? assignmentId,
+  }) async {
+    captures.add(answer);
+    return quiz(id);
+  }
+
+  @override
+  Future<LearningRecord> assessQuizAnswer(
+    String id,
+    String entryId,
+    String assessment, {
+    String? assignmentId,
+  }) async => quiz(id);
 
   @override
   Future<LearningRecord> saveQuizAnswers(
@@ -198,7 +248,9 @@ class PracticeLearningService extends DemoLearningService {
 
   @override
   Future<LearningRecord> submitQuiz(String id, {String? assignmentId}) async {
-    if (answers.single == 'option-1') ratings['word-1'] = 'REMEMBERED';
+    if (answers.single == 'option-1' || captures.isNotEmpty) {
+      ratings['word-1'] = 'REMEMBERED';
+    }
     return {
       ...await quiz(id),
       'status': 'COMPLETED',
@@ -337,9 +389,9 @@ void main() {
   );
 
   testWidgets(
-    'server practice resumes completion and applies stages to lessons',
+    'end of topic opens Ôn theo câu (with word recall fallback when no sentences)',
     (tester) async {
-      final service = PracticeLearningService()..loseReply = true;
+      final service = PracticeLearningService();
       await mount(
         tester,
         service,
@@ -350,29 +402,18 @@ void main() {
       for (var i = 0; i < 3; i++) {
         await tap(tester, find.text('Bài tiếp theo', skipOffstage: false));
       }
-      await tap(tester, find.text('Sang luyện tập', skipOffstage: false));
-      await tap(tester, find.byKey(const ValueKey('practice-choice-0')));
-      await tap(tester, find.text('Kiểm tra'));
-      await tap(tester, find.text('Câu tiếp theo'));
-      await tap(tester, find.byKey(const ValueKey('practice-choice-2')));
-      await tap(tester, find.text('Kiểm tra'));
-      await tap(tester, find.text('Xem kết quả'));
-      expect(find.text('Thử lại kết nối'), findsOneWidget);
-      await tester.pumpWidget(const SizedBox.shrink());
-      service.staleProgress = true;
-      await mount(tester, service, screen: '$topic?study=1');
-      await tap(tester, find.text('Tiếp tục luyện tập'));
-      expect(service.practice.creates, 1);
-      expect(find.text('3 / 7 từ đúng ngay lần đầu'), findsOneWidget);
-      await tap(tester, find.text('Tiếp tục học'));
-      await tap(tester, find.byKey(const ValueKey('lesson-list-button')));
-      await tap(tester, find.byKey(const ValueKey('lesson-word-1')));
-      expect(find.text('Đã nhớ'), findsOneWidget);
+      await tap(tester, find.text('Ôn theo câu', skipOffstage: false));
+      expect(find.byType(TopicSentenceCameraReviewScreen), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('topic-sentence-fallback-note')),
+        findsOneWidget,
+      );
+      expect(find.text('Chọn nghĩa đúng'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
 
-  testWidgets('Cần ôn opens choice, submits and refreshes the due list', (
+  testWidgets('Cần ôn opens camera review, submits and refreshes the due list', (
     tester,
   ) async {
     final service = PracticeLearningService()..ratings['word-1'] = 'REVIEW';
@@ -386,21 +427,16 @@ void main() {
     expect(find.byKey(const ValueKey('learning-word-word-1')), findsOneWidget);
     expect(find.byKey(const ValueKey('learning-word-word-2')), findsNothing);
     expect(find.textContaining('dataset nguồn'), findsNothing);
-    await tap(tester, find.text('Xem video và chọn đáp án'));
-    expect(service.starts, [true]);
-    expect(find.byType(choice.ReviewQuizScreen), findsOneWidget);
-    expect(find.byType(recall.ReviewQuizScreen), findsNothing);
-    expect(
-      tester
-          .widget<LearningWordContent>(find.byType(LearningWordContent))
-          .hideQuizLabels,
-      isTrue,
-    );
-    await tap(tester, find.text('Đáp án 1'));
-    await tap(tester, find.widgetWithText(AppButton, 'Nộp bài'));
-    await tap(tester, find.widgetWithText(FilledButton, 'Nộp bài').last);
-    expect(service.answers, ['option-1']);
-    await tap(tester, find.text('Về chủ đề'));
+    expect(find.text('Xem video và chọn đáp án'), findsNothing);
+    await tap(tester, find.byKey(const ValueKey('topic-review-camera-btn')));
+    expect(service.cameraQuizStarts, 1);
+    expect(find.byType(CameraRecallReviewScreen), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('selfcheck-reveal-btn')));
+    await tap(tester, find.byKey(const ValueKey('selfcheck-pass-btn')));
+    await tap(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+    expect(service.captures, ['']);
+    expect(service.lastSelfCheck, isTrue);
+    await tap(tester, find.byKey(const ValueKey('summary-primary-btn')));
     await tester.scrollUntilVisible(
       find.text('Không còn từ trong mục này'),
       180,
@@ -409,18 +445,17 @@ void main() {
     expect(find.text('Không còn từ trong mục này'), findsOneWidget);
   });
 
-  testWidgets('choice conflict links to the existing recall draft', (
+  testWidgets('existing recall draft opens seamlessly in CameraRecallReviewScreen', (
     tester,
   ) async {
     final service = PracticeLearningService()
       ..ratings['word-1'] = 'REVIEW'
       ..recallDraft = true;
     await mount(tester, service, screen: '$topic?stage=REVIEW');
-    await tap(tester, find.text('Xem video và chọn đáp án'));
-    expect(find.textContaining('bài tự nhớ nghĩa đang làm'), findsOneWidget);
-    await tap(tester, find.text('Tiếp tục bài tự nhớ nghĩa'));
-    expect(service.starts, [true, false]);
-    expect(find.byType(recall.ReviewQuizScreen), findsOneWidget);
+    await tap(tester, find.byKey(const ValueKey('topic-review-camera-btn')));
+    expect(service.cameraQuizStarts, 1);
+    expect(service.starts, [false]);
+    expect(find.byType(CameraRecallReviewScreen), findsOneWidget);
   });
 
   testWidgets('large text and a long topic name do not overflow', (

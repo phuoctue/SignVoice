@@ -56,7 +56,6 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
   String _searchQuery = '';
   bool _legendExpanded = false;
   bool _busy = false;
-  bool _resumeRecall = false;
   String? _quizError;
   _LearningSubFilter _learningSubFilter = _LearningSubFilter.all;
   _ParentChildFilter _parentFilter = _ParentChildFilter.all;
@@ -189,7 +188,6 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
   Future<void> _changePage(int next) async {
     setState(() {
       _quizError = null;
-      _resumeRecall = false;
     });
     if (_scroll.hasClients) _scroll.jumpTo(0);
     await controller.load(page: next);
@@ -200,7 +198,6 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     setState(() {
       stage = next;
       _quizError = null;
-      _resumeRecall = false;
       _learningSubFilter = _LearningSubFilter.all;
     });
     unawaited(_changePage(1));
@@ -249,37 +246,42 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     }
   }
 
-  Future<void> _openQuiz({required bool choice}) async {
+  Future<void> _openCameraReview() async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _quizError = null;
-      _resumeRecall = false;
     });
     try {
-      final quiz = await service.startQuiz(
-        widget.topicId,
-        choice: choice,
-        assignmentId: widget.assignmentId,
-      );
+      LearningRecord quiz;
+      try {
+        quiz = await service.startCameraQuiz(
+          widget.topicId,
+          assignmentId: widget.assignmentId,
+        );
+      } on ApiException catch (e) {
+        if (e.code == 'QUIZ_UPDATED') {
+          quiz = await service.startQuiz(
+            widget.topicId,
+            choice: false,
+            assignmentId: widget.assignmentId,
+          );
+        } else {
+          rethrow;
+        }
+      }
       if (!mounted) return;
       final params = <String, String>{
-        if (quiz['kind'] == 'VIDEO_CHOICE') 'format': 'choice',
+        'format': 'camera',
         if (widget.assignmentId != null) 'assignmentId': widget.assignmentId!,
       };
-      final query = params.isEmpty
-          ? ''
-          : '?${Uri(queryParameters: params).query}';
+      final query = '?${Uri(queryParameters: params).query}';
       await pushAppRoute(context, '/learn/quiz/${quiz['_id']}$query');
       if (mounted) await controller.load();
     } catch (e) {
       if (mounted) {
         setState(() {
-          _resumeRecall =
-              choice && e is ApiException && e.code == 'QUIZ_UPDATED';
-          _quizError = _resumeRecall
-              ? context.l10n.learnThisTopicHasAnUnfinishedRecallReview
-              : e is ApiException
+          _quizError = e is ApiException
               ? learningError(context, e)
               : context.l10n.learnUnableToOpenReviewPleaseTryAgain;
         });
@@ -1231,24 +1233,14 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
       if (data.enrolled && stage == 'REVIEW' && data.items.isNotEmpty) ...[
         const SizedBox(height: 12),
         AppButton(
-          context.l10n.learnRecallMeaning,
-          onPressed: _busy ? null : () => _openQuiz(choice: false),
-        ),
-        const SizedBox(height: 8),
-        AppButton(
-          context.l10n.learnWatchVideoAndChooseAnAnswer,
-          secondary: true,
-          onPressed: _busy ? null : () => _openQuiz(choice: true),
+          context.l10n.learnReviewWithCamera,
+          key: const ValueKey('topic-review-camera-btn'),
+          icon: Icons.videocam_outlined,
+          onPressed: _busy ? null : _openCameraReview,
         ),
         if (_quizError case final message?) ...[
           const SizedBox(height: 8),
           Semantics(liveRegion: true, child: Notice(message)),
-          if (_resumeRecall)
-            TextButton(
-              style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-              onPressed: _busy ? null : () => _openQuiz(choice: false),
-              child: Text(context.l10n.learnContinueRecallReview),
-            ),
         ],
       ],
       if (data.items.isNotEmpty) ...[

@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/navigation.dart';
 import '../../providers/auth_provider.dart';
+import '../../services/api/api_exception.dart';
 import '../../services/learning/learning_service.dart';
 import '../../services/learning/sentence_service.dart';
 import '../../widgets/ui.dart';
@@ -154,9 +155,19 @@ class _TodayReviewCardState extends State<TodayReviewCard>
       quizError = null;
     });
     try {
-      final quiz = await widget.service.startQuiz('${topic(row)['_id']}');
+      final topicId = '${topic(row)['_id']}';
+      LearningRecord quiz;
+      try {
+        quiz = await widget.service.startCameraQuiz(topicId);
+      } on ApiException catch (e) {
+        if (e.code == 'QUIZ_UPDATED') {
+          quiz = await widget.service.startQuiz(topicId, choice: false);
+        } else {
+          rethrow;
+        }
+      }
       if (!mounted) return;
-      await navigate('/learn/quiz/${quiz['_id']}');
+      await navigate('/learn/quiz/${quiz['_id']}?format=camera');
     } catch (_) {
       if (mounted) {
         setState(
@@ -535,7 +546,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
           ),
           const SizedBox(height: 6),
           Text(
-            context.l10n.restWatchTheVideoAndChooseTheCorrectMeaning,
+            context.l10n.learnEndTopicSentenceReviewHint,
             style: TextStyle(
               fontSize: 13.5,
               height: 1.45,

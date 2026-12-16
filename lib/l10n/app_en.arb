@@ -5205,6 +5205,116 @@
   "learnDecreaseRecordingDuration": "Decrease recording duration",
   "learnIncreaseRecordingDuration": "Increase recording duration",
   "learnRecordingDurationRangeLabel": "Recording duration (2–8 seconds)",
+  "learnEndTopicSentenceReview": "Sentence review",
+  "learnEndTopicSentenceReviewHint": "Sign each word of the sentence in order with your camera.",
+  "learnCombinedReview": "Combined review",
+  "learnCombinedReviewDesc": "Interleaves word camera recall with sentence items.",
+  "learnWordCameraReview": "Word camera recall",
+  "learnSentenceCameraReview": "Sentence camera review",
+  "learnReviewWithCamera": "Review with camera",
+  "learnStartCombinedReview": "Start combined review",
+  "learnTurnOnCamera": "Turn on camera",
+  "learnTurnOffCamera": "Turn off camera",
+  "learnCameraPrivacyNote": "Camera stays off until you tap \"Turn on camera\". Frames are processed only on your device and never uploaded.",
+  "learnStagePrepare": "Prepare",
+  "learnStageSign": "Sign",
+  "learnStageResult": "Result",
+  "learnHandFrameGuide": "Keep your face, shoulders, and hands inside the frame",
+  "learnSignThisMeaning": "Sign this word with your camera",
+  "learnSignWordInOrder": "Sign word {p0}/{p1}: {p2}",
+  "@learnSignWordInOrder": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      },
+      "p2": {
+        "type": "String"
+      }
+    }
+  },
+  "learnSentenceProgressCounter": "Sentence {p0}/{p1}",
+  "@learnSentenceProgressCounter": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnCombinedItemCounter": "Item {p0}/{p1}",
+  "@learnCombinedItemCounter": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnSelfCheckMode": "Self-check",
+  "learnSelfCheckNoTemplateNote": "No camera template for this word — using self-check with the reference video.",
+  "learnSelfCheckNoCameraNote": "Camera unavailable or permission denied — using self-check with the reference video.",
+  "learnProvisionalOrderSelfCheckNote": "Provisional constituent word list (signing order not yet owner-approved) — using self-check for this sentence.",
+  "learnSelfCheckSwitchBtn": "Self-check without camera",
+  "learnSelfCheckPrompt": "Recall and perform the sign first, then open the reference video to compare.",
+  "learnSelfCheckRevealVideo": "Watch reference video",
+  "learnSelfCheckQuestion": "Compare with the reference video — did you sign it correctly?",
+  "learnSelfCheckCorrect": "Correct",
+  "learnSelfCheckIncorrect": "Not yet",
+  "learnReferenceVideoCompare": "Reference video to compare",
+  "learnCameraMatchPassedP0": "Passed · {p0}%",
+  "@learnCameraMatchPassedP0": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnCameraMatchRetryP0": "Try again · {p0}%",
+  "@learnCameraMatchRetryP0": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnSignAgain": "Sign again",
+  "learnNextWord": "Next word",
+  "learnNextItem": "Next item",
+  "learnSummaryWordsToRetry": "Words to retry",
+  "learnRetryMissedWords": "Retry missed words",
+  "learnAllWordsPassedSummary": "Great job! You passed every sign in this session.",
+  "learnSummaryPassedCountP0P1": "Passed {p0}/{p1} words",
+  "@learnSummaryPassedCountP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnFallbackWordRecallNote": "This topic has no unlocked sentences yet — falling back to word camera recall.",
+  "learnCombinedPlanDetailP0P1": "Combined session interleaves up to {p0} due words and {p1} due sentences (camera or self-check).",
+  "@learnCombinedPlanDetailP0P1": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnCameraDefaultCombinedNote": "Combined review (words + sentences with camera) is the default. Without a camera or template, it falls back to self-check.",
+  "learnFinishAndBack": "Finish",
   "hwStudentSection": "Assignments",
   "hwStudentTodo": "To do",
   "hwStudentOverdue": "Overdue",

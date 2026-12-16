@@ -51,6 +51,8 @@ class CameraPracticeController extends ChangeNotifier {
     required this.policy,
     required this.templateRef,
     this.onConfirmed,
+    this.submitAttempt = true,
+    this.assignmentId,
   }) : _sessionEpoch = service.cameraSessionEpoch {
     _sessionSignals = service.cameraSessionSignals;
     _sessionSignals.addListener(_sessionEnded);
@@ -74,6 +76,8 @@ class CameraPracticeController extends ChangeNotifier {
   final CameraPolicy policy;
   final SignTemplateRef? templateRef;
   final void Function(CameraAttemptVerdict)? onConfirmed;
+  final bool submitAttempt;
+  final String? assignmentId;
   final preview = ValueNotifier<LandmarkFrame?>(null);
   CameraPracticePhase phase = CameraPracticePhase.idle;
   CameraAttemptVerdict? verdict;
@@ -402,6 +406,10 @@ class CameraPracticeController extends ChangeNotifier {
       final usable = match?.quality.usable == true && reasons.isEmpty;
       final score = usable ? (match!.score * 10000).round() / 10000 : 0.0;
       final quality = match?.quality.scalar ?? 0.0;
+      final passed =
+          usable &&
+          score >= policy.scoreThreshold &&
+          quality >= policy.qualityThreshold;
       pending = {
         'attemptId': _id(),
         'entryId': entryId.toLowerCase(),
@@ -411,13 +419,27 @@ class CameraPracticeController extends ChangeNotifier {
         'templateVersion': templateRef!.version,
         'scorerVersion': cameraScorerVersion,
         'durationMs': segment.durationMs.round().clamp(0, 120000),
-        'outcome':
-            usable &&
-                score >= policy.scoreThreshold &&
-                quality >= policy.qualityThreshold
-            ? 'PASS'
-            : 'FAIL',
+        'outcome': passed ? 'PASS' : 'FAIL',
+        if (assignmentId != null && assignmentId!.isNotEmpty)
+          'assignmentId': assignmentId!.toLowerCase(),
       };
+      if (!submitAttempt) {
+        final attemptId = pending!['attemptId'] as String;
+        reportAttempt = Map<String, dynamic>.of(pending!);
+        pending = null;
+        final localVerdict = CameraAttemptVerdict(
+          passed: passed,
+          bypass: false,
+          unlocked: passed,
+          bestScore: usable ? score : null,
+          attemptId: attemptId,
+        );
+        verdict = localVerdict;
+        unscorableStreak = usable ? 0 : unscorableStreak + 1;
+        _phase(CameraPracticePhase.result);
+        onConfirmed?.call(localVerdict);
+        return;
+      }
       await retrySubmission();
     } catch (e) {
       if (current(token)) {
@@ -471,6 +493,8 @@ class CameraPracticeController extends ChangeNotifier {
       'durationMs': 0,
       'outcome': 'BYPASS',
       'bypassReason': reason,
+      if (assignmentId != null && assignmentId!.isNotEmpty)
+        'assignmentId': assignmentId!.toLowerCase(),
     };
     await retrySubmission();
   }

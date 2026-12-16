@@ -122,7 +122,7 @@ void main() {
       ),
     );
     await expectLater(
-      service.startReview(format: 'CAMERA', minutes: 5),
+      service.startReview(format: 'TEXT', minutes: 5),
       throwsArgumentError,
     );
     await expectLater(

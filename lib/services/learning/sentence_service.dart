@@ -188,6 +188,164 @@ class TopicSentencesData {
   final int? batchLimit;
 }
 
+class CameraSentenceWord {
+  const CameraSentenceWord({
+    required this.entryId,
+    required this.word,
+    this.topicId,
+    this.videoUrl = '',
+    this.thumbnailUrl = '',
+    this.signTemplate,
+    this.cameraExempt = false,
+  });
+
+  final String entryId;
+  final String? topicId;
+  final String word;
+  final String videoUrl;
+  final String thumbnailUrl;
+  final Map<String, dynamic>? signTemplate;
+  final bool cameraExempt;
+}
+
+class CameraSentenceUnit {
+  const CameraSentenceUnit({
+    required this.unit,
+    required this.orderApproved,
+    this.orderReviewStatus,
+    this.vietnameseMeaning = '',
+    this.progressAttempts = 0,
+    this.words = const [],
+  });
+
+  final SentenceUnitItem unit;
+  final bool orderApproved;
+  final String? orderReviewStatus;
+  final String vietnameseMeaning;
+  final int progressAttempts;
+  final List<CameraSentenceWord> words;
+
+  String get id => unit.id;
+  String get topicId => unit.topicId;
+  String get title => unit.title;
+  int get contentVersion => unit.contentVersion;
+  bool get locked => unit.locked;
+  String? get videoUrl => unit.videoUrl;
+}
+
+class CameraSentenceListData {
+  const CameraSentenceListData({
+    required this.units,
+    required this.summary,
+    this.totalDue,
+    this.batchLimit,
+  });
+
+  final List<CameraSentenceUnit> units;
+  final SentenceUnitSummary summary;
+  final int? totalDue;
+  final int? batchLimit;
+}
+
+class CameraSentenceWordSubmission {
+  const CameraSentenceWordSubmission.camera({
+    required this.entryId,
+    required bool passed,
+    required String this.cameraAttemptId,
+  }) : source = 'CAMERA',
+       outcome = passed ? 'PASS' : 'FAIL',
+       bypassReason = null;
+
+  const CameraSentenceWordSubmission.selfCheck({
+    required this.entryId,
+    required bool passed,
+    required String this.bypassReason,
+  }) : source = 'SELF_CHECK',
+       outcome = passed ? 'PASS' : 'FAIL',
+       cameraAttemptId = null;
+
+  final String entryId;
+  final String source;
+  final String outcome;
+  final String? cameraAttemptId;
+  final String? bypassReason;
+
+  Map<String, dynamic> toJson() => source == 'CAMERA'
+      ? {
+          'entryId': entryId.toLowerCase(),
+          'source': 'CAMERA',
+          'outcome': outcome,
+          'cameraAttemptId': cameraAttemptId,
+        }
+      : {
+          'entryId': entryId.toLowerCase(),
+          'source': 'SELF_CHECK',
+          'outcome': outcome,
+          'bypassReason': bypassReason,
+        };
+}
+
+class CameraSentenceReviewRequest {
+  const CameraSentenceReviewRequest({
+    required this.attemptId,
+    required this.contentVersion,
+    required this.progressAttempts,
+    required this.mode,
+    required this.words,
+    this.quizId,
+    this.assignmentId,
+  });
+
+  final String attemptId;
+  final int contentVersion;
+  final int progressAttempts;
+  final String mode;
+  final List<CameraSentenceWordSubmission> words;
+  final String? quizId;
+  final String? assignmentId;
+
+  Map<String, dynamic> toJson() => {
+    'attemptId': attemptId,
+    'contentVersion': contentVersion,
+    'progressAttempts': progressAttempts,
+    'mode': mode,
+    if (quizId != null && quizId!.isNotEmpty) 'quizId': quizId!.toLowerCase(),
+    if (assignmentId != null && assignmentId!.isNotEmpty)
+      'assignmentId': assignmentId!.toLowerCase(),
+    'words': words.map((w) => w.toJson()).toList(growable: false),
+  };
+}
+
+class CameraSentenceReviewResult {
+  const CameraSentenceReviewResult({
+    required this.unitId,
+    required this.contentVersion,
+    required this.correct,
+    required this.cameraPass,
+    required this.selfCheck,
+    required this.score,
+    required this.stage,
+    required this.progressAttempts,
+    required this.replayed,
+    required this.applied,
+    this.reviewStep,
+    this.nextReviewAt,
+  });
+
+  final String unitId;
+  final int contentVersion;
+  final bool correct;
+  final bool cameraPass;
+  final bool selfCheck;
+  final int score;
+  final String stage;
+  final int? reviewStep;
+  final String? nextReviewAt;
+  final int progressAttempts;
+  final bool replayed;
+  final bool applied;
+}
+
 class SentenceExerciseOption {
   const SentenceExerciseOption({required this.id, required this.text});
 
@@ -926,6 +1084,164 @@ TopicSentencesData? decodeSentenceReviewDue(Object? value) {
   );
 }
 
+CameraSentenceWord? _decodeCameraSentenceWord(Object? value) {
+  if (value is! Map) return null;
+  if (!isSentenceObjectId(value['entryId'])) return null;
+  final word = _nonEmptyTrimmed(value['word']);
+  if (word == null) return null;
+  final rawTopicId = value['topicId'];
+  final topicId = isSentenceObjectId(rawTopicId)
+      ? (rawTopicId as String).toLowerCase()
+      : null;
+  final rawTemplate = value['signTemplate'];
+  return CameraSentenceWord(
+    entryId: (value['entryId'] as String).toLowerCase(),
+    topicId: topicId,
+    word: word,
+    videoUrl: value['videoUrl'] is String
+        ? (value['videoUrl'] as String).trim()
+        : '',
+    thumbnailUrl: value['thumbnailUrl'] is String
+        ? (value['thumbnailUrl'] as String).trim()
+        : '',
+    signTemplate: rawTemplate is Map
+        ? Map<String, dynamic>.from(rawTemplate)
+        : null,
+    cameraExempt: value['cameraExempt'] == true,
+  );
+}
+
+CameraSentenceUnit? decodeCameraSentenceUnit(Object? value) {
+  final base = _decodeSentenceUnit(value);
+  if (base == null || value is! Map) return null;
+  final orderApproved = value['orderApproved'] == true;
+  final orderReviewStatus = value['orderReviewStatus'] is String
+      ? value['orderReviewStatus'] as String
+      : null;
+  if (base.locked) {
+    return CameraSentenceUnit(
+      unit: base,
+      orderApproved: orderApproved,
+      orderReviewStatus: orderReviewStatus,
+    );
+  }
+  final meaning = _nonEmptyTrimmed(value['vietnameseMeaning']) ?? base.title;
+  final progressAttempts =
+      _nonNegativeInt(value['progressAttempts']) ??
+      base.progress?.attempts ??
+      0;
+  final rawWords = value['words'];
+  if (rawWords is! List) return null;
+  final words = <CameraSentenceWord>[];
+  for (final item in rawWords) {
+    final decoded = _decodeCameraSentenceWord(item);
+    if (decoded == null) return null;
+    words.add(decoded);
+  }
+  return CameraSentenceUnit(
+    unit: base,
+    orderApproved: orderApproved,
+    orderReviewStatus: orderReviewStatus,
+    vietnameseMeaning: meaning,
+    progressAttempts: progressAttempts,
+    words: List.unmodifiable(words),
+  );
+}
+
+CameraSentenceListData? decodeTopicCameraSentences(Object? value) {
+  if (value is! Map) return null;
+  final rawUnits = value['units'];
+  if (rawUnits is! List) return null;
+  final summary = decodeSentenceSummary(value['summary']);
+  if (summary == null) return null;
+  final units = <CameraSentenceUnit>[];
+  final seenIds = <String>{};
+  for (final item in rawUnits) {
+    final unit = decodeCameraSentenceUnit(item);
+    if (unit == null || !seenIds.add(unit.id)) return null;
+    units.add(unit);
+  }
+  if (summary.total != units.length) return null;
+  return CameraSentenceListData(
+    units: List.unmodifiable(units),
+    summary: summary,
+  );
+}
+
+CameraSentenceListData? decodeCameraSentenceReviewDue(Object? value) {
+  if (value is! Map || value['units'] is! List || value['summary'] is! Map) {
+    return null;
+  }
+  final rawUnits = value['units'] as List;
+  final due = _nonNegativeInt((value['summary'] as Map)['due']);
+  if (rawUnits.length > 100 || due == null || due < rawUnits.length) {
+    return null;
+  }
+  final units = <CameraSentenceUnit>[];
+  final seenIds = <String>{};
+  for (final item in rawUnits) {
+    final unit = decodeCameraSentenceUnit(item);
+    if (unit == null || unit.locked || !seenIds.add(unit.id)) return null;
+    units.add(unit);
+  }
+  final summary = SentenceUnitSummary(
+    total: units.length,
+    unlocked: units.length,
+    due: units.length,
+    seen: units.where((u) => u.unit.progress?.seen == true).length,
+    meaningCorrect: units
+        .where((u) => u.unit.progress?.meaningCorrect == true)
+        .length,
+  );
+  return CameraSentenceListData(
+    units: List.unmodifiable(units),
+    summary: summary,
+    totalDue: due,
+    batchLimit: _positiveInt(value['limit']),
+  );
+}
+
+CameraSentenceReviewResult? decodeCameraSentenceReviewResult(Object? value) {
+  if (value is! Map) return null;
+  if (!isSentenceObjectId(value['unitId'])) return null;
+  final contentVersion = _positiveInt(value['contentVersion']);
+  final correct = value['correct'];
+  final cameraPass = value['cameraPass'];
+  final selfCheck = value['selfCheck'];
+  final score = _nonNegativeInt(value['score']);
+  final stage = _nonEmptyTrimmed(value['stage']);
+  final progressAttempts = _nonNegativeInt(value['progressAttempts']);
+  final replayed = value['replayed'];
+  final applied = value['applied'];
+  if (contentVersion == null ||
+      correct is! bool ||
+      cameraPass is! bool ||
+      selfCheck is! bool ||
+      score == null ||
+      stage == null ||
+      progressAttempts == null ||
+      replayed is! bool ||
+      applied is! bool) {
+    return null;
+  }
+  return CameraSentenceReviewResult(
+    unitId: (value['unitId'] as String).toLowerCase(),
+    contentVersion: contentVersion,
+    correct: correct,
+    cameraPass: cameraPass,
+    selfCheck: selfCheck,
+    score: score,
+    stage: stage,
+    reviewStep: _nonNegativeInt(value['reviewStep']),
+    nextReviewAt: value['nextReviewAt'] is String
+        ? value['nextReviewAt'] as String
+        : null,
+    progressAttempts: progressAttempts,
+    replayed: replayed,
+    applied: applied,
+  );
+}
+
 class SentenceService {
   SentenceService({ApiClient? client}) : _client = client ?? ApiClient.instance;
 
@@ -943,6 +1259,80 @@ class SentenceService {
     if (decoded == null) {
       throw ApiException(
         message: 'Dữ liệu ôn tập câu không hợp lệ.',
+        code: 'INVALID_RESPONSE',
+      );
+    }
+    return decoded;
+  }
+
+  Future<CameraSentenceListData> reviewDueCamera({
+    int limit = 30,
+    String? topicId,
+  }) async {
+    final epoch = _client.sessionEpoch;
+    final params = <String, String>{
+      'limit': '$limit',
+      if (topicId != null && topicId.isNotEmpty)
+        'topicId': topicId.toLowerCase(),
+    };
+    final query = Uri(queryParameters: params).query;
+    final response = await _client.get(
+      '/learning/sentences/camera-review-due?$query',
+    );
+    _client.checkSession(epoch);
+    final decoded = decodeCameraSentenceReviewDue(
+      response is Map ? response['data'] : null,
+    );
+    if (decoded == null) {
+      throw ApiException(
+        message: 'Dữ liệu ôn tập câu bằng camera không hợp lệ.',
+        code: 'INVALID_RESPONSE',
+      );
+    }
+    return decoded;
+  }
+
+  Future<CameraSentenceListData> listTopicCameraSentences(
+    String topicId, {
+    String? assignmentId,
+  }) async {
+    final epoch = _client.sessionEpoch;
+    final trimmedAssignment = assignmentId?.trim();
+    final query = trimmedAssignment != null && trimmedAssignment.isNotEmpty
+        ? '?${Uri(queryParameters: {'assignmentId': trimmedAssignment.toLowerCase()}).query}'
+        : '';
+    final response = await _client.get(
+      '/learning/topics/${topicId.toLowerCase()}/sentences/camera$query',
+    );
+    _client.checkSession(epoch);
+    final decoded = decodeTopicCameraSentences(
+      response is Map ? response['data'] : null,
+    );
+    if (decoded == null) {
+      throw ApiException(
+        message: 'Dữ liệu bài học câu bằng camera không hợp lệ.',
+        code: 'INVALID_RESPONSE',
+      );
+    }
+    return decoded;
+  }
+
+  Future<CameraSentenceReviewResult> submitCameraSentenceReview(
+    String unitId,
+    CameraSentenceReviewRequest request,
+  ) async {
+    final epoch = _client.sessionEpoch;
+    final response = await _client.post(
+      '/learning/sentences/${unitId.toLowerCase()}/camera-review',
+      body: request.toJson(),
+    );
+    _client.checkSession(epoch);
+    final decoded = decodeCameraSentenceReviewResult(
+      response is Map ? response['data'] : null,
+    );
+    if (decoded == null) {
+      throw ApiException(
+        message: 'Kết quả ôn câu bằng camera không hợp lệ.',
         code: 'INVALID_RESPONSE',
       );
     }

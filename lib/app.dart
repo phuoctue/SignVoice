@@ -42,8 +42,8 @@ import 'widgets/ui.dart';
 import 'features/learning/learning_hub.dart';
 import 'features/learning/learning_history_screen.dart';
 import 'features/learning/learning_insights_screen.dart';
-import 'features/learning/recall_review_quiz_screen.dart';
-import 'features/learning/video_review_quiz_screen.dart' as video_quiz;
+import 'features/learning/camera_review_model.dart';
+import 'features/learning/camera_review_screen.dart';
 import 'features/learning/collection_screens.dart';
 import 'features/learning/sentence_unit_screen.dart';
 import 'features/learning/topic_learning_screen.dart';
@@ -590,18 +590,16 @@ class AccessGate extends StatelessWidget {
           ? rawAssignmentId.toLowerCase()
           : null;
       if (uri.pathSegments.length == 3 && uri.pathSegments[1] == 'quiz') {
-        if (uri.queryParameters['format'] == 'choice') {
-          return video_quiz.ReviewQuizScreen(
-            quizId: uri.pathSegments[2],
-            assignmentId: assignmentId,
-          );
-        }
-        return ReviewQuizScreen(
+        return CameraRecallReviewScreen(
           quizId: uri.pathSegments[2],
           assignmentId: assignmentId,
         );
       }
-      if (uri.path == '/learn/sentence-review') return const SentenceUnitScreen(reviewOnly: true);
+      if (uri.path == '/learn/sentence-review') {
+        return const CombinedCameraReviewScreen(
+          mode: CombinedReviewMode.sentenceCamera,
+        );
+      }
       if (uri.pathSegments.length == 3 && uri.pathSegments[1] == 'topic') {
         final topicId = uri.pathSegments[2];
         if (uri.queryParameters['study'] == '1') {
@@ -614,7 +612,13 @@ class AccessGate extends StatelessWidget {
           );
         }
         if (uri.queryParameters['sentences'] == '1') {
-          return SentenceUnitScreen(topicId: topicId, reviewOnly: uri.queryParameters['review'] == '1');
+          if (uri.queryParameters['review'] == '1') {
+            return CombinedCameraReviewScreen(
+              mode: CombinedReviewMode.sentenceCamera,
+              topicId: topicId,
+            );
+          }
+          return SentenceUnitScreen(topicId: topicId, reviewOnly: false);
         }
         final stageParam = uri.queryParameters['stage'];
         final initialStage =

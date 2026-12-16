@@ -79,6 +79,16 @@ class HomeLearningService extends DemoLearningService {
   }
 
   @override
+  Future<LearningRecord> startCameraQuiz(
+    String topicId, {
+    String? assignmentId,
+  }) async {
+    if (failQuiz) throw Exception('offline');
+    quizTopic = topicId;
+    return {'_id': 'quiz-1'};
+  }
+
+  @override
   Future<LearningRecord> startQuiz(
     String topicId, {
     bool choice = false,
@@ -332,7 +342,7 @@ void main() {
     await tester.tap(find.text('Ôn tập'));
     await tester.pumpAndSettle();
     expect(service.quizTopic, 'topic-1');
-    expect(routes, contains('/learn/quiz/quiz-1'));
+    expect(routes, contains('/learn/quiz/quiz-1?format=camera'));
     service.due = 0;
     Navigator.of(tester.element(find.text('Destination'))).pop();
     await tester.pumpAndSettle();
