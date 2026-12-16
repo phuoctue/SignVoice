@@ -229,6 +229,10 @@ export type TopicGroup = {
   completedCount?: number;
 };
 
+export function topicGroupImage(group: TopicGroup): string | undefined {
+  return group.items.find(card => card.topic.imagePath?.trim())?.topic.imagePath;
+}
+
 /**
  * Groups small sub-topics by parent prefix (e.g. "Giao tiếp — Chào hỏi", "Giao tiếp — Hỏi thăm").
  * Preserves server sortOrder. Standalone topics without a shared prefix remain ungrouped.

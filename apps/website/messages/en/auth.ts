@@ -74,6 +74,7 @@ export default {
   errorAccountLocked: "This account is temporarily locked. Please try again later.",
   errorPasswordlessLogin: "This account doesn't have a password yet. Sign in with Google if linked; if you previously used Facebook only, see /privacy to contact support for ownership verification.",
   errorLoginFallback: "Couldn't sign in. Please try again.",
+  errorNetwork: "Could not connect to the server. Check your connection and try again.",
   errorRegisterFallback: "Couldn't create your account. Please try again.",
   errorForgotFallback: "Couldn't send the reset request. Please try again.",
   errorOAuthFallback: "Couldn't complete Google sign-in. Please try again.",

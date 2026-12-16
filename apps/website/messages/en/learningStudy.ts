@@ -939,6 +939,11 @@ const learningStudy = {
   "lessonStepSwitcher": "Switch lesson step",
   "watchSampleTab": "Watch sample video",
   "framingHandPillOne": "1 hand",
-  "framingHandPillTwo": "2 hands"
+  "framingHandPillTwo": "2 hands",
+  "parentStatsLine": "{remembered}/{total} remembered · {subtopics, plural, one {# topic} other {# topics}} · {completed} done",
+  "recordingDuration": "Recording duration",
+  "decreaseRecordingTime": "Decrease recording duration",
+  "increaseRecordingTime": "Increase recording duration",
+  "secondsShort": "s"
 };
 export default learningStudy;

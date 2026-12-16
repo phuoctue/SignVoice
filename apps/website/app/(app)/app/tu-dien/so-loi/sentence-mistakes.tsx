@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, CheckCircle2, Info, Play } from "lucide-react";
+import { CheckCircle2, Info, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
@@ -77,7 +77,7 @@ export function SentenceMistakes({ revision }: { revision: number }) {
 					<h2 id="sentence-mistakes-heading">{t("smTitle")}</h2>
 					<p className="sentence-mistakes-helper">{t("smIntro")}</p>
 				</div>
-				{data && (
+				{data && data.pagination.total > 0 && (
 					<div
 						className="mistakes-counts-row"
 						role="status"
@@ -121,24 +121,14 @@ export function SentenceMistakes({ revision }: { revision: number }) {
 			)}
 
 			{data && data.pagination.total === 0 && (
-				<div
-					className="mistakes-empty-compact"
+				<p
+					className="mistakes-empty-line is-secondary"
 					role="status"
 					data-testid="sentence-mistakes-empty"
 				>
-					<div className="mistakes-empty-compact-body">
-						<span className="mistakes-empty-compact-icon" aria-hidden="true">
-							<CheckCircle2 size={20} />
-						</span>
-						<p>{t("smEmpty")}</p>
-					</div>
-					<Button variant="outline" size="sm" asChild>
-						<AppLink href="/app/tu-dien">
-							<BookOpen size={15} aria-hidden="true" />
-							{t("rhExploreTopics")}
-						</AppLink>
-					</Button>
-				</div>
+					<CheckCircle2 size={16} aria-hidden="true" />
+					<span>{t("smEmpty")}</span>
+				</p>
 			)}
 
 			{data && data.items.length > 0 && (

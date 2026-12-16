@@ -84,10 +84,12 @@ async function run() {
       const page = await context.newPage();
       page.on('pageerror', error => errors.push(error.message));
       const shot = async name => {await audit(page, name); await page.screenshot({path: path.join(images, `UI1213-TMASK-VI-${width}-${theme}-${name}.png`), fullPage: true});};
-      for (const index of [5, 6, 7]) {
+      // Owner image 13 matches anh T0010, so cover it in English as well as Vietnamese.
+      for (const index of [1, 5, 6, 7]) {
         await page.goto(`${origin}/en/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${index + 1}`);
         await settleVideo(page);
         assert.equal(await page.locator('html').getAttribute('lang'), 'en');
+        assert.ok((await page.locator('.present-media video').evaluate(video => video.currentSrc)).includes(examples[index][1]), `EN decodes ${examples[index][0]} fixture`);
         assert.equal(await page.getByTestId('present-answer-mask').count(), 1);
         await audit(page, `EN/${examples[index][3]}`);
         await page.screenshot({path: path.join(images, `UI1213-TMASK-EN-${width}-${theme}-${examples[index][3]}.png`), fullPage: true});
@@ -228,6 +230,19 @@ async function run() {
       await context.close();
       console.log(`PASS R4B VI/${width}/${theme}: real QIPEDC, blue anh, uncaptioned chị gái; no video shift; prepare choices; teacher/student parity; accessibility and 200% text`);
     }
-  } finally {await browser.close();}
+  } catch (error) {
+    console.error('Caption assertions failed:', error);
+    throw error;
+  } finally {
+    console.log('Closing Chromium (15000 ms deadline)...');
+    const timer = setTimeout(() => {
+      console.error('Chromium teardown timed out after 15000 ms; exiting with failure.');
+      process.exit(1);
+    }, 15000);
+    try {
+      await browser.close();
+      console.log('Chromium teardown complete.');
+    } finally {clearTimeout(timer);}
+  }
 }
 run().catch(error => {console.error(error); process.exitCode = 1;});

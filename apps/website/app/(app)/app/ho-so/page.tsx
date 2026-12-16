@@ -2,7 +2,6 @@
 import { useAppLabel } from "../../../../lib/i18n/app-label";
 import { useT } from "../../../../lib/i18n/client";
 import { TeacherEntry } from "../../../../components/teacher-entry";
-import {ClassroomEntry} from '../../../../components/classroom-entry';
 
 
 import { Award, BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
@@ -30,7 +29,7 @@ const sections: readonly { id: Section; title: string; hint: string; icon: Lucid
   { id: "ho-so", title: "Hồ sơ", hint: "Thông tin tài khoản và vai trò sử dụng", icon: User },
   { id: "phan-thuong", title: "Phần thưởng", hint: "Huy hiệu, danh hiệu và mốc học liên tục", icon: Award },
   { id: "giong-doc", title: "Giọng đọc", hint: "Tốc độ, cao độ và tự động phát âm thanh", icon: Volume2 },
-  { id: "giao-dien", title: "Giao diện & Trợ năng", hint: "Chế độ tối, cỡ chữ và độ tương phản cao", icon: Palette },
+  { id: "giao-dien", title: "Giao diện & Trợ năng", hint: "Chế độ tối, cỡ chữ và ngôn ngữ", icon: Palette },
   { id: "lich-hoc", title: "Lịch nhắc học", hint: "Giờ và ngày nhắc học", icon: BellRing },
   { id: "dong-bo", title: "Đồng bộ", hint: "Trạng thái sao lưu từ điển & hội thoại", icon: RefreshCw },
   { id: "quyen-rieng-tu", title: "Quyền riêng tư", hint: "Chính sách, phiên đăng nhập và dữ liệu cá nhân", icon: Shield },
@@ -118,7 +117,6 @@ function HubView({ name, color, image, line, synced, top, renderProfile }: View)
           </div>;
         })}
         <TeacherEntry />
-        <ClassroomEntry />
         <Button variant="ghost" className="account-danger" style={{ order: items.length * 2 + 2 }} onClick={() => void logout()}>
           <LogOut size={20} strokeWidth={1.85} aria-hidden="true" />{t("signOut")}
         </Button>

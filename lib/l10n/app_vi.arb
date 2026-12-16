@@ -1,5 +1,20 @@
 {
   "@@locale": "vi",
+  "classScanQr": "Quét mã QR",
+  "classQrInvalid": "Mã QR không hợp lệ. Hãy quét mã lớp SignVoice.",
+  "classQrPermission": "Cho phép dùng camera để quét mã lớp.",
+  "classQrUnavailable": "Không mở được camera. Vui lòng thử lại.",
+  "classQrOpenSettings": "Mở cài đặt",
+  "classQrSettingsFailed": "Không mở được cài đặt. Hãy cấp quyền camera trong cài đặt ứng dụng.",
+  "classCodeShortHint": "Chỉ xem trước, chưa tham gia ngay.",
+  "classAliasShort": "Tên trong lớp",
+  "classQrHint": "Đưa mã QR lớp vào khung",
+  "classQrTorchOn": "Bật đèn pin",
+  "classQrTorchOff": "Tắt đèn pin",
+  "learnCameraDiagnosticCode": "Mã lỗi",
+  "aiServiceUnavailable": "Dịch vụ nhận diện AI hiện chưa sẵn sàng. Hãy thử lại sau.",
+  "aiServiceSlow": "Dịch vụ nhận diện AI phản hồi quá chậm. Hãy thử lại sau.",
+  "aiServiceConnectionFailed": "Chưa kết nối được dịch vụ nhận diện AI. Hãy thử lại.",
   "collectionPublishTitle": "Đăng bộ lên khám phá?",
   "collectionAllowLearn": "Cho phép lưu về để học",
   "collectionAllowLearnHelp": "Khi tắt, người học cần xin phép bạn trước khi lưu bản sao.",
@@ -124,6 +139,10 @@
   "learning": "Học tập",
   "@learning": {
     "description": "SignVoice interface: learning"
+  },
+  "classesTab": "Lớp học",
+  "@classesTab": {
+    "description": "SignVoice interface: classesTab"
   },
   "history": "Lịch sử",
   "@history": {
@@ -593,10 +612,6 @@
   "@fontSize": {
     "description": "SignVoice interface: fontSize"
   },
-  "highContrast": "Tương phản cao",
-  "@highContrast": {
-    "description": "SignVoice interface: highContrast"
-  },
   "settingsSync": "Áp dụng ngay và đồng bộ theo tài khoản.",
   "@settingsSync": {
     "description": "SignVoice interface: settingsSync"
@@ -705,7 +720,7 @@
   "@voiceDescription": {
     "description": "SignVoice interface: voiceDescription"
   },
-  "appearanceDescription": "Chế độ tối, cỡ chữ và độ tương phản cao",
+  "appearanceDescription": "Chế độ tối, cỡ chữ và ngôn ngữ",
   "@appearanceDescription": {
     "description": "SignVoice interface: appearanceDescription"
   },
@@ -4552,7 +4567,6 @@
   },
   "restDeleteNotification": "Xóa thông báo",
   "restSaveFavoriteSigns": "Lưu ký hiệu yêu thích",
-  "restDisableHighContrast": "Tắt tương phản cao",
   "restPurposeAndProcessors": "Mục đích và bên xử lý",
   "restTranscriptReceived": "Đã nhận bản chép lời",
   "restCancelExport": "Hủy xuất dữ liệu",
@@ -5198,7 +5212,6 @@
   "restSelectAtLeastOneStudyDay": "Chọn ít nhất một ngày học.",
   "restAMilestoneToBeProudOf": "Một dấu mốc đáng tự hào",
   "restShareTheCoverImageAndLibraryWordsYour": "Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.",
-  "restEnableHighContrast": "Bật tương phản cao",
   "restPleaseEnterADescription": "Vui lòng nhập mô tả.",
   "restReviewP0Sentences": "Ôn {p0} câu",
   "@restReviewP0Sentences": {
@@ -5680,5 +5693,77 @@
   "restSavingConversation": "Đang lưu…",
   "restRecognitionSettings": "Cài đặt nhận diện",
   "collectionPublishModerationBlocked": "Bộ đang được kiểm duyệt. Hãy chỉnh sửa và gửi lại để kiểm tra.",
-  "collectionPublishEmpty": "Thêm ít nhất một ký hiệu công khai trước khi đăng bộ."
+  "collectionPublishEmpty": "Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.",
+  "learnDueSummaryZero": "0 đến hạn",
+  "learnDueCountChip": "{p0} đến hạn",
+  "@learnDueCountChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDueDailyLimitChip": "{p0} đến hạn · Đạt mục tiêu",
+  "@learnDueDailyLimitChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDueSummaryChip": "{p0} đến hạn · ~{p1} phút",
+  "@learnDueSummaryChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDueWordsChip": "{p0} từ đến hạn",
+  "@learnDueWordsChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnReadyForTodayReview": "Sẵn sàng ôn tập hôm nay.",
+  "learnMistakesOptionDesc": "Ôn lại các từ và câu đã trả lời sai.",
+  "learnLastP0Days": "{p0} ngày",
+  "@learnLastP0Days": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnP0UnresolvedChip": "{p0} chưa khắc phục",
+  "@learnP0UnresolvedChip": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      }
+    }
+  },
+  "learnSentenceMistakesShortNote": "Lượt chấm gần nhất trong 7 ngày, tự động hết hạn.",
+  "learnTopicGroupCompactStats": "{p0} chủ đề · {p1} ký hiệu · {p2}/{p0} xong",
+  "@learnTopicGroupCompactStats": {
+    "placeholders": {
+      "p0": {
+        "type": "int"
+      },
+      "p1": {
+        "type": "int"
+      },
+      "p2": {
+        "type": "int"
+      }
+    }
+  },
+  "learnDecreaseRecordingDuration": "Giảm thời lượng ghi hình",
+  "learnIncreaseRecordingDuration": "Tăng thời lượng ghi hình",
+  "learnRecordingDurationRangeLabel": "Thời lượng ghi hình (2–8 giây)"
 }

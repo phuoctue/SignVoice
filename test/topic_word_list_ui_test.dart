@@ -537,8 +537,16 @@ void main() {
 
     expect(find.byKey(const ValueKey('parent-topic-header')), findsOneWidget);
     expect(find.text('Giao tiếp và câu hỏi'), findsWidgets);
-    expect(find.text('19 chủ đề con'), findsOneWidget);
-    expect(find.text('2/19 hoàn thành'), findsOneWidget);
+    expect(find.text('19 chủ đề · 193 ký hiệu · 2/19 xong'), findsOneWidget);
+    expect(find.text('Từ điển'), findsNothing);
+    expect(
+      find.text('Các ký hiệu chào hỏi, hỏi đáp và trò chuyện hằng ngày.'),
+      findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('parent-status-filter-rail')),
+      findsOneWidget,
+    );
     final parentContinueContext = find.byKey(
       const ValueKey('parent-continue-context'),
     );

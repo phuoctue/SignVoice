@@ -152,6 +152,15 @@ async function setUp(context, { switchSources = false } = {}) {
 
 const grant = (page) => page.getByRole("button", { name: "Cho phép camera", exact: true });
 
+async function withMockTimeout(promise, label) {
+  let timer;
+  try {
+    return await Promise.race([promise, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error(`Timed out after 10000 ms waiting for ${label}`)), 10000);
+    })]);
+  } finally {clearTimeout(timer);}
+}
+
 async function translationCoverage(browser, origin) {
   const context = await browser.newContext();
   const fixture = await setUp(context, { switchSources: true });
@@ -203,7 +212,7 @@ async function translationCoverage(browser, origin) {
     const beforeSpeech = await page.evaluate(() => window.cameraChecks.speech.length);
     await translate.click();
     await page.getByRole("button", { name: "Đang dịch…", exact: true }).waitFor();
-    const request = await held.received.promise;
+    const request = await withMockTimeout(held.received.promise, `translation ${status} mock POST request`);
     // Subscribe before editing: abort can fail this exact request during the click.
     const settled = Promise.race([
       page.waitForEvent("requestfinished", { predicate: (finished) => finished === request }),
@@ -215,7 +224,7 @@ async function translationCoverage(browser, origin) {
     await assertWords(words);
     assert.equal(await translate.isEnabled(), words.length > 0);
     held.release.resolve();
-    await held.fulfilled.promise;
+    await withMockTimeout(held.fulfilled.promise, `translation ${status} mock fulfillment`);
     await settled;
     await page.waitForFunction(() => !Array.from(document.querySelectorAll("button"))
       .some((button) => button.textContent.trim() === "Đang dịch…"));
@@ -633,10 +642,19 @@ async function run() {
     console.error(error);
     throw error;
   } finally {
-    for (const context of browser.contexts()) await context.close();
-    await browser.close();
-    server.closeAllConnections();
-    server.close();
+    // Keep a mock timeout from hanging again while Chromium closes held routes.
+    const timer = setTimeout(() => {
+      console.error("Camera fixture teardown timed out after 15000 ms; exiting with failure.");
+      process.exit(1);
+    }, 15000);
+    try {
+      for (const context of browser.contexts()) await context.close();
+      await browser.close();
+    } finally {
+      clearTimeout(timer);
+      server.closeAllConnections();
+      server.close();
+    }
   }
 }
 

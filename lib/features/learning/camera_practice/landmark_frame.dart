@@ -37,9 +37,10 @@ enum LandmarkSourceStatus {
 }
 
 class LandmarkSourceException implements Exception {
-  const LandmarkSourceException(this.code, this.message);
+  const LandmarkSourceException(this.code, this.message, {this.diagnostic});
   final String code;
   final String message;
+  final String? diagnostic;
   @override
   String toString() => message;
 }

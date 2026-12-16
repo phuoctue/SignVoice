@@ -24,18 +24,20 @@ class ReviewQuizScreen extends StatefulWidget {
     super.key,
     required this.quizId,
     this.cameraFactory = createSignCamera,
-    this.ticketLoader = loadAiStreamTicket,
+    this.ticketLoader,
     this.channelFactory = WebSocketChannel.connect,
   });
   final String quizId;
   final SignCamera Function({required bool front}) cameraFactory;
-  final Future<String> Function() ticketLoader;
+  final Future<String> Function()? ticketLoader;
   final WebSocketChannel Function(Uri) channelFactory;
   @override
   State<ReviewQuizScreen> createState() => _ReviewQuizScreenState();
 }
 
-class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
+class _ReviewQuizScreenState extends State<ReviewQuizScreen>
+    with WidgetsBindingObserver {
+  AiAccessRequest? _aiAccess;
   LearningRecord? quiz;
   SignCamera? camera;
   WebSocketChannel? channel;
@@ -62,13 +64,24 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => load());
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     unawaited(_stopCamera());
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden) {
+      unawaited(_stopByUser());
+    }
   }
 
   Future<void> load() async {
@@ -133,10 +146,14 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             });
       }
       stage = 'service';
+      final access = AiAccessRequest();
+      _aiAccess = access;
       final uri = await quizCameraSocketUri(
         serviceUrl: SignAiConfig.defaultUrl,
         gatewayUrl: SignAiConfig.gatewayUrl,
-        ticketLoader: widget.ticketLoader,
+        ticketLoader: () => access.wait(
+          widget.ticketLoader?.call() ?? loadAiStreamTicket(request: access),
+        ),
       );
       if (!mounted || generation != cameraGeneration) return;
       final socket = widget.channelFactory(uri);
@@ -299,6 +316,8 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   }
 
   Future<void> _stopCamera() async {
+    _aiAccess?.cancel();
+    _aiAccess = null;
     watchdog?.cancel();
     watchdog = null;
     final local = localSubscription;

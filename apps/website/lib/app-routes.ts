@@ -8,17 +8,19 @@ export const desktopRoutes: readonly AppRoute[] = [
   { id: "dashboard", label: "Trang chủ", next: "/app" },
   { id: "communicate", label: "Giao tiếp", next: "/app/giao-tiep" },
   { id: "dictionary", label: "Học tập", next: "/app/tu-dien" },
+  { id: "classes", label: "Lớp học", next: "/app/lop-cua-toi" },
   { id: "history", label: "Hội thoại", next: "/app/hoi-thoai" },
 ];
 
 export const mobileRoutes: readonly AppRoute[] = [
   { id: "home", label: "Trang chủ", next: "/app" },
   { id: "dictionary", label: "Học tập", next: "/app/tu-dien" },
+  { id: "classes", label: "Lớp học", next: "/app/lop-cua-toi" },
   { id: "history", label: "Lịch sử", next: "/app/hoi-thoai" },
   { id: "profile", label: "Cá nhân", next: "/app/ho-so" },
 ];
 
-export const profileRoute = mobileRoutes[3];
+export const profileRoute = mobileRoutes[4];
 export const profileEditPath = "/app/ho-so/chinh-sua";
 export const passwordPath = "/app/ho-so/mat-khau";
 export const privacyPath = "/app/ho-so/quyen-rieng-tu";
@@ -123,7 +125,7 @@ export const adminResourcePaths = [adminUsersPath, adminRolesPath, adminDictiona
 
 export const appRoutes: readonly AppRoute[] = [
   ...desktopRoutes,
-  mobileRoutes[3],
+  profileRoute,
   dictionaryBrowseRoute,
   favoritesRoute,
   notificationsRoute,
