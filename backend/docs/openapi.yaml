@@ -12390,7 +12390,7 @@ paths:
     delete:
       tags:
         - Classroom
-      summary: Cancel assignment and remove unread ASSIGNMENT_NEW notices; idempotent.
+      summary: Cancel assignment and remove all unread ASSIGNMENT_* notices; idempotent.
       operationId: cancelAssignment
       security:
         - bearerAuth: []
@@ -12671,7 +12671,7 @@ paths:
       operationId: assignmentCameraNotApplicable
       summary: Declare camera not applicable for this assignment
       description: Eligible signed-in student only; cameraRequired=true. Idempotent. Does not write camera evidence, mastery,
-        events or rewards. Teacher sees only aggregate flag, never reason. 30 writes/min/user.
+        events or rewards. Teacher sees the per-student boolean and aggregate flag, never reason. Shared 20/hour/user limit across both A7 paths.
       security:
         - bearerAuth: []
       parameters:
@@ -12743,6 +12743,80 @@ paths:
         "429": &a8
           description: CLASS_RATE_LIMITED
         "503": &a9
+          description: CLASS_INDEXES_NOT_READY
+  /api/v1/me/assignments/{aid}/camera-not-applicable:
+    post:
+      tags:
+        - Classroom
+      operationId: myAssignmentCameraNotApplicable
+      summary: Declare camera not applicable for this assignment
+      description: Eligible signed-in student only; cameraRequired=true. Idempotent. Does not write camera evidence, mastery,
+        events or rewards. Teacher sees the per-student boolean and aggregate flag, never reason. Shared 20/hour/user limit across both A7 paths.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: aid
+          required: true
+          schema: *a1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - reason
+              properties:
+                reason:
+                  type: string
+                  enum:
+                    - NO_CAMERA
+                    - PERMISSION_DENIED
+                    - ACCESSIBILITY
+                    - DEVICE_UNSUPPORTED
+      responses:
+        "200":
+          description: Camera declaration stored
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - cameraNotApplicable
+                    properties:
+                      cameraNotApplicable:
+                        type: boolean
+                        enum:
+                          - true
+        "401":
+          description: Authentication required
+        "403":
+          description: Permanent account / teacher role required
+        "404":
+          description: Context inaccessible or not found
+        "409":
+          description: CLASS_ARCHIVED or CAMERA_NOT_REQUIRED as applicable
+        "422":
+          description: VALIDATION_ERROR; unexpected fields rejected
+        "423":
+          description: ACCOUNT_DELETION_PENDING
+        "429":
+          description: CLASS_RATE_LIMITED
+        "503":
           description: CLASS_INDEXES_NOT_READY
   /api/v1/classes/{id}/assignments/{aid}/export.csv:
     get:

@@ -10,6 +10,7 @@ import {authClock} from './auth-clock';
 import {AppError} from '../common/errors/AppError';
 import {SentenceUnit} from '../models/SentenceUnit.model';
 import {loadAssignmentProgress} from './assignment-progress.service';
+import {sentencePublicationFilter, availableSentenceConstituents} from './sentence-publication.service';
 
 /** A published word is available only while its current topic is active. */
 export async function availableAssignmentEntries(ids: Types.ObjectId[], session: ClientSession | null = null) {
@@ -20,7 +21,7 @@ export async function availableAssignmentEntries(ids: Types.ObjectId[], session:
 }
 
 export async function availableAssignmentUnits(items: {refId: Types.ObjectId; contentVersion?: number | null}[], session: ClientSession | null = null) {
-  const units = await SentenceUnit.find({_id: {$in: items.map(i => i.refId)}, status: 'PUBLISHED'}).session(session).lean();
+  const units = await availableSentenceConstituents(await SentenceUnit.find({_id: {$in: items.map(i => i.refId)}, ...sentencePublicationFilter}).session(session).lean(), session);
   const topics = new Set((await Category.find({_id: {$in: units.map(u => u.topicId)}, status: CategoryStatus.ACTIVE}).select('_id').session(session).lean()).map(t => String(t._id)));
   return units.filter(u => topics.has(String(u.topicId)) && items.some(i => i.refId.equals(u._id) && i.contentVersion === u.contentVersion));
 }

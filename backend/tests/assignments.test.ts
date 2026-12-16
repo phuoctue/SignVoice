@@ -14,14 +14,14 @@ import {PracticeSession} from '../src/models/PracticeSession.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
 import {WordProgress, TopicEnrollment} from '../src/models/Learning.model';
 import {LearningEvent} from '../src/models/LearningEvent.model';
-import {UserNotification, NotificationDevice} from '../src/models/Notification.model';
+import {UserNotification, NotificationDevice, NotificationDismissal} from '../src/models/Notification.model';
 import {deliverNotificationBatch} from '../src/services/notification.service';
 import {UserSettings} from '../src/models/UserSettings.model';
 import {AuditLog} from '../src/models/AuditLog.model';
 import {classConsentVersion} from '../src/services/class-policy';
 import {authClock} from '../src/services/auth-clock';
 import {advanceAssignmentTiming, newAssignmentTiming} from '../src/services/assignment-context.service';
-import {answerPracticeSession, completePracticeSession, startPracticeSession} from '../src/services/practice-session.service';
+import {answerPracticeSession, completePracticeSession, startPracticeSession, getPracticeSession} from '../src/services/practice-session.service';
 import {ensureClassroomIndexes} from '../src/services/class-indexes.service';
 import {topicWords} from '../src/services/learning.service';
 import {readStudyCursor, updateStudyCursor} from '../src/services/learning-cursor.service';
@@ -44,6 +44,134 @@ const base = () => `/api/v1/classes/${classId}/assignments`;
 const body = () => ({kind: 'TOPIC', source: {topicId: String(topic), offset: 20, limit: 5}, title: 'Gia đình', dueAt: new Date(+now + 3600000).toISOString()});
 const create = async () => (await request(app).post(base()).set(headers(teacher)).send(body()).expect(201)).body.data.assignment.id as string;
 const board = async (aid: string) => (await request(app).get(`${base()}/${aid}/progress`).set(headers(teacher)).expect(200)).body.data;
+
+it('PATCH keeps current camera policy and never grants OFF provenance to camera-required mastery', async () => {
+  vi.stubEnv('CAMERA_GATE_ENABLED', 'true');
+  const template = vi.spyOn(templates, 'signTemplateForVideo').mockReturnValue({status: 'READY', url: '/tpl.json', version: '1', hash: 'fixture'});
+  const aid = (await request(app).post(base()).set(headers(teacher)).send({...body(), requirements: {cameraRequired: true}}).expect(201)).body.data.assignment.id;
+  const patch = (entryId: Types.ObjectId) => request(app).patch(`/api/v1/learning/words/${entryId}/progress`).set(headers(student)).send({stage: 'REMEMBERED', assignmentId: aid});
+  await patch(words[20]).expect(409);
+  expect(await WordProgress.exists({userId: student.id, entryId: words[20]})).toBeNull();
+  await WordProgress.create({userId: student.id, topicId: topic, entryId: words[20], camera: {passedAt: now}});
+  await patch(words[20]).expect(200);
+  template.mockReturnValue(null);
+  await patch(words[21]).expect(200);
+  for (const entryId of words.slice(20, 22)) {
+    expect((await WordProgress.findOne({userId: student.id, entryId}))!.assignmentMasteryWithoutCameraAt).toBeUndefined();
+    expect(await LearningEvent.exists({userId: student.id, entryId, kind: 'SELF_RATED', cameraRequirement: 'REQUIRED'})).toBeTruthy();
+  }
+  template.mockReturnValue({status: 'READY', url: '/tpl.json', version: '1', hash: 'fixture'});
+  await request(app).post(`/api/v1/me/assignments/${aid}/camera-not-applicable`).set(headers(student)).send({reason: 'NO_CAMERA'}).expect(200);
+  await patch(words[22]).expect(200);
+  expect((await WordProgress.findOne({userId: student.id, entryId: words[22]}))!.assignmentMasteryWithoutCameraAt).toBeTruthy();
+  expect(await LearningEvent.exists({userId: student.id, entryId: words[22], cameraRequirement: 'NOT_APPLICABLE'})).toBeTruthy();
+});
+
+it('reconciles OFF to ON practice sessions through GET and start, preserving answers, then applies A7 and A4 OFF', async () => {
+  vi.spyOn(templates, 'signTemplateForVideo').mockReturnValue({status: 'READY', url: '/tpl.json', version: '1', hash: 'fixture'});
+  const aid = await create();
+  const started = await startPracticeSession(student.id, topic, {page: 1, assignmentId: aid});
+  const id = new Types.ObjectId(started.sessionId);
+  const stored = (await PracticeSession.findById(id))!;
+  expect(started.cameraRequired).toBe(false);
+  for (const q of stored.questions) await answerPracticeSession(student.id, id,
+    {questionId: q.questionId, optionId: q.options.find(o => o.entryId.equals(q.targetEntryId))!.optionId, attempt: 1});
+  await request(app).patch(`${base()}/${aid}`).set(headers(teacher)).send({requirements: {cameraRequired: true}}).expect(200);
+  const resumed = await getPracticeSession(student.id, id);
+  expect(resumed.cameraRequired).toBe(true);
+  expect(resumed.questions.filter(q => q.direction === 'CAMERA')).toHaveLength(5);
+  expect((await startPracticeSession(student.id, topic, {page: 1, assignmentId: aid})).sessionId).toBe(started.sessionId);
+  expect((await PracticeSession.findById(id))!.questions.filter(q => q.direction !== 'CAMERA').every(q => q.attempts[0].correct)).toBe(true);
+  await expect(completePracticeSession(student.id, id)).rejects.toMatchObject({code: 'PRACTICE_INCOMPLETE'});
+  await request(app).post(`/api/v1/me/assignments/${aid}/camera-not-applicable`).set(headers(student)).send({reason: 'NO_CAMERA'}).expect(200);
+  expect((await startPracticeSession(student.id, topic, {page: 1, assignmentId: aid})).cameraRequired).toBe(false);
+  await completePracticeSession(student.id, id);
+  const peerSession = await startPracticeSession(peer.id, topic, {page: 1, assignmentId: aid});
+  expect(peerSession.cameraRequired).toBe(true);
+  await request(app).patch(`${base()}/${aid}`).set(headers(teacher)).send({requirements: {cameraRequired: false}}).expect(200);
+  expect((await startPracticeSession(peer.id, topic, {page: 1, assignmentId: aid})).cameraRequired).toBe(false);
+});
+
+it('shares the A7 hourly quota across canonical and class aliases, keeps first reason and rejects outsiders', async () => {
+  const data = (await legacyGuestResponse()).body.data, actor = {id: new Types.ObjectId(data.user.id), token: data.tokens.accessToken};
+  await User.updateOne({_id: actor.id}, {$set: {isGuest: false}});
+  await ClassMembership.create({classId, userId: actor.id, role: 'STUDENT', state: 'ACTIVE', classAlias: 'Quota', consentVersion: classConsentVersion, consentAt: now, eligibilityConfirmedAt: now});
+  const aid = (await request(app).post(base()).set(headers(teacher)).send({...body(), requirements: {cameraRequired: true}}).expect(201)).body.data.assignment.id;
+  const canonical = `/api/v1/me/assignments/${aid}/camera-not-applicable`, alias = `${base()}/${aid}/camera-not-applicable`;
+  await request(app).post(canonical).set(headers(other)).send({reason: 'NO_CAMERA'}).expect(404);
+  await request(app).post(canonical).set(headers(old)).send({reason: 'NO_CAMERA'}).expect(404);
+  await request(app).post(canonical).set(headers(actor)).send({reason: 'ACCESSIBILITY'}).expect(200);
+  vi.useFakeTimers({toFake: ['Date'], now: Date.now()});
+  try {
+    for (let i = 1; i < 20; i++) {
+      if (i === 10) vi.setSystemTime(Date.now() + 61000);
+      await request(app).post(i % 2 ? alias : canonical).set(headers(actor)).send({reason: 'NO_CAMERA'}).expect(200);
+    }
+    await request(app).post(canonical).set(headers(actor)).send({reason: 'NO_CAMERA'}).expect(429);
+    expect((await AssignmentProgress.findOne({assignmentId: aid, userId: actor.id}))!.cameraNotApplicableReason).toBe('ACCESSIBILITY');
+    expect(await WordProgress.countDocuments({userId: actor.id})).toBe(0);
+    expect(await LearningEvent.countDocuments({userId: actor.id})).toBe(0);
+  } finally {vi.useRealTimers();}
+});
+
+it.each([1, 2, 3])('completes a %i-unit sentence snapshot with outside distractors and read-only assignment GETs', async count => {
+  const units = await SentenceUnit.insertMany(Array.from({length: 4}, (_, i) => ({topicId: topic, order: i, title: `Câu ${i}`, vietnameseMeaning: `Nghĩa ${i}`,
+    constituentEntryIds: words.slice(0, 2), videoUrl: `https://example.test/sentence${i}.mp4`, type: 'SENTENCE', status: 'PUBLISHED', contentVersion: 1, reviewStatus: 'OWNER_APPROVED', license: 'OWNER_RECORDED'})));
+  const aid = (await request(app).post(base()).set(headers(teacher)).send({...body(), dueAt: new Date(Date.now() + 86400000).toISOString(), kind: 'SENTENCES', source: {topicId: String(topic), unitIds: units.slice(0, count).map(u => String(u._id))}}).expect(201)).body.data.assignment.id;
+  for (let i = 0; i < 2; i++) {
+    const list = (await request(app).get(`/api/v1/learning/topics/${topic}/sentences?assignmentId=${aid}`).set(headers(student)).expect(200)).body.data;
+    expect(list.units).toHaveLength(count);
+    expect(list.units.every((u: any) => !u.locked && u.availableExerciseTypes.includes('WATCH_AND_PICK_MEANING'))).toBe(true);
+    expect(await SentenceProgress.countDocuments({userId: student.id})).toBe(0);
+    expect((await board(aid)).students.every((r: any) => r.status === 'NOT_STARTED' && r.startedAt === null)).toBe(true);
+  }
+  await WordProgress.insertMany(words.slice(0, 2).map(entryId => ({userId: peer.id, topicId: topic, entryId, stage: 'REMEMBERED'})));
+  await request(app).get(`/api/v1/learning/topics/${topic}/sentences`).set(headers(peer)).expect(200);
+  expect((await board(aid)).students.every((r: any) => r.status === 'NOT_STARTED')).toBe(true);
+  const personal = await startSentenceExercise(peer.id, units[0]._id, 'WATCH_AND_PICK_MEANING');
+  await answerSentence(peer.id, units[0]._id, {exerciseId: personal.exerciseId, choiceId: personal.options.find(o => o.text !== units[0].vietnameseMeaning)!.id});
+  expect((await board(aid)).students.some((r: any) => r.status === 'IN_PROGRESS')).toBe(true);
+  for (const unit of units.slice(0, count)) {
+    const exercise = await startSentenceExercise(student.id, unit._id, 'WATCH_AND_PICK_MEANING', 'LEARN', aid);
+    expect(exercise.options).toHaveLength(4);
+    await answerSentence(student.id, unit._id, {exerciseId: exercise.exerciseId, choiceId: exercise.options.find(o => o.text === unit.vietnameseMeaning)!.id});
+  }
+  expect((await board(aid)).students.find((r: any) => r.done === count)).toMatchObject({status: 'DONE', total: count});
+  expect(await SentenceProgress.countDocuments({userId: student.id})).toBe(count);
+});
+
+it('skips invisible sentence content at creation and marks unavailable snapshots when constituents or visibility change', async () => {
+  const units = await SentenceUnit.insertMany(Array.from({length: 4}, (_, i) => ({topicId: topic, order: i, title: `Câu ${i}`, vietnameseMeaning: `Nghĩa ${i}`,
+    constituentEntryIds: [words[i]], videoUrl: `https://example.test/sentence${i}.mp4`, type: 'SENTENCE', status: 'PUBLISHED', contentVersion: 1, reviewStatus: 'OWNER_APPROVED', license: 'OWNER_RECORDED'})));
+  await SentenceUnit.updateOne({_id: units[2]._id}, {$set: {videoUrl: ' '}});
+  await DictionaryEntry.updateOne({_id: words[3]}, {$set: {status: 'DRAFT'}});
+  try {
+    const created = (await request(app).post(base()).set(headers(teacher)).send({...body(), kind: 'SENTENCES', source: {topicId: String(topic), unitIds: units.map(u => String(u._id))}}).expect(201)).body.data;
+    expect(created.assignment.itemCount).toBe(2);
+    expect(created.skipped).toEqual(units.slice(2).map(u => String(u._id)));
+    await SentenceUnit.updateOne({_id: units[0]._id}, {$set: {reviewStatus: 'DRAFT'}});
+    await DictionaryEntry.updateOne({_id: words[1]}, {$set: {status: 'DRAFT'}});
+    const detail = (await request(app).get(`${base()}/${created.assignment.id}`).set(headers(student)).expect(200)).body.data;
+    expect(detail.items.every((i: any) => i.state === 'UNAVAILABLE')).toBe(true);
+    expect(detail.my).toMatchObject({total: 0, status: 'DONE'});
+    expect((await board(created.assignment.id)).total).toBe(0);
+  } finally {await DictionaryEntry.updateMany({_id: {$in: [words[1], words[3]]}}, {$set: {status: 'PUBLISHED'}});}
+});
+
+it('persists ASSIGNMENT_DUE dismissal through lazy refresh and sorts CSV like the board', async () => {
+  const aid = await create();
+  await request(app).get('/api/v1/me/assignments').set(headers(student)).expect(200);
+  const notice = (await UserNotification.findOne({userId: student.id, kind: 'ASSIGNMENT_DUE'}))!;
+  await request(app).delete(`/api/v1/users/notifications/${notice._id}`).set(headers(student)).expect(200);
+  expect(await NotificationDismissal.exists({userId: student.id, key: notice.key})).toBeTruthy();
+  await request(app).get('/api/v1/me/assignments').set(headers(student)).expect(200);
+  expect(await UserNotification.exists({userId: student.id, kind: 'ASSIGNMENT_DUE'})).toBeNull();
+  await ClassMembership.updateOne({classId, userId: student.id}, {$set: {classAlias: 'Z'}});
+  await ClassMembership.updateOne({classId, userId: peer.id}, {$set: {classAlias: 'An'}});
+  const expected = (await board(aid)).students.map((r: any) => csvCell(r.displayName));
+  const csv = await request(app).get(`${base()}/${aid}/export.csv`).set(headers(teacher)).expect(200);
+  expect(csv.text.trimEnd().split('\r\n').slice(2).map((line: string) => line.split(',')[0])).toEqual(expected);
+});
 
 it('requires a real camera pass in a camera assignment even with the global gate off; A7 is scoped and creates no evidence', async () => {
   vi.stubEnv('CAMERA_GATE_ENABLED', 'false');

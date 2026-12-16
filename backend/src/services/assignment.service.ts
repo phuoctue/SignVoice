@@ -20,6 +20,7 @@ import {classConsentVersion} from './class-policy';
 import {authClock} from './auth-clock';
 import {TeacherApplication} from '../models/TeacherApplication.model';
 import {userTransaction} from './user-data.service';
+import {sentencePublicationFilter, availableSentenceConstituents} from './sentence-publication.service';
 
 export {assignmentStatuses};
 function dates(openAt: Date, dueAt: Date) {
@@ -45,8 +46,9 @@ export async function createAssignment(req: Request) {
     let skipped: string[];
     if (kind === 'SENTENCES') {
       if (!await Category.exists({_id: source.topicId, status: CategoryStatus.ACTIVE}).session(context.session)) throw classMissing();
-      const units = await SentenceUnit.find({topicId: source.topicId, status: 'PUBLISHED', ...(source.unitIds ? {_id: {$in: source.unitIds}} : {})})
-        .sort({order: 1, _id: 1}).limit(201).session(context.session);
+      const candidates = await SentenceUnit.find({topicId: source.topicId, ...sentencePublicationFilter, ...(source.unitIds ? {_id: {$in: source.unitIds}} : {})})
+        .sort({order: 1, _id: 1}).session(context.session);
+      const units = await availableSentenceConstituents(candidates, context.session);
       const unreviewed = units.filter(u => u.reviewStatus === 'NEEDS_EXPERT_REVIEW').map(u => String(u._id));
       if (unreviewed.length && req.body.acknowledgeUnreviewed !== true) throw Object.assign(new AppError('Vui lòng xác nhận nội dung chưa được chuyên gia duyệt.', 409, 'UNREVIEWED_CONTENT_CONFIRM'), {unitIds: unreviewed});
       items = units.map(u => ({kind: 'SENTENCE', refId: u._id, contentVersion: u.contentVersion}));
@@ -264,7 +266,7 @@ export async function memberAssignments(req: Request) {
 export async function cameraNotApplicable(req: Request) {
   return mutateClass(req, async ({session}) => {
     const context = await assignmentContext(req.user!.id, req.params.aid, session);
-    if (String(context.row._id) !== req.params.id.toLowerCase()) throw classMissing();
+    if (req.params.id && String(context.row._id) !== req.params.id.toLowerCase()) throw classMissing();
     if (!context.assignment.requirements?.cameraRequired) throw new AppError('Bài tập không yêu cầu camera.', 409, 'CAMERA_NOT_REQUIRED');
     const filter = {assignmentId: context.assignment._id, userId: req.user!.id};
     if (!(await AssignmentProgress.findOne(filter).session(session))?.cameraNotApplicable) {
@@ -290,7 +292,8 @@ export async function exportAssignment(req: Request) {
   return mutateClass(req, async context => {
     const {row} = await teacher(req, context.session, true);
     const assignment = await assignmentOrFail(req.params.id, req.params.aid, context.session);
-    const members = await eligibleClassMembers(row._id, 'ACTIVE', context.session);
+    const members = (await eligibleClassMembers(row._id, 'ACTIVE', context.session))
+      .sort((a, b) => (a.teacherDisplayName || a.classAlias!).localeCompare(b.teacherDisplayName || b.classAlias!, 'vi') || String(a._id).localeCompare(String(b._id)));
     const {rows} = await progressRows(assignment, members.map(m => m.userId), context.session);
     const date = vietnamTime(authClock.now()).slice(0, 10);
     const cells: unknown[][] = [[`# SignVoice export ${date}`], ['displayName', 'done', 'total', 'percent', 'status', 'startedAt', 'completedAt', 'activeMinutes', 'accuracy', 'late'],

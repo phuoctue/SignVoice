@@ -66,13 +66,30 @@ async function ownedSession(userId: Types.ObjectId, id: Types.ObjectId, session:
   if (suppliedAssignment && String(s.assignmentId) !== suppliedAssignment) throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
   if (s.assignmentId) {
     const context = await assignmentContext(userId, s.assignmentId, session, s.topicId, s.questions.map(q => q.targetEntryId));
-    const cameras = s.questions.filter(q => q.direction === 'CAMERA');
-    if (cameras.length) {
-      const progress = new Map((await WordProgress.find({userId, entryId: {$in: cameras.map(q => q.targetEntryId)}}).select('entryId camera').session(session).lean()).map(p => [String(p.entryId), p]));
-      await withSignTemplates(cameras.map(q => q.videoUrl), () => {
-        for (const q of cameras) q.required = context.cameraRequirement === 'REQUIRED' && !isCameraExempt(q) &&
-          Boolean(signTemplateForVideo(q.videoUrl)) && !['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(progress.get(String(q.targetEntryId)), q));
+    if (s.status === 'OPEN' && s.expiresAt > new Date()) {
+      const ids = s.questions.map(q => q.targetEntryId);
+      const entries = await DictionaryEntry.find({_id: {$in: ids}, status: EntryStatus.PUBLISHED}).select('videoUrl').session(session).lean();
+      const progress = new Map((await WordProgress.find({userId, entryId: {$in: ids}}).select('entryId camera').session(session).lean()).map(p => [String(p.entryId), p]));
+      const before = JSON.stringify(s.questions);
+      await withSignTemplates(entries.map(e => e.videoUrl), () => {
+        for (const entry of entries) {
+          const required = context.cameraRequirement === 'REQUIRED' && !isCameraExempt(entry) && Boolean(signTemplateForVideo(entry.videoUrl)) &&
+            !['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(progress.get(String(entry._id)), entry));
+          const camera = s.questions.find(q => q.direction === 'CAMERA' && q.targetEntryId.equals(entry._id));
+          if (camera) camera.required = required;
+          else if (required) {
+            const quiz = s.questions.find(q => q.direction !== 'CAMERA' && q.targetEntryId.equals(entry._id))!;
+            s.questions.push({questionId: randomUUID(), direction: 'CAMERA', targetEntryId: entry._id, word: quiz.word,
+              required, videoUrl: entry.videoUrl, posterUrl: quiz.posterUrl, answerMaskKind: quiz.answerMaskKind, answerMasked: quiz.answerMasked, options: [], attempts: []});
+          }
+        }
       });
+      if (JSON.stringify(s.questions) !== before) {
+        const saved = await PracticeSession.findOneAndUpdate({_id: id, userId, status: 'OPEN', __v: s.__v},
+          {$set: {questions: s.questions}, $inc: {__v: 1}}, {session, returnDocument: 'after', runValidators: true});
+        if (!saved) throw conflict();
+        s.questions = saved.questions; s.__v = saved.__v;
+      }
     }
   }
   if (s.status !== 'COMPLETED' && (s.status === 'EXPIRED' || s.expiresAt <= new Date())) {
@@ -98,7 +115,7 @@ export async function startPracticeSession(userId: Types.ObjectId, topicId: Type
       .select('word aliases videoUrl thumbnailUrl notes').sort({ word: 1, _id: 1 }).skip(window.skip).limit(window.limit).maxTimeMS(LEARNING_READ_OPTIONS.maxTimeMS).session(session).lean();
     if (open) {
       const targets = new Set(open.questions.map(q => String(q.targetEntryId)));
-      if (String(open.assignmentId ?? '') === String(context?.assignment._id ?? '') && (!context || targets.size === entries.length) && targets.size <= MAX_PRACTICE_WORDS && open.questions.length <= MAX_PRACTICE_WORDS * 2 && entries.every(entry => targets.has(String(entry._id)))) return sessionDto(open);
+      if (String(open.assignmentId ?? '') === String(context?.assignment._id ?? '') && (!context || targets.size === entries.length) && targets.size <= MAX_PRACTICE_WORDS && open.questions.length <= MAX_PRACTICE_WORDS * 2 && entries.every(entry => targets.has(String(entry._id)))) return sessionDto(await ownedSession(userId, open._id, session));
       await PracticeSession.updateOne({_id: open._id, userId}, {$set: {status: 'EXPIRED'}}, {session});
     }
     return withLearningAssets(entries as unknown as Record<string, unknown>[], async () => {

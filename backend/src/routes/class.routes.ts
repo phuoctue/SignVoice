@@ -126,7 +126,10 @@ router.delete('/classes/:id/assignments/:aid', check(empty, assignmentParams), h
 router.get('/me/assignments', check(empty, empty, z.object({limit: z.coerce.number().int().min(1).max(50).default(50), cursor: id.optional(), classId: id.optional(), status: z.enum(assignmentStatuses).optional()}).strict()), handle(myAssignments));
 router.get('/classes/:id/assignments/:aid/progress', limit(20), check(empty, assignmentParams, z.object({...page, status: z.enum(assignmentStatuses).optional()}).strict()), handle(assignmentBoard));
 router.get('/classes/:id/members/:memberId/assignments', check(empty, memberParams), handle(memberAssignments));
-router.post('/classes/:id/assignments/:aid/camera-not-applicable', check(z.object({reason: z.enum(['NO_CAMERA', 'PERMISSION_DENIED', 'ACCESSIBILITY', 'DEVICE_UNSUPPORTED'])}).strict(), assignmentParams), handle(cameraNotApplicable));
+const cameraNotApplicableLimit = limit(20, 3600000);
+const cameraNotApplicableBody = z.object({reason: z.enum(['NO_CAMERA', 'PERMISSION_DENIED', 'ACCESSIBILITY', 'DEVICE_UNSUPPORTED'])}).strict();
+router.post('/me/assignments/:aid/camera-not-applicable', cameraNotApplicableLimit, check(cameraNotApplicableBody, z.object({aid: id}).strict()), handle(cameraNotApplicable));
+router.post('/classes/:id/assignments/:aid/camera-not-applicable', cameraNotApplicableLimit, check(cameraNotApplicableBody, assignmentParams), handle(cameraNotApplicable));
 router.post('/classes/:id/nudge', limit(20, 3600000, true), check(z.object({assignmentId: id}).strict(), params), handle(nudgeAssignment, 202));
 router.get('/classes/:id/assignments/:aid/export.csv', limit(10, 3600000), check(empty, assignmentParams), async (req, res, next) => {
   try {

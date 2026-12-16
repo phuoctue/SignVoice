@@ -9,7 +9,7 @@ import { SentenceExercise, SentenceProgress } from '../models/SentenceProgress.m
 import {LearningEvent} from '../models/LearningEvent.model';
 import { userTransaction } from './user-data.service';
 import { FIRST_REMEMBER_STEP, nextReviewAt, stepAfterCorrect, stepAfterWrong } from './learning-schedule.service';
-import {sentencePublicationFilter as visible} from './sentence-publication.service';
+import {sentencePublicationFilter as visible, availableSentenceConstituents} from './sentence-publication.service';
 import {assignmentContext, assignmentSentenceContext, advanceAssignmentTiming, newAssignmentTiming, recordAssignmentWork, recordAssignmentCompletion} from './assignment-context.service';
 
 const sentenceErrors: Record<string, string> = {
@@ -82,7 +82,7 @@ async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId | Typ
     const available = constituentIds.length > 0 && constituentIds.every(id => published.has(id));
     return {unit, available, required: constituentIds.length, remembered: constituentIds.filter(id => remembered.has(id)).length};
   });
-  const unlocks = states.filter(row => row.available && !existing.has(key(row.unit._id, row.unit.contentVersion)) && (context || sentenceThreshold(row.required, row.remembered)));
+  const unlocks = states.filter(row => !context && row.available && !existing.has(key(row.unit._id, row.unit.contentVersion)) && sentenceThreshold(row.required, row.remembered));
   if (unlocks.length) {
     // Keep owner/reset fencing and unique versioned unlocks inside the same transaction.
     await SentenceProgress.bulkWrite(unlocks.map(({unit}) => ({updateOne: {
@@ -94,7 +94,7 @@ async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId | Typ
   const byUnit = new Map(progress.map(row => [key(row.unitId, row.contentVersion), row]));
   return states.map(({unit, available, required, remembered}) => {
     const p = byUnit.get(key(unit._id, unit.contentVersion)) ?? null;
-    return {unit, state: {locked: !available || !p, reason: !available ? 'CONTENT_UNAVAILABLE' : !p ? 'WORDS_REQUIRED' : null,
+    return {unit, state: {locked: !available || !p && !context, reason: !available ? 'CONTENT_UNAVAILABLE' : !p && !context ? 'WORDS_REQUIRED' : null,
       required, remembered, threshold: Math.ceil(required * .8), progress: p}};
   });
 }
@@ -169,7 +169,13 @@ export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topi
   units.sort((a, b) => Number(order.get(a.id)) - Number(order.get(b.id)));
   return {units, summary: {due: result.count[0]?.total ?? 0}, limit};
 }
-function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds?: Set<string>) {
+async function assignmentMeanings(session: ClientSession) {
+  const topics = await Category.find({status: CategoryStatus.ACTIVE}).select('_id').session(session).lean();
+  const units = await availableSentenceConstituents(await SentenceUnit.find({...visible, topicId: {$in: topics.map(t => t._id)}})
+    .select('vietnameseMeaning constituentEntryIds').session(session).lean(), session);
+  return new Set(units.map(u => u.vietnameseMeaning));
+}
+function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds?: Set<string>, assignedMeanings?: Set<string>) {
   const meanings = new Map<string, Set<string>>();
   for (const {unit, state} of rows) {
     if (state.locked) continue;
@@ -186,7 +192,7 @@ function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds
       locked: state.locked, lockReason: state.reason,
       unlock: { required: state.required, remembered: state.remembered, threshold: state.threshold },
       availableExerciseTypes: state.locked ? [] : [
-        ...((meanings.get(String(unit.topicId))?.size ?? 0) >= 4 ? ['WATCH_AND_PICK_MEANING'] : []),
+        ...((assignedMeanings?.size ?? meanings.get(String(unit.topicId))?.size ?? 0) >= 4 ? ['WATCH_AND_PICK_MEANING'] : []),
         ...(orderingApproved(unit) ? ['ARRANGE_SIGNS'] : []),
       ],
       progress: p ? { seen: p.seen, meaningCorrect: p.meaningCorrect, orderCorrect: p.orderCorrect,
@@ -198,7 +204,7 @@ function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds
 export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId, unitIds?: Set<string>, assignmentId?: string) {
   return userTransaction(userId, async session => {
     await topicAvailable(topicId, session);
-    const result = sentenceUnitDtos(await topicAccess(userId, topicId, session, assignmentId), unitIds);
+    const result = sentenceUnitDtos(await topicAccess(userId, topicId, session, assignmentId), unitIds, assignmentId ? await assignmentMeanings(session) : undefined);
     return { units: result, summary: { total: result.length, unlocked: result.filter(u => !u.locked).length,
       seen: result.filter(u => u.progress?.seen).length, meaningCorrect: result.filter(u => u.progress?.meaningCorrect).length,
       due: result.filter(u => !u.locked && u.progress?.stage === 'REVIEW').length } };
@@ -214,7 +220,7 @@ export async function startSentenceExercise(userId: Types.ObjectId, id: Types.Ob
     if (mode === 'REVIEW' && !isSentenceDue(state.progress!)) throw fail('SENTENCE_NOT_DUE');
     if (type === 'ARRANGE_SIGNS' && !orderingApproved(unit)) throw fail('ORDER_NOT_APPROVED');
     const allowedMeanings = type === 'WATCH_AND_PICK_MEANING'
-      ? new Set((await topicAccess(userId, unit.topicId, session, assignmentId)).filter(row => !row.state.locked).map(row => row.unit.vietnameseMeaning)) : new Set<string>();
+      ? context ? await assignmentMeanings(session) : new Set((await topicAccess(userId, unit.topicId, session)).filter(row => !row.state.locked).map(row => row.unit.vietnameseMeaning)) : new Set<string>();
     const meanings = [...allowedMeanings].filter(text => text !== unit.vietnameseMeaning);
     if (type === 'WATCH_AND_PICK_MEANING' && meanings.length < 3) throw fail('INSUFFICIENT_DISTRACTORS');
     let pending = await SentenceExercise.findOne({userId, unitId: id, contentVersion: unit.contentVersion, type, assignmentId: context?.assignment._id ?? null,
