@@ -2,7 +2,7 @@
 
 import {useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react';
 import {computeVideoMaskRect} from '../app/(app)/app/tu-dien/study-model';
-import {captionLayoutFromBackground, measurement, presentationMaskRects, type CaptionRegion} from '../lib/presentation-captions';
+import {captionLayoutFromBackground, libraryCaption, measurement, presentationMaskRects, type CaptionRegion} from '../lib/presentation-captions';
 import type {PresentationWord} from '../lib/presentation-data';
 import {useT} from '../lib/i18n/client';
 import './presentation-caption.css';
@@ -14,7 +14,7 @@ export function PresentationCaptionMask({video, item, override, hiddenAnswer = f
   const boxes = useMemo(() => presentationMaskRects(item.videoPath, sourceRegion, override, hiddenAnswer), [item.videoPath, sourceRegion, override, hiddenAnswer]);
   useLayoutEffect(() => {
     const element = video.current;
-    if (!element || !hiddenAnswer || measurement(item.videoPath) || item.captionRegion === 'top' || item.captionRegion === 'bottom') return;
+    if (!element || !hiddenAnswer || libraryCaption(item.videoPath) || measurement(item.videoPath) || item.captionRegion === 'top' || item.captionRegion === 'bottom') return;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const context = canvas.getContext('2d', {willReadFrequently: true});

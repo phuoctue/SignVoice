@@ -1,4 +1,5 @@
 import measured from './measured-captions.json' with {type: 'json'};
+import library from './library-captions.json' with {type: 'json'};
 import config from '../../../backend/src/config/presentation-caption-regions.json' with {type: 'json'};
 import {answerMaskKindForWord, answerMaskRectsForKind, type AnswerMaskBox} from './learning-text.ts';
 
@@ -17,6 +18,11 @@ export function sourceCaptionRegion(notes = ''): CaptionRegion {
   return decodeCaptionRegion(config.profiles.find(profile => new RegExp(profile.sourcePattern, 'iu').test(notes.normalize('NFC')))?.region) ?? 'unknown';
 }
 type Measurement = (typeof measured)[keyof typeof measured] | 'unsafe';
+type LibraryCaption = {boxes: number[][]; overlapsSigning: boolean};
+export function libraryCaption(path?: string): LibraryCaption | undefined {
+  const hash = path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1];
+  return hash ? (library as Record<string, LibraryCaption>)[hash] : undefined;
+}
 export function measurement(path?: string): Measurement | undefined {
   const hash = path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1];
   return hash ? measured[hash as keyof typeof measured] : undefined;
@@ -36,13 +42,15 @@ export const captionOverlapsSigning: Record<string, AnswerMaskBox> = {
 };
 const uncaptionedHash = '0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449';
 export function captionOverlapsSigningForPath(path?: string): boolean {
-  return Boolean(captionOverlapsSigning[path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1] ?? '']);
+  return libraryCaption(path)?.overlapsSigning ?? Boolean(captionOverlapsSigning[path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1] ?? '']);
 }
 // QIPEDC's one/two-line title area ends at x=624; long central titles are measured separately.
 const topFallback = {x: 384/640, y: 23/360, w: 243/640, h: 44/360, color: 'rgb(31, 111, 139)'};
 const bottomFallback = {x: 384/640, y: 280/360, w: 233/640, h: 48/360, color: 'rgb(25, 73, 157)'};
 export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion, hiddenAnswer = false): readonly (AnswerMaskBox & {color: string})[] | undefined {
   if (hiddenAnswer) {
+    const caption = libraryCaption(path);
+    if (caption) return caption.boxes.length ? caption.boxes.map(([x, y, w, h]) => ({x, y, w, h, color: y < .5 ? topFallback.color : bottomFallback.color})) : undefined;
     const hash = path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1];
     if (hash === uncaptionedHash) return undefined;
     const measuredBox = measurement(path);

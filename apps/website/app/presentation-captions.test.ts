@@ -5,14 +5,63 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import frames from '../e2e/fixtures/caption-overlap-frames.json' with {type: 'json'};
 import measured from '../lib/measured-captions.json' with {type: 'json'};
-import {automaticBox, captionLayoutFromBackground, measurement, captionBox, captionOverlapsSigningForPath, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
+import library from '../lib/library-captions.json' with {type: 'json'};
+import {automaticBox, captionLayoutFromBackground, libraryCaption, measurement, captionBox, captionOverlapsSigningForPath, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
 import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
 import {computeVideoMaskRect} from './(app)/app/tu-dien/study-model.ts';
+
+test('whole-library caption data is bounded and authoritative with missing metadata or forged overrides', () => {
+  assert.ok(Object.keys(library).length >= 3956, 'every local managed clip has an entry');
+  for (const [hash, entry] of Object.entries(library)) {
+    assert.match(hash, /^[a-f0-9]{64}$/);
+    assert.equal(typeof entry.overlapsSigning, 'boolean');
+    assert.ok(entry.boxes.length <= 2);
+    for (const [x, y, w, h] of entry.boxes) {
+      assert.ok([x, y, w, h].every(Number.isFinite));
+      assert.ok(x >= 0 && y >= 0 && w > 0 && h > 0 && x+w <= 1.00000001 && y+h <= 1.00000001);
+    }
+    const path = `/sign-media/${hash}.mp4?cache=1#video`;
+    const expected = presentationMaskRects(path, 'unknown', undefined, true);
+    for (const region of ['top', 'bottom', 'none', 'unknown'] as const) {
+      assert.deepEqual(presentationMaskRects(path, region, 'none', true), expected, 'preview metadata cannot override offline evidence');
+    }
+    if (!entry.boxes.length) {
+      assert.equal(expected, undefined, 'known no-caption clips never use fallback');
+      assert.equal(entry.overlapsSigning, false);
+    }
+  }
+  assert.equal(libraryCaption('/sign-media/unknown.mp4'), undefined);
+  assert.equal(presentationMaskRects('/sign-media/unknown.mp4', 'unknown', 'none', true)?.length, 2, 'new media retains fallback');
+});
 
 test('missing metadata uses source background layout and ambiguous/faded frames remain protected', () => {
   assert.equal(captionLayoutFromBackground([31, 111, 139]), 'top');
   assert.equal(captionLayoutFromBackground([25, 73, 157]), 'bottom');
   for (const rgb of [[0, 0, 0], [255, 255, 255], [90, 80, 70]]) assert.equal(captionLayoutFromBackground(rgb), 'unknown');
+});
+
+test('uncaptioned outdoor portrait clips keep roof, foliage and both signing areas visible', () => {
+  for (const hash of [
+    '06bd3c16c682033ca8d08d29ae3b61df909aca97a136aabe950b80b3cc5ca9e2',
+    '09e2c354198d1b51705ade7c3115191c615a2d3c36deedffe684185160d65809',
+    '0c14b1739e051bd07d47833ec27f464912f967b461193f67c28c78c1be611c77',
+  ]) {
+    const path = `/sign-media/${hash}.mp4`;
+    assert.deepEqual(libraryCaption(path)?.boxes, []);
+    assert.equal(presentationMaskRects(path, 'unknown', undefined, true), undefined);
+    assert.equal(captionOverlapsSigningForPath(path), false);
+  }
+});
+
+test('green instructional subtitles retain their leading words outside the old 22% crop', () => {
+  for (const hash of [
+    '0c1acb73299f0960068b97977efdf5e2e4746f75194b9f86b0443460bfcec3f4',
+    '94a26eb2dac3ff16e15c0c403f78dbd9db7b1dea346f844dbaa0d6703e3f9b17',
+  ]) {
+    const boxes = presentationMaskRects(`/sign-media/${hash}.mp4`, 'unknown', 'none', true);
+    assert.ok(boxes?.some(box => box.x < .1 && box.w > .8));
+    assert.equal(captionOverlapsSigningForPath(`/sign-media/${hash}.mp4`), true);
+  }
 });
 
 test('hidden answers always have opaque caption coverage despite missing or disabled metadata', () => {
@@ -73,7 +122,8 @@ test('real decoded A0556 and T0227 fixtures bound text coverage and signing over
 
 test('hidden live questions retain tight measured masks without source metadata or with a stale override', () => {
   const path = '/sign-media/cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4.mp4';
-  assert.deepEqual(presentationMaskRects(path, 'unknown', 'none', true), presentationMaskRects(path, 'bottom'));
+  const geometry = (boxes: ReturnType<typeof presentationMaskRects>) => boxes?.map(({x, y, w, h, color}) => [x, y, w, h, color]);
+  assert.deepEqual(geometry(presentationMaskRects(path, 'unknown', 'none', true)), geometry(presentationMaskRects(path, 'bottom')));
 });
 
 test('presentation masks follow the decoded frame inside wide, tall, mobile and fullscreen boxes', () => {

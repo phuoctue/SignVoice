@@ -32,6 +32,8 @@ const examples = [
   ['khối hộp chữ nhật', '88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d', 'bottom', 'unsafe-T0114'],
   ['ngày giỗ tổ hùng vương', '254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64', 'top', 'unsafe-qipedc'],
   ['con nai', '0551b795f9679df95e539ba47a0bb2f5d17323e25967fa1b14f8ac0a3a490084', 'top', 'con-nai'],
+  ['đồng hồ báo thức', '5ba502a7ed2485e78ef90581c4526c758e0ec69bf4ff3d86d7999c29bcef5181', 'bottom', 'unsafe-bao-thuc'],
+  ['tập thể', '0a717c6f4f10f39aec69c65b550914cd389a879eb005a03afc5875ab2bb206f8', 'top', 'tap-the'],
 ];
 const words = examples.map(([word, hash, captionRegion], index) => ({_id: (index + 2).toString(16).padStart(24, '0'), word, definition: '', isPersonal: false, videoUrl: `/sign-media/${hash}.mp4`, captionRegion}));
 words.push({...words[0], _id: 'a'.repeat(24), word: 'Video chưa rõ nguồn', captionRegion: 'unknown'});
@@ -376,7 +378,7 @@ async function run() {
       }
       await page.goto(`${origin}/app/giao-vien/chuan-bi?collection=${id}`);
       await page.getByRole('heading', {name: collection.name, exact: true}).waitFor();
-      await page.getByText('Video này có thể có chữ — xem trước khi đố.', {exact: true}).waitFor();
+      await page.getByText('Video này có thể có chữ — xem trước khi đố.', {exact: true}).first().waitFor();
       await page.waitForFunction(() => [...document.querySelectorAll('.teacher-caption-frame video')].every(video => video.readyState >= 2));
       for (const preview of await page.locator('.teacher-caption-frame video').all()) await preview.evaluate(decodeFrame);
       await page.locator('.teacher-sign').first().getByTestId('present-answer-mask').first().waitFor();
@@ -384,6 +386,8 @@ async function run() {
       await page.getByText(/Vùng che đáp án có thể che một phần tay/).first().waitFor();
       await shot('prepare-profiles');
       const cards = page.locator('.teacher-sign');
+      assert.equal(await cards.nth(11).getByTestId('caption-overlap-warning').count(), 1, 'bao thuc warns about actual caption/arm overlap');
+      assert.equal(await cards.nth(12).getByTestId('caption-overlap-warning').count(), 0, 'tap the does not warn for its separate raised fist');
       await cards.nth(0).getByRole('combobox').selectOption('none');
       await cards.nth(1).getByRole('combobox').selectOption('bottom');
       for (const [index, choices] of [[0, ['auto', 'top', 'none']], [1, ['auto', 'bottom', 'none']], [2, ['none']], [examples.length, ['none']]]) {
@@ -425,14 +429,14 @@ async function run() {
       await page.evaluate(() => {document.documentElement.style.fontSize = '200%';});
       await audit(page, 'student override 200% text');
       // Regress decoded clock and uncaptioned A0556 frames with forged choices in every shared render path.
-      for (const [clipIndex, frames, choices, name] of [[4, [33, 36, 39, 68], ['t', 'b'], 'clock'], [8, [45], ['t', 'b'], 'T0114'], [9, [45, 82], ['t', 'b'], 'unsafe-qipedc'], [2, [49, 50], ['t', 'b'], 'chi-gai'], [10, [76], ['t', 'b'], 'con-nai']]) for (const choice of choices) {
+      for (const [clipIndex, frames, choices, name] of [[4, [33, 36, 39, 68], ['t', 'b'], 'clock'], [8, [45], ['t', 'b'], 'T0114'], [9, [45, 82], ['t', 'b'], 'unsafe-qipedc'], [2, [49, 50], ['t', 'b'], 'chi-gai'], [10, [76], ['t', 'b'], 'con-nai'], [11, [31], ['t', 'b'], 'bao-thuc'], [12, [51], ['t', 'b'], 'tap-the']]) for (const choice of choices) {
         const masks = `${words[clipIndex]._id}:${choice}`;
         for (const route of [
           `/app/giao-vien/chuan-bi?collection=${id}&masks=${masks}`,
           `/app/giao-vien/trinh-chieu?collection=${id}&mode=quiz&sign=${clipIndex + 1}&masks=${masks}`,
           `/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${clipIndex + 1}&masks=${masks}`,
         ]) {
-          if (clipIndex === 10 && route.includes('chuan-bi')) continue;
+          if ([10, 12].includes(clipIndex) && route.includes('chuan-bi')) continue;
           await page.goto(`${origin}${route}`);
           const preview = route.includes('chuan-bi');
           if (route.includes('trinh-chieu')) {
@@ -449,7 +453,7 @@ async function run() {
           await page.waitForFunction(element => element.readyState >= 2, await video.elementHandle());
           assert.ok((await video.getAttribute('src')).includes(examples[clipIndex][1]), `regression decodes ${name}`);
           for (const frame of frames) {
-            const fps = clipIndex === 2 || clipIndex === 10 ? 30000 / 1001 : 30;
+            const fps = [2, 10, 12].includes(clipIndex) ? 30000 / 1001 : 30;
             const decodedTime = await video.evaluate(async (element, {frame, fps}) => {
               element.pause();
               const decoded = new Promise((resolve, reject) => {
@@ -473,9 +477,10 @@ async function run() {
                 const style = getComputedStyle(mask);
                 return {bounds: [(r.x-x)/scale, (r.y-y)/scale, r.width/scale, r.height/scale], tolerance: 2/scale, background: style.backgroundColor, blur: style.backdropFilter};
               });
-              const expected = clipIndex === 10 ? [558, 26, 66, 20] : clipIndex === 4 ? [308, 290, 309, 36] : clipIndex === 8 ? [342, 292, 264, 34] : [288, 23, 336, 27];
+              const expected = clipIndex === 12 ? [557, 24, 69, 26] : clipIndex === 11 ? [314, 288, 298, 37] : clipIndex === 10 ? [558, 26, 66, 20] : clipIndex === 4 ? [308, 290, 309, 36] : clipIndex === 8 ? [342, 292, 264, 34] : [288, 23, 336, 27];
               assert.ok(actual.bounds.every((value, index) => Math.abs(value - expected[index]) <= actual.tolerance), 'only the measured lettering box is covered');
               if (clipIndex === 10) assert.ok(actual.bounds[0] > 379, 'con nai frame 76: both raised hands remain outside the overlay');
+              if (clipIndex === 12) assert.ok(actual.bounds[0] > 412, 'tap the frame 51: raised fist stays outside the overlay');
               assert.match(actual.background, /^rgb\(/, 'opaque text coverage without backdrop-filter');
               assert.equal(actual.blur, 'none', 'no filter needed for concealment');
             }

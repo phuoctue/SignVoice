@@ -1,0 +1,3296 @@
+{
+  "method": "Decode R4's sorted 150 teal / 50 blue sample and fixtures against runtime masks.\n\nIndependent oracle: all-frame majority white lettering in the source caption band,\nexcluding left source logos/variant labels; warm pixels screen hand candidates.\nThis is a conservative pixel check, not anatomical or semantic expert approval.\nRun using the AI venv Python -I from repository root.\n",
+  "inventoryClips": 3956,
+  "reviewSample": {
+    "clips": 200,
+    "frames": 28401,
+    "textFullyCovered": 200,
+    "leaks": 0,
+    "unflaggedHandIntersections": 0,
+    "flagged": 31,
+    "noCaption": 0
+  },
+  "reviewRegions": {
+    "top": {
+      "clips": 150,
+      "frames": 19530,
+      "textFullyCovered": 150,
+      "leaks": 0,
+      "unflaggedHandIntersections": 0,
+      "flagged": 16,
+      "noCaption": 0
+    },
+    "bottom": {
+      "clips": 50,
+      "frames": 8871,
+      "textFullyCovered": 50,
+      "leaks": 0,
+      "unflaggedHandIntersections": 0,
+      "flagged": 15,
+      "noCaption": 0
+    }
+  },
+  "fixtures": {
+    "clips": 17,
+    "frames": 2845,
+    "textFullyCovered": 16,
+    "leaks": 0,
+    "unflaggedHandIntersections": 0,
+    "flagged": 7,
+    "noCaption": 1
+  },
+  "reviewClips": [
+    {
+      "hash": "002599b4bd0f607784fea052826cd804d0f0283959cf8708b93ebef6f4b5e785",
+      "frames": 102,
+      "region": "top",
+      "text": [
+        488,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "004e7925be8cc76ab346b9de20b8f5e582e12fe0d36b98425d51b1156f5d0d38",
+      "frames": 131,
+      "region": "top",
+      "text": [
+        574,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0051746bbed55f70102eb6777b341bcda3c5d2babae4bbf3436b4953997b60ae",
+      "frames": 138,
+      "region": "top",
+      "text": [
+        592,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "008690ff11fddb794fda31eb13f6abd1c09a9293eefa1c1a62c841ffcde90ef2",
+      "frames": 164,
+      "region": "top",
+      "text": [
+        542,
+        28,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "00910dc779110a1f2b5c1e5ada76f9c195b1654fda9e9b46f3f357b7df87c850",
+      "frames": 114,
+      "region": "top",
+      "text": [
+        566,
+        29,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0091f7f66c91084eb0656220987f4ca348bbd7fa5ff2ebfdde21a93c5999312f",
+      "frames": 108,
+      "region": "top",
+      "text": [
+        544,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0094222abce5b6ac59bcbcaafec1432cd3b10d9ee7e3a9a4a79ef1a8813a71e5",
+      "frames": 148,
+      "region": "top",
+      "text": [
+        519,
+        25,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "00a0cb60199fd4076e3e0d2e6ac05f10b6a6a43a7c61f553a81dd9592c137a27",
+      "frames": 91,
+      "region": "top",
+      "text": [
+        542,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "00b10f5f334bca30590f8c0af6cc3f6579578f64c7ca2762a2f27a4924b41ad1",
+      "frames": 102,
+      "region": "top",
+      "text": [
+        592,
+        26,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "00e4d4ed972b8dbea695bcccc4283817a3cf2992ab51f4750a580bc5801db4b1",
+      "frames": 115,
+      "region": "top",
+      "text": [
+        613,
+        30,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "00e664c652e7ddc3bc76b08f936e2a3ea53d637ae0ca4cc275e67f5b81ead198",
+      "frames": 157,
+      "region": "bottom",
+      "text": [
+        482,
+        285,
+        555,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "01051321a5577251f29edea051f3276adc6141021cf642142466276c943ef032",
+      "frames": 147,
+      "region": "top",
+      "text": [
+        589,
+        28,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "011192d788ddfe18bc3c90a5bc2015009610c86e5daa690a8f27ccae4303ab8c",
+      "frames": 103,
+      "region": "top",
+      "text": [
+        544,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "011e18a4d9826b013244b3c9af954107be27fd536ec9ba8541721e23d2ed99d3",
+      "frames": 242,
+      "region": "top",
+      "text": [
+        569,
+        28,
+        623,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "011eba877163b74ad941216fea81384e8fca6a488b82c6241532265677a1295e",
+      "frames": 127,
+      "region": "top",
+      "text": [
+        543,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0143d4054015bff5297bedbde2a32aef51b885b6d689af2e22c84b5fcf872b91",
+      "frames": 162,
+      "region": "top",
+      "text": [
+        545,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "01532904f62bbc91bd929bb925852c7ae3904866c3dd4148a104bac796783ae3",
+      "frames": 131,
+      "region": "top",
+      "text": [
+        544,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "015972e4ffa7480c17af2a9631c80557daeed4d2a8e4d40ff55c7112f9fa1617",
+      "frames": 97,
+      "region": "top",
+      "text": [
+        452,
+        28,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "018ed8212f126292329997674716bf6c7443f3b2d9cfeb183002e36a2e4c5e09",
+      "frames": 131,
+      "region": "top",
+      "text": [
+        560,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "01ae3901d32156bbeb98091ea3833af5c3db07066b16f0cdfbca3bd7292e4e7a",
+      "frames": 120,
+      "region": "top",
+      "text": [
+        528,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "01cbbd6246eff46449cf9377c08e4749b6e7faee5493e8d568e1023d4c8beeb5",
+      "frames": 257,
+      "region": "top",
+      "text": [
+        540,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "01cf14421379c7226f745389647b7ee732777e6c8dc9415022c48507b0c72914",
+      "frames": 244,
+      "region": "top",
+      "text": [
+        572,
+        27,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "01d04352edfc62ce9a29fad44e43a9ddd30c1279f8c031e34026737989c98282",
+      "frames": 187,
+      "region": "bottom",
+      "text": [
+        433,
+        285,
+        589,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "01e00febaefdeac87e2c4fa09d3aa0d443657dc233cd8db980f8f822795d5b49",
+      "frames": 107,
+      "region": "top",
+      "text": [
+        494,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "01e612f9aa6745130cf44e3b8741c3794129ea93a33cb13e97347532e987f87d",
+      "frames": 81,
+      "region": "top",
+      "text": [
+        534,
+        27,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0203273990a116805779153ce6df2bd7fe2e1c732d2fbdcf5ffb4a2e0a277fac",
+      "frames": 225,
+      "region": "top",
+      "text": [
+        519,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "020ad717a28257f9fbe183a1ed8e3c372b309ba30a2ba5543492d61bde9e74ec",
+      "frames": 98,
+      "region": "top",
+      "text": [
+        592,
+        28,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "021d6e1680018c3c21a90f4c9e9fa42e404db5d2c18f03d72c8cefba3284df55",
+      "frames": 127,
+      "region": "top",
+      "text": [
+        560,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0230682cee3ff59a7e58d094384956c425fb39a9123b11827fae6b3cde11c494",
+      "frames": 148,
+      "region": "top",
+      "text": [
+        488,
+        29,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "023b209d740f62096370c0f61e39c8fcdc73c11abc5269928cec1acf383ab134",
+      "frames": 148,
+      "region": "top",
+      "text": [
+        555,
+        27,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "023dfff6c3fae053de395fe308675a2134c32c08f1a1d2dfd29d6d73258d2669",
+      "frames": 183,
+      "region": "top",
+      "text": [
+        551,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "02429890204053bd6e11ad1a7b5f24bfb31f24fda47e168fc84c027867c8db66",
+      "frames": 96,
+      "region": "top",
+      "text": [
+        578,
+        26,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "02554b877c31a8e386f091bfcf0a7a02b86ae08d65933e5a0a98cef6c55d8be0",
+      "frames": 78,
+      "region": "top",
+      "text": [
+        550,
+        27,
+        622,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0258d50c2cfe896335663be2ce778d225a3c1d63dd604e30156d84ae96472de4",
+      "frames": 102,
+      "region": "top",
+      "text": [
+        559,
+        29,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "026157de738cc7bb5f1f4ac9c1338a6b60c759c55732f7a27834e07c065330e7",
+      "frames": 117,
+      "region": "top",
+      "text": [
+        529,
+        27,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0264f9bfcc75d6895fda825c2d2ec6af295f6fb6532b0ded18cca5131be361a3",
+      "frames": 132,
+      "region": "top",
+      "text": [
+        526,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "026ebfc5dca8bed6f2853b732de3d1d07e1ef58916b3f6fd00c2f536bbc7e342",
+      "frames": 164,
+      "region": "top",
+      "text": [
+        562,
+        26,
+        623,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0281d2b622d516f404550b4604b09b2c7a9e93733108366185f48462a1acdcc1",
+      "frames": 114,
+      "region": "top",
+      "text": [
+        484,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "02d156b6d28534b4c22454defe4c7f4b8ee961f9a5e4fe336c4c96613be4fc5d",
+      "frames": 159,
+      "region": "top",
+      "text": [
+        527,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "02d431f645f8886b84761c6ce777312a5d5900341fd31fbcb72fdfcd059f1c3e",
+      "frames": 97,
+      "region": "top",
+      "text": [
+        531,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "02db94b80b5d205a297f694e54276f5b7a69d42165cb7797e8df684cf547f790",
+      "frames": 99,
+      "region": "top",
+      "text": [
+        576,
+        28,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "02e3069449fff0936e5d33382be9400a06e60e5ca80c36dfea4bd29a97fdb93d",
+      "frames": 146,
+      "region": "top",
+      "text": [
+        512,
+        25,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "02ede38ba9793a013e66266a107daf639fbced986e64dc647f3a6603adb74b7f",
+      "frames": 94,
+      "region": "top",
+      "text": [
+        479,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0317d796c4c9abacbccc7951d5abcd0c82439c44976e75b7cfe6aa8971a1430c",
+      "frames": 79,
+      "region": "top",
+      "text": [
+        558,
+        28,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "031c6f9bb4e5d7581194551a5bd7252939d403b4c019efb683af60bbe6482d7c",
+      "frames": 99,
+      "region": "top",
+      "text": [
+        569,
+        29,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "032b16ff7c2a2ef2af9cd5ed59d35d34ef16339d2af3ba1ca11e1ba3c7ca6dfa",
+      "frames": 133,
+      "region": "top",
+      "text": [
+        586,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "032df35eb533cee81ff7400e84673f76c0b8d8b5f0ccda28334a1c501cd5a896",
+      "frames": 121,
+      "region": "top",
+      "text": [
+        595,
+        29,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0359254f898556a1f629c2048cd04bcdea420366c07d586f627fe63b18536099",
+      "frames": 82,
+      "region": "top",
+      "text": [
+        561,
+        28,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "037aec97edc0dae404214a7a7b1e7d7a9a432710928716509952611394676441",
+      "frames": 94,
+      "region": "top",
+      "text": [
+        512,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "038a9f708d5d6271d626a62bb1de44ff50034654e8e0a0c693407f09fee756db",
+      "frames": 106,
+      "region": "top",
+      "text": [
+        570,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "038c41d4a5eaddb51da530f0a8ac29d7212d4743d27cf7c760a4bcc0c970dcd1",
+      "frames": 140,
+      "region": "top",
+      "text": [
+        558,
+        29,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "038ca3d5a4273f28d641143bd7b7b4690868fb2533131344574c2b2ee8b0252f",
+      "frames": 121,
+      "region": "top",
+      "text": [
+        570,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0390490fcd25dff4ecebd83b7f327c856c9c890f53d347f0242db9de5e309620",
+      "frames": 102,
+      "region": "top",
+      "text": [
+        525,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "03a97e670ee017ee9ae08d8d90ded9e7365e80e76d028508732bcc5ce498e355",
+      "frames": 126,
+      "region": "top",
+      "text": [
+        557,
+        28,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "03b1013657b40492a3c993287da4f8aea49bcc464ee0d93e3f08d58facd1d9d0",
+      "frames": 167,
+      "region": "top",
+      "text": [
+        551,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0403a9a5240556de92eb6278bef4038530a5d004071be9ecb56e1c02b1599b8a",
+      "frames": 118,
+      "region": "top",
+      "text": [
+        556,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0403fdd69abe224bf5eeb6cbefc50be092b7cb11cfd64cadddd7c2711703d1d4",
+      "frames": 117,
+      "region": "top",
+      "text": [
+        562,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0416cab6e0d68c7d3d14ec28c093c7b661cad33cdb8e5a2d99d060ddb4cfeca2",
+      "frames": 167,
+      "region": "top",
+      "text": [
+        539,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "042a5e5b55c4622d67ecf110b8354bdfd21c292327437afd20af8f86a511c16b",
+      "frames": 142,
+      "region": "top",
+      "text": [
+        590,
+        34,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "047707cf8a1194a5555b84c6a1258d0e425a671342cf90f4db08500349d88f09",
+      "frames": 249,
+      "region": "top",
+      "text": [
+        597,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "047a5ca75ba4af04298dcaf5d40cc2a702fc8110f3acba682ce5b651f14b1cb8",
+      "frames": 113,
+      "region": "top",
+      "text": [
+        530,
+        27,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "0482a8c71a95cb25f2be6a9018f065b65f92867e23bf25a279a19f209cf64274",
+      "frames": 98,
+      "region": "top",
+      "text": [
+        562,
+        29,
+        622,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0485b55424f5d7090886c6ec8008c3d3a54ce03c6a32379cd012c3aa8e60a9aa",
+      "frames": 71,
+      "region": "top",
+      "text": [
+        479,
+        27,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0497153a19f9310befd4e354ddf43f2d89c2faa59c5077dcc1898c9d0ff2cc92",
+      "frames": 83,
+      "region": "top",
+      "text": [
+        551,
+        28,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "04c1bed259cce6ab61ef1317c1388288fe46f69873572283b68d279c171fffb1",
+      "frames": 244,
+      "region": "top",
+      "text": [
+        483,
+        29,
+        622,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "04ccf5525f65a9b5def1bc6ee7efccdbac4bcaff582c465da2824d7b2b2468d3",
+      "frames": 128,
+      "region": "top",
+      "text": [
+        549,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "04dbc416435e9e77cbf07be65f8bfd57e3e9dc729e8d4af038c062397d83944d",
+      "frames": 142,
+      "region": "top",
+      "text": [
+        538,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "04f64f139684e9ac8aad9a7dd21cc481d283d261110f22a711e0b4874c8f33f6",
+      "frames": 105,
+      "region": "top",
+      "text": [
+        558,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05024b699ef5545ca740b01ba38d3769e8937a49509e86f18a081e86f5a7df5f",
+      "frames": 119,
+      "region": "top",
+      "text": [
+        529,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05074891bce298c9f401553a274f0ddfb29d1584f5eeccc0fe86957e8bf4c8c9",
+      "frames": 113,
+      "region": "top",
+      "text": [
+        580,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0509f14b28dd5decdefeef77b2bcc23a3d8b9e31603b7bc2ab4ca595fc768223",
+      "frames": 93,
+      "region": "top",
+      "text": [
+        555,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "051a63d5d6f045e4217faf3f7799c90459c3c05e78065744f94b974de1b14fa3",
+      "frames": 151,
+      "region": "top",
+      "text": [
+        540,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0520af5636d1abe6d3e88aa26cbe179b1e21477c0d0b79ef8204a36e0f59e51d",
+      "frames": 95,
+      "region": "top",
+      "text": [
+        531,
+        30,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05379ac3bb8190181393e4eced8f4d1289e63c39a883ead7fba28b953e8573dc",
+      "frames": 71,
+      "region": "top",
+      "text": [
+        591,
+        28,
+        623,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05479bd838da48018ae51ae649946324824c9a07a3fed2183fcbbf63b2bbb256",
+      "frames": 165,
+      "region": "bottom",
+      "text": [
+        452,
+        286,
+        558,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "056c23d85e16852a4ade9e4a1b3a73676331b7373d4552025aa7aa173edff180",
+      "frames": 99,
+      "region": "top",
+      "text": [
+        477,
+        26,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0578d932a0e6577a386162efec075c5ccf943eed8d4ceabfdb3ef339f93904c0",
+      "frames": 115,
+      "region": "top",
+      "text": [
+        560,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05879315b1ea5c9b09720bc2043a44ffb126035105ff01f993f41629cfc09c8e",
+      "frames": 110,
+      "region": "top",
+      "text": [
+        548,
+        28,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "058955e2029f2d5b4686d809901d3ff4bd45977e943bbf09168046bd7740aba7",
+      "frames": 128,
+      "region": "top",
+      "text": [
+        576,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "058c70621a7433ca344bac6656b882cfa8e7a4c18e9ef6329013c070f4cfac31",
+      "frames": 306,
+      "region": "top",
+      "text": [
+        480,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05aa08876d381417f1849bc6151aad2224c379f0a97d80b0ff92085f58f2e145",
+      "frames": 143,
+      "region": "top",
+      "text": [
+        520,
+        27,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05c39f9c2bf1976145d2d276ce562b79ddf479d7e2b9dafa6b9df17407fc3d02",
+      "frames": 123,
+      "region": "top",
+      "text": [
+        509,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05d446ad791a33ba2f645d0ecaff3905b94cf0147bc4babf40d423384b80b093",
+      "frames": 148,
+      "region": "top",
+      "text": [
+        554,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "05da154d76dcbc57c6fbdfe0efe1b175e6f034d9ff35559fc26260d68e33d0d2",
+      "frames": 114,
+      "region": "top",
+      "text": [
+        556,
+        27,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05e79d6f7731e2a9fe612a72ab0b2081e9e06573f19260b5c095da8d941710f4",
+      "frames": 99,
+      "region": "top",
+      "text": [
+        553,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "05ebfd3a8958468ae0803b14794b35bed5eabfa7a1a2ee5f518fccd804df24d3",
+      "frames": 139,
+      "region": "top",
+      "text": [
+        550,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "060d7d997c177d7378835cadead6480b10e7618e1cc7f94a5faf5535d4c52bb4",
+      "frames": 102,
+      "region": "top",
+      "text": [
+        566,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "061395ba3a3a54491fc6a230ec018748d3fbacbb0f6785a4e8b9cd8ef0b963d2",
+      "frames": 120,
+      "region": "top",
+      "text": [
+        560,
+        26,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "062f1157e57159ec07a03cc3c91b5193c531ad3d4253d53ab9a68c8446bcef91",
+      "frames": 205,
+      "region": "top",
+      "text": [
+        552,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "0635728a26f904af0c5b1c7c42a2b98f90698747833834970a463a79c77b99ba",
+      "frames": 79,
+      "region": "top",
+      "text": [
+        548,
+        27,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "063c1e4adb887dde70461f53b074667718e446ac7101368bbe3c6a06d50708a3",
+      "frames": 110,
+      "region": "top",
+      "text": [
+        534,
+        27,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0659039ee81a4594c68bed6adde32319bfaae42a896d40db0544ec11a2de77c1",
+      "frames": 196,
+      "region": "bottom",
+      "text": [
+        429,
+        286,
+        594,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "066fe11788e6feb7a3a5f2db864a641ac8a0103d06df35e08f4b4f40f34d6db6",
+      "frames": 114,
+      "region": "top",
+      "text": [
+        587,
+        30,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "06bbb964580daf0d07b55a488bc1adcfedfcacf04d4573449230474c64321284",
+      "frames": 96,
+      "region": "top",
+      "text": [
+        541,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "06c03cb0302012d5bfe60a06bc19a6ccd508a473f014a2847b14464bd4a583e0",
+      "frames": 151,
+      "region": "top",
+      "text": [
+        452,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "06c6a92ef52e10a1c9b5aa300ef1ba0ff2d6b716785077af24c694b709041833",
+      "frames": 120,
+      "region": "top",
+      "text": [
+        530,
+        26,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "06cd48974bf14acb94e8c7e98227ecad8ff80cfe999be61038b62561260b0388",
+      "frames": 277,
+      "region": "top",
+      "text": [
+        465,
+        25,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "06cf0dfb33c5822669a0446f55e7cffe725750377ed20c1b220dfad094dd6aa0",
+      "frames": 149,
+      "region": "top",
+      "text": [
+        554,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "06d15b24e6e754cefe5892f1182eee3435f1035b522b2781c2bc6cc8b5527bcd",
+      "frames": 72,
+      "region": "top",
+      "text": [
+        483,
+        27,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "06dcda8cb1e1c29ae6d0783ef57b4c960839827faed3b285780b5a0c65447edf",
+      "frames": 135,
+      "region": "top",
+      "text": [
+        532,
+        28,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "06eca3d0461deeebbcdb66420659330aeeb4620fde912fd994d9dcef7bd81769",
+      "frames": 80,
+      "region": "top",
+      "text": [
+        547,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0714e9ac82d0ba49743a4ca5eaeec2943b3f3adca15208173d638905b207e4da",
+      "frames": 126,
+      "region": "top",
+      "text": [
+        549,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "073e5dcd0721a84479c2860835796c8569fc2862e9fe83898febf99e516d4527",
+      "frames": 102,
+      "region": "top",
+      "text": [
+        566,
+        27,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "073ed04c87638c4533cdd07418c74ce091122885bd02f12624ebf98998ac4ba5",
+      "frames": 132,
+      "region": "top",
+      "text": [
+        553,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0763b95a1e94ba08a8334a617bb5303db2fe404d5107fac5bc7691d5d6833a45",
+      "frames": 111,
+      "region": "top",
+      "text": [
+        563,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0765dac3474d42a7051e20715b1d97620bb2ad05e199f3183e8488d21dbd617b",
+      "frames": 124,
+      "region": "top",
+      "text": [
+        563,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "07983f8c73b30c6872b4e9cebcc8dd4e540ce79772e5a5afadfa14287a1631b6",
+      "frames": 163,
+      "region": "top",
+      "text": [
+        459,
+        27,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "07a60e1b0c89a499b5ca3db4a38a715642ed5f7973bfd2d6c86aafcdf1e82980",
+      "frames": 127,
+      "region": "top",
+      "text": [
+        545,
+        28,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "07dabb27b8bca9ff00dff02cc9866d0d470568e7591ca9e783c4ee875fbab58d",
+      "frames": 92,
+      "region": "top",
+      "text": [
+        567,
+        29,
+        623,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "07e7659207a76ba8c051f4d6af2f8ccace4cd77907ff0d73263cca98a9d69d82",
+      "frames": 125,
+      "region": "top",
+      "text": [
+        557,
+        29,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "07f51214b78d61587b1121f6cd6c17adebb0cb2ce8746d31ee1f156a69045e58",
+      "frames": 126,
+      "region": "top",
+      "text": [
+        489,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "081e62d662069c693507df9849ee1b37604fe37d16863f0a6fd49e8fe3a1ec29",
+      "frames": 95,
+      "region": "top",
+      "text": [
+        531,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "083adccfd9f50d29ec887dbe68ca0012dbef7dcb46a408dd7a081ac2de9162f7",
+      "frames": 138,
+      "region": "top",
+      "text": [
+        524,
+        27,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "083fb2f595ca20474c48eda9b7a0fdf599a6f091393fb6949a034f03a12ea2cd",
+      "frames": 170,
+      "region": "top",
+      "text": [
+        558,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "08431eac9683f81bae678f330e0deae1492ddbd8e76c9914c1dcfd438768ff1c",
+      "frames": 91,
+      "region": "top",
+      "text": [
+        556,
+        29,
+        623,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "08488b88401c6aa9fade0c25af6717f83bffdedd569c74b286f36783e4890e62",
+      "frames": 142,
+      "region": "top",
+      "text": [
+        542,
+        27,
+        622,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0849aa3d8d25373fe184c86dd630656e967e73f0c256723b73508e451128b9b0",
+      "frames": 115,
+      "region": "top",
+      "text": [
+        567,
+        26,
+        623,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "0877b990f530bce15bc45fc636d9c150d9c221ad29e51fbe1a11d94d22a75c3f",
+      "frames": 87,
+      "region": "top",
+      "text": [
+        580,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "088c7ae87c433a530d6f9b9084579b1a88ac11e67e0dbf526343b1605e0a30a8",
+      "frames": 91,
+      "region": "top",
+      "text": [
+        582,
+        29,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "08a34da5e101cf9a84b0e8ef405681e7b6b9b3ec2d026862bec55cd48bc2ac3c",
+      "frames": 236,
+      "region": "top",
+      "text": [
+        580,
+        26,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "08aa54ecf9943e70d760ed3cdec08538341a0ad0a024dbc2f7fc87561338ac4a",
+      "frames": 127,
+      "region": "top",
+      "text": [
+        548,
+        29,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "08d9282fac0505ded3f9b81d5fd8c0c59cc9c45ca483dc8144977f1bd83892a6",
+      "frames": 98,
+      "region": "top",
+      "text": [
+        442,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "08df3da0dfc64b52e7875cce69b114723cdf77177ba7025d2c2ae77302a3530a",
+      "frames": 107,
+      "region": "top",
+      "text": [
+        565,
+        27,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "08f56f48b3493ac65366bc2cefbffdfe5c1dc35d2bb4e0418b2d29b3ae45f14d",
+      "frames": 141,
+      "region": "top",
+      "text": [
+        507,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "08fafd41e61e57ae4a88d73d4d3a07f29881815b3c4f63f729ecbdfe16e65430",
+      "frames": 107,
+      "region": "top",
+      "text": [
+        527,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0903f8ae810b0a2d363c8ed4cda6f364df04a3dd3c3aef64dc2d66279c327d4c",
+      "frames": 139,
+      "region": "top",
+      "text": [
+        563,
+        28,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0910a1902c4f195048e3d440abf9aee3c8224d01d838a2ca9fe04e06d9195e06",
+      "frames": 131,
+      "region": "top",
+      "text": [
+        479,
+        27,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "09268e9a555aeda4785dff7a98110e3c0a802964e946847143e5a3ce9a335231",
+      "frames": 158,
+      "region": "top",
+      "text": [
+        569,
+        32,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0927c490b255036b9232bd8e563584baab75b715e820ebe6f9162bc45eea1584",
+      "frames": 71,
+      "region": "top",
+      "text": [
+        436,
+        29,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "094fe0f2d9d1b9e6bed2283f519eff97480a562174c71c842c52d80d6c669ae7",
+      "frames": 151,
+      "region": "bottom",
+      "text": [
+        472,
+        288,
+        539,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0951f813534f4c3d592053b9f34e64378607d56c877a8adb0f03a5d63906d57b",
+      "frames": 119,
+      "region": "top",
+      "text": [
+        543,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0953f832563880603ff933dc14168cee8234087708b153ef74dbe2a1dae1b2e6",
+      "frames": 228,
+      "region": "top",
+      "text": [
+        535,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "095788bd0c73af6caf135f81acf912a0f5e37d9fff6065a204f06dbb9086fd27",
+      "frames": 107,
+      "region": "top",
+      "text": [
+        563,
+        28,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "097e0122e19967f433ae1d6b1bcd4e5ef916cb9640cdb74daf461b700fd682c4",
+      "frames": 115,
+      "region": "top",
+      "text": [
+        496,
+        27,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "09a1c356d6181c0822ddf376c7dd4537057c6823dbb7c340b04849a8366d4335",
+      "frames": 142,
+      "region": "top",
+      "text": [
+        453,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "09b640381b01656c707d60251968cd94f7a2791c9d04b3192c7152f581cea2c2",
+      "frames": 112,
+      "region": "top",
+      "text": [
+        580,
+        26,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "09f11b6c009dba953ed3d483903459473c583e55247095d341d2b7e218bda02d",
+      "frames": 145,
+      "region": "top",
+      "text": [
+        534,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0a3cb2967a87edee535ecb0e4dfafc8df5f08ac9c3cc7bef55ede4833dd91085",
+      "frames": 185,
+      "region": "top",
+      "text": [
+        556,
+        28,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0a40cc0e5e5d6bc187125eb0bb7a4860fa30a567479c42027978db932a87dba7",
+      "frames": 141,
+      "region": "top",
+      "text": [
+        546,
+        27,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0a44e6257fd43e28ad1d799433153e3dd80675785da93a3b4fa69ea8a1601339",
+      "frames": 123,
+      "region": "top",
+      "text": [
+        539,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0a6a26d348f531cb59e7c3e2750102d63b7c2fb2b8ad9315cc420a04eeddb10b",
+      "frames": 102,
+      "region": "top",
+      "text": [
+        571,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0a6b5fb093a90a8c4f12d8a4482c8f3a7dfba8979f8287517194f95b6ef6f827",
+      "frames": 108,
+      "region": "top",
+      "text": [
+        553,
+        29,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0a717c6f4f10f39aec69c65b550914cd389a879eb005a03afc5875ab2bb206f8",
+      "frames": 79,
+      "region": "top",
+      "text": [
+        560,
+        27,
+        623,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0a75c31e09b7b16fc2c45069545f19404c9ac93ef142665a8da1bbcd9a87d414",
+      "frames": 124,
+      "region": "top",
+      "text": [
+        523,
+        25,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0a7a1c54c2feb2ac412671873464c5a8fa55a05b7a64eeaeab652a01f1500090",
+      "frames": 73,
+      "region": "top",
+      "text": [
+        513,
+        27,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "0a804cba69c83703547b583c88a5600cf72b140fd35731fe1bf7418b13ef1b2a",
+      "frames": 170,
+      "region": "bottom",
+      "text": [
+        410,
+        288,
+        601,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 170,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "0a8a39daad437217760f1d2645b36271717a6864fddba28b2dd0fe1ff86d36c8",
+      "frames": 309,
+      "region": "top",
+      "text": [
+        547,
+        28,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0abae23e0a5901929761d8f207e0e22806a240a918d2a36c7887e1c4870a629f",
+      "frames": 127,
+      "region": "top",
+      "text": [
+        542,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0abb0e2ee0ea7c7c1d54103f9c4ec06d9265ed8d44af735a0f5f640190760e14",
+      "frames": 123,
+      "region": "top",
+      "text": [
+        552,
+        28,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0ad5e727b4a0f1449f1ca351a54e27d41b36daa16488b56b2e27b4480a12c154",
+      "frames": 123,
+      "region": "top",
+      "text": [
+        520,
+        28,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0ae47688d5fd3823d232694d04aebc5d2512a01ee8418a16b36fb94739630af9",
+      "frames": 125,
+      "region": "top",
+      "text": [
+        509,
+        28,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0b076f40faa750dbcd826e79408269fd808ea7ad0c8950ca8ef0e67d70a223e2",
+      "frames": 90,
+      "region": "top",
+      "text": [
+        594,
+        29,
+        622,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0b1a52c34bc5426e31cd236c7d4a0123f9096c05bed0ee1c43a09a9ad500e5aa",
+      "frames": 119,
+      "region": "top",
+      "text": [
+        532,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0b332c0651499b8201542d433a85d3ec94a805ab619f4e07d7542d34f2472ea5",
+      "frames": 268,
+      "region": "top",
+      "text": [
+        531,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0b729ebb6ce7127993919c9774ae84c062f22e1c70895bf1c535fba0b9fd26b9",
+      "frames": 153,
+      "region": "top",
+      "text": [
+        570,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0b7d25af3b25f60acdf829929b09612ce55d794714f18b1da6645e31d8b8e7bb",
+      "frames": 106,
+      "region": "top",
+      "text": [
+        554,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0bb1419c9568688e4e1c1986500b5c6d235e7c3ed85c8a16be1b0fc5be48ff75",
+      "frames": 140,
+      "region": "bottom",
+      "text": [
+        471,
+        289,
+        539,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "11285bf1e32d53b18b72e7f497aa339b8e2694e0caef0c98ca59406a232c9665",
+      "frames": 165,
+      "region": "bottom",
+      "text": [
+        476,
+        286,
+        551,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "116bd341bbe067e44242fbd885e7fe3a5abec91763892e968a6a7ebe0915a5ca",
+      "frames": 197,
+      "region": "bottom",
+      "text": [
+        406,
+        287,
+        602,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 152,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "123400840c8cf163d16786b6fa5cc3a5f334b91ad02dd762a35a46d6277bc252",
+      "frames": 181,
+      "region": "bottom",
+      "text": [
+        490,
+        285,
+        535,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "177ea7424f67ec8726d4cda8f8e8dcddba3723b0af57e8eaf84b881329f6756a",
+      "frames": 166,
+      "region": "bottom",
+      "text": [
+        436,
+        286,
+        588,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 2,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "1d6bc230edaecec7737305877d483c5c8c570292753d0b7ccd55c609503f845a",
+      "frames": 181,
+      "region": "bottom",
+      "text": [
+        361,
+        285,
+        607,
+        317
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 181,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "1dec14ba18d362e9b4f01ce37a12769978de8a13ca6bf34165a02e2970e0181c",
+      "frames": 226,
+      "region": "bottom",
+      "text": [
+        434,
+        288,
+        592,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "1f54ea695afe122dcce76a71ab533c25339e8a56a49c5470c8da6a988f0e5706",
+      "frames": 166,
+      "region": "bottom",
+      "text": [
+        482,
+        286,
+        540,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "2036a43b764201e25980c1b9c83fd2fb17401b042301a9f2de85ba87469c41b3",
+      "frames": 182,
+      "region": "bottom",
+      "text": [
+        432,
+        286,
+        592,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "2310845a1bf5fd863023c93b770ec7e5d1e9d392560ce0e33c8270d8927790ea",
+      "frames": 180,
+      "region": "bottom",
+      "text": [
+        447,
+        286,
+        578,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "25e08bfb5263bc7acd05fa2e7078e184efb212c5eb6b5d393c41aaf45960b60b",
+      "frames": 181,
+      "region": "bottom",
+      "text": [
+        380,
+        288,
+        610,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 181,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "28a6b1710088bb9c69b9a6e7e7161d4c502159bf2991ddf8a2a04d3fd7ab709a",
+      "frames": 180,
+      "region": "bottom",
+      "text": [
+        376,
+        286,
+        611,
+        318
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 180,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "2bcbc8229922deaf2c59209a369899ea87071131cd0a2c75b15f67197d79f221",
+      "frames": 200,
+      "region": "bottom",
+      "text": [
+        445,
+        286,
+        577,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "2f3841ab7796bf865c227b59046e76d624d50b75f4170d9d79c11a073495d655",
+      "frames": 195,
+      "region": "bottom",
+      "text": [
+        458,
+        288,
+        568,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "2feb25fd68936c437462e1c04a7e67708f09c0da9bfeb402e6244b5bed39ea32",
+      "frames": 167,
+      "region": "bottom",
+      "text": [
+        409,
+        286,
+        614,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 167,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "2feef4ac322562a3da6b660ba43b0feb60dab1b7c49c8370d86ec0bb391da425",
+      "frames": 150,
+      "region": "bottom",
+      "text": [
+        430,
+        286,
+        578,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "326ae7c6180553264aaa62675f1c394932888140404cf4fac76d97627be38995",
+      "frames": 210,
+      "region": "bottom",
+      "text": [
+        394,
+        287,
+        617,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 90,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "32e946ce8ecaa31b8f74d641ed53ec49498b59e8507dedda7e5fb7817cdc0d3e",
+      "frames": 151,
+      "region": "bottom",
+      "text": [
+        470,
+        286,
+        539,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "33edff9b35756da794c2a2edf1dba44c906dda34765c1605743f44fb2d1ee659",
+      "frames": 210,
+      "region": "bottom",
+      "text": [
+        463,
+        284,
+        602,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "3a25dad6089475d2c373fd6c3fc070dfcb35ec6bbadf486e1f38e6d764d066d1",
+      "frames": 181,
+      "region": "bottom",
+      "text": [
+        460,
+        287,
+        554,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "3db4738f0d8c9b113f5ed84615bdd5d7ee56ecd676dad2f4be58d50c804282c7",
+      "frames": 144,
+      "region": "bottom",
+      "text": [
+        468,
+        288,
+        556,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "3f074718be7e782127b6a089a2e15931a5d84d752c10d0aded49482e325feb42",
+      "frames": 166,
+      "region": "bottom",
+      "text": [
+        421,
+        288,
+        589,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 40,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "4128bc5e7e42c3b653895a800e1365a28fd988618d8a09cf66416dfe85e388cf",
+      "frames": 197,
+      "region": "bottom",
+      "text": [
+        436,
+        286,
+        578,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "427ca904554c3c21eacfc41c0922be45a5e44c51f786dd5780ffdd0724942a2f",
+      "frames": 196,
+      "region": "bottom",
+      "text": [
+        426,
+        287,
+        596,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "42df2f5df2a4024095d614a894ddcbb1e9b3be82569569f39734396f19deba16",
+      "frames": 183,
+      "region": "bottom",
+      "text": [
+        483,
+        287,
+        540,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "45e989fcfbff65c53debe1ec40a5df46a2a41163efd702cccb44fb7f87871a96",
+      "frames": 132,
+      "region": "bottom",
+      "text": [
+        481,
+        288,
+        541,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "46c1a8d5f35287f84987d5125525720553127e334148ec1bb85d715f5fb292e9",
+      "frames": 212,
+      "region": "bottom",
+      "text": [
+        443,
+        288,
+        579,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "49271589f73829e5f9c873bcdd3e9bbda6db4b7398077b0a9a542abe6de99d5f",
+      "frames": 183,
+      "region": "bottom",
+      "text": [
+        423,
+        288,
+        591,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 5,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "49d2225e6dee48d1fd6a6dc2b6a9f479e721a1dee3904d62ee5d589546a986df",
+      "frames": 196,
+      "region": "bottom",
+      "text": [
+        437,
+        287,
+        586,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "4a5a5951680df2513a0c366767f48a7b3f1601bcb1c677a2db17a130dca2f944",
+      "frames": 165,
+      "region": "bottom",
+      "text": [
+        402,
+        287,
+        608,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 85,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "4bb5cb4f299b73b5a4a140f149a6d4b67efc86e557cfd3fe74c5e33907018cc1",
+      "frames": 181,
+      "region": "bottom",
+      "text": [
+        478,
+        287,
+        544,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "4ec88ef1fafb2d1e9cb130a28d663b903bd1aed5f48663dcf7ac6da28bf3cca1",
+      "frames": 169,
+      "region": "bottom",
+      "text": [
+        427,
+        287,
+        581,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 42,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "52968fce46ebbb76e95b6d7946979cdbffc1a62ed133b487ae23c1444727324e",
+      "frames": 211,
+      "region": "bottom",
+      "text": [
+        438,
+        288,
+        570,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "535f60705e1b37e617c4ce73eb0da90b2ae5f2e51ffbbe4a8ef8ec08f9b2a1ef",
+      "frames": 181,
+      "region": "bottom",
+      "text": [
+        457,
+        287,
+        553,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "542be055dc01da70755b3035340daedada1cb9a44fe0400a800919ad6477a9f1",
+      "frames": 195,
+      "region": "bottom",
+      "text": [
+        459,
+        288,
+        567,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "556f2d0aebe745c79deb6a608cde42e7c94bf8dbdb9b15a7a3d22ec2d1ce65b1",
+      "frames": 167,
+      "region": "bottom",
+      "text": [
+        475,
+        287,
+        533,
+        315
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "5a66826ae62e6b52a34db99bfbcf15c6fd4c13b57c6ff472fb63202e3ca169fe",
+      "frames": 225,
+      "region": "bottom",
+      "text": [
+        386,
+        287,
+        611,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 157,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "5ba502a7ed2485e78ef90581c4526c758e0ec69bf4ff3d86d7999c29bcef5181",
+      "frames": 165,
+      "region": "bottom",
+      "text": [
+        317,
+        291,
+        609,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 165,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "5c2cd39271b61f956ae9ef9b80501ea2fcc096899ad1cd81f0054b87cdd64acd",
+      "frames": 182,
+      "region": "bottom",
+      "text": [
+        472,
+        291,
+        552,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "64084bd1421ec61e6721e87e180f6dd49d2d22fb895589d4c43e181dfac2aa02",
+      "frames": 135,
+      "region": "bottom",
+      "text": [
+        476,
+        288,
+        546,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "6735ef53f2b954efa42cad624ad81ef095c5fe9be646b277513edeb29fde3449",
+      "frames": 150,
+      "region": "bottom",
+      "text": [
+        491,
+        288,
+        533,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "6c32f3515944edf2e6d6e51a2c9b64a50c854fb4750f0b4f0dfc6aed81f2fccc",
+      "frames": 167,
+      "region": "bottom",
+      "text": [
+        435,
+        286,
+        578,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "6cd8e243f38c042bc697dabee2fb168f8c3b75d65abe0d6727e4b1c0ab90adf5",
+      "frames": 167,
+      "region": "bottom",
+      "text": [
+        419,
+        287,
+        592,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 64,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "6cf016380ecfb238cefcdd334d93bf18072a5de2f7968751fbe30ef0349a00f6",
+      "frames": 167,
+      "region": "bottom",
+      "text": [
+        438,
+        286,
+        575,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    }
+  ],
+  "fixtureClips": [
+    {
+      "hash": "246b316087ab603200f19ef05ca5595dc580743ac7fdd604620d38c7cea0fb46",
+      "frames": 97,
+      "region": "top",
+      "text": [
+        602,
+        28,
+        623,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470",
+      "frames": 112,
+      "region": "top",
+      "text": [
+        593,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449",
+      "frames": 107,
+      "region": "none",
+      "text": [],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": true
+    },
+    {
+      "hash": "1f1be4d30fb1d1d2ac33106c2ebfca2939e25accb2d347bf85dbb9d76ede91e7",
+      "frames": 151,
+      "region": "bottom",
+      "text": [
+        484,
+        296,
+        541,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4",
+      "frames": 158,
+      "region": "bottom",
+      "text": [
+        477,
+        289,
+        545,
+        316
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "1ed5bf82e340648d39e0b74449f070a97c0bd3eaa61a4d179b72d904a497e077",
+      "frames": 158,
+      "region": "bottom",
+      "text": [
+        483,
+        296,
+        540,
+        315
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d",
+      "frames": 210,
+      "region": "bottom",
+      "text": [
+        345,
+        295,
+        603,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 114,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64",
+      "frames": 155,
+      "region": "top",
+      "text": [
+        291,
+        26,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 26,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "0fd730d69c10f62d5a872602175a8d7e2a4264443edda2de213f663504fdcfd9",
+      "frames": 159,
+      "region": "top",
+      "text": [
+        238,
+        29,
+        621,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "beae13e97ca51fef5d4c283c49879a267f639d859aea2814ccef769a3e74e600",
+      "frames": 149,
+      "region": "top",
+      "text": [
+        300,
+        27,
+        622,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab",
+      "frames": 167,
+      "region": "bottom",
+      "text": [
+        311,
+        293,
+        614,
+        323
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 143,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a",
+      "frames": 119,
+      "region": "top",
+      "text": [
+        599,
+        29,
+        621,
+        46
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0551b795f9679df95e539ba47a0bb2f5d17323e25967fa1b14f8ac0a3a490084",
+      "frames": 152,
+      "region": "top",
+      "text": [
+        561,
+        29,
+        621,
+        43
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "5ba502a7ed2485e78ef90581c4526c758e0ec69bf4ff3d86d7999c29bcef5181",
+      "frames": 165,
+      "region": "bottom",
+      "text": [
+        317,
+        291,
+        609,
+        322
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 165,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "0a717c6f4f10f39aec69c65b550914cd389a879eb005a03afc5875ab2bb206f8",
+      "frames": 79,
+      "region": "top",
+      "text": [
+        560,
+        27,
+        623,
+        47
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false,
+      "noCaption": false
+    },
+    {
+      "hash": "0c1acb73299f0960068b97977efdf5e2e4746f75194b9f86b0443460bfcec3f4",
+      "frames": 327,
+      "region": "bottom",
+      "text": [
+        64,
+        302,
+        578,
+        324
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 320,
+      "overlapsSigning": true,
+      "noCaption": false
+    },
+    {
+      "hash": "94a26eb2dac3ff16e15c0c403f78dbd9db7b1dea346f844dbaa0d6703e3f9b17",
+      "frames": 380,
+      "region": "bottom",
+      "text": [
+        31,
+        302,
+        608,
+        348
+      ],
+      "textFullyCovered": true,
+      "handCandidateFrames": 271,
+      "overlapsSigning": true,
+      "noCaption": false
+    }
+  ]
+}

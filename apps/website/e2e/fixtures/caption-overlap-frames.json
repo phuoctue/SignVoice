@@ -153,5 +153,60 @@
     ],
     "allowedOverlap": [],
     "sha256": "fe9e3a024813baf3cec9575af1978e20931d1da6fe8ca17a3d13e9f0c3b5553f"
+  },
+  {
+    "clip": "dong-ho-bao-thuc",
+    "hash": "5ba502a7ed2485e78ef90581c4526c758e0ec69bf4ff3d86d7999c29bcef5181",
+    "frame": 31,
+    "fps": 30,
+    "file": "dong-ho-bao-thuc-31.png",
+    "size": [
+      640,
+      360
+    ],
+    "text": [
+      317,
+      291,
+      609,
+      323
+    ],
+    "hand": [
+      379,
+      258,
+      432,
+      360
+    ],
+    "allowedOverlap": [
+      379,
+      288,
+      432,
+      325
+    ],
+    "sha256": "a16bafd808d5581db79fb1d53de2f90a2f59ee75f8b3177f7db92a07d152b7a2"
+  },
+  {
+    "clip": "tap-the",
+    "hash": "0a717c6f4f10f39aec69c65b550914cd389a879eb005a03afc5875ab2bb206f8",
+    "frame": 51,
+    "fps": 29.97002997002997,
+    "file": "tap-the-51.png",
+    "size": [
+      640,
+      360
+    ],
+    "text": [
+      560,
+      27,
+      623,
+      47
+    ],
+    "hand": [
+      384,
+      50,
+      412,
+      67
+    ],
+    "allowedOverlap": [],
+    "sha256": "859dc9b06272b73ab09359a4deb5d9a7dce9c6580b653f6dd9d7c1cf74814684"
   }
 ]
