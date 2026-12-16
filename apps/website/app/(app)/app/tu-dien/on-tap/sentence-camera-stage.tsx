@@ -23,7 +23,7 @@ export type SentenceCameraStageProps = {
 	saving?: boolean;
 	saveError?: string;
 	onRetrySave?: () => void;
-	onWordScored: (wordEntryId: string, info: CameraRecallScoredInfo) => void;
+	onWordScored: (wordEntryId: string, info: CameraRecallScoredInfo, wordTopicId?: string) => void;
 	onSelectWordForRetry: (chipIndex: number) => void;
 	onAdvanceSentence: () => void;
 };
@@ -49,28 +49,29 @@ function SentenceCameraStageInner({
 	const [pending, setPending] = useState<{
 		cardKey: string;
 		entryId: string;
+		topicId: string;
 		info: CameraRecallScoredInfo;
 	} | null>(null);
 	const currentPending = pending?.cardKey === activeCardKey ? pending : null;
 	const passedCount = state.chips.filter((c) => c.status === "passed").length;
 	const allPassed = isSentenceSequencePassed(state);
 
-	function handleWordResult(entryId: string, info: CameraRecallScoredInfo) {
+	function handleWordResult(entryId: string, wordTopicId: string, info: CameraRecallScoredInfo) {
 		// Self-check already revealed the reference video before tapping Đúng / Chưa đúng, so advance right away.
 		if (info.outcome.mode === "self_check") {
 			setPending(null);
-			onWordScored(entryId, info);
+			onWordScored(entryId, info, wordTopicId);
 			return;
 		}
 		// Camera-scored word stays visible so the learner can inspect score + compare against reference video.
-		setPending({ cardKey: activeCardKey, entryId, info });
+		setPending({ cardKey: activeCardKey, entryId, topicId: wordTopicId, info });
 	}
 
 	function handleContinueAfterWord() {
 		if (!currentPending) return;
-		const { entryId, info } = currentPending;
+		const { entryId, topicId, info } = currentPending;
 		setPending(null);
-		onWordScored(entryId, info);
+		onWordScored(entryId, info, topicId);
 	}
 
 	return (
@@ -113,6 +114,7 @@ function SentenceCameraStageInner({
 										: chip.status;
 								const canRetry =
 									!saving &&
+									!state.submitted &&
 									(chip.status === "failed" || (state.completed && chip.status !== "active"));
 								const statusLabel =
 									liveStatus === "passed"
@@ -136,7 +138,7 @@ function SentenceCameraStageInner({
 													if (currentPending) {
 														const flushed = currentPending;
 														setPending(null);
-														onWordScored(flushed.entryId, flushed.info);
+														onWordScored(flushed.entryId, flushed.info, flushed.topicId);
 													}
 													onSelectWordForRetry(idx);
 												}
@@ -172,9 +174,10 @@ function SentenceCameraStageInner({
 					sampleVideoUrl={activeChip.videoPath}
 					samplePosterUrl={activeChip.posterPath}
 					signTemplate={activeChip.signTemplate}
+					cameraExempt={activeChip.cameraExempt}
 					policy={policy}
 					forceSelfCheckReason={!state.orderApproved ? "order_not_approved" : undefined}
-					onResult={(info) => handleWordResult(activeChip.entryId, info)}
+					onResult={(info) => handleWordResult(activeChip.entryId, activeChip.topicId, info)}
 					onContinue={currentPending ? handleContinueAfterWord : undefined}
 				/>
 			)}
@@ -189,7 +192,7 @@ function SentenceCameraStageInner({
 					sampleVideoUrl={state.videoUrl}
 					signTemplate={null}
 					policy={policy}
-					onResult={(info) => handleWordResult(state.unitId, info)}
+					onResult={(info) => handleWordResult(state.unitId, state.topicId, info)}
 					onContinue={currentPending ? handleContinueAfterWord : undefined}
 				/>
 			)}

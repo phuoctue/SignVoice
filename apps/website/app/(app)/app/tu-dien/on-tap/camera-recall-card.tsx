@@ -67,6 +67,7 @@ export type CameraRecallCardProps = {
 	sampleVideoUrl?: string;
 	samplePosterUrl?: string;
 	signTemplate?: SignTemplateRef | null;
+	cameraExempt?: boolean;
 	policy?: CameraPolicy;
 	forceSelfCheckReason?: CameraFallbackReason;
 	initialOutcome?: WordRecallOutcome;
@@ -83,6 +84,7 @@ function CameraRecallCardInner({
 	sampleVideoUrl,
 	samplePosterUrl,
 	signTemplate,
+	cameraExempt = false,
 	policy = DEFAULT_CAMERA_POLICY,
 	forceSelfCheckReason,
 	initialOutcome,
@@ -102,6 +104,7 @@ function CameraRecallCardInner({
 
 	const resolution = resolveWordReviewMode({
 		signTemplate,
+		cameraExempt,
 		policy,
 		cameraAvailable,
 		permissionDenied,
@@ -505,6 +508,7 @@ function CameraRecallCardInner({
 
 	const canUseCameraAgain =
 		!forceSelfCheckReason &&
+		!cameraExempt &&
 		Boolean(signTemplate) &&
 		cameraAvailable &&
 		!permissionDenied &&

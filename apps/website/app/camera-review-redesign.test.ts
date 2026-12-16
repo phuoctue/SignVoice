@@ -40,6 +40,7 @@ const ENTRY_1 = "000000000000000000000001";
 const ENTRY_2 = "000000000000000000000002";
 const ENTRY_3 = "000000000000000000000003";
 const TOPIC_ID = "1123456789abcdef01234567";
+const CROSS_TOPIC_ID = "1123456789abcdef01234568";
 const UNIT_1 = "5123456789abcdef01234561";
 const UNIT_2 = "5123456789abcdef01234562";
 const QUIZ_ID = "6123456789abcdef01234567";
@@ -122,6 +123,17 @@ test("resolveWordReviewMode selects camera only when template and camera are ava
 			manualSelfCheck: true,
 		}),
 		{ mode: "self_check", fallbackReason: "manual" },
+	);
+
+	// Camera-exempt word always falls back to self_check even when camera and READY template are present.
+	assert.deepEqual(
+		resolveWordReviewMode({
+			signTemplate: readyTemplate,
+			cameraExempt: true,
+			policy: DEFAULT_CAMERA_POLICY,
+			cameraAvailable: true,
+		}),
+		{ mode: "self_check", fallbackReason: "no_template" },
 	);
 
 	// Provisional sentence order forces self_check even when template and camera are ready.
@@ -653,4 +665,211 @@ test("buildCombinedReviewItems interleaves words and sentences cleanly", () => {
 		buildCombinedReviewItems(words, sentences).map((item) => item.key),
 		[`w:${ENTRY_1}`, `w:${ENTRY_2}`, `s:${UNIT_1}`, `w:${ENTRY_3}`, `s:${UNIT_2}`],
 	);
+});
+
+test("RVBE-FIX1: cross-topic camera sentence preserves per-word topicId and cameraExempt across listing, due, and mixed quiz DTOs", () => {
+	const crossTopicUnit = {
+		id: UNIT_1,
+		topicId: TOPIC_ID,
+		order: 1,
+		title: "Bài học câu 1",
+		type: "SENTENCE",
+		contentVersion: 3,
+		locked: false,
+		lockReason: null,
+		unlock: { required: 2, remembered: 2, threshold: 2 },
+		availableExerciseTypes: ["WATCH_AND_PICK_MEANING", "ARRANGE_SIGNS"],
+		progress: {
+			seen: true,
+			meaningCorrect: true,
+			orderCorrect: false,
+			attempts: 2,
+			firstTryCorrect: 1,
+			nextReviewAt: null,
+		},
+		reviewStatus: "OWNER_APPROVED",
+		orderReviewStatus: "OWNER_APPROVED",
+		orderApproved: true,
+		vietnameseMeaning: "Tôi lắc đầu.",
+		progressAttempts: 2,
+		words: [
+			{
+				entryId: ENTRY_1,
+				topicId: CROSS_TOPIC_ID.toUpperCase(),
+				word: "tôi",
+				cameraExempt: false,
+				videoUrl: `/sign-media/${SHA_A}.mp4`,
+				thumbnailUrl: `/sign-media/${SHA_A}-3.jpg`,
+				signTemplate: readyTemplate,
+			},
+			{
+				entryId: ENTRY_2,
+				topicId: TOPIC_ID,
+				word: "lắc đầu",
+				cameraExempt: true,
+				videoUrl: `/sign-media/${SHA_B}.mp4`,
+				thumbnailUrl: "",
+				signTemplate: readyTemplate,
+			},
+		],
+	};
+
+	const decodedTopic = decodeCameraTopicSentences({
+		units: [crossTopicUnit],
+		summary: { total: 1, unlocked: 1, seen: 1, meaningCorrect: 1, due: 1 },
+	});
+	assert.ok(decodedTopic);
+	assert.equal(decodedTopic.units[0].words[0].topicId, CROSS_TOPIC_ID);
+	assert.equal(decodedTopic.units[0].words[0].cameraExempt, false);
+	assert.equal(decodedTopic.units[0].words[1].topicId, TOPIC_ID);
+	assert.equal(decodedTopic.units[0].words[1].cameraExempt, true);
+
+	const decodedDue = decodeCameraSentenceReviewDue({
+		units: [crossTopicUnit],
+		summary: { due: 1 },
+		limit: 30,
+	});
+	assert.ok(decodedDue);
+	assert.equal(decodedDue.units[0].words[0].topicId, CROSS_TOPIC_ID);
+	assert.equal(decodedDue.units[0].words[1].cameraExempt, true);
+
+	const reviewItem = cameraSentenceUnitToReviewItem(decodedTopic.units[0]);
+	assert.equal(reviewItem.topicId, TOPIC_ID);
+	assert.equal(reviewItem.words[0].topicId, CROSS_TOPIC_ID);
+	assert.equal(reviewItem.words[0].cameraExempt, false);
+	assert.equal(reviewItem.words[1].topicId, TOPIC_ID);
+	assert.equal(reviewItem.words[1].cameraExempt, true);
+
+	// Mixed CAMERA review quiz SENTENCE question preserves cross-topic word topicId and cameraExempt too.
+	const decodedQuiz = decodeReviewQuiz({
+		_id: QUIZ_ID,
+		status: "DRAFT",
+		kind: "CAMERA",
+		questions: [
+			{
+				type: "SENTENCE",
+				unitId: UNIT_1,
+				topicId: TOPIC_ID,
+				sentence: crossTopicUnit,
+				captured: false,
+				capturedAt: null,
+				result: null,
+			},
+		],
+		result: null,
+		libraryChanged: false,
+		grading: false,
+		createdAt: "2026-12-16T00:00:00.000Z",
+	});
+	assert.ok(decodedQuiz);
+	const quizSentence = decodedQuiz.questions[0].sentence;
+	assert.ok(quizSentence);
+	const quizItem = cameraSentenceUnitToReviewItem(quizSentence);
+	assert.equal(quizItem.words[0].topicId, CROSS_TOPIC_ID);
+	assert.equal(quizItem.words[1].cameraExempt, true);
+	assert.deepEqual(
+		resolveWordReviewMode({
+			signTemplate: quizItem.words[1].signTemplate,
+			cameraExempt: quizItem.words[1].cameraExempt,
+			policy: DEFAULT_CAMERA_POLICY,
+			cameraAvailable: true,
+		}),
+		{ mode: "self_check", fallbackReason: "no_template" },
+	);
+});
+
+test("RVBE-FIX1: partial-topic homework forwards assignmentId to GET /topics/:id/sentences/camera and omits invalid/absent IDs", async () => {
+	const topicPayload = {
+		units: [
+			{
+				id: UNIT_1,
+				topicId: TOPIC_ID,
+				order: 1,
+				title: "Bài học câu 1",
+				type: "SENTENCE",
+				contentVersion: 3,
+				locked: false,
+				lockReason: null,
+				unlock: { required: 1, remembered: 1, threshold: 1 },
+				availableExerciseTypes: ["WATCH_AND_PICK_MEANING"],
+				progress: null,
+				orderApproved: true,
+				vietnameseMeaning: "Tôi đi học.",
+				progressAttempts: 0,
+				words: [
+					{
+						entryId: ENTRY_1,
+						topicId: CROSS_TOPIC_ID,
+						word: "tôi",
+						cameraExempt: false,
+						videoUrl: `/sign-media/${SHA_A}.mp4`,
+						thumbnailUrl: "",
+						signTemplate: readyTemplate,
+					},
+				],
+			},
+		],
+		summary: { total: 1, unlocked: 1, seen: 0, meaningCorrect: 0, due: 0 },
+	};
+
+	const paths: string[] = [];
+	const mockReq: SessionRequest = async (path, decode) => {
+		paths.push(path);
+		const out = decode(topicPayload);
+		if (!out) throw new Error("decode failed");
+		return out;
+	};
+
+	await fetchTopicCameraSentences(mockReq, TOPIC_ID, undefined, ASSIGNMENT_ID.toUpperCase());
+	await fetchTopicCameraSentences(mockReq, TOPIC_ID, undefined, "not-an-object-id");
+	await fetchTopicCameraSentences(mockReq, TOPIC_ID);
+
+	assert.deepEqual(paths, [
+		`/api/v1/learning/topics/${TOPIC_ID}/sentences/camera?assignmentId=${ASSIGNMENT_ID}`,
+		`/api/v1/learning/topics/${TOPIC_ID}/sentences/camera`,
+		`/api/v1/learning/topics/${TOPIC_ID}/sentences/camera`,
+	]);
+});
+
+test("RVBE-FIX1: single-use camera receipts are never reused across chips or after sentence submission", () => {
+	let state = createSentenceSequenceState({
+		unitId: UNIT_1,
+		topicId: TOPIC_ID,
+		title: "Câu 1",
+		sentenceText: "Tôi uống nước",
+		contentVersion: 3,
+		progressAttempts: 0,
+		orderApproved: true,
+		words: [
+			{ entryId: ENTRY_1, topicId: CROSS_TOPIC_ID, word: "tôi", signTemplate: readyTemplate },
+			{ entryId: ENTRY_2, topicId: TOPIC_ID, word: "uống nước", signTemplate: readyTemplate },
+		],
+	});
+	state = recordSentenceWordOutcome(state, {
+		passed: true,
+		mode: "camera",
+		attemptId: "receipt_single_0001",
+		cameraAttemptSaved: true,
+	});
+	state = recordSentenceWordOutcome(state, {
+		passed: true,
+		mode: "camera",
+		attemptId: "receipt_single_0001",
+		cameraAttemptSaved: true,
+	});
+
+	// Duplicate receipt within one sentence payload must never be emitted twice.
+	const deduped = buildSentenceCameraReviewWords(state);
+	assert.equal(deduped[0].source, "CAMERA");
+	assert.equal(deduped[0].source === "CAMERA" ? deduped[0].cameraAttemptId : "", "receipt_single_0001");
+	assert.equal(deduped[1].source, "SELF_CHECK");
+
+	// Previously consumed receipt (e.g. spent on an earlier WORD question or sentence) must never be reused.
+	const consumed = new Set(["receipt_single_0001"]);
+	const afterConsumed = buildSentenceCameraReviewWords(state, consumed);
+	assert.equal(afterConsumed.some((w) => w.source === "CAMERA"), false);
+
+	// Once a sentence is submitted, retrySentenceWordAt refuses partial chip retry so sibling consumed receipts are never resubmitted.
+	const submittedState = { ...state, submitted: true };
+	assert.equal(retrySentenceWordAt(submittedState, 1), submittedState);
 });

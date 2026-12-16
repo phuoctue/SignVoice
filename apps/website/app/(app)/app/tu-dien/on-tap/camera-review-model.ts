@@ -39,6 +39,7 @@ export function mapFallbackToSelfCheckReason(reason?: CameraFallbackReason): Sen
 
 export function resolveWordReviewMode(input: {
 	signTemplate?: SignTemplateRef | null;
+	cameraExempt?: boolean;
 	policy?: Pick<CameraPolicy, "allowedTemplateStatuses">;
 	cameraAvailable: boolean;
 	permissionDenied?: boolean;
@@ -60,6 +61,9 @@ export function resolveWordReviewMode(input: {
 	}
 	if (!input.cameraAvailable) {
 		return { mode: "self_check", fallbackReason: "no_camera" };
+	}
+	if (input.cameraExempt) {
+		return { mode: "self_check", fallbackReason: "no_template" };
 	}
 	const hasTemplate = isSignTemplateAvailable(
 		input.signTemplate,
@@ -85,6 +89,7 @@ export type SentenceWordTarget = {
 	entryId: string;
 	topicId: string;
 	word: string;
+	cameraExempt?: boolean;
 	definition?: string;
 	videoPath?: string;
 	posterPath?: string;
@@ -126,13 +131,15 @@ export type SentenceSequenceState = {
 	activeIndex: number;
 	wholeSentenceOutcome?: WordRecallOutcome;
 	completed: boolean;
+	submitted?: boolean;
 };
 
 export function cameraSentenceUnitToReviewItem(unit: CameraSentenceUnitItem): SentenceReviewItem {
 	const words: SentenceWordTarget[] = unit.words.map((w) => ({
 		entryId: w.entryId,
-		topicId: unit.topicId,
+		topicId: w.topicId ?? unit.topicId,
 		word: w.word,
+		...(w.cameraExempt !== undefined ? { cameraExempt: w.cameraExempt } : {}),
 		videoPath: w.videoPath,
 		posterPath: w.posterPath,
 		signTemplate: w.signTemplate,
@@ -172,17 +179,20 @@ export function createSentenceSequenceState(item: SentenceReviewItem): SentenceS
 		chips,
 		activeIndex: 0,
 		completed: false,
+		submitted: false,
 	};
 }
 
 /**
  * Builds the honest per-word payload for POST /learning/sentences/:id/camera-review.
  * Preserves the exact displayed chip order; only sends source:"CAMERA" when orderApproved
- * is true AND a genuine camera attempt receipt was persisted on the server.
+ * is true AND a fresh, unconsumed camera attempt receipt was persisted on the server.
  */
 export function buildSentenceCameraReviewWords(
 	state: SentenceSequenceState,
+	consumedAttemptIds?: ReadonlySet<string>,
 ): SentenceCameraWordInput[] {
+	const usedAttemptIds = new Set<string>(consumedAttemptIds);
 	return state.chips.map((chip) => {
 		const outcome = chip.outcome;
 		const passed = Boolean(outcome?.passed);
@@ -190,8 +200,10 @@ export function buildSentenceCameraReviewWords(
 			state.orderApproved &&
 			outcome?.mode === "camera" &&
 			outcome.attemptId &&
-			outcome.cameraAttemptSaved !== false
+			outcome.cameraAttemptSaved !== false &&
+			!usedAttemptIds.has(outcome.attemptId)
 		) {
+			usedAttemptIds.add(outcome.attemptId);
 			return {
 				entryId: chip.entryId,
 				source: "CAMERA" as const,
@@ -262,7 +274,8 @@ export function retrySentenceWordAt(
 	state: SentenceSequenceState,
 	index: number,
 ): SentenceSequenceState {
-	if (index < 0 || index >= state.chips.length) return state;
+	// Once submitted, sibling chips hold single-use receipts already consumed on the server.
+	if (state.submitted || index < 0 || index >= state.chips.length) return state;
 	const chips = state.chips.map((chip, idx) => {
 		if (idx === index) {
 			return { ...chip, status: "active" as const, outcome: undefined };
@@ -357,6 +370,7 @@ export type CombinedWordReviewItem = {
 	videoPath?: string;
 	posterPath?: string;
 	signTemplate?: SignTemplateRef | null;
+	cameraExempt?: boolean;
 	stubborn?: boolean;
 };
 

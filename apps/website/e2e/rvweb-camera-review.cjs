@@ -31,11 +31,14 @@ const captureAfter = process.env.RVWEB_AFTER_SCREENSHOTS === "1";
 const outDir = process.env.RVWEB_SCREENSHOT_DIR || "E:/WorkSpace/SignVoice/Image";
 
 const topicId = "1123456789abcdef01234567";
+const crossTopicId = "1123456789abcdef01234568";
 const topicNoSentencesId = "1123456789abcdef01234569";
 const userId = "2123456789abcdef01234567";
 const cameraQuizId = "3123456789abcdef01234567";
 const unitId1 = "5123456789abcdef01234567";
+const unitIdHw = "5123456789abcdef01234568";
 const todayQuizId = "7123456789abcdef01234567";
+const assignmentId = "8123456789abcdef01234567";
 
 const d1PackedFixture = JSON.parse(
   fs.readFileSync(path.join(__dirname, "../lib/sign-practice/__fixtures__/d1-packed.json"), "utf8"),
@@ -94,9 +97,9 @@ function makeWords() {
   });
 }
 
-function makeCameraSentenceUnit(words, progressAttempts = 0) {
+function makeCameraSentenceUnit(words, progressAttempts = 0, overrides = {}) {
   return {
-    id: unitId1,
+    id: overrides.id || unitId1,
     topicId,
     order: 1,
     title: "Bài học câu 1",
@@ -106,31 +109,35 @@ function makeCameraSentenceUnit(words, progressAttempts = 0) {
     lockReason: null,
     unlock: { required: 2, remembered: 2, threshold: 2 },
     availableExerciseTypes: ["ARRANGE_SIGNS", "WATCH_AND_PICK_MEANING"],
-    progress: {
+    progress: overrides.progress === undefined ? {
       seen: true,
       meaningCorrect: true,
       orderCorrect: false,
       attempts: progressAttempts,
       firstTryCorrect: progressAttempts > 0 ? 1 : 0,
       nextReviewAt: new Date(Date.now() - 3600_000).toISOString(),
-    },
+    } : overrides.progress,
     videoUrl: words[0].videoUrl,
     reviewStatus: "OWNER_APPROVED",
     orderReviewStatus: "OWNER_APPROVED",
     orderApproved: true,
-    vietnameseMeaning: "Xin chào, cảm ơn bạn.",
+    vietnameseMeaning: overrides.vietnameseMeaning || "Xin chào, cảm ơn bạn.",
     progressAttempts,
     words: [
       {
         entryId: words[0]._id,
+        topicId: crossTopicId,
         word: words[0].word,
+        cameraExempt: false,
         videoUrl: words[0].videoUrl,
         thumbnailUrl: words[0].thumbnailUrl,
         signTemplate: words[0].signTemplate,
       },
       {
         entryId: words[1]._id,
+        topicId,
         word: words[1].word,
+        cameraExempt: false,
         videoUrl: words[1].videoUrl,
         thumbnailUrl: words[1].thumbnailUrl,
         signTemplate: null,
@@ -284,8 +291,10 @@ async function setupApiRoutes(page, state) {
     }
 
     if (ep.includes("/camera-attempts") && method === "POST") {
+      const topicMatch = ep.match(/\/topics\/([a-f0-9]{24})\/camera-attempts$/i);
+      const postedTopicId = topicMatch ? topicMatch[1].toLowerCase() : "";
       const body = JSON.parse(req.postData() || "{}");
-      state.cameraAttempts.push(body);
+      state.cameraAttempts.push({ ...body, topicId: postedTopicId });
       return route.fulfill({ json: { success: true, data: { passed: body.outcome === "PASS", bypass: false, bestScore: body.score, unlocked: true } } });
     }
 
@@ -307,22 +316,45 @@ async function setupApiRoutes(page, state) {
 
     if (ep.endsWith(`/learning/topics/${topicId}`) || ep.endsWith(`/learning/topics/${topicNoSentencesId}`)) {
       const tid = ep.endsWith(topicNoSentencesId) ? topicNoSentencesId : topicId;
+      const hwItems = url.searchParams.get("assignmentId") === assignmentId
+        ? words.slice(0, 2).map((w) => ({ ...w, stage: "REMEMBERED" }))
+        : words;
       return route.fulfill({
         json: {
           success: true,
           data: {
             topic: { _id: tid, name: tid === topicNoSentencesId ? "Chủ đề chưa có câu" : "Giao tiếp và câu hỏi" },
             enrolled: true,
-            items: words,
-            summary: { total: 4, learning: 2, remembered: 2, review: 2 },
-            pagination: { page: 1, pages: 1, total: 4, limit: 20 },
+            items: hwItems,
+            summary: { total: hwItems.length, learning: 0, remembered: hwItems.length, review: 2 },
+            pagination: { page: 1, pages: 1, total: hwItems.length, limit: 20 },
           },
         },
       });
     }
 
-    // B1: Dedicated camera-sentence endpoints (never ARRANGE_SIGNS).
+    // B1 + RVBE-FIX1: Dedicated camera-sentence endpoint (supports optional ?assignmentId= for partial-topic homework).
     if (ep.endsWith(`/learning/topics/${topicId}/sentences/camera`)) {
+      const aid = url.searchParams.get("assignmentId");
+      state.cameraSentenceListQueries.push(url.search);
+      if (aid) {
+        assert.equal(aid, assignmentId, "Unexpected assignmentId on /sentences/camera");
+        return route.fulfill({
+          json: {
+            success: true,
+            data: {
+              units: [
+                makeCameraSentenceUnit(words, 0, {
+                  id: unitIdHw,
+                  progress: null,
+                  vietnameseMeaning: "Bài giao: Xin chào, cảm ơn bạn.",
+                }),
+              ],
+              summary: { total: 1, unlocked: 1, seen: 0, meaningCorrect: 0, due: 0 },
+            },
+          },
+        });
+      }
       assert.equal(url.search, "", "/topics/:id/sentences/camera must not pass unexpected query params");
       return route.fulfill({
         json: {
@@ -359,9 +391,10 @@ async function setupApiRoutes(page, state) {
       return route.fulfill({ status: 400, json: { success: false, message: "ARRANGE_SIGNS must not be called in camera review" } });
     }
 
-    if (ep.endsWith(`/learning/sentences/${unitId1}/camera-review`) && method === "POST") {
+    if ((ep.endsWith(`/learning/sentences/${unitId1}/camera-review`) || ep.endsWith(`/learning/sentences/${unitIdHw}/camera-review`)) && method === "POST") {
+      const targetUnitId = ep.endsWith(`/learning/sentences/${unitIdHw}/camera-review`) ? unitIdHw : unitId1;
       const body = JSON.parse(req.postData() || "{}");
-      state.sentenceReviews.push(body);
+      state.sentenceReviews.push({ unitId: targetUnitId, ...body });
       assert.equal(body.contentVersion, 3, "sentence camera-review must send contentVersion");
       assert.deepEqual(
         body.words.map((w) => w.entryId),
@@ -370,10 +403,24 @@ async function setupApiRoutes(page, state) {
       );
       for (const w of body.words) {
         if (w.source === "CAMERA") {
-          assert.ok(
-            state.cameraAttempts.some((a) => a.attemptId === w.cameraAttemptId && a.entryId === w.entryId),
-            "CAMERA sentence word must reference a persisted cameraAttemptId",
+          const expectedWordTopic = w.entryId === words[0]._id ? crossTopicId : topicId;
+          const matchedAttempt = state.cameraAttempts.find(
+            (a) =>
+              a.attemptId === w.cameraAttemptId &&
+              a.entryId === w.entryId &&
+              a.topicId === expectedWordTopic &&
+              (a.assignmentId || null) === (body.assignmentId || null),
           );
+          assert.ok(
+            matchedAttempt,
+            `CAMERA sentence word ${w.entryId} must reference a persisted cameraAttemptId on word topic ${expectedWordTopic} with matching assignmentId`,
+          );
+          assert.equal(
+            state.consumedReceipts.has(w.cameraAttemptId),
+            false,
+            `Single-use camera receipt ${w.cameraAttemptId} must never be reused`,
+          );
+          state.consumedReceipts.add(w.cameraAttemptId);
         } else {
           assert.equal(w.source, "SELF_CHECK");
           assert.ok(["NO_CAMERA", "PERMISSION_DENIED", "NO_TEMPLATE", "CAMERA_DISABLED"].includes(w.bypassReason));
@@ -381,7 +428,7 @@ async function setupApiRoutes(page, state) {
       }
       const cameraPass = body.words.every((w) => w.source === "CAMERA" && w.outcome === "PASS");
       const result = {
-        unitId: unitId1,
+        unitId: targetUnitId,
         contentVersion: 3,
         correct: body.words.every((w) => w.outcome === "PASS"),
         cameraPass,
@@ -444,6 +491,12 @@ async function setupApiRoutes(page, state) {
           state.cameraAttempts.some((a) => a.attemptId === body.cameraAttemptId && a.entryId === body.entryId),
           "cameraAttemptId must already be persisted before PATCH /captures (no concurrent 429)",
         );
+        assert.equal(
+          state.consumedReceipts.has(body.cameraAttemptId),
+          false,
+          `Single-use camera receipt ${body.cameraAttemptId} must never be reused on PATCH /captures`,
+        );
+        state.consumedReceipts.add(body.cameraAttemptId);
       } else {
         assert.equal(body.selfCheck, true, "Non-receipt capture must explicitly set selfCheck: true");
         assert.equal(typeof body.correct, "boolean");
@@ -536,6 +589,8 @@ function createInitialState() {
   return {
     words,
     cameraAttempts: [],
+    consumedReceipts: new Set(),
+    cameraSentenceListQueries: [],
     wordPromotions: [],
     sentenceReviews: [],
     captures: [],
@@ -736,9 +791,14 @@ async function runCameraWord(page) {
       await page.getByTestId("self-check-reveal-btn").click();
       await page.getByTestId("self-check-pass-btn").click();
 
-      // Sentence completes -> saves via POST /sentences/:id/camera-review -> advance to summary
+      // Sentence completes -> saves via POST /sentences/:id/camera-review -> chip retry disabled after submit (single-use receipt guard) -> advance to summary
       await page.getByTestId("sentence-camera-result").waitFor();
       await page.waitForFunction(() => !document.querySelector('[data-testid="sentence-camera-saving"]'));
+      assert.equal(
+        await page.getByTestId("sentence-chip-0").isDisabled(),
+        true,
+        "Submitted sentence chips must be disabled so single-use receipts cannot be partially retried",
+      );
       await page.getByTestId("sentence-camera-next-btn").click();
       await page.getByTestId("topic-sentence-summary").waitFor();
       assert.equal(state.sentenceReviews.length, 1, "Topic sentence practice must save via POST /sentences/:id/camera-review");
@@ -752,7 +812,31 @@ async function runCameraWord(page) {
         "Self-check word must never be promoted via PATCH /words/:id/progress",
       );
 
-      // 1b. Topic with NO sentences -> falls back to camera recall of topic words
+      // 1b. Partial-topic homework forwards ?assignmentId=... to GET /topics/:id/sentences/camera, POST /camera-attempts (on cross-topic word topic), and POST /camera-review
+      await page.goto(
+        `${site}/app/tu-dien/dang-hoc?topic=${topicId}&word=${state.words[1]._id}&assignmentId=${assignmentId}`,
+        { waitUntil: "networkidle" },
+      );
+      await page.getByTestId("study-next-lesson-btn").click();
+      await page.getByTestId("topic-sentence-practice").waitFor();
+      await page.getByTestId("sentence-word-chips").waitFor();
+      assert.equal(await page.getByTestId("sentence-camera-text").innerText(), "Bài giao: Xin chào, cảm ơn bạn.");
+      assert.ok(
+        state.cameraSentenceListQueries.includes(`?assignmentId=${assignmentId}`),
+        "Homework TopicSentencePractice must send assignmentId on GET /topics/:id/sentences/camera",
+      );
+      await runCameraWord(page);
+      await page.getByTestId("camera-recall-continue-btn").click();
+      await page.getByTestId("self-check-reveal-btn").click();
+      await page.getByTestId("self-check-pass-btn").click();
+      await page.getByTestId("sentence-camera-result").waitFor();
+      await page.waitForFunction(() => !document.querySelector('[data-testid="sentence-camera-saving"]'));
+      const hwReview = state.sentenceReviews.find((r) => r.unitId === unitIdHw);
+      assert.ok(hwReview, "Homework sentence must submit to POST /sentences/:id/camera-review");
+      assert.equal(hwReview.assignmentId, assignmentId);
+      assert.equal(hwReview.words[0].source, "CAMERA");
+
+      // 1c. Topic with NO sentences -> falls back to camera recall of topic words
       await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicNoSentencesId}&word=${state.words[3]._id}`, { waitUntil: "networkidle" });
       await page.getByTestId("study-next-lesson-btn").click();
       await page.getByTestId("topic-word-camera-practice").waitFor();
@@ -816,12 +900,12 @@ async function runCameraWord(page) {
       await runCameraWord(page);
       await page.getByTestId("camera-recall-continue-btn").click();
       // Item 2: interleaved SENTENCE directly from server mixed CAMERA quiz!
+      // Sign cross-topic Word 1 via camera to prove fresh single-use receipt (different from Item 1 WORD) on crossTopicId!
       assert.equal(await page.getByTestId("combined-review-session").getAttribute("data-item-kind"), "sentence");
       await page.getByTestId("sentence-word-chips").waitFor();
       assert.equal(await page.getByTestId("sentence-camera-text").innerText(), "Xin chào, cảm ơn bạn.");
-      await page.getByTestId("camera-recall-selfcheck-btn").click();
-      await page.getByTestId("self-check-reveal-btn").click();
-      await page.getByTestId("self-check-pass-btn").click();
+      await runCameraWord(page);
+      await page.getByTestId("camera-recall-continue-btn").click();
       await page.getByTestId("self-check-reveal-btn").click();
       await page.getByTestId("self-check-pass-btn").click();
       await page.getByTestId("sentence-camera-result").waitFor();

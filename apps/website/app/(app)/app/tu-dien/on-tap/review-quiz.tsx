@@ -559,6 +559,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	const sentenceStatesRef = useRef<Record<string, SentenceSequenceState>>({});
 	sentenceStatesRef.current = sentenceStates;
 	const attemptPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+	const consumedAttemptIdsRef = useRef<Set<string>>(new Set());
 	const pendingSentenceSaveRef = useRef<{
 		unitId: string;
 		attemptId: string;
@@ -615,6 +616,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							? {
 									...initial,
 									completed: true,
+									submitted: true,
 									chips: initial.chips.map((c) => ({
 										...c,
 										status: q.sentenceResult?.correct ? ("passed" as const) : ("failed" as const),
@@ -727,7 +729,10 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		void runOp("capture", t("qErrSaveChoice2"), async (signal) => {
 			if (info.outcome.mode === "camera" && info.payload && targetTopicId) {
 				// Sequential: persist camera receipt first, then attach via cameraAttemptId (no 429 cooldown collision).
-				await submitCameraAttempt(request, targetTopicId, info.payload, signal);
+				const attemptPayload = quiz.collectionId
+					? { ...info.payload, collectionId: quiz.collectionId }
+					: info.payload;
+				await submitCameraAttempt(request, targetTopicId, attemptPayload, signal);
 				if (signal.aborted) return;
 				const updated = await saveReviewQuizCapture(
 					request,
@@ -739,6 +744,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					},
 					signal,
 				);
+				consumedAttemptIdsRef.current.add(info.payload.attemptId);
 				if (!signal.aborted) {
 					setRecordedEntryIds((prev) => new Set(prev).add(entryId));
 					applyQuiz(updated);
@@ -785,8 +791,8 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 				);
 				const resolvedState: SentenceSequenceState = { ...completedState, chips: resolvedChips };
 				pendingSentenceSaveRef.current = { unitId, attemptId, state: resolvedState };
-				const words = buildSentenceCameraReviewWords(resolvedState);
-				await submitSentenceCameraReview(request, unitId, {
+				const words = buildSentenceCameraReviewWords(resolvedState, consumedAttemptIdsRef.current);
+				const result = await submitSentenceCameraReview(request, unitId, {
 					attemptId,
 					contentVersion: resolvedState.contentVersion,
 					progressAttempts: resolvedState.progressAttempts,
@@ -794,7 +800,16 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					quizId: quiz.id,
 					words,
 				});
+				for (const w of words) {
+					if (w.source === "CAMERA") consumedAttemptIdsRef.current.add(w.cameraAttemptId);
+				}
 				pendingSentenceSaveRef.current = null;
+				const nextMap = {
+					...sentenceStatesRef.current,
+					[unitId]: { ...resolvedState, progressAttempts: result.progressAttempts, submitted: true },
+				};
+				sentenceStatesRef.current = nextMap;
+				setSentenceStates(nextMap);
 				setRecordedEntryIds((prev) => new Set(prev).add(unitId));
 				const refreshed = await fetchReviewQuiz(request, quiz.id).catch(() => null);
 				if (refreshed) applyQuiz(refreshed);
@@ -1396,10 +1411,14 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 									void saveQuizSentence(pendingSave.unitId, pendingSave.state, pendingSave.attemptId);
 								}
 							}}
-							onWordScored={(_wordId, info) => {
-								const sentenceTopicId = question.sentence?.topicId;
-								if (sentenceTopicId) {
-									handleQuizSentenceWordScored(question.entryId, sentenceTopicId, info);
+							onWordScored={(_wordId, info, wordTopicId) => {
+								const currentState = sentenceStatesRef.current[question.entryId];
+								const targetTopicId =
+									wordTopicId ||
+									currentState?.chips[currentState.activeIndex]?.topicId ||
+									question.sentence?.topicId;
+								if (targetTopicId) {
+									handleQuizSentenceWordScored(question.entryId, targetTopicId, info);
 								}
 							}}
 							onSelectWordForRetry={(chipIdx) => handleQuizSentenceWordRetry(question.entryId, chipIdx)}
@@ -1417,6 +1436,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							sampleVideoUrl={effectiveVideo}
 							samplePosterUrl={effectivePoster}
 							signTemplate={effectiveTemplate}
+							cameraExempt={question.cameraExempt}
 							policy={cameraPolicy}
 							initialOutcome={existingOutcome}
 							continueLabel={index < total - 1 ? t("qNext") : t("qCameraSubmitBtn")}

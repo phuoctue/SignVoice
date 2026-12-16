@@ -112,7 +112,9 @@ export type SentenceCameraBypassReason = (typeof SENTENCE_SELF_CHECK_REASONS)[nu
 
 export type CameraSentenceWord = {
 	entryId: string;
+	topicId?: string;
 	word: string;
+	cameraExempt?: boolean;
 	videoPath?: string;
 	posterPath?: string;
 	signTemplate: SignTemplateRef | null;
@@ -667,12 +669,15 @@ function decodeCameraSentenceWord(value: unknown): CameraSentenceWord | undefine
 	if (!raw || !isObjectId(raw.entryId)) return undefined;
 	const word = decodeNonEmptyString(raw.word);
 	if (!word) return undefined;
+	const topicId = isObjectId(raw.topicId) ? raw.topicId.toLowerCase() : undefined;
 	const videoPath = managedMedia(raw.videoUrl, videoMediaPattern);
 	const posterPath = managedMedia(raw.thumbnailUrl, picture);
 	const signTemplate = raw.signTemplate != null ? decodeSignTemplate(raw.signTemplate) : null;
 	return {
 		entryId: raw.entryId.toLowerCase(),
+		...(topicId ? { topicId } : {}),
 		word,
+		...(typeof raw.cameraExempt === "boolean" ? { cameraExempt: raw.cameraExempt } : {}),
 		...(videoPath ? { videoPath } : {}),
 		...(posterPath ? { posterPath } : {}),
 		signTemplate,
@@ -840,8 +845,11 @@ export function fetchTopicCameraSentences(
 	request: SessionRequest,
 	topicId: string,
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<CameraTopicSentencesData> {
-	return request(`/api/v1/learning/topics/${topicId.toLowerCase()}/sentences/camera`, decodeCameraTopicSentences, {
+	const aid = validAssignmentId(assignmentId);
+	const qs = aid ? `?assignmentId=${aid}` : "";
+	return request(`/api/v1/learning/topics/${topicId.toLowerCase()}/sentences/camera${qs}`, decodeCameraTopicSentences, {
 		signal,
 	});
 }

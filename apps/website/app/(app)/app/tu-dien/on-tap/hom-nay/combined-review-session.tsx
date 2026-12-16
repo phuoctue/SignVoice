@@ -112,6 +112,7 @@ function quizQuestionsToCombinedItems(quiz: ReviewQuizData): {
 				sentenceStates[key] = {
 					...initial,
 					completed: true,
+					submitted: true,
 					chips: initial.chips.map((c) => ({
 						...c,
 						status: q.sentenceResult?.correct ? ("passed" as const) : ("failed" as const),
@@ -133,6 +134,7 @@ function quizQuestionsToCombinedItems(quiz: ReviewQuizData): {
 			videoPath: q.videoPath,
 			posterPath: q.posterPath,
 			signTemplate: q.signTemplate ?? null,
+			cameraExempt: q.cameraExempt,
 		});
 		if (q.captured || (typeof q.recognizedLabel === "string" && q.recognizedLabel.trim().length > 0)) {
 			recordedIds.add(q.entryId);
@@ -168,6 +170,7 @@ export function CombinedReviewSession({ mode, minutes, onExit }: Props) {
 	sentenceStatesRef.current = sentenceStates;
 	const recordedQuizEntriesRef = useRef<Set<string>>(new Set());
 	const attemptPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+	const consumedAttemptIdsRef = useRef<Set<string>>(new Set());
 	const pendingWritesRef = useRef<Set<Promise<unknown>>>(new Set());
 	const pendingSentenceSaveRef = useRef<{
 		key: string;
@@ -295,6 +298,7 @@ export function CombinedReviewSession({ mode, minutes, onExit }: Props) {
 							recognizedLabel: "",
 							cameraAttemptId: info.payload.attemptId,
 						});
+						consumedAttemptIdsRef.current.add(info.payload.attemptId);
 						recordedQuizEntriesRef.current.add(item.entryId);
 					}
 					return;
@@ -339,7 +343,7 @@ export function CombinedReviewSession({ mode, minutes, onExit }: Props) {
 				);
 				const resolvedState: SentenceSequenceState = { ...completedState, chips: resolvedChips };
 				pendingSentenceSaveRef.current = { key, attemptId, state: resolvedState };
-				const words = buildSentenceCameraReviewWords(resolvedState);
+				const words = buildSentenceCameraReviewWords(resolvedState, consumedAttemptIdsRef.current);
 				const result = await submitSentenceCameraReview(request, resolvedState.unitId, {
 					attemptId,
 					contentVersion: resolvedState.contentVersion,
@@ -348,11 +352,14 @@ export function CombinedReviewSession({ mode, minutes, onExit }: Props) {
 					...(quiz ? { quizId: quiz.id } : {}),
 					words,
 				});
+				for (const w of words) {
+					if (w.source === "CAMERA") consumedAttemptIdsRef.current.add(w.cameraAttemptId);
+				}
 				pendingSentenceSaveRef.current = null;
 				recordedQuizEntriesRef.current.add(resolvedState.unitId);
 				const nextMap = {
 					...sentenceStatesRef.current,
-					[key]: { ...resolvedState, progressAttempts: result.progressAttempts },
+					[key]: { ...resolvedState, progressAttempts: result.progressAttempts, submitted: true },
 				};
 				sentenceStatesRef.current = nextMap;
 				setSentenceStates(nextMap);
@@ -452,6 +459,7 @@ export function CombinedReviewSession({ mode, minutes, onExit }: Props) {
 						sampleVideoUrl={current.videoPath}
 						samplePosterUrl={current.posterPath}
 						signTemplate={current.signTemplate}
+						cameraExempt={current.cameraExempt}
 						policy={policy}
 						initialOutcome={wordOutcomes[current.key]}
 						continueLabel={itemIndex + 1 < total ? t("qNext") : t("qFinishRecall")}
@@ -478,15 +486,19 @@ export function CombinedReviewSession({ mode, minutes, onExit }: Props) {
 									void saveCompletedSentence(pending.key, pending.state, pending.attemptId);
 								}
 							}}
-							onWordScored={(_wordEntryId, info) => {
-								if (info.outcome.mode === "camera" && info.payload) {
-									const promise = submitCameraAttempt(request, current.sentence.topicId, info.payload)
+							onWordScored={(_wordEntryId, info, wordTopicId) => {
+								const existing = sentenceStatesRef.current[current.key];
+								const targetTopicId =
+									wordTopicId ||
+									existing?.chips[existing.activeIndex]?.topicId ||
+									current.sentence.topicId;
+								if (info.outcome.mode === "camera" && info.payload && targetTopicId) {
+									const promise = submitCameraAttempt(request, targetTopicId, info.payload)
 										.then(() => true)
 										.catch(() => false);
 									attemptPromisesRef.current.set(info.payload.attemptId, promise);
 									void trackWrite(promise);
 								}
-								const existing = sentenceStatesRef.current[current.key];
 								if (!existing) return;
 								const next = recordSentenceWordOutcome(existing, info.outcome);
 								const updated = { ...sentenceStatesRef.current, [current.key]: next };
@@ -535,6 +547,7 @@ export function CombinedReviewSession({ mode, minutes, onExit }: Props) {
 					sampleVideoUrl={current.videoPath}
 					samplePosterUrl={current.posterPath}
 					signTemplate={current.signTemplate}
+					cameraExempt={current.cameraExempt}
 					policy={policy}
 					onResult={(info) => {
 						if (info.outcome.mode === "camera" && info.payload && current.topicId) {
@@ -578,6 +591,7 @@ export function CombinedReviewSession({ mode, minutes, onExit }: Props) {
 				videoPath: chipMatch?.videoPath,
 				posterPath: chipMatch?.posterPath,
 				signTemplate: chipMatch?.signTemplate ?? null,
+				cameraExempt: chipMatch?.cameraExempt,
 			});
 		}
 	}

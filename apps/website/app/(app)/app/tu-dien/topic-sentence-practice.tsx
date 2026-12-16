@@ -64,6 +64,7 @@ function wordToTarget(topicId: string, word: StudyWord): SentenceWordTarget {
 		entryId: word.id,
 		topicId,
 		word: word.word,
+		cameraExempt: word.cameraExempt,
 		definition: usableDefinition(word.definition) || undefined,
 		videoPath: word.videoPath,
 		posterPath: word.posterPath,
@@ -117,6 +118,7 @@ function TopicSentencePracticeInner({
 	const sentenceStatesRef = useRef<SentenceSequenceState[]>([]);
 	sentenceStatesRef.current = sentenceStates;
 	const attemptPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+	const consumedAttemptIdsRef = useRef<Set<string>>(new Set());
 	const pendingSentenceSaveRef = useRef<{
 		index: number;
 		attemptId: string;
@@ -175,7 +177,7 @@ function TopicSentencePracticeInner({
 
 			let builtSentences: SentenceReviewItem[] = [];
 			try {
-				const sentenceData = await fetchTopicCameraSentences(request, topicId, signal);
+				const sentenceData = await fetchTopicCameraSentences(request, topicId, signal, validAssignmentId);
 				if (signal.aborted) return;
 				const unlocked = sentenceData.units.filter((u) => !u.locked).slice(0, MAX_TOPIC_SENTENCES);
 				builtSentences = unlocked.map((unit) => {
@@ -184,9 +186,14 @@ function TopicSentencePracticeInner({
 						...item,
 						words: item.words.map((w) => {
 							const known = wordLookupRef.current.get(w.entryId);
-							return known && !w.definition
-								? { ...w, definition: usableDefinition(known.definition) || undefined }
-								: w;
+							if (!known) return w;
+							return {
+								...w,
+								...(!w.definition ? { definition: usableDefinition(known.definition) || undefined } : {}),
+								...(w.cameraExempt === undefined && known.cameraExempt !== undefined
+									? { cameraExempt: known.cameraExempt }
+									: {}),
+							};
 						}),
 					};
 				});
@@ -210,7 +217,7 @@ function TopicSentencePracticeInner({
 			setUsedWordFallback(true);
 			setMode(fallbackTargets.length > 0 ? "word_fallback" : "summary");
 		},
-		[request, topicId],
+		[request, topicId, validAssignmentId],
 	);
 
 	useEffect(() => {
@@ -220,12 +227,12 @@ function TopicSentencePracticeInner({
 	}, [loadPractice]);
 
 	const persistCameraAttempt = useCallback(
-		(info: CameraRecallScoredInfo): Promise<boolean> => {
+		(targetTopicId: string, info: CameraRecallScoredInfo): Promise<boolean> => {
 			if (info.outcome.mode !== "camera" || !info.payload) return Promise.resolve(false);
 			const payload = validAssignmentId
 				? { ...info.payload, assignmentId: validAssignmentId }
 				: info.payload;
-			const promise = submitCameraAttempt(request, topicId, payload)
+			const promise = submitCameraAttempt(request, targetTopicId || topicId, payload)
 				.then(() => true)
 				.catch(() => false);
 			attemptPromisesRef.current.set(payload.attemptId, promise);
@@ -254,7 +261,7 @@ function TopicSentencePracticeInner({
 				);
 				const resolvedState: SentenceSequenceState = { ...completedState, chips: resolvedChips };
 				pendingSentenceSaveRef.current = { index: idx, attemptId, state: resolvedState };
-				const words = buildSentenceCameraReviewWords(resolvedState);
+				const words = buildSentenceCameraReviewWords(resolvedState, consumedAttemptIdsRef.current);
 				const result = await submitSentenceCameraReview(request, resolvedState.unitId, {
 					attemptId,
 					contentVersion: resolvedState.contentVersion,
@@ -263,10 +270,13 @@ function TopicSentencePracticeInner({
 					...(validAssignmentId ? { assignmentId: validAssignmentId } : {}),
 					words,
 				});
+				for (const w of words) {
+					if (w.source === "CAMERA") consumedAttemptIdsRef.current.add(w.cameraAttemptId);
+				}
 				pendingSentenceSaveRef.current = null;
 				setSentenceStates((prev) =>
 					prev.map((s, i) =>
-						i === idx ? { ...s, progressAttempts: result.progressAttempts } : s,
+						i === idx ? { ...s, progressAttempts: result.progressAttempts, submitted: true } : s,
 					),
 				);
 			} catch (err) {
@@ -284,15 +294,16 @@ function TopicSentencePracticeInner({
 	);
 
 	const handleSentenceWordScored = useCallback(
-		(wordEntryId: string, info: CameraRecallScoredInfo) => {
-			const savedPromise = persistCameraAttempt(info);
+		(wordEntryId: string, info: CameraRecallScoredInfo, wordTopicId?: string) => {
+			const current = sentenceStatesRef.current[sentenceIndex];
+			const targetTopicId = wordTopicId || current?.chips[current.activeIndex]?.topicId || current?.topicId || topicId;
+			const savedPromise = persistCameraAttempt(targetTopicId, info);
 			// Only promote LEARNING words after verified server camera PASS — never on self-check.
 			if (info.outcome.mode === "camera" && info.outcome.passed && info.payload) {
 				void savedPromise.then((saved) => {
 					if (saved) void promotePassedWords([wordEntryId]);
 				});
 			}
-			const current = sentenceStatesRef.current[sentenceIndex];
 			if (!current) return;
 			const next = recordSentenceWordOutcome(current, info.outcome);
 			const nextStates = sentenceStatesRef.current.map((state, idx) =>
@@ -304,7 +315,7 @@ function TopicSentencePracticeInner({
 				void saveCompletedSentence(sentenceIndex, next, generateAttemptId());
 			}
 		},
-		[persistCameraAttempt, promotePassedWords, saveCompletedSentence, sentenceIndex],
+		[persistCameraAttempt, promotePassedWords, saveCompletedSentence, sentenceIndex, topicId],
 	);
 
 	const handleSelectSentenceWordRetry = useCallback(
@@ -336,8 +347,8 @@ function TopicSentencePracticeInner({
 
 	const handleWordFallbackResult = useCallback(
 		(info: CameraRecallScoredInfo) => {
-			const savedPromise = persistCameraAttempt(info);
 			const active = wordEntries[wordIndex];
+			const savedPromise = persistCameraAttempt(active?.target.topicId || topicId, info);
 			if (active && info.outcome.mode === "camera" && info.outcome.passed && info.payload) {
 				void savedPromise.then((saved) => {
 					if (saved) void promotePassedWords([active.target.entryId]);
@@ -347,7 +358,7 @@ function TopicSentencePracticeInner({
 				prev.map((entry, idx) => (idx === wordIndex ? { ...entry, outcome: info.outcome } : entry)),
 			);
 		},
-		[persistCameraAttempt, promotePassedWords, wordEntries, wordIndex],
+		[persistCameraAttempt, promotePassedWords, topicId, wordEntries, wordIndex],
 	);
 
 	const handleAdvanceWordFallback = useCallback(() => {
@@ -361,8 +372,8 @@ function TopicSentencePracticeInner({
 
 	const handleRetryWordResult = useCallback(
 		(info: CameraRecallScoredInfo) => {
-			const savedPromise = persistCameraAttempt(info);
 			const active = retryEntries[retryIndex];
+			const savedPromise = persistCameraAttempt(active?.target.topicId || topicId, info);
 			if (active && info.outcome.mode === "camera" && info.outcome.passed && info.payload) {
 				void savedPromise.then((saved) => {
 					if (saved) void promotePassedWords([active.target.entryId]);
@@ -372,7 +383,7 @@ function TopicSentencePracticeInner({
 				prev.map((entry, idx) => (idx === retryIndex ? { ...entry, outcome: info.outcome } : entry)),
 			);
 		},
-		[persistCameraAttempt, promotePassedWords, retryEntries, retryIndex],
+		[persistCameraAttempt, promotePassedWords, retryEntries, retryIndex, topicId],
 	);
 
 	const handleAdvanceRetryWord = useCallback(() => {
@@ -469,6 +480,7 @@ function TopicSentencePracticeInner({
 					sampleVideoUrl={current.target.videoPath}
 					samplePosterUrl={current.target.posterPath}
 					signTemplate={current.target.signTemplate}
+					cameraExempt={current.target.cameraExempt}
 					policy={policy}
 					initialOutcome={current.outcome}
 					continueLabel={
@@ -513,6 +525,7 @@ function TopicSentencePracticeInner({
 					sampleVideoUrl={current.target.videoPath}
 					samplePosterUrl={current.target.posterPath}
 					signTemplate={current.target.signTemplate}
+					cameraExempt={current.target.cameraExempt}
 					policy={policy}
 					initialOutcome={current.outcome}
 					continueLabel={
@@ -539,11 +552,27 @@ function TopicSentencePracticeInner({
 
 	function startRetryMissed() {
 		const targets: WordRecallEntry[] = retryWords.map((item) => {
+			const chipMatch = sentenceStates
+				.flatMap((s) => s.chips)
+				.find((c) => c.entryId === item.entryId);
 			const known = wordLookupRef.current.get(item.entryId);
+			const targetTopicId = chipMatch?.topicId || item.topicId || topicId;
 			return {
 				target: known
-					? wordToTarget(topicId, known)
-					: { entryId: item.entryId, topicId, word: item.word },
+					? {
+							...wordToTarget(targetTopicId, known),
+							...(chipMatch?.cameraExempt !== undefined ? { cameraExempt: chipMatch.cameraExempt } : {}),
+						}
+					: {
+							entryId: item.entryId,
+							topicId: targetTopicId,
+							word: item.word,
+							cameraExempt: chipMatch?.cameraExempt,
+							definition: chipMatch?.definition,
+							videoPath: chipMatch?.videoPath,
+							posterPath: chipMatch?.posterPath,
+							signTemplate: chipMatch?.signTemplate ?? null,
+						},
 			};
 		});
 		if (targets.length === 0) return;
