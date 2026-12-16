@@ -39,7 +39,7 @@ export function TeacherOnboarding({children}: {children: ReactNode}) {
     });}}>{t(action.busy ? 'saving' : 'understood')}</button><AppLink className="teacher-secondary" href="/app/giao-vien/huong-dan">{t('guide')}</AppLink>
   </div><ClassFeedback action={action} /></div>;
 }
-export function ClassroomQr({href}: {href: string}) {
+export function ClassroomQr({href, label}: {href: string; label?: string}) {
   const t = useT('classroom'), [cells, setCells] = useState<boolean[][]>(), [failed, setFailed] = useState(false);
   useEffect(() => {
     let active = true;
@@ -52,8 +52,9 @@ export function ClassroomQr({href}: {href: string}) {
   }, [href]);
   if (!cells) return <p role="status">{t(failed ? 'qrFailed' : 'qrLoading')}</p>;
   const size = cells.length + 8;
-  return <svg className="class-qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={t('qr')} shapeRendering="crispEdges">
-    <title>{t('qr')}</title><path fill="white" d={`M0 0h${size}v${size}H0z`} />
+  const qrLabel = label ?? t('qr');
+  return <svg className="class-qr" viewBox={`0 0 ${size} ${size}`} role="img" aria-label={qrLabel} shapeRendering="crispEdges">
+    <title>{qrLabel}</title><path fill="white" d={`M0 0h${size}v${size}H0z`} />
     <path fill="black" d={cells.flatMap((row, y) => row.flatMap((dark, x) => dark ? [`M${x + 4} ${y + 4}h1v1h-1z`] : [])).join('')} />
   </svg>;
 }
