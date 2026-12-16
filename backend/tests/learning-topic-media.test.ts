@@ -150,3 +150,90 @@ it('evicts older public slug entries instead of retaining an unbounded catalog c
     expect(find.mock.calls.length).toBe(before + 1);
   } finally {clock.mockRestore(); find.mockRestore();}
 });
+
+it('resolves covers for all affected TOPICFIX groups and subtopics with no first-N word cap', async () => {
+  const owner = new Types.ObjectId();
+  const groupNames = [
+    'Cơ thể và sức khỏe',
+    'Ăn uống',
+    'Thời gian',
+    'Thiên nhiên và động vật',
+    'Mua bán và số lượng',
+    'Đặc điểm và tính chất',
+    'Chữ cái và số',
+  ];
+  const emotionParent = await Category.create({
+    name: 'Cảm xúc và thái độ',
+    slug: 'topicfix-cam-xuc',
+    sortOrder: 1,
+    status: 'ACTIVE',
+  });
+  const emotionSubtopics = await Category.create([
+    { name: 'Cảm xúc và thái độ — Ngạc nhiên và ấn tượng', slug: 'topicfix-09-nn', parentId: emotionParent._id, sortOrder: 9, status: 'ACTIVE' },
+    { name: 'Cảm xúc và thái độ — Tình yêu và sự quan tâm 1', slug: 'topicfix-10-ty', parentId: emotionParent._id, sortOrder: 10, status: 'ACTIVE' },
+    { name: 'Cảm xúc và thái độ — Tình yêu và sự quan tâm 2', slug: 'topicfix-11-ty', parentId: emotionParent._id, sortOrder: 11, status: 'ACTIVE' },
+    { name: 'Cảm xúc và thái độ — Bình tĩnh và niềm tin 1', slug: 'topicfix-13-bt', parentId: emotionParent._id, sortOrder: 13, status: 'ACTIVE' },
+    { name: 'Cảm xúc và thái độ — Bình tĩnh và niềm tin 2', slug: 'topicfix-14-bt', parentId: emotionParent._id, sortOrder: 14, status: 'ACTIVE' },
+    { name: 'Cảm xúc và thái độ — Nỗ lực và ý chí 1', slug: 'topicfix-15-nl', parentId: emotionParent._id, sortOrder: 15, status: 'ACTIVE' },
+    { name: 'Cảm xúc và thái độ — Nỗ lực và ý chí 2', slug: 'topicfix-16-nl', parentId: emotionParent._id, sortOrder: 16, status: 'ACTIVE' },
+    { name: 'Cảm xúc và thái độ — Phẩm chất và phép ứng xử 1', slug: 'topicfix-17-pc', parentId: emotionParent._id, sortOrder: 17, status: 'ACTIVE' },
+  ]);
+  const parents = await Category.create(groupNames.map((name, i) => ({
+    name, slug: `topicfix-group-${i}`, sortOrder: i + 2, status: 'ACTIVE',
+  })));
+  const groupChildren = await Category.create(parents.flatMap((parent, i) => [
+    { name: `${parent.name} — Trống`, slug: `topicfix-child-${i}-empty`, parentId: parent._id, sortOrder: 1, status: 'ACTIVE' },
+    { name: `${parent.name} — Có media`, slug: `topicfix-child-${i}-media`, parentId: parent._id, sortOrder: 2, status: 'ACTIVE' },
+  ]));
+  const standalone = await Category.create({ name: 'Chủ đề độc lập', slug: 'topicfix-standalone', sortOrder: 99, status: 'ACTIVE' });
+  const trulyEmpty = await Category.create({ name: 'Không có media', slug: 'topicfix-truly-empty', sortOrder: 100, status: 'ACTIVE' });
+
+  // Put 25 frameless entries before a valid video-only entry in 09 NN to ensure no first-N word cap exists.
+  const entries = [
+    ...Array.from({ length: 25 }, (_, i) => ({
+      word: `Frameless ${i}`, definition: 'Missing poster', categoryId: emotionSubtopics[0]._id, createdBy: owner, status: 'PUBLISHED',
+      videoUrl: `/sign-media/${'d'.repeat(64)}.mp4`,
+    })),
+    {
+      word: 'Ngạc nhiên', definition: 'Valid video poster after 25 frameless words',
+      categoryId: emotionSubtopics[0]._id, createdBy: owner, status: 'PUBLISHED',
+      videoUrl: `http://localhost:3002/sign-media/${'c'.repeat(64)}.mp4`,
+    },
+    ...emotionSubtopics.slice(1).map((sub, i) => ({
+      word: `Subword ${i}`, definition: 'Video poster', categoryId: sub._id, createdBy: owner, status: 'PUBLISHED',
+      videoUrl: `https://old.example/sign-media/${i % 2 === 0 ? 'a'.repeat(64) : 'c'.repeat(64)}.mp4`,
+    })),
+    ...groupChildren.filter((_, idx) => idx % 2 === 1).map((child, i) => ({
+      word: `GroupWord ${i}`, definition: 'Second child poster', categoryId: child._id, createdBy: owner, status: 'PUBLISHED',
+      videoUrl: `/sign-media/${'a'.repeat(64)}.mp4`,
+    })),
+    {
+      word: 'StandaloneWord', definition: 'Standalone poster', categoryId: standalone._id, createdBy: owner, status: 'PUBLISHED',
+      thumbnailUrl: firstImage, videoUrl: 'https://example.invalid/video.mp4',
+    },
+    {
+      word: 'NoMediaWord', definition: 'No poster anywhere', categoryId: trulyEmpty._id, createdBy: owner, status: 'PUBLISHED',
+      videoUrl: `/sign-media/${'d'.repeat(64)}.mp4`,
+    },
+  ];
+  await DictionaryEntry.create(entries);
+
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 32000);
+  try {
+    const app = await createApp();
+    const res = await request(app).get('/api/v1/categories').expect(200);
+    const byId = new Map<string, { imageUrl?: string }>(
+      res.body.data.map((row: { _id: string; imageUrl?: string }) => [row._id, row]),
+    );
+    expect(byId.get(String(emotionSubtopics[0]._id))?.imageUrl).toBe(`/sign-media/${'c'.repeat(64)}-2.jpg`);
+    for (const sub of emotionSubtopics.slice(1)) {
+      expect(byId.get(String(sub._id))?.imageUrl).toMatch(/^\/sign-media\/[a-f0-9]{64}-[1-5]\.jpg$/);
+    }
+    expect(byId.get(String(emotionParent._id))?.imageUrl).toBe(`/sign-media/${'c'.repeat(64)}-2.jpg`);
+    for (const parent of parents) {
+      expect(byId.get(String(parent._id))?.imageUrl).toBe(firstImage);
+    }
+    expect(byId.get(String(standalone._id))?.imageUrl).toBe(firstImage);
+    expect(byId.get(String(trulyEmpty._id))?.imageUrl).toBe('');
+  } finally { clock.mockRestore(); }
+});

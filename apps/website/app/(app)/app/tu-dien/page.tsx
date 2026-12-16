@@ -645,16 +645,24 @@ export default function LearningHub() {
 													>
 														<ChevronDown size={18} className={expanded ? "is-open" : undefined} aria-hidden="true" />
 														<TopicPhoto key={avatarSource ?? group.key} src={avatarSource} title={group.label} orderIndex={avatarOrder} avatar />
-														<h2 className="hub-group-title">{group.label}</h2>
+														<span className="hub-group-copy">
+															<h2 className="hub-group-title">{group.label}</h2>
+															<span className="hub-group-count">
+																{group.items.length} {hasParentChildTree ? c("subtopics") : c("topics")} · {group.totalWords} {c("words")}
+															</span>
+														</span>
 													</button>
 												) : (
-													<h2 className="hub-group-title">
+													<div className="hub-group-static">
 														<TopicPhoto key={avatarSource ?? group.key} src={avatarSource} title={group.label} orderIndex={avatarOrder} avatar />
-														<span>{group.label}</span>
-													</h2>
+														<div className="hub-group-copy">
+															<h2 className="hub-group-title">{group.label}</h2>
+															<span className="hub-group-count">
+																{group.items.length} {hasParentChildTree ? c("subtopics") : c("topics")} · {group.totalWords} {c("words")}
+															</span>
+														</div>
+													</div>
 												)}
-												<span className="hub-group-count">
-													{group.items.length} {hasParentChildTree ? c("subtopics") : c("topics")} · {group.totalWords} {c("words")}</span>
 											</div>
 											<div className="hub-group-right">
 												{group.rememberedWords > 0 && (

@@ -9,7 +9,7 @@ export async function GET(_request: Request, context: {params: Promise<{file: st
     return new Response(null, {status: 503});
   }
   const upstream = await fetch(new URL(`/sign-media/${file}`, origin), {
-    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(5_000),
+    cache: "no-store", redirect: "error", signal: AbortSignal.timeout(10_000),
   });
   if (!upstream.ok) return new Response(null, {status: upstream.status});
   if (!upstream.headers.get("content-type")?.startsWith("image/jpeg")) return new Response(null, {status: 404});

@@ -114,15 +114,50 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
   });
   let active = 0;
   let activeStatic = 0;
+  let activeImage = 0;
   let activeSitemap = 0;
+  const imageMaxActive = 4;
+  const imageQueueMax = 64;
   const queue: (() => void)[] = [];
+  const imageQueue: (() => void)[] = [];
 
   function busy(res: Response): void {
     res.status(503).set('Retry-After', '1').type('text').send('Public website is busy');
   }
 
+  function enqueue(
+    req: Request,
+    res: Response,
+    targetQueue: (() => void)[],
+    limit: number,
+    waitMs: number,
+    resume: () => void,
+  ): void {
+    if (waitMs === 0 || targetQueue.length >= limit) { busy(res); return; }
+    const cleanup = () => {
+      const index = targetQueue.indexOf(start);
+      if (index === -1) return;
+      targetQueue.splice(index, 1);
+      clearTimeout(timer);
+      req.off('aborted', cleanup);
+      res.off('close', cleanup);
+    };
+    const start = () => {
+      cleanup();
+      if (!req.aborted && !res.destroyed) resume();
+    };
+    const timer = setTimeout(() => {
+      cleanup();
+      if (!req.aborted && !res.destroyed) busy(res);
+    }, waitMs);
+    targetQueue.push(start);
+    req.once('aborted', cleanup);
+    res.once('close', cleanup);
+  }
+
   function forward(req: Request, res: Response, nonce: string, path: string, requestTarget: string): void {
     const isStatic = path === '/favicon.ico' || path.startsWith('/_next/static/') || path.startsWith('/website-assets/') || avatarAsset.test(path) || rewardAsset.test(path) || isModelAsset(path);
+    const isImage = path === '/_next/image';
     const isSitemap = path === '/sitemap.xml';
     const isDetail = /^\/tu-dien\/[^/]+\/?$/.test(withoutLocale(path));
     const isDictionaryDocument = isDictionaryPath(path) && req.get('RSC') !== '1';
@@ -130,27 +165,13 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       busy(res);
       return;
     }
-    if (!isStatic && !isSitemap && active >= maxActive) {
-      if (queueWaitMs === 0 || queue.length >= queueMax) { busy(res); return; }
-      const cleanup = () => {
-        const index = queue.indexOf(start);
-        if (index === -1) return;
-        queue.splice(index, 1);
-        clearTimeout(timer);
-        req.off('aborted', cleanup);
-        res.off('close', cleanup);
-      };
-      const start = () => {
-        cleanup();
-        if (!req.aborted && !res.destroyed) forward(req, res, nonce, path, requestTarget);
-      };
-      const timer = setTimeout(() => {
-        cleanup();
-        if (!req.aborted && !res.destroyed) busy(res);
-      }, queueWaitMs);
-      queue.push(start);
-      req.once('aborted', cleanup);
-      res.once('close', cleanup);
+    if (isImage && activeImage >= imageMaxActive) {
+      const waitMs = development ? 60_000 : slowHost ? 30_000 : 15_000;
+      enqueue(req, res, imageQueue, imageQueueMax, waitMs, () => forward(req, res, nonce, path, requestTarget));
+      return;
+    }
+    if (!isStatic && !isImage && !isSitemap && active >= maxActive) {
+      enqueue(req, res, queue, queueMax, queueWaitMs, () => forward(req, res, nonce, path, requestTarget));
       return;
     }
     const cookie = localeCookie(req.headers.cookie);
@@ -167,6 +188,7 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
       },
     });
     if (isStatic) activeStatic++;
+    else if (isImage) activeImage++;
     else if (isSitemap) activeSitemap++;
     else active++;
     const unavailable = () => {
@@ -180,12 +202,15 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
     const headerDeadline = setTimeout(() => {
       upstream.destroy();
       unavailable();
-    }, development ? 60_000 : slowHost ? 30_000 : isSitemap ? 6000 : 2000);
+    }, development ? 60_000 : slowHost ? 30_000 : isImage ? 10_000 : isSitemap ? 6000 : 2000);
     res.once('close', () => {
       clearTimeout(headerDeadline);
       if (!res.writableFinished) upstream.destroy();
       if (isStatic) activeStatic--;
-      else if (isSitemap) activeSitemap--;
+      else if (isImage) {
+        activeImage--;
+        while (activeImage < imageMaxActive && imageQueue.length) imageQueue[0]();
+      } else if (isSitemap) activeSitemap--;
       else {
         active--;
         // Transfer available capacity synchronously so new arrivals cannot overtake waiters.
@@ -205,7 +230,16 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
         dictionaryError(res, incoming.statusCode === 404 ? 404 : 503, isDetail);
         return;
       }
-      const headers = keepHeaders(incoming.headers, isStatic ? staticResponseHeaders : responseHeaders);
+      const isManagedImage = isImage && (() => {
+        const query = requestTarget.split('?')[1];
+        const urls = query ? new URLSearchParams(query).getAll('url') : [];
+        return urls.length === 1 && /^\/sign-media\/[a-f0-9]{64}(?:-[1-5])?\.jpg$/.test(urls[0]);
+      })();
+      const preserveCache = isStatic || (isManagedImage && (
+        incoming.statusCode === 304 ||
+        (incoming.statusCode === 200 && /^image\//i.test(incoming.headers['content-type'] ?? ''))
+      ));
+      const headers = keepHeaders(incoming.headers, preserveCache ? staticResponseHeaders : responseHeaders);
       const location = headers.location;
       if (location) {
         const redirect = URL.canParse(location, target.href) ? new URL(location, target) : undefined;

@@ -221,6 +221,7 @@ export type TopicGroup = {
   label: string;
   parentId?: string;
   description?: string;
+  imagePath?: string;
   isGrouped: boolean;
   items: GroupedTopicCard[];
   totalWords: number;
@@ -230,7 +231,8 @@ export type TopicGroup = {
 };
 
 export function topicGroupImage(group: TopicGroup): string | undefined {
-  return group.items.find(card => card.topic.imagePath?.trim())?.topic.imagePath;
+  return group.items.find(card => card.topic.imagePath?.trim())?.topic.imagePath
+    ?? (group.imagePath?.trim() ? group.imagePath : undefined);
 }
 
 /**
@@ -418,6 +420,7 @@ export function buildCategoryTree(
         parentId: node.id,
         label: node.name,
         ...(node.description ? { description: node.description } : {}),
+        ...(node.imagePath ? { imagePath: node.imagePath } : {}),
         isGrouped: true,
         items: cards,
         totalWords,

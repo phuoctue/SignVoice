@@ -69,6 +69,26 @@ void main() {
       },
     );
     expect(groups.single.imageUrl, '/second.jpg');
+
+    final parentFallback = buildCategoryTree(
+      decodeCategoryTreeNodes([
+        {
+          '_id': 'parent-direct',
+          'name': 'Ăn uống',
+          'wordCount': 0,
+          'imageUrl': '/sign-media/${'a' * 64}-1.jpg',
+        },
+        {
+          '_id': 'child-empty',
+          'parentId': 'parent-direct',
+          'name': 'Món ăn',
+          'wordCount': 10,
+          'sortOrder': 1,
+          'imageUrl': '',
+        },
+      ]),
+    );
+    expect(parentFallback.single.imageUrl, '/sign-media/${'a' * 64}-1.jpg');
   });
 
   for (final scale in [1.0, 2.0]) {
