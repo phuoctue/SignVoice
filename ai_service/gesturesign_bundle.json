@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "directory": "gesturesign_208",
+  "word_classes": 208,
+  "feature_version": 2,
+  "feature_set": "hands_pose_lips",
+  "detector": "mediapipe_legacy_holistic_0.10.21",
+  "source": "https://github.com/shashank11yadav/GestureSign",
+  "source_commit": "26e8fa4aabb238e4ae54483ed49a0b37b1388d34",
+  "source_license": "MIT; Copyright (c) 2026 Shashank Yadav",
+  "feature_sha256": "defb96a88bf954ff1b73e4c3e0e986f6cb4b5fb1c81972a73cc3eb57bd87c7e0",
+  "files": {
+    "model200.onnx": {
+      "bytes": 5602786,
+      "sha256": "16e16c78c156455e3e8b15a06993d12534dc38746ac8937e45a4fdab626792dc"
+    },
+    "model200_labels.json": {
+      "bytes": 2446,
+      "sha256": "9f83a890d7f57c1db81195b0941126d2c051f73e8f23016f3f94e1153a934754"
+    }
+  }
+}

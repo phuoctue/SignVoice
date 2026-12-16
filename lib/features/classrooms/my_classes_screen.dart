@@ -6,10 +6,12 @@ import '../../l10n/l10n.dart';
 import '../../l10n/localized_error.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/api/api_exception.dart';
+import '../../services/learning/learning_service.dart';
 import '../../widgets/ui.dart';
 import 'classroom_provider.dart';
 import 'classroom_service.dart';
 import 'class_qr_scanner.dart';
+import 'homework_widgets.dart';
 
 Color _classTone(BuildContext context, String tone) {
   final dark = Theme.of(context).brightness == Brightness.dark;
@@ -117,9 +119,15 @@ Widget _classTeacherRow(BuildContext context, String label) {
 }
 
 class MyClassesScreen extends StatefulWidget {
-  const MyClassesScreen({super.key, this.code, this.service});
+  const MyClassesScreen({
+    super.key,
+    this.code,
+    this.service,
+    this.learningService,
+  });
   final String? code;
   final ClassroomService? service;
+  final LearningService? learningService;
   @override
   State<MyClassesScreen> createState() => _MyClassesScreenState();
 }
@@ -130,6 +138,7 @@ class _MyClassesScreenState extends State<MyClassesScreen>
   late final code = TextEditingController(text: widget.code);
   int? _accountEpoch;
   bool _allowed = false;
+  int _homeworkRefresh = 0;
 
   Future<void> _scanQr() async {
     final epoch = _accountEpoch;
@@ -187,7 +196,10 @@ class _MyClassesScreenState extends State<MyClassesScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _allowed) model.load();
+    if (state == AppLifecycleState.resumed && _allowed) {
+      setState(() => _homeworkRefresh++);
+      model.load();
+    }
   }
 
   @override
@@ -458,7 +470,12 @@ class _MyClassesScreenState extends State<MyClassesScreen>
             if (_allowed)
               IconButton(
                 tooltip: t.classRefresh,
-                onPressed: disabled ? null : () => model.load(),
+                onPressed: disabled
+                    ? null
+                    : () {
+                        setState(() => _homeworkRefresh++);
+                        model.load();
+                      },
                 icon: const Icon(Icons.refresh),
               ),
           ],
@@ -700,7 +717,9 @@ class _MyClassesScreenState extends State<MyClassesScreen>
                           if (item.role == 'STUDENT') ...[
                             if (!item.current) ...[
                               Notice(
-                                t.classRenewHelp,
+                                item.version == homeworkConsentVersion
+                                    ? t.hwConsent2026Banner
+                                    : t.classRenewHelp,
                                 color: _classTone(context, 'pending'),
                                 icon: Icons.policy_outlined,
                               ),
@@ -710,6 +729,18 @@ class _MyClassesScreenState extends State<MyClassesScreen>
                                 onPressed: disabled
                                     ? null
                                     : () => model.review(item.renewal),
+                              ),
+                            ],
+                            if (item.state == 'ACTIVE' &&
+                                !item.archived &&
+                                !item.suspended &&
+                                item.current) ...[
+                              Divider(height: 1, color: scheme.outlineVariant),
+                              ClassHomeworkSection(
+                                classId: item.id,
+                                service: model.service,
+                                learningService: widget.learningService,
+                                refreshToken: _homeworkRefresh,
                               ),
                             ],
                             Divider(height: 1, color: scheme.outlineVariant),
@@ -935,7 +966,11 @@ class _ClassConsentState extends State<_ClassConsent> {
             children: [
               BodyText(t.classConsentSummary, color: scheme.onSurface),
               const SizedBox(height: 8),
-              BodyText(t.classConsentPhase),
+              BodyText(
+                target.version == homeworkConsentVersion
+                    ? t.hwConsent2026Detail
+                    : t.classConsentPhase,
+              ),
             ],
           ),
         ),

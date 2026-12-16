@@ -5,8 +5,10 @@ import 'package:sign_voice/services/notifications/notification_navigation.dart';
 void main() {
   test('known routes and kinds select existing destinations, unknown types use inbox', () {
     final collection = '/app/tu-dien/bo-suu-tap/${'a' * 24}';
+    final assignment = '/assignments/${'b' * 24}';
     for (final route in [
       collection,
+      assignment,
       '/app/giao-vien',
       '/app/ho-so/giao-vien',
       '/app/lop-cua-toi',
@@ -15,6 +17,10 @@ void main() {
     ]) {
       expect(notificationDestination({'route': route}), route);
     }
+    expect(
+      notificationDestination({'kind': 'ASSIGNMENT_NEW', 'route': assignment}),
+      assignment,
+    );
     expect(notificationDestination({'kind': 'REWARD'}), '/rewards');
     expect(notificationDestination({'kind': 'STUDY_REMINDER'}), '/learn?tab=1');
     expect(notificationDestination({'kind': 'NEW_WORDS'}), '/learn');

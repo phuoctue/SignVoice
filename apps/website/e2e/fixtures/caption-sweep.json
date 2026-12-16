@@ -1,0 +1,229 @@
+{
+  "method": "Majority white lettering excluding logo; >=4 warm pixels/frame is a conservative hand candidate, not anatomical segmentation.",
+  "summary": {
+    "clips": 13,
+    "frames": 1894,
+    "fallbackTextCovered": 8,
+    "fallbackHandCandidateClips": 6,
+    "runtimeTextCovered": 13,
+    "runtimeHandCandidateClips": 3
+  },
+  "clips": [
+    {
+      "word": "bố",
+      "hash": "246b316087ab603200f19ef05ca5595dc580743ac7fdd604620d38c7cea0fb46",
+      "frames": 97,
+      "layout": "top",
+      "text": [
+        602,
+        28,
+        623,
+        43
+      ],
+      "fallbackTextCovered": true,
+      "fallbackHandCandidateFrames": 0,
+      "unknownLayoutHandCandidateFrames": 97,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    },
+    {
+      "word": "cha",
+      "hash": "65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470",
+      "frames": 112,
+      "layout": "top",
+      "text": [
+        593,
+        29,
+        621,
+        43
+      ],
+      "fallbackTextCovered": true,
+      "fallbackHandCandidateFrames": 0,
+      "unknownLayoutHandCandidateFrames": 112,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    },
+    {
+      "word": "chị gái",
+      "hash": "0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449",
+      "frames": 107,
+      "layout": "none",
+      "text": [],
+      "fallbackTextCovered": true,
+      "fallbackHandCandidateFrames": 107,
+      "unknownLayoutHandCandidateFrames": 107,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    },
+    {
+      "word": "mẹ",
+      "hash": "1f1be4d30fb1d1d2ac33106c2ebfca2939e25accb2d347bf85dbb9d76ede91e7",
+      "frames": 151,
+      "layout": "bottom",
+      "text": [
+        484,
+        296,
+        541,
+        323
+      ],
+      "fallbackTextCovered": true,
+      "fallbackHandCandidateFrames": 151,
+      "unknownLayoutHandCandidateFrames": 151,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    },
+    {
+      "word": "anh",
+      "hash": "cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4",
+      "frames": 158,
+      "layout": "bottom",
+      "text": [
+        477,
+        289,
+        545,
+        316
+      ],
+      "fallbackTextCovered": true,
+      "fallbackHandCandidateFrames": 158,
+      "unknownLayoutHandCandidateFrames": 158,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    },
+    {
+      "word": "em",
+      "hash": "1ed5bf82e340648d39e0b74449f070a97c0bd3eaa61a4d179b72d904a497e077",
+      "frames": 158,
+      "layout": "bottom",
+      "text": [
+        483,
+        296,
+        540,
+        315
+      ],
+      "fallbackTextCovered": true,
+      "fallbackHandCandidateFrames": 158,
+      "unknownLayoutHandCandidateFrames": 158,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    },
+    {
+      "word": "khối hộp chữ nhật",
+      "hash": "88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d",
+      "frames": 210,
+      "layout": "bottom",
+      "text": [
+        345,
+        295,
+        603,
+        323
+      ],
+      "fallbackTextCovered": false,
+      "fallbackHandCandidateFrames": 128,
+      "unknownLayoutHandCandidateFrames": 128,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 114
+    },
+    {
+      "word": "ngày giỗ tổ hùng vương (âm lịch 10/3)",
+      "hash": "254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64",
+      "frames": 155,
+      "layout": "top",
+      "text": [
+        291,
+        26,
+        621,
+        47
+      ],
+      "fallbackTextCovered": false,
+      "fallbackHandCandidateFrames": 0,
+      "unknownLayoutHandCandidateFrames": 104,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 26
+    },
+    {
+      "word": "ngày thành lập quân đội nhân dân việt nam",
+      "hash": "0fd730d69c10f62d5a872602175a8d7e2a4264443edda2de213f663504fdcfd9",
+      "frames": 159,
+      "layout": "top",
+      "text": [
+        238,
+        29,
+        621,
+        47
+      ],
+      "fallbackTextCovered": false,
+      "fallbackHandCandidateFrames": 0,
+      "unknownLayoutHandCandidateFrames": 101,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    },
+    {
+      "word": "ngày người khuyết tật việt nam 18/4",
+      "hash": "beae13e97ca51fef5d4c283c49879a267f639d859aea2814ccef769a3e74e600",
+      "frames": 149,
+      "layout": "top",
+      "text": [
+        300,
+        27,
+        622,
+        47
+      ],
+      "fallbackTextCovered": false,
+      "fallbackHandCandidateFrames": 0,
+      "unknownLayoutHandCandidateFrames": 116,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    },
+    {
+      "word": "đồng hồ treo tường",
+      "hash": "1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab",
+      "frames": 167,
+      "layout": "bottom",
+      "text": [
+        311,
+        293,
+        614,
+        323
+      ],
+      "fallbackTextCovered": false,
+      "fallbackHandCandidateFrames": 134,
+      "unknownLayoutHandCandidateFrames": 134,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 143
+    },
+    {
+      "word": "chị",
+      "hash": "e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a",
+      "frames": 119,
+      "layout": "top",
+      "text": [
+        599,
+        29,
+        621,
+        46
+      ],
+      "fallbackTextCovered": true,
+      "fallbackHandCandidateFrames": 0,
+      "unknownLayoutHandCandidateFrames": 119,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    },
+    {
+      "word": "con nai",
+      "hash": "0551b795f9679df95e539ba47a0bb2f5d17323e25967fa1b14f8ac0a3a490084",
+      "frames": 152,
+      "layout": "top",
+      "text": [
+        561,
+        29,
+        621,
+        43
+      ],
+      "fallbackTextCovered": true,
+      "fallbackHandCandidateFrames": 0,
+      "unknownLayoutHandCandidateFrames": 108,
+      "runtimeTextCovered": true,
+      "runtimeHandCandidateFrames": 0
+    }
+  ]
+}

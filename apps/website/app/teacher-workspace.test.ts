@@ -85,7 +85,7 @@ test("teacher workspace splits presentation and lesson code out of the overview 
   const workspace = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
   const lesson = readFileSync(new URL("../components/teacher-lesson.tsx", import.meta.url), "utf8");
   const prepare = readFileSync(new URL("../app/(app)/app/giao-vien/chuan-bi/page.tsx", import.meta.url), "utf8");
-  assert.doesNotMatch(workspace, /\.\/presentation\b|collection-share|presentation-caption|owner-presentation-data|presentation-data/);
+  assert.doesNotMatch(workspace, /\.\/presentation\b|collection-share|presentation-caption|owner-presentation-data|presentation-data|library-captions-client/);
   assert.doesNotMatch(prepare, /\.\/presentation\b|collection-share/);
   assert.match(workspace, /<h1>\{t\(presenting \? 'presentTitle' : 'teacherPrepare'\)\}<\/h1>/);
   assert.match(workspace, /function GrantedCollectionCard\b/);
@@ -196,7 +196,8 @@ function teacherLessonHarness(presenting: boolean) {
       if (name.endsWith("/lib/owner-presentation-data")) return { readOwnerPresentation };
       if (name.endsWith("/lib/presentation-data")) return { refreshPresentation };
       if (name.endsWith("/lib/teacher-workspace")) return { canTeach, collectionInitials, selectLessonWords, teacherCardDestinations, teacherLessonView, decodeTeacherSession: () => undefined, teacherProgress: () => [false, false, false] };
-      if (name.endsWith("/lib/presentation-captions")) return { automaticBox: () => false, measurement: () => "unknown", decodeCaptionChoices: () => ({}), encodeCaptionChoices: () => "" };
+      if (name.endsWith("/lib/presentation-captions")) return { automaticBox: () => false, measurement: () => "unknown", captionOverlapsSigningForPath: () => false, needsUnverifiedCaptionWarning: () => false, decodeCaptionChoices: () => ({}), encodeCaptionChoices: () => "" };
+      if (name.endsWith("/lib/library-captions-client")) return { useLibraryCaptions: () => ({ index: null, loading: false }) };
       if (name.endsWith(".css")) return {};
       return new Proxy({}, { get: () => noop });
     },
@@ -324,7 +325,7 @@ test("Present Lesson keeps loadPage stable across realtime events and coalesces 
 });
 
 test("useCoalescedRealtimeReload flushes hidden invalidations on sub-1s visibilitychange without redundant reloads", () => {
-  const source = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
+  const source = readFileSync(new URL("../components/teacher-chrome.tsx", import.meta.url), "utf8");
   const { transformSync } = createRequire(import.meta.url)("next/dist/build/swc");
   const compiled = transformSync(source, {
     jsc: { target: "es2022", parser: { syntax: "typescript", tsx: true }, transform: { react: { runtime: "automatic" } } },

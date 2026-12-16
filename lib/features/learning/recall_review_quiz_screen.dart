@@ -24,10 +24,12 @@ class ReviewQuizScreen extends StatefulWidget {
     required this.quizId,
     this.mirrorFactory = createQuizMirror,
     this.todayReview = false,
+    this.assignmentId,
   });
   final String quizId;
   final bool todayReview;
   final QuizMirror Function() mirrorFactory;
+  final String? assignmentId;
   @override
   State<ReviewQuizScreen> createState() => _ReviewQuizScreenState();
 }
@@ -53,6 +55,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   ReviewQueue? todayQueueAfter;
   bool todayQueueLoading = false, todayQueueFailed = false;
   LearningService get service => context.read<LearningService>();
+  String? get _assignmentId =>
+      widget.assignmentId ??
+      (quiz?['assignmentId'] is String ? quiz!['assignmentId'] as String : null);
   bool get busy => pending != null;
   bool get dirty => !listEquals(answers, saved);
   bool get completed => quiz?['status'] == 'COMPLETED';
@@ -179,7 +184,11 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   Future<void> persist() async {
     if (!dirty) return;
     final snapshot = [...answers];
-    await service.saveQuizAnswers(widget.quizId, snapshot);
+    await service.saveQuizAnswers(
+      widget.quizId,
+      snapshot,
+      assignmentId: _assignmentId,
+    );
     if (mounted) saved = snapshot;
   }
 
@@ -193,6 +202,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
       final value = await service.quizHint(
         widget.quizId,
         '${question!['entryId']}',
+        assignmentId: _assignmentId,
       );
       if (mounted) setState(() => apply(value, keepDraft: true));
     } catch (e) {
@@ -227,6 +237,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         '${question!['entryId']}',
         input.text,
         skip: skip,
+        assignmentId: _assignmentId,
       );
       if (mounted) setState(() => apply(value));
     } catch (e) {
@@ -257,6 +268,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
         widget.quizId,
         '${question!['entryId']}',
         value,
+        assignmentId: _assignmentId,
       );
       if (mounted) setState(() => apply(updated));
     } catch (e) {
@@ -336,7 +348,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     });
     try {
       await persist();
-      final value = await service.submitQuiz(widget.quizId);
+      final value = await service.submitQuiz(
+        widget.quizId,
+        assignmentId: _assignmentId,
+      );
       if (mounted) setState(() => apply(value));
       prefetch.warm([]);
       top();
@@ -376,12 +391,16 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     try {
       final fresh = quiz?['collectionId'] != null
           ? await service.startCollectionQuiz('${quiz!['collectionId']}')
-          : await service.startQuiz('${quiz!['topicId']}');
+          : await service.startQuiz(
+              '${quiz!['topicId']}',
+              assignmentId: _assignmentId,
+            );
       if (!mounted) return;
       setState(() => exitConfirmed = true);
       await WidgetsBinding.instance.endOfFrame;
       if (mounted) {
-        replaceAppRoute(context, '/learn/quiz/${fresh['_id']}');
+        final suffix = _assignmentId != null ? '?assignmentId=$_assignmentId' : '';
+        replaceAppRoute(context, '/learn/quiz/${fresh['_id']}$suffix');
       }
     } catch (e) {
       if (mounted) {
@@ -918,7 +937,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                             TextButton.icon(
                               onPressed: () => pushAppRoute(
                                 context,
-                                '/learn/topic/$targetTopicId?study=1',
+                                '/learn/topic/$targetTopicId?study=1${_assignmentId != null ? '&assignmentId=$_assignmentId' : ''}',
                               ),
                               icon: const Icon(
                                 Icons.videocam_outlined,
@@ -1216,7 +1235,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
             context,
             quiz?['collectionId'] != null
                 ? '/collections/${quiz!['collectionId']}'
-                : '/learn/topic/${quiz!['topicId']}?stage=REVIEW',
+                : '/learn/topic/${quiz!['topicId']}?stage=REVIEW${_assignmentId != null ? '&assignmentId=$_assignmentId' : ''}',
           );
         },
       );

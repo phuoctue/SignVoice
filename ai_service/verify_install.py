@@ -18,7 +18,7 @@ async def verify(url):
         health = response.json()
     if not health.get('ready') or health.get('word_classes', 0) < 1:
         raise RuntimeError('AI is not ready with a complete model.')
-    if not health.get('embedding_enabled') and health.get('word_engine') != 'probability_ensemble':
+    if not health.get('embedding_enabled') and health.get('word_engine') not in ('probability_ensemble','gesturesign_208'):
         raise RuntimeError('Expected both temporal and embedding models.')
     websocket_url = url.replace('https://', 'wss://', 1).replace('http://', 'ws://', 1) + '/v1/stream'
     blank = np.zeros((480, 640, 3), np.uint8)
@@ -44,6 +44,8 @@ async def verify(url):
                         raise RuntimeError('Unexpected blank-frame result: ' + str(result))
                     checks.append(dict(mode=mode, websocket=True, blank_frame=True))
                     break
+        # With the one-session default, let the previous detector finish closing.
+        await asyncio.sleep(.5)
     print(json.dumps(dict(ready=True, word_classes=health['word_classes'],
         word_engine=health.get('word_engine'), manifest_sha256=health.get('model_manifest_sha256'),
         checks=checks, recognition_accuracy_measured=False), indent=2))

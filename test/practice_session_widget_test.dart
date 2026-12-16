@@ -44,6 +44,7 @@ class SessionLearningService extends LearningService {
     String topicId, {
     required int page,
     bool review = true,
+    String? assignmentId,
   }) async {
     creates++;
     return snapshot();
@@ -65,6 +66,7 @@ class SessionLearningService extends LearningService {
     required String questionId,
     required String optionId,
     required int attempt,
+    String? assignmentId,
   }) async {
     answers.add({
       'questionId': questionId,
@@ -107,6 +109,7 @@ class SessionLearningService extends LearningService {
   Future<PracticeCompleteSummary> completePractice(
     String id, {
     bool skipRemaining = false,
+    String? assignmentId,
   }) async {
     completions.add(skipRemaining);
     data['status'] = 'COMPLETED';
@@ -167,6 +170,7 @@ class CameraSessionLearningService extends SessionLearningService {
     String sessionId, {
     required String questionId,
     required String attemptId,
+    String? assignmentId,
   }) async {
     cameraReceipts.add(attemptId);
     if (loseReceipt) {
@@ -248,6 +252,7 @@ class TwoOptionalCameraService extends OptionalEndCameraService {
     String sessionId, {
     required String questionId,
     required String attemptId,
+    String? assignmentId,
   }) async {
     receipts.add(questionId);
     final q = (data['questions'] as List).firstWhere(

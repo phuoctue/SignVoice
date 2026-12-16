@@ -402,6 +402,7 @@ class SentenceTopicLearningService extends DemoLearningService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async {
     final filtered = _words
         .where((w) => stage == 'ALL' || w['stage'] == stage)

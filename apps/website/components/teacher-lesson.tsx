@@ -14,7 +14,11 @@ import { selectLessonWords, teacherLessonView } from "../lib/teacher-workspace";
 import { quizOrder } from "../lib/teaching-quiz";
 import { useAppAccount } from "./app-session-guard";
 import { Presentation } from "./presentation";
-import { TeacherCollectionPicker } from "./teacher-workspace";
+
+const TeacherCollectionPicker = dynamic(
+  () => import("./teacher-workspace").then((module) => module.TeacherCollectionPicker),
+  { ssr: false },
+);
 
 const CollectionShare = dynamic(
   () => import("../app/(app)/app/tu-dien/bo-suu-tap/collection-share").then((module) => module.CollectionShare),

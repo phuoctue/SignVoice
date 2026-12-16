@@ -31,6 +31,7 @@ class RecoveringService extends WholeTopicService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async {
     if (page == 1) {
       if (failures > 0) {

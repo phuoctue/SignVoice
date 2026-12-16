@@ -16,6 +16,9 @@ export type CameraState =
 	| "error";
 export interface CameraSessionOptions {
 	video: HTMLVideoElement;
+	/** Opt-in capture preferences; existing practice pages keep their defaults. */
+	videoConstraints?: MediaTrackConstraints;
+	minimizeZoom?: boolean;
 	/** Abort when the account expires/logs out; dispose on component unmount. */
 	signal?: AbortSignal;
 	onState?: (state: CameraState, reason?: string) => void;
@@ -104,8 +107,14 @@ export class CameraSession {
 					aspectRatio: { ideal: 16 / 9 },
 					facingMode: { ideal: "user" },
 					frameRate: { ideal: 30, max: 30 },
+					...this.options.videoConstraints,
 				},
-			}, controller.signal).then((stream) => {
+			}, controller.signal).catch(error => {
+				const deviceId = this.options.videoConstraints?.deviceId;
+				if (!deviceId || !["OverconstrainedError", "ConstraintNotSatisfiedError"].includes(error?.name)) throw error;
+				// Relax framing without silently switching away from the chosen camera.
+				return acquireCamera(getMedia, { audio: false, video: { deviceId } }, controller.signal);
+			}).then((stream) => {
 				if (controller.signal.aborted) {
 					releaseCamera(stream);
 					throw abortError();
@@ -121,6 +130,13 @@ export class CameraSession {
 			const track = stream.getVideoTracks()[0];
 			if (!track || track.readyState === "ended")
 				throw new Error("CAMERA_DISCONNECTED");
+			if (this.options.minimizeZoom) {
+				try {
+					const zoom = (track.getCapabilities?.() as MediaTrackCapabilities & { zoom?: { min: number } })?.zoom;
+					if (zoom && Number.isFinite(zoom.min)) await cancellable(track.applyConstraints({ advanced: [{ zoom: zoom.min } as MediaTrackConstraintSet] }), controller.signal);
+				} catch { /* Some drivers expose zoom but cannot apply it. */ }
+				if (controller.signal.aborted) throw abortError();
+			}
 			track.addEventListener("ended", this.leave, {
 				once: true,
 				signal: controller.signal,

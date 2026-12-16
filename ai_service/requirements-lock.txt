@@ -1,4 +1,5 @@
 # Resolved on Windows x64 / Python 3.11; used as pip constraints.
+# GestureSign uses its own requirements-lock.txt; protobuf versions cannot mix.
 absl-py==2.5.1
 annotated-doc==0.0.5
 annotated-types==0.8.0

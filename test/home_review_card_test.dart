@@ -82,6 +82,7 @@ class HomeLearningService extends DemoLearningService {
   Future<LearningRecord> startQuiz(
     String topicId, {
     bool choice = false,
+    String? assignmentId,
   }) async {
     if (failQuiz) throw Exception('offline');
     quizTopic = topicId;
