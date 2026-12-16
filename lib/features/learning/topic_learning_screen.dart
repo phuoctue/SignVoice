@@ -37,6 +37,7 @@ class TopicLearningScreen extends StatefulWidget {
     this.initialPage,
     this.initialWordId,
     this.initialCameraStep = false,
+    this.assignmentId,
   });
 
   final String topicId;
@@ -45,6 +46,7 @@ class TopicLearningScreen extends StatefulWidget {
   final int? initialPage;
   final String? initialWordId;
   final bool initialCameraStep;
+  final String? assignmentId;
 
   @override
   State<TopicLearningScreen> createState() => _TopicLearningScreenState();
@@ -94,7 +96,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   List<String>? pendingPosition;
   bool restoringPosition = true;
   late String stage = widget.study ? 'ALL' : widget.initialStage;
-  String? selectedId, practiceError, quizError;
+  String? selectedId, practiceError, quizError, _startError;
   bool preparing = true, busy = false, finished = false, _inCameraStep = false;
   bool resumeRecall = false;
   CameraPolicy? cameraPolicy;
@@ -102,7 +104,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   final cameraReceipts = <String, CameraAttemptVerdict>{};
 
   bool _hasCameraPath(LearningRecord word) =>
-      cameraPolicy != null && requiresCameraPractice(word, cameraPolicy);
+      widget.assignmentId == null &&
+      cameraPolicy != null &&
+      requiresCameraPractice(word, cameraPolicy);
 
   bool cameraDone(LearningRecord word) {
     final policy = cameraPolicy;
@@ -129,16 +133,18 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           ((word['unlocked'] == true ||
                   cameraReceipts['${word['_id']}']?.unlocked == true) &&
               cameraDone(word)));
-  bool canPractice(LearningPage data) =>
-      page == data.pages &&
-      cameraPolicy != null &&
-      data.items.every(isSeen) &&
-      (!cameraPolicy!.requiredForProgress ||
-          List.generate(data.items.length, (i) => i).every(
-            (i) =>
-                unlocked(data.items, i) &&
-                (!_hasCameraPath(data.items[i]) || canAdvance(data.items[i])),
-          ));
+  bool canPractice(LearningPage data) => widget.assignmentId != null
+      ? data.items.isNotEmpty
+      : page == data.pages &&
+            cameraPolicy != null &&
+            data.items.every(isSeen) &&
+            (!cameraPolicy!.requiredForProgress ||
+                List.generate(data.items.length, (i) => i).every(
+                  (i) =>
+                      unlocked(data.items, i) &&
+                      (!_hasCameraPath(data.items[i]) ||
+                          canAdvance(data.items[i])),
+                ));
 
   Future<void> cameraConfirmed(String id, CameraAttemptVerdict receipt) async {
     setState(() => cameraReceipts[id] = receipt);
@@ -173,11 +179,14 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   }
 
   String get topicPath => '/learn/topic/${widget.topicId}';
-  String get storageKey => 'signvoice.study.v1:$accountId:${widget.topicId}';
+  String get _assignmentSuffix =>
+      widget.assignmentId == null ? '' : ':${widget.assignmentId}';
+  String get storageKey =>
+      'signvoice.study.v1:$accountId:${widget.topicId}$_assignmentSuffix';
   int get page => controller.page;
   String? get practiceStorageKey => accountId == null
       ? null
-      : 'signvoice.practice.v2:$accountId:${widget.topicId}:$page';
+      : 'signvoice.practice.v2:$accountId:${widget.topicId}$_assignmentSuffix:$page';
   bool get hasPracticeSession =>
       practiceStorageKey != null &&
       prefs?.containsKey(practiceStorageKey!) == true;
@@ -189,13 +198,24 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     auth = context.read<AuthProvider?>();
     accountId = auth?.user?.id;
     auth?.addListener(accountChanged);
-    cursorSync = StudyCursorSync(service, widget.topicId)
-      ..addListener(cursorChanged);
+    cursorSync = StudyCursorSync(
+      service,
+      widget.topicId,
+      assignmentId: widget.assignmentId,
+    )..addListener(cursorChanged);
     controller = LearningPageController(
-      cachedPage: (page) =>
-          service.cachedTopic(widget.topicId, page: page, stage: stage),
-      loadPage: (page) =>
-          service.topic(widget.topicId, page: page, stage: stage),
+      cachedPage: (page) => service.cachedTopic(
+        widget.topicId,
+        page: page,
+        stage: stage,
+        assignmentId: widget.assignmentId,
+      ),
+      loadPage: (page) => service.topic(
+        widget.topicId,
+        page: page,
+        stage: stage,
+        assignmentId: widget.assignmentId,
+      ),
       errorMessage: 'Chưa tải được chủ đề. Hãy thử lại.',
     )..addListener(onPageChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -217,9 +237,22 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   void onPageChanged() => setState(() {});
 
   Future<void> initialize() async {
+    _startError = null;
     if (widget.study) {
-      await loadCameraPolicy();
-      if (!mounted) return;
+      if (widget.assignmentId != null) {
+        cameraPolicy = const CameraPolicy(
+          enabled: false,
+          requiredForProgress: false,
+          scoreThreshold: 0.5,
+          qualityThreshold: 0.5,
+          scorerVersion: 'assignment-off',
+          bypassReasons: [],
+        );
+        cameraPolicyError = null;
+      } else {
+        await loadCameraPolicy();
+        if (!mounted) return;
+      }
     }
     if (!widget.study) {
       setState(() => preparing = false);
@@ -227,6 +260,24 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       return;
     }
     setState(() => preparing = true);
+    if (widget.assignmentId != null) {
+      try {
+        await service.start(
+          widget.topicId,
+          assignmentId: widget.assignmentId,
+        );
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          preparing = false;
+          _startError = e is ApiException
+              ? learningError(context, e)
+              : context.l10n.learnUnableToStartTopicPleaseTryAgain;
+        });
+        return;
+      }
+      if (!mounted) return;
+    }
     List<String>? position;
     if (accountId != null) {
       try {
@@ -322,7 +373,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       }
       // Resolve identity on the server; never scan every topic page.
       try {
-        final location = await service.studyCursor(widget.topicId, entryId: id);
+        final location = await service.studyCursor(
+          widget.topicId,
+          entryId: id,
+          assignmentId: widget.assignmentId,
+        );
         if (!mounted) return;
         if (location?.entryId != null) {
           if (location!.page != page) {
@@ -389,6 +444,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   }
 
   bool unlocked(List<LearningRecord> words, int index) {
+    if (widget.assignmentId != null) return true;
     if (cameraPolicy == null) return false;
     if (cameraPolicy!.requiredForProgress) {
       if (words[index]['unlocked'] == true) return true;
@@ -540,7 +596,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       if (unlocked(words, index + 1)) {
         choose(words[index + 1]);
       }
-    } else if (words.any((w) => !isSeen(w))) {
+    } else if (widget.assignmentId == null && words.any((w) => !isSeen(w))) {
       choose(words[firstUnseen(words)]);
     } else {
       // Keep the final lesson as the resume position until practice is saved.
@@ -582,6 +638,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         service: service,
         sentenceService: sentenceService,
         storageKey: practiceStorageKey,
+        assignmentId: widget.assignmentId,
         onCompleted: (reply) {
           if (!mounted ||
               context.read<AuthProvider?>()?.user?.id != accountId) {
@@ -628,10 +685,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     setState(() => busy = true);
     try {
       if (controller.data?.enrolled != true) {
-        await service.start(widget.topicId);
+        await service.start(widget.topicId, assignmentId: widget.assignmentId);
       }
       if (!mounted) return;
-      await pushAppRoute(context, '$topicPath?study=1');
+      final suffix = widget.assignmentId != null
+          ? '&assignmentId=${widget.assignmentId}'
+          : '';
+      await pushAppRoute(context, '$topicPath?study=1$suffix');
       if (mounted) await reloadPage();
     } catch (e) {
       if (mounted) {
@@ -647,6 +707,33 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     }
   }
 
+  Future<void> _markRemembered(LearningRecord word) async {
+    if (busy || widget.assignmentId == null) return;
+    setState(() {
+      busy = true;
+      practiceError = null;
+    });
+    try {
+      await service.updateWordProgress(
+        '${word['_id']}',
+        stage: 'REMEMBERED',
+        assignmentId: widget.assignmentId,
+      );
+      if (!mounted) return;
+      await reloadPage();
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => practiceError = e is ApiException
+              ? learningError(context, e)
+              : context.l10n.restUnableToSavePleaseRetry,
+        );
+      }
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
   Future<void> openQuiz({required bool choice}) async {
     if (busy) return;
     setState(() {
@@ -655,10 +742,20 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       resumeRecall = false;
     });
     try {
-      final quiz = await service.startQuiz(widget.topicId, choice: choice);
+      final quiz = await service.startQuiz(
+        widget.topicId,
+        choice: choice,
+        assignmentId: widget.assignmentId,
+      );
       if (!mounted) return;
-      final format = quiz['kind'] == 'VIDEO_CHOICE' ? '?format=choice' : '';
-      await pushAppRoute(context, '/learn/quiz/${quiz['_id']}$format');
+      final params = <String, String>{
+        if (quiz['kind'] == 'VIDEO_CHOICE') 'format': 'choice',
+        if (widget.assignmentId != null) 'assignmentId': widget.assignmentId!,
+      };
+      final query = params.isEmpty
+          ? ''
+          : '?${Uri(queryParameters: params).query}';
+      await pushAppRoute(context, '/learn/quiz/${quiz['_id']}$query');
       if (mounted) await reloadPage();
     } catch (e) {
       if (mounted) {
@@ -824,7 +921,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     final advanceReady = wordUnlocked && canAdvance(word);
     final thresholdPct = ((cameraPolicy?.scoreThreshold ?? 0.5) * 100).round();
     final readyForPractice =
-        last && page == data.pages && words.take(index).every(isSeen);
+        last &&
+        page == data.pages &&
+        (widget.assignmentId != null || words.take(index).every(isSeen));
     final hasPrevious =
         _inCameraStep || (index > 0 && unlocked(words, index - 1));
 
@@ -939,6 +1038,13 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         : 216.0;
 
     return [
+      if (widget.assignmentId != null) ...[
+        Notice(
+          context.l10n.hwAssignmentContextBanner,
+          icon: Icons.assignment_outlined,
+        ),
+        const SizedBox(height: 8),
+      ],
       if (hasPracticeSession) ...[
         Notice(context.l10n.learnYouHaveAnUnfinishedPracticeSession),
         if (finished) ...[
@@ -1100,22 +1206,49 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                 icon: const Icon(Icons.videocam_outlined, size: 18),
                 label: Text(context.l10n.learnPractiseCameraAgain),
               ),
+            if (widget.assignmentId != null &&
+                word['stage'] != 'REMEMBERED' &&
+                word['stage'] != 'REVIEW')
+              TextButton.icon(
+                key: const ValueKey('lesson-mark-remembered'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: busy ? null : () => _markRemembered(word),
+                icon: const Icon(Icons.check_circle_outline_rounded, size: 18),
+                label: Text(context.l10n.hwMarkRemembered),
+              ),
+            if (widget.assignmentId != null && word['stage'] == 'REVIEW')
+              TextButton.icon(
+                key: const ValueKey('lesson-assignment-review'),
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                onPressed: busy ? null : () => openQuiz(choice: false),
+                icon: const Icon(Icons.quiz_outlined, size: 18),
+                label: Text(context.l10n.hwReviewItem),
+              ),
             if ((data.summary['review'] as num? ?? 0) > 0)
               TextButton(
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: busy
                     ? null
-                    : () => replaceAppRoute(context, '$topicPath?stage=REVIEW'),
+                    : () => replaceAppRoute(
+                        context,
+                        '$topicPath?stage=REVIEW${widget.assignmentId != null ? '&assignmentId=${widget.assignmentId}' : ''}',
+                      ),
                 child: Text(context.l10n.learnNeedsReview),
               ),
-            if (allSeen && !hasPracticeSession && !last)
+            if ((widget.assignmentId != null || allSeen) &&
+                !hasPracticeSession &&
+                !last)
               TextButton(
+                key: const ValueKey('lesson-assignment-practice'),
                 style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                 onPressed: busy || !canPractice(data)
                     ? null
                     : () => openPractice(data),
                 child: Text(context.l10n.learnPractice),
               ),
+            if (quizError case final message?) ...[
+              Semantics(liveRegion: true, child: Notice(message)),
+            ],
           ],
         ),
       ],
@@ -1262,10 +1395,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             icon: const Icon(Icons.format_list_numbered),
             onPressed: busy ? null : () => openLessonSidebar(data),
           ),
-        TopicOfflineButton(
-          topicId: widget.topicId,
-          wordCount: controller.data?.total ?? 0,
-        ),
+        if (widget.assignmentId == null)
+          TopicOfflineButton(
+            topicId: widget.topicId,
+            wordCount: controller.data?.total ?? 0,
+          ),
         IconButton(
           tooltip: context.l10n.refresh,
           onPressed: preparing || controller.loading || busy
@@ -1276,7 +1410,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                     await initialize();
                   } else {
                     setState(() => preparing = true);
-                    if (widget.study) await loadCameraPolicy();
+                    if (widget.study && widget.assignmentId == null) {
+                      await loadCameraPolicy();
+                    }
                     if (!mounted) return;
                     await reloadPage();
                     if (mounted) setState(() => preparing = false);
@@ -1302,6 +1438,12 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                       children: [
                         if (preparing || controller.loading)
                           const LinearProgressIndicator()
+                        else if (_startError case final message?)
+                          LoadErrorNotice(
+                            error: message,
+                            cached: false,
+                            onRetry: initialize,
+                          )
                         else if (controller.error case final message?) ...[
                           LoadErrorNotice(
                             error: learningMessage(context, message),
@@ -1310,7 +1452,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                                 ? initialize()
                                 : changePage(page),
                           ),
-                          if (data == null && accountId != null)
+                          if (data == null &&
+                              accountId != null &&
+                              widget.assignmentId == null)
                             Padding(
                               padding: const EdgeInsets.only(top: 8),
                               child: Align(

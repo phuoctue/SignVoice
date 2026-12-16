@@ -55,7 +55,7 @@ class NotebookFlowService extends NotebookService {
   @override
   Future<LearningRecord> quiz(String id) async => snapshot();
   @override
-  Future<LearningRecord> submitQuiz(String id) async {
+  Future<LearningRecord> submitQuiz(String id, {String? assignmentId}) async {
     if (limitReached) {
       throw ApiException(
         message: 'Đã đủ mục tiêu hôm nay.',
@@ -86,6 +86,7 @@ class NotebookFlowService extends NotebookService {
     String topicId, {
     required int page,
     bool review = true,
+    String? assignmentId,
   }) async {
     topicCreates++;
     return PracticeSession.fromJson(notebookPracticeFixture());

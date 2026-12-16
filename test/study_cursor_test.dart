@@ -30,7 +30,11 @@ class CursorService extends WholeTopicService {
   final pagesRead = <int>[];
   final writes = <String>[];
   @override
-  Future<StudyCursor?> studyCursor(String topicId, {String? entryId}) async {
+  Future<StudyCursor?> studyCursor(
+    String topicId, {
+    String? entryId,
+    String? assignmentId,
+  }) async {
     if (offline) throw NetworkException();
     return remote;
   }
@@ -39,8 +43,9 @@ class CursorService extends WholeTopicService {
   Future<StudyCursor> saveStudyCursor(
     String topicId,
     String entryId,
-    int expectedVersion,
-  ) async {
+    int expectedVersion, {
+    String? assignmentId,
+  }) async {
     if (offline) throw NetworkException();
     if (expectedVersion != remote.version) {
       throw ApiException(
@@ -61,17 +66,30 @@ class CursorService extends WholeTopicService {
   }
 
   @override
-  Future<LearningPage> topic(String id, {int page = 1, String stage = 'ALL'}) {
+  Future<LearningPage> topic(
+    String id, {
+    int page = 1,
+    String stage = 'ALL',
+    String? assignmentId,
+  }) {
     pagesRead.add(page);
-    return super.topic(id, page: page, stage: stage);
+    return super.topic(
+      id,
+      page: page,
+      stage: stage,
+      assignmentId: assignmentId,
+    );
   }
 }
 
 class DelayedCursorService extends CursorService {
   final response = Completer<StudyCursor?>();
   @override
-  Future<StudyCursor?> studyCursor(String topicId, {String? entryId}) =>
-      response.future;
+  Future<StudyCursor?> studyCursor(
+    String topicId, {
+    String? entryId,
+    String? assignmentId,
+  }) => response.future;
 }
 
 void main() {

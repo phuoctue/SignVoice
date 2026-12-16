@@ -394,6 +394,7 @@ class FixtureLearning extends LearningService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async => LearningPage(
     topic: {'name': 'Topic', 'revision': revision},
     enrolled: true,

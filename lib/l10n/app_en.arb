@@ -5204,5 +5204,52 @@
   },
   "learnDecreaseRecordingDuration": "Decrease recording duration",
   "learnIncreaseRecordingDuration": "Increase recording duration",
-  "learnRecordingDurationRangeLabel": "Recording duration (2–8 seconds)"
+  "learnRecordingDurationRangeLabel": "Recording duration (2–8 seconds)",
+  "hwStudentSection": "Assignments",
+  "hwStudentTodo": "To do",
+  "hwStudentOverdue": "Overdue",
+  "hwStudentDone": "Done",
+  "hwStudentEmpty": "No assignments in this view.",
+  "hwStudentContinue": "Continue",
+  "hwStudentDoHomework": "Start practice",
+  "hwStudentViewDetail": "Assignment details",
+  "hwStudentItemsTitle": "Assigned items",
+  "hwStudentItemTodo": "To do",
+  "hwStudentItemReview": "Needs review",
+  "hwStudentItemDone": "Done",
+  "hwStudentItemUnavailable": "Unavailable",
+  "hwStatusNotStarted": "Not started",
+  "hwStatusInProgress": "In progress",
+  "hwStatusDone": "Done",
+  "hwStatusDoneLate": "Done late",
+  "hwStatusLate": "Late",
+  "hwDueAt": "Due: {date}",
+  "@hwDueAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "hwActiveTimeEstimate": "Time (est.): {duration}",
+  "@hwActiveTimeEstimate": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "hwMinShort": "m",
+  "hwSecShort": "s",
+  "hwLoading": "Loading assignments…",
+  "hwLoadMore": "Load more",
+  "hwLoadFailed": "Unable to load assignments.",
+  "hwNotReady": "Homework feature is not ready yet",
+  "hwUnavailable": "This assignment is no longer available or you have not accepted the updated consent.",
+  "hwOpenItemFailed": "Unable to open this assignment item. Please try again.",
+  "hwConsent2026Banner": "Class sharing terms updated to version 2026-12-16: adds start/completion times, estimated active time and accuracy within assigned work only. Email, camera videos, outside activity and other classes remain private.",
+  "hwConsent2026Detail": "Version 2026-12-16: Your teacher sees your alias, assignment progress, start/completion times, estimated active time and accuracy within assigned work. Email, camera videos, activity outside assignments and other classes are never shared.",
+  "hwMarkRemembered": "Mark as remembered",
+  "hwReviewItem": "Review this sign",
+  "hwAssignmentContextBanner": "Working inside assignment context · Camera off by default"
 }

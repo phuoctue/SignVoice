@@ -1,6 +1,269 @@
 import '../../services/api/api_client.dart';
 import '../../services/api/api_exception.dart';
 
+const homeworkConsentVersion = '2026-12-16';
+
+const _assignmentProgressStatuses = {
+  'NOT_STARTED',
+  'IN_PROGRESS',
+  'DONE',
+  'LATE',
+  'DONE_LATE',
+};
+const _assignmentItemStates = {'TODO', 'NEEDS_REVIEW', 'DONE', 'UNAVAILABLE'};
+
+enum StudentHomeworkFilter { todo, overdue, done }
+
+StudentHomeworkFilter studentAssignmentBucket(String status) => switch (status) {
+  'DONE' || 'DONE_LATE' => StudentHomeworkFilter.done,
+  'LATE' => StudentHomeworkFilter.overdue,
+  _ => StudentHomeworkFilter.todo,
+};
+
+List<StudentAssignment> filterStudentAssignments(
+  List<StudentAssignment> items,
+  StudentHomeworkFilter filter,
+) =>
+    items
+        .where((item) => studentAssignmentBucket(item.my.status) == filter)
+        .toList()
+      ..sort((a, b) => a.dueAt.compareTo(b.dueAt));
+
+AssignmentSnapshotItem? firstUnfinishedAssignmentItem(
+  List<AssignmentSnapshotItem> items,
+) {
+  for (final item in items) {
+    if (item.state == 'TODO' || item.state == 'NEEDS_REVIEW') return item;
+  }
+  return null;
+}
+
+AssignmentSnapshotItem? continueAssignmentItem(
+  List<AssignmentSnapshotItem> items,
+) =>
+    firstUnfinishedAssignmentItem(items) ??
+    items.where((item) => item.state != 'UNAVAILABLE').firstOrNull;
+
+String formatHomeworkDueAt(DateTime dueAt) {
+  final vn = dueAt.toUtc().add(const Duration(hours: 7));
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(vn.day)}/${two(vn.month)}/${vn.year} ${two(vn.hour)}:${two(vn.minute)}';
+}
+
+String formatHomeworkActiveSeconds(
+  int seconds, {
+  required String minShort,
+  required String secShort,
+}) {
+  if (seconds <= 0) return '0$secShort';
+  final mins = seconds ~/ 60;
+  final secs = seconds % 60;
+  if (mins == 0) return '$secs$secShort';
+  return secs == 0 ? '$mins$minShort' : '$mins$minShort $secs$secShort';
+}
+
+DateTime _dateTime(Map<String, dynamic> row, String key) {
+  final value = DateTime.tryParse(_text(row, key));
+  if (value == null) throw const FormatException('classroom');
+  return value;
+}
+
+DateTime? _optionalDateTime(Map<String, dynamic> row, String key) {
+  final raw = row[key];
+  if (raw == null) return null;
+  if (raw is! String) throw const FormatException('classroom');
+  final parsed = DateTime.tryParse(raw);
+  if (parsed == null) throw const FormatException('classroom');
+  return parsed;
+}
+
+int _nonNegativeInt(Map<String, dynamic> row, String key) {
+  final value = row[key];
+  if (value is! num || !value.isFinite || value < 0) {
+    throw const FormatException('classroom');
+  }
+  return value.toInt();
+}
+
+String? _opaqueCursor(Map<String, dynamic> row, String key) {
+  final raw = row[key];
+  if (raw == null) return null;
+  if (raw is! String) throw const FormatException('classroom');
+  final trimmed = raw.trim();
+  return trimmed.isEmpty ? null : trimmed;
+}
+
+class StudentAssignmentProgress {
+  const StudentAssignmentProgress({
+    required this.done,
+    required this.total,
+    required this.percent,
+    required this.needsReview,
+    required this.status,
+    required this.activeSeconds,
+    required this.late,
+    this.startedAt,
+    this.completedAt,
+    this.accuracy,
+  });
+
+  factory StudentAssignmentProgress.decode(dynamic value) {
+    final row = _record(value);
+    final status = _text(row, 'status');
+    if (!_assignmentProgressStatuses.contains(status)) {
+      throw const FormatException('classroom');
+    }
+    final accuracyRaw = row['accuracy'];
+    if (accuracyRaw != null && (accuracyRaw is! num || !accuracyRaw.isFinite)) {
+      throw const FormatException('classroom');
+    }
+    return StudentAssignmentProgress(
+      done: _nonNegativeInt(row, 'done'),
+      total: _nonNegativeInt(row, 'total'),
+      percent: _nonNegativeInt(row, 'percent').clamp(0, 100),
+      needsReview: row['needsReview'] == null
+          ? 0
+          : _nonNegativeInt(row, 'needsReview'),
+      status: status,
+      startedAt: _optionalDateTime(row, 'startedAt'),
+      completedAt: _optionalDateTime(row, 'completedAt'),
+      activeSeconds: row['activeSeconds'] == null
+          ? 0
+          : _nonNegativeInt(row, 'activeSeconds'),
+      accuracy: (accuracyRaw as num?)?.toDouble(),
+      late: row['late'] == true,
+    );
+  }
+
+  final int done, total, percent, needsReview, activeSeconds;
+  final String status;
+  final DateTime? startedAt, completedAt;
+  final double? accuracy;
+  final bool late;
+}
+
+class StudentAssignment {
+  const StudentAssignment({
+    required this.id,
+    required this.kind,
+    required this.title,
+    required this.openAt,
+    required this.dueAt,
+    required this.status,
+    required this.itemCount,
+    required this.cameraRequired,
+    required this.my,
+    this.classId,
+    this.className,
+    this.instructions,
+    this.teacherName,
+  });
+
+  factory StudentAssignment.decode(dynamic value) {
+    final row = _record(value);
+    final kind = _text(row, 'kind');
+    final status = _text(row, 'status');
+    if (!const {'TOPIC', 'COLLECTION', 'SENTENCES'}.contains(kind) ||
+        !const {'ACTIVE', 'CANCELLED'}.contains(status)) {
+      throw const FormatException('classroom');
+    }
+    final requirements = row['requirements'];
+    if (requirements != null && requirements is! Map<String, dynamic>) {
+      throw const FormatException('classroom');
+    }
+    return StudentAssignment(
+      id: _id(row, 'id'),
+      classId: row['classId'] == null ? null : _id(row, 'classId'),
+      className: row['className'] is String ? row['className'] as String : null,
+      kind: kind,
+      title: _text(row, 'title'),
+      instructions: row['instructions'] is String
+          ? row['instructions'] as String
+          : null,
+      openAt: _dateTime(row, 'openAt'),
+      dueAt: _dateTime(row, 'dueAt'),
+      status: status,
+      itemCount: _nonNegativeInt(row, 'itemCount'),
+      cameraRequired:
+          requirements is Map<String, dynamic> &&
+          requirements['cameraRequired'] == true,
+      teacherName: row['teacherName'] is String
+          ? row['teacherName'] as String
+          : null,
+      my: StudentAssignmentProgress.decode(row['my']),
+    );
+  }
+
+  final String id, kind, title, status;
+  final String? classId, className, instructions, teacherName;
+  final DateTime openAt, dueAt;
+  final int itemCount;
+  final bool cameraRequired;
+  final StudentAssignmentProgress my;
+}
+
+class StudentAssignmentsPage {
+  const StudentAssignmentsPage({required this.items, this.nextCursor});
+
+  factory StudentAssignmentsPage.decode(dynamic value) {
+    final row = _record(value);
+    if (row['items'] is! List) throw const FormatException('classroom');
+    return StudentAssignmentsPage(
+      items: (row['items'] as List).map(StudentAssignment.decode).toList(),
+      nextCursor: _opaqueCursor(row, 'nextCursor'),
+    );
+  }
+
+  final List<StudentAssignment> items;
+  final String? nextCursor;
+}
+
+class AssignmentSnapshotItem {
+  const AssignmentSnapshotItem({
+    required this.kind,
+    required this.refId,
+    required this.title,
+    required this.state,
+  });
+
+  factory AssignmentSnapshotItem.decode(dynamic value) {
+    final row = _record(value);
+    final kind = _text(row, 'kind');
+    final state = _text(row, 'state');
+    if (!const {'WORD', 'SENTENCE'}.contains(kind) ||
+        !_assignmentItemStates.contains(state)) {
+      throw const FormatException('classroom');
+    }
+    return AssignmentSnapshotItem(
+      kind: kind,
+      refId: _id(row, 'refId'),
+      title: _text(row, 'title'),
+      state: state,
+    );
+  }
+
+  final String kind, refId, title, state;
+}
+
+class StudentAssignmentDetail {
+  const StudentAssignmentDetail({
+    required this.assignment,
+    required this.items,
+  });
+
+  factory StudentAssignmentDetail.decode(dynamic value) {
+    final row = _record(value);
+    if (row['items'] is! List) throw const FormatException('classroom');
+    return StudentAssignmentDetail(
+      assignment: StudentAssignment.decode(row),
+      items: (row['items'] as List).map(AssignmentSnapshotItem.decode).toList(),
+    );
+  }
+
+  final StudentAssignment assignment;
+  final List<AssignmentSnapshotItem> items;
+}
+
 bool validClassAlias(String value) {
   final alias = value.trim();
   return alias.isNotEmpty &&
@@ -196,5 +459,59 @@ class ClassroomService {
 
   Future<void> leave(String id) async {
     await api.delete('/classes/$id/membership', body: <String, dynamic>{});
+  }
+
+  Future<StudentAssignmentsPage> myAssignments({
+    String? classId,
+    String? status,
+    int limit = 50,
+    String? cursor,
+  }) async => StudentAssignmentsPage.decode(
+    _record(
+      await api.get(
+        '/me/assignments',
+        queryParameters: {
+          'classId': ?classId,
+          'status': ?status,
+          'limit': '$limit',
+          'cursor': ?cursor,
+        },
+      ),
+    )['data'],
+  );
+
+  Future<StudentAssignmentDetail> assignmentDetail(
+    String classId,
+    String assignmentId,
+  ) async => StudentAssignmentDetail.decode(
+    _record(
+      await api.get('/classes/$classId/assignments/$assignmentId'),
+    )['data'],
+  );
+
+  Future<String?> findAssignmentClassId(String assignmentId) async {
+    String? cursor;
+    final seenCursors = <String>{};
+    for (var page = 0; page < 40; page++) {
+      final result = await myAssignments(cursor: cursor);
+      for (final item in result.items) {
+        if (item.id == assignmentId && item.classId != null) {
+          return item.classId;
+        }
+      }
+      final next = result.nextCursor;
+      if (next == null || !seenCursors.add(next)) return null;
+      cursor = next;
+    }
+    return null;
+  }
+
+  Future<String?> resolveWordTopicId(String entryId) async {
+    final data = _record(_record(await api.get('/dictionary/$entryId'))['data']);
+    final category = data['categoryId'];
+    final raw = category is Map ? category['_id'] ?? category['id'] : category;
+    return raw is String && RegExp(r'^[a-f\d]{24}$', caseSensitive: false).hasMatch(raw)
+        ? raw
+        : null;
   }
 }

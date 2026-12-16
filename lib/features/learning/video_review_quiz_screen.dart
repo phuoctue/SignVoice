@@ -21,9 +21,11 @@ class ReviewQuizScreen extends StatefulWidget {
     super.key,
     required this.quizId,
     this.todayReview = false,
+    this.assignmentId,
   });
   final String quizId;
   final bool todayReview;
+  final String? assignmentId;
   @override
   State<ReviewQuizScreen> createState() => _ReviewQuizScreenState();
 }
@@ -40,6 +42,9 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   final prefetch = SignVideoPrefetch();
   final scroll = ScrollController();
   LearningService get service => context.read<LearningService>();
+  String? get _assignmentId =>
+      widget.assignmentId ??
+      (quiz?['assignmentId'] is String ? quiz!['assignmentId'] as String : null);
   List<LearningRecord> get questions => (quiz?['questions'] as List? ?? [])
       .map((value) => LearningRecord.from(value as Map))
       .toList();
@@ -104,7 +109,11 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
   Future<void> persist() async {
     if (!dirty) return;
     final snapshot = [...answers];
-    await service.saveQuizAnswers(widget.quizId, snapshot);
+    await service.saveQuizAnswers(
+      widget.quizId,
+      snapshot,
+      assignmentId: _assignmentId,
+    );
     if (mounted) saved = snapshot;
   }
 
@@ -198,7 +207,10 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
     });
     try {
       await persist();
-      final result = await service.submitQuiz(widget.quizId);
+      final result = await service.submitQuiz(
+        widget.quizId,
+        assignmentId: _assignmentId,
+      );
       if (!mounted) return;
       setState(() => quiz = result);
       prefetch.warm([]);
@@ -591,7 +603,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                             TextButton.icon(
                               onPressed: () => pushAppRoute(
                                 context,
-                                '/learn/topic/$targetTopicId?study=1',
+                                '/learn/topic/$targetTopicId?study=1${_assignmentId != null ? '&assignmentId=$_assignmentId' : ''}',
                               ),
                               icon: const Icon(
                                 Icons.videocam_outlined,
@@ -749,7 +761,7 @@ class _ReviewQuizScreenState extends State<ReviewQuizScreen> {
                                   context,
                                   widget.todayReview
                                       ? '/learn'
-                                      : '/learn/topic/${quiz!['topicId']}?stage=REVIEW',
+                                      : '/learn/topic/${quiz!['topicId']}?stage=REVIEW${_assignmentId != null ? '&assignmentId=$_assignmentId' : ''}',
                                 );
                               }
                             },

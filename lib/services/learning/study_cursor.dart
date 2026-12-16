@@ -25,9 +25,10 @@ class StudyCursor {
 
 /// Serializes writes; a stale or offline client must explicitly resolve conflicts.
 class StudyCursorSync extends ChangeNotifier {
-  StudyCursorSync(this.service, this.topicId);
+  StudyCursorSync(this.service, this.topicId, {this.assignmentId});
   final LearningService service;
   final String topicId;
+  final String? assignmentId;
   StudyCursor? current, conflict;
   String status = '';
   bool _loaded = false, _disposed = false, _saving = false;
@@ -35,7 +36,10 @@ class StudyCursorSync extends ChangeNotifier {
 
   Future<StudyCursor?> load() async {
     try {
-      final value = await service.studyCursor(topicId);
+      final value = await service.studyCursor(
+        topicId,
+        assignmentId: assignmentId,
+      );
       if (_disposed) return null;
       current = value;
       _loaded = true;
@@ -79,6 +83,7 @@ class StudyCursorSync extends ChangeNotifier {
             topicId,
             target,
             current?.version ?? 0,
+            assignmentId: assignmentId,
           );
           if (_disposed) return;
           current = saved;

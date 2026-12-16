@@ -29,13 +29,14 @@ class SavingQuizService extends QuizService {
     String id, {
     required String entryId,
     required String recognizedLabel,
+    String? assignmentId,
   }) async {
     captures.add(recognizedLabel);
     return quiz(id);
   }
 
   @override
-  Future<LearningRecord> submitQuiz(String id) async => {
+  Future<LearningRecord> submitQuiz(String id, {String? assignmentId}) async => {
     '_id': id,
     'result': {
       'score': captures.last.isEmpty ? 0 : 10,
