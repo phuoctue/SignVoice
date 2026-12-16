@@ -44,6 +44,21 @@ class AppLocalizationsVi extends AppLocalizations {
   String get classQrTorchOff => 'Tắt đèn pin';
 
   @override
+  String get learnCameraDiagnosticCode => 'Mã lỗi';
+
+  @override
+  String get aiServiceUnavailable =>
+      'Dịch vụ nhận diện AI hiện chưa sẵn sàng. Hãy thử lại sau.';
+
+  @override
+  String get aiServiceSlow =>
+      'Dịch vụ nhận diện AI phản hồi quá chậm. Hãy thử lại sau.';
+
+  @override
+  String get aiServiceConnectionFailed =>
+      'Chưa kết nối được dịch vụ nhận diện AI. Hãy thử lại.';
+
+  @override
   String get collectionPublishTitle => 'Đăng bộ lên khám phá?';
 
   @override

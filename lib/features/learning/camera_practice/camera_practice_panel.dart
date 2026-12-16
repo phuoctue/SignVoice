@@ -483,6 +483,12 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                       color: scheme.onSurface,
                     ),
                   ),
+                  if (c.errorDiagnostic case final diagnostic?)
+                    SelectableText(
+                      '${context.l10n.learnCameraDiagnosticCode}: $diagnostic',
+                      key: const ValueKey('camera-native-diagnostic'),
+                      style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
+                    ),
                   for (final tip in switch (code) {
                     'no_camera' => [
                       context.l10n.learnRecoveryNoCamera1,

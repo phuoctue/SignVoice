@@ -164,6 +164,30 @@ abstract class AppLocalizations {
   /// **'Tắt đèn pin'**
   String get classQrTorchOff;
 
+  /// No description provided for @learnCameraDiagnosticCode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã lỗi'**
+  String get learnCameraDiagnosticCode;
+
+  /// No description provided for @aiServiceUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ nhận diện AI hiện chưa sẵn sàng. Hãy thử lại sau.'**
+  String get aiServiceUnavailable;
+
+  /// No description provided for @aiServiceSlow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ nhận diện AI phản hồi quá chậm. Hãy thử lại sau.'**
+  String get aiServiceSlow;
+
+  /// No description provided for @aiServiceConnectionFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa kết nối được dịch vụ nhận diện AI. Hãy thử lại.'**
+  String get aiServiceConnectionFailed;
+
   /// No description provided for @collectionPublishTitle.
   ///
   /// In vi, this message translates to:
