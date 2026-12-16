@@ -9,9 +9,16 @@ function gate() {
 
 // Exercise the actual teacher component: no source-expression replicas or real API.
 async function teachingSync(browser, origin, fixtures) {
-  const id = '1'.repeat(24), code = 'a'.repeat(32), session = 'c'.repeat(32);
-  const words = ['Mẹ', 'Cha', 'Anh', 'Chị', 'Em'].map((word, i) => ({_id: String(i + 2).repeat(24), word, definition: word,
-    isPersonal: false, videoUrl: `/sign-media/${String(i + 2).repeat(64)}.mp4`, captionRegion: 'top'}));
+  const id = '1'.repeat(24), unknownId = 'f'.repeat(24), code = 'a'.repeat(32), session = 'c'.repeat(32);
+  const unknownHash = 'f'.repeat(64);
+  const words = [
+    ['Mẹ', '1f1be4d30fb1d1d2ac33106c2ebfca2939e25accb2d347bf85dbb9d76ede91e7', 'bottom'],
+    ['Cha', '65da5d694c9bb09c957c11dfa3792bdbc9c08b65eff7f5e10f3b6c57659d5470', 'top'],
+    ['Anh', 'cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4', 'bottom'],
+    ['Chị', 'e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a', 'top'],
+    ['Em', '1ed5bf82e340648d39e0b74449f070a97c0bd3eaa61a4d179b72d904a497e077', 'bottom'],
+  ].map(([word, hash, captionRegion], i) => ({_id: String(i + 2).repeat(24), word, definition: word,
+    isPersonal: false, videoUrl: `/sign-media/${hash}.mp4`, captionRegion}));
   const context = await browser.newContext({viewport: {width: 1440, height: 1000}, reducedMotion: 'reduce'});
   await fixtures(context);
   await context.addInitScript(() => {
@@ -24,12 +31,17 @@ async function teachingSync(browser, origin, fixtures) {
   let post = gate(), patch, state, deleted = 0;
   const contents = {collection: {_id: id, name: 'Sync fixture', shareCode: code, wordCount: 5, libraryWordCount: 5, personalWordCount: 0},
     items: words, pagination: {page: 1, pages: 1, total: 5}};
+  const unknownContents = {collection: {...contents.collection, _id: unknownId, name: 'Unknown hash fixture'},
+    items: words.map((item, i) => i === 0 ? {...item, videoUrl: `/sign-media/${unknownHash}.mp4`, captionRegion: 'unknown'} : item),
+    pagination: {page: 1, pages: 1, total: 5}};
   await context.route('**/api/v1/**', async route => {
     const request = route.request(), p = new URL(request.url()).pathname;
     const ok = (data, status = 200) => route.fulfill({status, json: {success: true, data}});
     if (p === '/api/v1/auth/me') return ok({id: '9'.repeat(24), role: 'USER', isGuest: false, displayName: 'Fixture', permissions: ['teacher:use']});
     if (p === `/api/v1/collection-teaching/${id}/lesson`) return ok({...contents, readOnly: false, attribution: '', shareCode: code});
     if (p === `/api/v1/sign-collections/${id}`) return ok(contents);
+    if (p === `/api/v1/collection-teaching/${unknownId}/lesson`) return ok({...unknownContents, readOnly: false, attribution: '', shareCode: code});
+    if (p === `/api/v1/sign-collections/${unknownId}`) return ok(unknownContents);
     if (p === '/api/v1/classes') return ok({items: [], nextCursor: null});
     if (p === '/api/v1/presentations') {
       const body = request.postDataJSON(), held = post;
@@ -80,6 +92,7 @@ async function teachingSync(browser, origin, fixtures) {
     await close(); await settled();
     // Five source words and shuffled positions: an old question must never attach to a new slide.
     await next.click(); await position(2); await settled();
+    await page.getByTestId('present-answer-mask').first().waitFor();
     const confirmedVideo = await page.locator('.present-media video').getAttribute('src');
     const confirmedOptions = await options.locator('label span').allTextContents();
     patch = gate(); const slow = patch;
@@ -114,8 +127,21 @@ async function teachingSync(browser, origin, fixtures) {
     await page.locator('.present-status button').click(); await settled();
     assert.equal(await page.locator('.present-media video').getAttribute('src'), confirmedVideo);
     await next.click(); await position(3); await settled();
+    // Unindexed media hash MUST be withheld in hidden quiz mode; reveal restores normal playback.
+    await page.goto(`${origin}/app/giao-vien/trinh-chieu?collection=${unknownId}&share=0&mode=quiz&choices=4`);
+    const withheld = page.getByTestId('present-video-withheld');
+    await withheld.waitFor();
+    await page.waitForFunction(() => document.querySelector('[data-testid="present-video-withheld"]')?.getAttribute('data-caption-status') === 'unknown');
+    assert.equal(await page.locator('.present-media video').count(), 0, 'unknown hash is withheld in hidden quiz mode');
+    assert.equal(await page.getByTestId('present-answer-mask').count(), 0, 'unknown hash has no heuristic fallback mask');
+    assert.equal(await page.getByTestId('caption-unverified-warning').count(), 1, 'unknown hash shows unverified warning badge');
+    await page.getByText('Video chưa được kiểm vùng chữ - bấm Hiện đáp án để xem', {exact: true}).waitFor();
+    await page.getByRole('button', {name: 'Hiện đáp án', exact: true}).click();
+    assert.equal(await withheld.count(), 0, 'reveal removes withheld placeholder');
+    assert.equal(await page.locator('.present-media video').getAttribute('src'), `/sign-media/${unknownHash}.mp4`, 'reveal restores normal video playback');
+    assert.equal(await page.getByTestId('present-answer-mask').count(), 0, 'reveal has no caption mask');
     assert.deepEqual(errors, []);
-    console.log('PASS TQUIZ sync: delayed/rejected POST, link and clipboard lock, slow PATCH, rapid shuffled navigation, stale response suppression, failed PATCH rollback and retry');
+    console.log('PASS TQUIZ sync: delayed/rejected POST, link and clipboard lock, slow PATCH, rapid shuffled navigation, stale response suppression, failed PATCH rollback/retry, and unknown-hash withholding');
   } finally {await context.close();}
 }
 module.exports = {teachingSync};

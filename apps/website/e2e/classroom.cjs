@@ -44,6 +44,7 @@ async function setup(browser, teacher, displayName = 'Phạm Phước Tuệ') {
       if (method === 'POST') {writes.push('create'); classroom = {id, name: body.name, description: body.description, joinMode: body.joinMode, status: 'ACTIVE', studentCount: 0, pendingCount: 0, joinCodeActive: true}; return ok({class: classroom, joinCode: code}, 201);}
       return ok({items: classroom ? [{...classroom, studentCount: members.filter(row => row.state === 'ACTIVE').length, pendingCount: members.filter(row => row.state === 'PENDING').length}] : [], nextCursor: null});
     }
+    if (p === `/api/v1/classes/${id}/assignments`) return ok({items: [], nextCursor: null, summary: {active: 0, overdue: 0, cancelled: 0}});
     if (p === `/api/v1/classes/${id}/members`) return ok({items: members.filter(row => row.state === (url.searchParams.get('state') || 'ACTIVE')), nextCursor: null});
     if (p === `/api/v1/classes/${id}`) return ok({...classroom, studentCount: members.filter(row => row.state === 'ACTIVE').length, pendingCount: members.filter(row => row.state === 'PENDING').length});
     if (p === `/api/v1/classes/${id}/join-code`) {writes.push(method === 'DELETE' ? 'disable' : 'rotate'); classroom.joinCodeActive = method !== 'DELETE'; return ok(method === 'DELETE' ? {joinCodeActive: false} : {joinCode: code});}
@@ -134,6 +135,8 @@ async function rosterRegressions(page) {
   page.on('request', record);
   try {
     await page.reload();
+    assert.equal(await page.getByRole('tab', {name: /^Bài tập/}).getAttribute('aria-selected'), 'true');
+    await page.locator('#class-tab-ACTIVE').click();
     await page.locator('#class-panel-members .class-empty').waitFor();
     assert.deepEqual(requests, ['ACTIVE']);
     await page.locator('#class-tab-PENDING').click();
@@ -238,6 +241,8 @@ async function run() {
     await page.getByRole('img', {name: 'Mã QR mở màn đồng ý tham gia lớp'}).waitFor();
     const inviteTab = page.getByRole('tab', {name: 'Mời', exact: true});
     await inviteTab.focus(); await page.keyboard.press('Home');
+    assert.equal(await page.getByRole('tab', {name: /^Bài tập/}).getAttribute('aria-selected'), 'true');
+    await page.keyboard.press('ArrowRight');
     assert.equal(await page.getByRole('tab', {name: /^Học sinh/}).getAttribute('aria-selected'), 'true');
     await audit(page); await shot(page, 'students-empty');
     await page.keyboard.press('ArrowRight');
@@ -277,11 +282,11 @@ async function run() {
     await page.getByRole('heading', {name: 'Hoa', exact: true}).waitFor();
     await page.getByRole('button', {name: 'Duyệt', exact: true}).click();
     await page.getByRole('tab', {name: /^Học sinh/}).click();
-    await page.getByRole('heading', {name: 'Hoa', exact: true}).waitFor();
+    await page.locator('.class-member-title-row strong').filter({hasText: /^Hoa$/}).waitFor();
     await page.getByRole('button', {name: 'Sửa', exact: true}).click();
     await page.getByLabel('Tên hiển thị riêng trong lớp').fill('Hoa A'); await page.getByLabel('Ghi chú riêng của giáo viên').fill('Nhóm sáng');
     await page.getByRole('button', {name: 'Lưu thay đổi', exact: true}).click();
-    await page.getByRole('heading', {name: 'Hoa A', exact: true}).waitFor();
+    await page.locator('.class-member-title-row strong').filter({hasText: /^Hoa A$/}).waitFor();
     await audit(page); await shot(page, 'teacher-roster-390-dark');
     await student.page.reload(); assert.equal(await student.page.getByText('Nhóm sáng', {exact: true}).count(), 0);
     const removals = writes.filter(value => value === 'remove').length;
@@ -291,7 +296,7 @@ async function run() {
     members.push({memberId: 'f'.repeat(24), displayName: 'Sen', note: '', state: 'ACTIVE', joinedAt: '2026-12-12T00:00:00Z'});
     await page.getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
     await page.getByRole('dialog').getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
-    await page.getByRole('heading', {name: 'Sen', exact: true}).waitFor();
+    await page.locator('.class-member-title-row strong').filter({hasText: /^Sen$/}).waitFor();
     await page.getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
     await page.getByRole('dialog').getByRole('button', {name: 'Gỡ khỏi lớp', exact: true}).click();
     await page.getByRole('button', {name: 'Tất cả lớp', exact: true}).click();
