@@ -1,10 +1,26 @@
 # CLASSROOM_API — Lớp đã triển khai và hợp đồng đề xuất
 
-Trạng thái: **HWBE1 có backend A1–A6 (TOPIC/COLLECTION), P1/P5 và consent mới; A7, P2/P3, SENTENCES và hooks dữ liệu bài giao chờ HWBE2** · Cập nhật: 2026-12-16 · Chưa nghiệm thu frontend/thiết bị hay triển khai TEST.
+Trạng thái: **HWBE2 bổ sung A7, cameraRequired, SENTENCES, P2/P3 và vòng đời dữ liệu bài giao trên nền HWBE1** · Cập nhật: 2026-12-16 · Code local; chưa nghiệm thu thiết bị, review độc lập hay triển khai TEST.
 Căn cứ: TEACH-DESIGN §14–16 và §22 (quyết định chủ dự án 2026-12-11, chat). Tài liệu thiết kế/audit gốc nằm ngoài repo (`E:\WorkSpace\SignVoice\TEACH-DESIGN.md`, `TEACH-AUDIT.md`); mọi điều cần thiết đã được chép lại bên dưới để tài liệu này tự đứng được.
 Mục **Hiện trạng đã đối chiếu** dưới đây mô tả code hiện có. Mục 0–16 giữ hợp đồng thiết kế và lịch sử review tại `846d32ed`; đó **không phải đặc tả đầy đủ của runtime hiện tại**, kể cả khi đường dẫn trùng route đã có. Khi khác nhau, dùng source được dẫn ở phần hiện trạng; không dùng DTO, trạng thái hoặc acceptance cũ để khẳng định tính năng đã chạy. P4 chỉ đọc source/test, không chạy backend, trình duyệt hay nghiệm thu TEST.
 
-## HWBE1 — runtime backend ngày 2026-12-16
+## HWBE2 — hợp đồng runtime hiện hành ngày 2026-12-16
+
+Phần này thay các giới hạn BE1 và các câu “chưa triển khai” trong lịch sử bên dưới. Backend dùng TeacherApplication APPROVED, không phải teacher_profiles/VERIFIED của thiết kế gốc. Delta thời gian/consent trong PLAN-HOMEWORK-2026-12-16.md vẫn có hiệu lực.
+
+- A1/A4 nhận `requirements.cameraRequired:boolean`. A7 `POST /me/assignments/:aid/camera-not-applicable` (alias `/classes/:id/assignments/:aid/camera-not-applicable`, chung giới hạn 20/giờ/người) nhận strict `{reason:NO_CAMERA|PERMISSION_DENIED|ACCESSIBILITY|DEVICE_UNSUPPORTED}`, trả `{cameraNotApplicable:true}`; chỉ HS đủ điều kiện của bài bật camera, idempotent, giữ lý do đầu tiên. Không ghi stage/camera evidence/event/reward. GV chỉ thấy `cameraNotApplicable:boolean` trong hàng và số tổng hợp trong summary, không lý do.
+- Với WORD trong context, yêu cầu camera hiện hành của bài/A7 thay global flag. Có template, không exempt/A7 và chưa PASSED/NOT_APPLICABLE hợp lệ thì chưa DONE và chưa được ghi mastery. Bỏ khóa trang/prefix ngoài snapshot. Phiên practice đang mở áp lại A4/A7 khi đọc/write/complete; thêm câu camera còn thiếu khi A4 bật, giữ đáp án quiz đã làm. Camera/default quiz context vẫn dùng VIDEO_RECALL; hoàn tất vẫn kiểm camera thật của từng từ. Provenance mastery không camera chỉ được ghi sau write hợp lệ khi bài OFF/A7; không dùng provenance để miễn bài khác ON. Camera-only evidence vẫn chỉ là CAMERA PASS thật; runtime reward hiện có mastery/streak, chưa có tiêu chí thưởng riêng camera.
+- SENTENCES: source `{topicId,unitIds?}` strict, tối đa 200 ID riêng biệt; không truyền unitIds lấy câu PUBLISHED của topic theo order/id, quá 200 trả 422. Snapshot `{kind:SENTENCE,refId,contentVersion:number}` bất biến. NEEDS_EXPERT_REVIEW cần `acknowledgeUnreviewed:true`, nếu thiếu trả `409 UNREVIEWED_CONTENT_CONFIRM` và `data.unitIds`. Unpublished/topic inactive/version đổi thành UNAVAILABLE, bỏ khỏi mẫu số. Không mẫu số thì DONE/100%. Bảng/hardWords đọc SentenceProgress đúng version; không lẫn version cũ.
+- Sentence list/summary và create/answer exercise nhận assignmentId tùy chọn. Snapshot đúng version bỏ điều kiện mastery từ thành phần; nội dung không khả dụng vẫn bị chặn. GET trong context không tạo SentenceProgress hay chuyển trạng thái bài; unlock cá nhân chưa có attempt không tính IN_PROGRESS. WATCH_AND_PICK_MEANING lấy nghĩa nhiễu từ câu hiển thị, đủ từ thành phần PUBLISHED trong các topic ACTIVE ngoài snapshot, nên snapshot 1–3 câu vẫn học được khi có đủ bốn nghĩa trong kho. Receipt bind context riêng, kiểm lại consent/quyền/version cả lúc retry; không đổi binding bằng body. Chỉ work đã bind có startedAt/thời gian ước tính/accuracy, replay không cộng lại; tự học có thể hoàn thành bài nhưng không sinh thời gian. Camera câu luôn không áp dụng.
+- P2 `GET /classes/:id/assignments/:aid/export.csv`: GV APPROVED chủ lớp, 10/giờ/người, ACTIVE class; ARCHIVED trả 409. UTF-8 BOM, watermark quote một ô, header dòng 2, mọi ô quote/escape, CRLF và chống CSV injection theo §4.6. Cột chính xác `displayName,done,total,percent,status,startedAt,completedAt,activeMinutes,accuracy,late`; thời điểm ISO +07:00 (Asia/Ho_Chi_Minh), thiếu để trống, accuracy phần trăm, activeMinutes ước tính làm tròn 2 chữ số. Cùng eligible set, không ID/email/camera. Audit CLASS_PROGRESS_EXPORT chỉ classId/assignmentId/rowCount.
+- P3 `POST /classes/:id/nudge`: strict `{assignmentId}`, 20/giờ/lớp; chọn toàn eligible set chưa DONE, tối đa một lần/ngày lịch Asia/Ho_Chi_Minh/bài/HS. Luôn cùng success envelope `202 {accepted:true}` cho rỗng/DONE/disabled/recent/delivered; không count hoặc kết quả từng người trong DTO/audit. Bài CANCELLED/chưa mở/quá hạn >30 ngày trả 404. ASSIGNMENT_NUDGE chỉ in-app, VI/EN theo HS, tôn trọng settings; ASSIGNMENT_DUE sinh lười khi mở inbox/A6 trong 24 giờ trước hạn, cùng guard, key idempotent/dismissal và không push. Hủy bài dọn mọi ASSIGNMENT_* chưa đọc.
+- D1 và `/users/data/export` thêm `assignmentProgress`, `assignmentsCreated`, `teacherProfile`, cùng whitelist/ownership theo §9.4. assignmentProgress xuất thêm startedAt/completedAt/activeSeconds/attempts/answered/correct của chính người dùng theo delta được đồng ý; không xuất lessonTiming/internal IDs. TeacherApplication.organisation/message map thành organization/contactNote. Giữ streaming batch10, abort/backpressure/budget. WordProgress/LearningEvent chính chủ có provenance; không mở DTO GV.
+- Rời/gỡ/xóa tài khoản dọn AssignmentProgress và thông báo bài trong transaction; không xóa WordProgress/SentenceProgress/LearningEvent khi rời/gỡ. Cả grace purge và admin/guest hard purge dùng detach hiện có: archive/zero owner, CANCELLED assignments, zero createdBy/reviewedBy, không gia hạn retention khi retry. Legacy soft deletion giữ nguyên. Learning reset giữ membership/A7/assignmentProgress, xóa personal progress/event và notifications nên bảng có thể giảm.
+- Job `class-lifecycle.service.ts` hiện có được mở rộng để dọn assignment_progress → assignments → memberships/invitations → classes ARCHIVED quá 90 ngày, kèm notice và audit chỉ đếm. Startup/stop-await đã đăng ký trong server.ts, chạy startup + mỗi 6 giờ, unref, chống overlap trong process, budget 30 giây và tối đa 20 lớp/lượt. Không tạo scheduler thứ hai. Một instance; scale-out cần lease riêng. Không tự hết hạn lớp ACTIVE; AuditLog TTL 365 ngày không đổi.
+- A2/A6/P5 batch content/WordProgress/SentenceProgress/AssignmentProgress thay đọc theo từng bài; A2 HS kiểm lớp/chủ lớp ngay cả danh sách rỗng. Completion tự học kiểm eligibility theo lớp và đọc progress cả batch. Cursor hex không phân biệt chữ hoa/thường. Fixture chờ learning models init; không nới deadline production.
+- Website chỉ bật hai nút nhắc/CSV qua transport đã xác thực, có trạng thái bận/lỗi và biên nhận chung; không redesign. UI tạo/học câu, camera A7 trên web/Flutter và nghiệm thu thật không được tuyên bố từ thay đổi hai nút này.
+
+## HWBE1 — lịch sử runtime trước HWBE2
 
 Quyết định chủ dự án trong `PLAN-HOMEWORK-2026-12-16.md` thay thế các điều khoản cũ cấm thời gian của bài giao. Phần R4C/P4 và thiết kế bên dưới giữ lịch sử; các delta sau là hợp đồng hiện hành cho phần đã triển khai. Nguồn: [assignment.service.ts](../../backend/src/services/assignment.service.ts), [assignment-context.service.ts](../../backend/src/services/assignment-context.service.ts), [class.routes.ts](../../backend/src/routes/class.routes.ts), [OpenAPI](../../backend/docs/openapi.yaml).
 
@@ -297,7 +313,7 @@ Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVW
 
 ### 4.5 Bài tập
 
-**HWBE1 có A1–A6 TOPIC/COLLECTION; A7/SENTENCES chờ HWBE2.** DTO hiện hành và khác biệt thời gian/consent ở delta đầu tài liệu; các phần cameraRequired=true/SENTENCES dưới đây vẫn là thiết kế.
+**HWBE2 có A1–A7 TOPIC/COLLECTION/SENTENCES.** Dùng delta runtime hiện hành đầu tài liệu cho camera, timing và consent; bảng dưới giữ số hiệu endpoint.
 
 | # | Method + path | Ai | Rate limit |
 |---|---|---|---|
@@ -331,7 +347,7 @@ Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVW
 
 ### 4.6 Bảng tiến độ, xuất, nhắc
 
-**HWBE1 có P1 và P5; P2/P3 chưa có.** P1 thêm timing/accuracy, DONE_LATE, avgActiveSeconds/pendingConsent theo delta đầu tài liệu. P4 lấy `classConsent` với `version=2026-12-16` (không phải consentVersion của ví dụ cũ). CSV/nudge dưới đây vẫn là thiết kế HWBE2.
+**HWBE2 có P1/P2/P3/P5.** P1 có timing/accuracy, DONE_LATE, avgActiveSeconds/pendingConsent/cameraNotApplicable theo delta đầu tài liệu. P4 lấy `classConsent` với `version=2026-12-16` (không phải consentVersion của ví dụ cũ).
 
 | # | Method + path | Ai | Rate limit |
 |---|---|---|---|
@@ -351,7 +367,7 @@ Mã dùng CSPRNG, 8 ký tự từ alphabet **31 ký tự** `ABCDEFGHJKMNPQRSTUVW
   ```
   `signsMemorised` = số mục `DONE` của HS trong **bài này**. `class.memorisedDistinct` của thiết kế chưa thêm vào C3 trong HWBE1. `hardWords.visible=false` khi chưa đủ ngưỡng ẩn danh (7.3); khi đó `items:[]`. HWBE1 trả thời gian bắt đầu/hoàn thành và thời lượng ước tính trong bài theo consent mới; không trả hoạt động ngoài bài. Tất cả hàng và số liệu chỉ dùng eligible set (7.0). `summary`/`hardWords` tính trên toàn tập đó; cursor chỉ phân trang `students`, không thay summary.
   Lớp `ARCHIVED` → `students:[]`, chỉ `summary` (số tổng hợp ẩn danh) và `hardWords`.
-- **P2** `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="class-<id>-<aid>-YYYYMMDD.csv"`, BOM UTF-8 để Excel đọc tiếng Việt. Cột: `displayName,done,total,percent,status` + dòng đầu `# SignVoice export YYYY-MM-DD` (watermark). Watermark là bản ghi CSV comment một ô, luôn quote: `"# SignVoice export YYYY-MM-DD"` + CRLF; header kế tiếp, importer phải bỏ dòng đầu (Excel sẽ hiện một hàng chú thích, không tính là dữ liệu). Mọi ô quote và escape `"` thành `""`, dòng CRLF. Ô có ký tự nguy hiểm `= + - @` sau whitespace đầu, hoặc bắt đầu tab/CR/LF, được tiền tố `'` (chống CSV injection — `displayName` do HS đặt). **Không** email/id/thời gian. Audit `CLASS_PROGRESS_EXPORT` (ghi `classId,assignmentId,rowCount`).
+- **P2** `text/csv; charset=utf-8`, `Content-Disposition: attachment; filename="class-<id>-<aid>-YYYYMMDD.csv"`, BOM UTF-8 để Excel đọc tiếng Việt. Cột: `displayName,done,total,percent,status,startedAt,completedAt,activeMinutes,accuracy,late` (thời điểm ISO Asia/Ho_Chi_Minh +07:00, phút ước tính, accuracy %) + dòng đầu `# SignVoice export YYYY-MM-DD` (watermark). Watermark là bản ghi CSV comment một ô, luôn quote: `"# SignVoice export YYYY-MM-DD"` + CRLF; header kế tiếp, importer phải bỏ dòng đầu (Excel sẽ hiện một hàng chú thích, không tính là dữ liệu). Mọi ô quote và escape `"` thành `""`, dòng CRLF. Ô có ký tự nguy hiểm `= + - @` sau whitespace đầu, hoặc bắt đầu tab/CR/LF, được tiền tố `'` (chống CSV injection — `displayName` do HS đặt). **Không** email/id hoặc hoạt động ngoài bài. Audit `CLASS_PROGRESS_EXPORT` (ghi `classId,assignmentId,rowCount`).
 - **P3** body strict chỉ `{assignmentId}`; không nhận `memberIds` hoặc bộ lọc nhóm con (thừa trường →422 VALIDATION_ERROR). Server chọn mọi HS trong eligible set chưa DONE. Mỗi HS tối đa **1 lần/ngày/bài** (`assignment_progress.lastNudgeAt`); tạo `UserNotification` ASSIGNMENT_NUDGE theo mục8, tôn trọng notificationsEnabled. Trả cùng biên nhận `202 {accepted:true}` cho cả tập rỗng, đã nhắc, tắt thông báo hoặc đã gửi; không trả sent/skipped, skippedDisabled/skippedRecentlyNudged, memberIds hay kết quả theo người, kể cả audit/DTO GV. Như vậy lớp chỉ có một HS cũng không lộ preference. Không cho nhắc bài đã hủy/quá hạn >30 ngày. Audit CLASS_NUDGE không chứa kết quả delivery theo HS.
 - **P4** `{shows:[…], neverShows:[…], retentionDays:90, consentVersion, myConsentAt?}` — bản đúng cho màn "Quyền riêng tư lớp học" (cùng nguồn chuỗi với J1); ghi rõ rút đồng ý bằng M5, sửa/xóa alias bằng M6, dữ liệu CSV đã tải không thể thu hồi. Alias do HS tự đặt, có thể trùng/đổi và không xác minh danh tính; UI GV giải thích điều này, không gợi ý tra email/tên tài khoản. Retention90 ngày tính từ archive: marker REMOVED tối thiểu `{classId,userId,state}` tồn tại cả khi lớp ACTIVE lâu hơn90 ngày, tới M7/purge lớp hoặc purge tài khoản; không còn alias/consent/progress lớp.
 
@@ -380,7 +396,7 @@ Thêm các mã này vào `errorCodes.ts` hoặc dùng chuỗi trực tiếp như
 
 ## 6. Tương thích với dữ liệu/route hiện có
 
-**HWBE1 đã tích hợp WORD với cameraRequired=false**, binding phiên, bỏ khóa ngoài snapshot, thời gian/accuracy và provenance như delta đầu tài liệu. Phần cameraRequired=true/A7/SENTENCES dưới đây vẫn thuộc HWBE2; mô tả P4 là lịch sử.
+**HWBE2 tích hợp WORD và SENTENCE, cameraRequired/A7**, binding phiên, bỏ khóa ngoài snapshot, thời gian/accuracy và provenance như delta đầu tài liệu. Mô tả P4 là lịch sử.
 
 Thuật toán SRS và tiêu chí practice/mastery giữ nguyên; WordProgress/LearningEvent cần provenance tối thiểu và evaluator thưởng phải phân biệt mastery với camera thật theo6.1. **Không thể giữ nguyên toàn bộ route/service học tập** mà đáp ứng §22 #9: các thay đổi giới hạn dưới đây là dependency bắt buộc của feature task, chưa được triển khai trong task docs.
 
@@ -436,11 +452,11 @@ Chủ lớp phải có User ACTIVE, không deletionPendingAt, hồ sơ hợp l�
 Cùng 7.1–7.2 cho một `userId`: 1–2 truy vấn nhỏ.
 
 ### 7.5 Giới hạn riêng tư cứng
-Các trường **không bao giờ** xuất hiện trong DTO GV: email, `userId`, thời gian/lần hoạt động cuối ngoài bài, `lastReviewAt/nextReviewAt`, camera.*, video/ảnh, tiến độ ngoài `items` của bài, thông tin lớp khác, dữ liệu HS `LEFT/REMOVED`. HWBE1 chỉ cho startedAt/completedAt/activeSeconds/accuracy trong bài theo consent mới; CSV và cameraNotApplicable còn chờ HWBE2. Test contract kiểm tra bằng **whitelist** khóa DTO (mục 12), không bằng blacklist.
+Các trường **không bao giờ** xuất hiện trong DTO GV: email, `userId`, thời gian/lần hoạt động cuối ngoài bài, `lastReviewAt/nextReviewAt`, camera.*, video/ảnh, tiến độ ngoài `items` của bài, thông tin lớp khác, dữ liệu HS `LEFT/REMOVED`. HWBE1 chỉ cho startedAt/completedAt/activeSeconds/accuracy trong bài theo consent mới; HWBE2 có CSV và cameraNotApplicable theo delta runtime đầu tài liệu. Test contract kiểm tra bằng **whitelist** khóa DTO (mục 12), không bằng blacklist.
 
 ## 8. Thông báo (chỉ trong app)
 
-**Thiết kế hỗn hợp:** `ASSIGNMENT_*` vẫn chưa có tính năng bài giao. Phần hiện tại có thông báo mời/duyệt/gỡ thành viên trong [class.service.ts](../../backend/src/services/class.service.ts) (`classNotice`); bảng gốc không phải danh sách đầy đủ các kind đang dùng.
+**HWBE2:** ASSIGNMENT_NEW/DUE/NUDGE chỉ in-app theo bảng dưới; thông báo mời/duyệt/gỡ thành viên ở [class.service.ts](../../backend/src/services/class.service.ts) (`classNotice`).
 
 Dùng `UserNotification` hiện có (`user_notifications`, TTL theo `expiresAt`, key duy nhất `{userId,key}`); kind lớp đặt expiresAt=now+30 ngày (schema không có TTL cố định30 ngày; reward hiện90 ngày); **không** gửi email/push (batch hiện đọc mọi kind, phải thêm filter loại `ASSIGNMENT_*`/`CLASS_*` cả khi batch được gọi cho notification khác; quyết định #14: chỉ trong app; hạ tầng push `deliverNotificationBatch` không được gọi cho kind lớp — **[Q9]**).
 
@@ -458,7 +474,7 @@ Dùng `UserNotification` hiện có (`user_notifications`, TTL theo `expiresAt`,
 
 ## 9. Xuất, xóa dữ liệu và lưu giữ
 
-**Hợp đồng thiết kế:** mọi nhắc đến `assignments/assignment_progress` và CSV trong mục này vẫn chờ triển khai. D1 là xuất chính chủ đã có route, không phải CSV P2; P4 không kiểm chứng lại job/purge/export runtime.
+**HWBE2 đã nối assignments/assignment_progress vào export, detach và retention hiện có.** D1 là xuất chính chủ, CSV P2 dành cho GV có eligible set; chi tiết runtime và giới hạn bằng chứng ở đầu tài liệu.
 
 ### 9.1 Khi HS rời/bị gỡ (M3/M4/M5)
 Trong cùng transaction: xóa assignment_progress của HS/lớp và UserNotification kind lớp liên quan; giảm memberCount nếu ACTIVE hoặc pendingCount nếu PENDING. M3/M5 xóa membership ngay. M4 chỉ còn marker REMOVED tối thiểu mục2.3; M7 bỏ marker để HS join/đồng ý mới. Không động WordProgress/SentenceProgress/LearningEvent. Mọi truy vấn GV loại ngay người rời/gỡ/chưa đồng ý, gồm tổng hợp. Không thể thu hồi CSV đã tải (copy đồng ý ghi rõ).
@@ -490,7 +506,7 @@ streamUserExport hiện mọi group đều `.find({userId})`; `select` mặc đ�
 | Group | Filter bắt buộc | Trường xuất |
 |---|---|---|
 | classMemberships | userId người gọi | classId,className,role,state,classAlias,consentAt,consentVersion,eligibilityConfirmedAt,joinedAt,pendingExpiresAt (REMOVED chỉ classId,state) |
-| assignmentProgress | userId người gọi | assignmentId,cameraNotApplicable,cameraNotApplicableReason,lastNudgeAt |
+| assignmentProgress | userId người gọi | assignmentId,cameraNotApplicable,cameraNotApplicableReason,lastNudgeAt,startedAt,completedAt,activeSeconds,attempts,answered,correct |
 | teacherProfile | userId người gọi | status,organization,contactNote,reviewedAt,reviewReason; không reviewedBy/counter |
 | classesOwned | ownerUserId người gọi | classId,name,level,joinMode,status,createdAt; không hash/code/memberCount/ownerUserId |
 | assignmentsCreated | createdBy người gọi | assignmentId,classId,title,kind,dueAt,itemCount; itemCount tính từ items, không có field lưu sẵn |

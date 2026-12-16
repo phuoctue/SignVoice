@@ -104,7 +104,7 @@ export async function reviewQueue(userId: Types.ObjectId, now = new Date()) {
 }
 export async function startQueueReview(userId: Types.ObjectId, input: {format: 'VIDEO_CHOICE' | 'RECALL' | 'CAMERA'; minutes: 5 | 10 | 15; includeSentences?: boolean}) {
   // Sentence listing owns its unlock transaction; finish it before taking the quiz account fence.
-  const due = input.format === 'CAMERA' && input.includeSentences !== false ? await sentenceReviewDue(userId, 100, undefined, true) : null;
+  const due = input.format === 'CAMERA' && input.includeSentences !== false ? await sentenceReviewDue(userId, 100, undefined, {camera: true}) : null;
   return userTransaction(userId, async session => {
     const queue = await queueData(userId, new Date()).catch(() => {throw new AppError('Chưa tải được hàng đợi. Vui lòng thử lại.', 503, 'REVIEW_QUEUE_UNAVAILABLE');});
     const limit = Math.max(0, Math.min(20, input.minutes * 2, queue.dailyLimit - queue.reviewedToday));
@@ -115,7 +115,6 @@ export async function startQueueReview(userId: Types.ObjectId, input: {format: '
       if (queue.words[i]) ids.push(queue.words[i].entryId);
       if (sentences[i] && ids.length + selected.length < limit) selected.push(sentences[i]);
     }
-    if (!ids.length && !selected.length) throw new AppError('Chưa có từ hoặc câu cần ôn trong mục tiêu hôm nay.', 409, 'EMPTY_REVIEW');
-    return createQueueReviewQuiz(userId, ids, input.format === 'CAMERA' ? 'CAMERA' : input.format === 'RECALL' ? 'VIDEO_RECALL' : 'VIDEO_CHOICE', session, selected);
+    return createQueueReviewQuiz(userId, ids, input.format === 'CAMERA' ? 'CAMERA' : input.format === 'RECALL' ? 'VIDEO_RECALL' : 'VIDEO_CHOICE', session, selected, input.includeSentences !== false);
   });
 }

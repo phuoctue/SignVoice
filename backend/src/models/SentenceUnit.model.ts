@@ -1,6 +1,6 @@
 import { Schema, model, Types } from 'mongoose';
 
-interface SentenceUnitRecord {
+export interface SentenceUnitRecord {
   seedKey?: string; topicId: Types.ObjectId; order: number; title: string; vietnameseMeaning: string;
   videoUrl: string; mediaId: string; signGloss: string; constituentEntryIds: Types.ObjectId[];
   type: string; reviewStatus: string; source: string; license: string; attribution: string; status: string;

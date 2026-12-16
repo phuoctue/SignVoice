@@ -21,7 +21,7 @@ import {useRealtime} from '../lib/realtime';
 import {useLearningPage} from '../app/(app)/app/tu-dien/use-learning-page';
 import {LearningError} from '../app/(app)/app/tu-dien/learn-controls';
 import {useAppAccount} from './app-session-guard';
-import {TeacherNavigation} from './teacher-workspace';
+import {TeacherNavigation} from './teacher-chrome';
 import {ClassFeedback, ClassDate, ClassPages, ClassroomQr, useClassAction} from './classroom-controls';
 import {ConfirmDialog} from './confirm-dialog';
 import {HomeworkTeacherTab} from './homework-teacher';

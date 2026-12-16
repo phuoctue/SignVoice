@@ -7,7 +7,7 @@ import {decodeInbox, notificationDestination} from '../lib/notifications.ts';
 
 type Element = {type: unknown; props: {children?: unknown; className?: string; onClick?: (event: unknown) => void}};
 const {transformSync} = createRequire(import.meta.url)('next/dist/build/swc');
-const compiled = transformSync(readFileSync(new URL('../components/app-notifications.tsx', import.meta.url), 'utf8'), {
+const compiled = transformSync(readFileSync(new URL('../components/app-notification-panel.tsx', import.meta.url), 'utf8'), {
   jsc: {target: 'es2022', parser: {syntax: 'typescript', tsx: true}, transform: {react: {runtime: 'automatic'}}}, module: {type: 'commonjs'},
 }).code;
 
@@ -18,17 +18,16 @@ test('popover waits for read acknowledgement, preserves the link on error and op
     const destinations: string[] = [], writes: string[] = [];
     let rejectRead: (reason: Error) => void = () => {};
     let resolveRead: () => void = () => {};
-    let state = 0, errors = 0, closed = 0;
-    const exports: Record<string, () => Element> = {};
+    let errors = 0, closed = 0;
+    const exports: Record<string, (props: Record<string, unknown>) => Element> = {};
     const jsx = (type: unknown, props: Element['props']) => ({type, props});
     runInNewContext(compiled, {exports, Date, Intl, Set, AbortController,
       window: {dispatchEvent() {}}, Event: class {},
       require(name: string) {
         if (name === 'react/jsx-runtime') return {jsx, jsxs: jsx};
         if (name === 'react') return {
-          createContext: () => ({}), useContext: () => ({unread: 1, items: [notice]}),
           useEffect() {}, useRef: (value: unknown) => ({current: value}),
-          useState: (value: unknown) => [state++ === 0 ? true : typeof value === 'function' ? value() : value, () => {closed++;}],
+          useState: (value: unknown) => [typeof value === 'function' ? value() : value, () => {}],
         };
         if (name === 'next-intl') return {useLocale: () => 'vi'};
         if (name.endsWith('/i18n/client')) return {useT: () => (key: string) => key};
@@ -39,7 +38,6 @@ test('popover waits for read acknowledgement, preserves the link on error and op
         if (name === '../lib/notifications') return {notificationDestination, notificationAge: () => undefined};
         if (name === '../lib/notify') return {notify: {error() {errors++;}}};
         if (name === '../lib/app-routes') return {notificationsRoute: {next: '/app/thong-bao'}};
-        if (name === '../lib/navigation-counts') return {badgeText: () => '1'};
         if (name === './app-link') return {AppLink: 'a'};
         if (name === './ui-app/use-dismiss') return {useDismiss() {}};
         if (name === 'clsx') return {clsx: () => ''};
@@ -52,7 +50,7 @@ test('popover waits for read acknowledgement, preserves the link on error and op
       if (!node?.props) return;
       return node.props.className === 'app-notice' ? node : find(node.props.children);
     }
-    const link = find(exports.NotificationBell());
+    const link = find(exports.NotificationPanel({root: {current: null}, inbox: {unread: 1, items: [notice]}, close: () => {closed++;}}));
     const onClick = link?.props.onClick;
     assert.ok(onClick);
     const click = () => onClick({button: 0, preventDefault() {}});

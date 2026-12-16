@@ -16,6 +16,7 @@ const cameraSchema = new Schema({
   bypass: { type: Boolean, required: true },
   bestScore: { type: Number, default: null, min: 0, max: 1 },
   unlocked: { type: Boolean, required: true },
+  consumedAt: Date,
 }, { _id: false });
 
 export const LearningEvent = model('LearningEvent', new Schema({

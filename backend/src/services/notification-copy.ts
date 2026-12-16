@@ -2,6 +2,10 @@
 export function notificationCopy(language?: string) {
   const en = language === 'en';
   return {
+    assignment: (kind: 'ASSIGNMENT_NUDGE' | 'ASSIGNMENT_DUE', title: string) => ({
+      title: kind === 'ASSIGNMENT_DUE' ? (en ? 'Assignment due soon' : 'Bài tập sắp đến hạn') : (en ? 'Assignment reminder' : 'Nhắc làm bài tập'),
+      body: en ? `Continue your assignment: ${title}` : `Tiếp tục bài tập: ${title}`,
+    }),
     reminder: {title: en ? 'Time to learn signs' : 'Đến giờ học ký hiệu',
       body: en ? 'Take a few minutes to learn and review signs with SignVoice.' : 'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.'},
     test: {title: en ? 'SignVoice notification test' : 'Kiểm tra thông báo SignVoice',
