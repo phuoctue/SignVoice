@@ -421,6 +421,7 @@ export default {
   qFbRecallAssisted: "Words that used a hint or self-comparison stay in Review to reinforce them.",
   qFbChoiceGood: "You picked the correct meaning of the sign.",
   qFbChoiceBad: "Not quite. Rewatch the sign sample and check the answer.",
+  qFbSelfCheck: "Self-check saved; this does not count as a camera pass.",
   vslNoteLabel: "Meanings and examples are shown from the dictionary's Vietnamese data.",
   trLoadFailed: "Couldn't load today's review queue. Check your connection and try again.",
   trStartFailed: "Couldn't start today's review. Check your connection and try again.",
@@ -606,5 +607,9 @@ export default {
   trCombinedExit: "Exit session",
   trCombinedSavingSrs: "Saving SRS progress…",
   trCombinedSrsSaved: "SRS progress updated on the 1 / 3 / 7 / 14 / 30-day schedule.",
-  trCombinedSrsNote: "Per-word camera attempts were sent to the server. Sentence totals are summarized in this session.",
+  trCombinedSrsNote: "SRS sync with the server hasn't completed yet. Check your connection and retry.",
+  qSelfCheckBadge: "Self-check · Not camera score",
+  qSentenceResultLabel: "Sentence review",
+  qCameraSentenceReviewTitle: "Camera sentence review",
+  qCameraSentenceReviewEmpty: "No sentences are due for review right now.",
 } satisfies Record<keyof typeof vi, string>;

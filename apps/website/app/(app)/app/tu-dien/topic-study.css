@@ -149,6 +149,14 @@
 	gap: 8px 12px;
 	margin-bottom: 12px;
 }
+.study-cursor-bar[data-empty="true"] {
+	margin-bottom: 0;
+	padding: 0;
+	border: 0;
+	background: transparent;
+	box-shadow: none;
+	min-height: 0;
+}
 .study-step-switcher {
 	display: none;
 	margin: 0;

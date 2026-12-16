@@ -419,6 +419,7 @@ export default {
   qFbRecallAssisted: "Từ đã dùng gợi ý hoặc đối chiếu được giữ ở Ôn tập để củng cố.",
   qFbChoiceGood: "Bạn đã chọn đúng nghĩa của ký hiệu.",
   qFbChoiceBad: "Chưa đúng. Hãy xem lại mẫu ký hiệu và đáp án.",
+  qFbSelfCheck: "Đã lưu tự đối chiếu; đây không phải kết quả camera đạt.",
   vslNoteLabel: "Nghĩa và ví dụ hiển thị theo dữ liệu tiếng Việt của từ điển.",
   trLoadFailed: "Chưa tải được hàng đợi ôn hôm nay. Hãy kiểm tra mạng và thử lại.",
   trStartFailed: "Chưa tạo được lượt ôn hôm nay. Hãy kiểm tra mạng và thử lại.",
@@ -604,5 +605,9 @@ export default {
   trCombinedExit: "Thoát phiên ôn",
   trCombinedSavingSrs: "Đang lưu tiến độ SRS…",
   trCombinedSrsSaved: "Đã cập nhật tiến độ SRS theo lịch 1 / 3 / 7 / 14 / 30 ngày.",
-  trCombinedSrsNote: "Kết quả camera từng từ đã được gửi lên máy chủ. Kết quả câu được lưu cục bộ trong phiên này.",
+  trCombinedSrsNote: "Chưa hoàn tất đồng bộ SRS với máy chủ. Hãy kiểm tra kết nối rồi thử lại.",
+  qSelfCheckBadge: "Tự đối chiếu · Không tính điểm camera",
+  qSentenceResultLabel: "Ôn theo câu",
+  qCameraSentenceReviewTitle: "Ôn câu bằng camera",
+  qCameraSentenceReviewEmpty: "Hôm nay không còn câu nào đến hạn ôn.",
 } as const;

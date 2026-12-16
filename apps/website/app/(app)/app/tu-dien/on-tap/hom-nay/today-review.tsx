@@ -15,7 +15,8 @@ import {
 	RotateCcw,
 	ShieldCheck,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { AppLink } from "../../../../../../components/app-link";
 import { useAppAccount } from "../../../../../../components/app-session-guard";
 import { ReviewWordMeaning } from "../../../../../../components/review-word-meaning";
@@ -45,10 +46,25 @@ import "./today-review.css";
 
 const SKELETON_ROWS = ["tr-sk-1", "tr-sk-2", "tr-sk-3"] as const;
 
-export function TodayReviewScreen() {
+export function TodayReviewScreen({
+	initialMode,
+	autoStart = false,
+}: {
+	initialMode?: CombinedReviewMode;
+	autoStart?: boolean;
+} = {}) {
 	const copy = useReviewCopy();
 	const { t } = copy;
 	const { request } = useAppAccount();
+	const searchParams = useSearchParams();
+	const modeParam = searchParams?.get("mode");
+	const resolvedInitialMode: CombinedReviewMode =
+		initialMode ??
+		(modeParam === "sentences"
+			? "sentences_only"
+			: modeParam === "words"
+				? "words_only"
+				: "combined");
 
 	const [queue, setQueue] = useState<ReviewQueueData>();
 	const [loading, setLoading] = useState(true);
@@ -56,15 +72,8 @@ export function TodayReviewScreen() {
 	const [revision, setRevision] = useState(0);
 
 	const [minutes, setMinutes] = useState<ReviewStartMinutes>(5);
-	const [reviewMode, setReviewMode] = useState<CombinedReviewMode>("combined");
-	const [sessionActive, setSessionActive] = useState(false);
-
-	const headingRef = useRef<HTMLHeadingElement>(null);
-
-	useEffect(() => {
-		const frame = window.requestAnimationFrame(() => headingRef.current?.focus());
-		return () => window.cancelAnimationFrame(frame);
-	}, []);
+	const [reviewMode, setReviewMode] = useState<CombinedReviewMode>(resolvedInitialMode);
+	const [sessionActive, setSessionActive] = useState(autoStart);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly triggers reload.
 	useEffect(() => {
@@ -172,7 +181,7 @@ export function TodayReviewScreen() {
 			<section className="review-hero" aria-labelledby="today-review-heading">
 				<div className="review-hero-head">
 					<div className="review-hero-title">
-						<h1 id="today-review-heading" ref={headingRef} tabIndex={-1}>
+						<h1 id="today-review-heading">
 							{t("trCombinedTitle")}
 						</h1>
 						<p>{t("trCombinedDesc")}</p>

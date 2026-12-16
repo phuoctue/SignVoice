@@ -17,7 +17,6 @@ import {
 } from "lucide-react";
 import { type ReviewCopyUI, useReviewCopy, viTag } from "../lib/i18n/learning-review-client";
 import { serverText } from "../lib/i18n/learning-review";
-import { sentenceReviewHref } from "../lib/sentence-api";
 import {
 	mistakesNotebookRoute,
 	reviewPlaceholderRoute,
@@ -29,6 +28,7 @@ import {
 	type StarterTopicOption,
 } from "../lib/first-run";
 import {
+	SENTENCE_REVIEW_TODAY_HREF,
 	type ReviewQueueData,
 	summarizeReviewQueue,
 } from "../lib/learning-review-queue";
@@ -447,7 +447,7 @@ export function HomeReviewCard({
 					{effectiveMode === "due" && (() => {
 						const hasWords = displayDueWords > 0 || (queueSummary?.wordItemCount ?? 0) > 0;
 						const hasSentences = displaySentenceDue > 0 || (queueSummary?.sentenceItemCount ?? 0) > 0;
-						const primaryHref = hasWords ? todayReviewRoute.next : sentenceReviewHref;
+						const primaryHref = hasWords ? todayReviewRoute.next : SENTENCE_REVIEW_TODAY_HREF;
 						const wordLabelCount = displayDueWords > 0 ? displayDueWords : (queueSummary?.wordItemCount ?? 0);
 						return (
 							<>
@@ -504,7 +504,7 @@ export function HomeReviewCard({
 									</Button>
 									{hasWords && hasSentences && (
 										<Button asChild variant="outline" className="home-review-secondary-cta">
-											<AppLink href={sentenceReviewHref} data-testid="home-review-sentence-cta">
+											<AppLink href={SENTENCE_REVIEW_TODAY_HREF} data-testid="home-review-sentence-cta">
 												<RotateCcw size={15} aria-hidden="true" />
 												{t("hrReviewSentences", { count: displaySentenceDue })}
 											</AppLink>

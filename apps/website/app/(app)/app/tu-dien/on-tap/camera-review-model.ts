@@ -1,5 +1,10 @@
 import type { CameraPolicy, SignTemplateRef } from "../../../../../lib/camera-practice-api.ts";
 import { isSignTemplateAvailable } from "../../../../../lib/camera-practice-api.ts";
+import type {
+	CameraSentenceUnitItem,
+	SentenceCameraBypassReason,
+	SentenceCameraWordInput,
+} from "../../../../../lib/sentence-api.ts";
 
 export type ReviewExerciseMode = "camera" | "self_check";
 
@@ -9,7 +14,8 @@ export type CameraFallbackReason =
 	| "no_camera"
 	| "permission_denied"
 	| "unsupported"
-	| "manual";
+	| "manual"
+	| "order_not_approved";
 
 export type ReviewStagePhase = "ready" | "signing" | "result";
 
@@ -18,6 +24,19 @@ export type WordReviewModeResolution = {
 	fallbackReason: CameraFallbackReason;
 };
 
+export function mapFallbackToSelfCheckReason(reason?: CameraFallbackReason): SentenceCameraBypassReason {
+	switch (reason) {
+		case "no_template":
+			return "NO_TEMPLATE";
+		case "no_camera":
+			return "NO_CAMERA";
+		case "permission_denied":
+			return "PERMISSION_DENIED";
+		default:
+			return "CAMERA_DISABLED";
+	}
+}
+
 export function resolveWordReviewMode(input: {
 	signTemplate?: SignTemplateRef | null;
 	policy?: Pick<CameraPolicy, "allowedTemplateStatuses">;
@@ -25,7 +44,11 @@ export function resolveWordReviewMode(input: {
 	permissionDenied?: boolean;
 	cameraUnsupported?: boolean;
 	manualSelfCheck?: boolean;
+	forceSelfCheckReason?: CameraFallbackReason;
 }): WordReviewModeResolution {
+	if (input.forceSelfCheckReason && input.forceSelfCheckReason !== "none") {
+		return { mode: "self_check", fallbackReason: input.forceSelfCheckReason };
+	}
 	if (input.manualSelfCheck) {
 		return { mode: "self_check", fallbackReason: "manual" };
 	}
@@ -54,6 +77,8 @@ export type WordRecallOutcome = {
 	scorePercent?: number;
 	qualityPercent?: number;
 	attemptId?: string;
+	fallbackReason?: CameraFallbackReason;
+	cameraAttemptSaved?: boolean;
 };
 
 export type SentenceWordTarget = {
@@ -79,6 +104,10 @@ export type SentenceReviewItem = {
 	topicId: string;
 	title: string;
 	sentenceText: string;
+	contentVersion: number;
+	progressAttempts: number;
+	orderApproved: boolean;
+	reviewStatus?: "OWNER_APPROVED" | "NEEDS_EXPERT_REVIEW";
 	videoUrl?: string;
 	words: SentenceWordTarget[];
 };
@@ -88,12 +117,41 @@ export type SentenceSequenceState = {
 	topicId: string;
 	title: string;
 	sentenceText: string;
+	contentVersion: number;
+	progressAttempts: number;
+	orderApproved: boolean;
+	reviewStatus?: "OWNER_APPROVED" | "NEEDS_EXPERT_REVIEW";
 	videoUrl?: string;
 	chips: SentenceWordChipState[];
 	activeIndex: number;
 	wholeSentenceOutcome?: WordRecallOutcome;
 	completed: boolean;
 };
+
+export function cameraSentenceUnitToReviewItem(unit: CameraSentenceUnitItem): SentenceReviewItem {
+	const words: SentenceWordTarget[] = unit.words.map((w) => ({
+		entryId: w.entryId,
+		topicId: unit.topicId,
+		word: w.word,
+		videoPath: w.videoPath,
+		posterPath: w.posterPath,
+		signTemplate: w.signTemplate,
+	}));
+	const sentenceText =
+		unit.vietnameseMeaning || (words.length > 0 ? words.map((w) => w.word).join(" ") : unit.title);
+	return {
+		unitId: unit.id,
+		topicId: unit.topicId,
+		title: unit.title,
+		sentenceText,
+		contentVersion: unit.contentVersion,
+		progressAttempts: unit.progressAttempts,
+		orderApproved: unit.orderApproved,
+		...(unit.reviewStatus ? { reviewStatus: unit.reviewStatus } : {}),
+		...(unit.videoUrl ? { videoUrl: unit.videoUrl } : {}),
+		words,
+	};
+}
 
 export function createSentenceSequenceState(item: SentenceReviewItem): SentenceSequenceState {
 	const chips: SentenceWordChipState[] = item.words.map((word, index) => ({
@@ -106,11 +164,50 @@ export function createSentenceSequenceState(item: SentenceReviewItem): SentenceS
 		topicId: item.topicId,
 		title: item.title,
 		sentenceText: item.sentenceText,
+		contentVersion: item.contentVersion,
+		progressAttempts: item.progressAttempts,
+		orderApproved: item.orderApproved,
+		...(item.reviewStatus ? { reviewStatus: item.reviewStatus } : {}),
 		...(item.videoUrl ? { videoUrl: item.videoUrl } : {}),
 		chips,
 		activeIndex: 0,
 		completed: false,
 	};
+}
+
+/**
+ * Builds the honest per-word payload for POST /learning/sentences/:id/camera-review.
+ * Preserves the exact displayed chip order; only sends source:"CAMERA" when orderApproved
+ * is true AND a genuine camera attempt receipt was persisted on the server.
+ */
+export function buildSentenceCameraReviewWords(
+	state: SentenceSequenceState,
+): SentenceCameraWordInput[] {
+	return state.chips.map((chip) => {
+		const outcome = chip.outcome;
+		const passed = Boolean(outcome?.passed);
+		if (
+			state.orderApproved &&
+			outcome?.mode === "camera" &&
+			outcome.attemptId &&
+			outcome.cameraAttemptSaved !== false
+		) {
+			return {
+				entryId: chip.entryId,
+				source: "CAMERA" as const,
+				outcome: passed ? ("PASS" as const) : ("FAIL" as const),
+				cameraAttemptId: outcome.attemptId,
+			};
+		}
+		return {
+			entryId: chip.entryId,
+			source: "SELF_CHECK" as const,
+			outcome: passed ? ("PASS" as const) : ("FAIL" as const),
+			bypassReason: mapFallbackToSelfCheckReason(
+				outcome?.fallbackReason ?? (!state.orderApproved ? "order_not_approved" : undefined),
+			),
+		};
+	});
 }
 
 export function recordSentenceWordOutcome(

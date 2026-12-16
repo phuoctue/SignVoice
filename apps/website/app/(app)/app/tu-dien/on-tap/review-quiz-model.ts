@@ -6,6 +6,12 @@ import { type ReviewCopy, serverText, viCopy } from "../../../../../lib/i18n/lea
 import { record } from "../../../../../lib/auth-session.ts";
 import { type AnswerMask, type AnswerMaskKind, usableDefinition } from "../../../../../lib/learning-text.ts";
 import { decodeSignTemplate, type SignTemplateRef } from "../../../../../lib/camera-practice-api.ts";
+import {
+	type CameraSentenceUnitItem,
+	decodeCameraSentenceUnit,
+	decodeSentenceCameraReviewResult,
+	type SentenceCameraReviewResult,
+} from "../../../../../lib/sentence-api.ts";
 import { isObjectId, videoMediaPattern } from "../library.ts";
 
 export type QuizFormat = "CAMERA" | "VIDEO_CHOICE" | "VIDEO_RECALL";
@@ -39,7 +45,9 @@ export type QuizRecallResponse = {
 };
 
 export type QuizQuestion = {
+	type?: "WORD" | "SENTENCE";
 	entryId: string;
+	unitId?: string;
 	topicId?: string;
 	studyPage?: number;
 	word?: string;
@@ -48,6 +56,14 @@ export type QuizQuestion = {
 	definition?: string;
 	recognizedLabel?: string;
 	signTemplate?: SignTemplateRef | null;
+	cameraExempt?: boolean;
+	captured?: boolean;
+	capturedAt?: string | null;
+	selfCheck?: boolean;
+	correct?: boolean | null;
+	bypassReason?: string | null;
+	sentence?: CameraSentenceUnitItem;
+	sentenceResult?: SentenceCameraReviewResult | null;
 	prompt: string;
 	videoPath?: string;
 	posterPath?: string;
@@ -61,7 +77,9 @@ export type QuizQuestion = {
 };
 
 export type QuizResultItem = {
+	type?: "WORD" | "SENTENCE";
 	entryId: string;
+	unitId?: string;
 	topicId?: string;
 	studyPage?: number;
 	word: string;
@@ -78,6 +96,10 @@ export type QuizResultItem = {
 	stage: "REMEMBERED" | "REVIEW";
 	applied: boolean;
 	cameraRequired?: boolean;
+	cameraPass?: boolean;
+	selfCheck?: boolean;
+	correct?: boolean;
+	sentenceResult?: SentenceCameraReviewResult | null;
 	reviewStep?: number;
 	nextReviewAt?: string | null;
 };
@@ -194,7 +216,36 @@ function decodeRecallResponse(value: unknown): QuizRecallResponse | null {
 
 function decodeQuestion(value: unknown): QuizQuestion | undefined {
 	const item = record(value);
-	if (!item || !isObjectId(item.entryId)) return undefined;
+	if (!item) return undefined;
+	if (item.type === "SENTENCE") {
+		if (!isObjectId(item.unitId)) return undefined;
+		const topicId = isObjectId(item.topicId) ? item.topicId.toLowerCase() : undefined;
+		const sentence = decodeCameraSentenceUnit(item.sentence, {
+			allowCompact: true,
+			fallbackTopicId: topicId,
+		});
+		if (!sentence) return undefined;
+		const unitId = item.unitId.toLowerCase();
+		const sentenceResult = item.result ? (decodeSentenceCameraReviewResult(item.result) ?? null) : null;
+		return {
+			type: "SENTENCE",
+			entryId: unitId,
+			unitId,
+			topicId: topicId ?? sentence.topicId,
+			word: sentence.vietnameseMeaning || sentence.title,
+			sentence,
+			captured: item.captured === true,
+			capturedAt: typeof item.capturedAt === "string" ? item.capturedAt : null,
+			sentenceResult,
+			prompt: sentence.vietnameseMeaning || sentence.title,
+			imagePaths: [],
+			answerMasked: false,
+			answerMaskKind: null,
+			hint: null,
+			response: null,
+		};
+	}
+	if (!isObjectId(item.entryId)) return undefined;
 	const videoPath = managedMedia(item.videoUrl, videoMediaPattern);
 	const posterPath = managedMedia(item.thumbnailUrl, picture);
 	const imagePaths = Array.isArray(item.imageUrls)
@@ -220,7 +271,15 @@ function decodeQuestion(value: unknown): QuizQuestion | undefined {
 	const definition = typeof item.definition === "string" && item.definition.trim() ? item.definition.trim() : undefined;
 	const recognizedLabel = typeof item.recognizedLabel === "string" ? item.recognizedLabel : undefined;
 	const signTemplate = item.signTemplate !== undefined ? decodeSignTemplate(item.signTemplate) : undefined;
+	const captured = typeof item.captured === "boolean" ? item.captured : undefined;
+	const capturedAt =
+		typeof item.capturedAt === "string" ? item.capturedAt : item.capturedAt === null ? null : undefined;
+	const selfCheck = typeof item.selfCheck === "boolean" ? item.selfCheck : undefined;
+	const correct = typeof item.correct === "boolean" ? item.correct : item.correct === null ? null : undefined;
+	const bypassReason =
+		typeof item.bypassReason === "string" ? item.bypassReason : item.bypassReason === null ? null : undefined;
 	return {
+		...(item.type === "WORD" ? { type: "WORD" as const } : {}),
 		entryId: item.entryId.toLowerCase(),
 		...(isObjectId(item.topicId) ? { topicId: item.topicId.toLowerCase() } : {}),
 		...(studyPage ? { studyPage } : {}),
@@ -230,6 +289,12 @@ function decodeQuestion(value: unknown): QuizQuestion | undefined {
 		...(definition ? { definition } : {}),
 		...(recognizedLabel !== undefined ? { recognizedLabel } : {}),
 		...(signTemplate !== undefined ? { signTemplate } : {}),
+		...(typeof item.cameraExempt === "boolean" ? { cameraExempt: item.cameraExempt } : {}),
+		...(captured !== undefined ? { captured } : {}),
+		...(capturedAt !== undefined ? { capturedAt } : {}),
+		...(selfCheck !== undefined ? { selfCheck } : {}),
+		...(correct !== undefined ? { correct } : {}),
+		...(bypassReason !== undefined ? { bypassReason } : {}),
 		prompt: safeText(item.prompt) || "Ký hiệu này có nghĩa là gì?",
 		...(videoPath ? { videoPath } : {}),
 		...(posterPath ? { posterPath } : {}),
@@ -244,19 +309,30 @@ function decodeQuestion(value: unknown): QuizQuestion | undefined {
 
 function decodeResultItem(value: unknown): QuizResultItem | undefined {
 	const item = record(value);
-	if (!item || !isObjectId(item.entryId) || typeof item.word !== "string") return undefined;
+	if (!item) return undefined;
+	const isSentence = item.type === "SENTENCE" && isObjectId(item.unitId);
+	const resolvedEntryId = isSentence
+		? (item.unitId as string).toLowerCase()
+		: isObjectId(item.entryId)
+			? item.entryId.toLowerCase()
+			: undefined;
+	if (!resolvedEntryId) return undefined;
+	if (!isSentence && typeof item.word !== "string") return undefined;
 	const matchStatus = decodeRecallMatch(item.matchStatus);
 	const studyPage =
 		typeof item.studyPage === "number" && Number.isSafeInteger(item.studyPage) && item.studyPage >= 1
 			? item.studyPage
 			: undefined;
+	const sentenceResult = item.sentenceResult ? (decodeSentenceCameraReviewResult(item.sentenceResult) ?? null) : null;
+	const word = typeof item.word === "string" ? item.word : "";
 	return {
-		entryId: item.entryId.toLowerCase(),
+		...(isSentence ? { type: "SENTENCE" as const, unitId: resolvedEntryId } : {}),
+		entryId: resolvedEntryId,
 		...(isObjectId(item.topicId) ? { topicId: item.topicId.toLowerCase() } : {}),
 		...(studyPage ? { studyPage } : {}),
-		word: item.word,
+		word,
 		selectedAnswer: safeText(item.selectedAnswer || item.recognizedLabel),
-		correctAnswer: safeText(item.correctAnswer) || item.word,
+		correctAnswer: safeText(item.correctAnswer) || word,
 		...(matchStatus ? { matchStatus } : {}),
 		...(typeof item.usedHint === "boolean" ? { usedHint: item.usedHint } : {}),
 		...(item.selfAssessment !== undefined ? { selfAssessment: decodeRecallAssessment(item.selfAssessment) } : {}),
@@ -268,6 +344,10 @@ function decodeResultItem(value: unknown): QuizResultItem | undefined {
 		stage: item.stage === "REMEMBERED" ? "REMEMBERED" : "REVIEW",
 		applied: item.applied !== false,
 		...(item.cameraRequired === true ? { cameraRequired: true } : {}),
+		...(typeof item.cameraPass === "boolean" ? { cameraPass: item.cameraPass } : {}),
+		...(typeof item.selfCheck === "boolean" ? { selfCheck: item.selfCheck } : {}),
+		...(typeof item.correct === "boolean" ? { correct: item.correct } : {}),
+		...(sentenceResult ? { sentenceResult } : {}),
 		...(typeof item.reviewStep === "number" && Number.isFinite(item.reviewStep) ? { reviewStep: item.reviewStep } : {}),
 		...(item.nextReviewAt !== undefined
 			? { nextReviewAt: typeof item.nextReviewAt === "string" ? item.nextReviewAt : null }
@@ -407,7 +487,8 @@ export function isQuestionDone(
 	if (!question) return false;
 	if (quiz.kind === "CAMERA") {
 		return Boolean(
-			recordedEntryIds?.has(question.entryId) ||
+			question.captured === true ||
+				recordedEntryIds?.has(question.entryId) ||
 				(typeof question.recognizedLabel === "string" && question.recognizedLabel.trim().length > 0),
 		);
 	}
@@ -456,6 +537,7 @@ export type ResultOutcome = "solid" | "assisted" | "review";
 
 export function classifyResultItem(item: QuizResultItem): ResultOutcome {
 	if (item.score >= 10 && item.stage === "REMEMBERED") return "solid";
+	if (item.selfCheck && item.correct) return "assisted";
 	if (item.matchStatus === "EXACT" || item.selfAssessment === "SAME_MEANING") return "assisted";
 	return "review";
 }
@@ -591,12 +673,13 @@ export function quizErrorMessage(error: unknown, fallback: string, copy: ReviewC
 }
 
 const serverPrompts = { "Ký hiệu này có nghĩa là gì?": "qPromptMeaning", "Ký hiệu trong video hoặc chuỗi ảnh có nghĩa là gì?": "qPromptMeaningVideo" } as const;
-const serverFeedback = {
+const serverFeedback: Record<string, Parameters<ReviewCopy["t"]>[0]> = {
 	"Bạn tự nhớ đúng nghĩa ký hiệu.": "qFbRecallGood",
 	"Từ đã dùng gợi ý hoặc đối chiếu được giữ ở Ôn tập để củng cố.": "qFbRecallAssisted",
 	"Bạn đã chọn đúng nghĩa của ký hiệu.": "qFbChoiceGood",
 	"Chưa đúng. Hãy xem lại mẫu ký hiệu và đáp án.": "qFbChoiceBad",
-} as const;
+	[viCopy.t("qFbSelfCheck")]: "qFbSelfCheck",
+};
 
 /** The server writes fixed Vietnamese prompts; known ones are translated and unknown ones keep lang="vi". */
 export function localizedServerText(text: string, kind: "prompt" | "feedback", copy: ReviewCopy = viCopy): { text: string; lang?: "vi" } {

@@ -120,6 +120,7 @@ const stubs = {
 	button: "Button",
 	"learn-controls": "LearningError LearningPager LearningRefresh",
 	"camera-recall-card": "CameraRecallCard",
+	"sentence-camera-stage": "SentenceCameraStage",
 	"combined-review-session": "CombinedReviewSession",
 };
 
@@ -526,7 +527,7 @@ if (scenario === "words-only-format-memory") {
 	assert.match(status, /Còn 5 lượt/);
 	const nextBtn = byTestId("review-today-next-step");
 	const link = find(nextBtn, (n) => n.type === "AppLink");
-	assert.equal(link?.props?.href, "/app/tu-dien/on-tap/cau?source=today");
+	assert.equal(link?.props?.href, "/app/tu-dien/on-tap/hom-nay?mode=sentences");
 	assert.match(text(link), /Ôn tiếp câu đến hạn/);
 	console.log(JSON.stringify({ ok: true }));
 } else if (["sentence-reload-no-double-submit-and-cap", "sentence-wrong-soft-goal"].includes(scenario)) {

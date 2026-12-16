@@ -6,7 +6,7 @@
   color: var(--ui-foreground);
 }
 
-.cr-shell :is(h1, h2, h3, p) {
+.cr-shell :where(h1, h2, h3, p) {
   margin: 0;
 }
 
@@ -39,6 +39,7 @@
   font-size: 12.5px;
   font-weight: 700;
   text-align: center;
+  white-space: nowrap;
 }
 
 .cr-step[data-state="active"] {
@@ -93,7 +94,7 @@
   overflow-wrap: anywhere;
 }
 
-.cr-prompt-meaning {
+.cr-shell .cr-prompt-meaning {
   font-size: 14.5px;
   color: var(--ui-muted-foreground);
   max-width: 56ch;
@@ -592,6 +593,19 @@
 }
 
 @media (max-width: 640px) {
+  .cr-stepper {
+    gap: 5px;
+  }
+  .cr-step {
+    padding: 5px 6px;
+    gap: 4px;
+    font-size: 11.5px;
+  }
+  .cr-step-num {
+    width: 18px;
+    height: 18px;
+    font-size: 10.5px;
+  }
   .cr-mode-grid-3 {
     grid-template-columns: minmax(0, 1fr);
   }

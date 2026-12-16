@@ -1,7 +1,8 @@
-// Mocked camera + template E2E for RVWEB:
-// 1) End-of-topic "Ôn theo câu" (ordered word chips: camera template match + self-check fallback) + no-sentences fallback
-// 2) Review Hub + CAMERA Review Quiz (word prompt -> camera OFF -> Bật camera -> template match -> reveal video -> SRS submit)
-// 3) Combined Today Review ("Ôn kết hợp" default, interleaving word camera recall + sentence items)
+// Mocked camera + template E2E for RVWEB-FIX1 against RVBE contracts:
+// 1) End-of-topic "Ôn theo câu" via GET /topics/:id/sentences/camera + POST /sentences/:id/camera-review (no ARRANGE_SIGNS, no PATCH promotion on self-check)
+// 2) Review Hub + CAMERA Review Quiz via sequential POST /camera-attempts -> PATCH /quizzes/:id/captures (cameraAttemptId / selfCheck, empty recognizedLabel, page>=2 DTO template)
+// 3) Combined Today Review via POST /review/start {format:"CAMERA", includeSentences:true} with mixed WORD + SENTENCE questions + full SRS submit
+// 4) /app/tu-dien/on-tap/cau renders camera sentence review (zero multiple choice) + layout/shortcut assertions
 // Set RVWEB_AFTER_SCREENSHOTS=1 to save Image/RVWEB-after-*.png at 360px and 1440px.
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
@@ -34,7 +35,6 @@ const topicNoSentencesId = "1123456789abcdef01234569";
 const userId = "2123456789abcdef01234567";
 const cameraQuizId = "3123456789abcdef01234567";
 const unitId1 = "5123456789abcdef01234567";
-const exerciseId1 = "6123456789abcdef01234567";
 const todayQuizId = "7123456789abcdef01234567";
 
 const d1PackedFixture = JSON.parse(
@@ -68,8 +68,8 @@ const templateSha = crypto.createHash("sha256").update(JSON.stringify(d1PackedFi
 
 function makeWords() {
   const defs = [
-    { id: "000000000000000000000001", word: "Xin chào", def: "Lời chào thân thiện khi gặp mặt.", stage: "REVIEW", hasTemplate: true },
-    { id: "000000000000000000000002", word: "Cảm ơn", def: "Bày tỏ lòng biết ơn.", stage: "REVIEW", hasTemplate: false },
+    { id: "000000000000000000000001", word: "Xin chào", def: "Lời chào thân thiện khi gặp mặt.", stage: "LEARNING", hasTemplate: true },
+    { id: "000000000000000000000002", word: "Cảm ơn", def: "Bày tỏ lòng biết ơn.", stage: "LEARNING", hasTemplate: false },
     { id: "000000000000000000000003", word: "Xin lỗi", def: "Bày tỏ sự áy náy.", stage: "REMEMBERED", hasTemplate: true },
     { id: "000000000000000000000004", word: "Tạm biệt", def: "Lời chào khi chia tay.", stage: "REMEMBERED", hasTemplate: true },
   ];
@@ -92,6 +92,51 @@ function makeWords() {
         : null,
     };
   });
+}
+
+function makeCameraSentenceUnit(words, progressAttempts = 0) {
+  return {
+    id: unitId1,
+    topicId,
+    order: 1,
+    title: "Bài học câu 1",
+    type: "SENTENCE",
+    contentVersion: 3,
+    locked: false,
+    lockReason: null,
+    unlock: { required: 2, remembered: 2, threshold: 2 },
+    availableExerciseTypes: ["ARRANGE_SIGNS", "WATCH_AND_PICK_MEANING"],
+    progress: {
+      seen: true,
+      meaningCorrect: true,
+      orderCorrect: false,
+      attempts: progressAttempts,
+      firstTryCorrect: progressAttempts > 0 ? 1 : 0,
+      nextReviewAt: new Date(Date.now() - 3600_000).toISOString(),
+    },
+    videoUrl: words[0].videoUrl,
+    reviewStatus: "OWNER_APPROVED",
+    orderReviewStatus: "OWNER_APPROVED",
+    orderApproved: true,
+    vietnameseMeaning: "Xin chào, cảm ơn bạn.",
+    progressAttempts,
+    words: [
+      {
+        entryId: words[0]._id,
+        word: words[0].word,
+        videoUrl: words[0].videoUrl,
+        thumbnailUrl: words[0].thumbnailUrl,
+        signTemplate: words[0].signTemplate,
+      },
+      {
+        entryId: words[1]._id,
+        word: words[1].word,
+        videoUrl: words[1].videoUrl,
+        thumbnailUrl: words[1].thumbnailUrl,
+        signTemplate: null,
+      },
+    ],
+  };
 }
 
 async function injectCameraAndWorkerMock(context) {
@@ -230,7 +275,7 @@ async function setupApiRoutes(page, state) {
             enabled: true,
             thresholds: { score: 0.5, quality: 0.5 },
             scorerVersion: "landmark-dtw-v2",
-            requiredForProgress: false,
+            requiredForProgress: true,
             bypassReasons: ["NO_CAMERA", "PERMISSION_DENIED", "ACCESSIBILITY", "NO_TEMPLATE", "DEVICE_UNSUPPORTED"],
             allowedTemplateStatuses: ["READY"],
           },
@@ -239,11 +284,20 @@ async function setupApiRoutes(page, state) {
     }
 
     if (ep.includes("/camera-attempts") && method === "POST") {
-      state.cameraAttempts.push(JSON.parse(req.postData() || "{}"));
-      return route.fulfill({ json: { success: true, data: { passed: true, bypass: false, bestScore: 0.95, unlocked: true } } });
+      const body = JSON.parse(req.postData() || "{}");
+      state.cameraAttempts.push(body);
+      return route.fulfill({ json: { success: true, data: { passed: body.outcome === "PASS", bypass: false, bestScore: body.score, unlocked: true } } });
     }
 
     if (ep.includes("/words/") && ep.endsWith("/progress") && method === "PATCH") {
+      const match = ep.match(/\/words\/([a-f0-9]{24})\/progress$/i);
+      const entryId = match ? match[1].toLowerCase() : "";
+      state.wordPromotions.push({ entryId, body: JSON.parse(req.postData() || "{}") });
+      // B3 anti-cheat: must only promote AFTER a persisted camera PASS attempt for this entryId.
+      assert.ok(
+        state.cameraAttempts.some((a) => a.entryId === entryId && a.outcome === "PASS"),
+        `PATCH /words/${entryId}/progress must never be called without a persisted camera PASS receipt`,
+      );
       return route.fulfill({ json: { success: true, data: { stage: "REMEMBERED" } } });
     }
 
@@ -260,67 +314,39 @@ async function setupApiRoutes(page, state) {
             topic: { _id: tid, name: tid === topicNoSentencesId ? "Chủ đề chưa có câu" : "Giao tiếp và câu hỏi" },
             enrolled: true,
             items: words,
-            summary: { total: 4, learning: 0, remembered: 2, review: 2 },
+            summary: { total: 4, learning: 2, remembered: 2, review: 2 },
             pagination: { page: 1, pages: 1, total: 4, limit: 20 },
           },
         },
       });
     }
 
-    if (ep.endsWith(`/learning/topics/${topicId}/sentences`)) {
+    // B1: Dedicated camera-sentence endpoints (never ARRANGE_SIGNS).
+    if (ep.endsWith(`/learning/topics/${topicId}/sentences/camera`)) {
+      assert.equal(url.search, "", "/topics/:id/sentences/camera must not pass unexpected query params");
       return route.fulfill({
         json: {
           success: true,
           data: {
-            units: [
-              {
-                id: unitId1,
-                topicId,
-                order: 1,
-                title: "Bài học câu 1",
-                type: "SENTENCE",
-                contentVersion: 1,
-                locked: false,
-                lockReason: null,
-                unlock: { required: 2, remembered: 2, threshold: 2 },
-                availableExerciseTypes: ["ARRANGE_SIGNS", "WATCH_AND_PICK_MEANING"],
-                progress: { seen: true, meaningCorrect: false, orderCorrect: false, attempts: 0, firstTryCorrect: 0, nextReviewAt: null },
-                videoUrl: words[0].videoUrl,
-              },
-            ],
-            summary: { total: 1, unlocked: 1, seen: 1, meaningCorrect: 0, due: 1 },
+            units: [makeCameraSentenceUnit(words, 0)],
+            summary: { total: 1, unlocked: 1, seen: 1, meaningCorrect: 1, due: 1 },
           },
         },
       });
     }
 
-    if (ep.endsWith(`/learning/topics/${topicNoSentencesId}/sentences`)) {
+    if (ep.endsWith(`/learning/topics/${topicNoSentencesId}/sentences/camera`)) {
       return route.fulfill({
         json: { success: true, data: { units: [], summary: { total: 0, unlocked: 0, seen: 0, meaningCorrect: 0, due: 0 } } },
       });
     }
 
-    if (ep.endsWith("/learning/sentences/review-due")) {
+    if (ep.endsWith("/learning/sentences/camera-review-due")) {
       return route.fulfill({
         json: {
           success: true,
           data: {
-            units: [
-              {
-                id: unitId1,
-                topicId,
-                order: 1,
-                title: "Bài học câu 1",
-                type: "SENTENCE",
-                contentVersion: 1,
-                locked: false,
-                lockReason: null,
-                unlock: { required: 2, remembered: 2, threshold: 2 },
-                availableExerciseTypes: ["ARRANGE_SIGNS"],
-                progress: { seen: true, meaningCorrect: true, orderCorrect: false, attempts: 1, firstTryCorrect: 1, nextReviewAt: new Date(Date.now() - 3600_000).toISOString() },
-                videoUrl: words[0].videoUrl,
-              },
-            ],
+            units: [makeCameraSentenceUnit(words, 1)],
             summary: { due: 1 },
             limit: 30,
           },
@@ -328,25 +354,55 @@ async function setupApiRoutes(page, state) {
       });
     }
 
-    if (ep.endsWith(`/learning/sentences/${unitId1}/exercises`) && method === "POST") {
-      return route.fulfill({
-        status: 201,
-        json: {
-          success: true,
-          data: {
-            exerciseId: exerciseId1,
-            unitId: unitId1,
-            contentVersion: 1,
-            type: "ARRANGE_SIGNS",
-            videoUrl: words[0].videoUrl,
-            options: [
-              { id: words[0]._id, text: words[0].word },
-              { id: words[1]._id, text: words[1].word },
-            ],
-            expiresAt: new Date(Date.now() + 1800_000).toISOString(),
-          },
-        },
-      });
+    if (ep.includes("/learning/sentences/") && ep.endsWith("/exercises") && method === "POST") {
+      state.forbiddenCalls.push(`${method} ${ep}`);
+      return route.fulfill({ status: 400, json: { success: false, message: "ARRANGE_SIGNS must not be called in camera review" } });
+    }
+
+    if (ep.endsWith(`/learning/sentences/${unitId1}/camera-review`) && method === "POST") {
+      const body = JSON.parse(req.postData() || "{}");
+      state.sentenceReviews.push(body);
+      assert.equal(body.contentVersion, 3, "sentence camera-review must send contentVersion");
+      assert.deepEqual(
+        body.words.map((w) => w.entryId),
+        [words[0]._id, words[1]._id],
+        "sentence camera-review must preserve true word order",
+      );
+      for (const w of body.words) {
+        if (w.source === "CAMERA") {
+          assert.ok(
+            state.cameraAttempts.some((a) => a.attemptId === w.cameraAttemptId && a.entryId === w.entryId),
+            "CAMERA sentence word must reference a persisted cameraAttemptId",
+          );
+        } else {
+          assert.equal(w.source, "SELF_CHECK");
+          assert.ok(["NO_CAMERA", "PERMISSION_DENIED", "NO_TEMPLATE", "CAMERA_DISABLED"].includes(w.bypassReason));
+        }
+      }
+      const cameraPass = body.words.every((w) => w.source === "CAMERA" && w.outcome === "PASS");
+      const result = {
+        unitId: unitId1,
+        contentVersion: 3,
+        correct: body.words.every((w) => w.outcome === "PASS"),
+        cameraPass,
+        score: cameraPass ? 10 : 0,
+        selfCheck: body.words.some((w) => w.source === "SELF_CHECK"),
+        stage: "REMEMBERED",
+        reviewStep: 2,
+        nextReviewAt: new Date(Date.now() + 86400_000).toISOString(),
+        progressAttempts: body.progressAttempts + 1,
+        replayed: false,
+        applied: true,
+      };
+      if (body.quizId === todayQuizId) {
+        const sq = state.todayQuiz.questions.find((q) => q.type === "SENTENCE" && q.unitId === unitId1);
+        if (sq) {
+          sq.captured = true;
+          sq.capturedAt = new Date().toISOString();
+          sq.result = result;
+        }
+      }
+      return route.fulfill({ json: { success: true, data: result } });
     }
 
     if (ep.endsWith("/learning/progress")) {
@@ -372,24 +428,48 @@ async function setupApiRoutes(page, state) {
       return route.fulfill({ json: { success: true, data: state.cameraQuiz } });
     }
 
-    if (ep.endsWith(`/learning/quizzes/${cameraQuizId}/captures`) && method === "PATCH") {
+    if (ep.endsWith(`/learning/quizzes/${todayQuizId}`) && method === "GET") {
+      return route.fulfill({ json: { success: true, data: state.todayQuiz } });
+    }
+
+    if ((ep.endsWith(`/learning/quizzes/${cameraQuizId}/captures`) || ep.endsWith(`/learning/quizzes/${todayQuizId}/captures`)) && method === "PATCH") {
       const body = JSON.parse(req.postData() || "{}");
-      state.captures.push(body);
-      const q = state.cameraQuiz.questions.find((item) => item.entryId === body.entryId);
-      if (q) q.recognizedLabel = body.recognizedLabel;
-      return route.fulfill({ json: { success: true, data: state.cameraQuiz } });
+      const targetQuiz = ep.includes(todayQuizId) ? state.todayQuiz : state.cameraQuiz;
+      state.captures.push({ quizId: targetQuiz._id, body });
+      // B2 & B3 anti-cheat assertions on PATCH /captures:
+      assert.equal(body.recognizedLabel, "", "PATCH /captures must never spoof recognizedLabel");
+      if (body.cameraAttemptId) {
+        assert.equal(body.selfCheck, undefined, "cameraAttemptId must not mix with selfCheck");
+        assert.ok(
+          state.cameraAttempts.some((a) => a.attemptId === body.cameraAttemptId && a.entryId === body.entryId),
+          "cameraAttemptId must already be persisted before PATCH /captures (no concurrent 429)",
+        );
+      } else {
+        assert.equal(body.selfCheck, true, "Non-receipt capture must explicitly set selfCheck: true");
+        assert.equal(typeof body.correct, "boolean");
+        assert.ok(["NO_CAMERA", "PERMISSION_DENIED", "NO_TEMPLATE", "CAMERA_DISABLED"].includes(body.bypassReason));
+      }
+      const q = targetQuiz.questions.find((item) => item.entryId === body.entryId);
+      if (q) {
+        q.captured = true;
+        q.capturedAt = new Date().toISOString();
+        q.selfCheck = Boolean(body.selfCheck);
+        q.correct = body.cameraAttemptId ? true : Boolean(body.correct);
+        q.bypassReason = body.bypassReason ?? null;
+      }
+      return route.fulfill({ json: { success: true, data: targetQuiz } });
     }
 
     if (ep.endsWith(`/learning/quizzes/${cameraQuizId}/submit`) && method === "POST") {
       state.cameraQuiz.status = "COMPLETED";
       state.cameraQuiz.result = {
         source: "sign-ai-camera",
-        score: 10,
+        score: 5,
         total: 2,
         feedback: "Kết quả được đối chiếu với ký hiệu camera nhận diện cho từng từ.",
         items: [
-          { entryId: words[0]._id, topicId, word: words[0].word, recognizedLabel: words[0].word, score: 10, feedback: "Camera nhận diện đúng ký hiệu.", stage: "REMEMBERED", applied: true, reviewStep: 2 },
-          { entryId: words[1]._id, topicId, word: words[1].word, recognizedLabel: words[1].word, score: 10, feedback: "Camera nhận diện đúng ký hiệu.", stage: "REMEMBERED", applied: true, reviewStep: 2 },
+          { entryId: words[0]._id, topicId, word: words[0].word, recognizedLabel: "", score: 10, feedback: "Camera nhận diện đúng ký hiệu.", stage: "REMEMBERED", applied: true, cameraPass: true, selfCheck: false, correct: true, reviewStep: 2 },
+          { entryId: words[1]._id, topicId, word: words[1].word, recognizedLabel: "", score: 0, feedback: "Đã lưu tự đối chiếu; đây không phải kết quả camera đạt.", stage: "REMEMBERED", applied: true, cameraPass: false, selfCheck: true, correct: true, reviewStep: 1 },
         ],
       };
       return route.fulfill({ json: { success: true, data: state.cameraQuiz } });
@@ -418,23 +498,31 @@ async function setupApiRoutes(page, state) {
     }
 
     if (ep.endsWith("/learning/review/start") && method === "POST") {
-      return route.fulfill({ json: { success: true, data: state.todayQuiz } });
-    }
-
-    if (ep.endsWith(`/learning/quizzes/${todayQuizId}/check`) && method === "POST") {
       const body = JSON.parse(req.postData() || "{}");
-      state.todayChecks.push(body);
+      assert.equal(body.format, "CAMERA", "Today review must start in CAMERA format");
+      assert.equal(body.includeSentences, true, "Combined review must set includeSentences: true");
       return route.fulfill({ json: { success: true, data: state.todayQuiz } });
     }
 
-    if (ep.endsWith(`/learning/quizzes/${todayQuizId}/assessment`) && method === "POST") {
-      return route.fulfill({ json: { success: true, data: state.todayQuiz } });
+    if ((ep.endsWith(`/learning/quizzes/${todayQuizId}/check`) || ep.endsWith(`/learning/quizzes/${todayQuizId}/assessment`)) && method === "POST") {
+      state.forbiddenCalls.push(`${method} ${ep}`);
+      return route.fulfill({ status: 400, json: { success: false, message: "Must not spoof VIDEO_RECALL" } });
     }
 
     if (ep.endsWith(`/learning/quizzes/${todayQuizId}/submit`) && method === "POST") {
       state.todaySubmitted = true;
       state.todayQuiz.status = "COMPLETED";
-      state.todayQuiz.result = { source: "video-recall", score: 10, total: 2, feedback: "", items: [] };
+      state.todayQuiz.result = {
+        source: "sign-ai-camera",
+        score: 5,
+        total: 3,
+        feedback: "",
+        items: [
+          { entryId: words[0]._id, topicId, word: words[0].word, recognizedLabel: "", score: 10, feedback: "Camera nhận diện đúng ký hiệu.", stage: "REMEMBERED", applied: true, cameraPass: true, selfCheck: false, correct: true },
+          { entryId: null, unitId: unitId1, type: "SENTENCE", topicId, word: "", score: 0, feedback: "", stage: "REMEMBERED", applied: true, cameraPass: false, selfCheck: true, correct: true },
+          { entryId: words[1]._id, topicId, word: words[1].word, recognizedLabel: "", score: 0, feedback: "Đã lưu tự đối chiếu; đây không phải kết quả camera đạt.", stage: "REMEMBERED", applied: true, cameraPass: false, selfCheck: true, correct: true },
+        ],
+      };
       return route.fulfill({ json: { success: true, data: state.todayQuiz } });
     }
 
@@ -444,11 +532,14 @@ async function setupApiRoutes(page, state) {
 
 function createInitialState() {
   const words = makeWords();
+  const sentenceDto = makeCameraSentenceUnit(words, 2);
   return {
     words,
     cameraAttempts: [],
+    wordPromotions: [],
+    sentenceReviews: [],
     captures: [],
-    todayChecks: [],
+    forbiddenCalls: [],
     todaySubmitted: false,
     cameraQuiz: {
       _id: cameraQuizId,
@@ -457,9 +548,18 @@ function createInitialState() {
       kind: "CAMERA",
       questions: [
         {
+          type: "WORD",
           entryId: words[0]._id,
           topicId,
           word: words[0].word,
+          definition: words[0].definition,
+          signTemplate: words[0].signTemplate,
+          cameraExempt: false,
+          captured: false,
+          capturedAt: null,
+          selfCheck: false,
+          correct: null,
+          bypassReason: null,
           aliases: [],
           prompt: `Hãy thực hiện ký hiệu “${words[0].word}” trước camera.`,
           videoUrl: words[0].videoUrl,
@@ -470,9 +570,18 @@ function createInitialState() {
           recognizedLabel: "",
         },
         {
+          type: "WORD",
           entryId: words[1]._id,
           topicId,
           word: words[1].word,
+          definition: words[1].definition,
+          signTemplate: null,
+          cameraExempt: false,
+          captured: false,
+          capturedAt: null,
+          selfCheck: false,
+          correct: null,
+          bypassReason: null,
           aliases: [],
           prompt: `Hãy thực hiện ký hiệu “${words[1].word}” trước camera.`,
           videoUrl: words[1].videoUrl,
@@ -491,11 +600,59 @@ function createInitialState() {
     todayQuiz: {
       _id: todayQuizId,
       status: "DRAFT",
-      kind: "VIDEO_RECALL",
-      answers: ["", ""],
+      kind: "CAMERA",
       questions: [
-        { entryId: words[0]._id, topicId, prompt: "Ký hiệu này có nghĩa là gì?", videoUrl: words[0].videoUrl, thumbnailUrl: words[0].thumbnailUrl, imageUrls: [], answerMasked: true, answerMaskKind: null, hint: null, response: null },
-        { entryId: words[1]._id, topicId, prompt: "Ký hiệu này có nghĩa là gì?", videoUrl: words[1].videoUrl, thumbnailUrl: words[1].thumbnailUrl, imageUrls: [], answerMasked: true, answerMaskKind: null, hint: null, response: null },
+        {
+          type: "WORD",
+          entryId: words[0]._id,
+          topicId,
+          word: words[0].word,
+          definition: words[0].definition,
+          signTemplate: words[0].signTemplate,
+          cameraExempt: false,
+          captured: false,
+          capturedAt: null,
+          selfCheck: false,
+          correct: null,
+          bypassReason: null,
+          prompt: `Hãy thực hiện ký hiệu “${words[0].word}” trước camera.`,
+          videoUrl: words[0].videoUrl,
+          thumbnailUrl: words[0].thumbnailUrl,
+          imageUrls: [],
+          answerMasked: false,
+          answerMaskKind: null,
+          recognizedLabel: "",
+        },
+        {
+          type: "SENTENCE",
+          unitId: unitId1,
+          topicId,
+          sentence: sentenceDto,
+          captured: false,
+          capturedAt: null,
+          result: null,
+        },
+        {
+          type: "WORD",
+          entryId: words[1]._id,
+          topicId,
+          word: words[1].word,
+          definition: words[1].definition,
+          signTemplate: null,
+          cameraExempt: false,
+          captured: false,
+          capturedAt: null,
+          selfCheck: false,
+          correct: null,
+          bypassReason: null,
+          prompt: `Hãy thực hiện ký hiệu “${words[1].word}” trước camera.`,
+          videoUrl: words[1].videoUrl,
+          thumbnailUrl: words[1].thumbnailUrl,
+          imageUrls: [],
+          answerMasked: false,
+          answerMaskKind: null,
+          recognizedLabel: "",
+        },
       ],
       result: null,
       libraryChanged: false,
@@ -506,7 +663,6 @@ function createInitialState() {
 }
 
 async function runCameraWord(page) {
-  // Camera MUST stay OFF until user clicks "Bật camera"
   await page.getByTestId("camera-recall-launchpad").waitFor();
   await page.getByTestId("camera-recall-privacy").waitFor();
   const opensBefore = await page.evaluate(() => window.__rvwebFixture.openCount);
@@ -537,13 +693,31 @@ async function runCameraWord(page) {
       page.setDefaultTimeout(20000);
       await setupApiRoutes(page, state);
 
-      // 1. End-of-topic "Ôn theo câu"
+      // 1. End-of-topic "Ôn theo câu" (dedicated RVBE camera-sentence DTO)
       await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicId}&word=${state.words[3]._id}`, { waitUntil: "networkidle" });
       await page.getByTestId("study-next-lesson-btn").click();
       await page.getByTestId("topic-sentence-practice").waitFor();
       await page.getByTestId("sentence-word-chips").waitFor();
+      assert.equal(await page.getByTestId("sentence-camera-text").innerText(), "Xin chào, cảm ơn bạn.");
       assert.equal(await page.locator('input[type="text"]').count(), 0, "End-of-topic practice must have no text input");
       assert.equal(await page.getByTestId("study-text-choices").count(), 0, "End-of-topic practice must have no multiple choice");
+
+      // SF3: empty cursor bar collapsed at 1440px & meaning centered inside prompt card
+      const layout1440 = await page.evaluate(() => {
+        const bar = document.querySelector('.study-cursor-bar[data-empty="true"]');
+        const card = document.querySelector('.cr-prompt-card');
+        const meaning = document.querySelector('.cr-prompt-meaning');
+        return {
+          barHeight: bar ? bar.getBoundingClientRect().height : 0,
+          cardCenter: card ? card.getBoundingClientRect().left + card.getBoundingClientRect().width / 2 : 0,
+          meaningCenter: meaning ? meaning.getBoundingClientRect().left + meaning.getBoundingClientRect().width / 2 : 0,
+        };
+      });
+      assert.ok(layout1440.barHeight <= 2, `Empty cursor bar should collapse at 1440px, got ${layout1440.barHeight}px`);
+      assert.ok(
+        Math.abs(layout1440.cardCenter - layout1440.meaningCenter) <= 4,
+        `Meaning should be centered at 1440px (delta=${Math.abs(layout1440.cardCenter - layout1440.meaningCenter)})`,
+      );
 
       if (captureAfter) {
         await page.screenshot({ path: path.join(outDir, "RVWEB-after-topic-practice-1440.png"), fullPage: true });
@@ -554,6 +728,7 @@ async function runCameraWord(page) {
       await page.getByTestId("camera-recall-reference-video").waitFor();
       assert.equal(await page.getByTestId("sentence-chip-0").getAttribute("data-status"), "passed");
       await page.getByTestId("camera-recall-continue-btn").click();
+
       // Advances in order to Word 2 ("Cảm ơn", NO template -> self-check fallback)
       await page.getByTestId("camera-recall-fallback-banner").waitFor();
       assert.equal(await page.getByTestId("sentence-chip-0").getAttribute("data-status"), "passed");
@@ -561,11 +736,21 @@ async function runCameraWord(page) {
       await page.getByTestId("self-check-reveal-btn").click();
       await page.getByTestId("self-check-pass-btn").click();
 
-      // Sentence completes -> advance to summary
+      // Sentence completes -> saves via POST /sentences/:id/camera-review -> advance to summary
       await page.getByTestId("sentence-camera-result").waitFor();
+      await page.waitForFunction(() => !document.querySelector('[data-testid="sentence-camera-saving"]'));
       await page.getByTestId("sentence-camera-next-btn").click();
       await page.getByTestId("topic-sentence-summary").waitFor();
-      assert.ok(state.cameraAttempts.length >= 1, "Camera attempt should be sent for template-matched word");
+      assert.equal(state.sentenceReviews.length, 1, "Topic sentence practice must save via POST /sentences/:id/camera-review");
+      assert.equal(state.sentenceReviews[0].mode, "LEARN");
+      assert.equal(state.sentenceReviews[0].words[0].source, "CAMERA");
+      assert.equal(state.sentenceReviews[0].words[1].source, "SELF_CHECK");
+      // B3: self-check word must NEVER trigger PATCH /words/:id/progress promotion
+      assert.equal(
+        state.wordPromotions.some((p) => p.entryId === state.words[1]._id),
+        false,
+        "Self-check word must never be promoted via PATCH /words/:id/progress",
+      );
 
       // 1b. Topic with NO sentences -> falls back to camera recall of topic words
       await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicNoSentencesId}&word=${state.words[3]._id}`, { waitUntil: "networkidle" });
@@ -591,9 +776,13 @@ async function runCameraWord(page) {
         await page.screenshot({ path: path.join(outDir, "RVWEB-after-review-quiz-1440.png"), fullPage: true });
       }
 
-      // Sign question 1 with camera -> reveals reference video -> continue
+      // Sign question 1 with camera -> reveals reference video -> test R shortcut resets -> sign again -> continue
       await runCameraWord(page);
       await page.getByTestId("camera-recall-reference-video").waitFor();
+      // SF2: verify 'R' shortcut works from result state
+      await page.keyboard.press("r");
+      await page.getByTestId("camera-recall-launchpad").waitFor();
+      await runCameraWord(page);
       await page.getByTestId("camera-recall-continue-btn").click();
 
       // Question 2 has no template -> self-check fallback -> Đúng -> submit SRS
@@ -602,14 +791,20 @@ async function runCameraWord(page) {
       await page.getByTestId("self-check-pass-btn").click();
       await page.getByTestId("camera-recall-continue-btn").click();
       await page.getByTestId("review-quiz-result").waitFor();
-      assert.equal(state.captures.length, 2, "Both CAMERA review questions must persist captures");
+      const topicCaptures = state.captures.filter((c) => c.quizId === cameraQuizId);
+      assert.ok(topicCaptures.length >= 2, "Both CAMERA review questions must persist captures");
+      assert.equal(topicCaptures[topicCaptures.length - 1].body.selfCheck, true);
+      assert.equal(topicCaptures[topicCaptures.length - 1].body.recognizedLabel, "");
 
-      // 3. Today Review ("Ôn kết hợp" default)
+      // 3. Today Review ("Ôn kết hợp" default -> mixed CAMERA quiz from POST /review/start)
       await page.goto(`${site}/app/tu-dien/on-tap/hom-nay`, { waitUntil: "networkidle" });
       await page.getByTestId("today-review-page").waitFor();
       assert.equal(await page.getByTestId("today-mode-combined").getAttribute("aria-pressed"), "true", "Ôn kết hợp must be the default");
       assert.equal(await page.getByTestId("today-format-choice").count(), 0, "Choice format must be removed from Ôn hôm nay");
       assert.equal(await page.getByTestId("today-format-recall").count(), 0, "Typing format must be removed from Ôn hôm nay");
+      // SF3: heading must NOT auto-focus on initial page load
+      const activeTag = await page.evaluate(() => document.activeElement?.tagName || "");
+      assert.notEqual(activeTag, "H1", "TodayReview heading should not steal focus on initial mount");
       if (captureAfter) {
         await page.screenshot({ path: path.join(outDir, "RVWEB-after-today-review-1440.png"), fullPage: true });
       }
@@ -617,30 +812,40 @@ async function runCameraWord(page) {
       await page.getByTestId("today-review-start-btn").click();
       await page.getByTestId("combined-review-session").waitFor();
       assert.equal(await page.getByTestId("combined-review-session").getAttribute("data-item-kind"), "word");
-      // Complete item 1 (word 1 via camera)
+      // Item 1: word 1 via camera
       await runCameraWord(page);
       await page.getByTestId("camera-recall-continue-btn").click();
-      // Complete item 2 (word 2 via self-check)
-      await page.getByTestId("self-check-reveal-btn").click();
-      await page.getByTestId("self-check-pass-btn").click();
-      await page.getByTestId("camera-recall-continue-btn").click();
-      // Item 3 is interleaved SENTENCE!
+      // Item 2: interleaved SENTENCE directly from server mixed CAMERA quiz!
       assert.equal(await page.getByTestId("combined-review-session").getAttribute("data-item-kind"), "sentence");
       await page.getByTestId("sentence-word-chips").waitFor();
-      // Self-check word 1 in sentence (manual switch) and word 2 (no template)
+      assert.equal(await page.getByTestId("sentence-camera-text").innerText(), "Xin chào, cảm ơn bạn.");
       await page.getByTestId("camera-recall-selfcheck-btn").click();
       await page.getByTestId("self-check-reveal-btn").click();
       await page.getByTestId("self-check-pass-btn").click();
       await page.getByTestId("self-check-reveal-btn").click();
       await page.getByTestId("self-check-pass-btn").click();
+      await page.getByTestId("sentence-camera-result").waitFor();
+      await page.waitForFunction(() => !document.querySelector('[data-testid="sentence-camera-saving"]'));
       await page.getByTestId("sentence-camera-next-btn").click();
+      // Item 3: word 2 via self-check -> finishes & submits mixed CAMERA quiz
+      assert.equal(await page.getByTestId("combined-review-session").getAttribute("data-item-kind"), "word");
+      await page.getByTestId("self-check-reveal-btn").click();
+      await page.getByTestId("self-check-pass-btn").click();
+      await page.getByTestId("camera-recall-continue-btn").click();
       await page.getByTestId("combined-review-summary").waitFor();
-      assert.equal(state.todaySubmitted, true, "Combined session must submit backing SRS word quiz");
+      assert.equal(state.todaySubmitted, true, "Combined session must submit mixed CAMERA quiz SRS");
+      assert.equal(state.forbiddenCalls.length, 0, `Forbidden legacy/spoofed calls detected: ${state.forbiddenCalls.join(", ")}`);
+
+      // 4. B5: /app/tu-dien/on-tap/cau without assignmentId renders camera sentence review (zero multiple choice)
+      await page.goto(`${site}/app/tu-dien/on-tap/cau`, { waitUntil: "networkidle" });
+      await page.getByTestId("camera-sentence-review-page").waitFor();
+      await page.getByTestId("sentence-word-chips").waitFor();
+      assert.equal(await page.getByTestId("sentence-camera-text").innerText(), "Xin chào, cảm ơn bạn.");
 
       await context.close();
     }
 
-    // Mobile 360px AFTER screenshots + layout check
+    // Mobile 360px AFTER screenshots + SF3 layout check (no wrapped "Chuẩn bị" step chip)
     if (captureAfter) {
       const state = createInitialState();
       const context = await browser.newContext({ viewport: { width: 360, height: 800 }, reducedMotion: "reduce" });
@@ -659,6 +864,13 @@ async function runCameraWord(page) {
 
       await page.goto(`${site}/app/tu-dien/on-tap/${cameraQuizId}`, { waitUntil: "networkidle" });
       await page.getByTestId("review-quiz-attempt").waitFor();
+      const stepHeights360 = await page.evaluate(() =>
+        [...document.querySelectorAll(".cr-step")].map((el) => el.getBoundingClientRect().height),
+      );
+      assert.ok(
+        stepHeights360.length === 3 && stepHeights360.every((h) => h <= 42),
+        `360px step chips must stay single-line, got heights: ${JSON.stringify(stepHeights360)}`,
+      );
       await page.screenshot({ path: path.join(outDir, "RVWEB-after-review-quiz-360.png"), fullPage: true });
 
       await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicId}&word=${state.words[3]._id}`, { waitUntil: "networkidle" });

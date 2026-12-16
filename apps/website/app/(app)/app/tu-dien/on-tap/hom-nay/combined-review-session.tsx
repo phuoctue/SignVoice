@@ -14,6 +14,7 @@ import { Button } from "../../../../../../components/ui-app/button";
 import {
 	type CameraPolicy,
 	DEFAULT_CAMERA_POLICY,
+	generateAttemptId,
 	getCameraPolicy,
 	submitCameraAttempt,
 } from "../../../../../../lib/camera-practice-api";
@@ -25,39 +26,39 @@ import {
 } from "../../../../../../lib/learning-review-queue";
 import { usableDefinition } from "../../../../../../lib/learning-text";
 import {
-	assessRecallAnswer,
-	checkRecallAnswer,
+	fetchReviewQuiz,
+	saveReviewQuizCapture,
 	submitReviewQuiz,
 } from "../../../../../../lib/review-quiz-api";
 import {
-	fetchSentenceReviewDue,
-	startSentenceExercise,
+	classifySentenceError,
+	fetchCameraSentenceReviewDue,
+	submitSentenceCameraReview,
 } from "../../../../../../lib/sentence-api";
-import { decodeTopic, topicPageUrl } from "../../learn-data";
-import type { StudyWord } from "../../study-model";
 import { CameraRecallCard, type CameraRecallScoredInfo } from "../camera-recall-card";
 import {
-	buildCombinedReviewItems,
+	buildSentenceCameraReviewWords,
+	cameraSentenceUnitToReviewItem,
 	type CombinedReviewItem,
 	type CombinedSentenceReviewItem,
 	type CombinedWordReviewItem,
 	createSentenceSequenceState,
 	isSentenceSequencePassed,
+	mapFallbackToSelfCheckReason,
 	recordSentenceWordOutcome,
 	retrySentenceWordAt,
 	type SentenceSequenceState,
-	type SentenceWordTarget,
 	summarizeSentenceStates,
 	type WordRecallOutcome,
 } from "../camera-review-model";
-import type { ReviewQuizData } from "../review-quiz-model";
+import { firstUnansweredIndex, type ReviewQuizData } from "../review-quiz-model";
 import { SentenceCameraStage } from "../sentence-camera-stage";
 import "../camera-review.css";
 
 export type CombinedReviewMode = "combined" | "words_only" | "sentences_only";
 
 type Props = {
-	queue: ReviewQueueData;
+	queue?: ReviewQueueData;
 	mode: CombinedReviewMode;
 	minutes: ReviewStartMinutes;
 	onExit: (didComplete: boolean) => void;
@@ -65,9 +66,88 @@ type Props = {
 
 type SessionPhase = "loading" | "active" | "retry" | "summary";
 
-export function CombinedReviewSession({ queue, mode, minutes, onExit }: Props) {
+const TODAY_CAMERA_QUIZ_STORAGE_PREFIX = "signvoice:today-camera-quiz:";
+
+function draftQuizStorageKey(accountId: string | null, mode: CombinedReviewMode): string {
+	return `${TODAY_CAMERA_QUIZ_STORAGE_PREFIX}${accountId || "default"}:${mode}`;
+}
+
+function readSavedDraftQuizId(key: string): string | null {
+	try {
+		return typeof window !== "undefined" ? window.sessionStorage.getItem(key) : null;
+	} catch {
+		return null;
+	}
+}
+
+function writeSavedDraftQuizId(key: string, quizId: string | null): void {
+	try {
+		if (typeof window === "undefined") return;
+		if (quizId) window.sessionStorage.setItem(key, quizId);
+		else window.sessionStorage.removeItem(key);
+	} catch {
+		// Ignore blocked browser storage.
+	}
+}
+
+function quizQuestionsToCombinedItems(quiz: ReviewQuizData): {
+	items: CombinedReviewItem[];
+	wordOutcomes: Record<string, WordRecallOutcome>;
+	sentenceStates: Record<string, SentenceSequenceState>;
+	recordedIds: Set<string>;
+} {
+	const items: CombinedReviewItem[] = [];
+	const wordOutcomes: Record<string, WordRecallOutcome> = {};
+	const sentenceStates: Record<string, SentenceSequenceState> = {};
+	const recordedIds = new Set<string>();
+
+	for (const q of quiz.questions) {
+		if (q.type === "SENTENCE" && q.sentence) {
+			const key = `s:${q.entryId}`;
+			const sentenceItem = cameraSentenceUnitToReviewItem(q.sentence);
+			items.push({ kind: "sentence", key, sentence: sentenceItem });
+			const initial = createSentenceSequenceState(sentenceItem);
+			if (q.captured) {
+				recordedIds.add(q.entryId);
+				sentenceStates[key] = {
+					...initial,
+					completed: true,
+					chips: initial.chips.map((c) => ({
+						...c,
+						status: q.sentenceResult?.correct ? ("passed" as const) : ("failed" as const),
+					})),
+				};
+			} else {
+				sentenceStates[key] = initial;
+			}
+			continue;
+		}
+		const key = `w:${q.entryId}`;
+		items.push({
+			kind: "word",
+			key,
+			entryId: q.entryId,
+			topicId: q.topicId ?? quiz.topicId ?? "",
+			word: q.word ?? q.prompt,
+			definition: usableDefinition(q.definition ?? "") || undefined,
+			videoPath: q.videoPath,
+			posterPath: q.posterPath,
+			signTemplate: q.signTemplate ?? null,
+		});
+		if (q.captured || (typeof q.recognizedLabel === "string" && q.recognizedLabel.trim().length > 0)) {
+			recordedIds.add(q.entryId);
+			wordOutcomes[key] = {
+				passed: q.correct === true || Boolean(q.recognizedLabel?.trim()),
+				mode: q.selfCheck ? "self_check" : "camera",
+			};
+		}
+	}
+	return { items, wordOutcomes, sentenceStates, recordedIds };
+}
+
+export function CombinedReviewSession({ mode, minutes, onExit }: Props) {
 	const { t } = useReviewCopy();
-	const { request } = useAppAccount();
+	const { id: accountId, request } = useAppAccount();
 
 	const [phase, setPhase] = useState<SessionPhase>("loading");
 	const [policy, setPolicy] = useState<CameraPolicy>(DEFAULT_CAMERA_POLICY);
@@ -75,19 +155,44 @@ export function CombinedReviewSession({ queue, mode, minutes, onExit }: Props) {
 	const [itemIndex, setItemIndex] = useState(0);
 	const [wordOutcomes, setWordOutcomes] = useState<Record<string, WordRecallOutcome>>({});
 	const [sentenceStates, setSentenceStates] = useState<Record<string, SentenceSequenceState>>({});
+	const [sentenceSaving, setSentenceSaving] = useState(false);
+	const [sentenceSaveError, setSentenceSaveError] = useState("");
 	const [retryItems, setRetryItems] = useState<CombinedWordReviewItem[]>([]);
 	const [retryIndex, setRetryIndex] = useState(0);
 	const [srsSaving, setSrsSaving] = useState(false);
 	const [srsSaved, setSrsSaved] = useState(false);
+	const [srsError, setSrsError] = useState("");
 
 	const backingQuizRef = useRef<ReviewQuizData | null>(null);
-	const wordMapRef = useRef<Map<string, StudyWord>>(new Map());
+	const sentenceStatesRef = useRef<Record<string, SentenceSequenceState>>({});
+	sentenceStatesRef.current = sentenceStates;
 	const recordedQuizEntriesRef = useRef<Set<string>>(new Set());
+	const attemptPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+	const pendingWritesRef = useRef<Set<Promise<unknown>>>(new Set());
+	const pendingSentenceSaveRef = useRef<{
+		key: string;
+		attemptId: string;
+		state: SentenceSequenceState;
+	} | null>(null);
 	const headingRef = useRef<HTMLHeadingElement>(null);
+
+	const trackWrite = useCallback(<T,>(promise: Promise<T>): Promise<T> => {
+		pendingWritesRef.current.add(promise);
+		void promise.finally(() => {
+			pendingWritesRef.current.delete(promise);
+		});
+		return promise;
+	}, []);
 
 	useEffect(() => {
 		const controller = new AbortController();
 		setPhase("loading");
+		setSentenceSaving(false);
+		setSentenceSaveError("");
+		setSrsSaved(false);
+		setSrsError("");
+		pendingSentenceSaveRef.current = null;
+
 		void (async () => {
 			const loadedPolicy = await getCameraPolicy(request, controller.signal).catch(
 				() => DEFAULT_CAMERA_POLICY,
@@ -96,185 +201,203 @@ export function CombinedReviewSession({ queue, mode, minutes, onExit }: Props) {
 			setPolicy(loadedPolicy);
 
 			const maxBudget = Math.min(20, minutes * 2);
-			const dueWords =
-				mode === "sentences_only"
-					? []
-					: queue.items.filter((i) => i.type === "WORD").slice(0, maxBudget);
-			const wantSentences = mode !== "words_only";
 
-			// Hydrate topic words (for signTemplate, videoPath, definition) across referenced topics.
-			const topicIds = [
-				...new Set(
-					queue.items
-						.filter((i) =>
-							mode === "words_only"
-								? i.type === "WORD"
-								: mode === "sentences_only"
-									? i.type === "SENTENCE"
-									: true,
-						)
-						.map((i) => i.topicId),
-				),
-			];
-
-			const lookup = new Map<string, StudyWord>();
-			const [dueSentenceRes, backingQuizRes] = await Promise.all([
-				wantSentences
-					? fetchSentenceReviewDue(request, undefined, controller.signal).catch(() => null)
-					: Promise.resolve(null),
-				dueWords.length > 0
-					? startTodayReview(request, { format: "RECALL", minutes }, controller.signal).catch(
-							() => null,
-						)
-					: Promise.resolve(null),
-				...topicIds.slice(0, 6).map(async (tid) => {
-					try {
-						const topic = await request(topicPageUrl(tid, 1, "ALL"), decodeTopic, {
-							signal: controller.signal,
-						});
-						if (controller.signal.aborted) return;
-						for (const w of topic.items) lookup.set(w.id, w);
-					} catch {
-						// Best-effort template hydration; missing templates fall back to self-check.
-					}
-				}),
-			]);
-
-			if (controller.signal.aborted) return;
-			wordMapRef.current = lookup;
-			backingQuizRef.current = backingQuizRes;
-
-			const wordReviewItems: CombinedWordReviewItem[] = dueWords.map((item) => {
-				const hydrated = lookup.get(item.entryId);
-				return {
-					kind: "word",
-					key: `w:${item.entryId}`,
-					entryId: item.entryId,
-					topicId: item.topicId,
-					topicTitle: item.topicTitle,
-					word: item.word,
-					definition: hydrated ? usableDefinition(hydrated.definition) || undefined : undefined,
-					videoPath: hydrated?.videoPath,
-					posterPath: hydrated?.posterPath,
-					signTemplate: hydrated?.signTemplate ?? null,
-					stubborn: item.stubborn,
-				};
-			});
-
-			const sentenceReviewItems: CombinedSentenceReviewItem[] = [];
-			if (wantSentences && dueSentenceRes) {
-				const maxSentences = mode === "sentences_only" ? Math.min(10, maxBudget) : Math.min(5, Math.max(1, Math.floor(maxBudget / 2)));
-				for (const unit of dueSentenceRes.units.slice(0, maxSentences)) {
-					let words: SentenceWordTarget[] = [];
-					if (unit.availableExerciseTypes.includes("ARRANGE_SIGNS")) {
-						try {
-							const ex = await startSentenceExercise(
-								request,
-								unit.id,
-								"ARRANGE_SIGNS",
-								controller.signal,
-								true,
-							);
-							if (controller.signal.aborted) return;
-							words = ex.options.map((opt) => {
-								const known = lookup.get(opt.id);
-								return known
-									? {
-											entryId: known.id,
-											topicId: unit.topicId,
-											word: known.word,
-											definition: usableDefinition(known.definition) || undefined,
-											videoPath: known.videoPath,
-											posterPath: known.posterPath,
-											signTemplate: known.signTemplate ?? null,
-										}
-									: { entryId: opt.id, topicId: unit.topicId, word: opt.text };
-							});
-						} catch {
-							// Whole-sentence self-check fallback.
-						}
-					}
-					const sentenceText = words.length > 0 ? words.map((w) => w.word).join(" ") : unit.title;
-					sentenceReviewItems.push({
+			if (mode === "sentences_only") {
+				backingQuizRef.current = null;
+				recordedQuizEntriesRef.current = new Set();
+				const dueSentenceRes = await fetchCameraSentenceReviewDue(
+					request,
+					undefined,
+					controller.signal,
+					Math.min(30, maxBudget),
+				).catch(() => null);
+				if (controller.signal.aborted) return;
+				const sentenceItems: CombinedSentenceReviewItem[] = (dueSentenceRes?.units ?? [])
+					.filter((u) => !u.locked)
+					.slice(0, maxBudget)
+					.map((unit) => ({
 						kind: "sentence",
 						key: `s:${unit.id}`,
-						sentence: {
-							unitId: unit.id,
-							topicId: unit.topicId,
-							title: unit.title,
-							sentenceText,
-							videoUrl: unit.videoUrl,
-							words,
-						},
-					});
-				}
-			}
-
-			if (controller.signal.aborted) return;
-			const combined = buildCombinedReviewItems(wordReviewItems, sentenceReviewItems, {
-				wordsPerSentence: 2,
-				maxItems: maxBudget,
-			});
-			const initialSentences: Record<string, SentenceSequenceState> = {};
-			for (const entry of combined) {
-				if (entry.kind === "sentence") {
+						sentence: cameraSentenceUnitToReviewItem(unit),
+					}));
+				const initialSentences: Record<string, SentenceSequenceState> = {};
+				for (const entry of sentenceItems) {
 					initialSentences[entry.key] = createSentenceSequenceState(entry.sentence);
 				}
+				sentenceStatesRef.current = initialSentences;
+				setItems(sentenceItems);
+				setWordOutcomes({});
+				setSentenceStates(initialSentences);
+				setItemIndex(0);
+				setPhase(sentenceItems.length > 0 ? "active" : "summary");
+				return;
 			}
-			setItems(combined);
-			setSentenceStates(initialSentences);
-			setItemIndex(0);
-			setPhase(combined.length > 0 ? "active" : "summary");
+
+			// Combined or words_only: create or resume a server CAMERA ReviewQuiz so every question matches server budget.
+			const storageKey = draftQuizStorageKey(accountId, mode);
+			const savedId = readSavedDraftQuizId(storageKey);
+			let quiz: ReviewQuizData | null = null;
+			if (savedId) {
+				const resumed = await fetchReviewQuiz(request, savedId, controller.signal).catch(() => null);
+				if (controller.signal.aborted) return;
+				if (resumed && resumed.status === "DRAFT" && resumed.kind === "CAMERA") {
+					quiz = resumed;
+				} else {
+					writeSavedDraftQuizId(storageKey, null);
+				}
+			}
+			if (!quiz) {
+				quiz = await startTodayReview(
+					request,
+					{
+						format: "CAMERA",
+						minutes,
+						includeSentences: mode === "combined",
+					},
+					controller.signal,
+				).catch(() => null);
+				if (controller.signal.aborted) return;
+				if (quiz && quiz.status === "DRAFT") {
+					writeSavedDraftQuizId(storageKey, quiz.id);
+				}
+			}
+
+			if (!quiz || quiz.questions.length === 0) {
+				backingQuizRef.current = null;
+				setItems([]);
+				setPhase("summary");
+				return;
+			}
+
+			backingQuizRef.current = quiz;
+			const built = quizQuestionsToCombinedItems(quiz);
+			recordedQuizEntriesRef.current = built.recordedIds;
+			sentenceStatesRef.current = built.sentenceStates;
+			setItems(built.items);
+			setWordOutcomes(built.wordOutcomes);
+			setSentenceStates(built.sentenceStates);
+			setItemIndex(firstUnansweredIndex(quiz, built.recordedIds));
+			setPhase("active");
 		})();
 		return () => controller.abort();
-	}, [minutes, mode, queue, request]);
+	}, [accountId, minutes, mode, request]);
 
 	const persistWordOutcome = useCallback(
-		async (item: { entryId: string; topicId: string; word: string }, info: CameraRecallScoredInfo) => {
-			if (info.payload) {
-				void submitCameraAttempt(request, item.topicId, info.payload).catch(() => {});
-			}
+		(item: { entryId: string; topicId: string }, info: CameraRecallScoredInfo) => {
 			const quiz = backingQuizRef.current;
-			if (!quiz || recordedQuizEntriesRef.current.has(item.entryId)) return;
-			if (!quiz.questions.some((q) => q.entryId === item.entryId)) return;
-			recordedQuizEntriesRef.current.add(item.entryId);
-			try {
-				if (info.outcome.mode === "camera" && info.outcome.passed) {
-					await checkRecallAnswer(request, quiz.id, item.entryId, item.word, false);
-				} else if (!info.outcome.passed) {
-					await checkRecallAnswer(request, quiz.id, item.entryId, "", true);
-				} else {
-					await checkRecallAnswer(request, quiz.id, item.entryId, "__self_check__", false);
-					await assessRecallAnswer(request, quiz.id, item.entryId, "SAME_MEANING");
+			const op = (async () => {
+				if (info.outcome.mode === "camera" && info.payload && item.topicId) {
+					// Sequential: record camera receipt first, then attach via cameraAttemptId (no 429 cooldown collision).
+					await submitCameraAttempt(request, item.topicId, info.payload);
+					if (quiz) {
+						await saveReviewQuizCapture(request, quiz.id, {
+							entryId: item.entryId,
+							recognizedLabel: "",
+							cameraAttemptId: info.payload.attemptId,
+						});
+						recordedQuizEntriesRef.current.add(item.entryId);
+					}
+					return;
 				}
-			} catch {
-				// Non-blocking SRS persistence; keep session smooth.
+				// Honest self-check: never send a camera label or spoof VIDEO_RECALL.
+				if (quiz) {
+					await saveReviewQuizCapture(request, quiz.id, {
+						entryId: item.entryId,
+						recognizedLabel: "",
+						selfCheck: true,
+						correct: info.outcome.passed,
+						bypassReason: mapFallbackToSelfCheckReason(info.outcome.fallbackReason),
+					});
+					recordedQuizEntriesRef.current.add(item.entryId);
+				}
+			})().catch(() => {
+				// Errors surface on finish retry if capture failed to persist.
+			});
+			void trackWrite(op);
+		},
+		[request, trackWrite],
+	);
+
+	const saveCompletedSentence = useCallback(
+		async (key: string, completedState: SentenceSequenceState, attemptId: string) => {
+			if (completedState.chips.length === 0) return;
+			pendingSentenceSaveRef.current = { key, attemptId, state: completedState };
+			setSentenceSaving(true);
+			setSentenceSaveError("");
+			const quiz = backingQuizRef.current;
+			const op = (async () => {
+				const resolvedChips = await Promise.all(
+					completedState.chips.map(async (chip) => {
+						const attId = chip.outcome?.attemptId;
+						if (chip.outcome?.mode === "camera" && attId) {
+							const pending = attemptPromisesRef.current.get(attId);
+							const saved = pending ? await pending : chip.outcome.cameraAttemptSaved !== false;
+							return { ...chip, outcome: { ...chip.outcome, cameraAttemptSaved: saved } };
+						}
+						return chip;
+					}),
+				);
+				const resolvedState: SentenceSequenceState = { ...completedState, chips: resolvedChips };
+				pendingSentenceSaveRef.current = { key, attemptId, state: resolvedState };
+				const words = buildSentenceCameraReviewWords(resolvedState);
+				const result = await submitSentenceCameraReview(request, resolvedState.unitId, {
+					attemptId,
+					contentVersion: resolvedState.contentVersion,
+					progressAttempts: resolvedState.progressAttempts,
+					mode: "REVIEW",
+					...(quiz ? { quizId: quiz.id } : {}),
+					words,
+				});
+				pendingSentenceSaveRef.current = null;
+				recordedQuizEntriesRef.current.add(resolvedState.unitId);
+				const nextMap = {
+					...sentenceStatesRef.current,
+					[key]: { ...resolvedState, progressAttempts: result.progressAttempts },
+				};
+				sentenceStatesRef.current = nextMap;
+				setSentenceStates(nextMap);
+			})();
+			try {
+				await trackWrite(op);
+			} catch (err) {
+				const classified = classifySentenceError(err);
+				setSentenceSaveError(classified.message);
+			} finally {
+				setSentenceSaving(false);
 			}
 		},
-		[request],
+		[request, trackWrite],
 	);
+
+	const submitBackingQuiz = useCallback(async () => {
+		const quiz = backingQuizRef.current;
+		if (!quiz) {
+			setSrsSaved(true);
+			return;
+		}
+		setSrsSaving(true);
+		setSrsError("");
+		try {
+			await Promise.all([...pendingWritesRef.current]);
+			await submitReviewQuiz(request, quiz.id);
+			writeSavedDraftQuizId(draftQuizStorageKey(accountId, mode), null);
+			setSrsSaved(true);
+		} catch {
+			setSrsError(t("trCombinedSrsNote"));
+		} finally {
+			setSrsSaving(false);
+		}
+	}, [accountId, mode, request, t]);
 
 	const finishSession = useCallback(async () => {
 		setPhase("summary");
 		window.requestAnimationFrame(() => headingRef.current?.focus());
-		const quiz = backingQuizRef.current;
-		if (!quiz) return;
-		const allQuizWordsCovered = quiz.questions.every((q) =>
-			recordedQuizEntriesRef.current.has(q.entryId),
-		);
-		if (!allQuizWordsCovered) return;
-		setSrsSaving(true);
-		try {
-			await submitReviewQuiz(request, quiz.id);
-			setSrsSaved(true);
-		} catch {
-			// Leave note without blocking user.
-		} finally {
-			setSrsSaving(false);
-		}
-	}, [request]);
+		await submitBackingQuiz();
+	}, [submitBackingQuiz]);
 
 	const advanceItem = useCallback(() => {
+		setSentenceSaveError("");
+		pendingSentenceSaveRef.current = null;
 		if (itemIndex + 1 < items.length) {
 			setItemIndex((prev) => prev + 1);
 		} else {
@@ -334,7 +457,7 @@ export function CombinedReviewSession({ queue, mode, minutes, onExit }: Props) {
 						continueLabel={itemIndex + 1 < total ? t("qNext") : t("qFinishRecall")}
 						onResult={(info) => {
 							setWordOutcomes((prev) => ({ ...prev, [current.key]: info.outcome }));
-							void persistWordOutcome(current, info);
+							persistWordOutcome(current, info);
 						}}
 						onContinue={advanceItem}
 					/>
@@ -346,24 +469,42 @@ export function CombinedReviewSession({ queue, mode, minutes, onExit }: Props) {
 							sentenceIndex={itemIndex}
 							totalSentences={total}
 							policy={policy}
+							saving={sentenceSaving}
+							saveError={sentenceSaveError}
 							nextLabel={itemIndex + 1 < total ? t("qNext") : t("qFinishRecall")}
-							onWordScored={(wordEntryId, info) => {
-								if (info.payload) {
-									void submitCameraAttempt(request, current.sentence.topicId, info.payload).catch(
-										() => {},
-									);
+							onRetrySave={() => {
+								const pending = pendingSentenceSaveRef.current;
+								if (pending && pending.key === current.key) {
+									void saveCompletedSentence(pending.key, pending.state, pending.attemptId);
 								}
-								setSentenceStates((prev) => ({
-									...prev,
-									[current.key]: recordSentenceWordOutcome(prev[current.key], info.outcome),
-								}));
-								void wordEntryId;
+							}}
+							onWordScored={(_wordEntryId, info) => {
+								if (info.outcome.mode === "camera" && info.payload) {
+									const promise = submitCameraAttempt(request, current.sentence.topicId, info.payload)
+										.then(() => true)
+										.catch(() => false);
+									attemptPromisesRef.current.set(info.payload.attemptId, promise);
+									void trackWrite(promise);
+								}
+								const existing = sentenceStatesRef.current[current.key];
+								if (!existing) return;
+								const next = recordSentenceWordOutcome(existing, info.outcome);
+								const updated = { ...sentenceStatesRef.current, [current.key]: next };
+								sentenceStatesRef.current = updated;
+								setSentenceStates(updated);
+								if (next.completed && next.chips.length > 0) {
+									void saveCompletedSentence(current.key, next, generateAttemptId());
+								}
 							}}
 							onSelectWordForRetry={(chipIndex) => {
-								setSentenceStates((prev) => ({
-									...prev,
-									[current.key]: retrySentenceWordAt(prev[current.key], chipIndex),
-								}));
+								setSentenceSaveError("");
+								pendingSentenceSaveRef.current = null;
+								const existing = sentenceStatesRef.current[current.key];
+								if (!existing) return;
+								const next = retrySentenceWordAt(existing, chipIndex);
+								const updated = { ...sentenceStatesRef.current, [current.key]: next };
+								sentenceStatesRef.current = updated;
+								setSentenceStates(updated);
 							}}
 							onAdvanceSentence={advanceItem}
 						/>
@@ -396,7 +537,7 @@ export function CombinedReviewSession({ queue, mode, minutes, onExit }: Props) {
 					signTemplate={current.signTemplate}
 					policy={policy}
 					onResult={(info) => {
-						if (info.payload) {
+						if (info.outcome.mode === "camera" && info.payload && current.topicId) {
 							void submitCameraAttempt(request, current.topicId, info.payload).catch(() => {});
 						}
 					}}
@@ -424,17 +565,19 @@ export function CombinedReviewSession({ queue, mode, minutes, onExit }: Props) {
 	}
 	for (const sw of sentenceSummary.retryWords) {
 		if (!missedById.has(sw.entryId)) {
-			const hydrated = wordMapRef.current.get(sw.entryId);
+			const chipMatch = sentenceList
+				.flatMap((s) => s.chips)
+				.find((c) => c.entryId === sw.entryId);
 			missedById.set(sw.entryId, {
 				kind: "word",
 				key: `retry:${sw.entryId}`,
 				entryId: sw.entryId,
 				topicId: sw.topicId,
 				word: sw.word,
-				definition: hydrated ? usableDefinition(hydrated.definition) || undefined : undefined,
-				videoPath: hydrated?.videoPath,
-				posterPath: hydrated?.posterPath,
-				signTemplate: hydrated?.signTemplate ?? null,
+				definition: chipMatch?.definition,
+				videoPath: chipMatch?.videoPath,
+				posterPath: chipMatch?.posterPath,
+				signTemplate: chipMatch?.signTemplate ?? null,
 			});
 		}
 	}
@@ -454,8 +597,16 @@ export function CombinedReviewSession({ queue, mode, minutes, onExit }: Props) {
 						? t("trCombinedSavingSrs")
 						: srsSaved
 							? t("trCombinedSrsSaved")
-							: t("trCombinedSrsNote")}
+							: srsError || t("trCombinedSrsNote")}
 				</p>
+				{srsError && !srsSaving && (
+					<div className="cr-actions" style={{ justifyContent: "center" }}>
+						<Button type="button" variant="outline" onClick={() => void submitBackingQuiz()}>
+							<RotateCcw size={16} aria-hidden="true" />
+							{t("qSaveAgain")}
+						</Button>
+					</div>
+				)}
 			</div>
 
 			<dl className="sr-summary-stats">

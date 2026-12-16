@@ -16,13 +16,11 @@ export const LEARNING_REVIEW_START_PATH: ApiPath = "/api/v1/learning/review/star
 
 export const REVIEW_DURATION_OPTIONS = [5, 10, 15] as const;
 export type ReviewStartMinutes = (typeof REVIEW_DURATION_OPTIONS)[number];
-export type ReviewStartFormat = "VIDEO_CHOICE" | "RECALL";
+export type ReviewStartFormat = "VIDEO_CHOICE" | "RECALL" | "CAMERA";
 
 export const REVIEW_MAX_SESSION_QUESTIONS = 20;
 export const REVIEW_SENTENCE_BATCH_LIMIT = 30;
-export const WEB_DEFAULT_REVIEW_FORMAT: ReviewStartFormat = "VIDEO_CHOICE";
-export const REVIEW_FORMAT_STORAGE_PREFIX = "signvoice:today-review-format:";
-export const SENTENCE_REVIEW_TODAY_HREF = "/app/tu-dien/on-tap/cau?source=today" as const;
+export const SENTENCE_REVIEW_TODAY_HREF = "/app/tu-dien/on-tap/hom-nay?mode=sentences" as const;
 
 export type ReviewQueueWordItem = {
 	type: "WORD";
@@ -362,35 +360,6 @@ export function buildTodayReviewPlan(
 	};
 }
 
-export function readPreferredReviewFormat(
-	accountKey = "default",
-	storage?: Pick<Storage, "getItem">,
-): { format: ReviewStartFormat; remembered: boolean } {
-	try {
-		const target = storage ?? (typeof window !== "undefined" ? window.localStorage : undefined);
-		const stored = target?.getItem(`${REVIEW_FORMAT_STORAGE_PREFIX}${accountKey}`);
-		if (stored === "VIDEO_CHOICE" || stored === "RECALL") {
-			return { format: stored, remembered: true };
-		}
-	} catch {
-		// Ignore unavailable/blocked browser storage.
-	}
-	return { format: WEB_DEFAULT_REVIEW_FORMAT, remembered: false };
-}
-
-export function writePreferredReviewFormat(
-	format: ReviewStartFormat,
-	accountKey = "default",
-	storage?: Pick<Storage, "setItem">,
-): void {
-	try {
-		const target = storage ?? (typeof window !== "undefined" ? window.localStorage : undefined);
-		target?.setItem(`${REVIEW_FORMAT_STORAGE_PREFIX}${accountKey}`, format);
-	} catch {
-		// Ignore unavailable/blocked browser storage.
-	}
-}
-
 export function fetchReviewQueue(
 	request: SessionRequest,
 	signal?: AbortSignal,
@@ -400,12 +369,16 @@ export function fetchReviewQueue(
 
 export function startTodayReview(
 	request: SessionRequest,
-	payload: { format: ReviewStartFormat; minutes: ReviewStartMinutes },
+	payload: { format: ReviewStartFormat; minutes: ReviewStartMinutes; includeSentences?: boolean },
 	signal?: AbortSignal,
 ): Promise<ReviewQuizData> {
 	return request(LEARNING_REVIEW_START_PATH, decodeReviewQuiz, {
 		method: "POST",
-		body: { format: payload.format, minutes: payload.minutes },
+		body: {
+			format: payload.format,
+			minutes: payload.minutes,
+			...(payload.includeSentences !== undefined ? { includeSentences: payload.includeSentences } : {}),
+		},
 		signal,
 	});
 }

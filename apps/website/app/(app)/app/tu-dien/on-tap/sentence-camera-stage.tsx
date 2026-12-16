@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, RotateCcw } from "lucide-react";
 import { useState } from "react";
 import { LearningStudyMessages } from "../../../../../components/learning-study-messages";
 import { Button } from "../../../../../components/ui-app/button";
@@ -20,6 +20,9 @@ export type SentenceCameraStageProps = {
 	totalSentences: number;
 	policy?: CameraPolicy;
 	nextLabel?: string;
+	saving?: boolean;
+	saveError?: string;
+	onRetrySave?: () => void;
 	onWordScored: (wordEntryId: string, info: CameraRecallScoredInfo) => void;
 	onSelectWordForRetry: (chipIndex: number) => void;
 	onAdvanceSentence: () => void;
@@ -31,6 +34,9 @@ function SentenceCameraStageInner({
 	totalSentences,
 	policy,
 	nextLabel,
+	saving = false,
+	saveError = "",
+	onRetrySave,
 	onWordScored,
 	onSelectWordForRetry,
 	onAdvanceSentence,
@@ -90,7 +96,9 @@ function SentenceCameraStageInner({
 
 				{state.chips.length > 0 && (
 					<>
-						<p className="cr-prompt-kicker">{t("srSignWordsInOrder")}</p>
+						<p className="cr-prompt-kicker">
+							{state.orderApproved ? t("srSignWordsInOrder") : t("srOrderProvisionalNote")}
+						</p>
 						<ol
 							className="sr-word-chips"
 							aria-label={t("srSentenceChipsAria")}
@@ -103,7 +111,9 @@ function SentenceCameraStageInner({
 											? "passed"
 											: "failed"
 										: chip.status;
-								const canRetry = chip.status === "failed" || (state.completed && chip.status !== "active");
+								const canRetry =
+									!saving &&
+									(chip.status === "failed" || (state.completed && chip.status !== "active"));
 								const statusLabel =
 									liveStatus === "passed"
 										? t("srChipPassed")
@@ -123,7 +133,11 @@ function SentenceCameraStageInner({
 											aria-current={chip.status === "active" ? "step" : undefined}
 											onClick={() => {
 												if (canRetry) {
-													setPending(null);
+													if (currentPending) {
+														const flushed = currentPending;
+														setPending(null);
+														onWordScored(flushed.entryId, flushed.info);
+													}
 													onSelectWordForRetry(idx);
 												}
 											}}
@@ -159,6 +173,7 @@ function SentenceCameraStageInner({
 					samplePosterUrl={activeChip.posterPath}
 					signTemplate={activeChip.signTemplate}
 					policy={policy}
+					forceSelfCheckReason={!state.orderApproved ? "order_not_approved" : undefined}
 					onResult={(info) => handleWordResult(activeChip.entryId, info)}
 					onContinue={currentPending ? handleContinueAfterWord : undefined}
 				/>
@@ -220,9 +235,35 @@ function SentenceCameraStageInner({
 						</div>
 					)}
 
+					{saving && (
+						<p className="cr-prompt-kicker" role="status" data-testid="sentence-camera-saving">
+							{t("srSavingResult")}
+						</p>
+					)}
+
+					{saveError && (
+						<div className="cr-fallback-banner" role="alert" data-testid="sentence-camera-save-error">
+							<AlertCircle size={17} aria-hidden="true" />
+							<span>{saveError}</span>
+						</div>
+					)}
+
 					<div className="cr-actions">
+						{saveError && onRetrySave && (
+							<Button
+								type="button"
+								variant="outline"
+								disabled={saving}
+								onClick={onRetrySave}
+								data-testid="sentence-camera-retry-save-btn"
+							>
+								<RotateCcw size={16} aria-hidden="true" />
+								{t("srRetrySave")}
+							</Button>
+						)}
 						<Button
 							type="button"
+							disabled={saving}
 							onClick={onAdvanceSentence}
 							data-testid="sentence-camera-next-btn"
 						>

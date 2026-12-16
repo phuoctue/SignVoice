@@ -966,6 +966,7 @@ const learningStudy = {
   "crFallbackPermissionDenied": "Camera permission was denied. You can self-check with the reference video now.",
   "crFallbackUnsupported": "Your browser cannot run on-device camera scoring. Switched to video self-check.",
   "crFallbackManual": "Self-check mode: recall the sign, watch the reference video, and rate yourself.",
+  "crFallbackOrderNotApproved": "Provisional word order — self-check each word; not graded as an approved signing order.",
   "crSelfCheckPrompt": "Try signing this word from memory before revealing the reference video.",
   "crRevealSampleVideo": "Reveal reference video",
   "crSelfCheckQuestion": "Did your sign match the reference video?",
@@ -981,7 +982,7 @@ const learningStudy = {
   "crContinue": "Continue",
   "crRecordingProgressLabel": "Recording your sign",
   "crCountdownHint": "Get ready to sign: {word}",
-  "crKeyboardHint": "Shortcuts: Space/Enter to start · R to retry",
+  "crKeyboardHint": "Shortcuts: Space/Enter to start · R to retry · Esc to cancel",
   "srEndOfTopicBadge": "Sentence review · End of topic",
   "srEndOfTopicWordFallbackBadge": "Camera review · End of topic",
   "srSentenceCounter": "Sentence {current}/{total}",
@@ -1007,6 +1008,10 @@ const learningStudy = {
   "srRestartPractice": "Practise again",
   "srNoSentencesNotice": "This topic has no unlocked sentence units yet — reviewing the topic's words with the camera.",
   "srWholeSentencePrompt": "Sign the whole sentence, then compare with the reference video",
-  "srRetryModeBadge": "Retrying missed words"
+  "srRetryModeBadge": "Retrying missed words",
+  "srOrderProvisionalNote": "Word order shown is provisional (not yet an owner-approved signing order).",
+  "srSavingResult": "Saving sentence result…",
+  "srSaveFailed": "Couldn't save the sentence result. You can retry saving.",
+  "srRetrySave": "Retry saving"
 };
 export default learningStudy;

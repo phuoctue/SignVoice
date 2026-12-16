@@ -38,6 +38,7 @@ import {
 import {
 	type CameraPolicy,
 	DEFAULT_CAMERA_POLICY,
+	generateAttemptId,
 	getCameraPolicy,
 	submitCameraAttempt,
 } from "../../../../../lib/camera-practice-api";
@@ -57,13 +58,25 @@ import {
 	startTopicReviewQuiz,
 	submitReviewQuiz,
 } from "../../../../../lib/review-quiz-api";
+import {
+	classifySentenceError,
+	submitSentenceCameraReview,
+} from "../../../../../lib/sentence-api";
 import { LearningError, LearningPager, LearningRefresh } from "../learn-controls";
-import { decodeTopic, topicPageUrl } from "../learn-data";
 import { isObjectId } from "../library";
-import type { StudyWord } from "../study-model";
 import { type AnswerMask, answerMaskRectsForKind } from "../../../../../lib/learning-text";
 import { CameraRecallCard, type CameraRecallScoredInfo } from "./camera-recall-card";
-import type { WordRecallOutcome } from "./camera-review-model";
+import {
+	buildSentenceCameraReviewWords,
+	cameraSentenceUnitToReviewItem,
+	createSentenceSequenceState,
+	mapFallbackToSelfCheckReason,
+	recordSentenceWordOutcome,
+	retrySentenceWordAt,
+	type SentenceSequenceState,
+	type WordRecallOutcome,
+} from "./camera-review-model";
+import { SentenceCameraStage } from "./sentence-camera-stage";
 import {
 	cameraRecoveryHref,
 	classifyResultItem,
@@ -521,9 +534,11 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 
 	const [quiz, setQuiz] = useState<ReviewQuizData>();
 	const [cameraPolicy, setCameraPolicy] = useState<CameraPolicy>(DEFAULT_CAMERA_POLICY);
-	const [hydratedWords, setHydratedWords] = useState<Map<string, StudyWord>>(() => new Map());
 	const [recordedEntryIds, setRecordedEntryIds] = useState<Set<string>>(() => new Set());
 	const [outcomesByEntry, setOutcomesByEntry] = useState<Record<string, WordRecallOutcome>>({});
+	const [sentenceStates, setSentenceStates] = useState<Record<string, SentenceSequenceState>>({});
+	const [sentenceSaving, setSentenceSaving] = useState(false);
+	const [sentenceSaveError, setSentenceSaveError] = useState("");
 	const [topicName, setTopicName] = useState("");
 	const [remainingDue, setRemainingDue] = useState<number | null>(null);
 	const [todayQueueAfter, setTodayQueueAfter] = useState<ReviewQueueData | null>(null);
@@ -541,6 +556,14 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 
 	const activeOp = useRef<AbortController | null>(null);
 	const queueOp = useRef<AbortController | null>(null);
+	const sentenceStatesRef = useRef<Record<string, SentenceSequenceState>>({});
+	sentenceStatesRef.current = sentenceStates;
+	const attemptPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+	const pendingSentenceSaveRef = useRef<{
+		unitId: string;
+		attemptId: string;
+		state: SentenceSequenceState;
+	} | null>(null);
 	const questionHeadingRef = useRef<HTMLHeadingElement>(null);
 	const feedbackRef = useRef<HTMLDivElement>(null);
 	const resultHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -576,11 +599,36 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			setRecordedEntryIds((prev) => {
 				const merged = new Set(prev);
 				for (const q of next.questions) {
-					if (q.recognizedLabel && q.recognizedLabel.trim().length > 0) {
+					if (q.captured === true || (q.recognizedLabel && q.recognizedLabel.trim().length > 0)) {
 						merged.add(q.entryId);
 					}
 				}
 				return merged;
+			});
+			setSentenceStates((prev) => {
+				let changed = false;
+				const updated = { ...prev };
+				for (const q of next.questions) {
+					if (q.type === "SENTENCE" && q.sentence && !updated[q.entryId]) {
+						const initial = createSentenceSequenceState(cameraSentenceUnitToReviewItem(q.sentence));
+						updated[q.entryId] = q.captured
+							? {
+									...initial,
+									completed: true,
+									chips: initial.chips.map((c) => ({
+										...c,
+										status: q.sentenceResult?.correct ? ("passed" as const) : ("failed" as const),
+									})),
+								}
+							: initial;
+						changed = true;
+					}
+				}
+				if (changed) {
+					sentenceStatesRef.current = updated;
+					return updated;
+				}
+				return prev;
 			});
 		}
 	}, []);
@@ -600,40 +648,11 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 				applyQuiz(data);
 				setIndex(data.status === "DRAFT" ? firstUnansweredIndex(data) : 0);
 
-				// Hydrate sign templates, words, and definitions from referenced topics so camera recall works on all review kinds.
-				const topicIds = [
-					...new Set(
-						[data.topicId, ...data.questions.map((q) => q.topicId)].filter(
-							(tid): tid is string => Boolean(tid),
-						),
-					),
-				];
-				if (data.status === "DRAFT" && topicIds.length > 0) {
-					const lookup = new Map<string, StudyWord>();
-					await Promise.all(
-						topicIds.slice(0, 4).map(async (tid) => {
-							try {
-								const topic = await request(topicPageUrl(tid, 1, "ALL"), decodeTopic, {
-									signal: controller.signal,
-								});
-								if (controller.signal.aborted) return;
-								if (tid === data.topicId && topic.name) setTopicName(topic.name);
-								for (const item of topic.items) lookup.set(item.id, item);
-							} catch {
-								// Best-effort hydration; missing templates fall back to self-check.
-							}
-						}),
-					);
-					if (!controller.signal.aborted && lookup.size > 0) {
-						setHydratedWords(lookup);
-					}
-				}
-
-				if (data.status === "COMPLETED" && data.topicId) {
+				if (data.topicId) {
 					void fetchTopicReviewSummary(request, data.topicId, controller.signal).then((meta) => {
 						if (controller.signal.aborted) return;
 						if (meta.topicName) setTopicName(meta.topicName);
-						setRemainingDue(meta.reviewCount);
+						if (data.status === "COMPLETED") setRemainingDue(meta.reviewCount);
 					});
 				} else if (data.status === "COMPLETED" && (sourceTodayParam || (!data.topicId && !data.collectionId))) {
 					refreshTodayQueueAfter(controller.signal);
@@ -699,69 +718,123 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	}
 
 	function handleCameraOrSelfCheckResult(info: CameraRecallScoredInfo) {
-		if (!quiz || !question || busy) return;
+		if (!quiz || !question || busy || quiz.kind !== "CAMERA" || question.type === "SENTENCE") return;
 		const entryId = question.entryId;
-		const hydrated = hydratedWords.get(entryId);
-		const wordText = question.word ?? hydrated?.word ?? "";
 		const targetTopicId = question.topicId ?? quiz.topicId;
 
 		setOutcomesByEntry((prev) => ({ ...prev, [entryId]: info.outcome }));
 
-		if (info.payload && targetTopicId) {
-			void submitCameraAttempt(request, targetTopicId, info.payload).catch(() => {
-				// Best-effort camera attempt persistence so assertCameraProgress sees the pass.
-			});
-		}
-
-		if (quiz.kind === "CAMERA") {
-			void runOp("capture", t("qErrSaveChoice2"), async (signal) => {
+		void runOp("capture", t("qErrSaveChoice2"), async (signal) => {
+			if (info.outcome.mode === "camera" && info.payload && targetTopicId) {
+				// Sequential: persist camera receipt first, then attach via cameraAttemptId (no 429 cooldown collision).
+				await submitCameraAttempt(request, targetTopicId, info.payload, signal);
+				if (signal.aborted) return;
 				const updated = await saveReviewQuizCapture(
 					request,
 					id,
 					{
 						entryId,
-						recognizedLabel: info.outcome.passed ? wordText : "",
-						...(info.payload
-							? {
-									score: info.payload.score,
-									quality: info.payload.quality,
-									durationMs: Math.max(250, info.payload.durationMs),
-								}
-							: {}),
+						recognizedLabel: "",
+						cameraAttemptId: info.payload.attemptId,
 					},
 					signal,
 				);
 				if (!signal.aborted) {
-					setRecordedEntryIds((prev) => {
-						const next = new Set(prev);
-						next.add(entryId);
-						return next;
-					});
+					setRecordedEntryIds((prev) => new Set(prev).add(entryId));
 					applyQuiz(updated);
 				}
-			});
-			return;
-		}
+				return;
+			}
+			// Honest self-check: never send a camera label or cameraAttemptId.
+			const updated = await saveReviewQuizCapture(
+				request,
+				id,
+				{
+					entryId,
+					recognizedLabel: "",
+					selfCheck: true,
+					correct: info.outcome.passed,
+					bypassReason: mapFallbackToSelfCheckReason(info.outcome.fallbackReason),
+				},
+				signal,
+			);
+			if (!signal.aborted) {
+				setRecordedEntryIds((prev) => new Set(prev).add(entryId));
+				applyQuiz(updated);
+			}
+		});
+	}
 
-		if (quiz.kind === "VIDEO_RECALL" && !question.response) {
-			void runOp("check", t("qErrCheck"), async (signal) => {
-				if (info.outcome.mode === "camera" && info.outcome.passed && wordText) {
-					const updated = await checkRecallAnswer(request, id, entryId, wordText, false, signal);
-					if (!signal.aborted) applyQuiz(updated);
-					return;
-				}
-				if (!info.outcome.passed) {
-					const updated = await checkRecallAnswer(request, id, entryId, "", true, signal);
-					if (!signal.aborted) applyQuiz(updated);
-					return;
-				}
-				// Self-check pass on VIDEO_RECALL uses /check + /assessment (never typing).
-				await checkRecallAnswer(request, id, entryId, "__self_check__", false, signal);
-				if (signal.aborted) return;
-				const assessed = await assessRecallAnswer(request, id, entryId, "SAME_MEANING", signal);
-				if (!signal.aborted) applyQuiz(assessed);
-			});
+	const saveQuizSentence = useCallback(
+		async (unitId: string, completedState: SentenceSequenceState, attemptId: string) => {
+			if (!quiz || completedState.chips.length === 0) return;
+			pendingSentenceSaveRef.current = { unitId, attemptId, state: completedState };
+			setSentenceSaving(true);
+			setSentenceSaveError("");
+			try {
+				const resolvedChips = await Promise.all(
+					completedState.chips.map(async (chip) => {
+						const attId = chip.outcome?.attemptId;
+						if (chip.outcome?.mode === "camera" && attId) {
+							const pendingPromise = attemptPromisesRef.current.get(attId);
+							const saved = pendingPromise ? await pendingPromise : chip.outcome.cameraAttemptSaved !== false;
+							return { ...chip, outcome: { ...chip.outcome, cameraAttemptSaved: saved } };
+						}
+						return chip;
+					}),
+				);
+				const resolvedState: SentenceSequenceState = { ...completedState, chips: resolvedChips };
+				pendingSentenceSaveRef.current = { unitId, attemptId, state: resolvedState };
+				const words = buildSentenceCameraReviewWords(resolvedState);
+				await submitSentenceCameraReview(request, unitId, {
+					attemptId,
+					contentVersion: resolvedState.contentVersion,
+					progressAttempts: resolvedState.progressAttempts,
+					mode: "REVIEW",
+					quizId: quiz.id,
+					words,
+				});
+				pendingSentenceSaveRef.current = null;
+				setRecordedEntryIds((prev) => new Set(prev).add(unitId));
+				const refreshed = await fetchReviewQuiz(request, quiz.id).catch(() => null);
+				if (refreshed) applyQuiz(refreshed);
+			} catch (err) {
+				const classified = classifySentenceError(err);
+				setSentenceSaveError(classified.message);
+			} finally {
+				setSentenceSaving(false);
+			}
+		},
+		[applyQuiz, quiz, request],
+	);
+
+	function handleQuizSentenceWordScored(unitId: string, topicIdForSentence: string, info: CameraRecallScoredInfo) {
+		if (info.outcome.mode === "camera" && info.payload) {
+			const promise = submitCameraAttempt(request, topicIdForSentence, info.payload)
+				.then(() => true)
+				.catch(() => false);
+			attemptPromisesRef.current.set(info.payload.attemptId, promise);
 		}
+		const current = sentenceStatesRef.current[unitId];
+		if (!current) return;
+		const next = recordSentenceWordOutcome(current, info.outcome);
+		const updated = { ...sentenceStatesRef.current, [unitId]: next };
+		sentenceStatesRef.current = updated;
+		setSentenceStates(updated);
+		if (next.completed && next.chips.length > 0) {
+			void saveQuizSentence(unitId, next, generateAttemptId());
+		}
+	}
+
+	function handleQuizSentenceWordRetry(unitId: string, chipIndex: number) {
+		setSentenceSaveError("");
+		pendingSentenceSaveRef.current = null;
+		const current = sentenceStatesRef.current[unitId];
+		if (!current) return;
+		const next = retrySentenceWordAt(current, chipIndex);
+		const updated = { ...sentenceStatesRef.current, [unitId]: next };
+		sentenceStatesRef.current = updated;
+		setSentenceStates(updated);
 	}
 
 	function handleSelfRevealLegacyRecall() {
@@ -1104,29 +1177,33 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							const outcome = classifyResultItem(item);
 							const q = quiz.questions.find((question) => question.entryId === item.entryId) ?? quiz.questions[idx];
 							const meaning = cleanQuizDefinition(item.definition);
-							const recoveryHref = cameraRecoveryHref(quiz, item, q);
+							const recoveryHref = item.type === "SENTENCE" ? undefined : cameraRecoveryHref(quiz, item, q);
+							const displayTitle =
+								item.word || q?.sentence?.vietnameseMeaning || q?.prompt || t("qSentenceResultLabel");
 							return (
 								<article className="review-result-item" key={item.entryId} data-outcome={outcome}>
 									<div className="review-result-item-head">
-										<h3 lang="vi">{item.word}</h3>
+										<h3 lang="vi">{displayTitle}</h3>
 										<span className="review-outcome-pill" data-outcome={outcome}>
 											{outcome === "solid" ? (
 												<CheckCircle2 size={14} aria-hidden="true" />
 											) : (
 												<RotateCcw size={14} aria-hidden="true" />
 											)}
-											{ladderStatusLabel(item, undefined, copy)}
+											{item.selfCheck ? t("qSelfCheckBadge") : ladderStatusLabel(item, undefined, copy)}
 										</span>
 									</div>
-									<p>
-										{t("qYourAnswer")}<strong lang={item.selectedAnswer ? "vi" : undefined}>{item.selectedAnswer || t("qDontRemember")}</strong>
-										{item.correctAnswer && item.selectedAnswer !== item.correctAnswer && (
-											<>
-												{" "}
-												· {t("qCorrectAnswer")}<strong lang="vi">{item.correctAnswer}</strong>
-											</>
-										)}
-									</p>
+									{item.type !== "SENTENCE" && !item.selfCheck && quiz.kind !== "CAMERA" && (
+										<p>
+											{t("qYourAnswer")}<strong lang={item.selectedAnswer ? "vi" : undefined}>{item.selectedAnswer || t("qDontRemember")}</strong>
+											{item.correctAnswer && item.selectedAnswer !== item.correctAnswer && (
+												<>
+													{" "}
+													· {t("qCorrectAnswer")}<strong lang="vi">{item.correctAnswer}</strong>
+												</>
+											)}
+										</p>
+									)}
 									{item.feedback && (() => {
 										const feedback = localizedServerText(item.feedback, "feedback", copy);
 										return <p className="review-prompt-hint" lang={feedback.lang}>{feedback.text}</p>;
@@ -1183,19 +1260,23 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	const total = quiz.questions.length;
 	const readyToSubmit = isQuizComplete(quiz, recordedEntryIds);
 	const isCamera = quiz.kind === "CAMERA";
-	const hydrated = hydratedWords.get(question.entryId);
-	const displayWord = question.word ?? hydrated?.word ?? "";
-	const displayMeaning = cleanQuizDefinition(question.definition ?? hydrated?.definition ?? "") || undefined;
-	const effectiveTemplate = question.signTemplate ?? hydrated?.signTemplate ?? null;
-	const effectiveVideo = question.videoPath ?? hydrated?.videoPath;
-	const effectivePoster = question.posterPath ?? hydrated?.posterPath;
+	const isSentenceQuestion = isCamera && question.type === "SENTENCE" && Boolean(question.sentence);
+	const displayWord = question.word ?? "";
+	const displayMeaning = cleanQuizDefinition(question.definition ?? "") || undefined;
+	const effectiveTemplate = question.signTemplate ?? null;
+	const effectiveVideo = question.videoPath;
+	const effectivePoster = question.posterPath;
 	const response = question.response;
 	const masked = !response && quizAnswerMask(question);
-	const useCameraRecallStage = isCamera || Boolean(displayWord);
+	// Only CAMERA quizzes use CameraRecallCard; VIDEO_RECALL drafts use honest self-reveal without unmasked word spoofing.
+	const useCameraRecallStage = isCamera;
 	const existingOutcome =
 		outcomesByEntry[question.entryId] ??
-		(isCamera && question.recognizedLabel
-			? { passed: true, mode: "camera" as const }
+		(isCamera && (question.captured === true || Boolean(question.recognizedLabel?.trim()))
+			? {
+					passed: question.correct === true || Boolean(question.recognizedLabel?.trim()),
+					mode: question.selfCheck ? ("self_check" as const) : ("camera" as const),
+				}
 			: response
 				? {
 						passed: response.match === "EXACT" || response.assessment === "SAME_MEANING",
@@ -1299,23 +1380,53 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 
 			{useCameraRecallStage ? (
 				<section className="cr-shell" aria-label={t("qAnswerArea")}>
-					<CameraRecallCard
-						key={`${quiz.id}:${question.entryId}`}
-						entryId={question.entryId}
-						word={displayWord || question.prompt}
-						meaning={displayMeaning}
-						sampleVideoUrl={effectiveVideo}
-						samplePosterUrl={effectivePoster}
-						signTemplate={effectiveTemplate}
-						policy={cameraPolicy}
-						initialOutcome={existingOutcome}
-						continueLabel={index < total - 1 ? t("qNext") : t("qCameraSubmitBtn")}
-						onResult={handleCameraOrSelfCheckResult}
-						onContinue={() => {
-							if (index < total - 1) moveTo(index + 1);
-							else handleSubmit();
-						}}
-					/>
+					{isSentenceQuestion && question.sentence && sentenceStates[question.entryId] ? (
+						<SentenceCameraStage
+							key={`${quiz.id}:${question.entryId}`}
+							state={sentenceStates[question.entryId]}
+							sentenceIndex={index}
+							totalSentences={total}
+							policy={cameraPolicy}
+							saving={sentenceSaving}
+							saveError={sentenceSaveError}
+							nextLabel={index < total - 1 ? t("qNext") : t("qCameraSubmitBtn")}
+							onRetrySave={() => {
+								const pendingSave = pendingSentenceSaveRef.current;
+								if (pendingSave && pendingSave.unitId === question.entryId) {
+									void saveQuizSentence(pendingSave.unitId, pendingSave.state, pendingSave.attemptId);
+								}
+							}}
+							onWordScored={(_wordId, info) => {
+								const sentenceTopicId = question.sentence?.topicId;
+								if (sentenceTopicId) {
+									handleQuizSentenceWordScored(question.entryId, sentenceTopicId, info);
+								}
+							}}
+							onSelectWordForRetry={(chipIdx) => handleQuizSentenceWordRetry(question.entryId, chipIdx)}
+							onAdvanceSentence={() => {
+								if (index < total - 1) moveTo(index + 1);
+								else handleSubmit();
+							}}
+						/>
+					) : (
+						<CameraRecallCard
+							key={`${quiz.id}:${question.entryId}`}
+							entryId={question.entryId}
+							word={displayWord || question.prompt}
+							meaning={displayMeaning}
+							sampleVideoUrl={effectiveVideo}
+							samplePosterUrl={effectivePoster}
+							signTemplate={effectiveTemplate}
+							policy={cameraPolicy}
+							initialOutcome={existingOutcome}
+							continueLabel={index < total - 1 ? t("qNext") : t("qCameraSubmitBtn")}
+							onResult={handleCameraOrSelfCheckResult}
+							onContinue={() => {
+								if (index < total - 1) moveTo(index + 1);
+								else handleSubmit();
+							}}
+						/>
+					)}
 
 					<p className="quiz-save-state" role="status" aria-live="polite">
 						{isQuestionDone(quiz, index, recordedEntryIds)

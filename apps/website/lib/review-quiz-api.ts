@@ -9,6 +9,7 @@ import {
 	type RecallAssessment,
 	type ReviewQuizData,
 } from "../app/(app)/app/tu-dien/on-tap/review-quiz-model.ts";
+import type { SentenceCameraBypassReason } from "./sentence-api.ts";
 
 export type SessionRequest = ReturnType<typeof createAppSession>["request"];
 
@@ -140,25 +141,44 @@ export function submitReviewQuiz(
 	});
 }
 
+export type ReviewQuizCapturePayload =
+	| {
+			entryId: string;
+			recognizedLabel?: "";
+			cameraAttemptId: string;
+	  }
+	| {
+			entryId: string;
+			recognizedLabel?: "";
+			selfCheck: true;
+			correct: boolean;
+			bypassReason: SentenceCameraBypassReason;
+	  };
+
 export function saveReviewQuizCapture(
 	request: SessionRequest,
 	quizId: string,
-	payload: {
-		entryId: string;
-		recognizedLabel: string;
-		score?: number;
-		quality?: number;
-		durationMs?: number;
-	},
+	payload: ReviewQuizCapturePayload,
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<ReviewQuizData> {
-	const body: Record<string, unknown> = {
-		entryId: payload.entryId.toLowerCase(),
-		recognizedLabel: payload.recognizedLabel,
-		...(typeof payload.score === "number" ? { score: payload.score } : {}),
-		...(typeof payload.quality === "number" ? { quality: payload.quality } : {}),
-		...(typeof payload.durationMs === "number" ? { durationMs: payload.durationMs } : {}),
-	};
+	const aid = validAssignmentId(assignmentId);
+	const body: Record<string, unknown> =
+		"cameraAttemptId" in payload
+			? {
+					entryId: payload.entryId.toLowerCase(),
+					recognizedLabel: "",
+					cameraAttemptId: payload.cameraAttemptId,
+					...(aid ? { assignmentId: aid } : {}),
+				}
+			: {
+					entryId: payload.entryId.toLowerCase(),
+					recognizedLabel: "",
+					selfCheck: true,
+					correct: payload.correct,
+					bypassReason: payload.bypassReason,
+					...(aid ? { assignmentId: aid } : {}),
+				};
 	return request(`/api/v1/learning/quizzes/${quizId}/captures`, decodeReviewQuiz, {
 		method: "PATCH",
 		body,

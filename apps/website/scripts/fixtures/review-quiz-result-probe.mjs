@@ -168,6 +168,7 @@ const stubs = {
 	button: "Button",
 	"learn-controls": "LearningError LearningPager LearningRefresh",
 	"camera-recall-card": "CameraRecallCard",
+	"sentence-camera-stage": "SentenceCameraStage",
 };
 
 registerHooks({

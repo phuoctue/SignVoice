@@ -16,6 +16,7 @@ import { record } from "../../../../lib/auth-session";
 import {
 	type CameraPolicy,
 	DEFAULT_CAMERA_POLICY,
+	generateAttemptId,
 	getCameraPolicy,
 	submitCameraAttempt,
 } from "../../../../lib/camera-practice-api";
@@ -23,11 +24,15 @@ import { useT } from "../../../../lib/i18n/client";
 import { usableDefinition } from "../../../../lib/learning-text";
 import type { PracticeCompletionResult } from "../../../../lib/practice-session-api";
 import {
-	fetchTopicSentences,
-	startSentenceExercise,
+	classifySentenceError,
+	fetchTopicCameraSentences,
+	submitSentenceCameraReview,
 } from "../../../../lib/sentence-api";
+import { isObjectId } from "./library";
 import { CameraRecallCard, type CameraRecallScoredInfo } from "./on-tap/camera-recall-card";
 import {
+	buildSentenceCameraReviewWords,
+	cameraSentenceUnitToReviewItem,
 	createSentenceSequenceState,
 	recordSentenceWordOutcome,
 	retrySentenceWordAt,
@@ -71,6 +76,7 @@ function TopicSentencePracticeInner({
 	page,
 	pages,
 	wordLookup,
+	assignmentId,
 	request,
 	back,
 	skip,
@@ -83,6 +89,8 @@ function TopicSentencePracticeInner({
 	pages: number;
 	wordLookup: ReadonlyMap<string, StudyWord>;
 	initialSessionId?: string;
+	storageScope?: string;
+	assignmentId?: string;
 	request: RequestFn;
 	back: () => void;
 	skip: () => void;
@@ -91,10 +99,13 @@ function TopicSentencePracticeInner({
 	onCompleted: (result: PracticeCompletionResult) => void;
 }) {
 	const t = useT("learningStudy");
+	const validAssignmentId = assignmentId && isObjectId(assignmentId) ? assignmentId.toLowerCase() : undefined;
 	const [mode, setMode] = useState<PracticeMode>("loading");
 	const [policy, setPolicy] = useState<CameraPolicy>(DEFAULT_CAMERA_POLICY);
 	const [sentenceStates, setSentenceStates] = useState<SentenceSequenceState[]>([]);
 	const [sentenceIndex, setSentenceIndex] = useState(0);
+	const [sentenceSaving, setSentenceSaving] = useState(false);
+	const [sentenceSaveError, setSentenceSaveError] = useState("");
 	const [wordEntries, setWordEntries] = useState<WordRecallEntry[]>([]);
 	const [wordIndex, setWordIndex] = useState(0);
 	const [retryEntries, setRetryEntries] = useState<WordRecallEntry[]>([]);
@@ -103,6 +114,14 @@ function TopicSentencePracticeInner({
 
 	const headingRef = useRef<HTMLHeadingElement>(null);
 	const promotedRef = useRef<Set<string>>(new Set());
+	const sentenceStatesRef = useRef<SentenceSequenceState[]>([]);
+	sentenceStatesRef.current = sentenceStates;
+	const attemptPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+	const pendingSentenceSaveRef = useRef<{
+		index: number;
+		attemptId: string;
+		state: SentenceSequenceState;
+	} | null>(null);
 	const onCompletedRef = useRef(onCompleted);
 	onCompletedRef.current = onCompleted;
 	const wordLookupRef = useRef(wordLookup);
@@ -118,7 +137,10 @@ function TopicSentencePracticeInner({
 				try {
 					await request(`/api/v1/learning/words/${entryId}/progress`, record, {
 						method: "PATCH",
-						body: { stage: "REMEMBERED" },
+						body: {
+							stage: "REMEMBERED",
+							...(validAssignmentId ? { assignmentId: validAssignmentId } : {}),
+						},
 					});
 					promotedRef.current.add(entryId);
 					updated.push({ entryId, stage: "REMEMBERED", nextReviewAt: null, promoted: true });
@@ -133,7 +155,7 @@ function TopicSentencePracticeInner({
 				});
 			}
 		},
-		[request],
+		[request, validAssignmentId],
 	);
 
 	const loadPractice = useCallback(
@@ -143,6 +165,9 @@ function TopicSentencePracticeInner({
 			setWordIndex(0);
 			setRetryIndex(0);
 			setUsedWordFallback(false);
+			setSentenceSaving(false);
+			setSentenceSaveError("");
+			pendingSentenceSaveRef.current = null;
 
 			const loadedPolicy = await getCameraPolicy(request, signal).catch(() => DEFAULT_CAMERA_POLICY);
 			if (signal.aborted) return;
@@ -150,36 +175,21 @@ function TopicSentencePracticeInner({
 
 			let builtSentences: SentenceReviewItem[] = [];
 			try {
-				const sentenceData = await fetchTopicSentences(request, topicId, signal);
+				const sentenceData = await fetchTopicCameraSentences(request, topicId, signal);
 				if (signal.aborted) return;
 				const unlocked = sentenceData.units.filter((u) => !u.locked).slice(0, MAX_TOPIC_SENTENCES);
-				for (const unit of unlocked) {
-					let words: SentenceWordTarget[] = [];
-					if (unit.availableExerciseTypes.includes("ARRANGE_SIGNS")) {
-						try {
-							const ex = await startSentenceExercise(request, unit.id, "ARRANGE_SIGNS", signal);
-							if (signal.aborted) return;
-							words = ex.options.map((opt) => {
-								const known = wordLookupRef.current.get(opt.id);
-								return known
-									? wordToTarget(topicId, known)
-									: { entryId: opt.id, topicId, word: opt.text };
-							});
-						} catch {
-							// Fall back to whole-sentence self-check if ARRANGE_SIGNS cannot be started.
-						}
-					}
-					const sentenceText =
-						words.length > 0 ? words.map((w) => w.word).join(" ") : unit.title;
-					builtSentences.push({
-						unitId: unit.id,
-						topicId,
-						title: unit.title,
-						sentenceText,
-						videoUrl: unit.videoUrl,
-						words,
-					});
-				}
+				builtSentences = unlocked.map((unit) => {
+					const item = cameraSentenceUnitToReviewItem(unit);
+					return {
+						...item,
+						words: item.words.map((w) => {
+							const known = wordLookupRef.current.get(w.entryId);
+							return known && !w.definition
+								? { ...w, definition: usableDefinition(known.definition) || undefined }
+								: w;
+						}),
+					};
+				});
 			} catch {
 				builtSentences = [];
 			}
@@ -210,42 +220,112 @@ function TopicSentencePracticeInner({
 	}, [loadPractice]);
 
 	const persistCameraAttempt = useCallback(
-		(info: CameraRecallScoredInfo) => {
-			if (!info.payload) return;
-			void submitCameraAttempt(request, topicId, info.payload).catch(() => {
-				// Best-effort attempt telemetry; never blocks the learner from advancing.
-			});
+		(info: CameraRecallScoredInfo): Promise<boolean> => {
+			if (info.outcome.mode !== "camera" || !info.payload) return Promise.resolve(false);
+			const payload = validAssignmentId
+				? { ...info.payload, assignmentId: validAssignmentId }
+				: info.payload;
+			const promise = submitCameraAttempt(request, topicId, payload)
+				.then(() => true)
+				.catch(() => false);
+			attemptPromisesRef.current.set(payload.attemptId, promise);
+			return promise;
 		},
-		[request, topicId],
+		[request, topicId, validAssignmentId],
+	);
+
+	const saveCompletedSentence = useCallback(
+		async (idx: number, completedState: SentenceSequenceState, attemptId: string) => {
+			if (completedState.chips.length === 0) return;
+			pendingSentenceSaveRef.current = { index: idx, attemptId, state: completedState };
+			setSentenceSaving(true);
+			setSentenceSaveError("");
+			try {
+				const resolvedChips = await Promise.all(
+					completedState.chips.map(async (chip) => {
+						const attId = chip.outcome?.attemptId;
+						if (chip.outcome?.mode === "camera" && attId) {
+							const pending = attemptPromisesRef.current.get(attId);
+							const saved = pending ? await pending : chip.outcome.cameraAttemptSaved !== false;
+							return { ...chip, outcome: { ...chip.outcome, cameraAttemptSaved: saved } };
+						}
+						return chip;
+					}),
+				);
+				const resolvedState: SentenceSequenceState = { ...completedState, chips: resolvedChips };
+				pendingSentenceSaveRef.current = { index: idx, attemptId, state: resolvedState };
+				const words = buildSentenceCameraReviewWords(resolvedState);
+				const result = await submitSentenceCameraReview(request, resolvedState.unitId, {
+					attemptId,
+					contentVersion: resolvedState.contentVersion,
+					progressAttempts: resolvedState.progressAttempts,
+					mode: "LEARN",
+					...(validAssignmentId ? { assignmentId: validAssignmentId } : {}),
+					words,
+				});
+				pendingSentenceSaveRef.current = null;
+				setSentenceStates((prev) =>
+					prev.map((s, i) =>
+						i === idx ? { ...s, progressAttempts: result.progressAttempts } : s,
+					),
+				);
+			} catch (err) {
+				const classified = classifySentenceError(err);
+				setSentenceSaveError(classified.message || t("srSaveFailed"));
+				if (classified.reloadUnits) {
+					const controller = new AbortController();
+					void loadPractice(controller.signal);
+				}
+			} finally {
+				setSentenceSaving(false);
+			}
+		},
+		[loadPractice, request, t, validAssignmentId],
 	);
 
 	const handleSentenceWordScored = useCallback(
 		(wordEntryId: string, info: CameraRecallScoredInfo) => {
-			persistCameraAttempt(info);
-			if (info.outcome.passed) {
-				void promotePassedWords([wordEntryId]);
+			const savedPromise = persistCameraAttempt(info);
+			// Only promote LEARNING words after verified server camera PASS — never on self-check.
+			if (info.outcome.mode === "camera" && info.outcome.passed && info.payload) {
+				void savedPromise.then((saved) => {
+					if (saved) void promotePassedWords([wordEntryId]);
+				});
 			}
-			setSentenceStates((prev) =>
-				prev.map((state, idx) =>
-					idx === sentenceIndex ? recordSentenceWordOutcome(state, info.outcome) : state,
-				),
+			const current = sentenceStatesRef.current[sentenceIndex];
+			if (!current) return;
+			const next = recordSentenceWordOutcome(current, info.outcome);
+			const nextStates = sentenceStatesRef.current.map((state, idx) =>
+				idx === sentenceIndex ? next : state,
 			);
+			sentenceStatesRef.current = nextStates;
+			setSentenceStates(nextStates);
+			if (next.completed && next.chips.length > 0) {
+				void saveCompletedSentence(sentenceIndex, next, generateAttemptId());
+			}
 		},
-		[persistCameraAttempt, promotePassedWords, sentenceIndex],
+		[persistCameraAttempt, promotePassedWords, saveCompletedSentence, sentenceIndex],
 	);
 
 	const handleSelectSentenceWordRetry = useCallback(
 		(chipIndex: number) => {
-			setSentenceStates((prev) =>
-				prev.map((state, idx) =>
-					idx === sentenceIndex ? retrySentenceWordAt(state, chipIndex) : state,
-				),
+			setSentenceSaveError("");
+			pendingSentenceSaveRef.current = null;
+			const current = sentenceStatesRef.current[sentenceIndex];
+			if (!current) return;
+			const next = retrySentenceWordAt(current, chipIndex);
+			const nextStates = sentenceStatesRef.current.map((state, idx) =>
+				idx === sentenceIndex ? next : state,
 			);
+			sentenceStatesRef.current = nextStates;
+			setSentenceStates(nextStates);
 		},
 		[sentenceIndex],
 	);
 
 	const handleAdvanceSentence = useCallback(() => {
+		setSentenceSaveError("");
+		pendingSentenceSaveRef.current = null;
 		if (sentenceIndex + 1 < sentenceStates.length) {
 			setSentenceIndex((prev) => prev + 1);
 		} else {
@@ -256,10 +336,12 @@ function TopicSentencePracticeInner({
 
 	const handleWordFallbackResult = useCallback(
 		(info: CameraRecallScoredInfo) => {
-			persistCameraAttempt(info);
+			const savedPromise = persistCameraAttempt(info);
 			const active = wordEntries[wordIndex];
-			if (active && info.outcome.passed) {
-				void promotePassedWords([active.target.entryId]);
+			if (active && info.outcome.mode === "camera" && info.outcome.passed && info.payload) {
+				void savedPromise.then((saved) => {
+					if (saved) void promotePassedWords([active.target.entryId]);
+				});
 			}
 			setWordEntries((prev) =>
 				prev.map((entry, idx) => (idx === wordIndex ? { ...entry, outcome: info.outcome } : entry)),
@@ -279,10 +361,12 @@ function TopicSentencePracticeInner({
 
 	const handleRetryWordResult = useCallback(
 		(info: CameraRecallScoredInfo) => {
-			persistCameraAttempt(info);
+			const savedPromise = persistCameraAttempt(info);
 			const active = retryEntries[retryIndex];
-			if (active && info.outcome.passed) {
-				void promotePassedWords([active.target.entryId]);
+			if (active && info.outcome.mode === "camera" && info.outcome.passed && info.payload) {
+				void savedPromise.then((saved) => {
+					if (saved) void promotePassedWords([active.target.entryId]);
+				});
 			}
 			setRetryEntries((prev) =>
 				prev.map((entry, idx) => (idx === retryIndex ? { ...entry, outcome: info.outcome } : entry)),
@@ -333,6 +417,14 @@ function TopicSentencePracticeInner({
 					sentenceIndex={sentenceIndex}
 					totalSentences={sentenceStates.length}
 					policy={policy}
+					saving={sentenceSaving}
+					saveError={sentenceSaveError}
+					onRetrySave={() => {
+						const pending = pendingSentenceSaveRef.current;
+						if (pending) {
+							void saveCompletedSentence(pending.index, pending.state, pending.attemptId);
+						}
+					}}
 					onWordScored={handleSentenceWordScored}
 					onSelectWordForRetry={handleSelectSentenceWordRetry}
 					onAdvanceSentence={handleAdvanceSentence}

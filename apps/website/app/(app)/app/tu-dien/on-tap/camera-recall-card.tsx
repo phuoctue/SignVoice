@@ -68,6 +68,7 @@ export type CameraRecallCardProps = {
 	samplePosterUrl?: string;
 	signTemplate?: SignTemplateRef | null;
 	policy?: CameraPolicy;
+	forceSelfCheckReason?: CameraFallbackReason;
 	initialOutcome?: WordRecallOutcome;
 	continueLabel?: string;
 	onResult: (info: CameraRecallScoredInfo) => void;
@@ -83,6 +84,7 @@ function CameraRecallCardInner({
 	samplePosterUrl,
 	signTemplate,
 	policy = DEFAULT_CAMERA_POLICY,
+	forceSelfCheckReason,
 	initialOutcome,
 	continueLabel,
 	onResult,
@@ -105,6 +107,7 @@ function CameraRecallCardInner({
 		permissionDenied,
 		cameraUnsupported,
 		manualSelfCheck,
+		forceSelfCheckReason,
 	});
 
 	const [cameraState, setCameraState] = useState<
@@ -392,26 +395,74 @@ function CameraRecallCardInner({
 
 	const handleSelfCheckDecision = useCallback(
 		(passed: boolean) => {
-			const nextOutcome: WordRecallOutcome = { passed, mode: "self_check" };
+			const nextOutcome: WordRecallOutcome = {
+				passed,
+				mode: "self_check",
+				fallbackReason: resolution.fallbackReason,
+			};
 			setOutcome(nextOutcome);
 			setCameraState("scored");
 			setAnnouncement(passed ? t("crSelfCheckPassedBadge") : t("crSelfCheckFailedBadge"));
 			onResultRef.current({ outcome: nextOutcome });
 		},
-		[t],
+		[resolution.fallbackReason, t],
 	);
 
-	// Keyboard escape cancels countdown/camera preview safely
+	// Keyboard shortcuts: Space/Enter starts, R retries from result, Escape cancels camera/countdown/recording.
 	useEffect(() => {
 		function onKeyDown(event: KeyboardEvent) {
-			if (event.key === "Escape" && (cameraState === "countdown" || cameraState === "preview")) {
+			if (event.metaKey || event.ctrlKey || event.altKey) return;
+			const target = event.target as HTMLElement | null;
+			const tag = target?.tagName;
+			if (
+				tag === "INPUT" ||
+				tag === "TEXTAREA" ||
+				tag === "SELECT" ||
+				target?.isContentEditable
+			) {
+				return;
+			}
+			if (event.key === "Escape") {
+				if (cameraState === "requesting" || cameraState === "preview" || cameraState === "countdown") {
+					event.preventDefault();
+					handleCancelCamera();
+				} else if (cameraState === "recording") {
+					event.preventDefault();
+					captureRef.current?.cancel();
+				}
+				return;
+			}
+			if ((event.key === "r" || event.key === "R") && outcome) {
 				event.preventDefault();
-				handleCancelCamera();
+				handleRetry();
+				return;
+			}
+			if ((event.key === " " || event.key === "Enter") && tag !== "BUTTON" && tag !== "A") {
+				if (!outcome && resolution.mode === "camera" && cameraState === "off") {
+					event.preventDefault();
+					void openCamera();
+				} else if (!outcome && resolution.mode === "camera" && cameraState === "preview" && modelReady) {
+					event.preventDefault();
+					startCountdownAndRecord();
+				} else if (!outcome && resolution.mode === "self_check" && !selfCheckRevealed) {
+					event.preventDefault();
+					setSelfCheckRevealed(true);
+				}
 			}
 		}
 		window.addEventListener("keydown", onKeyDown);
 		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [cameraState, handleCancelCamera]);
+	}, [
+		cameraState,
+		handleCancelCamera,
+		handleRetry,
+		modelReady,
+		openCamera,
+		outcome,
+		resolution.mode,
+		selfCheckRevealed,
+		startCountdownAndRecord,
+	]);
 
 	const stagePhase: ReviewStagePhase = outcome
 		? "result"
@@ -445,13 +496,19 @@ function CameraRecallCardInner({
 				return t("crFallbackUnsupported");
 			case "manual":
 				return t("crFallbackManual");
+			case "order_not_approved":
+				return t("crFallbackOrderNotApproved");
 			default:
 				return "";
 		}
 	};
 
 	const canUseCameraAgain =
-		Boolean(signTemplate) && cameraAvailable && !permissionDenied && !cameraUnsupported;
+		!forceSelfCheckReason &&
+		Boolean(signTemplate) &&
+		cameraAvailable &&
+		!permissionDenied &&
+		!cameraUnsupported;
 
 	return (
 		<div

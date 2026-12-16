@@ -966,6 +966,7 @@ const learningStudy = {
   "crFallbackPermissionDenied": "Chưa cấp quyền camera. Bạn có thể tự kiểm tra với video mẫu ngay bây giờ.",
   "crFallbackUnsupported": "Trình duyệt chưa hỗ trợ chấm camera trên thiết bị. Chuyển sang tự kiểm tra với video mẫu.",
   "crFallbackManual": "Chế độ tự kiểm tra: nhớ lại ký hiệu, xem video mẫu rồi tự chấm kết quả.",
+  "crFallbackOrderNotApproved": "Thứ tự các từ mang tính tham khảo — tự kiểm tra từng từ, chưa chấm như thứ tự ký hiệu đã duyệt.",
   "crSelfCheckPrompt": "Hãy thử ký lại từ này trước khi mở video mẫu để đối chiếu.",
   "crRevealSampleVideo": "Xem video mẫu để đối chiếu",
   "crSelfCheckQuestion": "Động tác của bạn có khớp với video mẫu không?",
@@ -981,7 +982,7 @@ const learningStudy = {
   "crContinue": "Tiếp tục",
   "crRecordingProgressLabel": "Đang ghi hình ký hiệu",
   "crCountdownHint": "Chuẩn bị ký: {word}",
-  "crKeyboardHint": "Phím tắt: Space/Enter để bắt đầu · R để thử lại",
+  "crKeyboardHint": "Phím tắt: Space/Enter để bắt đầu · R để thử lại · Esc để hủy",
   "srEndOfTopicBadge": "Ôn theo câu · Cuối chủ đề",
   "srEndOfTopicWordFallbackBadge": "Ôn bằng camera · Cuối chủ đề",
   "srSentenceCounter": "Câu {current}/{total}",
@@ -1007,6 +1008,10 @@ const learningStudy = {
   "srRestartPractice": "Ôn lại từ đầu",
   "srNoSentencesNotice": "Chủ đề này chưa có bài học câu mở khóa — chuyển sang ôn từng từ bằng camera.",
   "srWholeSentencePrompt": "Thực hiện cả câu ký hiệu rồi đối chiếu với video mẫu",
-  "srRetryModeBadge": "Luyện lại từ chưa đạt"
+  "srRetryModeBadge": "Luyện lại từ chưa đạt",
+  "srOrderProvisionalNote": "Thứ tự các từ mang tính tham khảo (chưa phải thứ tự ký hiệu đã duyệt).",
+  "srSavingResult": "Đang lưu kết quả câu…",
+  "srSaveFailed": "Chưa lưu được kết quả câu. Bạn có thể bấm thử lưu lại.",
+  "srRetrySave": "Thử lưu lại"
 };
 export default learningStudy;
