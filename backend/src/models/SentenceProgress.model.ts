@@ -22,6 +22,7 @@ interface SentenceExerciseRecord {
   userId: Types.ObjectId; unitId: Types.ObjectId; contentVersion: number; type: string; mode: string; progressAttempts: number;
   options: { id: string; text: string }[]; correctOptionId: string; allowedOrderings: string[][];
   expiresAt: Date; purgeAt: Date; submission: string; correct?: boolean; answeredAt?: Date;
+  cameraResult?: Record<string, unknown>;
 }
 export const SentenceExercise = model('SentenceExercise', new Schema<SentenceExerciseRecord>({
   assignmentId: {type: Schema.Types.ObjectId},
@@ -29,7 +30,7 @@ export const SentenceExercise = model('SentenceExercise', new Schema<SentenceExe
   userId: { type: Schema.Types.ObjectId, required: true },
   unitId: { type: Schema.Types.ObjectId, required: true },
   contentVersion: { type: Number, required: true },
-  type: { type: String, enum: ['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS'], required: true },
+  type: { type: String, enum: ['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS', 'CAMERA'], required: true },
   mode: { type: String, enum: ['LEARN', 'REVIEW'], default: 'LEARN' },
   progressAttempts: { type: Number, default: 0 },
   options: [{ _id: false, id: String, text: String }],
@@ -40,6 +41,7 @@ export const SentenceExercise = model('SentenceExercise', new Schema<SentenceExe
   submission: { type: String, default: '' },
   correct: Boolean,
   answeredAt: Date,
+  cameraResult: Schema.Types.Mixed,
 }, { collection: 'sentence_exercises', timestamps: true }).index({ purgeAt: 1 }, { expireAfterSeconds: 0 })
   .index({ userId: 1, unitId: 1 })
   .index({userId: 1, unitId: 1, contentVersion: 1, type: 1, answeredAt: 1, expiresAt: 1}));

@@ -14,8 +14,10 @@ import { addInlineThumbnails } from './sign-media-preview.service';
 import {SignCollection} from '../models/SignCollection.model';
 import {ownedCollection} from './sign-collection.service';
 import {entryAnswerMask, type AnswerMaskKind} from './answer-mask';
-import { assertCameraProgress, withCameraProgressBatch } from './camera-practice.service';
+import { assertCameraProgress, withCameraProgressBatch, consumeCameraReceipt } from './camera-practice.service';
 import {assertCameraAttemptAllowed, assertCameraMetrics} from './learning-attempt-guards';
+import {signTemplateForVideo, withSignTemplates} from './sign-template.service';
+import {isCameraExempt} from './camera-exemption';
 
 import {publicMeaningEn, type MeaningEn} from './dictionary-meaning';
 import {assignmentContext, advanceAssignmentTiming, newAssignmentTiming, recordAssignmentWork, recordAssignmentCompletion, type AssignmentTiming} from './assignment-context.service';
@@ -27,9 +29,13 @@ function maskDto(media: MaskFields) {
 }
 
 type Question = MaskFields & { contentSource?: ContentSource; entryId: string; word: string; aliases: string[]; videoUrl: string; thumbnailUrl: string; imageUrls: string[];
+  type?: 'WORD' | 'SENTENCE'; sentence?: Record<string, unknown> & {id: string; contentVersion: number};
+  signTemplate?: ReturnType<typeof signTemplateForVideo>;
+  cameraExempt?: boolean;
   topicId?:string;topicName?:string;
   options?: (MaskFields & { contentSource?: ContentSource; value: string; label: string; videoUrl?: string; thumbnailUrl?: string })[]; correctOptionId?: string; meaningEn?: MeaningEn; definition?: string; usageExample?: string };
-type Capture = { entryId: string; recognizedLabel: string; capturedAt?: Date; rewardedCaptures?: Date[] };
+type Capture = { entryId: string; recognizedLabel: string; capturedAt?: Date; rewardedCaptures?: Date[];
+  cameraAttemptId?: string; selfCheck?: boolean; correct?: boolean; bypassReason?: string; sentenceResult?: Record<string, unknown> };
 type RecallResponse = {entryId:string;answer:string;usedHint:boolean;match:'EXACT'|'CLOSE'|'DIFFERENT'|'SKIPPED';assessment:'SAME_MEANING'|'REVIEW'|null};
 type QuizResult = {items: Array<Record<string, unknown>>; [key: string]: unknown};
 type QuizPreview = Omit<ReturnType<typeof dto>, 'status' | 'kind' | 'result'> & (
@@ -59,6 +65,9 @@ function dto(quiz: Attempt) {
     ...(choice || recall ? { answers: quiz.questions.map((_, i) => quiz.answers?.[i] || '') } : {}),
     questions: quiz.questions.map((q) => {
       const topicId = q.topicId || (quiz.topicId ? String(quiz.topicId) : undefined);
+      const capture = captures.find(c => c.entryId === q.entryId);
+      if (q.sentence) return {type: 'SENTENCE' as const, unitId: q.entryId, topicId, sentence: q.sentence,
+        captured: !!capture, capturedAt: capture?.capturedAt ?? null, result: capture?.sentenceResult ?? null};
       if(recall) {
         const response=quiz.recallResponses?.find(row=>row.entryId===q.entryId);
         return {entryId:q.entryId,...(topicId?{topicId}:{}),contentSource:q.contentSource ?? null,prompt:'Ký hiệu này có nghĩa là gì?',videoUrl:q.videoUrl,thumbnailUrl:q.thumbnailUrl,imageUrls:q.imageUrls,...maskDto(q),
@@ -68,10 +77,13 @@ function dto(quiz: Attempt) {
       return choice ? ({ entryId: q.entryId, ...(topicId?{topicId}:{}), contentSource:q.contentSource ?? null,
       prompt: 'Ký hiệu trong video hoặc chuỗi ảnh có nghĩa là gì?', options: q.options?.map(option=>({value:option.value,label:option.label,videoUrl:option.videoUrl,thumbnailUrl:option.thumbnailUrl,...maskDto(option)})),
       videoUrl: q.videoUrl, thumbnailUrl: q.thumbnailUrl, imageUrls: q.imageUrls, ...maskDto(q),
-    }) : ({ entryId: q.entryId, ...(topicId?{topicId}:{}), contentSource:q.contentSource ?? null, meaningEn:publicMeaningEn(q.meaningEn),word: q.word.normalize('NFC'), aliases: (q.aliases || []).map(label => label.normalize('NFC')),
+    }) : ({ type: 'WORD' as const, entryId: q.entryId, ...(topicId?{topicId}:{}), contentSource:q.contentSource ?? null, meaningEn:publicMeaningEn(q.meaningEn),word: q.word.normalize('NFC'), aliases: (q.aliases || []).map(label => label.normalize('NFC')),
       prompt: `Hãy thực hiện ký hiệu “${q.word}” trước camera.`, videoUrl: q.videoUrl,
       thumbnailUrl: q.thumbnailUrl, imageUrls: q.imageUrls, ...maskDto(q),
-      recognizedLabel: captures.find(c => c.entryId === q.entryId)?.recognizedLabel ?? '' });}),
+      definition: q.definition || '', signTemplate: q.signTemplate ?? null, cameraExempt: q.cameraExempt ?? false,
+      captured: !!capture, capturedAt: capture?.capturedAt ?? null, selfCheck: capture?.selfCheck ?? false,
+      bypassReason: capture?.bypassReason ?? null, correct: capture?.correct ?? null,
+      recognizedLabel: capture?.recognizedLabel ?? '' });}),
     result: quiz.result ? {...quiz.result,items:quiz.result.items.map(item=>{
       const question = quiz.questions.find(q=>q.entryId===item.entryId);
       const topicId = question?.topicId || (quiz.topicId ? String(quiz.topicId) : undefined);
@@ -95,6 +107,16 @@ async function touchAssignmentQuiz(userId: Types.ObjectId, quiz: Attempt, sessio
   await ReviewQuiz.updateOne({_id: quiz._id, userId}, {$set: {assignmentTiming: {...advanced.timing, ended: complete || advanced.timing.ended}}}, {session});
 }
 async function dtoWithLegacyMasks(quiz: Attempt) {
+  if (quiz.kind === 'CAMERA') {
+    const entries = await DictionaryEntry.find({_id: {$in: quiz.questions.filter(q => !q.sentence).map(q => q.entryId)}, status: EntryStatus.PUBLISHED})
+      .select('videoUrl definition notes contentSource').lean();
+    const byId = new Map(entries.map(entry => [String(entry._id), entry]));
+    return withSignTemplates(entries.map(entry => entry.videoUrl), () => dto({...quiz, questions: quiz.questions.map(q => {
+      const entry = byId.get(q.entryId);
+      return q.sentence ? q : {...q, ...(entry ? {...entryAnswerMask(entry.notes || ''), contentSource: entry.contentSource ?? null} : {}),
+        definition: entry?.definition ?? '', signTemplate: entry ? signTemplateForVideo(entry.videoUrl) : null, cameraExempt: isCameraExempt(entry)};
+    })}));
+  }
   const missing = quiz.questions.filter(q => (q.answerMaskKind === undefined || q.contentSource === undefined) && Types.ObjectId.isValid(q.entryId));
   if (!missing.length) return dto(quiz);
   const entries = await DictionaryEntry.find({_id: {$in: missing.map(q => q.entryId)}}).select('notes contentSource').lean();
@@ -108,7 +130,10 @@ async function previewDto(quiz: Attempt) {
     const active=new Set((await Category.find({_id:{$in:entries.map(row=>row.categoryId)},status:CategoryStatus.ACTIVE}).select('_id').lean()).map(row=>String(row._id)));
     const media=await withLearningAssets(entries as unknown as Record<string, unknown>[], () => new Map(entries.filter(row=>active.has(String(row.categoryId))).map(row=>[String(row._id),withAvailableMedia(row as unknown as Record<string,unknown>)])));
     const masks=new Map(entries.map(row=>[String(row._id),entryAnswerMask(row.notes || '')]));
-    value.questions=value.questions.map(q=>({...q,...masks.get(q.entryId),...(media.get(q.entryId)?{videoUrl:media.get(q.entryId)!.videoUrl,thumbnailUrl:media.get(q.entryId)!.thumbnailUrl,imageUrls:media.get(q.entryId)!.imageUrls}:{videoUrl:'',thumbnailUrl:'',imageUrls:[],mediaUnavailable:true})}));
+    value.questions=value.questions.map(q=> {
+      if ('type' in q && q.type === 'SENTENCE') return q;
+      return {...q,...masks.get(q.entryId!),...(media.get(q.entryId!)?{videoUrl:media.get(q.entryId!)!.videoUrl,thumbnailUrl:media.get(q.entryId!)!.thumbnailUrl,imageUrls:media.get(q.entryId!)!.imageUrls}:{videoUrl:'',thumbnailUrl:'',imageUrls:[],mediaUnavailable:true})};
+    });
   }
   if (quiz.kind === 'VIDEO_RECALL') value.questions = await addInlineThumbnails(value.questions);
   return value as QuizPreview;
@@ -116,10 +141,16 @@ async function previewDto(quiz: Attempt) {
 export async function getReviewQuiz(userId: Types.ObjectId, id: Types.ObjectId) { return previewDto(await owned(userId, id)); }
 
 /** Snapshot đa chủ đề giữ đáp án, mặt nạ và guard nộp bài như quiz bộ sưu tập. */
-export async function createQueueReviewQuiz(userId: Types.ObjectId, entryIds: string[], kind: 'VIDEO_CHOICE' | 'VIDEO_RECALL', session: ClientSession) {
+export async function createQueueReviewQuiz(userId: Types.ObjectId, entryIds: string[], kind: 'VIDEO_CHOICE' | 'VIDEO_RECALL' | 'CAMERA', session: ClientSession,
+  sentences: Array<Record<string, unknown> & {id: string; topicId: string; contentVersion: number}> = [], includeSentences = true) {
   const budget = 1500;
   const previous = await ReviewQuiz.findOne({userId, reviewScope: 'TODAY', status: 'DRAFT'}).maxTimeMS(budget).session(session).lean() as unknown as Attempt | null;
-  if (previous?.kind === kind && previous.questions.every(q => entryIds.includes(q.entryId))) return previewDto(previous);
+  const answeredSentences = new Set((previous?.captures ?? []).filter(c => c.sentenceResult).map(c => c.entryId));
+  const remaining = previous?.questions.filter(q => !q.sentence || !answeredSentences.has(q.entryId)).length ?? 0;
+  if (previous?.kind === kind && (includeSentences || !previous.questions.some(q => q.sentence)) &&
+      (remaining > 0 || entryIds.length + sentences.length === 0) && remaining <= entryIds.length + sentences.length &&
+      previous.questions.every(q => q.sentence ? answeredSentences.has(q.entryId) || sentences.some(s => s.id === q.entryId && s.contentVersion === q.sentence!.contentVersion) : entryIds.includes(q.entryId))) return previewDto(previous);
+  if (!entryIds.length && !sentences.length) throw new AppError('Chưa có từ hoặc câu cần ôn trong mục tiêu hôm nay.', 409, 'EMPTY_REVIEW');
   const fields = 'word aliases categoryId videoUrl thumbnailUrl imageUrls definition meaningEn usageExample notes contentSource';
   const entries = await DictionaryEntry.find({_id: {$in: entryIds}, status: EntryStatus.PUBLISHED})
     .select(fields).maxTimeMS(budget).session(session).lean();
@@ -159,6 +190,15 @@ export async function createQueueReviewQuiz(userId: Types.ObjectId, entryIds: st
       questions.push(q);
     }
   });
+  if (kind === 'CAMERA' && sentences.length) {
+    const words = [...questions]; questions.length = 0;
+    for (let i = 0; i < Math.max(words.length, sentences.length); i++) {
+      if (words[i]) questions.push(words[i]);
+      const sentence = sentences[i];
+      if (sentence) questions.push({type: 'SENTENCE', entryId: sentence.id, topicId: sentence.topicId, sentence,
+        word: '', aliases: [], videoUrl: '', thumbnailUrl: '', imageUrls: []});
+    }
+  }
   if (!questions.length) throw new AppError('Chưa đủ mẫu ký hiệu và đáp án để tạo bài ôn.', 409, 'QUIZ_MEDIA_UNAVAILABLE');
   if (previous) await ReviewQuiz.updateOne({_id: previous._id, userId}, {$set: {status: 'ABANDONED'}}, {session});
   const [quiz] = await ReviewQuiz.create([{userId, reviewScope: 'TODAY', kind, questions, answers: questions.map(() => '')}], {session});
@@ -226,12 +266,12 @@ export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.Obj
   if (!selected.length) selected.push(...review.items);
   const ids = selected.map(w => new Types.ObjectId(String(w._id)));
   const entries = await DictionaryEntry.find({ _id: { $in: ids }, categoryId: topicId, status: EntryStatus.PUBLISHED })
-    .select('word aliases notes contentSource meaningEn').lean();
+    .select('word aliases notes contentSource meaningEn definition').lean();
   const byId = new Map(entries.map(e => [String(e._id), e]));
   const questions = selected.flatMap(w => {
     const entry = byId.get(String(w._id));
     if (!entry) return [];
-    return [{ meaningEn:publicMeaningEn(entry.meaningEn), entryId: String(entry._id), contentSource:entry.contentSource ?? null, word: entry.word, aliases: entry.aliases || [], ...entryAnswerMask(entry.notes || ''),
+    return [{ definition: entry.definition, meaningEn:publicMeaningEn(entry.meaningEn), entryId: String(entry._id), contentSource:entry.contentSource ?? null, word: entry.word, aliases: entry.aliases || [], ...entryAnswerMask(entry.notes || ''),
       videoUrl: String(w.videoUrl || ''), thumbnailUrl: String(w.thumbnailUrl || ''),
       imageUrls: Array.isArray(w.imageUrls) ? w.imageUrls.map(String) : [] }];
   });
@@ -241,7 +281,7 @@ export async function startReviewQuiz(userId: Types.ObjectId, topicId: Types.Obj
       const created = await ReviewQuiz.create([{ userId, topicId, kind: 'CAMERA', questions, captures: [] }], { session });
       return created[0].toObject() as unknown as Attempt;
     });
-    return dto(quiz);
+    return dtoWithLegacyMasks(quiz);
   } catch (error) {
     if ((error as { code?: number }).code !== 11000) throw error;
     const existing = await ReviewQuiz.findOne({ userId, topicId, assignmentId: null, status: 'DRAFT' }).lean() as unknown as Attempt | null;
@@ -337,9 +377,13 @@ async function startVideoReviewQuiz(userId: Types.ObjectId, topicId: Types.Objec
 }
 
 export async function saveReviewCapture(userId: Types.ObjectId, id: Types.ObjectId, entryId: string, recognizedLabel: string,
-  metrics: {score?: unknown; quality?: unknown; durationMs?: unknown} = {}, assignmentId?: string) {
+  metrics: {score?: unknown; quality?: unknown; durationMs?: unknown; cameraAttemptId?: string; selfCheck?: boolean; correct?: boolean; bypassReason?: string} = {}, assignmentId?: string) {
   const label = z.string().trim().max(200).parse(recognizedLabel);
-  assertCameraMetrics(userId, 'QUIZ_CAMERA', metrics);
+  const {cameraAttemptId, selfCheck, correct, bypassReason, ...cameraMetrics} = metrics;
+  assertCameraMetrics(userId, 'QUIZ_CAMERA', cameraMetrics);
+  if (selfCheck ? label !== '' || !!cameraAttemptId || typeof correct !== 'boolean' || !bypassReason : correct !== undefined || bypassReason !== undefined) {
+    throw new AppError('Dữ liệu tự đối chiếu không hợp lệ.', 400, 'INVALID_CAMERA_RECEIPT');
+  }
   await userTransaction(userId, async session => {
     const quiz = await ReviewQuiz.findOne({ _id: id, userId }).session(session).lean() as unknown as Attempt | null;
     if (!quiz) throw missingQuiz();
@@ -348,20 +392,33 @@ export async function saveReviewCapture(userId: Types.ObjectId, id: Types.Object
     if (quiz.status !== 'DRAFT') throw new AppError('Bài đã hoàn tất, không thể sửa kết quả nhận diện.', 409, 'QUIZ_COMPLETED');
     if (quiz.gradingUntil && quiz.gradingUntil > new Date()) throw new AppError('Bài đang được lưu kết quả.', 409, 'QUIZ_GRADING');
     const question = quiz.questions.find(q => q.entryId === entryId);
-    if (!question) throw new AppError('Từ này không thuộc bài ôn tập.', 400, 'INVALID_QUIZ_WORD');
-    if (quiz.captures?.some(c => c.entryId === entryId && c.recognizedLabel === label)) return;
+    if (!question || question.sentence) throw new AppError('Từ này không thuộc bài ôn tập.', 400, 'INVALID_QUIZ_WORD');
+    if (quiz.captures?.some(c => c.entryId === entryId && c.recognizedLabel === label && c.cameraAttemptId === cameraAttemptId && !!c.selfCheck === !!selfCheck && (cameraAttemptId || c.correct === correct) && c.bypassReason === bypassReason)) return;
     const now = new Date();
+    let verifiedCorrect: boolean | undefined;
+    const matches = [question.word, ...(question.aliases || [])].map(normalize).includes(normalize(label));
+    if (cameraAttemptId) {
+      const receipt = await consumeCameraReceipt(userId, cameraAttemptId, session, {topicId: question.topicId || quiz.topicId!, entryId,
+        assignmentId: quiz.assignmentId ?? null, createdAt: {$gte: quiz.createdAt}});
+      if (!receipt?.camera || receipt.camera.bypass) {
+        throw new AppError('Kết quả camera không thuộc từ hoặc phiên hiện tại.', 400, 'INVALID_CAMERA_RECEIPT');
+      }
+      verifiedCorrect = receipt.camera.passed && receipt.camera.outcome === 'PASS';
+    } else if (quiz.reviewScope === 'TODAY' && !selfCheck && matches) {
+      throw new AppError('Hãy lưu kết quả camera trước khi ghi nhận đạt.', 400, 'INVALID_CAMERA_RECEIPT');
+    }
     // Legacy web/Android send only a label; server elapsed time is the available sanity bound.
-    if (label) assertCameraMetrics(userId, 'QUIZ_CAMERA', {durationMs: Math.min(120000, +now - +quiz.createdAt)});
-    await assertCameraAttemptAllowed(userId, new Types.ObjectId(entryId), 'QUIZ_CAMERA', !!label, session, now);
+    if (label && !cameraAttemptId) assertCameraMetrics(userId, 'QUIZ_CAMERA', {durationMs: Math.min(120000, +now - +quiz.createdAt)});
+    if (!cameraAttemptId && !selfCheck) await assertCameraAttemptAllowed(userId, new Types.ObjectId(entryId), 'QUIZ_CAMERA', !!label, session, now);
     const previous = quiz.captures?.find(c => c.entryId === entryId);
     const day = new Date(now); day.setUTCHours(0, 0, 0, 0);
     // Keep today's receipts when a label is replaced or cleared; the shared quota bounds their size.
     const rewardedCaptures = (previous?.rewardedCaptures ?? (previous?.recognizedLabel && previous.capturedAt ? [previous.capturedAt] : []))
       .filter(at => at >= day);
-    if (label) rewardedCaptures.push(now);
+    if (label && !cameraAttemptId && !selfCheck) rewardedCaptures.push(now);
     const captures = (quiz.captures || []).filter(c => c.entryId !== entryId);
-    captures.push({ entryId, recognizedLabel: label, capturedAt: now, rewardedCaptures });
+    captures.push({ entryId, recognizedLabel: label, capturedAt: now, rewardedCaptures,
+      ...(cameraAttemptId ? {cameraAttemptId, correct: verifiedCorrect} : {}), ...(selfCheck ? {selfCheck, correct, bypassReason} : {}) });
     await ReviewQuiz.updateOne({ _id: id, userId }, { $set: { captures } }, { session });
   });
   return getReviewQuiz(userId, id);
@@ -509,11 +566,12 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
       await validateAssignmentQuiz(userId, quiz, session, assignmentId);
       if (quiz.reviewScope === 'TODAY') {
         const day = await (await import('./learning-review-queue.service')).reviewDayBudget(userId);
-        if (quiz.questions.some(q => day.reviewedWordIds.includes(q.entryId)) || day.reviewedToday + quiz.questions.length > day.dailyLimit)
+        const ownSentences = quiz.questions.filter(q => q.sentence && day.reviewedSentenceIds.includes(q.entryId) && quiz.captures?.some(c => c.entryId === q.entryId && c.sentenceResult));
+        if (quiz.questions.some(q => !q.sentence && day.reviewedWordIds.includes(q.entryId)) || day.reviewedToday + quiz.questions.length - ownSentences.length > day.dailyLimit)
           throw new AppError('Mục tiêu ôn hôm nay đã thay đổi. Hãy mở lại Ôn hôm nay để tạo phiên phù hợp.', 409, 'REVIEW_DAILY_LIMIT');
       }
       const output = [];
-      const entryIds=quiz.questions.map(question=>new Types.ObjectId(question.entryId));
+      const entryIds=quiz.questions.filter(question => !question.sentence).map(question=>new Types.ObjectId(question.entryId));
       const progresses=await WordProgress.find({userId,entryId:{$in:entryIds}}).session(session).lean();
       const publishedEntries=await DictionaryEntry.find({_id:{$in:entryIds},status:EntryStatus.PUBLISHED}).select('categoryId videoUrl').session(session).lean();
       const topics=await Category.find({_id:{$in:quiz.questions.map(q=>q.topicId || quiz.topicId).filter((id): id is string | Types.ObjectId => Boolean(id))}}).select('name status').session(session).lean();
@@ -531,11 +589,21 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
       const requirement = quiz.assignmentId ? (await assignmentContext(userId, quiz.assignmentId, session)).cameraRequirement : undefined;
       for (const [index, question] of quiz.questions.entries()) {
         const capture = (quiz.captures || []).find(c => c.entryId === question.entryId);
+        if (question.sentence) {
+          const result = capture!.sentenceResult!;
+          output.push({entryId: null, unitId: question.entryId, type: 'SENTENCE', topicId: question.topicId!, word: '',
+            score: Number(result.score), stage: String(result.stage), applied: !!result.applied,
+            cameraPass: !!result.cameraPass, selfCheck: !!result.selfCheck, correct: !!result.correct, sentenceResult: result});
+          continue;
+        }
         const selected = question.options?.find(option => option.value === quiz.answers?.[index]);
         const accepted = [question.word, ...(question.aliases || [])].map(normalize);
         const recalled = quiz.recallResponses?.find(row=>row.entryId===question.entryId);
-        const matched = recall ? recalled?.match==='EXACT' && !recalled.usedHint : choice ? quiz.answers?.[index] === question.correctOptionId : accepted.includes(normalize(capture!.recognizedLabel));
-        const score = matched ? 10 : 0;
+        const matched = recall ? recalled?.match==='EXACT' && !recalled.usedHint : choice ? quiz.answers?.[index] === question.correctOptionId :
+          capture?.cameraAttemptId ? !!capture.correct : accepted.includes(normalize(capture!.recognizedLabel));
+        const correct = capture?.selfCheck ? !!capture.correct : matched;
+        const cameraPass = !choice && !recall && matched && !!capture?.cameraAttemptId && !capture.selfCheck;
+        const score = matched && !capture?.selfCheck ? 10 : 0;
         const topicId=question.topicId?new Types.ObjectId(question.topicId):quiz.topicId!;
         const topic=topicsMap.get(String(topicId));
         const previous=progressMap.get(question.entryId);
@@ -546,10 +614,11 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         const eligible=quiz.assignmentId ? topic?.status === 'ACTIVE' : quiz.collectionId?members.has(question.entryId) && topic?.status==='ACTIVE' && (!previous || !!progress):
           stillReview && (!queueEnrollments || topic?.status === 'ACTIVE' && queueEnrollments.has(String(topicId)));
         let applied = !!(eligible && published && (!progress?.reviewedAt || progress.reviewedAt <= quiz.createdAt));
-        const stage = matched ? 'REMEMBERED' : 'REVIEW';
-        const reviewStep=matched?stepAfterCorrect(progress?.reviewStep):stepAfterWrong(progress?.reviewStep);
+        const stage = correct ? 'REMEMBERED' : 'REVIEW';
+        const reviewStep=correct?stepAfterCorrect(progress?.reviewStep):stepAfterWrong(progress?.reviewStep);
         let cameraRequired = false;
-        if (applied) {
+        // Verified attempts and explicit self-checks may review an already-due word even on failure.
+        if (applied && !capture?.selfCheck && !capture?.cameraAttemptId) {
           try {
             await assertCameraProgress(userId, topicId, new Types.ObjectId(question.entryId), previous, entriesMap.get(question.entryId), session, quiz.assignmentId);
           } catch (error) {
@@ -560,7 +629,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         }
         if (applied) {
           progressWrites.push({updateOne:{filter:{userId,entryId:new Types.ObjectId(question.entryId)},
-            update:{$set:{topicId,stage,reviewedAt:new Date(),reviewStep,nextReviewAt:matched?nextReviewAt(reviewStep):null,
+            update:{$set:{topicId,stage,reviewedAt:new Date(),reviewStep,nextReviewAt:correct?nextReviewAt(reviewStep):null,
               ...(quiz.assignmentId && requirement !== 'REQUIRED' && matched && !previous?.assignmentMasteryWithoutCameraAt ? {assignmentMasteryWithoutCameraAt: new Date()} : {})}},upsert:!!quiz.collectionId || !!quiz.assignmentId}});
           if(quiz.collectionId)enrollments.set(String(topicId),topicId);
           if(quiz.collectionId && !previous)events.push({userId,topicId,entryId:question.entryId,word:question.word,topicName:topic?.name || question.topicName || 'Chủ đề',kind:'SELF_RATED',stage,firstLearning:true});
@@ -574,7 +643,8 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
             definition:question.definition || '',usageExample:question.usageExample || ''} : choice ? { selectedAnswer: selected?.label || '', correctAnswer: question.word,
             definition: question.definition || '', usageExample: question.usageExample || '' } : { recognizedLabel: capture!.recognizedLabel }),
           score, feedback: recall ? (matched?'Bạn tự nhớ đúng nghĩa ký hiệu.':'Từ đã dùng gợi ý hoặc đối chiếu được giữ ở Ôn tập để củng cố.') : choice ? (matched ? 'Bạn đã chọn đúng nghĩa của ký hiệu.' : 'Chưa đúng. Hãy xem lại mẫu ký hiệu và đáp án.')
-            : matched ? 'Camera nhận diện đúng ký hiệu.' : 'Ký hiệu nhận diện chưa khớp. Hãy xem lại mẫu và ôn tập thêm.', stage, applied, ...(cameraRequired ? {cameraRequired:true} : {}) });
+            : capture?.selfCheck ? 'Đã lưu tự đối chiếu; đây không phải kết quả camera đạt.' : matched ? 'Camera nhận diện đúng ký hiệu.' : 'Ký hiệu nhận diện chưa khớp. Hãy xem lại mẫu và ôn tập thêm.', stage, applied,
+          ...(!choice && !recall ? {cameraPass, selfCheck: !!capture?.selfCheck, correct} : {}), ...(cameraRequired ? {cameraRequired:true} : {}) });
       }
       if(progressWrites.length)await WordProgress.bulkWrite(progressWrites,{session});
       if(enrollments.size)await TopicEnrollment.bulkWrite([...enrollments.values()].map(topicId=>({updateOne:{filter:{userId,topicId},update:{$setOnInsert:{userId,topicId}},upsert:true}})),{session});
@@ -582,7 +652,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
       const score = Math.round(output.reduce((sum, item) => sum + item.score, 0) / output.length * 10) / 10;
       const independent=output.filter(item=>item.score===10).length;
       if (quiz.assignmentId) await touchAssignmentQuiz(userId, quiz, session, output.length, independent, true);
-      const newlyRemembered = output.filter(item => item.applied && item.stage === 'REMEMBERED' && progressMap.get(item.entryId)?.stage !== 'REMEMBERED').map(item => new Types.ObjectId(item.entryId));
+      const newlyRemembered = output.filter(item => item.entryId && item.applied && item.stage === 'REMEMBERED' && progressMap.get(item.entryId)?.stage !== 'REMEMBERED').map(item => new Types.ObjectId(item.entryId!));
       if (newlyRemembered.length) await recordAssignmentCompletion(userId, newlyRemembered, session);
       const assisted=recall?output.filter(item=>item.score===0 && ('matchStatus' in item) && (item.matchStatus==='EXACT' || item.selfAssessment==='SAME_MEANING')).length:0;
       const result = { source: recall?'video-recall':choice ? 'video-choice' : 'sign-ai-camera', score, total: output.length,

@@ -1,4 +1,5 @@
-import { randomInt, randomUUID } from 'node:crypto';
+import { createHash, randomInt, randomUUID } from 'node:crypto';
+import {z} from 'zod';
 import { ClientSession, PipelineStage, Types } from 'mongoose';
 import { AppError } from '../common/errors/AppError';
 import {Category, CategoryStatus} from '../models/Category.model';
@@ -10,7 +11,23 @@ import {LearningEvent} from '../models/LearningEvent.model';
 import { userTransaction } from './user-data.service';
 import { FIRST_REMEMBER_STEP, nextReviewAt, stepAfterCorrect, stepAfterWrong } from './learning-schedule.service';
 import {sentencePublicationFilter as visible, availableSentenceConstituents} from './sentence-publication.service';
+import {withLearningAssets, withAvailableMedia} from './learning.service';
+import {ReviewQuiz} from '../models/ReviewQuiz.model';
 import {assignmentContext, assignmentSentenceContext, advanceAssignmentTiming, newAssignmentTiming, recordAssignmentWork, recordAssignmentCompletion} from './assignment-context.service';
+import {consumeCameraReceipt} from './camera-practice.service';
+
+const cameraId = z.string().regex(/^[a-f0-9]{24}$/i).transform(value => value.toLowerCase());
+export const sentenceCameraReviewSchema = z.object({
+  attemptId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/), contentVersion: z.number().int().min(1),
+  progressAttempts: z.number().int().min(0), mode: z.enum(['LEARN', 'REVIEW']).default('LEARN'),
+  quizId: cameraId.optional(), assignmentId: cameraId.optional(),
+  words: z.array(z.discriminatedUnion('source', [
+    z.object({entryId: cameraId, source: z.literal('CAMERA'), outcome: z.enum(['PASS', 'FAIL']), cameraAttemptId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/)}).strict(),
+    z.object({entryId: cameraId, source: z.literal('SELF_CHECK'), outcome: z.enum(['PASS', 'FAIL']),
+      bypassReason: z.enum(['NO_CAMERA', 'PERMISSION_DENIED', 'NO_TEMPLATE', 'CAMERA_DISABLED'])}).strict(),
+  ])).min(1).max(50),
+}).strict();
+export type SentenceCameraReview = z.infer<typeof sentenceCameraReviewSchema>;
 
 const sentenceErrors: Record<string, string> = {
   TOPIC_NOT_FOUND: 'Chủ đề không còn khả dụng. Vui lòng chọn chủ đề khác.',
@@ -155,7 +172,7 @@ function reviewSnapshot(userId: Types.ObjectId, topicId?: Types.ObjectId) {
   reviewSnapshots.set(key, snapshot);
   return snapshot;
 }
-export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topicId?: Types.ObjectId) {
+export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topicId?: Types.ObjectId, options: {camera?: boolean} = {}) {
   const snapshot = await reviewSnapshot(userId, topicId);
   const result = {...snapshot, items: snapshot.items.slice(0, limit)};
   const ids = new Set<string>(result.items.map((r: {unitId: Types.ObjectId}) => String(r.unitId)));
@@ -163,7 +180,7 @@ export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topi
   const units = topicIds.length ? await userTransaction(userId, async session => {
     const active = await Category.find({_id: {$in: topicIds}, status: CategoryStatus.ACTIVE}).select('_id').session(session).lean();
     const rows = await topicAccess(userId, active.map(topic => topic._id), session);
-    return sentenceUnitDtos(rows, ids).filter(unit => !unit.locked);
+    return (options.camera ? await cameraSentenceDtos(rows, session, ids) : sentenceUnitDtos(rows, ids)).filter(unit => !unit.locked);
   }) : [];
   const order = new Map(result.items.map((r: {unitId: Types.ObjectId}, i: number) => [String(r.unitId), i]));
   units.sort((a, b) => Number(order.get(a.id)) - Number(order.get(b.id)));
@@ -205,10 +222,135 @@ export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.Obje
   const {assignmentId} = options;
   return userTransaction(userId, async session => {
     await topicAvailable(topicId, session);
-    const result = sentenceUnitDtos(await topicAccess(userId, topicId, session, assignmentId), unitIds, assignmentId ? await assignmentMeanings(session) : undefined);
+    const context = options.camera && assignmentId ? await assignmentContext(userId, assignmentId, session) : null;
+    const wordContext = context && context.assignment.kind !== 'SENTENCES' ? context : null;
+    const rows = (await topicAccess(userId, topicId, session, wordContext ? undefined : assignmentId)).filter(({unit}) => !wordContext ||
+      unit.constituentEntryIds.every(id => wordContext.entryIds.some(entry => entry.equals(id))));
+    const result = options.camera ? await cameraSentenceDtos(rows, session, unitIds) :
+      sentenceUnitDtos(rows, unitIds, assignmentId ? await assignmentMeanings(session) : undefined);
     return { units: result, summary: { total: result.length, unlocked: result.filter(u => !u.locked).length,
       seen: result.filter(u => u.progress?.seen).length, meaningCorrect: result.filter(u => u.progress?.meaningCorrect).length,
       due: result.filter(u => !u.locked && u.progress?.stage === 'REVIEW').length } };
+  });
+}
+async function cameraSentenceDtos(rows: Awaited<ReturnType<typeof topicAccess>>, session: ClientSession, unitIds?: Set<string>) {
+  const base = sentenceUnitDtos(rows, unitIds);
+  const selected = rows.filter(row => base.some(dto => dto.id === String(row.unit._id)));
+  const ids = selected.filter(row => !row.state.locked).flatMap(row => row.unit.constituentEntryIds);
+  const entries = await DictionaryEntry.find({_id: {$in: ids}, status: EntryStatus.PUBLISHED})
+    .select('word categoryId videoUrl thumbnailUrl imageUrls').session(session).lean();
+  const active = new Set((await Category.find({_id: {$in: entries.map(entry => entry.categoryId)}, status: CategoryStatus.ACTIVE})
+    .select('_id').session(session).lean()).map(topic => String(topic._id)));
+  return withLearningAssets(entries, () => {
+    const words = new Map(entries.filter(entry => active.has(String(entry.categoryId))).map(entry => {
+      const media = withAvailableMedia(entry as unknown as Record<string, unknown>);
+      return [String(entry._id), {entryId: String(entry._id), topicId: String(entry.categoryId), word: entry.word, videoUrl: media.videoUrl,
+        thumbnailUrl: media.thumbnailUrl, signTemplate: media.signTemplate, cameraExempt: media.cameraExempt}];
+    }));
+    return base.map(dto => {
+      const {unit, state} = selected.find(row => String(row.unit._id) === dto.id)!;
+      if (!state.locked && unit.constituentEntryIds.some(id => !words.has(String(id)))) {
+        return {...dto, videoUrl: undefined, locked: true, lockReason: 'CONTENT_UNAVAILABLE', availableExerciseTypes: [],
+          orderReviewStatus: unit.orderReviewStatus, orderApproved: orderingApproved(unit)};
+      }
+      return {...dto, orderReviewStatus: unit.orderReviewStatus, orderApproved: orderingApproved(unit),
+        ...(!state.locked ? {vietnameseMeaning: unit.vietnameseMeaning, progressAttempts: state.progress?.attempts ?? 0,
+          words: (orderingApproved(unit) ? unit.allowedOrderings[0] : unit.constituentEntryIds.map(String)).map(id => words.get(id)!)} : {})};
+    });
+  });
+}
+
+/** Sentence unlocks permit camera practice even before the constituent's lesson prefix. */
+export async function hasUnlockedCameraSentence(userId: Types.ObjectId, entryId: Types.ObjectId, session: ClientSession) {
+  const units = await SentenceUnit.find({...visible, constituentEntryIds: entryId}).session(session);
+  for (const unit of units) {
+    if (!await Category.exists({_id: unit.topicId, status: CategoryStatus.ACTIVE}).session(session)) continue;
+    const entries = await DictionaryEntry.find({_id: {$in: unit.constituentEntryIds}, status: EntryStatus.PUBLISHED}).select('categoryId').session(session).lean();
+    if (entries.length !== unit.constituentEntryIds.length) continue;
+    const topics = [...new Set(entries.map(entry => String(entry.categoryId)))];
+    if (await Category.countDocuments({_id: {$in: topics}, status: CategoryStatus.ACTIVE}).session(session) !== topics.length) continue;
+    if (!(await access(userId, unit, session)).locked) return true;
+  }
+  return false;
+}
+
+export async function reviewSentenceCamera(userId: Types.ObjectId, id: Types.ObjectId, input: SentenceCameraReview) {
+  const body = sentenceCameraReviewSchema.parse(input);
+  const receiptId = new Types.ObjectId(createHash('sha256').update(`${userId}:${id}:${body.attemptId}`).digest('hex').slice(0, 24));
+  const submission = JSON.stringify(body);
+  return userTransaction(userId, async session => {
+    const unit = await SentenceUnit.findOne({_id: id, ...visible}).select('+allowedOrderings').session(session);
+    if (!unit) throw fail('SENTENCE_NOT_FOUND', 404);
+    if (unit.contentVersion !== body.contentVersion) throw fail('CONTENT_CHANGED');
+    const context = body.assignmentId ? await assignmentContext(userId, body.assignmentId, session) : null;
+    const assignedSentence = !!context?.units.some(assigned => assigned._id.equals(id) && assigned.contentVersion === unit.contentVersion);
+    if (context && !assignedSentence && unit.constituentEntryIds.some(entry => !context.entryIds.some(assigned => assigned.equals(entry)))) {
+      throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
+    }
+    const state = await access(userId, unit, session, assignedSentence);
+    if (state.locked) throw fail(state.reason!);
+    const entries = await DictionaryEntry.find({_id: {$in: unit.constituentEntryIds}, status: EntryStatus.PUBLISHED}).select('categoryId').session(session).lean();
+    const topicIds = [...new Set(entries.map(entry => String(entry.categoryId)))];
+    if (await Category.countDocuments({_id: {$in: topicIds}, status: CategoryStatus.ACTIVE}).session(session) !== topicIds.length) throw fail('CONTENT_UNAVAILABLE');
+    const wordTopics = new Map(entries.map(entry => [String(entry._id), entry.categoryId]));
+    const quiz = body.quizId ? await ReviewQuiz.findOne({_id: body.quizId, userId, kind: 'CAMERA'}).session(session) : null;
+    if (body.quizId && (!quiz || !quiz.questions.some(q => q.sentence?.id === String(id) && q.sentence.contentVersion === body.contentVersion))) throw fail('EXERCISE_NOT_FOUND', 404);
+    if (quiz?.assignmentId && String(quiz.assignmentId) !== body.assignmentId) throw fail('EXERCISE_NOT_FOUND', 404);
+    const previous = await SentenceExercise.findOne({_id: receiptId, userId, unitId: id, type: 'CAMERA'}).session(session);
+    if (previous) {
+      if (previous.submission !== submission) throw fail('ANSWER_ALREADY_SUBMITTED');
+      return {...previous.cameraResult!, replayed: true};
+    }
+    if (quiz && (quiz.status !== 'DRAFT' || quiz.gradingUntil && quiz.gradingUntil > new Date())) throw fail('EXERCISE_EXPIRED');
+    if (quiz && (body.mode !== 'REVIEW' || quiz.questions.find(q => q.sentence?.id === String(id))?.sentence.progressAttempts !== body.progressAttempts)) throw fail('SENTENCE_NOT_DUE');
+    const p = state.progress!;
+    if (body.progressAttempts !== p.attempts || body.mode === 'REVIEW' && !isSentenceDue(p)) throw fail('SENTENCE_NOT_DUE');
+    const expected = orderingApproved(unit) ? unit.allowedOrderings[0] : unit.constituentEntryIds.map(String);
+    if (body.words.map(word => word.entryId).join() !== expected.join()) throw fail('INVALID_SENTENCE_ANSWER', 400);
+    // Provisional constituent order is disclosed, never graded as an approved signing sequence.
+    if (!orderingApproved(unit) && body.words.some(word => word.source === 'CAMERA')) throw fail('ORDER_NOT_APPROVED');
+    const items = [];
+    for (const word of body.words) {
+      if (word.source === 'CAMERA') {
+        const receipt = await consumeCameraReceipt(userId, word.cameraAttemptId, session, {entryId: word.entryId,
+          topicId: wordTopics.get(word.entryId)!, assignmentId: body.assignmentId ?? null,
+          createdAt: {$gte: quiz?.createdAt ?? new Date(Date.now() - 30 * 60000)}});
+        if (!receipt?.camera || receipt.camera.outcome !== word.outcome || word.outcome === 'PASS' && !receipt.camera.passed) {
+          throw new AppError('Kết quả camera không thuộc từ hoặc phiên hiện tại.', 400, 'INVALID_CAMERA_RECEIPT');
+        }
+      }
+      items.push({...word, cameraPass: word.source === 'CAMERA' && word.outcome === 'PASS'});
+    }
+    const correct = items.every(word => word.outcome === 'PASS');
+    const cameraPass = items.every(word => word.cameraPass);
+    const schedules = body.mode === 'REVIEW' || p.firstTryCorrect === 0 && correct;
+    const reviewStep = correct ? (p.firstTryCorrect > 0 ? stepAfterCorrect(p.reviewStep) : FIRST_REMEMBER_STEP) : stepAfterWrong(p.reviewStep);
+    const stage = correct ? 'REMEMBERED' : 'REVIEW';
+    const due = correct ? nextReviewAt(reviewStep) : null;
+    await SentenceProgress.updateOne({_id: p._id}, {$inc: {attempts: 1, firstTryCorrect: correct ? 1 : 0},
+      $set: {seen: true, ...(schedules ? {stage, reviewStep, nextReviewAt: due} : {})}}, {session});
+    const result = {unitId: String(id), contentVersion: unit.contentVersion, correct, cameraPass, score: cameraPass ? 10 : 0,
+      selfCheck: items.some(word => word.source === 'SELF_CHECK'), items, applied: true,
+      stage: schedules ? stage : p.stage, reviewStep: schedules ? reviewStep : p.reviewStep,
+      nextReviewAt: schedules ? due : p.nextReviewAt, progressAttempts: p.attempts + 1, replayed: false};
+    const now = new Date();
+    await SentenceExercise.create([{_id: receiptId, userId, unitId: id, contentVersion: unit.contentVersion, type: 'CAMERA',
+      ...(body.assignmentId ? {assignmentId: body.assignmentId} : {}),
+      mode: body.mode, progressAttempts: p.attempts, options: [], submission, correct, answeredAt: now,
+      expiresAt: new Date(+now + 30 * 60000), purgeAt: new Date(+now + 7 * 86400000), cameraResult: result}], {session});
+    if (body.mode === 'REVIEW' || assignedSentence) {
+      const topic = await Category.findById(unit.topicId).select('name').session(session);
+      await LearningEvent.create([{userId, topicId: unit.topicId, topicName: topic!.name, kind: 'SENTENCE_REVIEWED',
+        ...(assignedSentence ? {assignmentId: body.assignmentId, cameraRequirement: 'NOT_APPLICABLE'} : {}),
+        unitId: id, contentVersion: unit.contentVersion, quizId: quiz?._id ?? null, score: cameraPass ? 10 : 0, stage}], {session});
+    }
+    if (assignedSentence) await recordAssignmentWork(userId, context!.assignment._id, session, 0, 1, Number(correct));
+    if (correct) await recordAssignmentCompletion(userId, [id], session, now, 'SENTENCE');
+    if (quiz) {
+      quiz.captures = [...quiz.captures.filter(c => c.entryId !== String(id)), {entryId: String(id), capturedAt: now, sentenceResult: result}];
+      await quiz.save({session});
+    }
+    return result;
   });
 }
 export async function startSentenceExercise(userId: Types.ObjectId, id: Types.ObjectId, type: 'WATCH_AND_PICK_MEANING' | 'ARRANGE_SIGNS', mode: 'LEARN' | 'REVIEW' = 'LEARN', assignmentId?: string) {

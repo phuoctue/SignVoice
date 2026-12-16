@@ -5,7 +5,7 @@ import { requireAuth } from '../common/middlewares/auth.middleware';
 import { requireActiveTrial } from '../common/middlewares/guest-trial.middleware';
 import { AppError } from '../common/errors/AppError';
 import { objectId } from '../services/learning.service';
-import { answerSentence, sentenceTopics, sentenceReviewDue, startSentenceExercise } from '../services/sentence-learning.service';
+import { answerSentence, sentenceTopics, sentenceReviewDue, startSentenceExercise, reviewSentenceCamera, sentenceCameraReviewSchema } from '../services/sentence-learning.service';
 
 const router = Router();
 // Scope middleware to these paths so unrelated learning endpoints keep their existing policy.
@@ -23,6 +23,17 @@ function parse<S extends z.ZodTypeAny>(schema: S, value: unknown): z.output<S> {
 router.get('/sentences/review-due', limiter, wrap(async (req, res) => {
   const query = parse(z.object({limit: z.coerce.number().int().min(1).max(100).default(30), topicId: oid.optional()}).strict(), req.query);
   return res.json({success: true, data: await sentenceReviewDue(req.user!.id, query.limit, query.topicId ? objectId(query.topicId) : undefined)});
+}));
+router.get('/sentences/camera-review-due', limiter, wrap(async (req, res) => {
+  const query = parse(z.object({limit: z.coerce.number().int().min(1).max(100).default(30), topicId: oid.optional()}).strict(), req.query);
+  return res.json({success: true, data: await sentenceReviewDue(req.user!.id, query.limit, query.topicId ? objectId(query.topicId) : undefined, {camera: true})});
+}));
+router.get('/topics/:id/sentences/camera', wrap(async (req, res) => {
+  const query = parse(z.object({assignmentId: oid.optional()}).strict(), req.query);
+  return res.json({success: true, data: await sentenceTopics(req.user!.id, objectId(req.params.id), undefined, {camera: true, assignmentId: query.assignmentId})});
+}));
+router.post('/sentences/:id/camera-review', limiter, wrap(async (req, res) => {
+  return res.json({success: true, data: await reviewSentenceCamera(req.user!.id, objectId(req.params.id), parse(sentenceCameraReviewSchema, req.body))});
 }));
 router.get('/topics/:id/sentences', wrap(async (req, res) => {
   const query = parse(z.object({assignmentId: oid.optional()}).strict(), req.query);

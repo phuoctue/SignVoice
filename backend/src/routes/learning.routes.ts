@@ -260,6 +260,8 @@ router.post('/quizzes/:id/assessment', quizInteractionLimit, wrap(async(req,res)
 }));
 router.patch('/quizzes/:id/captures', quizInteractionLimit, wrap(async (req, res) => {
   const body = parse(z.object({ entryId: z.string().regex(/^[a-f0-9]{24}$/i).transform(value => value.toLowerCase()), recognizedLabel: z.string().trim().max(200),
+    cameraAttemptId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(), selfCheck: z.boolean().optional(), correct: z.boolean().optional(),
+    bypassReason: z.enum(['NO_CAMERA', 'PERMISSION_DENIED', 'NO_TEMPLATE', 'CAMERA_DISABLED']).optional(),
     score: z.unknown().optional(), quality: z.unknown().optional(), durationMs: z.unknown().optional(), assignmentId: assignmentIdSchema }).strict(), req.body);
   const {entryId, recognizedLabel, assignmentId, ...metrics} = body;
   return res.json({ success: true, data: await saveReviewCapture(req.user!.id, objectId(req.params.id), entryId, recognizedLabel, metrics, assignmentId) });

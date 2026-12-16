@@ -15,6 +15,7 @@ import {assertCameraAttemptAllowed, assertCameraMetrics, learningAnomaly} from '
 const version = z.string().regex(/^[A-Za-z0-9._:-]{1,64}$/);
 export const cameraAttemptSchema = z.object({
   assignmentId: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
+  collectionId: z.string().regex(/^[a-f0-9]{24}$/i).optional(),
   attemptId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/),
   entryId: z.string().regex(/^[a-f0-9]{24}$/i).transform(value => value.toLowerCase()),
   score: z.number().finite().min(0).max(1), quality: z.number().finite().min(0).max(1),
@@ -132,6 +133,15 @@ export async function assertCameraProgress(userId: Types.ObjectId, topicId: Type
 }
 const attemptConflict = () => new AppError('Mã lần thử đã được dùng với dữ liệu khác.', 409, 'CAMERA_ATTEMPT_CONFLICT');
 
+/** Consume inside the caller's result transaction so failed submissions release their receipts. */
+export async function consumeCameraReceipt(userId: Types.ObjectId, attemptId: string, session: ClientSession,
+  context: {entryId: string; topicId: string | Types.ObjectId; assignmentId: string | Types.ObjectId | null; createdAt: {$gte: Date}}) {
+  const receipt = await LearningEvent.findOneAndUpdate({userId, kind: 'CAMERA', 'camera.attemptId': attemptId,
+    'camera.consumedAt': {$exists: false}, ...context}, {$set: {'camera.consumedAt': new Date()}}, {session, returnDocument: 'after'}).lean();
+  if (!receipt?.camera) throw new AppError('Kết quả camera không thuộc từ hoặc đã được sử dụng.', 400, 'INVALID_CAMERA_RECEIPT');
+  return receipt;
+}
+
 export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types.ObjectId, input: unknown) {
   const parsed = cameraAttemptSchema.safeParse(input);
   if (!parsed.success) {
@@ -143,10 +153,17 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
   const fingerprint = createHash('sha256').update(JSON.stringify({ topicId: String(topicId), ...body })).digest('hex');
   const policy = cameraPolicy();
   return userTransaction(userId, async session => {
-    const context = body.assignmentId ? await (await import('./assignment-context.service')).assignmentContext(userId, body.assignmentId, session, topicId, [body.entryId]) : null;
+    const context = body.assignmentId ? await (await import('./assignment-context.service')).assignmentContext(userId, body.assignmentId, session) : null;
+    if (context && !context.entryIds.some(id => String(id) === body.entryId) &&
+        !context.units.some(unit => unit.constituentEntryIds.some(id => String(id) === body.entryId))) {
+      throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
+    }
+    if (body.collectionId) {
+      const collection = await (await import('./sign-collection.service')).ownedCollection(userId, new Types.ObjectId(body.collectionId), session);
+      if (!collection.entryIds.some(id => String(id) === body.entryId)) throw new AppError('Từ không thuộc bộ sưu tập.', 404, 'COLLECTION_NOT_FOUND');
+    }
     const topic = await Category.findOne({ _id: topicId, status: CategoryStatus.ACTIVE }).session(session).lean();
     if (!topic) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
-    if (!await TopicEnrollment.exists({ userId, topicId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
     const entries = await DictionaryEntry.find({ categoryId: topicId, status: EntryStatus.PUBLISHED }).select('word videoUrl').sort({ word: 1, _id: 1 }).session(session).lean();
     return withSignTemplates(entries.map(entry => entry.videoUrl), async () => {
       const index = entries.findIndex(entry => String(entry._id) === body.entryId);
@@ -161,8 +178,12 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
       if (body.scorerVersion !== policy.scorerVersion) throw new AppError('Phiên bản chấm camera đã thay đổi. Hãy tải lại bài.', 409, 'CAMERA_SCORER_MISMATCH');
       const progress = await WordProgress.find({ userId, entryId: { $in: entries.map(entry => entry._id) } }).select('entryId stage camera updatedAt').session(session).lean();
       const byId = new Map(progress.map(row => [String(row.entryId), row]));
+      const previous = byId.get(body.entryId);
+      const reviewable = !!body.assignmentId || !!body.collectionId || ['REMEMBERED', 'REVIEW'].includes(previous?.stage ?? '') ||
+        !!previous?.camera?.passedAt || await (await import('./sentence-learning.service')).hasUnlockedCameraSentence(userId, entries[index]._id, session);
+      if (!reviewable && !await TopicEnrollment.exists({userId, topicId}).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
       const order = entries.map(entry => ({ videoUrl: entry.videoUrl, stage: byId.get(String(entry._id))?.stage, cameraStatus: cameraStatus(byId.get(String(entry._id)), entry) }));
-      const gate = body.assignmentId ? {pageUnlocked: true, unlocked: true} : lessonGates(order, policy.enabled)[index];
+      const gate = reviewable ? {pageUnlocked: true, unlocked: true} : lessonGates(order, policy.enabled)[index];
       if (!gate.pageUnlocked) throw new AppError('Hãy hoàn thành trang học trước để mở trang này.', 409, 'LESSON_PAGE_LOCKED');
       if (!gate.unlocked) throw new AppError('Hãy hoàn tất thực hành các từ trước để mở bài này.', 409, 'CAMERA_LESSON_LOCKED');
       const template = signTemplateForVideo(entries[index].videoUrl);
@@ -173,7 +194,6 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
         if (!template) throw new AppError('Chưa có mẫu đối chiếu khả dụng.', 409, 'CAMERA_TEMPLATE_UNAVAILABLE');
         if (body.templateVersion !== template.version) throw new AppError('Mẫu đối chiếu đã thay đổi. Hãy tải lại bài.', 409, 'CAMERA_TEMPLATE_MISMATCH');
       }
-      const previous = byId.get(body.entryId);
       const bypass = body.outcome === 'BYPASS';
       const notApplicable = bypass && (body.bypassReason === 'NO_CAMERA' || body.bypassReason === 'PERMISSION_DENIED');
       const passed = !bypass && body.score >= policy.thresholds.score && body.quality >= policy.thresholds.quality;
