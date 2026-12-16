@@ -143,10 +143,33 @@ function readHistory(request: Request, signal: AbortSignal) {
 	);
 }
 
+function useSecondaryRead(desktop: boolean) {
+	const target = useRef<HTMLElement>(null);
+	const [reached, setReached] = useState(false);
+	const enabled = desktop || reached;
+	useEffect(() => {
+		if (enabled) return;
+		if (!target.current || !("IntersectionObserver" in window)) {
+			setReached(true);
+			return;
+		}
+		const observer = new IntersectionObserver((entries) => {
+			if (entries.some((entry) => entry.isIntersecting)) {
+				setReached(true);
+				observer.disconnect();
+			}
+		}, { rootMargin: "120px" });
+		observer.observe(target.current);
+		return () => observer.disconnect();
+	}, [enabled]);
+	return { target, enabled, onFocusCapture: () => setReached(true) };
+}
+
 function useHomeRead<T>(
 	read: (request: Request, signal: AbortSignal) => Promise<T>,
 	message: string,
 	refreshOnVisible = false,
+	enabled = true,
 ) {
 	const { request } = useAppAccount();
 	const [state, setState] = useState<{
@@ -177,6 +200,7 @@ function useHomeRead<T>(
 	}, [request, read, message]);
 
 	useEffect(() => {
+		if (!enabled) return;
 		void load();
 		function refresh() {
 			if (
@@ -195,7 +219,7 @@ function useHomeRead<T>(
 			document.removeEventListener("visibilitychange", refresh);
 			window.removeEventListener("focus", refresh);
 		};
-	}, [load, refreshOnVisible]);
+	}, [load, refreshOnVisible, enabled]);
 
 	return { ...state, load };
 }
@@ -782,10 +806,11 @@ function DictionaryTile({ entry }: { entry: FeaturedEntry }) {
 	);
 }
 
-function Dictionary() {
+function Dictionary({ desktop }: { desktop: boolean }) {
   const c = useT("home");
-	const dictionary = useHomeRead(readDictionary, c("unableToLoadTheDictionary"));
-	const focusTarget = useRef<HTMLElement>(null);
+	const secondary = useSecondaryRead(desktop);
+	const dictionary = useHomeRead(readDictionary, c("unableToLoadTheDictionary"), false, secondary.enabled);
+	const focusTarget = secondary.target;
 	return (
 		<section
 			className="home-dictionary"
@@ -793,6 +818,7 @@ function Dictionary() {
 			aria-labelledby="home-dictionary-title"
 			tabIndex={-1}
 			ref={focusTarget}
+			onFocusCapture={secondary.onFocusCapture}
 		>
 			<div className="home-section-title">
 				<h2 id="home-dictionary-title">{c("signDictionary")}</h2>
@@ -841,8 +867,9 @@ const conversationKinds: Record<
 };
 
 
-	const { data, busy, error, load } = useHomeRead(readHistory, c("unableToLoadDataPleaseTryAgain"));
-	const focusTarget = useRef<HTMLElement>(null);
+	const secondary = useSecondaryRead(desktop);
+	const { data, busy, error, load } = useHomeRead(readHistory, c("unableToLoadDataPleaseTryAgain"), false, secondary.enabled);
+	const focusTarget = secondary.target;
 	const items = data?.slice(0, desktop ? 3 : 2) ?? [];
 	return (
 		<section
@@ -851,6 +878,7 @@ const conversationKinds: Record<
 			aria-labelledby="home-history-title"
 			tabIndex={-1}
 			ref={focusTarget}
+			onFocusCapture={secondary.onFocusCapture}
 		>
 			<div className="home-section-title">
 				<h2 id="home-history-title">{c("recentConversations")}</h2>
@@ -965,7 +993,7 @@ export default function AppHome() {
 				/>
 			)}
 			<TeacherEntry discovery />
-			<Dictionary />
+			<Dictionary desktop={desktop} />
 			<RecentHistory desktop={desktop} />
 		</div>
 	);
