@@ -36,9 +36,12 @@ async function run() {
         const ok = data => route.fulfill({json: {success: true, data}});
         if (p.endsWith('/auth/me')) return ok({id: user, displayName: 'Minh An', isGuest: false, role: 'USER', permissions: teacher ? ['teacher:use'] : []});
         if (p === '/api/v1/teachers/me') return failed ? route.fulfill({status: 503, json: {success: false}}) : ok(status && {id, userId: user, displayName: 'Minh An', organisation: 'Hoa Mai', role: 'TEACHER', message: '', status, version: 1, reviewReason: 'Cần xác minh lại nơi công tác.', reviewedAt: status === 'PENDING' ? null : '2026-12-11T12:00:00Z', createdAt: '2026-12-10T00:00:00Z', ...(retryAt !== undefined ? {retryAt} : {}), ...(cooldownResetAt ? {cooldownResetAt} : {})});
+        if (p === '/api/v1/teachers/onboarding') return ok({understood: false});
         if (p === '/api/v1/users/notifications') return ok({items: noticesEmpty ? [] : notices, total: noticesEmpty ? 0 : 2, unread: noticesEmpty ? 0 : 1});
-        if (p === '/api/v1/sign-collections') return ok({items: empty ? [] : [{_id: id, name: 'Gia đình thân yêu', wordCount: 8, shared: true, thumbnailUrl: media}], pagination: {page: 1, pages: 1, total: empty ? 0 : 1}});
+        if (p === '/api/v1/sign-collections' || p === '/api/v1/collection-teaching/owned') return ok({items: empty ? [] : [{_id: id, name: 'Gia đình thân yêu', wordCount: 8, libraryWordCount: 8, personalWordCount: 0, shared: true, thumbnailUrl: media}], pagination: {page: 1, pages: 1, total: empty ? 0 : 1}});
+        if (p === '/api/v1/collection-teaching/granted') return ok({items: [], page: 1, pages: 1});
         if (p === `/api/v1/sign-collections/${id}`) return ok({collection: {_id: id, name: 'Gia đình thân yêu', wordCount: 8, shareCode: 'b'.repeat(32)}, items: [{_id: '5'.repeat(24), word: 'Mẹ', thumbnailUrl: media, definition: 'Người mẹ trong gia đình.'}], pagination: {page: 1, pages: 1, total: 1}});
+        if (p === '/api/v1/realtime') return route.fulfill({status: 503, body: ''});
         return route.fallback();
       });
       const page = await context.newPage(), errors = [];

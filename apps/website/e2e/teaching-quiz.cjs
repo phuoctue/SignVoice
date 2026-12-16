@@ -123,6 +123,7 @@ async function run() {
     await peer.getByTestId('teacher-sharing-help').waitFor();
     // These fixture pages have no live stream yet; allow shell idle reads to finish before measuring.
     await teacherPage.getByRole('button', {name: 'Đã hiểu', exact: true}).focus();
+    await Promise.all([teacherPage, peer].map(p => p.evaluate(() => new Promise(resolve => (window.requestIdleCallback ?? (cb => setTimeout(cb, 250)))(() => setTimeout(resolve, 0))))));
     await Promise.all([teacherPage.waitForLoadState('networkidle'), peer.waitForLoadState('networkidle')]);
     const beforeAck = teacherRequests.length;
     await teacherPage.keyboard.press('Enter');
