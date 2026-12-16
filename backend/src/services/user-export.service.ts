@@ -3,7 +3,7 @@ import type {Response} from 'express';
 import type {Model, Types} from 'mongoose';
 import {User} from '../models/User.model';
 import {TeacherApplication} from '../models/TeacherApplication.model';
-import {Classroom, ClassMembership, ClassInvitation} from '../models/Class.model';
+import {Classroom, ClassMembership, ClassInvitation, Assignment, AssignmentProgress} from '../models/Class.model';
 import {CollectionTeachingGrant} from '../models/CollectionTeachingGrant.model';
 import {UserSettings} from '../models/UserSettings.model';
 import {Favorite} from '../models/Favorite.model';
@@ -44,8 +44,17 @@ function practiceDto(row: Row) {
   })};
 }
 const groups: Group[] = [
-  {key: 'classMemberships', model: ClassMembership, classroom: true, select: '-_id classId role state classAlias consentAt consentVersion eligibilityConfirmedAt joinedAt pendingExpiresAt'},
-  {key: 'classesOwned', model: Classroom, classroom: true, filter: id => ({ownerUserId: id}), select: '_id name description level joinMode status createdAt', dto: row => {
+  {key: 'classMemberships', model: ClassMembership, classroom: true, select: '-_id classId role state classAlias consentAt consentVersion eligibilityConfirmedAt joinedAt pendingExpiresAt',
+    dto: row => row.state === 'REMOVED' ? {classId: row.classId, state: row.state} : row},
+  {key: 'assignmentProgress', model: AssignmentProgress, classroom: true,
+    select: '-_id assignmentId cameraNotApplicable cameraNotApplicableReason lastNudgeAt startedAt completedAt activeSeconds attempts answered correct'},
+  {key: 'assignmentsCreated', model: Assignment, classroom: true, filter: id => ({createdBy: id}), select: '_id classId title kind dueAt items', dto: row => ({
+    assignmentId: String(row._id), classId: row.classId, title: row.title, kind: row.kind, dueAt: row.dueAt, itemCount: (row.items as unknown[]).length,
+  })},
+  {key: 'teacherProfile', model: TeacherApplication, classroom: true, select: '-_id status organisation message reviewedAt reviewReason', dto: row => ({
+    status: row.status, organization: row.organisation, contactNote: row.message, reviewedAt: row.reviewedAt, reviewReason: row.reviewReason,
+  })},
+  {key: 'classesOwned', model: Classroom, classroom: true, filter: id => ({ownerUserId: id}), select: '_id name level joinMode status createdAt', dto: row => {
     const {_id, ...rest} = row; return {classId: String(_id), ...rest};
   }},
   {key: 'classInvitations', model: ClassInvitation, classroom: true, select: '-_id classId expiresAt createdAt'},
@@ -64,7 +73,7 @@ const groups: Group[] = [
   {key: 'practiceSessions', model: PracticeSession, dto: practiceDto},
   {key: 'rewards', model: RewardGrant, select: 'name description icon kind status grantedAt claimedAt equipped avatarKey frameStyle message'},
   {key: 'sentenceProgress', model: SentenceProgress, select: 'unitId contentVersion unlockedAt stage seen meaningCorrect orderCorrect attempts firstTryCorrect reviewStep nextReviewAt createdAt updatedAt'},
-  {key: 'sentenceExercises', model: SentenceExercise, select: 'unitId contentVersion type mode progressAttempts expiresAt purgeAt submission correct answeredAt createdAt updatedAt'},
+  {key: 'sentenceExercises', model: SentenceExercise, select: 'unitId contentVersion type mode assignmentId progressAttempts expiresAt purgeAt submission correct answeredAt createdAt updatedAt'},
 ];
 
 /** Cancel waiting as well as DB work; a slow/disconnected client cannot retain an export. */

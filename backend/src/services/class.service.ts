@@ -1,6 +1,6 @@
 import {Request} from 'express';
 import {ClientSession, Types} from 'mongoose';
-import {Classroom, ClassMembership, ClassInvitation, type ClassroomDocument} from '../models/Class.model';
+import {Classroom, ClassMembership, ClassInvitation, Assignment, type ClassroomDocument} from '../models/Class.model';
 import {TeacherApplication} from '../models/TeacherApplication.model';
 import {UserNotification} from '../models/Notification.model';
 import {UserSettings} from '../models/UserSettings.model';
@@ -92,6 +92,7 @@ export async function updateClass(req: Request, action: 'update' | 'archive' | '
     else {
       if (row.status === 'ARCHIVED') return classDto(row, context.session);
       row.set({status: 'ARCHIVED', archivedAt: authClock.now(), retentionUntil: new Date(+authClock.now() + 90 * 86400000), ...disabledClassCodes});
+      await Assignment.updateMany({classId: row._id, status: 'ACTIVE'}, {$set: {status: 'CANCELLED'}}, {session: context.session});
       await TeacherApplication.updateOne({userId: req.user!.id, activeClassCount: {$gt: 0}}, {$inc: {activeClassCount: -1}}, {session: context.session});
       const members = await ClassMembership.find({classId: row._id}).select('userId').session(context.session);
       for (const member of members) context.notify.add(String(member.userId));

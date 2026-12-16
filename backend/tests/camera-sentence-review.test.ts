@@ -15,6 +15,11 @@ import {LearningEvent} from '../src/models/LearningEvent.model';
 import {ReviewQuiz} from '../src/models/ReviewQuiz.model';
 import {SentenceUnit} from '../src/models/SentenceUnit.model';
 import {SentenceProgress} from '../src/models/SentenceProgress.model';
+import {User} from '../src/models/User.model';
+import {TeacherApplication} from '../src/models/TeacherApplication.model';
+import {Assignment, AssignmentProgress, Classroom, ClassMembership} from '../src/models/Class.model';
+import {SignCollection} from '../src/models/SignCollection.model';
+import {classConsentVersion} from '../src/services/class-policy';
 
 vi.mock('node:fs/promises', async () => {
   const actual = await vi.importActual<typeof import('node:fs/promises')>('node:fs/promises');
@@ -33,10 +38,25 @@ const start = (extra: Record<string, unknown> = {}) => request(app).post('/api/v
 const capture = (quizId: string, entryId: string, extra: Record<string, unknown> = {}) => request(app)
   .patch(`/api/v1/learning/quizzes/${quizId}/captures`).set('Authorization', auth)
   .send({entryId, recognizedLabel: '', selfCheck: true, correct: true, bypassReason: 'NO_CAMERA', ...extra});
-const recordCamera = (entryId: Types.ObjectId, attemptId: string, passed = true) => request(app)
-  .post(`/api/v1/learning/topics/${topicId}/camera-attempts`).set('Authorization', auth)
+const recordCamera = (entryId: Types.ObjectId, attemptId: string, passed = true, wordTopic = topicId, extra: Record<string, unknown> = {}) => request(app)
+  .post(`/api/v1/learning/topics/${wordTopic}/camera-attempts`).set('Authorization', auth)
   .send({attemptId, entryId: String(entryId), score: passed ? .95 : .1, quality: .95, durationMs: 4000,
-    templateVersion: '1', scorerVersion: 'landmark-dtw-v2', outcome: passed ? 'PASS' : 'FAIL'});
+    templateVersion: '1', scorerVersion: 'landmark-dtw-v2', outcome: passed ? 'PASS' : 'FAIL', ...extra});
+
+async function assignedFixture(kind: 'COLLECTION' | 'SENTENCES' = 'COLLECTION') {
+  const teacherData = (await legacyGuestResponse()).body.data;
+  const teacherId = new Types.ObjectId(teacherData.user.id);
+  await User.updateMany({_id: {$in: [teacherId, userId]}}, {$set: {isGuest: false}});
+  await TeacherApplication.create({userId: teacherId, displayName: 'Teacher', organisation: 'School', role: 'TEACHER', status: 'APPROVED'});
+  const classroom = await Classroom.create({ownerUserId: teacherId, name: 'Camera homework', consentVersion: classConsentVersion});
+  await ClassMembership.create([{classId: classroom._id, userId: teacherId, role: 'TEACHER', state: 'ACTIVE'},
+    {classId: classroom._id, userId, role: 'STUDENT', state: 'ACTIVE', consentVersion: classConsentVersion, consentAt: new Date(), eligibilityConfirmedAt: new Date()}]);
+  const assignment = await Assignment.create({classId: classroom._id, createdBy: teacherId, kind,
+    source: kind === 'SENTENCES' ? {topicId, unitIds: [unitId]} : {collectionId: new Types.ObjectId()},
+    items: kind === 'SENTENCES' ? [{kind: 'SENTENCE', refId: unitId, contentVersion: 1}] : ids.map(refId => ({kind: 'WORD', refId})),
+    title: 'Cross-topic homework', openAt: new Date(Date.now() - 1000), dueAt: new Date(Date.now() + 86400000)});
+  return {classroom, assignment};
+}
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
@@ -177,4 +197,207 @@ it('requires a real receipt for queue camera PASS and disallows disguised self-c
   await capture(quiz._id, String(ids[0]), {cameraAttemptId: 'fake_0001'}).expect(400);
   await request(app).patch(`/api/v1/learning/quizzes/${quiz._id}/captures`).set('Authorization', otherAuth)
     .send({entryId: String(ids[0]), recognizedLabel: '', cameraAttemptId: 'fake_0001'}).expect(404);
+});
+
+it('returns each cross-topic word topic/exemption and verifies its own topic receipt', async () => {
+  const otherTopic = (await Category.create({name: 'Prerequisite', slug: `prereq-${userId}`, status: 'ACTIVE'}))._id;
+  await DictionaryEntry.updateOne({_id: ids[1]}, {$set: {categoryId: otherTopic}});
+  await WordProgress.updateOne({userId, entryId: ids[1]}, {$set: {topicId: otherTopic}});
+  const listed = await request(app).get(`/api/v1/learning/topics/${topicId}/sentences/camera`).set('Authorization', auth).expect(200);
+  expect(listed.body.data.units[0].words[1]).toMatchObject({entryId: String(ids[1]), topicId: String(otherTopic), cameraExempt: false});
+  await recordCamera(ids[0], 'cross_topic_0000').expect(200);
+  await recordCamera(ids[1], 'cross_topic_0001', true, otherTopic).expect(200);
+  const words = ids.map((entryId, i) => ({entryId: String(entryId), source: 'CAMERA', outcome: 'PASS', cameraAttemptId: `cross_topic_000${i}`}));
+  await request(app).post(sentencePath()).set('Authorization', auth).send(submission({words})).expect(200)
+    .expect(res => expect(res.body.data.cameraPass).toBe(true));
+  await Category.updateOne({_id: otherTopic}, {$set: {status: 'ARCHIVED'}});
+  const hidden = await request(app).get(`/api/v1/learning/topics/${topicId}/sentences/camera`).set('Authorization', auth).expect(200);
+  expect(hidden.body.data.units[0]).toMatchObject({locked: true, lockReason: 'CONTENT_UNAVAILABLE'});
+  expect(hidden.body.data.units[0]).not.toHaveProperty('words');
+  expect(hidden.body.data.units[0]).not.toHaveProperty('vietnameseMeaning');
+  await request(app).post(sentencePath()).set('Authorization', auth).send(submission({attemptId: 'hidden_topic_01', mode: 'LEARN', progressAttempts: 1})).expect(409);
+});
+
+it('verifies assignment membership and cross-topic constituents on listing, camera receipts and sentence submission', async () => {
+  const {classroom, assignment} = await assignedFixture();
+  const otherTopic = (await Category.create({name: 'Assigned prerequisite', slug: `assigned-${userId}`, status: 'ACTIVE'}))._id;
+  await DictionaryEntry.updateOne({_id: ids[1]}, {$set: {categoryId: otherTopic}});
+  await TopicEnrollment.deleteMany({userId});
+  await WordProgress.updateMany({userId}, {$set: {stage: 'LEARNING'}});
+  const url = `/api/v1/learning/topics/${topicId}/sentences/camera?assignmentId=${assignment._id}`;
+  await request(app).get(url).set('Authorization', auth).expect(200).expect(res => expect(res.body.data.units).toHaveLength(1));
+  await request(app).get(url).set('Authorization', otherAuth).expect(404);
+  const assignmentId = String(assignment._id);
+  await recordCamera(ids[0], 'assignment_cam_0', true, topicId, {assignmentId}).expect(200);
+  await recordCamera(ids[1], 'assignment_cam_1', true, otherTopic, {assignmentId}).expect(200);
+  const words = ids.map((entryId, i) => ({entryId: String(entryId), source: 'CAMERA', outcome: 'PASS', cameraAttemptId: `assignment_cam_${i}`}));
+  await request(app).post(sentencePath()).set('Authorization', auth).send(submission({words, assignmentId})).expect(200);
+  await ClassMembership.updateOne({classId: classroom._id, userId}, {$set: {state: 'REMOVED'}});
+  await request(app).get(url).set('Authorization', auth).expect(404);
+  await recordCamera(ids[0], 'revoked_assignment', true, topicId, {assignmentId}).expect(404);
+});
+
+it('integrates assigned sentence snapshots without GET unlock writes or double-counting camera results', async () => {
+  const {classroom, assignment} = await assignedFixture('SENTENCES');
+  const assignmentId = String(assignment._id);
+  const otherTopic = (await Category.create({name: 'Sentence prerequisite', slug: `assigned-sentence-${userId}`, status: 'ACTIVE'}))._id;
+  await DictionaryEntry.updateOne({_id: ids[1]}, {$set: {categoryId: otherTopic}});
+  await SentenceProgress.deleteMany({userId});
+  await WordProgress.deleteMany({userId});
+  await TopicEnrollment.deleteMany({userId});
+  const base = `/api/v1/learning/topics/${topicId}/sentences`;
+  const masked = await request(app).get(`${base}?assignmentId=${assignmentId}`).set('Authorization', auth).expect(200);
+  expect(masked.body.data.units[0]).not.toHaveProperty('words');
+  expect(masked.body.data.units[0]).not.toHaveProperty('vietnameseMeaning');
+  const cameraUrl = `${base}/camera?assignmentId=${assignmentId}`;
+  const camera = await request(app).get(cameraUrl).set('Authorization', auth).expect(200);
+  expect(camera.body.data.units[0]).toMatchObject({locked: false, progressAttempts: 0});
+  expect(camera.body.data.units[0].words[1].topicId).toBe(String(otherTopic));
+  expect(await SentenceProgress.countDocuments({userId})).toBe(0);
+  await recordCamera(ids[0], 'assigned_sentence_0', true, topicId, {assignmentId}).expect(200);
+  await recordCamera(ids[1], 'assigned_sentence_1', true, otherTopic, {assignmentId}).expect(200);
+  const words = ids.map((entryId, i) => ({entryId: String(entryId), source: 'CAMERA', outcome: 'PASS', cameraAttemptId: `assigned_sentence_${i}`}));
+  const payload = submission({assignmentId, mode: 'LEARN', words});
+  const send = () => request(app).post(sentencePath()).set('Authorization', auth).send(payload);
+  await send().expect(200); await send().expect(200).expect(res => expect(res.body.data.replayed).toBe(true));
+  expect((await SentenceProgress.findOne({userId, unitId}))!.attempts).toBe(1);
+  expect(await WordProgress.countDocuments({userId, stage: 'REMEMBERED'})).toBe(0);
+  const work = await AssignmentProgress.findOne({userId, assignmentId});
+  expect(work).toMatchObject({answered: 1, correct: 1});
+  expect(work!.completedAt).toBeInstanceOf(Date);
+  await ClassMembership.updateOne({classId: classroom._id, userId}, {$set: {state: 'REMOVED'}});
+  await request(app).get(cameraUrl).set('Authorization', auth).expect(404);
+  await send().expect(404);
+});
+
+it('keeps due homework/collection words reviewable behind a newly required prefix, without enrollment', async () => {
+  await SentenceUnit.updateOne({_id: unitId}, {$set: {status: 'ARCHIVED'}});
+  await TopicEnrollment.deleteMany({userId});
+  await WordProgress.updateOne({userId, entryId: ids[0]}, {$set: {stage: 'LEARNING'}});
+  await WordProgress.updateOne({userId, entryId: ids[1]}, {$set: {assignmentMasteryWithoutCameraAt: new Date()}});
+  await recordCamera(ids[1], 'due_assignment_word').expect(200);
+  await LearningEvent.collection.updateMany({userId, kind: 'CAMERA'}, {$set: {createdAt: new Date(Date.now() - 2100)}});
+  await WordProgress.updateOne({userId, entryId: ids[1]}, {$unset: {camera: 1, assignmentMasteryWithoutCameraAt: 1}, $set: {stage: 'REMEMBERED', nextReviewAt: new Date(0)}});
+  await recordCamera(ids[1], 'due_collection_word').expect(200);
+});
+
+it('allows a previously passed word to refresh its template while preserving template validation', async () => {
+  await SentenceUnit.updateOne({_id: unitId}, {$set: {status: 'ARCHIVED'}});
+  await TopicEnrollment.deleteMany({userId});
+  await WordProgress.updateMany({userId}, {$set: {stage: 'LEARNING'}});
+  await WordProgress.updateOne({userId, entryId: ids[1]}, {$set: {camera: {passedAt: new Date(), templateVersion: 'old'}}});
+  await recordCamera(ids[1], 'updated_template_bad', true, topicId, {templateVersion: 'old'}).expect(409)
+    .expect(res => expect(res.body.error.code).toBe('CAMERA_TEMPLATE_MISMATCH'));
+  await recordCamera(ids[1], 'updated_template_good').expect(200);
+});
+
+it('allows only verified collection contents to bypass enrollment and prefix locks', async () => {
+  await SentenceUnit.updateOne({_id: unitId}, {$set: {status: 'ARCHIVED'}});
+  await TopicEnrollment.deleteMany({userId});
+  await WordProgress.updateMany({userId}, {$set: {stage: 'LEARNING'}});
+  const collection = await SignCollection.create({userId, name: 'Owned words', entryIds: [ids[1]]});
+  const foreign = await SignCollection.create({userId: new Types.ObjectId(), name: 'Foreign words', entryIds: [ids[1]]});
+  await recordCamera(ids[1], 'foreign_collection', true, topicId, {collectionId: String(foreign._id)}).expect(404);
+  await recordCamera(ids[0], 'outside_collection', true, topicId, {collectionId: String(collection._id)}).expect(404);
+  await recordCamera(ids[1], 'owned_collection_01', true, topicId, {collectionId: String(collection._id)}).expect(200);
+});
+
+it('allows the unlearned 20 percent of an unlocked sentence without enrollment', async () => {
+  const more = await DictionaryEntry.create([2, 3, 4].map(i => ({word: `RVBE ${i}`, definition: 'Fixture',
+    categoryId: topicId, createdBy: userId, status: 'PUBLISHED', videoUrl: `https://example.org/${i}.mp4`})));
+  const constituents = [...ids, ...more.map(entry => entry._id)];
+  await SentenceUnit.updateOne({_id: unitId}, {$set: {constituentEntryIds: constituents, allowedOrderings: [constituents.map(String)]}});
+  await SentenceProgress.deleteMany({userId});
+  await TopicEnrollment.deleteMany({userId});
+  await WordProgress.updateOne({userId, entryId: ids[1]}, {$set: {stage: 'LEARNING'}});
+  await WordProgress.create(more.map(entry => ({userId, topicId, entryId: entry._id, stage: 'REMEMBERED'})));
+  await recordCamera(ids[1], 'sentence_80_percent').expect(200);
+  expect(await SentenceProgress.exists({userId, unitId, contentVersion: 1})).toBeTruthy();
+});
+
+it('retains enrollment and prefix gates for genuinely locked new learning', async () => {
+  await WordProgress.updateMany({userId}, {$set: {stage: 'LEARNING'}});
+  await SentenceProgress.deleteMany({userId});
+  await recordCamera(ids[1], 'locked_new_word_1').expect(409)
+    .expect(res => expect(res.body.error.code).toBe('CAMERA_LESSON_LOCKED'));
+  await TopicEnrollment.deleteMany({userId});
+  await recordCamera(ids[0], 'unenrolled_new_01').expect(409)
+    .expect(res => expect(res.body.error.code).toBe('NOT_ENROLLED'));
+});
+
+it('atomically consumes a receipt once across concurrent sentence reviews, retaining exact retry idempotency', async () => {
+  const original = (await SentenceUnit.findById(unitId).select('+allowedOrderings'))!.toObject();
+  const second = await SentenceUnit.create({...original, _id: new Types.ObjectId(), order: 2});
+  await SentenceProgress.create({userId, unitId: second._id, contentVersion: 1, unlockedAt: new Date(), firstTryCorrect: 1, stage: 'REVIEW'});
+  await recordCamera(ids[0], 'concurrent_sentence').expect(200);
+  const words = selfWords();
+  const payload = submission({words: [{entryId: String(ids[0]), source: 'CAMERA', outcome: 'PASS', cameraAttemptId: 'concurrent_sentence'}, words[1]]});
+  const urls = [sentencePath(), `/api/v1/learning/sentences/${second._id}/camera-review`];
+  const results = await Promise.all(urls.map(url => request(app).post(url).set('Authorization', auth).send(payload)));
+  expect(results.map(res => res.status).sort()).toEqual([200, 400]);
+  const winner = results.findIndex(res => res.status === 200);
+  expect(results[1 - winner].body.error.code).toBe('INVALID_CAMERA_RECEIPT');
+  await request(app).post(urls[winner]).set('Authorization', auth).send(payload).expect(200)
+    .expect(res => expect(res.body.data.replayed).toBe(true));
+  expect(await LearningEvent.countDocuments({userId, kind: 'SENTENCE_REVIEWED'})).toBe(1);
+});
+
+it('atomically consumes a receipt once between a mixed sentence item and word quiz capture', async () => {
+  const quiz = (await start().expect(200)).body.data;
+  await recordCamera(ids[0], 'mixed_replay_0001').expect(200);
+  const sentence = submission({quizId: quiz._id, words: [
+    {entryId: String(ids[0]), source: 'CAMERA', outcome: 'PASS', cameraAttemptId: 'mixed_replay_0001'}, selfWords()[1]]});
+  const word = {entryId: String(ids[0]), recognizedLabel: '', cameraAttemptId: 'mixed_replay_0001'};
+  const results = await Promise.all([
+    request(app).post(sentencePath()).set('Authorization', auth).send(sentence),
+    request(app).patch(`/api/v1/learning/quizzes/${quiz._id}/captures`).set('Authorization', auth).send(word),
+  ]);
+  expect(results.map(res => res.status).sort()).toEqual([200, 400]);
+  expect(results.find(res => res.status === 400)!.body.error.code).toBe('INVALID_CAMERA_RECEIPT');
+  expect((await ReviewQuiz.findById(quiz._id))!.captures).toHaveLength(1);
+});
+
+it('rejects replay between separate word quizzes even after the first capture is replaced', async () => {
+  const first = (await start({includeSentences: false}).expect(200)).body.data;
+  const snapshot = (await ReviewQuiz.findById(first._id))!.toObject();
+  const second = await ReviewQuiz.create({...snapshot, _id: new Types.ObjectId(), topicId, reviewScope: undefined});
+  await recordCamera(ids[0], 'word_quiz_replay').expect(200);
+  const payload = {entryId: String(ids[0]), recognizedLabel: '', cameraAttemptId: 'word_quiz_replay'};
+  const urls = [first._id, String(second._id)].map(id => `/api/v1/learning/quizzes/${id}/captures`);
+  const results = await Promise.all(urls.map(url => request(app).patch(url).set('Authorization', auth).send(payload)));
+  expect(results.map(res => res.status).sort()).toEqual([200, 400]);
+  const winner = results.findIndex(res => res.status === 200);
+  await request(app).patch(urls[winner]).set('Authorization', auth).send(payload).expect(200);
+  await capture(winner === 0 ? first._id : String(second._id), String(ids[0])).expect(200);
+  await request(app).patch(urls[1 - winner]).set('Authorization', auth).send(payload).expect(400);
+});
+
+it('resumes an answered sentence-only TODAY draft but replaces it when new words become due', async () => {
+  await WordProgress.updateMany({userId}, {$set: {stage: 'REMEMBERED', nextReviewAt: new Date(Date.now() + 86400000)}});
+  const quiz = (await start().expect(200)).body.data;
+  expect(quiz.questions.map((q: {type: string}) => q.type)).toEqual(['SENTENCE']);
+  await request(app).post(sentencePath()).set('Authorization', auth).send(submission({quizId: quiz._id})).expect(200);
+  expect((await start().expect(200)).body.data._id).toBe(quiz._id);
+  await WordProgress.updateMany({userId}, {$set: {stage: 'REVIEW'}});
+  const next = (await start().expect(200)).body.data;
+  expect(next._id).not.toBe(quiz._id);
+  expect(next.questions.map((q: {type: string}) => q.type)).toEqual(['WORD', 'WORD']);
+  expect((await ReviewQuiz.findById(quiz._id))!.status).toBe('ABANDONED');
+});
+
+it('finalizes a resumed sentence-only TODAY draft without applying sentence SRS twice', async () => {
+  await WordProgress.updateMany({userId}, {$set: {stage: 'REMEMBERED', nextReviewAt: new Date(Date.now() + 86400000)}});
+  const quiz = (await start().expect(200)).body.data;
+  await request(app).post(sentencePath()).set('Authorization', auth).send(submission({quizId: quiz._id})).expect(200);
+  expect((await start().expect(200)).body.data._id).toBe(quiz._id);
+  await request(app).post(`/api/v1/learning/quizzes/${quiz._id}/submit`).set('Authorization', auth).send({}).expect(200);
+  expect((await SentenceProgress.findOne({userId, unitId}))!.attempts).toBe(1);
+});
+
+it('honors includeSentences=false when an existing mixed draft already answered its sentence', async () => {
+  const quiz = (await start().expect(200)).body.data;
+  await request(app).post(sentencePath()).set('Authorization', auth).send(submission({quizId: quiz._id})).expect(200);
+  const wordsOnly = (await start({includeSentences: false}).expect(200)).body.data;
+  expect(wordsOnly._id).not.toBe(quiz._id);
+  expect(wordsOnly.questions.every((q: {type: string}) => q.type === 'WORD')).toBe(true);
 });
