@@ -260,19 +260,33 @@ async function main() {
     browser = await chromium.launch({headless: true, executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe',
       args: ['--disable-background-networking', '--disable-renderer-backgrounding', '--disable-background-timer-throttling',
         '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
-    const result = {sha, buildId: build.buildId, createdAt: new Date().toISOString(), complete: false,
+    const result = {sha, buildId: build.buildId, buildGuard: {...build, verifiedAt: new Date().toISOString()}, createdAt: new Date().toISOString(), complete: false,
       chrome: browser.version(), node: process.version, host: {platform: os.platform(), release: os.release(), cpu: os.cpus()[0]?.model, logicalCores: os.cpus().length},
       mode: smoke ? 'smoke-NOT-BASELINE' : 'baseline', viewport: {width: 360, height: 800}, cpuRate: 4, network,
       durationMs: smoke ? 8000 : 120000, runs: smoke ? 1 : 5, fixture: '10 owned collections; 20 signs / 2 lesson pages; 1 class; stable SSE heartbeat; local sign.mp4/sign.jpg',
-      buildSizes: measureBuild(path.join(website, '.next')), samples: [], summary: []};
+      buildSizes: measureBuild(path.join(website, '.next')), machineLoad: [], samples: [], summary: []};
     const file = path.join(output, smoke ? 'smoke.json' : `baseline-${new Date().toISOString().replaceAll(/[:.]/g, '-')}.json`);
     for (const screen of screens) for (const cache of ['cold', 'warm']) for (let run = 1; run <= result.runs; run++) {
+      if (cache === 'cold' && run === 1) {
+        const before = os.cpus(), started = Date.now();
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        const after = os.cpus();
+        const total = cpus => cpus.reduce((sum, cpu) => sum + Object.values(cpu.times).reduce((a, b) => a + b, 0), 0);
+        const idle = cpus => cpus.reduce((sum, cpu) => sum + cpu.times.idle, 0);
+        const cpuBusyPercent = 100 * (1 - (idle(after) - idle(before)) / (total(after) - total(before)));
+        assert.ok(Number.isFinite(cpuBusyPercent) && cpuBusyPercent >= 0 && cpuBusyPercent <= 100);
+        result.machineLoad.push({screen: screen[0], recordedAt: new Date().toISOString(), elapsedMs: Date.now() - started,
+          cpuBusyPercent, freeMemoryBytes: os.freemem(), totalMemoryBytes: os.totalmem()});
+        console.log(`LOAD ${screen[0]}: ${cpuBusyPercent.toFixed(1)}% host CPU busy`);
+      }
       const row = await sample(browser, origin, fixture.init, screen, cache, run, result.durationMs);
       result.samples.push(row); result.summary = summary(result.samples);
       fs.writeFileSync(file, JSON.stringify(result, null, 2));
       console.log(`PASS ${row.name}/${cache}/${run}: TTFB ${row.ttfbMs.toFixed(0)} LCP ${row.lcpMs.toFixed(0)} ms; ${row.apiGetCount} API GET; ${row.jsBytes} JS bytes`);
     }
     assert.equal(result.samples.length, screens.length * 2 * result.runs);
+    verifyBuild(root, sha, build, fs.readFileSync(path.join(website, '.next/BUILD_ID'), 'utf8').trim());
+    result.buildGuard.verifiedAfterSamplesAt = new Date().toISOString();
     result.complete = true; result.completedAt = new Date().toISOString();
     fs.writeFileSync(file, JSON.stringify(result, null, 2));
     console.log(`PASS ${result.samples.length} samples: ${file}`);
