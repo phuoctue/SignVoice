@@ -40,7 +40,8 @@ const rows=Array.from({length:12},(_,i)=>({_id:(i+1).toString(16).padStart(24,'0
       await page.goto(`${origin}/app/tu-dien/bo-suu-tap/kham-pha?sort=popular&topic=${topic}`);
       const root=page.getByTestId('collection-discover');
       await root.getByTestId('collection-discover-grid').waitFor();
-      assert.equal(await root.getByRole('combobox',{name:'Sắp xếp'}).inputValue(),'popular');
+      assert.equal(await root.getByRole('button',{name:'Phổ biến',exact:true}).getAttribute('aria-pressed'),'true');
+      assert.equal(await root.getByRole('button',{name:'Mới nhất',exact:true}).getAttribute('aria-pressed'),'false');
       assert.equal(await root.getByRole('button',{name:'Gia đình',exact:true}).getAttribute('aria-pressed'),'true');
       assert.equal(await root.getByRole('searchbox').getAttribute('maxlength'),'80');
       await page.screenshot({path:path.join(output,`V68D-discover-${width}-${theme}.png`)});
@@ -48,7 +49,7 @@ const rows=Array.from({length:12},(_,i)=>({_id:(i+1).toString(16).padStart(24,'0
       await root.getByText('Đã tải 12 bộ',{exact:true}).waitFor();
       assert.equal(await root.locator('article').count(),12);
       assert.equal(calls.at(-1).cursor,'fixture.signed');
-      await root.getByRole('combobox').selectOption('newest');
+      await root.getByRole('button',{name:'Mới nhất',exact:true}).click();
       await root.getByText('Đã tải 10 bộ',{exact:true}).waitFor();
       assert.equal(new URL(page.url()).searchParams.get('sort'),'newest');
       assert.equal(calls.at(-1).cursor,undefined);

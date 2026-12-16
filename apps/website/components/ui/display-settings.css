@@ -68,11 +68,6 @@
   }
 }
 
-:root[data-contrast="high"] .settings-panel {
-  background: var(--surface);
-  box-shadow: 0 0 0 2px var(--border-strong), 0 1.25rem 2.5rem -1rem rgba(0, 0, 0, 0.45);
-}
-
 .settings-title {
   color: var(--ink);
   font-size: 1.05rem;
@@ -117,10 +112,6 @@
   :root:not([data-theme="light"]) .settings-segment {
     background: rgba(255, 255, 255, 0.08);
   }
-}
-
-:root[data-contrast="high"] .settings-segment {
-  border: 1px solid var(--border);
 }
 
 .settings-segment label {
@@ -208,10 +199,6 @@
     background: #1a2452;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(255, 255, 255, 0.14);
   }
-}
-
-:root[data-contrast="high"] .settings-segment input:checked + span {
-  box-shadow: inset 0 0 0 2px var(--ink);
 }
 
 @media (prefers-reduced-motion: no-preference) {

@@ -53,12 +53,14 @@ test("the account menu keeps its settings routes", () => {
   }
 });
 
-test("layout inline themeScript applies allowlisted font-size and high-contrast before first paint", () => {
+test("layout inline themeScript applies allowlisted font-size and ignores legacy high-contrast before first paint", () => {
   const layout = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
   assert.match(layout, /signvoice-font-size/);
   assert.match(layout, /size >= 12 && size <= 24/);
   assert.match(layout, /--app-font-scale/);
-  assert.match(layout, /signvoice-contrast.*===.*"high"/);
+  assert.match(layout, /delete root\.dataset\.contrast/);
+  assert.match(layout, /removeItem\("signvoice-contrast"\)/);
+  assert.doesNotMatch(layout, /dataset\.contrast\s*=\s*"high"/);
   assert.match(layout, /<script nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: themeScript \}\} \/>/);
 });
 
@@ -209,4 +211,51 @@ test("app header has no refresh icon button and pages keep in-page refresh affor
 
   const collectionCss = readFileSync(new URL("./(app)/app/tu-dien/bo-suu-tap/collection-detail.css", import.meta.url), "utf8");
   assert.doesNotMatch(collectionCss, /\.collection-discover-refresh[^{]*\{\s*display:\s*none;/);
+});
+
+test("webshell layout, profile order, always-on contrast without thick borders, and compact public collections", () => {
+  const homeSrc = readFileSync(new URL("./(app)/app/home-page.tsx", import.meta.url), "utf8");
+  const mobileBlock = homeSrc.slice(homeSrc.indexOf("function MobileGreeting("));
+  assert.ok(
+    mobileBlock.indexOf('data-testid="home-features"') > -1 &&
+    mobileBlock.indexOf('data-testid="home-features"') < mobileBlock.indexOf('className="home-review-mobile-slot"'),
+    "mobile Home should render communication shortcuts above learning/goal cards",
+  );
+
+  const profileSrc = readFileSync(new URL("./(app)/app/ho-so/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(profileSrc, /ClassroomEntry|Lớp của tôi|Học ngoại tuyến/);
+  assert.match(profileSrc, /<FirstRunReset \/>/);
+  assert.match(profileSrc, /Chế độ tối, cỡ chữ và ngôn ngữ/);
+
+  const appearanceSrc = readFileSync(new URL("./(app)/app/ho-so/panels/appearance-panel.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(appearanceSrc, /high-contrast|highContrast/);
+
+  const tokensCss = readFileSync(new URL("./theme-tokens.css", import.meta.url), "utf8");
+  const appUiCss = readFileSync(new URL("./(app)/app-ui.css", import.meta.url), "utf8");
+  assert.doesNotMatch(tokensCss, /data-contrast="high"/);
+  assert.doesNotMatch(appUiCss, /data-contrast="high"/);
+
+  const discoverSrc = readFileSync(new URL("./(app)/app/tu-dien/bo-suu-tap/collection-discover.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(discoverSrc, /<select\b|publicCollectionsIntro/);
+  assert.match(discoverSrc, /data-testid="collection-discover-sort"/);
+  assert.match(discoverSrc, /aria-label=\{t\("refreshPublicCollections"\)\}/);
+  assert.match(discoverSrc, /option !== sort/);
+
+  const homeCss = readFileSync(new URL("./(app)/app/home.css", import.meta.url), "utf8");
+  const subBlock = homeCss.slice(homeCss.indexOf(".home-feature-sub {"), homeCss.indexOf(".home-feature-arrow {"));
+  assert.doesNotMatch(subBlock, /line-clamp/);
+
+  const collectionCss = readFileSync(new URL("./(app)/app/tu-dien/bo-suu-tap/collection-detail.css", import.meta.url), "utf8");
+  const sortBtnBlock = collectionCss.slice(
+    collectionCss.indexOf(".collection-discover fieldset.collection-discover-sort .collection-sort-btn {"),
+    collectionCss.indexOf(".collection-discover fieldset.collection-discover-sort .collection-sort-btn[aria-pressed=\"true\"]"),
+  );
+  assert.match(sortBtnBlock, /min-height:\s*48px;/);
+  const refreshBlock = collectionCss.slice(
+    collectionCss.indexOf(".collection-discover-refresh {"),
+    collectionCss.indexOf(".collection-discover-refresh:hover"),
+  );
+  assert.match(refreshBlock, /min-width:\s*48px;/);
+  assert.match(refreshBlock, /min-height:\s*48px;/);
+  assert.match(collectionCss, /\.collection-discover fieldset\.collection-discover-topics button \{[^}]*min-height:\s*48px;/);
 });

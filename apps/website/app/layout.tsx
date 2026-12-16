@@ -24,7 +24,9 @@ export async function generateMetadata(): Promise<Metadata> {
 const themeScript = `try {
   const root = document.documentElement;
   delete root.dataset.motion;
+  delete root.dataset.contrast;
   try { localStorage.removeItem("signvoice-motion"); } catch {}
+  try { localStorage.removeItem("signvoice-contrast"); } catch {}
   const theme = localStorage.getItem("signvoice-theme");
   if (theme === "light" || theme === "dark") root.dataset.theme = theme;
   const rawSize = localStorage.getItem("signvoice-font-size");
@@ -32,7 +34,6 @@ const themeScript = `try {
     const size = Number(rawSize);
     if (Number.isFinite(size) && size >= 12 && size <= 24) root.style.setProperty("--app-font-scale", String(size / 16));
   }
-  if (localStorage.getItem("signvoice-contrast") === "high") root.dataset.contrast = "high";
   const reduceMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const path = (location.pathname.replace(/^\\/en(?=\\/|$)/, "").replace(/\\/+$/, "")) || "/";
   const scope = path === "/" ? "home" : path === "/dang-nhap" ? "login" : "";

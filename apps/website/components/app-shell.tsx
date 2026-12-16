@@ -6,7 +6,7 @@ import { useT } from "../lib/i18n/client";
 
 
 import { clsx } from "clsx";
-import { BookOpen, GraduationCap, Hand, History, House, type LucideIcon, MessageSquare, Shield, User } from "lucide-react";
+import { BookOpen, GraduationCap, Hand, History, House, type LucideIcon, MessageSquare, Shield, User, Users } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { usePathname } from "../lib/i18n/app-navigation";
 import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
@@ -36,7 +36,7 @@ export const desktopQuery = "(min-width: 900px)";
 const dictionary = "/app/tu-dien";
 const browse = dictionaryBrowseRoute.next;
 export const routeIcons: Record<string, LucideIcon> = {
-  dashboard: House, home: House, communicate: MessageSquare, dictionary: GraduationCap, history: History, profile: User, admin: Shield, teacher: BookOpen,
+  dashboard: House, home: House, communicate: MessageSquare, dictionary: GraduationCap, classes: Users, history: History, profile: User, admin: Shield, teacher: BookOpen,
 };
 
 export function useDesktopLayout() {
@@ -329,7 +329,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
     </div>
   );
 
-  const ownsMainHeading = path === "/app" || path.startsWith("/app/giao-vien") || communicate || path === dictionary || path === studyingRoute.next || path === browse
+  const ownsMainHeading = path === "/app" || path === "/app/lop-cua-toi" || path.startsWith("/app/giao-vien") || communicate || path === dictionary || path === studyingRoute.next || path === browse
     || path === todayReviewRoute.next || path === mistakesNotebookRoute.next || path === reviewPlaceholderRoute.next
     || /^\/app\/tu-dien\/on-tap\/[a-f0-9]{24}$/i.test(path);
   const dictionarySubpage = path.startsWith(`${dictionary}/`);
@@ -387,6 +387,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                       <Icon size={20} aria-hidden="true" />
                       <span>{label(route.label)}</span>
                       {route.id === 'dictionary' && <CollectionRequestsBadge />}
+                      {route.id === 'classes' && <ClassInvitationsBadge />}
                       {route.id === 'teacher' && <ClassRequestsBadge />}
                     </AppLink>
                   </li>
@@ -459,7 +460,7 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
           data-testid="app-nav"
           className="app-bottom-nav sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
         >
-          <ul className={staff || teacher ? "grid-cols-5" : "grid-cols-4"}>
+          <ul className={staff || teacher ? "grid-cols-6" : "grid-cols-5"}>
             {(staff ? [...mobileRoutes, staffRoute] : teacher ? [...mobileRoutes, teacherRoute] : mobileRoutes).map((route) => {
               const href = route.next;
               const Icon = routeIcons[route.id];
@@ -479,8 +480,8 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
                     <Icon size={20} aria-hidden="true" />
                     <span>{label(route.label)}</span>
                     {route.id === 'dictionary' && <CollectionRequestsBadge />}
+                    {route.id === 'classes' && <ClassInvitationsBadge />}
                     {route.id === 'teacher' && <ClassRequestsBadge />}
-                    {route.id === 'profile' && <ClassInvitationsBadge />}
                   </AppLink>
                 </li>
               );

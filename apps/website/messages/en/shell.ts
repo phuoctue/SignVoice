@@ -9,8 +9,6 @@ export default {
   fontSize: "Text size",
   standard: "Standard",
   large: "Large",
-  contrast: "Contrast",
-  high: "High",
   language: "Language / Ngôn ngữ",
   localeSaveFailed: "Unable to save the language on this device.",
   localeSyncFailed: "Language has not synced with your account. Please try again.",
