@@ -1,6 +1,6 @@
 # Chạy SignVoice và AI trên máy khác
 
-> **Ứng viên GSIGN chưa được phép phát hành:** full Flutter suite có lỗi (gate C); gate B qua WebSocket đầy đủ, D và E còn chưa xác nhận. Chỉ dùng các bước GestureSign dưới đây trong môi trường kiểm thử riêng cho đến khi đạt A–E và được duyệt. Render TEST hiện vẫn không có tiến trình AI.
+> **Ứng viên GSIGN chờ review:** A/B/E đã đạt; C được Lead chấp nhận **không có lỗi mới** vì bốn lỗi Flutter tái hiện trên base sạch `876cb88f`. D **PROVISIONAL PASS** theo năm cặp đo cùng host có tải (370 ms so với toolkit 1.985 ms), còn chờ xác nhận khi máy rảnh. Chỉ dùng trong môi trường kiểm thử riêng cho đến khi được duyệt; chưa merge/deploy và Render TEST chưa có tiến trình AI.
 
 ## 1. Chuẩn bị
 
@@ -36,6 +36,16 @@ Mặc định `AI_WORD_GESTURESIGN=1` nhận dạng **208 từ**. Muốn quay v�
 Giới hạn: 8 fps, cửa sổ 3 giây, tối đa 25 landmark frames; hạ tay sau ký hiệu để bắt đầu lượt kế tiếp. Worker được làm nóng trước khi health sẵn sàng, tái dùng nhưng reset Holistic/buffer/event trước mỗi client; khởi động lạnh có thể chậm khi máy đang tải cao. Mặc định tối đa một phiên (`AI_MAX_SESSIONS=1`, cho phép 1–2). Model chỉ trả 208 từ đã học, score chưa hiệu chuẩn; chữ/số đi qua engine cũ. Render TEST Free vẫn không chạy AI; không bật trả phí hay sửa Docker trong thay đổi này.
 
 GestureSign: MIT, **Copyright (c) 2026 Shashank Yadav**, [nguồn upstream](https://github.com/shashank11yadav/GestureSign), commit `26e8fa4aabb238e4ae54483ed49a0b37b1388d34`; bản feature/resample nguyên gốc và LICENSE ở `ai_service/vendor/gesturesign/`.
+
+### Đo lại gate D trên máy rảnh
+
+Chạy một AI service kiểm thử riêng ở `127.0.0.1:8011`, với flag 1 và hai venv đã setup. Chuẩn bị toolkit gốc của chủ dự án (gồm `tools/profile_http.py`, `tools/bench_live_results.json`, `source_runtime` và model/public samples). Từ root project, khi máy rảnh chạy một lệnh, thay đường dẫn toolkit theo máy:
+
+```powershell
+.\ai_service\.venv\Scripts\python.exe -m ai_service.verify_gesturesign_latency --toolkit 'E:\WorkSpace\SignVoice\vsl200_toolkit' --word-python '.\ai_service\.venv-gesturesign\Scripts\python.exe' --service-url http://127.0.0.1:8011 --reference-port 5341 --pairs 5 --output "$env:TEMP\signvoice-gsign\quiet-latency.json"
+```
+
+Script Windows đo CPU host một giây trước mỗi lượt, đổi thứ tự hai route giữa các cặp, ghi median sau ký và từng công đoạn. Nó tự mở/dừng reference riêng ở 5341 với kho cá nhân trống trong TEMP; không dừng server khác và từ chối cổng chủ dự án 8001/5340. Public clip “giây” được gửi 8 Hz trong ba giây; WebSocket thêm tám khung đen để kết thúc ký. `idle_host_confirmed` chỉ là chỉ báo CPU trước mọi lượt <15%; cần xem tải thực tế và kết quả, không tự coi đây là nghiệm thu. Python chạy script là venv chính có websockets; `--word-python` dành cho reference Holistic 0.10.21.
 
 ## 2. Chạy AI độc lập
 

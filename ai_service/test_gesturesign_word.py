@@ -127,6 +127,66 @@ class GestureSignTests(unittest.TestCase):
             detector.return_value.detect.assert_called_once()
             self.assertEqual(len(stream.frames), 0)
 
+    def test_brief_hand_gesture_waits_for_eight_captured_frames(self):
+        from ai_service.gesturesign_stream import WordStream
+        visible = np.zeros((543, 3), np.float32)
+        absent = visible.copy()
+        absent[468:489] = np.nan
+        absent[522:543] = np.nan
+        def recognize(frames, timestamps):
+            finish_features(frames, timestamps)
+            return dict(candidates=[dict(label='phở', score=.9)], timing={})
+        with patch('ai_service.gesturesign_stream.HolisticDetector') as detector, patch('ai_service.gesturesign_stream.WordRecognizer') as model:
+            detector.return_value.detect.side_effect = [visible] * 3 + [absent] * 5
+            model.return_value.recognize.side_effect = recognize
+            stream = WordStream('unused')
+            for index in range(8):
+                result = stream.process(dict(timestamp_ms=index * 125, sequence=index), visible)
+                if index < 7:
+                    self.assertEqual(result['events'], [])
+            self.assertEqual(result['confirmed'], 'phở')
+            self.assertEqual(len(result['events']), 1)
+
+    def test_eight_fps_video_jitter_does_not_get_sampled_twice(self):
+        from ai_service.gesturesign_stream import WordStream
+        absent = np.full((543, 3), np.nan, np.float32)
+        with patch('ai_service.gesturesign_stream.HolisticDetector') as detector, patch('ai_service.gesturesign_stream.WordRecognizer'):
+            detector.return_value.detect.return_value = absent
+            stream = WordStream('unused')
+            results = [stream.process(dict(timestamp_ms=stamp, sequence=index), None)
+                       for index, stamp in enumerate([0, 160, 280, 400, 520, 640, 760, 880, 1000])]
+            self.assertEqual([result['status'] for result in results], ['idle'] * 9)
+
+    def test_ten_fps_source_keeps_eight_fps_sampling_grid(self):
+        from ai_service.gesturesign_stream import WordStream
+        absent = np.full((543, 3), np.nan, np.float32)
+        with patch('ai_service.gesturesign_stream.HolisticDetector') as detector, patch('ai_service.gesturesign_stream.WordRecognizer'):
+            detector.return_value.detect.return_value = absent
+            stream = WordStream('unused')
+            results = [stream.process(dict(timestamp_ms=stamp, sequence=index), None)
+                       for index, stamp in enumerate(range(0, 1001, 100))]
+            self.assertEqual([result['timestamp_ms'] for result in results if result['status'] != 'sampling'],
+                             [0, 200, 300, 400, 500, 700, 800, 900, 1000])
+
+    def test_empty_camera_tail_does_not_change_measured_sign_window(self):
+        from ai_service.gesturesign_stream import WordStream
+        visible = np.zeros((543, 3), np.float32)
+        empty = np.full((543, 3), np.nan, np.float32)
+        measured = []
+        def recognize(frames, timestamps):
+            measured.extend([list(frames), list(timestamps)])
+            return dict(candidates=[dict(label='phở', score=.9)], timing={})
+        with patch('ai_service.gesturesign_stream.HolisticDetector') as detector, patch('ai_service.gesturesign_stream.WordRecognizer') as model:
+            detector.return_value.detect.side_effect = [visible] * 24 + [empty]
+            model.return_value.recognize.side_effect = recognize
+            stream = WordStream('unused')
+            for index in range(25):
+                result = stream.process(dict(timestamp_ms=index * 125, sequence=index), None)
+            measured_frames, measured_times = measured
+            self.assertEqual(len(measured_frames), 24)
+            self.assertEqual(measured_times[-1], 2875)
+            self.assertEqual(result['confirmed'], 'phở')
+
     def test_session_limit_refuses_second_client_before_starting_detector(self):
         from types import SimpleNamespace
         from fastapi.testclient import TestClient

@@ -17,7 +17,7 @@ class WordStream:
         self.detector.model.reset()
         self.frames = deque(maxlen=25)
         self.timestamps = deque(maxlen=25)
-        self.last_sample = -float('inf')
+        self.next_sample = None
         self.last_hand = None
         self.event_index = 0
         self.publication = 0
@@ -32,10 +32,12 @@ class WordStream:
                       publication=self.publication, confirmed=None, candidates=[], events=[],
                       hands=0, landmarks=[], opencv={}, status='tracking', score=None)
         result.update(self.last_tracking)
-        if stamp - self.last_sample < 125 - .001:
+        if self.next_sample is not None and stamp + .001 < self.next_sample:
             result['status'] = 'sampling'
             return result
-        self.last_sample = stamp
+        self.next_sample = stamp + 125 if self.next_sample is None else self.next_sample + 125
+        if self.next_sample <= stamp:
+            self.next_sample = stamp + 125  # Skip missed slots instead of catching up in a burst.
         frame = self.detector.detect(image)
         holistic_ms = 1000 * (time.perf_counter() - started)
         hands = int(np.isfinite(frame[[468, 522], 0]).sum())
@@ -54,10 +56,15 @@ class WordStream:
             return result
         self.frames.append(frame)
         self.timestamps.append(stamp)
-        complete = stamp - self.timestamps[0] >= 3000 or (not hands and stamp - self.last_hand >= 375)
+        # A brief hand appearance still needs the toolkit's eight captured frames.
+        complete = len(self.frames) >= 8 and (stamp - self.timestamps[0] >= 3000 or (not hands and stamp - self.last_hand >= 375))
         if not complete:
             return result
         try:
+            # A completely unobserved camera tail is outside the measured sign.
+            while self.frames and not np.isfinite(self.frames[-1]).any():
+                self.frames.pop()
+                self.timestamps.pop()
             prediction = self.recognizer.recognize(self.frames, self.timestamps)
             top = prediction['candidates']
             self.event_index += 1
