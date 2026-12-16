@@ -24,6 +24,13 @@ export function presentationStudentHref(href: string, position: number, quiz = f
   return url.pathname + url.search;
 }
 
+export function presentationShareCodeGroups(code: string) {
+  const clean = code.trim();
+  const groups: Array<{ offset: number; text: string }> = [];
+  for (let offset = 0; offset < clean.length; offset += 4) groups.push({ offset, text: clean.slice(offset, offset + 4) });
+  return groups;
+}
+
 export function needsPresentationReview(status: PresentationWord["reviewStatus"]) {
   return status === "UNREVIEWED" || status === "CHANGES_REQUESTED" || status === "NEEDS_EXPERT_REVIEW";
 }

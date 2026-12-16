@@ -5,11 +5,11 @@ import { useLocale } from "next-intl";
 import {useSearchParams} from 'next/navigation';
 import {decodeCaptionChoices, encodeCaptionChoices} from '../lib/presentation-captions';
 import {PresentationCaptionMask} from './presentation-caption';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
 import { authUrl } from "../lib/auth-rules";
-import { presentationCursor, presentationStudentHref, needsPresentationReview, createPresentationCache, readPresentation, watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
+import { presentationCursor, presentationShareCodeGroups, presentationStudentHref, needsPresentationReview, createPresentationCache, readPresentation, watchPresentation, slideTarget, type PresentationLoader, type PresentationResult, type PresentationSource, type PresentationWord } from "../lib/presentation-data";
 import { EnglishMeaningSection, isMachineTranslatedMeaning, VslDisclaimer } from "./ui/dictionary-meaning";
 import "./presentation.css";
 import type {createAppSession} from '../lib/app-session';
@@ -19,11 +19,6 @@ import {quizAnswers} from '../lib/teaching-quiz';
 import {PresentationClassShare} from './presentation-class-share';
 import {TeacherStudentSharingHelp} from './teacher-student-sharing-help';
 import {ClassroomQr} from './classroom-controls';
-
-function formatShortShareCode(code: string) {
-  const clean = code.trim().toUpperCase();
-  return clean.length > 12 ? `${clean.slice(0, 4)}-${clean.slice(4, 8)} · ${clean.slice(-4)}` : clean;
-}
 
 export function QuizChoices({answers, correct, hidden}: {answers: PresentationWord[]; correct: PresentationWord; hidden: boolean}) {
   const t = useT('appDictionary');
@@ -392,7 +387,10 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
       <div className="present-share-card">
         {shareLink && <div className="present-share-qr"><ClassroomQr href={shareLink} label={t("presentStudentQr")} /></div>}
         <div className="present-share-meta">
-          {shareCode && <div className="present-share-code"><span>{t("presentCollectionCode")}</span><code title={shareCode}>{formatShortShareCode(shareCode)}</code></div>}
+          {shareCode && <div className="present-share-code">
+            <span>{t("presentCollectionCode")}</span>
+            <code title={shareCode}>{presentationShareCodeGroups(shareCode).map((group, index, groups) => <Fragment key={group.offset}><span className="present-share-group">{group.text}</span>{index < groups.length - 1 && <wbr />}</Fragment>)}</code>
+          </div>}
           <button ref={shareCopy} type="button" className="present-primary-btn present-copy-btn" data-copied={copied} onClick={() => void copy()}>
             {copied ? <Check size={18} aria-hidden="true" /> : <Copy size={18} aria-hidden="true" />}
             {t(copied ? "linkCopied" : "copyLink")}

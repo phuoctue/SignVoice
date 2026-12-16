@@ -341,6 +341,7 @@
   gap: .5rem;
   min-width: 0;
   width: 100%;
+  container-type: inline-size;
 }
 .present-quiz-legend {
   width: 100%;
@@ -445,6 +446,42 @@
   color: var(--muted);
   text-align: center;
   line-height: 1.4;
+}
+@container (max-width: 30rem) {
+  .present-quiz-grid {
+    gap: .5rem;
+  }
+  .present-quiz-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: .375rem .5rem;
+    min-height: 3.125rem;
+    padding: .625rem;
+  }
+  .present-quiz-badge {
+    width: 1.625rem;
+    height: 1.625rem;
+    font-size: .8125rem;
+  }
+  .present-quiz-text {
+    font-size: .875rem;
+    line-height: 1.3;
+  }
+  .present-quiz-correct {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+@container (max-width: 28rem) {
+  .presentation[data-large-text="true"] .present-quiz-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 19rem) {
+  .present-quiz-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Sticky grouped bottom control bar */
@@ -561,10 +598,10 @@
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(32rem, calc(100% - 1.5rem));
+  width: min(32rem, calc(100% - 1rem));
   max-height: calc(100dvh - 2rem);
   overflow: auto;
-  padding: 1.25rem;
+  padding: min(1.25rem, 4.5vw);
   border: 1px solid var(--border);
   border-radius: var(--radius-card, 1.25rem);
   background: var(--surface-elevated);
@@ -626,9 +663,9 @@
   color: var(--ink);
 }
 .present-segmented {
-  display: inline-grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
+  display: inline-flex;
+  flex-wrap: wrap;
+  max-width: 100%;
   gap: 2px;
   padding: 3px;
   border-radius: .75rem;
@@ -637,6 +674,9 @@
 }
 .present-seg-item,
 .present-seg-active {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -649,8 +689,10 @@
   color: var(--muted);
   font-size: .875rem;
   font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
   text-decoration: none;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .present-seg-item:hover:not(:disabled) {
   color: var(--ink);
@@ -835,21 +877,30 @@
   gap: .25rem;
   min-width: 0;
 }
-.present-share-code span {
+.present-share-code > span {
   font-size: .75rem;
   font-weight: 600;
   color: var(--muted);
 }
 .present-share-code code {
   display: block;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 1.0625rem;
+  font-family: Consolas, ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: .9375rem;
   font-weight: 700;
-  letter-spacing: .04em;
+  line-height: 1.5;
+  letter-spacing: .03em;
   color: var(--ink);
+  user-select: all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.present-share-group {
+  display: inline;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-inline-end: .45ch;
+}
+.present-share-group:last-child {
+  margin-inline-end: 0;
 }
 .present-share-link {
   display: block;
@@ -1076,7 +1127,6 @@
 }
 
 @media (max-width: 520px) {
-  .present-quiz-grid { grid-template-columns: minmax(0, 1fr); }
   .present-share-card { grid-template-columns: minmax(0, 1fr); justify-items: center; text-align: center; }
   .present-share-meta { width: 100%; }
   .present-network-actions { grid-template-columns: minmax(0, 1fr); }
