@@ -939,6 +939,11 @@ const learningStudy = {
   "lessonStepSwitcher": "Chuyển bước học",
   "watchSampleTab": "Xem lại video mẫu",
   "framingHandPillOne": "1 tay",
-  "framingHandPillTwo": "2 tay"
+  "framingHandPillTwo": "2 tay",
+  "parentStatsLine": "{remembered}/{total} đã nhớ · {subtopics} chủ đề · {completed} xong",
+  "recordingDuration": "Thời lượng ghi hình",
+  "decreaseRecordingTime": "Giảm thời lượng ghi hình",
+  "increaseRecordingTime": "Tăng thời lượng ghi hình",
+  "secondsShort": "giây"
 };
 export default learningStudy;
