@@ -192,16 +192,20 @@ class CameraSentenceWord {
   const CameraSentenceWord({
     required this.entryId,
     required this.word,
+    this.topicId,
     this.videoUrl = '',
     this.thumbnailUrl = '',
     this.signTemplate,
+    this.cameraExempt = false,
   });
 
   final String entryId;
+  final String? topicId;
   final String word;
   final String videoUrl;
   final String thumbnailUrl;
   final Map<String, dynamic>? signTemplate;
+  final bool cameraExempt;
 }
 
 class CameraSentenceUnit {
@@ -1085,9 +1089,14 @@ CameraSentenceWord? _decodeCameraSentenceWord(Object? value) {
   if (!isSentenceObjectId(value['entryId'])) return null;
   final word = _nonEmptyTrimmed(value['word']);
   if (word == null) return null;
+  final rawTopicId = value['topicId'];
+  final topicId = isSentenceObjectId(rawTopicId)
+      ? (rawTopicId as String).toLowerCase()
+      : null;
   final rawTemplate = value['signTemplate'];
   return CameraSentenceWord(
     entryId: (value['entryId'] as String).toLowerCase(),
+    topicId: topicId,
     word: word,
     videoUrl: value['videoUrl'] is String
         ? (value['videoUrl'] as String).trim()
@@ -1098,6 +1107,7 @@ CameraSentenceWord? _decodeCameraSentenceWord(Object? value) {
     signTemplate: rawTemplate is Map
         ? Map<String, dynamic>.from(rawTemplate)
         : null,
+    cameraExempt: value['cameraExempt'] == true,
   );
 }
 
@@ -1283,11 +1293,16 @@ class SentenceService {
   }
 
   Future<CameraSentenceListData> listTopicCameraSentences(
-    String topicId,
-  ) async {
+    String topicId, {
+    String? assignmentId,
+  }) async {
     final epoch = _client.sessionEpoch;
+    final trimmedAssignment = assignmentId?.trim();
+    final query = trimmedAssignment != null && trimmedAssignment.isNotEmpty
+        ? '?${Uri(queryParameters: {'assignmentId': trimmedAssignment.toLowerCase()}).query}'
+        : '';
     final response = await _client.get(
-      '/learning/topics/${topicId.toLowerCase()}/sentences/camera',
+      '/learning/topics/${topicId.toLowerCase()}/sentences/camera$query',
     );
     _client.checkSession(epoch);
     final decoded = decodeTopicCameraSentences(

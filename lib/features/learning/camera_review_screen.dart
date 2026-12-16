@@ -134,23 +134,48 @@ class _CameraRecallReviewScreenState extends State<CameraRecallReviewScreen> {
       );
       final topicWords = <String, LearningRecord>{};
       if (needsEnrichment) {
-        final topicIds = <String>{
-          if (quiz['topicId'] is String && '${quiz['topicId']}'.isNotEmpty)
-            '${quiz['topicId']}',
-          for (final q in rawQuestions)
-            if (q['topicId'] is String && '${q['topicId']}'.isNotEmpty)
-              '${q['topicId']}',
-        };
-        for (final topicId in topicIds) {
+        final collectionId =
+            quiz['collectionId'] is String &&
+                '${quiz['collectionId']}'.trim().isNotEmpty
+            ? '${quiz['collectionId']}'.trim()
+            : null;
+        if (collectionId != null) {
+          final neededIds = rawQuestions
+              .map((q) => '${q['entryId'] ?? q['_id'] ?? ''}'.trim().toLowerCase())
+              .where((id) => id.isNotEmpty)
+              .toSet();
           topicWords.addAll(
-            await loadTopicWordsMap(
+            await loadCollectionWordsMap(
               _service,
-              topicId,
-              assignmentId: assignmentId,
+              collectionId,
+              neededEntryIds: neededIds,
             ),
           );
+          if (!mounted) return;
         }
-        if (!mounted) return;
+        final unresolvedQuestions = rawQuestions.where((q) {
+          final id = '${q['entryId'] ?? q['_id'] ?? ''}'.trim().toLowerCase();
+          return id.isEmpty || !topicWords.containsKey(id);
+        });
+        if (unresolvedQuestions.isNotEmpty) {
+          final topicIds = <String>{
+            if (quiz['topicId'] is String && '${quiz['topicId']}'.isNotEmpty)
+              '${quiz['topicId']}',
+            for (final q in unresolvedQuestions)
+              if (q['topicId'] is String && '${q['topicId']}'.isNotEmpty)
+                '${q['topicId']}',
+          };
+          for (final topicId in topicIds) {
+            topicWords.addAll(
+              await loadTopicWordsMap(
+                _service,
+                topicId,
+                assignmentId: assignmentId,
+              ),
+            );
+          }
+          if (!mounted) return;
+        }
       }
 
       final fallbackTopicId = '${quiz['topicId'] ?? ''}';
@@ -523,18 +548,29 @@ class _CameraRecallReviewScreenState extends State<CameraRecallReviewScreen> {
     return list;
   }
 
+  String? get _collectionId {
+    final raw = _quiz?['collectionId'];
+    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+    return null;
+  }
+
   void _finishScreen() {
     if (Navigator.of(context).canPop()) {
       Navigator.pop(context);
     } else if (widget.todayReview) {
       replaceAppRoute(context, '/learn');
-    } else {
+    } else if (_collectionId != null) {
+      replaceAppRoute(context, '/collections/$_collectionId');
+    } else if (_quiz?['topicId'] is String &&
+        '${_quiz!['topicId']}'.trim().isNotEmpty) {
       final assignmentId = _effectiveAssignmentId;
       final suffix = assignmentId != null ? '&assignmentId=$assignmentId' : '';
       replaceAppRoute(
         context,
-        '/learn/topic/${_quiz?['topicId']}?stage=REVIEW$suffix',
+        '/learn/topic/${_quiz!['topicId']}?stage=REVIEW$suffix',
       );
+    } else {
+      replaceAppRoute(context, '/learn');
     }
   }
 
@@ -575,6 +611,8 @@ class _CameraRecallReviewScreenState extends State<CameraRecallReviewScreen> {
                 wordsToRetry: _missedWords,
                 primaryLabel: widget.todayReview
                     ? context.l10n.learnBackToTodaySReview
+                    : _collectionId != null
+                    ? context.l10n.learnBackToCollection
                     : context.l10n.learnBackToTopic,
                 onPrimary: _finishScreen,
                 extraContent: _quiz?['result'] is Map

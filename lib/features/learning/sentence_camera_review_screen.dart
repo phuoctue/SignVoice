@@ -202,6 +202,7 @@ class _TopicSentenceCameraReviewScreenState
         try {
           var data = await sentenceSvc.listTopicCameraSentences(
             widget.topicId,
+            assignmentId: widget.assignmentId,
           );
           if (!mounted) return;
           final needsUnlock = data.units.any(
@@ -216,7 +217,10 @@ class _TopicSentenceCameraReviewScreenState
             );
             if (!mounted) return;
             if (promoted > 0) {
-              data = await sentenceSvc.listTopicCameraSentences(widget.topicId);
+              data = await sentenceSvc.listTopicCameraSentences(
+                widget.topicId,
+                assignmentId: widget.assignmentId,
+              );
               if (!mounted) return;
             }
           }

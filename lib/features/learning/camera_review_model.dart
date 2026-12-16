@@ -200,15 +200,23 @@ class SentenceReviewUnit {
   }) {
     final words = unit.words
         .map((w) {
+          final wordTopic = (w.topicId ?? '').trim();
           final base = CameraReviewWord(
             entryId: w.entryId,
-            topicId: unit.topicId,
+            topicId: wordTopic.isNotEmpty ? wordTopic : unit.topicId,
             word: w.word,
             videoUrl: w.videoUrl,
             thumbnailUrl: w.thumbnailUrl,
             signTemplate: w.signTemplate,
+            cameraExempt: w.cameraExempt,
           );
-          return base.mergeWith(topicWordsById[w.entryId.toLowerCase()]);
+          final enrichment = topicWordsById[w.entryId.toLowerCase()];
+          if (enrichment == null) return base;
+          // Preserve RVBE's per-word topicId over any synthetic unit.topicId tag.
+          final safeEnrichment = wordTopic.isNotEmpty
+              ? LearningRecord.from({...enrichment, 'topicId': wordTopic})
+              : enrichment;
+          return base.mergeWith(safeEnrichment);
         })
         .toList(growable: false);
     return SentenceReviewUnit(
@@ -248,12 +256,19 @@ class SentenceReviewUnit {
     final words = <CameraReviewWord>[];
     for (final entry in rawWords) {
       if (entry is! Map) continue;
+      final rawWord = Map<String, dynamic>.from(entry);
+      final explicitTopic =
+          '${rawWord['topicId'] ?? rawWord['categoryId'] ?? ''}'.trim();
       final base = CameraReviewWord.fromRecord(
-        Map<String, dynamic>.from(entry),
+        rawWord,
         fallbackTopicId: topicId,
       );
       if (base.entryId.isEmpty || base.word.isEmpty) continue;
-      words.add(base.mergeWith(topicWordsById[base.entryId.toLowerCase()]));
+      final enrichment = topicWordsById[base.entryId.toLowerCase()];
+      final safeEnrichment = enrichment != null && explicitTopic.isNotEmpty
+          ? LearningRecord.from({...enrichment, 'topicId': explicitTopic})
+          : enrichment;
+      words.add(base.mergeWith(safeEnrichment));
     }
     if (words.isEmpty) return null;
     final meaning = '${raw['vietnameseMeaning'] ?? ''}'.trim();
@@ -626,26 +641,50 @@ class CombinedSentenceItem extends CombinedReviewItem {
   final SentenceReviewUnit sentence;
 }
 
-/// Interleaves single-word camera recall with sentence review items.
-/// Default cadence: up to [wordsPerSentence] word recalls per sentence item.
-List<CombinedReviewItem> interleaveCombinedReviewItems({
-  required List<CameraReviewWord> words,
-  required List<SentenceReviewUnit> sentences,
-  int wordsPerSentence = 2,
-}) {
-  final step = wordsPerSentence < 1 ? 1 : wordsPerSentence;
-  final result = <CombinedReviewItem>[];
-  var w = 0;
-  var s = 0;
-  while (w < words.length || s < sentences.length) {
-    for (var k = 0; k < step && w < words.length; k++) {
-      result.add(CombinedWordItem(words[w++]));
-    }
-    if (s < sentences.length) {
-      result.add(CombinedSentenceItem(sentences[s++]));
+/// Fetches collection library word records across pages into an entryId-keyed map.
+/// Stops early once every ID in [neededEntryIds] (when non-empty) has been found.
+Future<Map<String, LearningRecord>> loadCollectionWordsMap(
+  LearningService service,
+  String collectionId, {
+  Set<String> neededEntryIds = const {},
+  int maxPages = 20,
+}) async {
+  final map = <String, LearningRecord>{};
+  final id = collectionId.trim();
+  if (id.isEmpty) return map;
+  final needed = neededEntryIds
+      .map((e) => e.trim().toLowerCase())
+      .where((e) => e.isNotEmpty)
+      .toSet();
+  void absorb(LearningRecord response) {
+    final items = response['items'];
+    if (items is! List) return;
+    for (final raw in items) {
+      if (raw is! Map) continue;
+      final row = LearningRecord.from(raw);
+      if (row['isPersonal'] == true) continue;
+      final entryId = '${row['_id'] ?? row['entryId'] ?? ''}'
+          .trim()
+          .toLowerCase();
+      if (entryId.isNotEmpty) map[entryId] = row;
     }
   }
-  return List.unmodifiable(result);
+
+  try {
+    final path = '/sign-collections/$id';
+    final first = await service.collectionRead(path, page: 1);
+    absorb(first);
+    if (needed.isNotEmpty && needed.every(map.containsKey)) return map;
+    final pagination = first['pagination'];
+    final rawPages = pagination is Map ? (pagination['pages'] as num?)?.toInt() : 1;
+    final totalPages = (rawPages ?? 1).clamp(1, maxPages);
+    for (var p = 2; p <= totalPages; p++) {
+      final next = await service.collectionRead(path, page: p);
+      absorb(next);
+      if (needed.isNotEmpty && needed.every(map.containsKey)) break;
+    }
+  } catch (_) {}
+  return map;
 }
 
 /// Fetches topic word records across pages into an entryId-keyed lookup map.

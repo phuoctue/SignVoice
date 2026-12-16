@@ -215,8 +215,9 @@ class FakeSentenceService extends SentenceService {
 
   @override
   Future<CameraSentenceListData> listTopicCameraSentences(
-    String topicId,
-  ) async {
+    String topicId, {
+    String? assignmentId,
+  }) async {
     final base = await listTopicSentences(topicId);
     final units = base.units
         .map(

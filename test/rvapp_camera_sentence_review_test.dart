@@ -16,6 +16,7 @@ import 'package:sign_voice/features/learning/camera_practice/template.dart';
 import 'package:sign_voice/features/learning/camera_review_model.dart';
 import 'package:sign_voice/features/learning/camera_review_screen.dart';
 import 'package:sign_voice/features/learning/camera_review_widgets.dart';
+import 'package:sign_voice/features/learning/collection_screens.dart';
 import 'package:sign_voice/features/learning/learning_notebook_models.dart';
 import 'package:sign_voice/features/learning/sentence_camera_review_screen.dart';
 import 'package:sign_voice/features/learning/today_review_screen.dart';
@@ -41,6 +42,7 @@ const _unit1Id = '507f1f77bcf86cd799439031';
 const _unit2Id = '507f1f77bcf86cd799439032';
 const _quizId = '507f1f77bcf86cd799439041';
 const _assignmentId = '507f1f77bcf86cd799439051';
+const _collectionId = '507f1f77bcf86cd799439061';
 
 const _testPolicy = CameraPolicy(
   enabled: true,
@@ -497,8 +499,9 @@ class _RvAppSentenceService extends SentenceService {
 
   @override
   Future<CameraSentenceListData> listTopicCameraSentences(
-    String topicId,
-  ) async {
+    String topicId, {
+    String? assignmentId,
+  }) async {
     if (empty) {
       return const CameraSentenceListData(
         units: [],
@@ -725,38 +728,6 @@ void main() {
       );
       expect(subs.single.source, 'SELF_CHECK');
       expect(subs.single.cameraAttemptId, isNull);
-    });
-
-    test('interleaveCombinedReviewItems interleaves words and sentences cleanly', () {
-      const words = [
-        CameraReviewWord(entryId: '1', topicId: _topicId, word: 'Một'),
-        CameraReviewWord(entryId: '2', topicId: _topicId, word: 'Hai'),
-        CameraReviewWord(entryId: '3', topicId: _topicId, word: 'Ba'),
-      ];
-      final sentences = [
-        SentenceReviewUnit(
-          unitId: 's1',
-          topicId: _topicId,
-          title: 'Câu 1',
-          words: [words[0]],
-        ),
-        SentenceReviewUnit(
-          unitId: 's2',
-          topicId: _topicId,
-          title: 'Câu 2',
-          words: [words[1]],
-        ),
-      ];
-      final combined = interleaveCombinedReviewItems(
-        words: words,
-        sentences: sentences,
-      );
-      expect(combined.length, 5);
-      expect(combined[0], isA<CombinedWordItem>());
-      expect(combined[1], isA<CombinedWordItem>());
-      expect(combined[2], isA<CombinedSentenceItem>());
-      expect(combined[3], isA<CombinedWordItem>());
-      expect(combined[4], isA<CombinedSentenceItem>());
     });
   });
 
@@ -1816,6 +1787,789 @@ void main() {
         expect(find.text('Xem video chọn đáp án'), findsNothing);
         expect(find.text('Tự nhớ nghĩa'), findsNothing);
         expect(ref.status, 'READY');
+      },
+    );
+  });
+
+  group('RVAPP-FIX2: B2-1 cross-topic sentences, B2-2 homework listing, SF2-1 collection quiz', () {
+    Map<String, dynamic> crossTopicSentenceDto({bool includeThirdExempt = true}) => {
+      'id': _unit1Id,
+      'topicId': _topicId,
+      'order': 1,
+      'title': 'Bài học câu 1',
+      'type': 'SENTENCE',
+      'contentVersion': 3,
+      'locked': false,
+      'lockReason': null,
+      'unlock': {'required': 2, 'remembered': 2, 'threshold': 2},
+      'availableExerciseTypes': ['ARRANGE_SIGNS'],
+      'progress': {
+        'seen': true,
+        'meaningCorrect': true,
+        'orderCorrect': false,
+        'attempts': 2,
+        'firstTryCorrect': 1,
+        'nextReviewAt': null,
+      },
+      'orderApproved': true,
+      'orderReviewStatus': 'OWNER_APPROVED',
+      'vietnameseMeaning': 'Tôi uống nước.',
+      'progressAttempts': 2,
+      'words': [
+        {
+          'entryId': _word1Id,
+          'topicId': _topicId,
+          'word': 'tôi',
+          'cameraExempt': false,
+          'videoUrl': '',
+          'thumbnailUrl': '',
+          'signTemplate': _readyTemplateMap,
+        },
+        {
+          'entryId': _word2Id,
+          'topicId': _otherTopicId,
+          'word': 'uống nước',
+          'cameraExempt': false,
+          'videoUrl': '',
+          'thumbnailUrl': '',
+          'signTemplate': _readyTemplateMap,
+        },
+        if (includeThirdExempt)
+          {
+            'entryId': _word3Id,
+            'topicId': _otherTopicId,
+            'word': 'A',
+            'cameraExempt': true,
+            'videoUrl': '',
+            'thumbnailUrl': '',
+            'signTemplate': _readyTemplateMap,
+          },
+      ],
+    };
+
+    Future<void> driveCameraPass(
+      WidgetTester tester,
+      FakeLandmarkSource source,
+      bool Function() isSubmitted,
+    ) async {
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('camera-review-enable-btn')),
+      );
+      await tester.tap(find.byKey(const ValueKey('camera-review-enable-btn')));
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pump();
+
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('camera-review-record-btn')),
+      );
+      await tester.tap(find.byKey(const ValueKey('camera-review-record-btn')));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+      for (final sample in raw().frames) {
+        source.events.add(
+          LandmarkFrame(
+            timestampMs: sample.timestampMs,
+            aspect: 1.0,
+            front: true,
+            mirrored: false,
+            hands: sample.hands,
+            pose: sample.pose,
+          ),
+        );
+      }
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 8));
+      await tester.runAsync(() async {
+        final deadline = DateTime.now().add(const Duration(seconds: 5));
+        while (!isSubmitted() && DateTime.now().isBefore(deadline)) {
+          await Future<void>.delayed(const Duration(milliseconds: 25));
+        }
+      });
+      await tester.pumpAndSettle();
+    }
+
+    test(
+      'B2-1: decodeCameraSentenceUnit + SentenceReviewUnit preserve per-word topicId and cameraExempt (never overwritten by unit.topicId)',
+      () {
+        final rawDto = crossTopicSentenceDto();
+        final decoded = decodeCameraSentenceUnit(rawDto);
+        expect(decoded, isNotNull);
+        expect(decoded!.words[0].topicId, _topicId);
+        expect(decoded.words[0].cameraExempt, isFalse);
+        expect(decoded.words[1].topicId, _otherTopicId);
+        expect(decoded.words[1].cameraExempt, isFalse);
+        expect(decoded.words[2].topicId, _otherTopicId);
+        expect(decoded.words[2].cameraExempt, isTrue);
+
+        // Even if topicWordsById carries a synthetic unit.topicId tag, word.topicId wins.
+        final fromUnit = SentenceReviewUnit.fromCameraSentence(
+          decoded,
+          topicWordsById: {
+            _word2Id: {
+              '_id': _word2Id,
+              'topicId': _topicId,
+              'word': 'uống nước',
+              'definition': 'Uống nước',
+            },
+          },
+        );
+        expect(fromUnit.words[0].topicId, _topicId);
+        expect(fromUnit.words[1].topicId, _otherTopicId);
+        expect(fromUnit.words[1].definition, 'Uống nước');
+        expect(fromUnit.words[2].topicId, _otherTopicId);
+        expect(fromUnit.words[2].cameraExempt, isTrue);
+        expect(fromUnit.words[2].hasTemplate(_testPolicy), isFalse);
+
+        // Mixed-quiz embedded sentence DTO preserves cross-topic topicId + cameraExempt too.
+        final fromQuiz = SentenceReviewUnit.fromQuizSentenceJson(
+          rawDto,
+          fallbackTopicId: _topicId,
+        );
+        expect(fromQuiz, isNotNull);
+        expect(fromQuiz!.words[1].topicId, _otherTopicId);
+        expect(fromQuiz.words[2].topicId, _otherTopicId);
+        expect(fromQuiz.words[2].cameraExempt, isTrue);
+      },
+    );
+
+    testWidgets(
+      'B2-1: all 3 sentence camera flows post /camera-attempts to each word topicId (not unit.topicId) and self-check cameraExempt words',
+      (tester) async {
+        final attemptPosts = <({String path, String entryId})>[];
+        final sentenceSubmissions = <Map<String, dynamic>>[];
+
+        ApiClient makeCrossTopicApi() => _mockApiClient((req) async {
+          final body = req.body.isNotEmpty
+              ? Map<String, dynamic>.from(jsonDecode(req.body) as Map)
+              : <String, dynamic>{};
+          if (req.url.path.endsWith('/learning/camera-policy')) {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'enabled': true,
+                'requiredForProgress': false,
+                'scoreThreshold': 0.5,
+                'qualityThreshold': 0.8,
+                'scorerVersion': 'landmark-dtw-v2',
+                'bypassReasons': cameraBypassReasons,
+              },
+            });
+          }
+          if (req.url.path.endsWith('/learning/topics/$_topicId/sentences/camera')) {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'units': [crossTopicSentenceDto()],
+                'summary': {
+                  'total': 1,
+                  'unlocked': 1,
+                  'seen': 1,
+                  'meaningCorrect': 1,
+                  'due': 1,
+                },
+              },
+            });
+          }
+          if (req.url.path.endsWith('/learning/sentences/camera-review-due')) {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'units': [crossTopicSentenceDto(includeThirdExempt: false)],
+                'summary': {'due': 1},
+                'limit': 30,
+              },
+            });
+          }
+          if (req.url.path.endsWith('/learning/review/start') &&
+              req.method == 'POST') {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                '_id': _quizId,
+                'status': 'DRAFT',
+                'kind': 'CAMERA',
+                'libraryChanged': false,
+                'grading': false,
+                'createdAt': '2026-12-16T00:00:00.000Z',
+                'questions': [
+                  {
+                    'type': 'SENTENCE',
+                    'unitId': _unit1Id,
+                    'topicId': _topicId,
+                    'captured': false,
+                    'sentence': crossTopicSentenceDto(includeThirdExempt: false),
+                  },
+                ],
+                'result': null,
+              },
+            });
+          }
+          if (req.url.path.endsWith('/camera-attempts') && req.method == 'POST') {
+            attemptPosts.add((
+              path: req.url.path,
+              entryId: '${body['entryId'] ?? ''}',
+            ));
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'passed': true,
+                'bypass': false,
+                'unlocked': true,
+                'bestScore': 0.92,
+                'attemptId': body['attemptId'],
+              },
+            });
+          }
+          if (req.url.path.endsWith('/learning/sentences/$_unit1Id/camera-review') &&
+              req.method == 'POST') {
+            sentenceSubmissions.add(body);
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'unitId': _unit1Id,
+                'contentVersion': 3,
+                'correct': true,
+                'cameraPass': false,
+                'selfCheck': false,
+                'score': 10,
+                'stage': 'REMEMBERED',
+                'reviewStep': 1,
+                'nextReviewAt': null,
+                'progressAttempts': 3,
+                'replayed': false,
+                'applied': true,
+              },
+            });
+          }
+          if (req.url.path.endsWith('/learning/quizzes/$_quizId/submit')) {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                '_id': _quizId,
+                'status': 'COMPLETED',
+                'kind': 'CAMERA',
+                'questions': const [],
+                'result': {'score': 10, 'items': const []},
+              },
+            });
+          }
+          return _jsonResp({'success': true, 'data': {}});
+        });
+
+        // Flow 1: End-of-topic "Ôn theo câu" (3 words: _topicId, _otherTopicId, cameraExempt).
+        final api1 = makeCrossTopicApi();
+        addTearDown(api1.dispose);
+        final svc1 = _MockTemplateLearningService(client: api1);
+        final sent1 = SentenceService(client: api1);
+        final sources1 = <FakeLandmarkSource>[];
+        FakeLandmarkSource nextSource1() {
+          final s = FakeLandmarkSource();
+          sources1.add(s);
+          addTearDown(s.events.close);
+          return s;
+        }
+
+        await tester.pumpWidget(
+          _wrapApp(
+            TopicSentenceCameraReviewScreen(
+              topicId: _topicId,
+              service: svc1,
+              sentenceService: sent1,
+              initialTopicWords: [
+                {'_id': _word1Id, 'word': 'tôi', 'stage': 'REMEMBERED'},
+              ],
+              landmarkSourceFactory: nextSource1,
+            ),
+            learning: svc1,
+            sentences: sent1,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Word 1 (_topicId): camera PASS
+        await driveCameraPass(tester, sources1.last, () => attemptPosts.isNotEmpty);
+        await _tapVisible(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+
+        // Word 2 (_otherTopicId): camera PASS -> must POST to _otherTopicId, not _topicId!
+        await driveCameraPass(tester, sources1.last, () => attemptPosts.length >= 2);
+        await _tapVisible(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+
+        // Word 3 (cameraExempt: true despite READY signTemplate): forces self-check!
+        expect(find.byKey(const ValueKey('selfcheck-fallback-panel')), findsOneWidget);
+        expect(find.byKey(const ValueKey('camera-review-enable-btn')), findsNothing);
+        await _tapVisible(tester, find.byKey(const ValueKey('selfcheck-reveal-btn')));
+        await _tapVisible(tester, find.byKey(const ValueKey('selfcheck-pass-btn')));
+        await _tapVisible(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+
+        expect(attemptPosts.length, 2);
+        expect(attemptPosts[0].path, endsWith('/learning/topics/$_topicId/camera-attempts'));
+        expect(attemptPosts[0].entryId, _word1Id);
+        expect(attemptPosts[1].path, endsWith('/learning/topics/$_otherTopicId/camera-attempts'));
+        expect(attemptPosts[1].entryId, _word2Id);
+        expect(sentenceSubmissions.length, 1);
+        final flow1Words = sentenceSubmissions.last['words'] as List;
+        expect(flow1Words[0]['source'], 'CAMERA');
+        expect(flow1Words[1]['source'], 'CAMERA');
+        expect(flow1Words[2]['source'], 'SELF_CHECK');
+
+        // Flow 2: "Ôn câu bằng camera" (sentenceCamera mode).
+        attemptPosts.clear();
+        final api2 = makeCrossTopicApi();
+        addTearDown(api2.dispose);
+        final svc2 = _MockTemplateLearningService(client: api2);
+        final sent2 = SentenceService(client: api2);
+        final sources2 = <FakeLandmarkSource>[];
+        FakeLandmarkSource nextSource2() {
+          final s = FakeLandmarkSource();
+          sources2.add(s);
+          addTearDown(s.events.close);
+          return s;
+        }
+
+        await tester.pumpWidget(
+          _wrapApp(
+            CombinedCameraReviewScreen(
+              key: UniqueKey(),
+              service: svc2,
+              sentenceService: sent2,
+              mode: CombinedReviewMode.sentenceCamera,
+              landmarkSourceFactory: nextSource2,
+            ),
+            learning: svc2,
+            sentences: sent2,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await driveCameraPass(tester, sources2.last, () => attemptPosts.isNotEmpty);
+        await _tapVisible(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+        await driveCameraPass(tester, sources2.last, () => attemptPosts.length >= 2);
+        await _tapVisible(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+
+        expect(attemptPosts[0].path, endsWith('/learning/topics/$_topicId/camera-attempts'));
+        expect(attemptPosts[1].path, endsWith('/learning/topics/$_otherTopicId/camera-attempts'));
+
+        // Flow 3: "Ôn kết hợp" (combined mode with embedded cross-topic sentence DTO).
+        attemptPosts.clear();
+        final api3 = makeCrossTopicApi();
+        addTearDown(api3.dispose);
+        final svc3 = _MockTemplateLearningService(client: api3);
+        final sent3 = SentenceService(client: api3);
+        final sources3 = <FakeLandmarkSource>[];
+        FakeLandmarkSource nextSource3() {
+          final s = FakeLandmarkSource();
+          sources3.add(s);
+          addTearDown(s.events.close);
+          return s;
+        }
+
+        await tester.pumpWidget(
+          _wrapApp(
+            CombinedCameraReviewScreen(
+              key: UniqueKey(),
+              service: svc3,
+              sentenceService: sent3,
+              mode: CombinedReviewMode.combined,
+              landmarkSourceFactory: nextSource3,
+            ),
+            learning: svc3,
+            sentences: sent3,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await driveCameraPass(tester, sources3.last, () => attemptPosts.isNotEmpty);
+        await _tapVisible(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+        await driveCameraPass(tester, sources3.last, () => attemptPosts.length >= 2);
+        await _tapVisible(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+
+        expect(attemptPosts[0].path, endsWith('/learning/topics/$_topicId/camera-attempts'));
+        expect(attemptPosts[1].path, endsWith('/learning/topics/$_otherTopicId/camera-attempts'));
+      },
+    );
+
+    testWidgets(
+      'B2-2: partial-topic homework sends assignmentId on GET /sentences/camera (initial + reload) so only assigned sentences load and submit succeeds',
+      (tester) async {
+        final listedQueries = <Map<String, String>>[];
+        final submittedBodies = <Map<String, dynamic>>[];
+        var promotedCount = 0;
+
+        final api = _mockApiClient((req) async {
+          final body = req.body.isNotEmpty
+              ? Map<String, dynamic>.from(jsonDecode(req.body) as Map)
+              : <String, dynamic>{};
+          if (req.url.path.endsWith('/learning/camera-policy')) {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'enabled': true,
+                'requiredForProgress': false,
+                'scoreThreshold': 0.5,
+                'qualityThreshold': 0.8,
+                'scorerVersion': 'landmark-dtw-v2',
+                'bypassReasons': cameraBypassReasons,
+              },
+            });
+          }
+          if (req.url.path.endsWith('/progress') && req.method == 'PATCH') {
+            promotedCount++;
+            return _jsonResp({
+              'success': true,
+              'data': {'stage': body['stage']},
+            });
+          }
+          if (req.url.path.endsWith('/learning/topics/$_topicId/sentences/camera')) {
+            listedQueries.add(Map<String, String>.from(req.url.queryParameters));
+            final hasAssignment =
+                req.url.queryParameters['assignmentId'] == _assignmentId;
+            if (!hasAssignment) {
+              // Without assignmentId, server returns an unassigned sentence that fails on submit.
+              return _jsonResp({
+                'success': true,
+                'data': {
+                  'units': [
+                    {
+                      'id': _unit2Id,
+                      'topicId': _topicId,
+                      'order': 2,
+                      'title': 'Bài học câu 2',
+                      'type': 'SENTENCE',
+                      'contentVersion': 1,
+                      'locked': false,
+                      'lockReason': null,
+                      'unlock': {'required': 1, 'remembered': 1, 'threshold': 1},
+                      'availableExerciseTypes': ['ARRANGE_SIGNS'],
+                      'progress': null,
+                      'orderApproved': true,
+                      'orderReviewStatus': 'OWNER_APPROVED',
+                      'vietnameseMeaning': 'Câu ngoài bài tập.',
+                      'progressAttempts': 0,
+                      'words': [
+                        {
+                          'entryId': _word3Id,
+                          'topicId': _topicId,
+                          'word': 'ngoài bài tập',
+                          'cameraExempt': false,
+                          'videoUrl': '',
+                          'thumbnailUrl': '',
+                          'signTemplate': null,
+                        },
+                      ],
+                    },
+                  ],
+                  'summary': {
+                    'total': 1,
+                    'unlocked': 1,
+                    'seen': 0,
+                    'meaningCorrect': 0,
+                    'due': 0,
+                  },
+                },
+              });
+            }
+            // With assignmentId: locked until assigned word is promoted, then only assigned sentence.
+            final unlocked = promotedCount >= 1;
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'units': [
+                  {
+                    'id': _unit1Id,
+                    'topicId': _topicId,
+                    'order': 1,
+                    'title': 'Bài học câu 1',
+                    'type': 'SENTENCE',
+                    'contentVersion': 2,
+                    'locked': !unlocked,
+                    'lockReason': unlocked ? null : 'WORDS_REQUIRED',
+                    'unlock': {
+                      'required': 1,
+                      'remembered': promotedCount,
+                      'threshold': 1,
+                    },
+                    'availableExerciseTypes': unlocked ? ['ARRANGE_SIGNS'] : [],
+                    'progress': null,
+                    'orderApproved': true,
+                    'orderReviewStatus': 'OWNER_APPROVED',
+                    if (unlocked) 'vietnameseMeaning': 'Câu trong bài tập.',
+                    if (unlocked) 'progressAttempts': 0,
+                    if (unlocked)
+                      'words': [
+                        {
+                          'entryId': _word1Id,
+                          'topicId': _topicId,
+                          'word': 'Xin chào',
+                          'cameraExempt': false,
+                          'videoUrl': '',
+                          'thumbnailUrl': '',
+                          'signTemplate': null,
+                        },
+                      ],
+                  },
+                ],
+                'summary': {
+                  'total': 1,
+                  'unlocked': unlocked ? 1 : 0,
+                  'seen': 0,
+                  'meaningCorrect': 0,
+                  'due': 0,
+                },
+              },
+            });
+          }
+          if (req.url.path.endsWith('/learning/sentences/$_unit2Id/camera-review')) {
+            return _jsonResp(
+              {
+                'success': false,
+                'error': {
+                  'code': 'CLASS_NOT_FOUND',
+                  'message': 'Không tìm thấy bài tập.',
+                },
+              },
+              status: 404,
+            );
+          }
+          if (req.url.path.endsWith('/learning/sentences/$_unit1Id/camera-review') &&
+              req.method == 'POST') {
+            submittedBodies.add(body);
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'unitId': _unit1Id,
+                'contentVersion': 2,
+                'correct': true,
+                'cameraPass': false,
+                'selfCheck': true,
+                'score': 0,
+                'stage': 'REMEMBERED',
+                'reviewStep': 0,
+                'nextReviewAt': null,
+                'progressAttempts': 1,
+                'replayed': false,
+                'applied': true,
+              },
+            });
+          }
+          return _jsonResp({'success': true, 'data': {}});
+        });
+        addTearDown(api.dispose);
+        final learningService = _MockTemplateLearningService(client: api);
+        final sentenceService = SentenceService(client: api);
+
+        await tester.pumpWidget(
+          _wrapApp(
+            TopicSentenceCameraReviewScreen(
+              topicId: _topicId,
+              assignmentId: _assignmentId,
+              service: learningService,
+              sentenceService: sentenceService,
+              initialTopicWords: [
+                {
+                  '_id': _word1Id,
+                  'word': 'Xin chào',
+                  'stage': 'LEARNING',
+                  'cameraStatus': 'NOT_APPLICABLE',
+                },
+              ],
+            ),
+            learning: learningService,
+            sentences: sentenceService,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Both initial fetch and post-promotion reload carried ?assignmentId=...
+        expect(listedQueries.length, 2);
+        expect(listedQueries[0]['assignmentId'], _assignmentId);
+        expect(listedQueries[1]['assignmentId'], _assignmentId);
+        expect(find.text('Câu trong bài tập.'), findsOneWidget);
+        expect(find.text('Câu ngoài bài tập.'), findsNothing);
+
+        await _tapVisible(tester, find.byKey(const ValueKey('selfcheck-reveal-btn')));
+        await _tapVisible(tester, find.byKey(const ValueKey('selfcheck-pass-btn')));
+        await _tapVisible(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+
+        expect(submittedBodies.length, 1);
+        expect(submittedBodies.single['assignmentId'], _assignmentId);
+        expect(
+          find.byKey(const ValueKey('sentence-camera-save-error')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('camera-review-summary')),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets(
+      'SF2-1: collection quiz hydrates from /sign-collections/:id without topic scans and falls back to /collections/:id when non-poppable',
+      (tester) async {
+        final paths = <String>[];
+        final api = _mockApiClient((req) async {
+          paths.add(req.url.toString());
+          if (req.url.path.endsWith('/learning/camera-policy')) {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'enabled': true,
+                'requiredForProgress': false,
+                'scoreThreshold': 0.5,
+                'qualityThreshold': 0.8,
+                'scorerVersion': 'landmark-dtw-v2',
+                'bypassReasons': cameraBypassReasons,
+              },
+            });
+          }
+          if (req.url.path.endsWith('/learning/quizzes/$_quizId') &&
+              req.method == 'GET') {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                '_id': _quizId,
+                'collectionId': _collectionId,
+                'collectionName': 'Bộ từ ôn tập',
+                'status': 'DRAFT',
+                'kind': 'VIDEO_RECALL',
+                'answers': [''],
+                'questions': [
+                  {
+                    'entryId': _word3Id,
+                    'topicId': _otherTopicId,
+                    'prompt': 'Ký hiệu này có nghĩa là gì?',
+                    'videoUrl': '',
+                    'thumbnailUrl': '',
+                    'imageUrls': <String>[],
+                    'hint': null,
+                    'response': null,
+                  },
+                ],
+                'result': null,
+              },
+            });
+          }
+          if (req.url.path.endsWith('/sign-collections/$_collectionId')) {
+            final page = int.tryParse(req.url.queryParameters['page'] ?? '1') ?? 1;
+            return _jsonResp({
+              'success': true,
+              'data': {
+                'collection': {
+                  '_id': _collectionId,
+                  'name': 'Bộ từ ôn tập',
+                  'description': '',
+                  'wordCount': 2,
+                },
+                'items': page == 1
+                    ? [
+                        {
+                          '_id': _word1Id,
+                          'word': 'Xin chào',
+                          'definition': 'Lời chào',
+                          'categoryId': _topicId,
+                          'isPersonal': false,
+                        },
+                      ]
+                    : [
+                        {
+                          '_id': _word3Id,
+                          'word': 'Hẹn gặp lại',
+                          'definition': 'Lời tạm biệt thân thiện',
+                          'categoryId': _otherTopicId,
+                          'isPersonal': false,
+                          'cameraExempt': false,
+                          'signTemplate': null,
+                        },
+                      ],
+                'pagination': {'page': page, 'pages': 2, 'total': 2, 'limit': 10},
+              },
+            });
+          }
+          if (req.url.path.endsWith('/check') ||
+              req.url.path.endsWith('/assessment')) {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                '_id': _quizId,
+                'collectionId': _collectionId,
+                'status': 'DRAFT',
+                'kind': 'VIDEO_RECALL',
+                'answers': ['__self_check__'],
+                'questions': [
+                  {
+                    'entryId': _word3Id,
+                    'topicId': _otherTopicId,
+                    'response': {
+                      'match': 'DIFFERENT',
+                      'assessment': req.url.path.endsWith('/assessment')
+                          ? 'SAME_MEANING'
+                          : null,
+                    },
+                  },
+                ],
+                'result': null,
+              },
+            });
+          }
+          if (req.url.path.endsWith('/submit')) {
+            return _jsonResp({
+              'success': true,
+              'data': {
+                '_id': _quizId,
+                'collectionId': _collectionId,
+                'status': 'COMPLETED',
+                'kind': 'VIDEO_RECALL',
+                'questions': const [],
+                'result': {'score': 0, 'items': const []},
+              },
+            });
+          }
+          return _jsonResp({'success': true, 'data': {}});
+        });
+        addTearDown(api.dispose);
+        final service = _MockTemplateLearningService(client: api);
+        final sentences = FakeSentenceService();
+        final auth = await authenticatedProvider();
+        addTearDown(auth.dispose);
+        final state = AppState()..bindAccount(auth.user!.id, asGuest: false);
+        addTearDown(state.dispose);
+
+        await tester.pumpWidget(
+          SignVoiceApp(
+            auth: auth,
+            state: state,
+            initialScreen: '/learn/quiz/$_quizId?format=camera',
+            learningService: service,
+            sentenceService: sentences,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(CameraRecallReviewScreen), findsOneWidget);
+        // Hydrated from collection pages without scanning /learning/topics/:id!
+        expect(find.text('Hẹn gặp lại'), findsOneWidget);
+        expect(find.text('Lời tạm biệt thân thiện'), findsOneWidget);
+        expect(
+          paths.where((p) => p.contains('/learning/topics/')),
+          isEmpty,
+        );
+        expect(
+          paths.where((p) => p.contains('/sign-collections/$_collectionId')),
+          isNotEmpty,
+        );
+
+        // Complete the quiz -> summary button routes to /collections/:id (not /learn/topic/null).
+        await _tapVisible(tester, find.byKey(const ValueKey('selfcheck-reveal-btn')));
+        await _tapVisible(tester, find.byKey(const ValueKey('selfcheck-pass-btn')));
+        await _tapVisible(tester, find.byKey(const ValueKey('camera-review-next-btn')));
+
+        expect(find.text('Về bộ sưu tập'), findsOneWidget);
+        await _tapVisible(tester, find.text('Về bộ sưu tập'));
+        expect(find.byType(SignCollectionScreen), findsOneWidget);
+        expect(
+          paths.where((p) => p.contains('/learning/topics/null')),
+          isEmpty,
+        );
       },
     );
   });
