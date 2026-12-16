@@ -30,7 +30,7 @@ import * as templates from '../src/services/sign-template.service';
 import {SentenceUnit} from '../src/models/SentenceUnit.model';
 import {SentenceProgress, SentenceExercise} from '../src/models/SentenceProgress.model';
 import {userTransaction, clearOwnedData} from '../src/services/user-data.service';
-import {startSentenceExercise, answerSentence} from '../src/services/sentence-learning.service';
+import {startSentenceExercise, answerSentence, sentenceTopics} from '../src/services/sentence-learning.service';
 import {sweepClassrooms, detachClassroomAccount} from '../src/services/class-lifecycle.service';
 import {csvCell} from '../src/services/assignment.service';
 import {startReviewQuiz, checkReviewRecall} from '../src/services/review-quiz.service';
@@ -125,6 +125,9 @@ it.each([1, 2, 3])('completes a %i-unit sentence snapshot with outside distracto
     expect(await SentenceProgress.countDocuments({userId: student.id})).toBe(0);
     expect((await board(aid)).students.every((r: any) => r.status === 'NOT_STARTED' && r.startedAt === null)).toBe(true);
   }
+  const selected = await sentenceTopics(student.id, topic, new Set([String(units[0]._id)]), {assignmentId: aid});
+  expect(selected.units.map(u => ({id: u.id, locked: u.locked}))).toEqual([{id: String(units[0]._id), locked: false}]);
+  expect(await SentenceProgress.countDocuments({userId: student.id})).toBe(0);
   await WordProgress.insertMany(words.slice(0, 2).map(entryId => ({userId: peer.id, topicId: topic, entryId, stage: 'REMEMBERED'})));
   await request(app).get(`/api/v1/learning/topics/${topic}/sentences`).set(headers(peer)).expect(200);
   expect((await board(aid)).students.every((r: any) => r.status === 'NOT_STARTED')).toBe(true);

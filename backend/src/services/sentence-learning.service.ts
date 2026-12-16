@@ -201,7 +201,8 @@ function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds
   }
   return result;
 }
-export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId, unitIds?: Set<string>, assignmentId?: string) {
+export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId, unitIds?: Set<string>, options: {camera?: boolean; assignmentId?: string} = {}) {
+  const {assignmentId} = options;
   return userTransaction(userId, async session => {
     await topicAvailable(topicId, session);
     const result = sentenceUnitDtos(await topicAccess(userId, topicId, session, assignmentId), unitIds, assignmentId ? await assignmentMeanings(session) : undefined);

@@ -26,11 +26,11 @@ router.get('/sentences/review-due', limiter, wrap(async (req, res) => {
 }));
 router.get('/topics/:id/sentences', wrap(async (req, res) => {
   const query = parse(z.object({assignmentId: oid.optional()}).strict(), req.query);
-  return res.json({ success: true, data: await sentenceTopics(req.user!.id, objectId(req.params.id), undefined, query.assignmentId) });
+  return res.json({ success: true, data: await sentenceTopics(req.user!.id, objectId(req.params.id), undefined, {assignmentId: query.assignmentId}) });
 }));
 router.get('/topics/:id/sentences/summary', wrap(async (req, res) => {
   const query = parse(z.object({assignmentId: oid.optional()}).strict(), req.query);
-  return res.json({ success: true, data: (await sentenceTopics(req.user!.id, objectId(req.params.id), undefined, query.assignmentId)).summary });
+  return res.json({ success: true, data: (await sentenceTopics(req.user!.id, objectId(req.params.id), undefined, {assignmentId: query.assignmentId})).summary });
 }));
 router.post('/sentences/:id/exercises', limiter, wrap(async (req, res) => {
   const body = parse(z.object({ type: z.enum(['WATCH_AND_PICK_MEANING', 'ARRANGE_SIGNS']), mode: z.enum(['LEARN', 'REVIEW']).default('LEARN'), assignmentId: oid.optional() }).strict(), req.body);
