@@ -1077,7 +1077,84 @@ describe('Next header deadline on a slow host', () => {
       await close(late);
     }
   }, 15_000);
+});
 
+describe('Next image optimizer burst queueing and caching (TOPICFIX)', () => {
+  it('queues 14 concurrent /_next/image requests without 503, preserves cache on 200/304, keeps no-store on errors, and isolates HTML slots', async () => {
+    const { default: express } = await import('express');
+    const { createNextPublicProxy } = await import('../src/next-public-proxy');
+    let maxSeen = 0;
+    let inFlight = 0;
+    const missingImg = encodeURIComponent(`/sign-media/${'b'.repeat(64)}-1.jpg`);
+    const cachedImg = encodeURIComponent(`/sign-media/${'c'.repeat(64)}-1.jpg`);
+    const imgUpstream = createServer((req, res) => {
+      if (req.url?.includes(missingImg)) {
+        res.writeHead(404, { 'content-type': 'text/plain', 'cache-control': 'public, max-age=86400' }).end('Not found');
+        return;
+      }
+      if (req.url?.includes(cachedImg)) {
+        res.writeHead(304, { 'cache-control': 'public, max-age=86400, must-revalidate' }).end();
+        return;
+      }
+      if (req.url === '/dang-nhap') {
+        res.writeHead(200, { 'content-type': 'text/html' }).end('<html>ok</html>');
+        return;
+      }
+      inFlight++;
+      maxSeen = Math.max(maxSeen, inFlight);
+      setTimeout(() => {
+        inFlight--;
+        res.writeHead(200, {
+          'content-type': 'image/webp',
+          'cache-control': 'public, max-age=86400, must-revalidate',
+        }).end(Buffer.from('webp'));
+      }, 40);
+    });
+    const target = new URL(await listen(imgUpstream));
+    const app = express();
+    // Default SSR gate: maxActive=4, queueWaitMs=0, queueMax=0 (same as Render TEST).
+    app.use(createNextPublicProxy(target, [], false, false));
+    const frontend = createServer(app);
+    const origin = await listen(frontend);
+    try {
+      const burst = await Promise.all([
+        ...Array.from({ length: 14 }, (_, i) => rawRequest(origin, `/_next/image?url=%2Fsign-media%2F${String(i).padStart(64, 'a')}-1.jpg&w=96&q=75`)),
+        rawRequest(origin, '/dang-nhap'),
+      ]);
+      const imgResponses = burst.slice(0, 14);
+      const htmlResponse = burst[14];
+      for (const response of imgResponses) {
+        expect(response.statusCode).toBe(200);
+        expect(response.headers['cache-control']).toBe('public, max-age=86400, must-revalidate');
+        await readBody(response);
+      }
+      expect(htmlResponse.statusCode).toBe(200);
+      expect(htmlResponse.headers['cache-control']).toBe('no-store');
+      await readBody(htmlResponse);
+      expect(maxSeen).toBeLessThanOrEqual(4);
 
+      const missing = await request(app).get(`/_next/image?url=${missingImg}&w=96&q=75`).expect(404);
+      expect(missing.headers['cache-control']).toBe('no-store');
+      const notModified = await request(app).get(`/_next/image?url=${cachedImg}&w=96&q=75`).expect(304);
+      expect(notModified.headers['cache-control']).toBe('public, max-age=86400, must-revalidate');
 
+      const validPath = `/sign-media/${'d'.repeat(64)}-1.jpg`;
+      const encodedValid = encodeURIComponent(validPath);
+      const plain = await request(app).get(`/_next/image?url=${encodedValid}&w=96&q=75`).expect(200);
+      expect(plain.headers['cache-control']).toBe('public, max-age=86400, must-revalidate');
+
+      for (const nonPlain of [
+        `/_next/image?url=${validPath}?variant=2&w=96&q=75`,
+        `/_next/image?url=${encodedValid}%3Fvariant%3D2&w=96&q=75`,
+        `/_next/image?url=${encodedValid}%3Fvariant=2&w=96&q=75`,
+        `/_next/image?url=${encodedValid}&url=${encodedValid}&w=96&q=75`,
+        `/_next/image?url=${validPath}&extra=a?b&url=${validPath}&w=96&q=75`,
+      ]) {
+        const response = await request(app).get(nonPlain).expect(200);
+        expect(response.headers['cache-control'], nonPlain).toBe('no-store');
+      }
+    } finally {
+      await Promise.all([close(frontend), close(imgUpstream)]);
+    }
+  });
 });

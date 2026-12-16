@@ -638,7 +638,7 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (child.imageUrl != null)
+                if (child.imageUrl?.trim().isNotEmpty ?? false)
                   SignPhoto(
                     child.imageUrl,
                     word: child.shortTitle,

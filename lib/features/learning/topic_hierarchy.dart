@@ -458,6 +458,7 @@ class TopicGroup {
     required this.completedCount,
     this.parentId,
     this.description,
+    this.coverImageUrl,
     this.isGrouped = true,
   });
 
@@ -465,6 +466,7 @@ class TopicGroup {
   final String label;
   final String? parentId;
   final String? description;
+  final String? coverImageUrl;
   final bool isGrouped;
   final List<GroupedTopicItem> items;
   final int totalWords;
@@ -476,7 +478,7 @@ class TopicGroup {
     for (final item in items) {
       if (item.imageUrl?.trim().isNotEmpty ?? false) return item.imageUrl;
     }
-    return null;
+    return coverImageUrl?.trim().isNotEmpty ?? false ? coverImageUrl : null;
   }
 
   double get fraction =>
@@ -561,6 +563,7 @@ List<TopicGroup> buildCategoryTree(
           parentId: node.id,
           label: node.name,
           description: node.description,
+          coverImageUrl: node.imageUrl,
           isGrouped: true,
           items: items,
           totalWords: totalWords,
