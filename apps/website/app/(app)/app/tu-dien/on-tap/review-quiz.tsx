@@ -8,15 +8,12 @@ import {
 	Check,
 	CheckCircle2,
 	Eye,
-	HelpCircle,
 	History,
-	Keyboard,
 	Layers,
-	Lightbulb,
-	ListChecks,
 	Play,
 	RotateCcw,
 	ShieldAlert,
+	ShieldCheck,
 } from "lucide-react";
 import { useParams, useSearchParams } from "next/navigation";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
@@ -39,6 +36,13 @@ import {
 	topicHref,
 } from "../../../../../lib/app-routes";
 import {
+	type CameraPolicy,
+	DEFAULT_CAMERA_POLICY,
+	generateAttemptId,
+	getCameraPolicy,
+	submitCameraAttempt,
+} from "../../../../../lib/camera-practice-api";
+import {
 	buildTodayReviewPlan,
 	fetchReviewQueue,
 	type ReviewQueueData,
@@ -50,14 +54,29 @@ import {
 	fetchDueTopics,
 	fetchReviewQuiz,
 	fetchTopicReviewSummary,
-	requestRecallHint,
-	saveReviewQuizAnswers,
+	saveReviewQuizCapture,
 	startTopicReviewQuiz,
 	submitReviewQuiz,
 } from "../../../../../lib/review-quiz-api";
+import {
+	classifySentenceError,
+	submitSentenceCameraReview,
+} from "../../../../../lib/sentence-api";
 import { LearningError, LearningPager, LearningRefresh } from "../learn-controls";
 import { isObjectId } from "../library";
 import { type AnswerMask, answerMaskRectsForKind } from "../../../../../lib/learning-text";
+import { CameraRecallCard, type CameraRecallScoredInfo } from "./camera-recall-card";
+import {
+	buildSentenceCameraReviewWords,
+	cameraSentenceUnitToReviewItem,
+	createSentenceSequenceState,
+	mapFallbackToSelfCheckReason,
+	recordSentenceWordOutcome,
+	retrySentenceWordAt,
+	type SentenceSequenceState,
+	type WordRecallOutcome,
+} from "./camera-review-model";
+import { SentenceCameraStage } from "./sentence-camera-stage";
 import {
 	cameraRecoveryHref,
 	classifyResultItem,
@@ -81,8 +100,8 @@ import {
 	summarizeResultBuckets,
 } from "./review-quiz-model";
 import "./review-quiz.css";
+import "./camera-review.css";
 
-const OPTION_KEYS = ["A", "B", "C", "D"] as const;
 const SKELETON_IDS = ["rq-sk-1", "rq-sk-2", "rq-sk-3", "rq-sk-4"] as const;
 
 function QuizFrame({ src, label, mask, testId }: {
@@ -234,7 +253,6 @@ export function ReviewHub() {
 	const [overview, setOverview] = useState<DueOverview>();
 	const [loading, setLoading] = useState(true);
 	const [loadError, setLoadError] = useState("");
-	const [format, setFormat] = useState<QuizFormat>("VIDEO_CHOICE");
 	const [startingTopicId, setStartingTopicId] = useState("");
 	const [startError, setStartError] = useState("");
 	const [conflictTopicId, setConflictTopicId] = useState("");
@@ -266,7 +284,7 @@ export function ReviewHub() {
 
 	useEffect(() => () => activeStart.current?.abort(), []);
 
-	async function handleStartQuiz(topicId: string, chosenFormat: QuizFormat = format) {
+	async function handleStartQuiz(topicId: string, chosenFormat: QuizFormat = "CAMERA") {
 		if (activeStart.current) return;
 		const controller = new AbortController();
 		activeStart.current = controller;
@@ -341,9 +359,7 @@ export function ReviewHub() {
 						<h1 id="review-hub-heading" ref={headingRef} tabIndex={-1}>
 							{t("rhHeading")}
 						</h1>
-						<p>
-							{t("rhIntro", { max: MAX_QUIZ_QUESTIONS, days: REVIEW_LADDER_DAYS.join(" / ") })}
-						</p>
+						<p>{t("rhCameraSubtitle")}</p>
 					</div>
 					{!loading && overview && (
 						<span className="review-due-pill" data-empty={dueTotal === 0} data-testid="review-due-summary">
@@ -353,37 +369,24 @@ export function ReviewHub() {
 					)}
 				</div>
 
-				{dueTotal > 0 && (
-					<fieldset className="review-mode-fieldset" disabled={!!startingTopicId}>
-						<legend>{t("rhModeLegend")}</legend>
-						<div className="review-mode-grid">
-							<button
-								type="button"
-								className="review-mode-card"
-								aria-pressed={format === "VIDEO_CHOICE"}
-								onClick={() => setFormat("VIDEO_CHOICE")}
-							>
-								<strong>
-									<ListChecks size={17} aria-hidden="true" />
-									{t("rhModeChoice")}
-								</strong>
-								<span>{t("rhModeChoiceDesc")}</span>
-							</button>
-							<button
-								type="button"
-								className="review-mode-card"
-								aria-pressed={format === "VIDEO_RECALL"}
-								onClick={() => setFormat("VIDEO_RECALL")}
-							>
-								<strong>
-									<Keyboard size={17} aria-hidden="true" />
-									{t("rhModeRecall")}
-								</strong>
-								<span>{t("rhModeRecallDesc")}</span>
-							</button>
-						</div>
-					</fieldset>
-				)}
+				<div className="cr-combined-hero" data-testid="review-hub-combined-cta">
+					<div className="cr-combined-hero-copy">
+						<h2>{t("rhCombinedCardTitle")}</h2>
+						<p>{t("rhCombinedCardDesc")}</p>
+					</div>
+					<Button asChild>
+						<AppLink href={todayReviewRoute.next}>
+							<Camera size={17} aria-hidden="true" />
+							{t("rhCombinedCardCta")}
+							<ArrowRight size={16} aria-hidden="true" />
+						</AppLink>
+					</Button>
+				</div>
+
+				<p className="cr-privacy-pill" data-testid="review-hub-privacy">
+					<ShieldCheck size={16} aria-hidden="true" />
+					<span>{t("rhPrivacyLine")}</span>
+				</p>
 			</section>
 
 			{startError && (
@@ -472,12 +475,13 @@ export function ReviewHub() {
 										<Button
 											type="button"
 											disabled={!!startingTopicId}
-											onClick={() => void handleStartQuiz(topic.id)}
+											onClick={() => void handleStartQuiz(topic.id, "CAMERA")}
+											data-testid="review-topic-start-btn"
 										>
-											<Play size={16} aria-hidden="true" />
+											<Camera size={16} aria-hidden="true" />
 											{isStarting
 												? t("rhCreating")
-												: t("rhStart", { count: Math.min(topic.review, MAX_QUIZ_QUESTIONS) })}
+												: t("rhStartCamera", { count: Math.min(topic.review, MAX_QUIZ_QUESTIONS) })}
 										</Button>
 										<Button variant="outline" asChild>
 											<AppLink href={topicHref(topic.id)}>{t("rhViewTopic")}</AppLink>
@@ -529,8 +533,12 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	const sourceTodayParam = searchParams.get("source") === "today";
 
 	const [quiz, setQuiz] = useState<ReviewQuizData>();
-	const [answers, setAnswers] = useState<string[]>([]);
-	const [savedAnswers, setSavedAnswers] = useState<string[]>([]);
+	const [cameraPolicy, setCameraPolicy] = useState<CameraPolicy>(DEFAULT_CAMERA_POLICY);
+	const [recordedEntryIds, setRecordedEntryIds] = useState<Set<string>>(() => new Set());
+	const [outcomesByEntry, setOutcomesByEntry] = useState<Record<string, WordRecallOutcome>>({});
+	const [sentenceStates, setSentenceStates] = useState<Record<string, SentenceSequenceState>>({});
+	const [sentenceSaving, setSentenceSaving] = useState(false);
+	const [sentenceSaveError, setSentenceSaveError] = useState("");
 	const [topicName, setTopicName] = useState("");
 	const [remainingDue, setRemainingDue] = useState<number | null>(null);
 	const [todayQueueAfter, setTodayQueueAfter] = useState<ReviewQueueData | null>(null);
@@ -545,10 +553,18 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	const [actionErrorCode, setActionErrorCode] = useState("");
 	const [failedOp, setFailedOp] = useState("");
 	const [pending, setPending] = useState("");
-	const [saveStatus, setSaveStatus] = useState("");
 
 	const activeOp = useRef<AbortController | null>(null);
 	const queueOp = useRef<AbortController | null>(null);
+	const sentenceStatesRef = useRef<Record<string, SentenceSequenceState>>({});
+	sentenceStatesRef.current = sentenceStates;
+	const attemptPromisesRef = useRef<Map<string, Promise<boolean>>>(new Map());
+	const consumedAttemptIdsRef = useRef<Set<string>>(new Set());
+	const pendingSentenceSaveRef = useRef<{
+		unitId: string;
+		attemptId: string;
+		state: SentenceSequenceState;
+	} | null>(null);
 	const questionHeadingRef = useRef<HTMLHeadingElement>(null);
 	const feedbackRef = useRef<HTMLDivElement>(null);
 	const resultHeadingRef = useRef<HTMLHeadingElement>(null);
@@ -578,10 +594,45 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		[request],
 	);
 
-	const applyQuiz = useCallback((next: ReviewQuizData, keepDraft = false) => {
+	const applyQuiz = useCallback((next: ReviewQuizData) => {
 		setQuiz(next);
-		setSavedAnswers(next.answers);
-		setAnswers((prev) => (keepDraft && prev.length === next.answers.length ? prev : [...next.answers]));
+		if (next.kind === "CAMERA") {
+			setRecordedEntryIds((prev) => {
+				const merged = new Set(prev);
+				for (const q of next.questions) {
+					if (q.captured === true || (q.recognizedLabel && q.recognizedLabel.trim().length > 0)) {
+						merged.add(q.entryId);
+					}
+				}
+				return merged;
+			});
+			setSentenceStates((prev) => {
+				let changed = false;
+				const updated = { ...prev };
+				for (const q of next.questions) {
+					if (q.type === "SENTENCE" && q.sentence && !updated[q.entryId]) {
+						const initial = createSentenceSequenceState(cameraSentenceUnitToReviewItem(q.sentence));
+						updated[q.entryId] = q.captured
+							? {
+									...initial,
+									completed: true,
+									submitted: true,
+									chips: initial.chips.map((c) => ({
+										...c,
+										status: q.sentenceResult?.correct ? ("passed" as const) : ("failed" as const),
+									})),
+								}
+							: initial;
+						changed = true;
+					}
+				}
+				if (changed) {
+					sentenceStatesRef.current = updated;
+					return updated;
+				}
+				return prev;
+			});
+		}
 	}, []);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: loadRevision explicitly retries initial load.
@@ -589,16 +640,21 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		const controller = new AbortController();
 		setLoading(true);
 		setLoadError("");
-		void fetchReviewQuiz(request, id, controller.signal)
-			.then((data) => {
+		void Promise.all([
+			fetchReviewQuiz(request, id, controller.signal),
+			getCameraPolicy(request, controller.signal).catch(() => DEFAULT_CAMERA_POLICY),
+		])
+			.then(async ([data, policy]) => {
 				if (controller.signal.aborted) return;
-				applyQuiz(data, false);
+				setCameraPolicy(policy);
+				applyQuiz(data);
 				setIndex(data.status === "DRAFT" ? firstUnansweredIndex(data) : 0);
-				if (data.status === "COMPLETED" && data.topicId) {
+
+				if (data.topicId) {
 					void fetchTopicReviewSummary(request, data.topicId, controller.signal).then((meta) => {
 						if (controller.signal.aborted) return;
 						if (meta.topicName) setTopicName(meta.topicName);
-						setRemainingDue(meta.reviewCount);
+						if (data.status === "COMPLETED") setRemainingDue(meta.reviewCount);
 					});
 				} else if (data.status === "COMPLETED" && (sourceTodayParam || (!data.topicId && !data.collectionId))) {
 					refreshTodayQueueAfter(controller.signal);
@@ -622,7 +678,6 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		[],
 	);
 
-	const isDirty = answers.length === savedAnswers.length && answers.some((val, i) => val !== savedAnswers[i]);
 	const question: QuizQuestion | undefined = quiz?.questions[index];
 	const busy = !!pending;
 
@@ -653,97 +708,156 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		[copy],
 	);
 
-	const persistAnswers = useCallback(
-		async (nextAnswers: string[], signal?: AbortSignal) => {
-			const updated = await saveReviewQuizAnswers(request, id, nextAnswers, signal);
-			if (signal?.aborted) return;
-			applyQuiz(updated, false);
-			setSaveStatus(t("qSaved"));
-		},
-		[applyQuiz, id, request, t],
-	);
-
-	const handleSelectChoice = useCallback(
-		(optionValue: string) => {
-			if (quiz?.status !== "DRAFT" || quiz.kind !== "VIDEO_CHOICE" || busy) return;
-			const nextAnswers = answers.map((val, idx) => (idx === index ? optionValue : val));
-			setAnswers(nextAnswers);
-			setSaveStatus(t("qSavingEllipsis"));
-			void runOp("save", t("qErrSaveChoice"), async (signal) => {
-				await persistAnswers(nextAnswers, signal);
-			});
-		},
-		[answers, busy, index, persistAnswers, quiz, runOp, t],
-	);
-
-	// Keyboard shortcuts 1-4 for VIDEO_CHOICE
-	useEffect(() => {
-		if (quiz?.status !== "DRAFT" || quiz.kind !== "VIDEO_CHOICE" || busy) return;
-		const options = quiz.questions[index]?.options;
-		if (!options?.length) return;
-		const currentOptions = options;
-		function onKeyDown(event: KeyboardEvent) {
-			if (event.altKey || event.ctrlKey || event.metaKey) return;
-			const target = event.target as HTMLElement | null;
-			if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
-			const num = Number(event.key);
-			const picked = num >= 1 ? currentOptions[num - 1] : undefined;
-			if (picked) {
-				event.preventDefault();
-				handleSelectChoice(picked.value);
-			}
-		}
-		window.addEventListener("keydown", onKeyDown);
-		return () => window.removeEventListener("keydown", onKeyDown);
-	}, [busy, handleSelectChoice, index, quiz]);
-
 	function focusHeading() {
 		window.requestAnimationFrame(() => questionHeadingRef.current?.focus());
 	}
 
-	async function moveTo(nextIndex: number) {
+	function moveTo(nextIndex: number) {
 		if (!quiz || busy || nextIndex < 0 || nextIndex >= quiz.questions.length) return;
-		if (quiz.kind === "VIDEO_RECALL" && isDirty) {
-			// Persist only draft text for unchecked entries; checked entries must remain identical to server value.
-			const safeSnapshot = answers.map((val, i) => {
-				const resp = quiz.questions[i]?.response;
-				return resp ? resp.answer : val;
-			});
-			await runOp("save", t("qErrSaveText"), async (signal) => {
-				await persistAnswers(safeSnapshot, signal);
-				if (!signal.aborted) {
-					setIndex(nextIndex);
-					setSaveStatus("");
-					focusHeading();
-				}
-			});
-			return;
-		}
 		setActionError("");
-		setSaveStatus("");
 		setIndex(nextIndex);
 		focusHeading();
 	}
 
-	function handleHint() {
-		if (!quiz || !question || question.response || busy) return;
-		void runOp("hint", t("qErrHint"), async (signal) => {
-			const updated = await requestRecallHint(request, id, question.entryId, signal);
-			if (!signal.aborted) applyQuiz(updated, true);
+	function handleCameraOrSelfCheckResult(info: CameraRecallScoredInfo) {
+		if (!quiz || !question || busy || quiz.kind !== "CAMERA" || question.type === "SENTENCE") return;
+		const entryId = question.entryId;
+		const targetTopicId = question.topicId ?? quiz.topicId;
+
+		setOutcomesByEntry((prev) => ({ ...prev, [entryId]: info.outcome }));
+
+		void runOp("capture", t("qErrSaveChoice2"), async (signal) => {
+			if (info.outcome.mode === "camera" && info.payload && targetTopicId) {
+				// Sequential: persist camera receipt first, then attach via cameraAttemptId (no 429 cooldown collision).
+				const attemptPayload = quiz.collectionId
+					? { ...info.payload, collectionId: quiz.collectionId }
+					: info.payload;
+				await submitCameraAttempt(request, targetTopicId, attemptPayload, signal);
+				if (signal.aborted) return;
+				const updated = await saveReviewQuizCapture(
+					request,
+					id,
+					{
+						entryId,
+						recognizedLabel: "",
+						cameraAttemptId: info.payload.attemptId,
+					},
+					signal,
+				);
+				consumedAttemptIdsRef.current.add(info.payload.attemptId);
+				if (!signal.aborted) {
+					setRecordedEntryIds((prev) => new Set(prev).add(entryId));
+					applyQuiz(updated);
+				}
+				return;
+			}
+			// Honest self-check: never send a camera label or cameraAttemptId.
+			const updated = await saveReviewQuizCapture(
+				request,
+				id,
+				{
+					entryId,
+					recognizedLabel: "",
+					selfCheck: true,
+					correct: info.outcome.passed,
+					bypassReason: mapFallbackToSelfCheckReason(info.outcome.fallbackReason),
+				},
+				signal,
+			);
+			if (!signal.aborted) {
+				setRecordedEntryIds((prev) => new Set(prev).add(entryId));
+				applyQuiz(updated);
+			}
 		});
 	}
 
-	function handleCheckRecall(skip = false) {
-		if (!quiz || !question || question.response || busy) return;
-		const value = answers[index] ?? "";
-		if (!skip && !value.trim()) {
-			setActionError(t("qEnterOrSkip"));
-			return;
+	const saveQuizSentence = useCallback(
+		async (unitId: string, completedState: SentenceSequenceState, attemptId: string) => {
+			if (!quiz || completedState.chips.length === 0) return;
+			pendingSentenceSaveRef.current = { unitId, attemptId, state: completedState };
+			setSentenceSaving(true);
+			setSentenceSaveError("");
+			try {
+				const resolvedChips = await Promise.all(
+					completedState.chips.map(async (chip) => {
+						const attId = chip.outcome?.attemptId;
+						if (chip.outcome?.mode === "camera" && attId) {
+							const pendingPromise = attemptPromisesRef.current.get(attId);
+							const saved = pendingPromise ? await pendingPromise : chip.outcome.cameraAttemptSaved !== false;
+							return { ...chip, outcome: { ...chip.outcome, cameraAttemptSaved: saved } };
+						}
+						return chip;
+					}),
+				);
+				const resolvedState: SentenceSequenceState = { ...completedState, chips: resolvedChips };
+				pendingSentenceSaveRef.current = { unitId, attemptId, state: resolvedState };
+				const words = buildSentenceCameraReviewWords(resolvedState, consumedAttemptIdsRef.current);
+				const result = await submitSentenceCameraReview(request, unitId, {
+					attemptId,
+					contentVersion: resolvedState.contentVersion,
+					progressAttempts: resolvedState.progressAttempts,
+					mode: "REVIEW",
+					quizId: quiz.id,
+					words,
+				});
+				for (const w of words) {
+					if (w.source === "CAMERA") consumedAttemptIdsRef.current.add(w.cameraAttemptId);
+				}
+				pendingSentenceSaveRef.current = null;
+				const nextMap = {
+					...sentenceStatesRef.current,
+					[unitId]: { ...resolvedState, progressAttempts: result.progressAttempts, submitted: true },
+				};
+				sentenceStatesRef.current = nextMap;
+				setSentenceStates(nextMap);
+				setRecordedEntryIds((prev) => new Set(prev).add(unitId));
+				const refreshed = await fetchReviewQuiz(request, quiz.id).catch(() => null);
+				if (refreshed) applyQuiz(refreshed);
+			} catch (err) {
+				const classified = classifySentenceError(err);
+				setSentenceSaveError(classified.message);
+			} finally {
+				setSentenceSaving(false);
+			}
+		},
+		[applyQuiz, quiz, request],
+	);
+
+	function handleQuizSentenceWordScored(unitId: string, topicIdForSentence: string, info: CameraRecallScoredInfo) {
+		if (info.outcome.mode === "camera" && info.payload) {
+			const promise = submitCameraAttempt(request, topicIdForSentence, info.payload)
+				.then(() => true)
+				.catch(() => false);
+			attemptPromisesRef.current.set(info.payload.attemptId, promise);
 		}
-		void runOp(skip ? "skip" : "check", t("qErrCheck"), async (signal) => {
-			const updated = await checkRecallAnswer(request, id, question.entryId, skip ? "" : value, skip, signal);
+		const current = sentenceStatesRef.current[unitId];
+		if (!current) return;
+		const next = recordSentenceWordOutcome(current, info.outcome);
+		const updated = { ...sentenceStatesRef.current, [unitId]: next };
+		sentenceStatesRef.current = updated;
+		setSentenceStates(updated);
+		if (next.completed && next.chips.length > 0) {
+			void saveQuizSentence(unitId, next, generateAttemptId());
+		}
+	}
+
+	function handleQuizSentenceWordRetry(unitId: string, chipIndex: number) {
+		setSentenceSaveError("");
+		pendingSentenceSaveRef.current = null;
+		const current = sentenceStatesRef.current[unitId];
+		if (!current) return;
+		const next = retrySentenceWordAt(current, chipIndex);
+		const updated = { ...sentenceStatesRef.current, [unitId]: next };
+		sentenceStatesRef.current = updated;
+		setSentenceStates(updated);
+	}
+
+	function handleSelfRevealLegacyRecall() {
+		if (!quiz || !question || question.response || busy) return;
+		void runOp("check", t("qErrCheck"), async (signal) => {
+			const updated = await checkRecallAnswer(request, id, question.entryId, "__self_check__", false, signal);
 			if (!signal.aborted) {
-				applyQuiz(updated, false);
+				applyQuiz(updated);
 				window.requestAnimationFrame(() => feedbackRef.current?.focus());
 			}
 		});
@@ -753,30 +867,23 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		if (!quiz || !question?.response || busy) return;
 		void runOp(`assess:${assessment}`, t("qErrAssess"), async (signal) => {
 			const updated = await assessRecallAnswer(request, id, question.entryId, assessment, signal);
-			if (!signal.aborted) applyQuiz(updated, false);
+			if (!signal.aborted) applyQuiz(updated);
 		});
 	}
 
 	function handleSubmit() {
 		if (!quiz || busy) return;
 		if (quiz.status !== "DRAFT") return;
-		if (!isQuizComplete(quiz)) {
-			const missing = firstUnansweredIndex(quiz);
+		if (!isQuizComplete(quiz, recordedEntryIds)) {
+			const missing = firstUnansweredIndex(quiz, recordedEntryIds);
 			setActionError(t("qFinishQuestion", { index: missing + 1 }));
-			void moveTo(missing);
+			moveTo(missing);
 			return;
 		}
 		void runOp("submit", t("qErrSubmit"), async (signal) => {
-			if (isDirty) {
-				const safeSnapshot =
-					quiz.kind === "VIDEO_RECALL"
-						? answers.map((val, i) => quiz.questions[i]?.response?.answer ?? val)
-						: answers;
-				await persistAnswers(safeSnapshot, signal);
-			}
 			const completed = await submitReviewQuiz(request, id, signal);
 			if (signal.aborted) return;
-			applyQuiz(completed, false);
+			applyQuiz(completed);
 			if (completed.topicId) {
 				const meta = await fetchTopicReviewSummary(request, completed.topicId, signal);
 				if (!signal.aborted) {
@@ -793,9 +900,8 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 	function handleContinueNextBatch() {
 		const targetTopicId = quiz?.topicId;
 		if (!quiz || !targetTopicId || busy) return;
-		const nextFormat: QuizFormat = quiz.kind === "VIDEO_RECALL" ? "VIDEO_RECALL" : "VIDEO_CHOICE";
 		void runOp("next-batch", t("qErrNextBatch"), async (signal) => {
-			const nextQuiz = await startTopicReviewQuiz(request, targetTopicId, nextFormat, signal);
+			const nextQuiz = await startTopicReviewQuiz(request, targetTopicId, "CAMERA", signal);
 			if (!signal.aborted) {
 				router.push(`${reviewPlaceholderRoute.next}/${nextQuiz.id}`);
 			}
@@ -832,17 +938,25 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		);
 	}
 
-	if (quiz.kind === "CAMERA") {
+	if (quiz.status === "DRAFT" && quiz.kind === "VIDEO_CHOICE") {
 		return (
-			<div className="app-learning-hub review-quiz-page">
+			<div className="app-learning-hub review-quiz-page" data-testid="review-legacy-choice-notice">
 				<AppHeaderContent title={t("rhTitle")} />
 				<section className="review-empty-card" role="status">
-					<ShieldAlert size={40} aria-hidden="true" />
-					<h1>{t("qCameraTitle")}</h1>
-					<p>{t("qCameraBody")}</p>
-					<Button asChild>
-						<AppLink href={reviewPlaceholderRoute.next}>{t("qBackToReview")}</AppLink>
-					</Button>
+					<Camera size={40} aria-hidden="true" />
+					<h1>{t("qLegacyChoiceTitle")}</h1>
+					<p>{t("qLegacyChoiceBody")}</p>
+					<div className="review-empty-actions">
+						{quiz.topicId && (
+							<Button type="button" disabled={busy} onClick={handleContinueNextBatch}>
+								<Camera size={16} aria-hidden="true" />
+								{t("qStartCameraReview")}
+							</Button>
+						)}
+						<Button variant="outline" asChild>
+							<AppLink href={reviewPlaceholderRoute.next}>{t("qBackToReview")}</AppLink>
+						</Button>
+					</div>
 				</section>
 			</div>
 		);
@@ -918,7 +1032,13 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 
 					<dl className="review-result-stats" aria-label={t("qStatsAria")}>
 						<div data-tone="solid">
-							<dt>{isRecall ? t("qStatSolidRecall") : t("qStatSolidChoice")}</dt>
+							<dt>
+								{quiz.kind === "CAMERA"
+									? t("qStatSolidCamera")
+									: isRecall
+										? t("qStatSolidRecall")
+										: t("qStatSolidChoice")}
+							</dt>
 							<dd>{buckets.solid}</dd>
 						</div>
 						{isRecall ? (
@@ -1072,29 +1192,33 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							const outcome = classifyResultItem(item);
 							const q = quiz.questions.find((question) => question.entryId === item.entryId) ?? quiz.questions[idx];
 							const meaning = cleanQuizDefinition(item.definition);
-							const recoveryHref = cameraRecoveryHref(quiz, item, q);
+							const recoveryHref = item.type === "SENTENCE" ? undefined : cameraRecoveryHref(quiz, item, q);
+							const displayTitle =
+								item.word || q?.sentence?.vietnameseMeaning || q?.prompt || t("qSentenceResultLabel");
 							return (
 								<article className="review-result-item" key={item.entryId} data-outcome={outcome}>
 									<div className="review-result-item-head">
-										<h3 lang="vi">{item.word}</h3>
+										<h3 lang="vi">{displayTitle}</h3>
 										<span className="review-outcome-pill" data-outcome={outcome}>
 											{outcome === "solid" ? (
 												<CheckCircle2 size={14} aria-hidden="true" />
 											) : (
 												<RotateCcw size={14} aria-hidden="true" />
 											)}
-											{ladderStatusLabel(item, undefined, copy)}
+											{item.selfCheck ? t("qSelfCheckBadge") : ladderStatusLabel(item, undefined, copy)}
 										</span>
 									</div>
-									<p>
-										{t("qYourAnswer")}<strong lang={item.selectedAnswer ? "vi" : undefined}>{item.selectedAnswer || t("qDontRemember")}</strong>
-										{item.correctAnswer && item.selectedAnswer !== item.correctAnswer && (
-											<>
-												{" "}
-												· {t("qCorrectAnswer")}<strong lang="vi">{item.correctAnswer}</strong>
-											</>
-										)}
-									</p>
+									{item.type !== "SENTENCE" && !item.selfCheck && quiz.kind !== "CAMERA" && (
+										<p>
+											{t("qYourAnswer")}<strong lang={item.selectedAnswer ? "vi" : undefined}>{item.selectedAnswer || t("qDontRemember")}</strong>
+											{item.correctAnswer && item.selectedAnswer !== item.correctAnswer && (
+												<>
+													{" "}
+													· {t("qCorrectAnswer")}<strong lang="vi">{item.correctAnswer}</strong>
+												</>
+											)}
+										</p>
+									)}
 									{item.feedback && (() => {
 										const feedback = localizedServerText(item.feedback, "feedback", copy);
 										return <p className="review-prompt-hint" lang={feedback.lang}>{feedback.text}</p>;
@@ -1147,30 +1271,33 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 		);
 	}
 
-	const answered = countAnsweredQuestions(quiz);
+	const answered = countAnsweredQuestions(quiz, recordedEntryIds);
 	const total = quiz.questions.length;
-	const readyToSubmit = isQuizComplete(quiz);
-	const isChoice = quiz.kind === "VIDEO_CHOICE";
-	const isRecall = quiz.kind === "VIDEO_RECALL";
+	const readyToSubmit = isQuizComplete(quiz, recordedEntryIds);
+	const isCamera = quiz.kind === "CAMERA";
+	const isSentenceQuestion = isCamera && question.type === "SENTENCE" && Boolean(question.sentence);
+	const displayWord = question.word ?? "";
+	const displayMeaning = cleanQuizDefinition(question.definition ?? "") || undefined;
+	const effectiveTemplate = question.signTemplate ?? null;
+	const effectiveVideo = question.videoPath;
+	const effectivePoster = question.posterPath;
 	const response = question.response;
 	const masked = !response && quizAnswerMask(question);
-
-	const recallTone = response
-		? response.match === "EXACT" && !response.usedHint
-			? "solid"
-			: "warn"
-		: undefined;
-	const recallTitle = response
-		? response.match === "EXACT" && !response.usedHint
-			? t("qRecallSolid")
-			: response.match === "EXACT"
-				? t("qRecallHinted")
-				: response.match === "SKIPPED"
-					? t("qRecallSkipped")
-					: response.match === "CLOSE"
-						? t("qRecallClose")
-						: t("qRecallDifferent")
-		: "";
+	// Only CAMERA quizzes use CameraRecallCard; VIDEO_RECALL drafts use honest self-reveal without unmasked word spoofing.
+	const useCameraRecallStage = isCamera;
+	const existingOutcome =
+		outcomesByEntry[question.entryId] ??
+		(isCamera && (question.captured === true || Boolean(question.recognizedLabel?.trim()))
+			? {
+					passed: question.correct === true || Boolean(question.recognizedLabel?.trim()),
+					mode: question.selfCheck ? ("self_check" as const) : ("camera" as const),
+				}
+			: response
+				? {
+						passed: response.match === "EXACT" || response.assessment === "SAME_MEANING",
+						mode: "self_check" as const,
+					}
+				: undefined);
 
 	const isTodayDraft = sourceTodayParam || (!quiz.topicId && !quiz.collectionId);
 	const promptText = localizedServerText(question.prompt, "prompt", copy);
@@ -1188,7 +1315,11 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 					{isTodayDraft ? t("qBackToday") : t("qBackToListShort")}
 				</AppLink>
 				<span className="review-step-badge">
-					{t("qStepBadge", { mode: isChoice ? t("rhModeChoice") : t("rhModeRecall"), answered, total })}
+					{t("qStepBadge", {
+						mode: isCamera ? t("qModeCameraLabel") : t("qModeSelfCheckLabel"),
+						answered,
+						total,
+					})}
 				</span>
 			</div>
 
@@ -1215,10 +1346,14 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 							type="button"
 							className="review-dot-btn"
 							disabled={busy}
-							data-done={isQuestionDone(quiz, idx) ? "true" : "false"}
+							data-done={isQuestionDone(quiz, idx, recordedEntryIds) ? "true" : "false"}
 							aria-current={idx === index ? "step" : undefined}
-							aria-label={isQuestionDone(quiz, idx) ? t("qDotLabelDone", { index: idx + 1 }) : t("qDotLabel", { index: idx + 1 })}
-							onClick={() => void moveTo(idx)}
+							aria-label={
+								isQuestionDone(quiz, idx, recordedEntryIds)
+									? t("qDotLabelDone", { index: idx + 1 })
+									: t("qDotLabel", { index: idx + 1 })
+							}
+							onClick={() => moveTo(idx)}
 						>
 							{idx + 1}
 						</button>
@@ -1236,7 +1371,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 			{actionError && (
 				<div className="review-alert" role="alert" data-testid="review-action-error">
 					<p>{actionError}</p>
-					{failedOp === "submit" ? (
+					{failedOp === "submit" && (
 						<div className="review-alert-actions">
 							{actionErrorCode === "REVIEW_DAILY_LIMIT" ? (
 								<Button variant="outline" asChild data-testid="review-reopen-today">
@@ -1254,251 +1389,84 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 								</Button>
 							)}
 						</div>
-					) : (
-						isChoice &&
-						isDirty && (
-							<div className="review-alert-actions">
-								<Button
-									type="button"
-									variant="outline"
-									disabled={busy}
-									onClick={() =>
-										void runOp("save", t("qErrSaveChoice2"), (signal) =>
-											persistAnswers(answers, signal),
-										)
-									}
-								>
-									{t("qSaveAgain")}
-								</Button>
-							</div>
-						)
 					)}
 				</div>
 			)}
 
-			<div className="review-stage-grid">
-				<section className="review-card" aria-label={t("qVideoAria")}>
-					<h2 lang={promptText.lang}>{promptText.text}</h2>
-					<QuizMedia
-						videoPath={question.videoPath}
-						posterPath={question.posterPath}
-						imagePaths={question.imagePaths}
-						label={t("qVideoLabel", { index: index + 1 })}
-						masked={masked}
-						showFramesToggle
-					/>
-				</section>
-
-				<section className="review-card" aria-label={t("qAnswerArea")}>
-					{isChoice && question.options && (
-						<>
-							<div>
-								<h2>{t("qChooseTitle")}</h2>
-								<p className="review-prompt-hint">
-									{t("qChooseHint")}
-								</p>
-							</div>
-							<fieldset className="quiz-options-list">
-								<legend className="sr-only">{t("qOptionsLegend")}</legend>
-								{question.options.map((option, optIdx) => {
-									const selected = answers[index] === option.value;
-									const optionMasked = quizAnswerMask(option);
-									const optionKey = OPTION_KEYS[optIdx] ?? optIdx + 1;
-									const optionButton = (
-										<button
-											key={option.videoPath || option.posterPath ? undefined : option.value}
-											type="button"
-											className="quiz-option-btn"
-											disabled={busy}
-											aria-pressed={selected}
-											data-answer-masked={optionMasked ? "true" : "false"}
-											onClick={() => handleSelectChoice(option.value)}
-										>
-											<span className="quiz-option-key" aria-hidden="true">
-												{optionKey}
-											</span>
-											<span lang="vi">{option.label}</span>
-										</button>
-									);
-									if (!option.videoPath && !option.posterPath) return optionButton;
-									return (
-										<div
-											key={option.value}
-											className="quiz-option-media-item"
-											data-testid="quiz-choice-option"
-											data-answer-masked={optionMasked ? "true" : "false"}
-										>
-											<QuizMedia
-												videoPath={option.videoPath}
-												posterPath={option.posterPath}
-												imagePaths={[]}
-												label={t("qOptionVideo", { key: optionKey })}
-												masked={optionMasked}
-												showMaskBadge={false}
-											/>
-											{optionButton}
-										</div>
-									);
-								})}
-							</fieldset>
-							<p className="quiz-save-state" role="status" aria-live="polite">
-								{saveStatus || (answers[index] ? t("qChosen") : t("qNotChosen"))}
-							</p>
-						</>
+			{useCameraRecallStage ? (
+				<section className="cr-shell" aria-label={t("qAnswerArea")}>
+					{isSentenceQuestion && question.sentence && sentenceStates[question.entryId] ? (
+						<SentenceCameraStage
+							key={`${quiz.id}:${question.entryId}`}
+							state={sentenceStates[question.entryId]}
+							sentenceIndex={index}
+							totalSentences={total}
+							policy={cameraPolicy}
+							saving={sentenceSaving}
+							saveError={sentenceSaveError}
+							nextLabel={index < total - 1 ? t("qNext") : t("qCameraSubmitBtn")}
+							onRetrySave={() => {
+								const pendingSave = pendingSentenceSaveRef.current;
+								if (pendingSave && pendingSave.unitId === question.entryId) {
+									void saveQuizSentence(pendingSave.unitId, pendingSave.state, pendingSave.attemptId);
+								}
+							}}
+							onWordScored={(_wordId, info, wordTopicId) => {
+								const currentState = sentenceStatesRef.current[question.entryId];
+								const targetTopicId =
+									wordTopicId ||
+									currentState?.chips[currentState.activeIndex]?.topicId ||
+									question.sentence?.topicId;
+								if (targetTopicId) {
+									handleQuizSentenceWordScored(question.entryId, targetTopicId, info);
+								}
+							}}
+							onSelectWordForRetry={(chipIdx) => handleQuizSentenceWordRetry(question.entryId, chipIdx)}
+							onAdvanceSentence={() => {
+								if (index < total - 1) moveTo(index + 1);
+								else handleSubmit();
+							}}
+						/>
+					) : (
+						<CameraRecallCard
+							key={`${quiz.id}:${question.entryId}`}
+							entryId={question.entryId}
+							word={displayWord || question.prompt}
+							meaning={displayMeaning}
+							sampleVideoUrl={effectiveVideo}
+							samplePosterUrl={effectivePoster}
+							signTemplate={effectiveTemplate}
+							cameraExempt={question.cameraExempt}
+							policy={cameraPolicy}
+							initialOutcome={existingOutcome}
+							continueLabel={index < total - 1 ? t("qNext") : t("qCameraSubmitBtn")}
+							onResult={handleCameraOrSelfCheckResult}
+							onContinue={() => {
+								if (index < total - 1) moveTo(index + 1);
+								else handleSubmit();
+							}}
+						/>
 					)}
 
-					{isRecall && (
-						<>
-							<div>
-								<h2>{t("qRecallTitle")}</h2>
-								<p className="review-prompt-hint">
-									{t("qRecallHint")}
-								</p>
-							</div>
-
-							{question.hint && (
-								<div className="quiz-hint-box" role="status" data-testid="review-recall-hint">
-									<Lightbulb size={18} aria-hidden="true" />
-									<div>
-										<strong>{t("qHintLabel")}</strong>
-										<span lang="vi">{question.hint}</span>
-									</div>
-								</div>
-							)}
-
-							{!response ? (
-								<form
-									className="quiz-recall-form"
-									onSubmit={(event) => {
-										event.preventDefault();
-										handleCheckRecall(false);
-									}}
-								>
-									<label className="quiz-recall-label" htmlFor={`recall-input-${question.entryId}`}>
-										{t("qRecallLabel")}
-										<input
-											id={`recall-input-${question.entryId}`}
-											className="quiz-recall-input"
-											type="text"
-											maxLength={200}
-											autoComplete="off"
-											disabled={busy}
-											placeholder={t("qRecallPlaceholder")}
-											value={answers[index] ?? ""}
-											onChange={(event) => {
-												const nextValue = event.currentTarget.value;
-												setAnswers((prev) => prev.map((v, i) => (i === index ? nextValue : v)));
-											}}
-										/>
-									</label>
-									<div className="quiz-recall-actions">
-										<Button type="submit" disabled={busy}>
-											<Check size={16} aria-hidden="true" />
-											{pending === "check" ? t("qChecking") : t("qCheck")}
-										</Button>
-										{!question.hint && (
-											<Button type="button" variant="outline" disabled={busy} onClick={handleHint}>
-												<Lightbulb size={16} aria-hidden="true" />
-												{pending === "hint" ? t("qGettingHint") : t("qGetHint")}
-											</Button>
-										)}
-										<Button
-											type="button"
-											variant="ghost"
-											disabled={busy}
-											onClick={() => handleCheckRecall(true)}
-										>
-											<HelpCircle size={16} aria-hidden="true" />
-											{t("qDontRemember")}
-										</Button>
-									</div>
-								</form>
-							) : (
-								<div
-									ref={feedbackRef}
-									tabIndex={-1}
-									className="quiz-feedback-card"
-									data-tone={recallTone}
-									role="status"
-									aria-live="polite"
-									data-testid="review-recall-feedback"
-								>
-									<div className="quiz-feedback-title">
-										{recallTone === "solid" ? (
-											<CheckCircle2 size={18} aria-hidden="true" />
-										) : (
-											<RotateCcw size={18} aria-hidden="true" />
-										)}
-										<span>{recallTitle}</span>
-									</div>
-									{response.answer && <p>{t("qYouTyped", { answer: response.answer })}</p>}
-									<p className="quiz-feedback-answer">{t.rich("qAnswerLine", { answer: response.correctAnswer, vi: viTag })}</p>
-									<ReviewWordMeaning meaning={response.meaningEn} />
-									{copy.locale === "en" && <VslDisclaimer locale="en" variant="app" />}
-									{cleanQuizDefinition(response.definition) && (
-										<p>{t.rich("qMeaningLine", { meaning: cleanQuizDefinition(response.definition), vi: viTag })}</p>
-									)}
-									{response.usageExample && <p>{t.rich("qExampleLine", { example: response.usageExample, vi: viTag })}</p>}
-									<p>
-										{response.match === "EXACT" && !response.usedHint
-											? t("qRecallMsgSolid")
-											: response.match === "EXACT"
-												? t("qRecallMsgHinted")
-												: response.match === "SKIPPED"
-													? t("qRecallMsgSkipped")
-													: response.match === "CLOSE"
-														? t("qRecallMsgClose")
-														: t("qRecallMsgDifferent")}
-									</p>
-
-									{response.match !== "EXACT" && response.match !== "SKIPPED" && (
-										<div className="quiz-assess-group">
-											<strong>{t("qAssessAsk")}</strong>
-											<div className="quiz-assess-actions">
-												<Button
-													type="button"
-													variant={response.assessment === "SAME_MEANING" ? "default" : "outline"}
-													disabled={busy}
-													aria-pressed={response.assessment === "SAME_MEANING"}
-													onClick={() => handleAssessRecall("SAME_MEANING")}
-												>
-													<Check size={16} aria-hidden="true" />
-													{t("qAssessSame")}
-												</Button>
-												<Button
-													type="button"
-													variant={response.assessment === "REVIEW" ? "default" : "outline"}
-													disabled={busy}
-													aria-pressed={response.assessment === "REVIEW"}
-													onClick={() => handleAssessRecall("REVIEW")}
-												>
-													<RotateCcw size={16} aria-hidden="true" />
-													{t("qAssessMore")}
-												</Button>
-											</div>
-											<p className="review-prompt-hint">
-												{t("qAssessNote")}
-											</p>
-										</div>
-									)}
-								</div>
-							)}
-						</>
-					)}
+					<p className="quiz-save-state" role="status" aria-live="polite">
+						{isQuestionDone(quiz, index, recordedEntryIds)
+							? t("qCameraSavedStatus")
+							: t("qCameraUnsavedStatus")}
+					</p>
 
 					<footer className="review-nav-footer">
 						<Button
 							type="button"
 							variant="outline"
 							disabled={busy || index === 0}
-							onClick={() => void moveTo(index - 1)}
+							onClick={() => moveTo(index - 1)}
 						>
 							<ArrowLeft size={16} aria-hidden="true" />
 							{t("qPrev")}
 						</Button>
 
 						{index < total - 1 ? (
-							<Button type="button" disabled={busy} onClick={() => void moveTo(index + 1)}>
+							<Button type="button" disabled={busy} onClick={() => moveTo(index + 1)}>
 								{t("qNext")}
 								<ArrowRight size={16} aria-hidden="true" />
 							</Button>
@@ -1510,11 +1478,7 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 								data-testid="review-submit-btn"
 							>
 								<CheckCircle2 size={16} aria-hidden="true" />
-								{pending === "submit"
-									? t("qGrading")
-									: isChoice
-										? t("qSubmitChoice")
-										: t("qFinishRecall")}
+								{pending === "submit" ? t("qGrading") : t("qCameraSubmitBtn")}
 							</Button>
 						)}
 					</footer>
@@ -1532,7 +1496,120 @@ function ReviewQuizAttempt({ id }: { id: string }) {
 						</Button>
 					)}
 				</section>
-			</div>
+			) : (
+				/* Fallback self-assessment when opening a VIDEO_RECALL draft whose word could not be hydrated from topic data (zero typing). */
+				<div className="review-stage-grid" data-testid="review-selfcheck-fallback">
+					<section className="review-card" aria-label={t("qVideoAria")}>
+						<h2 lang={promptText.lang}>{promptText.text}</h2>
+						<QuizMedia
+							videoPath={question.videoPath}
+							posterPath={question.posterPath}
+							imagePaths={question.imagePaths}
+							label={t("qVideoLabel", { index: index + 1 })}
+							masked={masked}
+							showFramesToggle
+						/>
+					</section>
+
+					<section className="review-card" aria-label={t("qAnswerArea")}>
+						<div>
+							<h2>{t("qSelfCheckRecallTitle")}</h2>
+							<p className="review-prompt-hint">{t("qFallbackSelfCheckHint")}</p>
+						</div>
+
+						{!response ? (
+							<div className="quiz-recall-actions">
+								<Button
+									type="button"
+									disabled={busy}
+									onClick={handleSelfRevealLegacyRecall}
+									data-testid="review-selfcheck-reveal-btn"
+								>
+									<Eye size={16} aria-hidden="true" />
+									{pending === "check" ? t("qChecking") : t("qSelfCheckRevealAnswer")}
+								</Button>
+							</div>
+						) : (
+							<div
+								ref={feedbackRef}
+								tabIndex={-1}
+								className="quiz-feedback-card"
+								data-tone={response.assessment === "SAME_MEANING" ? "solid" : "warn"}
+								role="status"
+								aria-live="polite"
+								data-testid="review-recall-feedback"
+							>
+								<p className="quiz-feedback-answer">
+									{t.rich("qAnswerLine", { answer: response.correctAnswer, vi: viTag })}
+								</p>
+								<ReviewWordMeaning meaning={response.meaningEn} />
+								{copy.locale === "en" && <VslDisclaimer locale="en" variant="app" />}
+								{cleanQuizDefinition(response.definition) && (
+									<p>{t.rich("qMeaningLine", { meaning: cleanQuizDefinition(response.definition), vi: viTag })}</p>
+								)}
+								{response.usageExample && (
+									<p>{t.rich("qExampleLine", { example: response.usageExample, vi: viTag })}</p>
+								)}
+								<div className="quiz-assess-group">
+									<strong>{t("qAssessAsk")}</strong>
+									<div className="quiz-assess-actions">
+										<Button
+											type="button"
+											variant={response.assessment === "SAME_MEANING" ? "default" : "outline"}
+											disabled={busy}
+											aria-pressed={response.assessment === "SAME_MEANING"}
+											onClick={() => handleAssessRecall("SAME_MEANING")}
+											data-testid="review-selfcheck-pass-btn"
+										>
+											<Check size={16} aria-hidden="true" />
+											{t("qSelfCheckCorrectBtn")}
+										</Button>
+										<Button
+											type="button"
+											variant={response.assessment === "REVIEW" ? "default" : "outline"}
+											disabled={busy}
+											aria-pressed={response.assessment === "REVIEW"}
+											onClick={() => handleAssessRecall("REVIEW")}
+											data-testid="review-selfcheck-fail-btn"
+										>
+											<RotateCcw size={16} aria-hidden="true" />
+											{t("qSelfCheckWrongBtn")}
+										</Button>
+									</div>
+								</div>
+							</div>
+						)}
+
+						<footer className="review-nav-footer">
+							<Button
+								type="button"
+								variant="outline"
+								disabled={busy || index === 0}
+								onClick={() => moveTo(index - 1)}
+							>
+								<ArrowLeft size={16} aria-hidden="true" />
+								{t("qPrev")}
+							</Button>
+							{index < total - 1 ? (
+								<Button type="button" disabled={busy} onClick={() => moveTo(index + 1)}>
+									{t("qNext")}
+									<ArrowRight size={16} aria-hidden="true" />
+								</Button>
+							) : (
+								<Button
+									type="button"
+									disabled={busy || !readyToSubmit}
+									onClick={handleSubmit}
+									data-testid="review-submit-btn"
+								>
+									<CheckCircle2 size={16} aria-hidden="true" />
+									{pending === "submit" ? t("qGrading") : t("qFinishRecall")}
+								</Button>
+							)}
+						</footer>
+					</section>
+				</div>
+			)}
 		</div>
 	);
 }

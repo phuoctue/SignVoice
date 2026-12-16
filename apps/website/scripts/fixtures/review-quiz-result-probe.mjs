@@ -161,12 +161,14 @@ const reviewClientStub = `import {viCopy} from ${JSON.stringify(reviewCopyUrl)};
 const stubs = {
 	"dictionary-meaning": "VslDisclaimer",
 	"lucide-react":
-		"ArrowLeft ArrowRight BookOpen Camera Check CheckCircle2 Eye HelpCircle History Keyboard Layers Lightbulb ListChecks Play RotateCcw ShieldAlert",
+		"ArrowLeft ArrowRight BookOpen Camera Check CheckCircle2 Eye HelpCircle History Keyboard Layers Lightbulb ListChecks Play RotateCcw ShieldAlert ShieldCheck",
 	"app-link": "AppLink",
 	"app-shell": "AppHeaderContent",
 	"sign-video": "SignVideo",
 	button: "Button",
 	"learn-controls": "LearningError LearningPager LearningRefresh",
+	"camera-recall-card": "CameraRecallCard",
+	"sentence-camera-stage": "SentenceCameraStage",
 };
 
 registerHooks({

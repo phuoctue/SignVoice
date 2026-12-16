@@ -38,12 +38,9 @@ import {
 	estimateSessionQuestions,
 	fetchReviewQueue,
 	mapReviewQueueError,
-	readPreferredReviewFormat,
 	SENTENCE_REVIEW_TODAY_HREF,
 	startTodayReview,
 	summarizeReviewQueue,
-	WEB_DEFAULT_REVIEW_FORMAT,
-	writePreferredReviewFormat,
 } from "../lib/learning-review-queue.ts";
 import { createFixtureLearningAdminClient } from "./(app)/app/quan-tri/hoc-tap/learning-admin-api.ts";
 import { quizErrorMessage } from "./(app)/app/tu-dien/on-tap/review-quiz-model.ts";
@@ -316,7 +313,7 @@ test("N4 buildTodayReviewPlan distinguishes words-only, sentences-only, mixed, >
 	assert.equal(sentencesOnly.canStartWordSession, false);
 	assert.equal(sentencesOnly.canStartSentenceSession, true);
 	assert.equal(sentencesOnly.sentenceBatchCount, 3);
-	assert.equal(SENTENCE_REVIEW_TODAY_HREF, "/app/tu-dien/on-tap/cau?source=today");
+	assert.equal(SENTENCE_REVIEW_TODAY_HREF, "/app/tu-dien/on-tap/hom-nay?mode=sentences");
 
 	const over30 = buildTodayReviewPlan({
 		...base,
@@ -387,28 +384,6 @@ test("N4 buildTodayReviewPlan distinguishes words-only, sentences-only, mixed, >
 	assert.equal(limitHit.flowKind, "limit_reached");
 	assert.equal(limitHit.canStartWordSession, false);
 	assert.equal(limitHit.canStartSentenceSession, false);
-
-	// Format preference persistence per account
-	const backing = new Map<string, string>();
-	const storage = {
-		getItem: (key: string) => backing.get(key) ?? null,
-		setItem: (key: string, value: string) => {
-			backing.set(key, value);
-		},
-	};
-	assert.deepEqual(readPreferredReviewFormat("user-a", storage), {
-		format: WEB_DEFAULT_REVIEW_FORMAT,
-		remembered: false,
-	});
-	writePreferredReviewFormat("RECALL", "user-a", storage);
-	assert.deepEqual(readPreferredReviewFormat("user-a", storage), {
-		format: "RECALL",
-		remembered: true,
-	});
-	assert.deepEqual(readPreferredReviewFormat("user-b", storage), {
-		format: WEB_DEFAULT_REVIEW_FORMAT,
-		remembered: false,
-	});
 });
 
 /* ==================== F2: Sổ lỗi ==================== */

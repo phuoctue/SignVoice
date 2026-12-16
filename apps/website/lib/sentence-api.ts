@@ -1,8 +1,13 @@
-import { managedMedia } from "@signvoice/api-client/featured";
+import { managedMedia, picture } from "@signvoice/api-client/featured";
 import { isObjectId, videoMediaPattern } from "../app/(app)/app/tu-dien/library.ts";
 import { ApiError, type createAppSession } from "./app-session.ts";
 import { sessionExpired } from "./auth-rules.ts";
 import { record } from "./auth-session.ts";
+import {
+	decodeSignTemplate,
+	isValidAttemptId,
+	type SignTemplateRef,
+} from "./camera-practice-api.ts";
 import { isUuid } from "./practice-session-api.ts";
 
 export type SessionRequest = ReturnType<typeof createAppSession>["request"];
@@ -95,6 +100,78 @@ export type SentenceAnswerVerdict = {
 	replayed: boolean;
 	vietnameseMeaning?: string;
 	signGloss?: string;
+};
+
+export const SENTENCE_SELF_CHECK_REASONS = [
+	"NO_CAMERA",
+	"PERMISSION_DENIED",
+	"NO_TEMPLATE",
+	"CAMERA_DISABLED",
+] as const;
+export type SentenceCameraBypassReason = (typeof SENTENCE_SELF_CHECK_REASONS)[number];
+
+export type CameraSentenceWord = {
+	entryId: string;
+	topicId?: string;
+	word: string;
+	cameraExempt?: boolean;
+	videoPath?: string;
+	posterPath?: string;
+	signTemplate: SignTemplateRef | null;
+};
+
+export type CameraSentenceUnitItem = SentenceUnitItem & {
+	orderReviewStatus?: string;
+	orderApproved: boolean;
+	vietnameseMeaning?: string;
+	progressAttempts: number;
+	words: CameraSentenceWord[];
+};
+
+export type CameraTopicSentencesData = {
+	units: CameraSentenceUnitItem[];
+	summary: SentenceUnitSummary;
+	totalDue?: number;
+	batchLimit?: number;
+};
+
+export type SentenceCameraWordInput =
+	| {
+			entryId: string;
+			source: "CAMERA";
+			outcome: "PASS" | "FAIL";
+			cameraAttemptId: string;
+	  }
+	| {
+			entryId: string;
+			source: "SELF_CHECK";
+			outcome: "PASS" | "FAIL";
+			bypassReason: SentenceCameraBypassReason;
+	  };
+
+export type SentenceCameraReviewPayload = {
+	attemptId: string;
+	contentVersion: number;
+	progressAttempts: number;
+	mode: "LEARN" | "REVIEW";
+	quizId?: string;
+	assignmentId?: string;
+	words: SentenceCameraWordInput[];
+};
+
+export type SentenceCameraReviewResult = {
+	unitId: string;
+	contentVersion: number;
+	correct: boolean;
+	cameraPass: boolean;
+	score: number;
+	selfCheck: boolean;
+	stage: string;
+	reviewStep?: number;
+	nextReviewAt: string | null;
+	progressAttempts: number;
+	replayed: boolean;
+	applied: boolean;
 };
 
 export type SentenceErrorKind =
@@ -585,6 +662,250 @@ export function fetchTopicSentences(
 	const aid = validAssignmentId(assignmentId);
 	const qs = aid ? `?assignmentId=${aid}` : "";
 	return request(`/api/v1/learning/topics/${topicId}/sentences${qs}`, decodeTopicSentences, { signal });
+}
+
+function decodeCameraSentenceWord(value: unknown): CameraSentenceWord | undefined {
+	const raw = record(value);
+	if (!raw || !isObjectId(raw.entryId)) return undefined;
+	const word = decodeNonEmptyString(raw.word);
+	if (!word) return undefined;
+	const topicId = isObjectId(raw.topicId) ? raw.topicId.toLowerCase() : undefined;
+	const videoPath = managedMedia(raw.videoUrl, videoMediaPattern);
+	const posterPath = managedMedia(raw.thumbnailUrl, picture);
+	const signTemplate = raw.signTemplate != null ? decodeSignTemplate(raw.signTemplate) : null;
+	return {
+		entryId: raw.entryId.toLowerCase(),
+		...(topicId ? { topicId } : {}),
+		word,
+		...(typeof raw.cameraExempt === "boolean" ? { cameraExempt: raw.cameraExempt } : {}),
+		...(videoPath ? { videoPath } : {}),
+		...(posterPath ? { posterPath } : {}),
+		signTemplate,
+	};
+}
+
+export function decodeCameraSentenceUnit(
+	value: unknown,
+	options?: { allowCompact?: boolean; fallbackTopicId?: string },
+): CameraSentenceUnitItem | undefined {
+	const raw = record(value);
+	if (!raw) return undefined;
+	const fullBase = decodeSentenceUnit(raw);
+	let base: SentenceUnitItem | undefined = fullBase;
+	if (!base) {
+		if (!options?.allowCompact) return undefined;
+		if (!isObjectId(raw.id) || !isPositiveInt(raw.contentVersion)) return undefined;
+		const resolvedTopicId = isObjectId(raw.topicId)
+			? raw.topicId.toLowerCase()
+			: options.fallbackTopicId && isObjectId(options.fallbackTopicId)
+				? options.fallbackTopicId.toLowerCase()
+				: undefined;
+		if (!resolvedTopicId) return undefined;
+		const meaning = decodeNonEmptyString(raw.vietnameseMeaning);
+		const title = decodeNonEmptyString(raw.title) ?? meaning;
+		if (!title) return undefined;
+		const videoUrl = raw.videoUrl !== undefined ? managedMedia(raw.videoUrl, videoMediaPattern) : undefined;
+		base = {
+			id: raw.id.toLowerCase(),
+			topicId: resolvedTopicId,
+			order: isPositiveInt(raw.order) ? raw.order : 1,
+			title,
+			type: isUnitType(raw.type) ? raw.type : "SENTENCE",
+			contentVersion: raw.contentVersion,
+			locked: raw.locked === true,
+			lockReason: raw.locked === true && isLockReason(raw.lockReason) ? raw.lockReason : null,
+			unlock: decodeUnlockInfo(raw.unlock) ?? { required: 0, remembered: 0, threshold: 0 },
+			availableExerciseTypes: [],
+			progress: decodeProgressInfo(raw.progress) ?? null,
+			...(videoUrl ? { videoUrl } : {}),
+			...(raw.reviewStatus === "OWNER_APPROVED" || raw.reviewStatus === "NEEDS_EXPERT_REVIEW"
+				? { reviewStatus: raw.reviewStatus }
+				: {}),
+		};
+	}
+
+	const orderApproved = typeof raw.orderApproved === "boolean" ? raw.orderApproved : true;
+	const orderReviewStatus = decodeNonEmptyString(raw.orderReviewStatus);
+	if (base.locked) {
+		return {
+			...base,
+			...(orderReviewStatus ? { orderReviewStatus } : {}),
+			orderApproved,
+			progressAttempts: 0,
+			words: [],
+		};
+	}
+
+	const vietnameseMeaning = decodeNonEmptyString(raw.vietnameseMeaning);
+	const progressAttempts = isNonNegativeInt(raw.progressAttempts)
+		? raw.progressAttempts
+		: (base.progress?.attempts ?? 0);
+	if (!Array.isArray(raw.words)) return undefined;
+	const words: CameraSentenceWord[] = [];
+	for (const entry of raw.words) {
+		const decoded = decodeCameraSentenceWord(entry);
+		if (!decoded) return undefined;
+		words.push(decoded);
+	}
+	return {
+		...base,
+		...(orderReviewStatus ? { orderReviewStatus } : {}),
+		orderApproved,
+		...(vietnameseMeaning ? { vietnameseMeaning } : {}),
+		progressAttempts,
+		words,
+	};
+}
+
+export function decodeCameraTopicSentences(value: unknown): CameraTopicSentencesData | undefined {
+	const raw = record(value);
+	if (!raw || !Array.isArray(raw.units)) return undefined;
+	const summary = decodeSentenceSummary(raw.summary);
+	if (!summary) return undefined;
+	const units: CameraSentenceUnitItem[] = [];
+	const seenIds = new Set<string>();
+	for (const entry of raw.units) {
+		const decoded = decodeCameraSentenceUnit(entry);
+		if (!decoded || seenIds.has(decoded.id)) return undefined;
+		seenIds.add(decoded.id);
+		units.push(decoded);
+	}
+	if (summary.total !== units.length) return undefined;
+	return { units, summary };
+}
+
+export function decodeCameraSentenceReviewDue(value: unknown): CameraTopicSentencesData | undefined {
+	const raw = record(value);
+	const summary = record(raw?.summary);
+	if (
+		!raw ||
+		!Array.isArray(raw.units) ||
+		raw.units.length > 100 ||
+		!isNonNegativeInt(summary?.due) ||
+		summary.due < raw.units.length
+	) {
+		return undefined;
+	}
+	const units: CameraSentenceUnitItem[] = [];
+	const seenIds = new Set<string>();
+	for (const entry of raw.units) {
+		const decoded = decodeCameraSentenceUnit(entry);
+		if (!decoded || decoded.locked || seenIds.has(decoded.id)) return undefined;
+		seenIds.add(decoded.id);
+		units.push(decoded);
+	}
+	return {
+		units,
+		summary: {
+			total: units.length,
+			unlocked: units.length,
+			due: units.length,
+			seen: units.filter((u) => u.progress?.seen).length,
+			meaningCorrect: units.filter((u) => u.progress?.meaningCorrect).length,
+		},
+		totalDue: summary.due,
+		...(isPositiveInt(raw.limit) ? { batchLimit: raw.limit } : {}),
+	};
+}
+
+export function decodeSentenceCameraReviewResult(value: unknown): SentenceCameraReviewResult | undefined {
+	const raw = record(value);
+	if (!raw || !isObjectId(raw.unitId) || !isPositiveInt(raw.contentVersion)) return undefined;
+	if (
+		typeof raw.correct !== "boolean" ||
+		typeof raw.cameraPass !== "boolean" ||
+		typeof raw.score !== "number" ||
+		!Number.isFinite(raw.score) ||
+		typeof raw.selfCheck !== "boolean" ||
+		typeof raw.stage !== "string" ||
+		!isNonNegativeInt(raw.progressAttempts)
+	) {
+		return undefined;
+	}
+	if (raw.nextReviewAt !== null && raw.nextReviewAt !== undefined && !isIsoDate(raw.nextReviewAt)) {
+		return undefined;
+	}
+	return {
+		unitId: raw.unitId.toLowerCase(),
+		contentVersion: raw.contentVersion,
+		correct: raw.correct,
+		cameraPass: raw.cameraPass,
+		score: raw.score,
+		selfCheck: raw.selfCheck,
+		stage: raw.stage,
+		...(isNonNegativeInt(raw.reviewStep) ? { reviewStep: raw.reviewStep } : {}),
+		nextReviewAt: typeof raw.nextReviewAt === "string" ? raw.nextReviewAt : null,
+		progressAttempts: raw.progressAttempts,
+		replayed: raw.replayed === true,
+		applied: raw.applied !== false,
+	};
+}
+
+export function fetchTopicCameraSentences(
+	request: SessionRequest,
+	topicId: string,
+	signal?: AbortSignal,
+	assignmentId?: string,
+): Promise<CameraTopicSentencesData> {
+	const aid = validAssignmentId(assignmentId);
+	const qs = aid ? `?assignmentId=${aid}` : "";
+	return request(`/api/v1/learning/topics/${topicId.toLowerCase()}/sentences/camera${qs}`, decodeCameraTopicSentences, {
+		signal,
+	});
+}
+
+export function fetchCameraSentenceReviewDue(
+	request: SessionRequest,
+	topicId?: string,
+	signal?: AbortSignal,
+	limit = 30,
+): Promise<CameraTopicSentencesData> {
+	const params = new URLSearchParams({ limit: String(Math.max(1, Math.min(100, Math.trunc(limit)))) });
+	if (topicId && isObjectId(topicId)) params.set("topicId", topicId.toLowerCase());
+	return request(`/api/v1/learning/sentences/camera-review-due?${params.toString()}`, decodeCameraSentenceReviewDue, {
+		signal,
+	});
+}
+
+export function submitSentenceCameraReview(
+	request: SessionRequest,
+	unitId: string,
+	payload: SentenceCameraReviewPayload,
+	signal?: AbortSignal,
+): Promise<SentenceCameraReviewResult> {
+	if (!isObjectId(unitId) || !isValidAttemptId(payload.attemptId) || payload.words.length === 0) {
+		return Promise.reject(new ApiError(400, "INVALID_SENTENCE_INPUT"));
+	}
+	const quizId = payload.quizId && isObjectId(payload.quizId) ? payload.quizId.toLowerCase() : undefined;
+	const assignmentId = validAssignmentId(payload.assignmentId);
+	const body: Record<string, unknown> = {
+		attemptId: payload.attemptId,
+		contentVersion: payload.contentVersion,
+		progressAttempts: payload.progressAttempts,
+		mode: payload.mode,
+		...(quizId ? { quizId } : {}),
+		...(assignmentId ? { assignmentId } : {}),
+		words: payload.words.map((word) =>
+			word.source === "CAMERA"
+				? {
+						entryId: word.entryId.toLowerCase(),
+						source: "CAMERA",
+						outcome: word.outcome,
+						cameraAttemptId: word.cameraAttemptId,
+					}
+				: {
+						entryId: word.entryId.toLowerCase(),
+						source: "SELF_CHECK",
+						outcome: word.outcome,
+						bypassReason: word.bypassReason,
+					},
+		),
+	};
+	return request(`/api/v1/learning/sentences/${unitId.toLowerCase()}/camera-review`, decodeSentenceCameraReviewResult, {
+		method: "POST",
+		body,
+		signal,
+	});
 }
 
 export function fetchTopicSentenceSummary(

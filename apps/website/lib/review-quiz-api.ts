@@ -9,6 +9,7 @@ import {
 	type RecallAssessment,
 	type ReviewQuizData,
 } from "../app/(app)/app/tu-dien/on-tap/review-quiz-model.ts";
+import type { SentenceCameraBypassReason } from "./sentence-api.ts";
 
 export type SessionRequest = ReturnType<typeof createAppSession>["request"];
 
@@ -136,6 +137,51 @@ export function submitReviewQuiz(
 	return request(`/api/v1/learning/quizzes/${quizId}/submit`, decodeReviewQuiz, {
 		method: "POST",
 		body: aid ? { assignmentId: aid } : {},
+		signal,
+	});
+}
+
+export type ReviewQuizCapturePayload =
+	| {
+			entryId: string;
+			recognizedLabel?: "";
+			cameraAttemptId: string;
+	  }
+	| {
+			entryId: string;
+			recognizedLabel?: "";
+			selfCheck: true;
+			correct: boolean;
+			bypassReason: SentenceCameraBypassReason;
+	  };
+
+export function saveReviewQuizCapture(
+	request: SessionRequest,
+	quizId: string,
+	payload: ReviewQuizCapturePayload,
+	signal?: AbortSignal,
+	assignmentId?: string,
+): Promise<ReviewQuizData> {
+	const aid = validAssignmentId(assignmentId);
+	const body: Record<string, unknown> =
+		"cameraAttemptId" in payload
+			? {
+					entryId: payload.entryId.toLowerCase(),
+					recognizedLabel: "",
+					cameraAttemptId: payload.cameraAttemptId,
+					...(aid ? { assignmentId: aid } : {}),
+				}
+			: {
+					entryId: payload.entryId.toLowerCase(),
+					recognizedLabel: "",
+					selfCheck: true,
+					correct: payload.correct,
+					bypassReason: payload.bypassReason,
+					...(aid ? { assignmentId: aid } : {}),
+				};
+	return request(`/api/v1/learning/quizzes/${quizId}/captures`, decodeReviewQuiz, {
+		method: "PATCH",
+		body,
 		signal,
 	});
 }
