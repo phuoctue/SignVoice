@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
 import {
   AlertTriangle,
@@ -48,6 +48,8 @@ import {
   formatActiveDuration,
   formatVietnamDateTime,
   getAssignmentProgress,
+  nudgeClassAssignment,
+  exportAssignmentCsv,
   isAssignmentOverdue,
   isRouteUnimplemented,
   sortProgressRows,
@@ -378,9 +380,8 @@ function AssignmentProgressBoardView({
 }) {
   const t = useT('classroom');
   const locale = useLocale();
-  const { request } = useAppAccount();
+  const { request, requestText } = useAppAccount();
   const action = useClassAction();
-  const tooltipId = useId();
   const [board, setBoard] = useState<AssignmentProgressBoard>();
   const [busy, setBusy] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -520,35 +521,35 @@ function AssignmentProgressBoardView({
             {t('hwBackToList')}
           </button>
           <div className="hw-board-actions">
-            <span className="hw-disabled-wrap" title={t('hwComingSoon')}>
               <button
                 type="button"
                 className="teacher-secondary hw-soon-btn"
-                disabled
-                aria-describedby={tooltipId}
-                title={t('hwComingSoon')}
+                disabled={!active || assignment.status !== 'ACTIVE' || action.busy}
+                onClick={() => {void action.run(async () => {
+                  await nudgeClassAssignment(request, classId, assignment.id);
+                  action.setNotice(t('hwNudgeAccepted'));
+                });}}
               >
                 <Bell size={15} aria-hidden="true" />
                 <span>{t('hwNudge')}</span>
-                <span className="hw-soon-tag">{t('hwComingSoon')}</span>
               </button>
-            </span>
-            <span className="hw-disabled-wrap" title={t('hwComingSoon')}>
               <button
                 type="button"
                 className="teacher-secondary hw-soon-btn"
-                disabled
-                aria-describedby={tooltipId}
-                title={t('hwComingSoon')}
+                disabled={!active || action.busy}
+                onClick={() => {void action.run(async () => {
+                  const csv = await exportAssignmentCsv(requestText, classId, assignment.id);
+                  const url = URL.createObjectURL(new Blob([csv.text], {type: 'text/csv;charset=utf-8'}));
+                  const link = document.createElement('a');
+                  link.href = url; link.download = csv.filename;
+                  document.body.append(link); link.click(); link.remove();
+                  setTimeout(() => URL.revokeObjectURL(url), 1000);
+                  action.setNotice(t('hwExported'));
+                });}}
               >
                 <Download size={15} aria-hidden="true" />
                 <span>{t('hwExportCsv')}</span>
-                <span className="hw-soon-tag">{t('hwComingSoon')}</span>
               </button>
-            </span>
-            <span id={tooltipId} className="sr-only">
-              {t('hwComingSoon')}
-            </span>
             {active && assignment.status === 'ACTIVE' && (
               <>
                 <button

@@ -18,11 +18,14 @@ export const SentenceProgress = model('SentenceProgress', new Schema({
 
 // Bounded receipts expire after seven days; retries after expiry must start a new exercise.
 interface SentenceExerciseRecord {
+  assignmentId?: Types.ObjectId; assignmentTiming?: {lastAt: Date; seconds: number; ended: boolean};
   userId: Types.ObjectId; unitId: Types.ObjectId; contentVersion: number; type: string; mode: string; progressAttempts: number;
   options: { id: string; text: string }[]; correctOptionId: string; allowedOrderings: string[][];
   expiresAt: Date; purgeAt: Date; submission: string; correct?: boolean; answeredAt?: Date;
 }
 export const SentenceExercise = model('SentenceExercise', new Schema<SentenceExerciseRecord>({
+  assignmentId: {type: Schema.Types.ObjectId},
+  assignmentTiming: {type: new Schema({lastAt: {type: Date, required: true}, seconds: {type: Number, default: 0}, ended: {type: Boolean, default: false}}, {_id: false})},
   userId: { type: Schema.Types.ObjectId, required: true },
   unitId: { type: Schema.Types.ObjectId, required: true },
   contentVersion: { type: Number, required: true },
