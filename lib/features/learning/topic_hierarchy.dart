@@ -472,6 +472,13 @@ class TopicGroup {
   final int enrolledCount;
   final int completedCount;
 
+  String? get imageUrl {
+    for (final item in items) {
+      if (item.imageUrl?.trim().isNotEmpty ?? false) return item.imageUrl;
+    }
+    return null;
+  }
+
   double get fraction =>
       totalWords <= 0 ? 0 : (rememberedWords / totalWords).clamp(0.0, 1.0);
   int get percent => (fraction * 100).round();
@@ -542,7 +549,8 @@ List<TopicGroup> buildCategoryTree(
             description: child.description,
             enrolled: enrolled,
             learnerCount: (meta?['learnerCount'] as num? ?? 0).toInt(),
-            imageUrl: (meta?['imageUrl'] as String?) ?? child.imageUrl,
+            imageUrl: [meta?['imageUrl'], child.imageUrl]
+                .whereType<String>().where((image) => image.trim().isNotEmpty).firstOrNull,
             progress: prog,
           ),
         );
@@ -604,7 +612,8 @@ List<TopicGroup> buildCategoryTree(
           description: node.description,
           enrolled: enrolled,
           learnerCount: (meta?['learnerCount'] as num? ?? 0).toInt(),
-          imageUrl: (meta?['imageUrl'] as String?) ?? node.imageUrl,
+          imageUrl: [meta?['imageUrl'], node.imageUrl]
+              .whereType<String>().where((image) => image.trim().isNotEmpty).firstOrNull,
           progress: prog,
         ),
       );

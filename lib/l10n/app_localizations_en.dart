@@ -10,6 +10,56 @@ class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
 
   @override
+  String get classScanQr => 'Scan QR code';
+
+  @override
+  String get classQrInvalid => 'Invalid QR code. Scan a SignVoice class code.';
+
+  @override
+  String get classQrPermission => 'Allow camera access to scan a class code.';
+
+  @override
+  String get classQrUnavailable =>
+      'Could not open the camera. Please try again.';
+
+  @override
+  String get classQrOpenSettings => 'Open settings';
+
+  @override
+  String get classQrSettingsFailed =>
+      'Could not open settings. Allow camera access in the app settings.';
+
+  @override
+  String get classCodeShortHint => 'Preview only — you won\'t join yet.';
+
+  @override
+  String get classAliasShort => 'Name in class';
+
+  @override
+  String get classQrHint => 'Point the camera at the class QR code';
+
+  @override
+  String get classQrTorchOn => 'Turn on flashlight';
+
+  @override
+  String get classQrTorchOff => 'Turn off flashlight';
+
+  @override
+  String get learnCameraDiagnosticCode => 'Error code';
+
+  @override
+  String get aiServiceUnavailable =>
+      'AI recognition is currently unavailable. Please try again later.';
+
+  @override
+  String get aiServiceSlow =>
+      'AI recognition is taking too long to respond. Please try again later.';
+
+  @override
+  String get aiServiceConnectionFailed =>
+      'Could not connect to AI recognition. Please try again.';
+
+  @override
   String get collectionPublishTitle => 'Publish collection to Explore?';
 
   @override
@@ -349,6 +399,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learning => 'Learning';
+
+  @override
+  String get classesTab => 'Classes';
 
   @override
   String get history => 'History';
@@ -726,9 +779,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fontSize => 'Text size';
 
   @override
-  String get highContrast => 'High contrast';
-
-  @override
   String get settingsSync => 'Applies immediately and syncs with your account.';
 
   @override
@@ -812,7 +862,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get voiceDescription => 'Speed, pitch and automatic speech';
 
   @override
-  String get appearanceDescription => 'Dark mode, text size and high contrast';
+  String get appearanceDescription => 'Dark mode, text size and language';
 
   @override
   String get reminder => 'Study reminders';
@@ -5671,9 +5721,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restSaveFavoriteSigns => 'Save favorite signs';
 
   @override
-  String get restDisableHighContrast => 'Disable high contrast';
-
-  @override
   String get restPurposeAndProcessors => 'Purpose and processors';
 
   @override
@@ -6981,9 +7028,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Share the cover image and library words. Your personal words, notes and progress are not shared.';
 
   @override
-  String get restEnableHighContrast => 'Enable high contrast';
-
-  @override
   String get restPleaseEnterADescription => 'Please enter a description.';
 
   @override
@@ -8017,4 +8061,119 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get collectionPublishEmpty =>
       'Add at least one public sign before publishing.';
+
+  @override
+  String get commMode => 'Mode';
+
+  @override
+  String get commAutoSpeak => 'Read results aloud';
+
+  @override
+  String get commTranslationLanguage => 'Sentence translation language';
+
+  @override
+  String get commSignLanguage => 'Sign language';
+
+  @override
+  String get commVoiceLanguage => 'Voice language';
+
+  @override
+  String get commVietnamese => 'Vietnamese';
+
+  @override
+  String get commCloseSettings => 'Close settings';
+
+  @override
+  String get commSaveSettings => 'Save';
+
+  @override
+  String get commNextWordSuggestions => 'Next word suggestions';
+
+  @override
+  String get commTranslateSentence => 'Translate sentence';
+
+  @override
+  String get commTranslating => 'Translating…';
+
+  @override
+  String get commVoiceUnavailable => 'Speech is unavailable on this device.';
+
+  @override
+  String get commUsingEnglishVoice =>
+      'Vietnamese voice unavailable. Using English.';
+
+  @override
+  String get commUsingVietnameseVoice =>
+      'English voice unavailable. Using Vietnamese.';
+
+  @override
+  String get commSettingsRecognitionGroup => 'Recognition';
+
+  @override
+  String get commSettingsSpeechGroup => 'Translation & speech';
+
+  @override
+  String get commReadVietnamese => 'Speak in Vietnamese';
+
+  @override
+  String get commReadEnglish => 'Speak in English';
+
+  @override
+  String get learnDueSummaryZero => '0 due';
+
+  @override
+  String learnDueCountChip(int p0) {
+    return '$p0 due';
+  }
+
+  @override
+  String learnDueDailyLimitChip(int p0) {
+    return '$p0 due · Goal met';
+  }
+
+  @override
+  String learnDueSummaryChip(int p0, int p1) {
+    return '$p0 due · ~$p1 min';
+  }
+
+  @override
+  String learnDueWordsChip(int p0) {
+    return '$p0 words due';
+  }
+
+  @override
+  String get learnReadyForTodayReview => 'Ready for today’s review.';
+
+  @override
+  String get learnMistakesOptionDesc =>
+      'Review words and sentences you missed.';
+
+  @override
+  String learnLastP0Days(int p0) {
+    return '$p0 days';
+  }
+
+  @override
+  String learnP0UnresolvedChip(int p0) {
+    return '$p0 unresolved';
+  }
+
+  @override
+  String get learnSentenceMistakesShortNote =>
+      'Server-scored answers from the last 7 days; older items expire.';
+
+  @override
+  String learnTopicGroupCompactStats(int p0, int p1, int p2) {
+    return '$p0 topics · $p1 signs · $p2/$p0 done';
+  }
+
+  @override
+  String get learnDecreaseRecordingDuration => 'Decrease recording duration';
+
+  @override
+  String get learnIncreaseRecordingDuration => 'Increase recording duration';
+
+  @override
+  String get learnRecordingDurationRangeLabel =>
+      'Recording duration (2–8 seconds)';
 }

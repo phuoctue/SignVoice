@@ -59,7 +59,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     return AppPage(
       title: 'Quản trị',
       showBack: false,
-      tabIndex: 4,
+      tabIndex: 5,
       scroll: false,
       actions: [
         IconButton(

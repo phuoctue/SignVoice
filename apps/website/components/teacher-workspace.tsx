@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BookOpen, Check, Clock3, GraduationCap, Monitor, Play, Plus, Share2, ShieldAlert } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, Check, Clock3, GraduationCap, Monitor, MoreHorizontal, Play, Plus, Share2, ShieldAlert } from "lucide-react";
 import { useLocale } from "next-intl";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useSearchParams } from "next/navigation";
@@ -13,7 +13,7 @@ import {TeacherStudentSharingHelp} from './teacher-student-sharing-help';
 import { useT } from "../lib/i18n/client";
 import { localePath } from "../lib/i18n/types";
 import { usePathname, useRouter } from "../lib/i18n/app-navigation";
-import { canTeach, decodeTeacherSession, teacherProgress, selectLessonWords, type TeacherSession } from "../lib/teacher-workspace";
+import { canTeach, decodeTeacherSession, teacherCardDestinations, teacherLessonView, teacherProgress, selectLessonWords, type TeacherCardMode, type TeacherSession } from "../lib/teacher-workspace";
 import { decodeTeacherApplication, teacherRetryAt } from "../lib/teacher-application";
 import {useRealtime} from '../lib/realtime';
 import {TeacherOnboarding} from './classroom-controls';
@@ -64,35 +64,57 @@ export function TeacherNavigation() {
   const t = useT("appDictionary");
   const tc = useT('classroom');
   const pathname = usePathname();
+  const menuRef = useRef<HTMLDetailsElement>(null);
   const routes = [["/app/giao-vien", t('teacherOverview')], ["/app/giao-vien/chuan-bi", t('teacherPrepare')], ["/app/giao-vien/trinh-chieu", t('presentTitle')], ["/app/giao-vien/hoc-sinh", tc('students')]] as const;
+  const guideActive = pathname === '/app/giao-vien/huong-dan';
   return <nav className="teacher-tabs" aria-label={t("teacherWorkspaceTitle")}>
     {routes.map(([href, label]) => <AppLink key={href} href={href} aria-current={pathname === href ? "page" : undefined}>{label}{href === '/app/giao-vien/hoc-sinh' && <ClassRequestsBadge />}</AppLink>)}
-    <details className="teacher-guide-menu"><summary>{tc('more')}</summary><AppLink href="/app/giao-vien/huong-dan">{tc('guide')}</AppLink></details>
+    <details ref={menuRef} className="teacher-guide-menu" data-active={guideActive ? 'true' : undefined} onKeyDown={event => {
+      if (event.key !== 'Escape' || !menuRef.current?.open) return;
+      event.preventDefault();
+      menuRef.current.open = false;
+      menuRef.current.querySelector('summary')?.focus();
+    }}>
+      <summary><MoreHorizontal size={16} aria-hidden="true" /><span>{tc('more')}</span></summary>
+      <div className="teacher-guide-popover">
+        <AppLink href="/app/giao-vien/huong-dan" aria-current={guideActive ? "page" : undefined} onClick={() => { if (menuRef.current) menuRef.current.open = false; }}>{tc('guide')}</AppLink>
+      </div>
+    </details>
   </nav>;
 }
 
-export function TeacherOverview() {
-  const t = useT("appDictionary");
-  const locale = useLocale();
+function useTeacherSessionHistory(idsKey: string) {
   const {id: accountId} = useAppAccount();
-  const [page, setPage] = useState(1);
   const [last, setLast] = useState<TeacherSession>();
   const [used, setUsed] = useState<Record<string, TeacherSession>>({});
-  const { data, busy, failed, reload } = useLearningPage(`/api/v1/collection-teaching/owned?page=${page}`, decodeCollections);
-  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
   useEffect(() => {
     setLast(undefined); setUsed({});
     try {
       const key = `signvoice:teacher:last-session:${accountId}`;
       setLast(decodeTeacherSession(localStorage.getItem(key)));
       const sessions: Record<string, TeacherSession> = {};
-      for (const item of data?.items ?? []) {
-        const session = decodeTeacherSession(localStorage.getItem(`${key}:${item.id}`));
-        if (session?.id === item.id) sessions[item.id] = session;
+      for (const id of idsKey ? idsKey.split(',') : []) {
+        const session = decodeTeacherSession(localStorage.getItem(`${key}:${id}`));
+        if (session?.id === id) sessions[id] = session;
       }
       setUsed(sessions);
     } catch { /* Device history is optional. */ }
-  }, [accountId, data]);
+  }, [accountId, idsKey]);
+  return {last, used};
+}
+
+function useOwnedTeacherCollections(page: number) {
+  const state = useLearningPage(`/api/v1/collection-teaching/owned?page=${page}`, decodeCollections);
+  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') state.reload();});
+  const idsKey = (state.data?.items ?? []).map(item => item.id).join(',');
+  return {...state, ...useTeacherSessionHistory(idsKey)};
+}
+
+export function TeacherOverview() {
+  const t = useT("appDictionary");
+  const locale = useLocale();
+  const [page, setPage] = useState(1);
+  const { data, busy, failed, reload, last, used } = useOwnedTeacherCollections(page);
   const ready = data?.items.find(item => item.total > item.personal);
   const next = data?.items.find(item => item.id === last?.id && item.total > item.personal) ?? ready;
   const progress = teacherProgress(data?.items ?? [], last);
@@ -100,16 +122,23 @@ export function TeacherOverview() {
   const formatDate = (time: number) => new Intl.DateTimeFormat(locale, {dateStyle: 'medium', timeStyle: 'short'}).format(time);
   return <div className="teacher-workspace">
     <TeacherNavigation />
-    <header className="teacher-hero"><div className="teacher-intro"><p><GraduationCap size={20} aria-hidden="true" />{t("teacherWorkspaceTitle")}</p><h1>{t("teacherOverviewTitle")}</h1><p>{t("teacherOverviewIntro")}</p>
-      {data && <div className="teacher-hero-actions"><AppLink className="teacher-primary" href={next ? `/app/giao-vien/chuan-bi?collection=${next.id}` : createHref}>{next ? <Play size={18} aria-hidden="true" /> : <Plus size={18} aria-hidden="true" />}{t(next ? 'teacherNextLesson' : 'teacherCreateFirst')}</AppLink><AppLink className="teacher-secondary" href="/app/giao-vien/huong-dan">{t('teacherQuickGuide')}<ArrowRight size={18} aria-hidden="true" /></AppLink></div>}
-      {last && <p className="teacher-last-session"><Clock3 size={16} aria-hidden="true" />{t('teacherLastSession', {date: formatDate(last.at)})}</p>}
-    </div><div className="teacher-hero-art" aria-hidden="true"><div className="teacher-art-board"><Monitor size={64} /><span><BookOpen size={28} /><Share2 size={28} /></span></div><div className="teacher-art-caption"><Check size={18} />{t('teacherReadyToTeach')}</div></div></header>
+    <header className="teacher-hero">
+      <div className="teacher-intro">
+        <h1>{t("teacherOverviewTitle")}</h1>
+        <p className="teacher-hero-subtitle">{t("teacherOverviewIntro")}</p>
+        {last && <p className="teacher-last-session"><Clock3 size={14} aria-hidden="true" />{t('teacherLastSession', {date: formatDate(last.at)})}</p>}
+      </div>
+      {data && <div className="teacher-hero-actions">
+        <AppLink className="teacher-primary" href={next ? `/app/giao-vien/chuan-bi?collection=${next.id}` : createHref}>{next ? <Play size={16} aria-hidden="true" /> : <Plus size={16} aria-hidden="true" />}{t(next ? 'teacherNextLesson' : 'teacherCreateFirst')}</AppLink>
+        <AppLink className="teacher-secondary" href="/app/giao-vien/huong-dan">{t('teacherQuickGuide')}<ArrowRight size={16} aria-hidden="true" /></AppLink>
+      </div>}
+    </header>
     <TeacherOnboarding><section aria-labelledby="teacher-journey-title"><div className="teacher-section-heading"><h2 id="teacher-journey-title">{t('teacherJourney')}</h2><span className="teacher-device-note">{t('teacherDeviceHistory')}</span></div>
-    <ol className="teacher-steps">{([ [BookOpen, "teacherStepChoose", 'teacherChooseHint'], [Monitor, "teacherStepStart", 'teacherStartHint'], [Share2, "teacherStepShare", 'teacherShareHint'] ] as const).map(([Icon, key, hint], index) => <li key={key} data-complete={Boolean(data && progress[index])}><div className="teacher-step-illustration"><Icon size={28} aria-hidden="true" /><span>{data && progress[index] ? <Check size={16} aria-hidden="true" /> : index + 1}</span></div><div><p>{t(key)}</p><small>{t(data && progress[index] ? (['teacherSetsReady', 'teacherLessonDone', 'teacherLinkReady'] as const)[index] : hint)}</small></div></li>)}</ol></section></TeacherOnboarding>
+    <ol className="teacher-steps">{([ [BookOpen, "teacherStepChoose", 'teacherChooseHint'], [Monitor, "teacherStepStart", 'teacherStartHint'], [Share2, "teacherStepShare", 'teacherShareHint'] ] as const).map(([Icon, key, hint], index) => <li key={key} data-complete={Boolean(data && progress[index])}><div className="teacher-step-illustration"><Icon size={24} aria-hidden="true" /><span>{data && progress[index] ? <Check size={14} aria-hidden="true" /> : index + 1}</span></div><div><p>{t(key)}</p><small>{t(data && progress[index] ? (['teacherSetsReady', 'teacherLessonDone', 'teacherLinkReady'] as const)[index] : hint)}</small></div></li>)}</ol></section></TeacherOnboarding>
     <section className="teacher-collections" aria-labelledby="teacher-collections-title"><div className="teacher-section-heading"><h2 id="teacher-collections-title">{t("teacherMyCollections")}</h2><AppLink className="teacher-secondary" href="/app/tu-dien/bo-suu-tap">{t("teacherManageCollections")}<CollectionRequestsBadge /></AppLink></div>
       {busy && <p role="status">{t("loadingCollectionsStatus")}</p>}
       {failed && <LearningError message={t("collectionsLoadFailed")} retry={reload} />}
-      {data && !data.items.length && <div className="teacher-empty"><span className="teacher-empty-art" aria-hidden="true"><BookOpen size={48} /><Plus size={24} /></span><h3>{t('teacherEmptyTitle')}</h3><p>{t('teacherEmptyBody')}</p><AppLink className="teacher-primary" href={createHref}><Plus size={18} aria-hidden="true" />{t('teacherCreateFirst')}</AppLink><AppLink className="teacher-secondary" href="/app/giao-vien/huong-dan">{t('teacherQuickGuide')}</AppLink></div>}
+      {data && !data.items.length && <div className="teacher-empty"><span className="teacher-empty-art" aria-hidden="true"><BookOpen size={36} /><Plus size={20} /></span><h3>{t('teacherEmptyTitle')}</h3><p>{t('teacherEmptyBody')}</p><div className="teacher-hero-actions"><AppLink className="teacher-primary" href={createHref}><Plus size={16} aria-hidden="true" />{t('teacherCreateFirst')}</AppLink><AppLink className="teacher-secondary" href="/app/giao-vien/huong-dan">{t('teacherQuickGuide')}</AppLink></div></div>}
       <div className="teacher-collection-grid">{data?.items.map(item => <TeacherCollectionCard key={item.id} item={item} usedAt={used[item.id]?.at ?? (last?.id === item.id ? last.at : undefined)} />)}</div>
       {data && <LearningPager page={page} pages={data.pages} busy={busy} change={setPage} />}
     </section>
@@ -117,45 +146,115 @@ export function TeacherOverview() {
   </div>;
 }
 
-function GrantedCollections() {
+function ThumbnailStrip({previews, fallback}: {previews?: readonly {posterPath?: string; imagePaths: readonly string[]}[]; fallback?: string}) {
+  return <div className="teacher-thumbnail-strip" aria-hidden="true">{[0, 1, 2].map(index => {
+    const sign = previews?.[index];
+    const image = sign?.posterPath || sign?.imagePaths[0] || (index === 0 ? fallback : undefined);
+    return <div key={index}>{image ?
+      // biome-ignore lint/performance/noImgElement: Private managed-media previews are validated by the collection decoder.
+      <img src={image} alt="" loading="lazy" onError={event => {event.currentTarget.hidden = true;}} /> : <BookOpen size={20} />}</div>;
+  })}</div>;
+}
+
+function GrantedCollections({mode = 'overview'}: {mode?: TeacherCardMode}) {
   const t = useT('teacher');
   const [page, setPage] = useState(1);
   const {data, busy, failed, reload} = useLearningPage(`/api/v1/collection-teaching/granted?page=${page}`, decodeGrantedCollections);
   useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
+  const idsKey = (data?.items ?? []).map(item => item.collectionId).join(',');
+  const {last, used} = useTeacherSessionHistory(idsKey);
   return <section className="teacher-collections" aria-labelledby="teacher-granted-title" data-testid="teacher-granted-collections">
-    <div className="teacher-section-heading"><h2 id="teacher-granted-title">{t('grantCollections')}</h2><AppLink className="teacher-secondary" href="/app/tu-dien/bo-suu-tap/kham-pha">{t('grantRequest')}</AppLink></div><p>{t('grantCollectionsHelp')}</p>
+    <div className="teacher-section-heading"><div><h2 id="teacher-granted-title">{t('grantCollections')}</h2><p className="teacher-section-note">{t('grantCollectionsHelp')}</p></div><AppLink className="teacher-secondary" href="/app/tu-dien/bo-suu-tap/kham-pha">{t('grantRequest')}</AppLink></div>
     {busy && <p role="status">{t('loading')}</p>}{failed && <LearningError message={t('grantLoadFailed')} retry={reload} />}
-    {data && !data.items.length && <p className="teacher-empty">{t('grantCollectionsEmpty')}</p>}
-    <div className="teacher-collection-grid">{data?.items.map(item => <article className="teacher-collection-card" key={item.collectionId}><div className="teacher-card-content"><BookOpen size={28} aria-hidden="true" /><h3>{item.name}</h3><p>{t('grantReadOnly', {name: item.ownerName})}</p><AppLink className="teacher-primary" href={`/app/giao-vien/chuan-bi?collection=${item.collectionId}`}><Play size={18} aria-hidden="true" />{t('grantCollections')}</AppLink></div></article>)}</div>
+    {data && !data.items.length && <p className="teacher-empty teacher-empty-compact">{t('grantCollectionsEmpty')}</p>}
+    <div className="teacher-collection-grid">{data?.items.map(item => <GrantedCollectionCard key={item.collectionId} item={item} mode={mode} usedAt={used[item.collectionId]?.at ?? (last?.id === item.collectionId ? last.at : undefined)} />)}</div>
     {data && <LearningPager page={page} pages={data.pages} busy={busy} change={setPage} />}
   </section>;
 }
 
-function TeacherCollectionCard({item, usedAt}: {item: NonNullable<ReturnType<typeof decodeCollections>>['items'][number]; usedAt?: number}) {
+function GrantedCollectionCard({item, mode, usedAt}: {item: NonNullable<ReturnType<typeof decodeGrantedCollections>>['items'][number]; mode: TeacherCardMode; usedAt?: number}) {
+  const t = useT('teacher');
+  const td = useT('appDictionary');
+  const locale = useLocale();
+  const {data} = useLearningPage(`/api/v1/collection-teaching/${item.collectionId}/lesson?page=1`, decodeTeachingLesson);
+  const actions = teacherCardDestinations(item.collectionId, mode, 'granted');
+  const total = data?.collection.total;
+  return <article className="teacher-collection-card teacher-granted-card">
+    <ThumbnailStrip previews={data?.items.slice(0, 3)} fallback={data?.collection.thumbnail || data?.collection.avatar} />
+    <div className="teacher-card-content">
+      <div className="teacher-card-meta">
+        {total !== undefined && <span className="teacher-card-count"><BookOpen size={14} aria-hidden="true" />{td('teacherWordCount', {count: String(total)})}</span>}
+        <span className="teacher-card-sharing" data-granted="true"><Share2 size={14} aria-hidden="true" />{t('grantReadOnly', {name: item.ownerName})}</span>
+      </div>
+      <h3>{item.name}</h3>
+      <p className="teacher-card-used"><Clock3 size={14} aria-hidden="true" />{usedAt ? td('teacherLastUsed', {date: new Intl.DateTimeFormat(locale, {dateStyle: 'medium'}).format(usedAt)}) : td('teacherNotUsed')}</p>
+      <div className="teacher-card-actions">
+        <AppLink className="teacher-primary" href={actions.primary.href}><Play size={16} aria-hidden="true" />{td(actions.primary.labelKey)}</AppLink>
+        <AppLink className="teacher-secondary" href={actions.secondary.href}>{td(actions.secondary.labelKey)}</AppLink>
+      </div>
+    </div>
+  </article>;
+}
+
+function TeacherCollectionCard({item, usedAt, mode = 'overview'}: {item: NonNullable<ReturnType<typeof decodeCollections>>['items'][number]; usedAt?: number; mode?: TeacherCardMode}) {
   const t = useT('appDictionary');
   const locale = useLocale();
   const {data} = useLearningPage(`/api/v1/sign-collections/${item.id}?page=1`, decodeCollection);
-  const previews = data?.items.slice(0, 3);
+  const actions = teacherCardDestinations(item.id, mode, 'owned');
   return <article className="teacher-collection-card">
-    <div className="teacher-thumbnail-strip" aria-hidden="true">{[0, 1, 2].map(index => {
-      const sign = previews?.[index];
-      const image = sign?.posterPath || sign?.imagePaths[0] || (index === 0 ? item.thumbnail || item.avatar : undefined);
-      return <div key={index}>{image ?
-        // biome-ignore lint/performance/noImgElement: Private managed-media previews are validated by the collection decoder.
-        <img src={image} alt="" loading="lazy" onError={event => {event.currentTarget.hidden = true;}} /> : <BookOpen size={28} />}</div>;
-    })}</div>
-    <div className="teacher-card-content"><span className="teacher-card-count"><BookOpen size={16} aria-hidden="true" />{t('teacherWordCount', {count: String(item.total)})}</span><h3>{item.name}</h3>
-      <p className="teacher-card-sharing"><Share2 size={16} aria-hidden="true" />{t(item.sharing ? 'teacherShared' : 'teacherPrivate')}</p>
-      <p className="teacher-card-used"><Clock3 size={16} aria-hidden="true" />{usedAt ? t('teacherLastUsed', {date: new Intl.DateTimeFormat(locale, {dateStyle: 'medium'}).format(usedAt)}) : t('teacherNotUsed')}</p>
-      <div className="teacher-card-actions"><AppLink className="teacher-primary" href={`/app/giao-vien/chuan-bi?collection=${item.id}`}><Play size={18} aria-hidden="true" />{t('teacherTeachThis')}</AppLink><AppLink className="teacher-secondary" href={`/app/tu-dien/bo-suu-tap/${item.id}`}>{t('teacherPrepare')}</AppLink></div>
+    <ThumbnailStrip previews={data?.items.slice(0, 3)} fallback={item.thumbnail || item.avatar} />
+    <div className="teacher-card-content">
+      <div className="teacher-card-meta">
+        <span className="teacher-card-count"><BookOpen size={14} aria-hidden="true" />{t('teacherWordCount', {count: String(item.total)})}</span>
+        <span className="teacher-card-sharing" data-shared={item.sharing ? 'true' : 'false'}><Share2 size={14} aria-hidden="true" />{t(item.sharing ? 'teacherShared' : 'teacherPrivate')}</span>
+      </div>
+      <h3>{item.name}</h3>
+      <p className="teacher-card-used"><Clock3 size={14} aria-hidden="true" />{usedAt ? t('teacherLastUsed', {date: new Intl.DateTimeFormat(locale, {dateStyle: 'medium'}).format(usedAt)}) : t('teacherNotUsed')}</p>
+      <div className="teacher-card-actions">
+        <AppLink className="teacher-primary" href={actions.primary.href}><Play size={16} aria-hidden="true" />{t(actions.primary.labelKey)}</AppLink>
+        <AppLink className="teacher-secondary" href={actions.secondary.href}>{t(actions.secondary.labelKey)}</AppLink>
+      </div>
     </div>
   </article>;
+}
+
+function TeacherCollectionPicker({presenting}: {presenting: boolean}) {
+  const t = useT("appDictionary");
+  const [page, setPage] = useState(1);
+  const {data, busy, failed, reload, last, used} = useOwnedTeacherCollections(page);
+  const mode = presenting ? 'present' : 'prepare';
+  const createHref = '/app/tu-dien/bo-suu-tap?create=1';
+  const flowSteps = ['teacherStepChoose', 'teacherSelectSigns', 'teacherMode', 'teacherStartPresentation'] as const;
+  return <div className="teacher-workspace" data-testid={presenting ? 'teacher-present-picker' : 'teacher-prepare-picker'}>
+    <TeacherNavigation />
+    <header className="teacher-hero teacher-picker-header">
+      <div className="teacher-intro">
+        <h1>{t(presenting ? 'presentTitle' : 'teacherPrepare')}</h1>
+        <p className="teacher-hero-subtitle">{t(presenting ? 'presentOwnerPrivacy' : 'teacherPrepareIntro')}</p>
+      </div>
+      {!presenting && <ol className="teacher-flow-strip" aria-label={t('teacherPrepare')}>
+        {flowSteps.map((key, index) => <li key={key} aria-current={index === 0 ? 'step' : undefined}><span>{index + 1}</span>{t(key)}</li>)}
+      </ol>}
+    </header>
+    <section className="teacher-collections" aria-labelledby="teacher-picker-owned-title">
+      <div className="teacher-section-heading">
+        <h2 id="teacher-picker-owned-title">{t('teacherMyCollections')}</h2>
+        <AppLink className="teacher-secondary" href="/app/tu-dien/bo-suu-tap">{t('teacherManageCollections')}<CollectionRequestsBadge /></AppLink>
+      </div>
+      {busy && <p role="status">{t("loadingCollectionsStatus")}</p>}
+      {failed && <LearningError message={t("collectionsLoadFailed")} retry={reload} />}
+      {data && !data.items.length && <div className="teacher-empty"><span className="teacher-empty-art" aria-hidden="true"><BookOpen size={36} /><Plus size={20} /></span><h3>{t('teacherEmptyTitle')}</h3><p>{t('teacherEmptyBody')}</p><AppLink className="teacher-primary" href={createHref}><Plus size={16} aria-hidden="true" />{t('teacherCreateFirst')}</AppLink></div>}
+      <div className="teacher-collection-grid">{data?.items.map(item => <TeacherCollectionCard key={item.id} item={item} mode={mode} usedAt={used[item.id]?.at ?? (last?.id === item.id ? last.at : undefined)} />)}</div>
+      {data && <LearningPager page={page} pages={data.pages} busy={busy} change={setPage} />}
+    </section>
+    <GrantedCollections mode={mode} />
+  </div>;
 }
 
 export function TeacherLesson({ presenting = false }: { presenting?: boolean }) {
   const query = useSearchParams();
   const id = query.get("collection");
-  if (!id || !/^[a-f\d]{24}$/i.test(id)) return <TeacherOverview />;
+  if (teacherLessonView(id, presenting) !== 'lesson' || !id) return <TeacherCollectionPicker presenting={presenting} />;
   return <Lesson key={id} id={id} presenting={presenting} />;
 }
 
@@ -216,10 +315,16 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
     {sharing && collection && !collection.readOnly && <CollectionShare collection={collection.collection} close={() => { setSharing(false); reload(); }} />}
   </>;
   return <div className="teacher-workspace"><TeacherNavigation />
-    <header className="teacher-intro"><p>{t("teacherPrepare")}</p><h1>{lesson?.title || t("teacherWorkspaceTitle")}</h1><p>{t("teacherPrepareIntro")}</p></header>
-    {collection?.readOnly && <p className="collection-attribution">{tc('grantReadOnly', {name: collection.attribution})}</p>}
+    <header className="teacher-hero teacher-lesson-header">
+      <div className="teacher-intro">
+        <AppLink className="teacher-back-link" href="/app/giao-vien/chuan-bi"><ArrowLeft size={16} aria-hidden="true" />{t("teacherStepChoose")}</AppLink>
+        <h1>{lesson?.title || t("teacherWorkspaceTitle")}</h1>
+        <p className="teacher-hero-subtitle">{t("teacherPrepareIntro")}</p>
+      </div>
+      {collection?.readOnly && <p className="collection-attribution">{tc('grantReadOnly', {name: collection.attribution})}</p>}
+    </header>
     {failed ? <LearningError message={t("collectionsLoadFailed")} retry={() => setRetry(value => value + 1)} /> : !lesson ? <p role="status">{t("loadingCollectionsStatus")}</p> : <div className="teacher-prepare-grid"><section aria-label={t("teacherSelectSigns")} className="teacher-signs">
-        <h2>{t("teacherSelectSigns")}</h2><p>{t("teacherSelected", { count: String(selected?.length ?? 0), total: String(lesson.total) })}</p>
+        <div className="teacher-signs-head"><h2>{t("teacherSelectSigns")}</h2><span className="teacher-count-chip">{t("teacherSelected", { count: String(selected?.length ?? 0), total: String(lesson.total) })}</span></div>
         {lesson.items.map(item => <article key={item.id} className="teacher-sign">
           {item.videoPath && <PresentationCaptionPreview item={item} override={captionChoices[item.id]} />}
           <div className="teacher-caption-options">
@@ -265,7 +370,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
 export function TeacherGuideContent() {
   const t = useT("appDictionary");
   return <article className="teacher-workspace teacher-private-guide"><TeacherNavigation />
-    <header className="teacher-intro"><p>{t("teacherWorkspaceTitle")}</p><h1>{t("teacherGuideTitle")}</h1><p>{t("teacherGuideIntro")}</p></header>
+    <header className="teacher-hero teacher-lesson-header"><div className="teacher-intro"><h1>{t("teacherGuideTitle")}</h1><p className="teacher-hero-subtitle">{t("teacherGuideIntro")}</p></div></header>
     <section><h2>{t("teacherPrepTitle")}</h2><ul>{(["teacherPrepOpen", "teacherPrepVideo", "teacherPrepAnswers", "teacherPrepLink"] as const).map(key => <li key={key}>{t(key)}</li>)}</ul></section>
     {([ ["teacherGuideShareTitle", "teacherGuideShareBody", "teacherGuideShareNote"], ["teacherGuidePresentTitle", "teacherGuidePresentBody", "teacherGuidePresentNote"], ["teacherGuideGuessTitle", "teacherGuideGuessBody", "teacherGuideGuessNote"], ["teacherGuideCheckTitle", "teacherGuideCheckBody", "teacherGuideAccessBody"], ["teacherGuideLanguageTitle", "teacherGuideRegionalBody", "teacherGuideGrammarBody"] ] as const).map(([title, body, note]) => <section key={title}><h2>{t(title)}</h2><p>{t(body)}</p><p>{t(note)}</p></section>)}
     <p>{t("teacherGuideExpertBody")}</p><p>{t("teacherGuideLimit")}</p>

@@ -19,9 +19,7 @@ import '../../l10n/localized_error.dart';
 import '../../widgets/user_avatar.dart';
 import '../auth/auth_screens.dart';
 import 'account_data_actions.dart';
-import '../learning/offline_topic_screen.dart';
 import 'legal_info_screens.dart';
-import '../onboarding/first_run.dart';
 import '../rewards/rewards_screen.dart';
 import '../rewards/avatar_reward_picker.dart';
 
@@ -56,24 +54,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     AppState state,
     AuthProvider auth,
   ) {
-    Widget group(String title, List<(String, String, IconData, String)> rows) =>
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Heading(title, size: 16),
-            const SizedBox(height: 8),
-            for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) const SizedBox(height: 8),
-              IconTile(
-                icon: rows[i].$3,
-                title: rows[i].$1,
-                subtitle: rows[i].$2,
-                onTap: () => openScreen(context, rows[i].$4),
-              ),
-            ],
-            const SizedBox(height: 16),
-          ],
-        );
     final info = AppCard(
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -104,18 +84,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
       ),
     );
+    final rows = <(String, String, IconData, String)>[
+      (
+        context.l10n.voiceSettings,
+        context.l10n.voiceDescription,
+        Icons.volume_up_outlined,
+        'S27',
+      ),
+      (
+        context.l10n.appearance,
+        context.l10n.appearanceDescription,
+        Icons.palette_outlined,
+        'S28',
+      ),
+      (
+        context.l10n.reminder,
+        context.l10n.reminderDescription,
+        Icons.notifications_outlined,
+        '/study-reminder',
+      ),
+      (
+        context.l10n.dataSync,
+        context.l10n.dataSyncDescription,
+        Icons.sync,
+        'S29',
+      ),
+      (
+        context.l10n.privacy,
+        context.l10n.privacyDescription,
+        Icons.shield_outlined,
+        'S30',
+      ),
+      (
+        context.l10n.about,
+        context.l10n.aboutDescription,
+        Icons.info_outline,
+        'S31',
+      ),
+    ];
     final settings = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         IconTile(
+          compact: true,
           icon: Icons.person_outline,
           title: context.l10n.editProfile,
           subtitle: context.l10n.accountDetails,
           onTap: () => openScreen(context, 'S26'),
         ),
-        const SizedBox(height: 8),
-        if (!state.guest)
+        if (!state.guest) ...[
+          const SizedBox(height: 6),
           IconTile(
+            compact: true,
             icon: Icons.emoji_events_outlined,
             title: context.l10n.rewards,
             subtitle: context.l10n.rewardDescription,
@@ -123,61 +143,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               MaterialPageRoute<void>(builder: (_) => const RewardsScreen()),
             ),
           ),
-        if (!state.guest)
+        ],
+        for (final row in rows) ...[
+          const SizedBox(height: 6),
           IconTile(
-            icon: Icons.school_outlined,
-            title: context.l10n.onboardingAgain,
-            subtitle: context.l10n.onboardingAgainDescription,
-            onTap: () => openFirstRun(context),
+            compact: true,
+            icon: row.$3,
+            title: row.$1,
+            subtitle: row.$2,
+            onTap: () => openScreen(context, row.$4),
           ),
-        group(context.l10n.account, [
-          if (!state.guest)
-            (context.l10n.classMyTitle, context.l10n.classMyIntro,
-              Icons.groups_outlined, '/app/lop-cua-toi'),
-          (
-            context.l10n.privacy,
-            context.l10n.privacyDescription,
-            Icons.shield_outlined,
-            'S30',
-          ),
-        ]),
-        OfflineProfileTile(onTap: () => openOfflineLibrary(context)),
-        const SizedBox(height: 8),
-        group(context.l10n.application, [
-          (
-            context.l10n.voiceSettings,
-            context.l10n.voiceDescription,
-            Icons.volume_up_outlined,
-            'S27',
-          ),
-          (
-            context.l10n.appearance,
-            context.l10n.appearanceDescription,
-            Icons.palette_outlined,
-            'S28',
-          ),
-          (
-            context.l10n.reminder,
-            context.l10n.reminderDescription,
-            Icons.notifications_outlined,
-            '/study-reminder',
-          ),
-          (
-            context.l10n.dataSync,
-            context.l10n.dataSyncDescription,
-            Icons.sync,
-            'S29',
-          ),
-        ]),
-        group(context.l10n.other, [
-          (
-            context.l10n.about,
-            context.l10n.aboutDescription,
-            Icons.info_outline,
-            'S31',
-          ),
-        ]),
+        ],
+        const SizedBox(height: 10),
         IconTile(
+          compact: true,
           icon: Icons.logout,
           title: state.guest ? context.l10n.endTrial : context.l10n.logout,
           color: AppColors.red,
@@ -193,7 +172,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ? context.l10n.profilePage
           : context.l10n.profile,
       showBack: false,
-      tabIndex: 3,
+      tabIndex: 4,
       contentMaxWidth: 1160,
       child: LayoutBuilder(
         builder: (context, c) =>
@@ -220,9 +199,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final auth = context.watch<AuthProvider>();
     if (isDesktopLayout(context)) return desktopProfile(context, state, auth);
     final items = <(String, String, IconData, String)>[
-      if (!state.guest)
-        (context.l10n.classMyTitle, context.l10n.classMyIntro,
-          Icons.groups_outlined, '/app/lop-cua-toi'),
       (
         context.l10n.voiceSettings,
         context.l10n.voiceDescription,
@@ -264,8 +240,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return AppPage(
       title: context.l10n.profile,
       showBack: false,
-      tabIndex: 3,
-      padding: const EdgeInsets.all(16),
+      tabIndex: 4,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -273,7 +249,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Notice(context.l10n.pleaseSignIn)
           else
             AppCard(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
@@ -289,7 +265,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           0,
                           avatarColors.length - 1,
                         )],
-                    radius: 28,
+                    radius: 24,
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -306,7 +282,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ? context.l10n.account
                                   : state.name,
                               style: TextStyle(
-                                fontSize: 17,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w700,
                                 color: scheme.onSurface,
                               ),
@@ -323,17 +299,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           ],
                         ),
                         if (state.email.isNotEmpty) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
                             state.email,
                             style: TextStyle(
-                              fontSize: 13,
+                              fontSize: 12.5,
                               color: scheme.onSurfaceVariant,
                             ),
                           ),
                         ],
                         if (auth.user != null) ...[
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 2),
                           Text(
                             '${_roleLabel(auth)} · ${auth.user!.roleName}',
                             style: Theme.of(context).textTheme.labelMedium
@@ -346,17 +322,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           IconTile(
+            compact: true,
             icon: Icons.person_outline,
             title: context.l10n.editProfile,
             subtitle: context.l10n.accountDetails,
             onTap: () => openScreen(context, 'S26'),
           ),
-          const SizedBox(height: 8),
-          OfflineProfileTile(onTap: () => openOfflineLibrary(context)),
-          if (!state.guest)
+          if (!state.guest) ...[
+            const SizedBox(height: 6),
             IconTile(
+              compact: true,
               icon: Icons.emoji_events_outlined,
               title: context.l10n.rewards,
               subtitle: context.l10n.rewardDescription,
@@ -364,25 +341,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 MaterialPageRoute<void>(builder: (_) => const RewardsScreen()),
               ),
             ),
-          const SizedBox(height: 8),
-          if (!state.guest)
+          ],
+          for (final item in items) ...[
+            const SizedBox(height: 6),
             IconTile(
-              icon: Icons.school_outlined,
-              title: context.l10n.onboardingAgain,
-              subtitle: context.l10n.onboardingAgainDescription,
-              onTap: () => openFirstRun(context),
-            ),
-          for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) const SizedBox(height: 8),
-            IconTile(
-              icon: items[i].$3,
-              title: items[i].$1,
-              subtitle: items[i].$2,
-              onTap: () => openScreen(context, items[i].$4),
+              compact: true,
+              icon: item.$3,
+              title: item.$1,
+              subtitle: item.$2,
+              onTap: () => openScreen(context, item.$4),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           IconTile(
+            compact: true,
             icon: Icons.logout,
             title: state.guest ? context.l10n.endTrial : context.l10n.logout,
             color: AppColors.red,
@@ -1204,20 +1176,7 @@ class AppearanceScreen extends StatelessWidget {
                   ),
               ],
             ),
-            const Divider(height: 24),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(
-                context.l10n.highContrast,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
-              ),
-              value: state.highContrast,
-              onChanged: state.saving
-                  ? null
-                  : (value) =>
-                        savePreference(context, state, {'highContrast': value}),
-            ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             BodyText(context.l10n.settingsSync),
           ],
         ),

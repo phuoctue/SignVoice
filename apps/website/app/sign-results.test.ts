@@ -20,14 +20,15 @@ test("ASL exposes three shipped candidates without bypassing the uncertainty thr
 });
 
 test("local suggestions preserve Vietnamese phrases and work with English dictionary entries", () => {
-  assert.ok(nextSignSuggestions([], "vi").length > 0);
+  assert.deepEqual(nextSignSuggestions([], "vi"), []);
   assert.ok(nextSignSuggestions(["cảm ơn"], "vi").includes("bạn"));
   assert.ok(nextSignSuggestions(["nhà"], "vi").includes("bạn"));
-  const english = nextSignSuggestions([], "en");
+  const english = nextSignSuggestions(["thank you"], "en");
   assert.ok(english.length > 0);
   assert.ok(english.every(word => !/[àáạảãăâđêôơư]/i.test(word)));
   const fallback = nextSignSuggestions(["unknown"], "vi");
-  assert.ok(fallback.length > 0 && fallback.length <= 8);
+  assert.deepEqual(fallback, []);
+  assert.deepEqual(nextSignSuggestions(["xin chào", "cảm ơn"], "vi"), nextSignSuggestions(["cảm ơn"], "vi"));
   assert.equal(new Set(fallback).size, fallback.length);
   assert.ok(nextSignSuggestions(["cảm ơn"], "vi").includes("bạn"));
 });

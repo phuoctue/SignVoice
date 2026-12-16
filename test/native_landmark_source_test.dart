@@ -216,4 +216,98 @@ void main() {
       await sub.cancel();
     },
   );
+
+  test('startup error preserves native diagnostic details', () async {
+    messenger.setMockMethodCallHandler(methods, (call) async {
+      if (call.method == 'start') {
+        throw PlatformException(
+          code: 'detector_failed', message: 'Detector failed',
+          details: {
+            'exceptionClass': 'IllegalArgumentException',
+            'message': 'Invalid rotation', 'width': 640, 'height': 480,
+            'rotation': 45, 'delegate': 'GPU',
+          },
+        );
+      }
+      return null;
+    });
+    final source = NativeLandmarkSource();
+    await expectLater(source.start(), throwsA(
+      isA<LandmarkSourceException>().having(
+        (e) => e.diagnostic, 'diagnostic',
+        'IllegalArgumentException: Invalid rotation (640x480, 45°, GPU)',
+      ),
+    ));
+    await source.stop();
+  });
+
+  test('malformed diagnostic fields never become arbitrary display text', () async {
+    final source = NativeLandmarkSource();
+    final errors = <LandmarkSourceException>[];
+    final sub = source.frames.listen((_) {}, onError: (Object error) {
+      errors.add(error as LandmarkSourceException);
+    });
+    await source.start();
+    await emit({
+      'type': 'unavailable', 'code': 'detector_failed', 'message': 'Detector failed',
+      'diagnostic': {
+        'exceptionClass': 'owner@example.com', 'message': 'private',
+        'width': 640, 'height': 480, 'rotation': 90, 'delegate': 'CPU',
+      },
+    });
+    expect(errors.single.message, 'Detector failed');
+    expect(errors.single.diagnostic, isNull);
+    await source.stop();
+    await sub.cancel();
+  });
+
+  test('diagnostic allowlist drops embedded payloads, credentials and arbitrary classes', () async {
+    final source = NativeLandmarkSource();
+    final errors = <LandmarkSourceException>[];
+    final sub = source.frames.listen(
+      (_) {},
+      onError: (Object error) => errors.add(error as LandmarkSourceException),
+    );
+    for (final message in [
+      'access_token=demo landmarks=[0.12,0.34] pixels=[123] owner@example.com https://private.test C:\\private /data/owner 0987654321',
+      'GL_INVALID_ENUM access_token=demo landmarks=[0.12,0.34]',
+      '${'x' * 300}\n\u202e',
+    ]) {
+      await source.start();
+      await emit({
+        'type': 'unavailable',
+        'code': 'detector_failed',
+        'message': 'Detector failed',
+        'diagnostic': {
+          'exceptionClass': 'SecretOwner123',
+          'message': message,
+          'width': 640,
+          'height': 480,
+          'rotation': 90,
+          'delegate': 'CPU',
+        },
+      });
+      expect(
+        errors.last.diagnostic,
+        'Exception: ${message.startsWith('GL_') ? 'GL_INVALID_ENUM' : 'Detector failure'} (640x480, 90°, CPU)',
+      );
+    }
+    await source.start();
+    await emit({
+      'type': 'unavailable',
+      'code': 'detector_failed',
+      'message': 'Detector failed',
+      'diagnostic': {
+        'exceptionClass': 'RuntimeException',
+        'message': 'GL_INVALID_ENUM',
+        'width': 123456789,
+        'height': -1,
+        'rotation': 999,
+        'delegate': 'CPU',
+      },
+    });
+    expect(errors.last.diagnostic, isNull);
+    await source.stop();
+    await sub.cancel();
+  });
 }

@@ -64,7 +64,7 @@ class CameraRecognition {
       : null;
 }
 
-/// Same corpus and longest-suffix/count ranking as website/lib/sign-suggestions.ts.
+/// Same corpus and last-word/count ranking as website/lib/sign-suggestions.ts.
 class SignSuggestions {
   SignSuggestions(this.sentences);
   final List<List<String>> sentences;
@@ -80,29 +80,12 @@ class SignSuggestions {
 
   List<String> next(List<String> words) {
     String normalize(String word) => word.trim().toLowerCase();
-    final context = words.map(normalize).toList();
+    if (words.isEmpty) return const [];
+    final last = normalize(words.last);
     final counts = <String, int>{};
-    var longest = 0;
     for (final sentence in sentences) {
-      for (var at = 0; at < sentence.length; at++) {
-        var matched = 0;
-        for (
-          var length = 1;
-          length <= at && length <= context.length;
-          length++
-        ) {
-          if (listEquals(
-            sentence.sublist(at - length, at).map(normalize).toList(),
-            context.sublist(context.length - length),
-          )) {
-            matched = length;
-          }
-        }
-        if (matched < longest || (context.isEmpty && at != 0)) continue;
-        if (matched > longest) {
-          longest = matched;
-          counts.clear();
-        }
+      for (var at = 1; at < sentence.length; at++) {
+        if (normalize(sentence[at - 1]) != last) continue;
         counts.update(sentence[at], (count) => count + 1, ifAbsent: () => 1);
       }
     }

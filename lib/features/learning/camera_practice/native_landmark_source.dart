@@ -64,6 +64,7 @@ class NativeLandmarkSource implements LandmarkSource {
                 event['code'] as String? ?? 'unavailable',
                 event['message'] as String? ??
                     'Camera tạm thời không khả dụng.',
+                diagnostic: _diagnostic(event['diagnostic']),
               );
             }
             final frame = _decode(event);
@@ -146,11 +147,59 @@ class NativeLandmarkSource implements LandmarkSource {
     }
   }
 
+  static String? _diagnostic(Object? value) {
+    if (value is! Map) return null;
+    final type = value['exceptionClass'], message = value['message'];
+    final width = value['width'], height = value['height'];
+    final rotation = value['rotation'], delegate = value['delegate'];
+    if (type is! String ||
+        !RegExp(r'^[A-Za-z][A-Za-z0-9_$]{0,79}$').hasMatch(type) ||
+        message is! String ||
+        width is! int ||
+        height is! int ||
+        rotation is! int ||
+        width < 1 ||
+        width > 16384 ||
+        height < 1 ||
+        height > 16384 ||
+        rotation < 0 ||
+        rotation > 359 ||
+        (delegate != 'CPU' && delegate != 'GPU')) {
+      return null;
+    }
+    const classes = {
+      'MediaPipeException',
+      'IllegalArgumentException',
+      'IllegalStateException',
+      'RuntimeException',
+      'IOException',
+      'SecurityException',
+      'UnsatisfiedLinkError',
+      'LinkageError',
+      'Exception',
+    };
+    // Only fixed diagnostic vocabulary crosses the native/display boundary.
+    const messages = [
+      'GL_INVALID_ENUM',
+      'GL_INVALID_VALUE',
+      'GL_INVALID_OPERATION',
+      'GL_OUT_OF_MEMORY',
+      'Invalid rotation',
+      'Model checksum mismatch',
+    ];
+    final safeType = classes.contains(type) ? type : 'Exception';
+    final safeMessage =
+        messages.where(message.contains).firstOrNull ?? 'Detector failure';
+    return '$safeType: ${String.fromCharCodes(safeMessage.runes.take(120))} '
+        '(${width}x$height, $rotation°, $delegate)';
+  }
+
   static LandmarkSourceException _exception(Object error) => switch (error) {
     LandmarkSourceException() => error,
     PlatformException() => LandmarkSourceException(
       error.code,
       error.message ?? 'Camera tạm thời không khả dụng.',
+      diagnostic: _diagnostic(error.details),
     ),
     MissingPluginException() => const LandmarkSourceException(
       'unsupported',

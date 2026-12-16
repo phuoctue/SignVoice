@@ -98,6 +98,96 @@ abstract class AppLocalizations {
     Locale('vi'),
   ];
 
+  /// No description provided for @classScanQr.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quét mã QR'**
+  String get classScanQr;
+
+  /// No description provided for @classQrInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã QR không hợp lệ. Hãy quét mã lớp SignVoice.'**
+  String get classQrInvalid;
+
+  /// No description provided for @classQrPermission.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép dùng camera để quét mã lớp.'**
+  String get classQrPermission;
+
+  /// No description provided for @classQrUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được camera. Vui lòng thử lại.'**
+  String get classQrUnavailable;
+
+  /// No description provided for @classQrOpenSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở cài đặt'**
+  String get classQrOpenSettings;
+
+  /// No description provided for @classQrSettingsFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được cài đặt. Hãy cấp quyền camera trong cài đặt ứng dụng.'**
+  String get classQrSettingsFailed;
+
+  /// No description provided for @classCodeShortHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ xem trước, chưa tham gia ngay.'**
+  String get classCodeShortHint;
+
+  /// No description provided for @classAliasShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên trong lớp'**
+  String get classAliasShort;
+
+  /// No description provided for @classQrHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đưa mã QR lớp vào khung'**
+  String get classQrHint;
+
+  /// No description provided for @classQrTorchOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật đèn pin'**
+  String get classQrTorchOn;
+
+  /// No description provided for @classQrTorchOff.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tắt đèn pin'**
+  String get classQrTorchOff;
+
+  /// No description provided for @learnCameraDiagnosticCode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã lỗi'**
+  String get learnCameraDiagnosticCode;
+
+  /// No description provided for @aiServiceUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ nhận diện AI hiện chưa sẵn sàng. Hãy thử lại sau.'**
+  String get aiServiceUnavailable;
+
+  /// No description provided for @aiServiceSlow.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch vụ nhận diện AI phản hồi quá chậm. Hãy thử lại sau.'**
+  String get aiServiceSlow;
+
+  /// No description provided for @aiServiceConnectionFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa kết nối được dịch vụ nhận diện AI. Hãy thử lại.'**
+  String get aiServiceConnectionFailed;
+
   /// No description provided for @collectionPublishTitle.
   ///
   /// In vi, this message translates to:
@@ -703,6 +793,12 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Học tập'**
   String get learning;
+
+  /// SignVoice interface: classesTab
+  ///
+  /// In vi, this message translates to:
+  /// **'Lớp học'**
+  String get classesTab;
 
   /// SignVoice interface: history
   ///
@@ -1406,12 +1502,6 @@ abstract class AppLocalizations {
   /// **'Cỡ chữ'**
   String get fontSize;
 
-  /// SignVoice interface: highContrast
-  ///
-  /// In vi, this message translates to:
-  /// **'Tương phản cao'**
-  String get highContrast;
-
   /// SignVoice interface: settingsSync
   ///
   /// In vi, this message translates to:
@@ -1577,7 +1667,7 @@ abstract class AppLocalizations {
   /// SignVoice interface: appearanceDescription
   ///
   /// In vi, this message translates to:
-  /// **'Chế độ tối, cỡ chữ và độ tương phản cao'**
+  /// **'Chế độ tối, cỡ chữ và ngôn ngữ'**
   String get appearanceDescription;
 
   /// SignVoice interface: reminder
@@ -9108,12 +9198,6 @@ abstract class AppLocalizations {
   /// **'Lưu ký hiệu yêu thích'**
   String get restSaveFavoriteSigns;
 
-  /// No description provided for @restDisableHighContrast.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tắt tương phản cao'**
-  String get restDisableHighContrast;
-
   /// No description provided for @restPurposeAndProcessors.
   ///
   /// In vi, this message translates to:
@@ -11136,12 +11220,6 @@ abstract class AppLocalizations {
   /// **'Chia sẻ ảnh đại diện và các từ thư viện trong bộ. Từ riêng, ghi chú và tiến độ của bạn không được chia sẻ.'**
   String get restShareTheCoverImageAndLibraryWordsYour;
 
-  /// No description provided for @restEnableHighContrast.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bật tương phản cao'**
-  String get restEnableHighContrast;
-
   /// No description provided for @restPleaseEnterADescription.
   ///
   /// In vi, this message translates to:
@@ -12749,6 +12827,198 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.'**
   String get collectionPublishEmpty;
+
+  /// No description provided for @commMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chế độ'**
+  String get commMode;
+
+  /// No description provided for @commAutoSpeak.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự đọc kết quả'**
+  String get commAutoSpeak;
+
+  /// No description provided for @commTranslationLanguage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngôn ngữ dịch câu'**
+  String get commTranslationLanguage;
+
+  /// No description provided for @commSignLanguage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngôn ngữ ký hiệu'**
+  String get commSignLanguage;
+
+  /// No description provided for @commVoiceLanguage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giọng đọc'**
+  String get commVoiceLanguage;
+
+  /// No description provided for @commVietnamese.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếng Việt'**
+  String get commVietnamese;
+
+  /// No description provided for @commCloseSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đóng cài đặt'**
+  String get commCloseSettings;
+
+  /// No description provided for @commSaveSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu'**
+  String get commSaveSettings;
+
+  /// No description provided for @commNextWordSuggestions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gợi ý từ tiếp theo'**
+  String get commNextWordSuggestions;
+
+  /// No description provided for @commTranslateSentence.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch câu'**
+  String get commTranslateSentence;
+
+  /// No description provided for @commTranslating.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang dịch…'**
+  String get commTranslating;
+
+  /// No description provided for @commVoiceUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa phát được giọng đọc trên thiết bị này.'**
+  String get commVoiceUnavailable;
+
+  /// No description provided for @commUsingEnglishVoice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết bị thiếu giọng Tiếng Việt. Đang dùng giọng English.'**
+  String get commUsingEnglishVoice;
+
+  /// No description provided for @commUsingVietnameseVoice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết bị thiếu giọng English. Đang dùng giọng Tiếng Việt.'**
+  String get commUsingVietnameseVoice;
+
+  /// No description provided for @commSettingsRecognitionGroup.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận diện'**
+  String get commSettingsRecognitionGroup;
+
+  /// No description provided for @commSettingsSpeechGroup.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch & giọng đọc'**
+  String get commSettingsSpeechGroup;
+
+  /// No description provided for @commReadVietnamese.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đọc tiếng Việt'**
+  String get commReadVietnamese;
+
+  /// No description provided for @commReadEnglish.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đọc tiếng Anh'**
+  String get commReadEnglish;
+
+  /// No description provided for @learnDueSummaryZero.
+  ///
+  /// In vi, this message translates to:
+  /// **'0 đến hạn'**
+  String get learnDueSummaryZero;
+
+  /// No description provided for @learnDueCountChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} đến hạn'**
+  String learnDueCountChip(int p0);
+
+  /// No description provided for @learnDueDailyLimitChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} đến hạn · Đạt mục tiêu'**
+  String learnDueDailyLimitChip(int p0);
+
+  /// No description provided for @learnDueSummaryChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} đến hạn · ~{p1} phút'**
+  String learnDueSummaryChip(int p0, int p1);
+
+  /// No description provided for @learnDueWordsChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} từ đến hạn'**
+  String learnDueWordsChip(int p0);
+
+  /// No description provided for @learnReadyForTodayReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sẵn sàng ôn tập hôm nay.'**
+  String get learnReadyForTodayReview;
+
+  /// No description provided for @learnMistakesOptionDesc.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn lại các từ và câu đã trả lời sai.'**
+  String get learnMistakesOptionDesc;
+
+  /// No description provided for @learnLastP0Days.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} ngày'**
+  String learnLastP0Days(int p0);
+
+  /// No description provided for @learnP0UnresolvedChip.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} chưa khắc phục'**
+  String learnP0UnresolvedChip(int p0);
+
+  /// No description provided for @learnSentenceMistakesShortNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lượt chấm gần nhất trong 7 ngày, tự động hết hạn.'**
+  String get learnSentenceMistakesShortNote;
+
+  /// No description provided for @learnTopicGroupCompactStats.
+  ///
+  /// In vi, this message translates to:
+  /// **'{p0} chủ đề · {p1} ký hiệu · {p2}/{p0} xong'**
+  String learnTopicGroupCompactStats(int p0, int p1, int p2);
+
+  /// No description provided for @learnDecreaseRecordingDuration.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giảm thời lượng ghi hình'**
+  String get learnDecreaseRecordingDuration;
+
+  /// No description provided for @learnIncreaseRecordingDuration.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tăng thời lượng ghi hình'**
+  String get learnIncreaseRecordingDuration;
+
+  /// No description provided for @learnRecordingDurationRangeLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời lượng ghi hình (2–8 giây)'**
+  String get learnRecordingDurationRangeLabel;
 }
 
 class _AppLocalizationsDelegate

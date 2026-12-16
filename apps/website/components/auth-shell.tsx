@@ -464,12 +464,10 @@ export function AuthShell({ initialMode, returnTo, initialNotice = "", oauthResu
         <section className="auth-form-panel" aria-labelledby="auth-heading" inert={moving}>
           <div className="auth-form-inner">
             <div className="auth-form-head">
-              {!showingRegistration && (
-                <span className="auth-logo-badge" aria-hidden="true">
-                  {/* biome-ignore lint/performance/noImgElement: A tiny local SVG already fits its delivery format. */}
-                  <img src="/website-assets/signvoice-mark.svg" width={28} height={28} alt="" />
-                </span>
-              )}
+              <span className="auth-logo-badge" aria-hidden="true">
+                {/* biome-ignore lint/performance/noImgElement: A tiny local SVG already fits its delivery format. */}
+                <img src="/website-assets/signvoice-mark.svg" width={48} height={48} alt="" />
+              </span>
               <h1 id="auth-heading">{panelTitles[displayMode]}</h1>
               {showingForgot && <p className="auth-subtitle">{t("forgotSubtitle")}</p>}
             </div>

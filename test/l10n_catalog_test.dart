@@ -15,6 +15,15 @@ void main() {
     final vi = read('vi'), en = read('en');
     final keys = vi.keys.where((key) => !key.startsWith('@')).toSet();
     expect(en.keys.where((key) => !key.startsWith('@')).toSet(), keys);
+    for (final obsolete in [
+      'highContrast',
+      '@highContrast',
+      'restDisableHighContrast',
+      'restEnableHighContrast',
+    ]) {
+      expect(vi.containsKey(obsolete), isFalse, reason: 'vi.$obsolete');
+      expect(en.containsKey(obsolete), isFalse, reason: 'en.$obsolete');
+    }
     for (final key in keys) {
       expect((en[key] as String).trim(), isNotEmpty, reason: key);
       final viParams = (vi['@$key'] as Map?)?['placeholders'] ?? {};

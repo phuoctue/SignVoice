@@ -2,12 +2,14 @@ package com.example.sign_voice
 
 import android.Manifest
 import android.content.pm.PackageManager
+import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Build
 import android.os.Looper
 import android.os.SystemClock
 import android.util.Size
+import android.util.Log
 import android.view.OrientationEventListener
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
@@ -102,6 +104,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
                 main.post { if (token == generation) bindCamera(token) }
             } catch (error: Throwable) {
                 if (error !is Exception && error !is LinkageError) throw error
+                logFailure("Detector initialization failed", error)
                 closeDetectors()
                 main.post { fail(token, "unavailable", "Không thể khởi tạo bộ trích tay và tư thế trên thiết bị này.") }
             }
@@ -125,6 +128,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         try { createDetectors(Delegate.GPU) }
         catch (error: Throwable) {
             if (error !is RuntimeException && error !is LinkageError) throw error
+            logFailure("GPU initialization failed; using CPU", error)
             closeDetectors(); createDetectors(Delegate.CPU)
         }
     }
@@ -225,6 +229,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
             catch (error: Throwable) {
                 if (error !is RuntimeException && error !is LinkageError) throw error
                 if (delegate != "GPU") throw error
+                logFailure("GPU inference failed; using CPU", error, frame.width, frame.height, frame.imageInfo.rotationDegrees)
                 closeDetectors()
                 createDetectors(Delegate.CPU)
                 detect(image, stamp, bitmap.width, bitmap.height)
@@ -236,11 +241,23 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
             emit(event + mapOf("fps" to fps, "processingMs" to (now - begin) / 1e6), token)
         } catch (error: Throwable) {
             if (error !is Exception && error !is LinkageError) throw error
-            main.post { fail(token, "detector_failed", "Bộ trích tay và tư thế gặp lỗi. Hãy thử mở camera lại.") }
+            val diagnostic = logFailure("Frame processing failed", error, frame.width, frame.height, frame.imageInfo.rotationDegrees)
+            main.post { fail(token, "detector_failed", "Bộ trích tay và tư thế gặp lỗi. Hãy thử mở camera lại.", diagnostic) }
         } finally {
             if (image != null) image.close() else bitmap?.recycle()
             frame.close()
         }
+    }
+
+    private fun logFailure(stage: String, error: Throwable, width: Int? = null, height: Int? = null,
+                           rotation: Int? = null): Map<String, Any> {
+        val diagnostic = PracticeDiagnostic.details(error.javaClass.simpleName, error.message,
+            width, height, rotation, delegate)
+        Log.e("SignVoicePractice", "$stage: $diagnostic")
+        if (activity.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+            Log.d("SignVoicePractice", stage, error)
+        }
+        return diagnostic
     }
 
     private fun detect(image: MPImage, stamp: Long, width: Int, height: Int): Map<String, Any?> {
@@ -265,12 +282,12 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         main.post { if (token == generation && active) sink?.success(event) }
     }
 
-    private fun fail(token: Int, code: String, message: String) {
+    private fun fail(token: Int, code: String, message: String, diagnostic: Map<String, Any?>? = null) {
         if (token != generation) return
         val result = startResult
         startResult = null
-        if (result != null) result.error(code, message, null)
-        else sink?.success(mapOf("type" to "unavailable", "code" to code, "message" to message))
+        if (result != null) result.error(code, message, diagnostic)
+        else sink?.success(mapOf("type" to "unavailable", "code" to code, "message" to message, "diagnostic" to diagnostic))
         stop()
     }
 

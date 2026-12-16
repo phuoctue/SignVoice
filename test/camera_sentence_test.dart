@@ -61,23 +61,36 @@ void main() {
     },
   );
 
-  test('suggestions favor longest suffix then counts and bound to eight', () {
-    final suggestions = SignSuggestions([
-      ['tôi', 'muốn', 'ăn'],
-      ['tôi', 'muốn', 'ăn'],
-      ['bạn', 'muốn', 'đi'],
-      ['tôi', 'muốn', 'ngủ'],
-    ]);
-    expect(suggestions.next([]), ['tôi', 'bạn']);
-    expect(suggestions.next([' TÔI ', 'MUỐN']), ['ăn', 'ngủ']);
-    expect(suggestions.next(['muốn']).first, 'ăn');
-    expect(
-      SignSuggestions([List.generate(15, (i) => '$i')])
-          .next(['unknown'])
-          .length,
-      8,
-    );
-  });
+  test(
+    'suggestions use only the last word, with no empty or unknown defaults',
+    () {
+      final suggestions = SignSuggestions([
+        ['tôi', 'muốn', 'ăn'],
+        ['tôi', 'muốn', 'ăn'],
+        ['bạn', 'muốn', 'đi'],
+        ['tôi', 'muốn', 'ngủ'],
+      ]);
+      expect(suggestions.next([]), isEmpty);
+      expect(suggestions.next([' TÔI ', 'MUỐN']), ['ăn', 'ngủ', 'đi']);
+      expect(suggestions.next(['muốn']).first, 'ăn');
+      expect(
+        suggestions.next(['bạn', 'muốn']),
+        suggestions.next(['tôi', 'muốn']),
+      );
+      expect(
+        SignSuggestions([
+          for (var i = 0; i < 15; i++) ['muốn', '$i'],
+        ]).next(['muốn']),
+        hasLength(8),
+      );
+      expect(
+        SignSuggestions([List.generate(15, (i) => '$i')])
+            .next(['unknown'])
+            .length,
+        0,
+      );
+    },
+  );
 
   test('bundled corpus is unchanged from website and can be loaded', () async {
     expect(
@@ -86,7 +99,7 @@ void main() {
     );
     final suggestions = await SignSuggestions.load();
     expect(suggestions.sentences, isNotEmpty);
-    expect(suggestions.next([]), isNotEmpty);
+    expect(suggestions.next([]), isEmpty);
   });
 
   test('translation sends authenticated words and languages only', () async {

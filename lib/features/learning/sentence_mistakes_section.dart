@@ -77,117 +77,153 @@ class _SentenceMistakesSectionState extends State<SentenceMistakesSection> {
       ? context.l10n.learnProgressHasBeenReset
       : context.l10n.learnTheSentenceOrTopicWasArchivedOr;
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 24),
-      Text(
-        context.l10n.learnSentenceMistakes7Days,
-        style: Theme.of(context).textTheme.titleLarge,
-      ),
-      const SizedBox(height: 8),
-      Text(context.l10n.learnOnlyServerScoredAnswersFromTheLast),
-      const SizedBox(height: 12),
-      if (loading)
-        Center(
-          child: CircularProgressIndicator(
-            semanticsLabel: context.l10n.learnLoadingSentenceMistakes,
-          ),
-        ),
-      if (error != null) NotebookError(message: error!, onRetry: load),
-      if (data != null) ...[
-        Semantics(
-          liveRegion: true,
-          child: Text(
-            context.l10n.learnP0SentencesNeedReviewP1ResolvedP2(
-              data!.unresolved,
-              data!.resolved,
-              data!.unavailable,
-            ),
-          ),
-        ),
-        if (data!.pagination.total == 0)
-          Text(context.l10n.learnNoSentenceMistakesInTheLast7),
-        for (final row in data!.items)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 8),
-            child: AppCard(
-              padding: const EdgeInsets.all(14),
-              child: DefaultTextStyle.merge(
-                style: row['available'] == true
-                    ? const TextStyle()
-                    : TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      row['title'] as String,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                    Text(row['topicName'] as String),
-                    Text(
-                      [
-                        if ((row['exerciseTypes'] as List).contains(
-                          'WATCH_AND_PICK_MEANING',
-                        ))
-                          context.l10n.learnUnderstandMeaning,
-                        if ((row['exerciseTypes'] as List).contains(
-                          'ARRANGE_SIGNS',
-                        ))
-                          context.l10n.learnSort,
-                      ].join(' · '),
-                    ),
-                    Text(
-                      context.l10n.learnVersionP0(row['contentVersion']),
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      row['available'] != true
-                          ? context.l10n.learnUnavailable
-                          : row['resolved'] == true
-                          ? context.l10n.learnResolved
-                          : context.l10n.learnNeedsMoreReview,
-                    ),
-                    Text(
-                      context.l10n.learnIncorrectP0P1Attempts(
-                        row['misses'],
-                        row['attempts'],
-                      ),
-                    ),
-                    if (row['available'] == true)
-                      FilledButton(
-                        style: notebookButtonStyle,
-                        onPressed: () => practice(row),
-                        child: Text(context.l10n.learnPractiseSentenceAgain),
-                      )
-                    else
-                      Text(reason(row['unavailableReason'])),
-                  ],
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mutedStyle = TextStyle(fontSize: 13, color: scheme.onSurfaceVariant);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 20),
+        Divider(height: 1, color: scheme.outlineVariant),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  context.l10n.learnSentenceMistakes7Days,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-          ),
-        if (data!.pagination.totalPages > 1)
-          NotebookPager(
-            page: page,
-            pages: data!.pagination.totalPages,
-            onPage: (value) {
-              page = value;
-              load();
-            },
-          ),
-        Text(context.l10n.learnP0SentenceItemsIn7Days(data!.pagination.total)),
-        TextButton(
-          style: notebookButtonStyle,
-          onPressed: load,
-          child: Text(context.l10n.learnRefreshSentenceMistakes),
+            IconButton(
+              key: const ValueKey('sentence-mistakes-refresh'),
+              tooltip: context.l10n.learnRefreshSentenceMistakes,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: loading ? null : load,
+              icon: const Icon(Icons.refresh, size: 20),
+            ),
+          ],
         ),
+        Text(
+          context.l10n.learnSentenceMistakesShortNote,
+          style: mutedStyle,
+        ),
+        const SizedBox(height: 10),
+        if (loading)
+          Center(
+            child: CircularProgressIndicator(
+              semanticsLabel: context.l10n.learnLoadingSentenceMistakes,
+            ),
+          ),
+        if (error != null) NotebookError(message: error!, onRetry: load),
+        if (data != null) ...[
+          if (data!.pagination.total == 0)
+            Text(
+              context.l10n.learnNoSentenceMistakesInTheLast7,
+              style: mutedStyle,
+            )
+          else ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                context.l10n.learnP0SentencesNeedReviewP1ResolvedP2(
+                  data!.unresolved,
+                  data!.resolved,
+                  data!.unavailable,
+                ),
+                style: mutedStyle,
+              ),
+            ),
+            const SizedBox(height: 4),
+          ],
+          for (final row in data!.items)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 6),
+              child: AppCard(
+                padding: const EdgeInsets.all(12),
+                child: DefaultTextStyle.merge(
+                  style: row['available'] == true
+                      ? const TextStyle()
+                      : TextStyle(color: scheme.onSurfaceVariant),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        row['title'] as String,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 2),
+                      Text(row['topicName'] as String, style: mutedStyle),
+                      Text(
+                        [
+                          if ((row['exerciseTypes'] as List).contains(
+                            'WATCH_AND_PICK_MEANING',
+                          ))
+                            context.l10n.learnUnderstandMeaning,
+                          if ((row['exerciseTypes'] as List).contains(
+                            'ARRANGE_SIGNS',
+                          ))
+                            context.l10n.learnSort,
+                        ].join(' · '),
+                        style: mutedStyle,
+                      ),
+                      Text(
+                        context.l10n.learnVersionP0(row['contentVersion']),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          Text(
+                            row['available'] != true
+                                ? context.l10n.learnUnavailable
+                                : row['resolved'] == true
+                                ? context.l10n.learnResolved
+                                : context.l10n.learnNeedsMoreReview,
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            context.l10n.learnIncorrectP0P1Attempts(
+                              row['misses'],
+                              row['attempts'],
+                            ),
+                            style: mutedStyle,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      if (row['available'] == true)
+                        FilledButton(
+                          style: notebookButtonStyle,
+                          onPressed: () => practice(row),
+                          child: Text(context.l10n.learnPractiseSentenceAgain),
+                        )
+                      else
+                        Text(reason(row['unavailableReason'])),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (data!.pagination.totalPages > 1)
+            NotebookPager(
+              page: page,
+              pages: data!.pagination.totalPages,
+              onPage: (value) {
+                page = value;
+                load();
+              },
+            ),
+        ],
       ],
-    ],
-  );
+    );
+  }
 }

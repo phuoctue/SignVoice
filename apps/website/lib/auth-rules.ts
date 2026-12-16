@@ -161,6 +161,7 @@ const errorKeys = {
 
 export function authMessage(mode: AuthMode | "oauth", status: number, code = "", retryAfter?: string | null, locale: Locale = "vi") {
   const copy = authCopy[locale];
+  if (code === "NETWORK_ERROR") return copy.errorNetwork;
   if (status === 429 || code === "TOO_MANY_REQUESTS") {
     const seconds = retryAfter && /^\d{1,6}$/.test(retryAfter) ? Number(retryAfter) : 0;
     return seconds > 0

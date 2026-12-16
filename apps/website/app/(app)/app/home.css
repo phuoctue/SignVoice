@@ -118,38 +118,63 @@ a.home-card:hover { background: color-mix(in srgb, var(--ui-primary) 6%, var(--u
 }
 .home-notice svg { flex: none; color: var(--ui-primary); }
 
-.app-home .home-mobile-prompt { margin: 24px 0 15px; font-size: 18px; }
-.home-features { display: grid; gap: 16px; }
-.home-feature {
-  position: relative;
+.app-home .home-mobile-greeting { font-size: calc(0.8125rem * var(--app-font-scale, 1)); line-height: 1.35; }
+.app-home .home-mobile-name { margin-top: 2px; font-size: calc(1.25rem * var(--app-font-scale, 1)); line-height: 1.25; }
+.app-home .home-mobile-prompt { margin: 12px 0 10px; font-size: calc(1rem * var(--app-font-scale, 1)); }
+.home-features { display: grid; gap: 10px; margin-bottom: 16px; }
+.app-home a.home-feature {
   display: flex;
   min-width: 0;
-  flex-direction: column;
-  align-items: flex-start;
-  padding: 22px;
-  border-radius: 22px;
-  background: linear-gradient(90deg, #2563eb, #1e51c1);
-  color: white;
+  min-height: 70px;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 18px;
+  background: linear-gradient(90deg, #2563eb, #1d4ed8);
+  color: #fff;
+  text-decoration: none;
 }
-.home-feature:nth-child(2) { background: linear-gradient(90deg, #087f73, #08746b); }
-.home-feature-watermark { position: absolute; top: 22px; right: 22px; width: 72px; height: 72px; opacity: .157; }
-.home-feature h3 { position: relative; margin: 10px 0 6px; font-size: 21px; }
-.home-feature p { position: relative; margin-bottom: 18px; color: inherit; font-size: 13px; font-weight: 500; line-height: 1.5; }
-.app-home .home-feature-button {
-  min-height: var(--touch-min);
-  max-width: 100%;
-  margin-top: auto;
-  padding: 4px 24px;
-  border-radius: 12px;
-  background: white;
-  color: #2563eb;
-  font-size: 14px;
+.app-home a.home-feature:nth-child(2) { background: linear-gradient(90deg, #0d8275, #0a6e64); }
+.app-home a.home-feature:hover { filter: brightness(1.06); }
+.app-home a.home-feature:focus-visible { outline: 3px solid var(--ui-ring); outline-offset: 2px; }
+.home-feature-icon {
+  display: grid;
+  flex: none;
+  width: 42px;
+  height: 42px;
+  place-items: center;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, .2);
+  color: #fff;
+}
+.home-feature-copy {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+}
+.home-feature-title {
+  font-size: calc(1rem * var(--app-font-scale, 1));
   font-weight: 700;
-  white-space: normal;
+  line-height: 1.25;
+  color: #fff;
 }
-.app-home .home-feature:nth-child(2) .home-feature-button { color: #087f6e; }
-.app-home .home-feature-button:hover { background: #f1f5f9; }
-.app-home .home-feature-button:focus-visible { outline-color: white; }
+.home-feature-sub {
+  font-size: calc(0.78125rem * var(--app-font-scale, 1));
+  font-weight: 500;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, .92);
+}
+.home-feature-arrow {
+  display: grid;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, .2);
+  color: #fff;
+}
 
 .home-dictionary { margin-top: 18px; }
 .home-history { margin-top: 16px; }

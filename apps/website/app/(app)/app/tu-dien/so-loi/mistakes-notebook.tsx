@@ -2,7 +2,6 @@
 
 import {
 	ArrowLeft,
-	BookOpen,
 	CheckCircle2,
 	Eye,
 	Play,
@@ -262,61 +261,60 @@ export function MistakesNotebookScreen() {
 				toolbar={false}
 			/>
 
-			<div className="mistakes-topbar">
-				<AppLink href={learningInsightsRoute.next} className="review-back-link">
-					<ArrowLeft size={18} aria-hidden="true" />
-					{t("mkBackProgress")}
-				</AppLink>
-				<div className="mistakes-topbar-actions">
-					<Button variant="outline" size="sm" asChild>
-						<AppLink href={todayReviewRoute.next}>
-							<RotateCcw size={15} aria-hidden="true" />
-							{t("reviewToday")}
-						</AppLink>
-					</Button>
-					<Button
-						type="button"
-						variant="ghost"
-						size="sm"
-						disabled={loading || startingPractice}
-						onClick={() => setRevision((v) => v + 1)}
-						data-testid="mistakes-refresh-btn"
-					>
-						<RefreshCw size={15} aria-hidden="true" />
-						{t("refresh")}
-					</Button>
-				</div>
-			</div>
-
-			<section className="mistakes-hero" aria-labelledby="mistakes-heading">
-				<div className="mistakes-hero-head">
-					<div className="mistakes-hero-copy">
-						<h1 id="mistakes-heading" ref={headingRef} tabIndex={-1}>
-							{t("mkTitle")}
-						</h1>
-						<p>
-							{t("mkIntro", { days: data?.windowDays ?? 90 })}
-						</p>
+			<header className="mistakes-header">
+				<div className="mistakes-topbar">
+					<AppLink href={learningInsightsRoute.next} className="review-back-link">
+						<ArrowLeft size={16} aria-hidden="true" />
+						{t("mkBackProgress")}
+					</AppLink>
+					<div className="mistakes-topbar-actions">
+						<Button variant="outline" size="sm" asChild>
+							<AppLink href={todayReviewRoute.next}>
+								<RotateCcw size={14} aria-hidden="true" />
+								{t("reviewToday")}
+							</AppLink>
+						</Button>
+						<Button
+							type="button"
+							variant="ghost"
+							size="sm"
+							disabled={loading || startingPractice}
+							onClick={() => setRevision((v) => v + 1)}
+							data-testid="mistakes-refresh-btn"
+							aria-label={t("refresh")}
+						>
+							<RefreshCw size={15} aria-hidden="true" />
+							<span>{t("refresh")}</span>
+						</Button>
 					</div>
 				</div>
-				{data && (
-					<div className="mistakes-counts-row" data-testid="mistakes-counts">
-						<span className="mistakes-count-pill" data-tone="warn">
-							{t("mkCountUnresolved", { count: data.counts.unresolved })}
-						</span>
-						<span className="mistakes-count-pill" data-tone="done">
-							{t("mkCountResolved", { count: data.counts.resolved })}
-						</span>
-						<span className="mistakes-count-pill">
-							{t("mkCountTotal", { count: data.counts.total })}
-						</span>
-					</div>
-				)}
-			</section>
 
-			{data && data.counts.total > 0 && (
+				<div className="mistakes-header-main">
+					<h1 id="mistakes-heading" ref={headingRef} tabIndex={-1}>
+						{t("mkTitle")}
+					</h1>
+					<p className="mistakes-header-sub">
+						{t("mkIntro", { days: data?.windowDays ?? 90 })}
+					</p>
+					{data && (
+						<div className="mistakes-counts-row" data-testid="mistakes-counts">
+							<span className="mistakes-count-pill" data-tone="warn">
+								{t("mkCountUnresolved", { count: data.counts.unresolved })}
+							</span>
+							<span className="mistakes-count-pill" data-tone="done">
+								{t("mkCountResolved", { count: data.counts.resolved })}
+							</span>
+							<span className="mistakes-count-pill">
+								{t("mkCountTotal", { count: data.counts.total })}
+							</span>
+						</div>
+					)}
+				</div>
+			</header>
+
+			{data && (
 				<div className="mistakes-toolbar">
-					<fieldset className="mistakes-filters" aria-label={t("mkFilterAria")}>
+					<fieldset className="mistakes-segmented" aria-label={t("mkFilterAria")}>
 						<button
 							type="button"
 							className="mistakes-filter-btn"
@@ -328,7 +326,7 @@ export function MistakesNotebookScreen() {
 							}}
 						>
 							{t("mkFilterUnresolved")}
-							{` (${data.counts.unresolved})`}
+							{data.counts.total > 0 ? ` (${data.counts.unresolved})` : ""}
 						</button>
 						<button
 							type="button"
@@ -338,48 +336,50 @@ export function MistakesNotebookScreen() {
 							onClick={() => setFilter("all")}
 						>
 							{t("mkFilterAll")}
-							{` (${data.counts.total})`}
+							{data.counts.total > 0 ? ` (${data.counts.total})` : ""}
 						</button>
 					</fieldset>
 
-					<div className="mistakes-practice-controls">
-						{visibleItems.length > 0 && (
+					{data.counts.total > 0 && (
+						<div className="mistakes-practice-controls">
+							{visibleItems.length > 0 && (
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									disabled={startingPractice}
+									onClick={handleToggleSelectPage}
+								>
+									{allVisibleSelected ? t("mkUnselectPage") : t("mkSelectPage")}
+								</Button>
+							)}
+							{selectedIds.length > 0 && (
+								<Button
+									type="button"
+									variant="ghost"
+									size="sm"
+									disabled={startingPractice}
+									onClick={() => setSelectedIds([])}
+								>
+									{t("mkUnselect", { count: selectedIds.length })}
+								</Button>
+							)}
 							<Button
 								type="button"
-								variant="ghost"
-								size="sm"
-								disabled={startingPractice}
-								onClick={handleToggleSelectPage}
+								className="mistakes-practice-btn"
+								disabled={startingPractice || loading || !canStartPractice}
+								onClick={() => void handleStartPractice()}
+								data-testid="mistakes-practice-btn"
 							>
-								{allVisibleSelected ? t("mkUnselectPage") : t("mkSelectPage")}
+								<Play size={16} aria-hidden="true" />
+								{startingPractice
+									? t("mkCreating")
+									: selectedIds.length > 0
+										? t("mkPracticeSelected", { count: selectedIds.length })
+										: t("mkPractice")}
 							</Button>
-						)}
-						{selectedIds.length > 0 && (
-							<Button
-								type="button"
-								variant="ghost"
-								size="sm"
-								disabled={startingPractice}
-								onClick={() => setSelectedIds([])}
-							>
-								{t("mkUnselect", { count: selectedIds.length })}
-							</Button>
-						)}
-						<Button
-							type="button"
-							className="mistakes-practice-btn"
-							disabled={startingPractice || loading || !canStartPractice}
-							onClick={() => void handleStartPractice()}
-							data-testid="mistakes-practice-btn"
-						>
-							<Play size={16} aria-hidden="true" />
-							{startingPractice
-								? t("mkCreating")
-								: selectedIds.length > 0
-									? t("mkPracticeSelected", { count: selectedIds.length })
-									: t("mkPractice")}
-						</Button>
-					</div>
+						</div>
+					)}
 				</div>
 			)}
 
@@ -460,53 +460,31 @@ export function MistakesNotebookScreen() {
 			)}
 
 			{!loading && !loadError && data && data.counts.total === 0 && (
-				<section className="review-empty-card" role="status" data-testid="mistakes-empty">
-					<span className="mistakes-empty-icon" aria-hidden="true">
-						<CheckCircle2 size={26} />
-					</span>
-					<h2>{t("mkEmptyTitle")}</h2>
-					<p>
-						{t("mkEmptyBody", { days: data.windowDays })}
-					</p>
-					<div className="review-empty-actions">
-						<Button asChild>
-							<AppLink href={todayReviewRoute.next}>
-								<RotateCcw size={16} aria-hidden="true" />
-								{t("mkOpenToday")}
-							</AppLink>
-						</Button>
-						<Button variant="outline" asChild>
-							<AppLink href="/app/tu-dien">
-								<BookOpen size={16} aria-hidden="true" />
-								{t("rhExploreTopics")}
-							</AppLink>
-						</Button>
-					</div>
-				</section>
+				<p className="mistakes-empty-line" role="status" data-testid="mistakes-empty">
+					<CheckCircle2 size={18} aria-hidden="true" />
+					<span>{t("mkEmptyShort")}</span>
+				</p>
 			)}
 
 			{!loading && !loadError && data && data.counts.total > 0 && visibleItems.length === 0 && (
-				<section className="review-empty-card" role="status" data-testid="mistakes-filter-empty">
-					<span className="mistakes-empty-icon" aria-hidden="true">
-						<CheckCircle2 size={24} />
+				<div className="mistakes-empty-line is-with-action" role="status" data-testid="mistakes-filter-empty">
+					<span className="mistakes-empty-line-text">
+						<CheckCircle2 size={18} aria-hidden="true" />
+						<span>
+							{data.counts.unresolved === 0 ? t("mkAllResolvedShort") : t("mkNoneOnPageTitle")}
+						</span>
 					</span>
-					<h2>
-						{data.counts.unresolved === 0 ? t("mkAllResolvedTitle") : t("mkNoneOnPageTitle")}
-					</h2>
-					<p>
-						{data.counts.unresolved === 0 ? t("mkAllResolvedBody") : t("mkNoneOnPageBody")}
-					</p>
-					<div className="review-empty-actions">
+					<div className="mistakes-empty-line-actions">
 						{data.counts.unresolved > 0 && page > 1 && (
-							<Button type="button" onClick={() => setPage(1)}>
+							<Button type="button" size="sm" onClick={() => setPage(1)}>
 								{t("mkToPage1")}
 							</Button>
 						)}
-						<Button type="button" variant="outline" onClick={() => setFilter("all")}>
+						<Button type="button" variant="outline" size="sm" onClick={() => setFilter("all")}>
 							{t("mkViewAll", { count: data.counts.total })}
 						</Button>
 					</div>
-				</section>
+				</div>
 			)}
 
 			{!loading && !loadError && data && visibleItems.length > 0 && (

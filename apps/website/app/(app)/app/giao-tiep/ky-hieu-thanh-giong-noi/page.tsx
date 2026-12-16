@@ -71,6 +71,9 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
 
   const { id: accountId, request } = useAppAccount();
   const [autoSpeak, setAutoSpeak] = useState(false);
+  const [translationLanguage, setTranslationLanguage] = useState<Language>("vi");
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const fallbackNotices = useRef(new Set<Language>());
   const [guideSeen, setGuideSeen] = useState(true);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [signLanguage, setSignLanguage] = useState<SignLanguage>("vsl");
@@ -81,6 +84,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const [translationMessage, setTranslationMessage] = useState("");
   const [translating, setTranslating] = useState(false);
   const translationRequest = useRef<AbortController | null>(null);
+  const translationPrivacySeen = useRef(false);
 
   const [words, setWords] = useState<string[]>([]);
   const sentence = camera.status === "expired" ? [] : words;
@@ -95,6 +99,9 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const moveFocus = useRef(false);
   const modeMenuId = useId();
   const modeGroupId = useId();
+  const signLangGroupId = useId();
+  const voiceLangGroupId = useId();
+  const translateLangGroupId = useId();
   const intro = camera.phase === "permission";
   const requesting = camera.phase === "requesting";
   const live = camera.phase === "preview";
@@ -109,7 +116,29 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const phrase = sentence.join(" ");
   const suggestions = status === "expired" ? [] : nextSignSuggestions(sentence, sourceLanguage);
   const resultHeading = useRef<HTMLHeadingElement>(null);
-  const activeModeLabel = signLanguage === "asl" ? "ASL" : modeLabels[camera.mode];
+  const initialChangeMode = useRef(camera.changeMode);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem("signvoice.camera-settings") ?? "null");
+      if (saved && typeof saved === "object") {
+        if (saved.signLanguage === "vsl" || saved.signLanguage === "asl") setSignLanguage(saved.signLanguage);
+        if (saved.voiceLanguage === "vi" || saved.voiceLanguage === "en") setVoiceLanguage(saved.voiceLanguage);
+        if (saved.translationLanguage === "vi" || saved.translationLanguage === "en") setTranslationLanguage(saved.translationLanguage);
+        if (typeof saved.autoSpeak === "boolean") setAutoSpeak(saved.autoSpeak);
+        if (["words", "letters", "digits", "all"].includes(saved.mode)) initialChangeMode.current(saved.mode);
+      }
+    } catch { /* Use defaults if storage is unavailable. */ }
+    setSettingsLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!settingsLoaded) return;
+    try {
+      window.localStorage.setItem("signvoice.camera-settings", JSON.stringify({
+        mode: camera.mode, autoSpeak, signLanguage, voiceLanguage, translationLanguage,
+      }));
+    } catch { /* Keep the current settings for this visit. */ }
+  }, [settingsLoaded, camera.mode, autoSpeak, signLanguage, voiceLanguage, translationLanguage]);
 
   useEffect(() => {
     setGuideSeen(readGuideSeen(accountId));
@@ -124,7 +153,9 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
 
   useEffect(() => {
     if (!modeMenuOpen) return;
-    const selected = modeMenuPanel.current?.querySelector<HTMLElement>('[role="option"][aria-selected="true"]');
+    const selected = modeMenuPanel.current?.querySelector<HTMLElement>(
+      '[role="option"][aria-selected="true"], button[aria-pressed="true"]',
+    );
     selected?.focus({ preventScroll: true });
   }, [modeMenuOpen]);
 
@@ -193,8 +224,8 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   useEffect(() => {
     const press = takeStartPress();
     if (!press) return;
-    if (press.sign === "asl") setSignLanguage("asl");
-    if (press.voice === "en") setVoiceLanguage("en");
+    if (press.sign === "asl" || press.sign === "vsl") setSignLanguage(press.sign);
+    if (press.voice === "en" || press.voice === "vi") setVoiceLanguage(press.voice);
     setStartRequested(true);
   }, []);
   useEffect(() => { if (startRequested) void allow.current(); }, [startRequested]);
@@ -250,9 +281,16 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     }
     stopReading();
     const reading = new SpeechSynthesisUtterance(text);
-    reading.lang = voiceLocale(voiceLanguage);
-    const voice = selectVoice(window.speechSynthesis.getVoices(), voiceLanguage);
+    const voices = window.speechSynthesis.getVoices();
+    const otherLanguage = voiceLanguage === "vi" ? "en" : "vi";
+    const requestedVoice = selectVoice(voices, voiceLanguage);
+    const voice = requestedVoice ?? selectVoice(voices, otherLanguage);
+    reading.lang = voiceLocale(requestedVoice ? voiceLanguage : voice ? otherLanguage : voiceLanguage);
     if (voice) reading.voice = voice;
+    if (!requestedVoice && voice && !fallbackNotices.current.has(voiceLanguage)) {
+      fallbackNotices.current.add(voiceLanguage);
+      setSpeechError(otherLanguage === "en" ? c("usingEnglishVoice") : c("usingVietnameseVoice"));
+    }
     reading.onend = () => { if (utterance.current === reading) utterance.current = null; };
     reading.onerror = () => {
       if (utterance.current !== reading) return;
@@ -272,9 +310,15 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     if (label && autoSpeak) speakWords([label]);
   }, [autoSpeak, label, speakWords]);
 
-  useEffect(() => { if (status === "expired") clearTranslation(); }, [status, clearTranslation]);
+  useEffect(() => {
+    if (status === "expired") { clearTranslation(); stopReading(); }
+  }, [status, clearTranslation, stopReading]);
 
   async function translateSentence() {
+    if (!translationPrivacySeen.current) {
+      if (!window.confirm(c("translatePrivacy"))) return;
+      translationPrivacySeen.current = true;
+    }
     clearTranslation();
     stopReading();
     const controller = new AbortController();
@@ -285,14 +329,14 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
         const value = record(raw)?.text;
         if (typeof value !== "string" || !value.trim()) throw new Error("Invalid translation");
         return value;
-      }, {method:"POST", body:{words:sentence, from:sourceLanguage, to:voiceLanguage}, signal:controller.signal, timeoutMs:18000});
+      }, {method:"POST", body:{words:sentence, from:sourceLanguage, to:translationLanguage}, signal:controller.signal, timeoutMs:18000});
       if (controller.signal.aborted) return;
       setTranslated(text);
       speak(text);
     } catch {
       if (controller.signal.aborted) return;
       setTranslationMessage(c("fallback"));
-      const fallback = dictionarySentence(sentence, sourceLanguage, voiceLanguage);
+      const fallback = dictionarySentence(sentence, sourceLanguage, translationLanguage);
       if (fallback !== null) {setTranslated(fallback); speak(fallback);}
       else setSpeechError(c("missingWord"));
     } finally {
@@ -300,33 +344,12 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     }
   }
 
+  const statusLabel = label ? c("recognized") : error ? c("aINotConnected") : lost ? c("signUnclear") : c("waitingForResults");
+  const livePill = pill ?? c("waitingForResults");
+
   return (
     <div className="comm-page camera-page" data-testid="sign-to-speech-page">
       <CommunicateHeader mode="camera" />
-      <div className="camera-language-controls">
-        <label>{c("signLanguage")}
-          <select aria-label={c("signLanguage")} value={signLanguage} disabled={requesting || status === "expired" || conversation.saving} onChange={event => {
-            camera.stop();
-            changeSentence([]);
-            setSpeechError("");
-            setSignLanguage(event.currentTarget.value as SignLanguage);
-          }}>
-            <option value="vsl">VSL</option><option value="asl">ASL</option>
-          </select>
-        </label>
-        <label>{c("voiceLanguage")}
-          <select aria-label={c("voiceLanguage")} value={voiceLanguage} disabled={conversation.saving} onChange={event => {
-            stopReading();
-            clearTranslation();
-            conversation.forget();
-            setSpeechError("");
-            setVoiceLanguage(event.currentTarget.value as Language);
-          }}>
-            <option value="vi" lang="vi">{c("vietnameseVoice")}</option><option value="en" lang="en">English</option>
-          </select>
-        </label>
-      </div>
-      <p className="camera-language-note">{signLanguage === "asl" && c("aslPrivacy")} {c("translatePrivacy")}</p>
 
       <p className="sr-only" role="status" aria-atomic="true">
         {requesting ? waiting : camera.candidates.length ? c("candidateResultsReady", { signs: camera.candidates.slice(0, 3).map(candidate => candidate.label).join(", ") }) : live && !error ? (lost ? noHands : waiting) : ""}
@@ -355,24 +378,6 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
       <div className="comm-grid comm-grid-camera">
         <section className="comm-card camera-card" aria-labelledby="camera-heading">
           <h2 id="camera-heading" className="sr-only" ref={workspaceHeading} tabIndex={-1}>{c("signSpeech")}</h2>
-          <div className="camera-preview" data-testid="camera-preview">
-            {live ? <video ref={camera.attachVideo} autoPlay muted playsInline disablePictureInPicture disableRemotePlayback aria-label={c("cameraPreview")}
-                className={camera.mirrored ? "camera-mirrored" : undefined} /> : <div className="camera-guide">
-              <span className="camera-guide-icon">
-                {requesting ? <LoaderCircle size={26} aria-hidden="true" /> : <Video size={26} aria-hidden="true" />}
-              </span>
-              <strong>{requesting ? waiting : c("allowCameraAccess")}</strong>
-              <p>{c("centerYourHandsAndUpperBodyInTheFrame")}</p>
-            </div>}
-            <div className="camera-frame" aria-hidden="true" />
-            {live && pill && <span className="camera-pill" data-tone={tone} aria-hidden="true">{pill}</span>}
-            {live && <div className="camera-tools">
-              {camera.canSwitch && <button type="button" aria-label={c("switchCamera")} title={c("switchCamera")} onClick={() => {
-                moveFocus.current = true; stopReading(); camera.switchCamera();
-              }}><SwitchCamera aria-hidden="true" /></button>}
-            </div>}
-          </div>
-
           <div className="camera-controls">
             {status === "expired" && <div className="comm-alert" role="alert">
               <strong>{c("sessionExpired")}</strong><p>{c("signInAgainToUseTheCamera")}</p>
@@ -407,6 +412,8 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                   className="camera-mode-trigger"
                   data-testid="camera-mode-trigger"
                   data-open={modeMenuOpen}
+                  aria-label={c("recognitionSettings")}
+                  title={c("recognitionSettings")}
                   aria-expanded={modeMenuOpen}
                   aria-controls={modeMenuOpen ? modeMenuId : undefined}
                   onClick={() => {
@@ -415,115 +422,223 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                   }}
                 >
                   <span className="camera-mode-trigger-label">
-                    <SlidersHorizontal size={16} aria-hidden="true" />
-                    <span>{c("mode")} <strong>{activeModeLabel}</strong></span>
+                    <SlidersHorizontal size={17} aria-hidden="true" />
+                    <span className="camera-mode-trigger-text">{c("recognitionSettings")}</span>
                   </span>
-                  <ChevronDown size={18} className="camera-mode-chevron" aria-hidden="true" />
+                  <ChevronDown size={16} className="camera-mode-chevron" aria-hidden="true" />
                 </button>
                 {modeMenuOpen && (
-                  <div ref={modeMenuPanel} id={modeMenuId} className="camera-mode-panel" data-testid="camera-mode-panel">
-                    {signLanguage === "vsl" && <><span id={modeGroupId} className="camera-mode-section-label">{c("recognitionMode")}</span>
-                    <div className="camera-mode-group" role="listbox" aria-labelledby={modeGroupId} onKeyDown={onModeKeyDown}>
-                      {modes.map(([value, name]) => {
-                        const selected = camera.mode === value;
-                        return (
-                          <button
-                            key={value}
-                            type="button"
-                            role="option"
-                            aria-selected={selected}
-                            className="camera-mode-option"
-                            data-testid={`camera-mode-option-${value}`}
-                            onClick={() => selectMode(value)}
-                          >
-                            <span>{name}</span>
-                            {selected && <Check size={16} aria-hidden="true" />}
-                          </button>
-                        );
-                      })}
+                  <div ref={modeMenuPanel} id={modeMenuId} className="camera-mode-panel" data-testid="camera-mode-panel" role="dialog" aria-label={c("recognitionSettings")}>
+                    <div className="camera-settings-head">
+                      <strong>{c("recognitionSettings")}</strong>
+                      <button type="button" className="comm-icon-btn" aria-label={c("close")} onClick={() => closeModeMenu(true)}>
+                        <X size={18} aria-hidden="true" />
+                      </button>
                     </div>
-                    </>}
-                    <div className="camera-mode-switches">
-                      <label className="camera-switch">
-                        <span>{c("readResultsAloud")}</span>
-                        <input type="checkbox" checked={autoSpeak} onChange={(event) => setAutoSpeak(event.currentTarget.checked)} />
-                      </label>
+                    <div className="camera-settings-group">
+                      <span className="camera-settings-group-title">{c("settingsRecognitionGroup")}</span>
+                      {signLanguage === "vsl" && (
+                        <div className="camera-settings-field">
+                          <span id={modeGroupId} className="camera-mode-section-label">{c("recognitionMode")}</span>
+                          <div className="camera-segment-grid" role="listbox" aria-labelledby={modeGroupId} onKeyDown={onModeKeyDown}>
+                            {modes.map(([value, name]) => {
+                              const selected = camera.mode === value;
+                              return (
+                                <button
+                                  key={value}
+                                  type="button"
+                                  role="option"
+                                  aria-selected={selected}
+                                  className="camera-segment-btn"
+                                  data-testid={`camera-mode-option-${value}`}
+                                  onClick={() => selectMode(value)}
+                                >
+                                  {selected && <Check size={15} aria-hidden="true" />}
+                                  <span>{name}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      )}
+                      <div className="camera-settings-field">
+                        <span id={signLangGroupId} className="camera-mode-section-label">{c("signLanguage")}</span>
+                        <fieldset className="camera-segment-grid" aria-labelledby={signLangGroupId}>
+                          {(["vsl", "asl"] as const).map((value) => {
+                            const selected = signLanguage === value;
+                            return (
+                              <button
+                                key={value}
+                                type="button"
+                                aria-pressed={selected}
+                                className="camera-segment-btn"
+                                disabled={requesting || status === "expired" || conversation.saving}
+                                onClick={() => {
+                                  if (selected) return;
+                                  camera.stop();
+                                  changeSentence([]);
+                                  setSpeechError("");
+                                  setSignLanguage(value);
+                                }}
+                              >
+                                {selected && <Check size={15} aria-hidden="true" />}
+                                <span>{value.toUpperCase()}</span>
+                              </button>
+                            );
+                          })}
+                        </fieldset>
+                      </div>
+                    </div>
 
+                    <div className="camera-settings-group">
+                      <span className="camera-settings-group-title">{c("settingsSpeechGroup")}</span>
+                      <div className="camera-settings-field">
+                        <span id={translateLangGroupId} className="camera-mode-section-label">{c("translationLanguage")}</span>
+                        <fieldset className="camera-segment-grid" aria-labelledby={translateLangGroupId}>
+                          {([["vi", c("vietnameseVoice")], ["en", "English"]] as const).map(([value, name]) => {
+                            const selected = translationLanguage === value;
+                            return (
+                              <button
+                                key={value}
+                                type="button"
+                                aria-pressed={selected}
+                                lang={value}
+                                className="camera-segment-btn"
+                                onClick={() => {
+                                  if (selected) return;
+                                  stopReading();
+                                  clearTranslation();
+                                  setTranslationLanguage(value);
+                                }}
+                              >
+                                {selected && <Check size={15} aria-hidden="true" />}
+                                <span>{name}</span>
+                              </button>
+                            );
+                          })}
+                        </fieldset>
+                      </div>
+                      <div className="camera-settings-field">
+                        <span id={voiceLangGroupId} className="camera-mode-section-label">{c("voiceLanguage")}</span>
+                        <fieldset className="camera-segment-grid" aria-labelledby={voiceLangGroupId}>
+                          {([["vi", c("vietnameseVoice")], ["en", "English"]] as const).map(([value, name]) => {
+                            const selected = voiceLanguage === value;
+                            return (
+                              <button
+                                key={value}
+                                type="button"
+                                aria-pressed={selected}
+                                lang={value}
+                                className="camera-segment-btn"
+                                disabled={conversation.saving}
+                                onClick={() => {
+                                  if (selected) return;
+                                  stopReading();
+                                  clearTranslation();
+                                  conversation.forget();
+                                  setSpeechError("");
+                                  setVoiceLanguage(value);
+                                }}
+                              >
+                                {selected && <Check size={15} aria-hidden="true" />}
+                                <span>{name}</span>
+                              </button>
+                            );
+                          })}
+                        </fieldset>
+                      </div>
+                      <div className="camera-mode-switches">
+                        <label className="camera-switch">
+                          <span>{c("readResultsAloud")}</span>
+                          <input type="checkbox" checked={autoSpeak} onChange={(event) => setAutoSpeak(event.currentTarget.checked)} />
+                        </label>
+                      </div>
                     </div>
+                    <p className="camera-language-note">{signLanguage === "asl" && c("aslPrivacy")} {c("translatePrivacy")}</p>
                   </div>
                 )}
               </div>
             </div>
           </div>
+          <div className="camera-preview" data-testid="camera-preview">
+            {live ? <video ref={camera.attachVideo} autoPlay muted playsInline disablePictureInPicture disableRemotePlayback aria-label={c("cameraPreview")}
+                className={camera.mirrored ? "camera-mirrored" : undefined} /> : <div className="camera-guide">
+              <span className="camera-guide-icon">
+                {requesting ? <LoaderCircle size={24} aria-hidden="true" /> : <Video size={24} aria-hidden="true" />}
+              </span>
+              <strong>{requesting ? waiting : c("allowCameraAccess")}</strong>
+              <p>{c("centerYourHandsAndUpperBodyInTheFrame")}</p>
+            </div>}
+            <div className="camera-frame" aria-hidden="true" />
+            {live && <span className="camera-pill" data-testid="camera-status-pill" data-tone={tone}>{livePill}</span>}
+            {live && <div className="camera-tools">
+              {camera.canSwitch && <button type="button" aria-label={c("switchCamera")} title={c("switchCamera")} onClick={() => {
+                moveFocus.current = true; stopReading(); camera.switchCamera();
+              }}><SwitchCamera aria-hidden="true" /></button>}
+            </div>}
+          </div>
         </section>
 
         <section className="comm-card camera-result-card" aria-labelledby="camera-result-heading">
-          <div className="comm-card-head">
+          <div className="comm-card-head camera-result-card-head">
             <h2 id="camera-result-heading" ref={resultHeading} tabIndex={-1}>{c("resultsSentenceBuilder")}</h2>
-            <span className="comm-badge comm-desktop-only" data-mode="camera">{c("signSpeech")}</span>
+            {!live && <span className="camera-status-pill" data-testid="camera-status-pill" data-tone={tone}>{statusLabel}</span>}
           </div>
 
           <div className="camera-candidates-section" data-empty={camera.candidates.length === 0 ? "true" : undefined}>
-            <div className="camera-section-heading">
-              <h3>{c("recognitionCandidates")}</h3>
-              <span className="comm-desktop-only">{c("candidateKeys")}</span>
+            <div className="camera-result" data-tone={tone}>
+              <div className="camera-result-main">
+                <span className="sr-only">{c("latestRecognizedSign")}</span>
+                <p lang={sourceLanguage} className="camera-word" data-testid={label ? "camera-result" : undefined}>{label ?? "—"}</p>
+                {error ? <p className="camera-result-hint" role="alert">{error}</p> : !label && live && <p className="camera-result-hint">{camera.notSure ? c("unsure") : lost ? noHands : waiting}</p>}
+                {error && <AppLink href="/app/tu-dien">{c("openDictionary")}</AppLink>}
+              </div>
+              <div className="camera-result-actions">
+                <button type="button" className="comm-btn comm-btn-primary" aria-disabled={!label} onClick={() => {
+                  if (!label) return;
+                  addWord(label);
+                }}>
+                  <Plus size={16} aria-hidden="true" />{c("addToSentence")}</button>
+                {label && <button type="button" className="comm-icon-btn" aria-label={voiceLanguage === "vi" ? c("readInVietnamese") : c("readEnglish")} title={voiceLanguage === "vi" ? c("readInVietnamese") : c("readEnglish")} onClick={() => speakWords([label])}>
+                  <Volume2 size={18} aria-hidden="true" />
+                </button>}
+              </div>
             </div>
+
             {camera.candidates.length > 0 && <>
-              <div className="camera-candidates" lang={sourceLanguage}>
+              <fieldset className="camera-candidates" lang={sourceLanguage} aria-label={c("recognitionCandidates")}>
                 {camera.candidates.slice(0, 3).map((candidate, index) => (
                   <button type="button" key={candidate.label} className="camera-candidate"
                     aria-keyshortcuts={String(index + 1)} data-testid={`camera-candidate-${index + 1}`}
                     onClick={() => addWord(candidate.label, true)}>
-                    <span className="camera-candidate-rank" aria-hidden="true">{index + 1}</span>
-                    <strong>{candidate.label}</strong>
-                    <span className="camera-candidate-score">{candidate.score === null ? c("scoreUnavailable") : `${Math.round(candidate.score * 100)}%`}</span>
+                    <span className="camera-candidate-top">
+                      <span className="camera-candidate-rank" aria-hidden="true">{index + 1}</span>
+                      <strong>{candidate.label}</strong>
+                      <span className="camera-candidate-score">{candidate.score === null ? "—" : `${Math.round(candidate.score * 100)}%`}</span>
+                    </span>
                     <span className="camera-confidence" aria-hidden="true"><span style={{ width: `${(candidate.score ?? 0) * 100}%` }} /></span>
                     <span className="sr-only">{c("addToSentence")}</span>
                   </button>
                 ))}
-              </div>
-              <p className="camera-score-note">{camera.notSure ? c("unsure") : c("modelScoreHint")}</p>
+              </fieldset>
+              {camera.notSure && <p className="camera-score-note">{c("unsure")}</p>}
               {camera.candidates.length > 3 && <div className="camera-suggestion-chips" lang={sourceLanguage}>
                 <span>{c("otherCandidates")}</span>
                 {camera.candidates.slice(3).map(candidate => <button type="button" key={candidate.label}
                   onClick={() => addWord(candidate.label, true)}>{candidate.label}<span className="sr-only">{c("addToSentence")}</span></button>)}
               </div>}
             </>}
-          <div className="camera-result" data-tone={tone}>
-            <div className="camera-result-main">
-              <div className="camera-result-head">
-                <span>{c("latestRecognizedSign")}</span>
-                <span aria-hidden="true">·</span>
-                <span>{label ? c("recognized") : error ? c("aINotConnected") : lost ? c("signUnclear") : c("waitingForResults")}</span>
-              </div>
-              <p lang={sourceLanguage} className="camera-word" data-testid={label ? "camera-result" : undefined}>{label ?? "—"}</p>
-              {error ? <p className="camera-result-hint" role="alert">{error}</p> : !label && live && <p className="camera-result-hint">{camera.notSure ? c("unsure") : lost ? noHands : waiting}</p>}
-              {error && <AppLink href="/app/tu-dien">{c("openDictionary")}</AppLink>}
-            </div>
-            <div className="camera-result-actions">
-              <button type="button" className="comm-btn comm-btn-primary" aria-disabled={!label} onClick={() => {
-                if (!label) return;
-                addWord(label);
-              }}>
-                <Plus size={16} aria-hidden="true" />{c("addToSentence")}</button>
-              {label && <button type="button" className="comm-icon-btn" aria-label={voiceLanguage === "vi" ? c("readInVietnamese") : c("readEnglish")} title={voiceLanguage === "vi" ? c("readInVietnamese") : c("readEnglish")} onClick={() => speakWords([label])}>
-                <Volume2 size={18} aria-hidden="true" />
-              </button>}
-            </div>
           </div>
 
-          </div>
-
-          <section className="camera-suggestions" aria-labelledby="camera-suggestions-heading">
-            <h3 id="camera-suggestions-heading">{c("nextWordSuggestions")}</h3>
-            <p>{c("suggestionsHint")}</p>
-            <div className="camera-suggestion-chips" lang={sourceLanguage} data-testid="camera-suggestions">
+          {sentence.length > 0 && suggestions.length > 0 && <section className="camera-suggestions" aria-labelledby="camera-suggestions-heading">
+            <h3 id="camera-suggestions-heading" className="sr-only">{c("nextWordSuggestions")}</h3>
+            <div className="camera-suggestion-chips camera-suggestion-row" lang={sourceLanguage} data-testid="camera-suggestions">
+              <span className="camera-suggestion-label" aria-hidden="true">{c("nextWordSuggestions")}</span>
               {suggestions.map(word => <button type="button" key={word} onClick={() => addWord(word)}>
                 <Plus size={14} aria-hidden="true" />{word}<span className="sr-only">{c("addToSentence")}</span>
               </button>)}
-              {suggestions.length === 0 && <span>{c("noLocalSuggestions")}</span>}
             </div>
-          </section>
+          </section>}
 
           <div className="camera-sentence">
             <div className="camera-sentence-head">
@@ -549,17 +664,17 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
           </div>}
           {speechError && <p className="comm-alert" role="alert">{speechError}</p>}
 
-          {translated && phrase && <p className="camera-translation" lang={voiceLanguage} role="status">{translated}</p>}
+          {translated && phrase && <p className="camera-translation" lang={translationLanguage} role="status">{translated}</p>}
           {translationMessage && <p role="status">{translationMessage}</p>}
           <div className="camera-result-footer">
-            <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || sentence.length > 40 || translating} onClick={translateSentence}>
-              {translating ? c("translating") : c("translateSentence")}
-            </button>
             <button type="button" className="comm-btn comm-btn-primary camera-footer-primary" disabled={!phrase} onClick={() => translated ? speak(translated) : speakWords(sentence)}>
-              <Volume2 size={17} aria-hidden="true" />{c("playSpeech")}</button>
+              <Volume2 size={16} aria-hidden="true" />{c("playSpeech")}</button>
             <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || conversation.saving} data-testid="communicate-save-history"
               onClick={() => void conversation.save(phrase)}>
-              <BookmarkCheck size={17} aria-hidden="true" />{conversation.saving ? c("saving") : c("saveConversation")}
+              <BookmarkCheck size={16} aria-hidden="true" />{conversation.saving ? c("saving") : c("saveConversation")}
+            </button>
+            <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || sentence.length > 40 || translating} onClick={translateSentence}>
+              {translating ? c("translating") : c("translateSentence")}
             </button>
           </div>
         </section>

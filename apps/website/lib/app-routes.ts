@@ -8,6 +8,7 @@ export const desktopRoutes: readonly AppRoute[] = [
   { id: "dashboard", label: "Trang chủ", next: "/app" },
   { id: "communicate", label: "Giao tiếp", next: "/app/giao-tiep" },
   { id: "dictionary", label: "Học tập", next: "/app/tu-dien" },
+  { id: "classes", label: "Lớp học", next: "/app/lop-cua-toi" },
   { id: "history", label: "Hội thoại", next: "/app/hoi-thoai" },
   { id: "demo", label: "Quay demo", next: "/app/quay-demo" },
 ];
@@ -19,11 +20,12 @@ export function visibleDesktopRoutes(permissions: readonly string[] = []) {
 export const mobileRoutes: readonly AppRoute[] = [
   { id: "home", label: "Trang chủ", next: "/app" },
   { id: "dictionary", label: "Học tập", next: "/app/tu-dien" },
+  { id: "classes", label: "Lớp học", next: "/app/lop-cua-toi" },
   { id: "history", label: "Lịch sử", next: "/app/hoi-thoai" },
   { id: "profile", label: "Cá nhân", next: "/app/ho-so" },
 ];
 
-export const profileRoute = mobileRoutes[3];
+export const profileRoute = mobileRoutes[4];
 // TEST-line only: recorders with demo:record also get "Quay demo" in the mobile bottom bar (kept Vietnamese in /en too).
 export function visibleMobileRoutes(permissions: readonly string[] = []): readonly AppRoute[] {
   if (!permissions.includes("demo:record")) return mobileRoutes;
@@ -135,7 +137,7 @@ export const adminResourcePaths = [adminUsersPath, adminRolesPath, adminDictiona
 
 export const appRoutes: readonly AppRoute[] = [
   ...desktopRoutes,
-  mobileRoutes[3],
+  profileRoute,
   dictionaryBrowseRoute,
   favoritesRoute,
   notificationsRoute,
