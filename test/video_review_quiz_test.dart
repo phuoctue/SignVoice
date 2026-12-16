@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:sign_voice/features/learning/video_review_quiz_screen.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/learning/learning_service.dart';
@@ -20,6 +21,25 @@ class VideoQuizService extends LearningService {
   bool exampleOnly = false;
   Completer<void>? saveGate;
   Completer<LearningRecord>? adviceGate;
+
+  @override
+  Future<CameraPolicy> getCameraPolicy() async => const CameraPolicy(
+    enabled: true,
+    requiredForProgress: false,
+    scoreThreshold: 0.50,
+    qualityThreshold: 0.80,
+    scorerVersion: 'landmark-dtw-v2',
+    bypassReasons: cameraBypassReasons,
+  );
+
+  @override
+  Future<LearningPage> topic(
+    String id, {
+    int page = 1,
+    String stage = 'ALL',
+    String? assignmentId,
+  }) async => LearningPage(items: const [], page: 1, pages: 1, total: 0);
+
   final choices = [
     'Xin chào',
     'Bàn bạc',

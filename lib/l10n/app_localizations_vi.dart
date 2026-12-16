@@ -7938,6 +7938,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không có camera hoặc chưa cấp quyền — chuyển sang tự kiểm tra với video mẫu.';
 
   @override
+  String get learnProvisionalOrderSelfCheckNote =>
+      'Danh sách từ thành phần tạm thời (thứ tự ký hiệu chưa được duyệt chính thức) — dùng tự kiểm tra cho câu này.';
+
+  @override
   String get learnSelfCheckSwitchBtn => 'Tự kiểm tra không cần camera';
 
   @override

@@ -122,6 +122,81 @@ class _N4LearningService extends LearningService {
   }
 
   LearningRecord _quizSnapshot() {
+    if (startedFormat == 'CAMERA') {
+      final questions = <Map<String, dynamic>>[
+        if (wordsDue > 0)
+          {
+            'type': 'WORD',
+            'entryId': kArrangeEntry1Id,
+            'topicId': kSentenceTopicId,
+            'word': 'Mẹ',
+            'definition': 'Người sinh ra mình',
+            'signTemplate': null,
+            'cameraExempt': false,
+            'captured': false,
+            'capturedAt': null,
+            'recognizedLabel': '',
+            'selfCheck': false,
+            'correct': null,
+            'bypassReason': null,
+            'videoUrl': '',
+            'thumbnailUrl': '',
+            'imageUrls': <String>[],
+          },
+        if (sentencesDue > 0 && lastIncludeSentences != false)
+          {
+            'type': 'SENTENCE',
+            'unitId': kSentenceUnit1Id,
+            'topicId': kSentenceTopicId,
+            'captured': false,
+            'capturedAt': null,
+            'result': null,
+            'sentence': {
+              'id': kSentenceUnit1Id,
+              'topicId': kSentenceTopicId,
+              'order': 1,
+              'title': 'Bài học câu 1',
+              'type': 'SENTENCE',
+              'contentVersion': 1,
+              'locked': false,
+              'lockReason': null,
+              'unlock': {'required': 2, 'remembered': 2, 'threshold': 2},
+              'availableExerciseTypes': ['WATCH_AND_PICK_MEANING'],
+              'progress': {
+                'seen': true,
+                'meaningCorrect': true,
+                'orderCorrect': false,
+                'attempts': 1,
+                'firstTryCorrect': 1,
+                'nextReviewAt': null,
+              },
+              'orderApproved': true,
+              'orderReviewStatus': 'OWNER_APPROVED',
+              'vietnameseMeaning': kUnit1Meaning,
+              'progressAttempts': 1,
+              'words': [
+                {
+                  'entryId': kArrangeEntry1Id,
+                  'word': 'Xin chào',
+                  'videoUrl': '',
+                  'thumbnailUrl': '',
+                  'signTemplate': null,
+                },
+              ],
+            },
+          },
+      ];
+      return {
+        '_id': todayQuizFixture()['_id'],
+        'status': quizCompleted ? 'COMPLETED' : 'DRAFT',
+        'kind': 'CAMERA',
+        'questions': questions,
+        'result': quizCompleted ? {'score': 0, 'items': <dynamic>[]} : null,
+        'libraryChanged': false,
+        'grading': false,
+        'createdAt': '2026-12-16T00:00:00Z',
+      };
+    }
     final json = todayQuizFixture(recall: startedFormat == 'RECALL');
     final q = (json['questions'] as List).first;
     json['answers'] = [
@@ -145,15 +220,31 @@ class _N4LearningService extends LearningService {
     return json;
   }
 
+  bool? lastIncludeSentences;
+
   @override
   Future<LearningRecord> startReview({
     required String format,
     required int minutes,
+    bool? includeSentences,
   }) async {
     startedFormat = format;
+    lastIncludeSentences = includeSentences;
     quizCompleted = false;
     return _quizSnapshot();
   }
+
+  @override
+  Future<LearningRecord> saveQuizCapture(
+    String id, {
+    required String entryId,
+    String recognizedLabel = '',
+    String? cameraAttemptId,
+    bool? selfCheck,
+    bool? correct,
+    String? bypassReason,
+    String? assignmentId,
+  }) async => _quizSnapshot();
 
   @override
   Future<CameraPolicy> getCameraPolicy() async => const CameraPolicy(
@@ -170,6 +261,7 @@ class _N4LearningService extends LearningService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async => LearningPage(items: const [], page: 1, pages: 1, total: 0);
 
   @override
@@ -178,6 +270,7 @@ class _N4LearningService extends LearningService {
     String entryId,
     String answer, {
     bool skip = false,
+    String? assignmentId,
   }) async => _quizSnapshot();
 
   @override

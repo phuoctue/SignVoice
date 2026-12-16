@@ -28,7 +28,11 @@ class SavingQuizService extends QuizService {
   Future<LearningRecord> saveQuizCapture(
     String id, {
     required String entryId,
-    required String recognizedLabel,
+    String recognizedLabel = '',
+    String? cameraAttemptId,
+    bool? selfCheck,
+    bool? correct,
+    String? bypassReason,
     String? assignmentId,
   }) async {
     captures.add(recognizedLabel);

@@ -23,6 +23,7 @@ class NotebookFlowService extends NotebookService {
   Future<LearningRecord> startReview({
     required String format,
     required int minutes,
+    bool? includeSentences,
   }) async {
     startedFormat = format;
     startedMinutes = minutes;
@@ -30,6 +31,37 @@ class NotebookFlowService extends NotebookService {
   }
 
   LearningRecord snapshot() {
+    if (startedFormat == 'CAMERA') {
+      return {
+        '_id': todayQuizFixture()['_id'],
+        'status': finished ? 'COMPLETED' : 'DRAFT',
+        'kind': 'CAMERA',
+        'questions': [
+          {
+            'type': 'WORD',
+            'entryId': entryId,
+            'topicId': topicId,
+            'word': 'Mẹ',
+            'definition': 'Người sinh ra mình',
+            'signTemplate': null,
+            'cameraExempt': false,
+            'captured': false,
+            'capturedAt': null,
+            'recognizedLabel': '',
+            'selfCheck': false,
+            'correct': null,
+            'bypassReason': null,
+            'videoUrl': '',
+            'thumbnailUrl': '',
+            'imageUrls': <String>[],
+          },
+        ],
+        'result': finished ? {'score': 0, 'items': <dynamic>[]} : null,
+        'libraryChanged': false,
+        'grading': false,
+        'createdAt': '2026-12-16T00:00:00Z',
+      };
+    }
     final json = todayQuizFixture(recall: startedFormat == 'RECALL');
     final q = (json['questions'] as List).first;
     json['answers'] = [
@@ -48,6 +80,18 @@ class NotebookFlowService extends NotebookService {
     }
     return json;
   }
+
+  @override
+  Future<LearningRecord> saveQuizCapture(
+    String id, {
+    required String entryId,
+    String recognizedLabel = '',
+    String? cameraAttemptId,
+    bool? selfCheck,
+    bool? correct,
+    String? bypassReason,
+    String? assignmentId,
+  }) async => snapshot();
 
   @override
   Future<LearningRecord> quiz(String id) async => snapshot();
@@ -145,7 +189,7 @@ void main() {
         find.byKey(const ValueKey('today-review-start-btn')),
       );
       expect(service.startedMinutes, 15);
-      expect(service.startedFormat, 'RECALL');
+      expect(service.startedFormat, 'CAMERA');
       expect(find.byType(CombinedCameraReviewScreen), findsOneWidget);
       await tapVisible(
         tester,

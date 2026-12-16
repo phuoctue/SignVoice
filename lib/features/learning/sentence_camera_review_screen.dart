@@ -14,9 +14,11 @@ import 'camera_review_widgets.dart';
 import 'learning_localizations.dart';
 
 /// End-of-topic practice redesigned as "Ôn theo câu" (Section A):
-/// signs each sentence's words in order with camera template matching,
-/// uses self-check when a word has no template or camera is unavailable,
-/// and falls back to topic word camera recall if the topic has no sentences.
+/// signs each sentence's words in server order with camera template matching,
+/// uses self-check when a word has no template, camera is unavailable, or
+/// sentence order is provisional, submits honest per-word outcomes through
+/// `POST /learning/sentences/:id/camera-review`, and promotes verified
+/// `LEARNING` words to `REMEMBERED` via `PATCH /learning/words/:id/progress`.
 class TopicSentenceCameraReviewScreen extends StatefulWidget {
   const TopicSentenceCameraReviewScreen({
     super.key,
@@ -25,6 +27,7 @@ class TopicSentenceCameraReviewScreen extends StatefulWidget {
     this.sentenceService,
     this.initialTopicWords,
     this.initialPolicy,
+    this.assignmentId,
     this.landmarkSourceFactory,
   });
 
@@ -33,6 +36,7 @@ class TopicSentenceCameraReviewScreen extends StatefulWidget {
   final SentenceService? sentenceService;
   final List<LearningRecord>? initialTopicWords;
   final CameraPolicy? initialPolicy;
+  final String? assignmentId;
   final LandmarkSource Function()? landmarkSourceFactory;
 
   @override
@@ -50,14 +54,20 @@ class _TopicSentenceCameraReviewScreenState
     scorerVersion: 'landmark-dtw-v2',
     bypassReasons: cameraBypassReasons,
   );
+  static const int _maxTopicSentences = 5;
 
   final _scroll = ScrollController();
   bool _loading = true;
+  bool _saving = false;
   String? _error;
+  String? _saveError;
   bool _fellBackToWords = false;
   bool _userForcedSelfCheck = false;
   CameraPolicy _policy = _fallbackPolicy;
   SentenceSequenceState? _sequence;
+  Map<String, LearningRecord> _wordsMap = const {};
+  final Set<String> _promotedEntryIds = {};
+  final Map<int, String> _sentenceAttemptIds = {};
 
   SentenceService? get _effectiveSentenceService {
     if (widget.sentenceService != null) return widget.sentenceService;
@@ -82,12 +92,71 @@ class _TopicSentenceCameraReviewScreenState
     super.dispose();
   }
 
+  /// Promotes topic `LEARNING` words whose server camera gate is already
+  /// satisfied (passed in lesson study, exempt/no-template, or assignment
+  /// context) so the 80% topic sentence unlock threshold can be met on first
+  /// topic completion. Never bypasses a required camera template.
+  Future<int> _promoteLessonClearedLearningWords(
+    Map<String, LearningRecord> wordsMap,
+    CameraPolicy policy,
+  ) async {
+    var count = 0;
+    for (final entry in wordsMap.entries) {
+      final row = entry.value;
+      final id = entry.key;
+      if (_promotedEntryIds.contains(id) || row['stage'] != 'LEARNING') {
+        continue;
+      }
+      final readyForPromotion =
+          widget.assignmentId != null ||
+          cameraCleared(row, policy) ||
+          !requiresCameraPractice(row, policy);
+      if (!readyForPromotion) continue;
+      try {
+        await widget.service.updateWordProgress(
+          '${row['_id'] ?? row['entryId'] ?? id}',
+          stage: 'REMEMBERED',
+          assignmentId: widget.assignmentId,
+        );
+        _promotedEntryIds.add(id);
+        row['stage'] = 'REMEMBERED';
+        count++;
+      } catch (_) {
+        // Server enforces enrollment, camera gate, and QUIZ_REQUIRED; skip any ineligible word.
+      }
+    }
+    return count;
+  }
+
+  /// Promotes a single `LEARNING` word after a verified server camera PASS.
+  /// Never called for self-check outcomes.
+  Future<void> _promoteVerifiedCameraWord(String entryId) async {
+    final key = entryId.trim().toLowerCase();
+    if (key.isEmpty || _promotedEntryIds.contains(key)) return;
+    final row = _wordsMap[key];
+    if (row == null || row['stage'] != 'LEARNING') return;
+    try {
+      await widget.service.updateWordProgress(
+        entryId,
+        stage: 'REMEMBERED',
+        assignmentId: widget.assignmentId,
+      );
+      _promotedEntryIds.add(key);
+      row['stage'] = 'REMEMBERED';
+    } catch (_) {
+      // Best-effort; words already in REVIEW are updated through ReviewQuiz.
+    }
+  }
+
   Future<void> _load() async {
     setState(() {
       _loading = true;
+      _saving = false;
       _error = null;
+      _saveError = null;
       _fellBackToWords = false;
       _userForcedSelfCheck = false;
+      _sentenceAttemptIds.clear();
     });
     try {
       CameraPolicy policy = widget.initialPolicy ?? _fallbackPolicy;
@@ -107,26 +176,60 @@ class _TopicSentenceCameraReviewScreenState
           final id = '${row['_id'] ?? row['entryId'] ?? ''}'
               .trim()
               .toLowerCase();
-          if (id.isNotEmpty) wordsMap[id] = row;
+          if (id.isNotEmpty) {
+            wordsMap[id] = {
+              ...row,
+              if (row['topicId'] == null && row['categoryId'] == null)
+                'topicId': widget.topicId,
+            };
+          }
         }
       } else {
-        wordsMap.addAll(await loadTopicWordsMap(widget.service, widget.topicId));
+        wordsMap.addAll(
+          await loadTopicWordsMap(
+            widget.service,
+            widget.topicId,
+            assignmentId: widget.assignmentId,
+          ),
+        );
       }
       if (!mounted) return;
+      _wordsMap = wordsMap;
 
       List<SentenceReviewUnit> sentenceUnits = const [];
       final sentenceSvc = _effectiveSentenceService;
       if (sentenceSvc != null) {
         try {
-          final data = await sentenceSvc.listTopicSentences(widget.topicId);
-          if (!mounted) return;
-          sentenceUnits = await buildSentenceReviewUnits(
-            unlockedUnits: data.units,
-            sentenceService: sentenceSvc,
-            topicWordsById: wordsMap,
-            reviewMode: false,
-            maxUnits: 5,
+          var data = await sentenceSvc.listTopicCameraSentences(
+            widget.topicId,
           );
+          if (!mounted) return;
+          final needsUnlock = data.units.any(
+            (u) =>
+                u.locked &&
+                u.unit.lockReason == SentenceLockReason.wordsRequired,
+          );
+          if (needsUnlock) {
+            final promoted = await _promoteLessonClearedLearningWords(
+              wordsMap,
+              policy,
+            );
+            if (!mounted) return;
+            if (promoted > 0) {
+              data = await sentenceSvc.listTopicCameraSentences(widget.topicId);
+              if (!mounted) return;
+            }
+          }
+          sentenceUnits = data.units
+              .where((u) => !u.locked && u.words.isNotEmpty)
+              .take(_maxTopicSentences)
+              .map(
+                (u) => SentenceReviewUnit.fromCameraSentence(
+                  u,
+                  topicWordsById: wordsMap,
+                ),
+              )
+              .toList(growable: false);
         } catch (_) {
           sentenceUnits = const [];
         }
@@ -151,6 +254,7 @@ class _TopicSentenceCameraReviewScreenState
               unitId: 'topic-words-fallback',
               topicId: widget.topicId,
               title: context.l10n.learnWordCameraReview,
+              isFallbackWords: true,
               words: fallbackWords,
             ),
           ];
@@ -187,21 +291,86 @@ class _TopicSentenceCameraReviewScreenState
   void _handleWordResult(WordReviewOutcome outcome) {
     final seq = _sequence;
     if (seq == null) return;
+    _sentenceAttemptIds.remove(seq.sentenceIndex);
     setState(() {
+      _saveError = null;
       seq.recordCurrentWord(
         passed: outcome.passed,
         mode: outcome.mode,
         score: outcome.score,
         quality: outcome.quality,
         durationMs: outcome.durationMs,
+        cameraAttemptId: outcome.cameraAttemptId,
+        fallbackReason: outcome.fallbackReason,
       );
     });
+    // Promote LEARNING words only after a verified server camera PASS — never on self-check.
+    if (outcome.mode == WordCheckMode.camera &&
+        outcome.passed &&
+        outcome.cameraAttemptId != null &&
+        outcome.cameraAttemptId!.isNotEmpty) {
+      unawaited(_promoteVerifiedCameraWord(outcome.word.entryId));
+    }
   }
 
-  void _handleNext() {
+  Future<void> _handleNext() async {
     final seq = _sequence;
-    if (seq == null) return;
+    if (seq == null || _saving) return;
+    final sentence = seq.currentSentence;
+    final sentenceSvc = _effectiveSentenceService;
+
+    if (sentence != null &&
+        seq.isLastWordInSentence &&
+        !sentence.isFallbackWords &&
+        sentenceSvc != null) {
+      final sIdx = seq.sentenceIndex;
+      final attemptId =
+          _sentenceAttemptIds[sIdx] ??= generateCameraReviewAttemptId();
+      final words = buildSentenceCameraSubmissions(
+        sentence: sentence,
+        outcomeAtWord: (wIdx) => seq.outcomeAt(sIdx, wIdx),
+      );
+      setState(() {
+        _saving = true;
+        _saveError = null;
+      });
+      try {
+        await sentenceSvc.submitCameraSentenceReview(
+          sentence.unitId,
+          CameraSentenceReviewRequest(
+            attemptId: attemptId,
+            contentVersion: sentence.contentVersion,
+            progressAttempts: sentence.progressAttempts,
+            mode: 'LEARN',
+            assignmentId: widget.assignmentId,
+            words: words,
+          ),
+        );
+        if (!mounted) return;
+        _sentenceAttemptIds.remove(sIdx);
+        setState(() {
+          _saving = false;
+          seq.advance();
+          _userForcedSelfCheck = false;
+        });
+        _scrollTop();
+      } catch (e) {
+        if (!mounted) return;
+        final classified = classifySentenceError(e);
+        setState(() {
+          _saving = false;
+          _saveError = classified.message;
+        });
+        if (classified.reloadUnits) {
+          _sentenceAttemptIds.remove(sIdx);
+          unawaited(_load());
+        }
+      }
+      return;
+    }
+
     setState(() {
+      _saveError = null;
       seq.advance();
       _userForcedSelfCheck = false;
     });
@@ -218,6 +387,8 @@ class _TopicSentenceCameraReviewScreenState
     setState(() {
       _sequence = retrySeq;
       _userForcedSelfCheck = false;
+      _saveError = null;
+      _sentenceAttemptIds.clear();
     });
     _scrollTop();
   }
@@ -280,6 +451,16 @@ class _TopicSentenceCameraReviewScreenState
                     : null,
               )
             else ...[
+              if (_saveError != null) ...[
+                Semantics(
+                  liveRegion: true,
+                  child: Notice(
+                    _saveError!,
+                    key: const ValueKey('sentence-camera-save-error'),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (_fellBackToWords) ...[
                 Semantics(
                   liveRegion: true,
@@ -363,18 +544,24 @@ class _TopicSentenceCameraReviewScreenState
                     fallbackReason: resolved.reason,
                     referenceVideoUrl: sentence.videoUrl,
                     existingOutcome: seq.currentOutcome,
-                    submitCameraAttempt: word.topicId.isNotEmpty,
+                    submitCameraAttempt:
+                        word.topicId.isNotEmpty && sentence.orderApproved,
+                    assignmentId: widget.assignmentId,
                     landmarkSourceFactory: widget.landmarkSourceFactory,
+                    busy: _saving,
                     nextLabel: nextLabel,
                     onStageChanged: (next) => setState(() => seq.stage = next),
                     onResult: _handleWordResult,
-                    onNext: _handleNext,
+                    onNext: () => unawaited(_handleNext()),
                     onRetryWord: () => setState(() {
+                      _sentenceAttemptIds.remove(seq.sentenceIndex);
+                      _saveError = null;
                       seq.retryCurrentWord();
                       _userForcedSelfCheck = false;
                     }),
-                    onForceSelfCheck: () =>
-                        setState(() => _userForcedSelfCheck = true),
+                    onForceSelfCheck: sentence.orderApproved
+                        ? () => setState(() => _userForcedSelfCheck = true)
+                        : null,
                     onCameraUnavailable: ({required permissionDenied}) =>
                         setState(() {
                           seq.markCameraUnavailable(

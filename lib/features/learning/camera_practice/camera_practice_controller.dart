@@ -52,6 +52,7 @@ class CameraPracticeController extends ChangeNotifier {
     required this.templateRef,
     this.onConfirmed,
     this.submitAttempt = true,
+    this.assignmentId,
   }) : _sessionEpoch = service.cameraSessionEpoch {
     _sessionSignals = service.cameraSessionSignals;
     _sessionSignals.addListener(_sessionEnded);
@@ -76,6 +77,7 @@ class CameraPracticeController extends ChangeNotifier {
   final SignTemplateRef? templateRef;
   final void Function(CameraAttemptVerdict)? onConfirmed;
   final bool submitAttempt;
+  final String? assignmentId;
   final preview = ValueNotifier<LandmarkFrame?>(null);
   CameraPracticePhase phase = CameraPracticePhase.idle;
   CameraAttemptVerdict? verdict;
@@ -418,6 +420,8 @@ class CameraPracticeController extends ChangeNotifier {
         'scorerVersion': cameraScorerVersion,
         'durationMs': segment.durationMs.round().clamp(0, 120000),
         'outcome': passed ? 'PASS' : 'FAIL',
+        if (assignmentId != null && assignmentId!.isNotEmpty)
+          'assignmentId': assignmentId!.toLowerCase(),
       };
       if (!submitAttempt) {
         final attemptId = pending!['attemptId'] as String;
@@ -489,6 +493,8 @@ class CameraPracticeController extends ChangeNotifier {
       'durationMs': 0,
       'outcome': 'BYPASS',
       'bypassReason': reason,
+      if (assignmentId != null && assignmentId!.isNotEmpty)
+        'assignmentId': assignmentId!.toLowerCase(),
     };
     await retrySubmission();
   }

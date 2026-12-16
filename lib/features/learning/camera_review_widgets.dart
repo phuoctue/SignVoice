@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -143,6 +142,17 @@ class SentenceWordChipsBar extends StatelessWidget {
               context,
             ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
           ),
+          if (!sentence.orderApproved) ...[
+            const SizedBox(height: 6),
+            Text(
+              context.l10n.learnProvisionalOrderSelfCheckNote,
+              key: const ValueKey('sentence-provisional-order-note'),
+              style: TextStyle(
+                fontSize: 12,
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: 10),
           Wrap(
             spacing: 8,
@@ -218,14 +228,16 @@ class SentenceWordChipsBar extends StatelessWidget {
             Icon(icon, size: 15, color: fg),
             const SizedBox(width: 5),
           ],
-          Text(
-            '${index + 1}. ${word.word}$pct',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: active || passed || failed
-                  ? FontWeight.w700
-                  : FontWeight.w500,
-              color: fg,
+          Flexible(
+            child: Text(
+              '${index + 1}. ${word.word}$pct',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: active || passed || failed
+                    ? FontWeight.w700
+                    : FontWeight.w500,
+                color: fg,
+              ),
             ),
           ),
         ],
@@ -252,6 +264,7 @@ class CameraReviewStageCard extends StatefulWidget {
     this.referenceVideoUrl,
     this.existingOutcome,
     this.submitCameraAttempt = false,
+    this.assignmentId,
     this.onCameraUnavailable,
     this.onForceSelfCheck,
     this.onRetryWord,
@@ -268,6 +281,7 @@ class CameraReviewStageCard extends StatefulWidget {
   final String? referenceVideoUrl;
   final WordReviewOutcome? existingOutcome;
   final bool submitCameraAttempt;
+  final String? assignmentId;
   final ValueChanged<ReviewStage> onStageChanged;
   final ValueChanged<WordReviewOutcome> onResult;
   final VoidCallback onNext;
@@ -346,6 +360,7 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
       policy: widget.policy,
       templateRef: widget.word.templateRef,
       submitAttempt: widget.submitCameraAttempt,
+      assignmentId: widget.assignmentId,
       onConfirmed: _handleCameraConfirmed,
     );
     ctrl.addListener(_onControllerTick);
@@ -393,6 +408,7 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
         score: verdict.bestScore ?? match?.score,
         quality: match?.quality.scalar,
         durationMs: duration,
+        cameraAttemptId: verdict.attemptId,
       ),
     );
   }
@@ -400,6 +416,10 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
   Future<void> _turnOnCamera() async {
     final ctrl = _controller;
     if (ctrl == null) return;
+    if (ctrl.pending != null) {
+      await ctrl.retrySubmission();
+      return;
+    }
     setState(() => _cameraTurnedOn = true);
     widget.onStageChanged(ReviewStage.signing);
     await ctrl.prepare();
@@ -622,7 +642,57 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
           ),
         ],
         const SizedBox(height: 12),
-        if (!_cameraTurnedOn ||
+        if (phase == CameraPracticePhase.error &&
+            ctrl != null &&
+            ctrl.pending != null) ...[
+          FilledButton.icon(
+            key: const ValueKey('camera-review-retry-submit-btn'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(double.infinity, 50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            onPressed: (widget.busy || ctrl.waiting)
+                ? null
+                : () => unawaited(ctrl.retrySubmission()),
+            icon: const Icon(Icons.refresh_rounded),
+            label: Text(context.l10n.learnResendCameraResult),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const ValueKey('camera-review-discard-pending-btn'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 48),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            onPressed: widget.busy ? null : _turnOffCamera,
+            icon: const Icon(Icons.close_rounded),
+            label: Text(context.l10n.learnCancelAndTurnOffCamera),
+          ),
+          if (widget.onForceSelfCheck != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('camera-review-selfcheck-btn'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 48),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              onPressed: widget.busy
+                  ? null
+                  : () {
+                      unawaited(ctrl.cancel());
+                      widget.onForceSelfCheck?.call();
+                    },
+              icon: const Icon(Icons.visibility_outlined),
+              label: Text(context.l10n.learnSelfCheckSwitchBtn),
+            ),
+          ],
+        ] else if (!_cameraTurnedOn ||
             phase == CameraPracticePhase.idle ||
             phase == CameraPracticePhase.error) ...[
           FilledButton.icon(
@@ -946,10 +1016,13 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
   ) {
     final fallbackNote = switch (widget.fallbackReason) {
       SelfCheckFallbackReason.noCamera ||
-      SelfCheckFallbackReason.permissionDenied =>
+      SelfCheckFallbackReason.permissionDenied ||
+      SelfCheckFallbackReason.cameraDisabled =>
         context.l10n.learnSelfCheckNoCameraNote,
       SelfCheckFallbackReason.noTemplate =>
         context.l10n.learnSelfCheckNoTemplateNote,
+      SelfCheckFallbackReason.provisionalOrder =>
+        context.l10n.learnProvisionalOrderSelfCheckNote,
       _ => null,
     };
 
@@ -1048,6 +1121,7 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
                               word: widget.word,
                               passed: false,
                               mode: WordCheckMode.selfCheck,
+                              fallbackReason: widget.fallbackReason,
                             ),
                           ),
                     icon: const Icon(Icons.close_rounded),
@@ -1073,6 +1147,7 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
                               word: widget.word,
                               passed: true,
                               mode: WordCheckMode.selfCheck,
+                              fallbackReason: widget.fallbackReason,
                             ),
                           ),
                     icon: const Icon(Icons.check_rounded),
@@ -1392,40 +1467,91 @@ class _ReviewLandmarkPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final current = frame;
-    if (current == null) return;
+    if (current == null || size.width <= 0 || size.height <= 0) return;
+    final aspect =
+        current.aspect.isFinite && current.aspect > 0 ? current.aspect : 1.0;
+    final scale = size.width / (size.height * aspect) > 1
+        ? size.height
+        : size.width / aspect;
+    final offset = Offset(
+      (size.width - scale * aspect) / 2,
+      (size.height - scale) / 2,
+    );
+
+    bool isFinitePt(List<double> pt) =>
+        pt.length >= 2 && pt[0].isFinite && pt[1].isFinite;
+
+    Offset project(List<double> pt) =>
+        offset +
+        Offset(
+          (current.front ? 1 - pt[0] : pt[0]) * scale * aspect,
+          pt[1] * scale,
+        );
+
     final posePaint = Paint()
-      ..color = poseColor.withValues(alpha: 0.75)
+      ..color = poseColor.withValues(alpha: 0.85)
       ..strokeWidth = 2.5
       ..strokeCap = StrokeCap.round;
-    final handPaint = Paint()
-      ..color = handColor
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round;
-
-    Offset project(List<double> pt) {
-      final rawX = pt.isNotEmpty ? pt[0] : 0.5;
-      final rawY = pt.length > 1 ? pt[1] : 0.5;
-      final x = (current.mirrored ? 1 - rawX : rawX).clamp(0.0, 1.0);
-      final y = rawY.clamp(0.0, 1.0);
-      return Offset(x * size.width, y * size.height);
-    }
-
-    for (final pt in current.pose) {
-      if (pt.length >= 2) {
-        canvas.drawCircle(project(pt), 3.2, posePaint);
+    for (final pair in const [
+      [11, 12],
+      [11, 13],
+      [13, 15],
+      [12, 14],
+      [14, 16],
+    ]) {
+      if (pair[0] >= current.pose.length || pair[1] >= current.pose.length) {
+        continue;
+      }
+      final a = current.pose[pair[0]];
+      final b = current.pose[pair[1]];
+      if (a.length >= 4 &&
+          b.length >= 4 &&
+          a.take(4).every((v) => v.isFinite) &&
+          b.take(4).every((v) => v.isFinite) &&
+          a[3] > 0.4 &&
+          b[3] > 0.4) {
+        canvas.drawLine(project(a), project(b), posePaint);
       }
     }
+
+    final handPaint = Paint()
+      ..color = handColor
+      ..strokeWidth = 2.4
+      ..strokeCap = StrokeCap.round;
+    final jointPaint = Paint()..color = Colors.white;
     for (final hand in current.hands) {
       if (hand == null || hand.isEmpty) continue;
-      final count = math.min(hand.length, 21);
-      for (var i = 0; i < count; i++) {
-        if (hand[i].length >= 2) {
-          canvas.drawCircle(project(hand[i]), 3.5, handPaint);
+      for (final chain in const [
+        [0, 1, 2, 3, 4],
+        [0, 5, 6, 7, 8],
+        [0, 9, 10, 11, 12],
+        [0, 13, 14, 15, 16],
+        [0, 17, 18, 19, 20],
+        [5, 9, 13, 17],
+      ]) {
+        for (var i = 1; i < chain.length; i++) {
+          final aIdx = chain[i - 1];
+          final bIdx = chain[i];
+          if (aIdx >= hand.length || bIdx >= hand.length) continue;
+          final a = hand[aIdx];
+          final b = hand[bIdx];
+          if (isFinitePt(a) && isFinitePt(b)) {
+            canvas.drawLine(project(a), project(b), handPaint);
+          }
         }
+      }
+      for (final pt in hand) {
+        if (!isFinitePt(pt)) continue;
+        final center = project(pt);
+        canvas.drawCircle(center, 3.2, handPaint);
+        canvas.drawCircle(center, 1.5, jointPaint);
       }
     }
   }
 
   @override
-  bool shouldRepaint(_ReviewLandmarkPainter old) => old.frame != frame;
+  bool shouldRepaint(_ReviewLandmarkPainter old) =>
+      old.frame != frame ||
+      old.handColor != handColor ||
+      old.poseColor != poseColor;
 }

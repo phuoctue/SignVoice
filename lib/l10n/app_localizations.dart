@@ -13146,6 +13146,12 @@ abstract class AppLocalizations {
   /// **'Không có camera hoặc chưa cấp quyền — chuyển sang tự kiểm tra với video mẫu.'**
   String get learnSelfCheckNoCameraNote;
 
+  /// No description provided for @learnProvisionalOrderSelfCheckNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Danh sách từ thành phần tạm thời (thứ tự ký hiệu chưa được duyệt chính thức) — dùng tự kiểm tra cho câu này.'**
+  String get learnProvisionalOrderSelfCheckNote;
+
   /// No description provided for @learnSelfCheckSwitchBtn.
   ///
   /// In vi, this message translates to:

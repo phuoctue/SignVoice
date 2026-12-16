@@ -701,6 +701,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         sentenceService: sentenceService,
         initialTopicWords: data.pages <= 1 ? data.items : null,
         initialPolicy: cameraPolicy,
+        assignmentId: widget.assignmentId,
       );
       final proceed = await Navigator.of(context).push<bool>(
         MediaQuery.disableAnimationsOf(context)
@@ -712,6 +713,9 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             : MaterialPageRoute(builder: (_) => screen),
       );
       if (!mounted) return;
+      if (proceed == true && practiceStorageKey != null) {
+        await prefs?.remove(practiceStorageKey!);
+      }
       await reloadPage(background: true);
       if (!mounted) return;
       if (proceed == true) await nextPageOrFinish(controller.data ?? data);
@@ -790,7 +794,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     try {
       LearningRecord quiz;
       try {
-        quiz = await service.startCameraQuiz(widget.topicId);
+        quiz = await service.startCameraQuiz(
+          widget.topicId,
+          assignmentId: widget.assignmentId,
+        );
       } on ApiException catch (e) {
         if (e.code == 'QUIZ_UPDATED') {
           quiz = await service.startQuiz(

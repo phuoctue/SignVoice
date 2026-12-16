@@ -214,6 +214,91 @@ class FakeSentenceService extends SentenceService {
   }
 
   @override
+  Future<CameraSentenceListData> listTopicCameraSentences(
+    String topicId,
+  ) async {
+    final base = await listTopicSentences(topicId);
+    final units = base.units
+        .map(
+          (u) => CameraSentenceUnit(
+            unit: u,
+            orderApproved: u.availableExerciseTypes.contains(
+              SentenceExerciseType.arrangeSigns,
+            ),
+            orderReviewStatus: u.availableExerciseTypes.contains(
+              SentenceExerciseType.arrangeSigns,
+            )
+                ? 'OWNER_APPROVED'
+                : 'NEEDS_EXPERT_REVIEW',
+            vietnameseMeaning: u.locked
+                ? ''
+                : (u.id == kSentenceUnit1Id ? kUnit1Meaning : kUnit2Meaning),
+            progressAttempts: u.progress?.attempts ?? 0,
+            words: u.locked
+                ? const []
+                : const [
+                    CameraSentenceWord(
+                      entryId: kArrangeEntry1Id,
+                      word: 'Xin chào',
+                    ),
+                    CameraSentenceWord(
+                      entryId: kArrangeEntry2Id,
+                      word: 'Bạn khỏe không',
+                    ),
+                  ],
+          ),
+        )
+        .toList(growable: false);
+    return CameraSentenceListData(
+      units: units,
+      summary: base.summary,
+    );
+  }
+
+  @override
+  Future<CameraSentenceListData> reviewDueCamera({
+    int limit = 30,
+    String? topicId,
+  }) async {
+    final data = await listTopicCameraSentences(topicId ?? kSentenceTopicId);
+    final unlocked = data.units.where((u) => !u.locked).toList(growable: false);
+    return CameraSentenceListData(
+      units: unlocked,
+      summary: SentenceUnitSummary(
+        total: unlocked.length,
+        unlocked: unlocked.length,
+        due: unlocked.length,
+        seen: unlocked.length,
+        meaningCorrect: unlocked.length,
+      ),
+      totalDue: unlocked.length,
+      batchLimit: limit,
+    );
+  }
+
+  @override
+  Future<CameraSentenceReviewResult> submitCameraSentenceReview(
+    String unitId,
+    CameraSentenceReviewRequest request,
+  ) async {
+    final allPassed = request.words.every((w) => w.outcome == 'PASS');
+    final allCamera =
+        allPassed && request.words.every((w) => w.source == 'CAMERA');
+    return CameraSentenceReviewResult(
+      unitId: unitId.toLowerCase(),
+      contentVersion: request.contentVersion,
+      correct: allPassed,
+      cameraPass: allCamera,
+      selfCheck: request.words.any((w) => w.source == 'SELF_CHECK'),
+      score: allCamera ? 10 : 0,
+      stage: allPassed ? 'REMEMBERED' : 'REVIEW',
+      progressAttempts: request.progressAttempts + 1,
+      replayed: false,
+      applied: true,
+    );
+  }
+
+  @override
   Future<SentenceExerciseData> startExercise(
     String unitId,
     SentenceExerciseType type,

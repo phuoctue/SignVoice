@@ -255,7 +255,10 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     try {
       LearningRecord quiz;
       try {
-        quiz = await service.startCameraQuiz(widget.topicId);
+        quiz = await service.startCameraQuiz(
+          widget.topicId,
+          assignmentId: widget.assignmentId,
+        );
       } on ApiException catch (e) {
         if (e.code == 'QUIZ_UPDATED') {
           quiz = await service.startQuiz(

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import '../../services/learning/learning_service.dart';
 import '../../services/learning/sentence_service.dart';
 import 'camera_practice/camera_api_model.dart';
@@ -13,8 +15,28 @@ enum SelfCheckFallbackReason {
   noTemplate,
   noCamera,
   permissionDenied,
+  cameraDisabled,
+  provisionalOrder,
   userSelected,
 }
+
+/// Maps client self-check fallback reasons to the RVBE backend enum
+/// (`NO_CAMERA | PERMISSION_DENIED | NO_TEMPLATE | CAMERA_DISABLED`).
+String selfCheckBypassReason(SelfCheckFallbackReason? reason) => switch (reason) {
+  SelfCheckFallbackReason.noCamera => 'NO_CAMERA',
+  SelfCheckFallbackReason.permissionDenied => 'PERMISSION_DENIED',
+  SelfCheckFallbackReason.noTemplate => 'NO_TEMPLATE',
+  SelfCheckFallbackReason.cameraDisabled ||
+  SelfCheckFallbackReason.provisionalOrder ||
+  SelfCheckFallbackReason.userSelected ||
+  null => 'CAMERA_DISABLED',
+};
+
+/// Generates a 32-character hex attemptId matching `^[A-Za-z0-9_-]{8,64}$`.
+String generateCameraReviewAttemptId() => List.generate(
+  16,
+  (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0'),
+).join();
 
 /// Combined review session mode on Ôn tập / Ôn hôm nay.
 enum CombinedReviewMode { combined, wordCamera, sentenceCamera }
@@ -44,6 +66,8 @@ class CameraReviewWord {
     this.imageUrls = const [],
     this.signTemplate,
     this.cameraExempt = false,
+    this.stage,
+    this.cameraStatus,
     this.answerMaskKind,
     this.answerMasked = false,
   });
@@ -57,9 +81,11 @@ class CameraReviewWord {
         ? rawImages.whereType<String>().toList(growable: false)
         : const <String>[];
     final rawTemplate = record['signTemplate'];
+    final explicitTopic =
+        '${record['topicId'] ?? record['categoryId'] ?? ''}'.trim();
     return CameraReviewWord(
       entryId: '${record['entryId'] ?? record['_id'] ?? ''}'.trim(),
-      topicId: '${record['topicId'] ?? fallbackTopicId}'.trim(),
+      topicId: explicitTopic.isNotEmpty ? explicitTopic : fallbackTopicId.trim(),
       word: '${record['word'] ?? record['correctAnswer'] ?? ''}'.trim(),
       definition: '${record['definition'] ?? ''}'.trim(),
       usageExample: '${record['usageExample'] ?? ''}'.trim(),
@@ -70,6 +96,8 @@ class CameraReviewWord {
           ? Map<String, dynamic>.from(rawTemplate)
           : null,
       cameraExempt: record['cameraExempt'] == true,
+      stage: record['stage'] as String?,
+      cameraStatus: record['cameraStatus'] as String?,
       answerMaskKind: record['answerMaskKind'] as String?,
       answerMasked: record['answerMasked'] == true,
     );
@@ -85,6 +113,8 @@ class CameraReviewWord {
   final List<String> imageUrls;
   final Map<String, dynamic>? signTemplate;
   final bool cameraExempt;
+  final String? stage;
+  final String? cameraStatus;
   final String? answerMaskKind;
   final bool answerMasked;
 
@@ -109,19 +139,28 @@ class CameraReviewWord {
     'imageUrls': imageUrls,
     'signTemplate': signTemplate,
     'cameraExempt': cameraExempt,
+    if (stage != null) 'stage': stage,
+    if (cameraStatus != null) 'cameraStatus': cameraStatus,
     'answerMaskKind': answerMaskKind,
     'answerMasked': answerMasked,
   };
 
+  /// Merges enrichment metadata from the word's catalog record.
+  /// When [enrichment] carries an explicit `topicId`/`categoryId`, it takes
+  /// precedence so cross-topic constituent words keep their real category ID.
   CameraReviewWord mergeWith(LearningRecord? enrichment) {
     if (enrichment == null) return this;
+    final explicitTopic =
+        '${enrichment['topicId'] ?? enrichment['categoryId'] ?? ''}'.trim();
     final other = CameraReviewWord.fromRecord(
       enrichment,
       fallbackTopicId: topicId,
     );
     return CameraReviewWord(
       entryId: entryId.isNotEmpty ? entryId : other.entryId,
-      topicId: topicId.isNotEmpty ? topicId : other.topicId,
+      topicId: explicitTopic.isNotEmpty
+          ? explicitTopic
+          : (topicId.isNotEmpty ? topicId : other.topicId),
       word: word.isNotEmpty ? word : other.word,
       definition: definition.isNotEmpty ? definition : other.definition,
       usageExample: usageExample.isNotEmpty ? usageExample : other.usageExample,
@@ -130,6 +169,8 @@ class CameraReviewWord {
       imageUrls: imageUrls.isNotEmpty ? imageUrls : other.imageUrls,
       signTemplate: signTemplate ?? other.signTemplate,
       cameraExempt: cameraExempt || other.cameraExempt,
+      stage: stage ?? other.stage,
+      cameraStatus: cameraStatus ?? other.cameraStatus,
       answerMaskKind: answerMaskKind ?? other.answerMaskKind,
       answerMasked: answerMasked || other.answerMasked,
     );
@@ -145,14 +186,104 @@ class SentenceReviewUnit {
     required this.words,
     this.sentenceText,
     this.videoUrl,
+    this.contentVersion = 1,
+    this.progressAttempts = 0,
+    this.orderApproved = true,
+    this.orderReviewStatus,
+    this.isFallbackWords = false,
     this.rawUnit,
   });
+
+  factory SentenceReviewUnit.fromCameraSentence(
+    CameraSentenceUnit unit, {
+    Map<String, LearningRecord> topicWordsById = const {},
+  }) {
+    final words = unit.words
+        .map((w) {
+          final base = CameraReviewWord(
+            entryId: w.entryId,
+            topicId: unit.topicId,
+            word: w.word,
+            videoUrl: w.videoUrl,
+            thumbnailUrl: w.thumbnailUrl,
+            signTemplate: w.signTemplate,
+          );
+          return base.mergeWith(topicWordsById[w.entryId.toLowerCase()]);
+        })
+        .toList(growable: false);
+    return SentenceReviewUnit(
+      unitId: unit.id,
+      topicId: unit.topicId,
+      title: unit.title,
+      sentenceText: unit.vietnameseMeaning,
+      videoUrl: unit.videoUrl,
+      contentVersion: unit.contentVersion,
+      progressAttempts: unit.progressAttempts,
+      orderApproved: unit.orderApproved,
+      orderReviewStatus: unit.orderReviewStatus,
+      words: List.unmodifiable(words),
+      rawUnit: unit.unit,
+    );
+  }
+
+  /// Decodes a `SENTENCE` question's embedded `sentence` DTO from a mixed
+  /// `CAMERA` review quiz (`POST /learning/review/start` or `GET /quizzes/:id`).
+  static SentenceReviewUnit? fromQuizSentenceJson(
+    Map<String, dynamic> raw, {
+    String fallbackTopicId = '',
+    Map<String, LearningRecord> topicWordsById = const {},
+  }) {
+    final strict = decodeCameraSentenceUnit(raw);
+    if (strict != null && !strict.locked) {
+      return SentenceReviewUnit.fromCameraSentence(
+        strict,
+        topicWordsById: topicWordsById,
+      );
+    }
+    final id = '${raw['id'] ?? raw['unitId'] ?? ''}'.trim().toLowerCase();
+    final topicId = '${raw['topicId'] ?? fallbackTopicId}'.trim().toLowerCase();
+    if (id.isEmpty) return null;
+    final rawWords = raw['words'];
+    if (rawWords is! List || rawWords.isEmpty) return null;
+    final words = <CameraReviewWord>[];
+    for (final entry in rawWords) {
+      if (entry is! Map) continue;
+      final base = CameraReviewWord.fromRecord(
+        Map<String, dynamic>.from(entry),
+        fallbackTopicId: topicId,
+      );
+      if (base.entryId.isEmpty || base.word.isEmpty) continue;
+      words.add(base.mergeWith(topicWordsById[base.entryId.toLowerCase()]));
+    }
+    if (words.isEmpty) return null;
+    final meaning = '${raw['vietnameseMeaning'] ?? ''}'.trim();
+    final title = '${raw['title'] ?? ''}'.trim();
+    return SentenceReviewUnit(
+      unitId: id,
+      topicId: topicId,
+      title: title.isNotEmpty ? title : meaning,
+      sentenceText: meaning.isNotEmpty ? meaning : title,
+      videoUrl: raw['videoUrl'] is String
+          ? (raw['videoUrl'] as String).trim()
+          : null,
+      contentVersion: (raw['contentVersion'] as num?)?.toInt() ?? 1,
+      progressAttempts: (raw['progressAttempts'] as num?)?.toInt() ?? 0,
+      orderApproved: raw['orderApproved'] != false,
+      orderReviewStatus: raw['orderReviewStatus'] as String?,
+      words: List.unmodifiable(words),
+    );
+  }
 
   final String unitId;
   final String topicId;
   final String title;
   final String? sentenceText;
   final String? videoUrl;
+  final int contentVersion;
+  final int progressAttempts;
+  final bool orderApproved;
+  final String? orderReviewStatus;
+  final bool isFallbackWords;
   final List<CameraReviewWord> words;
   final SentenceUnitItem? rawUnit;
 
@@ -160,6 +291,21 @@ class SentenceReviewUnit {
       (sentenceText != null && sentenceText!.trim().isNotEmpty)
       ? sentenceText!.trim()
       : title;
+
+  SentenceReviewUnit copyWith({int? progressAttempts}) => SentenceReviewUnit(
+    unitId: unitId,
+    topicId: topicId,
+    title: title,
+    sentenceText: sentenceText,
+    videoUrl: videoUrl,
+    contentVersion: contentVersion,
+    progressAttempts: progressAttempts ?? this.progressAttempts,
+    orderApproved: orderApproved,
+    orderReviewStatus: orderReviewStatus,
+    isFallbackWords: isFallbackWords,
+    words: words,
+    rawUnit: rawUnit,
+  );
 }
 
 /// Result recorded for one word step in a sentence or word review flow.
@@ -171,6 +317,8 @@ class WordReviewOutcome {
     this.score,
     this.quality,
     this.durationMs,
+    this.cameraAttemptId,
+    this.fallbackReason,
     this.attempts = 1,
   });
 
@@ -180,11 +328,61 @@ class WordReviewOutcome {
   final double? score;
   final double? quality;
   final int? durationMs;
+
+  /// Verified server receipt ID from `POST /learning/topics/:topicId/camera-attempts`.
+  /// Always `null` when [mode] is [WordCheckMode.selfCheck].
+  final String? cameraAttemptId;
+
+  /// Why self-check was used (maps to RVBE `bypassReason`).
+  final SelfCheckFallbackReason? fallbackReason;
   final int attempts;
 }
 
+/// Builds the ordered per-word submissions for `POST /learning/sentences/:id/camera-review`.
+/// Guarantees self-check outcomes are never misrepresented as camera PASS,
+/// and provisional-order sentences only emit `SELF_CHECK`.
+List<CameraSentenceWordSubmission> buildSentenceCameraSubmissions({
+  required SentenceReviewUnit sentence,
+  required WordReviewOutcome? Function(int wordIndex) outcomeAtWord,
+}) {
+  final list = <CameraSentenceWordSubmission>[];
+  for (var i = 0; i < sentence.words.length; i++) {
+    final word = sentence.words[i];
+    final outcome = outcomeAtWord(i);
+    if (outcome == null) continue;
+    final canSendCamera =
+        sentence.orderApproved &&
+        outcome.mode == WordCheckMode.camera &&
+        outcome.cameraAttemptId != null &&
+        outcome.cameraAttemptId!.isNotEmpty;
+    if (canSendCamera) {
+      list.add(
+        CameraSentenceWordSubmission.camera(
+          entryId: word.entryId,
+          passed: outcome.passed,
+          cameraAttemptId: outcome.cameraAttemptId!,
+        ),
+      );
+    } else {
+      list.add(
+        CameraSentenceWordSubmission.selfCheck(
+          entryId: word.entryId,
+          passed: outcome.passed,
+          bypassReason: selfCheckBypassReason(
+            !sentence.orderApproved
+                ? SelfCheckFallbackReason.provisionalOrder
+                : outcome.fallbackReason,
+          ),
+        ),
+      );
+    }
+  }
+  return List.unmodifiable(list);
+}
+
 /// Pure state machine for signing words of sentences in order (Section A)
-/// and falling back to self-check whenever camera or template is unavailable.
+/// and falling back to self-check whenever camera, template, or approved order
+/// is unavailable.
 class SentenceSequenceState {
   SentenceSequenceState({
     required List<SentenceReviewUnit> sentences,
@@ -234,6 +432,19 @@ class SentenceSequenceState {
     CameraReviewWord word, {
     bool userForcedSelfCheck = false,
   }) {
+    final sentence = currentSentence;
+    if (sentence != null && !sentence.orderApproved) {
+      return (
+        mode: WordCheckMode.selfCheck,
+        reason: SelfCheckFallbackReason.provisionalOrder,
+      );
+    }
+    if (!word.hasTemplate(policy)) {
+      return (
+        mode: WordCheckMode.selfCheck,
+        reason: SelfCheckFallbackReason.noTemplate,
+      );
+    }
     if (userForcedSelfCheck) {
       return (
         mode: WordCheckMode.selfCheck,
@@ -246,16 +457,16 @@ class SentenceSequenceState {
         reason: SelfCheckFallbackReason.permissionDenied,
       );
     }
+    if (policy?.enabled == false) {
+      return (
+        mode: WordCheckMode.selfCheck,
+        reason: SelfCheckFallbackReason.cameraDisabled,
+      );
+    }
     if (!cameraAvailable) {
       return (
         mode: WordCheckMode.selfCheck,
         reason: SelfCheckFallbackReason.noCamera,
-      );
-    }
-    if (!word.hasTemplate(policy)) {
-      return (
-        mode: WordCheckMode.selfCheck,
-        reason: SelfCheckFallbackReason.noTemplate,
       );
     }
     return (mode: WordCheckMode.camera, reason: null);
@@ -279,6 +490,8 @@ class SentenceSequenceState {
     double? score,
     double? quality,
     int? durationMs,
+    String? cameraAttemptId,
+    SelfCheckFallbackReason? fallbackReason,
   }) {
     final word = currentWord;
     if (word == null) return;
@@ -291,6 +504,8 @@ class SentenceSequenceState {
       score: score,
       quality: quality,
       durationMs: durationMs,
+      cameraAttemptId: mode == WordCheckMode.camera ? cameraAttemptId : null,
+      fallbackReason: mode == WordCheckMode.selfCheck ? fallbackReason : null,
       attempts: (prev?.attempts ?? 0) + 1,
     );
     stage = ReviewStage.result;
@@ -385,6 +600,7 @@ class SentenceSequenceState {
           unitId: 'retry',
           topicId: missed.first.topicId,
           title: retryTitle,
+          isFallbackWords: true,
           words: missed,
         ),
       ],
@@ -432,97 +648,49 @@ List<CombinedReviewItem> interleaveCombinedReviewItems({
   return List.unmodifiable(result);
 }
 
-/// Build topic sentence units enriched with word templates and media.
-/// Uses `ARRANGE_SIGNS` options when approved to get constituent words;
-/// otherwise falls back to a single self-check unit for the sentence video.
-Future<List<SentenceReviewUnit>> buildSentenceReviewUnits({
-  required List<SentenceUnitItem> unlockedUnits,
-  required SentenceService sentenceService,
-  required Map<String, LearningRecord> topicWordsById,
-  required bool reviewMode,
-  int maxUnits = 5,
-}) async {
-  final picked = unlockedUnits
-      .where((u) => !u.locked)
-      .take(maxUnits)
-      .toList(growable: false);
-  final built = <SentenceReviewUnit>[];
-  for (final unit in picked) {
-    final words = <CameraReviewWord>[];
-    String? videoUrl = unit.videoUrl;
-    if (unit.availableExerciseTypes.contains(
-      SentenceExerciseType.arrangeSigns,
-    )) {
-      try {
-        final ex = reviewMode
-            ? await sentenceService.startReviewExercise(
-                unit.id,
-                SentenceExerciseType.arrangeSigns,
-              )
-            : await sentenceService.startExercise(
-                unit.id,
-                SentenceExerciseType.arrangeSigns,
-              );
-        videoUrl = ex.videoUrl.isNotEmpty ? ex.videoUrl : videoUrl;
-        for (final opt in ex.options) {
-          final raw = topicWordsById[opt.id.toLowerCase()];
-          final base = CameraReviewWord(
-            entryId: opt.id,
-            topicId: unit.topicId,
-            word: opt.text,
-          );
-          words.add(base.mergeWith(raw));
-        }
-      } catch (_) {
-        // Fall back to whole-sentence self-check if arrange exercise is unavailable.
-      }
-    }
-    if (words.isEmpty) {
-      // shortcut: backend GET /topics/:id/sentences omits constituentEntryIds &
-      // vietnameseMeaning; upgrade when backend exposes constituent word metadata.
-      words.add(
-        CameraReviewWord(
-          entryId: unit.id,
-          topicId: unit.topicId,
-          word: unit.title,
-          videoUrl: videoUrl ?? '',
-        ),
-      );
-    }
-    built.add(
-      SentenceReviewUnit(
-        unitId: unit.id,
-        topicId: unit.topicId,
-        title: unit.title,
-        videoUrl: videoUrl,
-        words: List.unmodifiable(words),
-        rawUnit: unit,
-      ),
-    );
-  }
-  return List.unmodifiable(built);
-}
-
 /// Fetches topic word records across pages into an entryId-keyed lookup map.
 Future<Map<String, LearningRecord>> loadTopicWordsMap(
   LearningService service,
   String topicId, {
+  String? assignmentId,
   int maxPages = 5,
 }) async {
   final map = <String, LearningRecord>{};
   if (topicId.trim().isEmpty) return map;
   try {
-    final first = await service.topic(topicId, page: 1, stage: 'ALL');
+    final first = await service.topic(
+      topicId,
+      page: 1,
+      stage: 'ALL',
+      assignmentId: assignmentId,
+    );
     for (final row in first.items) {
       final id = '${row['_id'] ?? ''}'.trim().toLowerCase();
-      if (id.isNotEmpty) map[id] = row;
+      if (id.isNotEmpty) {
+        map[id] = {
+          ...row,
+          if (row['topicId'] == null && row['categoryId'] == null)
+            'topicId': topicId,
+        };
+      }
     }
     final totalPages = first.pages.clamp(1, maxPages);
     for (var p = 2; p <= totalPages; p++) {
-      final page = await service.topic(topicId, page: p, stage: 'ALL');
+      final page = await service.topic(
+        topicId,
+        page: p,
+        stage: 'ALL',
+        assignmentId: assignmentId,
+      );
       for (final row in page.items) {
         final id = '${row['_id'] ?? ''}'.trim().toLowerCase();
-        if (id.isNotEmpty) map[id] = row;
+        if (id.isNotEmpty) {
+          map[id] = {
+            ...row,
+            if (row['topicId'] == null && row['categoryId'] == null)
+              'topicId': topicId,
+          };
+        }
       }
     }
   } catch (_) {

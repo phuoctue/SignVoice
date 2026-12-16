@@ -148,10 +148,14 @@ class PracticeLearningService extends DemoLearningService {
   }
 
   final List<String> captures = [];
+  bool lastSelfCheck = false;
   int cameraQuizStarts = 0;
 
   @override
-  Future<LearningRecord> startCameraQuiz(String topicId) async {
+  Future<LearningRecord> startCameraQuiz(
+    String topicId, {
+    String? assignmentId,
+  }) async {
     cameraQuizStarts++;
     if (recallDraft) {
       throw ApiException(message: 'Draft', code: 'QUIZ_UPDATED');
@@ -200,9 +204,15 @@ class PracticeLearningService extends DemoLearningService {
   Future<LearningRecord> saveQuizCapture(
     String id, {
     required String entryId,
-    required String recognizedLabel,
+    String recognizedLabel = '',
+    String? cameraAttemptId,
+    bool? selfCheck,
+    bool? correct,
+    String? bypassReason,
+    String? assignmentId,
   }) async {
     captures.add(recognizedLabel);
+    lastSelfCheck = selfCheck == true;
     return quiz(id);
   }
 
@@ -212,10 +222,19 @@ class PracticeLearningService extends DemoLearningService {
     String entryId,
     String answer, {
     bool skip = false,
+    String? assignmentId,
   }) async {
     captures.add(answer);
     return quiz(id);
   }
+
+  @override
+  Future<LearningRecord> assessQuizAnswer(
+    String id,
+    String entryId,
+    String assessment, {
+    String? assignmentId,
+  }) async => quiz(id);
 
   @override
   Future<LearningRecord> saveQuizAnswers(
@@ -415,7 +434,8 @@ void main() {
     await tap(tester, find.byKey(const ValueKey('selfcheck-reveal-btn')));
     await tap(tester, find.byKey(const ValueKey('selfcheck-pass-btn')));
     await tap(tester, find.byKey(const ValueKey('camera-review-next-btn')));
-    expect(service.captures, ['Từ 1']);
+    expect(service.captures, ['']);
+    expect(service.lastSelfCheck, isTrue);
     await tap(tester, find.byKey(const ValueKey('summary-primary-btn')));
     await tester.scrollUntilVisible(
       find.text('Không còn từ trong mục này'),

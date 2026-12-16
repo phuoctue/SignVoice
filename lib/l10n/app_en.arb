@@ -5260,6 +5260,7 @@
   "learnSelfCheckMode": "Self-check",
   "learnSelfCheckNoTemplateNote": "No camera template for this word — using self-check with the reference video.",
   "learnSelfCheckNoCameraNote": "Camera unavailable or permission denied — using self-check with the reference video.",
+  "learnProvisionalOrderSelfCheckNote": "Provisional constituent word list (signing order not yet owner-approved) — using self-check for this sentence.",
   "learnSelfCheckSwitchBtn": "Self-check without camera",
   "learnSelfCheckPrompt": "Recall and perform the sign first, then open the reference video to compare.",
   "learnSelfCheckRevealVideo": "Watch reference video",

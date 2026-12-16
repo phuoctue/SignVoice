@@ -294,6 +294,9 @@ Future<void> writePreferredTodayReviewMode(String mode) async {
   }
 }
 
+/// Legacy TodayReview format preference helpers retained for existing
+/// decoder/widget compatibility tests; `TodayReviewScreen` uses
+/// `readPreferredTodayReviewMode` and `writePreferredTodayReviewMode`.
 Future<({String format, bool remembered})> readPreferredReviewFormat() async {
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -307,6 +310,7 @@ Future<({String format, bool remembered})> readPreferredReviewFormat() async {
   return (format: ReviewQueue.mobileDefaultReviewFormat, remembered: false);
 }
 
+/// Legacy companion to [readPreferredReviewFormat]; kept for compatibility tests.
 Future<void> writePreferredReviewFormat(String format) async {
   if (format != 'RECALL' && format != 'VIDEO_CHOICE') return;
   try {
@@ -435,8 +439,12 @@ class MistakesPage {
 Map<String, dynamic> decodeTodayQuiz(Object? value, String format) {
   final json = Map<String, dynamic>.from(NotebookJson.object(value));
   NotebookJson.id(json['_id']);
-  if (json['status'] != 'DRAFT' ||
-      json['kind'] != (format == 'RECALL' ? 'VIDEO_RECALL' : 'VIDEO_CHOICE')) {
+  final expectedKind = switch (format) {
+    'CAMERA' => 'CAMERA',
+    'RECALL' => 'VIDEO_RECALL',
+    _ => 'VIDEO_CHOICE',
+  };
+  if (json['status'] != 'DRAFT' || json['kind'] != expectedKind) {
     NotebookJson.invalid();
   }
   NotebookJson.boolean(json['libraryChanged']);
@@ -445,11 +453,34 @@ Map<String, dynamic> decodeTodayQuiz(Object? value, String format) {
   if (!json.containsKey('result') || json['result'] != null) {
     NotebookJson.invalid();
   }
-  final questions = NotebookJson.list(json['questions']),
-      answers = NotebookJson.list(json['answers']);
-  if (questions.isEmpty ||
-      questions.length > 20 ||
-      answers.length != questions.length) {
+  final questions = NotebookJson.list(json['questions']);
+  if (questions.isEmpty || questions.length > 20) {
+    NotebookJson.invalid();
+  }
+  if (format == 'CAMERA') {
+    for (final raw in questions) {
+      final q = NotebookJson.object(raw);
+      final qType = q['type'];
+      if (qType == 'SENTENCE') {
+        NotebookJson.id(q['unitId']);
+        NotebookJson.id(q['topicId']);
+        NotebookJson.object(q['sentence']);
+        NotebookJson.boolean(q['captured']);
+        continue;
+      }
+      NotebookJson.id(q['entryId']);
+      NotebookJson.id(q['topicId']);
+      NotebookJson.text(q['word']);
+      if (q.containsKey('captured')) NotebookJson.boolean(q['captured']);
+      if (q.containsKey('selfCheck')) NotebookJson.boolean(q['selfCheck']);
+      if (q.containsKey('cameraExempt')) {
+        NotebookJson.boolean(q['cameraExempt']);
+      }
+    }
+    return decodeQuizMeanings(json);
+  }
+  final answers = NotebookJson.list(json['answers']);
+  if (answers.length != questions.length) {
     NotebookJson.invalid();
   }
   for (final answer in answers) {

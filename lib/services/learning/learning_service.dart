@@ -661,12 +661,15 @@ class LearningService {
     return LearningRecord.from(response['data'] as Map);
   }
 
-  Future<LearningRecord> startCameraQuiz(String topicId) async {
+  Future<LearningRecord> startCameraQuiz(
+    String topicId, {
+    String? assignmentId,
+  }) async {
     _checkCacheOwner();
     final epoch = _client.sessionEpoch;
     final response = await _client.post(
       '/learning/topics/$topicId/quiz',
-      body: {'format': 'CAMERA'},
+      body: {'format': 'CAMERA', 'assignmentId': ?assignmentId},
     );
     _client.checkSession(epoch);
     final quiz = decodeQuizMeanings(
@@ -706,8 +709,9 @@ class LearningService {
   Future<LearningRecord> startReview({
     required String format,
     required int minutes,
+    bool? includeSentences,
   }) async {
-    if (!['VIDEO_CHOICE', 'RECALL'].contains(format) ||
+    if (!['VIDEO_CHOICE', 'RECALL', 'CAMERA'].contains(format) ||
         ![5, 10, 15].contains(minutes)) {
       throw ArgumentError('Hình thức hoặc thời lượng ôn không hợp lệ.');
     }
@@ -715,7 +719,12 @@ class LearningService {
     final quiz = decodeTodayQuiz(
       await _practiceRequest(
         '/learning/review/start',
-        body: {'format': format, 'minutes': minutes},
+        body: {
+          'format': format,
+          'minutes': minutes,
+          if (format == 'CAMERA' && includeSentences != null)
+            'includeSentences': includeSentences,
+        },
       ),
       format,
     );
@@ -1074,16 +1083,40 @@ class LearningService {
   Future<LearningRecord> saveQuizCapture(
     String id, {
     required String entryId,
-    required String recognizedLabel,
+    String recognizedLabel = '',
+    String? cameraAttemptId,
+    bool? selfCheck,
+    bool? correct,
+    String? bypassReason,
     String? assignmentId,
   }) async {
-    final response = await _client.patch(
-      '/learning/quizzes/$id/captures',
-      body: {
+    final Map<String, dynamic> body;
+    if (selfCheck == true) {
+      body = {
+        'entryId': entryId,
+        'recognizedLabel': '',
+        'selfCheck': true,
+        'correct': correct == true,
+        'bypassReason': bypassReason,
+        'assignmentId': ?assignmentId,
+      };
+    } else if (cameraAttemptId != null && cameraAttemptId.isNotEmpty) {
+      body = {
+        'entryId': entryId,
+        'recognizedLabel': '',
+        'cameraAttemptId': cameraAttemptId,
+        'assignmentId': ?assignmentId,
+      };
+    } else {
+      body = {
         'entryId': entryId,
         'recognizedLabel': recognizedLabel,
         'assignmentId': ?assignmentId,
-      },
+      };
+    }
+    final response = await _client.patch(
+      '/learning/quizzes/$id/captures',
+      body: body,
     );
     return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }

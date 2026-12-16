@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:sign_voice/core/theme.dart';
+import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:sign_voice/features/learning/recall_review_quiz_screen.dart';
 import 'package:sign_voice/features/learning/quiz_practice_sheet.dart';
 import 'package:sign_voice/features/learning/learning_widgets.dart';
@@ -28,6 +29,25 @@ class RecallQuizService extends LearningService {
   String? contentSource;
   Completer<void>? checkGate, saveGate;
   Completer<LearningRecord>? adviceGate;
+
+  @override
+  Future<CameraPolicy> getCameraPolicy() async => const CameraPolicy(
+    enabled: true,
+    requiredForProgress: false,
+    scoreThreshold: 0.50,
+    qualityThreshold: 0.80,
+    scorerVersion: 'landmark-dtw-v2',
+    bypassReasons: cameraBypassReasons,
+  );
+
+  @override
+  Future<LearningPage> topic(
+    String id, {
+    int page = 1,
+    String stage = 'ALL',
+    String? assignmentId,
+  }) async => LearningPage(items: const [], page: 1, pages: 1, total: 0);
+
   LearningRecord snapshot(String id) => {
     '_id': id,
     if (!collectionQuiz) 'topicId': 'topic',

@@ -750,7 +750,7 @@ class _SignCollectionScreenState
   Future<void> quiz() => perform('quiz', () async {
     final quiz = await service.startCollectionQuiz(widget.id);
     if (!mounted) return;
-    await pushAppRoute(context, '/learn/quiz/${quiz['_id']}');
+    await pushAppRoute(context, '/learn/quiz/${quiz['_id']}?format=camera');
     if (mounted) await load(force: true);
   });
   Future<bool> confirm(String title, String message) => common.confirm(

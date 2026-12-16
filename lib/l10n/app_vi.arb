@@ -5839,6 +5839,7 @@
   "learnSelfCheckMode": "Tự kiểm tra",
   "learnSelfCheckNoTemplateNote": "Từ này chưa có mẫu camera — chuyển sang tự kiểm tra với video mẫu.",
   "learnSelfCheckNoCameraNote": "Không có camera hoặc chưa cấp quyền — chuyển sang tự kiểm tra với video mẫu.",
+  "learnProvisionalOrderSelfCheckNote": "Danh sách từ thành phần tạm thời (thứ tự ký hiệu chưa được duyệt chính thức) — dùng tự kiểm tra cho câu này.",
   "learnSelfCheckSwitchBtn": "Tự kiểm tra không cần camera",
   "learnSelfCheckPrompt": "Hãy tự nhớ và thực hiện ký hiệu, sau đó mở video mẫu để đối chiếu.",
   "learnSelfCheckRevealVideo": "Xem video mẫu & đối chiếu",

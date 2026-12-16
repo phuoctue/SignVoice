@@ -8253,6 +8253,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Camera unavailable or permission denied — using self-check with the reference video.';
 
   @override
+  String get learnProvisionalOrderSelfCheckNote =>
+      'Provisional constituent word list (signing order not yet owner-approved) — using self-check for this sentence.';
+
+  @override
   String get learnSelfCheckSwitchBtn => 'Self-check without camera';
 
   @override
