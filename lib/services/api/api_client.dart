@@ -253,7 +253,10 @@ class ApiClient {
         if (code == 'TOKEN_EXPIRED' || code == 'AUTH_TOKEN_EXPIRED') {
           throw TokenExpiredException(message: message);
         }
-        throw UnauthorizedException(message: message);
+        throw UnauthorizedException(
+          message: message,
+          code: code ?? 'UNAUTHORIZED',
+        );
       case 403:
         throw ForbiddenException(
           message: message,

@@ -1,7 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:provider/provider.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
@@ -69,6 +71,94 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(finder);
     await tester.pumpAndSettle();
+  }
+
+  for (final locale in ['vi', 'en']) {
+    testWidgets(
+      '$locale QR denial, invalid scan and valid scan only preview at 200%',
+      (tester) async {
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        const methods = MethodChannel(
+          'dev.steenbakker.mobile_scanner/scanner/method',
+        );
+        const events = MethodChannel(
+          'dev.steenbakker.mobile_scanner/scanner/event',
+        );
+        const orientation = MethodChannel(
+          'dev.steenbakker.mobile_scanner/scanner/deviceOrientation',
+        );
+        const settings = MethodChannel('signvoice/speech');
+        var settingsOpened = 0;
+        messenger.setMockMethodCallHandler(
+          methods,
+          (call) async => switch (call.method) {
+            'state' => 2,
+            'request' => false,
+            _ => null,
+          },
+        );
+        messenger.setMockMethodCallHandler(events, (_) async => null);
+        messenger.setMockMethodCallHandler(orientation, (_) async => null);
+        messenger.setMockMethodCallHandler(settings, (call) async {
+          expect(call.method, 'openAppSettings');
+          settingsOpened++;
+          return true;
+        });
+        addTearDown(() {
+          for (final channel in [methods, events, orientation, settings]) {
+            messenger.setMockMethodCallHandler(channel, null);
+          }
+        });
+        final fixture = ClassroomFixture();
+        await mount(tester, fixture, scale: 2, locale: locale);
+        final t = lookupAppLocalizations(Locale(locale));
+        final scanButton = find.byTooltip(t.classScanQr);
+        expect(
+          tester.getSize(scanButton).shortestSide,
+          greaterThanOrEqualTo(48),
+        );
+        await tap(tester, scanButton);
+        expect(find.text(t.classQrPermission), findsOneWidget);
+        await tap(tester, find.text(t.classQrOpenSettings));
+        expect(settingsOpened, 1);
+        final scanner = tester.widget<MobileScanner>(
+          find.byType(MobileScanner),
+        );
+        scanner.onDetect!(
+          const BarcodeCapture(barcodes: [Barcode(rawValue: 'invalid')]),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text(t.classQrInvalid), findsOneWidget);
+        expect(fixture.writes, isEmpty);
+        scanner.onDetect!(
+          const BarcodeCapture(
+            barcodes: [
+              Barcode(
+                rawValue:
+                    'https://signvoice.id.vn/app/lop-cua-toi?code=ABCD-2345',
+              ),
+            ],
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(MobileScanner), findsNothing);
+        expect(
+          tester
+              .widget<TextField>(find.byKey(const Key('class-code')))
+              .controller!
+              .text,
+          'ABCD-2345',
+        );
+        expect(
+          fixture.calls.where((call) => call.url.path.endsWith('/preview')),
+          hasLength(1),
+        );
+        expect(fixture.writes, isEmpty);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
   }
 
   for (final route in [
@@ -219,21 +309,26 @@ void main() {
     (tester) async {
       final fixture = ClassroomFixture()..items = [myClassJson()];
       await mount(tester, fixture);
-      await tap(tester, button('Rời lớp'));
+      final leaveAction = find.byKey(const Key('class-leave'));
+      final confirmLeave = find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.widgetWithText(TextButton, 'Rời lớp'),
+      );
+      await tap(tester, leaveAction);
       expect(fixture.writes, isEmpty);
       await tap(tester, find.widgetWithText(TextButton, 'Hủy'));
       expect(fixture.writes, isEmpty);
-      await tap(tester, button('Rời lớp'));
+      await tap(tester, leaveAction);
       fixture.failPath = '/membership';
-      await tap(tester, find.widgetWithText(TextButton, 'Rời lớp'));
+      await tap(tester, confirmLeave);
       expect(find.text('Lớp ký hiệu'), findsOneWidget);
       expect(
         find.text('Lớp hoặc danh sách chờ đã đầy. Vui lòng liên hệ giáo viên.'),
         findsOneWidget,
       );
       fixture.failPath = null;
-      await tap(tester, button('Rời lớp'));
-      await tap(tester, find.widgetWithText(TextButton, 'Rời lớp'));
+      await tap(tester, leaveAction);
+      await tap(tester, confirmLeave);
       expect(find.text('Lớp ký hiệu'), findsNothing);
       expect(fixture.items, isEmpty);
     },
@@ -243,7 +338,7 @@ void main() {
   ) async {
     final fixture = ClassroomFixture()..items = [myClassJson()];
     await mount(tester, fixture);
-    await tap(tester, button('Đổi tên trong lớp'));
+    await tap(tester, find.byTooltip('Đổi tên trong lớp'));
     final field = find.byType(TextField).last;
     await tester.enterText(field, 'http://example.com');
     await tester.pumpAndSettle();
@@ -252,7 +347,7 @@ void main() {
     await tester.pumpAndSettle();
     await tap(tester, button('Lưu'));
     expect(fixture.items.single['classAlias'], 'Tên mới');
-    await tap(tester, button('Đổi tên trong lớp'));
+    await tap(tester, find.byTooltip('Đổi tên trong lớp'));
     await tap(tester, button('Dùng tên ngẫu nhiên an toàn'));
     expect(jsonDecode(fixture.writes.last.body), {'classAlias': null});
     expect(find.textContaining('Học viên aaaaaa'), findsOneWidget);

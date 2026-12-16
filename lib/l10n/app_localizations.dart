@@ -98,6 +98,72 @@ abstract class AppLocalizations {
     Locale('vi'),
   ];
 
+  /// No description provided for @classScanQr.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quét mã QR'**
+  String get classScanQr;
+
+  /// No description provided for @classQrInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã QR không hợp lệ. Hãy quét mã lớp SignVoice.'**
+  String get classQrInvalid;
+
+  /// No description provided for @classQrPermission.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cho phép dùng camera để quét mã lớp.'**
+  String get classQrPermission;
+
+  /// No description provided for @classQrUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được camera. Vui lòng thử lại.'**
+  String get classQrUnavailable;
+
+  /// No description provided for @classQrOpenSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở cài đặt'**
+  String get classQrOpenSettings;
+
+  /// No description provided for @classQrSettingsFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không mở được cài đặt. Hãy cấp quyền camera trong cài đặt ứng dụng.'**
+  String get classQrSettingsFailed;
+
+  /// No description provided for @classCodeShortHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chỉ xem trước, chưa tham gia ngay.'**
+  String get classCodeShortHint;
+
+  /// No description provided for @classAliasShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên trong lớp'**
+  String get classAliasShort;
+
+  /// No description provided for @classQrHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đưa mã QR lớp vào khung'**
+  String get classQrHint;
+
+  /// No description provided for @classQrTorchOn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật đèn pin'**
+  String get classQrTorchOn;
+
+  /// No description provided for @classQrTorchOff.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tắt đèn pin'**
+  String get classQrTorchOff;
+
   /// No description provided for @collectionPublishTitle.
   ///
   /// In vi, this message translates to:

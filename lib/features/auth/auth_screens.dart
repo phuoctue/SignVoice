@@ -1,7 +1,9 @@
 import '../../l10n/l10n.dart';
 import '../../l10n/localized_error.dart';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../providers/auth_provider.dart';
 import '../../services/auth/auth_service.dart';
@@ -35,6 +37,37 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   AuthProvider? auth;
   bool scheduled = false;
+  bool? introSeen;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadIntro();
+  }
+
+  Future<void> _loadIntro() async {
+    var seen = true;
+    try {
+      final prefs = await SharedPreferences.getInstance().timeout(
+        const Duration(seconds: 2),
+      );
+      seen = prefs.getBool('signvoice.introSeen') ?? false;
+      if (!seen) {
+        // Installation preference survives logout and account switches.
+        final saved = await prefs
+            .setBool('signvoice.introSeen', true)
+            .timeout(const Duration(seconds: 2));
+        if (!saved) seen = true;
+      }
+    } catch (_) {
+      // Optional onboarding must not block startup when storage is unavailable.
+      seen = true;
+    }
+    if (!mounted) return;
+    introSeen = seen;
+    _restoreSession();
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -50,6 +83,8 @@ class _SplashScreenState extends State<SplashScreen> {
   void _restoreSession() {
     if (!mounted ||
         scheduled ||
+        auth == null ||
+        (introSeen == null && !auth!.isAuthenticated) ||
         auth!.isLoading ||
         auth!.state == AuthState.initial) {
       return;
@@ -57,16 +92,22 @@ class _SplashScreenState extends State<SplashScreen> {
     scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      scheduled = false;
-      if (!auth!.isLoading && auth!.state != AuthState.initial) {
+      if (!auth!.isLoading &&
+          auth!.state != AuthState.initial &&
+          (auth!.isAuthenticated || introSeen != null)) {
+        final showIntro = introSeen == false && !auth!.isAuthenticated;
         openRoot(
           context,
           auth!.user?.isGuest == true
               ? 'S05'
               : auth!.isAuthenticated
               ? 'S08'
-              : 'S02',
+              : showIntro
+              ? 'S02'
+              : 'S05',
         );
+      } else {
+        scheduled = false;
       }
     });
   }
