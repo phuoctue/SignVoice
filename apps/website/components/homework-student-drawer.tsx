@@ -12,6 +12,7 @@ import {
   formatActiveDuration,
   formatVietnamDateTime,
   getMemberAssignments,
+  isRouteUnimplemented,
   type AssignmentProgressStatus,
   type MemberAssignmentRow,
 } from '../lib/homework';
@@ -35,10 +36,12 @@ function statusKey(status: AssignmentProgressStatus) {
 export function StudentProgressDrawer({
   classId,
   member,
+  onSummaryLoaded,
   onClose,
 }: {
   classId: string;
   member: ClassMember;
+  onSummaryLoaded?: (memberId: string, summary: { done: number; total: number }) => void;
   onClose: () => void;
 }) {
   const t = useT('classroom');
@@ -46,26 +49,32 @@ export function StudentProgressDrawer({
   const { request } = useAppAccount();
   const [items, setItems] = useState<MemberAssignmentRow[]>();
   const [busy, setBusy] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [errorKind, setErrorKind] = useState<'not_ready' | 'failed' | null>(null);
   const [revision, setRevision] = useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision triggers an explicit retry reload.
   useEffect(() => {
     const controller = new AbortController();
     setBusy(true);
-    setFailed(false);
+    setErrorKind(null);
     void getMemberAssignments(request, classId, member.memberId, { signal: controller.signal })
       .then(result => {
-        if (!controller.signal.aborted) setItems(result.items);
+        if (!controller.signal.aborted) {
+          setItems(result.items);
+          const done = result.items.filter(item => item.status === 'DONE' || item.status === 'DONE_LATE').length;
+          onSummaryLoaded?.(member.memberId, { done, total: result.items.length });
+        }
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setErrorKind(isRouteUnimplemented(error) ? 'not_ready' : 'failed');
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, [request, classId, member.memberId, revision]);
+  }, [request, classId, member.memberId, revision, onSummaryLoaded]);
 
   const timeUnits = { minutes: t('hwMinShort'), seconds: t('hwSecShort') };
   const doneCount = items?.filter(item => item.status === 'DONE' || item.status === 'DONE_LATE').length ?? 0;
@@ -106,14 +115,19 @@ export function StudentProgressDrawer({
 
         <div className="hw-drawer-body">
           {busy && <p role="status">{t('hwLoading')}</p>}
-          {failed && <LearningError message={t('hwLoadFailed')} retry={() => setRevision(v => v + 1)} />}
-          {!busy && !failed && items && !items.length && (
+          {errorKind && (
+            <LearningError
+              message={t(errorKind === 'not_ready' ? 'hwNotReady' : 'hwLoadFailed')}
+              retry={() => setRevision(v => v + 1)}
+            />
+          )}
+          {!busy && !errorKind && items && !items.length && (
             <div className="class-empty class-empty-small">
               <BookOpen size={32} aria-hidden="true" />
               <p>{t('hwDrawerEmpty')}</p>
             </div>
           )}
-          {!busy && !failed && items && items.length > 0 && (
+          {!busy && !errorKind && items && items.length > 0 && (
             <ul className="hw-drawer-list">
               {items.map(row => (
                 <li key={row.assignmentId} className="hw-drawer-card">

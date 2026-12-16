@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocale } from 'next-intl';
 import { ArrowRight, BookOpen, CalendarClock, CheckCircle2, Clock3, Play, RefreshCw, X } from 'lucide-react';
 import { useT } from '../lib/i18n/client';
@@ -14,10 +14,13 @@ import {
   formatActiveDuration,
   formatVietnamDateTime,
   getStudentAssignmentDetail,
+  isRouteUnimplemented,
   listMyAssignments,
+  pickNextAssignmentItem,
   studentAssignmentBucket,
   type AssignmentItemState,
   type AssignmentProgressStatus,
+  type MyAssignmentsSummary,
   type StudentAssignmentBucket,
   type StudentAssignmentDetail,
   type StudentAssignmentSummary,
@@ -51,13 +54,32 @@ function itemStateKey(state: AssignmentItemState) {
   }
 }
 
+function mergeUniqueMyAssignments(
+  existing: readonly StudentAssignmentSummary[],
+  incoming: readonly StudentAssignmentSummary[],
+): StudentAssignmentSummary[] {
+  const seen = new Set(existing.map(item => item.id));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.id)) {
+      seen.add(item.id);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
 export function StudentClassHomework({ classId }: { classId: string }) {
   const t = useT('classroom');
   const locale = useLocale();
   const { request } = useAppAccount();
   const [items, setItems] = useState<StudentAssignmentSummary[]>();
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
+  const [summary, setSummary] = useState<MyAssignmentsSummary>();
   const [busy, setBusy] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [errorKind, setErrorKind] = useState<'not_ready' | 'failed' | null>(null);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
   const [revision, setRevision] = useState(0);
   const [bucket, setBucket] = useState<StudentAssignmentBucket>('ALL');
   const [selectedId, setSelectedId] = useState<string>();
@@ -66,15 +88,21 @@ export function StudentClassHomework({ classId }: { classId: string }) {
   useEffect(() => {
     const controller = new AbortController();
     setBusy(true);
-    setFailed(false);
+    setErrorKind(null);
+    setLoadMoreFailed(false);
+    setNextCursor(null);
     void listMyAssignments(request, { classId, signal: controller.signal })
       .then(result => {
         if (!controller.signal.aborted) {
           setItems(result.items.filter(item => !item.classId || item.classId === classId));
+          setNextCursor(result.nextCursor);
+          setSummary(result.summary);
         }
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setErrorKind(isRouteUnimplemented(error) ? 'not_ready' : 'failed');
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setBusy(false);
@@ -82,15 +110,34 @@ export function StudentClassHomework({ classId }: { classId: string }) {
     return () => controller.abort();
   }, [request, classId, revision]);
 
-  const counts = useMemo(() => {
-    const list = items ?? [];
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setLoadMoreFailed(false);
+    try {
+      const result = await listMyAssignments(request, { classId, cursor: nextCursor });
+      const filtered = result.items.filter(item => !item.classId || item.classId === classId);
+      setItems(prev => mergeUniqueMyAssignments(prev ?? [], filtered));
+      setNextCursor(result.nextCursor);
+      if (result.summary) setSummary(result.summary);
+    } catch {
+      setLoadMoreFailed(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [nextCursor, loadingMore, request, classId]);
+
+  const counts = useMemo<Record<StudentAssignmentBucket, number | undefined>>(() => {
+    const allLoaded = nextCursor === null && items !== undefined;
     return {
-      ALL: list.length,
-      TODO: list.filter(item => studentAssignmentBucket(item.my.status) === 'TODO').length,
-      OVERDUE: list.filter(item => studentAssignmentBucket(item.my.status) === 'OVERDUE').length,
-      DONE: list.filter(item => studentAssignmentBucket(item.my.status) === 'DONE').length,
+      ALL: summary?.all ?? (allLoaded ? items.length : undefined),
+      TODO: summary?.todo ?? (allLoaded ? items.filter(item => studentAssignmentBucket(item.my.status) === 'TODO').length : undefined),
+      OVERDUE:
+        summary?.overdue ??
+        (allLoaded ? items.filter(item => studentAssignmentBucket(item.my.status) === 'OVERDUE').length : undefined),
+      DONE: summary?.done ?? (allLoaded ? items.filter(item => studentAssignmentBucket(item.my.status) === 'DONE').length : undefined),
     };
-  }, [items]);
+  }, [items, nextCursor, summary]);
 
   const visible = useMemo(() => (items ? filterStudentAssignments(items, bucket) : []), [items, bucket]);
   const timeUnits = { minutes: t('hwMinShort'), seconds: t('hwSecShort') };
@@ -120,16 +167,21 @@ export function StudentClassHomework({ classId }: { classId: string }) {
               onClick={() => setBucket(key)}
             >
               <span>{t(labelKey)}</span>
-              <span className="hw-chip-count">{counts[key]}</span>
+              {counts[key] !== undefined && <span className="hw-chip-count">{counts[key]}</span>}
             </button>
           ))}
         </fieldset>
       </div>
 
       {busy && !items && <p role="status">{t('hwLoading')}</p>}
-      {failed && <LearningError message={t('hwLoadFailed')} retry={() => setRevision(v => v + 1)} />}
+      {errorKind && (
+        <LearningError
+          message={t(errorKind === 'not_ready' ? 'hwNotReady' : 'hwLoadFailed')}
+          retry={() => setRevision(v => v + 1)}
+        />
+      )}
 
-      {!busy && !failed && items && !visible.length && <p className="class-muted">{t('hwStudentEmpty')}</p>}
+      {!busy && !errorKind && items && !visible.length && !nextCursor && <p className="class-muted">{t('hwStudentEmpty')}</p>}
 
       {visible.length > 0 && (
         <ul className="hw-student-list">
@@ -171,14 +223,15 @@ export function StudentClassHomework({ classId }: { classId: string }) {
                 </div>
               </div>
               <div className="hw-student-card-actions">
-                <AppLink
+                <button
+                  type="button"
                   className="teacher-primary"
-                  href={assignmentPracticeHref(item)}
                   data-testid={`student-hw-practice-${item.id}`}
+                  onClick={() => setSelectedId(item.id)}
                 >
                   <Play size={15} aria-hidden="true" />
                   {t('hwStudentDoHomework')}
-                </AppLink>
+                </button>
                 <button
                   type="button"
                   className="teacher-secondary"
@@ -192,6 +245,23 @@ export function StudentClassHomework({ classId }: { classId: string }) {
             </li>
           ))}
         </ul>
+      )}
+
+      {!errorKind && nextCursor && (
+        <div className="class-actions hw-load-more-row">
+          <button
+            type="button"
+            className="teacher-secondary"
+            data-testid="student-hw-load-more"
+            disabled={loadingMore}
+            onClick={() => {
+              void loadMore();
+            }}
+          >
+            {t(loadingMore ? 'hwLoadingMore' : 'hwLoadMore')}
+          </button>
+          {loadMoreFailed && <span className="class-error" role="alert">{t('hwLoadFailed')}</span>}
+        </div>
       )}
 
       {selectedId && (
@@ -219,20 +289,22 @@ function StudentAssignmentDetailModal({
   const { request } = useAppAccount();
   const [detail, setDetail] = useState<StudentAssignmentDetail>();
   const [busy, setBusy] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [errorKind, setErrorKind] = useState<'not_ready' | 'failed' | null>(null);
   const [revision, setRevision] = useState(0);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision reloads detail on retry.
   useEffect(() => {
     const controller = new AbortController();
     setBusy(true);
-    setFailed(false);
+    setErrorKind(null);
     void getStudentAssignmentDetail(request, classId, assignmentId, { signal: controller.signal })
       .then(result => {
         if (!controller.signal.aborted) setDetail(result);
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setErrorKind(isRouteUnimplemented(error) ? 'not_ready' : 'failed');
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setBusy(false);
@@ -241,6 +313,8 @@ function StudentAssignmentDetailModal({
   }, [request, classId, assignmentId, revision]);
 
   const timeUnits = { minutes: t('hwMinShort'), seconds: t('hwSecShort') };
+  const nextItem = detail ? pickNextAssignmentItem(detail.items) : undefined;
+  const continueHref = detail && nextItem ? assignmentPracticeHref(detail, nextItem) : null;
 
   return (
     <ModalDialog
@@ -270,7 +344,12 @@ function StudentAssignmentDetailModal({
 
         <div className="hw-drawer-body">
           {busy && <p role="status">{t('hwLoading')}</p>}
-          {failed && <LearningError message={t('hwLoadFailed')} retry={() => setRevision(v => v + 1)} />}
+          {errorKind && (
+            <LearningError
+              message={t(errorKind === 'not_ready' ? 'hwNotReady' : 'hwLoadFailed')}
+              retry={() => setRevision(v => v + 1)}
+            />
+          )}
           {detail && (
             <>
               {detail.instructions && <p className="hw-assignment-desc">{detail.instructions}</p>}
@@ -294,43 +373,52 @@ function StudentAssignmentDetailModal({
                     ({detail.my.done}/{detail.my.total})
                   </span>
                 </div>
-                <AppLink
-                  className="teacher-primary"
-                  href={assignmentPracticeHref(detail)}
-                  data-testid="student-detail-practice-btn"
-                >
-                  <Play size={16} aria-hidden="true" />
-                  {t('hwStudentDoHomework')}
-                </AppLink>
+                {continueHref && (
+                  <AppLink
+                    className="teacher-primary"
+                    href={continueHref}
+                    data-testid="student-detail-practice-btn"
+                  >
+                    <Play size={16} aria-hidden="true" />
+                    {t('hwStudentContinue')}
+                  </AppLink>
+                )}
               </div>
 
               <h3 className="hw-items-heading">{t('hwStudentItemsTitle')}</h3>
               <ul className="hw-item-list">
-                {detail.items.map(item => (
-                  <li key={`${item.kind}:${item.refId}`} className="hw-item-row" data-state={item.state}>
-                    <div className="hw-item-title">
-                      {item.state === 'DONE' ? (
-                        <CheckCircle2 size={16} className="hw-item-icon-done" aria-hidden="true" />
-                      ) : item.state === 'NEEDS_REVIEW' ? (
-                        <RefreshCw size={15} className="hw-item-icon-review" aria-hidden="true" />
-                      ) : (
-                        <BookOpen size={15} aria-hidden="true" />
-                      )}
-                      <strong>{item.title}</strong>
-                    </div>
-                    <div className="hw-item-end">
-                      <span className="hw-item-state" data-state={item.state}>
-                        {t(itemStateKey(item.state))}
-                      </span>
-                      {item.state !== 'UNAVAILABLE' && (
-                        <AppLink className="teacher-secondary hw-item-link" href={assignmentPracticeHref(detail, item)}>
-                          {t('hwStudentLearnItem')}
-                          <ArrowRight size={14} aria-hidden="true" />
-                        </AppLink>
-                      )}
-                    </div>
-                  </li>
-                ))}
+                {detail.items.map(item => {
+                  const itemHref = assignmentPracticeHref(detail, item);
+                  return (
+                    <li key={`${item.kind}:${item.refId}`} className="hw-item-row" data-state={item.state}>
+                      <div className="hw-item-title">
+                        {item.state === 'DONE' ? (
+                          <CheckCircle2 size={16} className="hw-item-icon-done" aria-hidden="true" />
+                        ) : item.state === 'NEEDS_REVIEW' ? (
+                          <RefreshCw size={15} className="hw-item-icon-review" aria-hidden="true" />
+                        ) : (
+                          <BookOpen size={15} aria-hidden="true" />
+                        )}
+                        <strong>{item.title}</strong>
+                      </div>
+                      <div className="hw-item-end">
+                        <span className="hw-item-state" data-state={item.state}>
+                          {t(itemStateKey(item.state))}
+                        </span>
+                        {itemHref && (
+                          <AppLink
+                            className="teacher-secondary hw-item-link"
+                            href={itemHref}
+                            data-testid={`student-item-practice-${item.refId}`}
+                          >
+                            {t('hwStudentLearnItem')}
+                            <ArrowRight size={14} aria-hidden="true" />
+                          </AppLink>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </>
           )}

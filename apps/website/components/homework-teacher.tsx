@@ -39,6 +39,7 @@ import {
 import { decodeCollections } from '../app/(app)/app/tu-dien/bo-suu-tap/collection-data';
 import {
   MAX_ASSIGNMENT_ITEMS,
+  boardSummaryCounts,
   cancelClassAssignment,
   createClassAssignment,
   filterTeacherAssignments,
@@ -47,15 +48,18 @@ import {
   formatVietnamDateTime,
   getAssignmentProgress,
   isAssignmentOverdue,
+  isRouteUnimplemented,
   sortProgressRows,
   updateClassAssignment,
   type AssignmentCreateInput,
   type AssignmentProgressBoard,
+  type AssignmentProgressRow,
   type AssignmentProgressStatus,
   type BoardSortKey,
   type SortDirection,
   type TeacherAssignment,
   type TeacherAssignmentFilter,
+  type TeacherAssignmentListSummary,
 } from '../lib/homework';
 
 function statusLabelKey(status: AssignmentProgressStatus) {
@@ -90,26 +94,56 @@ function defaultDueLocal(): string {
   return toDatetimeLocalValue(tomorrow.toISOString());
 }
 
+function mergeUniqueStudents(
+  existing: readonly AssignmentProgressRow[],
+  incoming: readonly AssignmentProgressRow[],
+): AssignmentProgressRow[] {
+  const seen = new Set(existing.map(row => row.memberId));
+  const merged = [...existing];
+  for (const row of incoming) {
+    if (!seen.has(row.memberId)) {
+      seen.add(row.memberId);
+      merged.push(row);
+    }
+  }
+  return merged;
+}
+
 export function HomeworkTeacherTab({
   classId,
   active,
   assignments,
+  filter,
+  onFilterChange,
+  summary,
+  classAssignmentCount,
+  nextCursor,
   busy,
-  failed,
+  loadingMore,
+  loadMoreFailed,
+  errorKind,
   reload,
+  onLoadMore,
   onPendingConsent,
 }: {
   classId: string;
   active: boolean;
   assignments: TeacherAssignment[] | undefined;
+  filter: TeacherAssignmentFilter;
+  onFilterChange: (next: TeacherAssignmentFilter) => void;
+  summary?: TeacherAssignmentListSummary;
+  classAssignmentCount?: number;
+  nextCursor: string | null;
   busy: boolean;
-  failed: boolean;
+  loadingMore: boolean;
+  loadMoreFailed: boolean;
+  errorKind: 'not_ready' | 'failed' | null;
   reload: () => void;
+  onLoadMore: () => void;
   onPendingConsent?: (count: number) => void;
 }) {
   const t = useT('classroom');
   const locale = useLocale();
-  const [filter, setFilter] = useState<TeacherAssignmentFilter>('ALL');
   const [selectedId, setSelectedId] = useState<string>();
   const [wizardOpen, setWizardOpen] = useState(false);
   const [bannerNotice, setBannerNotice] = useState('');
@@ -124,15 +158,19 @@ export function HomeworkTeacherTab({
     [assignments, filter],
   );
 
-  const filterCounts = useMemo(() => {
-    const list = assignments ?? [];
+  const filterCounts = useMemo<Record<TeacherAssignmentFilter, number | undefined>>(() => {
+    const completeAllLoaded = filter === 'ALL' && nextCursor === null && assignments !== undefined;
     return {
-      ALL: list.length,
-      ACTIVE: filterTeacherAssignments(list, 'ACTIVE').length,
-      OVERDUE: filterTeacherAssignments(list, 'OVERDUE').length,
-      CANCELLED: filterTeacherAssignments(list, 'CANCELLED').length,
+      ALL: summary?.all ?? (completeAllLoaded ? assignments.length : undefined),
+      ACTIVE:
+        summary?.active ??
+        (completeAllLoaded
+          ? filterTeacherAssignments(assignments, 'ACTIVE').length
+          : classAssignmentCount),
+      OVERDUE: summary?.overdue ?? (completeAllLoaded ? filterTeacherAssignments(assignments, 'OVERDUE').length : undefined),
+      CANCELLED: summary?.cancelled ?? (completeAllLoaded ? filterTeacherAssignments(assignments, 'CANCELLED').length : undefined),
     };
-  }, [assignments]);
+  }, [assignments, filter, nextCursor, summary, classAssignmentCount]);
 
   if (selectedAssignment) {
     return (
@@ -173,10 +211,10 @@ export function HomeworkTeacherTab({
               type="button"
               className="hw-filter-chip"
               aria-pressed={filter === key}
-              onClick={() => setFilter(key)}
+              onClick={() => onFilterChange(key)}
             >
               <span>{t(labelKey)}</span>
-              <span className="hw-chip-count">{filterCounts[key]}</span>
+              {filterCounts[key] !== undefined && <span className="hw-chip-count">{filterCounts[key]}</span>}
             </button>
           ))}
         </fieldset>
@@ -197,9 +235,14 @@ export function HomeworkTeacherTab({
       </div>
 
       {busy && !assignments && <p role="status">{t('hwLoading')}</p>}
-      {failed && <LearningError message={t('hwLoadFailed')} retry={reload} />}
+      {errorKind && (
+        <LearningError
+          message={t(errorKind === 'not_ready' ? 'hwNotReady' : 'hwLoadFailed')}
+          retry={reload}
+        />
+      )}
 
-      {assignments && !visibleAssignments.length && (
+      {!errorKind && assignments && !visibleAssignments.length && !nextCursor && (
         <div className="class-empty">
           <span className="class-illustration" aria-hidden="true">
             <BookOpen size={40} />
@@ -221,7 +264,7 @@ export function HomeworkTeacherTab({
             const overdue = isAssignmentOverdue(item);
             const totalStudents =
               item.counts.notStarted + item.counts.inProgress + item.counts.done + item.counts.late;
-            const donePct = totalStudents > 0 ? Math.round((item.counts.done / totalStudents) * 100) : 0;
+            const donePct = totalStudents > 0 ? Math.min(100, Math.round((item.counts.done / totalStudents) * 100)) : 0;
             return (
               <li key={item.id} className="hw-assignment-card" data-cancelled={item.status === 'CANCELLED' ? 'true' : undefined}>
                 <div className="hw-assignment-main">
@@ -286,6 +329,21 @@ export function HomeworkTeacherTab({
         </ul>
       )}
 
+      {!errorKind && nextCursor && (
+        <div className="class-actions hw-load-more-row">
+          <button
+            type="button"
+            className="teacher-secondary"
+            data-testid="hw-assignments-load-more"
+            disabled={loadingMore}
+            onClick={onLoadMore}
+          >
+            {t(loadingMore ? 'hwLoadingMore' : 'hwLoadMore')}
+          </button>
+          {loadMoreFailed && <span className="class-error" role="alert">{t('hwLoadFailed')}</span>}
+        </div>
+      )}
+
       {wizardOpen && (
         <CreateAssignmentWizard
           classId={classId}
@@ -324,7 +382,9 @@ function AssignmentProgressBoardView({
   const tooltipId = useId();
   const [board, setBoard] = useState<AssignmentProgressBoard>();
   const [busy, setBusy] = useState(true);
-  const [failed, setFailed] = useState(false);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [loadMoreFailed, setLoadMoreFailed] = useState(false);
+  const [errorKind, setErrorKind] = useState<'not_ready' | 'failed' | null>(null);
   const [revision, setRevision] = useState(0);
   const [statusFilter, setStatusFilter] = useState<'ALL' | AssignmentProgressStatus>('ALL');
   const [sortKey, setSortKey] = useState<BoardSortKey>('displayName');
@@ -338,26 +398,58 @@ function AssignmentProgressBoardView({
   const [confirmEdit, setConfirmEdit] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
 
+  const serverStatusFilter = statusFilter === 'ALL' ? undefined : statusFilter;
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision forces an explicit refresh.
   useEffect(() => {
     const controller = new AbortController();
     setBusy(true);
-    setFailed(false);
-    void getAssignmentProgress(request, classId, assignment.id, { signal: controller.signal })
+    setErrorKind(null);
+    setLoadMoreFailed(false);
+    void getAssignmentProgress(request, classId, assignment.id, {
+      status: serverStatusFilter,
+      signal: controller.signal,
+    })
       .then(data => {
         if (!controller.signal.aborted) {
           setBoard(data);
           onPendingConsent?.(data.summary.pendingConsent);
         }
       })
-      .catch(() => {
-        if (!controller.signal.aborted) setFailed(true);
+      .catch(error => {
+        if (!controller.signal.aborted) {
+          setErrorKind(isRouteUnimplemented(error) ? 'not_ready' : 'failed');
+        }
       })
       .finally(() => {
         if (!controller.signal.aborted) setBusy(false);
       });
     return () => controller.abort();
-  }, [request, classId, assignment.id, revision, onPendingConsent]);
+  }, [request, classId, assignment.id, serverStatusFilter, revision, onPendingConsent]);
+
+  const loadMoreStudents = useCallback(async () => {
+    if (!board?.nextCursor || loadingMore) return;
+    setLoadingMore(true);
+    setLoadMoreFailed(false);
+    try {
+      const nextPage = await getAssignmentProgress(request, classId, assignment.id, {
+        status: serverStatusFilter,
+        cursor: board.nextCursor,
+      });
+      setBoard(prev => {
+        if (!prev) return nextPage;
+        return {
+          ...nextPage,
+          students: mergeUniqueStudents(prev.students, nextPage.students),
+        };
+      });
+      onPendingConsent?.(nextPage.summary.pendingConsent);
+    } catch {
+      setLoadMoreFailed(true);
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [board?.nextCursor, loadingMore, request, classId, assignment.id, serverStatusFilter, onPendingConsent]);
 
   useEffect(() => {
     setEditDraft({
@@ -387,16 +479,21 @@ function AssignmentProgressBoardView({
   }, [board, statusFilter, sortKey, sortDir]);
 
   const statusCounts = useMemo(() => {
-    const list = board?.students ?? [];
-    return {
-      ALL: list.length,
-      NOT_STARTED: list.filter(r => r.status === 'NOT_STARTED').length,
-      IN_PROGRESS: list.filter(r => r.status === 'IN_PROGRESS').length,
-      DONE: list.filter(r => r.status === 'DONE').length,
-      DONE_LATE: list.filter(r => r.status === 'DONE_LATE').length,
-      LATE: list.filter(r => r.status === 'LATE').length,
-    };
-  }, [board]);
+    if (!board) {
+      return {
+        ALL: undefined,
+        NOT_STARTED: undefined,
+        IN_PROGRESS: undefined,
+        DONE: undefined,
+        DONE_LATE: undefined,
+        LATE: undefined,
+      };
+    }
+    return boardSummaryCounts(board.summary, {
+      loadedCount: board.students.length,
+      allRowsLoaded: statusFilter === 'ALL' && board.nextCursor === null,
+    });
+  }, [board, statusFilter]);
 
   const sortIcon = (key: BoardSortKey) => {
     if (sortKey !== key) return <ArrowUpDown size={13} aria-hidden="true" />;
@@ -548,7 +645,12 @@ function AssignmentProgressBoardView({
       )}
 
       {busy && !board && <p role="status">{t('hwLoading')}</p>}
-      {failed && <LearningError message={t('hwLoadFailed')} retry={() => setRevision(v => v + 1)} />}
+      {errorKind && (
+        <LearningError
+          message={t(errorKind === 'not_ready' ? 'hwNotReady' : 'hwLoadFailed')}
+          retry={() => setRevision(v => v + 1)}
+        />
+      )}
 
       {board && (
         <div className="hw-board-layout">
@@ -574,7 +676,7 @@ function AssignmentProgressBoardView({
                     onClick={() => setStatusFilter(key)}
                   >
                     <span>{t(labelKey)}</span>
-                    <span className="hw-chip-count">{statusCounts[key]}</span>
+                    {statusCounts[key] !== undefined && <span className="hw-chip-count">{statusCounts[key]}</span>}
                   </button>
                 ))}
               </fieldset>
@@ -739,6 +841,23 @@ function AssignmentProgressBoardView({
                   ))}
                 </ul>
               </>
+            )}
+
+            {board.nextCursor && (
+              <div className="class-actions hw-load-more-row">
+                <button
+                  type="button"
+                  className="teacher-secondary"
+                  data-testid="hw-board-load-more"
+                  disabled={loadingMore}
+                  onClick={() => {
+                    void loadMoreStudents();
+                  }}
+                >
+                  {t(loadingMore ? 'hwLoadingMore' : 'hwLoadMore')}
+                </button>
+                {loadMoreFailed && <span className="class-error" role="alert">{t('hwLoadFailed')}</span>}
+              </div>
             )}
           </div>
 

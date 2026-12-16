@@ -98,6 +98,7 @@ function VideoPracticeInner({
 	startSession,
 	skipSentenceStage = false,
 	storageScope,
+	assignmentId,
 	labels,
 	request,
 	back,
@@ -116,6 +117,7 @@ function VideoPracticeInner({
 	startSession?: (signal: AbortSignal, seedSalt?: string) => Promise<PracticeSession>;
 	skipSentenceStage?: boolean;
 	storageScope?: string;
+	assignmentId?: string;
 	labels?: {
 		back?: string;
 		done?: string;
@@ -246,6 +248,8 @@ function VideoPracticeInner({
 					unit.id,
 					"WATCH_AND_PICK_MEANING",
 					controller.signal,
+					false,
+					assignmentId,
 				);
 				if (controller.signal.aborted) return;
 				setSentenceExercise(exercise);
@@ -270,7 +274,7 @@ function VideoPracticeInner({
 				}
 			}
 		},
-		[request],
+		[assignmentId, request],
 	);
 
 	const runComplete = useCallback(
@@ -282,7 +286,12 @@ function VideoPracticeInner({
 			setCompleteState({ status: "saving", skipRemaining });
 			setFocusTick((tick) => tick + 1);
 			try {
-				const result = await completePracticeSession(request, sessionId, { skipRemaining }, controller.signal);
+				const result = await completePracticeSession(
+					request,
+					sessionId,
+					{ skipRemaining, ...(assignmentId ? { assignmentId } : {}) },
+					controller.signal,
+				);
 				if (controller.signal.aborted) return;
 				clearPracticeSessionId(sessionKey);
 				setCompleteState({ status: "saved", result });
@@ -292,7 +301,7 @@ function VideoPracticeInner({
 					let picked: SentenceUnitItem[] = [];
 					let totalUnlocked = 0;
 					try {
-						const sentenceData = await fetchTopicSentences(request, topicId, controller.signal);
+						const sentenceData = await fetchTopicSentences(request, topicId, controller.signal, assignmentId);
 						if (controller.signal.aborted) return;
 						picked = pickPracticeSentenceUnits(sentenceData.units, MAX_STAGE2_SENTENCES);
 						totalUnlocked = sentenceData.summary.unlocked;
@@ -323,7 +332,7 @@ function VideoPracticeInner({
 				if (completeAbortRef.current === controller) completeAbortRef.current = null;
 			}
 		},
-		[loadSentenceExercise, request, sessionKey, skipSentenceStage, startCooldown, topicId],
+		[assignmentId, loadSentenceExercise, request, sessionKey, skipSentenceStage, startCooldown, topicId],
 	);
 
 	const applyLoadedSession = useCallback(
@@ -392,7 +401,12 @@ function VideoPracticeInner({
 							: await startPracticeSession(
 									request,
 									topicId,
-									{ page, review: true, ...(mode.seedSalt ? { seedSalt: mode.seedSalt } : {}) },
+									{
+										page,
+										review: true,
+										...(mode.seedSalt ? { seedSalt: mode.seedSalt } : {}),
+										...(assignmentId ? { assignmentId } : {}),
+									},
 									controller.signal,
 								);
 				if (controller.signal.aborted) return;
@@ -418,7 +432,7 @@ function VideoPracticeInner({
 				if (loadAbortRef.current === controller) loadAbortRef.current = null;
 			}
 		},
-		[applyLoadedSession, page, request, sessionKey, startCooldown, topicId],
+		[applyLoadedSession, assignmentId, page, request, sessionKey, startCooldown, topicId],
 	);
 
 	useEffect(() => {
@@ -496,7 +510,12 @@ function VideoPracticeInner({
 		setSyncNotice("");
 		setPendingAnswer(payload);
 		try {
-			const nextVerdict = await submitPracticeAnswer(request, session.sessionId, payload, controller.signal);
+			const nextVerdict = await submitPracticeAnswer(
+				request,
+				session.sessionId,
+				assignmentId ? { ...payload, assignmentId } : payload,
+				controller.signal,
+			);
 			if (controller.signal.aborted) return;
 			// GET supplies camera content only after the server has locked all same-target quiz first attempts.
       const fresh = await getPracticeSession(request, session.sessionId, controller.signal);
@@ -672,6 +691,7 @@ function VideoPracticeInner({
 				payload.unitId,
 				{ exerciseId: payload.exerciseId, choiceId: payload.choiceId },
 				controller.signal,
+				assignmentId,
 			);
 			if (controller.signal.aborted) return;
 			setPendingSentenceAnswer(null);
@@ -1054,7 +1074,7 @@ function VideoPracticeInner({
   if (question.direction === "CAMERA" && question.locked) return <p role="status">{t("answerTheQuizToUnlock")}</p>;
   if (question.direction === "CAMERA") return (
     <SessionCameraPractice key={question.questionId} question={question} topicId={topicId}
-      sessionId={session.sessionId} request={request}
+      sessionId={session.sessionId} assignmentId={assignmentId} request={request}
       onBack={back} onResync={() => void resyncCurrentSession(session.sessionId, queue)}
       onLoaded={(fresh) => applyLoadedSession(fresh, queue)}
       onSkip={() => {
@@ -1452,8 +1472,8 @@ function VideoPracticeInner({
 	);
 }
 
-function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded, onSkip, onBack, onResync }: {
-  question: CameraSessionQuestion; topicId: string; sessionId: string; request: RequestFn;
+function SessionCameraPractice({ question, topicId, sessionId, assignmentId, request, onLoaded, onSkip, onBack, onResync }: {
+  question: CameraSessionQuestion; topicId: string; sessionId: string; assignmentId?: string; request: RequestFn;
   onLoaded: (session: PracticeSession) => void; onSkip: () => void; onBack: () => void; onResync: () => void;
 }) {
   const t = useT("learningStudy");
@@ -1474,7 +1494,11 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
     if (saving) return;
     setPending(attemptId); setSaving(true); setError("");
     try {
-      await submitPracticeCameraResult(request, sessionId, { questionId: question.questionId, attemptId });
+      await submitPracticeCameraResult(request, sessionId, {
+        questionId: question.questionId,
+        attemptId,
+        ...(assignmentId ? { assignmentId } : {}),
+      });
       const fresh = await getPracticeSession(request, sessionId);
       if (active.current) { setPending(undefined); onLoaded(fresh); }
     } catch { if (active.current) setError(t("couldnTSaveTheCamera")); }
@@ -1529,7 +1553,7 @@ function SessionCameraPractice({ question, topicId, sessionId, request, onLoaded
         </button>
       </div>
     )}
-    {policy && !saving && !pending && <CameraPracticePanel topicId={topicId} entryId={question.entryId}
+    {policy && !saving && !pending && <CameraPracticePanel topicId={topicId} entryId={question.entryId} assignmentId={assignmentId}
       wordLabel={question.prompt.label} wordStage="LEARNING" cameraStatus="NONE" cameraExempt={question.cameraExempt}
       sampleVideoUrl={question.sample?.videoUrl} samplePosterUrl={question.sample?.posterUrl}
       signTemplate={question.signTemplate} policy={{ ...policy, requiredForProgress: question.required }} request={request}

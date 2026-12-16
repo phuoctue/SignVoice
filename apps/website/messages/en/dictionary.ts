@@ -136,4 +136,8 @@ export default {
   reportReasonIncorrectVideo: "Incorrect sign video",
   reportReasonInappropriate: "Inappropriate content",
   reportReasonOther: "Other reason",
+  assignmentContextLabel: "Working on an assigned exercise",
+  assignmentMarkRemembered: "Mark as remembered",
+  assignmentProgressSaved: "Assignment progress saved.",
+  assignmentProgressFailed: "Unable to save assignment progress. Please try again.",
 } satisfies Record<keyof typeof vi, string>;

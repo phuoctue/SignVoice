@@ -43,6 +43,7 @@ export type CameraPracticePanelProps = {
 	cameraExempt?: boolean;
 	topicId: string;
 	entryId: string;
+	assignmentId?: string;
 	wordLabel: string;
 	wordStage: "LEARNING" | "REMEMBERED" | "REVIEW";
 	cameraStatus: CameraStatus;
@@ -316,6 +317,7 @@ function ActiveCameraPracticePanel({
 	samplePosterUrl,
 	policy,
 	request,
+	assignmentId,
 	onAttemptConfirmed,
 	onReviewSample,
 	onPolicyStale,
@@ -325,6 +327,7 @@ function ActiveCameraPracticePanel({
 	const practice = useCameraPractice({
 		topicId,
 		entryId,
+		assignmentId,
 		signTemplate,
 		policy,
 		request,

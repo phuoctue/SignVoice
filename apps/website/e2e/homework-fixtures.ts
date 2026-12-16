@@ -6,7 +6,7 @@ import type {
   StudentAssignmentDetail,
   StudentAssignmentSummary,
   TeacherAssignment,
-} from './homework.ts';
+} from '../lib/homework.ts';
 
 const DEMO_TOPIC_ID = '111111111111111111111111';
 const DEMO_ASSIGNMENT_1 = 'a11111111111111111111111';
@@ -365,5 +365,3 @@ export function createHomeworkFixtureStore() {
     },
   };
 }
-
-export const homeworkFixtureFallback = createHomeworkFixtureStore();

@@ -140,7 +140,12 @@ const classroom = {
   hwConsent2026Banner: 'Class sharing terms updated to version 2026-12-16: adds start/completion times, estimated active time and accuracy within assigned work only. Email, camera videos, outside activity and other classes remain private.',
   hwConsent2026Detail: 'Version 2026-12-16: Your teacher sees your alias, assignment progress, start/completion times, estimated active time and accuracy within assigned work. Email, camera videos, activity outside assignments and other classes are never shared.',
   hwLoadFailed: 'Unable to load assignments.',
+  hwNotReady: 'Homework feature is not ready yet',
   hwLoading: 'Loading assignments…',
+  hwLoadMore: 'Load more',
+  hwLoadingMore: 'Loading more…',
+  hwStudentContinue: 'Continue',
+  hwMemberProgressUnknown: 'Open student details to view assignment progress',
   hwCloseDetail: 'Close assignment details',
 };
 export default classroom;

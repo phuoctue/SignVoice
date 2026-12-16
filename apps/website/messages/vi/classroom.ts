@@ -140,7 +140,12 @@ const classroom = {
   hwConsent2026Banner: 'Điều khoản lớp học cập nhật lên phiên bản 2026-12-16: bổ sung thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác chỉ trong bài giao. Email, video camera, hoạt động ngoài bài giao và lớp khác luôn riêng tư.',
   hwConsent2026Detail: 'Phiên bản 2026-12-16: Giáo viên thấy bí danh, tiến độ bài giao, thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác trong bài giao. Không bao giờ chia sẻ email, video camera, hoạt động ngoài bài giao hay lớp khác.',
   hwLoadFailed: 'Chưa tải được danh sách bài tập.',
+  hwNotReady: 'Tính năng bài tập chưa sẵn sàng',
   hwLoading: 'Đang tải bài tập…',
+  hwLoadMore: 'Xem thêm',
+  hwLoadingMore: 'Đang tải thêm…',
+  hwStudentContinue: 'Làm tiếp',
+  hwMemberProgressUnknown: 'Mở chi tiết học sinh để xem tiến độ bài tập',
   hwCloseDetail: 'Đóng chi tiết bài tập',
 };
 export default classroom;

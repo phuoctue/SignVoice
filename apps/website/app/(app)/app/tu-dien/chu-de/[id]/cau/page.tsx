@@ -14,6 +14,8 @@ function TopicSentencesContent() {
 	const reviewOnly = search.get("review") === "1";
 	const initialUnitId = search.get("unit") ?? undefined;
 	const initialContentVersion = search.has("version") ? Number(search.get("version")) : undefined;
+	const rawAssignmentId = search.get("assignmentId");
+	const assignmentId = rawAssignmentId && isObjectId(rawAssignmentId) ? rawAssignmentId.toLowerCase() : undefined;
 	if (!isObjectId(params.id) || params.id.length !== 24) {
 		return (
 			<div className="sentence-page">
@@ -31,11 +33,12 @@ function TopicSentencesContent() {
 	const topicId = params.id.toLowerCase();
 	return (
 		<SentenceUnitScreen
-			key={`${topicId}:${reviewOnly}:${initialUnitId}:${initialContentVersion}`}
+			key={`${topicId}:${reviewOnly}:${initialUnitId}:${initialContentVersion}:${assignmentId ?? ""}`}
 			topicId={topicId}
 			reviewOnly={reviewOnly}
 			initialUnitId={initialUnitId}
 			initialContentVersion={initialContentVersion}
+			assignmentId={assignmentId}
 		/>
 	);
 }

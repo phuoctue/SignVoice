@@ -1,6 +1,5 @@
 import { ApiError, type createAppSession } from './app-session.ts';
 import { record } from './auth-session.ts';
-import { homeworkFixtureFallback } from './homework-fixtures.ts';
 
 const objectId = /^[a-f\d]{24}$/i;
 
@@ -94,10 +93,24 @@ export type AssignmentProgressSummary = {
   inProgress: number;
   done: number;
   late: number;
-  doneLate: number;
+  doneLate?: number;
   cameraNotApplicable: number;
   avgActiveSeconds: number;
   pendingConsent: number;
+};
+
+export type TeacherAssignmentListSummary = {
+  all?: number;
+  active?: number;
+  overdue?: number;
+  cancelled?: number;
+};
+
+export type MyAssignmentsSummary = {
+  all?: number;
+  todo?: number;
+  overdue?: number;
+  done?: number;
 };
 
 export type AssignmentProgressBoard = {
@@ -137,6 +150,8 @@ export type StudentAssignmentProgress = {
   startedAt: string | null;
   completedAt: string | null;
   activeSeconds: number;
+  accuracy?: number | null;
+  late?: boolean;
 };
 
 export type StudentAssignmentItem = {
@@ -283,13 +298,53 @@ export function decodeTeacherAssignment(value: unknown): TeacherAssignment | und
   };
 }
 
-export function decodeTeacherAssignmentList(value: unknown): { items: TeacherAssignment[]; nextCursor: string | null } | undefined {
+function decodeOpaqueCursor(value: unknown): string | null {
+  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : null;
+}
+
+function decodeTeacherAssignmentSummary(value: unknown): TeacherAssignmentListSummary | undefined {
+  const row = record(value);
+  if (!row) return undefined;
+  const all = safeNonNegativeInt(row.all);
+  const active = safeNonNegativeInt(row.active);
+  const overdue = safeNonNegativeInt(row.overdue);
+  const cancelled = safeNonNegativeInt(row.cancelled);
+  const summary: TeacherAssignmentListSummary = {
+    ...(all !== undefined ? { all } : {}),
+    ...(active !== undefined ? { active } : {}),
+    ...(overdue !== undefined ? { overdue } : {}),
+    ...(cancelled !== undefined ? { cancelled } : {}),
+  };
+  return Object.keys(summary).length ? summary : undefined;
+}
+
+function decodeMyAssignmentsSummary(value: unknown): MyAssignmentsSummary | undefined {
+  const row = record(value);
+  if (!row) return undefined;
+  const all = safeNonNegativeInt(row.all);
+  const todo = safeNonNegativeInt(row.todo);
+  const overdue = safeNonNegativeInt(row.overdue);
+  const done = safeNonNegativeInt(row.done);
+  const summary: MyAssignmentsSummary = {
+    ...(all !== undefined ? { all } : {}),
+    ...(todo !== undefined ? { todo } : {}),
+    ...(overdue !== undefined ? { overdue } : {}),
+    ...(done !== undefined ? { done } : {}),
+  };
+  return Object.keys(summary).length ? summary : undefined;
+}
+
+export function decodeTeacherAssignmentList(
+  value: unknown,
+): { items: TeacherAssignment[]; nextCursor: string | null; summary?: TeacherAssignmentListSummary } | undefined {
   const row = record(value);
   const items = decodeList(row?.items, decodeTeacherAssignment);
   if (!items) return undefined;
+  const summary = decodeTeacherAssignmentSummary(row?.summary);
   return {
     items,
-    nextCursor: typeof row?.nextCursor === 'string' && objectId.test(row.nextCursor) ? row.nextCursor : null,
+    nextCursor: decodeOpaqueCursor(row?.nextCursor),
+    ...(summary ? { summary } : {}),
   };
 }
 
@@ -381,7 +436,7 @@ export function decodeAssignmentProgressBoard(value: unknown): AssignmentProgres
   ) {
     return undefined;
   }
-  const doneLate = safeNonNegativeInt(summaryRow?.doneLate) ?? students.filter(student => student.status === 'DONE_LATE').length;
+  const doneLate = safeNonNegativeInt(summaryRow?.doneLate);
   return {
     assignmentId: row.assignmentId,
     total,
@@ -390,7 +445,7 @@ export function decodeAssignmentProgressBoard(value: unknown): AssignmentProgres
       inProgress,
       done,
       late,
-      doneLate,
+      ...(doneLate !== undefined ? { doneLate } : {}),
       cameraNotApplicable,
       avgActiveSeconds,
       pendingConsent,
@@ -400,7 +455,7 @@ export function decodeAssignmentProgressBoard(value: unknown): AssignmentProgres
       visible: hardWordsRow?.visible === true,
       items: hardWordItems,
     },
-    nextCursor: typeof row.nextCursor === 'string' && row.nextCursor.trim() ? row.nextCursor : null,
+    nextCursor: decodeOpaqueCursor(row.nextCursor),
   };
 }
 
@@ -461,6 +516,7 @@ function decodeMyProgress(value: unknown): StudentAssignmentProgress | undefined
   const startedAt = safeNullableIso(row?.startedAt);
   const completedAt = safeNullableIso(row?.completedAt);
   const activeSeconds = safeNonNegativeInt(row?.activeSeconds ?? 0);
+  const accuracy = row?.accuracy === undefined ? undefined : safeAccuracy(row.accuracy);
   if (
     done === undefined ||
     total === undefined ||
@@ -470,7 +526,8 @@ function decodeMyProgress(value: unknown): StudentAssignmentProgress | undefined
     !PROGRESS_STATUSES.includes(row?.status as AssignmentProgressStatus) ||
     startedAt === undefined ||
     completedAt === undefined ||
-    activeSeconds === undefined
+    activeSeconds === undefined ||
+    (row?.accuracy !== undefined && accuracy === undefined)
   ) {
     return undefined;
   }
@@ -483,6 +540,8 @@ function decodeMyProgress(value: unknown): StudentAssignmentProgress | undefined
     startedAt,
     completedAt,
     activeSeconds,
+    ...(accuracy !== undefined ? { accuracy } : {}),
+    ...(typeof row?.late === 'boolean' ? { late: row.late } : {}),
   };
 }
 
@@ -525,13 +584,17 @@ export function decodeStudentAssignmentSummary(value: unknown): StudentAssignmen
   };
 }
 
-export function decodeMyAssignments(value: unknown): { items: StudentAssignmentSummary[]; nextCursor: string | null } | undefined {
+export function decodeMyAssignments(
+  value: unknown,
+): { items: StudentAssignmentSummary[]; nextCursor: string | null; summary?: MyAssignmentsSummary } | undefined {
   const row = record(value);
   const items = decodeList(row?.items, decodeStudentAssignmentSummary);
   if (!items) return undefined;
+  const summary = decodeMyAssignmentsSummary(row?.summary);
   return {
     items,
-    nextCursor: typeof row?.nextCursor === 'string' && objectId.test(row.nextCursor) ? row.nextCursor : null,
+    nextCursor: decodeOpaqueCursor(row?.nextCursor),
+    ...(summary ? { summary } : {}),
   };
 }
 
@@ -689,55 +752,99 @@ export function needsConsent20261216(membership: { consentCurrent: boolean; cons
 }
 
 /**
- * Builds an existing learning/practice route carrying `?assignmentId=...` (CLASSROOM_API.md §6.1).
+ * Picks the next actionable item in a student assignment detail (A3):
+ * first TODO or NEEDS_REVIEW item, falling back to the first available item (never UNAVAILABLE).
+ */
+export function pickNextAssignmentItem(
+  items: readonly StudentAssignmentItem[],
+): StudentAssignmentItem | undefined {
+  const actionable = items.find(
+    item => (item.state === 'TODO' || item.state === 'NEEDS_REVIEW') && objectId.test(item.refId),
+  );
+  if (actionable) return actionable;
+  return items.find(item => item.state !== 'UNAVAILABLE' && objectId.test(item.refId));
+}
+
+/**
+ * Builds an existing learning/practice route for a specific assignment snapshot item
+ * carrying `?assignmentId=...` (CLASSROOM_API.md §6.1).
+ * Never routes to the general ReviewHub (`/app/tu-dien/on-tap`).
  */
 export function assignmentPracticeHref(
   assignment: Pick<StudentAssignmentSummary, 'id' | 'kind' | 'source'>,
-  item?: Pick<StudentAssignmentItem, 'kind' | 'refId' | 'state'>,
-): string {
-  if (!objectId.test(assignment.id)) return '/app/tu-dien';
+  item?: Pick<StudentAssignmentItem, 'kind' | 'refId' | 'state' | 'contentVersion'>,
+): string | null {
+  if (!objectId.test(assignment.id)) return null;
+  if (!item || item.state === 'UNAVAILABLE' || !objectId.test(item.refId)) return null;
   const params = new URLSearchParams({ assignmentId: assignment.id });
-  if (item && item.state !== 'UNAVAILABLE' && objectId.test(item.refId)) {
-    if (item.kind === 'WORD') {
-      if (assignment.kind === 'TOPIC' && assignment.source?.topicId && objectId.test(assignment.source.topicId)) {
-        params.set('study', '1');
-        params.set('entryId', item.refId);
-        return `/app/tu-dien/chu-de/${assignment.source.topicId}?${params}`;
-      }
-      return `/app/tu-dien/${item.refId}?${params}`;
+  if (item.kind === 'WORD') {
+    if (assignment.source?.topicId && objectId.test(assignment.source.topicId)) {
+      params.set('study', '1');
+      params.set('entryId', item.refId);
+      return `/app/tu-dien/chu-de/${assignment.source.topicId}?${params}`;
     }
-    if (item.kind === 'SENTENCE' && assignment.source?.topicId && objectId.test(assignment.source.topicId)) {
+    return `/app/tu-dien/${item.refId}?${params}`;
+  }
+  if (item.kind === 'SENTENCE') {
+    params.set('unit', item.refId);
+    if (item.contentVersion !== undefined) params.set('version', String(item.contentVersion));
+    if (assignment.source?.topicId && objectId.test(assignment.source.topicId)) {
       return `/app/tu-dien/chu-de/${assignment.source.topicId}/cau?${params}`;
     }
+    return `/app/tu-dien/on-tap/cau?${params}`;
   }
-  if (assignment.kind === 'TOPIC' && assignment.source?.topicId && objectId.test(assignment.source.topicId)) {
-    params.set('study', '1');
-    return `/app/tu-dien/chu-de/${assignment.source.topicId}?${params}`;
-  }
-  if (assignment.kind === 'COLLECTION' && assignment.source?.collectionId && objectId.test(assignment.source.collectionId)) {
-    return `/app/tu-dien/bo-suu-tap/${assignment.source.collectionId}?${params}`;
-  }
-  return `/app/tu-dien/on-tap?${params}`;
+  return null;
 }
 
 export function isRouteUnimplemented(error: unknown): boolean {
   return error instanceof ApiError && (error.status === 501 || (error.status === 404 && error.code === 'ROUTE_NOT_FOUND'));
 }
 
-// Thin API client layer — trivial to keep as-is when HWBE1 lands.
+export function decodeCancelledAssignment(value: unknown): { status: 'CANCELLED' } | undefined {
+  if (value === undefined || value === null) return { status: 'CANCELLED' };
+  const row = record(value);
+  if (!row) return undefined;
+  if (row.status !== undefined && row.status !== 'CANCELLED') return undefined;
+  return { status: 'CANCELLED' };
+}
+
+export function boardSummaryCounts(
+  summary: AssignmentProgressSummary,
+  options?: { loadedCount?: number; allRowsLoaded?: boolean },
+) {
+  const doneLate = summary.doneLate;
+  let all: number | undefined;
+  if (doneLate !== undefined) {
+    all = summary.notStarted + summary.inProgress + summary.done + summary.late + doneLate;
+  } else if (summary.done === 0 || summary.late === 0) {
+    // HWBE1: DONE_LATE contributes to both done and late; when either is 0, there is no overlap.
+    all = summary.notStarted + summary.inProgress + summary.done + summary.late;
+  } else if (options?.allRowsLoaded && options.loadedCount !== undefined) {
+    all = options.loadedCount;
+  }
+  return {
+    ALL: all,
+    NOT_STARTED: summary.notStarted,
+    IN_PROGRESS: summary.inProgress,
+    DONE: summary.done,
+    DONE_LATE: doneLate,
+    LATE: summary.late,
+  };
+}
+
+// Thin API client layer — errors propagate directly (never fabricates fixture rows).
 
 export async function listClassAssignments(
   request: ApiRequest,
   classId: string,
-  options?: { status?: AssignmentStatus; signal?: AbortSignal },
+  options?: { status?: 'ACTIVE' | 'OVERDUE' | 'CANCELLED'; cursor?: string; limit?: number; signal?: AbortSignal },
 ) {
-  const qs = options?.status ? `?status=${options.status}` : '';
-  try {
-    return await request(`/api/v1/classes/${classId}/assignments${qs}`, decodeTeacherAssignmentList, { signal: options?.signal });
-  } catch (error) {
-    if (isRouteUnimplemented(error)) return homeworkFixtureFallback.listClassAssignments(classId);
-    throw error;
-  }
+  const params = new URLSearchParams();
+  if (options?.status) params.set('status', options.status);
+  if (options?.cursor) params.set('cursor', options.cursor);
+  if (options?.limit) params.set('limit', String(options.limit));
+  const qs = params.toString() ? `?${params}` : '';
+  return request(`/api/v1/classes/${classId}/assignments${qs}`, decodeTeacherAssignmentList, { signal: options?.signal });
 }
 
 export async function createClassAssignment(
@@ -745,15 +852,10 @@ export async function createClassAssignment(
   classId: string,
   input: AssignmentCreateInput,
 ) {
-  try {
-    return await request(`/api/v1/classes/${classId}/assignments`, decodeCreatedAssignment, {
-      method: 'POST',
-      body: input,
-    });
-  } catch (error) {
-    if (isRouteUnimplemented(error)) return homeworkFixtureFallback.createClassAssignment(classId, input);
-    throw error;
-  }
+  return request(`/api/v1/classes/${classId}/assignments`, decodeCreatedAssignment, {
+    method: 'POST',
+    body: input,
+  });
 }
 
 export async function updateClassAssignment(
@@ -762,15 +864,10 @@ export async function updateClassAssignment(
   assignmentId: string,
   input: AssignmentUpdateInput,
 ) {
-  try {
-    return await request(`/api/v1/classes/${classId}/assignments/${assignmentId}`, decodeTeacherAssignment, {
-      method: 'PATCH',
-      body: input,
-    });
-  } catch (error) {
-    if (isRouteUnimplemented(error)) return homeworkFixtureFallback.updateClassAssignment(classId, assignmentId, input);
-    throw error;
-  }
+  return request(`/api/v1/classes/${classId}/assignments/${assignmentId}`, decodeTeacherAssignment, {
+    method: 'PATCH',
+    body: input,
+  });
 }
 
 export async function cancelClassAssignment(
@@ -778,31 +875,26 @@ export async function cancelClassAssignment(
   classId: string,
   assignmentId: string,
 ) {
-  try {
-    return await request(`/api/v1/classes/${classId}/assignments/${assignmentId}`, value => record(value) ?? { status: 'CANCELLED' }, {
-      method: 'DELETE',
-      body: {},
-    });
-  } catch (error) {
-    if (isRouteUnimplemented(error)) return homeworkFixtureFallback.cancelClassAssignment(classId, assignmentId);
-    throw error;
-  }
+  return request(`/api/v1/classes/${classId}/assignments/${assignmentId}`, decodeCancelledAssignment, {
+    method: 'DELETE',
+    body: {},
+  });
 }
 
 export async function getAssignmentProgress(
   request: ApiRequest,
   classId: string,
   assignmentId: string,
-  options?: { signal?: AbortSignal },
+  options?: { status?: AssignmentProgressStatus; cursor?: string; limit?: number; signal?: AbortSignal },
 ) {
-  try {
-    return await request(`/api/v1/classes/${classId}/assignments/${assignmentId}/progress`, decodeAssignmentProgressBoard, {
-      signal: options?.signal,
-    });
-  } catch (error) {
-    if (isRouteUnimplemented(error)) return homeworkFixtureFallback.getAssignmentProgress(classId, assignmentId);
-    throw error;
-  }
+  const params = new URLSearchParams();
+  if (options?.status) params.set('status', options.status);
+  if (options?.cursor) params.set('cursor', options.cursor);
+  if (options?.limit) params.set('limit', String(options.limit));
+  const qs = params.toString() ? `?${params}` : '';
+  return request(`/api/v1/classes/${classId}/assignments/${assignmentId}/progress${qs}`, decodeAssignmentProgressBoard, {
+    signal: options?.signal,
+  });
 }
 
 export async function getMemberAssignments(
@@ -811,27 +903,22 @@ export async function getMemberAssignments(
   memberId: string,
   options?: { signal?: AbortSignal },
 ) {
-  try {
-    return await request(`/api/v1/classes/${classId}/members/${memberId}/assignments`, decodeMemberAssignments, {
-      signal: options?.signal,
-    });
-  } catch (error) {
-    if (isRouteUnimplemented(error)) return homeworkFixtureFallback.getMemberAssignments(classId, memberId);
-    throw error;
-  }
+  return request(`/api/v1/classes/${classId}/members/${memberId}/assignments`, decodeMemberAssignments, {
+    signal: options?.signal,
+  });
 }
 
 export async function listMyAssignments(
   request: ApiRequest,
-  options?: { classId?: string; signal?: AbortSignal },
+  options?: { classId?: string; status?: AssignmentProgressStatus; cursor?: string; limit?: number; signal?: AbortSignal },
 ) {
-  const qs = options?.classId ? `?classId=${options.classId}` : '';
-  try {
-    return await request(`/api/v1/me/assignments${qs}`, decodeMyAssignments, { signal: options?.signal });
-  } catch (error) {
-    if (isRouteUnimplemented(error)) return homeworkFixtureFallback.listMyAssignments(options?.classId);
-    throw error;
-  }
+  const params = new URLSearchParams();
+  if (options?.classId) params.set('classId', options.classId);
+  if (options?.status) params.set('status', options.status);
+  if (options?.cursor) params.set('cursor', options.cursor);
+  if (options?.limit) params.set('limit', String(options.limit));
+  const qs = params.toString() ? `?${params}` : '';
+  return request(`/api/v1/me/assignments${qs}`, decodeMyAssignments, { signal: options?.signal });
 }
 
 export async function getStudentAssignmentDetail(
@@ -840,12 +927,24 @@ export async function getStudentAssignmentDetail(
   assignmentId: string,
   options?: { signal?: AbortSignal },
 ) {
-  try {
-    return await request(`/api/v1/classes/${classId}/assignments/${assignmentId}`, decodeStudentAssignmentDetail, {
-      signal: options?.signal,
-    });
-  } catch (error) {
-    if (isRouteUnimplemented(error)) return homeworkFixtureFallback.getStudentAssignmentDetail(classId, assignmentId);
-    throw error;
-  }
+  return request(`/api/v1/classes/${classId}/assignments/${assignmentId}`, decodeStudentAssignmentDetail, {
+    signal: options?.signal,
+  });
+}
+
+export async function saveWordProgress(
+  request: ApiRequest,
+  entryId: string,
+  stage: 'LEARNING' | 'REMEMBERED' | 'REVIEW',
+  options?: { assignmentId?: string; signal?: AbortSignal },
+) {
+  const assignmentId = options?.assignmentId && objectId.test(options.assignmentId) ? options.assignmentId.toLowerCase() : undefined;
+  return request(`/api/v1/learning/words/${entryId.toLowerCase()}/progress`, value => record(value) ?? {}, {
+    method: 'PATCH',
+    body: {
+      stage,
+      ...(assignmentId ? { assignmentId } : {}),
+    },
+    signal: options?.signal,
+  });
 }

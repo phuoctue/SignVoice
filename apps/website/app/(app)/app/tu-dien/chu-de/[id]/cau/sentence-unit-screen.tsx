@@ -732,12 +732,14 @@ function SentenceUnitScreen({
 	fromTodayReview = false,
 	initialUnitId,
 	initialContentVersion,
+	assignmentId,
 }: {
 	topicId?: string;
 	reviewOnly?: boolean;
 	fromTodayReview?: boolean;
 	initialUnitId?: string;
 	initialContentVersion?: number;
+	assignmentId?: string;
 }) {
 	const t = useT("learningStudy");
 	const label = useStudyLabel();
@@ -860,7 +862,7 @@ function SentenceUnitScreen({
 								requestedTopicId || undefined,
 								signal,
 							)
-						: fetchTopicSentences(request, requestedTopicId, signal),
+						: fetchTopicSentences(request, requestedTopicId, signal, assignmentId),
 					reviewOnly && fromTodayReview ? refreshTodayQueue(signal) : Promise.resolve(undefined),
 				]);
 				if (signal?.aborted) return;
@@ -922,7 +924,7 @@ function SentenceUnitScreen({
 				if (!signal?.aborted && !silent) setLoading(false);
 			}
 		},
-		[activeUnitId, fromTodayReview, refreshTodayQueue, request, requestedTopicId, reviewOnly, sessionKey, initialUnitId, initialContentVersion],
+		[activeUnitId, assignmentId, fromTodayReview, refreshTodayQueue, request, requestedTopicId, reviewOnly, sessionKey, initialUnitId, initialContentVersion],
 	);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: reloadSeq triggers explicit user retry/refresh; activeUnitId should not re-trigger GET.
@@ -937,7 +939,7 @@ function SentenceUnitScreen({
 		const controller = new AbortController();
 		setTopicContext(undefined);
 		if (!topicId) return;
-		void request(topicPageUrl(topicId, 1, "LEARNING"), decodeTopic, {
+		void request(topicPageUrl(topicId, 1, "LEARNING", assignmentId), decodeTopic, {
 			signal: controller.signal,
 		})
 			.then((topic) => {
@@ -951,7 +953,7 @@ function SentenceUnitScreen({
 			})
 			.catch(() => {});
 		return () => controller.abort();
-	}, [request, topicId]);
+	}, [assignmentId, request, topicId]);
 
 	useEffect(() => {
 		return () => {
@@ -998,6 +1000,7 @@ function SentenceUnitScreen({
 					mode,
 					controller.signal,
 					reviewOnly,
+					assignmentId,
 				);
 				if (controller.signal.aborted) return;
 				if (initialUnitId === created.unitId && initialContentVersion !== undefined) {
@@ -1044,7 +1047,7 @@ function SentenceUnitScreen({
 				}
 			}
 		},
-		[loadUnits, request, reviewOnly, initialUnitId, initialContentVersion],
+		[assignmentId, loadUnits, request, reviewOnly, initialUnitId, initialContentVersion],
 	);
 
 	// Auto-load an exercise for the selected unlocked unit if we don't already have an unexpired one cached.
@@ -1129,7 +1132,7 @@ function SentenceUnitScreen({
 			setSubmitError(undefined);
 			const key = `${unit.id}:${exercise.type}`;
 			try {
-				const rawResult = await submitSentenceAnswer(request, unit.id, payload, controller.signal);
+				const rawResult = await submitSentenceAnswer(request, unit.id, payload, controller.signal, assignmentId);
 				if (controller.signal.aborted) return;
 				const previous = sessionVerdicts.current.get(unit.id)?.verdict;
 				const result = mergeReplayedVerdict(rawResult, previous);
@@ -1189,7 +1192,7 @@ function SentenceUnitScreen({
 				}
 			}
 		},
-		[fromTodayReview, loadUnits, persistSession, refreshTodayQueue, request, reviewOnly],
+		[assignmentId, fromTodayReview, loadUnits, persistSession, refreshTodayQueue, request, reviewOnly],
 	);
 
 	const handleSubmitWatch = useCallback(() => {

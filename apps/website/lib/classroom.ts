@@ -13,7 +13,6 @@ export type ClassSummary = {
   joinCodeActive: boolean;
   assignmentCount?: number;
   dueSoonCount?: number;
-  pendingConsent?: number;
 };
 export type ClassMember = {
   memberId: string;
@@ -21,8 +20,6 @@ export type ClassMember = {
   note: string;
   state: 'ACTIVE' | 'PENDING';
   joinedAt?: string;
-  assignmentsDone?: number;
-  assignmentsTotal?: number;
 };
 export type ClassPreview = {className: string; teacherName: string; teacherVerified: boolean; joinMode: 'OPEN' | 'APPROVE'; consentVersion: string};
 export type MyClass = {classId: string; name: string; teacherName: string; teacherVerified: boolean; state: 'ACTIVE' | 'PENDING'; role: 'TEACHER' | 'STUDENT'; classAlias: string; archived: boolean; suspended: boolean; consentCurrent: boolean; consentVersion: string; studentPath: string | null};
@@ -42,7 +39,6 @@ function summary(value: unknown): ClassSummary | undefined {
     studentCount: row.studentCount, pendingCount: row.pendingCount, joinCodeActive: row.joinCodeActive === true,
     ...(typeof row.assignmentCount === 'number' && row.assignmentCount >= 0 ? {assignmentCount: Math.floor(row.assignmentCount)} : {}),
     ...(typeof row.dueSoonCount === 'number' && row.dueSoonCount >= 0 ? {dueSoonCount: Math.floor(row.dueSoonCount)} : {}),
-    ...(typeof row.pendingConsent === 'number' && row.pendingConsent >= 0 ? {pendingConsent: Math.floor(row.pendingConsent)} : {}),
   };
 }
 export function decodeClasses(value: unknown) {
@@ -61,8 +57,6 @@ export function decodeMembers(value: unknown) {
     return {
       memberId: row.memberId, displayName: row.displayName, note: typeof row.note === 'string' ? row.note : '', state: row.state as ClassMember['state'],
       ...(typeof row.joinedAt === 'string' ? {joinedAt: row.joinedAt} : {}),
-      ...(typeof row.assignmentsDone === 'number' && row.assignmentsDone >= 0 ? {assignmentsDone: Math.floor(row.assignmentsDone)} : {}),
-      ...(typeof row.assignmentsTotal === 'number' && row.assignmentsTotal >= 0 ? {assignmentsTotal: Math.floor(row.assignmentsTotal)} : {}),
     };
   });
   return items ? {items} : undefined;

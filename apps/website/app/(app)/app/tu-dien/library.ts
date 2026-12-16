@@ -34,6 +34,7 @@ export type LibraryEntry = {
 	cameraExempt?: boolean;
 	id: string;
 	word: string;
+	categoryId?: string;
 	categoryName: string;
 	definition: string;
   meaningEn?: MeaningEn;
@@ -134,6 +135,13 @@ export function decodeLibraryEntry(
 	const item = record(value);
 	if (!item || !isObjectId(item._id) || typeof item.word !== "string") return;
 	const category = record(item.categoryId);
+	const rawCategoryId =
+		typeof item.categoryId === "string"
+			? item.categoryId
+			: typeof category?._id === "string"
+				? category._id
+				: undefined;
+	const categoryId = isObjectId(rawCategoryId) ? rawCategoryId.toLowerCase() : undefined;
 	const categoryName =
 		typeof category?.name === "string" && category.name.trim()
 			? category.name
@@ -150,6 +158,7 @@ export function decodeLibraryEntry(
 		word: item.word,
 		...(decodeCaptionRegion(item.captionRegion) ? {captionRegion: decodeCaptionRegion(item.captionRegion)} : {}),
 		cameraExempt: item.cameraExempt === true,
+		...(categoryId ? { categoryId } : {}),
 		categoryName,
 		definition: typeof item.definition === "string" ? item.definition : "",
     meaningEn: decodeMeaningEn(item.meaningEn),

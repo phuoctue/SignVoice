@@ -19,13 +19,23 @@ export function decodeStudyCursor(value: unknown): StudyCursor | undefined {
     contentVersion: typeof row.contentVersion === 'string' ? row.contentVersion : null,
     ...(typeof row.fallbackReason === 'string' ? {fallbackReason: row.fallbackReason} : {})};
 }
-export function readStudyCursor(request: SessionRequest, topicId: string, signal?: AbortSignal, entryId?: string) {
-  return request(`/api/v1/learning/topics/${topicId}/cursor${entryId ? `?entryId=${entryId}` : ''}`, decodeStudyCursor, {signal});
+const objectId = /^[a-f\d]{24}$/i;
+function validAssignmentId(value?: string): string | undefined {
+  return value && objectId.test(value) ? value.toLowerCase() : undefined;
 }
-export async function saveStudyCursor(request: SessionRequest, topicId: string, entryId: string, expectedVersion: number, signal?: AbortSignal) {
+export function readStudyCursor(request: SessionRequest, topicId: string, signal?: AbortSignal, entryId?: string, assignmentId?: string) {
+  const params = new URLSearchParams();
+  if (entryId) params.set('entryId', entryId);
+  const aid = validAssignmentId(assignmentId);
+  if (aid) params.set('assignmentId', aid);
+  const qs = params.toString() ? `?${params}` : '';
+  return request(`/api/v1/learning/topics/${topicId}/cursor${qs}`, decodeStudyCursor, {signal});
+}
+export async function saveStudyCursor(request: SessionRequest, topicId: string, entryId: string, expectedVersion: number, signal?: AbortSignal, assignmentId?: string) {
+  const aid = validAssignmentId(assignmentId);
   try {
     return {cursor: await request(`/api/v1/learning/topics/${topicId}/cursor`, decodeStudyCursor,
-      {method: 'PATCH', body: {entryId, expectedVersion}, signal}), conflict: false};
+      {method: 'PATCH', body: {entryId, expectedVersion, ...(aid ? {assignmentId: aid} : {})}, signal}), conflict: false};
   } catch (error) {
     const cursor = error instanceof ApiError && error.code === 'CURSOR_CONFLICT' ? decodeStudyCursor(error.data) : undefined;
     if (cursor) return {cursor, conflict: true};

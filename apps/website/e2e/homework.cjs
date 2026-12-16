@@ -1,5 +1,12 @@
-// Homework UI e2e with isolated API fixtures covering teacher create wizard,
-// progress board, per-student P5 drawer, and student homework + 2026-12-16 re-consent.
+// Homework UI e2e with isolated Playwright route fixtures (never bundled in production).
+// Covers:
+// 1. 501 and 404 ROUTE_NOT_FOUND error states ("Tính năng bài tập chưa sẵn sàng", no fabricated rows).
+// 2. Direct entry to Học sinh tab, lazy P5 member summary ("—" until loaded), pendingConsent only from loaded P1.
+// 3. Opaque cursor two-page pagination & server summaries for A2, P1, and A6.
+// 4. Teacher create wizard, edit/cancel confirm dialogs, disabled Sắp có controls, hard words.
+// 5. Student 2026-12-16 re-consent, source-less A3 detail via Làm bài -> Làm tiếp -> entry learning/practice screen
+//    forwarding assignmentId on topic word-list, practice create, answer, and complete requests.
+// 6. WCAG 2.2 AA axe-core audit and 1440px / 360px layout checks.
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -32,6 +39,21 @@ const assignmentCreatedId = 'a30000000000000000000003';
 const memberA = 'b10000000000000000000001';
 const memberB = 'b20000000000000000000002';
 const memberC = 'b30000000000000000000003';
+const wordBo = '300000000000000000000011';
+const wordMe = '300000000000000000000012';
+const wordAnh = '300000000000000000000013';
+const wordChi = '300000000000000000000014';
+const practiceSessionId = '600000000000000000000001';
+const q1Id = '11111111-2222-4333-8444-555555555551';
+const opt1Id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee1';
+const opt2Id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee2';
+const opt3Id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee3';
+const opt4Id = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeee4';
+const videoPath = `/sign-media/${'a'.repeat(64)}.mp4`;
+
+const OPAQUE_A2_CURSOR = 'opaque:a2:page=2;v1==';
+const OPAQUE_P1_CURSOR = 'opaque:p1:alias=Nam+C.|b30000000000000000000003';
+const OPAQUE_A6_CURSOR = 'opaque:a6:page=2;v1==';
 
 const tomorrowIso = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
 const yesterdayIso = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -154,7 +176,6 @@ function createState() {
             { refId: '300000000000000000000002', title: 'cảm ơn', kind: 'WORD' },
           ],
         },
-        nextCursor: null,
       },
     ],
     [
@@ -211,15 +232,15 @@ function createState() {
           },
         ],
         hardWords: { visible: false, items: [] },
-        nextCursor: null,
       },
     ],
   ]);
 
+  // Strict contract M1 member DTO (no undocumented assignmentsDone/assignmentsTotal fields).
   const members = [
-    { memberId: memberA, displayName: 'Minh A.', note: 'Học đều đặn', state: 'ACTIVE', joinedAt: '2026-12-14T00:00:00Z', assignmentsDone: 2, assignmentsTotal: 2 },
-    { memberId: memberB, displayName: 'Lan B.', note: '', state: 'ACTIVE', joinedAt: '2026-12-14T02:00:00Z', assignmentsDone: 1, assignmentsTotal: 2 },
-    { memberId: memberC, displayName: 'Nam C.', note: '', state: 'ACTIVE', joinedAt: '2026-12-15T00:00:00Z', assignmentsDone: 0, assignmentsTotal: 2 },
+    { memberId: memberA, displayName: 'Minh A.', note: 'Học đều đặn', state: 'ACTIVE', joinedAt: '2026-12-14T00:00:00Z' },
+    { memberId: memberB, displayName: 'Lan B.', note: '', state: 'ACTIVE', joinedAt: '2026-12-14T02:00:00Z' },
+    { memberId: memberC, displayName: 'Nam C.', note: '', state: 'ACTIVE', joinedAt: '2026-12-15T00:00:00Z' },
   ];
 
   return {
@@ -229,10 +250,13 @@ function createState() {
     studentConsentVersion: '2026-12-11',
     studentConsentCurrent: false,
     writes: [],
+    paginationCursors: [],
+    learningAssignmentCalls: [],
+    practiceAnswered: false,
   };
 }
 
-async function setupContext(browser, state, role) {
+async function setupContext(browser, state, role, options = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' });
   await fixtures(context);
   await context.route('**/api/v1/**', route => {
@@ -242,6 +266,7 @@ async function setupContext(browser, state, role) {
     const method = req.method();
     const body = method === 'GET' ? null : req.postDataJSON();
     const ok = (data, status = 200) => route.fulfill({ status, json: { success: true, data } });
+    const fail = (status, code, message) => route.fulfill({ status, json: { success: false, error: { code, message } } });
 
     if (p.endsWith('/auth/me')) {
       return ok({
@@ -281,6 +306,7 @@ async function setupContext(browser, state, role) {
       });
     }
     if (p === `/api/v1/classes/${classId}`) {
+      // Strict contract C3 class DTO (NO undocumented pendingConsent field).
       return ok({
         id: classId,
         name: 'Test',
@@ -292,7 +318,6 @@ async function setupContext(browser, state, role) {
         joinCodeActive: true,
         assignmentCount: state.assignments.filter(a => a.status === 'ACTIVE').length,
         dueSoonCount: 1,
-        pendingConsent: 1,
       });
     }
     if (p === `/api/v1/classes/${classId}/members`) {
@@ -300,6 +325,9 @@ async function setupContext(browser, state, role) {
       return ok({ items: state.members.filter(m => m.state === st), nextCursor: null });
     }
     if (p === `/api/v1/classes/${classId}/assignments`) {
+      if (options.unimplementedTeacher) {
+        return fail(options.unimplementedTeacher.status, options.unimplementedTeacher.code, 'Not implemented');
+      }
       if (method === 'POST') {
         state.writes.push({ op: 'create', body });
         const created = {
@@ -370,19 +398,64 @@ async function setupContext(browser, state, role) {
           hardWords: {
             visible: true,
             items: [
-              { refId: '300000000000000000000011', title: 'bố', kind: 'WORD' },
-              { refId: '300000000000000000000012', title: 'mẹ', kind: 'WORD' },
+              { refId: wordBo, title: 'bố', kind: 'WORD' },
+              { refId: wordMe, title: 'mẹ', kind: 'WORD' },
             ],
           },
-          nextCursor: null,
         });
         return ok({ assignment: created }, 201);
       }
-      return ok({ items: state.assignments, nextCursor: null });
+
+      const statusParam = url.searchParams.get('status');
+      const cursorParam = url.searchParams.get('cursor');
+      const now = Date.now();
+      const filtered =
+        statusParam === 'OVERDUE'
+          ? state.assignments.filter(a => a.status === 'ACTIVE' && Date.parse(a.dueAt) < now)
+          : statusParam
+            ? state.assignments.filter(a => a.status === statusParam)
+            : state.assignments;
+      const summary = {
+        all: state.assignments.length,
+        active: state.assignments.filter(a => a.status === 'ACTIVE' && Date.parse(a.dueAt) >= now).length,
+        overdue: state.assignments.filter(a => a.status === 'ACTIVE' && Date.parse(a.dueAt) < now).length,
+        cancelled: state.assignments.filter(a => a.status === 'CANCELLED').length,
+      };
+      if (filtered.length > 1) {
+        if (!cursorParam) {
+          return ok({ items: filtered.slice(0, 1), nextCursor: OPAQUE_A2_CURSOR, summary });
+        }
+        if (cursorParam === OPAQUE_A2_CURSOR) {
+          state.paginationCursors.push({ route: 'A2', cursor: cursorParam });
+          return ok({ items: filtered.slice(1), nextCursor: null, summary });
+        }
+      }
+      return ok({ items: filtered, nextCursor: null, summary });
     }
     const progressMatch = p.match(new RegExp(`^/api/v1/classes/${classId}/assignments/([a-f0-9]{24})/progress$`));
     if (progressMatch) {
-      return ok(state.boards.get(progressMatch[1]) || state.boards.get(assignmentExistingId));
+      const board = state.boards.get(progressMatch[1]) || state.boards.get(assignmentExistingId);
+      const statusParam = url.searchParams.get('status');
+      const cursorParam = url.searchParams.get('cursor');
+      const matchingStudents = statusParam ? board.students.filter(s => s.status === statusParam) : board.students;
+      if (matchingStudents.length > 2) {
+        if (!cursorParam) {
+          return ok({
+            ...board,
+            students: matchingStudents.slice(0, 2),
+            nextCursor: OPAQUE_P1_CURSOR,
+          });
+        }
+        if (cursorParam === OPAQUE_P1_CURSOR) {
+          state.paginationCursors.push({ route: 'P1', cursor: cursorParam });
+          return ok({
+            ...board,
+            students: matchingStudents.slice(2),
+            nextCursor: null,
+          });
+        }
+      }
+      return ok({ ...board, students: matchingStudents, nextCursor: null });
     }
     const detailMatch = p.match(new RegExp(`^/api/v1/classes/${classId}/assignments/([a-f0-9]{24})$`));
     if (detailMatch) {
@@ -399,14 +472,16 @@ async function setupContext(browser, state, role) {
         return ok({ status: 'CANCELLED' });
       }
       const target = state.assignments[idx] || state.assignments[0];
+      // Deliberately omit `source` to exercise a source-less A3 DTO per contract §4.5!
+      const { source: _omitted, ...sourcelessTarget } = target;
       return ok({
-        ...target,
+        ...sourcelessTarget,
         classId,
         teacherName: 'Cô Mai',
         my: {
           done: 3,
           total: target.itemCount,
-          percent: Math.floor((300 / target.itemCount)),
+          percent: Math.floor(300 / target.itemCount),
           status: 'IN_PROGRESS',
           needsReview: 1,
           startedAt: '2026-12-16T04:10:00Z',
@@ -414,10 +489,10 @@ async function setupContext(browser, state, role) {
           activeSeconds: 210,
         },
         items: [
-          { kind: 'WORD', refId: '300000000000000000000011', title: 'bố', state: 'DONE' },
-          { kind: 'WORD', refId: '300000000000000000000012', title: 'mẹ', state: 'NEEDS_REVIEW' },
-          { kind: 'WORD', refId: '300000000000000000000013', title: 'anh trai', state: 'TODO' },
-          { kind: 'WORD', refId: '300000000000000000000014', title: 'chị gái', state: 'UNAVAILABLE' },
+          { kind: 'WORD', refId: wordBo, title: 'bố', state: 'DONE' },
+          { kind: 'WORD', refId: wordMe, title: 'mẹ', state: 'NEEDS_REVIEW' },
+          { kind: 'WORD', refId: wordAnh, title: 'anh trai', state: 'TODO' },
+          { kind: 'WORD', refId: wordChi, title: 'chị gái', state: 'UNAVAILABLE' },
         ],
       });
     }
@@ -476,10 +551,14 @@ async function setupContext(browser, state, role) {
       return ok({ consented: true });
     }
     if (p === '/api/v1/me/assignments') {
+      if (options.unimplementedStudent) {
+        return fail(options.unimplementedStudent.status, options.unimplementedStudent.code, 'Route not found');
+      }
       const activeList = state.assignments.filter(a => a.status === 'ACTIVE');
-      return ok({
-        items: activeList.map((a, index) => ({
-          ...a,
+      const allStudentItems = activeList.map((a, index) => {
+        const { source: _omitted, ...sourceless } = a;
+        return {
+          ...sourceless,
           classId,
           className: 'Test',
           teacherName: 'Cô Mai',
@@ -495,30 +574,164 @@ async function setupContext(browser, state, role) {
                   completedAt: null,
                   activeSeconds: 210,
                 }
-              : index === 1
-                ? {
-                    done: 2,
-                    total: a.itemCount,
-                    percent: Math.floor(200 / a.itemCount),
-                    status: 'LATE',
-                    needsReview: 0,
-                    startedAt: '2026-12-14T09:00:00Z',
-                    completedAt: null,
-                    activeSeconds: 140,
-                  }
-                : {
-                    done: a.itemCount,
-                    total: a.itemCount,
-                    percent: 100,
-                    status: 'DONE',
-                    needsReview: 0,
-                    startedAt: '2026-12-14T08:00:00Z',
-                    completedAt: '2026-12-14T08:12:00Z',
-                    activeSeconds: 250,
-                  },
-        })),
-        nextCursor: null,
+              : {
+                  done: a.itemCount,
+                  total: a.itemCount,
+                  percent: 100,
+                  status: 'DONE',
+                  needsReview: 0,
+                  startedAt: '2026-12-14T08:00:00Z',
+                  completedAt: '2026-12-14T08:12:00Z',
+                  activeSeconds: 250,
+                },
+        };
       });
+      const summary = {
+        all: allStudentItems.length,
+        todo: allStudentItems.filter(item => item.my.status === 'IN_PROGRESS' || item.my.status === 'NOT_STARTED').length,
+        overdue: allStudentItems.filter(item => item.my.status === 'LATE').length,
+        done: allStudentItems.filter(item => item.my.status === 'DONE' || item.my.status === 'DONE_LATE').length,
+      };
+      const cursorParam = url.searchParams.get('cursor');
+      if (allStudentItems.length > 1) {
+        if (!cursorParam) {
+          return ok({ items: allStudentItems.slice(0, 1), nextCursor: OPAQUE_A6_CURSOR, summary });
+        }
+        if (cursorParam === OPAQUE_A6_CURSOR) {
+          state.paginationCursors.push({ route: 'A6', cursor: cursorParam });
+          return ok({ items: allStudentItems.slice(1), nextCursor: null, summary });
+        }
+      }
+      return ok({ items: allStudentItems, nextCursor: null, summary });
+    }
+
+    // Learning/practice destination mocks for verifying assignmentId forwarding
+    if (p === `/api/v1/dictionary/${wordMe}`) {
+      return ok({
+        _id: wordMe,
+        word: 'mẹ',
+        definition: 'Người phụ nữ sinh ra mình',
+        categoryId: { _id: topicFamily1, name: 'Gia đình 1', slug: 'gia-dinh-1' },
+        usageExample: 'Mẹ em rất hiền.',
+        notes: '',
+        videoUrl: videoPath,
+        thumbnailUrl: '',
+        imageUrls: [],
+      });
+    }
+    if (p === '/api/v1/learning/camera-policy') {
+      return ok({
+        enabled: false,
+        thresholds: { score: 0.5, quality: 0.8 },
+        scorerVersion: 'landmark-dtw-v2',
+        requiredForProgress: false,
+        bypassReasons: ['NO_CAMERA', 'PERMISSION_DENIED', 'NO_TEMPLATE'],
+        allowedTemplateStatuses: ['READY'],
+      });
+    }
+    if (p === `/api/v1/learning/topics/${topicFamily1}`) {
+      state.learningAssignmentCalls.push({
+        op: 'topic_words',
+        assignmentId: url.searchParams.get('assignmentId'),
+      });
+      return ok({
+        topic: { _id: topicFamily1, name: 'Gia đình 1', learnerCount: 15 },
+        enrolled: true,
+        summary: { learning: 2, remembered: 1, review: 1, total: 4 },
+        pagination: { page: 1, pageSize: 20, pages: 1, total: 4 },
+        items: [
+          { _id: wordBo, word: 'bố', definition: 'Cha', stage: 'REMEMBERED', unlocked: true, videoUrl: videoPath, imageUrls: [] },
+          { _id: wordMe, word: 'mẹ', definition: 'Mẹ', stage: 'REVIEW', unlocked: true, videoUrl: videoPath, imageUrls: [] },
+          { _id: wordAnh, word: 'anh trai', definition: 'Anh', stage: 'LEARNING', unlocked: true, videoUrl: videoPath, imageUrls: [] },
+          { _id: wordChi, word: 'chị gái', definition: 'Chị', stage: 'LEARNING', unlocked: true, videoUrl: videoPath, imageUrls: [] },
+        ],
+      });
+    }
+    if (p === `/api/v1/learning/topics/${topicFamily1}/cursor`) {
+      state.learningAssignmentCalls.push({
+        op: method === 'PATCH' ? 'cursor_save' : 'cursor_read',
+        assignmentId: method === 'PATCH' ? (body?.assignmentId ?? null) : url.searchParams.get('assignmentId'),
+      });
+      if (method === 'PATCH') return ok({ entryId: body?.entryId || wordMe, page: 1, version: 2 });
+      return ok({ entryId: wordMe, page: 1, version: 1 });
+    }
+    if (p === `/api/v1/learning/topics/${topicFamily1}/practice-sessions` && method === 'POST') {
+      state.learningAssignmentCalls.push({
+        op: 'practice_start',
+        assignmentId: body?.assignmentId ?? null,
+      });
+      state.practiceAnswered = false;
+      return ok({
+        sessionId: practiceSessionId,
+        status: 'OPEN',
+        page: 1,
+        expiresAt: tomorrowIso,
+        remaining: 1,
+        questions: [
+          {
+            questionId: q1Id,
+            direction: 'VIDEO_TO_MEANING',
+            prompt: { videoUrl: videoPath, posterUrl: '', answerMaskKind: null, answerMasked: false },
+            attempts: 0,
+            lastCorrect: null,
+            solved: false,
+            exhausted: false,
+            options: [
+              { optionId: opt1Id, label: 'mẹ' },
+              { optionId: opt2Id, label: 'bố' },
+              { optionId: opt3Id, label: 'anh trai' },
+              { optionId: opt4Id, label: 'chị gái' },
+            ],
+          },
+        ],
+      });
+    }
+    if (p === `/api/v1/learning/practice-sessions/${practiceSessionId}` && method === 'GET') {
+      return ok({
+        sessionId: practiceSessionId,
+        status: 'OPEN',
+        page: 1,
+        expiresAt: tomorrowIso,
+        remaining: state.practiceAnswered ? 0 : 1,
+        questions: [
+          {
+            questionId: q1Id,
+            direction: 'VIDEO_TO_MEANING',
+            prompt: { videoUrl: videoPath, posterUrl: '', answerMaskKind: null, answerMasked: false },
+            attempts: state.practiceAnswered ? 1 : 0,
+            lastCorrect: state.practiceAnswered ? true : null,
+            solved: state.practiceAnswered,
+            exhausted: false,
+            options: [
+              { optionId: opt1Id, label: 'mẹ' },
+              { optionId: opt2Id, label: 'bố' },
+              { optionId: opt3Id, label: 'anh trai' },
+              { optionId: opt4Id, label: 'chị gái' },
+            ],
+          },
+        ],
+      });
+    }
+    if (p === `/api/v1/learning/practice-sessions/${practiceSessionId}/answers` && method === 'POST') {
+      state.learningAssignmentCalls.push({
+        op: 'practice_answer',
+        assignmentId: body?.assignmentId ?? null,
+      });
+      state.practiceAnswered = true;
+      return ok({ correct: true, attempts: 1, requeue: false, remaining: 0, correctOptionId: opt1Id });
+    }
+    if (p === `/api/v1/learning/practice-sessions/${practiceSessionId}/complete` && method === 'POST') {
+      state.learningAssignmentCalls.push({
+        op: 'practice_complete',
+        assignmentId: body?.assignmentId ?? null,
+      });
+      return ok({
+        summary: { score: 1, total: 1 },
+        updated: [{ entryId: wordMe, stage: 'REMEMBERED', nextReviewAt: tomorrowIso, promoted: true }],
+      });
+    }
+    if (p === `/api/v1/learning/topics/${topicFamily1}/sentences`) {
+      return ok({ units: [], summary: { total: 0, unlocked: 0, seen: 0, meaningCorrect: 0 } });
     }
     if (p === '/api/v1/realtime') return route.fulfill({ status: 503, body: '' });
     return route.fallback();
@@ -540,20 +753,65 @@ async function run() {
   const savedShots = [];
 
   try {
-    // 1. TEACHER FLOW: Class detail redesign -> Create Wizard -> Progress Board -> Students & P5 Drawer
+    // 0. UNIMPLEMENTED ROUTE ERRORS (501 & 404 ROUTE_NOT_FOUND) — must show error + retry, NEVER fabricate rows
+    {
+      const unimplTeacher = await setupContext(browser, createState(), 'teacher', {
+        unimplementedTeacher: { status: 501, code: 'NOT_IMPLEMENTED' },
+      });
+      await unimplTeacher.page.goto(`${origin}/app/giao-vien/hoc-sinh?class=${classId}`);
+      await unimplTeacher.page.getByText('Tính năng bài tập chưa sẵn sàng', { exact: true }).waitFor();
+      assert.equal(await unimplTeacher.page.locator('.hw-assignment-card').count(), 0);
+      assert.deepEqual(unimplTeacher.errors, []);
+      await unimplTeacher.context.close();
+
+      const unimplStudent = await setupContext(browser, createState(), 'student', {
+        unimplementedStudent: { status: 404, code: 'ROUTE_NOT_FOUND' },
+      });
+      await unimplStudent.page.goto(`${origin}/app/lop-cua-toi`);
+      await unimplStudent.page.getByText('Tính năng bài tập chưa sẵn sàng', { exact: true }).waitFor();
+      assert.equal(await unimplStudent.page.locator('.hw-student-card').count(), 0);
+      assert.deepEqual(unimplStudent.errors, []);
+      await unimplStudent.context.close();
+    }
+
+    // 1. TEACHER FLOW: Direct entry to Học sinh tab -> lazy P5 summary -> A2 two-page pagination -> Wizard -> P1 two-page pagination
     const teacher = await setupContext(browser, state, 'teacher');
     const tp = teacher.page;
     await tp.emulateMedia({ colorScheme: 'dark' });
-    await tp.goto(`${origin}/app/giao-vien/hoc-sinh?class=${classId}`);
-    await tp.getByTestId('teacher-homework-tab').waitFor();
 
-    // Verify default tab is Bài tập and header has compact chips + actions
-    assert.equal(await tp.locator('#class-tab-ASSIGNMENTS').getAttribute('aria-selected'), 'true');
+    // Direct entry to Học sinh tab before any P1 board is loaded
+    await tp.goto(`${origin}/app/giao-vien/hoc-sinh?class=${classId}&tab=students`);
+    await tp.locator('#class-tab-ACTIVE[aria-selected="true"]').waitFor();
+    await tp.getByTestId(`member-summary-${memberA}`).waitFor();
+    // Missing assignmentsDone must show "—" (NOT "0/2 bài")
+    assert.equal((await tp.getByTestId(`member-summary-${memberA}`).locator('[aria-hidden="true"]').textContent()).trim(), '—');
+    assert.equal((await tp.getByTestId(`member-summary-${memberA}`).textContent()).includes('0/'), false);
+    // pendingConsent count is unknown before any board loads -> notice MUST be hidden
+    assert.equal(await tp.getByTestId('members-pending-consent').count(), 0);
+
+    // Open P5 drawer lazily for Minh A. -> populates summary pill from P5
+    await tp.getByRole('button', { name: 'Xem bài tập của Minh A.', exact: true }).click();
+    await tp.getByTestId('student-progress-drawer').waitFor();
+    await tp.getByText('Tiến độ bài tập của Minh A.', { exact: true }).waitFor();
+    await audit(tp);
+    await tp.getByRole('button', { name: 'Đóng bảng học sinh', exact: true }).click();
+    await tp.getByTestId('student-progress-drawer').waitFor({ state: 'detached' });
+    assert.equal((await tp.getByTestId(`member-summary-${memberA}`).textContent()).trim(), '2/2 bài');
+    // Uninspected student Lan B. stays "—"
+    assert.equal((await tp.getByTestId(`member-summary-${memberB}`).locator('[aria-hidden="true"]').textContent()).trim(), '—');
+
+    // Switch to Bài tập tab and verify two-page opaque cursor pagination for A2 + server summary counts
+    await tp.locator('#class-tab-ASSIGNMENTS').click();
+    await tp.getByTestId('teacher-homework-tab').waitFor();
+    assert.equal(await tp.locator('.hw-assignment-card').count(), 1);
+    await tp.getByTestId('hw-assignments-load-more').click();
+    await tp.getByText('Bộ ký hiệu lớp sáng', { exact: true }).waitFor();
+    assert.equal(await tp.locator('.hw-assignment-card').count(), 2);
+
+    // Verify compact header chips + actions + keyboard tab navigation
     await tp.getByText('1 bài sắp đến hạn', { exact: true }).waitFor();
     await tp.getByRole('button', { name: 'Mã lớp & QR', exact: true }).waitFor();
     await tp.getByRole('button', { name: 'Thông tin lớp', exact: true }).waitFor();
-
-    // Keyboard tab navigation check
     await tp.locator('#class-tab-ASSIGNMENTS').focus();
     await tp.keyboard.press('ArrowRight');
     assert.equal(await tp.locator('#class-tab-ACTIVE').getAttribute('aria-selected'), 'true');
@@ -572,22 +830,27 @@ async function run() {
     savedShots.push(await shot(tp, 'wizard-360', false));
     await tp.setViewportSize({ width: 1440, height: 960 });
 
-    // Step 2: details
+    // Step 2 & 3
     await tp.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
     await tp.getByTestId('hw-wizard-step-2').waitFor();
     await tp.getByLabel('Tiêu đề bài tập').fill('Gia đình 1 – Tuần 1');
     await tp.getByLabel('Hướng dẫn cho học sinh (tùy chọn)').fill('Luyện đủ 8 ký hiệu gia đình trước tối mai.');
     await tp.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
-
-    // Step 3: review snapshot count & confirm
     await tp.getByTestId('hw-wizard-step-3').waitFor();
     await tp.getByText('8 từ (không đổi khi nội dung gốc thay đổi)', { exact: true }).waitFor();
     await tp.getByTestId('hw-confirm-create').click();
 
-    // Progress Board for newly created assignment
+    // Progress Board for newly created assignment — page 1 loads 2 of 3 students, summary chip shows server total 3!
     await tp.getByTestId('assignment-progress-board').waitFor();
     await tp.getByTestId('pending-consent-notice').waitFor();
-    await tp.getByText('Minh A.', { exact: true }).first().waitFor();
+    assert.equal(await tp.locator('.hw-board-table tbody tr').count(), 2);
+    await tp.locator('.hw-board-filters').getByRole('button', { name: /^Tất cả 3$/ }).waitFor();
+    await tp.locator('.hw-board-filters').getByRole('button', { name: /^Chưa làm 1$/ }).waitFor();
+
+    // Load page 2 via opaque cursor on P1 board
+    await tp.getByTestId('hw-board-load-more').click();
+    await tp.getByText('Nam C.', { exact: true }).first().waitFor();
+    assert.equal(await tp.locator('.hw-board-table tbody tr').count(), 3);
     await tp.getByText('37%', { exact: true }).first().waitFor();
     await tp.getByText('bố', { exact: true }).waitFor();
     await tp.getByText('mẹ', { exact: true }).waitFor();
@@ -609,33 +872,34 @@ async function run() {
     savedShots.push(await shot(tp, 'teacher-board-360'));
     await tp.setViewportSize({ width: 1440, height: 960 });
 
-    // Test status filter & sorting on board
+    // Status filter & sorting on board (server-side P1 ?status= filter)
     await tp.locator('.hw-board-filters').getByRole('button', { name: /^Hoàn thành 1$/ }).click();
+    await tp.waitForFunction(() => document.querySelectorAll('.hw-board-table tbody tr').length === 1);
     assert.equal(await tp.locator('.hw-board-table tbody tr').count(), 1);
-    await tp.locator('.hw-board-filters').getByRole('button', { name: /^Tất cả/ }).click();
+    await tp.locator('.hw-board-filters').getByRole('button', { name: /^Tất cả 3$/ }).click();
+    await tp.waitForFunction(() => document.querySelectorAll('.hw-board-table tbody tr').length === 2);
+    await tp.getByTestId('hw-board-load-more').click();
+    await tp.waitForFunction(() => document.querySelectorAll('.hw-board-table tbody tr').length === 3);
     assert.equal(await tp.locator('.hw-board-table tbody tr').count(), 3);
     await tp.locator('.hw-board-table thead').getByRole('button', { name: /Tiến độ/ }).click();
 
-    // Test Edit with confirm dialog
+    // Edit with confirm dialog
     await tp.getByRole('button', { name: 'Sửa bài tập', exact: true }).click();
     await tp.locator('form[aria-label="Sửa bài tập"] input[name="title"]').fill('Gia đình 1 – Đã cập nhật');
     await tp.locator('form[aria-label="Sửa bài tập"]').getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
     await tp.getByRole('dialog').getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
     await tp.getByRole('heading', { name: 'Gia đình 1 – Đã cập nhật', exact: true }).waitFor();
 
-    // Switch to Học sinh tab & inspect per-student P5 drawer
+    // Now that P1 board loaded pendingConsent = 1, switching to Học sinh tab shows the unnamed notice
     await tp.locator('#class-tab-ACTIVE').click();
     await tp.getByTestId('members-pending-consent').waitFor();
-    await tp.getByRole('button', { name: 'Xem bài tập của Minh A.', exact: true }).click();
-    await tp.getByTestId('student-progress-drawer').waitFor();
-    await tp.getByText('Tiến độ bài tập của Minh A.', { exact: true }).waitFor();
-    await audit(tp);
-    await tp.getByRole('button', { name: 'Đóng bảng học sinh', exact: true }).click();
-    await tp.getByTestId('student-progress-drawer').waitFor({ state: 'detached' });
 
-    // Test Cancel on secondary assignment (back to Bài tập tab -> open Bộ ký hiệu lớp sáng -> Hủy bài)
+    // Cancel secondary assignment (load page 2 on A2 if needed -> open -> cancel confirm)
     await tp.locator('#class-tab-ASSIGNMENTS').click();
     await tp.getByRole('button', { name: 'Danh sách bài tập', exact: true }).click();
+    if (await tp.getByTestId('hw-assignments-load-more').isVisible()) {
+      await tp.getByTestId('hw-assignments-load-more').click();
+    }
     await tp.getByTestId(`hw-open-board-${assignmentLateId}`).click();
     await tp.getByRole('button', { name: 'Hủy bài', exact: true }).click();
     await tp.getByRole('dialog').getByRole('button', { name: 'Hủy bài', exact: true }).click();
@@ -644,7 +908,8 @@ async function run() {
     assert.deepEqual(teacher.errors, []);
     await teacher.context.close();
 
-    // 2. STUDENT FLOW: Re-consent 2026-12-16 banner -> Bài tập list -> Detail + ?assignmentId link
+    // 2. STUDENT FLOW: Re-consent 2026-12-16 -> A6 two-page pagination -> Làm bài opens source-less A3 ->
+    //    Làm tiếp navigates to entry study/practice screen -> verifies assignmentId forwarded in fetch requests!
     const student = await setupContext(browser, state, 'student');
     const sp = student.page;
     await sp.emulateMedia({ colorScheme: 'dark' });
@@ -652,7 +917,13 @@ async function run() {
     await sp.getByTestId(`reconsent-banner-${classId}`).waitFor();
     await sp.getByTestId(`student-homework-${classId}`).waitFor();
 
-    // Screenshot Student List at 1440px and 360px (with re-consent banner + homework cards visible)
+    // Verify A6 page 1 shows server summary counts (2 total) and loads page 2 via opaque cursor
+    assert.equal(await sp.locator('.hw-student-card').count(), 1);
+    await sp.locator('.hw-student-filters').getByRole('button', { name: /^Tất cả 2$/ }).waitFor();
+    await sp.getByTestId('student-hw-load-more').click();
+    assert.equal(await sp.locator('.hw-student-card').count(), 2);
+
+    // Screenshot Student List at 1440px and 360px
     await audit(sp);
     savedShots.push(await shot(sp, 'student-list-1440'));
 
@@ -668,15 +939,44 @@ async function run() {
     await sp.locator('.class-consent button[type="submit"]').click();
     await sp.getByTestId(`reconsent-banner-${classId}`).waitFor({ state: 'detached' });
 
-    // Open student assignment detail and verify items + Làm bài ?assignmentId=... link
-    await sp.getByTestId(`student-hw-detail-${assignmentCreatedId}`).click();
+    // Clicking "Làm bài" opens the A3 detail modal (source-less DTO!)
+    await sp.getByTestId(`student-hw-practice-${assignmentCreatedId}`).click();
     await sp.getByTestId('student-assignment-detail').waitFor();
     await sp.getByText('Đã xong', { exact: true }).first().waitFor();
     await sp.getByText('Cần ôn lại', { exact: true }).first().waitFor();
     await sp.getByText('Không khả dụng', { exact: true }).first().waitFor();
-    const practiceHref = await sp.getByTestId('student-detail-practice-btn').getAttribute('href');
-    assert.ok(practiceHref && practiceHref.includes(`assignmentId=${assignmentCreatedId}`), `Unexpected practice href: ${practiceHref}`);
+
+    const continueBtn = sp.getByTestId('student-detail-practice-btn');
+    const practiceHref = await continueBtn.getAttribute('href');
+    assert.equal(practiceHref, `/app/tu-dien/${wordMe}?assignmentId=${assignmentCreatedId}`);
+    assert.equal(practiceHref.includes('/on-tap'), false);
     await audit(sp);
+
+    // Click "Làm tiếp" -> opens /app/tu-dien/<wordMe>?assignmentId=<assignmentCreatedId> -> renders TopicStudy
+    await continueBtn.click();
+    await sp.getByTestId('topic-study').waitFor();
+    await sp.getByRole('heading', { name: /mẹ/i }).waitFor();
+
+    // Open practice from TopicStudy sidebar, answer 1 question, complete session
+    await sp.locator('.study-practice-link').click();
+    await sp.getByTestId('study-text-choices').waitFor();
+    await sp.locator(`[data-option-id="${opt1Id}"]`).click();
+    await sp.locator('.study-footer button.primary').click();
+    await sp.getByTestId('practice-feedback').waitFor();
+    await sp.locator('.study-footer button.primary').click();
+    await sp.getByTestId('practice-results').waitFor();
+
+    // Verify destination page actually forwarded assignmentId on word-list, cursor, practice create, answer, AND complete!
+    const ops = Object.fromEntries(state.learningAssignmentCalls.map(c => [c.op, c.assignmentId]));
+    assert.equal(ops.topic_words, assignmentCreatedId, `topic_words missing assignmentId: ${JSON.stringify(state.learningAssignmentCalls)}`);
+    assert.equal(ops.cursor_read, assignmentCreatedId, `cursor_read missing assignmentId: ${JSON.stringify(state.learningAssignmentCalls)}`);
+    assert.equal(ops.practice_start, assignmentCreatedId, `practice_start missing assignmentId: ${JSON.stringify(state.learningAssignmentCalls)}`);
+    assert.equal(ops.practice_answer, assignmentCreatedId, `practice_answer missing assignmentId: ${JSON.stringify(state.learningAssignmentCalls)}`);
+    assert.equal(ops.practice_complete, assignmentCreatedId, `practice_complete missing assignmentId: ${JSON.stringify(state.learningAssignmentCalls)}`);
+
+    // Verify all three paginated routes used opaque cursors
+    const cursorRoutes = new Set(state.paginationCursors.map(c => c.route));
+    assert.deepEqual([...cursorRoutes].sort(), ['A2', 'A6', 'P1']);
 
     assert.deepEqual(student.errors, []);
     await student.context.close();
@@ -686,6 +986,8 @@ async function run() {
         result: 'PASS',
         screenshots: savedShots,
         writes: state.writes.map(w => w.op),
+        paginationCursors: state.paginationCursors,
+        learningAssignmentCalls: state.learningAssignmentCalls,
         axe: true,
         widths: [1440, 360],
       }),
