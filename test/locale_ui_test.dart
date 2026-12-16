@@ -78,7 +78,8 @@ void main() {
       expect(find.text('Learning'), findsOneWidget);
       expect(find.text('History'), findsOneWidget);
       expect(find.text('Voice settings'), findsOneWidget);
-      expect(find.text('Offline learning'), findsOneWidget);
+      expect(find.text('Classes'), findsOneWidget);
+      expect(find.text('Offline learning'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       state.dispose();

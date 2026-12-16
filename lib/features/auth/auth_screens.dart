@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../l10n/l10n.dart';
 import '../../l10n/localized_error.dart';
 
@@ -38,6 +40,7 @@ class _SplashScreenState extends State<SplashScreen> {
   AuthProvider? auth;
   bool scheduled = false;
   bool? introSeen;
+  Timer? introTimeout;
 
   @override
   void initState() {
@@ -46,24 +49,27 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _loadIntro() async {
+    introTimeout = Timer(const Duration(seconds: 2), () => _finishIntro(true));
     var seen = true;
     try {
-      final prefs = await SharedPreferences.getInstance().timeout(
-        const Duration(seconds: 2),
-      );
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || introSeen != null) return;
       seen = prefs.getBool('signvoice.introSeen') ?? false;
       if (!seen) {
         // Installation preference survives logout and account switches.
-        final saved = await prefs
-            .setBool('signvoice.introSeen', true)
-            .timeout(const Duration(seconds: 2));
+        final saved = await prefs.setBool('signvoice.introSeen', true);
         if (!saved) seen = true;
       }
     } catch (_) {
       // Optional onboarding must not block startup when storage is unavailable.
       seen = true;
     }
-    if (!mounted) return;
+    _finishIntro(seen);
+  }
+
+  void _finishIntro(bool seen) {
+    if (!mounted || introSeen != null) return;
+    introTimeout?.cancel();
     introSeen = seen;
     _restoreSession();
   }
@@ -114,6 +120,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   void dispose() {
+    introTimeout?.cancel();
     auth?.removeListener(_restoreSession);
     super.dispose();
   }
