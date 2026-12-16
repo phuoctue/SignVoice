@@ -13,7 +13,7 @@ router.get('/queue', reviewLimit(60), wrap(async (req, res) => {
   return res.json({success: true, data: await reviewQueue(req.user!.id)});
 }));
 router.post('/start', reviewLimit(15), wrap(async (req, res) => {
-  const parsed = z.object({format: z.enum(['VIDEO_CHOICE', 'RECALL']), minutes: z.union([z.literal(5), z.literal(10), z.literal(15)])}).strict().safeParse(req.body);
+  const parsed = z.object({format: z.enum(['VIDEO_CHOICE', 'RECALL', 'CAMERA']), minutes: z.union([z.literal(5), z.literal(10), z.literal(15)]), includeSentences: z.boolean().optional()}).strict().safeParse(req.body);
   if (!parsed.success) throw new AppError('Hãy chọn dạng ôn và thời lượng 5, 10 hoặc 15 phút.', 400, 'INVALID_LEARNING_INPUT');
   return res.json({success: true, data: await startQueueReview(req.user!.id, parsed.data)});
 }));

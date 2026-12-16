@@ -90,10 +90,10 @@ it.each([false, true])('overlapping Home reads avoid false degradation and isola
     expect(results[queueFirst ? 0 : 1].body.data.counts).toMatchObject({words: 6, sentences: 1});
   } finally {release(); await Promise.allSettled(pending); spy.mockRestore();}
 });
-it('yêu cầu xác thực cho cả hai route và từ chối CAMERA/thời lượng sai', async () => {
+it('yêu cầu xác thực cho cả hai route và từ chối dạng/thời lượng sai', async () => {
   await request(app).get(`${base}/queue`).expect(401);
   await request(app).post(`${base}/start`).send({format: 'RECALL', minutes: 5}).expect(401);
-  for (const body of [{format: 'CAMERA', minutes: 5}, {format: 'RECALL', minutes: 1}])
+  for (const body of [{format: 'UNKNOWN', minutes: 5}, {format: 'RECALL', minutes: 1}])
     await request(app).post(`${base}/start`).set('Authorization', auth).send(body).expect(400);
 });
 it('trả trạng thái trống thân thiện và không tạo quiz trống', async () => {
