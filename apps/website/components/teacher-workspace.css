@@ -458,11 +458,18 @@
 .teacher-card-sharing {
   background: var(--surface-chip);
   color: var(--muted);
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .teacher-card-sharing[data-shared=true] {
   background: var(--success-soft);
   color: var(--success-soft-fg);
+}
+
+.teacher-card-sharing[data-granted=true] {
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary-soft-fg);
 }
 
 .teacher-card-content h3 {
