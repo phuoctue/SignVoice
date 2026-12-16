@@ -19,7 +19,7 @@ import {useRealtime} from '../lib/realtime';
 import {TeacherOnboarding} from './classroom-controls';
 import {decodeGrantedCollections, decodeTeachingLesson} from '../lib/collection-teaching';
 import { readOwnerPresentation, type TeachingLessonMeta } from "../lib/owner-presentation-data";
-import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
+import { refreshPresentation, type PresentationData, type PresentationLoader } from "../lib/presentation-data";
 import {automaticBox, measurement, decodeCaptionChoices, encodeCaptionChoices, type CaptionChoice} from '../lib/presentation-captions';
 import {PresentationCaptionPreview} from './presentation-caption';
 import { decodeCollections } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data";
@@ -30,6 +30,47 @@ import "./teacher-workspace.css";
 import './collection-teaching.css';
 import './classroom.css';
 
+function useCoalescedRealtimeReload(
+  invalidateEvent: 'collection-teaching' | 'teacher-application',
+  busy: boolean,
+  loadedAt: Date | undefined,
+  reload: () => void,
+) {
+  const state = useRef({ busy, loadedAt, reload, lastStarted: Date.now(), pendingInvalidate: false });
+  useEffect(() => {
+    if (busy && !state.current.busy) state.current.lastStarted = Date.now();
+    state.current.busy = busy;
+    state.current.loadedAt = loadedAt;
+    state.current.reload = reload;
+    if (!busy && state.current.pendingInvalidate && (typeof document === 'undefined' || !document.hidden)) {
+      state.current.pendingInvalidate = false;
+      state.current.lastStarted = Date.now();
+      reload();
+    }
+  }, [busy, loadedAt, reload]);
+  useRealtime(event => {
+    if (event !== invalidateEvent && event !== 'refetch') return;
+    const hidden = typeof document !== 'undefined' && document.hidden;
+    if (event === invalidateEvent) {
+      if (state.current.busy || hidden) {
+        state.current.pendingInvalidate = true;
+        return;
+      }
+      state.current.pendingInvalidate = false;
+      state.current.lastStarted = Date.now();
+      state.current.reload();
+      return;
+    }
+    if (hidden) return;
+    if (state.current.busy) return;
+    const recent = Math.max(state.current.lastStarted, state.current.loadedAt?.getTime() ?? -Infinity);
+    if (!state.current.pendingInvalidate && Date.now() - recent < 5_000) return;
+    state.current.pendingInvalidate = false;
+    state.current.lastStarted = Date.now();
+    state.current.reload();
+  });
+}
+
 export function TeacherGate({ children }: { children: ReactNode }) {
   const { permissions, id } = useAppAccount();
   return canTeach(permissions) ? children : <TeacherAccessStatus key={id} />;
@@ -38,8 +79,8 @@ export function TeacherGate({ children }: { children: ReactNode }) {
 function TeacherAccessStatus() {
   const t = useT("appDictionary");
   const locale = useLocale();
-  const { data, busy, failed, reload } = useLearningPage('/api/v1/teachers/me', decodeTeacherApplication);
-  useRealtime(event => {if (event === 'teacher-application' || event === 'refetch') reload();});
+  const { data, busy, failed, loadedAt, reload } = useLearningPage('/api/v1/teachers/me', decodeTeacherApplication);
+  useCoalescedRealtimeReload('teacher-application', busy, loadedAt, reload);
   const [now, setNow] = useState(Date.now);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -105,7 +146,7 @@ function useTeacherSessionHistory(idsKey: string) {
 
 function useOwnedTeacherCollections(page: number) {
   const state = useLearningPage(`/api/v1/collection-teaching/owned?page=${page}`, decodeCollections);
-  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') state.reload();});
+  useCoalescedRealtimeReload('collection-teaching', state.busy, state.loadedAt, state.reload);
   const idsKey = (state.data?.items ?? []).map(item => item.id).join(',');
   return {...state, ...useTeacherSessionHistory(idsKey)};
 }
@@ -159,8 +200,8 @@ function ThumbnailStrip({previews, fallback}: {previews?: readonly {posterPath?:
 function GrantedCollections({mode = 'overview'}: {mode?: TeacherCardMode}) {
   const t = useT('teacher');
   const [page, setPage] = useState(1);
-  const {data, busy, failed, reload} = useLearningPage(`/api/v1/collection-teaching/granted?page=${page}`, decodeGrantedCollections);
-  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') reload();});
+  const {data, busy, failed, loadedAt, reload} = useLearningPage(`/api/v1/collection-teaching/granted?page=${page}`, decodeGrantedCollections);
+  useCoalescedRealtimeReload('collection-teaching', busy, loadedAt, reload);
   const idsKey = (data?.items ?? []).map(item => item.collectionId).join(',');
   const {last, used} = useTeacherSessionHistory(idsKey);
   return <section className="teacher-collections" aria-labelledby="teacher-granted-title" data-testid="teacher-granted-collections">
@@ -324,7 +365,6 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const [lesson, setLesson] = useState<PresentationData>();
   const [collection, setCollection] = useState<TeachingLessonMeta>();
   const [failed, setFailed] = useState(false);
-  const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<string[]>();
   const [captionChoices, setCaptionChoices] = useState<Record<string, CaptionChoice>>(() => decodeCaptionChoices(query.get('masks')));
   const [quiz, setQuiz] = useState(false);
@@ -334,28 +374,66 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const shareToggle = useRef<HTMLInputElement>(null);
   const [sharing, setSharing] = useState(false);
   const shareRefresh = useRef<AbortController | null>(null);
+  const refreshPrepare = useRef<((force?: boolean) => void) | undefined>(undefined);
   useEffect(() => () => shareRefresh.current?.abort(), []);
-  useRealtime(event => {if (event === 'collection-teaching' || event === 'refetch') setRetry(value => value + 1);});
-  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry explicitly starts a fresh read after a failed preview.
+  useRealtime(event => {
+    if (event !== 'collection-teaching' && event !== 'refetch') return;
+    const force = event === 'collection-teaching';
+    if (presenting) void refreshPresentation({ kind: 'owner', id }, { force, passive: !force });
+    else refreshPrepare.current?.(force);
+  });
   useEffect(() => {
-    if (presenting) return;
+    void accountId;
+    if (presenting) { refreshPrepare.current = undefined; return; }
     const controller = new AbortController();
-    setFailed(false);
-    readOwnerPresentation(id, request, controller.signal, true).then(result => {
+    let inFlight = false;
+    let pendingForce = false;
+    let lastStarted = -Infinity;
+    setLesson(undefined); setCollection(undefined); setSelected(undefined);
+    async function load(force = false) {
       if (controller.signal.aborted) return;
-      setLesson(result.data); setCollection(result.teaching); setFailed(!result.data);
-      setSelected(previous => {
-        const available = result.data?.items.map(item => item.id);
-        return available ? previous?.filter(value => available.includes(value)) ?? available : undefined;
-      });
-    });
-    return () => controller.abort();
-  }, [id, request, retry, presenting]);
+      if (typeof document !== 'undefined' && document.hidden && lastStarted !== -Infinity) {
+        if (force) pendingForce = true;
+        return;
+      }
+      if (inFlight) {
+        if (force) pendingForce = true;
+        return;
+      }
+      if (!force && !pendingForce && Date.now() - lastStarted < 5_000) return;
+      pendingForce = false;
+      inFlight = true;
+      lastStarted = Date.now();
+      setFailed(false);
+      try {
+        const result = await readOwnerPresentation(id, request, controller.signal, true);
+        if (controller.signal.aborted) return;
+        setLesson(result.data); setCollection(result.teaching); setFailed(!result.data);
+        setSelected(previous => {
+          const available = result.data?.items.map(item => item.id);
+          return available ? previous?.filter(value => available.includes(value)) ?? available : undefined;
+        });
+      } finally {
+        inFlight = false;
+        if (pendingForce && !controller.signal.aborted && (typeof document === 'undefined' || !document.hidden)) {
+          void load(true);
+        }
+      }
+    }
+    refreshPrepare.current = (force = true) => { void load(force); };
+    const onVisible = () => { if (!document.hidden && pendingForce) void load(true); };
+    document.addEventListener('visibilitychange', onVisible);
+    void load(true);
+    return () => {
+      controller.abort();
+      refreshPrepare.current = undefined;
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [id, request, accountId, presenting]);
   const selection = query.get("signs")?.split(",");
   const selectedKey = selection?.join(",");
   const orderSeed = query.get('order') ?? '';
   const loadPage: PresentationLoader = useCallback(async (_page, signal) => {
-    void retry;
     shareRefresh.current?.abort();
     const result = await readOwnerPresentation(id, request, signal, true);
     if (signal.aborted) return { problem: "failed" };
@@ -371,7 +449,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
     } catch { /* Teaching remains available with device history disabled. */ }
     const items = selectLessonWords(result.data.items.map((item, index) => ({ ...item, studentPosition: index + 1 })), selectedKey?.split(","));
     return { data: { ...result.data, items: orderSeed ? quizOrder(items, orderSeed) : items, quizPool: result.data.items, total: items.length } };
-  }, [id, request, selectedKey, accountId, retry, orderSeed]);
+  }, [id, request, selectedKey, accountId, orderSeed]);
   const reloadShare = useCallback(() => {
     shareRefresh.current?.abort();
     const controller = new AbortController();
@@ -397,7 +475,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
       </div>
       {collection?.readOnly && <p className="collection-attribution">{tc('grantReadOnly', {name: collection.attribution})}</p>}
     </header>
-    {failed ? <LearningError message={t("collectionsLoadFailed")} retry={() => setRetry(value => value + 1)} /> : !lesson ? <p role="status">{t("loadingCollectionsStatus")}</p> : <div className="teacher-prepare-grid"><section aria-label={t("teacherSelectSigns")} className="teacher-signs">
+    {failed ? <LearningError message={t("collectionsLoadFailed")} retry={() => refreshPrepare.current?.(true)} /> : !lesson ? <p role="status">{t("loadingCollectionsStatus")}</p> : <div className="teacher-prepare-grid"><section aria-label={t("teacherSelectSigns")} className="teacher-signs">
         <div className="teacher-signs-head"><h2>{t("teacherSelectSigns")}</h2><span className="teacher-count-chip">{t("teacherSelected", { count: String(selected?.length ?? 0), total: String(lesson.total) })}</span></div>
         {lesson.items.map(item => <article key={item.id} className="teacher-sign">
           {item.videoPath && <PresentationCaptionPreview item={item} override={captionChoices[item.id]} />}

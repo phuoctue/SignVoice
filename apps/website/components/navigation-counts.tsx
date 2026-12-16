@@ -9,6 +9,14 @@ import {useAppAccount} from './app-session-guard';
 
 export const NavigationCountsContext = createContext<NavigationCounts>({});
 
+function sameCounts(a: NavigationCounts, b: NavigationCounts) {
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  for (const key of keys) {
+    if (a[key as keyof NavigationCounts] !== b[key as keyof NavigationCounts]) return false;
+  }
+  return true;
+}
+
 export function useNavigationCounts() {
   const {request, id, isGuest, permissions} = useAppAccount();
   const path = usePathname();
@@ -23,31 +31,73 @@ export function useNavigationCounts() {
     setSnapshot({accountKey, counts: {}});
     if (isGuest) return;
     const controller = new AbortController();
-    let busy = false, lastStarted = -Infinity;
+    let busy = false, lastStarted = -Infinity, pendingInvalidate = false;
+    let currentCounts: NavigationCounts = {};
     let queued: ReturnType<typeof setTimeout> | undefined;
-    async function load(invalidate = false) {
-      if (document.hidden || controller.signal.aborted) return;
-      if (busy || Date.now() - lastStarted < 1000) {
-        if (invalidate) queued ??= setTimeout(() => {queued = undefined; void load(true);}, Math.max(100, 1000 - (Date.now() - lastStarted)));
+    let pollTimer: ReturnType<typeof setTimeout> | undefined;
+    const schedulePoll = () => {
+      clearTimeout(pollTimer);
+      if (!controller.signal.aborted) pollTimer = setTimeout(() => {void load(false);}, 60000);
+    };
+    const scheduleFollowUp = () => {
+      if (queued || controller.signal.aborted || document.hidden) return;
+      const wait = Math.max(0, 1000 - (Date.now() - lastStarted));
+      queued = setTimeout(() => {queued = undefined; void load(true);}, wait);
+    };
+    async function load(invalidate = false, minGap = 15000) {
+      if (controller.signal.aborted) return;
+      if (document.hidden) {
+        if (invalidate) pendingInvalidate = true;
         return;
       }
+      const effectiveInvalidate = invalidate || pendingInvalidate;
+      const elapsed = Date.now() - lastStarted;
+      if (busy) {
+        if (effectiveInvalidate) pendingInvalidate = true;
+        return;
+      }
+      if (effectiveInvalidate ? elapsed < 1000 : elapsed < minGap) {
+        if (effectiveInvalidate) {
+          pendingInvalidate = true;
+          scheduleFollowUp();
+        }
+        return;
+      }
+      clearTimeout(queued); queued = undefined;
+      pendingInvalidate = false;
       busy = true; lastStarted = Date.now();
+      clearTimeout(pollTimer);
       try {
         const next = await request('/api/v1/users/navigation-counts', decodeNavigationCounts, {signal: controller.signal});
-        if (!controller.signal.aborted) setSnapshot({accountKey, counts: next});
+        if (!controller.signal.aborted && !sameCounts(currentCounts, next)) {
+          currentCounts = next;
+          setSnapshot({accountKey, counts: next});
+        }
       } catch {
         // Hide optional counts on failure rather than retaining a revoked permission's count.
-        if (!controller.signal.aborted) setSnapshot({accountKey, counts: {}});
-      } finally {busy = false;}
+        if (!controller.signal.aborted && !sameCounts(currentCounts, {})) {
+          currentCounts = {};
+          setSnapshot({accountKey, counts: {}});
+        }
+      } finally {
+        busy = false;
+        if (!controller.signal.aborted) {
+          if (pendingInvalidate && !document.hidden) scheduleFollowUp();
+          else schedulePoll();
+        }
+      }
     }
     refresh.current = (invalidate = true) => {void load(invalidate);};
-    void load();
-    const timer = window.setInterval(() => {void load();}, 60000);
-    const focus = () => {if (Date.now() - lastStarted > 15000) void load();};
+    void load(false, 0);
+    const focus = () => {
+      if (document.hidden) return;
+      void load(pendingInvalidate, 15000);
+    };
     window.addEventListener('focus', focus);
     document.addEventListener('visibilitychange', focus);
     return () => {
-      controller.abort(); refresh.current = undefined; window.clearInterval(timer);
+      controller.abort(); refresh.current = undefined;
+      clearTimeout(pollTimer);
       clearTimeout(queued);
       window.removeEventListener('focus', focus);
       document.removeEventListener('visibilitychange', focus);
@@ -56,7 +106,7 @@ export function useNavigationCounts() {
   useEffect(() => {
     if (previousPath.current === path) return;
     previousPath.current = path;
-    refresh.current?.();
+    refresh.current?.(true);
   }, [path]);
   return snapshot.accountKey === accountKey ? snapshot.counts : {};
 }
