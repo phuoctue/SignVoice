@@ -9,13 +9,11 @@ import {
 	ChevronLeft,
 	ChevronRight,
 	Heart,
-	Layers,
 	RefreshCw,
 	UsersRound,
 } from "lucide-react";
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
-import Image from "next/image";
 import { AppLink } from "../../../../components/app-link";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { Button } from "../../../../components/ui-app/button";
@@ -34,7 +32,6 @@ import {
 	groupTopicsByParent,
 	type TopicProgressEntry,
 	topicColumns,
-	topicInitials,
 	topicGroupImage,
 	topicSearch,
 	writeTopicPositionCache,
@@ -45,62 +42,12 @@ import {
 	paginationNumbers,
 } from "./library";
 import { ListSkeleton } from "./list-skeleton";
+import { TopicPhoto } from "./topic-photo";
 import {TeacherEntry} from '../../../../components/teacher-entry';
 
 type Topics = NonNullable<ReturnType<typeof decodeTopicPage>>;
 type Progress = Map<string, TopicProgressEntry>;
 type StatusFilter = "ALL" | "ENROLLED" | "UNSTARTED";
-
-function TopicPhoto({
-	src,
-	title,
-	orderIndex,
-	completed = false,
-	compact = false,
-	avatar = false,
-}: {
-	src?: string;
-	title: string;
-	orderIndex: number;
-	completed?: boolean;
-	compact?: boolean;
-	avatar?: boolean;
-}) {
-	const [unavailable, setUnavailable] = useState(false);
-	const hasImg = Boolean(src && !unavailable);
-	const width = avatar ? 48 : compact ? 64 : 92;
-	const height = avatar ? 48 : compact ? 76 : 112;
-	const tone = Math.max(0, orderIndex - 1) % 6;
-	const stepBadge = String(orderIndex).padStart(2, "0");
-	const initials = topicInitials(title);
-	const AvatarIcon = [Layers, UsersRound, Heart, Layers, UsersRound, Heart][tone];
-
-	return (
-		<span
-			className={`hub-photo${avatar ? " is-avatar" : compact ? " is-compact" : ""}${hasImg ? "" : " is-placeholder"}${completed ? " is-done" : ""}`}
-			data-tone={!hasImg ? String(tone) : undefined}
-			data-testid={hasImg ? "topic-card-img-wrap" : "topic-card-placeholder"}
-			aria-hidden="true"
-		>
-			{hasImg ? (
-				<Image
-					src={src ?? ""}
-					sizes={`${width}px`}
-					alt=""
-					loading="lazy"
-					decoding="async"
-					width={width}
-					height={height}
-					onError={() => setUnavailable(true)}
-				/>
-			) : (
-				<span className="hub-photo-placeholder">
-					{avatar ? <AvatarIcon size={24} /> : <><span className="hub-photo-step">{completed ? <CheckCircle2 size={15} /> : stepBadge}</span><span className="hub-photo-initials">{initials}</span></>}
-				</span>
-			)}
-		</span>
-	);
-}
 
 const TopicCard = memo(function TopicCard({
 	card,

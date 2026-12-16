@@ -231,8 +231,8 @@ export function createNextPublicProxy(target: URL, origins: string[], developmen
         return;
       }
       const isManagedImage = isImage && (() => {
-        const query = requestTarget.split('?')[1];
-        const urls = query ? new URLSearchParams(query).getAll('url') : [];
+        const queryStart = requestTarget.indexOf('?');
+        const urls = queryStart === -1 ? [] : new URLSearchParams(requestTarget.slice(queryStart + 1)).getAll('url');
         return urls.length === 1 && /^\/sign-media\/[a-f0-9]{64}(?:-[1-5])?\.jpg$/.test(urls[0]);
       })();
       const preserveCache = isStatic || (isManagedImage && (

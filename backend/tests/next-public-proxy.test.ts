@@ -1137,6 +1137,22 @@ describe('Next image optimizer burst queueing and caching (TOPICFIX)', () => {
       expect(missing.headers['cache-control']).toBe('no-store');
       const notModified = await request(app).get(`/_next/image?url=${cachedImg}&w=96&q=75`).expect(304);
       expect(notModified.headers['cache-control']).toBe('public, max-age=86400, must-revalidate');
+
+      const validPath = `/sign-media/${'d'.repeat(64)}-1.jpg`;
+      const encodedValid = encodeURIComponent(validPath);
+      const plain = await request(app).get(`/_next/image?url=${encodedValid}&w=96&q=75`).expect(200);
+      expect(plain.headers['cache-control']).toBe('public, max-age=86400, must-revalidate');
+
+      for (const nonPlain of [
+        `/_next/image?url=${validPath}?variant=2&w=96&q=75`,
+        `/_next/image?url=${encodedValid}%3Fvariant%3D2&w=96&q=75`,
+        `/_next/image?url=${encodedValid}%3Fvariant=2&w=96&q=75`,
+        `/_next/image?url=${encodedValid}&url=${encodedValid}&w=96&q=75`,
+        `/_next/image?url=${validPath}&extra=a?b&url=${validPath}&w=96&q=75`,
+      ]) {
+        const response = await request(app).get(nonPlain).expect(200);
+        expect(response.headers['cache-control'], nonPlain).toBe('no-store');
+      }
     } finally {
       await Promise.all([close(frontend), close(imgUpstream)]);
     }
