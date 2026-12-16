@@ -42,6 +42,21 @@ function installed(name) {
     .map(entry => path.join(cache, entry, 'node_modules', name)).find(file => fs.existsSync(file)) || name;
 }
 function git(...args) {return execFileSync('git', args, {cwd: root, encoding: 'utf8'}).trim();}
+function assertBuildInputs(repo, sha) {
+  const run = (...args) => execFileSync('git', args, {cwd: repo, encoding: 'utf8'}).trim();
+  assert.equal(run('rev-parse', 'HEAD'), sha, 'HEAD changed during build');
+  // Include config, public assets and workspace dependencies, including staged and new files.
+  const inputs = ['apps/website', 'packages/api-client', 'package.json', 'package-lock.json', '.npmrc',
+    ':(exclude)apps/website/e2e/perf-baseline'];
+  assert.equal(run('status', '--porcelain', '--untracked-files=all', '--', ...inputs), '', 'Build inputs must match HEAD (staged, unstaged and untracked)');
+  assert.equal(run('ls-files', '--others', '--ignored', '--exclude-standard', '--', 'apps/website/.env*'), '', 'Local Next environment files must be removed for an exact-SHA build');
+}
+function verifyBuild(repo, sha, build, buildId) {
+  assertBuildInputs(repo, sha);
+  assert.equal(build.cleanInputsVersion, 1, 'Rebuild required: clean build inputs were not verified');
+  assert.equal(build.sha, sha, 'Build SHA differs from HEAD');
+  assert.equal(build.buildId, buildId, 'Build ID differs from marker');
+}
 const listen = server => new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve(server.address().port)));
 const close = server => new Promise(resolve => {server.closeAllConnections(); server.close(resolve);});
 
@@ -206,6 +221,8 @@ async function main() {
   assert.equal(checked.eventTimingMs.censoredBelow16, 3);
   assert.deepEqual(checked.ttfbMs, {median: 3, p75: 4});
   if (process.argv.includes('--self-test')) {console.log('PASS percentile, empty sample and censored Event Timing checks'); return;}
+  const sha = git('rev-parse', 'HEAD');
+  assertBuildInputs(root, sha);
   const smoke = process.argv.includes('--smoke');
   const output = path.join(__dirname, 'perf-baseline'); fs.mkdirSync(output, {recursive: true});
   // web-performance has import-time output-directory setup; keep that incidental output in TEMP.
@@ -213,8 +230,6 @@ async function main() {
   process.env.PERF_OUTPUT_DIR = temporary; process.env.PERF_SCREENSHOT_DIR = temporary;
   const {fixtures} = require('./web-performance.cjs');
   const {chromium} = require(process.env.W3_PLAYWRIGHT || installed('playwright'));
-  const sha = git('rev-parse', 'HEAD');
-  assert.equal(git('diff', 'HEAD', '--', 'apps/website/app', 'apps/website/components', 'apps/website/lib', 'apps/website/next.config.mjs', 'package-lock.json'), '', 'Build inputs must match HEAD');
   const fixture = await fixtureServer(fixtures);
   const nextPath = require.resolve('next/dist/bin/next');
   const nextEnv = {...process.env, API_INTERNAL_ORIGIN: `http://127.0.0.1:${fixture.port}`, NEXT_TELEMETRY_DISABLED: '1'};
@@ -224,11 +239,11 @@ async function main() {
       execFileSync(process.execPath, [path.join(path.dirname(require.resolve('typescript/package.json')), 'bin/tsc')], {cwd: path.join(root, 'packages/api-client'), stdio: 'inherit'});
       execFileSync(process.execPath, [path.join(website, 'scripts/asl-assets.mjs')], {cwd: website, stdio: 'inherit'});
       execFileSync(process.execPath, [nextPath, 'build'], {cwd: website, stdio: 'inherit', env: nextEnv});
-      fs.writeFileSync(path.join(website, '.next/ts-perf-build.json'), JSON.stringify({sha, buildId: fs.readFileSync(path.join(website, '.next/BUILD_ID'), 'utf8').trim()}));
+      assertBuildInputs(root, sha);
+      fs.writeFileSync(path.join(website, '.next/ts-perf-build.json'), JSON.stringify({sha, cleanInputsVersion: 1, buildId: fs.readFileSync(path.join(website, '.next/BUILD_ID'), 'utf8').trim()}));
     }
     const build = JSON.parse(fs.readFileSync(path.join(website, '.next/ts-perf-build.json')));
-    assert.equal(build.sha, sha, 'Build SHA differs from HEAD');
-    assert.equal(build.buildId, fs.readFileSync(path.join(website, '.next/BUILD_ID'), 'utf8').trim());
+    verifyBuild(root, sha, build, fs.readFileSync(path.join(website, '.next/BUILD_ID'), 'utf8').trim());
     const reservation = http.createServer(); const nextPort = await listen(reservation); await close(reservation);
     child = spawn(process.execPath, [nextPath, 'start', '--hostname', '127.0.0.1', '--port', String(nextPort)], {cwd: website, stdio: 'inherit', env: nextEnv});
     for (let i = 0; ; i++) {
@@ -270,4 +285,4 @@ async function main() {
   }
 }
 if (require.main === module) main().catch(error => {console.error(error); process.exitCode = 1;});
-module.exports = {percentile, summary, screens};
+module.exports = {percentile, summary, screens, assertBuildInputs, verifyBuild};
