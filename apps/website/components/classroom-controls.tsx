@@ -8,6 +8,7 @@ import {AppLink} from './app-link';
 import {useLearningPage} from '../app/(app)/app/tu-dien/use-learning-page';
 import {LearningError} from '../app/(app)/app/tu-dien/learn-controls';
 import {decodeOnboarding} from '../lib/classroom';
+import {isRouteUnimplemented} from '../lib/homework';
 import {useRealtime} from '../lib/realtime';
 
 export function useClassAction() {
@@ -17,6 +18,10 @@ export function useClassAction() {
     if (busy) return;
     setBusy(true); setError(''); setNotice('');
     try {return await operation();} catch (failure) {
+      if (isRouteUnimplemented(failure)) {
+        setError(t('hwNotReady'));
+        return;
+      }
       const code = failure instanceof ApiError ? failure.code : '';
       setError(t(code === 'CLASS_CODE_INVALID' ? 'codeInvalid' : code === 'CONSENT_VERSION_MISMATCH' ? 'consentChanged' : code === 'MEMBERSHIP_REMOVED' ? 'removedError' :
         code === 'CLASS_FULL' || code === 'CLASS_PENDING_LIMIT' ? 'full' : failure instanceof ApiError && failure.status === 429 ? 'rateLimited' : 'actionFailed'));

@@ -865,7 +865,7 @@ function ParentTopicView({
 	);
 }
 
-function Topic({ id }: { id: string }) {
+function Topic({ id, assignmentId }: { id: string; assignmentId?: string }) {
 	const t = useT("learningStudy");
 	const label = useStudyLabel();
 	const { id: accountId, request } = useAppAccount();
@@ -903,8 +903,8 @@ function Topic({ id }: { id: string }) {
 	const decode = useCallback((value: unknown) => decodeTopicWithMeta(value), []);
 	const { data, busy, failed, reload } = useLearningPage(
     stage === "LEARNING" && learningSubFilter === "UNSEEN" && hasUnseenSummary
-      ? `/api/v1/learning/topics/${id}?page=${page}&stage=UNSEEN&inlineThumbs=0`
-      : topicPageUrl(id, page, stage), decode);
+      ? `/api/v1/learning/topics/${id}?page=${page}&stage=UNSEEN&inlineThumbs=0${assignmentId ? `&assignmentId=${assignmentId}` : ""}`
+      : topicPageUrl(id, page, stage, assignmentId), decode);
 
 	useEffect(() => () => active.current?.abort(), []);
 	useEffect(() => {
@@ -1067,14 +1067,21 @@ function Topic({ id }: { id: string }) {
 	function start() {
 		void write("start", t("couldnTOpenTheLesson"), async (signal) => {
 			if (!topicMeta?.enrolled) {
-				await request(`/api/v1/learning/topics/${id}/start`, record, { method: "POST", signal });
+				await request(`/api/v1/learning/topics/${id}/start`, record, {
+					method: "POST",
+					...(assignmentId ? { body: { assignmentId } } : {}),
+					signal,
+				});
 			}
-			if (!signal.aborted) router.push(`/app/tu-dien/dang-hoc?topic=${id}`);
+			const params = new URLSearchParams({ topic: id });
+			if (assignmentId) params.set("assignmentId", assignmentId);
+			if (!signal.aborted) router.push(`/app/tu-dien/dang-hoc?${params.toString()}`);
 		});
 	}
 
 	function openStudyWord(word: StudyWord) {
 		const params = new URLSearchParams({ topic: id, word: word.id });
+		if (assignmentId) params.set("assignmentId", assignmentId);
 		const studyPage = stage === "ALL" ? data?.page : word.studyPage;
 		if (!studyPage) {
 			setPreview(word);
@@ -1623,7 +1630,12 @@ function Topic({ id }: { id: string }) {
 export default function TopicPage() {
 	const t = useT("learningStudy");
 	const params = useParams<{ id: string }>();
-	const study = useSearchParams().get("study") === "1";
+	const search = useSearchParams();
+	const study = search.get("study") === "1";
+	const rawEntry = search.get("entryId") ?? search.get("word");
+	const rawAssignment = search.get("assignmentId");
+	const initialWordId = rawEntry && isObjectId(rawEntry) ? rawEntry.toLowerCase() : undefined;
+	const assignmentId = rawAssignment && isObjectId(rawAssignment) ? rawAssignment.toLowerCase() : undefined;
 	if (!isObjectId(params.id) || params.id.length !== 24) {
 		return (
 			<div className="lib-empty" role="alert">
@@ -1632,6 +1644,15 @@ export default function TopicPage() {
 		);
 	}
 	const id = params.id.toLowerCase();
-	if (study) return <TopicStudy key={id} id={id} />;
-	return <Topic key={id} id={id} />;
+	if (study) {
+		return (
+			<TopicStudy
+				key={`${id}:${initialWordId ?? ""}:${assignmentId ?? ""}`}
+				id={id}
+				initialWordId={initialWordId}
+				assignmentId={assignmentId}
+			/>
+		);
+	}
+	return <Topic key={`${id}:${assignmentId ?? ""}`} id={id} assignmentId={assignmentId} />;
 }

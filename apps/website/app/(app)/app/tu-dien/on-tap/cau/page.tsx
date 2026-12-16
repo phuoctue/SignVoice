@@ -4,11 +4,25 @@ import { LearningStudyMessages } from "../../../../../../components/learning-stu
 import { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import { useReviewCopy } from "../../../../../../lib/i18n/learning-review-client";
+import { isObjectId } from "../../library";
 import SentenceUnitScreen from "../../chu-de/[id]/cau/sentence-unit-screen";
 
 function SentenceReviewContent() {
-	const fromTodayReview = useSearchParams().get("source") === "today";
-	return <SentenceUnitScreen reviewOnly fromTodayReview={fromTodayReview} />;
+	const search = useSearchParams();
+	const fromTodayReview = search.get("source") === "today";
+	const initialUnitId = search.get("unit") ?? undefined;
+	const initialContentVersion = search.has("version") ? Number(search.get("version")) : undefined;
+	const rawAssignmentId = search.get("assignmentId");
+	const assignmentId = rawAssignmentId && isObjectId(rawAssignmentId) ? rawAssignmentId.toLowerCase() : undefined;
+	return (
+		<SentenceUnitScreen
+			reviewOnly
+			fromTodayReview={fromTodayReview}
+			initialUnitId={initialUnitId}
+			initialContentVersion={initialContentVersion}
+			assignmentId={assignmentId}
+		/>
+	);
 }
 
 export default function SentenceReviewPage() {

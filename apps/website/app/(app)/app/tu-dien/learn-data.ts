@@ -46,8 +46,14 @@ export function decodeStudying(value: unknown) {
 export const stageLabels = { ALL: "Tất cả", LEARNING: "Đang học", REMEMBERED: "Đã nhớ", REVIEW: "Cần ôn" } as const;
 export type Stage = keyof typeof stageLabels;
 
-export function topicPageUrl(id: string, page: number, stage: Stage = "ALL"): `/api/v1/${string}` {
-	return `/api/v1/learning/topics/${id}?page=${page}&stage=${stage}&inlineThumbs=0`;
+export function topicPageUrl(
+	id: string,
+	page: number,
+	stage: Stage = "ALL",
+	assignmentId?: string,
+): `/api/v1/${string}` {
+	const suffix = assignmentId && isObjectId(assignmentId) ? `&assignmentId=${assignmentId.toLowerCase()}` : "";
+	return `/api/v1/learning/topics/${id}?page=${page}&stage=${stage}&inlineThumbs=0${suffix}`;
 }
 
 export function decodeTopic(value: unknown) {

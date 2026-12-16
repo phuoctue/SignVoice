@@ -42,11 +42,13 @@ export default function Studying() {
   const rawWord = params.get("word");
   const rawPage = Number(params.get("page"));
   const rawStep = params.get("step");
+  const rawAssignment = params.get("assignmentId");
   const initialPage = Number.isSafeInteger(rawPage) && rawPage >= 1 ? rawPage : undefined;
   const initialWordId = rawWord && isObjectId(rawWord) ? rawWord.toLowerCase() : undefined;
   const initialStep = rawStep === "camera" ? "CAMERA" : undefined;
+  const assignmentId = rawAssignment && isObjectId(rawAssignment) ? rawAssignment.toLowerCase() : undefined;
   if (id !== null) return isObjectId(id)
-    ? <TopicStudy key={`${id.toLowerCase()}:${initialPage ?? ""}:${initialWordId ?? ""}:${initialStep ?? ""}`} id={id.toLowerCase()} initialPage={initialPage} initialWordId={initialWordId} initialStep={initialStep} />
+    ? <TopicStudy key={`${id.toLowerCase()}:${initialPage ?? ""}:${initialWordId ?? ""}:${initialStep ?? ""}:${assignmentId ?? ""}`} id={id.toLowerCase()} initialPage={initialPage} initialWordId={initialWordId} initialStep={initialStep} assignmentId={assignmentId} />
     : <div role="alert"><h1>{t("topicNotFound")}</h1><AppLink href="/app/tu-dien">{t("backToExplore")}</AppLink></div>;
   return <StudyingTopics />;
 }
