@@ -7940,6 +7940,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get hwLoadMore => 'Tải thêm';
 
   @override
+  String get hwMorePagesHint =>
+      'Chưa thấy bài tập khớp trong các trang đã tải. Chọn \"Tải thêm\" để xem tiếp.';
+
+  @override
   String get hwLoadFailed => 'Chưa tải được danh sách bài tập.';
 
   @override

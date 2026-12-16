@@ -13164,6 +13164,12 @@ abstract class AppLocalizations {
   /// **'Tải thêm'**
   String get hwLoadMore;
 
+  /// No description provided for @hwMorePagesHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thấy bài tập khớp trong các trang đã tải. Chọn \"Tải thêm\" để xem tiếp.'**
+  String get hwMorePagesHint;
+
   /// No description provided for @hwLoadFailed.
   ///
   /// In vi, this message translates to:

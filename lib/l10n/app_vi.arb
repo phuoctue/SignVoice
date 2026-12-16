@@ -5822,6 +5822,7 @@
   "hwSecShort": "s",
   "hwLoading": "Đang tải bài tập…",
   "hwLoadMore": "Tải thêm",
+  "hwMorePagesHint": "Chưa thấy bài tập khớp trong các trang đã tải. Chọn \"Tải thêm\" để xem tiếp.",
   "hwLoadFailed": "Chưa tải được danh sách bài tập.",
   "hwNotReady": "Tính năng bài tập chưa sẵn sàng",
   "hwUnavailable": "Bài tập không còn khả dụng hoặc bạn chưa đồng ý điều khoản mới.",

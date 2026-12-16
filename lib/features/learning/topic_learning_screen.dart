@@ -96,8 +96,19 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   List<String>? pendingPosition;
   bool restoringPosition = true;
   late String stage = widget.study ? 'ALL' : widget.initialStage;
-  String? selectedId, practiceError, quizError, _startError;
+  String? selectedId, practiceError, quizError, _startError, _targetWordError;
   bool preparing = true, busy = false, finished = false, _inCameraStep = false;
+
+  String? get _requiredAssignmentWordId {
+    if (widget.assignmentId == null) return null;
+    final id = widget.initialWordId;
+    return id != null && id.isNotEmpty ? id : null;
+  }
+
+  bool get _assignmentTargetBlocked =>
+      _startError != null ||
+      _targetWordError != null ||
+      (widget.study && restoringPosition && _requiredAssignmentWordId != null);
   bool resumeRecall = false;
   CameraPolicy? cameraPolicy;
   String? cameraPolicyError;
@@ -238,6 +249,11 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
 
   Future<void> initialize() async {
     _startError = null;
+    _targetWordError = null;
+    if (_requiredAssignmentWordId != null) {
+      restoringPosition = true;
+      selectedId = null;
+    }
     if (widget.study) {
       if (widget.assignmentId != null) {
         cameraPolicy = const CameraPolicy(
@@ -310,7 +326,15 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       }
     }
     final requestedPage = widget.initialPage;
-    if (requestedPage != null &&
+    final requiredWordId = _requiredAssignmentWordId;
+    if (requiredWordId != null) {
+      final pageNumber = requestedPage != null &&
+              requestedPage >= 1 &&
+              requestedPage <= 10000
+          ? requestedPage
+          : 1;
+      position = ['$pageNumber', requiredWordId];
+    } else if (requestedPage != null &&
         requestedPage >= 1 &&
         requestedPage <= 10000 &&
         RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(widget.initialWordId ?? '')) {
@@ -337,12 +361,21 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
       await controller.load(page: page, background: background);
       if (!mounted || !restore || controller.error != null) return;
       await restorePosition(pendingPosition);
-      if (!mounted || controller.error != null) return;
+      if (!mounted || controller.error != null || _targetWordError != null) {
+        return;
+      }
       final data = controller.data;
       if (data != null &&
           data.enrolled &&
           data.items.isNotEmpty &&
           cameraPolicy != null) {
+        final requiredWordId = _requiredAssignmentWordId;
+        if (requiredWordId != null &&
+            (selectedId != requiredWordId ||
+                !data.items.any((word) => word['_id'] == requiredWordId))) {
+          setState(() => _targetWordError = context.l10n.hwOpenItemFailed);
+          return;
+        }
         restoringPosition = false;
         final word = data.items[selectedIndex(data.items)];
         choose(word, saveCursor: false);
@@ -355,6 +388,8 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             _hasCameraPath(word)) {
           setState(() => _inCameraStep = true);
         }
+      } else if (_requiredAssignmentWordId != null) {
+        setState(() => _targetWordError = context.l10n.hwOpenItemFailed);
       }
     } finally {
       if (mounted && restore) setState(() => preparing = false);
@@ -366,9 +401,12 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
     if (controller.error != null || initialData == null) return;
     final id = position?.length == 2 ? position![1] : '';
     if (id.isNotEmpty) {
+      final strictTarget =
+          _requiredAssignmentWordId != null && id == _requiredAssignmentWordId;
       // Word identity survives page-size changes, topic growth and reordering.
       if (initialData.items.any((word) => word['_id'] == id)) {
         selectedId = id;
+        _targetWordError = null;
         return;
       }
       // Resolve identity on the server; never scan every topic page.
@@ -379,6 +417,25 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
           assignmentId: widget.assignmentId,
         );
         if (!mounted) return;
+        if (strictTarget) {
+          // Never swap an assigned word for another entry or fall back to page 1.
+          if (location?.entryId != id) {
+            _targetWordError = context.l10n.hwOpenItemFailed;
+            return;
+          }
+          if (location!.page != page) {
+            await controller.load(page: location.page);
+          }
+          if (!mounted || controller.error != null) return;
+          if (controller.data!.items.any((word) => word['_id'] == id)) {
+            selectedId = id;
+            resumeAnchor = id;
+            _targetWordError = null;
+            return;
+          }
+          _targetWordError = context.l10n.hwOpenItemFailed;
+          return;
+        }
         if (location?.entryId != null) {
           if (location!.page != page) {
             await controller.load(page: location.page);
@@ -392,7 +449,15 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
             return;
           }
         }
-      } catch (_) {
+      } catch (error) {
+        if (strictTarget) {
+          if (mounted) {
+            _targetWordError = error is ApiException && error.statusCode == 501
+                ? context.l10n.hwNotReady
+                : context.l10n.hwOpenItemFailed;
+          }
+          return;
+        }
         /* Keep the cached page available offline. */
       }
       if (page != 1) await controller.load(page: 1);
@@ -708,7 +773,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
   }
 
   Future<void> _markRemembered(LearningRecord word) async {
-    if (busy || widget.assignmentId == null) return;
+    if (busy || widget.assignmentId == null || _assignmentTargetBlocked) return;
     setState(() {
       busy = true;
       practiceError = null;
@@ -905,6 +970,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         preparing ||
         controller.loading ||
         controller.error != null ||
+        _assignmentTargetBlocked ||
         data == null ||
         !data.enrolled ||
         finished ||
@@ -1364,6 +1430,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
         widget.study &&
         !preparing &&
         !controller.loading &&
+        !_assignmentTargetBlocked &&
         data != null &&
         data.enrolled &&
         data.items.isNotEmpty;
@@ -1406,7 +1473,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
               ? null
               : () async {
                   service.invalidatePages();
-                  if (data == null) {
+                  if (data == null || _assignmentTargetBlocked) {
                     await initialize();
                   } else {
                     setState(() => preparing = true);
@@ -1444,11 +1511,19 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                             cached: false,
                             onRetry: initialize,
                           )
+                        else if (_targetWordError case final message?)
+                          LoadErrorNotice(
+                            key: const ValueKey('assignment-target-error'),
+                            error: message,
+                            cached: false,
+                            onRetry: initialize,
+                          )
                         else if (controller.error case final message?) ...[
                           LoadErrorNotice(
                             error: learningMessage(context, message),
-                            cached: data != null,
-                            onRetry: () => data == null
+                            cached: data != null && !_assignmentTargetBlocked,
+                            onRetry: () =>
+                                data == null || _assignmentTargetBlocked
                                 ? initialize()
                                 : changePage(page),
                           ),
@@ -1483,6 +1558,7 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                         ],
                         if (widget.study &&
                             !preparing &&
+                            !_assignmentTargetBlocked &&
                             data?.enrolled == true &&
                             (cursorSync.conflict != null ||
                                 cursorSync.status.trim().isNotEmpty))
@@ -1575,7 +1651,10 @@ class _TopicLearningScreenState extends State<TopicLearningScreen> {
                               ],
                             ),
                           ),
-                        if (!preparing && !controller.loading && data != null)
+                        if (!preparing &&
+                            !controller.loading &&
+                            !_assignmentTargetBlocked &&
+                            data != null)
                           ...widget.study && data.enrolled
                               ? studyView(data)
                               : topicView(data),

@@ -121,6 +121,7 @@ class ClassHomeworkSection extends StatefulWidget {
 class _ClassHomeworkSectionState extends State<ClassHomeworkSection> {
   StudentHomeworkFilter _filter = StudentHomeworkFilter.todo;
   List<StudentAssignment> _items = const [];
+  StudentAssignmentsSummary? _summary;
   String? _nextCursor;
   bool _loading = true;
   bool _loadingMore = false;
@@ -151,6 +152,7 @@ class _ClassHomeworkSectionState extends State<ClassHomeworkSection> {
         _loadingMore = false;
         _error = null;
         _moreError = null;
+        _summary = null;
       });
     }
     try {
@@ -164,6 +166,7 @@ class _ClassHomeworkSectionState extends State<ClassHomeworkSection> {
             .where((item) => item.classId == null || item.classId == widget.classId)
             .toList();
         _nextCursor = result.nextCursor;
+        _summary = result.summary;
         _error = null;
       });
     } catch (error) {
@@ -171,6 +174,7 @@ class _ClassHomeworkSectionState extends State<ClassHomeworkSection> {
       setState(() {
         _error = error;
         _items = const [];
+        _summary = null;
         _nextCursor = null;
       });
     } finally {
@@ -206,6 +210,7 @@ class _ClassHomeworkSectionState extends State<ClassHomeworkSection> {
       setState(() {
         _items = appended;
         _nextCursor = result.nextCursor == cursor ? null : result.nextCursor;
+        if (result.summary != null) _summary = result.summary;
       });
     } catch (error) {
       if (!mounted || generation != _generation) return;
@@ -235,7 +240,7 @@ class _ClassHomeworkSectionState extends State<ClassHomeworkSection> {
     BuildContext context, {
     required StudentHomeworkFilter value,
     required String label,
-    required int count,
+    required int? count,
   }) {
     final selected = _filter == value;
     final scheme = Theme.of(context).colorScheme;
@@ -271,17 +276,22 @@ class _ClassHomeworkSectionState extends State<ClassHomeworkSection> {
                           : scheme.onSurface,
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '$count',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: selected
-                          ? scheme.onPrimaryContainer
-                          : scheme.onSurfaceVariant,
+                  if (count != null) ...[
+                    const SizedBox(width: 6),
+                    Text(
+                      '$count',
+                      key: ValueKey(
+                        'hw-filter-count-${widget.classId}-${value.name}',
+                      ),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        color: selected
+                            ? scheme.onPrimaryContainer
+                            : scheme.onSurfaceVariant,
+                      ),
                     ),
-                  ),
+                  ],
                 ],
               ),
             ),
@@ -295,16 +305,50 @@ class _ClassHomeworkSectionState extends State<ClassHomeworkSection> {
   Widget build(BuildContext context) {
     final t = context.l10n;
     final scheme = Theme.of(context).colorScheme;
-    final todoCount = _items
-        .where((i) => studentAssignmentBucket(i.my.status) == StudentHomeworkFilter.todo)
-        .length;
-    final overdueCount = _items
-        .where((i) => studentAssignmentBucket(i.my.status) == StudentHomeworkFilter.overdue)
-        .length;
-    final doneCount = _items
-        .where((i) => studentAssignmentBucket(i.my.status) == StudentHomeworkFilter.done)
-        .length;
+    final allLoaded = !_loading && _error == null && _nextCursor == null;
+    final todoCount =
+        _summary?.todo ??
+        (allLoaded
+            ? _items
+                  .where(
+                    (i) =>
+                        studentAssignmentBucket(i.my.status) ==
+                        StudentHomeworkFilter.todo,
+                  )
+                  .length
+            : null);
+    final overdueCount =
+        _summary?.overdue ??
+        (allLoaded
+            ? _items
+                  .where(
+                    (i) =>
+                        studentAssignmentBucket(i.my.status) ==
+                        StudentHomeworkFilter.overdue,
+                  )
+                  .length
+            : null);
+    final doneCount =
+        _summary?.done ??
+        (allLoaded
+            ? _items
+                  .where(
+                    (i) =>
+                        studentAssignmentBucket(i.my.status) ==
+                        StudentHomeworkFilter.done,
+                  )
+                  .length
+            : null);
+    final activeCount = switch (_filter) {
+      StudentHomeworkFilter.todo => todoCount,
+      StudentHomeworkFilter.overdue => overdueCount,
+      StudentHomeworkFilter.done => doneCount,
+    };
     final visible = filterStudentAssignments(_items, _filter);
+    final showEmpty =
+        visible.isEmpty && (_nextCursor == null || activeCount == 0);
+    final showMoreHint =
+        visible.isEmpty && _nextCursor != null && activeCount != 0;
 
     return Column(
       key: ValueKey('class-homework-${widget.classId}'),
@@ -376,9 +420,15 @@ class _ClassHomeworkSectionState extends State<ClassHomeworkSection> {
             onPressed: _loadInitial,
           ),
         ] else ...[
-          if (visible.isEmpty)
+          if (showEmpty)
             BodyText(t.hwStudentEmpty)
-          else
+          else if (showMoreHint) ...[
+            BodyText(
+              t.hwMorePagesHint,
+              key: ValueKey('hw-more-hint-${widget.classId}'),
+            ),
+            const SizedBox(height: 8),
+          ] else
             for (final item in visible) ...[
               _AssignmentRowCard(
                 item: item,

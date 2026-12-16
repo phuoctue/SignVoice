@@ -5243,6 +5243,7 @@
   "hwSecShort": "s",
   "hwLoading": "Loading assignments…",
   "hwLoadMore": "Load more",
+  "hwMorePagesHint": "No matching assignments in the loaded pages yet. Select \"Load more\" to check remaining pages.",
   "hwLoadFailed": "Unable to load assignments.",
   "hwNotReady": "Homework feature is not ready yet",
   "hwUnavailable": "This assignment is no longer available or you have not accepted the updated consent.",

@@ -202,8 +202,44 @@ class StudentAssignment {
   final StudentAssignmentProgress my;
 }
 
+class StudentAssignmentsSummary {
+  const StudentAssignmentsSummary({
+    this.all,
+    this.todo,
+    this.overdue,
+    this.done,
+  });
+
+  static StudentAssignmentsSummary? decodeOptional(dynamic value) {
+    if (value is! Map<String, dynamic>) return null;
+    int? count(String key) {
+      final raw = value[key];
+      return raw is num && raw.isFinite && raw >= 0 ? raw.toInt() : null;
+    }
+
+    final summary = StudentAssignmentsSummary(
+      all: count('all'),
+      todo: count('todo'),
+      overdue: count('overdue'),
+      done: count('done'),
+    );
+    return summary.all == null &&
+            summary.todo == null &&
+            summary.overdue == null &&
+            summary.done == null
+        ? null
+        : summary;
+  }
+
+  final int? all, todo, overdue, done;
+}
+
 class StudentAssignmentsPage {
-  const StudentAssignmentsPage({required this.items, this.nextCursor});
+  const StudentAssignmentsPage({
+    required this.items,
+    this.nextCursor,
+    this.summary,
+  });
 
   factory StudentAssignmentsPage.decode(dynamic value) {
     final row = _record(value);
@@ -211,11 +247,13 @@ class StudentAssignmentsPage {
     return StudentAssignmentsPage(
       items: (row['items'] as List).map(StudentAssignment.decode).toList(),
       nextCursor: _opaqueCursor(row, 'nextCursor'),
+      summary: StudentAssignmentsSummary.decodeOptional(row['summary']),
     );
   }
 
   final List<StudentAssignment> items;
   final String? nextCursor;
+  final StudentAssignmentsSummary? summary;
 }
 
 class AssignmentSnapshotItem {

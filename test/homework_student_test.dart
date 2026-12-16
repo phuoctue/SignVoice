@@ -1089,4 +1089,497 @@ void main() {
       },
     );
   });
+
+  group('FIX1 review blocker regressions', () {
+    testWidgets(
+      'assigned word from page 2 never swaps to page 1 word A on cursor error or wrong entryId, and opens B on retry',
+      (tester) async {
+        // Mode cycles: 0=404, 1=501, 2=network, 3=wrong entryId A, 4=correct entryId B on page 2.
+        var cursorMode = 0;
+        final calls = <http.Request>[];
+        final api = _mockApi((request) async {
+          calls.add(request);
+          final path = request.url.path;
+          if (path.endsWith('/classes/$classId/assignments/$_aid1')) {
+            return _json({
+              'success': true,
+              'data': _assignmentJson(
+                id: _aid1,
+                title: 'Gia đình 2 trang',
+                status: 'IN_PROGRESS',
+                done: 0,
+                total: 2,
+                percent: 0,
+                items: [
+                  {
+                    'kind': 'WORD',
+                    'refId': _entry1,
+                    'title': 'từ A',
+                    'state': 'TODO',
+                  },
+                  {
+                    'kind': 'WORD',
+                    'refId': _entry2,
+                    'title': 'từ B',
+                    'state': 'TODO',
+                  },
+                ],
+              ),
+            });
+          }
+          if (path.endsWith('/dictionary/$_entry2')) {
+            return _json({
+              'success': true,
+              'data': {
+                '_id': _entry2,
+                'word': 'từ B',
+                'categoryId': {'_id': _topicId, 'name': 'Gia đình'},
+              },
+            });
+          }
+          if (path.endsWith('/learning/topics/$_topicId/start')) {
+            return _json({'success': true, 'data': {'enrolled': true}});
+          }
+          if (path.endsWith('/learning/topics/$_topicId/cursor')) {
+            final requestedEntry = request.url.queryParameters['entryId'];
+            if (requestedEntry == null) {
+              return _json({
+                'success': true,
+                'data': {
+                  'entryId': _entry1,
+                  'version': 0,
+                  'page': 1,
+                  'ordinal': 1,
+                  'pageSize': 1,
+                },
+              });
+            }
+            if (cursorMode == 0) {
+              return _json({
+                'success': false,
+                'error': {'code': 'CLASS_NOT_FOUND', 'message': 'Not found'},
+              }, status: 404);
+            }
+            if (cursorMode == 1) {
+              return _json({
+                'success': false,
+                'error': {
+                  'code': 'NOT_IMPLEMENTED',
+                  'message': 'Not implemented',
+                },
+              }, status: 501);
+            }
+            if (cursorMode == 2) {
+              throw http.ClientException('network down');
+            }
+            if (cursorMode == 3) {
+              // Server falls back to word A with ENTRY_UNAVAILABLE.
+              return _json({
+                'success': true,
+                'data': {
+                  'entryId': _entry1,
+                  'version': 0,
+                  'page': 1,
+                  'ordinal': 1,
+                  'pageSize': 1,
+                  'fallbackReason': 'ENTRY_UNAVAILABLE',
+                },
+              });
+            }
+            return _json({
+              'success': true,
+              'data': {
+                'entryId': _entry2,
+                'version': 0,
+                'page': 2,
+                'ordinal': 2,
+                'pageSize': 1,
+              },
+            });
+          }
+          if (path.endsWith('/learning/topics/$_topicId')) {
+            final page = int.tryParse(request.url.queryParameters['page'] ?? '1') ?? 1;
+            final word = page == 2
+                ? {
+                    '_id': _entry2,
+                    'word': 'từ B',
+                    'definition': 'Nghĩa B',
+                    'stage': 'LEARNING',
+                    'unlocked': true,
+                    'cameraStatus': 'NONE',
+                  }
+                : {
+                    '_id': _entry1,
+                    'word': 'từ A',
+                    'definition': 'Nghĩa A',
+                    'stage': 'LEARNING',
+                    'unlocked': true,
+                    'cameraStatus': 'NONE',
+                  };
+            return _json({
+              'success': true,
+              'data': {
+                'topic': {'_id': _topicId, 'name': 'Gia đình'},
+                'enrolled': true,
+                'summary': {'total': 2, 'learning': 2, 'remembered': 0, 'review': 0},
+                'items': [word],
+                'pagination': {'page': page, 'pages': 2, 'total': 2, 'pageSize': 1},
+              },
+            });
+          }
+          if (path.endsWith('/learning/words/$_entry2/progress')) {
+            return _json({
+              'success': true,
+              'data': {'entryId': _entry2, 'stage': 'REMEMBERED'},
+            });
+          }
+          return _json({'success': true, 'data': {}});
+        });
+        addTearDown(api.dispose);
+        final classroomService = ClassroomService(api: api);
+        final learningService = LearningService(client: api);
+
+        await _mountApp(
+          tester,
+          home: AssignmentDetailScreen(
+            classId: classId,
+            assignmentId: _aid1,
+            service: classroomService,
+            learningService: learningService,
+          ),
+          learningService: learningService,
+        );
+
+        // Pick word B (located on page 2) specifically.
+        await tester.tap(find.byKey(const ValueKey('hw-item-$_entry2')));
+        await tester.pumpAndSettle();
+
+        expect(find.byType(TopicLearningScreen), findsOneWidget);
+
+        // 1) Cursor 404 -> error + retry, never renders A or progress button.
+        expect(find.byKey(const ValueKey('assignment-target-error')), findsOneWidget);
+        expect(find.textContaining('từ A'), findsNothing);
+        expect(find.byKey(const ValueKey('lesson-media-$_entry1')), findsNothing);
+        expect(find.byKey(const ValueKey('lesson-mark-remembered')), findsNothing);
+        expect(
+          calls.any((r) => r.url.path.endsWith('/learning/words/$_entry1/progress')),
+          isFalse,
+        );
+
+        // 2) Retry with cursor 501 -> error + retry, never renders A.
+        cursorMode = 1;
+        await tester.tap(find.widgetWithText(TextButton, 'Thử lại'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('assignment-target-error')), findsOneWidget);
+        expect(find.text('Tính năng bài tập chưa sẵn sàng'), findsOneWidget);
+        expect(find.textContaining('từ A'), findsNothing);
+        expect(find.byKey(const ValueKey('lesson-media-$_entry1')), findsNothing);
+        expect(find.byKey(const ValueKey('lesson-mark-remembered')), findsNothing);
+
+        // 3) Retry with cursor network error -> error + retry, never renders A.
+        cursorMode = 2;
+        await tester.tap(find.widgetWithText(TextButton, 'Thử lại'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('assignment-target-error')), findsOneWidget);
+        expect(find.textContaining('từ A'), findsNothing);
+        expect(find.byKey(const ValueKey('lesson-media-$_entry1')), findsNothing);
+        expect(find.byKey(const ValueKey('lesson-mark-remembered')), findsNothing);
+
+        // 4) Retry with cursor returning A (ENTRY_UNAVAILABLE) -> error + retry, never renders A.
+        cursorMode = 3;
+        await tester.tap(find.widgetWithText(TextButton, 'Thử lại'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('assignment-target-error')), findsOneWidget);
+        expect(find.textContaining('từ A'), findsNothing);
+        expect(find.byKey(const ValueKey('lesson-media-$_entry1')), findsNothing);
+        expect(find.byKey(const ValueKey('lesson-mark-remembered')), findsNothing);
+
+        // 5) Retry with cursor returning B on page 2 -> opens B and only writes progress for B.
+        cursorMode = 4;
+        await tester.tap(find.widgetWithText(TextButton, 'Thử lại'));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('assignment-target-error')), findsNothing);
+        expect(find.textContaining('từ B'), findsWidgets);
+        expect(find.byKey(const ValueKey('lesson-media-$_entry2')), findsOneWidget);
+        expect(find.textContaining('từ A'), findsNothing);
+        expect(find.byKey(const ValueKey('lesson-media-$_entry1')), findsNothing);
+
+        final markBtn = find.byKey(const ValueKey('lesson-mark-remembered'));
+        expect(markBtn, findsOneWidget);
+        await tester.ensureVisible(markBtn);
+        await tester.tap(markBtn);
+        await tester.pumpAndSettle();
+
+        expect(
+          calls.any((r) => r.url.path.endsWith('/learning/words/$_entry1/progress')),
+          isFalse,
+        );
+        final writeB = calls.firstWhere(
+          (r) => r.url.path.endsWith('/learning/words/$_entry2/progress'),
+        );
+        expect(writeB.method, 'PATCH');
+        expect(jsonDecode(writeB.body), {
+          'stage': 'REMEMBERED',
+          'assignmentId': _aid1,
+        });
+      },
+    );
+
+    testWidgets(
+      'non-assignment study mode keeps normal cursor fallback to page 1 unchanged',
+      (tester) async {
+        final api = _mockApi((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/learning/camera-policy')) {
+            return _json({
+              'success': true,
+              'data': {
+                'enabled': false,
+                'requiredForProgress': false,
+                'scoreThreshold': 0.5,
+                'qualityThreshold': 0.5,
+                'scorerVersion': 'v1',
+                'bypassReasons': [],
+              },
+            });
+          }
+          if (path.endsWith('/learning/topics/$_topicId/cursor')) {
+            return _json({
+              'success': false,
+              'error': {'code': 'CURSOR_UNAVAILABLE', 'message': 'Offline'},
+            }, status: 503);
+          }
+          if (path.endsWith('/learning/topics/$_topicId')) {
+            return _json({
+              'success': true,
+              'data': {
+                'topic': {'_id': _topicId, 'name': 'Gia đình'},
+                'enrolled': true,
+                'summary': {'total': 2, 'learning': 2, 'remembered': 0, 'review': 0},
+                'items': [
+                  {
+                    '_id': _entry1,
+                    'word': 'từ A',
+                    'definition': 'Nghĩa A',
+                    'stage': 'LEARNING',
+                    'unlocked': true,
+                    'cameraStatus': 'NONE',
+                  },
+                ],
+                'pagination': {'page': 1, 'pages': 2, 'total': 2, 'pageSize': 1},
+              },
+            });
+          }
+          return _json({'success': true, 'data': {}});
+        });
+        addTearDown(api.dispose);
+        final learningService = LearningService(client: api);
+
+        await _mountApp(
+          tester,
+          home: const TopicLearningScreen(
+            topicId: _topicId,
+            study: true,
+            initialPage: 1,
+            initialWordId: _entry2,
+          ),
+          learningService: learningService,
+        );
+
+        expect(find.byKey(const ValueKey('assignment-target-error')), findsNothing);
+        expect(find.textContaining('từ A'), findsWidgets);
+        expect(find.byKey(const ValueKey('lesson-media-$_entry1')), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'homework filters hide counts and empty state while nextCursor remains, then show item and counts after loading matching page',
+      (tester) async {
+        final api = _mockApi((request) async {
+          final path = request.url.path;
+          if (path.endsWith('/me/assignments')) {
+            final cursor = request.url.queryParameters['cursor'];
+            if (cursor == null) {
+              // Page 1 has only DONE items; first TODO item is on page 2.
+              return _json({
+                'success': true,
+                'data': {
+                  'items': [
+                    _assignmentJson(
+                      id: _aid1,
+                      title: 'Bài đã xong trang 1',
+                      status: 'DONE',
+                      done: 5,
+                      total: 5,
+                      percent: 100,
+                    ),
+                  ],
+                  'nextCursor': 'cursor_page_2',
+                },
+              });
+            }
+            if (cursor == 'cursor_page_2') {
+              return _json({
+                'success': true,
+                'data': {
+                  'items': [
+                    _assignmentJson(
+                      id: _aid2,
+                      title: 'Bài cần làm trang 2',
+                      status: 'NOT_STARTED',
+                      done: 0,
+                      total: 4,
+                      percent: 0,
+                    ),
+                  ],
+                  'nextCursor': null,
+                },
+              });
+            }
+          }
+          return _json({'success': true, 'data': {}});
+        });
+        addTearDown(api.dispose);
+
+        await _mountApp(
+          tester,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ClassHomeworkSection(
+                classId: classId,
+                service: ClassroomService(api: api),
+              ),
+            ),
+          ),
+        );
+
+        // Before loading page 2: default Cần làm tab has 0 loaded matches, but more pages remain.
+        expect(find.byKey(const ValueKey('hw-filter-count-$classId-todo')), findsNothing);
+        expect(find.byKey(const ValueKey('hw-filter-count-$classId-overdue')), findsNothing);
+        expect(find.byKey(const ValueKey('hw-filter-count-$classId-done')), findsNothing);
+        expect(find.text('Chưa có bài tập nào trong mục này.'), findsNothing);
+        expect(find.byKey(const ValueKey('hw-more-hint-$classId')), findsOneWidget);
+        final loadMore = find.byKey(const ValueKey('hw-load-more-$classId'));
+        expect(loadMore, findsOneWidget);
+
+        // Switching to Đã xong shows page 1 DONE item, still without premature counts.
+        await tester.tap(find.byKey(const ValueKey('hw-filter-$classId-done')));
+        await tester.pumpAndSettle();
+        expect(find.text('Bài đã xong trang 1'), findsOneWidget);
+        expect(find.byKey(const ValueKey('hw-filter-count-$classId-done')), findsNothing);
+        expect(find.byKey(const ValueKey('hw-more-hint-$classId')), findsNothing);
+        expect(loadMore, findsOneWidget);
+
+        // Switch back to Cần làm and tap Tải thêm to load page 2 with the first matching item.
+        await tester.tap(find.byKey(const ValueKey('hw-filter-$classId-todo')));
+        await tester.pumpAndSettle();
+        expect(find.text('Chưa có bài tập nào trong mục này.'), findsNothing);
+        expect(find.byKey(const ValueKey('hw-more-hint-$classId')), findsOneWidget);
+
+        await tester.ensureVisible(loadMore);
+        await tester.tap(loadMore);
+        await tester.pumpAndSettle();
+
+        // After cursor exhaustion: matching item appears, hint/load-more hide, counts appear.
+        expect(find.text('Bài cần làm trang 2'), findsOneWidget);
+        expect(find.byKey(const ValueKey('hw-more-hint-$classId')), findsNothing);
+        expect(loadMore, findsNothing);
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('hw-filter-count-$classId-todo')))
+              .data,
+          '1',
+        );
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('hw-filter-count-$classId-overdue')))
+              .data,
+          '0',
+        );
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('hw-filter-count-$classId-done')))
+              .data,
+          '1',
+        );
+
+        // Empty state now appears on Trễ hạn because cursor is exhausted.
+        await tester.tap(find.byKey(const ValueKey('hw-filter-$classId-overdue')));
+        await tester.pumpAndSettle();
+        expect(find.text('Chưa có bài tập nào trong mục này.'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'homework filters show exact server summary counts and empty state for zero-total bucket while pages remain',
+      (tester) async {
+        final api = _mockApi((request) async {
+          if (request.url.path.endsWith('/me/assignments')) {
+            return _json({
+              'success': true,
+              'data': {
+                'items': [
+                  _assignmentJson(
+                    id: _aid1,
+                    title: 'Bài đã xong',
+                    status: 'DONE',
+                    done: 3,
+                    total: 3,
+                    percent: 100,
+                  ),
+                ],
+                'nextCursor': 'cursor_page_2',
+                'summary': {'all': 3, 'todo': 2, 'overdue': 0, 'done': 1},
+              },
+            });
+          }
+          return _json({'success': true, 'data': {}});
+        });
+        addTearDown(api.dispose);
+
+        await _mountApp(
+          tester,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ClassHomeworkSection(
+                classId: classId,
+                service: ClassroomService(api: api),
+              ),
+            ),
+          ),
+        );
+
+        // Exact server totals are shown even with nextCursor active.
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('hw-filter-count-$classId-todo')))
+              .data,
+          '2',
+        );
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('hw-filter-count-$classId-overdue')))
+              .data,
+          '0',
+        );
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('hw-filter-count-$classId-done')))
+              .data,
+          '1',
+        );
+
+        // Cần làm has exact total 2 (not 0), so show hint + Tải thêm instead of empty state.
+        expect(find.text('Chưa có bài tập nào trong mục này.'), findsNothing);
+        expect(find.byKey(const ValueKey('hw-more-hint-$classId')), findsOneWidget);
+        expect(find.byKey(const ValueKey('hw-load-more-$classId')), findsOneWidget);
+
+        // Trễ hạn has exact server total 0, so empty state is valid immediately.
+        await tester.tap(find.byKey(const ValueKey('hw-filter-$classId-overdue')));
+        await tester.pumpAndSettle();
+        expect(find.text('Chưa có bài tập nào trong mục này.'), findsOneWidget);
+        expect(find.byKey(const ValueKey('hw-more-hint-$classId')), findsNothing);
+      },
+    );
+  });
 }

@@ -8254,6 +8254,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get hwLoadMore => 'Load more';
 
   @override
+  String get hwMorePagesHint =>
+      'No matching assignments in the loaded pages yet. Select \"Load more\" to check remaining pages.';
+
+  @override
   String get hwLoadFailed => 'Unable to load assignments.';
 
   @override
