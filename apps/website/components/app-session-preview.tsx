@@ -4,7 +4,7 @@ import { useT } from "../lib/i18n/client";
 import { clsx } from "clsx";
 import { Bell, BookOpen, Hand } from "lucide-react";
 import type { ReactNode } from "react";
-import { appIntros, appTitle, desktopRoutes, isCommunicatePath, mobileRoutes, staffRoute } from "../lib/app-routes";
+import { appIntros, appTitle, type desktopRoutes, isCommunicatePath, mobileRoutes, staffRoute, visibleDesktopRoutes } from "../lib/app-routes";
 import { LearningTabs } from "./learning-tabs";
 import { dictionaryLabel, routeIcons } from "./app-shell";
 
@@ -51,7 +51,7 @@ export function SessionPreview({ path }: { path: string }) {
           <span className="app-brand-mark"><Hand size={21} /></span>
           <span><strong>SignVoice</strong><small>{t("vietnameseSignCommunication")}</small></span>
         </span>
-        <div className="app-preview-nav"><PreviewNav routes={desktopRoutes} path={path} item="app-nav-sidebar" /></div>
+        <div className="app-preview-nav"><PreviewNav routes={visibleDesktopRoutes()} path={path} item="app-nav-sidebar" /></div>
       </>}
     </div>
     <div className="app-preview-body">

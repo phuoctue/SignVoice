@@ -9,4 +9,6 @@ const imageJson = express.json({limit: '2mb'});
 const imageForm = express.urlencoded({extended: true, limit: '2mb'});
 requestBody.post(['/api/v1/learning/my-words', '/api/v1/sign-collections/:id/personal-words'], imageJson, imageForm);
 requestBody.patch(['/api/v1/learning/my-words/:id', '/api/v1/sign-collections/:id/personal-words/:wordId'], imageJson, imageForm);
+// TEST-line only (Quay demo): base64 video up to 8 MiB binary (demo-recording.routes MAX_BYTES).
+requestBody.post('/api/v1/demo-recordings', express.json({limit: '12mb'}));
 requestBody.use(express.json({limit: '1mb'}), express.urlencoded({extended: true, limit: '1mb'}));

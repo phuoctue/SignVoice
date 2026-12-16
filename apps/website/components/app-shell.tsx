@@ -6,14 +6,14 @@ import { useT } from "../lib/i18n/client";
 
 
 import { clsx } from "clsx";
-import { BookOpen, GraduationCap, Hand, History, House, type LucideIcon, MessageSquare, Shield, User, Users } from "lucide-react";
+import { BookOpen, GraduationCap, Hand, History, House, type LucideIcon, MessageSquare, Shield, User, Users, Video } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { usePathname } from "../lib/i18n/app-navigation";
 import { cloneElement, createContext, type ComponentPropsWithRef, type ReactElement, type ReactNode, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { accountMenuLinks } from "../lib/app-account-menu";
 import { insightsRead } from "../lib/app-reads";
-import { appTitle, collectionHref, desktopRoutes, dictionaryBrowseRoute, favoritesRoute, hasHeaderFavoritesAction, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mistakesNotebookRoute, mobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, todayReviewRoute, topicPath } from "../lib/app-routes";
+import { appTitle, collectionHref, visibleDesktopRoutes, dictionaryBrowseRoute, favoritesRoute, hasHeaderFavoritesAction, isCommunicatePath, learningHistoryRoute, learningInsightsRoute, mistakesNotebookRoute, visibleMobileRoutes, notificationsRoute, passwordPath, privacyPath, profileEditPath, profileRoute, profileSubPaths, reviewPlaceholderRoute, signCollectionsRoute, staffRoute, studyingRoute, todayReviewRoute, topicPath } from "../lib/app-routes";
 import { readSessionHints, record, rememberDisplayName } from "../lib/auth-session";
 import { backLabelForPath, safeFromPath } from "../lib/back-target";
 import { syncDisplayPrefsFromStorage } from "../lib/display-prefs";
@@ -36,7 +36,7 @@ export const desktopQuery = "(min-width: 900px)";
 const dictionary = "/app/tu-dien";
 const browse = dictionaryBrowseRoute.next;
 export const routeIcons: Record<string, LucideIcon> = {
-  dashboard: House, home: House, communicate: MessageSquare, dictionary: GraduationCap, classes: Users, history: History, profile: User, admin: Shield, teacher: BookOpen,
+  dashboard: House, home: House, communicate: MessageSquare, dictionary: GraduationCap, classes: Users, history: History, profile: User, admin: Shield, demo: Video, teacher: BookOpen,
 };
 
 export function useDesktopLayout() {
@@ -248,7 +248,10 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
   const staff = showStaffLink();
   const teacher = canTeach(account.permissions);
   const teacherRoute = { id: "teacher", label: t("teacherNav"), next: "/app/giao-vien" };
-  const routes = teacher ? [...desktopRoutes, teacherRoute] : desktopRoutes;
+  const routes = teacher ? [...visibleDesktopRoutes(account.permissions), teacherRoute] : visibleDesktopRoutes(account.permissions);
+  const baseMobile = visibleMobileRoutes(account.permissions);
+  // TEST line: keep the bottom bar at most 6 items; demo recorders get Quay demo instead of the staff/teacher shortcut (still in the sidebar).
+  const bottomRoutes = baseMobile.some(route => route.id === "demo") ? baseMobile : staff ? [...baseMobile, staffRoute] : teacher ? [...baseMobile, teacherRoute] : baseMobile;
 
   useEffect(() => {
     syncDisplayPrefsFromStorage();
@@ -460,8 +463,8 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
           data-testid="app-nav"
           className="app-bottom-nav sticky bottom-0 z-10 shrink-0 bg-card pb-[env(safe-area-inset-bottom)]"
         >
-          <ul className={staff || teacher ? "grid-cols-6" : "grid-cols-5"}>
-            {(staff ? [...mobileRoutes, staffRoute] : teacher ? [...mobileRoutes, teacherRoute] : mobileRoutes).map((route) => {
+          <ul className={bottomRoutes.length === 6 ? "grid-cols-6" : bottomRoutes.length === 5 ? "grid-cols-5" : "grid-cols-4"}>
+            {bottomRoutes.map((route) => {
               const href = route.next;
               const Icon = routeIcons[route.id];
               return (

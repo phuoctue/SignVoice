@@ -14,7 +14,7 @@ const earlyLifetime = 10_000;
 const refreshTimeout = 5_000;
 const refreshRetryDelay = 300;
 const refreshChannelName = "signvoice-auth-refresh";
-type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; timeoutMs?: number };
+type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; responseType?: "blob"; timeoutMs?: number };
 /** Token broadcasts are an optimization; correctness relies on per-tab single-flight and backend grace. */
 export type RefreshCoordination = {
   channel?: Pick<BroadcastChannel, "postMessage" | "close" | "addEventListener">;
@@ -133,6 +133,7 @@ export function createAppSession(
         signal: controller.signal,
         ...(detached ? { keepalive: true } : {}),
       });
+      if (response.ok && options.responseType === "blob") return await response.blob();
       const payload = record(await response.json().catch(() => null));
       if (response.ok && !payload) throw new ApiError(502, "INVALID_RESPONSE");
       if (!response.ok || payload?.success !== true) {
@@ -269,6 +270,14 @@ export function createAppSession(
       if (data === undefined) throw new Error("Phản hồi máy chủ không hợp lệ.");
       return data;
     });
+  }
+
+  async function requestBlob(path: ApiPath, options?: { signal?: AbortSignal }): Promise<Blob> {
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    const value = await authorized(path, { ...options, responseType: "blob" });
+    if (options?.signal?.aborted) throw new DOMException("Aborted", "AbortError");
+    if (!(value instanceof Blob)) throw new Error("Phản hồi máy chủ không hợp lệ.");
+    return value;
   }
 
   /** Fetches a non-JSON authenticated response (such as CSV exports) using the same Bearer auth and refresh loop. */
@@ -451,5 +460,5 @@ export function createAppSession(
       return response;
     }
   }
-  return { restore, restoreDisplayPrefs, request, requestText, openRealtime, logout, close };
+  return { restore, restoreDisplayPrefs, request, requestBlob, requestText, openRealtime, logout, close };
 }
