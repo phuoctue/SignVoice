@@ -22,7 +22,13 @@ export function automaticBox(path: string | undefined, region: CaptionRegion) {
 export function captionBox(region: CaptionRegion) {
   return region === 'top' || region === 'bottom' ? config.regions[region] : undefined;
 }
-export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion) {
+export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion, hiddenAnswer = false) {
+  if (hiddenAnswer) {
+    const measuredBox = measurement(path);
+    // Live questions omit source metadata; preview choices must never reveal a hidden answer.
+    if (measuredBox && typeof measuredBox !== 'string') return [{...measuredBox, color: answerMaskRectsForKind(measuredBox.region === 'top' ? 'QIPEDC_TOP_RIGHT' : 'VIESIGN_BOTTOM_RIGHT')[0].color}];
+    return answerMaskRectsForKind(true);
+  }
   const box = automaticBox(path, region);
   if (!box || (override !== undefined && override !== region)) return undefined;
   const placement = override ?? region;

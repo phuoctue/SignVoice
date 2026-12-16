@@ -4,6 +4,42 @@ import {spawnSync} from 'node:child_process';
 import measured from '../lib/measured-captions.json' with {type: 'json'};
 import {automaticBox, measurement, captionBox, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
 import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
+import {computeVideoMaskRect} from './(app)/app/tu-dien/study-model.ts';
+
+test('hidden answers always have opaque caption coverage despite missing, unsafe or disabled metadata', () => {
+  for (const path of ['/sign-media/unknown.mp4', '/sign-media/1a0b51cab4cd391f63433ae36fbddc7952c36d87a85193e6410742e4db636dab.mp4']) {
+    for (const region of ['top', 'bottom', 'unknown', 'none'] as const) for (const override of [undefined, 'top', 'bottom', 'none'] as const) {
+      const masks = presentationMaskRects(path, region, override, true);
+      assert.ok(masks && masks.length >= 2);
+      for (const [x, y] of [[.97, .08], [.80, .16], [.75, .85]]) {
+        assert.ok(masks.some(box => box.x <= x && box.x + box.w >= x && box.y <= y && box.y + box.h >= y));
+      }
+      assert.ok(masks.every(box => /^rgb\([\d, ]+\)$/.test(box.color)), 'no translucent fallback');
+    }
+  }
+});
+
+test('hidden live questions retain tight measured masks without source metadata or with a stale override', () => {
+  const path = '/sign-media/cda2844e49b70f9a724189f069d43a2d8fd99b6fde74c2df170f85eb8c6c40f4.mp4';
+  assert.deepEqual(presentationMaskRects(path, 'unknown', 'none', true), presentationMaskRects(path, 'bottom'));
+});
+
+test('presentation masks follow the decoded frame inside wide, tall, mobile and fullscreen boxes', () => {
+  const masks = presentationMaskRects('/sign-media/unknown.mp4', 'unknown', undefined, true);
+  assert.ok(masks);
+  for (const [width, height] of [[1200, 400], [360, 300], [1920, 1080], [640, 360]]) {
+    const scale = Math.min(width / 640, height / 360);
+    const left = 17 + (width - 640 * scale) / 2, top = 23 + (height - 360 * scale) / 2;
+    for (const mask of masks) {
+      const rect = computeVideoMaskRect({left: 17, top: 23, width, height}, {width: 640, height: 360}, mask);
+      assert.ok(rect);
+      assert.equal(rect.left, Math.floor(left + mask.x * 640 * scale));
+      assert.equal(rect.top, Math.floor(top + mask.y * 360 * scale));
+      assert.equal(rect.left + rect.width, Math.ceil(left + (mask.x + mask.w) * 640 * scale));
+      assert.equal(rect.top + rect.height, Math.ceil(top + (mask.y + mask.h) * 360 * scale));
+    }
+  }
+});
 
 test('owner blue clips cover their caption bounds without reaching the signer', () => {
   for (const [hash, x, y, w, h] of [

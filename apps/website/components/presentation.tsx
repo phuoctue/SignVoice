@@ -56,7 +56,7 @@ export function PresentationMedia({ item, override, hidden, follow = false, clas
       <div className="present-video-frame"><video key={attempt} ref={video} src={item.videoPath} poster={hidden ? undefined : item.posterPath}
         controls controlsList={hidden ? "nofullscreen nodownload noremoteplayback" : undefined} disablePictureInPicture={hidden} loop muted playsInline autoPlay={reduceMotion === false} preload="metadata"
         aria-label={t("presentVideo")} aria-describedby="present-caption" onError={() => setFailed(true)} />
-        {hidden && <PresentationCaptionMask video={video} item={item} override={override} />}
+        {hidden && <PresentationCaptionMask video={video} item={item} override={override} hiddenAnswer />}
       </div>
     </> : <div className="present-media-fallback">
       {!hidden && (item.posterPath || item.imagePaths[0]) &&

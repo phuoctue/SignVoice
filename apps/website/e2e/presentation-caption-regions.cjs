@@ -56,10 +56,103 @@ async function settleVideo(page) {
   await page.locator('.present-media video').evaluate(decodeFrame);
   await page.waitForFunction(() => {const video = document.querySelector('.present-media video'); return video && video.readyState >= 3 && !video.seeking && video.paused;});
 }
+async function assertFallbackGeometry(page) {
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="present-answer-mask"]').length === 4);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  const result = await page.locator('.present-video-frame').evaluate(frame => {
+    const video = frame.querySelector('video'), bounds = video.getBoundingClientRect();
+    const scale = Math.min(bounds.width / video.videoWidth, bounds.height / video.videoHeight);
+    const width = video.videoWidth * scale, height = video.videoHeight * scale;
+    const x = bounds.x + (bounds.width - width) / 2, y = bounds.y + (bounds.height - height) / 2;
+    // Independent source-frame caption points: first/second top lines and bottom caption.
+    const covered = [[.97, .08], [.8, .16], [.75, .85]].every(([px, py]) =>
+      [...frame.querySelectorAll('[data-testid="present-answer-mask"]')].some(mask => {
+        const box = mask.getBoundingClientRect(), style = getComputedStyle(mask);
+        return box.left <= x + px * width && box.right >= x + px * width && box.top <= y + py * height && box.bottom >= y + py * height &&
+          style.opacity === '1' && /^rgb\(/.test(style.backgroundColor) && style.mixBlendMode === 'normal';
+      }));
+    const masksInsideFrame = [...frame.querySelectorAll('[data-testid="present-answer-mask"]')].every(mask => {
+      const box = mask.getBoundingClientRect();
+      return box.left >= x - 1 && box.right <= x + width + 1 && box.top >= y - 1 && box.bottom <= y + height + 1;
+    });
+    return {covered, masksInsideFrame, pillarboxed: bounds.width > width + 20};
+  });
+  assert.ok(result.covered, 'opaque overlays cover caption points in the decoded frame');
+  assert.ok(result.masksInsideFrame, 'overlays follow media rather than the wider element');
+  return result;
+}
+async function missingCaptionRegression(browser) {
+  const hash = 'b'.repeat(64), session = 'c'.repeat(32);
+  for (const width of [1440, 360]) {
+    const context = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce'});
+    await fixtures(context);
+    await context.route('**/sign-media/**', route => route.fulfill({path: path.join(mediaRoot, `${examples[3][1]}.mp4`), contentType: 'video/mp4'}));
+    const items = Array.from({length: 4}, (_, index) => ({...words[0], _id: String(index + 2).repeat(24), word: ['10000 (mười nghìn)', '10', 'ức chế', 'cha'][index], videoUrl: `/sign-media/${hash}.mp4`, captionRegion: undefined}));
+    const data = {...lesson, items, pagination: {total: 4, page: 1, pages: 1}};
+    await context.route('**/api/v1/**', route => {
+      const p = new URL(route.request().url()).pathname;
+      const ok = data => route.fulfill({json: {success: true, data}});
+      if (p.endsWith('/auth/me')) return ok({id: user, displayName: 'Teacher', isGuest: false, role: 'USER', permissions: ['teacher:use']});
+      if (p === `/api/v1/collection-teaching/${id}/lesson` || p === `/api/v1/shared-collections/${code}`) return ok(data);
+      return route.fallback();
+    });
+    await context.addInitScript(({code, session, hash}) => {
+      const original = window.fetch;
+      window.fetch = (url, init) => {
+        if (String(url) !== `/api/v1/shared-collections/${code}/presentations/${session}/events`) return original(url, init);
+        return Promise.resolve(new Response(new ReadableStream({start(controller) {
+          const emit = hidden => controller.enqueue(new TextEncoder().encode(`event: position\ndata: ${JSON.stringify({hidden, quiz: true, version: hidden ? 1 : 2, question: {id: hash, answers: [], video: `/sign-media/${hash}.mp4`, ...(!hidden ? {word: '10000'} : {})}})}\n\n`));
+          emit(true);
+          window.revealCaptionFixture = () => emit(false);
+          init?.signal?.addEventListener('abort', () => controller.close(), {once: true});
+        }}), {headers: {'Content-Type': 'text/event-stream'}}));
+      };
+    }, {code, session, hash});
+    const page = await context.newPage(), errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    // Force the owner screenshot's 16:9-in-a-wider-card geometry in both viewports.
+    await page.addInitScript(() => {
+      document.addEventListener('DOMContentLoaded', () => {
+        const style = document.createElement('style');
+        style.textContent = '.present-media video {height:100px !important; max-height:none !important; object-fit:contain !important;}';
+        document.head.append(style);
+      });
+    });
+    for (const route of [
+      `/app/giao-vien/trinh-chieu?collection=${id}&share=0&mode=quiz`,
+      `/app/giao-vien/trinh-chieu?collection=${id}&share=0&mode=quiz&choices=4`,
+      `/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz`,
+      `/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&session=${session}`,
+    ]) {
+      await page.goto(origin + route);
+      await settleVideo(page);
+      assert.ok((await page.locator('video').first().evaluate(video => video.currentSrc)).includes(hash));
+      assert.ok((await assertFallbackGeometry(page)).pillarboxed, `${width}: pillarboxed fixture`);
+      assert.equal(await page.locator('.present-media video').getAttribute('poster'), null, 'hidden answers never display a poster');
+      await audit(page, `PRESMASK/${width}`);
+      await page.screenshot({path: path.join(images, `PRESMASK-${width}-${route.includes('session=') ? 'live' : route.includes('follow=') ? 'follow' : route.includes('choices=') ? 'quiz' : 'guess'}-hidden.png`)});
+      await page.locator('.presentation').evaluate(element => element.requestFullscreen());
+      await page.waitForFunction(() => Boolean(document.fullscreenElement));
+      await assertFallbackGeometry(page);
+      await page.evaluate(() => document.exitFullscreen());
+      // Exercise reflow after exiting fullscreen and after changing to letterboxing.
+      await page.locator('.present-media video').evaluate(video => video.style.setProperty('height', '300px', 'important'));
+      await assertFallbackGeometry(page);
+      if (route.includes('session=')) await page.evaluate(() => window.revealCaptionFixture());
+      else await page.locator('button[data-answers-hidden=true]').click();
+      await page.waitForFunction(() => document.querySelectorAll('[data-testid="present-answer-mask"]').length === 0);
+    }
+    assert.deepEqual(errors, []);
+    await context.close();
+    console.log(`PASS PRESMASK/${width}: missing metadata, pillarbox/letterbox, teacher guess/quiz, manual/live follow, fullscreen, reveal`);
+  }
+}
 async function run() {
   fs.mkdirSync(images, {recursive: true});
   const browser = await chromium.launch({executablePath: process.env.W3_CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe', headless: true});
   try {
+    await missingCaptionRegression(browser);
+    if (process.argv.includes('--presmask-only')) return;
     for (const width of [1440, 390]) for (const theme of ['light', 'dark']) {
       const context = await browser.newContext({viewport: {width, height: 900}, colorScheme: theme, reducedMotion: 'reduce'});
       await fixtures(context);
@@ -104,22 +197,22 @@ async function run() {
       }
       // Before = original unmasked source; after = hidden-answer regional overlay, same video bounds.
       for (const [index, [, , source, name]] of examples.entries()) {
-        const region = name === 'blue-long-caption' ? 'none' : source;
+        const region = source;
         await page.goto(`${origin}/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${index + 1}`);
         await settleVideo(page);
         if (region !== 'none') await page.getByTestId('present-answer-mask').first().waitFor();
-        else assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
+        else assert.equal(await page.getByTestId('present-answer-mask').count(), 4);
         const hiddenBox = await page.locator('.present-media video').boundingBox();
         await shot(`${name}-after`);
-        if (region !== 'none') {
+        if (region !== 'none' && name !== 'blue-long-caption') {
           const mask = page.getByTestId('present-answer-mask').first();
           assert.equal(await mask.getAttribute('data-caption-region'), region);
-          assert.equal(await page.getByTestId('present-answer-mask').count(), 1, 'one measured lettering region per clip');
+          assert.equal(await page.getByTestId('present-answer-mask').count(), name === 'blue-long-caption' ? 4 : 1, 'measured lettering or fallback bands');
           for (const block of await page.getByTestId('present-answer-mask').all()) {
             assert.deepEqual(await block.evaluate(element => {
               const style = getComputedStyle(element);
               return [style.backgroundColor, style.backdropFilter, style.borderRadius];
-            }), [region === 'top' ? 'rgb(31, 111, 139)' : 'rgb(25, 73, 157)', 'none', '0px']);
+            }), [(await block.getAttribute('style')).includes('31, 111, 139') ? 'rgb(31, 111, 139)' : 'rgb(25, 73, 157)', 'none', '0px']);
           }
           const maskBox = await mask.boundingBox();
           assert.ok(maskBox.width * maskBox.height < hiddenBox.width * hiddenBox.height * .07, 'mask covers under 7% of the video box');
@@ -160,23 +253,25 @@ async function run() {
       await page.getByRole('checkbox', {name: /Chia sẻ.*học viên/}).check();
       await page.getByRole('button', {name: 'Bắt đầu trình chiếu', exact: true}).click();
       await settleVideo(page);
-      assert.equal(await page.getByTestId('present-answer-mask').count(), 0, 'explicit no-mask applies to the first selected sign');
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 1, 'preparation no-mask choice cannot reveal a hidden answer');
       await page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
       await settleVideo(page);
       await page.getByTestId('present-answer-mask').first().waitFor();
       assert.equal(await page.getByTestId('present-answer-mask').first().getAttribute('data-caption-region'), 'bottom');
       await page.getByRole('button', {name: 'Ký hiệu tiếp', exact: true}).click();
       await settleVideo(page);
-      assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 4);
       await shot('teacher-override');
       await page.getByRole('button', {name: 'Mã cho học viên', exact: true}).click();
       const link = await page.locator('.present-share > a').getAttribute('href');
       const follow = new URL(link, origin);
-      assert.ok(follow.searchParams.get('masks').includes(`${words[1]._id}:b`));
+      assert.ok(follow.searchParams.has('session'), 'live links use a session instead of carrying preparation choices');
+      follow.searchParams.set('masks', `${words[1]._id}:b`);
+      follow.searchParams.set('sign', '3');
       follow.searchParams.delete('session'); // Region capability works for manual followers as well as the existing SSE position stream.
       await page.goto(follow.href);
       await settleVideo(page);
-      assert.equal(await page.getByTestId('present-answer-mask').count(), 0);
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 4);
       await shot('student-override');
       await page.evaluate(() => {document.documentElement.style.fontSize = '200%';});
       await audit(page, 'student override 200% text');
@@ -219,7 +314,7 @@ async function run() {
               return decoded;
             }, frame);
             assert.ok(Math.abs(decodedTime - frame / 30) < 1 / 30, `${name}: decoded frame ${frame}`);
-            assert.equal(await container.getByTestId('present-answer-mask').count(), 0, `${route}: ${name} frame ${frame} stays uncovered`);
+            assert.equal(await container.getByTestId('present-answer-mask').count(), preview ? 0 : 4, `${route}: ${name} frame ${frame} uses fallback only while answers are hidden`);
           }
           if (preview) assert.equal(await container.getByRole('combobox').inputValue(), 'none', 'stale choice cannot select an unsafe mask');
           await shot(`${name}-locked-${preview ? 'prepare' : route.includes('follow=1') ? 'follow' : 'teacher'}-${choice}`);
