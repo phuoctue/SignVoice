@@ -66,6 +66,7 @@ class NotebookFlowService extends NotebookService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async => LearningPage(items: const [], page: 1, pages: 1, total: 0);
 
   @override
@@ -74,10 +75,11 @@ class NotebookFlowService extends NotebookService {
     String entryId,
     String answer, {
     bool skip = false,
+    String? assignmentId,
   }) async => snapshot();
 
   @override
-  Future<LearningRecord> submitQuiz(String id) async {
+  Future<LearningRecord> submitQuiz(String id, {String? assignmentId}) async {
     if (limitReached) {
       throw ApiException(
         message: 'Đã đủ mục tiêu hôm nay.',
@@ -108,6 +110,7 @@ class NotebookFlowService extends NotebookService {
     String topicId, {
     required int page,
     bool review = true,
+    String? assignmentId,
   }) async {
     topicCreates++;
     return PracticeSession.fromJson(notebookPracticeFixture());

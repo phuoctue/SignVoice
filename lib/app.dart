@@ -34,6 +34,7 @@ import 'features/recognition/recognition_screens.dart';
 import 'features/speech/speech_screens.dart';
 import 'features/library/library_screens.dart';
 import 'features/profile/profile_screens.dart';
+import 'features/classrooms/homework_widgets.dart';
 import 'features/classrooms/my_classes_screen.dart';
 import 'features/system/system_screens.dart';
 import 'features/recognition/live_camera_screen.dart';
@@ -526,6 +527,12 @@ class AccessGate extends StatelessWidget {
       }
       return MyClassesScreen(code: Uri.parse(route).queryParameters['code']);
     }
+    if (screenId.startsWith('/assignments/')) {
+      final parts = Uri.parse(screenId).pathSegments;
+      if (parts.length == 2) {
+        return AssignmentDetailScreen(assignmentId: parts[1]);
+      }
+    }
     if (screenId.startsWith('/collections/')) {
       final parts = Uri.parse(screenId).pathSegments;
       if (parts.length == 3 && parts[1] == 'save') {
@@ -577,14 +584,26 @@ class AccessGate extends StatelessWidget {
       if (uri.path == '/learn/history') {
         return LearningHistoryScreen(entryId: uri.queryParameters['entryId']);
       }
+      final rawAssignmentId = uri.queryParameters['assignmentId'];
+      final assignmentId =
+          rawAssignmentId != null &&
+              RegExp(r'^[a-fA-F0-9]{24}$').hasMatch(rawAssignmentId)
+          ? rawAssignmentId.toLowerCase()
+          : null;
       if (uri.pathSegments.length == 3 && uri.pathSegments[1] == 'quiz') {
         if (uri.queryParameters['format'] == 'camera') {
           return CameraRecallReviewScreen(quizId: uri.pathSegments[2]);
         }
         if (uri.queryParameters['format'] == 'choice') {
-          return video_quiz.ReviewQuizScreen(quizId: uri.pathSegments[2]);
+          return video_quiz.ReviewQuizScreen(
+            quizId: uri.pathSegments[2],
+            assignmentId: assignmentId,
+          );
         }
-        return ReviewQuizScreen(quizId: uri.pathSegments[2]);
+        return ReviewQuizScreen(
+          quizId: uri.pathSegments[2],
+          assignmentId: assignmentId,
+        );
       }
       if (uri.path == '/learn/sentence-review') return const SentenceUnitScreen(reviewOnly: true);
       if (uri.pathSegments.length == 3 && uri.pathSegments[1] == 'topic') {
@@ -595,6 +614,7 @@ class AccessGate extends StatelessWidget {
             initialPage: int.tryParse(uri.queryParameters['page'] ?? ''),
             initialWordId: uri.queryParameters['word'],
             initialCameraStep: uri.queryParameters['step'] == 'camera',
+            assignmentId: assignmentId,
           );
         }
         if (uri.queryParameters['sentences'] == '1') {
@@ -610,6 +630,7 @@ class AccessGate extends StatelessWidget {
         return TopicWordListScreen(
           topicId: topicId,
           initialStage: initialStage,
+          assignmentId: assignmentId,
         );
       }
       if (uri.path == '/learn' && uri.queryParameters['tab'] == '2') {

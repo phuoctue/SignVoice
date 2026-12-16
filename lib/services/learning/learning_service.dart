@@ -230,6 +230,7 @@ class LearningService {
     String path,
     Map<String, String> query,
   ) async {
+    if (query.containsKey('assignmentId')) return null;
     final owner = await _offlineOwner();
     if (owner == null) return null;
     final store = _offlineStore;
@@ -311,19 +312,38 @@ class LearningService {
     throw ApiException(message: 'Danh sách tiến độ vượt giới hạn phân trang.');
   }
 
-  Map<String, String> _topicQuery(int page, String stage) => {
+  Map<String, String> _topicQuery(
+    int page,
+    String stage, {
+    String? assignmentId,
+  }) => {
     'page': '$page',
     'stage': stage,
     'inlineThumbs': '0',
+    'assignmentId': ?assignmentId,
   };
 
-  Future<LearningPage> topic(String id, {int page = 1, String stage = 'ALL'}) =>
-      _page('topics/$id', _topicQuery(page, stage));
+  Future<LearningPage> topic(
+    String id, {
+    int page = 1,
+    String stage = 'ALL',
+    String? assignmentId,
+  }) => _page(
+    'topics/$id',
+    _topicQuery(page, stage, assignmentId: assignmentId),
+  );
 
-  Future<StudyCursor?> studyCursor(String topicId, {String? entryId}) async {
+  Future<StudyCursor?> studyCursor(
+    String topicId, {
+    String? entryId,
+    String? assignmentId,
+  }) async {
     final response = await _client.get(
       '/learning/topics/$topicId/cursor',
-      queryParameters: {'entryId': ?entryId},
+      queryParameters: {
+        'entryId': ?entryId,
+        'assignmentId': ?assignmentId,
+      },
     );
     // The target page must use the same current order as the server cursor.
     invalidatePages();
@@ -335,11 +355,16 @@ class LearningService {
   Future<StudyCursor> saveStudyCursor(
     String topicId,
     String entryId,
-    int expectedVersion,
-  ) async {
+    int expectedVersion, {
+    String? assignmentId,
+  }) async {
     final response = await _client.patch(
       '/learning/topics/$topicId/cursor',
-      body: {'entryId': entryId, 'expectedVersion': expectedVersion},
+      body: {
+        'entryId': entryId,
+        'expectedVersion': expectedVersion,
+        'assignmentId': ?assignmentId,
+      },
     );
     return StudyCursor.fromJson(
       Map<String, dynamic>.from(response['data'] as Map),
@@ -350,7 +375,11 @@ class LearningService {
     String id, {
     required int page,
     required String stage,
-  }) => cachedPage('topics/$id', _topicQuery(page, stage));
+    String? assignmentId,
+  }) => cachedPage(
+    'topics/$id',
+    _topicQuery(page, stage, assignmentId: assignmentId),
+  );
   Future<LearningPage> myWords({int page = 1, String search = ''}) =>
       _page('my-words', {'page': '$page', 'search': search});
   Future<LearningRecord> insights({int days = 7, int page = 1}) async {
@@ -406,9 +435,25 @@ class LearningService {
     'search': search,
     'entryId': ?entryId,
   });
-  Future<void> start(String id) async {
-    await _client.post('/learning/topics/$id/start');
+  Future<void> start(String id, {String? assignmentId}) async {
+    await _client.post(
+      '/learning/topics/$id/start',
+      body: assignmentId == null ? null : {'assignmentId': assignmentId},
+    );
     invalidatePages();
+  }
+
+  Future<LearningRecord> updateWordProgress(
+    String entryId, {
+    required String stage,
+    String? assignmentId,
+  }) async {
+    final response = await _client.patch(
+      '/learning/words/$entryId/progress',
+      body: {'stage': stage, 'assignmentId': ?assignmentId},
+    );
+    invalidatePages();
+    return LearningRecord.from(response['data'] as Map);
   }
 
   int get cameraSessionEpoch => _client.sessionEpoch;
@@ -534,10 +579,15 @@ class LearningService {
     String topicId, {
     required int page,
     bool review = true,
+    String? assignmentId,
   }) async => PracticeSession.fromJson(
     await _practiceRequest(
       '/learning/topics/$topicId/practice-sessions',
-      body: {'page': page, 'review': review},
+      body: {
+        'page': page,
+        'review': review,
+        'assignmentId': ?assignmentId,
+      },
     ),
   );
 
@@ -551,6 +601,7 @@ class LearningService {
     required String questionId,
     required String optionId,
     required int attempt,
+    String? assignmentId,
   }) async => PracticeAnswerResult.fromJson(
     await _practiceRequest(
       '/learning/practice-sessions/$sessionId/answers',
@@ -558,6 +609,7 @@ class LearningService {
         'questionId': questionId,
         'optionId': optionId,
         'attempt': attempt,
+        'assignmentId': ?assignmentId,
       },
     ),
   );
@@ -566,21 +618,30 @@ class LearningService {
     String sessionId, {
     required String questionId,
     required String attemptId,
+    String? assignmentId,
   }) async => PracticeAnswerResult.fromJson(
     await _practiceRequest(
       '/learning/practice-sessions/$sessionId/camera-results',
-      body: {'questionId': questionId, 'attemptId': attemptId},
+      body: {
+        'questionId': questionId,
+        'attemptId': attemptId,
+        'assignmentId': ?assignmentId,
+      },
     ),
   );
 
   Future<PracticeCompleteSummary> completePractice(
     String sessionId, {
     bool skipRemaining = false,
+    String? assignmentId,
   }) async {
     final result = PracticeCompleteSummary.fromJson(
       await _practiceRequest(
         '/learning/practice-sessions/$sessionId/complete',
-        body: {if (skipRemaining) 'skipRemaining': true},
+        body: {
+          if (skipRemaining) 'skipRemaining': true,
+          'assignmentId': ?assignmentId,
+        },
       ),
     );
     invalidatePages();
@@ -619,12 +680,16 @@ class LearningService {
   Future<LearningRecord> startQuiz(
     String topicId, {
     bool choice = false,
+    String? assignmentId,
   }) async {
     _checkCacheOwner();
     final epoch = _client.sessionEpoch;
     final response = await _client.post(
       '/learning/topics/$topicId/quiz',
-      body: {'format': choice ? 'VIDEO_CHOICE' : 'VIDEO_RECALL'},
+      body: {
+        'format': choice ? 'VIDEO_CHOICE' : 'VIDEO_RECALL',
+        'assignmentId': ?assignmentId,
+      },
     );
     _client.checkSession(epoch);
     final quiz = decodeQuizMeanings(
@@ -996,11 +1061,12 @@ class LearningService {
 
   Future<LearningRecord> saveQuizAnswers(
     String id,
-    List<String> answers,
-  ) async {
+    List<String> answers, {
+    String? assignmentId,
+  }) async {
     final response = await _client.patch(
       '/learning/quizzes/$id/answers',
-      body: {'answers': answers},
+      body: {'answers': answers, 'assignmentId': ?assignmentId},
     );
     return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
@@ -1009,18 +1075,27 @@ class LearningService {
     String id, {
     required String entryId,
     required String recognizedLabel,
+    String? assignmentId,
   }) async {
     final response = await _client.patch(
       '/learning/quizzes/$id/captures',
-      body: {'entryId': entryId, 'recognizedLabel': recognizedLabel},
+      body: {
+        'entryId': entryId,
+        'recognizedLabel': recognizedLabel,
+        'assignmentId': ?assignmentId,
+      },
     );
     return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
 
-  Future<LearningRecord> quizHint(String id, String entryId) async {
+  Future<LearningRecord> quizHint(
+    String id,
+    String entryId, {
+    String? assignmentId,
+  }) async {
     final response = await _client.post(
       '/learning/quizzes/$id/hint',
-      body: {'entryId': entryId},
+      body: {'entryId': entryId, 'assignmentId': ?assignmentId},
     );
     return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
@@ -1030,10 +1105,16 @@ class LearningService {
     String entryId,
     String answer, {
     bool skip = false,
+    String? assignmentId,
   }) async {
     final response = await _client.post(
       '/learning/quizzes/$id/check',
-      body: {'entryId': entryId, 'answer': answer, 'skip': skip},
+      body: {
+        'entryId': entryId,
+        'answer': answer,
+        'skip': skip,
+        'assignmentId': ?assignmentId,
+      },
     );
     return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
@@ -1041,19 +1122,24 @@ class LearningService {
   Future<LearningRecord> assessQuizAnswer(
     String id,
     String entryId,
-    String assessment,
-  ) async {
+    String assessment, {
+    String? assignmentId,
+  }) async {
     final response = await _client.post(
       '/learning/quizzes/$id/assessment',
-      body: {'entryId': entryId, 'assessment': assessment},
+      body: {
+        'entryId': entryId,
+        'assessment': assessment,
+        'assignmentId': ?assignmentId,
+      },
     );
     return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));
   }
 
-  Future<LearningRecord> submitQuiz(String id) async {
+  Future<LearningRecord> submitQuiz(String id, {String? assignmentId}) async {
     final response = await _client.post(
       '/learning/quizzes/$id/submit',
-      body: {},
+      body: {'assignmentId': ?assignmentId},
     );
     invalidatePages();
     return decodeQuizMeanings(LearningRecord.from(response['data'] as Map));

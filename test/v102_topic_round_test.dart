@@ -16,7 +16,11 @@ class WholeTopicService extends DemoLearningService {
   }
   final int count;
   @override
-  Future<StudyCursor?> studyCursor(String topicId, {String? entryId}) async {
+  Future<StudyCursor?> studyCursor(
+    String topicId, {
+    String? entryId,
+    String? assignmentId,
+  }) async {
     if (entryId == null) return null;
     final index = words.indexWhere((word) => word['_id'] == entryId);
     if (index < 0) return null;
@@ -44,6 +48,7 @@ class WholeTopicService extends DemoLearningService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async => LearningPage(
     items: words.skip((page - 1) * 20).take(20).toList(),
     page: page,

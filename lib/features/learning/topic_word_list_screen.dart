@@ -31,10 +31,12 @@ class TopicWordListScreen extends StatefulWidget {
     super.key,
     required this.topicId,
     this.initialStage = 'ALL',
+    this.assignmentId,
   });
 
   final String topicId;
   final String initialStage;
+  final String? assignmentId;
 
   @override
   State<TopicWordListScreen> createState() => _TopicWordListScreenState();
@@ -84,10 +86,18 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     service = context.read<LearningService>();
     accountId = context.read<AuthProvider?>()?.user?.id;
     controller = LearningPageController(
-      cachedPage: (page) =>
-          service.cachedTopic(widget.topicId, page: page, stage: _requestStage),
-      loadPage: (page) =>
-          service.topic(widget.topicId, page: page, stage: _requestStage),
+      cachedPage: (page) => service.cachedTopic(
+        widget.topicId,
+        page: page,
+        stage: _requestStage,
+        assignmentId: widget.assignmentId,
+      ),
+      loadPage: (page) => service.topic(
+        widget.topicId,
+        page: page,
+        stage: _requestStage,
+        assignmentId: widget.assignmentId,
+      ),
       errorMessage: 'Chưa tải được chủ đề. Hãy thử lại.',
     )..addListener(_onControllerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -208,10 +218,13 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
     setState(() => _busy = true);
     try {
       if (!enrolled) {
-        await service.start(id);
+        await service.start(id, assignmentId: widget.assignmentId);
       }
       if (!mounted) return;
-      await pushAppRoute(context, '/learn/topic/$id?study=1');
+      final suffix = widget.assignmentId != null
+          ? '&assignmentId=${widget.assignmentId}'
+          : '';
+      await pushAppRoute(context, '/learn/topic/$id?study=1$suffix');
       if (mounted) {
         await _loadSeenIds();
         await controller.load(background: true);
@@ -245,13 +258,22 @@ class _TopicWordListScreenState extends State<TopicWordListScreen> {
         quiz = await service.startCameraQuiz(widget.topicId);
       } on ApiException catch (e) {
         if (e.code == 'QUIZ_UPDATED') {
-          quiz = await service.startQuiz(widget.topicId, choice: false);
+          quiz = await service.startQuiz(
+            widget.topicId,
+            choice: false,
+            assignmentId: widget.assignmentId,
+          );
         } else {
           rethrow;
         }
       }
       if (!mounted) return;
-      await pushAppRoute(context, '/learn/quiz/${quiz['_id']}?format=camera');
+      final params = <String, String>{
+        'format': 'camera',
+        if (widget.assignmentId != null) 'assignmentId': widget.assignmentId!,
+      };
+      final query = '?${Uri(queryParameters: params).query}';
+      await pushAppRoute(context, '/learn/quiz/${quiz['_id']}$query');
       if (mounted) await controller.load();
     } catch (e) {
       if (mounted) {

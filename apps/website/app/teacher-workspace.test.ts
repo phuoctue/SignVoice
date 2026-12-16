@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 import { canTeach, collectionInitials, selectLessonWords, teacherCardDestinations, teacherLessonView } from "../lib/teacher-workspace.ts";
-import { presentationStudentHref } from "../lib/presentation-data.ts";
+import { presentationStudentHref, refreshPresentation, watchPresentation, type PresentationLoader } from "../lib/presentation-data.ts";
 
 test("teacher access requires the exact session permission", () => {
   for (const permissions of [[], ["ADMIN"], ["teacher:use:all"], ["teacher:use"]]) {
@@ -96,4 +98,216 @@ test("Lesson reuses page-1 teaching metadata from readOwnerPresentation without 
   assert.doesNotMatch(lessonSource, /useLearningPage\(/);
   assert.match(lessonSource, /setCollection\(result\.teaching\)/);
   assert.match(source, /<Lesson key=\{id\} id=\{id\} presenting=\{presenting\} \/>/);
+});
+
+function PresentationStub() { return null; }
+
+function teacherLessonHarness(presenting: boolean) {
+  const source = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
+  const { transformSync } = createRequire(import.meta.url)("next/dist/build/swc");
+  const compiled = transformSync(source, {
+    jsc: { target: "es2022", parser: { syntax: "typescript", tsx: true }, transform: { react: { runtime: "automatic" } } },
+    module: { type: "commonjs" },
+  }).code;
+  const collectionId = "a".repeat(24);
+  const slots: unknown[] = [], effects: (() => void)[] = [];
+  const docListeners = new Map<string, Set<() => void>>();
+  let cursor = 0, time = 0, accountId = "teacher-1";
+  let active = 0, maxActive = 0;
+  let realtimeHandler: ((event: string) => void) | undefined;
+  let latestPresentationProps: { loadPage?: PresentationLoader } | undefined;
+  const waves: Array<{ signal: AbortSignal; resolve: (result: unknown) => void; settled: boolean }> = [];
+  const document = {
+    hidden: false,
+    addEventListener(name: string, fn: () => void) {
+      let set = docListeners.get(name); if (!set) { set = new Set(); docListeners.set(name, set); } set.add(fn);
+    },
+    removeEventListener(name: string, fn: () => void) { docListeners.get(name)?.delete(fn); },
+  };
+  const exports: { TeacherLesson?: (props: { presenting?: boolean }) => unknown } = {};
+  const request = async () => ({});
+  const readOwnerPresentation = (_id: string, _req: unknown, signal: AbortSignal) => new Promise(resolve => {
+    active++;
+    maxActive = Math.max(maxActive, active);
+    const entry = {
+      signal,
+      settled: false,
+      resolve(result: unknown) {
+        if (entry.settled) return;
+        entry.settled = true; active--; resolve(result);
+      },
+    };
+    signal.addEventListener("abort", () => {
+      if (!entry.settled) { entry.settled = true; active--; resolve({ problem: "failed" }); }
+    });
+    waves.push(entry);
+  });
+  const jsx = (type: unknown, props: Record<string, unknown>) => {
+    if (typeof type === "function") {
+      if (type === PresentationStub) {
+        latestPresentationProps = props as { loadPage?: PresentationLoader };
+        return null;
+      }
+      return (type as (p: Record<string, unknown>) => unknown)(props);
+    }
+    return { type, props };
+  };
+  const noop = () => null;
+  runInNewContext(compiled, {
+    exports, AbortController, Date: { now: () => time }, document, URLSearchParams,
+    require(name: string) {
+      if (name === "react/jsx-runtime") return { jsx, jsxs: jsx, Fragment: "Fragment" };
+      if (name === "react") return {
+        useState(initial: unknown) {
+          const index = cursor++;
+          if (!(index in slots)) slots[index] = typeof initial === "function" ? (initial as () => unknown)() : initial;
+          return [slots[index], (value: unknown) => { slots[index] = typeof value === "function" ? (value as (p: unknown) => unknown)(slots[index]) : value; }];
+        },
+        useRef(initial: unknown) { const index = cursor++; slots[index] ??= { current: initial }; return slots[index]; },
+        useCallback(fn: unknown, deps: unknown[]) {
+          const index = cursor++;
+          const prev = slots[index] as { fn: unknown; deps: unknown[] } | undefined;
+          if (!prev || deps.some((dep, i) => dep !== prev.deps[i])) slots[index] = { fn, deps };
+          return (slots[index] as { fn: unknown }).fn;
+        },
+        useEffect(effect: () => (() => void) | undefined, deps: unknown[]) {
+          const index = cursor++;
+          const prev = slots[index] as { deps: unknown[]; cleanup?: () => void } | undefined;
+          if (!prev || deps.some((dep, i) => dep !== prev.deps[i])) {
+            const state = { deps, cleanup: undefined as (() => void) | undefined };
+            slots[index] = state;
+            effects.push(() => { prev?.cleanup?.(); state.cleanup = effect(); });
+          }
+        },
+      };
+      if (name === "lucide-react") return new Proxy({}, { get: () => noop });
+      if (name === "next-intl") return { useLocale: () => "vi" };
+      if (name === "../lib/i18n/client") return { useT: () => (key: string) => key };
+      if (name === "../lib/i18n/types") return { localePath: (p: string) => p };
+      if (name === "../lib/i18n/app-navigation") return { usePathname: () => "/app/giao-vien/chuan-bi", useRouter: () => ({ push() {} }) };
+      if (name === "next/navigation") return { useSearchParams: () => new URLSearchParams(`collection=${collectionId}`) };
+      if (name === "./app-session-guard") return { useAppAccount: () => ({ request, id: accountId, permissions: ["teacher:use"] }) };
+      if (name === "./presentation") return { Presentation: PresentationStub };
+      if (name === "../lib/realtime") return { useRealtime: (cb: (event: string) => void) => { realtimeHandler = cb; } };
+      if (name === "../lib/owner-presentation-data") return { readOwnerPresentation };
+      if (name === "../lib/presentation-data") return { refreshPresentation };
+      if (name === "../lib/teacher-workspace") return { canTeach, collectionInitials, selectLessonWords, teacherCardDestinations, teacherLessonView, decodeTeacherSession: () => undefined, teacherProgress: () => [false, false, false] };
+      if (name === "../lib/presentation-captions") return { automaticBox: () => false, measurement: () => "unknown", captionOverlapsSigningForPath: () => false, needsUnverifiedCaptionWarning: () => false, decodeCaptionChoices: () => ({}), encodeCaptionChoices: () => "" };
+      if (name === "../lib/library-captions-client") return { useLibraryCaptions: () => ({ index: null, loading: false }) };
+      if (name.endsWith(".css")) return {};
+      return new Proxy({}, { get: () => noop });
+    },
+  });
+  function render() {
+    cursor = 0;
+    exports.TeacherLesson?.({ presenting });
+    for (const effect of effects.splice(0)) effect();
+  }
+  const okResult = () => ({
+    data: { title: "Lesson", items: [{ id: "w1", word: "Xin chào", imagePaths: [] }], total: 1, pages: 1, page: 1 },
+    teaching: { collection: { id: collectionId, name: "Lesson", total: 1, personal: 0, sharing: false }, attribution: "", readOnly: false },
+  });
+  return {
+    collectionId, waves, render,
+    get maxActive() { return maxActive; },
+    get loadPage() { return latestPresentationProps?.loadPage; },
+    emit(event: string) { realtimeHandler?.(event); },
+    advance(ms: number) { time += ms; },
+    account(next: string) { accountId = next; render(); },
+    setHidden(hidden: boolean) {
+      document.hidden = hidden;
+      for (const fn of [...(docListeners.get("visibilitychange") ?? [])]) fn();
+    },
+    async resolve(index: number, result: unknown = okResult()) {
+      waves[index].resolve(result);
+      await new Promise(resolve => setImmediate(resolve));
+    },
+    unmount() {
+      for (const slot of slots) {
+        if (slot && typeof slot === "object" && "cleanup" in slot && typeof (slot as { cleanup?: () => void }).cleanup === "function") {
+          (slot as { cleanup: () => void }).cleanup();
+        }
+      }
+    },
+  };
+}
+
+test("Prepare Lesson makes <=4 waves over 120s idle, never overlaps slow waves, handles revoke and account switch", async () => {
+  const h = teacherLessonHarness(false);
+  try {
+    h.render();
+    assert.equal(h.waves.length, 1);
+    // SSE connect refetch during in-flight first load and shortly after must coalesce.
+    h.emit("refetch");
+    await h.resolve(0);
+    h.advance(2_000);
+    h.emit("refetch");
+    assert.equal(h.waves.length, 1, "SSE connect refetch must not start a duplicate wave");
+    // 120s of 30s realtime refetches -> 4 waves after first load.
+    for (const step of [28_000, 30_000, 30_000, 30_000]) {
+      h.advance(step);
+      h.emit("refetch");
+      await h.resolve(h.waves.length - 1);
+    }
+    assert.equal(h.waves.length - 1, 4);
+    assert.equal(h.maxActive, 1);
+    // Slow in-flight wave + concurrent refetch + two collection-teaching events -> 0 overlap, 1 coalesced follow-up.
+    h.advance(30_000);
+    h.emit("refetch");
+    const slowIndex = h.waves.length - 1;
+    h.advance(30_000);
+    h.emit("refetch");
+    assert.equal(h.waves.length, slowIndex + 1, "slow wave must not be overlapped by 30s refetch");
+    h.emit("collection-teaching");
+    h.emit("collection-teaching");
+    assert.equal(h.waves.length, slowIndex + 1, "invalidations wait for in-flight wave");
+    await h.resolve(slowIndex);
+    assert.equal(h.waves.length, slowIndex + 2, "one coalesced follow-up starts immediately after in-flight finishes");
+    assert.equal(h.maxActive, 1);
+    // Account switch aborts in-flight wave and starts fresh wave.
+    h.account("teacher-2");
+    assert.equal(h.waves[slowIndex + 1].signal.aborted, true);
+    assert.equal(h.waves.length, slowIndex + 3);
+    await h.resolve(slowIndex + 2, { problem: "gone" });
+  } finally { h.unmount(); }
+});
+
+test("Present Lesson keeps loadPage stable across realtime events and coalesces through watchPresentation", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const h = teacherLessonHarness(true);
+  h.render();
+  const initialLoadPage = h.loadPage;
+  assert.ok(initialLoadPage);
+  const states: Array<{ problem?: string }> = [];
+  const watcher = watchPresentation(
+    { kind: "owner", id: h.collectionId },
+    1,
+    result => states.push({ problem: result.problem }),
+    initialLoadPage,
+  );
+  try {
+    assert.equal(h.waves.length, 1);
+    // SSE connect refetch while initial wave is in flight must not change loadPage or start a wave.
+    h.emit("refetch");
+    h.render();
+    assert.equal(h.loadPage, initialLoadPage, "realtime refetch must not recreate Presentation loadPage");
+    assert.equal(h.waves.length, 1);
+    await h.resolve(0);
+    // 120s idle with 30s realtime polling -> 4 waves after first load, 0 overlap.
+    for (let i = 0; i < 4; i++) {
+      t.mock.timers.tick(30_000);
+      h.emit("refetch");
+      await h.resolve(h.waves.length - 1);
+    }
+    assert.equal(h.waves.length - 1, 4);
+    assert.equal(h.maxActive, 1);
+    // Immediate grant revocation via collection-teaching event bypasses passive cooldown.
+    h.emit("collection-teaching");
+    assert.equal(h.waves.length, 6);
+    await h.resolve(5, { problem: "gone" });
+    assert.equal(states.at(-1)?.problem, "gone");
+  } finally {
+    watcher.stop();
+    h.unmount();
+  }
 });

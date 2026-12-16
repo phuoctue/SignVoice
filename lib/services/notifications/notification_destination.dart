@@ -12,6 +12,7 @@ String notificationDestination(Map<String, dynamic> item) {
         'CLASS_INVITATION',
         'CLASS_JOIN_APPROVED',
         'CLASS_MEMBER_REMOVED',
+        'ASSIGNMENT_NEW',
       }.contains(kind)) {
     return '/notifications';
   }
@@ -37,4 +38,5 @@ bool isNotificationDestination(String route) =>
       '/app/tu-dien/bo-suu-tap',
     }.contains(route) ||
     RegExp(r'^/app/tu-dien/bo-suu-tap/(?:[a-f0-9]{24}|chia-se/[a-f0-9]{32})$')
-        .hasMatch(route);
+        .hasMatch(route) ||
+    RegExp(r'^/assignments/[a-f0-9]{24}$').hasMatch(route);

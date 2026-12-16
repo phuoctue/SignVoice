@@ -13,16 +13,17 @@ import {previewClass, joinClass, myClasses, listClassMembers, changeClassMember,
 import {ensureClassroomIndexes} from '../services/class-indexes.service';
 import {streamUserExport} from '../services/user-export.service';
 import {classPresentation, shareClassPresentation} from '../services/presentation-live.service';
+import {assignmentStatuses, createAssignment, updateAssignment, listAssignments, myAssignments, assignmentBoard, memberAssignments} from '../services/assignment.service';
 
 const router = Router();
-const prefixes = ['/classes', '/me/classes', '/class-invitations', '/teachers/onboarding'];
+const prefixes = ['/classes', '/me/classes', '/me/assignments', '/class-invitations', '/teachers/onboarding'];
 router.use(prefixes, (_req, res, next) => {res.set('Cache-Control', 'no-store'); next();}, requireAuth, requirePermanentAccount);
 const limit = (count: number, windowMs = 60000, perClass = false) => rateLimit({windowMs, limit: count,
-  keyGenerator: req => perClass ? `${req.user!.id}:${req.params.id}` : String(req.user!.id), standardHeaders: 'draft-8', legacyHeaders: false,
+  keyGenerator: req => perClass ? `${req.user!.id}:${req.params.id.toLowerCase()}` : String(req.user!.id), standardHeaders: 'draft-8', legacyHeaders: false,
   message: {success: false, error: {code: 'CLASS_RATE_LIMITED', message: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.'}}});
 const reads = limit(120), writes = limit(30);
 router.use(prefixes, (req, res, next) => (req.method === 'GET' ? reads : writes)(req, res, next));
-router.use(['/classes', '/me/classes', '/class-invitations'], async (_req, _res, next) => {
+router.use(['/classes', '/me/classes', '/me/assignments', '/class-invitations'], async (_req, _res, next) => {
   try {await ensureClassroomIndexes(); next();} catch (error) {next(error);}
 });
 const invalidCodeLimiter = (ip: boolean) => rateLimit({windowMs: 600000, limit: ip ? 100 : 5,
@@ -99,3 +100,24 @@ router.get('/classes/:id/privacy', check(empty, params), handle(async req => {
   return {...classConsent, retentionDays: 90, myConsentAt: member.consentAt};
 }));
 export default router;
+
+const assignmentParams = z.object({id, aid: id}).strict();
+const assignmentFields = {title: classText(120), instructions: z.string().trim().max(500).refine(value => !/\p{Cc}/u.test(value)).optional(),
+  dueAt: z.iso.datetime(), requirements: z.object({cameraRequired: z.literal(false)}).strict().optional()};
+const assignmentSource = z.discriminatedUnion('kind', [
+  z.object({kind: z.literal('TOPIC'), source: z.object({topicId: id, offset: z.number().int().min(0).max(100000).optional(), limit: z.number().int().min(1).max(200).optional()}).strict(), ...assignmentFields,
+    openAt: z.iso.datetime().optional(), notifyStudents: z.boolean().optional(), acknowledgeUnreviewed: z.boolean().optional()}).strict(),
+  z.object({kind: z.literal('COLLECTION'), source: z.object({collectionId: id}).strict(), ...assignmentFields,
+    openAt: z.iso.datetime().optional(), notifyStudents: z.boolean().optional(), acknowledgeUnreviewed: z.boolean().optional()}).strict(),
+]);
+router.post('/classes/:id/assignments', limit(30, 3600000, true), check(assignmentSource, params), handle(createAssignment, 201));
+router.get('/classes/:id/assignments', check(empty, params, z.object({...page, status: z.enum(['ACTIVE', 'OVERDUE', 'CANCELLED']).optional()}).strict()), handle(req => listAssignments(req)));
+router.get('/classes/:id/assignments/:aid', check(empty, assignmentParams), handle(req => listAssignments(req, true)));
+router.patch('/classes/:id/assignments/:aid', (req, _res, next) => {
+  if (req.body && ['items', 'kind', 'source'].some(key => key in req.body)) return next(new AppError('Nội dung bài tập đã giao không thể thay đổi.', 422, 'ASSIGNMENT_ITEMS_IMMUTABLE'));
+  next();
+}, check(z.object(assignmentFields).partial().strict().refine(value => Object.keys(value).length > 0), assignmentParams), handle(req => updateAssignment(req)));
+router.delete('/classes/:id/assignments/:aid', check(empty, assignmentParams), handle(req => updateAssignment(req, true)));
+router.get('/me/assignments', check(empty, empty, z.object({limit: z.coerce.number().int().min(1).max(50).default(50), cursor: id.optional(), classId: id.optional(), status: z.enum(assignmentStatuses).optional()}).strict()), handle(myAssignments));
+router.get('/classes/:id/assignments/:aid/progress', limit(20), check(empty, assignmentParams, z.object({...page, status: z.enum(assignmentStatuses).optional()}).strict()), handle(assignmentBoard));
+router.get('/classes/:id/members/:memberId/assignments', check(empty, memberParams), handle(memberAssignments));

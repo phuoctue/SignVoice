@@ -3,7 +3,8 @@
 import { BookOpen, Check, ChevronLeft, ChevronRight, Copy, Download, Eye, EyeOff, Maximize, Minimize, Moon, MoreHorizontal, QrCode, RefreshCw, Sun, TriangleAlert, X } from "lucide-react";
 import { useLocale } from "next-intl";
 import {useSearchParams} from 'next/navigation';
-import {decodeCaptionChoices, encodeCaptionChoices} from '../lib/presentation-captions';
+import {decodeCaptionChoices, encodeCaptionChoices, hiddenCaptionDecision} from '../lib/presentation-captions';
+import {useLibraryCaptions} from '../lib/library-captions-client';
 import {PresentationCaptionMask} from './presentation-caption';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useT } from "../lib/i18n/client";
@@ -50,6 +51,10 @@ export function PresentationMedia({ item, override, hidden, follow = false, clas
   // Unknown until hydration: neither autoplay nor a reduced-motion notice should be guessed.
   const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
   const video = useRef<HTMLVideoElement>(null);
+  const captions = useLibraryCaptions(hidden && Boolean(item.videoPath));
+  const decision = hidden && item.videoPath ? hiddenCaptionDecision(item.videoPath, captions.index) : undefined;
+  const checking = Boolean(hidden && item.videoPath && !failed && decision?.status === 'unknown' && captions.loading);
+  const withheld = Boolean(hidden && item.videoPath && !failed && decision?.withheld);
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => {
@@ -64,10 +69,15 @@ export function PresentationMedia({ item, override, hidden, follow = false, clas
   return <figure className="present-media">
     {item.videoPath && !failed ? <>
       {/* Silent VSL footage has no timed caption track in the DTO; the visible figcaption provides the supplied text equivalent. */}
-      <div className="present-video-frame"><video key={attempt} ref={video} src={item.videoPath} poster={hidden ? undefined : item.posterPath}
-        controls controlsList={hidden ? "nofullscreen nodownload noremoteplayback" : undefined} disablePictureInPicture={hidden} loop muted playsInline autoPlay={reduceMotion === false} preload="metadata"
-        aria-label={t("presentVideo")} aria-describedby="present-caption" onError={() => setFailed(true)} />
-        {hidden && <PresentationCaptionMask video={video} item={item} override={override} />}
+      <div className="present-video-frame">{withheld ? <div className="present-media-fallback present-media-withheld" data-testid="present-video-withheld" data-caption-status={checking ? "loading" : decision?.status}>
+          {!checking && <span className="present-withheld-badge" data-testid="caption-unverified-warning"><TriangleAlert size={16} aria-hidden="true" />{t("captionUnverifiedBadge")}</span>}
+          <p role="status">{t(checking ? "presentCaptionChecking" : "presentVideoWithheld")}</p>
+        </div> : <>
+          <video key={attempt} ref={video} src={item.videoPath} poster={hidden ? undefined : item.posterPath}
+            controls controlsList={hidden ? "nofullscreen nodownload noremoteplayback" : undefined} disablePictureInPicture={hidden} loop muted playsInline autoPlay={reduceMotion === false} preload="metadata"
+            aria-label={t("presentVideo")} aria-describedby="present-caption" onError={() => setFailed(true)} />
+          {hidden && <PresentationCaptionMask video={video} item={item} override={override} hiddenAnswer captionIndex={captions.index} />}
+        </>}
         {overlayControls}
       </div>
     </> : <div className="present-media-fallback">
@@ -78,7 +88,7 @@ export function PresentationMedia({ item, override, hidden, follow = false, clas
       {failed && <button type="button" onClick={() => { setFailed(false); setAttempt(value => value + 1); }}>{t("retry")}</button>}
     </div>}
     <figcaption id="present-caption" lang={hidden ? undefined : "vi"}>{follow ? <details><summary>{t("presentFollowDetails")}</summary>{caption}</details> : caption}</figcaption>
-    {reduceMotion && item.videoPath && <p className="present-motion-note">{t(classroom ? "teacherMotionNotice" : "presentMotionNote")}</p>}
+    {reduceMotion && item.videoPath && !withheld && <p className="present-motion-note">{t(classroom ? "teacherMotionNotice" : "presentMotionNote")}</p>}
   </figure>;
 }
 

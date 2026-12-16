@@ -1,4 +1,5 @@
 import type { createAppSession } from "./app-session.ts";
+import { isObjectId } from "../app/(app)/app/tu-dien/library.ts";
 import {
 	decodeDueOverview,
 	decodeReviewQuiz,
@@ -35,15 +36,21 @@ export async function fetchTopicReviewSummary(
 	}
 }
 
+function validAssignmentId(value?: string): string | undefined {
+	return value && isObjectId(value) ? value.toLowerCase() : undefined;
+}
+
 export function startTopicReviewQuiz(
 	request: SessionRequest,
 	topicId: string,
 	format: QuizFormat,
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<ReviewQuizData> {
+	const aid = validAssignmentId(assignmentId);
 	return request(`/api/v1/learning/topics/${topicId}/quiz`, decodeReviewQuiz, {
 		method: "POST",
-		body: { format },
+		body: { format, ...(aid ? { assignmentId: aid } : {}) },
 		signal,
 	});
 }
@@ -61,10 +68,12 @@ export function saveReviewQuizAnswers(
 	quizId: string,
 	answers: readonly string[],
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<ReviewQuizData> {
+	const aid = validAssignmentId(assignmentId);
 	return request(`/api/v1/learning/quizzes/${quizId}/answers`, decodeReviewQuiz, {
 		method: "PATCH",
-		body: { answers },
+		body: { answers, ...(aid ? { assignmentId: aid } : {}) },
 		signal,
 	});
 }
@@ -74,10 +83,12 @@ export function requestRecallHint(
 	quizId: string,
 	entryId: string,
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<ReviewQuizData> {
+	const aid = validAssignmentId(assignmentId);
 	return request(`/api/v1/learning/quizzes/${quizId}/hint`, decodeReviewQuiz, {
 		method: "POST",
-		body: { entryId },
+		body: { entryId, ...(aid ? { assignmentId: aid } : {}) },
 		signal,
 	});
 }
@@ -89,10 +100,12 @@ export function checkRecallAnswer(
 	answer: string,
 	skip = false,
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<ReviewQuizData> {
+	const aid = validAssignmentId(assignmentId);
 	return request(`/api/v1/learning/quizzes/${quizId}/check`, decodeReviewQuiz, {
 		method: "POST",
-		body: { entryId, answer, skip },
+		body: { entryId, answer, skip, ...(aid ? { assignmentId: aid } : {}) },
 		signal,
 	});
 }
@@ -103,10 +116,12 @@ export function assessRecallAnswer(
 	entryId: string,
 	assessment: RecallAssessment,
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<ReviewQuizData> {
+	const aid = validAssignmentId(assignmentId);
 	return request(`/api/v1/learning/quizzes/${quizId}/assessment`, decodeReviewQuiz, {
 		method: "POST",
-		body: { entryId, assessment },
+		body: { entryId, assessment, ...(aid ? { assignmentId: aid } : {}) },
 		signal,
 	});
 }
@@ -115,10 +130,12 @@ export function submitReviewQuiz(
 	request: SessionRequest,
 	quizId: string,
 	signal?: AbortSignal,
+	assignmentId?: string,
 ): Promise<ReviewQuizData> {
+	const aid = validAssignmentId(assignmentId);
 	return request(`/api/v1/learning/quizzes/${quizId}/submit`, decodeReviewQuiz, {
 		method: "POST",
-		body: {},
+		body: aid ? { assignmentId: aid } : {},
 		signal,
 	});
 }

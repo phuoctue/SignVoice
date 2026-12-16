@@ -2,11 +2,11 @@ import {createHmac, randomInt} from 'node:crypto';
 import {z} from 'zod';
 import {AppError} from '../common/errors/AppError';
 
-export const classConsentVersion = '2026-12-11';
+export const classConsentVersion = '2026-12-16';
 export const classConsent = {
   version: classConsentVersion,
-  shows: ['DISPLAY_NAME', 'COMPLETION_PERCENT', 'SIGNS_MEMORISED', 'HARD_WORDS', 'CSV_EXPORT', 'PRIOR_ASSIGNED_ITEM_PROGRESS'],
-  neverShows: ['EMAIL', 'CAMERA_VIDEO', 'ACTIVITY_TIME', 'UNASSIGNED_ITEM_PROGRESS', 'OTHER_CLASSES'],
+  shows: ['DISPLAY_NAME', 'COMPLETION_PERCENT', 'SIGNS_MEMORISED', 'HARD_WORDS', 'CSV_EXPORT', 'PRIOR_ASSIGNED_ITEM_PROGRESS', 'ASSIGNMENT_START_COMPLETE_TIME', 'ASSIGNMENT_ACTIVE_TIME_ESTIMATE', 'ASSIGNMENT_ACCURACY'],
+  neverShows: ['EMAIL', 'CAMERA_VIDEO', 'CAMERA_IMAGES', 'ACTIVITY_OUTSIDE_ASSIGNMENTS', 'LAST_ACTIVITY_OUTSIDE_ASSIGNMENTS', 'UNASSIGNED_ITEM_PROGRESS', 'OTHER_CLASSES'],
 };
 export const classText = (max: number) => z.string().trim().min(1).max(max).refine(value => !/\p{Cc}/u.test(value));
 export const classAlias = classText(40).refine(value => !/@|http/i.test(value));

@@ -80,6 +80,7 @@ class PracticeLearningService extends DemoLearningService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async {
     requests.add(page);
     final filtered = words
@@ -103,7 +104,13 @@ class PracticeLearningService extends DemoLearningService {
     String topicId, {
     required int page,
     bool review = true,
-  }) => practice.createPracticeSession(topicId, page: page, review: review);
+    String? assignmentId,
+  }) => practice.createPracticeSession(
+    topicId,
+    page: page,
+    review: review,
+    assignmentId: assignmentId,
+  );
   @override
   Future<PracticeSession> getPracticeSession(String id) =>
       practice.getPracticeSession(id);
@@ -113,22 +120,26 @@ class PracticeLearningService extends DemoLearningService {
     required String questionId,
     required String optionId,
     required int attempt,
+    String? assignmentId,
   }) => practice.answerPractice(
     id,
     questionId: questionId,
     optionId: optionId,
     attempt: attempt,
+    assignmentId: assignmentId,
   );
   @override
   Future<PracticeCompleteSummary> completePractice(
     String id, {
     bool skipRemaining = false,
+    String? assignmentId,
   }) async {
     practice.loseComplete = loseReply;
     loseReply = false;
     final result = await practice.completePractice(
       id,
       skipRemaining: skipRemaining,
+      assignmentId: assignmentId,
     );
     for (final row in result.updated) {
       ratings[row['entryId'] as String] = row['stage'] as String;
@@ -153,6 +164,7 @@ class PracticeLearningService extends DemoLearningService {
   Future<LearningRecord> startQuiz(
     String topicId, {
     bool choice = false,
+    String? assignmentId,
   }) async {
     starts.add(choice);
     if (choice && recallDraft) {
@@ -208,14 +220,15 @@ class PracticeLearningService extends DemoLearningService {
   @override
   Future<LearningRecord> saveQuizAnswers(
     String id,
-    List<String> answers,
-  ) async {
+    List<String> answers, {
+    String? assignmentId,
+  }) async {
     this.answers = answers;
     return quiz(id);
   }
 
   @override
-  Future<LearningRecord> submitQuiz(String id) async {
+  Future<LearningRecord> submitQuiz(String id, {String? assignmentId}) async {
     if (answers.single == 'option-1' || captures.isNotEmpty) {
       ratings['word-1'] = 'REMEMBERED';
     }

@@ -517,6 +517,7 @@ class UnsafeFixture extends fixtures.FixtureLearning {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async => LearningPage(
     enrolled: true,
     topic: {'name': 'Unsafe'},
@@ -532,8 +533,14 @@ class HashFixture extends fixtures.FixtureLearning {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async {
-    final result = await super.topic(id, page: page, stage: stage);
+    final result = await super.topic(
+      id,
+      page: page,
+      stage: stage,
+      assignmentId: assignmentId,
+    );
     (result.items.first['signTemplate'] as Map)['hash'] = revision == 1
         ? 'fa02354bd70e0b908b245c66be4bbc6626f0e5c7dae4b4953d802d0b647b1ffb'
         : '1a8b638ae979fac2184d4fbab8d647828af012c6bba062efa6cf5a215c6187c5';
@@ -547,8 +554,14 @@ class VersionFixture extends fixtures.FixtureLearning {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async {
-    final result = await super.topic(id, page: page, stage: stage);
+    final result = await super.topic(
+      id,
+      page: page,
+      stage: stage,
+      assignmentId: assignmentId,
+    );
     (result.items.first['signTemplate'] as Map)['version'] = 'v$revision';
     return result;
   }

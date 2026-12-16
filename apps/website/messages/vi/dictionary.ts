@@ -134,4 +134,8 @@ export default {
   reportReasonIncorrectVideo: "Video ký hiệu chưa chính xác",
   reportReasonInappropriate: "Nội dung không phù hợp",
   reportReasonOther: "Lý do khác",
+  assignmentContextLabel: "Đang làm bài tập được giao",
+  assignmentMarkRemembered: "Đánh dấu đã nhớ",
+  assignmentProgressSaved: "Đã lưu tiến độ bài tập.",
+  assignmentProgressFailed: "Chưa lưu được tiến độ bài tập. Hãy thử lại.",
 } as const;

@@ -184,7 +184,7 @@ class _N4LearningService extends LearningService {
   Future<LearningRecord> quiz(String id) async => _quizSnapshot();
 
   @override
-  Future<LearningRecord> submitQuiz(String id) async {
+  Future<LearningRecord> submitQuiz(String id, {String? assignmentId}) async {
     submitQuizCalls++;
     quizCompleted = true;
     wordsDue = 0;

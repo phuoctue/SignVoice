@@ -13259,6 +13259,210 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Hoàn tất'**
   String get learnFinishAndBack;
+
+  /// No description provided for @hwStudentSection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bài tập'**
+  String get hwStudentSection;
+
+  /// No description provided for @hwStudentTodo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cần làm'**
+  String get hwStudentTodo;
+
+  /// No description provided for @hwStudentOverdue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trễ hạn'**
+  String get hwStudentOverdue;
+
+  /// No description provided for @hwStudentDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xong'**
+  String get hwStudentDone;
+
+  /// No description provided for @hwStudentEmpty.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa có bài tập nào trong mục này.'**
+  String get hwStudentEmpty;
+
+  /// No description provided for @hwStudentContinue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Làm tiếp'**
+  String get hwStudentContinue;
+
+  /// No description provided for @hwStudentDoHomework.
+  ///
+  /// In vi, this message translates to:
+  /// **'Làm bài'**
+  String get hwStudentDoHomework;
+
+  /// No description provided for @hwStudentViewDetail.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chi tiết bài tập'**
+  String get hwStudentViewDetail;
+
+  /// No description provided for @hwStudentItemsTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Danh sách mục bài tập'**
+  String get hwStudentItemsTitle;
+
+  /// No description provided for @hwStudentItemTodo.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa làm'**
+  String get hwStudentItemTodo;
+
+  /// No description provided for @hwStudentItemReview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cần ôn lại'**
+  String get hwStudentItemReview;
+
+  /// No description provided for @hwStudentItemDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xong'**
+  String get hwStudentItemDone;
+
+  /// No description provided for @hwStudentItemUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không khả dụng'**
+  String get hwStudentItemUnavailable;
+
+  /// No description provided for @hwStatusNotStarted.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa làm'**
+  String get hwStatusNotStarted;
+
+  /// No description provided for @hwStatusInProgress.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang làm'**
+  String get hwStatusInProgress;
+
+  /// No description provided for @hwStatusDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn thành'**
+  String get hwStatusDone;
+
+  /// No description provided for @hwStatusDoneLate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn thành trễ'**
+  String get hwStatusDoneLate;
+
+  /// No description provided for @hwStatusLate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trễ hạn'**
+  String get hwStatusLate;
+
+  /// No description provided for @hwDueAt.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hạn nộp: {date}'**
+  String hwDueAt(String date);
+
+  /// No description provided for @hwActiveTimeEstimate.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thời gian (ước tính): {duration}'**
+  String hwActiveTimeEstimate(String duration);
+
+  /// No description provided for @hwMinShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'p'**
+  String get hwMinShort;
+
+  /// No description provided for @hwSecShort.
+  ///
+  /// In vi, this message translates to:
+  /// **'s'**
+  String get hwSecShort;
+
+  /// No description provided for @hwLoading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tải bài tập…'**
+  String get hwLoading;
+
+  /// No description provided for @hwLoadMore.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tải thêm'**
+  String get hwLoadMore;
+
+  /// No description provided for @hwMorePagesHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa thấy bài tập khớp trong các trang đã tải. Chọn \"Tải thêm\" để xem tiếp.'**
+  String get hwMorePagesHint;
+
+  /// No description provided for @hwLoadFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa tải được danh sách bài tập.'**
+  String get hwLoadFailed;
+
+  /// No description provided for @hwNotReady.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tính năng bài tập chưa sẵn sàng'**
+  String get hwNotReady;
+
+  /// No description provided for @hwUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bài tập không còn khả dụng hoặc bạn chưa đồng ý điều khoản mới.'**
+  String get hwUnavailable;
+
+  /// No description provided for @hwOpenItemFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa mở được mục bài tập này. Vui lòng thử lại.'**
+  String get hwOpenItemFailed;
+
+  /// No description provided for @hwConsent2026Banner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Điều khoản lớp học cập nhật lên phiên bản 2026-12-16: bổ sung thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác chỉ trong bài giao. Email, video camera, hoạt động ngoài bài giao và lớp khác luôn riêng tư.'**
+  String get hwConsent2026Banner;
+
+  /// No description provided for @hwConsent2026Detail.
+  ///
+  /// In vi, this message translates to:
+  /// **'Phiên bản 2026-12-16: Giáo viên thấy bí danh, tiến độ bài giao, thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác trong bài giao. Không bao giờ chia sẻ email, video camera, hoạt động ngoài bài giao hay lớp khác.'**
+  String get hwConsent2026Detail;
+
+  /// No description provided for @hwMarkRemembered.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đánh dấu đã nhớ'**
+  String get hwMarkRemembered;
+
+  /// No description provided for @hwReviewItem.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ôn lại từ này'**
+  String get hwReviewItem;
+
+  /// No description provided for @hwAssignmentContextBanner.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định'**
+  String get hwAssignmentContextBanner;
 }
 
 class _AppLocalizationsDelegate

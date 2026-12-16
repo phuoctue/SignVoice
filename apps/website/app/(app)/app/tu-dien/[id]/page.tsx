@@ -3,12 +3,14 @@
 import {
 	ArrowLeft,
 	BookmarkPlus,
+	CheckCircle2,
 	Heart,
 	Info,
 	NotebookPen,
 	Play,
 	X,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useLocale } from "next-intl";
 import { useParams, useSearchParams } from "next/navigation";
 import { useRouter } from "../../../../../lib/i18n/app-navigation";
@@ -17,6 +19,7 @@ import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { ContentReportButton } from "../../../../../components/content-report-button";
 import { AppHeaderContent } from "../../../../../components/app-shell";
+import { LearningStudyMessages } from "../../../../../components/learning-study-messages";
 import {
 	EnglishMeaningSection,
 	VslDisclaimer,
@@ -31,6 +34,7 @@ import {
 import { isAiDraftContent } from "../../../../../lib/content-review-api";
 import { backTargetKey } from "../../../../../lib/dictionary-meaning";
 import { dictionaryId, splitEntryNotes } from "../../../../../lib/dictionary-query";
+import { saveWordProgress } from "../../../../../lib/homework";
 import { useT } from "../../../../../lib/i18n/client";
 import { notify } from "../../../../../lib/notify";
 import { shortSourceLabel } from "../../../../../lib/sign-source";
@@ -40,11 +44,14 @@ import {
 	decodeLibraryDetail,
 	decodeSignNote,
 	favoritesPageSize,
+	isObjectId,
 	type LibraryEntry,
 	maxFavoritesPages,
 } from "../library";
 import { ModalDialog } from "../library-controls";
 import "./detail-media.css";
+
+const TopicStudy = dynamic(() => import("../topic-study"), { ssr: false });
 
 function DictionaryDetailContent() {
 	const locale = useLocale();
@@ -59,12 +66,16 @@ function DictionaryDetailContent() {
 
 	const fromTarget = safeFromPath(searchParams.get("from"));
 	const backLabel = t(backTargetKey(fromTarget));
+	const rawAssignmentId = searchParams.get("assignmentId");
+	const assignmentId = rawAssignmentId && isObjectId(rawAssignmentId) ? rawAssignmentId.toLowerCase() : undefined;
 
 	const [entry, setEntry] = useState<LibraryEntry | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [favorite, setFavorite] = useState(false);
 	const [savingFavorite, setSavingFavorite] = useState(false);
+	const [savingAssignmentProgress, setSavingAssignmentProgress] = useState(false);
+	const [assignmentMarkedDone, setAssignmentMarkedDone] = useState(false);
 	const [imageIndex, setImageIndex] = useState(0);
 	const swipeStart = useRef<number | null>(null);
 
@@ -409,6 +420,33 @@ function DictionaryDetailContent() {
 		);
 	}
 
+	if (assignmentId && !isGuest && entry.categoryId) {
+		return (
+			<LearningStudyMessages>
+				<TopicStudy
+					key={`hw:${assignmentId}:${entry.categoryId}:${entry.id}`}
+					id={entry.categoryId}
+					initialWordId={entry.id}
+					assignmentId={assignmentId}
+				/>
+			</LearningStudyMessages>
+		);
+	}
+
+	async function markAssignmentRemembered() {
+		if (!entry || !assignmentId || savingAssignmentProgress) return;
+		setSavingAssignmentProgress(true);
+		try {
+			await saveWordProgress(request, entry.id, "REMEMBERED", { assignmentId });
+			setAssignmentMarkedDone(true);
+			notify.success(t("assignmentProgressSaved"));
+		} catch {
+			notify.error(t("assignmentProgressFailed"));
+		} finally {
+			setSavingAssignmentProgress(false);
+		}
+	}
+
 	const currentPicture = pictures[imageIndex];
 	const { guidance } = splitEntryNotes(entry.notes);
 	const sourceLabel = shortSourceLabel(entry.notes, locale);
@@ -434,6 +472,19 @@ function DictionaryDetailContent() {
 				</button>
 
 				<div className="lib-detail-actions">
+					{assignmentId && !isGuest && (
+						<button
+							type="button"
+							className="lib-action-btn"
+							data-testid="detail-assignment-remember"
+							data-active={assignmentMarkedDone}
+							disabled={savingAssignmentProgress || assignmentMarkedDone}
+							onClick={() => void markAssignmentRemembered()}
+						>
+							<CheckCircle2 size={17} aria-hidden="true" />
+							<span>{t("assignmentMarkRemembered")}</span>
+						</button>
+					)}
 					<ContentReportButton key={entry.id} entryId={entry.id} />
 					<button
 						type="button"

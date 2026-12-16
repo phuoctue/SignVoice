@@ -93,7 +93,7 @@ describe('Sign collections',()=>{
   it('migrates only the legacy draft index and creates bounded owner indexes',async()=>{
     const indexes=await ReviewQuiz.collection.indexes();
     expect(indexes.some(row=>row.name==='userId_1_topicId_1')).toBe(false);
-    expect(indexes.some(row=>row.name==='draft_topic_scope' && row.unique)).toBe(true);
+    expect(indexes.some(row=>row.name==='draft_topic_context_scope' && row.unique && JSON.stringify(row.key)===JSON.stringify({userId:1,topicId:1,assignmentId:1}))).toBe(true);
     expect(indexes.some(row=>row.name==='draft_collection_scope' && row.unique)).toBe(true);
     await ensureLearningIndexes();
     const explain=await SignCollection.find({userId:owner}).sort({updatedAt:-1,_id:1}).explain('executionStats');

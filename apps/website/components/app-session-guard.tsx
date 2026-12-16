@@ -37,6 +37,7 @@ type AppAccount = {
   permissions: readonly string[];
   sessionCutoffAt: string | null;
   request: ReturnType<typeof createAppSession>["request"];
+  requestBlob: ReturnType<typeof createAppSession>["requestBlob"];
   requestText: ReturnType<typeof createAppSession>["requestText"];
   openRealtime?: ReturnType<typeof createAppSession>["openRealtime"];
   refreshPermissions?: () => Promise<void>;
@@ -199,7 +200,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         // A transition renders the shell in short slices; cover() is urgent and still replaces it at once.
         startTransition(() => setView({ status: "ready", logout, account: {
           id, displayName: result.displayName, email, isGuest, sessionCutoffAt, permissions: result.permissions,
-          request: session.request, requestText: session.requestText, openRealtime: session.openRealtime,
+          request: session.request, requestBlob: session.requestBlob, requestText: session.requestText, openRealtime: session.openRealtime,
           refreshPermissions: async () => {
             const permissions = await session.request('/api/v1/auth/me', value => {
               const row = value as {permissions?: unknown};

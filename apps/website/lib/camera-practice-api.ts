@@ -83,6 +83,7 @@ export type CameraAttemptPayload = {
 	durationMs: number;
 	outcome: CameraOutcome;
 	bypassReason?: CameraBypassReason;
+	assignmentId?: string;
 };
 
 export type CameraAttemptVerdict = {
@@ -349,6 +350,7 @@ export function submitCameraAttempt(
 	if (!isObjectId(topicId) || !isObjectId(payload.entryId) || !isValidAttemptId(payload.attemptId)) {
 		return Promise.reject(new ApiError(400, "INVALID_LEARNING_INPUT"));
 	}
+	const assignmentId = payload.assignmentId && isObjectId(payload.assignmentId) ? payload.assignmentId.toLowerCase() : undefined;
 	const body: Record<string, unknown> = {
 		attemptId: payload.attemptId,
 		entryId: payload.entryId.toLowerCase(),
@@ -360,6 +362,7 @@ export function submitCameraAttempt(
 		durationMs: payload.durationMs,
 		outcome: payload.outcome,
 		...(payload.outcome === "BYPASS" && payload.bypassReason ? { bypassReason: payload.bypassReason } : {}),
+		...(assignmentId ? { assignmentId } : {}),
 	};
 	return request(`/api/v1/learning/topics/${topicId.toLowerCase()}/camera-attempts`, decodeCameraAttemptVerdict, {
 		method: "POST",

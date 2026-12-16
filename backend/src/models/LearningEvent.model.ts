@@ -19,6 +19,8 @@ const cameraSchema = new Schema({
 }, { _id: false });
 
 export const LearningEvent = model('LearningEvent', new Schema({
+  assignmentId: Schema.Types.ObjectId,
+  cameraRequirement: {type: String, enum: ['NOT_REQUIRED', 'NOT_APPLICABLE', 'REQUIRED']},
   userId: { type: Schema.Types.ObjectId, required: true },
   topicId: { type: Schema.Types.ObjectId, required: true },
   entryId: { type: Schema.Types.ObjectId, default: null },

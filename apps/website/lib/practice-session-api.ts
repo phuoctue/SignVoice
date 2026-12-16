@@ -74,6 +74,7 @@ export type PracticeAnswerPayload = {
 	questionId: string;
 	optionId: string;
 	attempt: number;
+	assignmentId?: string;
 };
 
 export type PracticeAnswerVerdict = {
@@ -463,19 +464,25 @@ export function classifyPracticeError(error: unknown): PracticeErrorInfo {
 	};
 }
 
+function validAssignmentId(value: string | undefined): string | undefined {
+	return value && isObjectId(value) ? value.toLowerCase() : undefined;
+}
+
 export function startPracticeSession(
 	request: SessionRequest,
 	topicId: string,
-	options: { page: number; review?: boolean; seedSalt?: string },
+	options: { page: number; review?: boolean; seedSalt?: string; assignmentId?: string },
 	signal?: AbortSignal,
 ): Promise<PracticeSession> {
 	const seedSalt = options.seedSalt?.trim().slice(0, 32);
+	const assignmentId = validAssignmentId(options.assignmentId);
 	return request(`/api/v1/learning/topics/${topicId}/practice-sessions`, decodePracticeSession, {
 		method: "POST",
 		body: {
 			page: options.page,
 			review: options.review ?? true,
 			...(seedSalt ? { seedSalt } : {}),
+			...(assignmentId ? { assignmentId } : {}),
 		},
 		signal,
 	});
@@ -495,32 +502,47 @@ export function submitPracticeAnswer(
 	payload: PracticeAnswerPayload,
 	signal?: AbortSignal,
 ): Promise<PracticeAnswerVerdict> {
+	const assignmentId = validAssignmentId(payload.assignmentId);
 	return request(`/api/v1/learning/practice-sessions/${sessionId}/answers`, decodePracticeAnswerVerdict, {
 		method: "POST",
 		body: {
 			questionId: payload.questionId,
 			optionId: payload.optionId,
 			attempt: payload.attempt,
+			...(assignmentId ? { assignmentId } : {}),
 		},
 		signal,
 	});
 }
 
 export function submitPracticeCameraResult(request: SessionRequest, sessionId: string,
-  payload: { questionId: string; attemptId: string }, signal?: AbortSignal): Promise<PracticeAnswerVerdict> {
+  payload: { questionId: string; attemptId: string; assignmentId?: string }, signal?: AbortSignal): Promise<PracticeAnswerVerdict> {
+  const assignmentId = validAssignmentId(payload.assignmentId);
   return request(`/api/v1/learning/practice-sessions/${sessionId}/camera-results`, value => decodePracticeAnswerVerdict(value, true),
-    { method: "POST", body: payload, signal });
+    {
+      method: "POST",
+      body: {
+        questionId: payload.questionId,
+        attemptId: payload.attemptId,
+        ...(assignmentId ? { assignmentId } : {}),
+      },
+      signal,
+    });
 }
 
 export function completePracticeSession(
 	request: SessionRequest,
 	sessionId: string,
-	options: { skipRemaining?: boolean } = {},
+	options: { skipRemaining?: boolean; assignmentId?: string } = {},
 	signal?: AbortSignal,
 ): Promise<PracticeCompletionResult> {
+	const assignmentId = validAssignmentId(options.assignmentId);
 	return request(`/api/v1/learning/practice-sessions/${sessionId}/complete`, decodePracticeCompletion, {
 		method: "POST",
-		body: options.skipRemaining ? { skipRemaining: true } : {},
+		body: {
+			...(options.skipRemaining ? { skipRemaining: true } : {}),
+			...(assignmentId ? { assignmentId } : {}),
+		},
 		signal,
 	});
 }

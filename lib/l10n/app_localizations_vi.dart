@@ -8006,4 +8006,116 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnFinishAndBack => 'Hoàn tất';
+
+  @override
+  String get hwStudentSection => 'Bài tập';
+
+  @override
+  String get hwStudentTodo => 'Cần làm';
+
+  @override
+  String get hwStudentOverdue => 'Trễ hạn';
+
+  @override
+  String get hwStudentDone => 'Đã xong';
+
+  @override
+  String get hwStudentEmpty => 'Chưa có bài tập nào trong mục này.';
+
+  @override
+  String get hwStudentContinue => 'Làm tiếp';
+
+  @override
+  String get hwStudentDoHomework => 'Làm bài';
+
+  @override
+  String get hwStudentViewDetail => 'Chi tiết bài tập';
+
+  @override
+  String get hwStudentItemsTitle => 'Danh sách mục bài tập';
+
+  @override
+  String get hwStudentItemTodo => 'Chưa làm';
+
+  @override
+  String get hwStudentItemReview => 'Cần ôn lại';
+
+  @override
+  String get hwStudentItemDone => 'Đã xong';
+
+  @override
+  String get hwStudentItemUnavailable => 'Không khả dụng';
+
+  @override
+  String get hwStatusNotStarted => 'Chưa làm';
+
+  @override
+  String get hwStatusInProgress => 'Đang làm';
+
+  @override
+  String get hwStatusDone => 'Hoàn thành';
+
+  @override
+  String get hwStatusDoneLate => 'Hoàn thành trễ';
+
+  @override
+  String get hwStatusLate => 'Trễ hạn';
+
+  @override
+  String hwDueAt(String date) {
+    return 'Hạn nộp: $date';
+  }
+
+  @override
+  String hwActiveTimeEstimate(String duration) {
+    return 'Thời gian (ước tính): $duration';
+  }
+
+  @override
+  String get hwMinShort => 'p';
+
+  @override
+  String get hwSecShort => 's';
+
+  @override
+  String get hwLoading => 'Đang tải bài tập…';
+
+  @override
+  String get hwLoadMore => 'Tải thêm';
+
+  @override
+  String get hwMorePagesHint =>
+      'Chưa thấy bài tập khớp trong các trang đã tải. Chọn \"Tải thêm\" để xem tiếp.';
+
+  @override
+  String get hwLoadFailed => 'Chưa tải được danh sách bài tập.';
+
+  @override
+  String get hwNotReady => 'Tính năng bài tập chưa sẵn sàng';
+
+  @override
+  String get hwUnavailable =>
+      'Bài tập không còn khả dụng hoặc bạn chưa đồng ý điều khoản mới.';
+
+  @override
+  String get hwOpenItemFailed =>
+      'Chưa mở được mục bài tập này. Vui lòng thử lại.';
+
+  @override
+  String get hwConsent2026Banner =>
+      'Điều khoản lớp học cập nhật lên phiên bản 2026-12-16: bổ sung thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác chỉ trong bài giao. Email, video camera, hoạt động ngoài bài giao và lớp khác luôn riêng tư.';
+
+  @override
+  String get hwConsent2026Detail =>
+      'Phiên bản 2026-12-16: Giáo viên thấy bí danh, tiến độ bài giao, thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác trong bài giao. Không bao giờ chia sẻ email, video camera, hoạt động ngoài bài giao hay lớp khác.';
+
+  @override
+  String get hwMarkRemembered => 'Đánh dấu đã nhớ';
+
+  @override
+  String get hwReviewItem => 'Ôn lại từ này';
+
+  @override
+  String get hwAssignmentContextBanner =>
+      'Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định';
 }

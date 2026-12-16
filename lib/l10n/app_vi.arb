@@ -5892,5 +5892,53 @@
     }
   },
   "learnCameraDefaultCombinedNote": "Mặc định là Ôn kết hợp (từ + câu bằng camera). Nếu chưa có camera hoặc mẫu, ứng dụng tự chuyển sang tự kiểm tra.",
-  "learnFinishAndBack": "Hoàn tất"
+  "learnFinishAndBack": "Hoàn tất",
+  "hwStudentSection": "Bài tập",
+  "hwStudentTodo": "Cần làm",
+  "hwStudentOverdue": "Trễ hạn",
+  "hwStudentDone": "Đã xong",
+  "hwStudentEmpty": "Chưa có bài tập nào trong mục này.",
+  "hwStudentContinue": "Làm tiếp",
+  "hwStudentDoHomework": "Làm bài",
+  "hwStudentViewDetail": "Chi tiết bài tập",
+  "hwStudentItemsTitle": "Danh sách mục bài tập",
+  "hwStudentItemTodo": "Chưa làm",
+  "hwStudentItemReview": "Cần ôn lại",
+  "hwStudentItemDone": "Đã xong",
+  "hwStudentItemUnavailable": "Không khả dụng",
+  "hwStatusNotStarted": "Chưa làm",
+  "hwStatusInProgress": "Đang làm",
+  "hwStatusDone": "Hoàn thành",
+  "hwStatusDoneLate": "Hoàn thành trễ",
+  "hwStatusLate": "Trễ hạn",
+  "hwDueAt": "Hạn nộp: {date}",
+  "@hwDueAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "hwActiveTimeEstimate": "Thời gian (ước tính): {duration}",
+  "@hwActiveTimeEstimate": {
+    "placeholders": {
+      "duration": {
+        "type": "String"
+      }
+    }
+  },
+  "hwMinShort": "p",
+  "hwSecShort": "s",
+  "hwLoading": "Đang tải bài tập…",
+  "hwLoadMore": "Tải thêm",
+  "hwMorePagesHint": "Chưa thấy bài tập khớp trong các trang đã tải. Chọn \"Tải thêm\" để xem tiếp.",
+  "hwLoadFailed": "Chưa tải được danh sách bài tập.",
+  "hwNotReady": "Tính năng bài tập chưa sẵn sàng",
+  "hwUnavailable": "Bài tập không còn khả dụng hoặc bạn chưa đồng ý điều khoản mới.",
+  "hwOpenItemFailed": "Chưa mở được mục bài tập này. Vui lòng thử lại.",
+  "hwConsent2026Banner": "Điều khoản lớp học cập nhật lên phiên bản 2026-12-16: bổ sung thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác chỉ trong bài giao. Email, video camera, hoạt động ngoài bài giao và lớp khác luôn riêng tư.",
+  "hwConsent2026Detail": "Phiên bản 2026-12-16: Giáo viên thấy bí danh, tiến độ bài giao, thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác trong bài giao. Không bao giờ chia sẻ email, video camera, hoạt động ngoài bài giao hay lớp khác.",
+  "hwMarkRemembered": "Đánh dấu đã nhớ",
+  "hwReviewItem": "Ôn lại từ này",
+  "hwAssignmentContextBanner": "Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định"
 }

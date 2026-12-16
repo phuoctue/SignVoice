@@ -101,8 +101,9 @@ class RecallQuizService extends LearningService {
   @override
   Future<LearningRecord> saveQuizAnswers(
     String id,
-    List<String> answers,
-  ) async {
+    List<String> answers, {
+    String? assignmentId,
+  }) async {
     saves++;
     await saveGate?.future;
     if (failSave) throw ApiException(message: 'Chưa lưu được bài');
@@ -112,7 +113,11 @@ class RecallQuizService extends LearningService {
 
   int at(String entry) => int.parse(entry.substring(4));
   @override
-  Future<LearningRecord> quizHint(String id, String entryId) async {
+  Future<LearningRecord> quizHint(
+    String id,
+    String entryId, {
+    String? assignmentId,
+  }) async {
     hints.add(at(entryId));
     return snapshot(id);
   }
@@ -123,6 +128,7 @@ class RecallQuizService extends LearningService {
     String entryId,
     String answer, {
     bool skip = false,
+    String? assignmentId,
   }) async {
     checks++;
     await checkGate?.future;
@@ -154,14 +160,15 @@ class RecallQuizService extends LearningService {
   Future<LearningRecord> assessQuizAnswer(
     String id,
     String entryId,
-    String assessment,
-  ) async {
+    String assessment, {
+    String? assignmentId,
+  }) async {
     responses[at(entryId)]!['assessment'] = assessment;
     return snapshot(id);
   }
 
   @override
-  Future<LearningRecord> submitQuiz(String id) async {
+  Future<LearningRecord> submitQuiz(String id, {String? assignmentId}) async {
     submits++;
     if (failSubmit) throw ApiException(message: 'Chưa hoàn tất được bài');
     finished = true;

@@ -172,6 +172,7 @@ export async function createApp(): Promise<Application> {
   app.use('/api/v1/ai', aiAccess.default);
   app.use('/api/v1/guest-trial', aiAccess.legacyAiTicketRoutes);
   app.use('/api/v1/scoring-reports', (await import('./routes/scoring-reports.routes')).default);
+  app.use('/api/v1/demo-recordings', (await import('./routes/demo-recording.routes')).default);
   app.use('/api/v1/dictionary', (await import('./routes/dictionary.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/learning-support.routes')).default);
   app.use('/api/v1/learning', (await import('./routes/sentence-learning.routes')).default);

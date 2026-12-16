@@ -40,6 +40,7 @@ class GatedService extends DemoLearningService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async => LearningPage(
     items: [
       {
