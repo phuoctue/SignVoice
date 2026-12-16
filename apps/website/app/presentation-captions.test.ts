@@ -135,10 +135,13 @@ test('whole-library compact caption index is bounded and authoritative with miss
   assert.ok(captionCount > 3000 && noneCount > 0 && uncertainCount > 0);
 });
 
-test('independent hand-annotated ground truth (>=40 clips, all R5 clips, >=15 V31) has zero leaks', () => {
-  assert.ok(groundTruth.length >= 40, `need >=40 ground truth clips, got ${groundTruth.length}`);
-  assert.ok(groundTruth.filter(row => row.v31).length >= 15, 'need >=15 V31 clips');
-  for (const item of groundTruth) {
+test('independent hand-annotated per-frame ground truth (>=55 clips, >=10 changing-text, all R5/R6 clips, >=15 V31) has zero leaks', () => {
+  type GtRow = (typeof groundTruth)[number] & {frameRanges?: {startFrame: number; endFrame: number; textBoxes: number[][]}[]};
+  const rows = groundTruth as GtRow[];
+  assert.ok(rows.length >= 55, `need >=55 ground truth clips, got ${rows.length}`);
+  assert.ok(rows.filter(row => row.v31).length >= 15, 'need >=15 V31 clips');
+  assert.ok(rows.filter(row => (row.frameRanges?.length ?? 0) >= 2).length >= 10, 'need >=10 frame-ranged changing-text clips');
+  for (const item of rows) {
     const path = `/sign-media/${item.hash}.mp4`;
     const decision = hiddenCaptionDecision(path, library);
     if (item.hash === '0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564e436d7449') {
@@ -146,7 +149,11 @@ test('independent hand-annotated ground truth (>=40 clips, all R5 clips, >=15 V3
       assert.equal(decision.withheld, false);
       continue;
     }
-    if (item.textBoxes.length === 0) continue;
+    const allBoxes = [
+      ...item.textBoxes,
+      ...(item.frameRanges?.flatMap(range => range.textBoxes) ?? []),
+    ];
+    if (allBoxes.length === 0) continue;
     assert.notEqual(decision.status, 'none', `${item.clip}: annotated caption marked none is a leak`);
     if (decision.withheld) continue;
     const [w, h] = item.size;
@@ -154,7 +161,7 @@ test('independent hand-annotated ground truth (>=40 clips, all R5 clips, >=15 V3
       Math.floor(box.x * w), Math.floor(box.y * h),
       Math.ceil((box.x + box.w) * w), Math.ceil((box.y + box.h) * h),
     ]);
-    for (const [tx1, ty1, tx2, ty2] of item.textBoxes) {
+    for (const [tx1, ty1, tx2, ty2] of allBoxes) {
       for (let y = ty1; y < ty2; y++) {
         for (let x = tx1; x < tx2; x++) {
           const covered = pixelBoxes.some(([bx1, by1, bx2, by2]) => x >= bx1 && x < bx2 && y >= by1 && y < by2);

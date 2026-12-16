@@ -1,22 +1,59 @@
 {
-  "method": "FIX5 independent hand-annotated ground truth + R4 200-clip replay + all 73 V31 sweep",
+  "method": "FIX6 per-frame ground truth + R6 6089c3b4 negative control + R4 200-clip replay + fresh random 100-clip per-frame audit + all 73 V31 sweep",
   "inventory": {
     "total": 3956,
-    "caption": 3749,
-    "none": 99,
-    "uncertain": 108,
-    "overlapsSigning": 645
+    "caption": 3502,
+    "none": 141,
+    "uncertain": 313,
+    "overlapsSigning": 504,
+    "fullWidthBands": 183
   },
   "unknownWithheld": true,
+  "r6RegressionProof": [
+    {
+      "clip": "r5-0607b565-haily-bottom-left",
+      "hash": "0607b565afa51d07a9e17422f3a18e8cf3fa19afd678148af7fd118a5408a45f",
+      "old6089c3b4": {
+        "status": "caption",
+        "leakedPixels": 12138,
+        "leakedFrames": 17,
+        "firstLeakFrame": 18,
+        "passed": false
+      },
+      "newIndex": {
+        "status": "caption",
+        "leakedPixels": 0,
+        "leakedFrames": 0,
+        "passed": true
+      }
+    },
+    {
+      "clip": "v31-54c6d824-gray-bar",
+      "hash": "54c6d824883c090c6f792703d8f5fcf2d2f85c415ea136814f4a1a50094f0d5c",
+      "old6089c3b4": {
+        "status": "caption",
+        "leakedPixels": 1377,
+        "leakedFrames": 1,
+        "firstLeakFrame": 201,
+        "passed": false
+      },
+      "newIndex": {
+        "status": "caption",
+        "leakedPixels": 0,
+        "leakedFrames": 0,
+        "passed": true
+      }
+    }
+  ],
   "groundTruth": {
-    "clips": 47,
-    "frames": 8325,
-    "caption": 42,
+    "clips": 57,
+    "frames": 10704,
+    "caption": 44,
     "none": 1,
-    "uncertain": 4,
+    "uncertain": 12,
     "leaks": 0,
     "unflaggedHandIntersections": 0,
-    "flagged": 24
+    "flagged": 29
   },
   "reviewSample": {
     "clips": 200,
@@ -26,7 +63,7 @@
     "uncertain": 0,
     "leaks": 0,
     "unflaggedHandIntersections": 0,
-    "flagged": 38
+    "flagged": 42
   },
   "reviewRegions": {
     "top": {
@@ -37,7 +74,7 @@
       "uncertain": 0,
       "leaks": 0,
       "unflaggedHandIntersections": 0,
-      "flagged": 17
+      "flagged": 23
     },
     "bottom": {
       "clips": 50,
@@ -47,18 +84,29 @@
       "uncertain": 0,
       "leaks": 0,
       "unflaggedHandIntersections": 0,
-      "flagged": 21
+      "flagged": 19
     }
+  },
+  "freshRandomSample": {
+    "seed": 121616,
+    "clips": 100,
+    "frames": 10931,
+    "caption": 88,
+    "none": 6,
+    "uncertain": 6,
+    "leaks": 0,
+    "unflaggedHandIntersections": 0,
+    "flagged": 9
   },
   "v31Sweep": {
     "clips": 73,
     "counts": {
-      "caption": 71,
+      "caption": 57,
       "none": 0,
-      "uncertain": 2,
+      "uncertain": 16,
       "unknown": 0
     },
-    "contactSheet": "E:\\WorkSpace\\SignVoice\\Image\\PRESMASK-FIX5-v31.png"
+    "contactSheet": "E:\\WorkSpace\\SignVoice\\Image\\PRESMASK-FIX6-v31.png"
   },
   "groundTruthClips": [
     {
@@ -67,6 +115,8 @@
       "v31": true,
       "layout": "cds-dark-bottom",
       "frames": 78,
+      "framesWithAnnotatedText": 78,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -77,7 +127,10 @@
           333
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 78,
       "overlapsSigning": true
@@ -88,6 +141,8 @@
       "v31": true,
       "layout": "haily-outlined-left",
       "frames": 100,
+      "framesWithAnnotatedText": 82,
+      "hasFrameRanges": true,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -98,7 +153,35 @@
           340
         ]
       ],
+      "frameRanges": [
+        {
+          "startFrame": 18,
+          "endFrame": 34,
+          "textBoxes": [
+            [
+              0,
+              289,
+              205,
+              340
+            ]
+          ]
+        },
+        {
+          "startFrame": 35,
+          "endFrame": 99,
+          "textBoxes": [
+            [
+              6,
+              298,
+              195,
+              340
+            ]
+          ]
+        }
+      ],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 100,
       "overlapsSigning": true
@@ -109,6 +192,8 @@
       "v31": true,
       "layout": "nnkh-left-multiline",
       "frames": 123,
+      "framesWithAnnotatedText": 123,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -125,7 +210,10 @@
           204
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -136,6 +224,8 @@
       "v31": true,
       "layout": "qipedc-green-2line",
       "frames": 486,
+      "framesWithAnnotatedText": 486,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -152,9 +242,12 @@
           346
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 319,
+      "handCandidateFrames": 339,
       "overlapsSigning": true
     },
     {
@@ -163,6 +256,8 @@
       "v31": true,
       "layout": "cds-dark-2line",
       "frames": 155,
+      "framesWithAnnotatedText": 155,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -179,7 +274,10 @@
           344
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 155,
       "overlapsSigning": true
@@ -190,6 +288,8 @@
       "v31": false,
       "layout": "qipedc-teal-720p",
       "frames": 126,
+      "framesWithAnnotatedText": 126,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -200,7 +300,10 @@
           94
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -211,6 +314,8 @@
       "v31": true,
       "layout": "haily-outlined-center",
       "frames": 144,
+      "framesWithAnnotatedText": 144,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -221,7 +326,10 @@
           344
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 144,
       "overlapsSigning": true
@@ -232,6 +340,8 @@
       "v31": true,
       "layout": "haily-outlined-2line",
       "frames": 90,
+      "framesWithAnnotatedText": 90,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -248,7 +358,10 @@
           336
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 90,
       "overlapsSigning": true
@@ -259,6 +372,8 @@
       "v31": true,
       "layout": "haily-outlined-wide",
       "frames": 264,
+      "framesWithAnnotatedText": 264,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -269,7 +384,10 @@
           348
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 264,
       "overlapsSigning": true
@@ -280,6 +398,8 @@
       "v31": true,
       "layout": "haily-outlined-wide",
       "frames": 195,
+      "framesWithAnnotatedText": 195,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -290,7 +410,10 @@
           350
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 195,
       "overlapsSigning": true
@@ -301,6 +424,8 @@
       "v31": true,
       "layout": "nnkh-left-multiline",
       "frames": 87,
+      "framesWithAnnotatedText": 87,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -317,10 +442,13 @@
           206
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
-      "overlapsSigning": false
+      "handCandidateFrames": 87,
+      "overlapsSigning": true
     },
     {
       "clip": "v31-e0d8be39-nnkh-5line",
@@ -328,8 +456,10 @@
       "v31": true,
       "layout": "nnkh-left-5line",
       "frames": 197,
-      "status": "caption",
-      "withheld": false,
+      "framesWithAnnotatedText": 197,
+      "hasFrameRanges": false,
+      "status": "uncertain",
+      "withheld": true,
       "annotatedBoxes": [
         [
           29,
@@ -362,10 +492,13 @@
           347
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 197,
-      "overlapsSigning": true
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
     },
     {
       "clip": "v31-9a9f7108-nnkh-3line",
@@ -373,8 +506,10 @@
       "v31": true,
       "layout": "nnkh-left-3line",
       "frames": 93,
-      "status": "caption",
-      "withheld": false,
+      "framesWithAnnotatedText": 93,
+      "hasFrameRanges": false,
+      "status": "uncertain",
+      "withheld": true,
       "annotatedBoxes": [
         [
           18,
@@ -395,7 +530,10 @@
           256
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -406,6 +544,8 @@
       "v31": true,
       "layout": "cds-colored-outline",
       "frames": 141,
+      "framesWithAnnotatedText": 141,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -416,7 +556,10 @@
           336
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 141,
       "overlapsSigning": true
@@ -427,8 +570,10 @@
       "v31": true,
       "layout": "cds-colored-outline",
       "frames": 202,
-      "status": "caption",
-      "withheld": false,
+      "framesWithAnnotatedText": 202,
+      "hasFrameRanges": false,
+      "status": "uncertain",
+      "withheld": true,
       "annotatedBoxes": [
         [
           170,
@@ -437,10 +582,13 @@
           336
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 202,
-      "overlapsSigning": true
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
     },
     {
       "clip": "v31-914d9bbe-speech-bubble",
@@ -448,6 +596,8 @@
       "v31": true,
       "layout": "speech-bubble-top-left",
       "frames": 128,
+      "framesWithAnnotatedText": 128,
+      "hasFrameRanges": false,
       "status": "uncertain",
       "withheld": true,
       "annotatedBoxes": [
@@ -470,7 +620,10 @@
           88
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -481,6 +634,8 @@
       "v31": true,
       "layout": "gray-bar-bottom",
       "frames": 202,
+      "framesWithAnnotatedText": 202,
+      "hasFrameRanges": true,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -491,9 +646,37 @@
           336
         ]
       ],
+      "frameRanges": [
+        {
+          "startFrame": 0,
+          "endFrame": 200,
+          "textBoxes": [
+            [
+              100,
+              320,
+              540,
+              336
+            ]
+          ]
+        },
+        {
+          "startFrame": 201,
+          "endFrame": 201,
+          "textBoxes": [
+            [
+              57,
+              319,
+              583,
+              336
+            ]
+          ]
+        }
+      ],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 80,
+      "handCandidateFrames": 150,
       "overlapsSigning": true
     },
     {
@@ -502,6 +685,8 @@
       "v31": true,
       "layout": "gray-bar-wide",
       "frames": 224,
+      "framesWithAnnotatedText": 224,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -512,9 +697,12 @@
           336
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 76,
+      "handCandidateFrames": 168,
       "overlapsSigning": true
     },
     {
@@ -523,6 +711,8 @@
       "v31": true,
       "layout": "changing-dark-pill",
       "frames": 450,
+      "framesWithAnnotatedText": 450,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -533,7 +723,10 @@
           342
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 450,
       "overlapsSigning": true
@@ -544,6 +737,8 @@
       "v31": true,
       "layout": "changing-bar-cluttered",
       "frames": 202,
+      "framesWithAnnotatedText": 202,
+      "hasFrameRanges": false,
       "status": "uncertain",
       "withheld": true,
       "annotatedBoxes": [
@@ -560,7 +755,10 @@
           340
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -571,6 +769,8 @@
       "v31": true,
       "layout": "qipedc-green-slide",
       "frames": 425,
+      "framesWithAnnotatedText": 425,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -587,9 +787,12 @@
           346
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 280,
+      "handCandidateFrames": 345,
       "overlapsSigning": true
     },
     {
@@ -598,8 +801,10 @@
       "v31": true,
       "layout": "qipedc-green-slide",
       "frames": 440,
-      "status": "caption",
-      "withheld": false,
+      "framesWithAnnotatedText": 440,
+      "hasFrameRanges": false,
+      "status": "uncertain",
+      "withheld": true,
       "annotatedBoxes": [
         [
           120,
@@ -614,10 +819,13 @@
           346
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 440,
-      "overlapsSigning": true
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
     },
     {
       "clip": "v31-037aec97-qipedc-teal",
@@ -625,6 +833,8 @@
       "v31": true,
       "layout": "qipedc-teal",
       "frames": 94,
+      "framesWithAnnotatedText": 94,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -635,7 +845,10 @@
           46
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -646,6 +859,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 97,
+      "framesWithAnnotatedText": 97,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -656,7 +871,10 @@
           44
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -667,6 +885,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 112,
+      "framesWithAnnotatedText": 112,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -677,7 +897,10 @@
           44
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -688,10 +911,15 @@
       "v31": false,
       "layout": "uncaptioned-studio",
       "frames": 107,
+      "framesWithAnnotatedText": 0,
+      "hasFrameRanges": false,
       "status": "none",
       "withheld": false,
       "annotatedBoxes": [],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -702,6 +930,8 @@
       "v31": false,
       "layout": "viesign-blue",
       "frames": 151,
+      "framesWithAnnotatedText": 151,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -712,7 +942,10 @@
           323
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -723,6 +956,8 @@
       "v31": false,
       "layout": "viesign-blue",
       "frames": 158,
+      "framesWithAnnotatedText": 158,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -733,7 +968,10 @@
           316
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -744,6 +982,8 @@
       "v31": false,
       "layout": "viesign-blue",
       "frames": 158,
+      "framesWithAnnotatedText": 158,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -754,7 +994,10 @@
           315
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -765,6 +1008,8 @@
       "v31": false,
       "layout": "viesign-blue",
       "frames": 210,
+      "framesWithAnnotatedText": 210,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -775,9 +1020,12 @@
           323
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 179,
+      "handCandidateFrames": 203,
       "overlapsSigning": true
     },
     {
@@ -786,6 +1034,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 155,
+      "framesWithAnnotatedText": 155,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -796,9 +1046,12 @@
           47
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 27,
+      "handCandidateFrames": 101,
       "overlapsSigning": true
     },
     {
@@ -807,6 +1060,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 159,
+      "framesWithAnnotatedText": 159,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -817,7 +1072,10 @@
           47
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -828,6 +1086,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 149,
+      "framesWithAnnotatedText": 149,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -838,7 +1098,10 @@
           47
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -849,6 +1112,8 @@
       "v31": false,
       "layout": "viesign-blue",
       "frames": 167,
+      "framesWithAnnotatedText": 167,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -859,9 +1124,12 @@
           323
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 143,
+      "handCandidateFrames": 148,
       "overlapsSigning": true
     },
     {
@@ -870,6 +1138,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 119,
+      "framesWithAnnotatedText": 119,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -880,7 +1150,10 @@
           46
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -891,6 +1164,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 152,
+      "framesWithAnnotatedText": 152,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -901,7 +1176,10 @@
           43
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -912,6 +1190,8 @@
       "v31": false,
       "layout": "viesign-blue",
       "frames": 165,
+      "framesWithAnnotatedText": 165,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -922,7 +1202,10 @@
           323
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 165,
       "overlapsSigning": true
@@ -933,6 +1216,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 79,
+      "framesWithAnnotatedText": 79,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -943,7 +1228,10 @@
           47
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -954,6 +1242,8 @@
       "v31": true,
       "layout": "qipedc-green-1line",
       "frames": 327,
+      "framesWithAnnotatedText": 327,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -964,9 +1254,12 @@
           324
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 322,
+      "handCandidateFrames": 327,
       "overlapsSigning": true
     },
     {
@@ -975,6 +1268,8 @@
       "v31": true,
       "layout": "qipedc-green-2line",
       "frames": 380,
+      "framesWithAnnotatedText": 380,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -991,9 +1286,12 @@
           346
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 276,
+      "handCandidateFrames": 296,
       "overlapsSigning": true
     },
     {
@@ -1002,13 +1300,18 @@
       "v31": false,
       "layout": "uncaptioned-outdoor",
       "frames": 261,
-      "status": "caption",
-      "withheld": false,
+      "framesWithAnnotatedText": 0,
+      "hasFrameRanges": false,
+      "status": "uncertain",
+      "withheld": true,
       "annotatedBoxes": [],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 261,
-      "overlapsSigning": true
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
     },
     {
       "clip": "ext-outdoor-09e2c354",
@@ -1016,10 +1319,15 @@
       "v31": false,
       "layout": "uncaptioned-outdoor",
       "frames": 75,
+      "framesWithAnnotatedText": 0,
+      "hasFrameRanges": false,
       "status": "uncertain",
       "withheld": true,
       "annotatedBoxes": [],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1030,10 +1338,15 @@
       "v31": false,
       "layout": "uncaptioned-outdoor",
       "frames": 81,
+      "framesWithAnnotatedText": 0,
+      "hasFrameRanges": false,
       "status": "uncertain",
       "withheld": true,
       "annotatedBoxes": [],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1044,13 +1357,18 @@
       "v31": false,
       "layout": "uncaptioned-studio",
       "frames": 68,
+      "framesWithAnnotatedText": 0,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
-      "overlapsSigning": false
+      "handCandidateFrames": 68,
+      "overlapsSigning": true
     },
     {
       "clip": "ext-qipedc-border-0a5dce2a",
@@ -1058,6 +1376,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 135,
+      "framesWithAnnotatedText": 135,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -1068,7 +1388,10 @@
           43
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1079,6 +1402,8 @@
       "v31": false,
       "layout": "qipedc-single-char",
       "frames": 115,
+      "framesWithAnnotatedText": 115,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -1089,7 +1414,10 @@
           43
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1100,6 +1428,8 @@
       "v31": false,
       "layout": "qipedc-teal",
       "frames": 99,
+      "framesWithAnnotatedText": 99,
+      "hasFrameRanges": false,
       "status": "caption",
       "withheld": false,
       "annotatedBoxes": [
@@ -1110,10 +1440,607 @@
           43
         ]
       ],
+      "frameRanges": [],
       "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
+    },
+    {
+      "clip": "chg-31abb2cb-green-2state",
+      "hash": "31abb2cbe790a0f2380aaa1a8242eaa1674f3d4e0d4ad54230ec0c0872bce0e7",
+      "v31": true,
+      "layout": "qipedc-green-changing",
+      "frames": 120,
+      "framesWithAnnotatedText": 91,
+      "hasFrameRanges": true,
+      "status": "caption",
+      "withheld": false,
+      "annotatedBoxes": [
+        [
+          147,
+          304,
+          494,
+          324
+        ],
+        [
+          178,
+          326,
+          464,
+          346
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 0,
+          "endFrame": 6,
+          "textBoxes": [
+            [
+              32,
+              300,
+              608,
+              322
+            ],
+            [
+              36,
+              324,
+              604,
+              346
+            ]
+          ]
+        },
+        {
+          "startFrame": 25,
+          "endFrame": 108,
+          "textBoxes": [
+            [
+              147,
+              304,
+              494,
+              324
+            ],
+            [
+              178,
+              326,
+              464,
+              346
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 120,
+      "overlapsSigning": true
+    },
+    {
+      "clip": "chg-ccb9cc94-green-2state",
+      "hash": "ccb9cc94a2a1f5974f6ac5a98217ebf2a8f82de69599a26bfeeb63d4f72b5ce9",
+      "v31": true,
+      "layout": "qipedc-green-changing",
+      "frames": 470,
+      "framesWithAnnotatedText": 235,
+      "hasFrameRanges": true,
+      "status": "uncertain",
+      "withheld": true,
+      "annotatedBoxes": [
+        [
+          49,
+          298,
+          591,
+          322
+        ],
+        [
+          58,
+          324,
+          582,
+          346
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 47,
+          "endFrame": 150,
+          "textBoxes": [
+            [
+              170,
+              303,
+              469,
+              324
+            ]
+          ]
+        },
+        {
+          "startFrame": 230,
+          "endFrame": 360,
+          "textBoxes": [
+            [
+              49,
+              298,
+              591,
+              322
+            ],
+            [
+              58,
+              324,
+              582,
+              346
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "clip": "chg-ce3e4733-green-2state",
+      "hash": "ce3e47331e88c8e6638fc3e4f431461e351fb7ac916ede136feeb62ee8d9dc6d",
+      "v31": true,
+      "layout": "qipedc-green-changing",
+      "frames": 835,
+      "framesWithAnnotatedText": 419,
+      "hasFrameRanges": true,
+      "status": "uncertain",
+      "withheld": true,
+      "annotatedBoxes": [
+        [
+          118,
+          300,
+          522,
+          322
+        ],
+        [
+          68,
+          324,
+          574,
+          348
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 83,
+          "endFrame": 260,
+          "textBoxes": [
+            [
+              152,
+              300,
+              490,
+              322
+            ],
+            [
+              150,
+              324,
+              492,
+              346
+            ]
+          ]
+        },
+        {
+          "startFrame": 410,
+          "endFrame": 650,
+          "textBoxes": [
+            [
+              118,
+              300,
+              522,
+              322
+            ],
+            [
+              68,
+              324,
+              574,
+              348
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "clip": "chg-db14e6ee-cds-4state",
+      "hash": "db14e6eee5860a298d722f6cec586e663c9920a0dae9051cf620a5fc5ae5a533",
+      "v31": true,
+      "layout": "cds-changing-4state",
+      "frames": 294,
+      "framesWithAnnotatedText": 137,
+      "hasFrameRanges": true,
+      "status": "uncertain",
+      "withheld": true,
+      "annotatedBoxes": [
+        [
+          103,
+          298,
+          538,
+          326
+        ],
+        [
+          260,
+          328,
+          380,
+          352
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 0,
+          "endFrame": 12,
+          "textBoxes": [
+            [
+              130,
+              309,
+              510,
+              341
+            ]
+          ]
+        },
+        {
+          "startFrame": 29,
+          "endFrame": 90,
+          "textBoxes": [
+            [
+              208,
+              310,
+              438,
+              341
+            ]
+          ]
+        },
+        {
+          "startFrame": 140,
+          "endFrame": 170,
+          "textBoxes": [
+            [
+              183,
+              308,
+              500,
+              341
+            ]
+          ]
+        },
+        {
+          "startFrame": 210,
+          "endFrame": 240,
+          "textBoxes": [
+            [
+              103,
+              298,
+              538,
+              326
+            ],
+            [
+              260,
+              328,
+              380,
+              352
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "clip": "chg-12772092-haily-zoom",
+      "hash": "1277209216547b13a69c8cf81468541e8b6493ab10316bd08d9ba719e3cf76ec",
+      "v31": true,
+      "layout": "haily-outlined-zoom",
+      "frames": 99,
+      "framesWithAnnotatedText": 70,
+      "hasFrameRanges": true,
+      "status": "caption",
+      "withheld": false,
+      "annotatedBoxes": [
+        [
+          4,
+          306,
+          214,
+          344
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 22,
+          "endFrame": 32,
+          "textBoxes": [
+            [
+              2,
+              302,
+              224,
+              344
+            ]
+          ]
+        },
+        {
+          "startFrame": 40,
+          "endFrame": 98,
+          "textBoxes": [
+            [
+              4,
+              306,
+              214,
+              344
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 99,
+      "overlapsSigning": true
+    },
+    {
+      "clip": "chg-2d90c140-haily-zoom",
+      "hash": "2d90c1402d9ca5cf59f8664a5d64d06bfb55c301dcf4549cfffd33172488e248",
+      "v31": true,
+      "layout": "haily-outlined-zoom",
+      "frames": 123,
+      "framesWithAnnotatedText": 91,
+      "hasFrameRanges": true,
+      "status": "caption",
+      "withheld": false,
+      "annotatedBoxes": [
+        [
+          10,
+          304,
+          228,
+          344
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 26,
+          "endFrame": 38,
+          "textBoxes": [
+            [
+              2,
+              298,
+              240,
+              344
+            ]
+          ]
+        },
+        {
+          "startFrame": 45,
+          "endFrame": 122,
+          "textBoxes": [
+            [
+              10,
+              304,
+              228,
+              344
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 123,
+      "overlapsSigning": true
+    },
+    {
+      "clip": "chg-421e4472-haily-anim",
+      "hash": "421e4472134e5b4bd5bbb0b98970b017793fdc74020688e76abb77eed1326b6f",
+      "v31": true,
+      "layout": "haily-outlined-anim",
+      "frames": 156,
+      "framesWithAnnotatedText": 137,
+      "hasFrameRanges": true,
+      "status": "caption",
+      "withheld": false,
+      "annotatedBoxes": [
+        [
+          135,
+          314,
+          506,
+          350
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 15,
+          "endFrame": 30,
+          "textBoxes": [
+            [
+              136,
+              314,
+              502,
+              350
+            ]
+          ]
+        },
+        {
+          "startFrame": 35,
+          "endFrame": 155,
+          "textBoxes": [
+            [
+              135,
+              314,
+              506,
+              350
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 156,
+      "overlapsSigning": true
+    },
+    {
+      "clip": "chg-5999566c-haily-zoom",
+      "hash": "5999566c737ab092107ed4adda2c40a1e05f9b3a05b57f58f4eda991b56a26ad",
+      "v31": true,
+      "layout": "haily-outlined-zoom",
+      "frames": 79,
+      "framesWithAnnotatedText": 53,
+      "hasFrameRanges": true,
+      "status": "caption",
+      "withheld": false,
+      "annotatedBoxes": [
+        [
+          8,
+          304,
+          224,
+          342
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 17,
+          "endFrame": 25,
+          "textBoxes": [
+            [
+              22,
+              306,
+              210,
+              338
+            ]
+          ]
+        },
+        {
+          "startFrame": 35,
+          "endFrame": 78,
+          "textBoxes": [
+            [
+              8,
+              304,
+              224,
+              342
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 79,
+      "overlapsSigning": true
+    },
+    {
+      "clip": "chg-9ec148e2-haily-zoom",
+      "hash": "9ec148e2c4864cd8f6e7264a2edf78264dad076dd4a99919478602c9d912d44e",
+      "v31": true,
+      "layout": "haily-outlined-zoom",
+      "frames": 94,
+      "framesWithAnnotatedText": 81,
+      "hasFrameRanges": true,
+      "status": "caption",
+      "withheld": false,
+      "annotatedBoxes": [
+        [
+          8,
+          304,
+          190,
+          342
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 9,
+          "endFrame": 18,
+          "textBoxes": [
+            [
+              20,
+              308,
+              178,
+              340
+            ]
+          ]
+        },
+        {
+          "startFrame": 23,
+          "endFrame": 93,
+          "textBoxes": [
+            [
+              8,
+              304,
+              190,
+              342
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 94,
+      "overlapsSigning": true
+    },
+    {
+      "clip": "chg-c805f132-haily-anim",
+      "hash": "c805f13270dbef5faaac2264b7716c56720707352b921981492141d0c7cc46fa",
+      "v31": true,
+      "layout": "haily-outlined-anim",
+      "frames": 109,
+      "framesWithAnnotatedText": 97,
+      "hasFrameRanges": true,
+      "status": "caption",
+      "withheld": false,
+      "annotatedBoxes": [
+        [
+          174,
+          312,
+          469,
+          350
+        ]
+      ],
+      "frameRanges": [
+        {
+          "startFrame": 10,
+          "endFrame": 24,
+          "textBoxes": [
+            [
+              174,
+              312,
+              466,
+              350
+            ]
+          ]
+        },
+        {
+          "startFrame": 27,
+          "endFrame": 108,
+          "textBoxes": [
+            [
+              174,
+              312,
+              469,
+              350
+            ]
+          ]
+        }
+      ],
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 109,
+      "overlapsSigning": true
     }
   ],
   "reviewClips": [
@@ -1129,6 +2056,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1145,6 +2073,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1161,6 +2090,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1177,6 +2107,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -1193,6 +2124,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1209,6 +2141,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1225,6 +2158,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -1241,6 +2175,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -1257,6 +2192,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1273,6 +2209,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1289,6 +2226,7 @@
         555,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1305,6 +2243,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1321,6 +2260,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1337,9 +2277,10 @@
         623,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
-      "overlapsSigning": false
+      "handCandidateFrames": 242,
+      "overlapsSigning": true
     },
     {
       "hash": "011eba877163b74ad941216fea81384e8fca6a488b82c6241532265677a1295e",
@@ -1353,6 +2294,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1369,6 +2311,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1385,6 +2328,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1401,6 +2345,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1417,6 +2362,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1433,6 +2379,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1449,9 +2396,10 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
-      "overlapsSigning": false
+      "handCandidateFrames": 257,
+      "overlapsSigning": true
     },
     {
       "hash": "01cf14421379c7226f745389647b7ee732777e6c8dc9415022c48507b0c72914",
@@ -1465,6 +2413,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1481,6 +2430,7 @@
         589,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1497,6 +2447,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1513,6 +2464,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1529,6 +2481,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1545,6 +2498,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1561,6 +2515,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1577,6 +2532,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -1593,6 +2549,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1609,9 +2566,10 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
-      "overlapsSigning": false
+      "handCandidateFrames": 183,
+      "overlapsSigning": true
     },
     {
       "hash": "02429890204053bd6e11ad1a7b5f24bfb31f24fda47e168fc84c027867c8db66",
@@ -1625,6 +2583,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1641,6 +2600,7 @@
         622,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1657,6 +2617,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1673,6 +2634,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1689,6 +2651,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1705,6 +2668,7 @@
         623,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1721,6 +2685,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1737,6 +2702,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1753,6 +2719,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -1769,6 +2736,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1785,6 +2753,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1801,6 +2770,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1817,6 +2787,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1833,6 +2804,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1849,6 +2821,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1865,6 +2838,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1881,6 +2855,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -1897,6 +2872,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1913,6 +2889,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1929,6 +2906,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1945,6 +2923,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1961,6 +2940,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1977,6 +2957,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -1993,6 +2974,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2009,6 +2991,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2025,6 +3008,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2041,6 +3025,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2057,6 +3042,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2073,6 +3059,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2089,6 +3076,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -2105,6 +3093,7 @@
         622,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2121,6 +3110,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2137,6 +3127,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2153,8 +3144,9 @@
         622,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
+      "handCandidateFrames": 244,
       "overlapsSigning": true
     },
     {
@@ -2169,6 +3161,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2185,6 +3178,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2201,6 +3195,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2217,6 +3212,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2233,6 +3229,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2249,6 +3246,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2265,6 +3263,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2281,6 +3280,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2297,6 +3297,7 @@
         623,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2313,6 +3314,7 @@
         558,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2329,6 +3331,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2345,6 +3348,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2361,6 +3365,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2377,6 +3382,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2393,9 +3399,10 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
-      "overlapsSigning": false
+      "handCandidateFrames": 306,
+      "overlapsSigning": true
     },
     {
       "hash": "05aa08876d381417f1849bc6151aad2224c379f0a97d80b0ff92085f58f2e145",
@@ -2409,6 +3416,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2425,6 +3433,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2441,6 +3450,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -2457,6 +3467,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2473,6 +3484,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2489,6 +3501,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2505,6 +3518,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2521,6 +3535,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2537,6 +3552,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -2553,6 +3569,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2569,6 +3586,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2585,8 +3603,9 @@
         594,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 9,
+      "handCandidateFrames": 20,
       "overlapsSigning": true
     },
     {
@@ -2601,6 +3620,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2617,6 +3637,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2633,6 +3654,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2649,6 +3671,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2665,6 +3688,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2681,6 +3705,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2697,6 +3722,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2713,6 +3739,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2729,6 +3756,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2745,6 +3773,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2761,6 +3790,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2777,6 +3807,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2793,6 +3824,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2809,6 +3841,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2825,6 +3858,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2841,6 +3875,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -2857,6 +3892,7 @@
         623,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2873,6 +3909,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2889,6 +3926,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2905,6 +3943,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2921,6 +3960,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2937,6 +3977,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2953,6 +3994,7 @@
         623,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2969,6 +4011,7 @@
         622,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -2985,6 +4028,7 @@
         623,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -3001,6 +4045,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3017,6 +4062,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3033,9 +4079,10 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
-      "overlapsSigning": false
+      "handCandidateFrames": 236,
+      "overlapsSigning": true
     },
     {
       "hash": "08aa54ecf9943e70d760ed3cdec08538341a0ad0a024dbc2f7fc87561338ac4a",
@@ -3049,6 +4096,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3065,6 +4113,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3081,6 +4130,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3097,6 +4147,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3113,6 +4164,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3129,6 +4181,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3145,6 +4198,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -3161,6 +4215,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3177,6 +4232,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3193,6 +4249,7 @@
         539,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3209,6 +4266,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3225,6 +4283,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3241,6 +4300,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3257,6 +4317,7 @@
         621,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -3273,6 +4334,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -3289,6 +4351,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3305,6 +4368,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3321,8 +4385,9 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
+      "handCandidateFrames": 185,
       "overlapsSigning": true
     },
     {
@@ -3337,6 +4402,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3353,6 +4419,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3369,6 +4436,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3385,6 +4453,7 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3401,6 +4470,7 @@
         623,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3417,6 +4487,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3433,6 +4504,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": true
@@ -3449,6 +4521,7 @@
         601,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 170,
       "overlapsSigning": true
@@ -3465,9 +4538,10 @@
         622,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
-      "overlapsSigning": false
+      "handCandidateFrames": 309,
+      "overlapsSigning": true
     },
     {
       "hash": "0abae23e0a5901929761d8f207e0e22806a240a918d2a36c7887e1c4870a629f",
@@ -3481,6 +4555,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3497,6 +4572,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3513,6 +4589,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3529,6 +4606,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3545,6 +4623,7 @@
         622,
         46
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3561,6 +4640,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3577,6 +4657,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3593,6 +4674,7 @@
         621,
         47
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3609,6 +4691,7 @@
         621,
         43
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3625,6 +4708,7 @@
         539,
         323
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3641,6 +4725,7 @@
         551,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3657,8 +4742,9 @@
         602,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 153,
+      "handCandidateFrames": 157,
       "overlapsSigning": true
     },
     {
@@ -3673,6 +4759,7 @@
         535,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3689,8 +4776,9 @@
         588,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 7,
+      "handCandidateFrames": 11,
       "overlapsSigning": true
     },
     {
@@ -3705,6 +4793,7 @@
         607,
         317
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 181,
       "overlapsSigning": true
@@ -3721,9 +4810,10 @@
         592,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 0,
-      "overlapsSigning": false
+      "handCandidateFrames": 2,
+      "overlapsSigning": true
     },
     {
       "hash": "1f54ea695afe122dcce76a71ab533c25339e8a56a49c5470c8da6a988f0e5706",
@@ -3737,6 +4827,7 @@
         540,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3753,6 +4844,7 @@
         592,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3769,6 +4861,7 @@
         578,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3785,6 +4878,7 @@
         610,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 181,
       "overlapsSigning": true
@@ -3801,6 +4895,7 @@
         611,
         318
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 180,
       "overlapsSigning": true
@@ -3817,6 +4912,7 @@
         577,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3833,6 +4929,7 @@
         568,
         323
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3849,6 +4946,7 @@
         614,
         323
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 167,
       "overlapsSigning": true
@@ -3865,6 +4963,7 @@
         578,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3881,8 +4980,9 @@
         617,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 94,
+      "handCandidateFrames": 210,
       "overlapsSigning": true
     },
     {
@@ -3897,6 +4997,7 @@
         539,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3913,6 +5014,7 @@
         602,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3929,6 +5031,7 @@
         554,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -3945,9 +5048,10 @@
         556,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 117,
-      "overlapsSigning": true
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
     },
     {
       "hash": "3f074718be7e782127b6a089a2e15931a5d84d752c10d0aded49482e325feb42",
@@ -3961,8 +5065,9 @@
         589,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 55,
+      "handCandidateFrames": 69,
       "overlapsSigning": true
     },
     {
@@ -3977,9 +5082,10 @@
         578,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 79,
-      "overlapsSigning": true
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
     },
     {
       "hash": "427ca904554c3c21eacfc41c0922be45a5e44c51f786dd5780ffdd0724942a2f",
@@ -3993,6 +5099,7 @@
         596,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 162,
       "overlapsSigning": true
@@ -4009,6 +5116,7 @@
         540,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4025,6 +5133,7 @@
         541,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4041,6 +5150,7 @@
         579,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4057,8 +5167,9 @@
         591,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 68,
+      "handCandidateFrames": 80,
       "overlapsSigning": true
     },
     {
@@ -4073,6 +5184,7 @@
         586,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4089,8 +5201,9 @@
         608,
         323
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 158,
+      "handCandidateFrames": 165,
       "overlapsSigning": true
     },
     {
@@ -4105,6 +5218,7 @@
         544,
         323
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4121,8 +5235,9 @@
         581,
         323
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 44,
+      "handCandidateFrames": 48,
       "overlapsSigning": true
     },
     {
@@ -4137,8 +5252,9 @@
         570,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 1,
+      "handCandidateFrames": 21,
       "overlapsSigning": true
     },
     {
@@ -4153,6 +5269,7 @@
         553,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4169,6 +5286,7 @@
         567,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4185,6 +5303,7 @@
         533,
         315
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4201,8 +5320,9 @@
         611,
         323
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 158,
+      "handCandidateFrames": 167,
       "overlapsSigning": true
     },
     {
@@ -4217,6 +5337,7 @@
         609,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 165,
       "overlapsSigning": true
@@ -4233,6 +5354,7 @@
         552,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4249,6 +5371,7 @@
         546,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4265,6 +5388,7 @@
         533,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4281,6 +5405,7 @@
         578,
         323
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
       "handCandidateFrames": 0,
       "overlapsSigning": false
@@ -4297,8 +5422,9 @@
         592,
         322
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 67,
+      "handCandidateFrames": 72,
       "overlapsSigning": true
     },
     {
@@ -4313,9 +5439,1212 @@
         575,
         316
       ],
+      "detectionMissing": false,
       "textFullyCovered": true,
-      "handCandidateFrames": 118,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    }
+  ],
+  "freshRandomClips": [
+    {
+      "hash": "99b9ef1601a47331486e0fea08ffd391e2a7685df542db20ed74e7c4cbe01b08",
+      "frames": 80,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "b63e793b0dc3c0367238ba1a6425e12cbb931b9b483fe6a15ace7819e3eb66a1",
+      "frames": 111,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "b20a631e6573a97898bbfc404e4b1c8672dac77e418217c946b85d54cd037d9a",
+      "frames": 105,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "4ce46a5cd531d4da09750522f5bc55f36bc73e85c5f4a1ddf7c09e1483a8c227",
+      "frames": 120,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "c3eb424e63fc6f7a9daea79869068bbfebd722164c2f91b9e7c2bd35a7ce4dfd",
+      "frames": 101,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "cbc56a88f64c740e753147d17b190b82ecd8bf9caf7adbc63f125e8f03db3cbe",
+      "frames": 30,
+      "status": "uncertain",
+      "withheld": true,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "bf154a313b2685adf2e9832e4e35a1b65dfe1ebe50e6e950db167b9c4bc74fa9",
+      "frames": 151,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "59e1993d1c666b40e832f0381e506d245232e05ef5fffe9b721ad82b481973f4",
+      "frames": 92,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "0e23607d1184670b668b57d7ac32e680bb6e2557cc695c2fb4ca05c460567fc5",
+      "frames": 132,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "0dd7d5c5494d381ec3d223cb712719c596ceaf9dc821aecc2c1b262812c15342",
+      "frames": 83,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "b5a0a04bf30cc05b89f6ae519ea12ec20fec6280eecf77d7bc50bdaf46b31f5c",
+      "frames": 86,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "a8606fb67110c6ec06db939ed9e58ead3b9039e364f262012e75d8d55166cdf7",
+      "frames": 81,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "76e723b68ca0a016660e75ee4b451335eb2b13534617d665aa176b656ed96140",
+      "frames": 103,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "8edcd242d1aea6a187cc298122f3ee75ecf329e41a4802acb207f2551a96d350",
+      "frames": 94,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
       "overlapsSigning": true
+    },
+    {
+      "hash": "13179e30b9be876be0ea174b9b75183e617c93d3aa576ed07703b61a71d8198e",
+      "frames": 160,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "20aa464c496626e0e6689eb76c32bab0fa2e4729dbbc2039542ffacc732c1f45",
+      "frames": 117,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "1c00ed50e461d344dddd8b91dc7a93a1bab60ff5cc8d3c65bf036cfa4ef31f20",
+      "frames": 105,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "d0a5f35af9dd37e23f187069f348d4e12f53ae2caaa17f76bbb08949e0543bd3",
+      "frames": 107,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "ed2b8d1522f3fd5cd7561bd920fe622e09efd8fa5f84d14bad53ff0c12bdc0f6",
+      "frames": 149,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true
+    },
+    {
+      "hash": "55dfaa94f75de33073c97f5f1d6f7e754632f6187a9cd95604fc8aa9b53056c2",
+      "frames": 90,
+      "status": "uncertain",
+      "withheld": true,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "42fdc7b67534306cb086b6cee514ca044d95e5feca6b57966d3c11a8f21971dd",
+      "frames": 145,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "8727be14435338b1d05f6b42573350709049b85d881d9ef6e0ffdc0a53f90cdb",
+      "frames": 131,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "932b3e93fac20f849da8cf3d05e8e3f62877a907bc37b4c6e5d29d99a3db7e44",
+      "frames": 180,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "ce391ed9cd72059026f2a8a80d5943d94f033642cad9ac737dfeea538b205740",
+      "frames": 92,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "6076855b2fcc1ab7a65ddcbdccc5bfe87e37bdd6e6298f1aca6b021828a8b6a6",
+      "frames": 96,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "5b475fc6daa748abe6719a64036f77357bfbe68e4c033215cf978e5bbf59faba",
+      "frames": 60,
+      "status": "none",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "965c1c9a992132b05daed703a527a778fba395c36201a640ceb5c549499b5c9e",
+      "frames": 80,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true
+    },
+    {
+      "hash": "e7ceb2700ccaf6ae7ae9fe3c77ac1a5204a5ec74abc8f08f832d8bfd510b1550",
+      "frames": 92,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "9fabb87cd4192f4ccc3ba54b303b21b19ee58230ffa3b865ee96061fbc55563e",
+      "frames": 132,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "47fd0fe61c67142861a4f8eb7c3af13a9380c28915d28f6b0d078b7a5233d25c",
+      "frames": 118,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "712fbedd7d8f615cc663875b7e346ee308b82d3905d71564aceb2e354f4ba5e1",
+      "frames": 110,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "8c20a59f590160c2dd02f35bce6d6cf6e91948ada3bb3a9d2293620ccd0bb96e",
+      "frames": 86,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "4fb962627a0c8797a34f79803c2eae1457c118b08c64833d795fb5efdbea6ba8",
+      "frames": 119,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "5b4579a5a0dd5b289b8059b34935b1986b37c14779f52c67570c534f882b2dcb",
+      "frames": 104,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true
+    },
+    {
+      "hash": "92da8766f816b47b1ab325005835aad18079ffabedaf3a10b3dd4b2451cb405a",
+      "frames": 70,
+      "status": "uncertain",
+      "withheld": true,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "9d2d725875f654f423277916fa3e789ca3bb3028187ff6a5586ad8bb2ba9afc4",
+      "frames": 108,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "08d0061e697c8b174355b9e761618e1ae33a84621a39d8a66b17eea0f25f5a6b",
+      "frames": 90,
+      "status": "uncertain",
+      "withheld": true,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "b2cd0caa2094fe798fad3f927af3f6a661d9762faed815cfef04c6720c4608e6",
+      "frames": 101,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "5dbd54858786a6c6475ea7452a4f9e08ed3bcf16ef631865f31d07b2c983f813",
+      "frames": 113,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "483e91a7194576ce1a5de628985e8887de6252f6e79bcd335b5074ec25ac9d9c",
+      "frames": 136,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "d10dee8aecd5c6705da3f756f29489bd371a82593e696ff044322a1da3fb0989",
+      "frames": 130,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "5804e41bb701ad7b1941febfeaa5eb39d81b9e04fbb9910738b9cbba40b80466",
+      "frames": 101,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "44f1ffd1730e933b79bd26e2b92c4d2ec836465f9d6f0431cdf82b8c2ebfff47",
+      "frames": 103,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "53182010562dc7ed39334ca257244a2266cc883662c5e42cc7a43970ae32a6ff",
+      "frames": 156,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "5ef73284d0f8f1c89ba262f6596ccef59c32d79788691fa57e29815e11b57211",
+      "frames": 104,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "2bd6164bdd01a5a606d7b672d3e313aa649b79e2c4e4920cd3e4cafc5478197e",
+      "frames": 94,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "9c36182075b84e21dcb65eaf0ce71424fce63545eca24dc3edc6d221715697f1",
+      "frames": 111,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "2b1b236d8102189c007a99be832a76ea89b61708b08df41cc4278ba59288ffed",
+      "frames": 30,
+      "status": "none",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "d6b401bfd42b578a8c765934d568534843c6b030523970c4778c8cdfa1385a3f",
+      "frames": 71,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "e388db0face55beb6676852f3379fde002abeb69612b7f009d02f21481242035",
+      "frames": 181,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 73,
+      "overlapsSigning": true
+    },
+    {
+      "hash": "23d0bd097637b872e55c85a10416bc7236b19e57cc222c05a25c100c8c5d13d6",
+      "frames": 76,
+      "status": "none",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "4e076d66e39b89f40257a6dadf11e2301d2ebb3c1b5fd24661274b74eee3a657",
+      "frames": 248,
+      "status": "uncertain",
+      "withheld": true,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "d5c16a852e9a0ce81be55ad236e4c5a2332a3f5bc9f66b238e0dafba6af31b18",
+      "frames": 117,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "c517df78f8a6ac75fef681ea7c41994e005f7191a052c88212eedf78be116d48",
+      "frames": 131,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "eb50af9216c7657585e367aca62d502f9a69c7619b383b9cfb4d6e32dd6384c9",
+      "frames": 96,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "4796438f0fbdb40c4d873e20b40c41053818d71da21f2d47fca0176a8399aee5",
+      "frames": 96,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "9c54ba51b71cea68edec032bdfab361dc4bb63cf288360b6b3fa82f43254ba3c",
+      "frames": 97,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "8b049a6f34c71a467d9bd66876aefa6e555f63cef668106fe04e6bd6b3f0e1d6",
+      "frames": 107,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "fc85aba29f058e54e5c288424cbbdf28d773ea5ccf967d553a815e7a88b47477",
+      "frames": 139,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "43f3f72db1d2349f5890b7535089cd0282101834d3bb70e21319c1c77f2e93e5",
+      "frames": 123,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "241abf47425e6f7860a927d1447981d2c6361fbf5f060d01abdd50592f9bdaa5",
+      "frames": 130,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "dfe6a94650725be1c8c2eb2f6fc35854df0e782aae31e3c88ebe77ec347a0082",
+      "frames": 87,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "577472ad8b63989ee7a78a2f30a08401dd931bce4ac9aa541788ecd302de028c",
+      "frames": 30,
+      "status": "none",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "cfcf3dd86a389bd8e32e51ed3a1c9c2e12cfed3b9939f3483906d2eee192e9a2",
+      "frames": 142,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "e75878bfab8e40b278677c4f579aa0d813b9f165a0e69b8cff75167c0e4f5b83",
+      "frames": 115,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "512f9edaff391cd46a83600691a78b2d3b7e52f466595c350a0d7e2df4736cf3",
+      "frames": 120,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "558e1f8066627ea38a833e175c7827da4f0090e2f45243d9832c05553607d712",
+      "frames": 101,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "317d22fd21c87fbd8cacb4a4658c8c9da991520b3bc85a767ba2ca67c92f4e9c",
+      "frames": 106,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true
+    },
+    {
+      "hash": "10f1e4f1191cb36aff6d0dde9f413b38eef6ba1c1498f5ce6e63ed0a236ecfab",
+      "frames": 103,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "98b3967cd19c5fdfe40ce322bc148c6d71c08e2dd4efbfc4e838ee25e211cdfc",
+      "frames": 30,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 30,
+      "overlapsSigning": true
+    },
+    {
+      "hash": "a3eb7afe795d17585e410998feb545bb738c0ee71f5ea7afb21854951915ba83",
+      "frames": 137,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "10c548d8dc275b6a0ace42b39dbebd0583fefbdc6c0162c1126219b9605f974d",
+      "frames": 79,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "60e568fa678d96bb5b852098fc8b29a54122d26317942d500a4e6c0e5d4bf186",
+      "frames": 112,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true
+    },
+    {
+      "hash": "8120070997339d876f5c71caecc33cc9952bb32d30aa0c7901f994c718247c13",
+      "frames": 115,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "f553fa36b4ccab64cee7d19f9e3e3a5990381d5abf677d7eeb20a0a9258b5f74",
+      "frames": 106,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "5a9447c6a1ab490e32e4937fad13fc1c557f13c6b0b4a9f6fedcaa982456e5fe",
+      "frames": 121,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "5004178d0cd810f7229795c1344ac7c7fff7c1dd75ae73abeb2400930212ecdc",
+      "frames": 92,
+      "status": "uncertain",
+      "withheld": true,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "74fdc9e7bb935426de19bc3ef8772faf68f8ee71e7ed0a501f634c781394cae1",
+      "frames": 94,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "02fc6476a67c99e45b9bfb5681428f075317f538892672e0aaf608c771476802",
+      "frames": 85,
+      "status": "none",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "4aa24cf5d079261afb5c89d2be466a48cffbe60319fe53665fe7b31967961d4c",
+      "frames": 122,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "9ff6bd9f72f6070de9640a3f6481b9b9002197a580ae48d063e1afcebea44be4",
+      "frames": 173,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "1c8e886600c8c92e6d0d6dbeca89477df7b759c98fbb7fdc0600d9e77ca62541",
+      "frames": 109,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "4351f97a99c2985361ff16d320aedee86bb4665289efc1f7c50cfefc31a2a4ac",
+      "frames": 156,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "9804d89bddb4ed7da4ed61cce7c53525c73fa64d87a935bc67407eb37a150855",
+      "frames": 114,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "d566418d6322d7b9a6f2240fb10d10b53300d7192612bec4c46c4461f87168e9",
+      "frames": 155,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "d3bf6b6b6b5c8abd042b046cb354564346be1710dd4f220c01eff792ffa78f03",
+      "frames": 80,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "a96ee05a41dd2edb670020e91248522b956c10d56ff7eb024b0e293711b4cced",
+      "frames": 97,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "98a409a6642750d15adb27ac63d0bcb14a8c9966b64d4a67a454ecf0314376aa",
+      "frames": 97,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "3d9570031f2c894090e1701bdfa3bfc681bd08fb09d440b8970d76d222149120",
+      "frames": 119,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "0e8bfe1c2a963e9e4862dab2b7d3328a5a2572ca6ee610745d9dd402ba92f554",
+      "frames": 129,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "8d570f4bedc94d421187dd20c703724a2681d2fa3f163613308b2476eaf51e6b",
+      "frames": 130,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "2d99340b23bd7e2fd2d34550f78d770f932497372c79411a70f6c076b1f3a1d4",
+      "frames": 222,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "a2cfd1c61cad1e70e8d4601cd7bb6063bf80bad8017896e71f3ff788eb5cfa39",
+      "frames": 98,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "a917df4f90425a01b3de6c5eb0aae5865869dfd2351e0d8e7e248125a356ae87",
+      "frames": 94,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": true
+    },
+    {
+      "hash": "c6115aad144e887d537a716be56729f554a507aa0654f2c80aca3d694a727cde",
+      "frames": 84,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "bc9ac46b65c52b361230451a6dbaf91a25a635838885b0b811079d846f533e50",
+      "frames": 114,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "0298cb094b142ff81e09140477585bab9c341fefa591c484fa2cea75664c7c8f",
+      "frames": 25,
+      "status": "none",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "2a509026af059b2e82f81ae0972cc361ff83507b42f9b4b20b23d72b479ef944",
+      "frames": 93,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "b566cf0c38b0a65d1b1123914a724c983604a1de60669238fa1223bcc3d7b93e",
+      "frames": 130,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
+    },
+    {
+      "hash": "fc23f0cdde7bb991c90af8ee141108bcc8fb19cb625730ea5d2c343de947a377",
+      "frames": 114,
+      "status": "caption",
+      "withheld": false,
+      "leakedPixels": 0,
+      "leakedFrames": 0,
+      "firstLeakFrame": null,
+      "textFullyCovered": true,
+      "handCandidateFrames": 0,
+      "overlapsSigning": false
     }
   ]
 }

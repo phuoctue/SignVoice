@@ -15,7 +15,11 @@
     "size": [640, 360],
     "v31": true,
     "layout": "haily-outlined-left",
-    "textBoxes": [[6, 298, 195, 340]]
+    "textBoxes": [[6, 298, 195, 340]],
+    "frameRanges": [
+      {"startFrame": 18, "endFrame": 34, "textBoxes": [[0, 289, 205, 340]]},
+      {"startFrame": 35, "endFrame": 99, "textBoxes": [[6, 298, 195, 340]]}
+    ]
   },
   {
     "clip": "r5-f67e4161-nnkh-left-multiline",
@@ -150,7 +154,11 @@
     "size": [640, 360],
     "v31": true,
     "layout": "gray-bar-bottom",
-    "textBoxes": [[100, 320, 540, 336]]
+    "textBoxes": [[100, 320, 540, 336]],
+    "frameRanges": [
+      {"startFrame": 0, "endFrame": 200, "textBoxes": [[100, 320, 540, 336]]},
+      {"startFrame": 201, "endFrame": 201, "textBoxes": [[57, 319, 583, 336]]}
+    ]
   },
   {
     "clip": "v31-b68c6c88-gray-bar-wide",
@@ -421,5 +429,137 @@
     "v31": false,
     "layout": "qipedc-teal",
     "textBoxes": [[569, 29, 622, 43]]
+  },
+  {
+    "clip": "chg-31abb2cb-green-2state",
+    "hash": "31abb2cbe790a0f2380aaa1a8242eaa1674f3d4e0d4ad54230ec0c0872bce0e7",
+    "frame": 60,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-changing",
+    "textBoxes": [[147, 304, 494, 324], [178, 326, 464, 346]],
+    "frameRanges": [
+      {"startFrame": 0, "endFrame": 6, "textBoxes": [[32, 300, 608, 322], [36, 324, 604, 346]]},
+      {"startFrame": 25, "endFrame": 108, "textBoxes": [[147, 304, 494, 324], [178, 326, 464, 346]]}
+    ]
+  },
+  {
+    "clip": "chg-ccb9cc94-green-2state",
+    "hash": "ccb9cc94a2a1f5974f6ac5a98217ebf2a8f82de69599a26bfeeb63d4f72b5ce9",
+    "frame": 235,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-changing",
+    "textBoxes": [[49, 298, 591, 322], [58, 324, 582, 346]],
+    "frameRanges": [
+      {"startFrame": 47, "endFrame": 150, "textBoxes": [[170, 303, 469, 324]]},
+      {"startFrame": 230, "endFrame": 360, "textBoxes": [[49, 298, 591, 322], [58, 324, 582, 346]]}
+    ]
+  },
+  {
+    "clip": "chg-ce3e4733-green-2state",
+    "hash": "ce3e47331e88c8e6638fc3e4f431461e351fb7ac916ede136feeb62ee8d9dc6d",
+    "frame": 417,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "qipedc-green-changing",
+    "textBoxes": [[118, 300, 522, 322], [68, 324, 574, 348]],
+    "frameRanges": [
+      {"startFrame": 83, "endFrame": 260, "textBoxes": [[152, 300, 490, 322], [150, 324, 492, 346]]},
+      {"startFrame": 410, "endFrame": 650, "textBoxes": [[118, 300, 522, 322], [68, 324, 574, 348]]}
+    ]
+  },
+  {
+    "clip": "chg-db14e6ee-cds-4state",
+    "hash": "db14e6eee5860a298d722f6cec586e663c9920a0dae9051cf620a5fc5ae5a533",
+    "frame": 220,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "cds-changing-4state",
+    "textBoxes": [[103, 298, 538, 326], [260, 328, 380, 352]],
+    "frameRanges": [
+      {"startFrame": 0, "endFrame": 12, "textBoxes": [[130, 309, 510, 341]]},
+      {"startFrame": 29, "endFrame": 90, "textBoxes": [[208, 310, 438, 341]]},
+      {"startFrame": 140, "endFrame": 170, "textBoxes": [[183, 308, 500, 341]]},
+      {"startFrame": 210, "endFrame": 240, "textBoxes": [[103, 298, 538, 326], [260, 328, 380, 352]]}
+    ]
+  },
+  {
+    "clip": "chg-12772092-haily-zoom",
+    "hash": "1277209216547b13a69c8cf81468541e8b6493ab10316bd08d9ba719e3cf76ec",
+    "frame": 60,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-zoom",
+    "textBoxes": [[4, 306, 214, 344]],
+    "frameRanges": [
+      {"startFrame": 22, "endFrame": 32, "textBoxes": [[2, 302, 224, 344]]},
+      {"startFrame": 40, "endFrame": 98, "textBoxes": [[4, 306, 214, 344]]}
+    ]
+  },
+  {
+    "clip": "chg-2d90c140-haily-zoom",
+    "hash": "2d90c1402d9ca5cf59f8664a5d64d06bfb55c301dcf4549cfffd33172488e248",
+    "frame": 75,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-zoom",
+    "textBoxes": [[10, 304, 228, 344]],
+    "frameRanges": [
+      {"startFrame": 26, "endFrame": 38, "textBoxes": [[2, 298, 240, 344]]},
+      {"startFrame": 45, "endFrame": 122, "textBoxes": [[10, 304, 228, 344]]}
+    ]
+  },
+  {
+    "clip": "chg-421e4472-haily-anim",
+    "hash": "421e4472134e5b4bd5bbb0b98970b017793fdc74020688e76abb77eed1326b6f",
+    "frame": 78,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-anim",
+    "textBoxes": [[135, 314, 506, 350]],
+    "frameRanges": [
+      {"startFrame": 15, "endFrame": 30, "textBoxes": [[136, 314, 502, 350]]},
+      {"startFrame": 35, "endFrame": 155, "textBoxes": [[135, 314, 506, 350]]}
+    ]
+  },
+  {
+    "clip": "chg-5999566c-haily-zoom",
+    "hash": "5999566c737ab092107ed4adda2c40a1e05f9b3a05b57f58f4eda991b56a26ad",
+    "frame": 50,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-zoom",
+    "textBoxes": [[8, 304, 224, 342]],
+    "frameRanges": [
+      {"startFrame": 17, "endFrame": 25, "textBoxes": [[22, 306, 210, 338]]},
+      {"startFrame": 35, "endFrame": 78, "textBoxes": [[8, 304, 224, 342]]}
+    ]
+  },
+  {
+    "clip": "chg-9ec148e2-haily-zoom",
+    "hash": "9ec148e2c4864cd8f6e7264a2edf78264dad076dd4a99919478602c9d912d44e",
+    "frame": 50,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-zoom",
+    "textBoxes": [[8, 304, 190, 342]],
+    "frameRanges": [
+      {"startFrame": 9, "endFrame": 18, "textBoxes": [[20, 308, 178, 340]]},
+      {"startFrame": 23, "endFrame": 93, "textBoxes": [[8, 304, 190, 342]]}
+    ]
+  },
+  {
+    "clip": "chg-c805f132-haily-anim",
+    "hash": "c805f13270dbef5faaac2264b7716c56720707352b921981492141d0c7cc46fa",
+    "frame": 60,
+    "size": [640, 360],
+    "v31": true,
+    "layout": "haily-outlined-anim",
+    "textBoxes": [[174, 312, 469, 350]],
+    "frameRanges": [
+      {"startFrame": 10, "endFrame": 24, "textBoxes": [[174, 312, 466, 350]]},
+      {"startFrame": 27, "endFrame": 108, "textBoxes": [[174, 312, 469, 350]]}
+    ]
   }
 ]

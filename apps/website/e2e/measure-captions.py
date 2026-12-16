@@ -81,9 +81,6 @@ def measure(path, region, rects):
 
 
 def main():
-    if '--sweep' in sys.argv:
-        sweep()
-        return
     masks = runtime_masks()
     result = {}
     args = [arg for arg in sys.argv[1:] if arg != '--check']
@@ -109,65 +106,6 @@ def main():
         assert result == json.loads(output.read_text())
     else:
         output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
-
-
-def sweep():
-    """Decode every local presentation fixture; warm pixels conservatively flag hand candidates."""
-    manifest = json.loads(Path('e2e/fixtures/presentation-captions.json').read_text(encoding='utf8'))
-    media = Path(os.environ.get('SIGNVOICE_CAPTION_MEDIA_DIR', '../../../SignVoice/.runtime/sign-library-media'))
-    script = """
-import {presentationMaskRects} from './lib/presentation-captions.ts';
-import fs from 'node:fs';
-const manifest = JSON.parse(fs.readFileSync('e2e/fixtures/presentation-captions.json', 'utf8'));
-console.log(JSON.stringify({fallbacks: Object.fromEntries(['top', 'bottom', 'unknown'].map(region => [region, presentationMaskRects('/sign-media/unmeasured.mp4', region, undefined, true)])),
-  masks: Object.fromEntries(manifest.map(item => [item.videoUrl, presentationMaskRects(item.videoUrl, 'unknown', undefined, true) ?? []]))}));
-"""
-    runtime = json.loads(subprocess.check_output(['node', '--input-type=module', '-e', script], text=True))
-    measured = json.loads(Path('lib/measured-captions.json').read_text())
-    rows = []
-    for item in manifest:
-        name = Path(item['videoUrl']).name
-        video = cv2.VideoCapture(str(media / name))
-        frames = []
-        while True:
-            ok, frame = video.read()
-            if not ok:
-                break
-            frames.append(frame)
-        assert len(frames) == int(video.get(cv2.CAP_PROP_FRAME_COUNT)) > 0
-        video.release()
-        rects = runtime['masks'][item['videoUrl']]
-        region = 'top' if 'QIPEDC' in item['notes'] or 'Dataset.tgz' in item['notes'] else 'bottom'
-        fallback = runtime['fallbacks'][region]
-        fallback_hits = [i for i, frame in enumerate(frames) if skin_hit(frame, fallback)]
-        unknown_hits = [i for i, frame in enumerate(frames) if skin_hit(frame, runtime['fallbacks']['unknown'])]
-        runtime_hits = [i for i, frame in enumerate(frames) if skin_hit(frame, rects)]
-        # A0556 is independently annotated as uncaptioned (portrait layout).
-        uncaptioned = name.startswith('0d106ef8')
-        text = []
-        if not uncaptioned:
-            top, bottom = (15, 55) if region == 'top' else (270, 340)
-            letters = np.mean([f[top:bottom, 140:].min(axis=2) > 175 for f in frames], axis=0) > .5
-            x, y, w, h = cv2.boundingRect(letters.astype(np.uint8))
-            assert w and h
-            text = [140+x, top+y, 140+x+w, top+y+h]
-        def covers(boxes):
-            return not text or any(b['x']*640 <= text[0] and b['y']*360 <= text[1] and
-                (b['x']+b['w'])*640 >= text[2] and (b['y']+b['h'])*360 >= text[3] for b in boxes)
-        assert covers(rects), f'{name}: runtime exposes lettering'
-        assert not (fallback_hits or unknown_hits) or name[:-4] in measured or uncaptioned, f'{name}: add a measurement'
-        assert covers(fallback) or name[:-4] in measured, f'{name}: long captions require a measurement'
-        rows.append(dict(word=item['word'], hash=name[:-4], frames=len(frames), layout=region if not uncaptioned else 'none', text=text,
-            fallbackTextCovered=covers(fallback), fallbackHandCandidateFrames=len(fallback_hits), unknownLayoutHandCandidateFrames=len(unknown_hits),
-            runtimeTextCovered=covers(rects), runtimeHandCandidateFrames=len(runtime_hits)))
-    summary = dict(clips=len(rows), frames=sum(r['frames'] for r in rows),
-        fallbackTextCovered=sum(r['fallbackTextCovered'] for r in rows),
-        fallbackHandCandidateClips=sum(bool(r['fallbackHandCandidateFrames']) for r in rows),
-        runtimeTextCovered=sum(r['runtimeTextCovered'] for r in rows),
-        runtimeHandCandidateClips=sum(bool(r['runtimeHandCandidateFrames']) for r in rows))
-    output = dict(method='Majority white lettering excluding logo; >=4 warm pixels/frame is a conservative hand candidate, not anatomical segmentation.', summary=summary, clips=rows)
-    Path('e2e/fixtures/caption-sweep.json').write_text(json.dumps(output, ensure_ascii=False, indent=2)+'\n', encoding='utf8')
-    print(json.dumps(summary))
 
 
 if __name__ == '__main__':

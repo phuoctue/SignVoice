@@ -1,13 +1,22 @@
-"""Offline full-frame caption inventory v2. Run with the AI venv's Python -I; never modifies media.
+"""Offline full-frame caption inventory v3 (FIX6). Run with the AI venv's Python -I; never modifies media.
 
-Detects static text in any position/colour/polarity (light-on-dark, dark-on-light,
-coloured/outlined, multi-line and changing subtitles) by accumulating per-frame static
-text-line detections across sampled frames. Ignores a channel logo only when the
-clip's border colour matches that known channel signature.
+Scans every 2nd frame at most (always including frame 0 and the final frame) and takes the
+UNION of all per-frame text detections across the clip with NO adjacent-sample stability
+requirement for including a region. Motion/temporal variance is used only to flag hand
+overlap warnings, never to drop text.
+
+Rules (FIX5 A-E + FIX6 1-3):
+- Full-frame polarity-agnostic stroke detection (light-on-dark, dark-on-light, coloured/outlined,
+  single-char, multi-line, transient, expanding and changing text).
+- Full-width horizontal expansion (+ >=6 px vertical padding) for caption boxes in subtitle bands
+  (lower/upper bands or boxes >35% wide), excluding static right-corner QIPEDC top-right and
+  VieSign-10K bottom-right single-word labels verified unchanged across the clip.
+- Changing text (multiple distinct states) whose union cannot be verified is marked uncertain.
+- Hand/skin overlapsSigning is recomputed on final quantized boxes after full-width expansion.
 
 Compact output schema (scale s=10000, outward-rounded integer boxes):
-  0 -> none (verified no static text-like region anywhere in the frame)
-  1 -> uncertain (ambiguous/cluttered; withheld in hidden mode like unknown)
+  0 -> none (verified no text-like region anywhere in the frame)
+  1 -> uncertain (ambiguous/cluttered/unverified changing text; withheld in hidden mode)
   [overlapFlag, x1, y1, w1, h1, ...] -> caption (verified opaque boxes + hand flag)
 """
 import argparse
@@ -25,17 +34,20 @@ import numpy as np
 SCALE_INT = 10000
 
 
-def decode(path, samples=24):
+def decode(path, stride=2):
+    """Decode every stride-th frame (stride <= 2), always including frame 0 and count - 1."""
+    assert 1 <= stride <= 2, f'stride must be 1 or 2, got {stride}'
     cap = cv2.VideoCapture(str(path))
     try:
         count = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-        wanted = set(np.linspace(0, max(0, count - 1), min(count, samples)).astype(int))
+        if count <= 0:
+            raise ValueError(f'{path.name}: empty video')
         frames = []
         for index in range(count):
             ok = cap.grab()
             if not ok:
                 raise ValueError(f'{path.name}: frame {index}/{count} cannot decode')
-            if index in wanted:
+            if index % stride == 0 or index == count - 1:
                 ok, frame = cap.retrieve()
                 if not ok:
                     raise ValueError(f'{path.name}: frame {index} cannot retrieve')
@@ -47,13 +59,13 @@ def decode(path, samples=24):
         cap.release()
 
 
-def known_logo_mask(frames):
-    """Return boolean mask (True = ignore) ONLY for verified channel logo boxes."""
+def detect_channel_and_logo(frames):
+    """Return (channel_layout, logo_ignore_mask) ONLY for verified channel signatures."""
     h, w = frames.shape[1:3]
     mid = frames[len(frames) // 2]
     ignore = np.zeros((h, w), dtype=bool)
     if w <= h or w < 160 or h < 90:
-        return ignore
+        return 'other', ignore
     border = np.concatenate([
         mid[h // 4:3 * h // 4, 4:min(16, w)].reshape(-1, 3),
         mid[h // 4:3 * h // 4, max(0, w - 16):w - 4].reshape(-1, 3),
@@ -64,22 +76,46 @@ def known_logo_mask(frames):
     if np.abs(med_rgb - (31, 113, 140)).max() <= 28:
         ignore[int(h * 0.05):int(h * 0.30), int(w * 0.01):int(w * 0.18)] = True
         ignore[int(h * 0.84):int(h * 0.99), int(w * 0.76):w] = True
-        return ignore
+        return 'qipedc-teal', ignore
+    # VieSign-10K blue background.
+    if np.abs(med_rgb - (25, 73, 157)).max() <= 28:
+        return 'viesign-blue', ignore
     # Hai Ly Song Cham chalkboard: top-right Made with KINEMASTER watermark.
     if np.abs(med_rgb - (52, 74, 73)).max() <= 22:
         ignore[0:int(h * 0.12), int(w * 0.60):w] = True
-        return ignore
+        return 'haily', ignore
     # NNKH Ha Noi navy: top-right small dragonfly icon.
     if np.abs(med_rgb - (23, 38, 95)).max() <= 28:
         ignore[0:int(h * 0.16), int(w * 0.86):w] = True
-        return ignore
+        return 'nnkh', ignore
     # Central Deaf Services light background: top-right green hands logo + brand.
     if med_rgb.min() >= 195:
         tr = mid[0:int(h * 0.20), int(w * 0.78):w].astype(np.int16)
         if ((tr[..., 1] > tr[..., 2] + 15) & (tr[..., 1] > 100)).sum() >= 20:
             ignore[0:int(h * 0.26), int(w * 0.75):w] = True
-            return ignore
-    return ignore
+            return 'cds', ignore
+    return 'other', ignore
+
+
+def filter_glyph_components(stroke, scale, max_gh, max_gw):
+    """Vectorized connected-component filter keeping glyph-sized stroke pieces."""
+    num, labels, stats, _ = cv2.connectedComponentsWithStats(stroke.astype(np.uint8), connectivity=4)
+    if num <= 1:
+        return np.zeros(stroke.shape, dtype=np.uint8)
+    cw = stats[1:, cv2.CC_STAT_WIDTH]
+    ch = stats[1:, cv2.CC_STAT_HEIGHT]
+    area = stats[1:, cv2.CC_STAT_AREA]
+    ok = (
+        (area >= 3) & (ch >= 2) & (ch <= max_gh)
+        & ~((cw > max_gw) & (area >= 0.72 * cw * ch))
+        & ~((cw > 45 * scale) & (ch <= 4 * scale))
+        & ~((ch > 35 * scale) & (cw <= 5 * scale))
+    )
+    if not ok.any():
+        return np.zeros(stroke.shape, dtype=np.uint8)
+    lut = np.zeros(num, dtype=np.uint8)
+    lut[1:] = ok.astype(np.uint8)
+    return lut[labels]
 
 
 def is_text_cluster(sub_stroke, gray_full, gx, gy, scale, loose=False):
@@ -96,26 +132,29 @@ def is_text_cluster(sub_stroke, gray_full, gx, gy, scale, loose=False):
     g_patch = gray_full[gy + by:gy + by + ch_h, gx + bx:gx + bx + cw]
     sx = float(np.abs(cv2.Sobel(g_patch, cv2.CV_32F, 1, 0, ksize=3)).mean())
     sy = float(np.abs(cv2.Sobel(g_patch, cv2.CV_32F, 0, 1, ksize=3)).mean())
-    if sx < (0.35 if loose else 0.45) * sy or sx < 6.0:
+    if sx < (0.60 if loose else 0.70) * sy or sx < (36.0 if loose else 52.0):
         return False
-    # Single-character alphabet/number captions (e.g. "1", "2", "a", "i") on a uniform flat field.
+    h_f, w_f = gray_full.shape
+    # Single-character alphabet/number captions (e.g. "1", "2", "a") on a uniform flat field near perimeter.
     if (
         not loose
-        and max(3, int(round(3 * scale))) <= cw <= int(round(28 * scale))
-        and max(8, int(round(9 * scale))) <= ch_h <= int(round(36 * scale))
-        and pix >= int(round(12 * scale * scale))
-        and sx >= 14.0
+        and max(4, int(round(4 * scale))) <= cw <= int(round(24 * scale))
+        and max(8, int(round(9 * scale))) <= ch_h <= int(round(28 * scale))
+        and pix >= int(round(14 * scale * scale))
+        and sx >= 70.0
     ):
-        pad = max(6, int(round(8 * scale)))
-        h_f, w_f = gray_full.shape
-        ry1, ry2 = max(0, gy + by - pad), min(h_f, gy + by + ch_h + pad)
-        rx1, rx2 = max(0, gx + bx - pad), min(w_f, gx + bx + cw + pad)
-        ring = np.ones((ry2 - ry1, rx2 - rx1), dtype=bool)
-        ring[gy + by - ry1:gy + by + ch_h - ry1, gx + bx - rx1:gx + bx + cw - rx1] = False
-        ring_vals = gray_full[ry1:ry2, rx1:rx2][ring]
-        if ring_vals.size >= 20 and float(ring_vals.std()) < 14.0:
-            return True
-    if pix < int(round((10 if loose else 14) * scale * scale)):
+        cx = (gx + bx + cw * 0.5) / w_f
+        cy = (gy + by + ch_h * 0.5) / h_f
+        if cy < 0.25 or cy > 0.72 or cx < 0.20 or cx > 0.80:
+            pad = max(6, int(round(8 * scale)))
+            ry1, ry2 = max(0, gy + by - pad), min(h_f, gy + by + ch_h + pad)
+            rx1, rx2 = max(0, gx + bx - pad), min(w_f, gx + bx + cw + pad)
+            ring = np.ones((ry2 - ry1, rx2 - rx1), dtype=bool)
+            ring[gy + by - ry1:gy + by + ch_h - ry1, gx + bx - rx1:gx + bx + cw - rx1] = False
+            ring_vals = gray_full[ry1:ry2, rx1:rx2][ring]
+            if ring_vals.size >= 20 and float(ring_vals.std()) < 10.0:
+                return True
+    if pix < int(round((16 if loose else 20) * scale * scale)):
         return False
     if cw < max(8, int(round(10 * scale))):
         return False
@@ -127,7 +166,7 @@ def is_text_cluster(sub_stroke, gray_full, gx, gy, scale, loose=False):
     transitions = ((mid_band[:, 1:] > 0) & (mid_band[:, :-1] == 0)).sum(axis=1) + (mid_band[:, 0] > 0)
     max_trans = int(transitions.max()) if transitions.size else 0
     mean_trans = float(transitions.mean()) if transitions.size else 0.0
-    if max_trans < (2 if loose else 3) or mean_trans < (1.2 if loose else 1.5):
+    if max_trans < (3 if loose else 4) or mean_trans < (1.8 if loose else 2.1):
         return False
     if not loose and cw > 55 * scale and mean_trans < cw / (36.0 * scale):
         return False
@@ -183,25 +222,78 @@ def quantize_boxes(pixel_boxes, w, h):
     return quantized
 
 
-def detect_captions(frames):
-    """Return (status, quantized_boxes) where status is 'caption' | 'none' | 'uncertain'."""
-    n, h, w = frames.shape[:3]
-    scale = min(w, h) / 360.0
-    ignore = known_logo_mask(frames)
+def prep_frame_channels(frame, ker_skin):
+    """Compute grayscale, channel min/max, raw skin, and dilated skin once per frame."""
+    g = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    b, gr, r = cv2.split(frame)
+    fmax = cv2.max(cv2.max(b, gr), r)
+    fmin = cv2.min(cv2.min(b, gr), r)
+    rg = cv2.subtract(r, gr)
+    rb = cv2.subtract(r, b)
+    skin = (
+        (r > 75) & (r < 235) & (gr > 45) & (rg > 9) & (rb > 12)
+        & (fmin < 185) & (gr > (r >> 2) + (r >> 3) + (r >> 4)) & (b > (r >> 2))
+    )
+    skin_u8 = skin.astype(np.uint8)
+    skin_dil = cv2.dilate(skin_u8, ker_skin) > 0
+    return g, fmax, fmin, skin_u8, skin_dil
 
-    diffs = np.max(np.abs(frames[1:].astype(np.int16) - frames[:-1].astype(np.int16)), axis=3)
-    same = diffs <= 8
-    stable = np.zeros((n, h, w), dtype=bool)
-    if n >= 4:
-        run3 = same[:-2] & same[1:-1] & same[2:]
-        stable[1:-2] |= run3
-        stable[2:-1] |= run3
-        stable[0] = run3[0]
-        stable[-1] = run3[-1]
-    elif n >= 2:
-        stable[:] = same.all(axis=0)
+
+def detect_frame_text(g, fmax, fmin, skin_dil, base_valid, ker_th, ker_g, ker_line, ker_dil, scale, max_gh, max_gw):
+    """Run polarity-agnostic text stroke detection on a single frame without temporal gating."""
+    h, w = g.shape
+    valid_px = base_valid & (~skin_dil)
+
+    grad = cv2.max(
+        cv2.morphologyEx(g, cv2.MORPH_GRADIENT, ker_g),
+        cv2.max(cv2.morphologyEx(fmax, cv2.MORPH_GRADIENT, ker_g), cv2.morphologyEx(fmin, cv2.MORPH_GRADIENT, ker_g)),
+    )
+    sharp = cv2.dilate((grad >= 36).astype(np.uint8), ker_dil) > 0
+
+    wth = cv2.max(cv2.morphologyEx(g, cv2.MORPH_TOPHAT, ker_th), cv2.morphologyEx(fmax, cv2.MORPH_TOPHAT, ker_th))
+    light_stroke = (wth >= 48) & (fmax >= 155) & sharp & valid_px
+
+    closed_g = cv2.morphologyEx(g, cv2.MORPH_CLOSE, ker_th)
+    closed_min = cv2.morphologyEx(fmin, cv2.MORPH_CLOSE, ker_th)
+    bth = cv2.max(cv2.subtract(closed_g, g), cv2.subtract(closed_min, fmin))
+    dark_stroke = (bth >= 48) & ((closed_g >= 135) | (closed_min >= 150)) & sharp & valid_px
+
+    frame_found = np.zeros((h, w), dtype=np.uint8)
+    frame_loose = np.zeros((h, w), dtype=np.uint8)
+    for stroke in (light_stroke, dark_stroke):
+        if not stroke.any():
+            continue
+        glyphs = filter_glyph_components(stroke, scale, max_gh, max_gw)
+        if not glyphs.any():
+            continue
+        grouped = cv2.dilate(glyphs, ker_line)
+        num2, _, stats2, _ = cv2.connectedComponentsWithStats(grouped, connectivity=4)
+        for i in range(1, num2):
+            x, y, cw, ch_h, _ = stats2[i]
+            sub = glyphs[y:y + ch_h, x:x + cw]
+            if is_text_cluster(sub, g, x, y, scale, loose=False):
+                frame_found[y:y + ch_h, x:x + cw] |= sub
+                frame_loose[y:y + ch_h, x:x + cw] |= sub
+            elif is_text_cluster(sub, g, x, y, scale, loose=True):
+                frame_loose[y:y + ch_h, x:x + cw] |= sub
+    return frame_found, frame_loose
+
+
+def detect_captions(frames, return_meta=False):
+    """Return (status, quantized_boxes[, meta]) using whole-clip union (no stability drop)."""
+    n, orig_h, orig_w = frames.shape[:3]
+    # Normalize working resolution to short side <= 360px so HD/square clips run at consistent speed.
+    if min(orig_w, orig_h) > 380:
+        ds_factor = 360.0 / min(orig_w, orig_h)
+        w = max(16, int(round(orig_w * ds_factor)))
+        h = max(16, int(round(orig_h * ds_factor)))
+        work_frames = np.stack([cv2.resize(f, (w, h), interpolation=cv2.INTER_AREA) for f in frames])
     else:
-        stable[:] = True
+        w, h = orig_w, orig_h
+        work_frames = frames
+
+    scale = min(w, h) / 360.0
+    layout, ignore = detect_channel_and_logo(work_frames)
 
     k_th = max(9, int(round(19 * scale)) | 1)
     ker_th = cv2.getStructuringElement(cv2.MORPH_RECT, (k_th, k_th))
@@ -210,119 +302,85 @@ def detect_captions(frames):
     ker_dil = np.ones((3, 3), np.uint8)
     k_face = max(11, int(round(27 * scale)) | 1)
     ker_face = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_face, k_face))
+    k_skin = max(7, int(round(9 * scale)) | 1)
+    ker_skin = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k_skin, k_skin))
     b_pad = max(2, int(round(2 * scale)))
-
-    static_skin_count = np.zeros((h, w), dtype=np.uint16)
-    skin_masks = []
-    for t in range(n):
-        f = frames[t]
-        fb, fg, fr = f[..., 0].astype(np.int16), f[..., 1].astype(np.int16), f[..., 2].astype(np.int16)
-        skin = (
-            (fr > 75) & (fr < 235)
-            & (fg > 45) & (fg * 100 > fr * 45)
-            & (fb * 100 > fr * 25)
-            & (fr - fg > 9) & (fr - fb > 12)
-            & (f.min(axis=2) < 185)
-        )
-        skin_masks.append(skin)
-        static_skin_count += (skin & stable[t]).astype(np.uint16)
-
-    # Confine static-face halo to real contiguous face blobs in head/upper-torso band (never 1-2px chroma noise!).
-    face_seed = static_skin_count >= max(3, int(n * 0.2))
-    face_seed[:int(h * 0.10), :] = False
-    face_seed[int(h * 0.68):, :] = False
-    num_f, labels_f, stats_f, _ = cv2.connectedComponentsWithStats(face_seed.astype(np.uint8))
-    real_face = np.zeros((h, w), dtype=np.uint8)
-    min_face_area = int(round(120 * scale * scale))
-    for i in range(1, num_f):
-        if stats_f[i, cv2.CC_STAT_AREA] >= min_face_area:
-            real_face[labels_f == i] = 1
-    face_zone = cv2.dilate(real_face, ker_face) > 0
-
-    frame_text_hits = np.zeros((h, w), dtype=np.uint16)
-    loose_text_hits = np.zeros((h, w), dtype=np.uint16)
     max_gh = int(round(56 * scale))
     max_gw = int(round(65 * scale))
 
+    # Single channel/skin pass to build persistent face halo (no temporal/motion variance gating).
+    skin_count = np.zeros((h, w), dtype=np.uint16)
+    prepped = []
     for t in range(n):
-        f = frames[t]
-        g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
-        fmax = f.max(axis=2)
-        fmin = f.min(axis=2)
+        g, fmax, fmin, skin_u8, skin_dil = prep_frame_channels(work_frames[t], ker_skin)
+        skin_count += skin_u8
+        prepped.append((g, fmax, fmin, skin_dil))
 
-        valid_px = stable[t] & (~ignore) & (~skin_masks[t]) & (~face_zone)
-        valid_px[:b_pad, :] = False
-        valid_px[-b_pad:, :] = False
-        valid_px[:, :b_pad] = False
-        valid_px[:, -b_pad:] = False
+    face_seed = skin_count >= max(3, int(n * 0.2))
+    face_seed[:int(h * 0.10), :] = False
+    face_seed[int(h * 0.68):, :] = False
+    num_f, labels_f, stats_f, _ = cv2.connectedComponentsWithStats(face_seed.astype(np.uint8), connectivity=4)
+    lut_f = np.zeros(num_f, dtype=np.uint8)
+    if num_f > 1:
+        lut_f[1:] = (stats_f[1:, cv2.CC_STAT_AREA] >= int(round(120 * scale * scale))).astype(np.uint8)
+    face_zone = cv2.dilate(lut_f[labels_f], ker_face) > 0
 
-        grad = np.maximum(
-            cv2.morphologyEx(g, cv2.MORPH_GRADIENT, ker_g),
-            np.maximum(cv2.morphologyEx(fmax, cv2.MORPH_GRADIENT, ker_g), cv2.morphologyEx(fmin, cv2.MORPH_GRADIENT, ker_g)),
+    base_valid = (~ignore) & (~face_zone)
+    base_valid[:b_pad, :] = False
+    base_valid[-b_pad:, :] = False
+    base_valid[:, :b_pad] = False
+    base_valid[:, -b_pad:] = False
+
+    union_text = np.zeros((h, w), dtype=np.uint8)
+    union_loose = np.zeros((h, w), dtype=np.uint8)
+    # Track distinct text states at half-resolution (spatial layout shifts + in-place word switches).
+    stroke_reps = []
+    sh, sw = max(1, h // 2), max(1, w // 2)
+    min_state_pix = max(8, int(round(10 * scale * scale)))
+
+    for g, fmax, fmin, skin_dil in prepped:
+        frame_found, frame_loose = detect_frame_text(
+            g, fmax, fmin, skin_dil, base_valid, ker_th, ker_g, ker_line, ker_dil, scale, max_gh, max_gw
         )
-        sharp = cv2.dilate((grad >= 36).astype(np.uint8), ker_dil) > 0
+        union_text |= frame_found
+        union_loose |= frame_loose
 
-        # Light-on-dark strokes (white/bright/coloured text on darker background).
-        wth = np.maximum(
-            cv2.morphologyEx(g, cv2.MORPH_TOPHAT, ker_th),
-            cv2.morphologyEx(fmax, cv2.MORPH_TOPHAT, ker_th),
-        )
-        light_stroke = (wth >= 48) & (fmax >= 155) & sharp & valid_px
+        if frame_found.any() and len(stroke_reps) < 12:
+            cur_bin = cv2.resize(frame_found, (sw, sh), interpolation=cv2.INTER_AREA) > 0
+            cur_valid = cv2.resize((~skin_dil).astype(np.uint8), (sw, sh), interpolation=cv2.INTER_NEAREST) > 0
+            matches_existing = False
+            for rep_bin, rep_valid in stroke_reps:
+                both_valid = cur_valid & rep_valid
+                p1 = rep_bin & both_valid
+                p2 = cur_bin & both_valid
+                uni = int((p1 | p2).sum())
+                if uni < min_state_pix:
+                    matches_existing = True
+                    break
+                inter = int((p1 & p2).sum())
+                extra = int((p2 & (~p1)).sum())
+                if (inter / float(uni) >= 0.35) and extra < max(min_state_pix, int(0.35 * int(p2.sum()))):
+                    matches_existing = True
+                    break
+            if not matches_existing and int(cur_bin.sum()) >= min_state_pix:
+                stroke_reps.append((cur_bin, cur_valid))
 
-        # Dark-on-light strokes (black/dark/coloured text on lighter local surround).
-        closed_g = cv2.morphologyEx(g, cv2.MORPH_CLOSE, ker_th)
-        closed_min = cv2.morphologyEx(fmin, cv2.MORPH_CLOSE, ker_th)
-        bth = np.maximum(cv2.subtract(closed_g, g), cv2.subtract(closed_min, fmin))
-        dark_stroke = (bth >= 48) & ((closed_g >= 135) | (closed_min >= 150)) & sharp & valid_px
-
-        frame_found = np.zeros((h, w), dtype=np.uint8)
-        frame_loose = np.zeros((h, w), dtype=np.uint8)
-        for stroke in (light_stroke, dark_stroke):
-            if not stroke.any():
-                continue
-            num, labels, stats, _ = cv2.connectedComponentsWithStats(stroke.astype(np.uint8))
-            glyphs = np.zeros((h, w), dtype=np.uint8)
-            for i in range(1, num):
-                x, y, cw, ch_h, area = stats[i]
-                if area < 3 or ch_h < 2 or ch_h > max_gh:
-                    continue
-                if cw > max_gw and area / float(cw * ch_h) >= 0.72:
-                    continue
-                if cw > 45 * scale and ch_h <= 4 * scale:
-                    continue
-                if ch_h > 35 * scale and cw <= 5 * scale:
-                    continue
-                glyphs[y:y + ch_h, x:x + cw] |= (labels[y:y + ch_h, x:x + cw] == i).astype(np.uint8)
-
-            grouped = cv2.dilate(glyphs, ker_line)
-            num2, _, stats2, _ = cv2.connectedComponentsWithStats(grouped)
-            for i in range(1, num2):
-                x, y, cw, ch_h, _ = stats2[i]
-                sub = glyphs[y:y + ch_h, x:x + cw]
-                if is_text_cluster(sub, g, x, y, scale, loose=False):
-                    frame_found[y:y + ch_h, x:x + cw] |= sub
-                    frame_loose[y:y + ch_h, x:x + cw] |= sub
-                elif is_text_cluster(sub, g, x, y, scale, loose=True):
-                    frame_loose[y:y + ch_h, x:x + cw] |= sub
-
-        frame_text_hits += frame_found
-        loose_text_hits += frame_loose
-
-    min_frames = 3 if n >= 12 else max(2, n // 4)
-    text_mask = frame_text_hits >= min_frames
-    loose_mask = loose_text_hits >= min_frames
+    distinct_states = len(stroke_reps) if stroke_reps else (1 if union_text.any() else 0)
+    text_changes = distinct_states >= 2
 
     ker_merge = cv2.getStructuringElement(cv2.MORPH_RECT, (max(9, int(round(25 * scale))), max(5, int(round(13 * scale)))))
-    merged = cv2.dilate(text_mask.astype(np.uint8), ker_merge)
+    merged = cv2.dilate(union_text, ker_merge)
     num3, _, stats3, _ = cv2.connectedComponentsWithStats(merged)
     raw_boxes = []
     pad = max(4, int(round(4 * scale)))
+    vpad_band = max(6, int(round(6 * scale)))
+    min_box_pix = int(round(14 * scale * scale))
     for i in range(1, num3):
         x, y, cw, ch_h, _ = stats3[i]
-        sub = text_mask[y:y + ch_h, x:x + cw]
-        if sub.sum() < int(round(14 * scale * scale)):
+        sub = union_text[y:y + ch_h, x:x + cw]
+        if int(sub.sum()) < min_box_pix:
             continue
-        bx, by, bw, bh = cv2.boundingRect(sub.astype(np.uint8))
+        bx, by, bw, bh = cv2.boundingRect(sub)
         x1 = max(0, x + bx - pad)
         y1 = max(0, y + by - pad)
         x2 = min(w, x + bx + bw + pad)
@@ -330,16 +388,80 @@ def detect_captions(frames):
         raw_boxes.append([int(x1), int(y1), int(x2), int(y2)])
 
     raw_boxes = merge_same_line_boxes(raw_boxes, w, h)
-    total_area = sum((b[2] - b[0]) * (b[3] - b[1]) for b in raw_boxes) / float(w * h)
-    loose_pix = int(loose_mask.sum())
 
-    if not raw_boxes:
-        if loose_pix >= int(round(20 * scale * scale)):
-            return 'uncertain', []
-        return 'none', []
-    if total_area > 0.35 or len(raw_boxes) > 4:
-        return 'uncertain', []
-    return 'caption', quantize_boxes(raw_boxes, w, h)
+    # Full-width expansion for subtitle bands (excluding static right-corner QIPEDC/VieSign labels).
+    gained_full_width = False
+    expanded = []
+    all_corner = bool(raw_boxes)
+    for x1, y1, x2, y2 in raw_boxes:
+        is_corner = (
+            (layout == 'qipedc-teal' and y2 <= 0.25 * h and x1 >= 0.30 * w)
+            or (layout == 'viesign-blue' and y1 >= 0.68 * h and x1 >= 0.45 * w)
+        )
+        if not is_corner:
+            all_corner = False
+        yc = (y1 + y2) / (2.0 * h)
+        in_band = (yc >= 0.68 or y1 >= 0.65 * h) or (yc <= 0.26 or y2 <= 0.28 * h)
+        is_wide = (x2 - x1) > 0.35 * w
+        if not is_corner and (in_band or is_wide):
+            sub_u = union_text[y1:y2, x1:x2]
+            if sub_u.any():
+                _, sby, _, sbh = cv2.boundingRect(sub_u)
+                ny1 = max(0, y1 + sby - vpad_band)
+                ny2 = min(h, y1 + sby + sbh + vpad_band)
+            else:
+                ny1 = max(0, y1 - 2)
+                ny2 = min(h, y2 + 2)
+            expanded.append([0, int(ny1), w, int(ny2)])
+            gained_full_width = True
+        else:
+            if is_corner and text_changes:
+                sub_u = union_text[y1:y2, x1:x2]
+                if sub_u.any():
+                    sbx, sby, sbw, sbh = cv2.boundingRect(sub_u)
+                    expanded.append([
+                        max(0, x1 + sbx - vpad_band),
+                        max(0, y1 + sby - vpad_band),
+                        min(w, x1 + sbx + sbw + vpad_band),
+                        min(h, y1 + sby + sbh + vpad_band),
+                    ])
+                    continue
+            expanded.append([x1, y1, x2, y2])
+
+    expanded = merge_same_line_boxes(expanded, w, h)
+    total_area = sum((b[2] - b[0]) * (b[3] - b[1]) for b in expanded) / float(w * h)
+    loose_pix = int(union_loose.sum())
+    cov = np.zeros((h, w), dtype=bool)
+    for x1, y1, x2, y2 in expanded:
+        cov[y1:y2, x1:x2] = True
+    loose_outside = int((union_loose > 0)[~cov].sum())
+    all_full_width = bool(expanded) and all(b[0] == 0 and b[2] == w for b in expanded)
+
+    meta = {
+        'layout': layout,
+        'distinctStates': distinct_states,
+        'textChanges': text_changes,
+        'gainedFullWidth': gained_full_width,
+        'totalArea': round(total_area, 4),
+        'looseOutside': loose_outside,
+    }
+
+    if not expanded:
+        status = 'uncertain' if loose_pix >= int(round(30 * scale * scale)) else 'none'
+        return (status, [], meta) if return_meta else (status, [])
+    if total_area > 0.38 or len(expanded) > 4:
+        meta['gainedFullWidth'] = False
+        return ('uncertain', [], meta) if return_meta else ('uncertain', [])
+    # Changing text whose union cannot be verified -> uncertain (withheld).
+    if text_changes and not all_full_width and not all_corner:
+        meta['gainedFullWidth'] = False
+        return ('uncertain', [], meta) if return_meta else ('uncertain', [])
+    if distinct_states >= 3 and loose_outside >= int(round(40 * scale * scale)):
+        meta['gainedFullWidth'] = False
+        return ('uncertain', [], meta) if return_meta else ('uncertain', [])
+
+    qboxes = quantize_boxes(expanded, w, h)
+    return ('caption', qboxes, meta) if return_meta else ('caption', qboxes)
 
 
 def box_pixel_slices(qboxes, h, w):
@@ -382,17 +504,17 @@ def skin_hit(frame, slices):
 
 
 def extract(item):
-    path, prev = item
+    path, prev, stride = item
     cv2.setNumThreads(1)
-    frames, count = decode(path)
-    status, qboxes = detect_captions(frames)
+    frames, count = decode(path, stride=stride)
+    status, qboxes, meta = detect_captions(frames, return_meta=True)
     if status == 'none':
-        return path.stem, 0
+        return path.stem, 0, meta
     if status == 'uncertain':
-        return path.stem, 1
+        return path.stem, 1, meta
     coords = [v for box in qboxes for v in box]
     if isinstance(prev, list) and len(prev) >= 5 and prev[1:] == coords:
-        return path.stem, prev
+        return path.stem, prev, meta
     overlap = motion_overlap(frames, qboxes)
     if not overlap:
         h, w = frames.shape[1:3]
@@ -400,59 +522,76 @@ def extract(item):
         cap = cv2.VideoCapture(str(path))
         try:
             for index in range(count):
-                ok, frame = cap.read()
+                ok = cap.grab()
                 if not ok:
                     raise ValueError(f'{path.name}: overlap scan failed at frame {index}/{count}')
+                # Frames already checked in motion_overlap (index % stride == 0 or last) cannot hit here; check remaining odd frames.
+                if stride == 2 and index % 2 == 0 and index != count - 1:
+                    continue
+                ok, frame = cap.retrieve()
+                if not ok:
+                    raise ValueError(f'{path.name}: overlap retrieve failed at frame {index}/{count}')
                 if skin_hit(frame, slices):
                     overlap = True
                     break
         finally:
             cap.release()
-    return path.stem, [1 if overlap else 0, *coords]
+    return path.stem, [1 if overlap else 0, *coords], meta
 
 
 def self_check():
-    # 1. Light-on-dark caption (top-right)
-    frames = np.full((16, 360, 640, 3), (139, 111, 31), dtype=np.uint8)
+    # 1. Static QIPEDC teal top-right label -> stays tight (not expanded to full width).
+    frames = np.full((16, 360, 640, 3), (140, 113, 31), dtype=np.uint8)
     for frame in frames:
         cv2.putText(frame, 'caption', (460, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
-    status, qboxes = detect_captions(frames)
-    assert status == 'caption' and len(qboxes) == 1 and qboxes[0][0] > 7000, (status, qboxes)
+    status, qboxes, meta = detect_captions(frames, return_meta=True)
+    assert status == 'caption' and len(qboxes) == 1 and qboxes[0][0] > 7000 and not meta['gainedFullWidth'], (status, qboxes, meta)
     assert not motion_overlap(frames, qboxes)
 
-    # 2. Dark-on-light caption (bottom-left)
+    # 2. Dark-on-light subtitle in lower band -> expanded to full width with >=6px vertical padding.
     light = np.full((16, 360, 640, 3), (240, 245, 242), dtype=np.uint8)
     for frame in light:
         cv2.putText(frame, 'Xin chao ban', (40, 330), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (20, 20, 20), 2)
-    status, qboxes = detect_captions(light)
-    assert status == 'caption' and len(qboxes) == 1 and qboxes[0][0] < 1000 and qboxes[0][1] > 8000, (status, qboxes)
+    status, qboxes, meta = detect_captions(light, return_meta=True)
+    assert status == 'caption' and len(qboxes) == 1 and qboxes[0][0] == 0 and qboxes[0][2] == SCALE_INT and meta['gainedFullWidth'], (status, qboxes, meta)
 
-    # 3. Changing / appearing multiline subtitles on dark background
-    changing = np.full((24, 360, 640, 3), (30, 30, 30), dtype=np.uint8)
-    for frame in changing[4:12]:
-        cv2.putText(frame, 'First line here', (60, 120), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
-    for frame in changing[13:21]:
-        cv2.putText(frame, 'Second line below', (60, 320), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
-    status, qboxes = detect_captions(changing)
-    assert status == 'caption' and len(qboxes) == 2, (status, qboxes)
+    # 3. Transient single-frame subtitle at clip end (like 54c6d824 f201) -> included in union + full-width band.
+    transient = np.full((24, 360, 640, 3), (30, 30, 30), dtype=np.uint8)
+    for frame in transient[:-1]:
+        cv2.putText(frame, 'Short sub', (220, 330), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+    cv2.putText(transient[-1], 'Much wider final frame caption here', (20, 330), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 255), 2)
+    status, qboxes, meta = detect_captions(transient, return_meta=True)
+    assert status == 'caption' and len(qboxes) == 1 and qboxes[0][0] == 0 and qboxes[0][2] == SCALE_INT and meta['textChanges'], (status, qboxes, meta)
 
-    # 4. Empty flat video -> none
+    # 4. Changing non-band text across multiple positions -> marked uncertain (withheld).
+    jumping = np.full((24, 360, 640, 3), (30, 30, 30), dtype=np.uint8)
+    for frame in jumping[0:8]:
+        cv2.putText(frame, 'First', (40, 140), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+    for frame in jumping[8:16]:
+        cv2.putText(frame, 'Second', (40, 190), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+    for frame in jumping[16:24]:
+        cv2.putText(frame, 'Third', (40, 240), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (255, 255, 255), 2)
+    status, qboxes, meta = detect_captions(jumping, return_meta=True)
+    assert status == 'uncertain' and qboxes == [] and meta['distinctStates'] >= 3, (status, qboxes, meta)
+
+    # 5. Empty flat video -> none.
     status, qboxes = detect_captions(np.zeros((16, 360, 640, 3), dtype=np.uint8))
     assert status == 'none' and qboxes == [], (status, qboxes)
 
-    # 5. Cluttered static text-like noise across full frame -> uncertain (never 'none'!)
-    rng = np.random.default_rng(0)
+    # 6. Cluttered static text-like noise across full frame -> uncertain (never 'none').
     clutter = np.full((360, 640, 3), 240, dtype=np.uint8)
     for y in range(40, 340, 35):
         cv2.putText(clutter, 'POSTER TEXT WALL CLUTTER NOISE', (10, y), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (15, 15, 15), 2)
     status, _ = detect_captions(np.repeat(clutter[None], 16, axis=0))
     assert status == 'uncertain', status
 
-    # 6. Hand/skin overlap detection
-    for frame in frames[::2]:
-        frame[30:40, 470:480] = (30, 70, 140)
-    status, qboxes = detect_captions(frames)
-    assert status == 'caption' and motion_overlap(frames, qboxes)
+    # 7. Hand/skin overlap detection recomputed on expanded full-width band.
+    light_hand = light.copy()
+    for frame in light_hand[::2]:
+        frame[320:330, 560:570] = (30, 70, 140)
+    status, qboxes = detect_captions(light_hand)
+    assert status == 'caption' and qboxes[0][0] == 0 and qboxes[0][2] == SCALE_INT
+    assert motion_overlap(light_hand, qboxes)
 
 
 def main():
@@ -460,14 +599,16 @@ def main():
     parser.add_argument('--media', type=Path)
     parser.add_argument('--output', type=Path)
     parser.add_argument('--manifest', type=Path, help='Optional fixture subset for diagnostics')
+    parser.add_argument('--stride', type=int, default=2, choices=(1, 2), help='Frame stride (1 or 2; always includes last frame)')
     parser.add_argument('--workers', type=int, default=min(16, os.cpu_count() or 4))
     parser.add_argument('--reuse-overlaps', action='store_true', help='Reuse completed full-frame scans for identical quantized boxes')
+    parser.add_argument('--meta-output', type=Path, help='Optional path to write per-clip metadata (changing/fullWidth)')
     parser.add_argument('--self-check', action='store_true')
     args = parser.parse_args()
     cv2.setNumThreads(1)
     if args.self_check:
         self_check()
-        print('extractor v2 self-check PASS')
+        print('extractor v3 self-check PASS')
         return
     if not args.media or not args.output:
         parser.error('--media and --output required')
@@ -484,10 +625,12 @@ def main():
             prev_entries = prev_data['c']
 
     entries = {}
-    items = [(path, prev_entries.get(path.stem)) for path in paths]
+    metas = {}
+    items = [(path, prev_entries.get(path.stem), args.stride) for path in paths]
     with ProcessPoolExecutor(max_workers=max(1, args.workers)) as pool:
-        for key, value in pool.map(extract, items, chunksize=8):
+        for key, value, meta in pool.map(extract, items, chunksize=2):
             entries[key] = value
+            metas[key] = meta
             if len(entries) % 250 == 0:
                 print(f'Extracted {len(entries)}/{len(paths)}', flush=True)
 
@@ -497,16 +640,25 @@ def main():
     args.output.write_bytes(raw)
     gz_size = len(gzip.compress(raw, compresslevel=9))
 
+    if args.meta_output:
+        args.meta_output.parent.mkdir(parents=True, exist_ok=True)
+        args.meta_output.write_text(json.dumps(metas, separators=(',', ':'), sort_keys=True) + '\n', encoding='utf8')
+
     captioned = sum(isinstance(v, list) for v in entries.values())
     none_count = sum(v == 0 for v in entries.values())
     uncertain_count = sum(v == 1 for v in entries.values())
     overlaps = sum(isinstance(v, list) and v[0] == 1 for v in entries.values())
+    full_width_clips = sum(1 for k, m in metas.items() if isinstance(entries[k], list) and m['gainedFullWidth'])
+    changing_clips = sum(1 for m in metas.values() if m['textChanges'])
     print(json.dumps({
         'clips': len(entries),
+        'stride': args.stride,
         'caption': captioned,
         'none': none_count,
         'uncertain': uncertain_count,
         'overlapsSigning': overlaps,
+        'fullWidthBands': full_width_clips,
+        'changingTextClips': changing_clips,
         'rawBytes': len(raw),
         'gzipBytes': gz_size,
     }))
