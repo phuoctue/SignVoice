@@ -117,21 +117,22 @@ class SpeechOutput {
     double speed = 1,
     double pitch = 1,
     String language = 'vi',
+    bool allowFallback = false,
+    ValueChanged<String>? onFallback,
   }) async {
     if (text.trim().isEmpty) {
       return;
     }
     final generation = ++_generation;
     await _tts.stop();
-    if (language == 'vi') {
-      await _selectVietnamese();
-    } else if (language == 'en') {
-      if (await _tts.isLanguageAvailable('en-US') != true ||
-          await _tts.setLanguage('en-US') != 1) {
-        throw const SpeechOutputException('Chưa dùng được giọng tiếng Anh.');
-      }
-    } else {
-      throw const SpeechOutputException('Ngôn ngữ giọng nói chưa được hỗ trợ.');
+    try {
+      await _selectLanguage(language);
+    } on SpeechOutputException {
+      if (!allowFallback || (language != 'vi' && language != 'en')) rethrow;
+      final other = language == 'vi' ? 'en' : 'vi';
+      await _selectLanguage(other);
+      if (generation != _generation) return;
+      onFallback?.call(other);
     }
     await _tts.awaitSpeakCompletion(true);
     await _tts.setSpeechRate((speed * 0.5).clamp(0.1, 1.0));
@@ -142,6 +143,19 @@ class SpeechOutput {
       throw const SpeechOutputException(
         'Không phát được giọng nói. Kiểm tra âm lượng và giọng tiếng Việt rồi thử lại.',
       );
+    }
+  }
+
+  Future<void> _selectLanguage(String language) async {
+    if (language == 'vi') {
+      await _selectVietnamese();
+    } else if (language == 'en') {
+      if (await _tts.isLanguageAvailable('en-US') != true ||
+          await _tts.setLanguage('en-US') != 1) {
+        throw const SpeechOutputException('Chưa dùng được giọng tiếng Anh.');
+      }
+    } else {
+      throw const SpeechOutputException('Ngôn ngữ giọng nói chưa được hỗ trợ.');
     }
   }
 

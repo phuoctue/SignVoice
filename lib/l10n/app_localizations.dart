@@ -12828,6 +12828,114 @@ abstract class AppLocalizations {
   /// **'Thêm ít nhất một ký hiệu công khai trước khi đăng bộ.'**
   String get collectionPublishEmpty;
 
+  /// No description provided for @commMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chế độ'**
+  String get commMode;
+
+  /// No description provided for @commAutoSpeak.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự đọc kết quả'**
+  String get commAutoSpeak;
+
+  /// No description provided for @commTranslationLanguage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngôn ngữ dịch câu'**
+  String get commTranslationLanguage;
+
+  /// No description provided for @commSignLanguage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngôn ngữ ký hiệu'**
+  String get commSignLanguage;
+
+  /// No description provided for @commVoiceLanguage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giọng đọc'**
+  String get commVoiceLanguage;
+
+  /// No description provided for @commVietnamese.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếng Việt'**
+  String get commVietnamese;
+
+  /// No description provided for @commCloseSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đóng cài đặt'**
+  String get commCloseSettings;
+
+  /// No description provided for @commSaveSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu'**
+  String get commSaveSettings;
+
+  /// No description provided for @commNextWordSuggestions.
+  ///
+  /// In vi, this message translates to:
+  /// **'Gợi ý từ tiếp theo'**
+  String get commNextWordSuggestions;
+
+  /// No description provided for @commTranslateSentence.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch câu'**
+  String get commTranslateSentence;
+
+  /// No description provided for @commTranslating.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang dịch…'**
+  String get commTranslating;
+
+  /// No description provided for @commVoiceUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa phát được giọng đọc trên thiết bị này.'**
+  String get commVoiceUnavailable;
+
+  /// No description provided for @commUsingEnglishVoice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết bị thiếu giọng Tiếng Việt. Đang dùng giọng English.'**
+  String get commUsingEnglishVoice;
+
+  /// No description provided for @commUsingVietnameseVoice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thiết bị thiếu giọng English. Đang dùng giọng Tiếng Việt.'**
+  String get commUsingVietnameseVoice;
+
+  /// No description provided for @commSettingsRecognitionGroup.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận diện'**
+  String get commSettingsRecognitionGroup;
+
+  /// No description provided for @commSettingsSpeechGroup.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch & giọng đọc'**
+  String get commSettingsSpeechGroup;
+
+  /// No description provided for @commReadVietnamese.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đọc tiếng Việt'**
+  String get commReadVietnamese;
+
+  /// No description provided for @commReadEnglish.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đọc tiếng Anh'**
+  String get commReadEnglish;
+
   /// No description provided for @learnDueSummaryZero.
   ///
   /// In vi, this message translates to:

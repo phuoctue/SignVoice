@@ -30,8 +30,8 @@ export function ClassroomWorkspace() {
   useEffect(() => {if (creating) createForm.current?.querySelector('input')?.focus();}, [creating]);
   return <div className="teacher-workspace class-workspace"><TeacherNavigation />
     {selected && /^[a-f\d]{24}$/i.test(selected) ? <SelectedClass key={selected} id={selected} initialCode={createdCode?.id === selected ? createdCode.code : undefined} consumeCode={() => setCreatedCode(undefined)} changed={reload} /> : <>
-      <header className="class-page-heading"><div><p className="class-eyebrow"><Users size={18} aria-hidden="true" />{t('students')}</p><h1>{t('title')}</h1><p>{t('intro')}</p></div>
-        <button className="teacher-primary" type="button" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" />{t('create')}</button></header>
+      <header className="class-page-heading class-header-card"><div><h1>{t('title')}</h1><p>{t('intro')}</p></div>
+        <button className="teacher-primary" type="button" onClick={() => setCreating(true)}><Plus size={16} aria-hidden="true" />{t('create')}</button></header>
       {busy && <p role="status">{t('loading')}</p>}{failed && <LearningError message={t('loadFailed')} retry={reload} />}
       <div className="class-overview-grid"><section className="class-list" aria-label={t('title')}>
         {data && !data.items.length && <div className="class-empty"><span className="class-illustration"><BookOpen size={46} aria-hidden="true" /><Users size={28} aria-hidden="true" /></span><h2>{t('emptyTitle')}</h2><p>{t('empty')}</p><button className="teacher-primary" type="button" onClick={() => setCreating(true)}><Plus size={18} aria-hidden="true" />{t('create')}</button></div>}
@@ -72,8 +72,17 @@ function ClassDetails({classroom, initialCode, changed}: {classroom: ClassSummar
   const href = code ? classJoinHref(code, locale) : undefined;
   const fullHref = href && typeof window !== 'undefined' ? new URL(href, window.location.origin).href : undefined;
   const active = classroom.status === 'ACTIVE';
-  return <><button className="teacher-secondary class-back" type="button" onClick={() => router.push('/app/giao-vien/hoc-sinh')}><ArrowLeft size={18} aria-hidden="true" />{t('back')}</button>
-    <header className="class-page-heading"><div><h1>{classroom.name}</h1><p>{classroom.description || t(classroom.joinMode)}</p><div className="class-badges"><span>{t('studentCount', {count: classroom.studentCount})}</span><span>{t('pendingCount', {count: classroom.pendingCount})}</span>{!active && <span>{t('ARCHIVED')}</span>}</div></div>{active && <button className="teacher-secondary" type="button" onClick={() => setEditing(value => !value)}>{t('settings')}</button>}</header>
+  return <><header className="class-detail-header">
+      <button className="teacher-back-link class-back" type="button" onClick={() => router.push('/app/giao-vien/hoc-sinh')}><ArrowLeft size={16} aria-hidden="true" />{t('back')}</button>
+      <div className="class-page-heading">
+        <div>
+          <h1>{classroom.name}</h1>
+          <p>{classroom.description || t(classroom.joinMode)}</p>
+          <div className="class-badges"><span>{t('studentCount', {count: classroom.studentCount})}</span><span className={classroom.pendingCount > 0 ? 'class-pending' : undefined}>{t('pendingCount', {count: classroom.pendingCount})}</span>{!active && <span>{t('ARCHIVED')}</span>}</div>
+        </div>
+        {active && <button className="teacher-secondary" type="button" onClick={() => setEditing(value => !value)}>{t('settings')}</button>}
+      </div>
+    </header>
     <ClassFeedback action={action} />
     {removed && <div className="class-notice"><p>{t('removed')}</p><button type="button" className="teacher-secondary" disabled={action.busy} onClick={() => {void action.run(async () => {await request(`${base}/members/${removed}/restore`, decodeClassMutation, {method: 'POST', body: {}}); setRemoved(undefined); action.setNotice(t('restored')); refresh();});}}>{t('restore')}</button></div>}
     {editing && <form className="class-form class-panel" onSubmit={event => {event.preventDefault(); const form = new FormData(event.currentTarget); void action.run(async () => {
@@ -87,7 +96,7 @@ function ClassDetails({classroom, initialCode, changed}: {classroom: ClassSummar
     }}>{t(value === 'ACTIVE' ? 'studentsTab' : value === 'PENDING' ? 'requestsTab' : 'inviteTab')}{value !== 'INVITE' && <span className="class-tab-count">{value === 'ACTIVE' ? classroom.studentCount : classroom.pendingCount}</span>}</button>)}</div>
     {/* biome-ignore lint/a11y/noNoninteractiveTabindex: Tab panels must be reachable when their content has no focusable controls. */}
     <section className="class-panel class-members" role="tabpanel" id="class-panel-members" aria-labelledby={`class-tab-${state}`} tabIndex={0} hidden={tab === 'INVITE'}>
-      <p className="class-muted">{t('privacyHelp')}</p>{busy && <p role="status">{t('loading')}</p>}{failed && <LearningError message={t('loadFailed')} retry={reload} />}
+      <p className="class-muted class-privacy-note">{t('privacyHelp')}</p>{busy && <p role="status">{t('loading')}</p>}{failed && <LearningError message={t('loadFailed')} retry={reload} />}
       {data && !data.items.length && <div className="class-empty class-empty-small"><Users size={36} aria-hidden="true" /><p>{t(state === 'ACTIVE' ? 'noMembers' : 'noPending')}</p></div>}
       <ul className="class-member-list">{data?.items.map(member => <MemberRow key={member.memberId} member={member} active={active} busy={action.busy} save={(displayName, note) => action.run(async () => {
         await request(`${base}/members/${member.memberId}`, decodeClassMutation, {method: 'PATCH', body: {displayName: displayName.trim() || null, note: note.trim()}}); refresh(); return true;
@@ -104,8 +113,17 @@ function ClassDetails({classroom, initialCode, changed}: {classroom: ClassSummar
 }
 function MemberRow({member, active, busy, save, approve, remove}: {member: ClassMember; active: boolean; busy: boolean; save: (name: string, note: string) => Promise<unknown>; approve: () => void; remove: (reject?: boolean) => void}) {
   const t = useT('classroom'), [editing, setEditing] = useState(false);
-  return <li className="class-member"><div className="class-member-summary"><span className="class-avatar" aria-hidden="true">{member.displayName.slice(0, 1)}</span><div><h3>{member.displayName}</h3><ClassDate value={member.joinedAt} />{member.note && <p className="class-muted">{member.note}</p>}</div><span className="class-state">{t(member.state)}</span></div>
-    {active && <div className="class-actions">{member.state === 'PENDING' ? <><button className="teacher-primary" type="button" disabled={busy} onClick={approve}><Check size={16} aria-hidden="true" />{t('approve')}</button><button className="teacher-secondary" type="button" disabled={busy} onClick={() => remove(true)}>{t('reject')}</button></> : <button className="teacher-secondary" type="button" onClick={() => setEditing(value => !value)}>{t('edit')}</button>}<button className="class-danger" type="button" disabled={busy} onClick={() => remove()}>{t('remove')}</button></div>}
-    {editing && <form className="class-form" onSubmit={event => {event.preventDefault(); const form = new FormData(event.currentTarget); void save(String(form.get('displayName')), String(form.get('note'))).then(result => {if (result) setEditing(false);});}}><label>{t('label')}<input name="displayName" maxLength={40} defaultValue={member.displayName} pattern="[^@]*" /></label><small>{t('labelHelp')}</small><label>{t('note')}<textarea name="note" maxLength={300} defaultValue={member.note} /></label><div className="class-actions"><button className="teacher-primary" type="submit" disabled={busy}>{t('save')}</button><button className="teacher-secondary" type="button" onClick={() => setEditing(false)}>{t('cancel')}</button></div></form>}
+  return <li className="class-member">
+    <div className="class-member-row">
+      <div className="class-member-summary">
+        <span className="class-avatar" aria-hidden="true">{member.displayName.slice(0, 1)}</span>
+        <div className="class-member-info"><h3>{member.displayName}</h3><ClassDate value={member.joinedAt} />{member.note && <p className="class-muted class-member-note">{member.note}</p>}</div>
+      </div>
+      <div className="class-member-end">
+        <span className="class-state" data-state={member.state}>{t(member.state)}</span>
+        {active && <div className="class-actions class-member-actions">{member.state === 'PENDING' ? <><button className="teacher-primary" type="button" disabled={busy} onClick={approve}><Check size={16} aria-hidden="true" />{t('approve')}</button><button className="teacher-secondary" type="button" disabled={busy} onClick={() => remove(true)}>{t('reject')}</button></> : <button className="teacher-secondary" type="button" onClick={() => setEditing(value => !value)}>{t('edit')}</button>}<button className="class-danger" type="button" disabled={busy} onClick={() => remove()}>{t('remove')}</button></div>}
+      </div>
+    </div>
+    {editing && <form className="class-form class-member-edit" onSubmit={event => {event.preventDefault(); const form = new FormData(event.currentTarget); void save(String(form.get('displayName')), String(form.get('note'))).then(result => {if (result) setEditing(false);});}}><label>{t('label')}<input name="displayName" maxLength={40} defaultValue={member.displayName} pattern="[^@]*" /></label><small>{t('labelHelp')}</small><label>{t('note')}<textarea name="note" maxLength={300} defaultValue={member.note} /></label><div className="class-actions"><button className="teacher-primary" type="submit" disabled={busy}>{t('save')}</button><button className="teacher-secondary" type="button" onClick={() => setEditing(false)}>{t('cancel')}</button></div></form>}
   </li>;
 }
