@@ -1,4 +1,5 @@
 'use client';
+import {Monitor, X} from 'lucide-react';
 import {useCallback, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
 import {useT} from '../lib/i18n/client';
@@ -18,14 +19,21 @@ export function LiveStudentPresentation({code, session, backHref}: {code: string
     videoPath: question.video} : undefined;
   const answers = item && question ? question.answers.map(answer => ({...item, ...answer, videoPath: undefined})) : [];
   return <main className="presentation" data-testid="presentation" data-follow="true" data-classroom="false">
-    <header className="present-toolbar"><h1>{t('presentFollow')}</h1><a href={backHref}>{t('presentExit')}</a></header>
-    <p role="status">{t(status === 'live' ? 'presentLiveFollowing' : status === 'ended' ? 'teacherQuizSessionEnded' : 'teacherQuizDisconnected')}</p>
-    <section className="present-stage">
+    <header className="present-toolbar">
+      <h1>{t('presentFollow')}</h1>
+      <a className="present-exit" href={backHref}><X size={18} aria-hidden="true" />{t('presentExit')}</a>
+    </header>
+    <p className="present-live-banner" data-status={status} role="status">{t(status === 'live' ? 'presentLiveFollowing' : status === 'ended' ? 'teacherQuizSessionEnded' : 'teacherQuizDisconnected')}</p>
+    <section className="present-stage" data-has-quiz={Boolean(state?.quiz && query.get('choices') === '4')}>
       {item && question && status !== 'ended' ? <>
-        <h2 data-testid="present-term" lang={hidden ? undefined : 'vi'}>{hidden ? t('presentHidden') : item.word}</h2>
-        {question.teacherScreen ? <p role="status">{t('teacherQuizScreenPrompt')}</p> : <PresentationMedia key={question.id} item={item} hidden={hidden} follow />}
-        {state?.quiz && query.get('choices') === '4' && (answers.length === 4 ? <QuizChoices key={question.id} answers={answers} correct={{...item, id: hidden ? '' : question.correct ?? ''}} hidden={hidden} /> : <p role="status">{t('teacherQuizUnavailable')}</p>)}
-      </> : <p role="status">{t(status === 'ended' ? 'teacherQuizSessionEnded' : 'publicSharedLoading')}</p>}
+        <div className="present-word" data-hidden={hidden}>
+          <div className="present-word-head">
+            <h2 data-testid="present-term" lang={hidden ? undefined : 'vi'}>{hidden ? t('presentHidden') : item.word}</h2>
+          </div>
+        </div>
+        {question.teacherScreen ? <div className="present-screen-card"><Monitor size={24} aria-hidden="true" /><p role="status">{t('teacherQuizScreenPrompt')}</p></div> : <PresentationMedia key={question.id} item={item} hidden={hidden} follow />}
+        {state?.quiz && query.get('choices') === '4' && (answers.length === 4 ? <QuizChoices key={question.id} answers={answers} correct={{...item, id: hidden ? '' : question.correct ?? ''}} hidden={hidden} /> : <p className="present-quiz-status" role="status">{t('teacherQuizUnavailable')}</p>)}
+      </> : <p className="present-live-empty" role="status">{t(status === 'ended' ? 'teacherQuizSessionEnded' : 'publicSharedLoading')}</p>}
     </section>
   </main>;
 }

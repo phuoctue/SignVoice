@@ -142,7 +142,8 @@ async function run() {
     assert.equal(teacherRequests.filter(value => value === 'GET /api/v1/classes').length, 0, 'presentation does not load classes before the share dialog opens');
     await teacherPage.getByRole('button', {name: 'Mã cho học viên', exact: true}).click();
     assert.equal(await teacherPage.getByTestId('teacher-sharing-help').count(), 0, 'acknowledged account never repeats the explanation in presentation');
-    await teacherPage.getByRole('combobox', {name: /Chọn lớp đang mở/}).selectOption(classId);
+    await teacherPage.getByTestId('present-class-select').click();
+    await teacherPage.getByRole('option', {name: classroom.name, exact: true}).click();
     await teacherPage.getByRole('button', {name: 'Chia sẻ vào lớp đã chọn'}).click();
     await teacherPage.getByText('Đã chia sẻ phiên vào lớp.', {exact: true}).waitFor();
     await audit(teacherPage, 'share-class-1440');
