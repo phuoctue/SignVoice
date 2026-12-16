@@ -108,8 +108,12 @@ async function topicUnlocks(userId: Types.ObjectId, topicId: Types.ObjectId, ses
 export async function assertCameraProgress(userId: Types.ObjectId, topicId: Types.ObjectId, entryId: Types.ObjectId,
   previous: CameraProgress | null | undefined, entry: { videoUrl?: unknown } | undefined, session: ClientSession, assignmentId?: Types.ObjectId) {
   if (assignmentId) {
-    await (await import('./assignment-context.service')).assignmentContext(userId, assignmentId, session, topicId, [entryId]);
-    return;
+    const context = await (await import('./assignment-context.service')).assignmentContext(userId, assignmentId, session, topicId, [entryId]);
+    if (context.cameraRequirement === 'REQUIRED' && !isCameraExempt(entry) && await withSignTemplates([entry?.videoUrl], () =>
+      !!signTemplateForVideo(entry?.videoUrl) && !['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(previous, entry)))) {
+      throw new AppError('Hãy thực hành camera đạt điểm yêu cầu trước.', 409, 'CAMERA_REQUIRED');
+    }
+    return context.cameraRequirement;
   }
   if (previous?.assignmentMasteryWithoutCameraAt && ['REMEMBERED', 'REVIEW'].includes(previous.stage ?? '')) return;
   // Existing mastery remains reviewable; only new mastery must satisfy the full topic prefix.
@@ -124,6 +128,7 @@ export async function assertCameraProgress(userId: Types.ObjectId, topicId: Type
     !!signTemplateForVideo(entry?.videoUrl) && !['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(previous, entry)))) {
     throw new AppError('Hãy thực hành camera đạt điểm yêu cầu trước.', 409, 'CAMERA_REQUIRED');
   }
+  return undefined;
 }
 const attemptConflict = () => new AppError('Mã lần thử đã được dùng với dữ liệu khác.', 409, 'CAMERA_ATTEMPT_CONFLICT');
 
@@ -138,7 +143,7 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
   const fingerprint = createHash('sha256').update(JSON.stringify({ topicId: String(topicId), ...body })).digest('hex');
   const policy = cameraPolicy();
   return userTransaction(userId, async session => {
-    if (body.assignmentId) await (await import('./assignment-context.service')).assignmentContext(userId, body.assignmentId, session, topicId, [body.entryId]);
+    const context = body.assignmentId ? await (await import('./assignment-context.service')).assignmentContext(userId, body.assignmentId, session, topicId, [body.entryId]) : null;
     const topic = await Category.findOne({ _id: topicId, status: CategoryStatus.ACTIVE }).session(session).lean();
     if (!topic) throw new AppError('Chủ đề không còn khả dụng.', 404, 'TOPIC_NOT_FOUND');
     if (!await TopicEnrollment.exists({ userId, topicId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
@@ -187,9 +192,9 @@ export async function recordCameraAttempt(userId: Types.ObjectId, topicId: Types
       if (!saved) throw attemptConflict();
       const result = { passed, bypass, bestScore: saved.camera?.bestScore ?? null,
         ...(bypass ? {bypassReason: body.bypassReason!} : {}),
-        unlocked: !!body.assignmentId || !policy.enabled || isCameraExempt(entries[index]) || !template || ['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(saved, entries[index])) };
+        unlocked: !(context ? context.cameraRequirement === 'REQUIRED' : policy.enabled) || isCameraExempt(entries[index]) || !template || ['PASSED', 'NOT_APPLICABLE'].includes(cameraStatus(saved, entries[index])) };
       await LearningEvent.create([{ userId, topicId, entryId: entries[index]._id, word: entries[index].word, topicName: topic.name,
-        ...(body.assignmentId ? {assignmentId: body.assignmentId, cameraRequirement: 'NOT_REQUIRED'} : {}),
+        ...(context ? {assignmentId: context.assignment._id, cameraRequirement: context.cameraRequirement} : {}),
         kind: 'CAMERA', applied: false, firstLearning: false, camera: { attemptId: body.attemptId, fingerprint,
           matchScore: notApplicable ? 0 : body.score, quality: notApplicable ? 0 : body.quality, reasons: body.reasons, templateVersion: body.templateVersion,
           scorerVersion: body.scorerVersion, durationMs: body.durationMs, outcome: bypass ? 'BYPASS' : passed ? 'PASS' : 'FAIL',

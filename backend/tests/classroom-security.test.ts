@@ -101,7 +101,7 @@ it('exports only owned classroom data and keeps personal mastery on leave/remova
   await request(app).post('/api/v1/classes/join').set(headers(student)).send(join(code)).expect(201);
   const personal = await WordProgress.collection.insertOne({userId: new mongoose.Types.ObjectId(student.id), entryId: new mongoose.Types.ObjectId(), stage: 'REMEMBERED'});
   const exported = (await request(app).get('/api/v1/me/classes/export').set(headers(student)).expect(200)).body.data;
-  expect(Object.keys(exported).sort()).toEqual(['classInvitations', 'classMemberships', 'classesOwned', 'exportVersion', 'exportedAt']);
+  expect(Object.keys(exported).sort()).toEqual(['assignmentProgress', 'assignmentsCreated', 'classInvitations', 'classMemberships', 'classesOwned', 'exportVersion', 'exportedAt', 'teacherProfile']);
   expect(exported.classMemberships).toHaveLength(1); expect(exported.classesOwned).toHaveLength(0);
   const full = (await request(app).get('/api/v1/users/data/export').set(headers(student)).expect(200)).body.data;
   expect(full.profile.id).toBe(student.id); expect(full).toHaveProperty('settings');
@@ -417,7 +417,7 @@ it('atomically audits count-only archive purges and stays idempotent after a fai
   await sweepClassrooms(); await sweepClassrooms();
   const logs = await AuditLog.find({action: AuditAction.CLASS_DATA_PURGE}).sort({_id: -1});
   expect(logs).toHaveLength(before + 1);
-  expect(logs[0].details).toEqual({classes: 1, memberships: 2, invitations: 1, notifications: 1});
+  expect(logs[0].details).toEqual({classes: 1, memberships: 2, invitations: 1, notifications: 1, assignments: 0, assignmentProgress: 0});
   expect(logs[0].resourceId).toBeUndefined(); expect(logs[0].userId).toBeUndefined();
   expect(await Classroom.exists({_id: id})).toBeNull();
   expect(await ClassMembership.countDocuments({classId: id})).toBe(0);

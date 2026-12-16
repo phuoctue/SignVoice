@@ -13,7 +13,7 @@ import {previewClass, joinClass, myClasses, listClassMembers, changeClassMember,
 import {ensureClassroomIndexes} from '../services/class-indexes.service';
 import {streamUserExport} from '../services/user-export.service';
 import {classPresentation, shareClassPresentation} from '../services/presentation-live.service';
-import {assignmentStatuses, createAssignment, updateAssignment, listAssignments, myAssignments, assignmentBoard, memberAssignments} from '../services/assignment.service';
+import {assignmentStatuses, createAssignment, updateAssignment, listAssignments, myAssignments, assignmentBoard, memberAssignments, cameraNotApplicable, exportAssignment, nudgeAssignment} from '../services/assignment.service';
 
 const router = Router();
 const prefixes = ['/classes', '/me/classes', '/me/assignments', '/class-invitations', '/teachers/onboarding'];
@@ -52,6 +52,9 @@ function handle(operation: (req: Parameters<RequestHandler>[0]) => Promise<unkno
   return async (req, res, next) => {
     try {const data = await operation(req); res.status(status === 201 && (data as {alreadyMember?: boolean})?.alreadyMember ? 200 : status).json({success: true, data});}
     catch (error) {
+      if (error instanceof AppError && error.code === 'UNREVIEWED_CONTENT_CONFIRM') {
+        res.status(409).json({success: false, error: {code: error.code, message: error.message}, data: {unitIds: (error as AppError & {unitIds: string[]}).unitIds}}); return;
+      }
       if (error instanceof AppError && error.code === 'CLASS_CODE_INVALID') res.locals.invalidClassCode = true;
       if (error instanceof AppError && error.code === 'NOT_FOUND' && req.params.id) await recordClassDenial(req).catch(() => {console.warn('Classroom security audit unavailable');});
       next(error);
@@ -103,11 +106,13 @@ export default router;
 
 const assignmentParams = z.object({id, aid: id}).strict();
 const assignmentFields = {title: classText(120), instructions: z.string().trim().max(500).refine(value => !/\p{Cc}/u.test(value)).optional(),
-  dueAt: z.iso.datetime(), requirements: z.object({cameraRequired: z.literal(false)}).strict().optional()};
+  dueAt: z.iso.datetime(), requirements: z.object({cameraRequired: z.boolean()}).strict().optional()};
 const assignmentSource = z.discriminatedUnion('kind', [
   z.object({kind: z.literal('TOPIC'), source: z.object({topicId: id, offset: z.number().int().min(0).max(100000).optional(), limit: z.number().int().min(1).max(200).optional()}).strict(), ...assignmentFields,
     openAt: z.iso.datetime().optional(), notifyStudents: z.boolean().optional(), acknowledgeUnreviewed: z.boolean().optional()}).strict(),
   z.object({kind: z.literal('COLLECTION'), source: z.object({collectionId: id}).strict(), ...assignmentFields,
+    openAt: z.iso.datetime().optional(), notifyStudents: z.boolean().optional(), acknowledgeUnreviewed: z.boolean().optional()}).strict(),
+  z.object({kind: z.literal('SENTENCES'), source: z.object({topicId: id, unitIds: z.array(id.transform(s => s.toLowerCase())).min(1).max(200).refine(ids => new Set(ids).size === ids.length).optional()}).strict(), ...assignmentFields,
     openAt: z.iso.datetime().optional(), notifyStudents: z.boolean().optional(), acknowledgeUnreviewed: z.boolean().optional()}).strict(),
 ]);
 router.post('/classes/:id/assignments', limit(30, 3600000, true), check(assignmentSource, params), handle(createAssignment, 201));
@@ -121,3 +126,17 @@ router.delete('/classes/:id/assignments/:aid', check(empty, assignmentParams), h
 router.get('/me/assignments', check(empty, empty, z.object({limit: z.coerce.number().int().min(1).max(50).default(50), cursor: id.optional(), classId: id.optional(), status: z.enum(assignmentStatuses).optional()}).strict()), handle(myAssignments));
 router.get('/classes/:id/assignments/:aid/progress', limit(20), check(empty, assignmentParams, z.object({...page, status: z.enum(assignmentStatuses).optional()}).strict()), handle(assignmentBoard));
 router.get('/classes/:id/members/:memberId/assignments', check(empty, memberParams), handle(memberAssignments));
+const cameraNotApplicableLimit = limit(20, 3600000);
+const cameraNotApplicableBody = z.object({reason: z.enum(['NO_CAMERA', 'PERMISSION_DENIED', 'ACCESSIBILITY', 'DEVICE_UNSUPPORTED'])}).strict();
+router.post('/me/assignments/:aid/camera-not-applicable', cameraNotApplicableLimit, check(cameraNotApplicableBody, z.object({aid: id}).strict()), handle(cameraNotApplicable));
+router.post('/classes/:id/assignments/:aid/camera-not-applicable', cameraNotApplicableLimit, check(cameraNotApplicableBody, assignmentParams), handle(cameraNotApplicable));
+router.post('/classes/:id/nudge', limit(20, 3600000, true), check(z.object({assignmentId: id}).strict(), params), handle(nudgeAssignment, 202));
+router.get('/classes/:id/assignments/:aid/export.csv', limit(10, 3600000), check(empty, assignmentParams), async (req, res, next) => {
+  try {
+    const data = await exportAssignment(req);
+    res.set('Content-Type', 'text/csv; charset=utf-8').set('Content-Disposition', `attachment; filename="${data.filename}"`).send(data.csv);
+  } catch (error) {
+    if (error instanceof AppError && error.code === 'NOT_FOUND') await recordClassDenial(req).catch(() => {console.warn('Classroom security audit unavailable');});
+    next(error);
+  }
+});

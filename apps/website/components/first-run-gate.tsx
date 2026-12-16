@@ -1,7 +1,6 @@
 "use client";
 import { useT } from "../lib/i18n/client";
 
-import { ArrowRight, BookOpen } from "lucide-react";
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "../lib/i18n/app-navigation";
 import { useEffect, useState } from "react";
@@ -13,51 +12,12 @@ import {
   onboardingKey,
   resolveFirstRunNextAction,
 } from "../lib/first-run";
-import { AppLink } from "./app-link";
 import { useAppAccount } from "./app-session-guard";
-import { LearningStudyMessages } from "./learning-study-messages";
 import { Button } from "./ui-app/button";
 import "./first-run.css";
 
-const FirstRun = dynamic(() => import("./first-run").then((module) => module.FirstRun), { ssr: false });
-
-function NextActionBanner({ reason, dismiss }: { reason: FirstRunCloseReason; dismiss: () => void }) {
-  const t = useT("learningStudy");
-  return (
-    <section
-      className="first-run-next-banner"
-      aria-label={t("nextStepsAfterTheTour")}
-      data-testid="first-run-next-action"
-    >
-      <p className="first-run-next-banner-copy" role="status">
-        {reason === "complete"
-          ? t("youReReadyForYour")
-          : t("youSkippedTheTourYou")}
-      </p>
-      <div className="first-run-next-banner-actions">
-        <Button asChild className="first-run-next-cta">
-          <AppLink
-            href="/app/tu-dien"
-            data-testid="first-run-next-lesson"
-            onClick={() => dismiss()}
-          >
-            <BookOpen size={16} aria-hidden="true" />
-            <span>{t("chooseYourFirstLesson")}</span>
-            <ArrowRight size={16} aria-hidden="true" />
-          </AppLink>
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          className="first-run-next-dismiss"
-          onClick={() => dismiss()}
-        >
-          {t("close")}
-        </Button>
-      </div>
-    </section>
-  );
-}
+const FirstRun = dynamic(() => import("./first-run").then((module) => module.FirstRunWithMessages), { ssr: false });
+const FirstRunNextAction = dynamic(() => import("./first-run").then((module) => module.FirstRunNextAction), { ssr: false });
 
 export function FirstRunGate() {
   const { id, isGuest } = useAppAccount();
@@ -119,15 +79,9 @@ export function FirstRunGate() {
 
   return (
     <>
-      {isOpen && (
-        <LearningStudyMessages>
-          <FirstRun key={id} close={handleClose} />
-        </LearningStudyMessages>
-      )}
+      {isOpen && <FirstRun key={id} close={handleClose} />}
       {activeNextAction && (
-        <LearningStudyMessages>
-          <NextActionBanner reason={activeNextAction.reason} dismiss={() => setNextAction(null)} />
-        </LearningStudyMessages>
+        <FirstRunNextAction reason={activeNextAction.reason} dismiss={() => setNextAction(null)} />
       )}
     </>
   );

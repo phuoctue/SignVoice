@@ -4,7 +4,7 @@
 // 2. Direct entry to Học sinh tab fetches P1 (limit=1) for pendingConsent (hidden when no assignments, invalidated on refresh),
 //    lazy P5 member summary ("—" until loaded), and unnamed pendingConsent notice.
 // 3. Opaque cursor two-page pagination, out-of-order load-more guard, and server summaries for A2, P1, and A6.
-// 4. Teacher create wizard, edit/cancel confirm dialogs, disabled Sắp có controls, hard words.
+// 4. Teacher create wizard, edit/cancel confirm dialogs, nudge receipt, CSV download, hard words.
 // 5. Student 2026-12-16 re-consent, source-less A3 detail via Làm bài -> Làm tiếp -> entry learning/practice screen
 //    forwarding assignmentId on topic word-list, practice create, answer, and complete requests.
 // 6. WCAG 2.2 AA axe-core audit and 1440px / 360px layout checks.
@@ -334,6 +334,18 @@ async function setupContext(browser, state, role, options = {}) {
       if (member && typeof body?.note === 'string') member.note = body.note;
       state.writes.push({ op: 'edit_member', mid });
       return ok({ updated: true });
+    }
+    if (p === `/api/v1/classes/${classId}/nudge` && method === 'POST') {
+      assert.deepEqual(Object.keys(body), ['assignmentId']);
+      state.writes.push({op: 'nudge', body});
+      return ok({accepted: true}, 202);
+    }
+    const csvMatch = p.match(new RegExp(`^/api/v1/classes/${classId}/assignments/([a-f0-9]{24})/export\\.csv$`));
+    if (csvMatch && method === 'GET') {
+      state.writes.push({op: 'export', aid: csvMatch[1]});
+      return route.fulfill({status: 200, contentType: 'text/csv; charset=utf-8',
+        headers: {'Content-Disposition': 'attachment; filename="class-fixture.csv"'},
+        body: '\uFEFF"# SignVoice export 2026-12-16"\r\n"displayName","done","total","percent","status","startedAt","completedAt","activeMinutes","accuracy","late"\r\n"Minh A.","8","8","100","DONE","","","2","100","false"\r\n'});
     }
     if (p === `/api/v1/classes/${classId}/assignments`) {
       if (options.unimplementedTeacher) {
@@ -927,13 +939,20 @@ async function run() {
     await tp.getByText('bố', { exact: true }).waitFor();
     await tp.getByText('mẹ', { exact: true }).waitFor();
 
-    // Verify disabled Nhắc & Xuất CSV with tooltip "Sắp có"
+    // BE2: reminder receipt reveals no delivery count; CSV uses the authenticated raw transport.
     const nudgeBtn = tp.getByRole('button', { name: /Nhắc người chưa xong/ });
     const csvBtn = tp.getByRole('button', { name: /Xuất CSV/ });
-    assert.equal(await nudgeBtn.isDisabled(), true);
-    assert.equal(await csvBtn.isDisabled(), true);
-    assert.equal(await nudgeBtn.getAttribute('title'), 'Sắp có');
-    assert.equal(await csvBtn.getAttribute('title'), 'Sắp có');
+    assert.equal(await nudgeBtn.isEnabled(), true);
+    assert.equal(await csvBtn.isEnabled(), true);
+    await nudgeBtn.click();
+    await tp.getByText('Đã tiếp nhận yêu cầu nhắc làm bài.', {exact: true}).waitFor();
+    assert.deepEqual(state.writes.find(w => w.op === 'nudge').body, {assignmentId: assignmentCreatedId});
+    const downloading = tp.waitForEvent('download');
+    await csvBtn.click();
+    const downloaded = await downloading;
+    assert.equal(downloaded.suggestedFilename(), `class-${classId}-${assignmentCreatedId}.csv`);
+    assert.ok(fs.readFileSync(await downloaded.path(), 'utf8').startsWith('\uFEFF"# SignVoice export'));
+    await tp.getByText('Đã tải CSV. Hãy bảo quản dữ liệu đã xuất.', {exact: true}).waitFor();
 
     // Audit & screenshot Teacher Board at 1440px and 360px
     await audit(tp);
