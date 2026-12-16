@@ -116,7 +116,8 @@ async function collectionTeaching(browser, origin, fixtures, audit) {
       await update(teacher); await teacher.getByText('Đã được phép dùng để dạy', {exact: true}).waitFor(); await shot(teacher, 'request-approved');
       await teacher.goto(`${origin}/app/giao-vien`);
       await teacher.getByTestId('teacher-granted-collections').getByRole('heading', {name: 'Giao tiếp mỗi ngày'}).waitFor(); await shot(teacher, 'teacher-granted');
-      await teacher.getByTestId('teacher-granted-collections').getByRole('link', {name: 'Bộ được phép dùng', exact: true}).click();
+      assert.equal(await teacher.getByTestId('teacher-granted-collections').getByRole('link', {name: 'Dạy bộ này', exact: true}).getAttribute('href'), `/app/giao-vien/trinh-chieu?collection=${id}`);
+      await teacher.getByTestId('teacher-granted-collections').getByRole('link', {name: 'Chuẩn bị buổi dạy', exact: true}).click();
       await teacher.getByRole('checkbox', {name: 'Xin chào', exact: true}).waitFor(); await teacher.getByText('Chỉ xem · Bộ của Nguyễn Minh An', {exact: true}).waitFor(); await shot(teacher, 'teacher-prepare');
       await teacher.getByRole('checkbox', {name: 'Xin chào', exact: true}).uncheck();
       const refreshed = teacher.waitForResponse(response => response.url().includes(`/collection-teaching/${id}/lesson`));
