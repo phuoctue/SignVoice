@@ -1,36 +1,16 @@
 "use client";
 
-import {useLayoutEffect, useMemo, useRef, useState, type RefObject} from 'react';
+import {useLayoutEffect, useMemo, useRef, type RefObject} from 'react';
 import {computeVideoMaskRect} from '../app/(app)/app/tu-dien/study-model';
-import {captionLayoutFromBackground, libraryCaption, measurement, presentationMaskRects, type CaptionRegion} from '../lib/presentation-captions';
+import {presentationMaskRects, type CaptionRegion, type CompactCaptionIndex} from '../lib/presentation-captions';
 import type {PresentationWord} from '../lib/presentation-data';
 import {useT} from '../lib/i18n/client';
 import './presentation-caption.css';
 
-export function PresentationCaptionMask({video, item, override, hiddenAnswer = false}: {item: PresentationWord; override?: CaptionRegion; hiddenAnswer?: boolean; video: RefObject<HTMLVideoElement | null>}) {
+export function PresentationCaptionMask({video, item, override, hiddenAnswer = false, captionIndex}: {item: PresentationWord; override?: CaptionRegion; hiddenAnswer?: boolean; captionIndex?: CompactCaptionIndex | null; video: RefObject<HTMLVideoElement | null>}) {
   const region = override ?? item.captionRegion ?? 'unknown';
-  const [layout, setLayout] = useState<{path?: string; region: CaptionRegion}>({region: 'unknown'});
-  const sourceRegion = item.captionRegion === 'top' || item.captionRegion === 'bottom' ? item.captionRegion : layout.path === item.videoPath ? layout.region : 'unknown';
-  const boxes = useMemo(() => presentationMaskRects(item.videoPath, sourceRegion, override, hiddenAnswer), [item.videoPath, sourceRegion, override, hiddenAnswer]);
-  useLayoutEffect(() => {
-    const element = video.current;
-    if (!element || !hiddenAnswer || libraryCaption(item.videoPath) || measurement(item.videoPath) || item.captionRegion === 'top' || item.captionRegion === 'bottom') return;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 1;
-    const context = canvas.getContext('2d', {willReadFrequently: true});
-    const detect = () => {
-      if (!context || element.readyState < 2) return;
-      try {
-        // Sample empty background, away from logo, captions and signing; no media leaves the device.
-        context.drawImage(element, 0, element.videoHeight / 2, 1, 1, 0, 0, 1, 1);
-        const detected = captionLayoutFromBackground(Array.from(context.getImageData(0, 0, 1, 1).data));
-        if (detected !== 'unknown') setLayout(current => current.path === item.videoPath && current.region === detected ? current : {path: item.videoPath, region: detected});
-      } catch { /* Unreadable media retains both conservative caption areas. */ }
-    };
-    for (const event of ['loadeddata', 'timeupdate']) element.addEventListener(event, detect);
-    detect();
-    return () => {for (const event of ['loadeddata', 'timeupdate']) element.removeEventListener(event, detect);};
-  }, [video, item.videoPath, item.captionRegion, hiddenAnswer]);
+  const sourceRegion = item.captionRegion ?? 'unknown';
+  const boxes = useMemo(() => presentationMaskRects(item.videoPath, sourceRegion, override, hiddenAnswer, captionIndex), [item.videoPath, sourceRegion, override, hiddenAnswer, captionIndex]);
   const masks = useRef<(HTMLSpanElement | null)[]>([]);
   const currentBoxes = useRef(boxes);
   currentBoxes.current = boxes;

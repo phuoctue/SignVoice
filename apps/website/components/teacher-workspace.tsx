@@ -20,7 +20,8 @@ import {TeacherOnboarding} from './classroom-controls';
 import {decodeGrantedCollections, decodeTeachingLesson} from '../lib/collection-teaching';
 import { readOwnerPresentation } from "../lib/owner-presentation-data";
 import type { PresentationData, PresentationLoader } from "../lib/presentation-data";
-import {automaticBox, measurement, captionOverlapsSigningForPath, decodeCaptionChoices, encodeCaptionChoices, type CaptionChoice} from '../lib/presentation-captions';
+import {automaticBox, measurement, captionOverlapsSigningForPath, needsUnverifiedCaptionWarning, decodeCaptionChoices, encodeCaptionChoices, type CaptionChoice} from '../lib/presentation-captions';
+import {useLibraryCaptions} from '../lib/library-captions-client';
 import {PresentationCaptionPreview} from './presentation-caption';
 import { decodeCollection, decodeCollections } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-data";
 import { CollectionShare } from "../app/(app)/app/tu-dien/bo-suu-tap/collection-share";
@@ -270,6 +271,7 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
   const [retry, setRetry] = useState(0);
   const [selected, setSelected] = useState<string[]>();
   const [captionChoices, setCaptionChoices] = useState<Record<string, CaptionChoice>>(() => decodeCaptionChoices(query.get('masks')));
+  const captions = useLibraryCaptions(!presenting);
   const [quiz, setQuiz] = useState(false);
   const [fourChoices, setFourChoices] = useState(false);
   const [randomOrder, setRandomOrder] = useState(false);
@@ -328,7 +330,8 @@ function Lesson({ id, presenting }: { id: string; presenting: boolean }) {
         {lesson.items.map(item => <article key={item.id} className="teacher-sign">
           {item.videoPath && <PresentationCaptionPreview item={item} override={captionChoices[item.id]} />}
           <div className="teacher-caption-options">
-          {captionOverlapsSigningForPath(item.videoPath) && <span className="teacher-count-chip" data-testid="caption-overlap-warning">{t('captionOverlapWarning')}</span>}
+          {captionOverlapsSigningForPath(item.videoPath, captions.index) && <span className="teacher-count-chip" data-testid="caption-overlap-warning">{t('captionOverlapWarning')}</span>}
+          {!captions.loading && needsUnverifiedCaptionWarning(item.videoPath, captions.index) && <span className="teacher-count-chip" data-testid="caption-unverified-warning">{t('captionUnverifiedBadge')}</span>}
           <label><input type="checkbox" checked={selected?.includes(item.id) ?? false} onChange={event => setSelected(previous => event.target.checked ? [...(previous ?? []), item.id] : previous?.filter(value => value !== item.id))} /><span>{item.word}</span></label>
           {item.videoPath && <>
             <label className="teacher-caption-label">{t('captionRegion')}<select aria-describedby={`caption-hint-${item.id}`} value={!automaticBox(item.videoPath, item.captionRegion ?? 'unknown') || (captionChoices[item.id] && captionChoices[item.id] !== item.captionRegion) ? 'none' : captionChoices[item.id] ?? 'auto'} onChange={event => setCaptionChoices(previous => {
