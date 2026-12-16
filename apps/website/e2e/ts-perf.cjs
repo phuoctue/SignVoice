@@ -31,6 +31,29 @@ const screens = [
 ];
 const network = {offline: false, latency: 150, downloadThroughput: 1_600_000 / 8,
   uploadThroughput: 750_000 / 8, connectionType: 'cellular4g'};
+function selectScreens(argv = []) {
+  const names = [];
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--screen') {
+      const value = argv[++i];
+      assert.ok(value && !value.startsWith('--'), 'Missing value for --screen');
+      names.push(...value.split(','));
+    } else if (arg.startsWith('--screen=')) {
+      const value = arg.slice('--screen='.length);
+      assert.ok(value, 'Missing value for --screen');
+      names.push(...value.split(','));
+    }
+  }
+  if (!names.length) return screens;
+  const valid = new Map(screens.map(screen => [screen[0], screen]));
+  const wanted = [...new Set(names.map(name => name.trim()).filter(Boolean))];
+  assert.ok(wanted.length, 'Missing value for --screen');
+  for (const name of wanted) {
+    assert.ok(valid.has(name), `Unknown --screen "${name}". Valid: ${[...valid.keys()].join(', ')}`);
+  }
+  return wanted.map(name => valid.get(name));
+}
 function percentile(values, fraction) {
   assert.ok(values.length && values.every(Number.isFinite));
   const sorted = [...values].sort((a, b) => a - b);
@@ -224,6 +247,8 @@ async function main() {
   const sha = git('rev-parse', 'HEAD');
   assertBuildInputs(root, sha);
   const smoke = process.argv.includes('--smoke');
+  const selected = selectScreens(process.argv.slice(2));
+  const filtered = selected.length !== screens.length;
   const output = path.join(__dirname, 'perf-baseline'); fs.mkdirSync(output, {recursive: true});
   // web-performance has import-time output-directory setup; keep that incidental output in TEMP.
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'signvoice-tsperf1-'));
@@ -262,11 +287,13 @@ async function main() {
         '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']});
     const result = {sha, buildId: build.buildId, buildGuard: {...build, verifiedAt: new Date().toISOString()}, createdAt: new Date().toISOString(), complete: false,
       chrome: browser.version(), node: process.version, host: {platform: os.platform(), release: os.release(), cpu: os.cpus()[0]?.model, logicalCores: os.cpus().length},
-      mode: smoke ? 'smoke-NOT-BASELINE' : 'baseline', viewport: {width: 360, height: 800}, cpuRate: 4, network,
+      mode: smoke ? 'smoke-NOT-BASELINE' : filtered ? 'screen-subset' : 'baseline', ...(filtered ? {selectedScreens: selected.map(screen => screen[0])} : {}),
+      viewport: {width: 360, height: 800}, cpuRate: 4, network,
       durationMs: smoke ? 8000 : 120000, runs: smoke ? 1 : 5, fixture: '10 owned collections; 20 signs / 2 lesson pages; 1 class; stable SSE heartbeat; local sign.mp4/sign.jpg',
       buildSizes: measureBuild(path.join(website, '.next')), machineLoad: [], samples: [], summary: []};
-    const file = path.join(output, smoke ? 'smoke.json' : `baseline-${new Date().toISOString().replaceAll(/[:.]/g, '-')}.json`);
-    for (const screen of screens) for (const cache of ['cold', 'warm']) for (let run = 1; run <= result.runs; run++) {
+    const stamp = new Date().toISOString().replaceAll(/[:.]/g, '-');
+    const file = path.join(output, smoke ? 'smoke.json' : filtered ? `screen-${selected.map(screen => screen[0]).join('-')}-${stamp}.json` : `baseline-${stamp}.json`);
+    for (const screen of selected) for (const cache of ['cold', 'warm']) for (let run = 1; run <= result.runs; run++) {
       if (cache === 'cold' && run === 1) {
         const before = os.cpus(), started = Date.now();
         await new Promise(resolve => setTimeout(resolve, 1000));
@@ -284,7 +311,7 @@ async function main() {
       fs.writeFileSync(file, JSON.stringify(result, null, 2));
       console.log(`PASS ${row.name}/${cache}/${run}: TTFB ${row.ttfbMs.toFixed(0)} LCP ${row.lcpMs.toFixed(0)} ms; ${row.apiGetCount} API GET; ${row.jsBytes} JS bytes`);
     }
-    assert.equal(result.samples.length, screens.length * 2 * result.runs);
+    assert.equal(result.samples.length, selected.length * 2 * result.runs);
     verifyBuild(root, sha, build, fs.readFileSync(path.join(website, '.next/BUILD_ID'), 'utf8').trim());
     result.buildGuard.verifiedAfterSamplesAt = new Date().toISOString();
     result.complete = true; result.completedAt = new Date().toISOString();
@@ -299,4 +326,4 @@ async function main() {
   }
 }
 if (require.main === module) main().catch(error => {console.error(error); process.exitCode = 1;});
-module.exports = {percentile, summary, screens, assertBuildInputs, verifyBuild};
+module.exports = {percentile, summary, screens, selectScreens, assertBuildInputs, verifyBuild};

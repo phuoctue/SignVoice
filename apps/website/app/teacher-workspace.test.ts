@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { canTeach, selectLessonWords, teacherCardDestinations, teacherLessonView } from "../lib/teacher-workspace.ts";
+import { canTeach, collectionInitials, selectLessonWords, teacherCardDestinations, teacherLessonView } from "../lib/teacher-workspace.ts";
 import { presentationStudentHref } from "../lib/presentation-data.ts";
 
 test("teacher access requires the exact session permission", () => {
@@ -63,6 +63,20 @@ test("owned and granted card destinations expose distinct permitted actions with
     assert.equal(present.secondary.href, `/app/giao-vien/chuan-bi?collection=${id}`);
     assert.equal(present.secondary.labelKey, "teacherPrepare");
   }
+});
+
+test("collectionInitials produces clean uppercase Vietnamese initials for fallback covers", () => {
+  assert.equal(collectionInitials("Gia đình thân yêu"), "GĐ");
+  assert.equal(collectionInitials("Bộ dạy 1"), "BD");
+  assert.equal(collectionInitials("  Toán  "), "TO");
+  assert.equal(collectionInitials("A"), "A");
+  assert.equal(collectionInitials("   "), "");
+});
+
+test("owned teacher collection cards read cover art from the list payload without per-card detail GETs", () => {
+  const source = readFileSync(new URL("../components/teacher-workspace.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /\/api\/v1\/sign-collections\/\$\{item\.id\}/);
+  assert.match(source, /<TeacherCollectionCover name=\{item\.name\} thumbnail=\{item\.thumbnail\} avatar=\{item\.avatar\} \/>/);
 });
 
 test("teacher picker renders distinct headings and granted cards reuse the compact card structure", () => {
