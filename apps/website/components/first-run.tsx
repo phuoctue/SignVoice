@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  ArrowRight,
+  BookOpen,
   Camera,
   Check,
   Clock,
@@ -15,6 +17,7 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { record } from "../lib/auth-session";
 import { useT } from "../lib/i18n/client";
 import { finishOnboarding, type FirstRunCloseReason } from "../lib/first-run";
+import { AppLink } from "./app-link";
 import { useAppAccount } from "./app-session-guard";
 import { FirstRunHeroArt, RewardLadderArt } from "./first-run-art";
 import {
@@ -23,6 +26,7 @@ import {
   REWARD_LADDER,
   type GoalTone,
 } from "./first-run-data";
+import { LearningStudyMessages } from "./learning-study-messages";
 import { Button } from "./ui-app/button";
 import "./first-run.css";
 
@@ -438,5 +442,59 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
         </Button>
       </footer>
     </dialog>
+  );
+}
+
+export function FirstRunWithMessages({ close }: { close: (reason: FirstRunCloseReason) => void }) {
+  return (
+    <LearningStudyMessages>
+      <FirstRun close={close} />
+    </LearningStudyMessages>
+  );
+}
+
+function NextActionBanner({ reason, dismiss }: { reason: FirstRunCloseReason; dismiss: () => void }) {
+  const t = useT("learningStudy");
+  return (
+    <section
+      className="first-run-next-banner"
+      aria-label={t("nextStepsAfterTheTour")}
+      data-testid="first-run-next-action"
+    >
+      <p className="first-run-next-banner-copy" role="status">
+        {reason === "complete"
+          ? t("youReReadyForYour")
+          : t("youSkippedTheTourYou")}
+      </p>
+      <div className="first-run-next-banner-actions">
+        <Button asChild className="first-run-next-cta">
+          <AppLink
+            href="/app/tu-dien"
+            data-testid="first-run-next-lesson"
+            onClick={() => dismiss()}
+          >
+            <BookOpen size={16} aria-hidden="true" />
+            <span>{t("chooseYourFirstLesson")}</span>
+            <ArrowRight size={16} aria-hidden="true" />
+          </AppLink>
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="first-run-next-dismiss"
+          onClick={() => dismiss()}
+        >
+          {t("close")}
+        </Button>
+      </div>
+    </section>
+  );
+}
+
+export function FirstRunNextAction({ reason, dismiss }: { reason: FirstRunCloseReason; dismiss: () => void }) {
+  return (
+    <LearningStudyMessages>
+      <NextActionBanner reason={reason} dismiss={dismiss} />
+    </LearningStudyMessages>
   );
 }
