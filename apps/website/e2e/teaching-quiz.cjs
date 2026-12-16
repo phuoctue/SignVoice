@@ -49,6 +49,17 @@ async function run() {
         return Promise.reject(new DOMException('Fixture camera disabled', 'NotAllowedError'));
       };
     });
+    await teacher.addInitScript(() => {
+      const original = window.fetch;
+      window.fetch = (url, init) => {
+        if (String(url) !== '/api/v1/realtime') return original(url, init);
+        const body = new ReadableStream({start(controller) {
+          controller.enqueue(new TextEncoder().encode(': connected\n\n'));
+          init?.signal?.addEventListener('abort', () => controller.close(), {once: true});
+        }});
+        return Promise.resolve(new Response(body, {headers: {'Content-Type': 'text/event-stream'}}));
+      };
+    });
     const teacherPage = await teacher.newPage(), studentPage = await student.newPage();
     for (const page of [teacherPage, studentPage]) page.on('pageerror', error => errors.push(error.message));
     const publicState = () => publicQuestion(state, words, code, session);
@@ -111,9 +122,9 @@ async function run() {
     await peer.goto(`${origin}/app/giao-vien/chuan-bi?collection=${id}`);
     await peer.getByTestId('teacher-sharing-help').waitFor();
     // These fixture pages have no live stream yet; allow shell idle reads to finish before measuring.
+    await teacherPage.getByRole('button', {name: 'Đã hiểu', exact: true}).focus();
     await Promise.all([teacherPage.waitForLoadState('networkidle'), peer.waitForLoadState('networkidle')]);
     const beforeAck = teacherRequests.length;
-    await teacherPage.getByRole('button', {name: 'Đã hiểu', exact: true}).focus();
     await teacherPage.keyboard.press('Enter');
     await teacherPage.getByTestId('teacher-sharing-help').waitFor({state: 'hidden'});
     await peer.getByTestId('teacher-sharing-help').waitFor({state: 'hidden'});
