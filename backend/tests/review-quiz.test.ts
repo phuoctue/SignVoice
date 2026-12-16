@@ -54,7 +54,7 @@ describe('Camera review quiz access and account cleanup', () => {
     expect(questions.every(q => (q as {topicId?:string}).topicId === String(topicId))).toBe(true);
     expect(questions.some(q => [String(ids[12]), String(ids[13])].includes(q.entryId))).toBe(false);
     expect(JSON.stringify(created.body)).not.toContain('Ví dụ tham khảo riêng');
-    expect(JSON.stringify(created.body)).not.toContain('Dữ liệu tham khảo');
+    expect(created.body.data.questions[0].definition).toContain('Dữ liệu tham khảo');
     const resumed = await request(app).post(`/api/v1/learning/topics/${topicId}/quiz`).set('Authorization', a).send({}).expect(200);
     expect(resumed.body.data._id).toBe(attemptId);
     await request(app).get(`/api/v1/learning/quizzes/${attemptId}`).set('Authorization', b).expect(404);

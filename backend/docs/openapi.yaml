@@ -103,6 +103,105 @@ components:
       description: JWT access token nhận được từ endpoint đăng nhập
 
   schemas:
+    CameraSentenceWord:
+      type: object
+      required: [entryId, word, videoUrl, thumbnailUrl, signTemplate]
+      properties:
+        entryId: {type: string, pattern: '^[a-f0-9]{24}$'}
+        word: {type: string}
+        videoUrl: {type: string}
+        thumbnailUrl: {type: string}
+        signTemplate:
+          type: object
+          nullable: true
+          properties:
+            status: {type: string, enum: [READY, NEEDS_REVIEW]}
+            url: {type: string}
+            version: {type: string}
+            hash: {type: string}
+    CameraSentence:
+      type: object
+      required: [id, topicId, contentVersion, locked, orderApproved, orderReviewStatus]
+      description: 'Adds camera fields to the existing sentence unlock/progress DTO. Locked units omit meaning and words. Approved order uses the first owner-approved ordering; otherwise words follow provisional constituent order, orderApproved=false, and only SELF_CHECK is accepted. reviewStatus/source/attribution/license disclose provisional content under the existing publication policy.'
+      properties:
+        id: {type: string}
+        topicId: {type: string}
+        contentVersion: {type: integer, minimum: 1}
+        locked: {type: boolean}
+        orderApproved: {type: boolean}
+        orderReviewStatus: {type: string, enum: [OWNER_APPROVED, NEEDS_EXPERT_REVIEW]}
+        reviewStatus: {type: string, enum: [OWNER_APPROVED, NEEDS_EXPERT_REVIEW]}
+        vietnameseMeaning: {type: string}
+        progressAttempts: {type: integer, minimum: 0}
+        words: {type: array, items: {$ref: '#/components/schemas/CameraSentenceWord'}}
+    SentenceCameraWordOutcome:
+      type: object
+      additionalProperties: false
+      required: [entryId, source, outcome]
+      properties:
+        entryId: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+        source: {type: string, enum: [CAMERA, SELF_CHECK]}
+        outcome: {type: string, enum: [PASS, FAIL]}
+        cameraAttemptId: {type: string, pattern: '^[A-Za-z0-9_-]{8,64}$', description: Required only for CAMERA; must identify an owned word/topic/context receipt no older than the quiz or 30 minutes for standalone submissions.}
+        bypassReason: {type: string, enum: [NO_CAMERA, PERMISSION_DENIED, NO_TEMPLATE, CAMERA_DISABLED], description: Required only for SELF_CHECK.}
+    SentenceCameraReviewInput:
+      type: object
+      additionalProperties: false
+      required: [attemptId, contentVersion, progressAttempts, words]
+      properties:
+        attemptId: {type: string, pattern: '^[A-Za-z0-9_-]{8,64}$'}
+        contentVersion: {type: integer, minimum: 1}
+        progressAttempts: {type: integer, minimum: 0, description: Optimistic fence from the camera sentence DTO.}
+        mode: {type: string, enum: [LEARN, REVIEW], default: LEARN}
+        quizId: {type: string, pattern: '^[a-fA-F0-9]{24}$', description: Optional mixed CAMERA quiz binding; requires REVIEW mode and the snapshot progressAttempts.}
+        assignmentId: {type: string, pattern: '^[a-fA-F0-9]{24}$'}
+        words: {type: array, minItems: 1, maxItems: 50, items: {$ref: '#/components/schemas/SentenceCameraWordOutcome'}}
+    SentenceCameraReviewResult:
+      type: object
+      properties:
+        unitId: {type: string}
+        contentVersion: {type: integer}
+        correct: {type: boolean, description: All constituent outcomes PASS, including self-check.}
+        cameraPass: {type: boolean, description: True only when every constituent has a verified camera PASS receipt.}
+        selfCheck: {type: boolean}
+        score: {type: integer, enum: [0, 10], description: Ten only for cameraPass; self-check success scores zero.}
+        stage: {type: string, enum: [LEARNING, REMEMBERED, REVIEW]}
+        reviewStep: {type: integer}
+        nextReviewAt: {type: string, format: date-time, nullable: true}
+        progressAttempts: {type: integer}
+        replayed: {type: boolean}
+        applied: {type: boolean}
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              entryId: {type: string}
+              source: {type: string, enum: [CAMERA, SELF_CHECK]}
+              outcome: {type: string, enum: [PASS, FAIL]}
+              cameraAttemptId: {type: string}
+              bypassReason: {type: string}
+              cameraPass: {type: boolean}
+    CameraReviewQuizQuestion:
+      type: object
+      description: 'WORD questions include all existing CAMERA word/media fields plus these fields. SENTENCE items contain a CameraSentence snapshot and are submitted using the sentence camera-review route with quizId; capture patch is word-only.'
+      properties:
+        type: {type: string, enum: [WORD, SENTENCE]}
+        entryId: {type: string, description: WORD only.}
+        unitId: {type: string, description: SENTENCE only.}
+        topicId: {type: string}
+        word: {type: string}
+        definition: {type: string}
+        signTemplate: {$ref: '#/components/schemas/CameraSentenceWord/properties/signTemplate'}
+        cameraExempt: {type: boolean}
+        captured: {type: boolean, description: Distinguishes saved failure/skip from an untouched item.}
+        capturedAt: {type: string, format: date-time, nullable: true}
+        recognizedLabel: {type: string}
+        selfCheck: {type: boolean}
+        bypassReason: {type: string, nullable: true}
+        correct: {type: boolean, nullable: true}
+        sentence: {$ref: '#/components/schemas/CameraSentence'}
+        result: {$ref: '#/components/schemas/SentenceCameraReviewResult'}
     AssignmentStats:
       type: object
       additionalProperties: false
@@ -2656,7 +2755,7 @@ paths:
     post:
       tags: [Dictionary]
       summary: Bắt đầu quiz ôn từ đa chủ đề do server chấm
-      description: 'RECALL ánh xạ thành VIDEO_RECALL. Số câu tối đa min(minutes*2,20,mục tiêu còn lại). Một draft TODAY/người, dùng lại khi còn phù hợp; đổi dạng hoặc giảm mục tiêu tạo snapshot mới và bỏ draft cũ. Dùng GET/PATCH/POST /learning/quizzes/{id} hiện có để tiếp tục/chấm bài; topicId có trên từng câu, top-level topicId được bỏ. Không hỗ trợ CAMERA. Trước nộp kiểm tra lại cap ngày; REVIEW_DAILY_LIMIT yêu cầu mở lại Ôn hôm nay.'
+      description: 'RECALL maps to VIDEO_RECALL; CAMERA creates a CAMERA quiz. CAMERA defaults includeSentences=true and interleaves due WORD and SENTENCE snapshots; false selects words only. Maximum min(minutes*2,20,remaining daily budget). One TODAY draft per owner; resume only while selected content/version and budget remain valid. Word items use existing quiz captures/submit; sentence items use POST sentences/{id}/camera-review with quizId, contentVersion, progressAttempts and mode REVIEW. Sentence SRS is applied by that endpoint; quiz submit reuses its saved result. CAMERA word captures with cameraAttemptId use server-verified template receipt outcomes, independent of recognizedLabel, without reserving a second reward/cooldown attempt. Self-check may advance SRS, but score=0 and cameraPass=false. Legacy VIDEO_CHOICE/RECALL behavior is unchanged. Daily budget rechecked at submit.'
       operationId: startLearningQueueReview
       security: [{ bearerAuth: [] }]
       requestBody:
@@ -2668,10 +2767,29 @@ paths:
               additionalProperties: false
               required: [format, minutes]
               properties:
-                format: { type: string, enum: [VIDEO_CHOICE, RECALL] }
+                format: { type: string, enum: [VIDEO_CHOICE, RECALL, CAMERA] }
+                includeSentences: {type: boolean, description: CAMERA only; defaults true.}
                 minutes: { type: integer, enum: [5, 10, 15] }
       responses:
-        '200': { description: 'Envelope success/data của quiz hiện có: _id, status=DRAFT, kind=VIDEO_CHOICE|VIDEO_RECALL, questions[], answers[], result=null, libraryChanged=false, grading=false, createdAt. Mỗi câu có entryId, topicId, contentSource, prompt, videoUrl, thumbnailUrl, imageUrls, answerMaskKind, answerMasked; CHOICE thêm options[{value,label}], RECALL thêm hint=null,response=null. Không có word/aliases/correctOptionId/definition trong draft.' }
+        '200':
+          description: 'Existing quiz envelope. CAMERA questions use CameraReviewQuizQuestion; sentence items have type SENTENCE, unitId and sentence snapshot. Legacy VIDEO_CHOICE/VIDEO_RECALL drafts retain their masked contract (no word/aliases/definition/correctOptionId).'
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    properties:
+                      _id: {type: string}
+                      kind: {type: string, enum: [CAMERA, VIDEO_CHOICE, VIDEO_RECALL]}
+                      questions:
+                        type: array
+                        items:
+                          anyOf:
+                            - {$ref: '#/components/schemas/CameraReviewQuizQuestion'}
+                            - {type: object, description: Existing masked VIDEO_CHOICE or VIDEO_RECALL question.}
         '400': { description: Dạng hoặc thời lượng không hợp lệ }
         '401': { description: Chưa đăng nhập }
         '403': { description: Phiên dùng thử đã hết hạn }
@@ -6622,6 +6740,7 @@ paths:
     get:
       tags: [Dictionary]
       summary: Restore an owned quiz draft or completed result
+      description: 'CAMERA word questions additionally expose definition, live signTemplate, cameraExempt, captured, capturedAt, correct, selfCheck and bypassReason as documented in CameraReviewQuizQuestion. Mixed sessions persist SENTENCE questions with unitId, sentence snapshot and saved result; word and sentence captures survive reload, including empty-label failures and self-checks.'
       operationId: getReviewQuiz
       security: [{ bearerAuth: [] }]
       parameters:
@@ -6733,6 +6852,13 @@ paths:
                 recognizedLabel:
                   type: string
                   maxLength: 200
+                cameraAttemptId:
+                  type: string
+                  pattern: '^[A-Za-z0-9_-]{8,64}$'
+                  description: 'Owned CAMERA receipt created after quiz start for this word/topic/assignment. Attach immediately after camera-attempts; no second cooldown/quota debit. Server grades receipt.passed rather than recognizedLabel. Mutually exclusive with selfCheck.'
+                selfCheck: {type: boolean, description: 'When true requires correct and bypassReason, recognizedLabel empty and no cameraAttemptId. May advance due word SRS, never a camera PASS or score 10.'}
+                correct: {type: boolean, description: Only for selfCheck.}
+                bypassReason: {type: string, enum: [NO_CAMERA, PERMISSION_DENIED, NO_TEMPLATE, CAMERA_DISABLED]}
                 score:
                   type: number
                   minimum: 0
@@ -9385,6 +9511,93 @@ paths:
         '403':
           description: Phiên thử chưa bắt đầu hoặc đã hết hạn
 
+  /api/v1/learning/topics/{id}/sentences/camera:
+    get:
+      tags: [Learning]
+      operationId: listTopicCameraSentences
+      summary: List sentence text and ordered signing words for camera practice
+      description: 'Same publication, topic, constituent availability and 80-percent unlock rules as the masked sentence lesson. Existing /sentences DTO is unchanged. Unlocked units add vietnameseMeaning, progressAttempts, words and explicit order approval metadata. Provisional order permits SELF_CHECK only. Unknown query fields rejected.'
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      responses:
+        '200':
+          description: Camera units plus existing topic summary.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    properties:
+                      units: {type: array, items: {$ref: '#/components/schemas/CameraSentence'}}
+                      summary: {type: object}
+        '400': {description: Invalid input}
+        '401': {description: Authentication required}
+        '403': {description: Trial unavailable}
+        '404': {description: Topic unavailable}
+  /api/v1/learning/sentences/camera-review-due:
+    get:
+      tags: [Learning]
+      operationId: listDueCameraSentences
+      summary: List due camera sentence snapshots
+      description: Same current-version mastery, publication, ordering, limit, summary and unlock rules as review-due, with the dedicated camera sentence DTO. Shared sentence rate limit; no enrollment requirement.
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: query, name: limit, schema: {type: integer, minimum: 1, maximum: 100, default: 30}}
+        - {in: query, name: topicId, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      responses:
+        '200':
+          description: Due camera units, full summary.due and limit.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data:
+                    type: object
+                    properties:
+                      units: {type: array, items: {$ref: '#/components/schemas/CameraSentence'}}
+                      summary: {type: object, properties: {due: {type: integer}}}
+                      limit: {type: integer}
+        '400': {description: Invalid input}
+        '401': {description: Authentication required}
+        '403': {description: Trial unavailable}
+        '429': {description: Sentence rate limit or review busy}
+        '503': {description: Review query timeout}
+  /api/v1/learning/sentences/{id}/camera-review:
+    post:
+      tags: [Learning]
+      operationId: recordSentenceCameraReview
+      summary: Save ordered per-word camera or self-check outcomes and advance sentence SRS
+      description: 'Active trial required. Rechecks publication, contentVersion, unlock and progressAttempts inside the owner transaction. REVIEW requires a due sentence. Words must exactly match displayed order, including repetitions. CAMERA outcomes require owned word/topic/context PASS/FAIL receipts; BYPASS never counts as camera PASS. Provisional order accepts SELF_CHECK only. Self-check success schedules SRS but score=0/cameraPass=false; no camera reward event is created. Does not change constituent word SRS (use existing guarded word progress/practice endpoints). Same attemptId/body is idempotent for the seven-day receipt retention period; altered body conflicts. quizId binds a mixed CAMERA question and persists its result for reload/submit. assignmentId revalidates the assignment snapshot and membership.'
+      security: [{bearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, pattern: '^[a-fA-F0-9]{24}$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SentenceCameraReviewInput'}
+      responses:
+        '200':
+          description: Saved sentence SRS outcome; exact replay does not advance it again.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success: {type: boolean}
+                  data: {$ref: '#/components/schemas/SentenceCameraReviewResult'}
+        '400': {description: INVALID_SENTENCE_INPUT, INVALID_SENTENCE_ANSWER or INVALID_CAMERA_RECEIPT}
+        '401': {description: Authentication required}
+        '403': {description: Trial unavailable}
+        '404': {description: Sentence, quiz or assignment unavailable}
+        '409': {description: CONTENT_CHANGED, WORDS_REQUIRED, ORDER_NOT_APPROVED, SENTENCE_NOT_DUE, EXERCISE_EXPIRED or ANSWER_ALREADY_SUBMITTED}
+        '429': {description: Sentence rate limit}
   /api/v1/learning/sentences/review-due:
     get:
       tags: [Learning]
