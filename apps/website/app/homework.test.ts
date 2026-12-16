@@ -13,6 +13,7 @@ import {
   computeCompletionPercent,
   countDueSoonAssignments,
   createClassAssignment,
+  createPaginatedGuard,
   decodeAssignmentProgressBoard,
   decodeCreatedAssignment,
   decodeMemberAssignments,
@@ -32,6 +33,7 @@ import {
   listClassAssignments,
   listMyAssignments,
   needsConsent20261216,
+  pickMostRecentActiveAssignment,
   pickNextAssignmentItem,
   saveWordProgress,
   sortProgressRows,
@@ -400,6 +402,79 @@ test('opaque cursors and two-page pagination work for A2, A6, and P1 with server
   const a6Page2 = await listMyAssignments(a6.request, { classId, cursor: a6Page1.nextCursor ?? undefined });
   assert.equal(a6Page2.nextCursor, null);
   assert.equal(a6Page2.items[0].title, 'Trang 2');
+});
+
+test('pickMostRecentActiveAssignment selects the latest ACTIVE assignment and returns undefined when none exist', () => {
+  const base = {
+    kind: 'TOPIC' as const,
+    instructions: '',
+    itemCount: 8,
+    requirements: { cameraRequired: false },
+    counts: { notStarted: 1, inProgress: 0, done: 0, late: 0, doneLate: 0 },
+  };
+  assert.equal(pickMostRecentActiveAssignment(undefined), undefined);
+  assert.equal(pickMostRecentActiveAssignment([]), undefined);
+  assert.equal(
+    pickMostRecentActiveAssignment([
+      { ...base, id: 'a1'.repeat(12), title: 'Cancelled', status: 'CANCELLED', openAt: '2026-12-16T08:00:00Z', dueAt: '2026-12-20T00:00:00Z' },
+    ]),
+    undefined,
+  );
+  const picked = pickMostRecentActiveAssignment([
+    { ...base, id: 'a1'.repeat(12), title: 'Older', status: 'ACTIVE', openAt: '2026-12-14T00:00:00Z', dueAt: '2026-12-15T00:00:00Z' },
+    { ...base, id: 'a2'.repeat(12), title: 'Cancelled newest', status: 'CANCELLED', openAt: '2026-12-17T00:00:00Z', dueAt: '2026-12-21T00:00:00Z' },
+    { ...base, id: 'a3'.repeat(12), title: 'Newest active', status: 'ACTIVE', openAt: '2026-12-16T00:00:00Z', dueAt: '2026-12-18T00:00:00Z' },
+    { ...base, id: 'a4'.repeat(12), title: 'Same open earlier due', status: 'ACTIVE', openAt: '2026-12-16T00:00:00Z', dueAt: '2026-12-17T00:00:00Z' },
+  ]);
+  assert.equal(picked?.id, 'a3'.repeat(12));
+});
+
+test('paginated query guard ignores out-of-order page-2 resolutions across A2, P1, and A6', async () => {
+  type Deferred<T> = { promise: Promise<T>; resolve: (value: T) => void };
+  const defer = <T,>(): Deferred<T> => {
+    let resolve!: (value: T) => void;
+    const promise = new Promise<T>(r => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+
+  // Start page 2, reset (filter change / refresh), resolve new page 1 with a cursor,
+  // then resolve the old page 2 LAST (ignoring AbortSignal on purpose to verify generation fencing too).
+  for (const label of ['A2', 'P1', 'A6'] as const) {
+    const guard = createPaginatedGuard();
+    let rows = [`${label}-old-1`];
+    let nextCursor: string | null = `cursor-${label}-old-2`;
+
+    const first = guard.reset();
+    assert.equal(guard.isCurrent(first.gen, first.signal), true);
+
+    const oldPage2Deferred = defer<{ items: string[]; nextCursor: string | null }>();
+    const loadMore = guard.beginLoadMore();
+    const oldLoadMoreTask = oldPage2Deferred.promise.then(res => {
+      if (!guard.isCurrent(loadMore.gen, loadMore.signal)) return;
+      rows = [...rows, ...res.items];
+      nextCursor = res.nextCursor;
+    });
+
+    // Filter change / realtime refresh resets the list before old page 2 finishes.
+    const refreshed = guard.reset();
+    assert.equal(loadMore.signal.aborted, true, `${label} old load-more must be aborted on reset`);
+    assert.equal(guard.isCurrent(loadMore.gen, loadMore.signal), false);
+
+    // New page 1 resolves with fresh rows and a new cursor.
+    if (guard.isCurrent(refreshed.gen, refreshed.signal)) {
+      rows = [`${label}-new-1`];
+      nextCursor = `cursor-${label}-new-2`;
+    }
+
+    // Old page 2 resolves LAST with stale rows and a null cursor.
+    oldPage2Deferred.resolve({ items: [`${label}-stale-2`], nextCursor: null });
+    await oldLoadMoreTask;
+
+    assert.deepEqual(rows, [`${label}-new-1`], `${label} stale page-2 rows must be ignored`);
+    assert.equal(nextCursor, `cursor-${label}-new-2`, `${label} stale null cursor must not overwrite new cursor`);
+  }
 });
 
 test('source-less A3 DTO routes Làm tiếp and items to entry practice screen and never ReviewHub', () => {

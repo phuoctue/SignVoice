@@ -10,6 +10,7 @@ import { ModalDialog } from '../app/(app)/app/tu-dien/library-controls';
 import { LearningError } from '../app/(app)/app/tu-dien/learn-controls';
 import {
   assignmentPracticeHref,
+  createPaginatedGuard,
   filterStudentAssignments,
   formatActiveDuration,
   formatVietnamDateTime,
@@ -83,49 +84,55 @@ export function StudentClassHomework({ classId }: { classId: string }) {
   const [revision, setRevision] = useState(0);
   const [bucket, setBucket] = useState<StudentAssignmentBucket>('ALL');
   const [selectedId, setSelectedId] = useState<string>();
+  const [listGuard] = useState(createPaginatedGuard);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision explicitly refreshes class assignments.
   useEffect(() => {
-    const controller = new AbortController();
+    const { gen, signal } = listGuard.reset();
     setBusy(true);
+    setLoadingMore(false);
     setErrorKind(null);
     setLoadMoreFailed(false);
     setNextCursor(null);
-    void listMyAssignments(request, { classId, signal: controller.signal })
+    void listMyAssignments(request, { classId, signal })
       .then(result => {
-        if (!controller.signal.aborted) {
+        if (listGuard.isCurrent(gen, signal)) {
           setItems(result.items.filter(item => !item.classId || item.classId === classId));
           setNextCursor(result.nextCursor);
           setSummary(result.summary);
         }
       })
       .catch(error => {
-        if (!controller.signal.aborted) {
+        if (listGuard.isCurrent(gen, signal)) {
           setErrorKind(isRouteUnimplemented(error) ? 'not_ready' : 'failed');
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
+        if (listGuard.isCurrent(gen, signal)) setBusy(false);
       });
-    return () => controller.abort();
-  }, [request, classId, revision]);
+    return () => listGuard.invalidate();
+  }, [listGuard, request, classId, revision]);
 
   const loadMore = useCallback(async () => {
-    if (!nextCursor || loadingMore) return;
+    if (busy || !nextCursor || loadingMore) return;
+    const cursor = nextCursor;
+    const { gen, signal } = listGuard.beginLoadMore();
     setLoadingMore(true);
     setLoadMoreFailed(false);
     try {
-      const result = await listMyAssignments(request, { classId, cursor: nextCursor });
+      const result = await listMyAssignments(request, { classId, cursor, signal });
+      if (!listGuard.isCurrent(gen, signal)) return;
       const filtered = result.items.filter(item => !item.classId || item.classId === classId);
       setItems(prev => mergeUniqueMyAssignments(prev ?? [], filtered));
       setNextCursor(result.nextCursor);
       if (result.summary) setSummary(result.summary);
     } catch {
+      if (!listGuard.isCurrent(gen, signal)) return;
       setLoadMoreFailed(true);
     } finally {
-      setLoadingMore(false);
+      if (listGuard.isCurrent(gen, signal)) setLoadingMore(false);
     }
-  }, [nextCursor, loadingMore, request, classId]);
+  }, [busy, nextCursor, loadingMore, listGuard, request, classId]);
 
   const counts = useMemo<Record<StudentAssignmentBucket, number | undefined>>(() => {
     const allLoaded = nextCursor === null && items !== undefined;

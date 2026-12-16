@@ -8,8 +8,11 @@ import {useRouter} from '../lib/i18n/app-navigation';
 import {decodeClasses, decodeClassSummary, decodeCreatedClass, decodeMembers, decodeClassMutation, decodeRotatedCode, classJoinHref, type ClassSummary, type ClassMember} from '../lib/classroom';
 import {
   countDueSoonAssignments,
+  createPaginatedGuard,
+  getAssignmentProgress,
   isRouteUnimplemented,
   listClassAssignments,
+  pickMostRecentActiveAssignment,
   type TeacherAssignment,
   type TeacherAssignmentFilter,
   type TeacherAssignmentListSummary,
@@ -105,7 +108,7 @@ function ClassDetails({classroom, initialCode, initialTab, changed}: {classroom:
   const [state, setState] = useState<'ACTIVE' | 'PENDING'>(resolvedInitialTab === 'PENDING' ? 'PENDING' : 'ACTIVE');
   const [drawerMember, setDrawerMember] = useState<ClassMember>();
   const [memberSummaries, setMemberSummaries] = useState<Record<string, {done: number; total: number}>>({});
-  const [boardPendingConsent, setBoardPendingConsent] = useState<number | null>(null);
+  const [pendingConsent, setPendingConsent] = useState<{revision: number; count: number | null}>({revision: -1, count: null});
 
   const setTab = (value: DetailTab) => {
     updateTab(value);
@@ -125,52 +128,117 @@ function ClassDetails({classroom, initialCode, initialTab, changed}: {classroom:
   const [hwError, setHwError] = useState<'not_ready' | 'failed' | null>(null);
   const [hwLoadMoreFailed, setHwLoadMoreFailed] = useState(false);
   const [hwRevision, setHwRevision] = useState(0);
+  const [hwLoadedRevision, setHwLoadedRevision] = useState(-1);
+  const [hwGuard] = useState(createPaginatedGuard);
+  const hwRevisionRef = useRef(0);
+  useEffect(() => {
+    hwRevisionRef.current = hwRevision;
+  }, [hwRevision]);
+
+  const boardPendingConsent = pendingConsent.revision === hwRevision ? pendingConsent.count : null;
+  const handlePendingConsent = useCallback((count: number) => {
+    setPendingConsent({revision: hwRevisionRef.current, count});
+  }, []);
+
   const reloadAssignments = useCallback(() => {
     setMemberSummaries({});
+    setPendingConsent({revision: -1, count: null});
     setHwRevision(v => v + 1);
   }, []);
 
   const serverStatus = hwFilter === 'ALL' ? undefined : hwFilter;
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: hwRevision explicitly refreshes assignments.
   useEffect(() => {
-    const controller = new AbortController();
+    const {gen, signal} = hwGuard.reset();
     setHwBusy(true);
+    setHwLoadingMore(false);
     setHwError(null);
     setHwLoadMoreFailed(false);
     setHwNextCursor(null);
-    void listClassAssignments(request, classroom.id, {status: serverStatus, signal: controller.signal})
+    void listClassAssignments(request, classroom.id, {status: serverStatus, signal})
       .then(result => {
-        if (!controller.signal.aborted) {
+        if (hwGuard.isCurrent(gen, signal)) {
           setAssignments(result.items);
           setHwNextCursor(result.nextCursor);
           setHwSummary(result.summary);
+          setHwLoadedRevision(hwRevision);
         }
       })
       .catch(error => {
-        if (!controller.signal.aborted) {
+        if (hwGuard.isCurrent(gen, signal)) {
           setHwError(isRouteUnimplemented(error) ? 'not_ready' : 'failed');
         }
       })
-      .finally(() => {if (!controller.signal.aborted) setHwBusy(false);});
-    return () => controller.abort();
-  }, [request, classroom.id, serverStatus, hwRevision]);
+      .finally(() => {if (hwGuard.isCurrent(gen, signal)) setHwBusy(false);});
+    return () => hwGuard.invalidate();
+  }, [hwGuard, request, classroom.id, serverStatus, hwRevision]);
 
   const loadMoreAssignments = useCallback(async () => {
-    if (!hwNextCursor || hwLoadingMore) return;
+    if (hwBusy || !hwNextCursor || hwLoadingMore) return;
+    const cursor = hwNextCursor;
+    const {gen, signal} = hwGuard.beginLoadMore();
     setHwLoadingMore(true);
     setHwLoadMoreFailed(false);
     try {
-      const result = await listClassAssignments(request, classroom.id, {status: serverStatus, cursor: hwNextCursor});
+      const result = await listClassAssignments(request, classroom.id, {status: serverStatus, cursor, signal});
+      if (!hwGuard.isCurrent(gen, signal)) return;
       setAssignments(prev => mergeUniqueAssignments(prev ?? [], result.items));
       setHwNextCursor(result.nextCursor);
       if (result.summary) setHwSummary(result.summary);
     } catch {
+      if (!hwGuard.isCurrent(gen, signal)) return;
       setHwLoadMoreFailed(true);
     } finally {
-      setHwLoadingMore(false);
+      if (hwGuard.isCurrent(gen, signal)) setHwLoadingMore(false);
     }
-  }, [hwNextCursor, hwLoadingMore, request, classroom.id, serverStatus]);
+  }, [hwBusy, hwNextCursor, hwLoadingMore, hwGuard, request, classroom.id, serverStatus]);
+
+  const activeAssignmentForConsent = useMemo(
+    () => (hwFilter === 'ALL' || hwFilter === 'ACTIVE' ? pickMostRecentActiveAssignment(assignments) : undefined),
+    [assignments, hwFilter],
+  );
+  const canQueryActiveAssignment =
+    hwError === null &&
+    (activeAssignmentForConsent !== undefined ||
+      (classroom.assignmentCount !== 0 &&
+        (hwFilter === 'OVERDUE' || hwFilter === 'CANCELLED' || hwNextCursor !== null)));
+
+  useEffect(() => {
+    if (tab !== 'ACTIVE' || hwBusy || hwLoadedRevision !== hwRevision || pendingConsent.revision === hwRevision) return;
+    if (!canQueryActiveAssignment) return;
+    const controller = new AbortController();
+    void (async () => {
+      const targetId =
+        activeAssignmentForConsent?.id ??
+        pickMostRecentActiveAssignment(
+          (await listClassAssignments(request, classroom.id, {status: 'ACTIVE', limit: 1, signal: controller.signal})).items,
+        )?.id;
+      if (controller.signal.aborted) return;
+      if (!targetId) {
+        setPendingConsent({revision: hwRevision, count: null});
+        return;
+      }
+      const board = await getAssignmentProgress(request, classroom.id, targetId, {limit: 1, signal: controller.signal});
+      if (!controller.signal.aborted) {
+        setPendingConsent({revision: hwRevision, count: board.summary.pendingConsent});
+      }
+    })().catch(() => {
+      if (!controller.signal.aborted) {
+        setPendingConsent({revision: hwRevision, count: null});
+      }
+    });
+    return () => controller.abort();
+  }, [
+    tab,
+    hwBusy,
+    hwLoadedRevision,
+    hwRevision,
+    pendingConsent.revision,
+    canQueryActiveAssignment,
+    activeAssignmentForConsent?.id,
+    request,
+    classroom.id,
+  ]);
 
   useRealtime(event => {if (event === 'classroom' || event === 'refetch') {reload(); reloadAssignments();}});
   const refresh = () => {reload(); reloadAssignments(); changed();};
@@ -255,7 +323,7 @@ function ClassDetails({classroom, initialCode, initialTab, changed}: {classroom:
         errorKind={hwError}
         reload={reloadAssignments}
         onLoadMore={() => {void loadMoreAssignments();}}
-        onPendingConsent={setBoardPendingConsent}
+        onPendingConsent={handlePendingConsent}
       />
     </section>
 
@@ -263,7 +331,7 @@ function ClassDetails({classroom, initialCode, initialTab, changed}: {classroom:
     <section className="class-panel class-members" role="tabpanel" id="class-panel-members" aria-labelledby={`class-tab-${state}`} tabIndex={0} hidden={tab !== 'ACTIVE' && tab !== 'PENDING'}>
       <p className="class-muted class-privacy-note class-privacy-compact"><ShieldCheck size={15} aria-hidden="true" /><span>{t('privacyNoteShort')}</span></p>
       {state === 'ACTIVE' && boardPendingConsent !== null && boardPendingConsent > 0 && <div className="class-notice hw-consent-notice" role="status" data-testid="members-pending-consent"><AlertTriangle size={15} aria-hidden="true" /><span>{t('pendingConsentNotice', {count: boardPendingConsent})}</span></div>}
-      {busy && <p role="status">{t('loading')}</p>}{failed && <LearningError message={t('loadFailed')} retry={reload} />}
+      {busy && <p role="status">{t('loading')}</p>}{failed && <LearningError message={t('loadFailed')} retry={() => {reload(); reloadAssignments();}} />}
       {data && !data.items.length && <div className="class-empty class-empty-small"><Users size={36} aria-hidden="true" /><p>{t(state === 'ACTIVE' ? 'noMembers' : 'noPending')}</p></div>}
       <ul className="class-member-list">{data?.items.map(member => <MemberRow key={member.memberId} member={member} active={active} busy={action.busy} summary={memberSummaries[member.memberId]}
         onInspect={member.state === 'ACTIVE' ? () => setDrawerMember(member) : undefined}

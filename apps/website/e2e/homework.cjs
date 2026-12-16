@@ -1,8 +1,9 @@
 // Homework UI e2e with isolated Playwright route fixtures (never bundled in production).
 // Covers:
 // 1. 501 and 404 ROUTE_NOT_FOUND error states ("Tính năng bài tập chưa sẵn sàng", no fabricated rows).
-// 2. Direct entry to Học sinh tab, lazy P5 member summary ("—" until loaded), pendingConsent only from loaded P1.
-// 3. Opaque cursor two-page pagination & server summaries for A2, P1, and A6.
+// 2. Direct entry to Học sinh tab fetches P1 (limit=1) for pendingConsent (hidden when no assignments, invalidated on refresh),
+//    lazy P5 member summary ("—" until loaded), and unnamed pendingConsent notice.
+// 3. Opaque cursor two-page pagination, out-of-order load-more guard, and server summaries for A2, P1, and A6.
 // 4. Teacher create wizard, edit/cancel confirm dialogs, disabled Sắp có controls, hard words.
 // 5. Student 2026-12-16 re-consent, source-less A3 detail via Làm bài -> Làm tiếp -> entry learning/practice screen
 //    forwarding assignmentId on topic word-list, practice create, answer, and complete requests.
@@ -251,15 +252,17 @@ function createState() {
     studentConsentCurrent: false,
     writes: [],
     paginationCursors: [],
+    progressRequests: [],
     learningAssignmentCalls: [],
     practiceAnswered: false,
+    delayedA2Page2: null,
   };
 }
 
 async function setupContext(browser, state, role, options = {}) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' });
   await fixtures(context);
-  await context.route('**/api/v1/**', route => {
+  await context.route('**/api/v1/**', async route => {
     const req = route.request();
     const url = new URL(req.url());
     const p = url.pathname;
@@ -323,6 +326,14 @@ async function setupContext(browser, state, role, options = {}) {
     if (p === `/api/v1/classes/${classId}/members`) {
       const st = url.searchParams.get('state') || 'ACTIVE';
       return ok({ items: state.members.filter(m => m.state === st), nextCursor: null });
+    }
+    const memberEditMatch = p.match(new RegExp(`^/api/v1/classes/${classId}/members/([a-f0-9]{24})$`));
+    if (memberEditMatch && method === 'PATCH') {
+      const mid = memberEditMatch[1];
+      const member = state.members.find(m => m.memberId === mid);
+      if (member && typeof body?.note === 'string') member.note = body.note;
+      state.writes.push({ op: 'edit_member', mid });
+      return ok({ updated: true });
     }
     if (p === `/api/v1/classes/${classId}/assignments`) {
       if (options.unimplementedTeacher) {
@@ -426,6 +437,14 @@ async function setupContext(browser, state, role, options = {}) {
           return ok({ items: filtered.slice(0, 1), nextCursor: OPAQUE_A2_CURSOR, summary });
         }
         if (cursorParam === OPAQUE_A2_CURSOR) {
+          if (!statusParam && state.delayedA2Page2) {
+            const gate = state.delayedA2Page2;
+            state.delayedA2Page2 = null;
+            gate.onHit();
+            await gate.promise;
+            await ok({ items: filtered.slice(1), nextCursor: null, summary }).catch(() => {});
+            return;
+          }
           state.paginationCursors.push({ route: 'A2', cursor: cursorParam });
           return ok({ items: filtered.slice(1), nextCursor: null, summary });
         }
@@ -437,7 +456,21 @@ async function setupContext(browser, state, role, options = {}) {
       const board = state.boards.get(progressMatch[1]) || state.boards.get(assignmentExistingId);
       const statusParam = url.searchParams.get('status');
       const cursorParam = url.searchParams.get('cursor');
+      const limitParam = url.searchParams.get('limit');
+      state.progressRequests.push({
+        aid: progressMatch[1],
+        limit: limitParam,
+        status: statusParam,
+        cursor: cursorParam,
+      });
       const matchingStudents = statusParam ? board.students.filter(s => s.status === statusParam) : board.students;
+      if (limitParam === '1' && !cursorParam) {
+        return ok({
+          ...board,
+          students: matchingStudents.slice(0, 1),
+          nextCursor: matchingStudents.length > 1 ? OPAQUE_P1_CURSOR : null,
+        });
+      }
       if (matchingStudents.length > 2) {
         if (!cursorParam) {
           return ok({
@@ -772,22 +805,61 @@ async function run() {
       assert.equal(await unimplStudent.page.locator('.hw-student-card').count(), 0);
       assert.deepEqual(unimplStudent.errors, []);
       await unimplStudent.context.close();
+
+      // Direct entry to Học sinh with NO assignments -> count unknown, notice MUST stay hidden, zero P1 requests
+      const emptyState = createState();
+      emptyState.assignments = [];
+      const emptyTeacher = await setupContext(browser, emptyState, 'teacher');
+      await emptyTeacher.page.goto(`${origin}/app/giao-vien/hoc-sinh?class=${classId}&tab=students`);
+      await emptyTeacher.page.locator('#class-tab-ACTIVE[aria-selected="true"]').waitFor();
+      await emptyTeacher.page.getByTestId(`member-summary-${memberA}`).waitFor();
+      await emptyTeacher.page.waitForTimeout(150);
+      assert.equal(await emptyTeacher.page.getByTestId('members-pending-consent').count(), 0);
+      assert.equal(emptyState.progressRequests.length, 0);
+      assert.deepEqual(emptyTeacher.errors, []);
+      await emptyTeacher.context.close();
     }
 
-    // 1. TEACHER FLOW: Direct entry to Học sinh tab -> lazy P5 summary -> A2 two-page pagination -> Wizard -> P1 two-page pagination
+    // 1. TEACHER FLOW: Direct entry to Học sinh tab -> pendingConsent P1(limit=1) + refresh invalidation ->
+    //    lazy P5 summary -> A2 two-page pagination -> Wizard -> P1 two-page pagination -> out-of-order guard
     const teacher = await setupContext(browser, state, 'teacher');
     const tp = teacher.page;
     await tp.emulateMedia({ colorScheme: 'dark' });
 
-    // Direct entry to Học sinh tab before any P1 board is loaded
+    // Direct entry to Học sinh tab fetches P1 page 1 (limit=1) of most recent ACTIVE assignment for pendingConsent
     await tp.goto(`${origin}/app/giao-vien/hoc-sinh?class=${classId}&tab=students`);
     await tp.locator('#class-tab-ACTIVE[aria-selected="true"]').waitFor();
     await tp.getByTestId(`member-summary-${memberA}`).waitFor();
     // Missing assignmentsDone must show "—" (NOT "0/2 bài")
     assert.equal((await tp.getByTestId(`member-summary-${memberA}`).locator('[aria-hidden="true"]').textContent()).trim(), '—');
     assert.equal((await tp.getByTestId(`member-summary-${memberA}`).textContent()).includes('0/'), false);
-    // pendingConsent count is unknown before any board loads -> notice MUST be hidden
-    assert.equal(await tp.getByTestId('members-pending-consent').count(), 0);
+    // Direct entry shows unnamed pendingConsent notice with positive count (1) and NO student names
+    const directNotice = tp.getByTestId('members-pending-consent');
+    await directNotice.waitFor();
+    const directNoticeText = (await directNotice.textContent()).trim();
+    assert.equal(directNoticeText, '1 học sinh chưa đồng ý điều khoản mới nên chưa hiển thị tại đây.');
+    for (const forbidden of ['Minh A.', 'Lan B.', 'Nam C.', '@']) {
+      assert.equal(directNoticeText.includes(forbidden), false, `Notice must stay anonymous, found ${forbidden}`);
+    }
+    assert.equal(state.progressRequests.length, 1);
+    assert.equal(state.progressRequests[0].aid, assignmentExistingId);
+    assert.equal(state.progressRequests[0].limit, '1');
+
+    // Refresh invalidates cached pendingConsent and refetches the updated count
+    state.boards.get(assignmentExistingId).summary.pendingConsent = 2;
+    await tp.locator('.class-member').first().getByRole('button', { name: 'Sửa', exact: true }).click();
+    await tp.locator('.class-member-edit button[type="submit"]').click();
+    await tp.waitForFunction(
+      () =>
+        document
+          .querySelector('[data-testid="members-pending-consent"]')
+          ?.textContent?.includes('2 học sinh chưa đồng ý'),
+    );
+    const refreshedNoticeText = (await directNotice.textContent()).trim();
+    for (const forbidden of ['Minh A.', 'Lan B.', 'Nam C.', '@']) {
+      assert.equal(refreshedNoticeText.includes(forbidden), false);
+    }
+    state.boards.get(assignmentExistingId).summary.pendingConsent = 1;
 
     // Open P5 drawer lazily for Minh A. -> populates summary pill from P5
     await tp.getByRole('button', { name: 'Xem bài tập của Minh A.', exact: true }).click();
@@ -890,13 +962,50 @@ async function run() {
     await tp.getByRole('dialog').getByRole('button', { name: 'Lưu thay đổi', exact: true }).click();
     await tp.getByRole('heading', { name: 'Gia đình 1 – Đã cập nhật', exact: true }).waitFor();
 
-    // Now that P1 board loaded pendingConsent = 1, switching to Học sinh tab shows the unnamed notice
+    // After editing the assignment (which invalidated revision), switching to Học sinh tab refetches & shows unnamed notice
     await tp.locator('#class-tab-ACTIVE').click();
     await tp.getByTestId('members-pending-consent').waitFor();
+    const afterEditNoticeText = (await tp.getByTestId('members-pending-consent').textContent()).trim();
+    assert.equal(afterEditNoticeText, '1 học sinh chưa đồng ý điều khoản mới nên chưa hiển thị tại đây.');
+    for (const forbidden of ['Minh A.', 'Lan B.', 'Nam C.', '@']) {
+      assert.equal(afterEditNoticeText.includes(forbidden), false);
+    }
 
-    // Cancel secondary assignment (load page 2 on A2 if needed -> open -> cancel confirm)
+    // Back to Bài tập list: verify out-of-order page-2 resolution cannot overwrite a new filter's list or cursor
     await tp.locator('#class-tab-ASSIGNMENTS').click();
     await tp.getByRole('button', { name: 'Danh sách bài tập', exact: true }).click();
+    await tp.getByTestId('hw-assignments-load-more').waitFor();
+    {
+      let hitPage2;
+      let releasePage2;
+      const page2Hit = new Promise(r => {
+        hitPage2 = r;
+      });
+      const page2Release = new Promise(r => {
+        releasePage2 = r;
+      });
+      state.delayedA2Page2 = { onHit: hitPage2, promise: page2Release };
+
+      await tp.getByTestId('hw-assignments-load-more').click();
+      await page2Hit;
+
+      // Change filter to Đang mở (ACTIVE) while old ALL page 2 is still in flight; new page 1 returns a cursor
+      await tp.locator('.hw-toolbar').getByRole('button', { name: /^Đang mở/ }).click();
+      await tp.getByTestId('hw-assignments-load-more').waitFor();
+      assert.equal(await tp.locator('.hw-assignment-card').count(), 1);
+
+      // Resolve old page 2 LAST -> stale overdue row & null cursor must be ignored
+      releasePage2();
+      await tp.waitForTimeout(150);
+      assert.equal(await tp.getByText('Bộ ký hiệu lớp sáng', { exact: true }).count(), 0);
+      assert.equal(await tp.getByTestId('hw-assignments-load-more').isVisible(), true);
+
+      // Return to Tất cả to continue cancellation check
+      await tp.locator('.hw-toolbar').getByRole('button', { name: /^Tất cả/ }).click();
+      await tp.getByTestId('hw-assignments-load-more').waitFor();
+    }
+
+    // Cancel secondary assignment (load page 2 on A2 if needed -> open -> cancel confirm)
     if (await tp.getByTestId('hw-assignments-load-more').isVisible()) {
       await tp.getByTestId('hw-assignments-load-more').click();
     }

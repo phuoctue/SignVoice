@@ -658,6 +658,69 @@ export function isAssignmentOverdue(assignment: Pick<TeacherAssignment, 'status'
   return assignment.status === 'ACTIVE' && Date.parse(assignment.dueAt) < now;
 }
 
+export function pickMostRecentActiveAssignment(
+  assignments: readonly TeacherAssignment[] | undefined,
+): TeacherAssignment | undefined {
+  if (!assignments?.length) return undefined;
+  let latest: TeacherAssignment | undefined;
+  let latestOpen = Number.NEGATIVE_INFINITY;
+  let latestDue = Number.NEGATIVE_INFINITY;
+  for (const item of assignments) {
+    if (item.status !== 'ACTIVE') continue;
+    const openMs = Date.parse(item.openAt);
+    const dueMs = Date.parse(item.dueAt);
+    if (!latest || openMs > latestOpen || (openMs === latestOpen && dueMs > latestDue)) {
+      latest = item;
+      latestOpen = openMs;
+      latestDue = dueMs;
+    }
+  }
+  return latest;
+}
+
+export type PaginatedQueryGuard = {
+  reset: () => { gen: number; signal: AbortSignal };
+  beginLoadMore: () => { gen: number; signal: AbortSignal };
+  invalidate: () => void;
+  isCurrent: (gen: number, signal: AbortSignal) => boolean;
+};
+
+/** Guards paginated page-1/load-more fetches so resets abort in-flight work and ignore out-of-order responses. */
+export function createPaginatedGuard(): PaginatedQueryGuard {
+  let generation = 0;
+  let pageController: AbortController | null = null;
+  let moreController: AbortController | null = null;
+
+  const abortMore = () => {
+    moreController?.abort();
+    moreController = null;
+  };
+
+  return {
+    reset() {
+      generation += 1;
+      pageController?.abort();
+      abortMore();
+      pageController = new AbortController();
+      return { gen: generation, signal: pageController.signal };
+    },
+    beginLoadMore() {
+      abortMore();
+      moreController = new AbortController();
+      return { gen: generation, signal: moreController.signal };
+    },
+    invalidate() {
+      generation += 1;
+      pageController?.abort();
+      pageController = null;
+      abortMore();
+    },
+    isCurrent(gen, signal) {
+      return !signal.aborted && generation === gen;
+    },
+  };
+}
+
 export function filterTeacherAssignments(
   items: readonly TeacherAssignment[],
   filter: TeacherAssignmentFilter,

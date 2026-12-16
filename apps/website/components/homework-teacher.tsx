@@ -42,6 +42,7 @@ import {
   boardSummaryCounts,
   cancelClassAssignment,
   createClassAssignment,
+  createPaginatedGuard,
   filterTeacherAssignments,
   formatAccuracy,
   formatActiveDuration,
@@ -398,44 +399,51 @@ function AssignmentProgressBoardView({
   const [confirmEdit, setConfirmEdit] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
 
+  const [boardGuard] = useState(createPaginatedGuard);
+
   const serverStatusFilter = statusFilter === 'ALL' ? undefined : statusFilter;
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: revision forces an explicit refresh.
   useEffect(() => {
-    const controller = new AbortController();
+    const { gen, signal } = boardGuard.reset();
     setBusy(true);
+    setLoadingMore(false);
     setErrorKind(null);
     setLoadMoreFailed(false);
     void getAssignmentProgress(request, classId, assignment.id, {
       status: serverStatusFilter,
-      signal: controller.signal,
+      signal,
     })
       .then(data => {
-        if (!controller.signal.aborted) {
+        if (boardGuard.isCurrent(gen, signal)) {
           setBoard(data);
           onPendingConsent?.(data.summary.pendingConsent);
         }
       })
       .catch(error => {
-        if (!controller.signal.aborted) {
+        if (boardGuard.isCurrent(gen, signal)) {
           setErrorKind(isRouteUnimplemented(error) ? 'not_ready' : 'failed');
         }
       })
       .finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
+        if (boardGuard.isCurrent(gen, signal)) setBusy(false);
       });
-    return () => controller.abort();
-  }, [request, classId, assignment.id, serverStatusFilter, revision, onPendingConsent]);
+    return () => boardGuard.invalidate();
+  }, [boardGuard, request, classId, assignment.id, serverStatusFilter, revision, onPendingConsent]);
 
   const loadMoreStudents = useCallback(async () => {
-    if (!board?.nextCursor || loadingMore) return;
+    if (busy || !board?.nextCursor || loadingMore) return;
+    const cursor = board.nextCursor;
+    const { gen, signal } = boardGuard.beginLoadMore();
     setLoadingMore(true);
     setLoadMoreFailed(false);
     try {
       const nextPage = await getAssignmentProgress(request, classId, assignment.id, {
         status: serverStatusFilter,
-        cursor: board.nextCursor,
+        cursor,
+        signal,
       });
+      if (!boardGuard.isCurrent(gen, signal)) return;
       setBoard(prev => {
         if (!prev) return nextPage;
         return {
@@ -445,11 +453,12 @@ function AssignmentProgressBoardView({
       });
       onPendingConsent?.(nextPage.summary.pendingConsent);
     } catch {
+      if (!boardGuard.isCurrent(gen, signal)) return;
       setLoadMoreFailed(true);
     } finally {
-      setLoadingMore(false);
+      if (boardGuard.isCurrent(gen, signal)) setLoadingMore(false);
     }
-  }, [board?.nextCursor, loadingMore, request, classId, assignment.id, serverStatusFilter, onPendingConsent]);
+  }, [busy, board?.nextCursor, loadingMore, boardGuard, request, classId, assignment.id, serverStatusFilter, onPendingConsent]);
 
   useEffect(() => {
     setEditDraft({
@@ -843,7 +852,7 @@ function AssignmentProgressBoardView({
               </>
             )}
 
-            {board.nextCursor && (
+            {!busy && board.nextCursor && (
               <div className="class-actions hw-load-more-row">
                 <button
                   type="button"
