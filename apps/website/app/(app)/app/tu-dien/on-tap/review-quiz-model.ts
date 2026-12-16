@@ -5,10 +5,11 @@ import { sessionExpired } from "../../../../../lib/auth-rules.ts";
 import { type ReviewCopy, serverText, viCopy } from "../../../../../lib/i18n/learning-review.ts";
 import { record } from "../../../../../lib/auth-session.ts";
 import { type AnswerMask, type AnswerMaskKind, usableDefinition } from "../../../../../lib/learning-text.ts";
+import { decodeSignTemplate, type SignTemplateRef } from "../../../../../lib/camera-practice-api.ts";
 import { isObjectId, videoMediaPattern } from "../library.ts";
 
-export type QuizFormat = "VIDEO_CHOICE" | "VIDEO_RECALL";
-export type QuizKind = QuizFormat | "CAMERA";
+export type QuizFormat = "CAMERA" | "VIDEO_CHOICE" | "VIDEO_RECALL";
+export type QuizKind = QuizFormat;
 export type QuizStatus = "DRAFT" | "COMPLETED" | "ABANDONED";
 export type RecallMatch = "EXACT" | "CLOSE" | "DIFFERENT" | "SKIPPED";
 export type RecallAssessment = "SAME_MEANING" | "REVIEW";
@@ -41,6 +42,12 @@ export type QuizQuestion = {
 	entryId: string;
 	topicId?: string;
 	studyPage?: number;
+	word?: string;
+	aliases?: string[];
+	meaningEn?: MeaningEn;
+	definition?: string;
+	recognizedLabel?: string;
+	signTemplate?: SignTemplateRef | null;
 	prompt: string;
 	videoPath?: string;
 	posterPath?: string;
@@ -206,10 +213,23 @@ function decodeQuestion(value: unknown): QuizQuestion | undefined {
 		typeof item.studyPage === "number" && Number.isSafeInteger(item.studyPage) && item.studyPage >= 1
 			? item.studyPage
 			: undefined;
+	const word = typeof item.word === "string" && item.word.trim() ? item.word.trim() : undefined;
+	const aliases = Array.isArray(item.aliases)
+		? item.aliases.filter((a): a is string => typeof a === "string" && a.trim().length > 0)
+		: undefined;
+	const definition = typeof item.definition === "string" && item.definition.trim() ? item.definition.trim() : undefined;
+	const recognizedLabel = typeof item.recognizedLabel === "string" ? item.recognizedLabel : undefined;
+	const signTemplate = item.signTemplate !== undefined ? decodeSignTemplate(item.signTemplate) : undefined;
 	return {
 		entryId: item.entryId.toLowerCase(),
 		...(isObjectId(item.topicId) ? { topicId: item.topicId.toLowerCase() } : {}),
 		...(studyPage ? { studyPage } : {}),
+		...(word ? { word } : {}),
+		...(aliases?.length ? { aliases } : {}),
+		...(item.meaningEn ? { meaningEn: decodeLearningMeaningEn(item.meaningEn) } : {}),
+		...(definition ? { definition } : {}),
+		...(recognizedLabel !== undefined ? { recognizedLabel } : {}),
+		...(signTemplate !== undefined ? { signTemplate } : {}),
 		prompt: safeText(item.prompt) || "Ký hiệu này có nghĩa là gì?",
 		...(videoPath ? { videoPath } : {}),
 		...(posterPath ? { posterPath } : {}),
@@ -378,9 +398,19 @@ export function quizAnswerMask(media: Pick<QuizQuestion, "answerMaskKind" | "ans
 	return media.answerMaskKind ?? media.answerMasked;
 }
 
-export function isQuestionDone(quiz: ReviewQuizData, index: number): boolean {
+export function isQuestionDone(
+	quiz: ReviewQuizData,
+	index: number,
+	recordedEntryIds?: ReadonlySet<string>,
+): boolean {
 	const question = quiz.questions[index];
 	if (!question) return false;
+	if (quiz.kind === "CAMERA") {
+		return Boolean(
+			recordedEntryIds?.has(question.entryId) ||
+				(typeof question.recognizedLabel === "string" && question.recognizedLabel.trim().length > 0),
+		);
+	}
 	if (quiz.kind === "VIDEO_CHOICE") {
 		const answer = quiz.answers[index] ?? "";
 		return Boolean(answer && question.options?.some((option) => option.value === answer));
@@ -394,23 +424,32 @@ export function isQuestionDone(quiz: ReviewQuizData, index: number): boolean {
 	return false;
 }
 
-export function countAnsweredQuestions(quiz: ReviewQuizData): number {
+export function countAnsweredQuestions(
+	quiz: ReviewQuizData,
+	recordedEntryIds?: ReadonlySet<string>,
+): number {
 	let done = 0;
 	for (let index = 0; index < quiz.questions.length; index += 1) {
-		if (isQuestionDone(quiz, index)) done += 1;
+		if (isQuestionDone(quiz, index, recordedEntryIds)) done += 1;
 	}
 	return done;
 }
 
-export function firstUnansweredIndex(quiz: ReviewQuizData): number {
+export function firstUnansweredIndex(
+	quiz: ReviewQuizData,
+	recordedEntryIds?: ReadonlySet<string>,
+): number {
 	for (let index = 0; index < quiz.questions.length; index += 1) {
-		if (!isQuestionDone(quiz, index)) return index;
+		if (!isQuestionDone(quiz, index, recordedEntryIds)) return index;
 	}
 	return 0;
 }
 
-export function isQuizComplete(quiz: ReviewQuizData): boolean {
-	return quiz.questions.length > 0 && countAnsweredQuestions(quiz) === quiz.questions.length;
+export function isQuizComplete(
+	quiz: ReviewQuizData,
+	recordedEntryIds?: ReadonlySet<string>,
+): boolean {
+	return quiz.questions.length > 0 && countAnsweredQuestions(quiz, recordedEntryIds) === quiz.questions.length;
 }
 
 export type ResultOutcome = "solid" | "assisted" | "review";

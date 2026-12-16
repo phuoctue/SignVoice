@@ -106,7 +106,7 @@ function PracticeLoading() {
   </section>;
 }
 
-const VideoPractice = dynamic(() => import("./video-practice"), {
+const TopicSentencePractice = dynamic(() => import("./topic-sentence-practice"), {
   loading: () => <PracticeLoading />,
 });
 
@@ -1038,7 +1038,7 @@ function TopicStudySession({
 								</div>
 							</section>
 						) : practice ? (
-							<VideoPractice
+							<TopicSentencePractice
 								key={`${id}-${page}`}
 								topicId={id}
 								accountId={accountId}

@@ -113,12 +113,14 @@ const reviewClientStub = `import {viCopy} from ${JSON.stringify(reviewCopyUrl)};
 const stubs = {
 	"dictionary-meaning": "VslDisclaimer",
 	"lucide-react":
-		"AlertCircle AlertTriangle ArrowLeft ArrowRight BookMarked BookOpen Camera Check CheckCircle2 ChevronDown ChevronUp Clock Eye HelpCircle History Keyboard Layers Lightbulb ListChecks LockKeyhole MessageSquareText Play RefreshCw Repeat RotateCcw ShieldAlert Sparkles Trophy X XCircle",
+		"AlertCircle AlertTriangle ArrowLeft ArrowRight BookMarked BookOpen Camera Check CheckCircle2 ChevronDown ChevronUp Clock Eye HelpCircle History Keyboard Layers Lightbulb ListChecks LockKeyhole MessageSquareText Play RefreshCw Repeat RotateCcw ShieldAlert ShieldCheck Sparkles Trophy X XCircle",
 	"app-link": "AppLink",
 	"app-shell": "AppHeaderContent",
 	"sign-video": "SignVideo",
 	button: "Button",
 	"learn-controls": "LearningError LearningPager LearningRefresh",
+	"camera-recall-card": "CameraRecallCard",
+	"combined-review-session": "CombinedReviewSession",
 };
 
 const pushedRoutes = [];
@@ -351,21 +353,12 @@ if (scenario === "words-only-format-memory") {
 	};
 	mount(() => ({ type: TodayReviewScreen, props: {} }));
 	await settle();
-	assert.equal(byTestId("today-review-plan")?.props?.["data-flow"], "words_only");
 	assert.equal(text(byTestId("today-review-daily-progress")), "2/10");
 	assert.equal(text(byTestId("today-review-remaining")), "8 lượt");
-	assert.equal(byTestId("today-format-choice")?.props?.["aria-pressed"], true);
-	assert.match(text(byTestId("today-review-format-note")), /Mặc định trên web/);
-
-	// Switch to RECALL and verify persistence across remount
-	byTestId("today-format-recall").props.onClick();
-	await settle();
-	assert.equal(byTestId("today-format-recall")?.props?.["aria-pressed"], true);
-
-	mount(() => ({ type: TodayReviewScreen, props: {} }));
-	await settle();
-	assert.equal(byTestId("today-format-recall")?.props?.["aria-pressed"], true);
-	assert.match(text(byTestId("today-review-format-note")), /đã chọn trước đó/);
+	assert.ok(byTestId("today-review-privacy"), "Privacy notice must be visible");
+	assert.equal(byTestId("today-format-choice"), undefined, "Choice picker must be removed");
+	assert.equal(byTestId("today-format-recall"), undefined, "Typing picker must be removed");
+	assert.ok(byTestId("today-review-start-btn"), "Camera start button must be shown");
 	console.log(JSON.stringify({ ok: true }));
 } else if (scenario === "sentences-only") {
 	globalThis.__request = async (path, decode) => {
@@ -395,12 +388,8 @@ if (scenario === "words-only-format-memory") {
 	};
 	mount(() => ({ type: TodayReviewScreen, props: {} }));
 	await settle();
-	assert.equal(byTestId("today-review-plan")?.props?.["data-flow"], "sentences_only");
-	assert.ok(byTestId("today-review-sentence-primary"));
-	assert.equal(
-		byTestId("today-review-sentences-cta")?.props?.href,
-		"/app/tu-dien/on-tap/cau?source=today",
-	);
+	assert.ok(byTestId("today-review-sentence-list"));
+	assert.match(text(byTestId("today-review-start-btn")), /Bắt đầu ôn câu/);
 	console.log(JSON.stringify({ ok: true }));
 } else if (scenario === "mixed-over-30") {
 	globalThis.__request = async (path, decode) => {
@@ -440,12 +429,21 @@ if (scenario === "words-only-format-memory") {
 	};
 	mount(() => ({ type: TodayReviewScreen, props: {} }));
 	await settle();
-	assert.equal(byTestId("today-review-plan")?.props?.["data-flow"], "mixed");
-	assert.match(text(byTestId("today-review-sentence-cap-note")), /42 câu/);
-	assert.match(text(byTestId("today-review-sentence-cap-note")), /30 câu/);
+	assert.equal(byTestId("today-mode-combined")?.props?.["aria-pressed"], true);
+	assert.match(text(byTestId("today-review-start-btn")), /Bắt đầu ôn kết hợp/);
 	console.log(JSON.stringify({ ok: true }));
 } else if (scenario === "word-completion-to-sentences") {
 	globalThis.__request = async (path, decode) => {
+		if (path === "/api/v1/learning/camera-policy") {
+			return decode({
+				enabled: true,
+				thresholds: { score: 0.5, quality: 0.8 },
+				scorerVersion: "landmark-dtw-v2",
+				requiredForProgress: false,
+				bypassReasons: ["NO_CAMERA"],
+				allowedTemplateStatuses: ["READY"],
+			});
+		}
 		if (path === "/api/v1/learning/quizzes/444444444444444444444444") {
 			return decode({
 				_id: "444444444444444444444444",

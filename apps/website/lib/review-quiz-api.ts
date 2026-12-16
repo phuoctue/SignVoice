@@ -122,3 +122,29 @@ export function submitReviewQuiz(
 		signal,
 	});
 }
+
+export function saveReviewQuizCapture(
+	request: SessionRequest,
+	quizId: string,
+	payload: {
+		entryId: string;
+		recognizedLabel: string;
+		score?: number;
+		quality?: number;
+		durationMs?: number;
+	},
+	signal?: AbortSignal,
+): Promise<ReviewQuizData> {
+	const body: Record<string, unknown> = {
+		entryId: payload.entryId.toLowerCase(),
+		recognizedLabel: payload.recognizedLabel,
+		...(typeof payload.score === "number" ? { score: payload.score } : {}),
+		...(typeof payload.quality === "number" ? { quality: payload.quality } : {}),
+		...(typeof payload.durationMs === "number" ? { durationMs: payload.durationMs } : {}),
+	};
+	return request(`/api/v1/learning/quizzes/${quizId}/captures`, decodeReviewQuiz, {
+		method: "PATCH",
+		body,
+		signal,
+	});
+}
