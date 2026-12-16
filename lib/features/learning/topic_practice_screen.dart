@@ -30,6 +30,7 @@ class TopicPracticeScreen extends StatefulWidget {
     this.onCompleted,
     this.initialSession,
     this.mistakesEntryIds,
+    this.assignmentId,
   });
 
   final String topicId;
@@ -40,6 +41,7 @@ class TopicPracticeScreen extends StatefulWidget {
   final void Function(PracticeCompleteSummary)? onCompleted;
   final PracticeSession? initialSession;
   final List<String>? mistakesEntryIds;
+  final String? assignmentId;
 
   @override
   State<TopicPracticeScreen> createState() => _TopicPracticeScreenState();
@@ -168,6 +170,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
         : await widget.service.createPracticeSession(
             widget.topicId,
             page: widget.page,
+            assignmentId: widget.assignmentId,
           );
     sessionId = value.sessionId;
     await remember(sessionId);
@@ -312,6 +315,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       questionId: payload.questionId,
       optionId: payload.optionId,
       attempt: payload.attempt,
+      assignmentId: widget.assignmentId,
     );
     // A replay's remaining count is historical: always reconcile through GET.
     final value = await widget.service.getPracticeSession(sessionId!);
@@ -359,11 +363,14 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
     final value = await widget.service.completePractice(
       sessionId!,
       skipRemaining: skipRemaining,
+      assignmentId: widget.assignmentId,
     );
     summary = value;
     widget.onCompleted?.call(value);
     await remember(null);
-    await _maybeStartSentenceStage();
+    if (widget.assignmentId == null) {
+      await _maybeStartSentenceStage();
+    }
     top();
   }
 
@@ -529,6 +536,7 @@ class _TopicPracticeScreenState extends State<TopicPracticeScreen>
       sessionId!,
       questionId: payload.questionId,
       attemptId: payload.attemptId,
+      assignmentId: widget.assignmentId,
     );
     final fresh = await widget.service.getPracticeSession(sessionId!);
     pendingCamera = null;

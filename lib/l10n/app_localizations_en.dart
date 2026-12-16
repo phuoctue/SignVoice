@@ -8176,4 +8176,116 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get learnRecordingDurationRangeLabel =>
       'Recording duration (2–8 seconds)';
+
+  @override
+  String get hwStudentSection => 'Assignments';
+
+  @override
+  String get hwStudentTodo => 'To do';
+
+  @override
+  String get hwStudentOverdue => 'Overdue';
+
+  @override
+  String get hwStudentDone => 'Done';
+
+  @override
+  String get hwStudentEmpty => 'No assignments in this view.';
+
+  @override
+  String get hwStudentContinue => 'Continue';
+
+  @override
+  String get hwStudentDoHomework => 'Start practice';
+
+  @override
+  String get hwStudentViewDetail => 'Assignment details';
+
+  @override
+  String get hwStudentItemsTitle => 'Assigned items';
+
+  @override
+  String get hwStudentItemTodo => 'To do';
+
+  @override
+  String get hwStudentItemReview => 'Needs review';
+
+  @override
+  String get hwStudentItemDone => 'Done';
+
+  @override
+  String get hwStudentItemUnavailable => 'Unavailable';
+
+  @override
+  String get hwStatusNotStarted => 'Not started';
+
+  @override
+  String get hwStatusInProgress => 'In progress';
+
+  @override
+  String get hwStatusDone => 'Done';
+
+  @override
+  String get hwStatusDoneLate => 'Done late';
+
+  @override
+  String get hwStatusLate => 'Late';
+
+  @override
+  String hwDueAt(String date) {
+    return 'Due: $date';
+  }
+
+  @override
+  String hwActiveTimeEstimate(String duration) {
+    return 'Time (est.): $duration';
+  }
+
+  @override
+  String get hwMinShort => 'm';
+
+  @override
+  String get hwSecShort => 's';
+
+  @override
+  String get hwLoading => 'Loading assignments…';
+
+  @override
+  String get hwLoadMore => 'Load more';
+
+  @override
+  String get hwMorePagesHint =>
+      'No matching assignments in the loaded pages yet. Select \"Load more\" to check remaining pages.';
+
+  @override
+  String get hwLoadFailed => 'Unable to load assignments.';
+
+  @override
+  String get hwNotReady => 'Homework feature is not ready yet';
+
+  @override
+  String get hwUnavailable =>
+      'This assignment is no longer available or you have not accepted the updated consent.';
+
+  @override
+  String get hwOpenItemFailed =>
+      'Unable to open this assignment item. Please try again.';
+
+  @override
+  String get hwConsent2026Banner =>
+      'Class sharing terms updated to version 2026-12-16: adds start/completion times, estimated active time and accuracy within assigned work only. Email, camera videos, outside activity and other classes remain private.';
+
+  @override
+  String get hwConsent2026Detail =>
+      'Version 2026-12-16: Your teacher sees your alias, assignment progress, start/completion times, estimated active time and accuracy within assigned work. Email, camera videos, activity outside assignments and other classes are never shared.';
+
+  @override
+  String get hwMarkRemembered => 'Mark as remembered';
+
+  @override
+  String get hwReviewItem => 'Review this sign';
+
+  @override
+  String get hwAssignmentContextBanner =>
+      'Working inside assignment context · Camera off by default';
 }

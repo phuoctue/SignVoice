@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { presentationCursor, presentationShareCodeGroups, presentationStudentHref, presentationWord, needsPresentationReview, createPresentationCache, readPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
+import { presentationCursor, presentationShareCodeGroups, presentationStudentHref, presentationWord, needsPresentationReview, createPresentationCache, readPresentation, refreshPresentation, slideTarget, watchPresentation } from "../lib/presentation-data.ts";
 import { sharedCode } from "./(app)/app/tu-dien/bo-suu-tap/collection-data.ts";
 import { decodeLibraryEntry } from "./(app)/app/tu-dien/library.ts";
 
@@ -354,4 +354,108 @@ test("leaving a presentation aborts revalidation and ignores its late response",
   t.mock.timers.tick(600_000);
   watcher.refresh();
   assert.equal(updates, 0);
+});
+
+test("owner presentation coalesces duplicate refreshes to <=4 waves in 120s with no overlapping waves", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const source = { kind: "owner" as const, id };
+  let waves = 0, active = 0, maxActive = 0;
+  let release: (() => void) | undefined;
+  const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+  const watcher = watchPresentation(source, 1, () => {}, async page => {
+    waves++; active++; maxActive = Math.max(maxActive, active);
+    await new Promise<void>(resolve => { release = resolve; });
+    active--;
+    return { data: { title: "Lesson", items: [], total: 20, pages: 1, page } };
+  });
+  try {
+    assert.equal(waves, 1);
+    // SSE connect refetch and duplicate focus while initial wave is in flight coalesce.
+    const dup1 = refreshPresentation(source, { passive: true });
+    const dup2 = watcher.refresh();
+    assert.equal(waves, 1);
+    release?.();
+    await Promise.all([dup1, dup2, flush()]);
+    // Another refetch right after completion (2s) stays coalesced.
+    t.mock.timers.tick(2_000);
+    await refreshPresentation(source, { passive: true });
+    assert.equal(waves, 1);
+    // Simulate 30s realtime refetches over 120s; 60s fallback timer resets and must not double-fire.
+    for (const delay of [28_000, 30_000, 30_000, 30_000]) {
+      t.mock.timers.tick(delay);
+      const run = refreshPresentation(source, { passive: true });
+      // Duplicate focus/refetch during in-flight wave shares the same wave.
+      void watcher.refresh();
+      release?.();
+      await run;
+      await flush();
+    }
+    assert.equal(waves - 1, 4, "expected at most 4 lesson-read waves after first load in 120s");
+    assert.equal(maxActive, 1, "lesson-read waves must never overlap");
+  } finally { watcher.stop(); }
+});
+
+test("owner presentation force invalidation detects revocation immediately and coalesces while in flight", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const source = { kind: "owner" as const, id };
+  const states: Array<{ problem?: string; title?: string }> = [];
+  let waves = 0, active = 0, maxActive = 0, revoked = false;
+  let release: (() => void) | undefined;
+  const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+  const watcher = watchPresentation(source, 1, result => states.push({ problem: result.problem, title: result.data?.title }), async page => {
+    const wave = ++waves; active++; maxActive = Math.max(maxActive, active);
+    await new Promise<void>(resolve => { release = resolve; });
+    active--;
+    return wave > 1 && revoked ? { problem: "gone" } : { data: { title: "Lesson", items: [], total: 20, pages: 1, page } };
+  });
+  try {
+    // Two collection-teaching events arrive while first wave is in flight.
+    revoked = true;
+    void refreshPresentation(source, { force: true });
+    void refreshPresentation(source, { force: true });
+    assert.equal(waves, 1, "no overlapping wave while initial wave is in flight");
+    release?.();
+    await flush();
+    // Exactly one coalesced follow-up wave starts immediately and detects revocation.
+    assert.equal(waves, 2);
+    release?.();
+    await flush();
+    assert.deepEqual(states.at(-1), { problem: "gone", title: undefined });
+    assert.equal(maxActive, 1);
+    t.mock.timers.tick(120_000);
+    await refreshPresentation(source, { force: true });
+    assert.equal(waves, 2, "stopped after gone");
+  } finally { watcher.stop(); }
+});
+
+test("hidden tab skips background owner presentation polls and resumes on visibility", async (t) => {
+  const previousDocument = globalThis.document;
+  const doc = { hidden: false };
+  Object.assign(globalThis, { document: doc });
+  t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
+  const source = { kind: "owner" as const, id };
+  let waves = 0;
+  const flush = () => new Promise<void>(resolve => setImmediate(resolve));
+  const watcher = watchPresentation(source, 1, () => {}, async page => {
+    waves++;
+    return { data: { title: "Lesson", items: [], total: 20, pages: 1, page } };
+  });
+  try {
+    await flush();
+    assert.equal(waves, 1);
+    doc.hidden = true;
+    t.mock.timers.tick(60_000);
+    await refreshPresentation(source, { passive: true });
+    t.mock.timers.tick(60_000);
+    await refreshPresentation(source, { force: true });
+    await flush();
+    assert.equal(waves, 1, "0 background waves while tab is hidden");
+    doc.hidden = false;
+    await watcher.refresh();
+    await flush();
+    assert.equal(waves, 2, "deferred invalidation refreshes immediately on visibility");
+  } finally {
+    watcher.stop();
+    Object.assign(globalThis, { document: previousDocument });
+  }
 });

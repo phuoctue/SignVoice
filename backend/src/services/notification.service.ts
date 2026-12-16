@@ -143,6 +143,7 @@ export async function deliverNotificationBatch(send = sendPush, onlyUser?: Types
           if (!currentUser?.isActive() || currentUser.passwordVersion !== activeSession.passwordVersion ||
               sessionEpoch(currentUser.sessionRevocationEpoch) !== sessionEpoch(activeSession.userEpoch)) break;
           await assertSessionChain(activeSession);
+          // Data-only delivery lets Android reject queued pushes for a logged-out account.
           const unreadCount = await UserNotification.countDocuments({userId: device.userId, read: false, expiresAt: {$gt: new Date()}});
           // Reviewer text stays in the authenticated inbox, never on the lock screen.
           await send(device.token, notice.kind === 'TEACHER' ? {...notice.toObject(),

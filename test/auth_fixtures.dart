@@ -14,14 +14,18 @@ import 'package:sign_voice/services/learning/learning_service.dart';
 
 class DemoLearningService extends LearningService {
   @override
-  Future<StudyCursor?> studyCursor(String topicId, {String? entryId}) async =>
-      null;
+  Future<StudyCursor?> studyCursor(
+    String topicId, {
+    String? entryId,
+    String? assignmentId,
+  }) async => null;
   @override
   Future<StudyCursor> saveStudyCursor(
     String topicId,
     String entryId,
-    int expectedVersion,
-  ) async => StudyCursor.fromJson({
+    int expectedVersion, {
+    String? assignmentId,
+  }) async => StudyCursor.fromJson({
     'entryId': entryId,
     'version': expectedVersion + 1,
     'page': 1,
@@ -99,6 +103,7 @@ class DemoLearningService extends LearningService {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async {
     final filtered = words
         .where((w) => stage == 'ALL' || w['stage'] == stage)
@@ -113,7 +118,7 @@ class DemoLearningService extends LearningService {
   }
 
   @override
-  Future<void> start(String id) async {
+  Future<void> start(String id, {String? assignmentId}) async {
     enrolled = true;
   }
 

@@ -479,8 +479,14 @@ class RevisionFixture extends fixtures.FixtureLearning {
     String id, {
     int page = 1,
     String stage = 'ALL',
+    String? assignmentId,
   }) async {
-    final result = await super.topic(id, page: page, stage: stage);
+    final result = await super.topic(
+      id,
+      page: page,
+      stage: stage,
+      assignmentId: assignmentId,
+    );
     result.items.first['signTemplate']['version'] = 'v$revision';
     result.items.first['imageUrls'] = [
       '/sign-media/${(revision == 1 ? 'b' : 'd') * 64}-1.jpg',

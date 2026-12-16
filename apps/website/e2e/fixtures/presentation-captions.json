@@ -58,5 +58,32 @@
     "word": "chị",
     "notes": "Nguồn: Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz). Archive không kèm văn bản giấy phép riêng. Video bỏ âm thanh, chuyển H.264; 5 ảnh theo thứ tự thời gian. Nhãn theo nguồn; chưa xác nhận chuyên gia về nghĩa và phương ngữ. SHA256 gốc: 4ba41480c285ef8dd2c00210bcc2f5476ae9574ac8d09f21f8f780212cd405e5.",
     "videoUrl": "/sign-media/e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a.mp4"
+  },
+  {
+    "word": "con nai",
+    "notes": "QIPEDC",
+    "videoUrl": "/sign-media/0551b795f9679df95e539ba47a0bb2f5d17323e25967fa1b14f8ac0a3a490084.mp4"
+  },
+  {
+    "word": "đồng hồ báo thức",
+    "notes": "VieSign-10K clip T regression R4",
+    "videoUrl": "/sign-media/5ba502a7ed2485e78ef90581c4526c758e0ec69bf4ff3d86d7999c29bcef5181.mp4"
+  },
+  {
+    "word": "tập thể",
+    "notes": "QIPEDC regression R4",
+    "videoUrl": "/sign-media/0a717c6f4f10f39aec69c65b550914cd389a879eb005a03afc5875ab2bb206f8.mp4"
+  },
+  {
+    "word": "green-instructions",
+    "notes": "Green instructional subtitle regression",
+    "captionRegion": "bottom",
+    "videoUrl": "/sign-media/0c1acb73299f0960068b97977efdf5e2e4746f75194b9f86b0443460bfcec3f4.mp4"
+  },
+  {
+    "word": "green-introduction",
+    "notes": "Green two-line subtitle regression",
+    "captionRegion": "bottom",
+    "videoUrl": "/sign-media/94a26eb2dac3ff16e15c0c403f78dbd9db7b1dea346f844dbaa0d6703e3f9b17.mp4"
   }
 ]

@@ -53,6 +53,10 @@ class AppRoute {
           (parts.length == 3 &&
               parts[0] == 'learn' &&
               const {'topic', 'quiz'}.contains(parts[1]));
+      final assignments =
+          parts.length == 2 &&
+          parts[0] == 'assignments' &&
+          RegExp(r'^[a-f0-9]{24}$').hasMatch(parts[1]);
       final detail =
           parts.length == 2 &&
           const {'dictionary', 'conversations'}.contains(parts[0]);
@@ -81,7 +85,7 @@ class AppRoute {
           parts[0] == 'staff' &&
           const {'content', 'users'}.contains(parts[1]);
       if (path.startsWith('/') &&
-          (learning || detail || admin || staff || collections)) {
+          (learning || assignments || detail || admin || staff || collections)) {
         return AppRoute._(
           uri,
           screenId: learning ? uri.toString() : path,
