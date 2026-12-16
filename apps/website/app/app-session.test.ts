@@ -333,13 +333,17 @@ function displayFixture(t: TestContext) {
 
 test("navigates only to Next screens", () => {
   assert.deepEqual(desktopRoutes.map((route) => route.next), [
-    "/app", "/app/giao-tiep", "/app/tu-dien", "/app/hoi-thoai",
+    "/app", "/app/giao-tiep", "/app/tu-dien", "/app/lop-cua-toi", "/app/hoi-thoai",
   ]);
   assert.deepEqual(mobileRoutes.map((route) => route.next), [
-    "/app", "/app/tu-dien", "/app/hoi-thoai", "/app/ho-so",
+    "/app", "/app/tu-dien", "/app/lop-cua-toi", "/app/hoi-thoai", "/app/ho-so",
+  ]);
+  assert.deepEqual(mobileRoutes.map((route) => route.label), [
+    "Trang chủ", "Học tập", "Lớp học", "Lịch sử", "Cá nhân",
   ]);
   for (const routes of [desktopRoutes, mobileRoutes]) {
     assert.equal(routes.find((route) => route.next === "/app/tu-dien")?.label, "Học tập");
+    assert.equal(routes.find((route) => route.next === "/app/lop-cua-toi")?.label, "Lớp học");
   }
   for (const route of appRoutes) assert.equal(safeReturn(route.next), route.next);
   assert.ok(appRoutes.includes(dictionaryBrowseRoute));
@@ -423,9 +427,9 @@ test("restores verified account display settings in the background and ignores a
   pending.resolve(success({ fontSize: 20, highContrast: true }));
   await loading;
   assert.equal(store.getItem("signvoice-font-size"), "20");
-  assert.equal(store.getItem("signvoice-contrast"), "high");
+  assert.equal(store.getItem("signvoice-contrast"), null);
   assert.equal(styles.get("--app-font-scale"), "1.25");
-  assert.equal(dataset.contrast, "high");
+  assert.equal(dataset.contrast, undefined);
   await session.restoreDisplayPrefs(result.isGuest, () => true);
   assert.equal(reads, 2);
   assert.equal(store.getItem("signvoice-font-size"), "20");
@@ -461,7 +465,7 @@ test("a background display settings response preserves a newer local choice", as
   const { store, styles } = displayFixture(t);
   const pending = Promise.withResolvers<unknown>();
   const loading = loadDisplayPrefs(() => pending.promise, () => true);
-  applyDisplayPrefs(18, false);
+  applyDisplayPrefs(18);
   pending.resolve({ fontSize: 24, highContrast: true });
   await loading;
   assert.equal(store.getItem("signvoice-font-size"), "18");

@@ -10,13 +10,13 @@ import importlib.util
 import io
 import json
 import math
+import re
 from pathlib import Path
 import subprocess
 import sys
 import zipfile
 
 import cv2
-import imageio_ffmpeg
 import numpy as np
 import requests
 
@@ -31,12 +31,15 @@ RECIPE = 'rgb-reference-h264-640-crf23-5frames-v2'
 VISUAL_SOURCE_PREFERENCES = {'chào': 'namwu/ViSignLanguage-Video'}
 
 
-def clarity(path):
+def clarity(path, managed=False):
     cap = cv2.VideoCapture(str(path))
     try:
         count, fps = cap.get(cv2.CAP_PROP_FRAME_COUNT), cap.get(cv2.CAP_PROP_FPS)
         width, height = cap.get(cv2.CAP_PROP_FRAME_WIDTH), cap.get(cv2.CAP_PROP_FRAME_HEIGHT)
-        if not (fps > 0 and .4 <= count/fps <= 20 and min(width, height) >= 160):
+        if not (fps > 0 and count > 0 and min(width, height) > 0):
+            raise ValueError('Invalid video metadata')
+        # Source admission limits do not apply to already imported low-res/long clips.
+        if not managed and not (.4 <= count/fps <= 20 and min(width, height) >= 160):
             raise ValueError('Unsupported duration or resolution')
         sharpness, exposure, clutter, frames = [], [], [], []
         for fraction in (.15, .325, .5, .675, .85):
@@ -65,6 +68,8 @@ def clarity(path):
 
 
 def transcode(job):
+    import imageio_ffmpeg
+
     source, target, media_id = job
     _, frames = clarity(source)
     video = target / f'{media_id}.mp4'
@@ -78,22 +83,66 @@ def transcode(job):
                         '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-map_metadata', '-1',
                         str(partial)], check=True, timeout=120, capture_output=True)
         partial.replace(video)
+    write_frames(frames, target, media_id)
+    return media_id
+
+
+def write_frames(frames, target, media_id, only_missing=False):
+    written = []
     for i, frame in enumerate(frames, 1):
+        image = target / f'{media_id}-{i}.jpg'
+        if only_missing and image.exists():
+            continue
         factor = min(1, 640/max(frame.shape[:2]))
         frame = cv2.resize(frame, None, fx=factor, fy=factor)
-        if not cv2.imwrite(str(target / f'{media_id}-{i}.jpg'), frame, [cv2.IMWRITE_JPEG_QUALITY, 88]):
+        payload = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 88])
+        if not payload[0]:
             raise ValueError('Image write failed')
-    return media_id
+        # Exclusive creation protects completed assets when resuming a repair.
+        with image.open('xb' if only_missing else 'wb') as stream:
+            stream.write(payload[1].tobytes())
+        written.append(image)
+    return written
+
+
+def repair_missing_frames(media):
+    videos = sorted(p for p in media.glob('*.mp4') if re.fullmatch(r'[a-f0-9]{64}', p.stem))
+    missing = [p for p in videos if any(not (media / f'{p.stem}-{i}.jpg').exists() for i in range(1, 6))]
+    frameless = lambda: sum(not any((media / f'{p.stem}-{i}.jpg').is_file() for i in range(1, 6)) for p in videos)
+    before, written = frameless(), []
+    for video in missing:
+        # Managed MP4s are the local input; use the original sampling/resize/JPEG recipe.
+        try:
+            _, frames = clarity(video, managed=True)
+        except ValueError as error:
+            raise ValueError(f'{video.name}: {error}') from error
+        written.extend(write_frames(frames, media, video.stem, only_missing=True))
+    return dict(videos=len(videos), frameless_before=before, frameless_after=frameless(),
+                repaired_videos=len(missing), frames_written=len(written),
+                bytes_written=sum(p.stat().st_size for p in written),
+                files=[dict(name=p.name, bytes=p.stat().st_size, sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in written])
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--archive', required=True, type=Path)
+    parser.add_argument('--archive', type=Path)
+    parser.add_argument('--only-missing', action='store_true', help='Repair local managed MP4 frame sets without network or import')
     parser.add_argument('--vocabulary', type=Path)
     parser.add_argument('--all-words', action='store_true')
-    parser.add_argument('--output', required=True, type=Path)
+    parser.add_argument('--output', type=Path)
     parser.add_argument('--media', required=True, type=Path)
     args = parser.parse_args()
+    if args.only_missing:
+        if not args.media.is_dir():
+            parser.error('--media must be an existing local directory')
+        result = repair_missing_frames(args.media)
+        if args.output:
+            args.output.mkdir(parents=True, exist_ok=True)
+            (args.output / 'missing-frames.json').write_text(json.dumps(result, indent=2), encoding='utf8')
+        print(json.dumps({k: v for k, v in result.items() if k != 'files'}))
+        return
+    if args.archive is None or args.output is None:
+        parser.error('--archive and --output are required for import')
     if not args.all_words and args.vocabulary is None:
         parser.error('Use --all-words or --vocabulary')
     args.output.mkdir(parents=True, exist_ok=True)

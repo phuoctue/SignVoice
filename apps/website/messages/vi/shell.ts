@@ -7,8 +7,6 @@ export default {
   fontSize: "Cỡ chữ",
   standard: "Tiêu chuẩn",
   large: "Lớn",
-  contrast: "Tương phản",
-  high: "Cao",
   language: "Ngôn ngữ / Language",
   localeSaveFailed: "Không lưu được ngôn ngữ trên thiết bị này.",
   localeSyncFailed: "Chưa đồng bộ được ngôn ngữ với tài khoản. Hãy thử lại.",

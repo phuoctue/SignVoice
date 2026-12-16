@@ -6,11 +6,49 @@ import request from 'supertest';
 import {createApp} from '../src/app';
 import {Types} from 'mongoose';
 import {availableTopicImage, exploreTopics, topicImages} from '../src/services/learning.service';
-vi.mock('node:fs', async () => ({...await vi.importActual<typeof import('node:fs')>('node:fs'), readdirSync:vi.fn(() => ['a'.repeat(64)+'-1.jpg', 'a'.repeat(64)+'-2.jpg'])}));
+import express from 'express';
+import {mkdirSync, writeFileSync, unlinkSync, rmdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+import {randomUUID} from 'node:crypto';
+import {createSignMediaRouter} from '../src/routes/sign-media.routes';
+vi.mock('node:fs', async () => ({...await vi.importActual<typeof import('node:fs')>('node:fs'), readdirSync:vi.fn(() => ['a'.repeat(64)+'-1.jpg', 'a'.repeat(64)+'-2.jpg', 'c'.repeat(64)+'-2.jpg', 'e'.repeat(64)+'-1.jpg', 'f'.repeat(64)+'-1.jpg'])}));
 const firstImage = '/sign-media/' + 'a'.repeat(64) + '-1.jpg';
 const secondImage = '/sign-media/' + 'a'.repeat(64) + '-2.jpg';
 beforeAll(connectDatabase);
 afterAll(disconnectDatabase);
+it('serves catalog covers from published videos, skips frameless words and denies unpublished sources', async () => {
+  const folder = path.join(tmpdir(), 'signvoice-topicavfix', randomUUID());
+  mkdirSync(folder, {recursive:true});
+  const frames = ['c'.repeat(64)+'-2.jpg', 'e'.repeat(64)+'-1.jpg', 'f'.repeat(64)+'-1.jpg', 'e'.repeat(64)+'.mp4'];
+  frames.forEach(file => writeFileSync(path.join(folder, file), Buffer.from([0xff,0xd8,0xff,0xd9])));
+  try {
+    const owner = new Types.ObjectId();
+    const topics = await Category.create(['video-only','next-word','unpublished','frameless'].map(name => ({name,slug:`fix1-${name}`,status:'ACTIVE'})));
+    const [video] = await DictionaryEntry.create([
+      {word:'Video only',definition:'Existing second frame',categoryId:topics[0]._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://old.example/sign-media/'+ 'c'.repeat(64)+'.mp4'},
+      {word:'First broken',definition:'No available frame',categoryId:topics[1]._id,createdBy:owner,status:'PUBLISHED',videoUrl:'/sign-media/'+ 'd'.repeat(64)+'.mp4'},
+      {word:'Later valid',definition:'Direct available image',categoryId:topics[1]._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/word.mp4',thumbnailUrl:'/sign-media/'+frames[1]},
+      {word:'Private video',definition:'Not published',categoryId:topics[2]._id,createdBy:owner,status:'DRAFT',videoUrl:'/sign-media/'+ 'f'.repeat(64)+'.mp4',thumbnailUrl:'/sign-media/'+frames[2]},
+      {word:'No poster',definition:'Media follow-up',categoryId:topics[3]._id,createdBy:owner,status:'PUBLISHED',videoUrl:'/sign-media/'+ 'd'.repeat(64)+'.mp4'},
+    ]);
+    const app = express().use('/sign-media',createSignMediaRouter(folder)).use(await createApp());
+    const catalog = await Promise.all(topics.map(topic => request(app).get('/api/v1/categories/'+topic.slug).expect(200)));
+    const covers = catalog.map(response => response.body.data.imageUrl);
+    expect(covers).toEqual(['/sign-media/'+frames[0],'/sign-media/'+frames[1],'','']);
+    for (const cover of covers.filter(Boolean)) await request(app).get(cover).expect(200).expect('Content-Type',/image\/jpeg/);
+    await request(app).get('/sign-media/'+frames[3]).expect(404);
+    await request(app).get('/sign-media/'+frames[2]).expect(404);
+    await DictionaryEntry.updateOne({_id:video._id},{$set:{status:'DRAFT'}});
+    await request(app).get(covers[0]).expect(404);
+    const clock = vi.spyOn(Date,'now').mockReturnValue(Date.now()+16000);
+    try {expect((await topicImages([topics[0]._id])).get(String(topics[0]._id))).toBe('');}
+    finally {clock.mockRestore();}
+  } finally {
+    frames.forEach(file => unlinkSync(path.join(folder,file)));
+    rmdirSync(folder);
+  }
+});
 it('uses the first available image across words, including images and derived thumbnails', async () => {
   const owner=new Types.ObjectId();
   const topics=await Category.create([0,1,2].map(i=>({name:`Media fallback ${i}`,slug:`v44-media-${i}`,status:'ACTIVE'})));
@@ -18,7 +56,6 @@ it('uses the first available image across words, including images and derived th
     {word:'First',definition:'Missing image',categoryId:t._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',thumbnailUrl:'/sign-media/'+ 'b'.repeat(64)+'-1.jpg'},
     {word:'Second',definition:'Available image',categoryId:t._id,createdBy:owner,status:'PUBLISHED',videoUrl:'https://example.com/test.mp4',...(i===0?{thumbnailUrl:firstImage}:i===1?{imageUrls:[secondImage]}:{videoUrl:'https://example.com/sign-media/'+ 'a'.repeat(64)+'.mp4'})},
   ]));
-  await DictionaryEntry.updateOne({categoryId:topics[2]._id,word:'Second'},{$set:{videoUrl:'/sign-media/'+'a'.repeat(64)+'.mp4'}});
   const images=await topicImages(topics.map(t=>t._id));
   const page=await exploreTopics(owner,1,'Media fallback');
   expect(page.items.map((item:any)=>item.imageUrl)).toEqual(topics.map(t=>images.get(String(t._id))));
@@ -64,7 +101,9 @@ it.each([
   '/sign-media/../private.png',
   '/sign-media/%2e%2e/private.png',
   'https://example.invalid/x.jpg',
-  'https://example.invalid/sign-media/' + 'a'.repeat(64) + '-1.jpg',
+  'https://example.invalid/sign-media/../' + 'a'.repeat(64) + '-1.jpg',
+  'https://user@example.invalid/sign-media/' + 'a'.repeat(64) + '-1.jpg',
+  'https://example.invalid/sign-media/' + 'a'.repeat(64) + '-1.jpg?query=1',
   '/sign-media/' + 'a'.repeat(64) + '.mp4',
   '/private.png',
 ])('skips invalid original cover candidate %s before a usable managed image', candidate => {
@@ -72,8 +111,17 @@ it.each([
   expect(availableTopicImage({thumbnailUrl:candidate,imageUrls:[image]})).toBe(image);
   expect(availableTopicImage({thumbnailUrl:candidate})).toBe('');
 });
-it('does not derive cover images from external video URLs', () => {
-  expect(availableTopicImage({videoUrl:'https://example.invalid/sign-media/' + 'a'.repeat(64) + '.mp4'})).toBe('');
+it('normalizes imported absolute managed URLs to local covers without fetching their origin', () => {
+  const origin = 'https://example.invalid';
+  expect(availableTopicImage({thumbnailUrl:origin+firstImage})).toBe(firstImage);
+  expect(availableTopicImage({imageUrls:[origin+secondImage]})).toBe(secondImage);
+  expect(availableTopicImage({videoUrl:origin+'/sign-media/'+'a'.repeat(64)+'.mp4'})).toBe(firstImage);
+  expect(availableTopicImage({videoUrl:origin+'/unmanaged.mp4'})).toBe('');
+  expect(availableTopicImage({thumbnailUrl:origin+'/sign-media/'+'b'.repeat(64)+'-1.jpg'})).toBe('');
+});
+
+it('returns a later existing frame when a video has no first frame', () => {
+  expect(availableTopicImage({videoUrl:'/sign-media/'+'c'.repeat(64)+'.mp4'})).toBe('/sign-media/'+'c'.repeat(64)+'-2.jpg');
 });
 
 it('caches only the public catalog briefly and refreshes it after expiry', async () => {

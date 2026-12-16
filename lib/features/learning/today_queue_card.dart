@@ -7,7 +7,6 @@ import '../../widgets/ui.dart';
 import 'learning_notebook_models.dart';
 import 'notebook_widgets.dart';
 import 'today_review_screen.dart';
-import 'mistakes_screen.dart';
 
 class TodayQueueCard extends StatefulWidget {
   const TodayQueueCard({
@@ -84,15 +83,74 @@ class _TodayQueueCardState extends State<TodayQueueCard>
     }
   }
 
-  Future<void> open(bool notebook) async {
+  Future<void> open() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => notebook
-            ? MistakesScreen(service: widget.service)
-            : TodayReviewScreen(service: widget.service),
+        builder: (_) => TodayReviewScreen(service: widget.service),
       ),
     );
     if (mounted && widget.enabled) await load();
+  }
+
+  Widget _buildDueChip(BuildContext context, ReviewQueue data) {
+    final scheme = Theme.of(context).colorScheme;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final limitReached = data.isLimitReached;
+    final caughtUp = !data.degraded && !limitReached && data.total == 0;
+    final accent = caughtUp
+        ? (dark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E))
+        : limitReached
+        ? (dark ? const Color(0xFFFCD34D) : const Color(0xFFB45309))
+        : scheme.primary;
+    final dueTotal = data.total;
+    final label = limitReached
+        ? context.l10n.learnDueDailyLimitChip(dueTotal ?? data.words!)
+        : caughtUp
+        ? context.l10n.learnDueSummaryZero
+        : dueTotal != null
+        ? (data.items.isNotEmpty
+              ? context.l10n.learnDueSummaryChip(
+                  dueTotal,
+                  data.estimatedMinutes,
+                )
+              : context.l10n.learnDueCountChip(dueTotal))
+        : context.l10n.learnDueWordsChip(data.words!);
+    return Container(
+      key: const ValueKey('today-queue-chip'),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: dark ? 0.16 : 0.11),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: accent.withValues(alpha: dark ? 0.42 : 0.3)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (caughtUp || limitReached) ...[
+            ExcludeSemantics(
+              child: Icon(
+                limitReached
+                    ? Icons.flag_outlined
+                    : Icons.check_circle_outline,
+                size: 14,
+                color: accent,
+              ),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: accent,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -107,74 +165,106 @@ class _TodayQueueCardState extends State<TodayQueueCard>
         label: Text(context.l10n.learnRetryReviewSchedule),
       );
     }
+    final scheme = Theme.of(context).colorScheme;
     final data = queue;
     return AppCard(
       key: const ValueKey('today-queue-card'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Semantics(
-            header: true,
-            child: Text(
-              context.l10n.learnTodaySReview,
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-          ),
-          const SizedBox(height: 8),
-          if (loading)
-            Center(
-              child: CircularProgressIndicator(
-                semanticsLabel: context.l10n.learnLoadingReviewSchedule,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  context.l10n.learnTodaySReview,
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
               ),
-            )
-          else if (data != null) ...[
-            if (data.total != null)
-              Text(
-                context.l10n.learnP0WordsAndSentencesDueAboutP1(
-                  data.total!,
-                  data.estimatedMinutes.toString(),
+              if (!loading && data != null) _buildDueChip(context, data),
+            ],
+          ),
+          if (loading) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: SizedBox(
+                width: 24,
+                height: 24,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.5,
+                  semanticsLabel: context.l10n.learnLoadingReviewSchedule,
+                ),
+              ),
+            ),
+          ] else if (data != null) ...[
+            const SizedBox(height: 8),
+            if (data.items.isEmpty || data.degraded)
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  data.message,
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
               )
-            else
+            else if (data.total == null)
               Text(
                 context.l10n.learnP0WordsDueSentenceCountUnavailable(
                   data.words!,
                 ),
-              ),
-            const SizedBox(height: 8),
-            if (data.stubborn > 0)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Chip(
-                  label: Text(
-                    context.l10n.learnP0WordsNeedMoreReview(data.stubborn),
-                  ),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: scheme.onSurfaceVariant,
+                ),
+              )
+            else if (data.stubborn > 0)
+              Text(
+                context.l10n.learnP0WordsNeedMoreReview(data.stubborn),
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurfaceVariant,
+                ),
+              )
+            else
+              Text(
+                context.l10n.learnReadyForTodayReview,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: scheme.onSurfaceVariant,
                 ),
               ),
-            if (data.items.isEmpty || data.degraded)
-              Semantics(liveRegion: true, child: Text(data.message)),
-            if (data.degraded)
-              TextButton(
-                style: notebookButtonStyle,
-                onPressed: load,
-                child: Text(context.l10n.learnUpdateReviewSchedule),
+            if (data.degraded) ...[
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  style: notebookButtonStyle,
+                  onPressed: load,
+                  icon: const Icon(Icons.refresh, size: 18),
+                  label: Text(context.l10n.learnUpdateReviewSchedule),
+                ),
               ),
-            const SizedBox(height: 8),
-            FilledButton(
-              style: notebookButtonStyle,
-              key: const ValueKey('today-queue-start'),
-              onPressed: data.items.isEmpty ? null : () => open(false),
-              child: Text(context.l10n.learnChooseReviewSession),
-            ),
+            ],
+            if (data.items.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              FilledButton(
+                style: notebookButtonStyle,
+                key: const ValueKey('today-queue-start'),
+                onPressed: open,
+                child: Text(context.l10n.learnChooseReviewSession),
+              ),
+            ],
           ],
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            style: notebookButtonStyle,
-            onPressed: () => open(true),
-            icon: const Icon(Icons.book_outlined),
-            label: Text(context.l10n.learnMistakesNotebook),
-          ),
         ],
       ),
     );

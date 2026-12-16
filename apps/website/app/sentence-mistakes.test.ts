@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { shouldShowMistakesPager } from "../lib/learning-mistakes.ts";
 import {
@@ -98,4 +99,18 @@ test("mistakes pager stays hidden when empty or single page", () => {
 	assert.equal(shouldShowMistakesPager({ total: 1, totalPages: 1 }), false);
 	assert.equal(shouldShowMistakesPager({ total: 20, totalPages: 1 }), false);
 	assert.equal(shouldShowMistakesPager({ total: 21, totalPages: 2 }), true);
+});
+
+test("mistakes filter row allows wrapping so 200% text does not overflow buttons", () => {
+	const css = readFileSync(
+		new URL("./(app)/app/tu-dien/so-loi/mistakes-notebook.css", import.meta.url),
+		"utf8",
+	);
+	const segBlock = css.match(/\.mistakes-segmented\s*\{([^}]*)\}/)?.[1] ?? "";
+	const btnBlock = css.match(/\.mistakes-filter-btn\s*\{([^}]*)\}/)?.[1] ?? "";
+	assert.match(segBlock, /flex-wrap:\s*wrap/, ".mistakes-segmented must wrap when labels grow");
+	assert.doesNotMatch(btnBlock, /white-space:\s*nowrap/, ".mistakes-filter-btn must not clip with nowrap");
+	assert.match(btnBlock, /white-space:\s*normal/, ".mistakes-filter-btn must allow label wrapping");
+	const minH = Number(btnBlock.match(/min-height:\s*(\d+)px/)?.[1] ?? 0);
+	assert.ok(minH >= 44, `.mistakes-filter-btn min-height must be >= 44px, got ${minH}`);
 });

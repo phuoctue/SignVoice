@@ -23,8 +23,10 @@ class NetworkException extends ApiException {
 }
 
 class UnauthorizedException extends ApiException {
-  UnauthorizedException({super.message = 'Unauthorized'})
-    : super(code: 'UNAUTHORIZED', statusCode: 401);
+  UnauthorizedException({
+    super.message = 'Unauthorized',
+    super.code = 'UNAUTHORIZED',
+  }) : super(statusCode: 401);
 }
 
 class ForbiddenException extends ApiException {

@@ -160,7 +160,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return AppPage(
       title: context.l10n.conversations,
       showBack: false,
-      tabIndex: 2,
+      tabIndex: 3,
       actions: [
         IconButton(
           onPressed: state.syncing ? null : _load,

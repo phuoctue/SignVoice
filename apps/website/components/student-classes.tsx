@@ -1,7 +1,7 @@
 'use client';
 import {useEffect, useRef, useState} from 'react';
 import {useSearchParams} from 'next/navigation';
-import {ArrowRight, GraduationCap, LogOut, ShieldCheck, Users} from 'lucide-react';
+import {ArrowRight, LogOut, RefreshCw, ShieldCheck, Users} from 'lucide-react';
 import {useT} from '../lib/i18n/client';
 import {decodeClassMutation, decodeClassPreview, decodeMyClasses, type ClassPreview, type MyClass} from '../lib/classroom';
 import {useRealtime} from '../lib/realtime';
@@ -35,9 +35,8 @@ export function StudentClasses() {
       .then(value => {if (!controller.signal.aborted && sequence === previewSequence.current) setPreview({...value, code: suppliedCode});}, () => { /* The editable code form remains available for retry. */ });
     return () => controller.abort();
   }, [request, suppliedCode, isGuest]);
-  return <div className="teacher-workspace class-workspace"><header className="class-page-heading"><div><p className="class-eyebrow"><GraduationCap size={20} aria-hidden="true" />{t('myTitle')}</p><h1>{t('myTitle')}</h1><p>{t('myIntro')}</p></div></header>
+  return <div className="teacher-workspace class-workspace"><header className="class-page-heading class-student-heading"><h1>{t('myTitle')}</h1><button type="button" className="teacher-secondary class-refresh-btn" disabled={busy} onClick={reload} aria-label={t('refreshClasses')}><RefreshCw size={16} aria-hidden="true" /><span>{t('refreshClasses')}</span></button></header>
     <ClassFeedback action={action} />
-    <button type="button" className="teacher-secondary" disabled={busy} onClick={reload}>{t('refreshClasses')}</button>
     <div className="class-student-grid"><section className="class-main-stack">
       {preview && <ClassConsent key={`${preview.invitationId ?? preview.classId ?? preview.code}:${preview.consentVersion}`} preview={preview} busy={action.busy} cancel={() => {previewSequence.current++; setPreview(undefined);}} accept={(classAlias, eligibilityConfirmed) => {
         void action.run(async () => {
@@ -57,12 +56,17 @@ export function StudentClasses() {
           <StudentAlias item={item} saved={reload} /><button className="class-danger" type="button" onClick={() => setLeaving(item)}><LogOut size={16} aria-hidden="true" />{t('leave')}</button></> : <AppLink className="teacher-secondary" href={`/app/giao-vien/hoc-sinh?class=${item.classId}`}>{t('manage')}<ArrowRight size={18} aria-hidden="true" /></AppLink>}
       </section>)}
       <ClassPages busy={busy} previous={cursors.length ? () => setCursors(rows => rows.slice(0, -1)) : undefined} next={nextCursor ? () => setCursors(rows => [...rows, nextCursor]) : undefined} />
-    </section><aside className="class-side-stack"><form className="class-panel class-form" onSubmit={event => {event.preventDefault(); const requestedCode = code, sequence = ++previewSequence.current; setPreview(undefined); void action.run(async () => {
+    </section><aside className="class-side-stack"><form className="class-panel class-form class-join-card" onSubmit={event => {event.preventDefault(); const requestedCode = code, sequence = ++previewSequence.current; setPreview(undefined); void action.run(async () => {
       const value = await request('/api/v1/classes/join/preview', decodeClassPreview, {method: 'POST', body: {code: requestedCode}});
       if (sequence === previewSequence.current) setPreview({...value, code: requestedCode});
     });}}>
-      <h2>{t('joinTitle')}</h2><label>{t('code')}<input name="code" required maxLength={24} value={code} onChange={event => {previewSequence.current++; setCode(event.target.value); setPreview(undefined);}} autoComplete="off" autoCapitalize="characters" spellCheck={false} /></label><button className="teacher-primary" type="submit" disabled={action.busy || isGuest}>{t(action.busy ? 'loading' : 'preview')}<ArrowRight size={18} aria-hidden="true" /></button></form>
-      <section className="class-side-card"><ShieldCheck size={28} aria-hidden="true" /><h2>{t('consentIntro')}</h2><p>{t('consentLeave')}</p></section></aside></div>
+      <h2>{t('joinTitle')}</h2>
+      <div className="class-join-row">
+        <label className="sr-only" htmlFor="student-class-code">{t('code')}</label>
+        <input id="student-class-code" name="code" required maxLength={24} placeholder={t('code')} value={code} onChange={event => {previewSequence.current++; setCode(event.target.value); setPreview(undefined);}} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
+        <button className="teacher-primary class-join-submit" type="submit" disabled={action.busy || isGuest}>{t(action.busy ? 'loading' : 'preview')}<ArrowRight size={16} aria-hidden="true" /></button>
+      </div>
+    </form></aside></div>
     {leaving && <ConfirmDialog title={t('leave')} subject={leaving.name} description={t('leaveConfirm')} confirmLabel={t('leave')} cancelLabel={t('cancel')} closeLabel={t('cancel')} busyLabel={t('saving')} busy={action.busy} error={action.error} tone="destructive" close={() => setLeaving(undefined)} confirm={event => {event.preventDefault(); void action.run(async () => {await request(`/api/v1/classes/${leaving.classId}/membership`, decodeClassMutation, {method: 'DELETE', body: {}}); setLeaving(undefined); reload();});}} />}
   </div>;
 }

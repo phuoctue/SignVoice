@@ -380,7 +380,7 @@ void main() {
         );
         final selector = nodes.singleWhere(
           (node) =>
-              node.label.contains('Tùy chỉnh') &&
+              node.label.contains('Thời lượng ghi hình') &&
               node.flagsCollection.isTextField,
         );
         expect(selector.id, isNot(announcement.id));

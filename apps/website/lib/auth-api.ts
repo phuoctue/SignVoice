@@ -27,12 +27,17 @@ export const browserRequest: RequestInit = {
 };
 
 export async function requestAuth(operation: Operation, body: object, locale: Locale = "vi") {
-  const response = await fetch(`/api/v1/auth/${endpoints[operation]}`, {
-    ...browserRequest,
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`/api/v1/auth/${endpoints[operation]}`, {
+      ...browserRequest,
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new AuthRequestError(authMessage(operation, 0, "NETWORK_ERROR", undefined, locale), 0);
+  }
   const payload = record(await response.json().catch(() => null));
   const data = record(payload?.data);
   if (response.ok && payload?.success === true && data) {

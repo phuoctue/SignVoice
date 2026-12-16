@@ -13,11 +13,25 @@ import {
   resolveTopicPosition,
   topicColumns,
   topicInitials,
+  topicGroupImage,
   topicSearch,
 } from "./(app)/app/tu-dien/learning-hub.ts";
 import { decodeCategoryTreeNodes } from "./(app)/app/tu-dien/library.ts";
 
 const id = "0123456789abcdef01234567";
+
+test("group avatar skips empty covers and keeps the first child with an image", () => {
+  const nodes = decodeCategoryTreeNodes([
+    { _id: id, name: "Giao tiếp", slug: "parent", wordCount: 0 },
+    ...[1, 2, 3].map((order) => ({ _id: String(order).repeat(24), parentId: id,
+      name: `Giao tiếp ${order}`, slug: `child-${order}`, wordCount: 10, sortOrder: order,
+      imageUrl: order === 1 ? "" : `/sign-media/${String(order).repeat(64)}-1.jpg` })),
+  ]);
+  assert.ok(nodes);
+  const [group] = buildCategoryTree(nodes);
+  assert.equal(topicGroupImage(group), `/sign-media/${"2".repeat(64)}-1.jpg`);
+  assert.equal(topicGroupImage({...group, items: group.items.slice(0, 1)}), undefined);
+});
 
 test("decodes the Flutter topic fields and bounds media to managed images", () => {
   const imagePath = `/sign-media/${"a".repeat(64)}-1.jpg`;
