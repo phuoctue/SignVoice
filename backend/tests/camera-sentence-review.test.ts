@@ -17,7 +17,7 @@ import {SentenceUnit} from '../src/models/SentenceUnit.model';
 import {SentenceProgress} from '../src/models/SentenceProgress.model';
 import {User} from '../src/models/User.model';
 import {TeacherApplication} from '../src/models/TeacherApplication.model';
-import {Assignment, Classroom, ClassMembership} from '../src/models/Class.model';
+import {Assignment, AssignmentProgress, Classroom, ClassMembership} from '../src/models/Class.model';
 import {SignCollection} from '../src/models/SignCollection.model';
 import {classConsentVersion} from '../src/services/class-policy';
 
@@ -42,6 +42,21 @@ const recordCamera = (entryId: Types.ObjectId, attemptId: string, passed = true,
   .post(`/api/v1/learning/topics/${wordTopic}/camera-attempts`).set('Authorization', auth)
   .send({attemptId, entryId: String(entryId), score: passed ? .95 : .1, quality: .95, durationMs: 4000,
     templateVersion: '1', scorerVersion: 'landmark-dtw-v2', outcome: passed ? 'PASS' : 'FAIL', ...extra});
+
+async function assignedFixture(kind: 'COLLECTION' | 'SENTENCES' = 'COLLECTION') {
+  const teacherData = (await legacyGuestResponse()).body.data;
+  const teacherId = new Types.ObjectId(teacherData.user.id);
+  await User.updateMany({_id: {$in: [teacherId, userId]}}, {$set: {isGuest: false}});
+  await TeacherApplication.create({userId: teacherId, displayName: 'Teacher', organisation: 'School', role: 'TEACHER', status: 'APPROVED'});
+  const classroom = await Classroom.create({ownerUserId: teacherId, name: 'Camera homework', consentVersion: classConsentVersion});
+  await ClassMembership.create([{classId: classroom._id, userId: teacherId, role: 'TEACHER', state: 'ACTIVE'},
+    {classId: classroom._id, userId, role: 'STUDENT', state: 'ACTIVE', consentVersion: classConsentVersion, consentAt: new Date(), eligibilityConfirmedAt: new Date()}]);
+  const assignment = await Assignment.create({classId: classroom._id, createdBy: teacherId, kind,
+    source: kind === 'SENTENCES' ? {topicId, unitIds: [unitId]} : {collectionId: new Types.ObjectId()},
+    items: kind === 'SENTENCES' ? [{kind: 'SENTENCE', refId: unitId, contentVersion: 1}] : ids.map(refId => ({kind: 'WORD', refId})),
+    title: 'Cross-topic homework', openAt: new Date(Date.now() - 1000), dueAt: new Date(Date.now() + 86400000)});
+  return {classroom, assignment};
+}
 beforeAll(async () => {
   await connectDatabase(); app = await createApp();
   await Promise.all(Object.values(mongoose.models).map(model => model.init()));
@@ -204,16 +219,7 @@ it('returns each cross-topic word topic/exemption and verifies its own topic rec
 });
 
 it('verifies assignment membership and cross-topic constituents on listing, camera receipts and sentence submission', async () => {
-  const teacherData = (await legacyGuestResponse()).body.data;
-  const teacherId = new Types.ObjectId(teacherData.user.id);
-  await User.updateMany({_id: {$in: [teacherId, userId]}}, {$set: {isGuest: false}});
-  await TeacherApplication.create({userId: teacherId, displayName: 'Teacher', organisation: 'School', role: 'TEACHER', status: 'APPROVED'});
-  const classroom = await Classroom.create({ownerUserId: teacherId, name: 'Camera homework', consentVersion: classConsentVersion});
-  await ClassMembership.create([{classId: classroom._id, userId: teacherId, role: 'TEACHER', state: 'ACTIVE'},
-    {classId: classroom._id, userId, role: 'STUDENT', state: 'ACTIVE', consentVersion: classConsentVersion, consentAt: new Date(), eligibilityConfirmedAt: new Date()}]);
-  const assignment = await Assignment.create({classId: classroom._id, createdBy: teacherId, kind: 'COLLECTION',
-    source: {collectionId: new Types.ObjectId()}, items: ids.map(refId => ({kind: 'WORD', refId})), title: 'Cross-topic homework',
-    openAt: new Date(Date.now() - 1000), dueAt: new Date(Date.now() + 86400000)});
+  const {classroom, assignment} = await assignedFixture();
   const otherTopic = (await Category.create({name: 'Assigned prerequisite', slug: `assigned-${userId}`, status: 'ACTIVE'}))._id;
   await DictionaryEntry.updateOne({_id: ids[1]}, {$set: {categoryId: otherTopic}});
   await TopicEnrollment.deleteMany({userId});
@@ -229,6 +235,39 @@ it('verifies assignment membership and cross-topic constituents on listing, came
   await ClassMembership.updateOne({classId: classroom._id, userId}, {$set: {state: 'REMOVED'}});
   await request(app).get(url).set('Authorization', auth).expect(404);
   await recordCamera(ids[0], 'revoked_assignment', true, topicId, {assignmentId}).expect(404);
+});
+
+it('integrates assigned sentence snapshots without GET unlock writes or double-counting camera results', async () => {
+  const {classroom, assignment} = await assignedFixture('SENTENCES');
+  const assignmentId = String(assignment._id);
+  const otherTopic = (await Category.create({name: 'Sentence prerequisite', slug: `assigned-sentence-${userId}`, status: 'ACTIVE'}))._id;
+  await DictionaryEntry.updateOne({_id: ids[1]}, {$set: {categoryId: otherTopic}});
+  await SentenceProgress.deleteMany({userId});
+  await WordProgress.deleteMany({userId});
+  await TopicEnrollment.deleteMany({userId});
+  const base = `/api/v1/learning/topics/${topicId}/sentences`;
+  const masked = await request(app).get(`${base}?assignmentId=${assignmentId}`).set('Authorization', auth).expect(200);
+  expect(masked.body.data.units[0]).not.toHaveProperty('words');
+  expect(masked.body.data.units[0]).not.toHaveProperty('vietnameseMeaning');
+  const cameraUrl = `${base}/camera?assignmentId=${assignmentId}`;
+  const camera = await request(app).get(cameraUrl).set('Authorization', auth).expect(200);
+  expect(camera.body.data.units[0]).toMatchObject({locked: false, progressAttempts: 0});
+  expect(camera.body.data.units[0].words[1].topicId).toBe(String(otherTopic));
+  expect(await SentenceProgress.countDocuments({userId})).toBe(0);
+  await recordCamera(ids[0], 'assigned_sentence_0', true, topicId, {assignmentId}).expect(200);
+  await recordCamera(ids[1], 'assigned_sentence_1', true, otherTopic, {assignmentId}).expect(200);
+  const words = ids.map((entryId, i) => ({entryId: String(entryId), source: 'CAMERA', outcome: 'PASS', cameraAttemptId: `assigned_sentence_${i}`}));
+  const payload = submission({assignmentId, mode: 'LEARN', words});
+  const send = () => request(app).post(sentencePath()).set('Authorization', auth).send(payload);
+  await send().expect(200); await send().expect(200).expect(res => expect(res.body.data.replayed).toBe(true));
+  expect((await SentenceProgress.findOne({userId, unitId}))!.attempts).toBe(1);
+  expect(await WordProgress.countDocuments({userId, stage: 'REMEMBERED'})).toBe(0);
+  const work = await AssignmentProgress.findOne({userId, assignmentId});
+  expect(work).toMatchObject({answered: 1, correct: 1});
+  expect(work!.completedAt).toBeInstanceOf(Date);
+  await ClassMembership.updateOne({classId: classroom._id, userId}, {$set: {state: 'REMOVED'}});
+  await request(app).get(cameraUrl).set('Authorization', auth).expect(404);
+  await send().expect(404);
 });
 
 it('keeps due homework/collection words reviewable behind a newly required prefix, without enrollment', async () => {

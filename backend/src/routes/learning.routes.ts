@@ -196,7 +196,8 @@ router.patch('/words/:id/progress', sessionRateLimit(120), wrap(async (req, res)
       await TopicEnrollment.updateOne({userId: req.user!.id, topicId: entry.categoryId}, {$setOnInsert: {userId: req.user!.id, topicId: entry.categoryId}}, {upsert: true, session});
     } else if (!await TopicEnrollment.exists({ userId: req.user!.id, topicId: entry.categoryId }).session(session)) throw new AppError('Hãy bắt đầu học chủ đề trước.', 409, 'NOT_ENROLLED');
     const previous = await WordProgress.findOne({ userId: req.user!.id, entryId: entry._id }).session(session);
-    if (stage !== 'LEARNING') await assertCameraProgress(req.user!.id, entry.categoryId, entry._id, previous, entry, session, assignmentId ? objectId(assignmentId) : undefined);
+    const cameraRequirement = stage !== 'LEARNING' ? await assertCameraProgress(req.user!.id, entry.categoryId, entry._id, previous, entry, session, assignmentId ? objectId(assignmentId) : undefined) :
+      assignmentId ? (await assignmentContext(req.user!.id, assignmentId, session)).cameraRequirement : undefined;
     if (assignmentId) await recordAssignmentLesson(req.user!.id, objectId(assignmentId), session);
     const reviewing = isReviewDue(previous);
     if (reviewing && stage !== 'REVIEW') throw new AppError('Hãy hoàn tất quiz camera để cập nhật từ ôn tập.', 409, 'QUIZ_REQUIRED');
@@ -204,11 +205,11 @@ router.patch('/words/:id/progress', sessionRateLimit(120), wrap(async (req, res)
     if (previous?.stage === 'REMEMBERED' && stage === 'REMEMBERED') return previous;
     if (!previous || previous.stage !== stage) await LearningEvent.create([{ userId: req.user!.id,
       topicId: entry.categoryId, entryId: entry._id, word: entry.word, topicName: topic.name,
-      kind: 'SELF_RATED', stage, firstLearning: !previous, ...(assignmentId ? {assignmentId, cameraRequirement: 'NOT_REQUIRED'} : {}) }], { session });
+      kind: 'SELF_RATED', stage, firstLearning: !previous, ...(assignmentId ? {assignmentId, cameraRequirement} : {}) }], { session });
     const now = new Date();
     const updated = await WordProgress.findOneAndUpdate({ userId: req.user!.id, entryId: entry._id }, {
       $set: { topicId: entry.categoryId, stage, reviewedAt: now, nextReviewAt: stage === 'REMEMBERED' ? nextReviewAt(FIRST_REMEMBER_STEP, now) : null,
-        ...(stage === 'REMEMBERED' ? { reviewStep: FIRST_REMEMBER_STEP, ...(assignmentId && !previous?.assignmentMasteryWithoutCameraAt ? {assignmentMasteryWithoutCameraAt: now} : {}) } : stage === 'LEARNING' ? { reviewStep: 0 } : {}) },
+        ...(stage === 'REMEMBERED' ? { reviewStep: FIRST_REMEMBER_STEP, ...(assignmentId && cameraRequirement !== 'REQUIRED' && !previous?.assignmentMasteryWithoutCameraAt ? {assignmentMasteryWithoutCameraAt: now} : {}) } : stage === 'LEARNING' ? { reviewStep: 0 } : {}) },
     }, { upsert: true, returnDocument: 'after', runValidators: true, session });
     if (stage === 'REMEMBERED' && previous?.stage !== 'REMEMBERED') await recordAssignmentCompletion(req.user!.id, [entry._id], session);
     return updated;

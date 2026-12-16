@@ -10,10 +10,10 @@ import { SentenceExercise, SentenceProgress } from '../models/SentenceProgress.m
 import {LearningEvent} from '../models/LearningEvent.model';
 import { userTransaction } from './user-data.service';
 import { FIRST_REMEMBER_STEP, nextReviewAt, stepAfterCorrect, stepAfterWrong } from './learning-schedule.service';
-import {sentencePublicationFilter as visible} from './sentence-publication.service';
+import {sentencePublicationFilter as visible, availableSentenceConstituents} from './sentence-publication.service';
 import {withLearningAssets, withAvailableMedia} from './learning.service';
 import {ReviewQuiz} from '../models/ReviewQuiz.model';
-import {assignmentContext} from './assignment-context.service';
+import {assignmentContext, assignmentSentenceContext, advanceAssignmentTiming, newAssignmentTiming, recordAssignmentWork, recordAssignmentCompletion} from './assignment-context.service';
 import {consumeCameraReceipt} from './camera-practice.service';
 
 const cameraId = z.string().regex(/^[a-f0-9]{24}$/i).transform(value => value.toLowerCase());
@@ -59,7 +59,7 @@ function orderingApproved(unit: InstanceType<typeof SentenceUnit>) {
 async function topicAvailable(topicId: Types.ObjectId, session: ClientSession) {
   if (!await Category.exists({ _id: topicId, status: CategoryStatus.ACTIVE }).session(session)) throw fail('TOPIC_NOT_FOUND', 404);
 }
-async function access(userId: Types.ObjectId, unit: InstanceType<typeof SentenceUnit>, session: ClientSession) {
+async function access(userId: Types.ObjectId, unit: InstanceType<typeof SentenceUnit>, session: ClientSession, assigned = false) {
   await topicAvailable(unit.topicId, session);
   const ids = [...new Set(unit.constituentEntryIds.map(String))];
   const count = await DictionaryEntry.countDocuments({ _id: { $in: ids }, status: EntryStatus.PUBLISHED }).session(session);
@@ -67,14 +67,16 @@ async function access(userId: Types.ObjectId, unit: InstanceType<typeof Sentence
   const filter = { userId, unitId: unit._id, contentVersion: unit.contentVersion };
   let progress = await SentenceProgress.findOne(filter).session(session);
   const available = count === ids.length && ids.length > 0;
-  if (available && !progress && sentenceThreshold(ids.length, remembered)) {
+  if (available && !progress && (assigned || sentenceThreshold(ids.length, remembered))) {
     progress = await SentenceProgress.findOneAndUpdate(filter, { $setOnInsert: { ...filter, unlockedAt: new Date() } }, { upsert: true, returnDocument: 'after', session });
   }
   return { locked: !available || !progress, reason: !available ? 'CONTENT_UNAVAILABLE' : !progress ? 'WORDS_REQUIRED' : null,
     required: ids.length, remembered, threshold: Math.ceil(ids.length * .8), progress };
 }
-async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId | Types.ObjectId[], session: ClientSession) {
-  const units = await SentenceUnit.find({ ...visible, topicId: Array.isArray(topicId) ? {$in: topicId} : topicId })
+async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId | Types.ObjectId[], session: ClientSession, assignmentId?: string) {
+  const context = assignmentId ? await assignmentContext(userId, assignmentId, session) : null;
+  if (context && !context.units.some(u => Array.isArray(topicId) ? topicId.some(id => id.equals(u.topicId)) : u.topicId.equals(topicId))) throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
+  const units = await SentenceUnit.find({ ...visible, ...(context ? {$or: context.units.map(u => ({_id: u._id, contentVersion: u.contentVersion}))} : {}), topicId: Array.isArray(topicId) ? {$in: topicId} : topicId })
     .select('topicId order vietnameseMeaning videoUrl type contentVersion reviewStatus source attribution license constituentEntryIds orderable orderReviewStatus +allowedOrderings')
     .sort({ order: 1, _id: 1 }).session(session);
   if (!units.length) return [];
@@ -97,7 +99,7 @@ async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId | Typ
     const available = constituentIds.length > 0 && constituentIds.every(id => published.has(id));
     return {unit, available, required: constituentIds.length, remembered: constituentIds.filter(id => remembered.has(id)).length};
   });
-  const unlocks = states.filter(row => row.available && !existing.has(key(row.unit._id, row.unit.contentVersion)) && sentenceThreshold(row.required, row.remembered));
+  const unlocks = states.filter(row => !context && row.available && !existing.has(key(row.unit._id, row.unit.contentVersion)) && sentenceThreshold(row.required, row.remembered));
   if (unlocks.length) {
     // Keep owner/reset fencing and unique versioned unlocks inside the same transaction.
     await SentenceProgress.bulkWrite(unlocks.map(({unit}) => ({updateOne: {
@@ -109,7 +111,7 @@ async function topicAccess(userId: Types.ObjectId, topicId: Types.ObjectId | Typ
   const byUnit = new Map(progress.map(row => [key(row.unitId, row.contentVersion), row]));
   return states.map(({unit, available, required, remembered}) => {
     const p = byUnit.get(key(unit._id, unit.contentVersion)) ?? null;
-    return {unit, state: {locked: !available || !p, reason: !available ? 'CONTENT_UNAVAILABLE' : !p ? 'WORDS_REQUIRED' : null,
+    return {unit, state: {locked: !available || !p && !context, reason: !available ? 'CONTENT_UNAVAILABLE' : !p && !context ? 'WORDS_REQUIRED' : null,
       required, remembered, threshold: Math.ceil(required * .8), progress: p}};
   });
 }
@@ -184,7 +186,13 @@ export async function sentenceReviewDue(userId: Types.ObjectId, limit = 30, topi
   units.sort((a, b) => Number(order.get(a.id)) - Number(order.get(b.id)));
   return {units, summary: {due: result.count[0]?.total ?? 0}, limit};
 }
-function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds?: Set<string>) {
+async function assignmentMeanings(session: ClientSession) {
+  const topics = await Category.find({status: CategoryStatus.ACTIVE}).select('_id').session(session).lean();
+  const units = await availableSentenceConstituents(await SentenceUnit.find({...visible, topicId: {$in: topics.map(t => t._id)}})
+    .select('vietnameseMeaning constituentEntryIds').session(session).lean(), session);
+  return new Set(units.map(u => u.vietnameseMeaning));
+}
+function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds?: Set<string>, assignedMeanings?: Set<string>) {
   const meanings = new Map<string, Set<string>>();
   for (const {unit, state} of rows) {
     if (state.locked) continue;
@@ -201,7 +209,7 @@ function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds
       locked: state.locked, lockReason: state.reason,
       unlock: { required: state.required, remembered: state.remembered, threshold: state.threshold },
       availableExerciseTypes: state.locked ? [] : [
-        ...((meanings.get(String(unit.topicId))?.size ?? 0) >= 4 ? ['WATCH_AND_PICK_MEANING'] : []),
+        ...((assignedMeanings?.size ?? meanings.get(String(unit.topicId))?.size ?? 0) >= 4 ? ['WATCH_AND_PICK_MEANING'] : []),
         ...(orderingApproved(unit) ? ['ARRANGE_SIGNS'] : []),
       ],
       progress: p ? { seen: p.seen, meaningCorrect: p.meaningCorrect, orderCorrect: p.orderCorrect,
@@ -211,12 +219,15 @@ function sentenceUnitDtos(rows: Awaited<ReturnType<typeof topicAccess>>, unitIds
   return result;
 }
 export async function sentenceTopics(userId: Types.ObjectId, topicId: Types.ObjectId, unitIds?: Set<string>, options: {camera?: boolean; assignmentId?: string} = {}) {
+  const {assignmentId} = options;
   return userTransaction(userId, async session => {
     await topicAvailable(topicId, session);
-    const context = options.assignmentId ? await assignmentContext(userId, options.assignmentId, session) : null;
-    const rows = (await topicAccess(userId, topicId, session)).filter(({unit}) => !context ||
-      unit.constituentEntryIds.every(id => context.entryIds.some(entry => entry.equals(id))));
-    const result = options.camera ? await cameraSentenceDtos(rows, session, unitIds) : sentenceUnitDtos(rows, unitIds);
+    const context = options.camera && assignmentId ? await assignmentContext(userId, assignmentId, session) : null;
+    const wordContext = context && context.assignment.kind !== 'SENTENCES' ? context : null;
+    const rows = (await topicAccess(userId, topicId, session, wordContext ? undefined : assignmentId)).filter(({unit}) => !wordContext ||
+      unit.constituentEntryIds.every(id => wordContext.entryIds.some(entry => entry.equals(id))));
+    const result = options.camera ? await cameraSentenceDtos(rows, session, unitIds) :
+      sentenceUnitDtos(rows, unitIds, assignmentId ? await assignmentMeanings(session) : undefined);
     return { units: result, summary: { total: result.length, unlocked: result.filter(u => !u.locked).length,
       seen: result.filter(u => u.progress?.seen).length, meaningCorrect: result.filter(u => u.progress?.meaningCorrect).length,
       due: result.filter(u => !u.locked && u.progress?.stage === 'REVIEW').length } };
@@ -243,7 +254,7 @@ async function cameraSentenceDtos(rows: Awaited<ReturnType<typeof topicAccess>>,
           orderReviewStatus: unit.orderReviewStatus, orderApproved: orderingApproved(unit)};
       }
       return {...dto, orderReviewStatus: unit.orderReviewStatus, orderApproved: orderingApproved(unit),
-        ...(!state.locked ? {vietnameseMeaning: unit.vietnameseMeaning, progressAttempts: state.progress!.attempts,
+        ...(!state.locked ? {vietnameseMeaning: unit.vietnameseMeaning, progressAttempts: state.progress?.attempts ?? 0,
           words: (orderingApproved(unit) ? unit.allowedOrderings[0] : unit.constituentEntryIds.map(String)).map(id => words.get(id)!)} : {})};
     });
   });
@@ -271,9 +282,13 @@ export async function reviewSentenceCamera(userId: Types.ObjectId, id: Types.Obj
     const unit = await SentenceUnit.findOne({_id: id, ...visible}).select('+allowedOrderings').session(session);
     if (!unit) throw fail('SENTENCE_NOT_FOUND', 404);
     if (unit.contentVersion !== body.contentVersion) throw fail('CONTENT_CHANGED');
-    const state = await access(userId, unit, session);
+    const context = body.assignmentId ? await assignmentContext(userId, body.assignmentId, session) : null;
+    const assignedSentence = !!context?.units.some(assigned => assigned._id.equals(id) && assigned.contentVersion === unit.contentVersion);
+    if (context && !assignedSentence && unit.constituentEntryIds.some(entry => !context.entryIds.some(assigned => assigned.equals(entry)))) {
+      throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
+    }
+    const state = await access(userId, unit, session, assignedSentence);
     if (state.locked) throw fail(state.reason!);
-    if (body.assignmentId) await assignmentContext(userId, body.assignmentId, session, undefined, unit.constituentEntryIds);
     const entries = await DictionaryEntry.find({_id: {$in: unit.constituentEntryIds}, status: EntryStatus.PUBLISHED}).select('categoryId').session(session).lean();
     const topicIds = [...new Set(entries.map(entry => String(entry.categoryId)))];
     if (await Category.countDocuments({_id: {$in: topicIds}, status: CategoryStatus.ACTIVE}).session(session) !== topicIds.length) throw fail('CONTENT_UNAVAILABLE');
@@ -320,13 +335,17 @@ export async function reviewSentenceCamera(userId: Types.ObjectId, id: Types.Obj
       nextReviewAt: schedules ? due : p.nextReviewAt, progressAttempts: p.attempts + 1, replayed: false};
     const now = new Date();
     await SentenceExercise.create([{_id: receiptId, userId, unitId: id, contentVersion: unit.contentVersion, type: 'CAMERA',
+      ...(body.assignmentId ? {assignmentId: body.assignmentId} : {}),
       mode: body.mode, progressAttempts: p.attempts, options: [], submission, correct, answeredAt: now,
       expiresAt: new Date(+now + 30 * 60000), purgeAt: new Date(+now + 7 * 86400000), cameraResult: result}], {session});
-    if (body.mode === 'REVIEW') {
+    if (body.mode === 'REVIEW' || assignedSentence) {
       const topic = await Category.findById(unit.topicId).select('name').session(session);
       await LearningEvent.create([{userId, topicId: unit.topicId, topicName: topic!.name, kind: 'SENTENCE_REVIEWED',
+        ...(assignedSentence ? {assignmentId: body.assignmentId, cameraRequirement: 'NOT_APPLICABLE'} : {}),
         unitId: id, contentVersion: unit.contentVersion, quizId: quiz?._id ?? null, score: cameraPass ? 10 : 0, stage}], {session});
     }
+    if (assignedSentence) await recordAssignmentWork(userId, context!.assignment._id, session, 0, 1, Number(correct));
+    if (correct) await recordAssignmentCompletion(userId, [id], session, now, 'SENTENCE');
     if (quiz) {
       quiz.captures = [...quiz.captures.filter(c => c.entryId !== String(id)), {entryId: String(id), capturedAt: now, sentenceResult: result}];
       await quiz.save({session});
@@ -334,19 +353,20 @@ export async function reviewSentenceCamera(userId: Types.ObjectId, id: Types.Obj
     return result;
   });
 }
-export async function startSentenceExercise(userId: Types.ObjectId, id: Types.ObjectId, type: 'WATCH_AND_PICK_MEANING' | 'ARRANGE_SIGNS', mode: 'LEARN' | 'REVIEW' = 'LEARN') {
+export async function startSentenceExercise(userId: Types.ObjectId, id: Types.ObjectId, type: 'WATCH_AND_PICK_MEANING' | 'ARRANGE_SIGNS', mode: 'LEARN' | 'REVIEW' = 'LEARN', assignmentId?: string) {
   return userTransaction(userId, async session => {
     const unit = await SentenceUnit.findOne({ _id: id, ...visible }).select('+allowedOrderings').session(session);
     if (!unit) throw fail('SENTENCE_NOT_FOUND', 404);
-    const state = await access(userId, unit, session);
+    const context = assignmentId ? await assignmentSentenceContext(userId, assignmentId, id, unit.contentVersion, session) : null;
+    const state = await access(userId, unit, session, Boolean(context));
     if (state.locked) throw fail(state.reason!);
     if (mode === 'REVIEW' && !isSentenceDue(state.progress!)) throw fail('SENTENCE_NOT_DUE');
     if (type === 'ARRANGE_SIGNS' && !orderingApproved(unit)) throw fail('ORDER_NOT_APPROVED');
     const allowedMeanings = type === 'WATCH_AND_PICK_MEANING'
-      ? new Set((await topicAccess(userId, unit.topicId, session)).filter(row => !row.state.locked).map(row => row.unit.vietnameseMeaning)) : new Set<string>();
+      ? context ? await assignmentMeanings(session) : new Set((await topicAccess(userId, unit.topicId, session)).filter(row => !row.state.locked).map(row => row.unit.vietnameseMeaning)) : new Set<string>();
     const meanings = [...allowedMeanings].filter(text => text !== unit.vietnameseMeaning);
     if (type === 'WATCH_AND_PICK_MEANING' && meanings.length < 3) throw fail('INSUFFICIENT_DISTRACTORS');
-    let pending = await SentenceExercise.findOne({userId, unitId: id, contentVersion: unit.contentVersion, type,
+    let pending = await SentenceExercise.findOne({userId, unitId: id, contentVersion: unit.contentVersion, type, assignmentId: context?.assignment._id ?? null,
       answeredAt: {$exists: false}, expiresAt: {$gt: new Date()}}).sort({createdAt: 1, _id: 1}).session(session);
     // Recheck cached options when publication or prerequisite availability changes.
     if (pending && type === 'WATCH_AND_PICK_MEANING' && pending.options.some(o => !allowedMeanings.has(o.text))) {
@@ -357,7 +377,8 @@ export async function startSentenceExercise(userId: Types.ObjectId, id: Types.Ob
       pending.mode = 'REVIEW'; pending.progressAttempts = state.progress!.attempts;
       await pending.save({session});
     }
-    if (pending) return {exerciseId: String(pending._id), unitId: String(id), contentVersion: pending.contentVersion,
+    if (context) await recordAssignmentWork(userId, context.assignment._id, session);
+    if (pending) return {exerciseId: String(pending._id), assignmentId: pending.assignmentId ? String(pending.assignmentId) : null, unitId: String(id), contentVersion: pending.contentVersion,
       type, videoUrl: unit.videoUrl, options: pending.options.map(o => ({id: o.id, text: o.text})), expiresAt: pending.expiresAt};
     const options: { id: string; text: string }[] = [];
     let correctOptionId = '';
@@ -376,18 +397,21 @@ export async function startSentenceExercise(userId: Types.ObjectId, id: Types.Ob
     }
     const now = new Date();
     const [exercise] = await SentenceExercise.create([{ userId, unitId: id, contentVersion: unit.contentVersion, type, mode, progressAttempts: state.progress!.attempts, options,
+      ...(context ? {assignmentId: context.assignment._id, assignmentTiming: newAssignmentTiming()} : {}),
       correctOptionId, allowedOrderings: orderings, expiresAt: new Date(+now + 30 * 60000), purgeAt: new Date(+now + 7 * 86400000) }], { session });
     await SentenceProgress.updateOne({ _id: state.progress!._id }, { $set: { seen: true } }, { session });
-    return { exerciseId: String(exercise._id), unitId: String(id), contentVersion: unit.contentVersion,
+    return { exerciseId: String(exercise._id), assignmentId: exercise.assignmentId ? String(exercise.assignmentId) : null, unitId: String(id), contentVersion: unit.contentVersion,
       type, videoUrl: unit.videoUrl, options, expiresAt: exercise.expiresAt };
   });
 }
-export interface SentenceAnswer { exerciseId: string; choiceId?: string; entryIds?: string[] }
+export interface SentenceAnswer { exerciseId: string; choiceId?: string; entryIds?: string[]; assignmentId?: string }
 export async function answerSentence(userId: Types.ObjectId, id: Types.ObjectId, body: SentenceAnswer) {
   return userTransaction(userId, async session => {
     const exercise = await SentenceExercise.findOne({ _id: body.exerciseId, userId, unitId: id })
       .select('+correctOptionId +allowedOrderings').session(session);
     if (!exercise) throw fail('EXERCISE_NOT_FOUND', 404);
+    if (body.assignmentId && String(exercise.assignmentId) !== body.assignmentId) throw new AppError('Không tìm thấy bài tập.', 404, 'NOT_FOUND');
+    if (exercise.assignmentId) await assignmentSentenceContext(userId, exercise.assignmentId, id, exercise.contentVersion, session);
     const submission = JSON.stringify({ choiceId: body.choiceId, entryIds: body.entryIds });
     if (exercise.answeredAt) {
       if (exercise.submission !== submission) throw fail('ANSWER_ALREADY_SUBMITTED');
@@ -396,7 +420,7 @@ export async function answerSentence(userId: Types.ObjectId, id: Types.ObjectId,
     if (exercise.expiresAt <= new Date()) throw fail('EXERCISE_EXPIRED');
     const unit = await SentenceUnit.findOne({ _id: id, ...visible, contentVersion: exercise.contentVersion }).session(session);
     if (!unit) throw fail('CONTENT_CHANGED');
-    const state = await access(userId, unit, session);
+    const state = await access(userId, unit, session, Boolean(exercise.assignmentId));
     if (state.locked) throw fail(state.reason!);
     let correct: boolean;
     if (exercise.type === 'WATCH_AND_PICK_MEANING') {
@@ -417,12 +441,20 @@ export async function answerSentence(userId: Types.ObjectId, id: Types.ObjectId,
     const answeredAt = new Date();
     await SentenceExercise.updateOne({ _id: exercise._id }, { $set: { submission, correct, answeredAt } }, { session });
     // The account transaction and answeredAt replay fence persist this activity exactly once.
-    if (exercise.mode === 'REVIEW') {
+    if (exercise.mode === 'REVIEW' || exercise.assignmentId) {
       const topic = await Category.findById(unit.topicId).select('name').session(session);
       await LearningEvent.create([{userId, topicId: unit.topicId, topicName: topic!.name,
         kind: 'SENTENCE_REVIEWED', entryId: null, unitId: id, contentVersion: exercise.contentVersion,
+        ...(exercise.assignmentId ? {assignmentId: exercise.assignmentId, cameraRequirement: 'NOT_APPLICABLE'} : {}),
+        stage: schedules ? correct ? 'REMEMBERED' : 'REVIEW' : p.stage,
         score: correct ? 10 : 0, createdAt: answeredAt}], {session});
     }
+    if (exercise.assignmentId) {
+      const advanced = advanceAssignmentTiming(exercise.assignmentTiming!);
+      await recordAssignmentWork(userId, exercise.assignmentId, session, advanced.added, 1, Number(correct));
+      await SentenceExercise.updateOne({_id: exercise._id}, {$set: {assignmentTiming: {...advanced.timing, ended: true}}}, {session});
+    }
+    if (correct) await recordAssignmentCompletion(userId, [id], session, answeredAt, 'SENTENCE');
     // Constituent SRS hook: intentionally never promote/demote every word from a sentence result.
     return { correct, firstTry: true, replayed: false, vietnameseMeaning: unit.vietnameseMeaning,
       signGloss: unit.signGloss?.trim() || 'Chưa có mô tả ký hiệu.' };

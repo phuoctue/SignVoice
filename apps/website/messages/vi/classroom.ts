@@ -92,6 +92,8 @@ const classroom = {
   hwCreated: 'Đã giao bài tập cho lớp.',
   hwBoardTitle: 'Bảng tiến độ bài tập',
   hwNudge: 'Nhắc người chưa xong',
+  hwNudgeAccepted: 'Đã tiếp nhận yêu cầu nhắc làm bài.',
+  hwExported: 'Đã tải CSV. Hãy bảo quản dữ liệu đã xuất.',
   hwExportCsv: 'Xuất CSV',
   hwComingSoon: 'Sắp có',
   hwEditAssignment: 'Sửa bài tập',

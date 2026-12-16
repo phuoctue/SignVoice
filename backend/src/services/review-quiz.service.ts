@@ -586,6 +586,7 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
       const events:Record<string,unknown>[]=[];
       const choice = quiz.kind === 'VIDEO_CHOICE';
       const recall = quiz.kind === 'VIDEO_RECALL';
+      const requirement = quiz.assignmentId ? (await assignmentContext(userId, quiz.assignmentId, session)).cameraRequirement : undefined;
       for (const [index, question] of quiz.questions.entries()) {
         const capture = (quiz.captures || []).find(c => c.entryId === question.entryId);
         if (question.sentence) {
@@ -629,11 +630,11 @@ export async function submitReviewQuiz(userId: Types.ObjectId, id: Types.ObjectI
         if (applied) {
           progressWrites.push({updateOne:{filter:{userId,entryId:new Types.ObjectId(question.entryId)},
             update:{$set:{topicId,stage,reviewedAt:new Date(),reviewStep,nextReviewAt:correct?nextReviewAt(reviewStep):null,
-              ...(quiz.assignmentId && matched && !previous?.assignmentMasteryWithoutCameraAt ? {assignmentMasteryWithoutCameraAt: new Date()} : {})}},upsert:!!quiz.collectionId || !!quiz.assignmentId}});
+              ...(quiz.assignmentId && requirement !== 'REQUIRED' && matched && !previous?.assignmentMasteryWithoutCameraAt ? {assignmentMasteryWithoutCameraAt: new Date()} : {})}},upsert:!!quiz.collectionId || !!quiz.assignmentId}});
           if(quiz.collectionId)enrollments.set(String(topicId),topicId);
           if(quiz.collectionId && !previous)events.push({userId,topicId,entryId:question.entryId,word:question.word,topicName:topic?.name || question.topicName || 'Chủ đề',kind:'SELF_RATED',stage,firstLearning:true});
         }
-        events.push({ userId, topicId, entryId: question.entryId, quizId: id, ...(quiz.assignmentId ? {assignmentId: quiz.assignmentId, cameraRequirement: 'NOT_REQUIRED'} : {}),
+        events.push({ userId, topicId, entryId: question.entryId, quizId: id, ...(quiz.assignmentId ? {assignmentId: quiz.assignmentId, cameraRequirement: requirement} : {}),
           word: question.word, topicName: topic?.name || 'Chủ đề đã được gỡ', kind: 'QUIZ_REVIEWED',
           stage, score, applied });
         output.push({ meaningEn:publicMeaningEn(question.meaningEn), entryId: question.entryId, topicId: String(topicId), word: question.word,

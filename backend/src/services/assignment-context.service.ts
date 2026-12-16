@@ -7,8 +7,10 @@ import {TeacherApplication} from '../models/TeacherApplication.model';
 import {activeAccount, classMissing, classOwnerBound, lockClassAccount} from './class-access.service';
 import {classConsentVersion} from './class-policy';
 import {authClock} from './auth-clock';
-import {WordProgress} from '../models/Learning.model';
 import {AppError} from '../common/errors/AppError';
+import {SentenceUnit} from '../models/SentenceUnit.model';
+import {loadAssignmentProgress} from './assignment-progress.service';
+import {sentencePublicationFilter, availableSentenceConstituents} from './sentence-publication.service';
 
 /** A published word is available only while its current topic is active. */
 export async function availableAssignmentEntries(ids: Types.ObjectId[], session: ClientSession | null = null) {
@@ -18,24 +20,44 @@ export async function availableAssignmentEntries(ids: Types.ObjectId[], session:
   return entries.filter(entry => topics.has(String(entry.categoryId)));
 }
 
-/** Resolve again inside every write transaction; a saved binding never grants access by itself. */
-export async function assignmentContext(userId: Types.ObjectId, assignmentId: string | Types.ObjectId,
-  session: ClientSession | null = null, topicId?: Types.ObjectId, entryIds?: (string | Types.ObjectId)[]) {
-  const assignment = await Assignment.findOne({_id: assignmentId, status: 'ACTIVE', openAt: {$lte: authClock.now()}}).session(session);
-  if (!assignment) throw classMissing();
-  const row = await Classroom.findOne({_id: assignment.classId, status: 'ACTIVE'}).session(session);
+export async function availableAssignmentUnits(items: {refId: Types.ObjectId; contentVersion?: number | null}[], session: ClientSession | null = null) {
+  const units = await availableSentenceConstituents(await SentenceUnit.find({_id: {$in: items.map(i => i.refId)}, ...sentencePublicationFilter}).session(session).lean(), session);
+  const topics = new Set((await Category.find({_id: {$in: units.map(u => u.topicId)}, status: CategoryStatus.ACTIVE}).select('_id').session(session).lean()).map(t => String(t._id)));
+  return units.filter(u => topics.has(String(u.topicId)) && items.some(i => i.refId.equals(u._id) && i.contentVersion === u.contentVersion));
+}
+
+export async function studentClassContext(userId: Types.ObjectId, classId: Types.ObjectId, session: ClientSession | null = null) {
+  const row = await Classroom.findOne({_id: classId, status: 'ACTIVE'}).session(session);
   if (!row) throw classMissing();
   if (session) await lockClassAccount(row.ownerUserId, session);
-  const member = await ClassMembership.findOne({classId: row._id, userId, role: 'STUDENT', state: 'ACTIVE',
+  const member = await ClassMembership.findOne({classId, userId, role: 'STUDENT', state: 'ACTIVE',
     consentVersion: classConsentVersion, consentAt: {$ne: null}, eligibilityConfirmedAt: {$ne: null}}).session(session);
   if (!member || !await User.exists({_id: userId, ...activeAccount}).session(session) ||
       !await User.exists({_id: row.ownerUserId, ...activeAccount}).session(session) ||
       !await TeacherApplication.exists({userId: row.ownerUserId, status: 'APPROVED', classroomAccessSuspended: {$ne: true}}).session(session) ||
       !await classOwnerBound(row._id, row.ownerUserId, session)) throw classMissing();
-  const available = await availableAssignmentEntries(assignment.items.map(item => item.refId), session);
+  return {row, member};
+}
+
+/** Resolve again inside every write transaction; a saved binding never grants access by itself. */
+export async function assignmentContext(userId: Types.ObjectId, assignmentId: string | Types.ObjectId,
+  session: ClientSession | null = null, topicId?: Types.ObjectId, entryIds?: (string | Types.ObjectId)[]) {
+  const assignment = await Assignment.findOne({_id: assignmentId, status: 'ACTIVE', openAt: {$lte: authClock.now()}}).session(session);
+  if (!assignment) throw classMissing();
+  const {row, member} = await studentClassContext(userId, assignment.classId, session);
+  const available = await availableAssignmentEntries(assignment.items.filter(item => item.kind === 'WORD').map(item => item.refId), session);
   const selected = topicId ? available.filter(entry => entry.categoryId.equals(topicId)) : available;
   if (topicId && !selected.length || entryIds?.some(id => !selected.some(entry => String(entry._id) === String(id)))) throw classMissing();
-  return {assignment, row, member, entryIds: selected.map(entry => entry._id)};
+  const units = await availableAssignmentUnits(assignment.items.filter(item => item.kind === 'SENTENCE'), session);
+  const progress = assignment.requirements?.cameraRequired ? await AssignmentProgress.findOne({assignmentId: assignment._id, userId}).session(session) : null;
+  const cameraRequirement = !assignment.requirements?.cameraRequired ? 'NOT_REQUIRED' as const : progress?.cameraNotApplicable ? 'NOT_APPLICABLE' as const : 'REQUIRED' as const;
+  return {assignment, row, member, entryIds: selected.map(entry => entry._id), units, cameraRequirement};
+}
+
+export async function assignmentSentenceContext(userId: Types.ObjectId, assignmentId: string | Types.ObjectId, unitId: Types.ObjectId, contentVersion: number, session: ClientSession) {
+  const context = await assignmentContext(userId, assignmentId, session);
+  if (!context.units.some(u => u._id.equals(unitId) && u.contentVersion === contentVersion)) throw classMissing();
+  return context;
 }
 
 export type AssignmentTiming = {lastAt: Date; seconds: number; ended: boolean};
@@ -51,23 +73,28 @@ export async function recordAssignmentWork(userId: Types.ObjectId, assignmentId:
   const {assignment} = await assignmentContext(userId, assignmentId, session);
   const now = authClock.now();
   const row = await AssignmentProgress.findOneAndUpdate({assignmentId, userId}, {$setOnInsert: {classId: assignment.classId, startedAt: now},
-    $inc: {activeSeconds: seconds, attempts: answered, answered, correct}}, {upsert: true, new: true, session});
+    $inc: {activeSeconds: seconds, attempts: answered, answered, correct}}, {upsert: true, returnDocument: 'after', session});
   if (!row!.startedAt) {row!.startedAt = now; await row!.save({session});}
 }
 
 /** Self-study can complete an assigned word, but contributes no time or answers. */
-export async function recordAssignmentCompletion(userId: Types.ObjectId, entryIds: Types.ObjectId[], session: ClientSession, now = authClock.now()) {
+export async function recordAssignmentCompletion(userId: Types.ObjectId, entryIds: Types.ObjectId[], session: ClientSession, now = authClock.now(), kind = 'WORD') {
   const memberships = await ClassMembership.find({userId, role: 'STUDENT', state: 'ACTIVE', consentVersion: classConsentVersion,
     consentAt: {$ne: null}, eligibilityConfirmedAt: {$ne: null}}).select('classId').session(session);
   const assignments = await Assignment.find({classId: {$in: memberships.map(row => row.classId)}, status: 'ACTIVE', openAt: {$lte: now},
-    'items.refId': {$in: entryIds}}).session(session);
-  for (const assignment of assignments) {
-    let available: Types.ObjectId[];
-    try {available = (await assignmentContext(userId, assignment._id, session)).entryIds;}
-    catch (error) {if (error instanceof AppError && error.statusCode === 404) continue; throw error;}
-    if (!entryIds.some(id => available.some(entry => entry.equals(id)))) continue;
-    const done = await WordProgress.countDocuments({userId, entryId: {$in: available}, stage: 'REMEMBERED'}).session(session);
-    if (done === available.length) {
+    items: {$elemMatch: {kind, refId: {$in: entryIds}}}}).session(session);
+  if (!assignments.length) return;
+  const allowed = new Set<string>();
+  for (const classId of new Set(assignments.map(a => String(a.classId)))) {
+    try {await studentClassContext(userId, new Types.ObjectId(classId), session); allowed.add(classId);}
+    catch (error) {if (!(error instanceof AppError) || error.statusCode !== 404) throw error;}
+  }
+  const eligible = assignments.filter(a => allowed.has(String(a.classId)));
+  const stats = await loadAssignmentProgress(eligible, [userId], session);
+  for (const assignment of eligible) {
+    const {entries, rows} = stats.get(String(assignment._id))!;
+    if (!entryIds.some(id => entries.some(entry => entry._id.equals(id)))) continue;
+    if (rows[0].done === rows[0].total) {
       await AssignmentProgress.updateOne({assignmentId: assignment._id, userId}, {$setOnInsert: {classId: assignment.classId, completedAt: now}}, {upsert: true, session});
       await AssignmentProgress.updateOne({assignmentId: assignment._id, userId, completedAt: null}, {$set: {completedAt: now}}, {session});
     }

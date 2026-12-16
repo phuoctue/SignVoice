@@ -26,6 +26,7 @@ import '../models/LearningEvent.model';
 import '../models/ReviewQuiz.model';
 import '../models/PracticeSession.model';
 import '../models/SentenceProgress.model';
+import '../models/Class.model';
 import '../models/ScoringReport.model';
 import '../models/SignCollection.model';
 import '../models/CollectionImport.model';

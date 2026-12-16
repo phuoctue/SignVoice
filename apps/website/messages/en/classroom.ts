@@ -92,6 +92,8 @@ const classroom = {
   hwCreated: 'Assignment created for the class.',
   hwBoardTitle: 'Assignment progress board',
   hwNudge: 'Remind unfinished',
+  hwNudgeAccepted: 'Reminder request accepted.',
+  hwExported: 'CSV downloaded. Keep the exported data safe.',
   hwExportCsv: 'Export CSV',
   hwComingSoon: 'Coming soon',
   hwEditAssignment: 'Edit assignment',

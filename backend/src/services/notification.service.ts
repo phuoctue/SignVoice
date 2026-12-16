@@ -33,7 +33,7 @@ export async function deleteNotifications(userId: Types.ObjectId, id?: string) {
     const items = await UserNotification.find(filter).select('kind key expiresAt').session(session).lean();
     if (id && !items.length) throw missing();
     if (items.length) {
-      const recurring = items.filter(item => ['NEW_WORDS', 'REVIEW', 'STUDY_REMINDER'].includes(item.kind));
+      const recurring = items.filter(item => ['NEW_WORDS', 'REVIEW', 'STUDY_REMINDER', 'ASSIGNMENT_DUE'].includes(item.kind));
       if (recurring.length) await NotificationDismissal.bulkWrite(recurring.map(item => ({updateOne: {
         filter: {userId, key: item.key.replace(/^(STUDY_REMINDER:\d{4}-\d{2}-\d{2}).*$/, '$1')},
         update: {$max: {expiresAt: item.expiresAt}}, upsert: true,
@@ -66,6 +66,7 @@ export async function refreshNotifications(userId: Types.ObjectId, now = new Dat
     });
   }
   if (settings?.notificationsEnabled === false) return;
+  await (await import('./assignment.service')).refreshAssignmentDue(userId, now);
   const date = now.toISOString().slice(0, 10);
   const categories = await Category.find({status: CategoryStatus.ACTIVE}).select('_id').lean();
   const categoryIds = categories.map(item => item._id);

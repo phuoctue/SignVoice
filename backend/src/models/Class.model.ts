@@ -48,13 +48,13 @@ export type MembershipDocument = NonNullable<Awaited<ReturnType<typeof ClassMemb
 
 const assignment = new Schema({
   classId: {type: Schema.Types.ObjectId, required: true}, createdBy: {type: Schema.Types.ObjectId, required: true},
-  kind: {type: String, enum: ['TOPIC', 'COLLECTION'], required: true},
-  source: {type: new Schema({topicId: Schema.Types.ObjectId, collectionId: Schema.Types.ObjectId, offset: Number, limit: Number}, {_id: false}), required: true},
-  items: {type: [new Schema({kind: {type: String, enum: ['WORD'], required: true}, refId: {type: Schema.Types.ObjectId, required: true}}, {_id: false})], required: true,
+  kind: {type: String, enum: ['TOPIC', 'COLLECTION', 'SENTENCES'], required: true},
+  source: {type: new Schema({topicId: Schema.Types.ObjectId, collectionId: Schema.Types.ObjectId, unitIds: [Schema.Types.ObjectId], offset: Number, limit: Number}, {_id: false}), required: true},
+  items: {type: [new Schema({kind: {type: String, enum: ['WORD', 'SENTENCE'], required: true}, refId: {type: Schema.Types.ObjectId, required: true}, contentVersion: {type: Number, min: 1, required: function (this: {kind: string}): boolean {return this.kind === 'SENTENCE';}}}, {_id: false})], required: true,
     validate: (items: unknown[]) => items.length > 0 && items.length <= 200},
   title: {type: String, required: true, maxlength: 120}, instructions: {type: String, default: '', maxlength: 500},
   openAt: {type: Date, required: true}, dueAt: {type: Date, required: true},
-  requirements: {type: new Schema({cameraRequired: {type: Boolean, validate: (value: boolean) => !value, default: false}}, {_id: false}), default: () => ({})},
+  requirements: {type: new Schema({cameraRequired: {type: Boolean, default: false}}, {_id: false}), default: () => ({})},
   status: {type: String, enum: ['ACTIVE', 'CANCELLED'], default: 'ACTIVE', required: true},
 }, {collection: 'assignments', timestamps: true});
 assignment.index({classId: 1, status: 1, dueAt: 1});
@@ -70,6 +70,9 @@ const assignmentProgress = new Schema({
   activeSeconds: {type: Number, default: 0, min: 0}, attempts: {type: Number, default: 0, min: 0},
   correct: {type: Number, default: 0, min: 0}, answered: {type: Number, default: 0, min: 0},
   lessonTiming: {type: assignmentTimingSchema},
+  cameraNotApplicable: {type: Boolean, default: false},
+  cameraNotApplicableReason: {type: String, enum: ['NO_CAMERA', 'PERMISSION_DENIED', 'ACCESSIBILITY', 'DEVICE_UNSUPPORTED']},
+  lastNudgeAt: {type: Date, default: null},
 }, {collection: 'assignment_progress', timestamps: true});
 assignmentProgress.index({assignmentId: 1, userId: 1}, {unique: true});
 assignmentProgress.index({classId: 1, userId: 1});

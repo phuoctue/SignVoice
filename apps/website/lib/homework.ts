@@ -202,6 +202,20 @@ export type AssignmentUpdateInput = {
 };
 
 type ApiRequest = ReturnType<typeof createAppSession>['request'];
+type TextRequest = ReturnType<typeof createAppSession>['requestText'];
+
+export async function nudgeClassAssignment(request: ApiRequest, classId: string, assignmentId: string) {
+  return request(`/api/v1/classes/${classId}/nudge`, value => {
+    const receipt = record(value);
+    return receipt?.accepted === true && Object.keys(receipt).length === 1 ? {accepted: true as const} : undefined;
+  }, {method: 'POST', body: {assignmentId}});
+}
+
+export async function exportAssignmentCsv(requestText: TextRequest, classId: string, assignmentId: string) {
+  const response = await requestText(`/api/v1/classes/${classId}/assignments/${assignmentId}/export.csv`);
+  if (!/^text\/csv(?:;|$)/i.test(response.contentType)) throw new ApiError(502, 'INVALID_RESPONSE');
+  return {filename: `class-${classId}-${assignmentId}.csv`, text: response.text.startsWith('\uFEFF') ? response.text : `\uFEFF${response.text}`};
+}
 
 const PROGRESS_STATUSES: readonly AssignmentProgressStatus[] = ['NOT_STARTED', 'IN_PROGRESS', 'DONE', 'LATE', 'DONE_LATE'];
 const ITEM_STATES: readonly AssignmentItemState[] = ['DONE', 'NEEDS_REVIEW', 'TODO', 'UNAVAILABLE'];
