@@ -31,6 +31,7 @@ const examples = [
   ['chị', 'e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a', 'top', 'owner-chi-qipedc'],
   ['khối hộp chữ nhật', '88c9c8c093adaeb92eac85ce418c515535bcd386010920cf8abc8ae596a3650d', 'bottom', 'unsafe-T0114'],
   ['ngày giỗ tổ hùng vương', '254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64', 'top', 'unsafe-qipedc'],
+  ['con nai', '0551b795f9679df95e539ba47a0bb2f5d17323e25967fa1b14f8ac0a3a490084', 'top', 'con-nai'],
 ];
 const words = examples.map(([word, hash, captionRegion], index) => ({_id: (index + 2).toString(16).padStart(24, '0'), word, definition: '', isPersonal: false, videoUrl: `/sign-media/${hash}.mp4`, captionRegion}));
 words.push({...words[0], _id: 'a'.repeat(24), word: 'Video chưa rõ nguồn', captionRegion: 'unknown'});
@@ -59,16 +60,16 @@ async function settleVideo(page) {
   await page.locator('.present-media video').evaluate(decodeFrame);
   await page.waitForFunction(() => {const video = document.querySelector('.present-media video'); return video && video.readyState >= 3 && !video.seeking && video.paused;});
 }
-async function assertFallbackGeometry(page) {
-  await page.waitForFunction(() => document.querySelectorAll('[data-testid="present-answer-mask"]').length === 3);
+async function assertFallbackGeometry(page, layout) {
+  await page.waitForFunction(() => document.querySelectorAll('[data-testid="present-answer-mask"]').length === 1);
   await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-  const result = await page.locator('.present-video-frame').evaluate(frame => {
+  const result = await page.locator('.present-video-frame').evaluate((frame, layout) => {
     const video = frame.querySelector('video'), bounds = video.getBoundingClientRect();
     const scale = Math.min(bounds.width / video.videoWidth, bounds.height / video.videoHeight);
     const width = video.videoWidth * scale, height = video.videoHeight * scale;
     const x = bounds.x + (bounds.width - width) / 2, y = bounds.y + (bounds.height - height) / 2;
     // Independent source-frame caption points: first/second top lines and bottom caption.
-    const covered = [[.97, .08], [.8, .16], [.75, .85]].every(([px, py]) =>
+    const covered = (layout === 'top' ? [[.97, .08], [.8, .16]] : [[.8, .85]]).every(([px, py]) =>
       [...frame.querySelectorAll('[data-testid="present-answer-mask"]')].some(mask => {
         const box = mask.getBoundingClientRect(), style = getComputedStyle(mask);
         return box.left <= x + px * width && box.right >= x + px * width && box.top <= y + py * height && box.bottom >= y + py * height &&
@@ -78,15 +79,17 @@ async function assertFallbackGeometry(page) {
       const box = mask.getBoundingClientRect();
       return box.left >= x - 1 && box.right <= x + width + 1 && box.top >= y - 1 && box.bottom <= y + height + 1;
     });
-    return {covered, masksInsideFrame, pillarboxed: bounds.width > width + 20};
-  });
+    const outsideSigningColumn = [...frame.querySelectorAll('[data-testid="present-answer-mask"]')].every(mask => mask.getBoundingClientRect().left >= x + .6 * width - 1);
+    return {covered, masksInsideFrame, outsideSigningColumn, pillarboxed: bounds.width > width + 20};
+  }, layout);
   assert.ok(result.covered, 'opaque overlays cover caption points in the decoded frame');
   assert.ok(result.masksInsideFrame, 'overlays follow media rather than the wider element');
+  assert.ok(result.outsideSigningColumn, 'fallback never crosses the central signing column');
   return result;
 }
 // Install before navigation: check the first submitted decoded frame, without settling.
-async function watchCaptionPaints(page) {
-  await page.addInitScript(() => {
+async function watchCaptionPaints(page, points) {
+  await page.addInitScript(points => {
     window.captionPaintFailures = [];
     window.captionPaintChecks = 0;
     window.captionDecodedChecks = 0;
@@ -100,7 +103,7 @@ async function watchCaptionPaints(page) {
       const y = b.y + (b.height - video.videoHeight * scale) / 2;
       if (!scale || !Number.isFinite(scale)) return;
       window.captionPaintChecks++;
-      for (const [px, py] of [[.97, .08], [.8, .16], [.75, .85]]) {
+      for (const [px, py] of points) {
         const cx = x + px * video.videoWidth * scale, cy = y + py * video.videoHeight * scale;
         if (!masks.some(mask => {const r = mask.getBoundingClientRect(); return r.left <= cx && r.right >= cx && r.top <= cy && r.bottom >= cy;})) {
           window.captionPaintFailures.push({height: b.height, px, py});
@@ -119,7 +122,7 @@ async function watchCaptionPaints(page) {
       const frame = () => {window.captionDecodedChecks++; check(); if (video.isConnected) video.requestVideoFrameCallback(frame);};
       video.requestVideoFrameCallback(frame);
     }).observe(document, {childList: true, subtree: true});
-  });
+  }, points);
 }
 async function resizeBeforePaint(page) {
   const checks = await page.locator('.present-media video').evaluate(async video => {
@@ -190,6 +193,7 @@ async function liveMeasuredRegression(browser) {
         assert.match(bounds.background, /^rgb\(/);
         assert.equal(bounds.opacity, '1');
         assert.equal(bounds.filter, 'none', 'live concealment survives unavailable filters');
+        if (frame.allowedOverlap.length === 0) assert.ok(bounds.box[0] > frame.hand[2] || bounds.box[2] < frame.hand[0] || bounds.box[1] > frame.hand[3] || bounds.box[3] < frame.hand[1], 'live con nai frame 76 leaves both raised hands clear');
       }
       await page.screenshot({path: path.join(images, `FIX2-live-${width}-${frame.clip}-${frame.frame}.png`)});
     }
@@ -199,7 +203,7 @@ async function liveMeasuredRegression(browser) {
 }
 async function missingCaptionRegression(browser) {
   const hash = 'b'.repeat(64), session = 'c'.repeat(32);
-  for (const width of [1440, 360]) {
+  for (const [layout, fixtureIndex, points] of [['top', 0, [[.97, .08], [.8, .16]]], ['bottom', 1, [[.8, .85]]]]) for (const width of [1440, 360]) {
     const context = await browser.newContext({viewport: {width, height: 900}, reducedMotion: 'reduce'});
     await context.addInitScript(() => {
       const supports = CSS.supports.bind(CSS);
@@ -211,7 +215,7 @@ async function missingCaptionRegression(browser) {
       });
     });
     await fixtures(context);
-    await context.route('**/sign-media/**', route => route.fulfill({path: path.join(mediaRoot, `${examples[3][1]}.mp4`), contentType: 'video/mp4'}));
+    await context.route('**/sign-media/**', route => route.fulfill({path: path.join(mediaRoot, `${examples[fixtureIndex][1]}.mp4`), contentType: 'video/mp4'}));
     const items = Array.from({length: 4}, (_, index) => ({...words[0], _id: String(index + 2).repeat(24), word: ['10000 (mười nghìn)', '10', 'ức chế', 'cha'][index], videoUrl: `/sign-media/${hash}.mp4`, captionRegion: undefined}));
     const data = {...lesson, items, pagination: {total: 4, page: 1, pages: 1}};
     await context.route('**/api/v1/**', route => {
@@ -234,7 +238,7 @@ async function missingCaptionRegression(browser) {
       };
     }, {code, session, hash});
     const page = await context.newPage(), errors = [];
-    await watchCaptionPaints(page);
+    await watchCaptionPaints(page, points);
     page.on('pageerror', error => errors.push(error.message));
     // Force the owner screenshot's 16:9-in-a-wider-card geometry in both viewports.
     await page.addInitScript(() => {
@@ -254,19 +258,19 @@ async function missingCaptionRegression(browser) {
       await settleVideo(page);
       await resizeBeforePaint(page);
       assert.ok((await page.locator('video').first().evaluate(video => video.currentSrc)).includes(hash));
-      assert.ok((await assertFallbackGeometry(page)).pillarboxed, `${width}: pillarboxed fixture`);
+      assert.ok((await assertFallbackGeometry(page, layout)).pillarboxed, `${width}: pillarboxed fixture`);
       assert.equal(await page.locator('.present-media video').getAttribute('poster'), null, 'hidden answers never display a poster');
       await audit(page, `PRESMASK/${width}`);
-      await page.screenshot({path: path.join(images, `PRESMASK-${width}-${route.includes('session=') ? 'live' : route.includes('follow=') ? 'follow' : route.includes('choices=') ? 'quiz' : 'guess'}-hidden.png`)});
+      await page.screenshot({path: path.join(images, `PRESMASK-${layout}-${width}-${route.includes('session=') ? 'live' : route.includes('follow=') ? 'follow' : route.includes('choices=') ? 'quiz' : 'guess'}-hidden.png`)});
       await page.locator('.presentation').evaluate(element => element.requestFullscreen());
       await page.waitForFunction(() => Boolean(document.fullscreenElement));
       await resizeBeforePaint(page);
-      await assertFallbackGeometry(page);
+      await assertFallbackGeometry(page, layout);
       await page.evaluate(() => document.exitFullscreen());
       await resizeBeforePaint(page);
       // Exercise reflow after exiting fullscreen and after changing to letterboxing.
       await page.locator('.present-media video').evaluate(video => video.style.setProperty('height', '300px', 'important'));
-      await assertFallbackGeometry(page);
+      await assertFallbackGeometry(page, layout);
       assert.deepEqual(await page.evaluate(() => window.captionPaintFailures), [], 'first decoded frame and each resize/fullscreen delivery retain coverage');
       assert.ok(await page.evaluate(() => window.captionPaintChecks > 0));
       assert.ok(await page.evaluate(() => window.captionDecodedChecks > 0), 'coverage checked on the first submitted decoded frame');
@@ -276,7 +280,7 @@ async function missingCaptionRegression(browser) {
     }
     assert.deepEqual(errors, []);
     await context.close();
-    console.log(`PASS PRESMASK/${width}: missing metadata, pillarbox/letterbox, teacher guess/quiz, manual/live follow, fullscreen, reveal`);
+    console.log(`PASS PRESMASK/${layout}/${width}: missing metadata, pillarbox/letterbox, teacher guess/quiz, manual/live follow, fullscreen, reveal`);
   }
 }
 async function run() {
@@ -312,7 +316,10 @@ async function run() {
         if (p === '/api/v1/presentations' || p.startsWith('/api/v1/presentations/')) {writes.push(request.method() + ' ' + p); return ok({id: 'c'.repeat(32)});}
         if (p === '/api/v1/collection-teaching/granted') return ok({items: [], page: 1, pages: 1});
         if (p === `/api/v1/collection-teaching/${id}/lesson`) return ok(lesson);
-        if (p === `/api/v1/shared-collections/${code}`) return ok(lesson);
+        if (p === `/api/v1/shared-collections/${code}`) {
+          const page = Number(new URL(request.url()).searchParams.get('page') || 1);
+          return ok({...lesson, items: words.slice((page - 1) * 10, page * 10), pagination: {total: words.length, page, pages: Math.ceil(words.length / 10)}});
+        }
         if (p === '/api/v1/sign-collections') return ok({items: [collection], pagination: {total: 1, page: 1, pages: 1}});
         return route.fallback();
       });
@@ -373,7 +380,7 @@ async function run() {
       await page.waitForFunction(() => [...document.querySelectorAll('.teacher-caption-frame video')].every(video => video.readyState >= 2));
       for (const preview of await page.locator('.teacher-caption-frame video').all()) await preview.evaluate(decodeFrame);
       await page.locator('.teacher-sign').first().getByTestId('present-answer-mask').first().waitFor();
-      assert.equal(await page.getByTestId('present-answer-mask').count(), 6);
+      assert.equal(await page.getByTestId('present-answer-mask').count(), 7);
       await page.getByText(/Vùng che đáp án có thể che một phần tay/).first().waitFor();
       await shot('prepare-profiles');
       const cards = page.locator('.teacher-sign');
@@ -418,13 +425,14 @@ async function run() {
       await page.evaluate(() => {document.documentElement.style.fontSize = '200%';});
       await audit(page, 'student override 200% text');
       // Regress decoded clock and uncaptioned A0556 frames with forged choices in every shared render path.
-      for (const [clipIndex, frames, choices, name] of [[4, [33, 36, 39, 68], ['t', 'b'], 'clock'], [8, [45], ['t', 'b'], 'T0114'], [9, [45, 82], ['t', 'b'], 'unsafe-qipedc'], [2, [49, 50], ['t', 'b'], 'chi-gai']]) for (const choice of choices) {
+      for (const [clipIndex, frames, choices, name] of [[4, [33, 36, 39, 68], ['t', 'b'], 'clock'], [8, [45], ['t', 'b'], 'T0114'], [9, [45, 82], ['t', 'b'], 'unsafe-qipedc'], [2, [49, 50], ['t', 'b'], 'chi-gai'], [10, [76], ['t', 'b'], 'con-nai']]) for (const choice of choices) {
         const masks = `${words[clipIndex]._id}:${choice}`;
         for (const route of [
           `/app/giao-vien/chuan-bi?collection=${id}&masks=${masks}`,
           `/app/giao-vien/trinh-chieu?collection=${id}&mode=quiz&sign=${clipIndex + 1}&masks=${masks}`,
           `/bo-suu-tap/chia-se/${code}?follow=1&mode=quiz&sign=${clipIndex + 1}&masks=${masks}`,
         ]) {
+          if (clipIndex === 10 && route.includes('chuan-bi')) continue;
           await page.goto(`${origin}${route}`);
           const preview = route.includes('chuan-bi');
           if (route.includes('trinh-chieu')) {
@@ -441,7 +449,7 @@ async function run() {
           await page.waitForFunction(element => element.readyState >= 2, await video.elementHandle());
           assert.ok((await video.getAttribute('src')).includes(examples[clipIndex][1]), `regression decodes ${name}`);
           for (const frame of frames) {
-            const fps = clipIndex === 2 ? 30000 / 1001 : 30;
+            const fps = clipIndex === 2 || clipIndex === 10 ? 30000 / 1001 : 30;
             const decodedTime = await video.evaluate(async (element, {frame, fps}) => {
               element.pause();
               const decoded = new Promise((resolve, reject) => {
@@ -457,7 +465,7 @@ async function run() {
               return decoded;
             }, {frame, fps});
             assert.ok(Math.abs(decodedTime - frame / fps) < .5 / fps, `${name}: decoded frame ${frame}`);
-            assert.equal(await container.getByTestId('present-answer-mask').count(), preview || clipIndex === 2 ? 0 : 1, `${route}: ${name} frame ${frame} uses only its caption band while hidden`);
+            assert.equal(await container.getByTestId('present-answer-mask').count(), (preview && clipIndex !== 10) || clipIndex === 2 ? 0 : 1, `${route}: ${name} frame ${frame} uses only its caption band while hidden`);
             if (!preview && clipIndex !== 2) {
               const actual = await container.getByTestId('present-answer-mask').evaluate(mask => {
                 const video = mask.parentElement.querySelector('video'), v = video.getBoundingClientRect(), r = mask.getBoundingClientRect();
@@ -465,13 +473,14 @@ async function run() {
                 const style = getComputedStyle(mask);
                 return {bounds: [(r.x-x)/scale, (r.y-y)/scale, r.width/scale, r.height/scale], tolerance: 2/scale, background: style.backgroundColor, blur: style.backdropFilter};
               });
-              const expected = clipIndex === 4 ? [308, 290, 309, 36] : clipIndex === 8 ? [342, 292, 264, 34] : [288, 23, 336, 27];
+              const expected = clipIndex === 10 ? [558, 26, 66, 20] : clipIndex === 4 ? [308, 290, 309, 36] : clipIndex === 8 ? [342, 292, 264, 34] : [288, 23, 336, 27];
               assert.ok(actual.bounds.every((value, index) => Math.abs(value - expected[index]) <= actual.tolerance), 'only the measured lettering box is covered');
+              if (clipIndex === 10) assert.ok(actual.bounds[0] > 379, 'con nai frame 76: both raised hands remain outside the overlay');
               assert.match(actual.background, /^rgb\(/, 'opaque text coverage without backdrop-filter');
               assert.equal(actual.blur, 'none', 'no filter needed for concealment');
             }
           }
-          if (preview) {
+          if (preview && clipIndex !== 10) {
             assert.equal(await container.getByRole('combobox').inputValue(), 'none', 'stale choice cannot select an unsafe preview mask');
             assert.equal(await container.getByTestId('caption-overlap-warning').count(), clipIndex === 2 ? 0 : 1);
           }

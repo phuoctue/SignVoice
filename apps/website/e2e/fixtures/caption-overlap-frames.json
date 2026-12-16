@@ -128,5 +128,30 @@
       50
     ],
     "sha256": "c1c9e66d562b08d5b6379ccfb1bba69a5be502e040b1ff62d1b44a473f87505a"
+  },
+  {
+    "clip": "con-nai",
+    "hash": "0551b795f9679df95e539ba47a0bb2f5d17323e25967fa1b14f8ac0a3a490084",
+    "frame": 76,
+    "fps": 29.97002997002997,
+    "file": "con-nai-76.png",
+    "size": [
+      640,
+      360
+    ],
+    "text": [
+      561,
+      29,
+      621,
+      43
+    ],
+    "hand": [
+      242,
+      3,
+      379,
+      64
+    ],
+    "allowedOverlap": [],
+    "sha256": "fe9e3a024813baf3cec9575af1978e20931d1da6fe8ca17a3d13e9f0c3b5553f"
   }
 ]

@@ -5,19 +5,27 @@ import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import frames from '../e2e/fixtures/caption-overlap-frames.json' with {type: 'json'};
 import measured from '../lib/measured-captions.json' with {type: 'json'};
-import {automaticBox, measurement, captionBox, captionOverlapsSigningForPath, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
+import {automaticBox, captionLayoutFromBackground, measurement, captionBox, captionOverlapsSigningForPath, decodeCaptionChoices, decodeCaptionRegion, encodeCaptionChoices, sourceCaptionRegion, presentationMaskRects} from '../lib/presentation-captions.ts';
 import {presentationStudentHref, presentationWord} from '../lib/presentation-data.ts';
 import {computeVideoMaskRect} from './(app)/app/tu-dien/study-model.ts';
+
+test('missing metadata uses source background layout and ambiguous/faded frames remain protected', () => {
+  assert.equal(captionLayoutFromBackground([31, 111, 139]), 'top');
+  assert.equal(captionLayoutFromBackground([25, 73, 157]), 'bottom');
+  for (const rgb of [[0, 0, 0], [255, 255, 255], [90, 80, 70]]) assert.equal(captionLayoutFromBackground(rgb), 'unknown');
+});
 
 test('hidden answers always have opaque caption coverage despite missing or disabled metadata', () => {
   for (const path of ['/sign-media/unknown.mp4']) {
     for (const region of ['top', 'bottom', 'unknown', 'none'] as const) for (const override of [undefined, 'top', 'bottom', 'none'] as const) {
       const masks = presentationMaskRects(path, region, override, true);
-      assert.ok(masks && masks.length >= 2);
-      for (const [x, y] of [[.97, .08], [.80, .16], [.75, .85]]) {
+      assert.ok(masks && masks.length === (region === 'top' || region === 'bottom' ? 1 : 2));
+      const points = region === 'top' ? [[.97, .08], [.80, .16]] : region === 'bottom' ? [[.75, .85]] : [[.97, .08], [.80, .16], [.75, .85]];
+      for (const [x, y] of points) {
         assert.ok(masks.some(box => box.x <= x && box.x + box.w >= x && box.y <= y && box.y + box.h >= y));
       }
       assert.ok(masks.every(box => /^rgb\([\d, ]+\)$/.test(box.color)), 'no translucent fallback');
+      assert.ok(masks.every(box => box.x >= .6), 'unknown layouts never extend into the central signing column');
     }
   }
 });
@@ -55,8 +63,10 @@ test('real decoded A0556 and T0227 fixtures bound text coverage and signing over
       assert.equal(bounds.length, 1);
       const text = frame.text;
       assert.deepEqual(intersection(bounds[0], text), text, 'all lettering is concealed');
-      assert.deepEqual(intersection(bounds[0], frame.hand), frame.allowedOverlap, 'overlap stops at the measured text box');
-      assert.equal(captionOverlapsSigningForPath(`/sign-media/${frame.hash}.mp4`), true, 'teachers receive an overlap warning');
+      const overlap = intersection(bounds[0], frame.hand);
+      const intersects = overlap[2] > overlap[0] && overlap[3] > overlap[1];
+      assert.deepEqual(intersects ? overlap : [], frame.allowedOverlap, 'overlap stops at the measured text box');
+      assert.equal(captionOverlapsSigningForPath(`/sign-media/${frame.hash}.mp4`), frame.allowedOverlap.length > 0, 'only genuine overlaps receive a warning');
     }
   }
 });

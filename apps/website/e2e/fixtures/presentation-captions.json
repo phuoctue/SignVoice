@@ -58,5 +58,10 @@
     "word": "chị",
     "notes": "Nguồn: Từ điển trong dataset do người vận hành cung cấp (Dataset.tgz). Archive không kèm văn bản giấy phép riêng. Video bỏ âm thanh, chuyển H.264; 5 ảnh theo thứ tự thời gian. Nhãn theo nguồn; chưa xác nhận chuyên gia về nghĩa và phương ngữ. SHA256 gốc: 4ba41480c285ef8dd2c00210bcc2f5476ae9574ac8d09f21f8f780212cd405e5.",
     "videoUrl": "/sign-media/e73e6a2df024541bc598c63c9cf91ba97d02ab375d0afe88a86eda236e4dc89a.mp4"
+  },
+  {
+    "word": "con nai",
+    "notes": "QIPEDC",
+    "videoUrl": "/sign-media/0551b795f9679df95e539ba47a0bb2f5d17323e25967fa1b14f8ac0a3a490084.mp4"
   }
 ]

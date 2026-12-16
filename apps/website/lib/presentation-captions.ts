@@ -4,6 +4,12 @@ import {answerMaskKindForWord, answerMaskRectsForKind, type AnswerMaskBox} from 
 
 export type CaptionRegion = 'top' | 'bottom' | 'none' | 'unknown';
 export type CaptionChoice = Exclude<CaptionRegion, 'unknown'>;
+export function captionLayoutFromBackground([r, g, b]: readonly number[]): CaptionRegion {
+  // These source layouts have flat teal/title or blue/subtitle backgrounds. Fades stay unknown.
+  if (Math.max(Math.abs(r - 31), Math.abs(g - 111), Math.abs(b - 139)) <= 20) return 'top';
+  if (Math.max(Math.abs(r - 25), Math.abs(g - 73), Math.abs(b - 157)) <= 20) return 'bottom';
+  return 'unknown';
+}
 export function decodeCaptionRegion(value: unknown): CaptionRegion | undefined {
   return value === 'top' || value === 'bottom' || value === 'none' || value === 'unknown' ? value : undefined;
 }
@@ -32,12 +38,9 @@ const uncaptionedHash = '0d106ef8e816e3b3ac8ef3eb9c721137727a6f203880d0028368564
 export function captionOverlapsSigningForPath(path?: string): boolean {
   return Boolean(captionOverlapsSigning[path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1] ?? '']);
 }
-// Unknown layouts need both title lines and the subtitle; never mask the full row.
-const fallbackBoxes = [
-  {x: 234/640, y: 23/360, w: 393/640, h: 28/360, color: 'rgb(31, 111, 139)'},
-  {x: .60, y: .137, w: .38, h: .05, color: 'rgb(31, 111, 139)'},
-  {x: 308/640, y: 280/360, w: 309/640, h: 48/360, color: 'rgb(25, 73, 157)'},
-];
+// QIPEDC's one/two-line title area ends at x=624; long central titles are measured separately.
+const topFallback = {x: 384/640, y: 23/360, w: 243/640, h: 44/360, color: 'rgb(31, 111, 139)'};
+const bottomFallback = {x: 384/640, y: 280/360, w: 233/640, h: 48/360, color: 'rgb(25, 73, 157)'};
 export function presentationMaskRects(path: string | undefined, region: CaptionRegion, override?: CaptionRegion, hiddenAnswer = false): readonly (AnswerMaskBox & {color: string})[] | undefined {
   if (hiddenAnswer) {
     const hash = path?.match(/\/([a-f0-9]{64})\.mp4(?:[?#]|$)/)?.[1];
@@ -47,7 +50,8 @@ export function presentationMaskRects(path: string | undefined, region: CaptionR
     if (measuredBox && typeof measuredBox !== 'string') return [{...measuredBox, color: answerMaskRectsForKind(measuredBox.region === 'top' ? 'QIPEDC_TOP_RIGHT' : 'VIESIGN_BOTTOM_RIGHT')[0].color}];
     const overlap = captionOverlapsSigning[hash ?? ''];
     if (overlap) return [{...overlap, color: answerMaskRectsForKind(hash === '254f066e63e36c1781a340896dcd2fcf5b8cdda5d860d6fa791e8d158de8ca64' ? 'QIPEDC_TOP_RIGHT' : 'VIESIGN_BOTTOM_RIGHT')[0].color}];
-    return fallbackBoxes;
+    // Ignore preview overrides. Only an identified layout can omit the other caption area.
+    return region === 'top' ? [topFallback] : region === 'bottom' ? [bottomFallback] : [topFallback, bottomFallback];
   }
   const box = automaticBox(path, region);
   if (!box || (override !== undefined && override !== region)) return undefined;
