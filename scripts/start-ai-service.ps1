@@ -24,6 +24,10 @@ if ($ListenHost -eq '127.0.0.1') {
   try { $running = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/health" -TimeoutSec 2 } catch { }
   if ($running -and $running.ready) {
     if ($running.model_manifest_sha256 -eq $selected.manifest_sha256) {
+      $useGestureSign = $env:AI_WORD_GESTURESIGN -ne '0'
+      if (($running.word_engine -eq 'gesturesign_208') -ne $useGestureSign) {
+        throw 'Service dang giu word engine khac AI_WORD_GESTURESIGN; khoi dong lai service do ban quan ly de ap dung co.'
+      }
       if ($running.camera_runtime -ne 'camera_ensemble_v8') {
         throw "Service AI dang giu adapter camera cu trong RAM. Dung service cu roi chay lai de nap camera v8."
       }
@@ -38,7 +42,7 @@ if ($ListenHost -eq '127.0.0.1') {
       $ensemblePath = Join-Path $projectRoot '.runtime\word-ensemble.json'
       if (Test-Path -LiteralPath $ensemblePath) {
         $ensemblePolicy = Get-Content -LiteralPath $ensemblePath -Raw | ConvertFrom-Json
-        if ($ensemblePolicy.manifest_sha256 -eq $selected.manifest_sha256 -and $running.word_engine -ne 'probability_ensemble') {
+        if (-not $useGestureSign -and $ensemblePolicy.manifest_sha256 -eq $selected.manifest_sha256 -and $running.word_engine -ne 'probability_ensemble') {
           throw "Service AI van chay TCN cu. Dung service cu roi chay lai de nap ca TCN va embedding."
         }
       }

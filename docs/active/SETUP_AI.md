@@ -1,5 +1,7 @@
 # Chạy SignVoice và AI trên máy khác
 
+> **Ứng viên GSIGN chưa được phép phát hành:** full Flutter suite có lỗi (gate C); gate B qua WebSocket đầy đủ, D và E còn chưa xác nhận. Chỉ dùng các bước GestureSign dưới đây trong môi trường kiểm thử riêng cho đến khi đạt A–E và được duyệt. Render TEST hiện vẫn không có tiến trình AI.
+
 ## 1. Chuẩn bị
 
 - Windows x64, Git, Python **3.11 x64**, Flutter **3.47.6 stable / Dart 3.13.5** (phiên bản đã kiểm thử) trên PATH, Chrome và Node.js **20+ / npm 10+**. `pubspec.yaml` yêu cầu Dart từ 3.13.2. Chạy `flutter doctor` và xử lý các mục của nền tảng muốn dùng. Python/TensorFlow chạy CPU, không bắt buộc NVIDIA/CUDA.
@@ -23,6 +25,18 @@ Script tạo môi trường Python riêng và tải [model release 181 từ](htt
 
 Model nằm trong `ai_service/models/runtime_181_camera640`. Lựa chọn cục bộ nằm trong `.runtime/ai-model-selection.json` và dùng đường dẫn tương đối. Nếu máy đã có lựa chọn riêng, setup giữ nguyên; chỉ chạy `python -m ai_service.install_model --activate` bằng Python trong `.venv` khi muốn chủ động thay lựa chọn. Khởi động lại service sau khi chủ động đổi model; setup không thay tiến trình đang chạy.
 
+### Word mode 208 từ và môi trường tách biệt
+
+Setup đồng thời gọi `scripts/setup-gesturesign.ps1`: tạo `ai_service/.venv-gesturesign`, cài MediaPipe legacy Holistic **0.10.21**, NumPy **1.26.4**, OpenCV contrib **4.11.0.86**, ONNX Runtime CPU **1.24.4** theo requirements/lock riêng trong `ai_service/gesturesign_runtime/`. Không cài các pin này vào `.venv` chính: protobuf <5 của Holistic xung đột protobuf >=6.31.1 của TensorFlow 2.21. Engine Tasks 0.10.32 và bộ model 181 cũ vẫn cần cho chữ, số, `all` và fallback.
+
+Hai file word model đã đóng gói ở `ai_service/models/gesturesign_208/`; setup kiểm SHA256/bytes trong `ai_service/gesturesign_bundle.json`. Không cần dữ liệu quay riêng, toolkit, Colab hoặc train trên máy. Có thể chỉ dựng word venv bằng `.\scripts\setup-gesturesign.ps1 -Python <python311.exe>`.
+
+Mặc định `AI_WORD_GESTURESIGN=1` nhận dạng **208 từ**. Muốn quay về word engine cũ, đặt `$env:AI_WORD_GESTURESIGN='0'` trước khi khởi động tiến trình do bạn quản lý. Đặt lại `1` để dùng model mới. Không đổi tiến trình của người khác; cờ không thay engine đã nằm trong RAM. `AI_GESTURESIGN_PYTHON` cho phép chọn Python word venv khác; `AI_GESTURESIGN_MODEL_DIR` cho phép chọn bản sao model khác đã kiểm checksum. Đổi model/labels cần cập nhật descriptor và chạy lại gate A–E, giữ 208 nhãn cùng thứ tự từ điển; xem [hợp đồng và giới hạn](CAMERA_AI_SERVICE.md#gesturesign-208-gsign-16122026).
+
+Giới hạn: 8 fps, cửa sổ 3 giây, tối đa 25 landmark frames; hạ tay sau ký hiệu để bắt đầu lượt kế tiếp. Worker được làm nóng trước khi health sẵn sàng, tái dùng nhưng reset Holistic/buffer/event trước mỗi client; khởi động lạnh có thể chậm khi máy đang tải cao. Mặc định tối đa một phiên (`AI_MAX_SESSIONS=1`, cho phép 1–2). Model chỉ trả 208 từ đã học, score chưa hiệu chuẩn; chữ/số đi qua engine cũ. Render TEST Free vẫn không chạy AI; không bật trả phí hay sửa Docker trong thay đổi này.
+
+GestureSign: MIT, **Copyright (c) 2026 Shashank Yadav**, [nguồn upstream](https://github.com/shashank11yadav/GestureSign), commit `26e8fa4aabb238e4ae54483ed49a0b37b1388d34`; bản feature/resample nguyên gốc và LICENSE ở `ai_service/vendor/gesturesign/`.
+
 ## 2. Chạy AI độc lập
 
 Terminal 1, tại thư mục project:
@@ -38,7 +52,7 @@ Invoke-RestMethod http://localhost:8001/health
 .\ai_service\.venv\Scripts\python.exe -m ai_service.verify_install
 ```
 
-Kết quả mong đợi: `ready=true`, `word_classes=181`, `word_engine=probability_ensemble`, `model_manifest_sha256=af23aa8892a736db57dedf4ac0e688cdc22da1fbe160dfbcd937e05da2f8609b`. `verify_install` gửi ảnh đen qua WebSocket của cả bốn chế độ để kiểm tra đường truyền/OpenCV/bộ dò; không mở webcam, không cần video riêng và không đo accuracy. Hai nhánh TCN/embedding cùng chạy theo policy đã đóng gói; không cần LM Studio, GPU hoặc Google Drive. Service có thể warm up TensorFlow vài giây trước khi health sẵn sàng.
+Kết quả mặc định: `ready=true`, `word_classes=208`, `word_engine=gesturesign_208`. Khi `AI_WORD_GESTURESIGN=0`: `word_classes=181`, `word_engine=probability_ensemble`. Manifest legacy vẫn là `af23aa8892a736db57dedf4ac0e688cdc22da1fbe160dfbcd937e05da2f8609b`; word ONNX mới có SHA256 `16e16c78c156455e3e8b15a06993d12534dc38746ac8937e45a4fdab626792dc`. `verify_install` gửi ảnh đen qua WebSocket của cả bốn chế độ để kiểm tra đường truyền/bộ dò; không mở webcam, không cần video riêng và không đo accuracy. Không cần LM Studio, GPU hoặc Google Drive. Service có thể warm up TensorFlow/Holistic vài giây.
 
 ## 3. Backend cho đăng nhập và dùng thử
 

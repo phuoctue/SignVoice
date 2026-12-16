@@ -1,6 +1,24 @@
 # Camera và service AI SignVoice
 
-> Cách cài/chạy hiện hành trên máy khác: [SETUP_AI.md](SETUP_AI.md). Bản phát hành hiện dùng 181 từ và không dùng LM Studio trong nhận diện camera. Từ mục **Chạy trên máy này** trở xuống là nhật ký triển khai cũ, gồm giai đoạn 144/234 từ và LM Vision.
+> **GSIGN là bản ứng viên chưa nghiệm thu:** gate C có lỗi trong full Flutter suite; replay WebSocket đầy đủ, đo latency trên máy rảnh và chạy fallback thật còn chưa hoàn tất. Không merge/deploy nhánh GSIGN trước khi đạt lại toàn bộ A–E. Nội dung cấu hình 208 từ dưới đây mô tả mã ứng viên, không xác nhận Render đang chạy model này.
+
+> Cách cài/chạy hiện hành trên máy khác: [SETUP_AI.md](SETUP_AI.md). Word mode mặc định dùng GestureSign 208 từ; chữ/số và chế độ `all` giữ engine cũ. Không dùng LM Studio trong nhận diện camera. Từ mục **Chạy trên máy này** trở xuống là nhật ký triển khai cũ, gồm giai đoạn 144/234 từ và LM Vision.
+
+## GestureSign 208 (GSIGN, 16/12/2026)
+
+- Word mode dùng MediaPipe **0.10.21 legacy Holistic**, `model_complexity=1`, detection/tracking **0.5/0.5**, nguyên bản GestureSign `FEATURE_VERSION=2`, `hands_pose_lips`, 460 số/khung. Resample về 30 fps rồi fit tối đa 64 khung; không đổi chuẩn hóa, handedness, lips hay velocity.
+- ONNX Runtime CPU **1.24.4**, intra-op 2, inter-op 1. Nhận JPEG/pixels theo giao thức hiện có; bỏ hand-only browser observations ở word mode vì thiếu pose/lips. Trả `confirmed`, `events`, `candidates` top-3 và score softmax qua interface Flutter hiện có; score chưa được hiệu chuẩn.
+- Bộ dò/ONNX chạy trong tiến trình riêng với venv riêng. Một worker được làm nóng trước khi health sẵn sàng, tái dùng giữa các kết nối; reset Holistic và toàn bộ buffer/event trước mỗi client, không chia tracking đang hoạt động. MediaPipe 0.10.21 cần NumPy <2/protobuf <5; TensorFlow 2.21 cần protobuf >=6.31.1. Venv chính giữ MediaPipe Tasks **0.10.32**, NumPy 2.1.3 và TensorFlow 2.21, bao gồm detector và engine chữ/số cũ. `all` cũng giữ engine cũ, không đại diện cho bộ 208 từ. Khởi động lạnh có thể chậm trên máy đang tải cao; không gọi độ trễ khởi động là độ trễ sau ký.
+- Lấy mẫu tối đa **8 fps**, cửa sổ tối đa **3 giây**, buffer tối đa **25 landmark frames**; chốt sớm sau 375 ms không thấy tay. Sau khi chốt một ký hiệu dài, cần hạ tay để bắt đầu ký hiệu khác. Camera vẫn gửi liên tục; server giữ một khung đang xử lý và một khung chờ mới nhất, loại khung chờ cũ khi quá tải. `AI_MAX_SESSIONS=1` mặc định, chỉ cho phép 1 hoặc 2; mỗi phiên word có bộ dò riêng.
+- `AI_WORD_GESTURESIGN=0` quay về nguyên engine word TCN/GRU/ensemble cũ; mặc định `1`. Cờ có hiệu lực khi khởi động tiến trình. Không xóa code, model hay backup cũ. `AI_GESTURESIGN_PYTHON` chọn Python của venv word; `AI_GESTURESIGN_MODEL_DIR` chọn thư mục model word đã được kiểm checksum.
+- Model đóng gói ở `ai_service/models/gesturesign_208/`; SHA256/bytes trong `ai_service/gesturesign_bundle.json`. Nhãn khớp **208/208**, cùng thứ tự với `backend/src/config/demo-vocab.json` và toolkit `vocab.csv`; không thêm/bớt từ từ điển. Không truy cập DB thật để xác nhận dữ liệu đã import.
+- Đổi model: giữ bản cũ qua git, thay bản sao ONNX/labels và cập nhật đúng SHA256/bytes trong descriptor; giữ shape `[1,T,460]`, `T<=64`, logits 208/embedding 128 và cùng 208 nhãn. Chạy lại toàn bộ gate A–E trước khi kích hoạt; không sửa bản gốc toolkit.
+- Nguồn: [GestureSign](https://github.com/shashank11yadav/GestureSign), commit `26e8fa4aabb238e4ae54483ed49a0b37b1388d34`, MIT, **Copyright (c) 2026 Shashank Yadav**. Năm file feature/resample/landmark/type được sao chép nguyên byte; giấy phép và ghi nguồn tại `ai_service/vendor/gesturesign/`.
+- Giới hạn: chỉ 208 từ đã huấn luyện, cần thấy tay đủ lâu (>=8 khung nhận, >=3 khung có tay), không thay nhận dạng chữ/số, không dùng prototype cá nhân hay language model để nâng điểm. Không bảo đảm độ chính xác cho người lạ, camera/WAN/CPU khác; benchmark clip không thay nghiệm thu người ký thật.
+
+Render TEST vẫn **không chạy AI**. Blueprint/Docker chỉ chạy Next/Node trên Free 512 MB/0.1 CPU; không thêm Python vào image và không bật dịch vụ trả phí trong GSIGN. Muốn có AI cloud cần một Python service riêng có đủ CPU/RAM, cấu hình kết nối/token/origin cho backend và nghiệm thu tải riêng sau khi chủ dự án duyệt chi phí; xem [giới hạn TEST](../DEPLOY_RENDER_TEST.md).
+
+Đo cục bộ dưới tải: service và worker đạt RSS quan sát **838.96 MiB** trong 20 mẫu/14.03 giây, vượt Free 512 MB; chưa kiểm Linux/Render. [Giá Render kiểm ngày 16/12/2026](https://render.com/pricing): 1 CPU/2 GB **25 USD/tháng**, 2 CPU/4 GB **85 USD/tháng** cho dịch vụ riêng, chưa tính chi phí khác. RAM 2 GB có dư so với mẫu cục bộ; chưa chứng minh 1 CPU đạt 8 fps. Không bật gói nào trong task này.
 
 ## Camera web trên Next.js
 
