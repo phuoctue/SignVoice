@@ -181,7 +181,7 @@ describe('opt-in Next public routing', () => {
     for (const url of [
       '/', '/tu-dien', '/tu-dien/entry?search=hello', '/_next/static/main.js', '/robots.txt', '/sitemap.xml', '/favicon.ico',
       '/website-assets/signvoice-mark.svg', '/website-assets/be-vietnam-pro-400.woff2',
-      '/website-assets/be-vietnam-pro-600.woff2', '/website-assets/be-vietnam-pro-800.woff2', '/library-captions.json',
+      '/website-assets/be-vietnam-pro-600.woff2', '/website-assets/be-vietnam-pro-800.woff2', '/library-captions.json', '/themes/sen-hong.svg', '/themes/motif-dong.svg',
     ]) {
       await request(enabled).get(url).expect(200, /Next shell/);
       expect(hits.at(-1)?.url).toBe(url);
