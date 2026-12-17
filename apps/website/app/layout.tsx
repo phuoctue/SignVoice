@@ -45,7 +45,8 @@ const themeScript = `try {
         appliedKey = c.key;
         if (typeof c.motif === "string" && slug.test(c.motif)) root.dataset.motif = c.motif;
         const p = c.palette;
-        if (c.key !== "default" && p && p.light && p.dark) {
+        const useCustom = c.custom === true || (c.custom === undefined && c.key !== "default");
+        if (useCustom && p && p.light && p.dark) {
           const l = p.light, d = p.dark;
           const ok = ["primary","primaryContrast","accent","surface","surfaceAlt","background","text","mutedText","border"].every(k => hex.test(l[k]) && hex.test(d[k]));
           if (ok) {
@@ -60,12 +61,21 @@ const themeScript = `try {
             s.setProperty("--sv-t-surface-chip", pick(l.surfaceAlt, "color-mix(in srgb," + d.surfaceAlt + " 88%,#ffffff)"));
             s.setProperty("--sv-t-ink", pick(l.text, d.text));
             s.setProperty("--sv-t-muted", pick(l.mutedText, d.mutedText));
-            s.setProperty("--sv-t-border", pick(l.border, d.border));
+            s.setProperty("--sv-t-border", pick("color-mix(in srgb," + l.border + " 34%," + l.surface + ")", "color-mix(in srgb," + d.border + " 30%," + d.surface + ")"));
+            s.setProperty("--sv-t-control-border", pick(l.border, d.border));
             s.setProperty("--sv-t-primary", pick(l.primary, d.primary));
             s.setProperty("--sv-t-primary-fg", pick(l.primaryContrast, d.primaryContrast));
+            s.setProperty("--sv-t-primary-soft", pick("color-mix(in srgb," + l.primary + " 8%," + l.surface + ")", "color-mix(in srgb," + d.primary + " 14%," + d.surface + ")"));
+            s.setProperty("--sv-t-primary-soft-fg", pick("color-mix(in srgb," + l.primary + " 76%," + l.text + ")", d.text));
             s.setProperty("--sv-t-accent", pick(l.accent, d.accent));
             s.setProperty("--sv-t-blue", pick(l.primary, d.accent));
+            s.setProperty("--sv-t-button-hover", pick("color-mix(in srgb," + l.primary + " 86%,#000000)", "color-mix(in srgb," + d.accent + " 86%,#000000)"));
             s.setProperty("--sv-t-on-primary", pick(l.primaryContrast, d.primaryContrast));
+            s.setProperty("--sv-t-hover-border", pick("color-mix(in srgb," + l.primary + " 45%," + l.border + ")", "color-mix(in srgb," + d.primary + " 48%," + d.border + ")"));
+            s.setProperty("--sv-t-hero-glow", pick("color-mix(in srgb," + l.accent + " 13%,transparent)", "color-mix(in srgb," + d.accent + " 22%,transparent)"));
+            s.setProperty("--sv-t-track-bg", pick("color-mix(in srgb," + l.primary + " 18%," + l.surfaceAlt + ")", "color-mix(in srgb," + d.primary + " 22%," + d.surfaceAlt + ")"));
+            s.setProperty("--sv-t-tag-bg", pick("color-mix(in srgb," + l.primary + " 11%," + l.surface + ")", "color-mix(in srgb," + d.primary + " 18%," + d.surface + ")"));
+            s.setProperty("--sv-t-tag-border", pick("color-mix(in srgb," + l.primary + " 24%," + l.border + ")", "color-mix(in srgb," + d.primary + " 30%," + d.border + ")"));
             root.dataset.themeCustom = "1";
           }
         }

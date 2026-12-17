@@ -46,6 +46,7 @@ function seedThemes() {
       order: 0,
       enabled: true,
       kind: "STANDARD",
+      season: null,
       artworkKey: "default",
       motif: "none",
       palette: {
@@ -60,6 +61,7 @@ function seedThemes() {
       order: 1,
       enabled: true,
       kind: "STANDARD",
+      season: null,
       artworkKey: "sen-hong",
       motif: "sen-hong",
       palette: {
@@ -74,6 +76,7 @@ function seedThemes() {
       order: 2,
       enabled: true,
       kind: "STANDARD",
+      season: null,
       artworkKey: "den-long",
       motif: "den-long",
       palette: {
@@ -88,6 +91,7 @@ function seedThemes() {
       order: 3,
       enabled: true,
       kind: "STANDARD",
+      season: null,
       artworkKey: "ruong-bac-thang",
       motif: "ruong-bac-thang",
       palette: {
@@ -102,6 +106,7 @@ function seedThemes() {
       order: 4,
       enabled: true,
       kind: "STANDARD",
+      season: null,
       artworkKey: "bien-xanh",
       motif: "bien-xanh",
       palette: {
@@ -175,6 +180,8 @@ function seedThemes() {
 function createMockState() {
   return {
     appearanceStatus: 200,
+    appearanceDelayMs: 0,
+    rejectThemeKey: null,
     role: "ADMIN",
     customRoleId: null,
     customRoleName: null,
@@ -251,40 +258,70 @@ async function attachRoutes(page, state) {
       });
     }
     if (pathname === "/api/v1/users/settings") {
-      if (method === "GET") return json(state.settings);
+      if (method === "GET") {
+        return json({ ...state.settings, resolvedThemeKey: state.settings.themeKey });
+      }
       if (method === "PATCH") {
         const body = req.postDataJSON() || {};
         state.patches.push(body);
+        if (state.rejectThemeKey && body.themeKey === state.rejectThemeKey) {
+          return json({ code: "VALIDATION_ERROR", message: "Invalid themeKey" }, 400);
+        }
         state.settings = { ...state.settings, ...body };
-        return json(state.settings);
+        return json({ ...state.settings, resolvedThemeKey: state.settings.themeKey });
       }
     }
     if (pathname === "/api/v1/appearance" && method === "GET") {
+      if (state.appearanceDelayMs > 0) {
+        await new Promise((resolve) => setTimeout(resolve, state.appearanceDelayMs));
+      }
       if (state.appearanceStatus !== 200) {
         return json({ code: "ROUTE_NOT_FOUND", message: "Not found" }, state.appearanceStatus);
       }
       const enabled = state.themes.filter((t) => t.enabled);
+      const seasonalKey = state.appearance.seasonalEnabled
+        ? (state.appearance.activeSeasonalThemeKey || "dong")
+        : null;
+      const resolvedSeasonalThemeKey =
+        (seasonalKey && enabled.find((t) => t.key === seasonalKey && t.kind === "SEASONAL")?.key) ||
+        state.appearance.defaultThemeKey;
       return json({
         seasonalEnabled: state.appearance.seasonalEnabled,
         activeSeasonalThemeKey: state.appearance.activeSeasonalThemeKey,
         defaultThemeKey: state.appearance.defaultThemeKey,
         season: "WINTER",
-        resolvedSeasonalThemeKey: state.appearance.seasonalEnabled
-          ? state.appearance.activeSeasonalThemeKey || "dong"
-          : null,
+        resolvedSeasonalThemeKey,
         themes: enabled,
       });
     }
     if (pathname === "/api/v1/admin/appearance") {
-      if (method === "GET") return json(state.appearance);
+      if (method === "GET") {
+        const enabled = state.themes.filter((t) => t.enabled);
+        const seasonalKey = state.appearance.seasonalEnabled
+          ? (state.appearance.activeSeasonalThemeKey || "dong")
+          : null;
+        const resolvedSeasonalThemeKey =
+          (seasonalKey && enabled.find((t) => t.key === seasonalKey && t.kind === "SEASONAL")?.key) ||
+          state.appearance.defaultThemeKey;
+        return json({
+          ...state.appearance,
+          season: "WINTER",
+          resolvedSeasonalThemeKey,
+          themes: enabled,
+        });
+      }
       if (method === "PATCH") {
         const body = req.postDataJSON() || {};
         state.appearance = { ...state.appearance, ...body };
-        return json(state.appearance);
+        return json({
+          seasonalEnabled: state.appearance.seasonalEnabled,
+          activeSeasonalThemeKey: state.appearance.activeSeasonalThemeKey,
+          defaultThemeKey: state.appearance.defaultThemeKey,
+        });
       }
     }
     if (pathname === "/api/v1/admin/themes") {
-      if (method === "GET") return json({ themes: state.themes });
+      if (method === "GET") return json(state.themes);
       if (method === "POST") {
         const body = req.postDataJSON() || {};
         const created = { ...body, order: state.themes.length };
@@ -299,7 +336,7 @@ async function attachRoutes(page, state) {
       state.themes = keys
         .map((k, idx) => (byKey.has(k) ? { ...byKey.get(k), order: idx } : null))
         .filter(Boolean);
-      return json({ themes: state.themes });
+      return json({ keys });
     }
     if (pathname.startsWith("/api/v1/admin/themes/")) {
       const key = decodeURIComponent(pathname.slice("/api/v1/admin/themes/".length));
@@ -311,9 +348,9 @@ async function attachRoutes(page, state) {
         return json(state.themes[idx]);
       }
       if (method === "DELETE") {
-        if (key === "default") return json({ code: "FORBIDDEN" }, 403);
+        if (key === "default") return json({ code: "THEME_CONFLICT" }, 409);
         state.themes.splice(idx, 1);
-        return json({ deleted: true });
+        return json({ key, deleted: true });
       }
     }
 
@@ -420,6 +457,122 @@ async function shot(page, name, fullPage = false) {
   console.log(`Captured ${file}`);
 }
 
+async function auditRenderedContrast(page, label, selectors) {
+  const results = await page.evaluate((targetSelectors) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 1;
+    canvas.height = 1;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+
+    const parseColor = (cssColor) => {
+      if (!cssColor || cssColor === "transparent") return [0, 0, 0, 0];
+      ctx.clearRect(0, 0, 1, 1);
+      ctx.fillStyle = "rgba(0, 0, 0, 0)";
+      ctx.fillStyle = cssColor;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data;
+      return [r, g, b, a / 255];
+    };
+
+    const blendOver = (fg, bg) => {
+      const a = fg[3];
+      if (a >= 0.999) return [fg[0], fg[1], fg[2], 1];
+      if (a <= 0.001) return bg;
+      const outA = a + bg[3] * (1 - a);
+      if (outA <= 0.001) return [0, 0, 0, 0];
+      return [
+        Math.round((fg[0] * a + bg[0] * bg[3] * (1 - a)) / outA),
+        Math.round((fg[1] * a + bg[1] * bg[3] * (1 - a)) / outA),
+        Math.round((fg[2] * a + bg[2] * bg[3] * (1 - a)) / outA),
+        outA,
+      ];
+    };
+
+    const effectiveBg = (el) => {
+      const layers = [];
+      let cur = el;
+      while (cur && cur.nodeType === 1) {
+        const bg = parseColor(getComputedStyle(cur).backgroundColor);
+        if (bg[3] > 0.001) layers.push(bg);
+        if (bg[3] >= 0.999) break;
+        cur = cur.parentElement;
+      }
+      let color = [255, 255, 255, 1];
+      for (let i = layers.length - 1; i >= 0; i--) {
+        color = blendOver(layers[i], color);
+      }
+      return color;
+    };
+
+    const luminance = ([r, g, b]) => {
+      const ch = [r, g, b].map((v) => {
+        const s = v / 255;
+        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+    };
+
+    const ratio = (c1, c2) => {
+      const l1 = luminance(c1);
+      const l2 = luminance(c2);
+      const lighter = Math.max(l1, l2);
+      const darker = Math.min(l1, l2);
+      return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
+    };
+
+    const toHex = ([r, g, b]) =>
+      `#${[r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
+
+    const checks = [];
+    for (const selector of targetSelectors) {
+      const nodes = Array.from(document.querySelectorAll(selector)).filter((el) => {
+        const style = getComputedStyle(el);
+        const rect = el.getBoundingClientRect();
+        return (
+          style.visibility !== "hidden" &&
+          style.display !== "none" &&
+          Number(style.opacity) > 0 &&
+          rect.width > 0 &&
+          rect.height > 0 &&
+          (el.textContent || "").trim().length > 0
+        );
+      });
+      for (const el of nodes) {
+        const style = getComputedStyle(el);
+        const bg = effectiveBg(el);
+        const fg = blendOver(parseColor(style.color), bg);
+        const fontSize = Number.parseFloat(style.fontSize) || 14;
+        const fontWeight = Number.parseInt(style.fontWeight, 10) || 400;
+        const isLarge = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700);
+        const required = isLarge ? 3.0 : 4.5;
+        const cr = ratio(fg, bg);
+        const disabled = Boolean(el.disabled || el.getAttribute("aria-disabled") === "true");
+        checks.push({
+          selector,
+          text: (el.textContent || "").trim().slice(0, 40),
+          fg: toHex(fg),
+          bg: toHex(bg),
+          fontSize,
+          required,
+          ratio: cr,
+          disabled,
+          pass: cr >= required,
+        });
+      }
+    }
+    return checks;
+  }, selectors);
+
+  assert.ok(results.length > 0, `Contrast check on ${label} matched 0 visible elements`);
+  const failures = results.filter((c) => !c.pass);
+  assert.deepEqual(
+    failures,
+    [],
+    `WCAG AA rendered contrast failure on ${label}: ${JSON.stringify(failures, null, 2)}`,
+  );
+  return results;
+}
+
 (async () => {
   const chrome = process.env.W3_CHROME || "C:/Program Files/Google/Chrome/Application/chrome.exe";
   const browser = await chromium.launch({
@@ -456,17 +609,76 @@ async function shot(page, name, fullPage = false) {
       await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
       await page.getByTestId("header-theme-button").waitFor({ state: "visible" });
 
-      // Open picker in Light mode
+      // Open picker in Light mode & verify radio group semantics + keyboard arrow selection + ARIA tree
       await page.getByTestId("header-theme-button").click();
       await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
       await page.getByTestId("theme-option-sen-hong").waitFor({ state: "visible" });
+
+      const dialog = page.getByTestId("theme-picker-dialog");
+      assert.equal(await dialog.getByRole("radiogroup").count(), 2, "Picker must expose 2 labelled radiogroups");
+      assert.equal(await dialog.locator("[aria-pressed]").count(), 0, "Picker must not expose aria-pressed buttons");
+      const themeGroup = page.getByTestId("theme-picker-radiogroup");
+      const modeGroup = page.getByTestId("theme-mode-radiogroup");
+      assert.equal(await themeGroup.getByRole("radio", { checked: true }).count(), 1);
+      assert.equal(await modeGroup.getByRole("radio", { checked: true }).count(), 1);
+
+      const ariaTree = await dialog.ariaSnapshot();
+      assert.match(ariaTree, /radiogroup/);
+      assert.match(ariaTree, /radio .* \[checked\]/);
+
+      // Arrow-key navigation inside theme radiogroup moves selection & updates document theme
+      const checkedThemeRadio = themeGroup.getByRole("radio", { checked: true });
+      await checkedThemeRadio.focus();
+      await page.keyboard.press("ArrowDown");
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "sen-hong");
+      assert.equal(
+        await page.getByTestId("theme-option-sen-hong").locator('input[type="radio"]').isChecked(),
+        true,
+      );
+      await page.keyboard.press("ArrowUp");
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "default");
+
+      // Arrow-key navigation inside mode radiogroup switches light -> dark -> light
+      const checkedModeRadio = modeGroup.getByRole("radio", { checked: true });
+      await checkedModeRadio.focus();
+      await page.keyboard.press("ArrowRight");
+      await page.waitForFunction(() => document.documentElement.dataset.mode === "dark");
+      assert.equal(
+        await page.getByTestId("theme-mode-dark").locator('input[type="radio"]').isChecked(),
+        true,
+      );
+      await page.keyboard.press("ArrowLeft");
+      await page.waitForFunction(() => document.documentElement.dataset.mode === "light");
+
       await auditPage(page, "picker-light-1440");
+      await auditRenderedContrast(page, "picker-light-1440", [
+        ".sv-picker-head h2",
+        ".sv-picker-head p",
+        ".sv-picker-row-title",
+        ".sv-picker-row-sub",
+        ".sv-picker-card-copy strong",
+        ".sv-picker-card-copy span",
+        ".sv-picker-mode-btn",
+        ".sv-picker-status",
+        ".sv-picker-done",
+      ]);
       await shot(page, "picker-light-1440", false);
 
       // Switch to Dark mode inside picker
       await page.getByTestId("theme-mode-dark").click();
       await page.waitForFunction(() => document.documentElement.dataset.mode === "dark");
       await auditPage(page, "picker-dark-1440");
+      await auditRenderedContrast(page, "picker-dark-1440", [
+        ".sv-picker-head h2",
+        ".sv-picker-head p",
+        ".sv-picker-row-title",
+        ".sv-picker-row-sub",
+        ".sv-picker-card-copy strong",
+        ".sv-picker-card-copy span",
+        ".sv-picker-mode-btn",
+        ".sv-picker-status",
+        ".sv-picker-done",
+      ]);
       await shot(page, "picker-dark-1440", false);
 
       // Theme 1 on Home: Sen hồng (Light)
@@ -478,11 +690,7 @@ async function shot(page, name, fullPage = false) {
       await auditPage(page, "home-sen-hong-light-1440");
       await shot(page, "home-sen-hong-light-1440", false);
 
-      // Verify reload preserves sen-hong before hydration (no-flash)
-      await page.reload({ waitUntil: "networkidle" });
-      assert.equal(await page.evaluate(() => document.documentElement.dataset.theme), "sen-hong");
-
-      // Theme 2 on Home: Đèn lồng phố cổ (Dark)
+      // Theme 2 on Home: Đèn lồng phố cổ (Dark) — verify settled ENABLED retry pills meet WCAG AA
       await page.getByTestId("header-theme-button").click();
       await page.getByTestId("theme-option-den-long").click();
       await page.getByTestId("theme-mode-dark").click();
@@ -492,6 +700,12 @@ async function shot(page, name, fullPage = false) {
           document.documentElement.dataset.theme === "den-long" &&
           document.documentElement.dataset.mode === "dark",
       );
+      const retryButtons = page.locator(".home-review-stale-retry");
+      const retryCount = await retryButtons.count();
+      assert.ok(retryCount >= 1, "Expected settled Home retry button(s) to be rendered");
+      for (let i = 0; i < retryCount; i++) {
+        assert.equal(await retryButtons.nth(i).isDisabled(), false, "Home retry button must be enabled after settle");
+      }
       await auditPage(page, "home-den-long-dark-1440");
       await shot(page, "home-den-long-dark-1440", false);
 
@@ -522,7 +736,295 @@ async function shot(page, name, fullPage = false) {
       await page.goto(`${origin}/app/tu-dien`, { waitUntil: "networkidle" });
       await auditPage(page, "learning-bien-xanh-1440");
       await context.close();
-      console.log("PASS 2: Desktop picker, 3 Home themes, reload no-flash, Profile & Learning spot-check");
+      console.log("PASS 2: Desktop picker (radio semantics + arrows + ARIA), 3 Home themes, Profile & Learning");
+    }
+
+    // 2B. Automated rendered contrast matrix: EVERY theme (9) x BOTH modes (light & dark) = 18 combinations
+    {
+      const state = createMockState();
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await seedSession(context, { "signvoice-theme": "light" });
+      const page = await context.newPage();
+      await attachRoutes(page, state);
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+      await page.getByTestId("header-theme-button").waitFor({ state: "visible" });
+
+      const homeMatrixSelectors = [
+        ".home-review-stale-retry",
+        ".home-review-stale-msg",
+        ".home-review-cta",
+        ".home-review-secondary-cta",
+        ".home-review-heading",
+        ".home-review-desc",
+        ".home-review-eyebrow",
+        ".home-review-done-pill",
+        ".home-review-meta-pill",
+        ".home-review-goals-badge",
+        'nav[data-testid="app-nav"] a[aria-current]',
+        '[data-testid="header-theme-button"]',
+        ".home-card h3",
+        ".home-card p",
+      ];
+
+      let checkedPairs = 0;
+      for (const theme of state.themes) {
+        for (const mode of ["LIGHT", "DARK"]) {
+          const domMode = mode.toLowerCase();
+          if (theme.kind === "SEASONAL") {
+            state.appearance.seasonalEnabled = true;
+            state.appearance.activeSeasonalThemeKey = theme.key;
+            state.settings.themeKey = "seasonal";
+            state.settings.themeMode = mode;
+            state.settings.theme = mode;
+            await page.evaluate(
+              ({ m }) => {
+                localStorage.setItem("signvoice-appearance-theme", "seasonal");
+                localStorage.setItem("signvoice-theme", m);
+                window.dispatchEvent(new Event("signvoice:appearance-refresh"));
+                window.dispatchEvent(new Event("signvoice:theme-change"));
+              },
+              { m: domMode },
+            );
+          } else {
+            state.settings.themeKey = theme.key;
+            state.settings.themeMode = mode;
+            state.settings.theme = mode;
+            await page.evaluate(
+              ({ k, m }) => {
+                localStorage.setItem("signvoice-appearance-theme", k);
+                localStorage.setItem("signvoice-theme", m);
+                window.dispatchEvent(new Event("signvoice:theme-change"));
+              },
+              { k: theme.key, m: domMode },
+            );
+          }
+
+          await page.waitForFunction(
+            ({ expectedKey, expectedMode }) =>
+              document.documentElement.dataset.theme === expectedKey &&
+              document.documentElement.dataset.mode === expectedMode,
+            { expectedKey: theme.key, expectedMode: domMode },
+          );
+          // Wait for CSS color transitions (--motion-fast: 160ms) to finish before measuring computed styles
+          await page.waitForTimeout(220);
+          await page.evaluate(async () => {
+            const finite = document
+              .getAnimations()
+              .filter((a) => a.effect && a.effect.getComputedTiming().iterations !== Infinity);
+            await Promise.all(finite.map((a) => a.finished.catch(() => {})));
+          });
+
+          const retryCheck = await page.evaluate(() =>
+            Array.from(document.querySelectorAll(".home-review-stale-retry")).map((b) => ({
+              disabled: b.disabled,
+              text: b.textContent?.trim(),
+            })),
+          );
+          assert.ok(retryCheck.length >= 1 && retryCheck.every((r) => !r.disabled), `Retry button must be enabled for ${theme.key}/${domMode}`);
+
+          const checks = await auditRenderedContrast(
+            page,
+            `matrix:${theme.key}:${domMode}`,
+            homeMatrixSelectors,
+          );
+          checkedPairs += checks.length;
+        }
+      }
+      await context.close();
+      console.log(`PASS 2B: Rendered WCAG AA contrast matrix passed (18/18 theme x mode combinations, ${checkedPairs} element checks)`);
+    }
+
+    // 2C. No-flash reload under delayed /api/v1/appearance (cached custom theme + customized default)
+    {
+      const state = createMockState();
+      state.settings.themeKey = "sen-hong";
+      state.settings.themeMode = "DARK";
+      state.settings.theme = "DARK";
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await seedSession(context, { "signvoice-theme": "dark", "signvoice-appearance-theme": "sen-hong" });
+      const page = await context.newPage();
+      await attachRoutes(page, state);
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+      await page.waitForFunction(
+        () =>
+          document.documentElement.dataset.theme === "sen-hong" &&
+          document.documentElement.dataset.themeCustom === "1",
+      );
+
+      // Install paint & attribute observer BEFORE reload, and delay /api/v1/appearance by 600ms
+      state.appearanceDelayMs = 600;
+      await page.addInitScript(() => {
+        const samples = [];
+        window.__themePaintLog = samples;
+        const recordSample = (phase) => {
+          const root = document.documentElement;
+          if (!root) return;
+          samples.push({
+            phase,
+            theme: root.dataset.theme || "",
+            custom: root.dataset.themeCustom || "",
+            mode: root.dataset.mode || "",
+            primary: root.style.getPropertyValue("--sv-t-primary"),
+          });
+        };
+        const observer = new MutationObserver((records) => {
+          for (const rec of records) {
+            if (rec.target === document.documentElement) {
+              recordSample("mutation");
+              break;
+            }
+          }
+        });
+        observer.observe(document, {
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["data-theme", "data-theme-custom", "data-mode", "style"],
+        });
+        let frames = 0;
+        const tick = () => {
+          recordSample("raf");
+          if (++frames < 60) requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+
+      await page.reload({ waitUntil: "domcontentloaded" });
+      // Immediately while /api/v1/appearance is STILL pending, cached styling must remain intact
+      const midLoad = await page.evaluate(() => ({
+        theme: document.documentElement.dataset.theme,
+        custom: document.documentElement.dataset.themeCustom,
+        primary: document.documentElement.style.getPropertyValue("--sv-t-primary"),
+      }));
+      assert.equal(midLoad.theme, "sen-hong");
+      assert.equal(midLoad.custom, "1");
+      assert.ok(midLoad.primary.includes("#b8295c") || midLoad.primary.includes("#f9a8c9"));
+
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const paintLog = await page.evaluate(() => window.__themePaintLog || []);
+      assert.ok(paintLog.length > 0, "Expected paint/mutation samples during reload");
+      const flashSamples = paintLog.filter(
+        (s) => s.theme && (s.theme !== "sen-hong" || s.custom !== "1"),
+      );
+      assert.deepEqual(flashSamples, [], `Flash detected during reload: ${JSON.stringify(flashSamples)}`);
+
+      // Also verify customized "default" palette survives delayed /api/v1/appearance without flash
+      state.appearanceDelayMs = 0;
+      state.themes[0].palette.light.primary = "#6d28d9";
+      state.themes[0].palette.dark.primary = "#c4b5fd";
+      state.settings.themeKey = "default";
+      state.settings.themeMode = "LIGHT";
+      state.settings.theme = "LIGHT";
+      await page.evaluate(() => {
+        localStorage.setItem("signvoice-appearance-theme", "default");
+        localStorage.setItem("signvoice-theme", "light");
+        window.dispatchEvent(new Event("signvoice:appearance-refresh"));
+        window.dispatchEvent(new Event("signvoice:theme-change"));
+      });
+      await page.waitForFunction(
+        () =>
+          document.documentElement.dataset.theme === "default" &&
+          document.documentElement.dataset.themeCustom === "1" &&
+          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#6d28d9"),
+      );
+      state.appearanceDelayMs = 500;
+      await page.reload({ waitUntil: "networkidle" });
+      const defaultPaintLog = await page.evaluate(() => window.__themePaintLog || []);
+      const defaultFlashes = defaultPaintLog.filter(
+        (s) => s.theme && (s.theme !== "default" || s.custom !== "1" || !s.primary.includes("#6d28d9")),
+      );
+      assert.deepEqual(
+        defaultFlashes,
+        [],
+        `Customized default flashed during reload: ${JSON.stringify(defaultFlashes)}`,
+      );
+      await context.close();
+      console.log("PASS 2C: Delayed /appearance reload preserves cached custom theme and customized default across every paint");
+    }
+
+    // 2D. Configured defaultThemeKey from /api/v1/appearance + Account sync (guest edit -> sign-in + rejected 400 themeKey)
+    {
+      // Configured defaultThemeKey = sen-hong while user preference is "default"
+      const state = createMockState();
+      state.appearance.defaultThemeKey = "sen-hong";
+      state.settings.themeKey = "default";
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await seedSession(context, { "signvoice-theme": "light", "signvoice-appearance-theme": "default" });
+      const page = await context.newPage();
+      await attachRoutes(page, state);
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "sen-hong");
+
+      await page.getByTestId("header-theme-button").click();
+      await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
+      const defaultOpt = page.getByTestId("theme-option-default");
+      assert.equal(await defaultOpt.locator('input[type="radio"]').isChecked(), true);
+      assert.match(await defaultOpt.textContent(), /Sen hồng/);
+      assert.match(await defaultOpt.locator("img").getAttribute("src"), /\/themes\/sen-hong\.svg$/);
+
+      // Rejected themeKey (400): must NOT retry mode-only and must show fallback notice (not claimed synced)
+      state.patches.length = 0;
+      state.rejectThemeKey = "den-long";
+      await page.getByTestId("theme-option-den-long").click();
+      await page.waitForFunction(() => {
+        const text = document.querySelector('[data-testid="theme-picker-status"]')?.textContent || "";
+        return text.includes("chưa đồng bộ được với tài khoản") && !text.includes("Đồng bộ với tài khoản");
+      });
+      assert.equal(state.patches.length, 1, "Rejected themeKey 400 must not send a second mode-only PATCH");
+      await page.getByTestId("theme-picker-done").click();
+
+      // Client-side account sync in the SAME root ThemeProvider lifetime (no reload):
+      // 1) Guest edits theme in picker (den-long), then signs in client-side -> account settings (bien-xanh dark) MUST apply.
+      // 2) A stale in-flight read (older editSeq) MUST be ignored, while a fresh account settings event applies.
+      const guestCtx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      const guestState = createMockState();
+      const guestPage = await guestCtx.newPage();
+      await attachRoutes(guestPage, guestState);
+      await guestPage.goto(`${origin}/tu-dien`, { waitUntil: "networkidle" });
+      await guestPage.evaluate(() => { window.__sameProvider = true; });
+
+      await guestPage.locator(".settings-toggle").click();
+      await guestPage.getByTestId("public-open-theme-picker").click();
+      await guestPage.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
+      await guestPage.getByTestId("theme-option-den-long").click();
+      await guestPage.waitForFunction(() => document.documentElement.dataset.theme === "den-long");
+      await guestPage.getByTestId("theme-picker-done").click();
+
+      // Simulate stale read started before guest edit (editSeq: 0) -> must be suppressed
+      await guestPage.evaluate((id) => {
+        window.dispatchEvent(
+          new CustomEvent("signvoice:account-theme-settings", {
+            detail: { settings: { themeKey: "ruong-bac-thang", themeMode: "LIGHT" }, accountId: id, editSeq: 0 },
+          }),
+        );
+      }, userId);
+      await guestPage.waitForTimeout(80);
+      assert.equal(
+        await guestPage.evaluate(() => document.documentElement.dataset.theme),
+        "den-long",
+        "Stale read with older editSeq must be suppressed",
+      );
+
+      // Simulate client-side sign-in completing for userId (fresh account settings, same ThemeProvider instance)
+      await guestPage.evaluate((id) => {
+        window.dispatchEvent(
+          new CustomEvent("signvoice:account-theme-settings", {
+            detail: {
+              settings: { themeKey: "bien-xanh", themeMode: "DARK", backgroundMotion: false },
+              accountId: id,
+            },
+          }),
+        );
+      }, userId);
+      await guestPage.waitForFunction(
+        () =>
+          window.__sameProvider === true &&
+          document.documentElement.dataset.theme === "bien-xanh" &&
+          document.documentElement.dataset.mode === "dark",
+      );
+      await guestCtx.close();
+      await context.close();
+      console.log("PASS 2D: Configured defaultThemeKey, rejected 400 themeKey status, and same-provider account sync passed");
     }
 
     // 3. Mobile 360px: Home + Picker sheet + reduced-motion enforcement

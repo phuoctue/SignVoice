@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { useT } from "../lib/i18n/client";
 import {
   currentVietnamSeason,
+  resolveDefaultTheme,
   type ThemeDto,
   type ThemeMode,
   type ThemeSeason,
@@ -17,12 +18,28 @@ import "./theme-picker.css";
 function getFocusable(root: HTMLElement): HTMLElement[] {
   const selector =
     'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
-  return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter(
-    (el) =>
-      !el.hasAttribute("inert") &&
-      el.getAttribute("aria-hidden") !== "true" &&
-      (el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0),
-  );
+  const checkedRadioGroups = new Set<string>();
+  for (const radio of root.querySelectorAll<HTMLInputElement>(
+    'input[type="radio"]:not([disabled]):checked',
+  )) {
+    if (radio.name) checkedRadioGroups.add(radio.name);
+  }
+  const seenRadioGroups = new Set<string>();
+  return Array.from(root.querySelectorAll<HTMLElement>(selector)).filter((el) => {
+    if (
+      el.hasAttribute("inert") ||
+      el.getAttribute("aria-hidden") === "true" ||
+      !(el.offsetWidth > 0 || el.offsetHeight > 0 || el.getClientRects().length > 0)
+    ) {
+      return false;
+    }
+    if (el instanceof HTMLInputElement && el.type === "radio" && el.name) {
+      if (checkedRadioGroups.has(el.name)) return el.checked;
+      if (seenRadioGroups.has(el.name)) return false;
+      seenRadioGroups.add(el.name);
+    }
+    return true;
+  });
 }
 
 function seasonMessageKey(season?: ThemeSeason) {
@@ -64,6 +81,10 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
 
   const titleId = useId();
   const descId = useId();
+  const themeLegendId = useId();
+  const modeLabelId = useId();
+  const themeGroupName = `sv-theme-choice-${titleId}`;
+  const modeGroupName = `sv-theme-mode-${titleId}`;
   const wrapperRef = useRef<HTMLDivElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
@@ -122,15 +143,28 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
 
   const isDark = resolved.effectiveMode === "dark";
   const enabledThemes = appearance.themes.filter((item) => item.enabled);
-  const defaultTheme =
-    enabledThemes.find((item) => item.key === "default") ??
-    appearance.themes.find((item) => item.key === "default") ??
-    resolved.theme;
+  const defaultTheme = resolveDefaultTheme(appearance);
   const standardThemes = enabledThemes.filter(
     (item) => item.key !== "default" && item.kind === "STANDARD",
   );
   const seasonalTheme = resolved.seasonalTheme;
   const showSeasonal = appearance.appearance.seasonalEnabled && seasonalTheme !== null;
+  const checkedThemeKey =
+    showSeasonal && prefs.themeKey === "seasonal"
+      ? "seasonal"
+      : prefs.themeKey === "default"
+        ? "default"
+        : standardThemes.some((item) => item.key === prefs.themeKey)
+          ? prefs.themeKey
+          : showSeasonal && seasonalTheme && resolved.theme.key === seasonalTheme.key
+            ? "seasonal"
+            : "default";
+  const defaultOptionTitle =
+    defaultTheme.key === "default"
+      ? defaultTheme.name === "SignVoice"
+        ? t("themePickerDefaultTitle")
+        : defaultTheme.name
+      : `${t("themePickerDefaultTitle")} · ${defaultTheme.name}`;
 
   const seasonLabel = t(seasonMessageKey(seasonalTheme?.season));
   const modeLabel =
@@ -206,17 +240,28 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
         </div>
 
         <div className="sv-picker-body">
-          <fieldset className="sv-picker-group">
-            <legend>{t("themePickerTitle")}</legend>
+          <div
+            className="sv-picker-group"
+            role="radiogroup"
+            aria-labelledby={themeLegendId}
+            data-testid="theme-picker-radiogroup"
+          >
+            <span id={themeLegendId} className="sr-only">{t("themePickerTitle")}</span>
 
             {showSeasonal && seasonalTheme && (
-              <button
-                type="button"
-                aria-pressed={prefs.themeKey === "seasonal"}
+              <label
                 className="sv-picker-row-card"
+                data-checked={checkedThemeKey === "seasonal" ? "true" : "false"}
                 data-testid="theme-option-seasonal"
-                onClick={() => selectTheme("seasonal")}
               >
+                <input
+                  type="radio"
+                  name={themeGroupName}
+                  value="seasonal"
+                  checked={checkedThemeKey === "seasonal"}
+                  className="sv-picker-radio-input"
+                  onChange={() => selectTheme("seasonal")}
+                />
                 <span className="sv-picker-thumb" aria-hidden="true">
                   {/* biome-ignore lint/performance/noImgElement: Local bundled SVG illustration. */}
                   <img src={themeArtworkUrl(seasonalTheme.artworkKey)} alt="" width={80} height={45} />
@@ -232,27 +277,31 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
                   </span>
                 </span>
                 <span className="sv-picker-radio-dot" aria-hidden="true">
-                  {prefs.themeKey === "seasonal" && <Check size={14} strokeWidth={2.8} />}
+                  {checkedThemeKey === "seasonal" && <Check size={14} strokeWidth={2.8} />}
                 </span>
-              </button>
+              </label>
             )}
 
-            <button
-              type="button"
-              aria-pressed={prefs.themeKey === "default"}
+            <label
               className="sv-picker-row-card"
+              data-checked={checkedThemeKey === "default" ? "true" : "false"}
               data-testid="theme-option-default"
-              onClick={() => selectTheme("default")}
             >
+              <input
+                type="radio"
+                name={themeGroupName}
+                value="default"
+                checked={checkedThemeKey === "default"}
+                className="sv-picker-radio-input"
+                onChange={() => selectTheme("default")}
+              />
               <span className="sv-picker-thumb" aria-hidden="true">
                 {/* biome-ignore lint/performance/noImgElement: Local bundled SVG illustration. */}
                 <img src={themeArtworkUrl(defaultTheme.artworkKey)} alt="" width={80} height={45} />
               </span>
               <span className="sv-picker-row-copy">
                 <span className="sv-picker-row-title">
-                  <span>
-                    {defaultTheme.name === "SignVoice" ? t("themePickerDefaultTitle") : defaultTheme.name}
-                  </span>
+                  <span>{defaultOptionTitle}</span>
                   <PaletteDots theme={defaultTheme} dark={isDark} />
                 </span>
                 <span className="sv-picker-row-sub">
@@ -260,26 +309,32 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
                 </span>
               </span>
               <span className="sv-picker-radio-dot" aria-hidden="true">
-                {prefs.themeKey === "default" && <Check size={14} strokeWidth={2.8} />}
+                {checkedThemeKey === "default" && <Check size={14} strokeWidth={2.8} />}
               </span>
-            </button>
+            </label>
 
             {standardThemes.length > 0 && (
               <>
                 <p className="sv-picker-section-label">{t("themePickerGridLabel")}</p>
                 <div className="sv-picker-grid">
                   {standardThemes.map((item, idx) => {
-                    const checked = prefs.themeKey === item.key;
+                    const checked = checkedThemeKey === item.key;
                     const num = String(idx + 1).padStart(2, "0");
                     return (
-                      <button
+                      <label
                         key={item.key}
-                        type="button"
-                        aria-pressed={checked}
                         className="sv-picker-card"
+                        data-checked={checked ? "true" : "false"}
                         data-testid={`theme-option-${item.key}`}
-                        onClick={() => selectTheme(item.key)}
                       >
+                        <input
+                          type="radio"
+                          name={themeGroupName}
+                          value={item.key}
+                          checked={checked}
+                          className="sv-picker-radio-input"
+                          onChange={() => selectTheme(item.key)}
+                        />
                         <span className="sv-picker-art">
                           {/* biome-ignore lint/performance/noImgElement: Local bundled SVG illustration. */}
                           <img
@@ -301,36 +356,47 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
                             {checked && <Check size={14} strokeWidth={2.8} />}
                           </span>
                         </span>
-                      </button>
+                      </label>
                     );
                   })}
                 </div>
               </>
             )}
-          </fieldset>
+          </div>
 
           <div className="sv-picker-control-box">
             <div className="sv-picker-control-label">
-              <strong>{t("themePickerModeLabel")}</strong>
+              <strong id={modeLabelId}>{t("themePickerModeLabel")}</strong>
             </div>
-            <fieldset
+            <div
               className="sv-picker-mode-group"
-              aria-label={t("themePickerModeLabel")}
+              role="radiogroup"
+              aria-labelledby={modeLabelId}
+              data-testid="theme-mode-radiogroup"
             >
-              {modes.map(({ value, label, icon: ModeIcon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  aria-pressed={prefs.themeMode === value}
-                  className="sv-picker-mode-btn"
-                  data-testid={`theme-mode-${value.toLowerCase()}`}
-                  onClick={() => selectMode(value)}
-                >
-                  <ModeIcon size={15} aria-hidden="true" />
-                  <span>{label}</span>
-                </button>
-              ))}
-            </fieldset>
+              {modes.map(({ value, label, icon: ModeIcon }) => {
+                const checked = prefs.themeMode === value;
+                return (
+                  <label
+                    key={value}
+                    className="sv-picker-mode-btn"
+                    data-checked={checked ? "true" : "false"}
+                    data-testid={`theme-mode-${value.toLowerCase()}`}
+                  >
+                    <input
+                      type="radio"
+                      name={modeGroupName}
+                      value={value}
+                      checked={checked}
+                      className="sv-picker-radio-input"
+                      onChange={() => selectMode(value)}
+                    />
+                    <ModeIcon size={15} aria-hidden="true" />
+                    <span>{label}</span>
+                  </label>
+                );
+              })}
+            </div>
           </div>
 
           <div className="sv-picker-control-box">

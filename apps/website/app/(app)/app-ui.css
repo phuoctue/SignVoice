@@ -221,6 +221,17 @@
   background-color: color-mix(in srgb, var(--ui-primary) 90%, black);
 }
 
+.app-ui-scope :where([data-slot="button"][data-variant="ghost"]) {
+  border: 0;
+  background-color: transparent;
+  color: var(--ui-foreground);
+}
+
+.app-ui-scope :where([data-slot="button"][data-variant="ghost"]:hover:not(:disabled)) {
+  background-color: var(--ui-accent);
+  color: var(--ui-accent-foreground);
+}
+
 .app-header {
   container-type: inline-size;
   display: flex;
@@ -663,7 +674,7 @@
 
 .app-ui-scope nav[data-testid="app-nav"] a[aria-current] {
   background: var(--ui-primary-container);
-  color: var(--ui-primary-text);
+  color: var(--ui-on-primary-container);
 }
 
 .app-ui-scope a[data-slot="dropdown-menu-item"] {

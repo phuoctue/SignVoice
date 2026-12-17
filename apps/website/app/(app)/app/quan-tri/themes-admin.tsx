@@ -246,7 +246,7 @@ function ThemeEditorModal({
               className="ta-input"
               value={draft.key}
               disabled={!isCreate || saving}
-              maxLength={48}
+              maxLength={40}
               placeholder="sen-hong"
               data-testid="theme-form-key"
               onChange={(e) => {
@@ -268,7 +268,7 @@ function ThemeEditorModal({
               className="ta-input"
               value={draft.name}
               disabled={saving}
-              maxLength={80}
+              maxLength={60}
               required
               data-testid="theme-form-name"
               onChange={(e) => {
@@ -289,7 +289,7 @@ function ThemeEditorModal({
               className="ta-input"
               value={draft.tagline}
               disabled={saving}
-              maxLength={140}
+              maxLength={100}
               data-testid="theme-form-tagline"
               onChange={(e) => {
                 const val = e.currentTarget.value;

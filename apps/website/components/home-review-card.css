@@ -482,10 +482,18 @@
 .app-home .home-review-stale-retry {
   min-height: var(--touch-min, 44px);
   padding: 0 12px;
+  border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-pill);
+  background: var(--ui-card);
   color: var(--ui-primary-text);
   font-size: 13px;
   font-weight: 600;
+}
+
+.app-home .home-review-stale-retry:hover:not(:disabled) {
+  border-color: var(--ui-hover-border);
+  background: var(--ui-primary-container);
+  color: var(--ui-on-primary-container);
 }
 
 /* Status (offline / error) */
@@ -548,7 +556,15 @@
 }
 
 .app-home .home-review-secondary-link {
+  border: 1px solid var(--ui-border);
+  background: var(--ui-card);
   color: var(--ui-primary-text);
+}
+
+.app-home .home-review-secondary-link:hover:not(:disabled) {
+  border-color: var(--ui-hover-border);
+  background: var(--ui-primary-container);
+  color: var(--ui-on-primary-container);
 }
 
 /* Skeleton matching loaded layout height */

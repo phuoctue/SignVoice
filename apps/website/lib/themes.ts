@@ -131,6 +131,7 @@ const SEASON_SET = new Set<ThemeSeason>(["SPRING", "SUMMER", "AUTUMN", "WINTER"]
 const MODE_SET = new Set<ThemeMode>(["LIGHT", "DARK", "SYSTEM"]);
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/;
+const CREATE_SLUG_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/;
 
 export const BUILTIN_PALETTES: Record<BundledArtworkKey, ThemePalette> = {
   default: {
@@ -378,7 +379,14 @@ export function isValidHexColor(value: unknown): value is string {
 }
 
 export function isValidThemeSlug(value: unknown): value is string {
-  return typeof value === "string" && SLUG_RE.test(value.trim()) && value.trim() !== "seasonal";
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  return (
+    trimmed.length >= 2 &&
+    trimmed.length <= 40 &&
+    CREATE_SLUG_RE.test(trimmed) &&
+    trimmed !== "seasonal"
+  );
 }
 
 export function normalizeArtworkKey(value: unknown): BundledArtworkKey {
@@ -480,20 +488,32 @@ export function currentVietnamSeason(now: Date = new Date()): ThemeSeason {
   return "WINTER";
 }
 
+export function resolveDefaultTheme(appearance: AppearancePayload): ThemeDto {
+  const enabled = appearance.themes.filter((item) => item.enabled);
+  return (
+    enabled.find(
+      (item) => item.key === appearance.appearance.defaultThemeKey && item.kind === "STANDARD",
+    ) ??
+    enabled.find((item) => item.key === "default") ??
+    appearance.themes.find((item) => item.key === "default") ??
+    DEFAULT_THEME
+  );
+}
+
 export function resolveSeasonalTheme(
   appearance: AppearancePayload,
   now: Date = new Date(),
 ): ThemeDto | null {
   if (!appearance.appearance.seasonalEnabled) return null;
   const enabled = appearance.themes.filter((item) => item.enabled);
-  const byKey = (key: string | null | undefined) =>
-    key ? enabled.find((item) => item.key === key) ?? null : null;
+  const bySeasonalKey = (key: string | null | undefined) =>
+    key ? enabled.find((item) => item.key === key && item.kind === "SEASONAL") ?? null : null;
 
   // A pinned seasonal theme that is disabled or deleted falls back to default, not another auto season.
   if (appearance.appearance.activeSeasonalThemeKey) {
-    return byKey(appearance.appearance.activeSeasonalThemeKey);
+    return bySeasonalKey(appearance.appearance.activeSeasonalThemeKey);
   }
-  const serverResolved = byKey(appearance.resolvedSeasonalThemeKey);
+  const serverResolved = bySeasonalKey(appearance.resolvedSeasonalThemeKey);
   if (serverResolved) return serverResolved;
 
   const season = currentVietnamSeason(now);
@@ -507,15 +527,13 @@ export function resolveActiveTheme(
 ): ResolvedThemeResult {
   const enabled = appearance.themes.filter((item) => item.enabled);
   const seasonalTheme = resolveSeasonalTheme(appearance, options?.now);
-  const fallbackDefault =
-    enabled.find((item) => item.key === appearance.appearance.defaultThemeKey) ??
-    enabled.find((item) => item.key === "default") ??
-    appearance.themes.find((item) => item.key === "default") ??
-    DEFAULT_THEME;
+  const fallbackDefault = resolveDefaultTheme(appearance);
 
   let chosen: ThemeDto;
   const key = prefs.themeKey || "default";
-  if (key === "seasonal") {
+  if (key === "default") {
+    chosen = fallbackDefault;
+  } else if (key === "seasonal") {
     chosen = seasonalTheme ?? fallbackDefault;
   } else {
     const exact = enabled.find((item) => item.key === key);
@@ -596,6 +614,43 @@ export function writeStoredThemePreferences(
   }
 }
 
+export function isDefaultStockTheme(theme: Pick<ThemeDto, "key" | "palette">): boolean {
+  return theme.key === "default" && isSamePalette(theme.palette, BUILTIN_PALETTES.default);
+}
+
+export function readResolvedThemeCache(
+  store?: Pick<Storage, "getItem">,
+): ThemeDto | null {
+  try {
+    const source = store ?? (typeof window !== "undefined" ? window.localStorage : undefined);
+    const raw = source?.getItem(RESOLVED_THEME_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = record(JSON.parse(raw));
+    if (!parsed) return null;
+    const key = typeof parsed.key === "string" ? parsed.key.trim() : "";
+    if (!key || !SLUG_RE.test(key)) return null;
+    const rawPalette = record(parsed.palette);
+    const fallbackPalette =
+      BUILTIN_PALETTES[normalizeArtworkKey(parsed.artworkKey ?? key)] ?? BUILTIN_PALETTES.default;
+    const light = decodeModePalette(rawPalette?.light, fallbackPalette.light);
+    const dark = decodeModePalette(rawPalette?.dark, fallbackPalette.dark);
+    if (!light || !dark) return null;
+    return {
+      key,
+      name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : key,
+      tagline: typeof parsed.tagline === "string" ? parsed.tagline.trim() : "",
+      order: 0,
+      enabled: true,
+      kind: parsed.kind === "SEASONAL" ? "SEASONAL" : "STANDARD",
+      palette: { light, dark },
+      artworkKey: normalizeArtworkKey(parsed.artworkKey ?? key),
+      motif: normalizeMotifKey(parsed.motif ?? "none"),
+    };
+  } catch {
+    return null;
+  }
+}
+
 export function writeResolvedThemeCache(
   theme: ThemeDto,
   store?: Pick<Storage, "setItem" | "removeItem">,
@@ -607,7 +662,12 @@ export function writeResolvedThemeCache(
       RESOLVED_THEME_CACHE_KEY,
       JSON.stringify({
         key: theme.key,
+        name: theme.name,
+        tagline: theme.tagline,
+        kind: theme.kind,
+        artworkKey: theme.artworkKey,
         motif: theme.motif,
+        custom: !isDefaultStockTheme(theme),
         palette: theme.palette,
       }),
     );
@@ -636,10 +696,13 @@ export function buildThemeCssVariables(palette: ThemePalette): Record<string, st
     "--sv-t-primary": ld(l.primary, d.primary),
     "--sv-t-primary-fg": ld(l.primaryContrast, d.primaryContrast),
     "--sv-t-primary-soft": ld(
-      `color-mix(in srgb, ${l.primary} 10%, ${l.surface})`,
-      `color-mix(in srgb, ${d.primary} 18%, ${d.surface})`,
+      `color-mix(in srgb, ${l.primary} 8%, ${l.surface})`,
+      `color-mix(in srgb, ${d.primary} 14%, ${d.surface})`,
     ),
-    "--sv-t-primary-soft-fg": ld(l.primary, d.text),
+    "--sv-t-primary-soft-fg": ld(
+      `color-mix(in srgb, ${l.primary} 76%, ${l.text})`,
+      d.text,
+    ),
     "--sv-t-accent": ld(l.accent, d.accent),
     "--sv-t-blue": ld(l.primary, d.accent),
     "--sv-t-button-hover": ld(
@@ -691,8 +754,10 @@ export function buildFlatThemeCssVariables(
     "--sv-t-control-border": palette.border,
     "--sv-t-primary": palette.primary,
     "--sv-t-primary-fg": palette.primaryContrast,
-    "--sv-t-primary-soft": `color-mix(in srgb, ${palette.primary} ${isDark ? 18 : 10}%, ${palette.surface})`,
-    "--sv-t-primary-soft-fg": isDark ? palette.text : palette.primary,
+    "--sv-t-primary-soft": `color-mix(in srgb, ${palette.primary} ${isDark ? 14 : 8}%, ${palette.surface})`,
+    "--sv-t-primary-soft-fg": isDark
+      ? palette.text
+      : `color-mix(in srgb, ${palette.primary} 76%, ${palette.text})`,
     "--sv-t-accent": palette.accent,
     "--sv-t-blue": isDark ? palette.accent : palette.primary,
     "--sv-t-button-hover": `color-mix(in srgb, ${isDark ? palette.accent : palette.primary} 86%, #000000)`,
@@ -743,9 +808,7 @@ export function applyResolvedThemeToDocument(
   root.dataset.motif = resolved.theme.motif;
   root.dataset.bgMotion = resolved.effectiveMotion ? "on" : "off";
 
-  const isDefaultStock =
-    resolved.theme.key === "default" &&
-    isSamePalette(resolved.theme.palette, BUILTIN_PALETTES.default);
+  const isDefaultStock = isDefaultStockTheme(resolved.theme);
 
   if (isDefaultStock) {
     for (const prop of ALL_SV_VARS) root.style.removeProperty(prop);
@@ -897,6 +960,97 @@ export function decodeAdminThemeList(value: unknown): ThemeDto[] | undefined {
     .sort((a, b) => a.order - b.order || a.key.localeCompare(b.key));
 }
 
+export interface AccountThemeSettingsEventPayload {
+  settings: Partial<UserThemePreferences>;
+  accountId?: string | null;
+  editSeq?: number;
+}
+
+export function decodeAccountThemeEventDetail(
+  detail: unknown,
+): AccountThemeSettingsEventPayload {
+  const row = record(detail);
+  if (!row) return { settings: {} };
+  const nested = record(row.settings);
+  if (nested) {
+    return {
+      settings: decodeUserThemeSettings(nested),
+      accountId:
+        typeof row.accountId === "string" || row.accountId === null ? row.accountId : undefined,
+      editSeq: typeof row.editSeq === "number" ? row.editSeq : undefined,
+    };
+  }
+  return {
+    settings: decodeUserThemeSettings(row),
+    accountId:
+      typeof row.accountId === "string" || row.accountId === null ? row.accountId : undefined,
+    editSeq: typeof row.editSeq === "number" ? row.editSeq : undefined,
+  };
+}
+
+export function shouldApplyAccountThemeSettings(
+  payload: AccountThemeSettingsEventPayload,
+  state: {
+    activeAccountId: string | null;
+    currentEditSeq: number;
+    lastEditedAccountId: string | null;
+    lastEditedSeq: number;
+  },
+): boolean {
+  const { settings, accountId, editSeq } = payload;
+  if (
+    settings.themeKey === undefined &&
+    settings.themeMode === undefined &&
+    settings.backgroundMotion === undefined
+  ) {
+    return false;
+  }
+  if (
+    typeof accountId === "string" &&
+    state.activeAccountId !== null &&
+    accountId !== state.activeAccountId
+  ) {
+    return false;
+  }
+  // Suppress stale in-flight reads when a user edit occurred after this settings request started.
+  if (typeof editSeq === "number") {
+    return editSeq === state.currentEditSeq;
+  }
+  // Fallback for direct events without request sequence: only suppress if edited for the same account.
+  const targetAccountId = accountId !== undefined ? accountId : state.activeAccountId;
+  if (state.lastEditedSeq > 0 && state.lastEditedAccountId === targetAccountId) {
+    return false;
+  }
+  return true;
+}
+
+export async function persistAccountThemeSettings(
+  patchSettings: (body: Record<string, unknown>) => Promise<unknown>,
+  prefs: UserThemePreferences,
+  patch: Partial<UserThemePreferences>,
+  isBadRequest: (err: unknown) => boolean,
+): Promise<boolean> {
+  try {
+    await patchSettings({
+      theme: prefs.themeMode,
+      themeMode: prefs.themeMode,
+      themeKey: prefs.themeKey,
+      backgroundMotion: prefs.backgroundMotion,
+    });
+    return true;
+  } catch (err) {
+    // Only fall back to legacy mode-only PATCH when mode changed; never report unsaved fields synced.
+    if (isBadRequest(err) && patch.themeMode !== undefined) {
+      try {
+        await patchSettings({ theme: prefs.themeMode });
+      } catch {
+        /* Fallback failure still leaves saveError active. */
+      }
+    }
+    return false;
+  }
+}
+
 export function decodeUserThemeSettings(
   value: unknown,
 ): Partial<UserThemePreferences> {
@@ -966,8 +1120,8 @@ export function validateThemeDraft(
   if (isCreate && !isValidThemeSlug(draft.key)) return "invalidKey";
   const name = draft.name.trim();
   if (!name) return "nameRequired";
-  if (name.length > 80) return "nameTooLong";
-  if (draft.tagline.trim().length > 140) return "taglineTooLong";
+  if (name.length > 60) return "nameTooLong";
+  if (draft.tagline.trim().length > 100) return "taglineTooLong";
   if (draft.kind === "SEASONAL" && (!draft.season || !SEASON_SET.has(draft.season))) {
     return "seasonRequired";
   }

@@ -17,6 +17,16 @@ export interface DisplaySettingsState {
 const LEGACY_CONTRAST_KEY = "signvoice-contrast";
 
 let changes = 0;
+let themeEditSeq = 0;
+
+export function markThemePreferenceEdited(): number {
+  themeEditSeq += 1;
+  return themeEditSeq;
+}
+
+export function getThemeEditSeq(): number {
+  return themeEditSeq;
+}
 
 function dispatchPrefEvent(name: string) {
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
@@ -35,16 +45,34 @@ export function decodeDisplayPrefs(row: Record<string, unknown>) {
   };
 }
 
-export async function loadDisplayPrefs(load: () => Promise<unknown>, isCurrent: () => boolean) {
+export async function loadDisplayPrefs(
+  load: () => Promise<unknown>,
+  isCurrent: () => boolean,
+  accountId?: string | null,
+) {
   const before = changes;
+  const themeBefore = themeEditSeq;
   try {
     const row = record(await load());
-    if (row && changes === before && isCurrent()) {
+    if (!row || !isCurrent()) return;
+    if (changes === before) {
       const { fontSize } = decodeDisplayPrefs(row);
       applyDisplayPrefs(fontSize);
-      if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
-        window.dispatchEvent(new CustomEvent(ACCOUNT_THEME_SETTINGS_EVENT, { detail: row }));
-      }
+    }
+    if (
+      themeEditSeq === themeBefore &&
+      typeof window !== "undefined" &&
+      typeof window.dispatchEvent === "function"
+    ) {
+      window.dispatchEvent(
+        new CustomEvent(ACCOUNT_THEME_SETTINGS_EVENT, {
+          detail: {
+            settings: row,
+            accountId: accountId ?? null,
+            editSeq: themeBefore,
+          },
+        }),
+      );
     }
   } catch {
     /* Keep the current display when account settings are unavailable. */
