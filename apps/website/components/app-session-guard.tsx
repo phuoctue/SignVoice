@@ -20,6 +20,7 @@ import { AppShell, desktopQuery } from "./app-shell";
 import { FirstRunGate } from "./first-run-gate";
 import {AccountDeletionBanner} from './account-deletion-banner';
 import { AccountLocaleSync } from "./account-locale-sync";
+import { AccountThemeSync } from "./account-theme-sync";
 import {AccountRealtime} from './account-realtime';
 import { ShieldAlert } from 'lucide-react';
 import { Button } from './ui-app/button';
@@ -242,6 +243,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
     return <AccountContext.Provider value={view.account}>
       <AccountRealtime>
       <AccountLocaleSync />
+      <AccountThemeSync />
       <AppShell onLogout={view.logout}><AccountDeletionBanner /><FirstRunGate />{children}<RewardCelebrationHost /></AppShell>
       </AccountRealtime>
     </AccountContext.Provider>;

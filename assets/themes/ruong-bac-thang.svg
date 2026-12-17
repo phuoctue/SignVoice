@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Ruong bac thang">
+  <defs>
+    <linearGradient id="rbt-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="55%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#bbf7d0"/>
+    </linearGradient>
+    <linearGradient id="rbt-mtn" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2e7d52"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#rbt-sky)"/>
+  <circle cx="248" cy="40" r="24" fill="#f59e0b" opacity="0.9"/>
+  <circle cx="248" cy="40" r="34" fill="#fef08a" opacity="0.45"/>
+  <path d="M0 92 L64 46 L132 82 L204 42 L286 78 L320 62 L320 180 L0 180 Z" fill="url(#rbt-mtn)" opacity="0.55"/>
+  <path d="M0 102 Q76 72 162 96 T320 88 L320 180 L0 180 Z" fill="#15803d"/>
+  <path d="M0 114 Q84 88 170 110 T320 102 L320 180 L0 180 Z" fill="#22c55e"/>
+  <path d="M0 128 Q92 104 176 126 T320 118 L320 180 L0 180 Z" fill="#84cc16"/>
+  <path d="M0 144 Q98 122 184 142 T320 134 L320 180 L0 180 Z" fill="#eab308"/>
+  <path d="M0 160 Q106 140 192 158 T320 150 L320 180 L0 180 Z" fill="#ca8a04"/>
+  <path d="M0 114 Q84 88 170 110 T320 102" fill="none" stroke="#fef9c3" stroke-width="1.6" opacity="0.65"/>
+  <path d="M0 128 Q92 104 176 126 T320 118" fill="none" stroke="#fef9c3" stroke-width="1.6" opacity="0.65"/>
+  <path d="M0 144 Q98 122 184 142 T320 134" fill="none" stroke="#fef9c3" stroke-width="1.6" opacity="0.65"/>
+  <path d="M0 160 Q106 140 192 158 T320 150" fill="none" stroke="#fef9c3" stroke-width="1.6" opacity="0.6"/>
+  <rect x="44" y="34" width="46" height="10" rx="5" fill="#ffffff" opacity="0.72"/>
+  <rect x="64" y="42" width="32" height="8" rx="4" fill="#ffffff" opacity="0.58"/>
+</svg>

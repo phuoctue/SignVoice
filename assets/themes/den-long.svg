@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Den long pho co">
+  <defs>
+    <linearGradient id="dl-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#3b1d2e"/>
+      <stop offset="50%" stop-color="#7c2d12"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="dl-wall" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <radialGradient id="dl-glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.75"/>
+      <stop offset="100%" stop-color="#f97316" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#dl-sky)"/>
+  <circle cx="80" cy="68" r="36" fill="url(#dl-glow)"/>
+  <circle cx="160" cy="58" r="44" fill="url(#dl-glow)"/>
+  <circle cx="242" cy="70" r="36" fill="url(#dl-glow)"/>
+  <path d="M0 128 L70 112 L130 126 L130 180 L0 180 Z" fill="#9a3412"/>
+  <path d="M190 126 L254 110 L320 126 L320 180 L190 180 Z" fill="#9a3412"/>
+  <rect x="18" y="130" width="96" height="50" fill="url(#dl-wall)"/>
+  <rect x="206" y="128" width="98" height="52" fill="url(#dl-wall)"/>
+  <path d="M6 132 Q70 104 136 132 L126 138 Q70 114 14 138 Z" fill="#451a03"/>
+  <path d="M184 130 Q252 102 318 130 L310 136 Q252 112 192 136 Z" fill="#451a03"/>
+  <rect x="44" y="144" width="22" height="24" rx="2" fill="#451a03"/>
+  <rect x="48" y="148" width="14" height="16" fill="#fef3c7" opacity="0.85"/>
+  <rect x="252" y="142" width="22" height="24" rx="2" fill="#451a03"/>
+  <rect x="256" y="146" width="14" height="16" fill="#fef3c7" opacity="0.85"/>
+  <path d="M0 24 Q160 56 320 24" fill="none" stroke="#451a03" stroke-width="2"/>
+  <g transform="translate(80,46)">
+    <line x1="0" y1="-11" x2="0" y2="0" stroke="#451a03" stroke-width="1.6"/>
+    <rect x="-7" y="0" width="14" height="4" rx="1.5" fill="#451a03"/>
+    <ellipse cx="0" cy="20" rx="18" ry="19" fill="#dc2626"/>
+    <ellipse cx="0" cy="20" rx="10" ry="19" fill="#ef4444"/>
+    <ellipse cx="0" cy="20" rx="4" ry="19" fill="#fca5a5" opacity="0.5"/>
+    <rect x="-6" y="38" width="12" height="4" rx="1.5" fill="#451a03"/>
+    <line x1="0" y1="42" x2="0" y2="54" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(160,40)">
+    <line x1="0" y1="-4" x2="0" y2="2" stroke="#451a03" stroke-width="1.8"/>
+    <rect x="-8" y="2" width="16" height="4.5" rx="1.5" fill="#451a03"/>
+    <ellipse cx="0" cy="24" rx="22" ry="22" fill="#f59e0b"/>
+    <ellipse cx="0" cy="24" rx="12" ry="22" fill="#fbbf24"/>
+    <ellipse cx="0" cy="24" rx="5" ry="22" fill="#fef08a" opacity="0.7"/>
+    <rect x="-7" y="45" width="14" height="4.5" rx="1.5" fill="#451a03"/>
+    <line x1="0" y1="50" x2="0" y2="64" stroke="#dc2626" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(242,46)">
+    <line x1="0" y1="-11" x2="0" y2="0" stroke="#451a03" stroke-width="1.6"/>
+    <rect x="-7" y="0" width="14" height="4" rx="1.5" fill="#451a03"/>
+    <ellipse cx="0" cy="20" rx="18" ry="19" fill="#b91c1c"/>
+    <ellipse cx="0" cy="20" rx="10" ry="19" fill="#f97316"/>
+    <ellipse cx="0" cy="20" rx="4" ry="19" fill="#fed7aa" opacity="0.55"/>
+    <rect x="-6" y="38" width="12" height="4" rx="1.5" fill="#451a03"/>
+    <line x1="0" y1="42" x2="0" y2="54" stroke="#fbbf24" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+  <circle cx="34" cy="42" r="2" fill="#fef08a" opacity="0.7"/>
+  <circle cx="288" cy="36" r="2" fill="#fef08a" opacity="0.7"/>
+  <circle cx="122" cy="28" r="1.6" fill="#fef08a" opacity="0.6"/>
+</svg>

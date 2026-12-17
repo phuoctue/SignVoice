@@ -4,6 +4,7 @@ export const THEME_KEY = "signvoice-theme";
 export const FONT_SIZE_KEY = "signvoice-font-size";
 export const THEME_CHANGE_EVENT = "signvoice:theme-change";
 export const DISPLAY_PREFS_EVENT = "signvoice:display-prefs-change";
+export const ACCOUNT_THEME_SETTINGS_EVENT = "signvoice:account-theme-settings";
 
 export type ThemePreference = "light" | "dark" | "auto";
 export type FontSizeChoice = "16" | "18";
@@ -41,6 +42,9 @@ export async function loadDisplayPrefs(load: () => Promise<unknown>, isCurrent: 
     if (row && changes === before && isCurrent()) {
       const { fontSize } = decodeDisplayPrefs(row);
       applyDisplayPrefs(fontSize);
+      if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
+        window.dispatchEvent(new CustomEvent(ACCOUNT_THEME_SETTINGS_EVENT, { detail: row }));
+      }
     }
   } catch {
     /* Keep the current display when account settings are unavailable. */
@@ -72,8 +76,8 @@ export function applyThemePreference(
 ) {
   if (typeof document !== "undefined") {
     const root = document.documentElement;
-    if (theme === "auto") delete root.dataset.theme;
-    else root.dataset.theme = theme;
+    if (theme === "auto") delete root.dataset.mode;
+    else root.dataset.mode = theme;
   }
   try {
     const target = store ?? (typeof window !== "undefined" ? window.localStorage : undefined);

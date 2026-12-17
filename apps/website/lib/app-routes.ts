@@ -133,6 +133,7 @@ export const adminDictionaryPath = "/app/quan-tri/tu-dien";
 export const adminCategoriesPath = "/app/quan-tri/danh-muc";
 export const adminSessionsPath = "/app/quan-tri/phien-dang-nhap";
 export const adminCollectionsPath = "/app/quan-tri/bo-suu-tap";
+export const adminThemesPath = "/app/quan-tri/giao-dien";
 export const adminResourcePaths = [adminUsersPath, adminRolesPath, adminDictionaryPath, adminCategoriesPath, adminSessionsPath, adminCollectionsPath];
 
 export const appRoutes: readonly AppRoute[] = [

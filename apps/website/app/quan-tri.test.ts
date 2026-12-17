@@ -172,6 +172,7 @@ test("filters dashboard stat cards, modules, and quick actions by role", () => {
 		[
       ['teachers', '/app/quan-tri/giao-vien'],
       ["rewards", "/app/quan-tri/phan-thuong"],
+      ["themes", "/app/quan-tri/giao-dien"],
 			["users", "/app/quan-tri/tai-khoan"],
 			["roles", "/app/quan-tri/vai-tro"],
 			["dictionary", "/app/quan-tri/tu-dien"],

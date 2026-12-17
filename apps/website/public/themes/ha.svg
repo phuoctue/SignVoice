@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Mua Ha">
+  <defs>
+    <linearGradient id="ha-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="52%" stop-color="#7dd3fc"/>
+      <stop offset="100%" stop-color="#fed7aa"/>
+    </linearGradient>
+    <linearGradient id="ha-sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0369a1"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#ha-sky)"/>
+  <circle cx="160" cy="78" r="46" fill="#fef08a" opacity="0.32"/>
+  <circle cx="160" cy="78" r="30" fill="#fde047" opacity="0.92"/>
+  <rect y="116" width="320" height="64" fill="url(#ha-sea)"/>
+  <rect x="116" y="124" width="88" height="4" rx="2" fill="#fef08a" opacity="0.85"/>
+  <rect x="128" y="135" width="64" height="3.5" rx="1.75" fill="#fed7aa" opacity="0.72"/>
+  <rect x="140" y="146" width="40" height="3" rx="1.5" fill="#fef08a" opacity="0.6"/>
+  <path d="M0 144 Q64 134 116 154 L116 180 L0 180 Z" fill="#fdba74"/>
+  <path d="M-4 32 Q54 46 98 30" fill="none" stroke="#166534" stroke-width="4" stroke-linecap="round"/>
+  <g fill="#ea580c">
+    <circle cx="32" cy="36" r="10"/><circle cx="48" cy="28" r="11"/><circle cx="64" cy="38" r="9"/><circle cx="84" cy="30" r="10"/>
+  </g>
+  <g fill="#f97316">
+    <circle cx="40" cy="40" r="7"/><circle cx="56" cy="34" r="7"/><circle cx="76" cy="34" r="7"/>
+  </g>
+  <g fill="#15803d">
+    <ellipse cx="266" cy="36" rx="22" ry="7" transform="rotate(-18 266 36)"/>
+    <ellipse cx="288" cy="52" rx="20" ry="6" transform="rotate(14 288 52)"/>
+  </g>
+  <circle cx="280" cy="34" r="8" fill="#dc2626"/>
+  <circle cx="294" cy="42" r="7" fill="#ea580c"/>
+</svg>

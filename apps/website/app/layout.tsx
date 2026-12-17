@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import type { ReactNode } from "react";
 import "./globals.css";
 import { SessionLearningReconciler } from "../components/session-learning-reconciler";
+import { ThemeProvider } from "../components/theme-provider";
 import { LocaleProvider } from "../lib/i18n/client";
 import { getLocale, getMessages, getT } from "../lib/i18n/server";
 
@@ -28,13 +29,55 @@ const themeScript = `try {
   try { localStorage.removeItem("signvoice-motion"); } catch {}
   try { localStorage.removeItem("signvoice-contrast"); } catch {}
   const theme = localStorage.getItem("signvoice-theme");
-  if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+  if (theme === "light" || theme === "dark") root.dataset.mode = theme;
+  const reduceMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const rawBgMotion = localStorage.getItem("signvoice-bg-motion");
+  const bgMotionOn = !reduceMotion && rawBgMotion !== "0" && rawBgMotion !== "false";
+  root.dataset.bgMotion = bgMotionOn ? "on" : "off";
+  const hex = /^#[0-9a-fA-F]{6}$/;
+  const slug = /^[a-z0-9-]+$/;
+  let appliedKey = "default";
+  try {
+    const rawCache = localStorage.getItem("signvoice-theme-resolved");
+    if (rawCache) {
+      const c = JSON.parse(rawCache);
+      if (c && typeof c.key === "string" && slug.test(c.key)) {
+        appliedKey = c.key;
+        if (typeof c.motif === "string" && slug.test(c.motif)) root.dataset.motif = c.motif;
+        const p = c.palette;
+        if (c.key !== "default" && p && p.light && p.dark) {
+          const l = p.light, d = p.dark;
+          const ok = ["primary","primaryContrast","accent","surface","surfaceAlt","background","text","mutedText","border"].every(k => hex.test(l[k]) && hex.test(d[k]));
+          if (ok) {
+            const canLD = typeof CSS !== "undefined" && typeof CSS.supports === "function" && CSS.supports("color", "light-dark(#000,#fff)");
+            const isDark = theme === "dark" || (!theme && typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches);
+            const pick = (a, b) => canLD ? "light-dark(" + a + "," + b + ")" : (isDark ? b : a);
+            const s = root.style;
+            s.setProperty("--sv-t-page", pick(l.background, d.background));
+            s.setProperty("--sv-t-canvas", pick(l.surfaceAlt, d.surfaceAlt));
+            s.setProperty("--sv-t-surface", pick(l.surface, d.surface));
+            s.setProperty("--sv-t-surface-elevated", pick(l.surface, "color-mix(in srgb," + d.surface + " 90%,#ffffff)"));
+            s.setProperty("--sv-t-surface-chip", pick(l.surfaceAlt, "color-mix(in srgb," + d.surfaceAlt + " 88%,#ffffff)"));
+            s.setProperty("--sv-t-ink", pick(l.text, d.text));
+            s.setProperty("--sv-t-muted", pick(l.mutedText, d.mutedText));
+            s.setProperty("--sv-t-border", pick(l.border, d.border));
+            s.setProperty("--sv-t-primary", pick(l.primary, d.primary));
+            s.setProperty("--sv-t-primary-fg", pick(l.primaryContrast, d.primaryContrast));
+            s.setProperty("--sv-t-accent", pick(l.accent, d.accent));
+            s.setProperty("--sv-t-blue", pick(l.primary, d.accent));
+            s.setProperty("--sv-t-on-primary", pick(l.primaryContrast, d.primaryContrast));
+            root.dataset.themeCustom = "1";
+          }
+        }
+      }
+    }
+  } catch {}
+  root.dataset.theme = appliedKey;
   const rawSize = localStorage.getItem("signvoice-font-size");
   if (rawSize && /^\\d+(?:\\.\\d+)?$/.test(rawSize.trim())) {
     const size = Number(rawSize);
     if (Number.isFinite(size) && size >= 12 && size <= 24) root.style.setProperty("--app-font-scale", String(size / 16));
   }
-  const reduceMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
   const path = (location.pathname.replace(/^\\/en(?=\\/|$)/, "").replace(/\\/+$/, "")) || "/";
   const scope = path === "/" ? "home" : path === "/dang-nhap" ? "login" : "";
   if (scope) {
@@ -67,6 +110,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <link rel="preload" href={bodyFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
       <link rel="preload" href={headingFont.pathname} as="font" type="font/woff2" crossOrigin="anonymous" />
     </head>
-    <body><LocaleProvider locale={locale} messages={{ shell: messages.shell }}><SessionLearningReconciler />{children}</LocaleProvider></body>
+    <body><LocaleProvider locale={locale} messages={{ shell: messages.shell }}><ThemeProvider><SessionLearningReconciler />{children}</ThemeProvider></LocaleProvider></body>
   </html>;
 }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Mua Xuan">
+  <defs>
+    <linearGradient id="xu-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff1f5"/>
+      <stop offset="65%" stop-color="#ffe4ee"/>
+      <stop offset="100%" stop-color="#dcfce7"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#xu-sky)"/>
+  <circle cx="256" cy="48" r="24" fill="#fde68a" opacity="0.88"/>
+  <path d="M0 132 Q88 106 178 128 T320 120 L320 180 L0 180 Z" fill="#86efac"/>
+  <path d="M0 148 Q108 128 216 150 T320 144 L320 180 L0 180 Z" fill="#22c55e" opacity="0.75"/>
+  <path d="M-6 44 Q74 64 144 48 Q194 36 226 56" fill="none" stroke="#7c2d12" stroke-width="5" stroke-linecap="round"/>
+  <path d="M74 56 Q96 80 128 84" fill="none" stroke="#7c2d12" stroke-width="3.2" stroke-linecap="round"/>
+  <g fill="#f472b6">
+    <circle cx="64" cy="46" r="8"/><circle cx="76" cy="42" r="8"/><circle cx="70" cy="54" r="8"/><circle cx="60" cy="56" r="7"/>
+    <circle cx="144" cy="44" r="9"/><circle cx="156" cy="40" r="8"/><circle cx="150" cy="53" r="8"/><circle cx="138" cy="52" r="7"/>
+    <circle cx="126" cy="82" r="8"/><circle cx="136" cy="78" r="7"/><circle cx="132" cy="89" r="7"/>
+    <circle cx="212" cy="52" r="8"/><circle cx="222" cy="48" r="7"/><circle cx="218" cy="59" r="7"/>
+  </g>
+  <g fill="#fef08a">
+    <circle cx="69" cy="49" r="3.5"/>
+    <circle cx="148" cy="47" r="3.8"/>
+    <circle cx="131" cy="83" r="3"/>
+    <circle cx="217" cy="53" r="3.2"/>
+  </g>
+  <ellipse cx="184" cy="96" rx="5" ry="2.8" transform="rotate(-24 184 96)" fill="#f472b6" opacity="0.8"/>
+  <ellipse cx="94" cy="112" rx="4.5" ry="2.5" transform="rotate(18 94 112)" fill="#f9a8d4" opacity="0.85"/>
+  <ellipse cx="246" cy="108" rx="4.5" ry="2.5" transform="rotate(-14 246 108)" fill="#f472b6" opacity="0.7"/>
+</svg>

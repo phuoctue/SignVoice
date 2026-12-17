@@ -25,8 +25,8 @@
     --intro-shine-edge: rgba(37, 99, 235, 0.28);
     --intro-mark-shadow: 0 18px 42px rgba(37, 99, 235, 0.22);
   }
-  :root[data-theme="dark"] .brand-intro,
-  :root[data-theme="dark"] .brand-handoff {
+  :root:is([data-mode="dark"], [data-theme="dark"]) .brand-intro,
+  :root:is([data-mode="dark"], [data-theme="dark"]) .brand-handoff {
     --intro-aura-primary: rgba(58, 110, 242, 0.30);
     --intro-aura-secondary: rgba(71, 204, 136, 0.16);
     --intro-sweep: rgba(147, 180, 255, 0.16);

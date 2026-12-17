@@ -105,9 +105,18 @@ export function PrivacyPanel() {
       const result = await request("/api/v1/users/data", record, {method: "DELETE", signal, body: {confirm: true}});
       if (!signal.aborted) {
         clearDisplayPrefs();
-        delete document.documentElement.dataset.theme;
-        try { localStorage.removeItem("signvoice-theme"); } catch { /* Storage may be unavailable. */ }
+        delete document.documentElement.dataset.mode;
+        document.documentElement.dataset.theme = "default";
+        delete document.documentElement.dataset.themeCustom;
+        delete document.documentElement.dataset.motif;
+        try {
+          localStorage.removeItem("signvoice-theme");
+          localStorage.removeItem("signvoice-appearance-theme");
+          localStorage.removeItem("signvoice-bg-motion");
+          localStorage.removeItem("signvoice-theme-resolved");
+        } catch { /* Storage may be unavailable. */ }
         window.dispatchEvent(new Event("signvoice:theme-change"));
+        window.dispatchEvent(new Event("signvoice:appearance-change"));
         const deleted = record(result.deleted) ?? {};
         const total = Object.values(deleted).reduce<number>((sum, count) => sum + (typeof count === "number" ? count : 0), 0);
         setMessage(t("dataDeletedCount", { count: total }));

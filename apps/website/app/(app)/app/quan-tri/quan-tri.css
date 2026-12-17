@@ -72,10 +72,10 @@
 		--qt-accent-neutral-bd: #cbd5e1;
 		--qt-surface-muted: #f1f5f9;
 	}
-	:root[data-theme="dark"] .qt-shell,
-	:root[data-theme="dark"] .qt-page,
-	:root[data-theme="dark"] .qt-dialog,
-	:root[data-theme="dark"] .qt-mobile-drawer {
+	:root:is([data-mode="dark"], [data-theme="dark"]) .qt-shell,
+	:root:is([data-mode="dark"], [data-theme="dark"]) .qt-page,
+	:root:is([data-mode="dark"], [data-theme="dark"]) .qt-dialog,
+	:root:is([data-mode="dark"], [data-theme="dark"]) .qt-mobile-drawer {
 		--qt-accent-blue-bg: #172554;
 		--qt-accent-blue-fg: #bfdbfe;
 		--qt-accent-blue-bd: #1e3a8a;
@@ -99,10 +99,10 @@
 		--qt-surface-muted: #111834;
 	}
 	@media (prefers-color-scheme: dark) {
-		:root:not([data-theme="light"]) .qt-shell,
-		:root:not([data-theme="light"]) .qt-page,
-		:root:not([data-theme="light"]) .qt-dialog,
-		:root:not([data-theme="light"]) .qt-mobile-drawer {
+		:root:not([data-mode="light"]):not([data-theme="light"]) .qt-shell,
+		:root:not([data-mode="light"]):not([data-theme="light"]) .qt-page,
+		:root:not([data-mode="light"]):not([data-theme="light"]) .qt-dialog,
+		:root:not([data-mode="light"]):not([data-theme="light"]) .qt-mobile-drawer {
 			--qt-accent-blue-bg: #172554;
 			--qt-accent-blue-fg: #bfdbfe;
 			--qt-accent-blue-bd: #1e3a8a;

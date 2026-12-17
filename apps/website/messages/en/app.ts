@@ -375,6 +375,11 @@ const app = {
   "continueLearning": "Continue",
   "continueAccessibleTopicOnly": "Continue: {topic}",
   "nextUpLabel": "Next up",
-  "teacherNav": "Teachers"
+  "teacherNav": "Teachers",
+  "interfaceTheme": "Interface theme",
+  "changeInterfaceTheme": "Change theme",
+  "backgroundMotion": "Background motion",
+  "backgroundMotionHint": "Subtle animated motif matching the active theme.",
+  "backgroundMotionReduced": "Disabled because your device prefers reduced motion."
 };
 export default app;

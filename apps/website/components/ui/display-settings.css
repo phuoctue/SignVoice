@@ -56,13 +56,13 @@
   display: none;
 }
 
-:root[data-theme="dark"] .settings-panel {
+:root:is([data-mode="dark"], [data-theme="dark"]) .settings-panel {
   background: rgba(10, 14, 40, 0.94);
   box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1.5rem 3rem -1rem rgba(0, 0, 0, 0.72);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .settings-panel {
+  :root:not([data-mode="light"]):not([data-theme="light"]) .settings-panel {
     background: rgba(10, 14, 40, 0.94);
     box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14), 0 1.5rem 3rem -1rem rgba(0, 0, 0, 0.72);
   }
@@ -104,12 +104,12 @@
   background: rgba(15, 23, 42, 0.07);
 }
 
-:root[data-theme="dark"] .settings-segment {
+:root:is([data-mode="dark"], [data-theme="dark"]) .settings-segment {
   background: rgba(255, 255, 255, 0.08);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .settings-segment {
+  :root:not([data-mode="light"]):not([data-theme="light"]) .settings-segment {
     background: rgba(255, 255, 255, 0.08);
   }
 }
@@ -189,13 +189,13 @@
 }
 
 
-:root[data-theme="dark"] .settings-segment input:checked + span {
+:root:is([data-mode="dark"], [data-theme="dark"]) .settings-segment input:checked + span {
   background: #1a2452;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(255, 255, 255, 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .settings-segment input:checked + span {
+  :root:not([data-mode="light"]):not([data-theme="light"]) .settings-segment input:checked + span {
     background: #1a2452;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4), 0 0 0 0.5px rgba(255, 255, 255, 0.14);
   }
@@ -222,4 +222,26 @@
     left: auto;
     width: min(19rem, calc(100vw - 2rem));
   }
+}
+
+.sv-public-theme-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--canvas);
+  color: var(--ink);
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sv-public-theme-btn:hover {
+  border-color: var(--hover-border);
 }
