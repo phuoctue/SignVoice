@@ -6,10 +6,13 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/user/user_data_service.dart';
+import '../services/appearance/appearance_service.dart';
 import '../services/api/user_error.dart';
 import '../services/notifications/study_reminder.dart';
 import '../services/user/avatar_image_cache.dart';
 import '../services/user/guest_preferences.dart';
+import 'app_theme_models.dart';
+import 'appearance_reconciler.dart';
 
 enum ConversationDirection { signToSpeech, speechToText, text }
 
@@ -108,8 +111,14 @@ class AppState extends ChangeNotifier {
   int _localConversationSequence = 0;
 
   /// A service is injected by SignVoiceApp. Omitting it supports isolated widget fixtures.
-  AppState({this.service});
+  AppState({this.service, AppearanceService? appearanceService})
+    : _appearanceService =
+          appearanceService ??
+          (service == null
+              ? null
+              : AppearanceService(apiClient: service.api));
   final UserDataService? service;
+  final AppearanceService? _appearanceService;
   String? _accountId;
   int _epoch = 0, _loadEpoch = 0, _revision = 0;
   bool _disposed = false;
@@ -120,7 +129,12 @@ class AppState extends ChangeNotifier {
   String? get accountId => _accountId;
   bool get ready => !persisted || _ready;
   bool _ready = false;
-  bool guest = false;
+  bool _guest = false;
+  bool get guest => _guest;
+  set guest(bool value) {
+    _guest = value;
+    _appearance.updateGuest(value);
+  }
   String name = '', email = '', avatarUrl = '', accountType = 'LOCAL';
   Map<String, dynamic>? deletionRequest;
 
@@ -140,7 +154,163 @@ class AppState extends ChangeNotifier {
   ConversationDirection transcriptDirection = ConversationDirection.text;
   String? selectedHistoryId;
   SignEntry selectedSign = signs.first;
-  ThemeMode themeMode = ThemeMode.system;
+  late final AppearanceReconciler _appearance = AppearanceReconciler(
+    persisted: persisted,
+  );
+  ThemeMode get themeMode => _appearance.themeMode;
+  set themeMode(ThemeMode value) => _appearance.recordLocalEdit(
+    themeMode: value,
+    markPending: false,
+    advanceSaveSeq: false,
+  );
+  String get themeKey => _appearance.themeKey;
+  set themeKey(String value) => _appearance.recordLocalEdit(
+    themeKey: value,
+    markPending: false,
+    advanceSaveSeq: false,
+  );
+  bool get backgroundMotion => _appearance.backgroundMotion;
+  set backgroundMotion(bool value) => _appearance.recordLocalEdit(
+    backgroundMotion: value,
+    markPending: false,
+    advanceSaveSeq: false,
+  );
+  AppearanceConfig appearance = builtInAppearanceConfig;
+  Map<String, Map<String, dynamic>> _accountThemePrefs = {};
+  bool _accountThemePrefsLoaded = false;
+  int _activeAppearanceSaves = 0;
+  Timer? _appearanceRetry;
+  DateTime? _appearanceFetchedAt;
+  Future<void>? _appearanceRefresh;
+
+  AppearanceOwner _currentAppearanceOwner() => AppearanceOwner(
+    epoch: _epoch,
+    accountId: _accountId,
+    isGuest: _guest,
+    persisted: persisted,
+  );
+
+  void _retryAppearanceLater(int epoch) {
+    _appearanceRetry?.cancel();
+    _appearanceRetry = Timer(const Duration(seconds: 30), () {
+      if (isCurrent(epoch)) unawaited(retryAppearance());
+    });
+  }
+
+  AppThemeItem resolvedTheme({bool highContrast = false, DateTime? now}) =>
+      resolveActiveTheme(
+        appearance,
+        themeKey,
+        highContrastOverride: highContrast,
+        now: now,
+      );
+
+  Future<void> restoreAppearance() async {
+    final cached = await AppearanceService.loadCachedAppearance();
+    final accounts = await AppearanceService.loadAccountThemePrefs();
+    await GuestPreferences.restore();
+    if (_disposed) return;
+    appearance = cached;
+    _accountThemePrefs = {...accounts, ..._accountThemePrefs};
+    _accountThemePrefsLoaded = true;
+    _restoreOwnerThemePrefs();
+    notifyListeners();
+  }
+
+  void _restoreOwnerThemePrefs() {
+    final owner = _appearance.owner;
+    if (owner.isGuest || owner.accountId == null) {
+      final guestPrefs = GuestPreferences.peek();
+      if (guestPrefs.isNotEmpty) {
+        _appearance.applyCacheRestore(owner, guestPrefs);
+      }
+      return;
+    }
+    final ownerId = owner.accountId!;
+    if (_accountThemePrefsLoaded) {
+      final saved = _accountThemePrefs[ownerId];
+      if (saved != null && saved.isNotEmpty) {
+        _appearance.applyCacheRestore(owner, saved, restorePending: true);
+      }
+      return;
+    }
+    unawaited(
+      AppearanceService.loadAccountThemePrefs().then((accounts) {
+        if (_disposed) return;
+        _accountThemePrefs = {...accounts, ..._accountThemePrefs};
+        _accountThemePrefsLoaded = true;
+        if (!_appearance.isCurrentOwner(owner)) return;
+        final saved = _accountThemePrefs[ownerId];
+        if (saved != null &&
+            saved.isNotEmpty &&
+            _appearance.applyCacheRestore(owner, saved, restorePending: true)) {
+          notifyListeners();
+        }
+      }),
+    );
+  }
+
+  Future<void> _persistThemePrefs({
+    required AppearanceOwner owner,
+    required int stateVersion,
+    required AppearanceSnapshot snapshot,
+  }) async {
+    final ownerId = owner.accountId;
+    if (owner.isGuest || ownerId == null) return;
+    bool canWrite() => _appearance.canPersist(owner, stateVersion);
+    if (!canWrite()) return;
+    final themeModeWire = snapshot.themeMode.name.toUpperCase();
+    final pendingCopy = snapshot.pending.isEmpty
+        ? null
+        : Map<String, dynamic>.of(snapshot.pending);
+    final writer =
+        _appearanceService?.persistAccountThemePrefs ??
+        AppearanceService.saveAccountThemePrefs;
+    final written = await writer(
+      ownerId,
+      themeKey: snapshot.themeKey,
+      themeMode: themeModeWire,
+      backgroundMotion: snapshot.backgroundMotion,
+      pending: pendingCopy,
+      shouldWrite: canWrite,
+    );
+    if (written && canWrite()) {
+      _accountThemePrefs[ownerId] = {
+        'themeKey': snapshot.themeKey,
+        'theme': themeModeWire,
+        'backgroundMotion': snapshot.backgroundMotion,
+        'pending': ?pendingCopy,
+      };
+      _accountThemePrefsLoaded = true;
+    }
+  }
+
+  Future<void> refreshAppearance({bool force = false}) {
+    final fetcher = _appearanceService;
+    if (_disposed || fetcher == null) return Future.value();
+    if (!force &&
+        _appearanceFetchedAt != null &&
+        DateTime.now().difference(_appearanceFetchedAt!) <
+            const Duration(seconds: 60)) {
+      return Future.value();
+    }
+    final inFlight = _appearanceRefresh;
+    if (inFlight != null) return inFlight;
+    final task = () async {
+      try {
+        final next = await fetcher.fetchAppearance();
+        if (_disposed) return;
+        _appearanceFetchedAt = DateTime.now();
+        update(() => appearance = next);
+      } catch (_) {
+        // Keep cached or built-in appearance config when offline.
+      } finally {
+        _appearanceRefresh = null;
+      }
+    }();
+    return _appearanceRefresh = task;
+  }
+
   Locale locale = const Locale('vi');
   int _localeRevision = 0;
   String? _localeOwner, _pendingLanguage;
@@ -250,6 +420,11 @@ class AppState extends ChangeNotifier {
           _localeOwner = null;
           _pendingLanguage = null;
           await _persistLocale();
+        }
+        if (!guest &&
+            _appearance.hasPending &&
+            _activeAppearanceSaves == 0) {
+          unawaited(retryAppearance());
         }
         result.complete(true);
       } catch (_) {
@@ -362,7 +537,9 @@ class AppState extends ChangeNotifier {
     avatarUrl = '';
     rewardEquipment = [];
     _equipmentFailures = 0;
-    themeMode = ThemeMode.system;
+    _activeAppearanceSaves = 0;
+    _appearanceRetry?.cancel();
+    _appearanceRetry = null;
     fontScale = 1;
     speechSpeed = 1;
     speechPitch = 1;
@@ -408,6 +585,9 @@ class AppState extends ChangeNotifier {
       _revision++;
       _reset();
       _accountId = accountId;
+      _guest = asGuest;
+      _appearance.resetForOwner(_currentAppearanceOwner());
+      _restoreOwnerThemePrefs();
       if (_guestDraft?.id == accountId) {
         sentence.addAll(_guestDraft!.sentence);
         transcript = _guestDraft!.transcript;
@@ -462,11 +642,17 @@ class AppState extends ChangeNotifier {
     _reset();
     name = '';
     email = '';
-    guest = false;
+    _guest = false;
+    _appearance.resetForOwner(_currentAppearanceOwner());
+    _restoreOwnerThemePrefs();
     if (!_disposed) notifyListeners();
   }
 
-  void _applySettings(Map<String, dynamic> settings) {
+  void _applySettings(
+    Map<String, dynamic> settings, {
+    required AppearanceRequestTicket ticket,
+    Map<AppearanceField, int>? ackRevs,
+  }) {
     final previousLocale = locale;
     locale = Locale(
       _localeOwner == _accountId && _pendingLanguage != null
@@ -476,11 +662,26 @@ class AppState extends ChangeNotifier {
           : 'vi',
     );
     if (locale != previousLocale) unawaited(_persistLocale());
-    themeMode = switch (settings['theme']) {
-      'LIGHT' => ThemeMode.light,
-      'DARK' => ThemeMode.dark,
-      _ => ThemeMode.system,
-    };
+    final reconciled = _appearance.applyServerResponse(
+      ticket,
+      settings,
+      ackRevs: ackRevs,
+    );
+    if (!_appearance.hasPending) {
+      _appearanceRetry?.cancel();
+      _appearanceRetry = null;
+    }
+    if (reconciled.shouldPersist &&
+        !ticket.owner.isGuest &&
+        ticket.owner.accountId != null) {
+      unawaited(
+        _persistThemePrefs(
+          owner: ticket.owner,
+          stateVersion: reconciled.stateVersion,
+          snapshot: reconciled.snapshot,
+        ),
+      );
+    }
     fontScale = ((settings['fontSize'] as num?)?.toDouble() ?? 16) / 16;
     speechSpeed = (settings['speechSpeed'] as num?)?.toDouble() ?? 1;
     speechPitch = (settings['speechPitch'] as num?)?.toDouble() ?? 1;
@@ -506,6 +707,8 @@ class AppState extends ChangeNotifier {
   Future<bool> synchronize() async {
     if (service == null) return true;
     final epoch = _epoch, load = ++_loadEpoch, revision = _revision;
+    final appearanceTicket = _appearance.beginRequest();
+    Map<AppearanceField, int>? transferredAckRevs;
     update(() {
       syncing = true;
       error = null;
@@ -562,7 +765,16 @@ class AppState extends ChangeNotifier {
               revision != _revision) {
             return false;
           }
-          if (error == null) await GuestPreferences.consume(pending);
+          if (error == null) {
+            final transferred = AppearanceReconciler.fieldsIn(pending);
+            if (transferred.isNotEmpty) {
+              transferredAckRevs = {
+                for (final field in transferred)
+                  field: appearanceTicket.baseRevs[field] ?? 0,
+              };
+            }
+            await GuestPreferences.consume(pending);
+          }
         }
       }
       if (!isCurrent(epoch) || load != _loadEpoch || revision != _revision) {
@@ -577,7 +789,11 @@ class AppState extends ChangeNotifier {
         accountType = '${profile['accountType']}';
         deletionRequest = (profile['deletionRequest'] as Map?)
             ?.cast<String, dynamic>();
-        _applySettings(settings);
+        _applySettings(
+          settings,
+          ticket: appearanceTicket,
+          ackRevs: transferredAckRevs,
+        );
         final conversations = data.conversations;
         history
           ..clear()
@@ -606,6 +822,13 @@ class AppState extends ChangeNotifier {
         _historyLoadedAt = lastSync;
       });
       if (locale != previousLocale) await _persistLocale();
+      if (!guest &&
+          isCurrent(epoch) &&
+          load == _loadEpoch &&
+          _appearance.hasPending &&
+          _activeAppearanceSaves == 0) {
+        await retryAppearance();
+      }
       return isCurrent(epoch) && load == _loadEpoch;
     } catch (failure) {
       if (isCurrent(epoch) && load == _loadEpoch) {
@@ -666,43 +889,255 @@ class AppState extends ChangeNotifier {
       }
     }
   });
+  Map<String, dynamic> _currentSettingsSnapshot() => {
+    'theme': themeMode.name.toUpperCase(),
+    'themeKey': themeKey,
+    'backgroundMotion': backgroundMotion,
+    'language': locale.languageCode,
+    'fontSize': (fontScale * 16).round(),
+    'speechSpeed': speechSpeed,
+    'speechPitch': speechPitch,
+    'autoSpeak': autoSpeak,
+    'avatarColor': avatarColor,
+    'notificationsEnabled': notificationsEnabled,
+    'studyReminder': studyReminder.toJson(),
+  };
+
+  Future<bool> saveAppearance({
+    String? themeKey,
+    ThemeMode? themeMode,
+    bool? backgroundMotion,
+  }) async {
+    final trimmedKey = themeKey?.trim();
+    final validKey =
+        trimmedKey != null && trimmedKey.isNotEmpty ? trimmedKey : null;
+    final changes = <String, dynamic>{
+      'themeKey': ?validKey,
+      if (themeMode != null) 'theme': themeMode.name.toUpperCase(),
+      'backgroundMotion': ?backgroundMotion,
+    };
+    if (changes.isEmpty) return true;
+    final owner = _appearance.owner;
+    final willSync =
+        !owner.isGuest && owner.accountId != null && service != null;
+    late final AppearanceLocalEdit edit;
+    update(() {
+      edit = _appearance.recordLocalEdit(
+        themeKey: validKey,
+        themeMode: themeMode,
+        backgroundMotion: backgroundMotion,
+        markPending: willSync,
+      );
+      if (willSync) {
+        _appearanceRetry?.cancel();
+        _appearanceRetry = null;
+      }
+    });
+    if (owner.isGuest || owner.accountId == null) {
+      await GuestPreferences.save(
+        changes,
+        shouldWrite: () => _appearance.isCurrentOwner(owner),
+      );
+      return _appearance.isCurrentOwner(owner);
+    }
+    if (willSync) _activeAppearanceSaves++;
+    try {
+      await _persistThemePrefs(
+        owner: owner,
+        stateVersion: edit.stateVersion,
+        snapshot: edit.snapshot,
+      );
+    } catch (_) {
+      if (willSync && owner.epoch == _epoch && _activeAppearanceSaves > 0) {
+        _activeAppearanceSaves--;
+      }
+      rethrow;
+    }
+    if (!_appearance.isCurrentOwner(owner) ||
+        !_appearance.isLatestSave(edit.saveSeq)) {
+      if (willSync && owner.epoch == _epoch && _activeAppearanceSaves > 0) {
+        _activeAppearanceSaves--;
+      }
+      return false;
+    }
+    if (!willSync) return true;
+    return _enqueueAppearanceFlush(
+      owner: owner,
+      saveSeq: edit.saveSeq,
+      reportError: true,
+      alreadyCounted: true,
+    );
+  }
+
+  Future<bool> retryAppearance() {
+    if (_disposed ||
+        service == null ||
+        _accountId == null ||
+        guest ||
+        !ready ||
+        !_appearance.hasPending) {
+      return Future.value(true);
+    }
+    if (_activeAppearanceSaves > 0) return Future.value(false);
+    return _enqueueAppearanceFlush(
+      owner: _appearance.owner,
+      reportError: false,
+    );
+  }
+
+  Future<bool> _enqueueAppearanceFlush({
+    required AppearanceOwner owner,
+    required bool reportError,
+    int? saveSeq,
+    bool alreadyCounted = false,
+  }) {
+    final intent = _appearance.enqueuePendingFlush(saveSeq: saveSeq);
+    if (intent == null) {
+      if (alreadyCounted &&
+          owner.epoch == _epoch &&
+          _activeAppearanceSaves > 0) {
+        _activeAppearanceSaves--;
+      }
+      return Future.value(saveSeq == null);
+    }
+    if (!alreadyCounted) _activeAppearanceSaves++;
+    final result = Completer<bool>();
+    _settingsQueue = _settingsQueue.then((_) async {
+      try {
+        if (!_appearance.isCurrentOwner(owner)) {
+          result.complete(false);
+          return;
+        }
+        if (saveSeq != null && !_appearance.isLatestSave(saveSeq)) {
+          result.complete(false);
+          return;
+        }
+        final flush = _appearance.preparePendingFlush(intent);
+        if (flush == null) {
+          result.complete(saveSeq == null);
+          return;
+        }
+        Future<void> run(int captured) async {
+          if (captured != owner.epoch || !_appearance.isCurrentOwner(owner)) {
+            return;
+          }
+          final settings = await service!.saveSettings(flush.payload);
+          if (!_appearance.isCurrentOwner(owner)) return;
+          update(() => _applySettings(settings, ticket: flush.ticket));
+        }
+
+        late final bool saved;
+        if (reportError) {
+          saved = await _mutate(run);
+        } else if (!ready) {
+          saved = false;
+        } else {
+          try {
+            await run(owner.epoch);
+            saved = _appearance.isCurrentOwner(owner);
+          } catch (_) {
+            saved = false;
+          }
+        }
+        if (!saved &&
+            _appearance.isCurrentOwner(owner) &&
+            _appearance.hasPending) {
+          _retryAppearanceLater(owner.epoch);
+        }
+        result.complete(saved);
+      } finally {
+        _appearance.finishIntent(intent);
+        if (owner.epoch == _epoch && _activeAppearanceSaves > 0) {
+          _activeAppearanceSaves--;
+        }
+        if (!result.isCompleted) result.complete(false);
+      }
+    });
+    return result.future;
+  }
+
   Future<bool> saveSettings(Map<String, dynamic> body) {
     if (body.length == 1 && body['language'] is String) {
       return setLocale(Locale(body['language'] as String));
     }
-    final epoch = _epoch;
+    final owner = _appearance.owner;
+    final touchedFields = AppearanceReconciler.fieldsIn(body);
+    final intent = touchedFields.isEmpty
+        ? null
+        : _appearance.enqueueExplicitSave(touchedFields);
+    return _enqueueSettingsSave(body, owner: owner, intent: intent);
+  }
+
+  Future<bool> _enqueueSettingsSave(
+    Map<String, dynamic> body, {
+    required AppearanceOwner owner,
+    AppearanceQueuedIntent? intent,
+  }) {
     final result = Completer<bool>();
     _settingsQueue = _settingsQueue.then((_) async {
-      if (persisted && !isCurrent(epoch)) {
-        result.complete(false);
-        return;
-      }
-      result.complete(
-        await _mutate((captured) async {
-          if (guest && body.keys.every(GuestPreferences.fields.contains)) {
-            await GuestPreferences.save(body);
-            if (persisted && !isCurrent(captured)) return;
+      try {
+        if (!_appearance.isCurrentOwner(owner)) {
+          result.complete(false);
+          return;
+        }
+        final prepared = _appearance.prepareExplicitSave(
+          owner,
+          body,
+          intent: intent,
+        );
+        if (prepared == null) {
+          result.complete(false);
+          return;
+        }
+        final saved = await _mutate((captured) async {
+          if (captured != owner.epoch || !_appearance.isCurrentOwner(owner)) {
+            return;
+          }
+          if (owner.isGuest &&
+              prepared.payload.keys.every(GuestPreferences.fields.contains)) {
+            await GuestPreferences.save(
+              prepared.payload,
+              shouldWrite: () => _appearance.isCurrentOwner(owner),
+            );
+            if (!_appearance.isCurrentOwner(owner)) return;
             update(
-              () => _applySettings({
-                'theme': themeMode.name.toUpperCase(),
-                'language': locale.languageCode,
-                'fontSize': (fontScale * 16).round(),
-                'speechSpeed': speechSpeed,
-                'speechPitch': speechPitch,
-                'autoSpeak': autoSpeak,
-                'avatarColor': avatarColor,
-                'notificationsEnabled': notificationsEnabled,
-                'studyReminder': studyReminder.toJson(),
-                ...body,
-              }),
+              () => _applySettings(
+                {..._currentSettingsSnapshot(), ...prepared.payload},
+                ticket: prepared.ticket,
+              ),
             );
             return;
           }
-          if (service == null) return;
-          final settings = await service!.saveSettings(body);
-          if (isCurrent(captured)) update(() => _applySettings(settings));
-        }),
-      );
+          if (service == null) {
+            update(
+              () => _applySettings(
+                {..._currentSettingsSnapshot(), ...prepared.payload},
+                ticket: prepared.ticket,
+              ),
+            );
+            return;
+          }
+          final settings = await service!.saveSettings(prepared.payload);
+          if (_appearance.isCurrentOwner(owner)) {
+            update(() => _applySettings(settings, ticket: prepared.ticket));
+          }
+        });
+        _appearance.finishIntent(intent);
+        if (!owner.isGuest &&
+            _appearance.isCurrentOwner(owner) &&
+            _appearance.hasPending &&
+            _activeAppearanceSaves == 0) {
+          if (saved) {
+            unawaited(retryAppearance());
+          } else {
+            _retryAppearanceLater(owner.epoch);
+          }
+        }
+        result.complete(saved);
+      } finally {
+        _appearance.finishIntent(intent);
+        if (!result.isCompleted) result.complete(false);
+      }
     });
     return result.future;
   }
@@ -896,7 +1331,10 @@ class AppState extends ChangeNotifier {
         favorites.clear();
         sentence.clear();
         selectedHistoryId = null;
-        _applySettings({});
+        _appearanceRetry?.cancel();
+        _appearanceRetry = null;
+        final ticket = _appearance.resetSettings();
+        _applySettings({}, ticket: ticket);
       });
     }
   });
@@ -909,8 +1347,10 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _localeRetry?.cancel();
+    _appearanceRetry?.cancel();
     _disposed = true;
     _epoch++;
+    _appearance.dispose(_epoch);
     super.dispose();
   }
 }
@@ -920,4 +1360,6 @@ class AppScope extends InheritedNotifier<AppState> {
     : super(notifier: state);
   static AppState of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+  static AppState? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
 }

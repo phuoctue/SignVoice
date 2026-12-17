@@ -5941,5 +5941,141 @@
   "hwConsent2026Detail": "Phiên bản 2026-12-16: Giáo viên thấy bí danh, tiến độ bài giao, thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác trong bài giao. Không bao giờ chia sẻ email, video camera, hoạt động ngoài bài giao hay lớp khác.",
   "hwMarkRemembered": "Đánh dấu đã nhớ",
   "hwReviewItem": "Ôn lại từ này",
-  "hwAssignmentContextBanner": "Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định"
+  "hwAssignmentContextBanner": "Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định",
+  "themePickerTitle": "Chọn giao diện",
+  "themePickerSubtitle": "Chọn sắc màu và họa tiết cho không gian SignVoice của bạn.",
+  "themeSectionLabel": "Giao diện chủ đề",
+  "themeChangeAction": "Đổi giao diện",
+  "themeSeasonalTitle": "Theo mùa",
+  "themeSeasonalWithName": "Theo mùa · {season}",
+  "@themeSeasonalWithName": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "themeSeasonalSubtitle": "Tự động theo giao diện mùa đang áp dụng.",
+  "themeSeasonalDisabled": "Giao diện theo mùa hiện đang tắt.",
+  "themeDefaultTitle": "Mặc định",
+  "themeDefaultSubtitle": "Bảng màu xanh dương chuẩn SignVoice",
+  "themeDisplayMode": "Chế độ hiển thị",
+  "themeModeSystemLong": "Theo hệ thống",
+  "themeBackgroundMotion": "Chuyển động nền",
+  "themeBackgroundMotionSubtitle": "Họa tiết nền chuyển động nhẹ theo chủ đề.",
+  "themeMotionReducedBySystem": "Đang tắt theo cài đặt giảm chuyển động của thiết bị.",
+  "themeSelectedSummary": "Đang chọn: {name}",
+  "@themeSelectedSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "themeSavedDeviceNote": "Lưu trên thiết bị này",
+  "themeSavedAccountNote": "Đồng bộ theo tài khoản",
+  "themeDone": "Hoàn tất",
+  "themeHighContrastActive": "Chế độ tương phản cao của thiết bị đang ưu tiên bảng màu chuẩn.",
+  "adminThemesNavTitle": "Giao diện",
+  "adminThemesNavDescription": "Chủ đề, bảng màu và lịch theo mùa",
+  "adminThemesTitle": "Quản lý giao diện",
+  "adminThemesAddTooltip": "Thêm chủ đề",
+  "adminThemesSeasonalHeading": "Giao diện theo mùa",
+  "adminThemesSeasonalPreview": "Người dùng chọn \"Theo mùa\" hiện thấy: {name}",
+  "@adminThemesSeasonalPreview": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesEnableSeasonal": "Bật giao diện theo mùa",
+  "adminThemesSeasonalOverrideLabel": "Chủ đề mùa áp dụng",
+  "adminThemesSeasonalAuto": "Tự động theo tháng (VN)",
+  "adminThemesSaveSeasonal": "Lưu cài đặt theo mùa",
+  "adminThemesSavedSeasonal": "Đã lưu cài đặt giao diện theo mùa.",
+  "adminThemesListHeading": "Danh sách chủ đề ({count})",
+  "@adminThemesListHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminThemesMoveUp": "Lên trên",
+  "adminThemesMoveDown": "Xuống dưới",
+  "adminThemesEditAction": "Sửa",
+  "adminThemesDeleteAction": "Xóa",
+  "adminThemesDeleteTitle": "Xóa chủ đề giao diện?",
+  "adminThemesDeleteMessage": "Chủ đề \"{name}\" sẽ bị vô hiệu hóa. Người dùng đang chọn chủ đề này sẽ tự chuyển sang theo mùa hoặc mặc định.",
+  "@adminThemesDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesEnabledToast": "Đã bật chủ đề {name}.",
+  "@adminThemesEnabledToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesDisabledToast": "Đã tắt chủ đề {name}.",
+  "@adminThemesDisabledToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesReorderedToast": "Đã cập nhật thứ tự giao diện.",
+  "adminThemesDeletedToast": "Đã xóa chủ đề {name}.",
+  "@adminThemesDeletedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesCreatedToast": "Đã tạo chủ đề giao diện.",
+  "adminThemesUpdatedToast": "Đã cập nhật chủ đề {name}.",
+  "@adminThemesUpdatedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesCreateTitle": "Thêm chủ đề giao diện",
+  "adminThemesEditTitle": "Sửa chủ đề: {name}",
+  "@adminThemesEditTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesSlugLabel": "Mã chủ đề (slug)",
+  "adminThemesSlugHint": "vd: mua-hoa-phuong",
+  "adminThemesSlugError": "Dùng 2–40 ký tự chữ thường, số và dấu - (không dùng seasonal)",
+  "adminThemesNameLabel": "Tên chủ đề",
+  "adminThemesNameError": "Nhập tên chủ đề",
+  "adminThemesTaglineLabel": "Mô tả ngắn",
+  "adminThemesKindLabel": "Loại chủ đề",
+  "adminThemesKindStandard": "Tiêu chuẩn",
+  "adminThemesSeasonLabel": "Mùa",
+  "adminThemesSeasonSpring": "Xuân",
+  "adminThemesSeasonSummer": "Hạ",
+  "adminThemesSeasonAutumn": "Thu",
+  "adminThemesSeasonWinter": "Đông",
+  "adminThemesArtworkLabel": "Hình minh họa",
+  "adminThemesMotifLabel": "Họa tiết nền",
+  "adminThemesLightPaletteHeading": "Bảng màu Sáng (Hex)",
+  "adminThemesDarkPaletteHeading": "Bảng màu Tối (Hex)",
+  "adminThemesBackgroundColorLabel": "Nền",
+  "adminThemesHexError": "Dùng mã hex #RRGGBB",
+  "adminThemesContrastWarning": "Cảnh báo: một số cặp màu chưa đạt độ tương phản WCAG AA (>= 4.5:1)."
 }

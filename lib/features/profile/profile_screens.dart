@@ -8,8 +8,10 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/app_state.dart';
+import '../../core/app_theme_models.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
+import 'theme_picker_sheet.dart';
 import '../../models/user_model.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/auth/google_sign_in_native.dart';
@@ -1080,6 +1082,8 @@ class AppearanceScreen extends StatelessWidget {
               Notice(context.l10n.guestChoices),
               const SizedBox(height: 16),
             ],
+            _InterfaceThemeEntryCard(state: state),
+            const SizedBox(height: 16),
             Text(
               context.l10n.theme,
               style: TextStyle(
@@ -1144,7 +1148,11 @@ class AppearanceScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: scheme.primary,
+                    color: accessibleColorOn(
+                      scheme.primary,
+                      scheme.surface,
+                      fallback: scheme.onSurface,
+                    ),
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -1181,6 +1189,115 @@ class AppearanceScreen extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _InterfaceThemeEntryCard extends StatelessWidget {
+  const _InterfaceThemeEntryCard({required this.state});
+
+  final AppState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final resolved = state.resolvedTheme(
+      highContrast: MediaQuery.highContrastOf(context),
+    );
+    final seasonal = resolveSeasonalTheme(state.appearance);
+    final displayName = state.themeKey == 'seasonal'
+        ? (seasonal != null
+              ? context.l10n.themeSeasonalWithName(seasonal.name)
+              : context.l10n.themeSeasonalTitle)
+        : resolved.name;
+    final tokens = isDark ? resolved.palette.dark : resolved.palette.light;
+    final cardBackground = Color.alphaBlend(
+      scheme.surfaceContainerHighest.withAlpha(75),
+      scheme.surface,
+    );
+    final actionTextColor = accessibleColorOn(
+      scheme.primary,
+      cardBackground,
+      fallback: scheme.onSurface,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          context.l10n.themeSectionLabel,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: scheme.onSurface,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Material(
+          color: cardBackground,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: scheme.outlineVariant),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: const ValueKey('appearance-open-theme-picker'),
+            onTap: () => showThemePickerSheet(context),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  ThemeArtworkPreview(
+                    theme: resolved,
+                    width: 60,
+                    height: 44,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: scheme.onSurface,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          children: [
+                            ThemePaletteDots(tokens: tokens, size: 9),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Text(
+                                context.l10n.themeChangeAction,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: actionTextColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -1226,7 +1343,13 @@ class _ThemeSegmentButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                    color: selected
+                        ? accessibleColorOn(
+                            scheme.primary,
+                            scheme.surface,
+                            fallback: scheme.onSurface,
+                          )
+                        : scheme.onSurfaceVariant,
                   ),
                 ),
               ),

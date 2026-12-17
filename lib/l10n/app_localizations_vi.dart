@@ -8122,4 +8122,229 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get hwAssignmentContextBanner =>
       'Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định';
+
+  @override
+  String get themePickerTitle => 'Chọn giao diện';
+
+  @override
+  String get themePickerSubtitle =>
+      'Chọn sắc màu và họa tiết cho không gian SignVoice của bạn.';
+
+  @override
+  String get themeSectionLabel => 'Giao diện chủ đề';
+
+  @override
+  String get themeChangeAction => 'Đổi giao diện';
+
+  @override
+  String get themeSeasonalTitle => 'Theo mùa';
+
+  @override
+  String themeSeasonalWithName(String season) {
+    return 'Theo mùa · $season';
+  }
+
+  @override
+  String get themeSeasonalSubtitle =>
+      'Tự động theo giao diện mùa đang áp dụng.';
+
+  @override
+  String get themeSeasonalDisabled => 'Giao diện theo mùa hiện đang tắt.';
+
+  @override
+  String get themeDefaultTitle => 'Mặc định';
+
+  @override
+  String get themeDefaultSubtitle => 'Bảng màu xanh dương chuẩn SignVoice';
+
+  @override
+  String get themeDisplayMode => 'Chế độ hiển thị';
+
+  @override
+  String get themeModeSystemLong => 'Theo hệ thống';
+
+  @override
+  String get themeBackgroundMotion => 'Chuyển động nền';
+
+  @override
+  String get themeBackgroundMotionSubtitle =>
+      'Họa tiết nền chuyển động nhẹ theo chủ đề.';
+
+  @override
+  String get themeMotionReducedBySystem =>
+      'Đang tắt theo cài đặt giảm chuyển động của thiết bị.';
+
+  @override
+  String themeSelectedSummary(String name) {
+    return 'Đang chọn: $name';
+  }
+
+  @override
+  String get themeSavedDeviceNote => 'Lưu trên thiết bị này';
+
+  @override
+  String get themeSavedAccountNote => 'Đồng bộ theo tài khoản';
+
+  @override
+  String get themeDone => 'Hoàn tất';
+
+  @override
+  String get themeHighContrastActive =>
+      'Chế độ tương phản cao của thiết bị đang ưu tiên bảng màu chuẩn.';
+
+  @override
+  String get adminThemesNavTitle => 'Giao diện';
+
+  @override
+  String get adminThemesNavDescription => 'Chủ đề, bảng màu và lịch theo mùa';
+
+  @override
+  String get adminThemesTitle => 'Quản lý giao diện';
+
+  @override
+  String get adminThemesAddTooltip => 'Thêm chủ đề';
+
+  @override
+  String get adminThemesSeasonalHeading => 'Giao diện theo mùa';
+
+  @override
+  String adminThemesSeasonalPreview(String name) {
+    return 'Người dùng chọn \"Theo mùa\" hiện thấy: $name';
+  }
+
+  @override
+  String get adminThemesEnableSeasonal => 'Bật giao diện theo mùa';
+
+  @override
+  String get adminThemesSeasonalOverrideLabel => 'Chủ đề mùa áp dụng';
+
+  @override
+  String get adminThemesSeasonalAuto => 'Tự động theo tháng (VN)';
+
+  @override
+  String get adminThemesSaveSeasonal => 'Lưu cài đặt theo mùa';
+
+  @override
+  String get adminThemesSavedSeasonal => 'Đã lưu cài đặt giao diện theo mùa.';
+
+  @override
+  String adminThemesListHeading(int count) {
+    return 'Danh sách chủ đề ($count)';
+  }
+
+  @override
+  String get adminThemesMoveUp => 'Lên trên';
+
+  @override
+  String get adminThemesMoveDown => 'Xuống dưới';
+
+  @override
+  String get adminThemesEditAction => 'Sửa';
+
+  @override
+  String get adminThemesDeleteAction => 'Xóa';
+
+  @override
+  String get adminThemesDeleteTitle => 'Xóa chủ đề giao diện?';
+
+  @override
+  String adminThemesDeleteMessage(String name) {
+    return 'Chủ đề \"$name\" sẽ bị vô hiệu hóa. Người dùng đang chọn chủ đề này sẽ tự chuyển sang theo mùa hoặc mặc định.';
+  }
+
+  @override
+  String adminThemesEnabledToast(String name) {
+    return 'Đã bật chủ đề $name.';
+  }
+
+  @override
+  String adminThemesDisabledToast(String name) {
+    return 'Đã tắt chủ đề $name.';
+  }
+
+  @override
+  String get adminThemesReorderedToast => 'Đã cập nhật thứ tự giao diện.';
+
+  @override
+  String adminThemesDeletedToast(String name) {
+    return 'Đã xóa chủ đề $name.';
+  }
+
+  @override
+  String get adminThemesCreatedToast => 'Đã tạo chủ đề giao diện.';
+
+  @override
+  String adminThemesUpdatedToast(String name) {
+    return 'Đã cập nhật chủ đề $name.';
+  }
+
+  @override
+  String get adminThemesCreateTitle => 'Thêm chủ đề giao diện';
+
+  @override
+  String adminThemesEditTitle(String name) {
+    return 'Sửa chủ đề: $name';
+  }
+
+  @override
+  String get adminThemesSlugLabel => 'Mã chủ đề (slug)';
+
+  @override
+  String get adminThemesSlugHint => 'vd: mua-hoa-phuong';
+
+  @override
+  String get adminThemesSlugError =>
+      'Dùng 2–40 ký tự chữ thường, số và dấu - (không dùng seasonal)';
+
+  @override
+  String get adminThemesNameLabel => 'Tên chủ đề';
+
+  @override
+  String get adminThemesNameError => 'Nhập tên chủ đề';
+
+  @override
+  String get adminThemesTaglineLabel => 'Mô tả ngắn';
+
+  @override
+  String get adminThemesKindLabel => 'Loại chủ đề';
+
+  @override
+  String get adminThemesKindStandard => 'Tiêu chuẩn';
+
+  @override
+  String get adminThemesSeasonLabel => 'Mùa';
+
+  @override
+  String get adminThemesSeasonSpring => 'Xuân';
+
+  @override
+  String get adminThemesSeasonSummer => 'Hạ';
+
+  @override
+  String get adminThemesSeasonAutumn => 'Thu';
+
+  @override
+  String get adminThemesSeasonWinter => 'Đông';
+
+  @override
+  String get adminThemesArtworkLabel => 'Hình minh họa';
+
+  @override
+  String get adminThemesMotifLabel => 'Họa tiết nền';
+
+  @override
+  String get adminThemesLightPaletteHeading => 'Bảng màu Sáng (Hex)';
+
+  @override
+  String get adminThemesDarkPaletteHeading => 'Bảng màu Tối (Hex)';
+
+  @override
+  String get adminThemesBackgroundColorLabel => 'Nền';
+
+  @override
+  String get adminThemesHexError => 'Dùng mã hex #RRGGBB';
+
+  @override
+  String get adminThemesContrastWarning =>
+      'Cảnh báo: một số cặp màu chưa đạt độ tương phản WCAG AA (>= 4.5:1).';
 }

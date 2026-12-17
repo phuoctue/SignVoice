@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'app_theme_models.dart';
+
 class AppColors {
   static const blue = Color(0xFF2563EB);
   static const teal = Color(0xFF14B8A6);
@@ -11,25 +13,166 @@ class AppColors {
   static const canvas = Color(0xFFF8FAFC);
 }
 
-ThemeData makeTheme({required bool dark, bool highContrast = true}) {
+class SignVoiceThemeExtension extends ThemeExtension<SignVoiceThemeExtension> {
+  const SignVoiceThemeExtension({
+    required this.activeTheme,
+    required this.tokens,
+  });
+
+  final AppThemeItem activeTheme;
+  final ThemePaletteTokens tokens;
+
+  @override
+  SignVoiceThemeExtension copyWith({
+    AppThemeItem? activeTheme,
+    ThemePaletteTokens? tokens,
+  }) => SignVoiceThemeExtension(
+    activeTheme: activeTheme ?? this.activeTheme,
+    tokens: tokens ?? this.tokens,
+  );
+
+  @override
+  SignVoiceThemeExtension lerp(
+    covariant ThemeExtension<SignVoiceThemeExtension>? other,
+    double t,
+  ) {
+    if (other is! SignVoiceThemeExtension) return this;
+    return t < 0.5 ? this : other;
+  }
+}
+
+Color _highContrastOn(Color background) {
+  if (contrastRatio(Colors.white, background) >= 4.5) return Colors.white;
+  if (contrastRatio(AppColors.ink, background) >= 4.5) return AppColors.ink;
+  return contrastRatio(Colors.white, background) >=
+          contrastRatio(Colors.black, background)
+      ? Colors.white
+      : Colors.black;
+}
+
+Color _safeErrorColor(List<Color> surfaces, bool dark) {
+  final candidates = dark
+      ? const [Color(0xFFFCA5A5), Color(0xFFFEE2E2), Colors.white]
+      : const [Color(0xFFB91C1C), Color(0xFF991B1B), Color(0xFF7F1D1D), Colors.black];
+  for (final candidate in candidates) {
+    if (surfaces.every((bg) => contrastRatio(candidate, bg) >= 4.5)) {
+      return candidate;
+    }
+  }
+  return candidates.last;
+}
+
+ThemeData makeTheme({
+  required bool dark,
+  bool highContrast = true,
+  AppThemeItem? activeTheme,
+}) {
   // shortcut: ignored compatibility param kept until the 20 test callers migrate together.
-  final scheme =
-      ColorScheme.fromSeed(
-        seedColor: AppColors.blue,
-        brightness: dark ? Brightness.dark : Brightness.light,
-      ).copyWith(
-        primary: dark ? const Color(0xFF93C5FD) : const Color(0xFF1E40AF),
-        onPrimary: dark ? AppColors.ink : Colors.white,
-        surface: dark ? const Color(0xFF1E293B) : Colors.white,
-        onSurface: dark ? const Color(0xFFF8FAFC) : AppColors.ink,
-        onSurfaceVariant: dark
-            ? const Color(0xFFE2E8F0)
-            : const Color(0xFF334155),
-      );
+  final resolved = activeTheme ?? builtInDefaultTheme;
+  final isBuiltinDefault =
+      resolved.key == builtInDefaultTheme.key &&
+      resolved.palette == builtInDefaultTheme.palette;
+  final tokens = dark ? resolved.palette.dark : resolved.palette.light;
+  final safeTokens = isBuiltinDefault || tokens.meetsWcagAA
+      ? tokens
+      : (dark
+            ? builtInDefaultTheme.palette.dark
+            : builtInDefaultTheme.palette.light);
+
+  final ColorScheme scheme;
+  final Color scaffoldBackground;
+  Color? textActionForeground;
+  if (isBuiltinDefault) {
+    final defaultSurface = dark ? const Color(0xFF1E293B) : Colors.white;
+    final defaultBg = dark ? const Color(0xFF0F172A) : AppColors.canvas;
+    final defaultError = _safeErrorColor([
+      defaultSurface,
+      defaultBg,
+      safeTokens.surfaceAlt,
+    ], dark);
+    scheme =
+        ColorScheme.fromSeed(
+          seedColor: AppColors.blue,
+          brightness: dark ? Brightness.dark : Brightness.light,
+        ).copyWith(
+          primary: safeTokens.primary,
+          onPrimary: safeTokens.primaryContrast,
+          primaryContainer: safeTokens.surfaceAlt,
+          onPrimaryContainer: accessibleColorOn(
+            safeTokens.primary,
+            safeTokens.surfaceAlt,
+            fallback: safeTokens.text,
+          ),
+          secondary: safeTokens.accent,
+          onSecondary: _highContrastOn(safeTokens.accent),
+          surface: defaultSurface,
+          surfaceContainerHighest: safeTokens.surfaceAlt,
+          onSurface: safeTokens.text,
+          onSurfaceVariant: safeTokens.mutedText,
+          outlineVariant: safeTokens.border,
+          error: defaultError,
+          onError: _highContrastOn(defaultError),
+        );
+    scaffoldBackground = defaultBg;
+  } else {
+    final base = ColorScheme.fromSeed(
+      seedColor: safeTokens.primary,
+      brightness: dark ? Brightness.dark : Brightness.light,
+    );
+    final primaryContainer = safeTokens.surfaceAlt;
+    final onPrimaryContainer = accessibleColorOn(
+      safeTokens.primary,
+      primaryContainer,
+      fallback: safeTokens.text,
+    );
+    final errorColor = _safeErrorColor([
+      safeTokens.surface,
+      safeTokens.background,
+      safeTokens.surfaceAlt,
+    ], dark);
+    textActionForeground =
+        contrastRatio(safeTokens.primary, safeTokens.surface) >= 4.5 &&
+            contrastRatio(safeTokens.primary, safeTokens.background) >= 4.5
+        ? safeTokens.primary
+        : safeTokens.text;
+    scheme = base.copyWith(
+      primary: safeTokens.primary,
+      onPrimary: safeTokens.primaryContrast,
+      primaryContainer: primaryContainer,
+      onPrimaryContainer: onPrimaryContainer,
+      secondary: safeTokens.accent,
+      onSecondary: _highContrastOn(safeTokens.accent),
+      surface: safeTokens.surface,
+      surfaceContainerHighest: safeTokens.surfaceAlt,
+      onSurface: safeTokens.text,
+      onSurfaceVariant: safeTokens.mutedText,
+      outlineVariant: safeTokens.border,
+      error: errorColor,
+      onError: _highContrastOn(errorColor),
+    );
+    scaffoldBackground = safeTokens.background;
+  }
+
   final theme = ThemeData(
     useMaterial3: true,
     colorScheme: scheme,
-    scaffoldBackgroundColor: dark ? const Color(0xFF0F172A) : AppColors.canvas,
+    scaffoldBackgroundColor: scaffoldBackground,
+    extensions: [
+      SignVoiceThemeExtension(activeTheme: resolved, tokens: safeTokens),
+    ],
+    textButtonTheme: textActionForeground == null
+        ? null
+        : TextButtonThemeData(
+            style: TextButton.styleFrom(foregroundColor: textActionForeground),
+          ),
+    outlinedButtonTheme: textActionForeground == null
+        ? null
+        : OutlinedButtonThemeData(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: textActionForeground,
+              side: BorderSide(color: scheme.outlineVariant),
+            ),
+          ),
     appBarTheme: AppBarTheme(
       backgroundColor: scheme.surface,
       foregroundColor: scheme.onSurface,

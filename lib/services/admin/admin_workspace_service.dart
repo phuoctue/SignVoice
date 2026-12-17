@@ -17,6 +17,43 @@ class AdminWorkspaceService {
   Future<AdminRecord> rewards() async =>
       AdminRecord.from((await _api.get('/admin/rewards'))['data'] as Map);
 
+  Future<List<AdminRecord>> adminThemes() async {
+    final data = (await _api.get('/admin/themes'))['data'];
+    final list = data is List
+        ? data
+        : (data is Map ? (data['items'] ?? data['themes']) as List? : null) ??
+              const [];
+    return list.whereType<Map>().map(AdminRecord.from).toList();
+  }
+
+  Future<AdminRecord> createTheme(AdminRecord body) async =>
+      AdminRecord.from((await _api.post('/admin/themes', body: body))['data'] as Map);
+
+  Future<AdminRecord> updateTheme(String key, AdminRecord body) async =>
+      AdminRecord.from(
+        (await _api.patch(
+              '/admin/themes/${Uri.encodeComponent(key)}',
+              body: body,
+            ))['data']
+            as Map,
+      );
+
+  Future<void> deleteTheme(String key) async {
+    await _api.delete('/admin/themes/${Uri.encodeComponent(key)}');
+  }
+
+  Future<void> reorderThemes(List<String> keys) async {
+    await _api.post('/admin/themes/reorder', body: {'keys': keys});
+  }
+
+  Future<AdminRecord> adminAppearance() async =>
+      AdminRecord.from((await _api.get('/admin/appearance'))['data'] as Map);
+
+  Future<AdminRecord> updateAdminAppearance(AdminRecord body) async =>
+      AdminRecord.from(
+        (await _api.patch('/admin/appearance', body: body))['data'] as Map,
+      );
+
   Future<AdminRecord> rewardData(
     String resource, {
     Map<String, String>? query,

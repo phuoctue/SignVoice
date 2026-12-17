@@ -12,6 +12,7 @@ import 'providers/auth_provider.dart';
 import 'screens/admin/admin_dashboard_screen.dart';
 import 'screens/admin/admin_learning_screen.dart';
 import 'screens/admin/admin_rewards_screen.dart';
+import 'screens/admin/admin_themes_screen.dart';
 import 'screens/admin/admin_management_screens.dart';
 import 'screens/admin/collection_moderation_screen.dart';
 import 'services/admin/admin_workspace_service.dart';
@@ -190,6 +191,9 @@ class _SignVoiceAppState extends State<SignVoiceApp>
     }
     _syncUser();
     _watchLibrary();
+    if (widget.enableLibraryUpdates) {
+      unawaited(state.refreshAppearance());
+    }
   }
 
   void _syncUser() {
@@ -226,6 +230,10 @@ class _SignVoiceAppState extends State<SignVoiceApp>
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     if (lifecycle == AppLifecycleState.resumed) {
       unawaited(state.retryLocale());
+      unawaited(state.retryAppearance());
+      if (widget.enableLibraryUpdates) {
+        unawaited(state.refreshAppearance());
+      }
       _watchLibrary();
     } else if (lifecycle == AppLifecycleState.paused ||
         lifecycle == AppLifecycleState.detached ||
@@ -327,24 +335,29 @@ if (route.uri.path == '/reset-password') {
       state: state,
       child: AnimatedBuilder(
         animation: state,
-        builder: (context, child) => MaterialApp(
-          title: 'SignVoice',
-          navigatorKey: navigatorKey,
-          debugShowCheckedModeBanner: false,
-          locale: state.locale,
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          theme: makeTheme(dark: false),
-          darkTheme: makeTheme(dark: true),
-          themeMode: state.themeMode,
-          // Share route parsing for startup links and navigation within the app.
-          // A reset/OAuth link must never mount a splash timer behind its page.
-          onGenerateInitialRoutes: (location) => [
-            _route(RouteSettings(name: location)),
-          ],
-          onGenerateRoute: _route,
-          builder: _appBuilder,
-        ),
+        builder: (context, child) {
+          final highContrast =
+              MediaQuery.maybeHighContrastOf(context) ?? false;
+          final activeTheme = state.resolvedTheme(highContrast: highContrast);
+          return MaterialApp(
+            title: 'SignVoice',
+            navigatorKey: navigatorKey,
+            debugShowCheckedModeBanner: false,
+            locale: state.locale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: makeTheme(dark: false, activeTheme: activeTheme),
+            darkTheme: makeTheme(dark: true, activeTheme: activeTheme),
+            themeMode: state.themeMode,
+            // Share route parsing for startup links and navigation within the app.
+            // A reset/OAuth link must never mount a splash timer behind its page.
+            onGenerateInitialRoutes: (location) => [
+              _route(RouteSettings(name: location)),
+            ],
+            onGenerateRoute: _route,
+            builder: _appBuilder,
+          );
+        },
       ),
     ),
   );
@@ -554,6 +567,7 @@ class AccessGate extends StatelessWidget {
     if (isAdminRoute) {
       if (resource == 'learning') return const AdminLearningScreen();
       if (resource == 'rewards') return const AdminRewardsScreen();
+      if (resource == 'themes') return const AdminThemesScreen();
       if (resource == 'collections') {
         final parts = Uri.parse(screenId).pathSegments;
         return CollectionModerationScreen(

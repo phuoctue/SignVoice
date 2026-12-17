@@ -1,4 +1,5 @@
 import '../../core/navigation.dart';
+import '../../l10n/l10n.dart';
 
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -180,9 +181,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                         module.value.icon,
                         color: Theme.of(context).colorScheme.primary,
                       ),
-                      title: Text(module.value.title),
+                      title: Text(
+                        module.key == 'themes'
+                            ? context.l10n.adminThemesNavTitle
+                            : module.value.title,
+                      ),
                       subtitle: Text(
-                        module.value.description,
+                        module.key == 'themes'
+                            ? context.l10n.adminThemesNavDescription
+                            : module.value.description,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -309,6 +316,11 @@ const adminModules = {
     'Phần thưởng',
     'Mốc học tập, mục tiêu và cấp thưởng',
     Icons.workspace_premium_outlined,
+  ),
+  'themes': AdminModule(
+    'Giao diện',
+    'Chủ đề, bảng màu và lịch theo mùa',
+    Icons.palette_outlined,
   ),
   'users': AdminModule(
     'Tài khoản',

@@ -106,7 +106,8 @@ class UserModel {
       isAdmin ||
       hasPermission('learning:read') ||
       hasPermission('dictionary:read') ||
-      hasPermission('categories:read');
+      hasPermission('categories:read') ||
+      hasPermission('themes:read');
 
   bool hasPermission(String permission) {
     if (customRoleId != null) return permissions.contains(permission);

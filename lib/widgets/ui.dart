@@ -7,8 +7,10 @@ import 'package:toastification/toastification.dart';
 
 import '../providers/auth_provider.dart';
 
+import '../core/app_state.dart';
 import '../core/navigation.dart';
 import '../core/theme.dart';
+import 'theme_motif_backdrop.dart';
 import 'web_workspace.dart';
 import 'web_account_menu.dart';
 import 'notification_bell.dart';
@@ -266,39 +268,42 @@ class AppPage extends StatelessWidget {
           ),
         ),
       ),
-      body: SafeArea(
-        top: false,
-        child: Column(
-          children: [
-            if (belowHeader.isNotEmpty) toolbar(),
-            Expanded(
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                    maxWidth: desktop ? contentMaxWidth : double.infinity,
+      body: ThemeMotifBackdrop(
+        enabled: AppScope.maybeOf(context)?.backgroundMotion ?? false,
+        child: SafeArea(
+          top: false,
+          child: Column(
+            children: [
+              if (belowHeader.isNotEmpty) toolbar(),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: desktop ? contentMaxWidth : double.infinity,
+                    ),
+                    child: scroll
+                        ? SingleChildScrollView(
+                            padding:
+                                desktop && padding == const EdgeInsets.all(20)
+                                ? const EdgeInsets.all(32)
+                                : padding,
+                            child: child,
+                          )
+                        : Padding(
+                            padding:
+                                desktop && padding == const EdgeInsets.all(20)
+                                ? const EdgeInsets.all(32)
+                                : padding,
+                            child: child,
+                          ),
                   ),
-                  child: scroll
-                      ? SingleChildScrollView(
-                          padding:
-                              desktop && padding == const EdgeInsets.all(20)
-                              ? const EdgeInsets.all(32)
-                              : padding,
-                          child: child,
-                        )
-                      : Padding(
-                          padding:
-                              desktop && padding == const EdgeInsets.all(20)
-                              ? const EdgeInsets.all(32)
-                              : padding,
-                          child: child,
-                        ),
                 ),
               ),
-            ),
-            if (footer != null && (tabIndex != null || footerInBody))
-              footerBar(),
-          ],
+              if (footer != null && (tabIndex != null || footerInBody))
+                footerBar(),
+            ],
+          ),
         ),
       ),
       // Keep transient snackbars above a fixed action instead of covering it.

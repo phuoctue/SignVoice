@@ -5362,5 +5362,141 @@
   "hwConsent2026Detail": "Version 2026-12-16: Your teacher sees your alias, assignment progress, start/completion times, estimated active time and accuracy within assigned work. Email, camera videos, activity outside assignments and other classes are never shared.",
   "hwMarkRemembered": "Mark as remembered",
   "hwReviewItem": "Review this sign",
-  "hwAssignmentContextBanner": "Working inside assignment context · Camera off by default"
+  "hwAssignmentContextBanner": "Working inside assignment context · Camera off by default",
+  "themePickerTitle": "Choose theme",
+  "themePickerSubtitle": "Choose colours and subtle motifs for your SignVoice workspace.",
+  "themeSectionLabel": "Interface theme",
+  "themeChangeAction": "Change theme",
+  "themeSeasonalTitle": "Seasonal",
+  "themeSeasonalWithName": "Seasonal · {season}",
+  "@themeSeasonalWithName": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "themeSeasonalSubtitle": "Follows the theme scheduled for the current season.",
+  "themeSeasonalDisabled": "Seasonal theme is currently turned off.",
+  "themeDefaultTitle": "Default",
+  "themeDefaultSubtitle": "Standard SignVoice blue palette",
+  "themeDisplayMode": "Display mode",
+  "themeModeSystemLong": "System",
+  "themeBackgroundMotion": "Background motion",
+  "themeBackgroundMotionSubtitle": "Subtle animated motif matching the selected theme.",
+  "themeMotionReducedBySystem": "Turned off by your device's reduce-motion setting.",
+  "themeSelectedSummary": "Selected: {name}",
+  "@themeSelectedSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "themeSavedDeviceNote": "Saved on this device",
+  "themeSavedAccountNote": "Synced with your account",
+  "themeDone": "Done",
+  "themeHighContrastActive": "Device high-contrast mode overrides decorative theme colours.",
+  "adminThemesNavTitle": "Themes",
+  "adminThemesNavDescription": "Themes, palettes, and seasonal schedule",
+  "adminThemesTitle": "Manage themes",
+  "adminThemesAddTooltip": "Add theme",
+  "adminThemesSeasonalHeading": "Seasonal theme",
+  "adminThemesSeasonalPreview": "Users on \"Seasonal\" currently see: {name}",
+  "@adminThemesSeasonalPreview": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesEnableSeasonal": "Enable seasonal themes",
+  "adminThemesSeasonalOverrideLabel": "Active seasonal theme",
+  "adminThemesSeasonalAuto": "Automatic by month (VN)",
+  "adminThemesSaveSeasonal": "Save seasonal settings",
+  "adminThemesSavedSeasonal": "Seasonal appearance settings saved.",
+  "adminThemesListHeading": "Theme list ({count})",
+  "@adminThemesListHeading": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "adminThemesMoveUp": "Move up",
+  "adminThemesMoveDown": "Move down",
+  "adminThemesEditAction": "Edit",
+  "adminThemesDeleteAction": "Delete",
+  "adminThemesDeleteTitle": "Delete theme?",
+  "adminThemesDeleteMessage": "Theme \"{name}\" will be disabled. Users currently on it will fall back to seasonal or default.",
+  "@adminThemesDeleteMessage": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesEnabledToast": "Enabled theme {name}.",
+  "@adminThemesEnabledToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesDisabledToast": "Disabled theme {name}.",
+  "@adminThemesDisabledToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesReorderedToast": "Updated theme order.",
+  "adminThemesDeletedToast": "Deleted theme {name}.",
+  "@adminThemesDeletedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesCreatedToast": "Theme created.",
+  "adminThemesUpdatedToast": "Updated theme {name}.",
+  "@adminThemesUpdatedToast": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesCreateTitle": "Add theme",
+  "adminThemesEditTitle": "Edit theme: {name}",
+  "@adminThemesEditTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "adminThemesSlugLabel": "Theme key (slug)",
+  "adminThemesSlugHint": "e.g. summer-bloom",
+  "adminThemesSlugError": "Use 2–40 lowercase letters, digits and hyphens (not seasonal)",
+  "adminThemesNameLabel": "Theme name",
+  "adminThemesNameError": "Enter a theme name",
+  "adminThemesTaglineLabel": "Short tagline",
+  "adminThemesKindLabel": "Theme kind",
+  "adminThemesKindStandard": "Standard",
+  "adminThemesSeasonLabel": "Season",
+  "adminThemesSeasonSpring": "Spring",
+  "adminThemesSeasonSummer": "Summer",
+  "adminThemesSeasonAutumn": "Autumn",
+  "adminThemesSeasonWinter": "Winter",
+  "adminThemesArtworkLabel": "Artwork",
+  "adminThemesMotifLabel": "Background motif",
+  "adminThemesLightPaletteHeading": "Light palette (Hex)",
+  "adminThemesDarkPaletteHeading": "Dark palette (Hex)",
+  "adminThemesBackgroundColorLabel": "Background",
+  "adminThemesHexError": "Use hex #RRGGBB",
+  "adminThemesContrastWarning": "Warning: some colour pairs do not meet WCAG AA contrast (>= 4.5:1)."
 }
