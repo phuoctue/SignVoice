@@ -686,14 +686,18 @@ export function parseHexRgb(hex: string): [number, number, number] | null {
   ];
 }
 
+function relativeLuminanceRgb(r: number, g: number, b: number): number {
+  const ch = (channel: number) => {
+    const s = Math.max(0, Math.min(255, Math.round(channel))) / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+}
+
 export function relativeLuminance(hex: string): number {
   const rgb = parseHexRgb(hex);
   if (!rgb) return 0;
-  const [r, g, b] = rgb.map((channel) => {
-    const s = channel / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return relativeLuminanceRgb(rgb[0], rgb[1], rgb[2]);
 }
 
 export function contrastRatio(fg: string, bg: string): number {
@@ -705,42 +709,34 @@ export function contrastRatio(fg: string, bg: string): number {
   return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
 }
 
-function rawContrastRatio(fg: string, bg: string): number {
-  if (!isValidHexColor(fg) || !isValidHexColor(bg)) return 0;
-  const l1 = relativeLuminance(fg);
-  const l2 = relativeLuminance(bg);
-  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
-}
-
-function lerpHexSrgb(fromHex: string, toHex: string, t: number): string | null {
-  const a = parseHexRgb(fromHex);
-  const b = parseHexRgb(toHex);
-  if (!a || !b) return null;
-  const ch = (c1: number, c2: number) =>
-    Math.max(0, Math.min(255, Math.round(c1 + (c2 - c1) * t)))
-      .toString(16)
-      .padStart(2, "0");
-  return `#${ch(a[0], b[0])}${ch(a[1], b[1])}${ch(a[2], b[2])}`;
-}
+export const PRIMARY_GRADIENT_SAMPLE_STEPS = 64;
+export const PRIMARY_GRADIENT_MIN_CONTRAST = 4.7;
 
 /**
- * Samples sRGB stops along `fromHex -> toHex` and returns the worst-case
- * contrast ratio against `labelHex`.
+ * Samples sRGB stops along `fromHex -> toHex` (inclusive of both endpoints)
+ * and returns the worst-case contrast ratio against `labelHex`.
  */
 export function minGradientContrastRatio(
   fromHex: string,
   toHex: string,
   labelHex: string,
-  steps = 16,
+  steps = PRIMARY_GRADIENT_SAMPLE_STEPS,
 ): number {
-  if (!isValidHexColor(fromHex) || !isValidHexColor(toHex) || !isValidHexColor(labelHex)) {
-    return 0;
-  }
+  const a = parseHexRgb(fromHex);
+  const b = parseHexRgb(toHex);
+  const f = parseHexRgb(labelHex);
+  if (!a || !b || !f) return 0;
+  const intervals = Math.max(1, Math.floor(steps));
+  const lf = relativeLuminanceRgb(f[0], f[1], f[2]);
   let min = Number.POSITIVE_INFINITY;
-  for (let i = 0; i <= steps; i++) {
-    const sample = lerpHexSrgb(fromHex, toHex, i / steps);
-    if (!sample) return 0;
-    const ratio = rawContrastRatio(labelHex, sample);
+  for (let i = 0; i <= intervals; i++) {
+    const t = i / intervals;
+    const lb = relativeLuminanceRgb(
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t,
+      a[2] + (b[2] - a[2]) * t,
+    );
+    const ratio = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
     if (ratio < min) min = ratio;
   }
   return min;
@@ -750,8 +746,8 @@ export function isPrimaryGradientSafe(
   primary: string,
   accent: string,
   primaryContrast: string,
-  minRatio = 4.5,
-  steps = 16,
+  minRatio = PRIMARY_GRADIENT_MIN_CONTRAST,
+  steps = PRIMARY_GRADIENT_SAMPLE_STEPS,
 ): boolean {
   return minGradientContrastRatio(primary, accent, primaryContrast, steps) >= minRatio;
 }

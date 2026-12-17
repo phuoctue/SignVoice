@@ -34,6 +34,8 @@ import {
   isDefaultStockTheme,
   isPrimaryGradientSafe,
   minGradientContrastRatio,
+  PRIMARY_GRADIENT_MIN_CONTRAST,
+  PRIMARY_GRADIENT_SAMPLE_STEPS,
   persistAccountThemeSettings,
   readResolvedThemeCache,
   readStoredThemePreferences,
@@ -1036,8 +1038,9 @@ test("THEMEMOREUIFIX1 B1: primary gradient falls back to solid primary across th
     for (const mode of ["light", "dark"] as const) {
       const m = BUILTIN_PALETTES[key][mode];
       assert.ok(
-        minGradientContrastRatio(m.primary, m.accent, m.primaryContrast) >= 4.5,
-        `Built-in ${key}.${mode} gradient should maintain >= 4.5:1 across all stops`,
+        minGradientContrastRatio(m.primary, m.accent, m.primaryContrast) >=
+          PRIMARY_GRADIENT_MIN_CONTRAST,
+        `Built-in ${key}.${mode} gradient should maintain >= ${PRIMARY_GRADIENT_MIN_CONTRAST}:1 across all stops`,
       );
       assert.equal(resolvePrimaryGradientEnd(m), m.accent);
     }
@@ -1167,6 +1170,114 @@ test("THEMEMOREUIFIX1 B1: primary gradient falls back to solid primary across th
     runBoot(midDipPalette, "dark", true),
     "linear-gradient(135deg,light-dark(#1d4ed8,#009a00) 0%,light-dark(#0f766e,#009a00) 100%)",
   );
+
+  // 5. THEMEMOREUIFIX2 B1 R2 regression: reviewer's exact narrow-dip dark palette
+  //    (#00c3db -> #ff24d0 with #0b1228 label passes 17-point sampling at 4.5029
+  //    but dips to 4.4845 at 41/64 -> must fall back to solid #00c3db on themes.ts and layout.tsx).
+  const reviewerR2Dark = {
+    primary: "#00c3db",
+    accent: "#ff24d0",
+    primaryContrast: "#0b1228",
+    surface: "#101010",
+    surfaceAlt: "#202020",
+    background: "#000000",
+    text: "#ffffff",
+    mutedText: "#dddddd",
+    border: "#888888",
+  };
+  const reviewerR2Palette = {
+    light: BUILTIN_PALETTES.default.light,
+    dark: reviewerR2Dark,
+  };
+  assert.equal(auditThemeContrast(reviewerR2Palette).allPass, true);
+  assert.ok(PRIMARY_GRADIENT_SAMPLE_STEPS >= 64);
+  assert.equal(PRIMARY_GRADIENT_MIN_CONTRAST, 4.7);
+  assert.ok(minGradientContrastRatio("#00c3db", "#ff24d0", "#0b1228") < 4.5);
+  assert.equal(isPrimaryGradientSafe("#00c3db", "#ff24d0", "#0b1228"), false);
+  assert.equal(resolvePrimaryGradientEnd(reviewerR2Dark), "#00c3db");
+  assert.equal(buildFlatThemeCssVariables(reviewerR2Dark, "dark")["--sv-t-gradient"], "none");
+  assert.equal(
+    buildThemeCssVariables(reviewerR2Palette)["--sv-t-gradient"],
+    "linear-gradient(135deg, light-dark(#1d4ed8, #00c3db) 0%, light-dark(#0f766e, #00c3db) 100%)",
+  );
+  assert.equal(
+    buildThemeCssVariables({ light: reviewerR2Dark, dark: reviewerR2Dark })["--sv-t-gradient"],
+    "none",
+  );
+  // layout.tsx cached first paint (flat + light-dark + both-unsafe)
+  assert.equal(runBoot(reviewerR2Palette, "dark", false), "none");
+  assert.equal(
+    runBoot(reviewerR2Palette, "dark", true),
+    "linear-gradient(135deg,light-dark(#1d4ed8,#00c3db) 0%,light-dark(#0f766e,#00c3db) 100%)",
+  );
+  assert.equal(runBoot({ light: reviewerR2Dark, dark: reviewerR2Dark }, "dark", true), "none");
+
+  // 6. Seeded property-style test: any accepted gradient has dense-sampled (512 steps,
+  //    both 8-bit rounded and continuous sRGB) minimum contrast >= 4.5, and layout.tsx agrees.
+  let seed = 0x51a0cafe;
+  const nextRand = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0;
+    return seed / 4294967296;
+  };
+  const randByte = (min = 0, max = 255) => min + Math.floor(nextRand() * (max - min + 1));
+  const toHex = (r: number, g: number, b: number) =>
+    `#${[r, g, b].map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+  const linearize = (s: number) => (s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4);
+  const denseUnroundedMin = (a: [number, number, number], b: [number, number, number], f: [number, number, number]) => {
+    const lf = 0.2126 * linearize(f[0] / 255) + 0.7152 * linearize(f[1] / 255) + 0.0722 * linearize(f[2] / 255);
+    let min = Number.POSITIVE_INFINITY;
+    for (let i = 0; i <= 512; i++) {
+      const t = i / 512;
+      const lb =
+        0.2126 * linearize((a[0] + (b[0] - a[0]) * t) / 255) +
+        0.7152 * linearize((a[1] + (b[1] - a[1]) * t) / 255) +
+        0.0722 * linearize((a[2] + (b[2] - a[2]) * t) / 255);
+      const ratio = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
+      if (ratio < min) min = ratio;
+    }
+    return min;
+  };
+
+  let acceptedCount = 0;
+  let bootChecked = 0;
+  for (let i = 0; i < 2000; i++) {
+    const pRgb: [number, number, number] = [randByte(), randByte(), randByte()];
+    const aRgb: [number, number, number] = [randByte(), randByte(), randByte()];
+    const fRgb: [number, number, number] =
+      i % 2 === 0
+        ? [randByte(), randByte(), randByte()]
+        : i % 4 === 1
+          ? [randByte(0, 28), randByte(0, 28), randByte(0, 36)]
+          : [randByte(224, 255), randByte(224, 255), randByte(224, 255)];
+    const pHex = toHex(...pRgb);
+    const aHex = toHex(...aRgb);
+    const fHex = toHex(...fRgb);
+    const accepted = isPrimaryGradientSafe(pHex, aHex, fHex);
+    if (accepted) {
+      acceptedCount++;
+      assert.ok(
+        minGradientContrastRatio(pHex, aHex, fHex, 512) >= 4.5,
+        `Accepted gradient ${pHex} -> ${aHex} on ${fHex} dropped below 4.5 (rounded 512)`,
+      );
+      assert.ok(
+        denseUnroundedMin(pRgb, aRgb, fRgb) >= 4.5,
+        `Accepted gradient ${pHex} -> ${aHex} on ${fHex} dropped below 4.5 (unrounded 512)`,
+      );
+    }
+    if (bootChecked < 40 && (accepted || minGradientContrastRatio(pHex, aHex, fHex) >= 4.3)) {
+      bootChecked++;
+      const modePalette = {
+        ...BUILTIN_PALETTES.default.dark,
+        primary: pHex,
+        accent: aHex,
+        primaryContrast: fHex,
+      };
+      const bootGrad = runBoot({ light: BUILTIN_PALETTES.default.light, dark: modePalette }, "dark", false);
+      assert.equal(bootGrad !== "none", accepted, `layout.tsx must match themes.ts for ${pHex} -> ${aHex} on ${fHex}`);
+    }
+  }
+  assert.ok(acceptedCount >= 100, `Expected >= 100 accepted random palettes, got ${acceptedCount}`);
+  assert.ok(bootChecked >= 20, `Expected >= 20 boot parity checks, got ${bootChecked}`);
 });
 
 test("THEMEMOREUIFIX1 (a)(b) + motion: all 17 heroes use uncropped contain over matching backdrop, subtle 360px motif transform drift, and image hints", () => {

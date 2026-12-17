@@ -2683,8 +2683,9 @@ void main() {
               tokens.accent,
               tokens.primaryContrast,
             ),
-            greaterThanOrEqualTo(4.5),
-            reason: '${item.key} dark=$dark gradient stops must meet WCAG AA',
+            greaterThanOrEqualTo(kPrimaryGradientMinContrast),
+            reason:
+                '${item.key} dark=$dark gradient stops must meet WCAG AA with safety margin',
           );
           final ext = makeTheme(
             dark: dark,
@@ -2794,6 +2795,135 @@ void main() {
       expect(dipExt.hasSafePrimaryGradient, isFalse);
       expect(dipExt.gradientEnd, endpointA);
       expect(dipExt.primaryGradient.colors, const [endpointA, endpointA]);
+
+      // 4. THEMEMOREUIFIX2 B1 R2 regression: reviewer's exact narrow-dip dark palette
+      //    (#00C3DB -> #FF24D0 on #0B1228 passes 17-point sampling at 4.5029
+      //    but dips to 4.4845 at 41/64 -> must fall back to solid validated primary).
+      const reviewerR2Dark = ThemePaletteTokens(
+        primary: Color(0xFF00C3DB),
+        primaryContrast: Color(0xFF0B1228),
+        accent: Color(0xFFFF24D0),
+        surface: Color(0xFF101010),
+        surfaceAlt: Color(0xFF202020),
+        background: Color(0xFF000000),
+        text: Color(0xFFFFFFFF),
+        mutedText: Color(0xFFDDDDDD),
+        border: Color(0xFF888888),
+      );
+      expect(reviewerR2Dark.meetsWcagAA, isTrue);
+      expect(kPrimaryGradientSampleSteps, greaterThanOrEqualTo(64));
+      expect(kPrimaryGradientMinContrast, 4.7);
+      expect(
+        minGradientContrastRatio(
+          reviewerR2Dark.primary,
+          reviewerR2Dark.accent,
+          reviewerR2Dark.primaryContrast,
+        ),
+        lessThan(4.5),
+      );
+      expect(
+        isPrimaryGradientSafe(
+          primary: reviewerR2Dark.primary,
+          accent: reviewerR2Dark.accent,
+          label: reviewerR2Dark.primaryContrast,
+        ),
+        isFalse,
+      );
+      final reviewerR2Theme = AppThemeItem(
+        key: 'custom-r2-narrow-dip',
+        name: 'Custom R2 Narrow Dip',
+        tagline: 'Test',
+        order: 101,
+        enabled: true,
+        kind: 'STANDARD',
+        artworkKey: 'default',
+        motif: 'none',
+        palette: ThemePaletteSet(
+          light: builtInDefaultTheme.palette.light,
+          dark: reviewerR2Dark,
+        ),
+      );
+      final r2DarkTheme = makeTheme(dark: true, activeTheme: reviewerR2Theme);
+      final r2Ext = r2DarkTheme.extension<SignVoiceThemeExtension>()!;
+      expect(r2Ext.hasSafePrimaryGradient, isFalse);
+      expect(r2Ext.gradientEnd, const Color(0xFF00C3DB));
+      expect(
+        r2Ext.primaryGradient.colors,
+        const [Color(0xFF00C3DB), Color(0xFF00C3DB)],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: r2DarkTheme,
+          home: Scaffold(
+            body: FilledButton(
+              key: const ValueKey('r2-narrow-dip-btn'),
+              onPressed: () {},
+              child: const Text('Tiếp tục'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('r2-narrow-dip-btn')),
+          matching: find.byType(Ink),
+        ),
+        findsNothing,
+      );
+
+      // 5. Seeded property-style test: any accepted gradient has dense-sampled
+      //    (512 intervals, both 8-bit rounded and unrounded Color.lerp) min >= 4.5.
+      final rng = math.Random(0x51A0CAFE);
+      Color randRgb() =>
+          Color.fromARGB(255, rng.nextInt(256), rng.nextInt(256), rng.nextInt(256));
+      var acceptedCount = 0;
+      for (var i = 0; i < 2000; i++) {
+        final primary = randRgb();
+        final accent = randRgb();
+        final label = i.isEven
+            ? randRgb()
+            : (i % 4 == 1
+                  ? Color.fromARGB(
+                      255,
+                      rng.nextInt(29),
+                      rng.nextInt(29),
+                      rng.nextInt(37),
+                    )
+                  : Color.fromARGB(
+                      255,
+                      224 + rng.nextInt(32),
+                      224 + rng.nextInt(32),
+                      224 + rng.nextInt(32),
+                    ));
+        if (!isPrimaryGradientSafe(
+          primary: primary,
+          accent: accent,
+          label: label,
+        )) {
+          continue;
+        }
+        acceptedCount++;
+        expect(
+          minGradientContrastRatio(primary, accent, label, steps: 512),
+          greaterThanOrEqualTo(4.5),
+          reason:
+              'Accepted gradient $primary -> $accent on $label dropped below 4.5 (rounded 512)',
+        );
+        var minUnrounded = double.infinity;
+        for (var s = 0; s <= 512; s++) {
+          final ratio = contrastRatio(label, Color.lerp(primary, accent, s / 512)!);
+          if (ratio < minUnrounded) minUnrounded = ratio;
+        }
+        expect(
+          minUnrounded,
+          greaterThanOrEqualTo(4.5),
+          reason:
+              'Accepted gradient $primary -> $accent on $label dropped below 4.5 (unrounded 512)',
+        );
+      }
+      expect(acceptedCount, greaterThanOrEqualTo(100));
     });
 
     testWidgets('THEMEMOREUIFIX1 (a)(b)+motion: ThemeHeroBanner fits focal art cleanly across all 17 themes at narrow and wide widths and ThemeMotifBackdrop avoids AnimatedBuilder', (tester) async {

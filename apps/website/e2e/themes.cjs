@@ -666,8 +666,8 @@ async function auditRenderedContrast(page, label, selectors) {
       for (let s = 0; s < stops.length - 1; s++) {
         const a = stops[s];
         const b = stops[s + 1];
-        for (let i = 0; i <= 8; i++) {
-          const t = i / 8;
+        for (let i = 0; i <= 64; i++) {
+          const t = i / 64;
           samples.push([
             Math.round(a[0] + (b[0] - a[0]) * t),
             Math.round(a[1] + (b[1] - a[1]) * t),

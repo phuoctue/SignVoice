@@ -90,10 +90,10 @@ const themeScript = `try {
             };
             const safeGrad = (m) => {
               const a = rgb(m.primary), b = rgb(m.accent), lf = lum(rgb(m.primaryContrast));
-              for (let i = 0; i <= 16; i++) {
-                const t = i / 16;
+              for (let i = 0; i <= 64; i++) {
+                const t = i / 64;
                 const lb = lum([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
-                if ((Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05) < 4.5) return false;
+                if ((Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05) < 4.7) return false;
               }
               return true;
             };

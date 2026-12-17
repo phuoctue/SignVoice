@@ -9,17 +9,35 @@ double contrastRatio(Color a, Color b) {
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
-/// Samples sRGB stops along [from] -> [to] and returns the minimum WCAG
-/// contrast ratio against [label].
+const double kPrimaryGradientMinContrast = 4.7;
+const int kPrimaryGradientSampleSteps = 64;
+
+/// Samples sRGB stops along [from] -> [to] (inclusive of both endpoints) and
+/// returns the minimum WCAG contrast ratio against [label].
 double minGradientContrastRatio(
   Color from,
   Color to,
   Color label, {
-  int steps = 16,
+  int steps = kPrimaryGradientSampleSteps,
 }) {
+  final intervals = steps < 1 ? 1 : steps;
+  final a = from.toARGB32();
+  final b = to.toARGB32();
+  final r1 = (a >> 16) & 0xFF;
+  final g1 = (a >> 8) & 0xFF;
+  final b1 = a & 0xFF;
+  final r2 = (b >> 16) & 0xFF;
+  final g2 = (b >> 8) & 0xFF;
+  final b2 = b & 0xFF;
   var minRatio = double.infinity;
-  for (var i = 0; i <= steps; i++) {
-    final sample = Color.lerp(from, to, i / steps)!;
+  for (var i = 0; i <= intervals; i++) {
+    final t = i / intervals;
+    final sample = Color.fromARGB(
+      255,
+      (r1 + (r2 - r1) * t).round().clamp(0, 255),
+      (g1 + (g2 - g1) * t).round().clamp(0, 255),
+      (b1 + (b2 - b1) * t).round().clamp(0, 255),
+    );
     final ratio = contrastRatio(label, sample);
     if (ratio < minRatio) minRatio = ratio;
   }
@@ -32,8 +50,8 @@ bool isPrimaryGradientSafe({
   required Color primary,
   required Color accent,
   required Color label,
-  double minRatio = 4.5,
-  int steps = 16,
+  double minRatio = kPrimaryGradientMinContrast,
+  int steps = kPrimaryGradientSampleSteps,
 }) => minGradientContrastRatio(primary, accent, label, steps: steps) >= minRatio;
 
 /// Returns [preferred] when its contrast against [background] meets [minRatio],
