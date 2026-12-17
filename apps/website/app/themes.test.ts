@@ -17,6 +17,7 @@ import {
   BUILTIN_PALETTES,
   BUNDLED_ARTWORK_KEYS,
   contrastRatio,
+  createAccountThemeSaveQueue,
   createEmptyThemeDraft,
   currentVietnamSeason,
   DEFAULT_APPEARANCE,
@@ -34,10 +35,14 @@ import {
   resolveActiveTheme,
   resolveDefaultTheme,
   resolveSeasonalTheme,
+  resolveThemeWithCache,
   shouldApplyAccountThemeSettings,
+  shouldRetainResolvedThemeCache,
+  type ThemeAccountSaver,
   type ThemeDto,
   themeArtworkUrl,
   themeMotifUrl,
+  type UserThemePreferences,
   validateThemeDraft,
   writeResolvedThemeCache,
   writeStoredThemePreferences,
@@ -399,7 +404,8 @@ test("resolved theme cache & layout boot script preserve custom themes and custo
   assert.equal(isDefaultStockTheme(lotus), false);
 
   writeResolvedThemeCache(lotus, store);
-  assert.equal(readResolvedThemeCache(store)?.key, "sen-hong");
+  assert.equal(readResolvedThemeCache(store)?.theme.key, "sen-hong");
+  assert.equal(readResolvedThemeCache(store)?.selectedKey, "sen-hong");
   assert.equal(JSON.parse(map.get(RESOLVED_THEME_CACHE_KEY) ?? "{}").custom, true);
 
   // Customized "default" palette must keep custom: true and apply boot CSS vars
@@ -411,9 +417,10 @@ test("resolved theme cache & layout boot script preserve custom themes and custo
     },
   };
   assert.equal(isDefaultStockTheme(customDefault), false);
-  writeResolvedThemeCache(customDefault, store);
+  writeResolvedThemeCache(customDefault, store, "default");
   assert.equal(JSON.parse(map.get(RESOLVED_THEME_CACHE_KEY) ?? "{}").custom, true);
-  assert.equal(readResolvedThemeCache(store)?.palette.light.primary, "#6d28d9");
+  assert.equal(readResolvedThemeCache(store)?.theme.palette.light.primary, "#6d28d9");
+  assert.equal(readResolvedThemeCache(store)?.selectedKey, "default");
 
   // Execute the actual inline boot script from app/layout.tsx against customized default
   const layoutSrc = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
@@ -606,4 +613,334 @@ test("account theme sync scopes stale-read suppression to request + account and 
     () => false,
   );
   assert.equal(fullOk, true);
+});
+
+test("R2 Blocker 1: indirect selections (seasonal and configured default) retain cache when settings arrive before appearance", () => {
+  const map = new Map<string, string>();
+  const store = {
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => { map.set(k, v); },
+    removeItem: (k: string) => { map.delete(k); },
+  };
+  const winter = makeTheme("dong", { kind: "SEASONAL", season: "WINTER", order: 8 });
+  const lotus = makeTheme("sen-hong", { kind: "STANDARD", order: 1 });
+  const appearance: AppearancePayload = {
+    themes: [DEFAULT_THEME, lotus, winter],
+    appearance: {
+      seasonalEnabled: true,
+      activeSeasonalThemeKey: "dong",
+      defaultThemeKey: "sen-hong",
+    },
+    resolvedSeasonalThemeKey: "dong",
+  };
+
+  const layoutSrc = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
+  const match = layoutSrc.match(/const themeScript = `([\s\S]*?)`;/);
+  assert.ok(match, "themeScript should exist in app/layout.tsx");
+  const bootCode = match[1].replace(/\\\\/g, "\\");
+  const runBoot = () => {
+    const dataset: Record<string, string> = {};
+    const props = new Map<string, string>();
+    const fn = new Function(
+      "document",
+      "localStorage",
+      "sessionStorage",
+      "location",
+      "matchMedia",
+      "CSS",
+      bootCode,
+    );
+    fn(
+      {
+        documentElement: {
+          dataset,
+          style: {
+            setProperty: (k: string, v: string) => props.set(k, v),
+            removeProperty: (k: string) => props.delete(k),
+          },
+        },
+      },
+      store,
+      { getItem: () => "1", setItem: () => {} },
+      { pathname: "/app", search: "" },
+      () => ({ matches: false }),
+      { supports: () => true },
+    );
+    return { dataset, props };
+  };
+
+  // Case A: seasonal -> dong (boot -> hydrate -> settings arrives before appearance -> appearance arrives)
+  const seasonalPrefs: UserThemePreferences = {
+    themeKey: "seasonal",
+    themeMode: "LIGHT",
+    backgroundMotion: true,
+  };
+  writeStoredThemePreferences(seasonalPrefs, store);
+  writeResolvedThemeCache(winter, store, "seasonal");
+
+  const seasonalBoot = runBoot();
+  assert.equal(seasonalBoot.dataset.theme, "dong");
+  assert.equal(seasonalBoot.dataset.themeCustom, "1");
+
+  let cache = readResolvedThemeCache(store);
+  assert.equal(cache?.selectedKey, "seasonal");
+  assert.equal(cache?.theme.key, "dong");
+
+  // Hydrated before settings or appearance
+  const seasonalHydrated = resolveThemeWithCache(seasonalPrefs, DEFAULT_APPEARANCE, {
+    appearanceLoaded: false,
+    cachedTheme: cache,
+  });
+  assert.equal(seasonalHydrated.theme.key, "dong");
+
+  // Signed-in settings arrive first with unchanged "seasonal" preference
+  cache = shouldRetainResolvedThemeCache(cache, "seasonal") ? cache : null;
+  assert.ok(cache, "Unchanged seasonal preference must retain cached dong theme");
+  const seasonalAfterSettings = resolveThemeWithCache(seasonalPrefs, DEFAULT_APPEARANCE, {
+    appearanceLoaded: false,
+    cachedTheme: cache,
+  });
+  assert.equal(seasonalAfterSettings.theme.key, "dong");
+
+  // Appearance resolves later
+  const seasonalAfterAppearance = resolveThemeWithCache(seasonalPrefs, appearance, {
+    appearanceLoaded: true,
+    cachedTheme: cache,
+  });
+  assert.equal(seasonalAfterAppearance.theme.key, "dong");
+
+  // Case B: configured defaultThemeKey ("sen-hong") with preference "default"
+  const defaultPrefs: UserThemePreferences = {
+    themeKey: "default",
+    themeMode: "DARK",
+    backgroundMotion: true,
+  };
+  writeStoredThemePreferences(defaultPrefs, store);
+  writeResolvedThemeCache(lotus, store, "default");
+
+  const defaultBoot = runBoot();
+  assert.equal(defaultBoot.dataset.theme, "sen-hong");
+  assert.equal(defaultBoot.dataset.themeCustom, "1");
+
+  let defaultCache = readResolvedThemeCache(store);
+  assert.equal(defaultCache?.selectedKey, "default");
+  assert.equal(defaultCache?.theme.key, "sen-hong");
+
+  defaultCache = shouldRetainResolvedThemeCache(defaultCache, "default") ? defaultCache : null;
+  assert.ok(defaultCache, "Unchanged configured default preference must retain cached sen-hong theme");
+  const defaultAfterSettings = resolveThemeWithCache(defaultPrefs, DEFAULT_APPEARANCE, {
+    appearanceLoaded: false,
+    cachedTheme: defaultCache,
+  });
+  assert.equal(defaultAfterSettings.theme.key, "sen-hong");
+
+  const defaultAfterAppearance = resolveThemeWithCache(defaultPrefs, appearance, {
+    appearanceLoaded: true,
+    cachedTheme: defaultCache,
+  });
+  assert.equal(defaultAfterAppearance.theme.key, "sen-hong");
+
+  // Case C: genuinely changed preference discards cache so stale theme does not stick
+  assert.equal(shouldRetainResolvedThemeCache(defaultCache, "bien-xanh"), false);
+  store.setItem(APPEARANCE_THEME_KEY, "bien-xanh");
+  const staleBoot = runBoot();
+  assert.equal(staleBoot.dataset.theme, "default");
+  assert.equal(staleBoot.dataset.themeCustom, undefined);
+});
+
+test("R2 Blocker 2: account theme save queue serializes delayed writes, coalesces rapid picks, and isolates account switches", async () => {
+  const statusLog: { saving: boolean; saveError: boolean }[] = [];
+  let status = { saving: false, saveError: false };
+  const queue = createAccountThemeSaveQueue((next) => {
+    status = next;
+    statusLog.push(next);
+  });
+
+  // 1. Reviewer probe: hold dong before applying, select sen-hong, verify no concurrent write,
+  // release dong, verify final remote is sen-hong and status settles cleanly.
+  const remoteByAccount = new Map<string, Record<string, unknown>>();
+  const sentOrder: { accountId: string; themeKey: string }[] = [];
+  let releaseDong: (() => void) | null = null;
+  let dongStarted!: () => void;
+  const dongStartedPromise = new Promise<void>((r) => {
+    dongStarted = r;
+  });
+
+  const makeSaver = (accountId: string, holdKey?: string): ThemeAccountSaver => ({
+    accountId,
+    isSignedIn: true,
+    save: (prefs, patch) =>
+      persistAccountThemeSettings(
+        async (body) => {
+          const key = String(body.themeKey);
+          sentOrder.push({ accountId, themeKey: key });
+          if (holdKey && key === holdKey && !releaseDong) {
+            dongStarted();
+            await new Promise<void>((resolve) => {
+              releaseDong = resolve;
+            });
+          }
+          if (key === "bad-key") throw { status: 400 };
+          remoteByAccount.set(accountId, body);
+          return body;
+        },
+        prefs,
+        patch,
+        (err) => (err as { status?: number })?.status === 400,
+      ),
+  });
+
+  const saverA = makeSaver("user-a", "dong");
+  queue.bind(saverA);
+
+  const p1 = queue.enqueue(
+    { themeKey: "dong", themeMode: "LIGHT", backgroundMotion: true },
+    { themeKey: "dong" },
+  );
+  await dongStartedPromise;
+  assert.equal(status.saving, true);
+  assert.equal(sentOrder.length, 1);
+
+  // Rapid intermediate picks while dong is held -> coalesced to final sen-hong + DARK
+  const p2 = queue.enqueue(
+    { themeKey: "den-long", themeMode: "LIGHT", backgroundMotion: true },
+    { themeKey: "den-long" },
+  );
+  const p3 = queue.enqueue(
+    { themeKey: "sen-hong", themeMode: "DARK", backgroundMotion: false },
+    { themeKey: "sen-hong", themeMode: "DARK", backgroundMotion: false },
+  );
+  // Still only 1 in-flight request; saving must stay true until sen-hong actually persists
+  assert.equal(sentOrder.length, 1);
+  assert.equal(status.saving, true);
+  assert.equal(status.saveError, false);
+
+  // Release held dong write
+  const finishDong = releaseDong as (() => void) | null;
+  assert.ok(finishDong);
+  finishDong();
+  await Promise.all([p1, p2, p3]);
+
+  assert.deepEqual(sentOrder, [
+    { accountId: "user-a", themeKey: "dong" },
+    { accountId: "user-a", themeKey: "sen-hong" },
+  ]);
+  assert.equal(remoteByAccount.get("user-a")?.themeKey, "sen-hong");
+  assert.equal(remoteByAccount.get("user-a")?.themeMode, "DARK");
+  assert.equal(status.saving, false);
+  assert.equal(status.saveError, false);
+
+  // 2. Account switch while user-a has a delayed write + pending write:
+  // pending user-a write must be cancelled (never written to user-b), user-b saves immediately,
+  // and late completion of user-a must not clobber user-b status.
+  sentOrder.length = 0;
+  releaseDong = null;
+  let holdA2!: () => void;
+  const holdA2Started = new Promise<void>((r) => {
+    holdA2 = r;
+  });
+  let releaseA2!: () => void;
+  const saverADelayed: ThemeAccountSaver = {
+    accountId: "user-a",
+    isSignedIn: true,
+    save: async (prefs) => {
+      sentOrder.push({ accountId: "user-a", themeKey: prefs.themeKey });
+      holdA2();
+      await new Promise<void>((resolve) => {
+        releaseA2 = resolve;
+      });
+      return false; // Simulate late failure after switching away
+    },
+  };
+  const saverB = makeSaver("user-b");
+
+  queue.bind(saverADelayed);
+  const pa1 = queue.enqueue(
+    { themeKey: "dong", themeMode: "LIGHT", backgroundMotion: true },
+    { themeKey: "dong" },
+  );
+  await holdA2Started;
+  const pa2 = queue.enqueue(
+    { themeKey: "ruong-bac-thang", themeMode: "LIGHT", backgroundMotion: true },
+    { themeKey: "ruong-bac-thang" },
+  );
+
+  // Switch to user-b before user-a finishes
+  queue.bind(saverB);
+  await pa2; // Cancelled pending write resolves cleanly without hanging
+  assert.equal(status.saving, false);
+  assert.equal(status.saveError, false);
+
+  // user-b writes independently without being blocked by user-a
+  await queue.enqueue(
+    { themeKey: "bien-xanh", themeMode: "DARK", backgroundMotion: true },
+    { themeKey: "bien-xanh" },
+  );
+  assert.equal(remoteByAccount.get("user-b")?.themeKey, "bien-xanh");
+  assert.equal(status.saving, false);
+  assert.equal(status.saveError, false);
+
+  // Late failure of user-a's orphaned write must NOT flip user-b's saveError
+  releaseA2();
+  await pa1;
+  assert.equal(status.saving, false);
+  assert.equal(status.saveError, false);
+  assert.deepEqual(sentOrder, [
+    { accountId: "user-a", themeKey: "dong" },
+    { accountId: "user-b", themeKey: "bien-xanh" },
+  ]);
+
+  // 3. Failed final write sets saveError: true; subsequent valid write clears it
+  await queue.enqueue(
+    { themeKey: "bad-key", themeMode: "LIGHT", backgroundMotion: true },
+    { themeKey: "bad-key" },
+  );
+  assert.equal(status.saving, false);
+  assert.equal(status.saveError, true);
+
+  await queue.enqueue(
+    { themeKey: "sen-hong", themeMode: "LIGHT", backgroundMotion: true },
+    { themeKey: "sen-hong" },
+  );
+  assert.equal(status.saving, false);
+  assert.equal(status.saveError, false);
+  assert.ok(statusLog.length > 0);
+});
+
+test("decodeAppearancePayload accepts THEMEBE-FIX1 compact public palette tokens alongside full keys", () => {
+  const lotus = BUILTIN_PALETTES["sen-hong"];
+  const compact = (m: typeof lotus.light) => ({
+    p: m.primary,
+    pc: m.primaryContrast,
+    a: m.accent,
+    s: m.surface,
+    sa: m.surfaceAlt,
+    bg: m.background,
+    t: m.text,
+    mt: m.mutedText,
+    b: m.border,
+  });
+  const decoded = decodeAppearancePayload({
+    seasonalEnabled: true,
+    activeSeasonalThemeKey: null,
+    defaultThemeKey: "default",
+    resolvedSeasonalThemeKey: null,
+    themes: [
+      {
+        key: "sen-hong",
+        name: "Sen hồng",
+        tagline: "Gọn nhẹ",
+        order: 1,
+        enabled: true,
+        kind: "STANDARD",
+        season: null,
+        artworkKey: "sen-hong",
+        motif: "sen-hong",
+        palette: { light: compact(lotus.light), dark: compact(lotus.dark) },
+      },
+    ],
+  });
+  assert.ok(decoded, "Compact palette payload must decode cleanly");
+  assert.equal(decoded.themes.length, 1);
+  assert.deepEqual(decoded.themes[0].palette, lotus);
 });

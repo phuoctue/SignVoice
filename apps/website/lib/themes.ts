@@ -614,13 +614,18 @@ export function writeStoredThemePreferences(
   }
 }
 
+export interface ResolvedThemeCache {
+  theme: ThemeDto;
+  selectedKey: string;
+}
+
 export function isDefaultStockTheme(theme: Pick<ThemeDto, "key" | "palette">): boolean {
   return theme.key === "default" && isSamePalette(theme.palette, BUILTIN_PALETTES.default);
 }
 
 export function readResolvedThemeCache(
   store?: Pick<Storage, "getItem">,
-): ThemeDto | null {
+): ResolvedThemeCache | null {
   try {
     const source = store ?? (typeof window !== "undefined" ? window.localStorage : undefined);
     const raw = source?.getItem(RESOLVED_THEME_CACHE_KEY);
@@ -629,6 +634,8 @@ export function readResolvedThemeCache(
     if (!parsed) return null;
     const key = typeof parsed.key === "string" ? parsed.key.trim() : "";
     if (!key || !SLUG_RE.test(key)) return null;
+    const rawSelected = typeof parsed.selectedKey === "string" ? parsed.selectedKey.trim() : "";
+    const selectedKey = rawSelected && SLUG_RE.test(rawSelected) ? rawSelected : key;
     const rawPalette = record(parsed.palette);
     const fallbackPalette =
       BUILTIN_PALETTES[normalizeArtworkKey(parsed.artworkKey ?? key)] ?? BUILTIN_PALETTES.default;
@@ -636,15 +643,18 @@ export function readResolvedThemeCache(
     const dark = decodeModePalette(rawPalette?.dark, fallbackPalette.dark);
     if (!light || !dark) return null;
     return {
-      key,
-      name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : key,
-      tagline: typeof parsed.tagline === "string" ? parsed.tagline.trim() : "",
-      order: 0,
-      enabled: true,
-      kind: parsed.kind === "SEASONAL" ? "SEASONAL" : "STANDARD",
-      palette: { light, dark },
-      artworkKey: normalizeArtworkKey(parsed.artworkKey ?? key),
-      motif: normalizeMotifKey(parsed.motif ?? "none"),
+      selectedKey,
+      theme: {
+        key,
+        name: typeof parsed.name === "string" && parsed.name.trim() ? parsed.name.trim() : key,
+        tagline: typeof parsed.tagline === "string" ? parsed.tagline.trim() : "",
+        order: 0,
+        enabled: true,
+        kind: parsed.kind === "SEASONAL" ? "SEASONAL" : "STANDARD",
+        palette: { light, dark },
+        artworkKey: normalizeArtworkKey(parsed.artworkKey ?? key),
+        motif: normalizeMotifKey(parsed.motif ?? "none"),
+      },
     };
   } catch {
     return null;
@@ -654,14 +664,17 @@ export function readResolvedThemeCache(
 export function writeResolvedThemeCache(
   theme: ThemeDto,
   store?: Pick<Storage, "setItem" | "removeItem">,
+  selectedKey?: string,
 ) {
   try {
     const target = store ?? (typeof window !== "undefined" ? window.localStorage : undefined);
     if (!target) return;
+    const normalizedSelected = selectedKey?.trim();
     target.setItem(
       RESOLVED_THEME_CACHE_KEY,
       JSON.stringify({
         key: theme.key,
+        selectedKey: normalizedSelected && SLUG_RE.test(normalizedSelected) ? normalizedSelected : theme.key,
         name: theme.name,
         tagline: theme.tagline,
         kind: theme.kind,
@@ -674,6 +687,61 @@ export function writeResolvedThemeCache(
   } catch {
     /* Optional no-flash cache. */
   }
+}
+
+export function shouldRetainResolvedThemeCache(
+  cache: ResolvedThemeCache | null,
+  nextThemeKey: string | undefined,
+): boolean {
+  if (!cache) return false;
+  if (nextThemeKey === undefined) return true;
+  const normalized = nextThemeKey.trim() || "default";
+  return cache.selectedKey === normalized || cache.theme.key === normalized;
+}
+
+export function resolveThemeWithCache(
+  prefs: UserThemePreferences,
+  appearance: AppearancePayload,
+  options: {
+    appearanceLoaded: boolean;
+    cachedTheme: ResolvedThemeCache | null;
+    prefersDark?: boolean;
+    prefersReducedMotion?: boolean;
+    now?: Date;
+  },
+): ResolvedThemeResult {
+  if (
+    !options.appearanceLoaded &&
+    options.cachedTheme &&
+    shouldRetainResolvedThemeCache(options.cachedTheme, prefs.themeKey)
+  ) {
+    const cached = options.cachedTheme.theme;
+    const effectiveMode: "light" | "dark" =
+      prefs.themeMode === "DARK"
+        ? "dark"
+        : prefs.themeMode === "LIGHT"
+          ? "light"
+          : options.prefersDark
+            ? "dark"
+            : "light";
+    const effectiveMotion =
+      !options.prefersReducedMotion && prefs.backgroundMotion && cached.motif !== "none";
+    return {
+      theme: cached,
+      selectedKey: prefs.themeKey || "default",
+      effectiveMode,
+      themeMode: prefs.themeMode,
+      backgroundMotion: prefs.backgroundMotion,
+      effectiveMotion,
+      isSeasonalSelection: prefs.themeKey === "seasonal",
+      seasonalTheme: null,
+    };
+  }
+  return resolveActiveTheme(prefs, appearance, {
+    prefersDark: options.prefersDark,
+    prefersReducedMotion: options.prefersReducedMotion,
+    now: options.now,
+  });
 }
 
 export function buildThemeCssVariables(palette: ThemePalette): Record<string, string> {
@@ -842,17 +910,19 @@ export function applyResolvedThemeToDocument(
 export function decodeModePalette(value: unknown, fallback: ThemeModePalette): ThemeModePalette | undefined {
   const row = record(value);
   if (!row) return undefined;
-  const pick = (key: keyof ThemeModePalette) =>
-    isValidHexColor(row[key]) ? (row[key] as string).trim().toLowerCase() : undefined;
-  const primary = pick("primary");
-  const primaryContrast = pick("primaryContrast");
-  const accent = pick("accent");
-  const surface = pick("surface");
-  const surfaceAlt = pick("surfaceAlt");
-  const background = pick("background");
-  const text = pick("text");
-  const mutedText = pick("mutedText");
-  const border = pick("border");
+  const pick = (key: keyof ThemeModePalette, shortKey: string) => {
+    const raw = row[key] ?? row[shortKey];
+    return isValidHexColor(raw) ? raw.trim().toLowerCase() : undefined;
+  };
+  const primary = pick("primary", "p");
+  const primaryContrast = pick("primaryContrast", "pc");
+  const accent = pick("accent", "a");
+  const surface = pick("surface", "s");
+  const surfaceAlt = pick("surfaceAlt", "sa");
+  const background = pick("background", "bg");
+  const text = pick("text", "t");
+  const mutedText = pick("mutedText", "mt");
+  const border = pick("border", "b");
   if (!primary || !primaryContrast || !accent || !surface || !surfaceAlt || !background || !text || !mutedText || !border) {
     return fallback ? undefined : undefined;
   }
@@ -1049,6 +1119,183 @@ export async function persistAccountThemeSettings(
     }
     return false;
   }
+}
+
+export interface ThemeAccountSaver {
+  accountId: string | null;
+  isSignedIn: boolean;
+  save: (
+    prefs: UserThemePreferences,
+    patch: Partial<UserThemePreferences>,
+  ) => Promise<boolean>;
+}
+
+export interface AccountThemeSaveStatus {
+  saving: boolean;
+  saveError: boolean;
+}
+
+interface PendingAccountThemeSave {
+  prefs: UserThemePreferences;
+  patch: Partial<UserThemePreferences>;
+  saver: ThemeAccountSaver;
+  bindingToken: number;
+  waiters: (() => void)[];
+}
+
+interface AccountSaveLane {
+  inFlight: boolean;
+  pending: PendingAccountThemeSave | null;
+}
+
+export function createAccountThemeSaveQueue(
+  onStatus: (status: AccountThemeSaveStatus) => void = () => {},
+) {
+  const lanes = new Map<string, AccountSaveLane>();
+  let activeAccountId: string | null = null;
+  let activeSaver: ThemeAccountSaver | null = null;
+  let activeToken = 0;
+
+  const laneKey = (accountId: string | null) => accountId ?? "__anonymous__";
+
+  const cancelPending = (accountId: string | null) => {
+    const key = laneKey(accountId);
+    const lane = lanes.get(key);
+    if (!lane?.pending) return;
+    const waiters = lane.pending.waiters;
+    lane.pending = null;
+    for (const resolve of waiters) resolve();
+    if (!lane.inFlight) lanes.delete(key);
+  };
+
+  const isBindingActive = (accountId: string | null, token: number) =>
+    activeToken === token && activeAccountId === accountId && activeSaver?.isSignedIn === true;
+
+  const drain = (key: string, accountId: string | null) => {
+    const lane = lanes.get(key);
+    if (!lane || lane.inFlight || !lane.pending) return;
+    const job = lane.pending;
+    lane.pending = null;
+    if (!isBindingActive(accountId, job.bindingToken)) {
+      for (const resolve of job.waiters) resolve();
+      lanes.delete(key);
+      return;
+    }
+
+    lane.inFlight = true;
+    onStatus({ saving: true, saveError: false });
+
+    void (async () => {
+      let ok = false;
+      try {
+        ok = await job.saver.save(job.prefs, job.patch);
+      } catch {
+        ok = false;
+      } finally {
+        lane.inFlight = false;
+        for (const resolve of job.waiters) resolve();
+        if (lane.pending) {
+          drain(key, accountId);
+        } else {
+          lanes.delete(key);
+          if (isBindingActive(accountId, job.bindingToken)) {
+            onStatus({ saving: false, saveError: !ok });
+          }
+        }
+      }
+    })();
+  };
+
+  return {
+    bind(saver: ThemeAccountSaver | null) {
+      const prevAccount = activeAccountId;
+      const nextAccount = saver?.isSignedIn ? saver.accountId : null;
+      const accountChanged = prevAccount !== nextAccount;
+      const signedOut = !saver?.isSignedIn;
+
+      if (accountChanged || signedOut) {
+        if (prevAccount !== null || activeSaver?.isSignedIn) {
+          cancelPending(prevAccount);
+        }
+        activeToken += 1;
+        activeAccountId = nextAccount;
+        activeSaver = saver?.isSignedIn ? saver : null;
+        onStatus({ saving: false, saveError: false });
+      } else {
+        activeSaver = saver;
+        const lane = lanes.get(laneKey(nextAccount));
+        if (lane?.pending && saver) {
+          lane.pending.saver = saver;
+        }
+      }
+    },
+
+    unbind(saver: ThemeAccountSaver): boolean {
+      if (activeSaver !== saver) return false;
+      cancelPending(activeAccountId);
+      activeToken += 1;
+      activeAccountId = null;
+      activeSaver = null;
+      onStatus({ saving: false, saveError: false });
+      return true;
+    },
+
+    dispose() {
+      for (const lane of lanes.values()) {
+        if (lane.pending) {
+          for (const resolve of lane.pending.waiters) resolve();
+          lane.pending = null;
+        }
+      }
+      activeToken += 1;
+      activeAccountId = null;
+      activeSaver = null;
+    },
+
+    enqueue(
+      prefs: UserThemePreferences,
+      patch: Partial<UserThemePreferences>,
+    ): Promise<void> {
+      const saver = activeSaver;
+      if (!saver?.isSignedIn) return Promise.resolve();
+      const accountId = activeAccountId;
+      const token = activeToken;
+      const key = laneKey(accountId);
+      let lane = lanes.get(key);
+      if (!lane) {
+        lane = { inFlight: false, pending: null };
+        lanes.set(key, lane);
+      }
+
+      return new Promise<void>((resolve) => {
+        if (lane.pending && lane.pending.bindingToken === token) {
+          lane.pending = {
+            prefs,
+            patch: { ...lane.pending.patch, ...patch },
+            saver,
+            bindingToken: token,
+            waiters: [...lane.pending.waiters, resolve],
+          };
+        } else {
+          if (lane.pending) {
+            for (const oldResolve of lane.pending.waiters) oldResolve();
+          }
+          lane.pending = {
+            prefs,
+            patch: { ...patch },
+            saver,
+            bindingToken: token,
+            waiters: [resolve],
+          };
+        }
+        if (lane.inFlight) {
+          onStatus({ saving: true, saveError: false });
+        } else {
+          drain(key, accountId);
+        }
+      });
+    },
+  };
 }
 
 export function decodeUserThemeSettings(

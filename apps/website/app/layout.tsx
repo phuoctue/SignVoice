@@ -38,10 +38,14 @@ const themeScript = `try {
   const slug = /^[a-z0-9-]+$/;
   let appliedKey = "default";
   try {
+    const rawStoredPref = localStorage.getItem("signvoice-appearance-theme");
+    const storedPref = rawStoredPref ? rawStoredPref.trim() : "";
     const rawCache = localStorage.getItem("signvoice-theme-resolved");
     if (rawCache) {
       const c = JSON.parse(rawCache);
-      if (c && typeof c.key === "string" && slug.test(c.key)) {
+      const cacheSelected = c && typeof c.selectedKey === "string" && slug.test(c.selectedKey) ? c.selectedKey : "";
+      const cacheMatches = !storedPref || !cacheSelected || cacheSelected === storedPref || c.key === storedPref;
+      if (c && typeof c.key === "string" && slug.test(c.key) && cacheMatches) {
         appliedKey = c.key;
         if (typeof c.motif === "string" && slug.test(c.motif)) root.dataset.motif = c.motif;
         const p = c.palette;

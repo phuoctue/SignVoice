@@ -182,6 +182,10 @@ function createMockState() {
     appearanceStatus: 200,
     appearanceDelayMs: 0,
     rejectThemeKey: null,
+    onPatchSettings: null,
+    settingsGetCount: 0,
+    lastSettingsGetAt: 0,
+    lastAppearanceGetAt: 0,
     role: "ADMIN",
     customRoleId: null,
     customRoleName: null,
@@ -259,11 +263,16 @@ async function attachRoutes(page, state) {
     }
     if (pathname === "/api/v1/users/settings") {
       if (method === "GET") {
+        state.settingsGetCount += 1;
+        state.lastSettingsGetAt = Date.now();
         return json({ ...state.settings, resolvedThemeKey: state.settings.themeKey });
       }
       if (method === "PATCH") {
         const body = req.postDataJSON() || {};
         state.patches.push(body);
+        if (state.onPatchSettings) {
+          await state.onPatchSettings(body);
+        }
         if (state.rejectThemeKey && body.themeKey === state.rejectThemeKey) {
           return json({ code: "VALIDATION_ERROR", message: "Invalid themeKey" }, 400);
         }
@@ -275,6 +284,7 @@ async function attachRoutes(page, state) {
       if (state.appearanceDelayMs > 0) {
         await new Promise((resolve) => setTimeout(resolve, state.appearanceDelayMs));
       }
+      state.lastAppearanceGetAt = Date.now();
       if (state.appearanceStatus !== 200) {
         return json({ code: "ROUTE_NOT_FOUND", message: "Not found" }, state.appearanceStatus);
       }
@@ -418,9 +428,12 @@ async function seedSession(context, extraStorage = {}) {
       localStorage.setItem("signvoice:first-run:done", "1");
       localStorage.setItem("signvoice:intro:home", "1");
       localStorage.setItem("signvoice:intro:login", "1");
-      for (const [k, v] of Object.entries(extra)) {
-        if (v === null) localStorage.removeItem(k);
-        else localStorage.setItem(k, v);
+      if (!localStorage.getItem("__sv_e2e_extra_seeded")) {
+        for (const [k, v] of Object.entries(extra)) {
+          if (v === null) localStorage.removeItem(k);
+          else localStorage.setItem(k, v);
+        }
+        localStorage.setItem("__sv_e2e_extra_seeded", "1");
       }
     },
     { id: userId, extra: extraStorage },
@@ -938,8 +951,85 @@ async function auditRenderedContrast(page, label, selectors) {
         [],
         `Customized default flashed during reload: ${JSON.stringify(defaultFlashes)}`,
       );
+
+      // R2 Blocker 1a: Indirect "seasonal" selection (resolves to "dong") with settings arriving BEFORE delayed /appearance
+      state.appearanceDelayMs = 0;
+      state.themes = seedThemes();
+      state.appearance.seasonalEnabled = true;
+      state.appearance.activeSeasonalThemeKey = "dong";
+      state.appearance.defaultThemeKey = "default";
+      state.settings.themeKey = "seasonal";
+      state.settings.themeMode = "LIGHT";
+      state.settings.theme = "LIGHT";
+      await page.evaluate(() => {
+        localStorage.setItem("signvoice-appearance-theme", "seasonal");
+        localStorage.setItem("signvoice-theme", "light");
+        window.dispatchEvent(new Event("signvoice:appearance-refresh"));
+        window.dispatchEvent(new Event("signvoice:theme-change"));
+      });
+      await page.waitForFunction(
+        () =>
+          document.documentElement.dataset.theme === "dong" &&
+          document.documentElement.dataset.themeCustom === "1" &&
+          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#1e4b8a"),
+      );
+      state.appearanceDelayMs = 600;
+      state.lastSettingsGetAt = 0;
+      state.lastAppearanceGetAt = 0;
+      await page.reload({ waitUntil: "networkidle" });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      assert.ok(
+        state.lastSettingsGetAt > 0 && state.lastSettingsGetAt < state.lastAppearanceGetAt,
+        `Expected /users/settings (${state.lastSettingsGetAt}) before delayed /appearance (${state.lastAppearanceGetAt})`,
+      );
+      const seasonalPaintLog = await page.evaluate(() => window.__themePaintLog || []);
+      const seasonalFlashes = seasonalPaintLog.filter(
+        (s) => s.theme && (s.theme !== "dong" || s.custom !== "1" || !s.primary.includes("#1e4b8a")),
+      );
+      assert.deepEqual(
+        seasonalFlashes,
+        [],
+        `Seasonal selection flashed during reload: ${JSON.stringify(seasonalFlashes)}`,
+      );
+
+      // R2 Blocker 1b: Configured defaultThemeKey ("sen-hong") with preference "default" and settings arriving BEFORE delayed /appearance
+      state.appearanceDelayMs = 0;
+      state.appearance.defaultThemeKey = "sen-hong";
+      state.settings.themeKey = "default";
+      state.settings.themeMode = "LIGHT";
+      state.settings.theme = "LIGHT";
+      await page.evaluate(() => {
+        localStorage.setItem("signvoice-appearance-theme", "default");
+        localStorage.setItem("signvoice-theme", "light");
+        window.dispatchEvent(new Event("signvoice:appearance-refresh"));
+        window.dispatchEvent(new Event("signvoice:theme-change"));
+      });
+      await page.waitForFunction(
+        () =>
+          document.documentElement.dataset.theme === "sen-hong" &&
+          document.documentElement.dataset.themeCustom === "1" &&
+          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#b8295c"),
+      );
+      state.appearanceDelayMs = 600;
+      state.lastSettingsGetAt = 0;
+      state.lastAppearanceGetAt = 0;
+      await page.reload({ waitUntil: "networkidle" });
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      assert.ok(
+        state.lastSettingsGetAt > 0 && state.lastSettingsGetAt < state.lastAppearanceGetAt,
+        `Expected /users/settings (${state.lastSettingsGetAt}) before delayed /appearance (${state.lastAppearanceGetAt})`,
+      );
+      const configuredDefaultPaintLog = await page.evaluate(() => window.__themePaintLog || []);
+      const configuredDefaultFlashes = configuredDefaultPaintLog.filter(
+        (s) => s.theme && (s.theme !== "sen-hong" || s.custom !== "1" || !s.primary.includes("#b8295c")),
+      );
+      assert.deepEqual(
+        configuredDefaultFlashes,
+        [],
+        `Configured defaultThemeKey flashed during reload: ${JSON.stringify(configuredDefaultFlashes)}`,
+      );
       await context.close();
-      console.log("PASS 2C: Delayed /appearance reload preserves cached custom theme and customized default across every paint");
+      console.log("PASS 2C: Delayed /appearance reload preserves direct, customized default, seasonal, and configured-default themes across every paint");
     }
 
     // 2D. Configured defaultThemeKey from /api/v1/appearance + Account sync (guest edit -> sign-in + rejected 400 themeKey)
@@ -971,7 +1061,57 @@ async function auditRenderedContrast(page, label, selectors) {
         return text.includes("chưa đồng bộ được với tài khoản") && !text.includes("Đồng bộ với tài khoản");
       });
       assert.equal(state.patches.length, 1, "Rejected themeKey 400 must not send a second mode-only PATCH");
+
+      // R2 Blocker 2: Delayed first PATCH (seasonal/dong) followed by rapid second pick (sen-hong)
+      // must serialize writes so final persisted remote theme is sen-hong and reload keeps it.
+      state.rejectThemeKey = null;
+      state.patches.length = 0;
+      let releaseFirstPatch = null;
+      let firstPatchArrivedResolve = null;
+      const firstPatchArrived = new Promise((resolve) => {
+        firstPatchArrivedResolve = resolve;
+      });
+      state.onPatchSettings = async (body) => {
+        if (body.themeKey === "seasonal" && !releaseFirstPatch) {
+          firstPatchArrivedResolve();
+          await new Promise((resolve) => {
+            releaseFirstPatch = resolve;
+          });
+        }
+      };
+
+      await page.getByTestId("theme-option-seasonal").click();
+      await firstPatchArrived;
+      // Pick sen-hong while the first PATCH is still held in flight
+      await page.getByTestId("theme-option-sen-hong").click();
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "sen-hong");
+      // Must NOT send a concurrent second PATCH or prematurely claim saved
+      assert.equal(state.patches.length, 1, "Second pick must wait behind in-flight first PATCH");
+      const statusWhileSaving = await page.getByTestId("theme-picker-status").textContent();
+      assert.match(statusWhileSaving || "", /Đang lưu/, `Expected saving status while first PATCH is held, got: ${statusWhileSaving}`);
+
+      // Release held first PATCH -> serialized second PATCH (sen-hong) runs after it
+      releaseFirstPatch();
+      await page.waitForFunction(() => {
+        const text = document.querySelector('[data-testid="theme-picker-status"]')?.textContent || "";
+        return text.includes("Đồng bộ với tài khoản") && !text.includes("Đang lưu");
+      });
+      state.onPatchSettings = null;
+      assert.deepEqual(
+        state.patches.map((p) => p.themeKey),
+        ["seasonal", "sen-hong"],
+        "PATCHes must execute strictly in order so latest choice wins remotely",
+      );
+      assert.equal(state.settings.themeKey, "sen-hong");
       await page.getByTestId("theme-picker-done").click();
+
+      // Fresh settings read on reload must restore sen-hong (not the older seasonal choice)
+      await page.reload({ waitUntil: "networkidle" });
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "sen-hong");
+      assert.equal(
+        await page.evaluate(() => localStorage.getItem("signvoice-appearance-theme")),
+        "sen-hong",
+      );
 
       // Client-side account sync in the SAME root ThemeProvider lifetime (no reload):
       // 1) Guest edits theme in picker (den-long), then signs in client-side -> account settings (bien-xanh dark) MUST apply.
