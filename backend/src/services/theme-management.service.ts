@@ -10,7 +10,7 @@ import {authorizationFor} from './authorization.service';
 import {userTransaction} from './user-data.service';
 import {publishAppearance} from './realtime.service';
 import {appearancePatchBody, MAX_THEMES, themeCreateBody, themePatchBody, validSeason} from '../validation/theme.validation';
-import {getAppearance, resolveAppearance, themeDto} from './appearance.service';
+import {APPEARANCE_BUDGET_BYTES, getAppearance, resolveAppearance, themeDto} from './appearance.service';
 
 const notFound = () => new AppError('Không tìm thấy giao diện.', 404, 'THEME_NOT_FOUND');
 const conflict = (message: string) => new AppError(message, 409, 'THEME_CONFLICT');
@@ -24,12 +24,18 @@ async function write<T>(req: Request, action: AuditAction, operation: (session: 
     }
     // All catalog writes share the singleton lock, including reference checks and reorder.
     await SiteAppearance.updateOne({_id: 'site'}, {$inc: {version: 1}}, {session, upsert: true});
+    const before = await getAppearance(new Date(), session);
     const data = await operation(session);
     const appearance = await getAppearance(new Date(), session);
     // Month rollover can lengthen the season and resolved key without another write.
-    if ([3, 6, 9, 12].some(month => Buffer.byteLength(JSON.stringify({success: true,
-      data: resolveAppearance(appearance.themes, appearance, new Date(Date.UTC(2000, month - 1, 1)))})) >= 10240)) {
-      throw new AppError('Danh mục giao diện đang bật vượt quá 10 KB. Hãy tắt bớt giao diện hoặc rút gọn nội dung.', 409, 'APPEARANCE_TOO_LARGE');
+    const bytes = (catalog: typeof appearance, month: number) => Buffer.byteLength(JSON.stringify({success: true,
+      data: resolveAppearance(catalog.themes, catalog, new Date(Date.UTC(2000, month - 1, 1)))}));
+    // Reorder remains available for recovery even if seasonal precedence changes.
+    if (action !== AuditAction.THEME_REORDER && [3, 6, 9, 12].some(month => {
+      const size = bytes(appearance, month);
+      return size >= APPEARANCE_BUDGET_BYTES && size > bytes(before, month);
+    })) {
+      throw new AppError('Danh mục giao diện đang bật vượt quá 24 KB. Hãy tắt bớt giao diện hoặc rút gọn nội dung.', 409, 'APPEARANCE_TOO_LARGE');
     }
     await AuditLog.create([{userId: actor._id, actorRole: req.user!.role, action, resourceType: action === AuditAction.APPEARANCE_UPDATE ? 'SiteAppearance' : 'Theme',
       details: {key: req.params.key ?? body.key, keys: body.keys, changes: Object.keys(body)},

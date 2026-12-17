@@ -5,6 +5,8 @@ import {SiteAppearance} from '../models/SiteAppearance.model';
 import {IUserSettings} from '../models/UserSettings.model';
 import {themeCreateBody} from '../validation/theme.validation';
 
+export const APPEARANCE_BUDGET_BYTES = 24 * 1024;
+
 export type ThemeDto = z.infer<typeof themeCreateBody>;
 export function themeDto(theme: Record<string, unknown>): ThemeDto {
   const {key, name, tagline, order, enabled, kind, season, palette, artworkKey, motif} = theme;

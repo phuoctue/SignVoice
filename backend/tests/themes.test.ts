@@ -11,7 +11,7 @@ import {UserSettings} from '../src/models/UserSettings.model';
 import {AuditAction, AuditLog} from '../src/models/AuditLog.model';
 import {contrastRatio, MAX_THEMES, themeCreateBody} from '../src/validation/theme.validation';
 import {initialThemes, initializeThemes, previousSeedPalettes} from '../src/services/theme-seed.service';
-import {currentSeason, getAppearance, resolveAppearance, resolveThemeKey} from '../src/services/appearance.service';
+import {APPEARANCE_BUDGET_BYTES, currentSeason, getAppearance, resolveAppearance, resolveThemeKey} from '../src/services/appearance.service';
 import {realtimeBus} from '../src/services/realtime-bus.service';
 import {env} from '../src/config/env';
 import {legacyThemePalettes} from './fixtures/legacy-theme-palettes';
@@ -69,9 +69,9 @@ describe('theme models and contrast', () => {
     expect((await InterfaceTheme.find().sort({order: 1}).lean()).slice(9).map(({key, order, kind, artworkKey, motif}) =>
       [key, order, kind, artworkKey, motif])).toEqual(['trang-ram', 'ca-phe', 'rung-tre', 'bang-lang', 'dieu-giay', 'vinh-da', 'dem-sao', 'hoa-mai']
       .map((key, index) => [key, index + 9, 'STANDARD', key, key]));
-    for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(10240);
+    for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(APPEARANCE_BUDGET_BYTES);
     const response = await request(app).get('/api/v1/appearance').expect(200);
-    expect(Buffer.byteLength(response.text)).toBeLessThan(10240);
+    expect(Buffer.byteLength(response.text)).toBeLessThan(APPEARANCE_BUDGET_BYTES);
     console.info('17-theme GET /appearance bytes:', Buffer.byteLength(response.text));
   }));
   it('upgrades only untouched enabled legacy palettes, preserves metadata and is a no-op on repeat', async () => withCatalog(async () => {
@@ -253,17 +253,17 @@ describe('theme authorization and CRUD', () => {
     const result = await request(app).get('/api/v1/admin/themes').set(auth()).expect(200);
     expect(result.body.data.map((theme: {key: string}) => theme.key)).toEqual(keys);
   });
-  it('rolls back catalog changes when the public DTO would reach 10 KB', async () => {
+  it('rolls back catalog changes when the public DTO would reach 24 KB', async () => {
     const before = await InterfaceTheme.countDocuments();
     await expect(InterfaceTheme.findOne({key: 'default'})).resolves.toBeTruthy();
     let limited = false;
     for (let index = 0; index < MAX_THEMES; index++) {
-      const result = await request(app).post('/api/v1/admin/themes').set(auth()).send({...custom, key: `capacity-${index}`});
+      const result = await request(app).post('/api/v1/admin/themes').set(auth()).send({...custom, key: `capacity-${index}`, name: '界'.repeat(60), tagline: '界'.repeat(100)});
       if (result.status === 409) {expect(result.body.error.code).toBe('APPEARANCE_TOO_LARGE'); limited = true; break;}
       expect(result.status).toBe(201);
     }
     expect(limited).toBe(true);
-    expect(Buffer.byteLength(JSON.stringify({success: true, data: await getAppearance()}))).toBeLessThan(10240);
+    expect(Buffer.byteLength(JSON.stringify({success: true, data: await getAppearance()}))).toBeLessThan(APPEARANCE_BUDGET_BYTES);
     await InterfaceTheme.deleteMany({key: /^capacity-/});
     expect(await InterfaceTheme.countDocuments()).toBe(before);
   });
@@ -304,7 +304,7 @@ describe('appearance cache, settings sync and safe seeding', () => {
   it('serves a public small DTO, conditional ETags and changed representations', async () => {
     const result = await request(app).get('/api/v1/appearance').expect(200);
     expect(result.headers['cache-control']).toBe('public, max-age=60, stale-while-revalidate=60');
-    expect(Buffer.byteLength(result.text)).toBeLessThan(10240);
+    expect(Buffer.byteLength(result.text)).toBeLessThan(APPEARANCE_BUDGET_BYTES);
     expect(result.body.data.themes).toHaveLength(initialThemes.length + 1);
     for (const theme of result.body.data.themes) {
       expect(Object.keys(theme).sort()).toEqual(Object.keys(initialThemes[0]).sort());
@@ -371,6 +371,61 @@ describe('appearance cache, settings sync and safe seeding', () => {
 });
 
 describe('catalog capacity and seasonal budget regressions', () => {
+  it('upgrades nine legacy seeds plus six enabled custom themes without losing admin data or recovery access', async () => withCatalog(async () => {
+    await InterfaceTheme.deleteMany({});
+    await SiteAppearance.updateOne({_id: 'site'}, {$set: {seasonalEnabled: true, activeSeasonalThemeKey: null, defaultThemeKey: 'default'}});
+    await InterfaceTheme.insertMany([
+      ...initialThemes.slice(0, 9).map(theme => ({...theme, palette: legacyThemePalettes[theme.key as keyof typeof legacyThemePalettes]})),
+      ...Array.from({length: 6}, (_, index) => ({...custom, key: `custom-${index}`, name: `Custom ${index}`,
+        palette: legacyThemePalettes['sen-hong'], order: 17 + index, updatedBy: userId})),
+    ]);
+    const customBefore = await InterfaceTheme.find({key: /^custom-/}).sort({key: 1}).lean();
+    await initializeThemes();
+    expect(await InterfaceTheme.countDocuments()).toBe(23);
+    expect(await InterfaceTheme.find({key: /^custom-/}).sort({key: 1}).lean()).toEqual(customBefore);
+    const sizes = await Promise.all(seasonDates.map(async date => appearanceBytes(await getAppearance(date))));
+    for (const size of sizes) expect(size).toBeLessThan(APPEARANCE_BUDGET_BYTES);
+    console.info('23-theme legacy upgrade seasonal bytes:', sizes);
+    const keys = (await InterfaceTheme.find().sort({key: -1}).lean()).map(theme => theme.key);
+    await request(app).post('/api/v1/admin/themes/reorder').set(auth()).send({keys}).expect(200);
+    await request(app).patch('/api/v1/admin/themes/custom-0').set(auth()).send({enabled: false}).expect(200);
+  }));
+
+  it('lets oversized catalogs disable, delete, reorder and shrink while rejecting growing creates and edits', async () => withCatalog(async () => {
+    await InterfaceTheme.deleteMany({});
+    await InterfaceTheme.insertMany([...initialThemes, ...Array.from({length: 29}, (_, index) => ({...custom,
+      key: `oversized-${index}`, name: '界'.repeat(60), tagline: '界'.repeat(100), order: 17 + index}))]);
+    const oversized = async () => {
+      for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeGreaterThan(APPEARANCE_BUDGET_BYTES);
+    };
+    await oversized();
+    const settings = await SiteAppearance.findById('site').lean();
+    const auditCount = await AuditLog.countDocuments();
+    const event = vi.fn();
+    const stop = realtimeBus.subscribe('appearance', event);
+    try {
+      for (const response of [
+        await request(app).post('/api/v1/admin/themes').set(auth()).send({...custom, key: 'oversized-new'}).expect(409),
+        await request(app).patch('/api/v1/admin/themes/default').set(auth()).send({name: 'A'.repeat(60)}).expect(409),
+      ]) expect(response.body.error.code).toBe('APPEARANCE_TOO_LARGE');
+      expect(await InterfaceTheme.exists({key: 'oversized-new'})).toBeNull();
+      expect(await SiteAppearance.findById('site').lean()).toEqual(settings);
+      expect(await AuditLog.countDocuments()).toBe(auditCount);
+      expect(event).not.toHaveBeenCalled();
+    } finally {stop();}
+    const keys = (await InterfaceTheme.find().sort({key: -1}).lean()).map(theme => theme.key);
+    await request(app).post('/api/v1/admin/themes/reorder').set(auth()).send({keys}).expect(200);
+    await request(app).patch('/api/v1/admin/themes/oversized-0').set(auth()).send({enabled: false}).expect(200);
+    await oversized();
+    await request(app).delete('/api/v1/admin/themes/oversized-1').set(auth()).expect(200);
+    await oversized();
+    await request(app).patch('/api/v1/admin/themes/oversized-2').set(auth()).send({tagline: ''}).expect(200);
+    await oversized();
+    expect((await InterfaceTheme.findOne({key: 'oversized-0'}))!.enabled).toBe(false);
+    expect((await InterfaceTheme.findOne({key: 'oversized-1'}))!.deletedAt).toBeTruthy();
+    expect((await InterfaceTheme.findOne({key: 'oversized-2'}))!.tagline).toBe('');
+  }));
+
   it('reorders every non-deleted key after upgrading nine seeds plus 31 disabled custom rows', async () => withCatalog(async () => {
     await InterfaceTheme.deleteMany({});
     await InterfaceTheme.insertMany([
@@ -404,7 +459,7 @@ describe('catalog capacity and seasonal budget regressions', () => {
     expect(await InterfaceTheme.countDocuments({deletedAt: null})).toBe(MAX_THEMES);
   }));
 
-  it('keeps every accepted seasonal DTO under 10 KB at catalog capacity with maximum UTF-8 fields', async () => withCatalog(async () => {
+  it('keeps every accepted seasonal DTO under 24 KB at catalog capacity with maximum UTF-8 fields', async () => withCatalog(async () => {
     const count = await InterfaceTheme.countDocuments({deletedAt: null});
     const enabledBefore = await InterfaceTheme.countDocuments({deletedAt: null, enabled: true});
     const fixtures = Array.from({length: MAX_THEMES - count}, (_, index) => ({...custom,
@@ -417,55 +472,56 @@ describe('catalog capacity and seasonal budget regressions', () => {
       if (result.status === 409) {expect(result.body.error.code).toBe('APPEARANCE_TOO_LARGE'); rejected = true; break;}
       expect(result.status).toBe(200);
       accepted++;
-      for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(10240);
+      for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(APPEARANCE_BUDGET_BYTES);
     }
     expect(rejected).toBe(true);
-    for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(10240);
+    for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(APPEARANCE_BUDGET_BYTES);
     expect(await InterfaceTheme.countDocuments({deletedAt: null})).toBe(MAX_THEMES);
     const result = await request(app).get('/api/v1/appearance').expect(200);
-    expect(Buffer.byteLength(result.text)).toBeLessThan(10240);
+    expect(Buffer.byteLength(result.text)).toBeLessThan(APPEARANCE_BUDGET_BYTES);
     expect(result.body.data.themes.length).toBe(enabledBefore + accepted);
     expect(result.body.data.themes.every((theme: {enabled: boolean}) => theme.enabled)).toBe(true);
     expect(Object.keys(result.body.data).sort()).toEqual(['activeSeasonalThemeKey', 'defaultThemeKey', 'resolvedSeasonalThemeKey', 'season', 'seasonalEnabled', 'themes']);
   }));
 
-  it('rejects a write that fits winter at 10239 bytes but would grow to 10275 in spring', async () => withCatalog(async () => {
+  it('checks growth against every season and allows unchanged or shrinking oversized responses', async () => withCatalog(async () => {
     await InterfaceTheme.deleteMany({});
     await SiteAppearance.updateOne({_id: 'site'}, {$set: {seasonalEnabled: true, activeSeasonalThemeKey: null, defaultThemeKey: 'default'}});
     const springKey = `a${'s'.repeat(39)}`;
     await InterfaceTheme.insertMany([...initialThemes, {...custom, key: springKey, kind: 'SEASONAL', season: 'SPRING', order: 0},
-      ...Array.from({length: MAX_THEMES - initialThemes.length - 1}, (_, index) => ({...custom, key: `rollover-${index}`, name: 'A', tagline: '', enabled: false}))]);
+      ...Array.from({length: MAX_THEMES - initialThemes.length - 1}, (_, index) => ({...custom, key: `rollover-${index}`, name: '界'.repeat(60), tagline: '', enabled: false}))]);
     const winter = seasonDates[3];
     for (let index = 0; index < MAX_THEMES - initialThemes.length - 1; index++) {
       const key = `rollover-${index}`;
       await InterfaceTheme.updateOne({key}, {$set: {enabled: true}});
-      if (appearanceBytes(await getAppearance(winter)) > 10239) {
+      if (appearanceBytes(await getAppearance(winter)) > (APPEARANCE_BUDGET_BYTES - 1)) {
         await InterfaceTheme.updateOne({key}, {$set: {enabled: false}});
         break;
       }
     }
     for (const theme of await InterfaceTheme.find({enabled: true}).lean()) {
-      const remaining = 10239 - appearanceBytes(await getAppearance(winter));
+      const remaining = (APPEARANCE_BUDGET_BYTES - 1) - appearanceBytes(await getAppearance(winter));
       if (!remaining) break;
       await InterfaceTheme.updateOne({key: theme.key}, {$set: {tagline: theme.tagline + 'x'.repeat(Math.min(100 - theme.tagline.length, remaining))}});
     }
-    expect(appearanceBytes(await getAppearance(winter))).toBe(10239);
-    expect(appearanceBytes(await getAppearance(seasonDates[0]))).toBe(10275);
+    expect(appearanceBytes(await getAppearance(winter))).toBe((APPEARANCE_BUDGET_BYTES - 1));
+    expect(appearanceBytes(await getAppearance(seasonDates[0]))).toBe((APPEARANCE_BUDGET_BYTES + 35));
     const settings = await SiteAppearance.findById('site').lean();
     const auditCount = await AuditLog.countDocuments();
     const event = vi.fn();
     const stop = realtimeBus.subscribe('appearance', event);
     try {
-      const result = await request(app).patch('/api/v1/admin/themes/default').set(auth()).send({order: 0}).expect(409);
+      const result = await request(app).patch('/api/v1/admin/themes/default').set(auth()).send({name: 'A'.repeat(60)}).expect(409);
       expect(result.body.error.code).toBe('APPEARANCE_TOO_LARGE');
       expect(await SiteAppearance.findById('site').lean()).toEqual(settings);
       expect(await AuditLog.countDocuments()).toBe(auditCount);
       expect(event).not.toHaveBeenCalled();
     } finally {stop();}
+    await request(app).patch('/api/v1/admin/themes/default').set(auth()).send({order: 0}).expect(200);
     const padded = await InterfaceTheme.findOne({enabled: true, tagline: /x{40}$/}).lean();
-    await request(app).patch(`/api/v1/admin/themes/${padded!.key}`).set(auth()).send({tagline: padded!.tagline.slice(0, -35)}).expect(409);
+    await request(app).patch(`/api/v1/admin/themes/${padded!.key}`).set(auth()).send({tagline: padded!.tagline.slice(0, -35)}).expect(200);
     await request(app).patch(`/api/v1/admin/themes/${padded!.key}`).set(auth()).send({tagline: padded!.tagline.slice(0, -36)}).expect(200);
-    expect(appearanceBytes(await getAppearance(seasonDates[0]))).toBe(10239);
-    for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(10240);
+    expect(appearanceBytes(await getAppearance(seasonDates[0]))).toBe((APPEARANCE_BUDGET_BYTES - 1));
+    for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(APPEARANCE_BUDGET_BYTES);
   }));
 });
