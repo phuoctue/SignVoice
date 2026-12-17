@@ -1,4 +1,5 @@
 import { Schema, model, Document, Types } from 'mongoose';
+import {themeKey} from '../validation/theme.validation';
 
 /**
  * Theme preferences
@@ -29,6 +30,8 @@ export interface IUserSettings extends Document {
   
   // Appearance
   theme: Theme;
+  themeKey: string;
+  backgroundMotion: boolean;
   language: string;
   fontSize: number; // 12-24 range
   highContrast: boolean;
@@ -75,6 +78,8 @@ const UserSettingsSchema = new Schema<IUserSettings>(
       required: true,
     },
     
+    themeKey: {type: String, default: 'seasonal', validate: (value: string) => value === 'seasonal' || themeKey.safeParse(value).success},
+    backgroundMotion: {type: Boolean, default: true},
     fontSize: {
       type: Number,
       default: 16,

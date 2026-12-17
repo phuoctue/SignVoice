@@ -19,6 +19,7 @@ import {disconnectDatabase} from '../src/config/database';
 import {startAccountDeletionJob} from '../src/services/account-deletion-request.service';
 import {ensureRealtimeCollections, realtimeBus} from '../src/services/realtime-bus.service';
 import {closePresentationStreams} from '../src/services/presentation-live.service';
+import {initializeThemes} from '../src/services/theme-seed.service';
 
 vi.mock('../src/config/env', () => ({
   env: { isProduction: false, NODE_ENV: 'development', PORT: 3002 },
@@ -48,6 +49,7 @@ vi.mock('../src/services/realtime.service', () => ({closeRealtime: vi.fn()}));
 vi.mock('../src/services/account-deletion-request.service', () => ({startAccountDeletionJob: vi.fn()}));
 vi.mock('../src/services/realtime-bus.service', () => ({ensureRealtimeCollections: vi.fn(), realtimeBus: {start: vi.fn(), stop: vi.fn()}}));
 vi.mock('../src/services/presentation-live.service', () => ({closePresentationStreams: vi.fn()}));
+vi.mock('../src/services/theme-seed.service', () => ({initializeThemes: vi.fn()}));
 
 describe('server background jobs', () => {
   afterEach(() => {
@@ -101,6 +103,8 @@ describe('server background jobs', () => {
     await startServer();
 
     expect(createApp).toHaveBeenCalledOnce();
+    expect(initializeThemes).toHaveBeenCalledOnce();
+    expect(vi.mocked(initializeThemes).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(createApp).mock.invocationCallOrder[0]);
     expect(ensureLearningIndexes).toHaveBeenCalledTimes(Number(!isLocalAtlas));
     expect(ensureSentenceIndexes).toHaveBeenCalledWith({provision: !isLocalAtlas && !isProduction});
     expect(ensureTeacherApplicationIndexes).toHaveBeenCalledWith({provision: true});
@@ -198,6 +202,14 @@ describe('server background jobs', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
     vi.mocked(dependency === 'storage' ? ensureRealtimeCollections : realtimeBus.start).mockRejectedValueOnce(new Error('REALTIME_UNAVAILABLE'));
+    await expect(startServer()).rejects.toThrow('startup blocked');
+    expect(createApp).not.toHaveBeenCalled();
+  });
+  it('fails startup before ingress when themes cannot be initialized', async () => {
+    vi.spyOn(process, 'on').mockReturnValue(process);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(process, 'exit').mockImplementation(() => {throw new Error('startup blocked');});
+    vi.mocked(initializeThemes).mockRejectedValueOnce(new Error('THEME_STORAGE_UNAVAILABLE'));
     await expect(startServer()).rejects.toThrow('startup blocked');
     expect(createApp).not.toHaveBeenCalled();
   });

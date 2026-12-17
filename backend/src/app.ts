@@ -73,7 +73,8 @@ export async function createApp(): Promise<Application> {
     },
     credentials: true, // Allow cookies
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'If-None-Match'],
+    exposedHeaders: ['ETag'],
   }));
 
   const aiCorsError: ErrorRequestHandler = (error, _req, res, next) => {
@@ -168,6 +169,8 @@ export async function createApp(): Promise<Application> {
 
   // API routes
   servePublicInformation(app);
+  app.use('/api/v1/appearance', (await import('./routes/appearance.routes')).default);
+  app.use('/api/v1/admin', (await import('./routes/theme-admin.routes')).default);
   app.use('/api/v1/auth', (await import('./routes/auth.routes')).default);
   const aiAccess = await import('./routes/ai-access.routes');
   app.use('/api/v1/ai', aiAccess.default);

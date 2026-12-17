@@ -14,6 +14,7 @@ import { deleteAccountBody, idParams, profileBody, settingsBody } from '../valid
 import {saveAvatarImage} from '../services/avatar-media.service';
 import {userBootstrap} from '../services/user-bootstrap.service';
 import {deleteOwnedSession, effectiveSessions, sameSessionChain} from '../services/session-chain.service';
+import {settingsDto} from '../services/appearance.service';
 
 const router = Router();
 router.use(requireAuth);
@@ -61,12 +62,13 @@ router.get('/settings', async (req, res, next) => {
   try {
     const settings = await userTransaction(req.user!.id, session => UserSettings.findOneAndUpdate(
       {userId: req.user!.id}, {$setOnInsert: {userId: req.user!.id}}, {session, upsert: true, returnDocument: 'after', setDefaultsOnInsert: true}).exec(), undefined, true);
-    res.json({success: true, data: settings});
+    res.json({success: true, data: await settingsDto(settings)});
   } catch (error) { next(error); }
 });
 router.patch('/settings', validate(z.object({body: settingsBody})), async (req, res, next) => {
   try {
     const changes: Record<string, unknown> = {...req.body};
+    if (changes.themeMode !== undefined) {changes.theme = changes.themeMode; delete changes.themeMode;}
     if (req.body.notificationPreferences) {
       delete changes.notificationPreferences;
       for (const [key, value] of Object.entries(req.body.notificationPreferences)) changes[`notificationPreferences.${key}`] = value;
@@ -88,7 +90,7 @@ router.patch('/settings', validate(z.object({body: settingsBody})), async (req, 
       return UserSettings.findOneAndUpdate(
         {userId: req.user!.id}, {$set: changes}, {session, upsert: true, returnDocument: 'after', runValidators: true, setDefaultsOnInsert: true}).exec();
     });
-    res.json({success: true, data: settings});
+    res.json({success: true, data: await settingsDto(settings)});
   } catch (error) { next(error); }
 });
 router.get('/data/export', async (req, res, next) => {

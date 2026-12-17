@@ -12,6 +12,8 @@ export * from './Favorite.model';
 export * from './Conversation.model';
 export * from './AuditLog.model';
 export * from './SearchHistory.model';
+export * from './Theme.model';
+export * from './SiteAppearance.model';
 
 // Re-export models as a group for convenience
 export { User } from './User.model';
