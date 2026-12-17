@@ -110,26 +110,29 @@
   gap: 12px;
 }
 
-/* Quick row cards: Seasonal & Default */
+/* Quick row cards: Seasonal & Default (wider artwork strip + selected glow) */
 .sv-picker-row-card {
   position: relative;
   display: flex;
   align-items: center;
   gap: 14px;
   width: 100%;
-  min-height: 68px;
-  padding: 12px 14px;
-  border: 1.5px solid var(--border);
+  min-height: 76px;
+  padding: 10px 14px;
+  border: 2px solid var(--border);
   border-radius: var(--radius-media);
-  background: var(--canvas);
-  color: var(--ink);
+  background-color: var(--card-surface, var(--canvas));
+  color: var(--card-ink, var(--ink));
   text-align: left;
   cursor: pointer;
-  transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+  transition:
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
 }
 
 .sv-picker-row-card:hover {
-  border-color: var(--hover-border);
+  border-color: var(--card-primary, var(--hover-border));
 }
 
 .sv-picker-radio-input {
@@ -143,9 +146,15 @@
 }
 
 .sv-picker-row-card[data-checked="true"] {
-  border-color: var(--brand-primary);
-  background: var(--brand-primary-soft);
-  box-shadow: 0 0 0 1px var(--brand-primary);
+  border-color: transparent;
+  background:
+    linear-gradient(var(--card-surface-alt, var(--brand-primary-soft)), var(--card-surface-alt, var(--brand-primary-soft))) padding-box,
+    linear-gradient(135deg, var(--card-primary, var(--brand-primary)), var(--card-accent, var(--accent))) border-box;
+  background-color: var(--card-surface-alt, var(--brand-primary-soft));
+  box-shadow:
+    0 0 0 1px var(--card-primary, var(--brand-primary)),
+    0 8px 22px -4px color-mix(in srgb, var(--card-primary, var(--brand-primary)) 38%, transparent);
+  transform: scale(1.01);
 }
 
 .sv-picker-row-card:has(> .sv-picker-radio-input:focus-visible) {
@@ -154,13 +163,19 @@
 }
 
 .sv-picker-thumb {
-  width: 80px;
+  width: 88px;
   aspect-ratio: 16 / 9;
   flex: none;
   border-radius: var(--radius-chip);
   overflow: hidden;
   border: 1px solid var(--border);
   background: var(--surface);
+}
+
+.sv-picker-thumb-wide {
+  width: 140px;
+  height: 62px;
+  aspect-ratio: auto;
 }
 
 .sv-picker-thumb img {
@@ -174,7 +189,7 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  gap: 2px;
+  gap: 3px;
 }
 
 .sv-picker-row-title {
@@ -182,15 +197,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  font-size: 0.95rem;
+  font-size: 0.96rem;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--card-ink, var(--ink));
 }
 
 .sv-picker-row-sub {
   font-size: 0.82rem;
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--card-muted, var(--muted));
 }
 
 .sv-picker-radio-dot {
@@ -202,13 +217,18 @@
   border-radius: 50%;
   border: 2px solid var(--control-border);
   background: var(--surface);
-  color: var(--brand-primary-fg);
+  color: var(--card-primary-fg, var(--brand-primary-fg));
 }
 
 .sv-picker-row-card[data-checked="true"] .sv-picker-radio-dot,
 .sv-picker-card[data-checked="true"] .sv-picker-radio-dot {
-  border-color: var(--brand-primary);
-  background: var(--brand-primary);
+  border-color: var(--card-primary, var(--brand-primary));
+  background-color: var(--card-primary, var(--brand-primary));
+  background-image: linear-gradient(
+    135deg,
+    var(--card-primary, var(--brand-primary)),
+    var(--card-grad-end, var(--card-primary, var(--brand-primary)))
+  );
 }
 
 /* Swatch dots */
@@ -239,7 +259,8 @@
 .sv-picker-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
+  padding: 2px;
 }
 
 .sv-picker-card {
@@ -248,23 +269,35 @@
   flex-direction: column;
   width: 100%;
   padding: 0;
-  border: 1.5px solid var(--border);
+  border: 2px solid var(--border);
   border-radius: var(--radius-media);
-  background: var(--surface);
-  color: var(--ink);
+  background-color: var(--card-surface, var(--surface));
+  color: var(--card-ink, var(--ink));
   text-align: left;
   overflow: hidden;
   cursor: pointer;
-  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+  transition:
+    border-color var(--motion-fast) ease,
+    box-shadow var(--motion-fast) ease,
+    transform var(--motion-fast) ease;
 }
 
 .sv-picker-card:hover {
-  border-color: var(--hover-border);
+  border-color: var(--card-primary, var(--hover-border));
 }
 
 .sv-picker-card[data-checked="true"] {
-  border-color: var(--brand-primary);
-  box-shadow: 0 0 0 1px var(--brand-primary);
+  border-color: transparent;
+  background:
+    linear-gradient(var(--card-surface, var(--surface)), var(--card-surface, var(--surface))) padding-box,
+    linear-gradient(135deg, var(--card-primary, var(--brand-primary)), var(--card-accent, var(--accent))) border-box;
+  background-color: var(--card-surface, var(--surface));
+  box-shadow:
+    0 0 0 1px var(--card-primary, var(--brand-primary)),
+    0 10px 26px -4px color-mix(in srgb, var(--card-primary, var(--brand-primary)) 44%, transparent),
+    0 4px 14px -2px color-mix(in srgb, var(--card-accent, var(--accent)) 30%, transparent);
+  transform: scale(1.022);
+  z-index: 1;
 }
 
 .sv-picker-card:has(> .sv-picker-radio-input:focus-visible) {
@@ -276,9 +309,9 @@
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  background: var(--canvas);
+  background: var(--card-surface-alt, var(--canvas));
   overflow: hidden;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid color-mix(in srgb, var(--card-primary, var(--border)) 24%, transparent);
 }
 
 .sv-picker-art img {
@@ -294,7 +327,7 @@
   left: 8px;
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(2, 6, 23, 0.72);
+  background: rgba(2, 6, 23, 0.76);
   color: #ffffff;
   font-size: 0.72rem;
   font-weight: 700;
@@ -307,8 +340,8 @@
   bottom: 8px;
   padding: 4px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(15, 23, 42, 0.14);
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(15, 23, 42, 0.16);
 }
 
 .sv-picker-card-body {
@@ -317,6 +350,7 @@
   justify-content: space-between;
   gap: 10px;
   padding: 12px 14px;
+  background-color: var(--card-surface, var(--surface));
 }
 
 .sv-picker-card-copy {
@@ -328,14 +362,14 @@
 .sv-picker-card-copy strong {
   font-size: 0.94rem;
   font-weight: 700;
-  color: var(--ink);
+  color: var(--card-ink, var(--ink));
   line-height: 1.3;
 }
 
 .sv-picker-card-copy span {
   font-size: 0.8rem;
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--card-muted, var(--muted));
 }
 
 /* Controls panel: mode + background motion */
@@ -485,7 +519,8 @@
   padding: 8px 20px;
   border: 0;
   border-radius: var(--radius-control);
-  background: var(--brand-primary);
+  background-color: var(--brand-primary);
+  background-image: var(--sv-primary-gradient);
   color: var(--brand-primary-fg);
   font-size: 0.92rem;
   font-weight: 700;
@@ -499,45 +534,6 @@
 .sv-picker-done:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;
-}
-
-/* Header palette trigger button (desktop only in app header) */
-.sv-header-theme-btn {
-  display: none;
-}
-
-@media (min-width: 900px) {
-  .sv-header-theme-btn {
-    display: inline-flex;
-    min-width: var(--touch-min);
-    min-height: var(--touch-min);
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    padding: 0 10px;
-    border: 1px solid var(--ui-border, var(--border));
-    border-radius: var(--ui-radius-control, var(--radius-control));
-    background: var(--ui-card, var(--surface));
-    color: var(--ui-foreground, var(--ink));
-    font: 600 13.5px/1.2 var(--font);
-    cursor: pointer;
-  }
-
-  .sv-header-theme-btn:hover {
-    background: var(--ui-media-surface, var(--canvas));
-    border-color: var(--ui-hover-border, var(--hover-border));
-  }
-
-  .sv-header-theme-label {
-    display: none;
-  }
-}
-
-@media (min-width: 1200px) {
-  .sv-header-theme-label {
-    display: inline;
-  }
 }
 
 /* Profile Appearance panel summary card */
@@ -618,6 +614,11 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .sv-picker-thumb-wide {
+    width: 104px;
+    height: 54px;
+  }
+
   .sv-picker-mode-group {
     width: 100%;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -643,5 +644,34 @@
   .sv-picker-switch,
   .sv-picker-switch-thumb {
     transition: none;
+  }
+  .sv-picker-row-card[data-checked="true"],
+  .sv-picker-card[data-checked="true"] {
+    transform: none;
+  }
+}
+
+@media (prefers-contrast: more), (forced-colors: active) {
+  .sv-picker-row-card,
+  .sv-picker-card,
+  .sv-picker-card-body {
+    background: var(--surface);
+    color: var(--ink);
+  }
+  .sv-picker-row-title,
+  .sv-picker-card-copy strong {
+    color: var(--ink);
+  }
+  .sv-picker-row-sub,
+  .sv-picker-card-copy span {
+    color: var(--muted);
+  }
+  .sv-picker-row-card[data-checked="true"],
+  .sv-picker-card[data-checked="true"] {
+    background: var(--surface);
+    color: var(--ink);
+    border: 2px solid var(--brand-primary);
+    box-shadow: 0 0 0 2px var(--brand-primary);
+    transform: none;
   }
 }

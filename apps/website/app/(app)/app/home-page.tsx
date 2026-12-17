@@ -8,11 +8,12 @@ import {
 	type FeaturedEntry,
 	featuredEntries,
 } from "@signvoice/api-client/featured";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppLink } from "../../../components/app-link";
 import { useAppAccount } from "../../../components/app-session-guard";
 import { useDesktopLayout } from "../../../components/app-shell";
 import { HomeReviewCard } from "../../../components/home-review-card";
+import { useOptionalThemeAppearance } from "../../../components/theme-provider";
 import {RetentionSummary} from '../../../components/learning-retention';
 import { Button } from "../../../components/ui-app/button";
 import {
@@ -50,6 +51,8 @@ import {
 } from "../../../lib/learning-today";
 import "./home.css";
 import {TeacherEntry} from '../../../components/teacher-entry';
+import { getRetentionSlotState } from "../../../lib/learning-retention";
+import { themeArtworkUrl, themeHeroBackdropCss } from "../../../lib/themes";
 
 const Activity = dynamic(() => import("./learning-summary").then((module) => module.Activity));
 const DailyGoals = dynamic(() => import("./learning-summary").then((module) => module.DailyGoals));
@@ -512,10 +515,17 @@ function DashboardHeading({
 	starterTopic: StarterTopicOption | null;
 	onOpenGuide?: () => void;
 }) {
-  const c = useT("home");
+	const c = useT("home");
 	const { t, locale } = useReviewCopy();
+	const themeCtx = useOptionalThemeAppearance();
+	const artworkKey = themeCtx?.resolved.theme.artworkKey ?? "default";
 	const focusTarget = useRef<HTMLElement>(null);
 	const insights = learning.data?.insights;
+	const retentionSlot = getRetentionSlotState({
+		busy: learning.busy,
+		hasData: Boolean(learning.data),
+		retention: insights?.retention,
+	});
 	const progress = learning.data?.progress;
 	const summary = record(progress?.summary);
 	const continuing = records(progress?.items).find((row) => {
@@ -536,49 +546,68 @@ function DashboardHeading({
 	};
 	return (
 		<>
-			<div className="home-toolbar">
-				<Button
-					type="button"
-					variant="ghost"
-					className="home-text-button"
-					disabled={learning.busy || reviewQueue.busy}
-					onClick={() => {
-						void learning.load({ force: true });
-						void reviewQueue.load();
-					}}
-					data-testid="home-refresh"
+			<div className="sv-hero-shell home-hero-shell" data-testid="home-theme-hero">
+				<div
+					className="sv-hero-art"
+					aria-hidden="true"
+					style={{ "--sv-hero-art-bg": themeHeroBackdropCss(artworkKey) } as CSSProperties}
 				>
-					<MaterialIcon name="refresh" className="size-[18px]" /> {t("refresh")}
-				</Button>
-			</div>
-			<div className="home-intro">
-				<div>
-					<p>{date(locale).format(now)}</p>
-					<h1>{c("hello")} <span data-testid="app-display-name">{name}</span>
-					</h1>
-					<p>{c("everyNewSignIsAWayToConnect")}</p>
+					{/* biome-ignore lint/performance/noImgElement: Local bundled SVG theme banner. */}
+					<img
+						src={themeArtworkUrl(artworkKey)}
+						alt=""
+						width={320}
+						height={180}
+						loading="eager"
+						decoding="async"
+					/>
 				</div>
-				<Button asChild className="home-continue">
-					<AppLink
-						href={
-							typeof topicId === "string" && idPattern.test(topicId)
-								? topicHref(topicId, true)
-								: learning.reviewModel?.mode === "new_learner" && starterTopic
-									? topicHref(starterTopic.id)
-									: "/app/tu-dien"
-						}
-						data-testid="home-continue"
-					>
-						<MaterialIcon name="school_outlined" className="size-[18px]" />
-						{topicId
-							? c("continueLearning")
-							: learning.reviewModel?.mode === "new_learner"
-								? starterTopic
-									? c("startTheFirstLesson")
-									: c("chooseYourFirstLesson")
-								: c("exploreLessons")}
-					</AppLink>
-				</Button>
+				<div className="sv-hero-body">
+					<div className="home-toolbar">
+						<Button
+							type="button"
+							variant="ghost"
+							className="home-text-button"
+							disabled={learning.busy || reviewQueue.busy}
+							onClick={() => {
+								void learning.load({ force: true });
+								void reviewQueue.load();
+							}}
+							data-testid="home-refresh"
+						>
+							<MaterialIcon name="refresh" className="size-[18px]" /> {t("refresh")}
+						</Button>
+					</div>
+					<div className="home-intro">
+						<div>
+							<p>{date(locale).format(now)}</p>
+							<h1>{c("hello")} <span data-testid="app-display-name">{name}</span>
+							</h1>
+							<p>{c("everyNewSignIsAWayToConnect")}</p>
+						</div>
+						<Button asChild className="home-continue">
+							<AppLink
+								href={
+									typeof topicId === "string" && idPattern.test(topicId)
+										? topicHref(topicId, true)
+										: learning.reviewModel?.mode === "new_learner" && starterTopic
+											? topicHref(starterTopic.id)
+											: "/app/tu-dien"
+								}
+								data-testid="home-continue"
+							>
+								<MaterialIcon name="school_outlined" className="size-[18px]" />
+								{topicId
+									? c("continueLearning")
+									: learning.reviewModel?.mode === "new_learner"
+										? starterTopic
+											? c("startTheFirstLesson")
+											: c("chooseYourFirstLesson")
+										: c("exploreLessons")}
+							</AppLink>
+						</Button>
+					</div>
+				</div>
 			</div>
 			<section className="home-learning" aria-label={t("homeProgressAria")} tabIndex={-1} ref={focusTarget}>
 				<div className="sr-only" role="status">
@@ -598,9 +627,15 @@ function DashboardHeading({
 						<Retry onRetry={retryLearning} />
 					</div>
 				)}
-				<div className="home-retention-slot">
-					<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
-				</div>
+				{retentionSlot !== "hidden" && (
+					<div
+						className="home-retention-slot"
+						data-loading={retentionSlot === "loading" ? "true" : undefined}
+						data-testid="home-retention-slot"
+					>
+						<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
+					</div>
+				)}
 				<HomeReviewCard
 					model={learning.reviewModel}
 					busy={learning.busy}
@@ -710,22 +745,48 @@ function MobileGreeting({
 	onOpenGuide?: () => void;
 }) {
   const c = useT("home");
+	const themeCtx = useOptionalThemeAppearance();
+	const artworkKey = themeCtx?.resolved.theme.artworkKey ?? "default";
+	const retentionSlot = getRetentionSlotState({
+		busy: learning.busy,
+		hasData: Boolean(learning.data),
+		retention: learning.data?.insights.retention,
+	});
 	const hour = new Date().getHours();
 	return (
 		<>
-			<p className="home-mobile-greeting">
-				{hour < 12
-					? c("goodMorning")
-					: hour < 18
-						? c("goodAfternoon")
-						: c("goodEvening")}
-			</p>
-			<h1 className="home-mobile-name">
-				<span data-testid="app-display-name">{name}</span>
-			</h1>
-			<h2 className="home-mobile-prompt">
-				{c("howWouldYouLikeToCommunicateToday")}
-			</h2>
+			<div className="sv-hero-shell home-hero-shell home-hero-mobile" data-testid="home-theme-hero">
+				<div
+					className="sv-hero-art"
+					aria-hidden="true"
+					style={{ "--sv-hero-art-bg": themeHeroBackdropCss(artworkKey) } as CSSProperties}
+				>
+					{/* biome-ignore lint/performance/noImgElement: Local bundled SVG theme banner. */}
+					<img
+						src={themeArtworkUrl(artworkKey)}
+						alt=""
+						width={320}
+						height={180}
+						loading="eager"
+						decoding="async"
+					/>
+				</div>
+				<div className="sv-hero-body">
+					<p className="home-mobile-greeting">
+						{hour < 12
+							? c("goodMorning")
+							: hour < 18
+								? c("goodAfternoon")
+								: c("goodEvening")}
+					</p>
+					<h1 className="home-mobile-name">
+						<span data-testid="app-display-name">{name}</span>
+					</h1>
+					<h2 className="home-mobile-prompt">
+						{c("howWouldYouLikeToCommunicateToday")}
+					</h2>
+				</div>
+			</div>
 			<div className="home-features" data-testid="home-features">
 				{[getTools(c)[0], getTools(c)[1]].map(
 					({ title, mobileDescription, icon, route }) => (
@@ -746,9 +807,15 @@ function MobileGreeting({
 			</div>
 			{showReviewCard && (
 				<div className="home-review-mobile-slot">
-					<div className="home-retention-slot">
-						<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
-					</div>
+					{retentionSlot !== "hidden" && (
+						<div
+							className="home-retention-slot"
+							data-loading={retentionSlot === "loading" ? "true" : undefined}
+							data-testid="home-retention-slot"
+						>
+							<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
+						</div>
+					)}
 					<HomeReviewCard
 						model={learning.reviewModel}
 						busy={learning.busy}

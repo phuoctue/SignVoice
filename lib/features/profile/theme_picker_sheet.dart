@@ -444,85 +444,130 @@ class _WideThemeOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
+    final primaryColor = tokens?.primary ?? scheme.primary;
+    final accentColor = tokens?.accent ?? scheme.secondary;
+    final surfaceColor = highContrast
+        ? scheme.surface
+        : (selected
+              ? (tokens?.surfaceAlt ?? scheme.primaryContainer.withAlpha(80))
+              : (tokens?.surface ?? scheme.surface));
+    final titleColor = highContrast
+        ? scheme.onSurface
+        : (enabled
+              ? (tokens?.text ?? scheme.onSurface)
+              : scheme.onSurfaceVariant);
+    final subColor = highContrast
+        ? scheme.onSurfaceVariant
+        : (tokens?.mutedText ?? scheme.onSurfaceVariant);
+    final card = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: selected && !highContrast
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [primaryColor, accentColor],
+              )
+            : null,
+        color: selected && !highContrast
+            ? null
+            : (selected ? scheme.primary : scheme.outlineVariant),
+        boxShadow: selected && !highContrast
+            ? [
+                BoxShadow(
+                  color: primaryColor.withAlpha(88),
+                  blurRadius: 16,
+                  offset: const Offset(0, 5),
+                ),
+              ]
+            : null,
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(selected ? 2 : 1),
+        child: Material(
+          color: surfaceColor,
+          borderRadius: BorderRadius.circular(selected ? 14 : 15),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: enabled ? onTap : null,
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  if (themePreview != null) ...[
+                    ThemeArtworkPreview(
+                      theme: themePreview!,
+                      width: 108,
+                      height: 58,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    const SizedBox(width: 12),
+                  ] else if (leadingIcon != null) ...[
+                    Container(
+                      width: 52,
+                      height: 52,
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(leadingIcon, color: scheme.primary),
+                    ),
+                    const SizedBox(width: 12),
+                  ],
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: titleColor,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: subColor,
+                          ),
+                        ),
+                        if (tokens != null) ...[
+                          const SizedBox(height: 6),
+                          ThemePaletteDots(tokens: tokens!),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  _SelectionIndicator(
+                    selected: selected,
+                    activeColor: primaryColor,
+                    activeOnColor: tokens?.primaryContrast ?? scheme.onPrimary,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
     return Semantics(
       button: true,
       selected: selected,
       enabled: enabled,
-      child: Material(
-        color: selected
-            ? scheme.primaryContainer.withAlpha(80)
-            : scheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: enabled ? onTap : null,
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              children: [
-                if (themePreview != null) ...[
-                  ThemeArtworkPreview(
-                    theme: themePreview!,
-                    width: 68,
-                    height: 48,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  const SizedBox(width: 12),
-                ] else if (leadingIcon != null) ...[
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: scheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Icon(leadingIcon, color: scheme.primary),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: enabled
-                              ? scheme.onSurface
-                              : scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      if (tokens != null) ...[
-                        const SizedBox(height: 6),
-                        ThemePaletteDots(tokens: tokens!),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                _SelectionIndicator(selected: selected),
-              ],
-            ),
-          ),
-        ),
+      child: AnimatedScale(
+        scale: selected && !reduceMotion && !highContrast ? 1.012 : 1.0,
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        child: card,
       ),
     );
   }
@@ -547,26 +592,46 @@ class _ThemeGridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final tokens = isDark ? theme.palette.dark : theme.palette.light;
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected
-            ? scheme.primaryContainer.withAlpha(65)
-            : scheme.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(
-            color: selected ? scheme.primary : scheme.outlineVariant,
-            width: selected ? 2 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.all(10),
+    final cardSurface = highContrast ? scheme.surface : tokens.surface;
+    final titleColor = highContrast ? scheme.onSurface : tokens.text;
+    final subColor = highContrast
+        ? scheme.onSurfaceVariant
+        : tokens.mutedText;
+
+    final card = DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        gradient: selected && !highContrast
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [tokens.primary, tokens.accent],
+              )
+            : null,
+        color: selected && !highContrast
+            ? null
+            : (selected ? scheme.primary : scheme.outlineVariant),
+        boxShadow: selected && !highContrast
+            ? [
+                BoxShadow(
+                  color: tokens.primary.withAlpha(96),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
+              ]
+            : null,
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(selected ? 2.2 : 1),
+        child: Material(
+          color: cardSurface,
+          borderRadius: BorderRadius.circular(selected ? 13.8 : 15),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -575,114 +640,143 @@ class _ThemeGridCard extends StatelessWidget {
                     ThemeArtworkPreview(
                       theme: theme,
                       width: double.infinity,
-                      height: 82,
-                      borderRadius: BorderRadius.circular(11),
+                      height: 98,
+                      borderRadius: BorderRadius.zero,
                     ),
                     Positioned(
-                      top: 6,
-                      left: 6,
+                      top: 8,
+                      left: 8,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
+                          horizontal: 7,
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: scheme.surface.withAlpha(230),
-                          borderRadius: BorderRadius.circular(8),
+                          color: const Color(0xC2020617),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                         child: Text(
                           indexLabel,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: scheme.onSurface,
-                            fontFeatures: const [FontFeature.tabularFigures()],
+                            color: Colors.white,
+                            fontFeatures: [FontFeature.tabularFigures()],
                           ),
                         ),
                       ),
                     ),
-                    if (selected)
-                      Positioned(
-                        top: 6,
-                        right: 6,
-                        child: Container(
-                          width: 24,
-                          height: 24,
-                          decoration: BoxDecoration(
-                            color: scheme.primary,
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(
-                            Icons.check,
-                            size: 15,
-                            color: scheme.onPrimary,
-                          ),
+                    Positioned(
+                      right: 8,
+                      bottom: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xEBFFFFFF),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: ThemePaletteDots(tokens: tokens, size: 9.5),
+                      ),
+                    ),
+                  ],
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(11, 10, 11, 11),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              theme.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w700,
+                                color: titleColor,
+                              ),
+                            ),
+                            if (theme.tagline.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                theme.tagline,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.3,
+                                  color: subColor,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    ThemePaletteDots(tokens: tokens),
-                    const Spacer(),
-                    if (!selected) _SelectionIndicator(selected: false),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  theme.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
+                      const SizedBox(width: 8),
+                      _SelectionIndicator(
+                        selected: selected,
+                        activeColor: tokens.primary,
+                        activeOnColor: tokens.primaryContrast,
+                      ),
+                    ],
                   ),
                 ),
-                if (theme.tagline.isNotEmpty) ...[
-                  const SizedBox(height: 2),
-                  Text(
-                    theme.tagline,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.3,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
               ],
             ),
           ),
         ),
       ),
     );
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: AnimatedScale(
+        scale: selected && !reduceMotion && !highContrast ? 1.022 : 1.0,
+        duration: reduceMotion
+            ? Duration.zero
+            : const Duration(milliseconds: 160),
+        child: card,
+      ),
+    );
   }
 }
 
 class _SelectionIndicator extends StatelessWidget {
-  const _SelectionIndicator({required this.selected});
+  const _SelectionIndicator({
+    required this.selected,
+    this.activeColor,
+    this.activeOnColor,
+  });
 
   final bool selected;
+  final Color? activeColor;
+  final Color? activeOnColor;
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final fill = activeColor ?? scheme.primary;
+    final checkColor = activeOnColor ?? scheme.onPrimary;
     return Container(
       width: 22,
       height: 22,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? scheme.primary : Colors.transparent,
+        color: selected ? fill : Colors.transparent,
         border: Border.all(
-          color: selected ? scheme.primary : scheme.outlineVariant,
+          color: selected ? fill : scheme.outlineVariant,
           width: 1.8,
         ),
       ),
       child: selected
-          ? Icon(Icons.check, size: 14, color: scheme.onPrimary)
+          ? Icon(Icons.check, size: 14, color: checkColor)
           : null,
     );
   }

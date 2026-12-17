@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Trang ram">
+<defs>
+    <linearGradient id="tr-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#1e1b4b"/>
+      <stop offset="56%" stop-color="#3730a3"/>
+      <stop offset="100%" stop-color="#4338ca"/>
+    </linearGradient>
+    <radialGradient id="tr-moon" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef9c3"/>
+      <stop offset="68%" stop-color="#fde047"/>
+      <stop offset="100%" stop-color="#f59e0b"/>
+    </radialGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#tr-sky)"/>
+  <circle cx="160" cy="66" r="58" fill="#fde68a" opacity="0.16"/>
+  <circle cx="160" cy="66" r="44" fill="#fde68a" opacity="0.26"/>
+  <circle cx="160" cy="66" r="31" fill="url(#tr-moon)"/>
+  <path d="M96 76 Q126 68 152 76" fill="none" stroke="#c7d2fe" stroke-width="3" stroke-linecap="round" opacity="0.45"/>
+  <path d="M174 56 Q204 48 232 56" fill="none" stroke="#c7d2fe" stroke-width="2.6" stroke-linecap="round" opacity="0.4"/>
+  <path d="M0 132 Q84 112 164 130 T320 124 L320 180 L0 180 Z" fill="#1e1b4b"/>
+  <rect y="146" width="320" height="34" fill="#0f0d2e"/>
+  <ellipse cx="160" cy="158" rx="44" ry="4" fill="#fde047" opacity="0.55"/>
+  <ellipse cx="160" cy="168" rx="26" ry="3" fill="#fde68a" opacity="0.4"/>
+  <g transform="translate(64,54)">
+    <circle cx="0" cy="0" r="18" fill="#f59e0b" opacity="0.3"/>
+    <polygon points="0,-13 3.8,-4 13.5,-4 5.8,2 8.6,11.5 0,6 -8.6,11.5 -5.8,2 -13.5,-4 -3.8,-4" fill="#ef4444" stroke="#fde047" stroke-width="1.4"/>
+    <circle cx="0" cy="0" r="3.2" fill="#fef08a"/>
+  </g>
+  <g transform="translate(254,58)">
+    <rect x="-7" y="-9" width="14" height="18" rx="5" fill="#fb923c"/>
+    <rect x="-4" y="-6" width="8" height="12" rx="3" fill="#fef08a"/>
+  </g>
+  <g transform="translate(226,92)">
+    <rect x="-5" y="-7" width="10" height="13" rx="3.5" fill="#f59e0b"/>
+    <rect x="-2.5" y="-4" width="5" height="7" rx="2" fill="#fef9c3"/>
+  </g>
+  <g fill="#fef08a">
+    <circle cx="32" cy="28" r="1.8"/><circle cx="104" cy="24" r="1.5"/><circle cx="218" cy="26" r="1.8"/>
+    <circle cx="288" cy="34" r="1.6"/><circle cx="42" cy="96" r="1.5"/><circle cx="286" cy="98" r="1.6"/>
+  </g>
+</svg>

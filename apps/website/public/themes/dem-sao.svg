@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Dem sao">
+<defs>
+    <linearGradient id="ds-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050a1f"/>
+      <stop offset="55%" stop-color="#172554"/>
+      <stop offset="100%" stop-color="#1e40af"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#ds-sky)"/>
+  <path d="M-10 112 Q120 26 330 44" fill="none" stroke="#93c5fd" stroke-width="26" stroke-opacity="0.16" stroke-linecap="round"/>
+  <path d="M-10 112 Q120 26 330 44" fill="none" stroke="#fde047" stroke-width="10" stroke-opacity="0.12" stroke-linecap="round"/>
+  <line x1="208" y1="24" x2="256" y2="46" stroke="#fef08a" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="256" cy="46" r="2.6" fill="#ffffff"/>
+  <g stroke="#93c5fd" stroke-width="0.9" stroke-opacity="0.45">
+    <line x1="56" y1="42" x2="88" y2="30"/><line x1="88" y1="30" x2="116" y2="48"/><line x1="116" y1="48" x2="144" y2="36"/>
+  </g>
+  <g fill="#fde047">
+    <polygon points="88,22 90,28 96,30 90,32 88,38 86,32 80,30 86,28"/>
+    <polygon points="180,36 182,42 188,44 182,46 180,52 178,46 172,44 178,42"/>
+    <polygon points="278,66 280,71 285,73 280,75 278,80 276,75 271,73 276,71"/>
+    <circle cx="56" cy="42" r="2.4"/><circle cx="116" cy="48" r="2.2"/><circle cx="144" cy="36" r="2.4"/>
+  </g>
+  <g fill="#e0f2fe">
+    <circle cx="28" cy="26" r="1.5"/><circle cx="42" cy="72" r="1.6"/><circle cx="132" cy="76" r="1.4"/>
+    <circle cx="218" cy="68" r="1.8"/><circle cx="294" cy="28" r="1.6"/><circle cx="164" cy="20" r="1.5"/>
+    <circle cx="96" cy="92" r="1.4"/><circle cx="244" cy="94" r="1.5"/>
+  </g>
+  <path d="M0 134 Q78 112 162 132 T320 122 L320 180 L0 180 Z" fill="#0b132b"/>
+  <path d="M0 150 Q108 134 218 152 T320 144 L320 180 L0 180 Z" fill="#050816"/>
+  <g transform="translate(114,132)">
+    <rect x="-14" y="0" width="28" height="14" fill="#0f172a"/>
+    <polygon points="-19,1 0,-12 19,1" fill="#1e293b"/>
+    <rect x="-4" y="4" width="8" height="6" fill="#fbbf24"/>
+  </g>
+  <g fill="#fde047" opacity="0.9">
+    <circle cx="64" cy="146" r="2"/><circle cx="188" cy="144" r="2.2"/><circle cx="236" cy="154" r="1.8"/><circle cx="272" cy="138" r="2"/>
+  </g>
+</svg>

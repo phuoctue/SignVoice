@@ -12,8 +12,9 @@
 .home-review-card::before {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 3px;
-  background: var(--ui-primary);
+  height: 4px;
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
   content: "";
 }
 
@@ -254,7 +255,8 @@
   gap: 8px;
   padding: 10px 20px;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-primary);
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
   color: var(--ui-primary-foreground);
   font-size: 0.875rem;
   font-weight: 600;
@@ -585,11 +587,11 @@
   margin-bottom: 8px;
 }
 
-/* Reserve the weekly summary, including its milestone, while insights load. */
-.home-retention-slot { min-height: 10rem; }
+/* Reserve the weekly summary, including its milestone, only while insights load. */
+.home-retention-slot[data-loading="true"] { min-height: 10rem; }
 
 @container (min-width: 20rem) {
-  .home-retention-slot { min-height: 8.75rem; }
+  .home-retention-slot[data-loading="true"] { min-height: 8.75rem; }
 }
 
 @container (min-width: 48rem) {

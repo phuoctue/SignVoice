@@ -41,8 +41,6 @@ export default {
   videoSources: "Video sources: QIPEDC, KhangCN/Video_VSL (Apache 2.0) and namwu/ViSignLanguage-Video (CC BY 4.0).",
   themePickerTitle: "SignVoice appearance",
   themePickerSubtitle: "Choose a colour palette and motif for your learning space.",
-  themePickerOpen: "Appearance",
-  themePickerOpenAria: "Open appearance picker",
   themePickerChooseBtn: "Choose interface theme",
   themePickerClose: "Close appearance picker",
   themePickerSeasonalTitle: "Seasonal",

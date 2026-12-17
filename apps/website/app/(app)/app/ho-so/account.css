@@ -510,14 +510,22 @@ button.account-notification { cursor: pointer; }
 .account-hub-head p { margin-top: 4px; color: var(--ui-muted-foreground); font-size: 14px; }
 .account-hub-identity {
   display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
+  border-radius: 20px;
+  background-color: var(--ui-card);
+  overflow: hidden;
+}
+.account-hub-identity-body {
+  display: flex;
   align-items: center;
   gap: 16px;
   width: 100%;
   min-width: 0;
-  padding: 18px 20px;
-  border: 1px solid var(--ui-border);
-  border-radius: 20px;
-  background: var(--ui-card);
+  padding: 16px 20px 18px;
 }
 .account-hub-identity .account-avatar { flex: none; width: 60px; border-radius: 16px; font-size: 22px; }
 .account-hub-identity .account-avatar :is(img, .collection-photo) { width: 60px; height: 60px; }
@@ -564,7 +572,11 @@ button.account-notification { cursor: pointer; }
 .account-menu-text small { color: var(--ui-muted-foreground); font-size: 13px; line-height: 1.35; }
 .account-menu-chevron { flex: none; color: var(--ui-muted-foreground); transition: transform var(--motion-fast) ease; }
 .account-menu-item[data-selected="true"] > button { background: color-mix(in srgb, var(--ui-primary) 9%, var(--ui-card)); }
-.account-menu-item[data-selected="true"] .account-menu-icon { background: var(--ui-primary); color: var(--ui-primary-foreground); }
+.account-menu-item[data-selected="true"] .account-menu-icon {
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
+  color: var(--ui-primary-foreground);
+}
 .account-menu-item[data-selected="true"] .account-menu-text strong { color: var(--ui-primary-text); }
 .account-menu .account-danger { width: 100%; justify-content: flex-start; min-height: 52px; margin-top: 4px; padding-inline: 14px; }
 .account-detail { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; width: 100%; min-width: 0; padding: 24px; border: 1px solid var(--ui-border); border-radius: 20px; background: var(--ui-card); color: var(--ui-foreground); }
@@ -580,7 +592,8 @@ button.account-notification { cursor: pointer; }
   .account-hub { gap: 12px; }
   .account-hub-head h2 { font-size: 20px; }
   .account-hub-head p { font-size: 13px; }
-  .account-hub-identity { flex-wrap: wrap; gap: 12px; padding: 14px 16px; border-radius: 16px; }
+  .account-hub-identity { border-radius: 16px; }
+  .account-hub-identity-body { flex-wrap: wrap; gap: 12px; padding: 14px 16px; }
   .account-hub-identity .account-avatar { width: 52px; border-radius: 14px; font-size: 20px; }
   .account-hub-identity .account-avatar :is(img, .collection-photo) { width: 52px; height: 52px; }
   .account-hub-name h3 { font-size: 17px; }

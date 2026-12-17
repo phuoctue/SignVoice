@@ -236,12 +236,18 @@ class _GoalTile extends StatelessWidget {
               tween: Tween(begin: 0, end: ratio),
               builder: (context, value, _) => ClipRRect(
                 borderRadius: BorderRadius.circular(20),
-                child: LinearProgressIndicator(
-                  minHeight: 9,
-                  value: value,
-                  color: color,
-                  backgroundColor: color.withAlpha(24),
-                ),
+                child: complete
+                    ? LinearProgressIndicator(
+                        minHeight: 9,
+                        value: value,
+                        color: color,
+                        backgroundColor: color.withAlpha(24),
+                      )
+                    : ThemeGradientProgressBar(
+                        minHeight: 9,
+                        value: value,
+                        borderRadius: BorderRadius.circular(20),
+                      ),
               ),
             ),
             const SizedBox(height: 8),

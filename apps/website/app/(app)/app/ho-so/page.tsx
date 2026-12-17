@@ -6,12 +6,14 @@ import { TeacherEntry } from "../../../../components/teacher-entry";
 
 import { Award, BellRing, ChevronRight, Info, type LucideIcon, LogOut, Palette, RefreshCw, Shield, User, Volume2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { type ReactNode, useEffect, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useState } from "react";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import { AppHeaderContent, useDesktopLayout } from "../../../../components/app-shell";
+import { useOptionalThemeAppearance } from "../../../../components/theme-provider";
 import { Button } from "../../../../components/ui-app/button";
 import { FirstRunReset } from "../../../../components/first-run-gate";
 import { profileRead, settingsRead } from "../../../../lib/app-reads";
+import { themeArtworkUrl, themeHeroBackdropCss } from "../../../../lib/themes";
 import { LearningError } from "../tu-dien/learn-controls";
 import { useLearningPage } from "../tu-dien/use-learning-page";
 import { AccountLoading, decodeAccountSettings, decodeProfile, ProfileAvatar } from "./account-ui";
@@ -88,6 +90,8 @@ function HubView({ name, color, image, line, synced, top, renderProfile }: View)
   }
 
   const activeItem = items.find((item) => item.id === active);
+  const themeCtx = useOptionalThemeAppearance();
+  const artworkKey = themeCtx?.resolved.theme.artworkKey ?? "default";
   return <div className="account-page account-hub">
     <AppHeaderContent title={t("profileSettings")} />
     {top}
@@ -96,11 +100,28 @@ function HubView({ name, color, image, line, synced, top, renderProfile }: View)
       <p>{t("manageYourAccountVietnameseVoiceAccessibilityAnd")}</p>
     </header>
     <FirstRunReset />
-    <section className="account-hub-identity" aria-label={t("account")}>
-      <ProfileAvatar name={name} color={color} image={image} />
-      <div className="account-hub-who">
-        <div className="account-hub-name"><h3>{name}</h3>{synced && <span className="account-badge">{t("synced")}</span>}</div>
-        <p className="account-muted">{line}</p>
+    <section className="account-hub-identity sv-hero-shell" aria-label={t("account")} data-testid="profile-theme-hero">
+      <div
+        className="sv-hero-art"
+        aria-hidden="true"
+        style={{ "--sv-hero-art-bg": themeHeroBackdropCss(artworkKey) } as CSSProperties}
+      >
+        {/* biome-ignore lint/performance/noImgElement: Local bundled SVG theme banner. */}
+        <img
+          src={themeArtworkUrl(artworkKey)}
+          alt=""
+          width={320}
+          height={180}
+          loading="eager"
+          decoding="async"
+        />
+      </div>
+      <div className="sv-hero-body account-hub-identity-body">
+        <ProfileAvatar name={name} color={color} image={image} />
+        <div className="account-hub-who">
+          <div className="account-hub-name"><h3>{name}</h3>{synced && <span className="account-badge">{t("synced")}</span>}</div>
+          <p className="account-muted">{line}</p>
+        </div>
       </div>
     </section>
     <div className="account-split">

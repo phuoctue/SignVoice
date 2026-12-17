@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360" aria-hidden="true">
+  <g fill="#facc15" fill-opacity="0.12" stroke="#eab308" stroke-width="1.35" stroke-opacity="0.36">
+    <polygon points="88,72 92,83 103,83 94,90 97,100 88,94 79,100 82,90 73,83 84,83"/>
+    <path d="M276 256 A14 14 0 1 0 288 280 A11 11 0 1 1 276 256 Z"/>
+  </g>
+  <g fill="#818cf8" fill-opacity="0.1" stroke="#6366f1" stroke-width="1.25" stroke-opacity="0.3">
+    <circle cx="272" cy="94" r="7.5"/>
+  </g>
+</svg>

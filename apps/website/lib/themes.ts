@@ -1,3 +1,4 @@
+import { BUILTIN_THEME_COPY } from "../messages/themes-catalog.ts";
 import { browserRequest } from "./auth-api.ts";
 import { record } from "./auth-session.ts";
 import { THEME_CHANGE_EVENT, THEME_KEY } from "./display-prefs.ts";
@@ -17,6 +18,14 @@ export const BUNDLED_ARTWORK_KEYS = [
   "ha",
   "thu",
   "dong",
+  "trang-ram",
+  "ca-phe",
+  "rung-tre",
+  "bang-lang",
+  "dieu-giay",
+  "vinh-da",
+  "dem-sao",
+  "hoa-mai",
 ] as const;
 
 export type BundledArtworkKey = (typeof BUNDLED_ARTWORK_KEYS)[number];
@@ -160,194 +169,386 @@ export const BUILTIN_PALETTES: Record<BundledArtworkKey, ThemePalette> = {
   },
   "sen-hong": {
     light: {
-      primary: "#b8295c",
+      primary: "#9d174d",
       primaryContrast: "#ffffff",
-      accent: "#0f766e",
-      surface: "#ffffff",
-      surfaceAlt: "#fdf2f6",
-      background: "#fff8fa",
-      text: "#2a101b",
-      mutedText: "#5c3646",
-      border: "#7e5466",
+      accent: "#166534",
+      surface: "#fff9fc",
+      surfaceAlt: "#fce7f3",
+      background: "#fdf2f8",
+      text: "#260b17",
+      mutedText: "#592b40",
+      border: "#9d5276",
     },
     dark: {
-      primary: "#f9a8c9",
-      primaryContrast: "#2c0918",
-      accent: "#5eead4",
-      surface: "#1d1018",
-      surfaceAlt: "#291622",
-      background: "#130910",
-      text: "#fdf2f7",
-      mutedText: "#e0bed0",
-      border: "#b48da0",
+      primary: "#f9a8d4",
+      primaryContrast: "#240615",
+      accent: "#86efac",
+      surface: "#1f0b17",
+      surfaceAlt: "#2a1020",
+      background: "#12060d",
+      text: "#fdf2f8",
+      mutedText: "#ebc5d9",
+      border: "#d49ab8",
     },
   },
   "den-long": {
     light: {
-      primary: "#b42318",
+      primary: "#991b1b",
       primaryContrast: "#ffffff",
-      accent: "#b45309",
-      surface: "#fffdf9",
-      surfaceAlt: "#fdf3e7",
-      background: "#fefaf4",
-      text: "#27140c",
-      mutedText: "#5c3a28",
-      border: "#7c5a46",
+      accent: "#92400e",
+      surface: "#fffafa",
+      surfaceAlt: "#fee2e2",
+      background: "#fef2f2",
+      text: "#261009",
+      mutedText: "#5c3122",
+      border: "#a45151",
     },
     dark: {
-      primary: "#fca59b",
-      primaryContrast: "#2e0a07",
-      accent: "#fbbf24",
-      surface: "#1e130f",
-      surfaceAlt: "#2b1b15",
-      background: "#140c09",
-      text: "#fef5ed",
-      mutedText: "#e2c5b5",
-      border: "#b89785",
+      primary: "#fca5a5",
+      primaryContrast: "#2b0806",
+      accent: "#fcd34d",
+      surface: "#280e0e",
+      surfaceAlt: "#381515",
+      background: "#180707",
+      text: "#fff5ed",
+      mutedText: "#ebd0c3",
+      border: "#d99b9b",
     },
   },
   "ruong-bac-thang": {
     light: {
-      primary: "#1f6f3d",
+      primary: "#166534",
       primaryContrast: "#ffffff",
-      accent: "#a16207",
-      surface: "#ffffff",
-      surfaceAlt: "#f1f7ef",
-      background: "#f8fbf6",
-      text: "#102116",
-      mutedText: "#395442",
-      border: "#53705a",
+      accent: "#854d0e",
+      surface: "#fcfff5",
+      surfaceAlt: "#ecfccb",
+      background: "#f7fee7",
+      text: "#0c2214",
+      mutedText: "#2c4f38",
+      border: "#637b38",
     },
     dark: {
       primary: "#86efac",
-      primaryContrast: "#062512",
-      accent: "#facc15",
-      surface: "#0f1c14",
-      surfaceAlt: "#17291e",
-      background: "#09120c",
-      text: "#f1faee",
-      mutedText: "#bfd8c6",
-      border: "#8ca894",
+      primaryContrast: "#052110",
+      accent: "#fde047",
+      surface: "#18230c",
+      surfaceAlt: "#223113",
+      background: "#0d1405",
+      text: "#f0fdf4",
+      mutedText: "#c6e6d0",
+      border: "#b0c787",
     },
   },
   "bien-xanh": {
     light: {
-      primary: "#0b6b7c",
+      primary: "#155e75",
       primaryContrast: "#ffffff",
-      accent: "#0284c7",
-      surface: "#ffffff",
-      surfaceAlt: "#edf8fa",
-      background: "#f5fbfc",
-      text: "#082026",
-      mutedText: "#2e535c",
-      border: "#4b6f78",
+      accent: "#1e40af",
+      surface: "#f7ffff",
+      surfaceAlt: "#cffafe",
+      background: "#ecfeff",
+      text: "#072026",
+      mutedText: "#284f58",
+      border: "#447e86",
     },
     dark: {
       primary: "#67e8f9",
-      primaryContrast: "#04252c",
-      accent: "#38bdf8",
-      surface: "#0b1b22",
-      surfaceAlt: "#122832",
-      background: "#061217",
+      primaryContrast: "#04232a",
+      accent: "#93c5fd",
+      surface: "#08252c",
+      surfaceAlt: "#10333c",
+      background: "#041519",
       text: "#ecfeff",
-      mutedText: "#b8dce4",
-      border: "#84a9b3",
+      mutedText: "#bde3eb",
+      border: "#83c7d1",
     },
   },
   xuan: {
     light: {
-      primary: "#c0265e",
+      primary: "#166534",
       primaryContrast: "#ffffff",
-      accent: "#15803d",
-      surface: "#ffffff",
-      surfaceAlt: "#fff1f5",
-      background: "#fff9fb",
-      text: "#271019",
-      mutedText: "#593544",
-      border: "#7c5364",
+      accent: "#9d174d",
+      surface: "#f8fffa",
+      surfaceAlt: "#dcfce7",
+      background: "#f0fdf4",
+      text: "#260b13",
+      mutedText: "#5c2c3a",
+      border: "#467c58",
     },
     dark: {
-      primary: "#fda4c4",
-      primaryContrast: "#2e0817",
-      accent: "#4ade80",
-      surface: "#1c1016",
-      surfaceAlt: "#281720",
-      background: "#12090e",
-      text: "#fff1f6",
-      mutedText: "#dfc0cd",
-      border: "#b48d9e",
+      primary: "#86efac",
+      primaryContrast: "#290710",
+      accent: "#f9a8d4",
+      surface: "#0d2415",
+      surfaceAlt: "#15321f",
+      background: "#06150b",
+      text: "#fff1f3",
+      mutedText: "#ecc6cf",
+      border: "#8ac9a0",
     },
   },
   ha: {
     light: {
-      primary: "#c2410c",
+      primary: "#075985",
       primaryContrast: "#ffffff",
-      accent: "#0369a1",
-      surface: "#ffffff",
-      surfaceAlt: "#fff5eb",
-      background: "#fffaf5",
-      text: "#261308",
-      mutedText: "#5c3a25",
-      border: "#7d5942",
+      accent: "#9a3412",
+      surface: "#f8fcff",
+      surfaceAlt: "#e0f2fe",
+      background: "#f0f9ff",
+      text: "#261107",
+      mutedText: "#5c3420",
+      border: "#4b7895",
     },
     dark: {
-      primary: "#fdba74",
-      primaryContrast: "#2c1004",
-      accent: "#38bdf8",
-      surface: "#1e130c",
-      surfaceAlt: "#2b1c12",
-      background: "#140c07",
+      primary: "#7dd3fc",
+      primaryContrast: "#290e04",
+      accent: "#fdba74",
+      surface: "#0c202f",
+      surfaceAlt: "#132e41",
+      background: "#06121b",
       text: "#fff7ed",
-      mutedText: "#e3c8b4",
-      border: "#b89780",
+      mutedText: "#ebd0bd",
+      border: "#90bddb",
     },
   },
   thu: {
     light: {
-      primary: "#9a4b0b",
+      primary: "#9a3412",
       primaryContrast: "#ffffff",
-      accent: "#b45309",
-      surface: "#fffdf8",
-      surfaceAlt: "#f9f2e3",
-      background: "#fcf9f2",
-      text: "#25180b",
-      mutedText: "#58412a",
-      border: "#745f43",
+      accent: "#854d0e",
+      surface: "#fffcf8",
+      surfaceAlt: "#ffedd5",
+      background: "#fff7ed",
+      text: "#241407",
+      mutedText: "#573b20",
+      border: "#98673f",
     },
     dark: {
-      primary: "#fcd34d",
-      primaryContrast: "#291803",
-      accent: "#f59e0b",
-      surface: "#1c150c",
-      surfaceAlt: "#281f13",
-      background: "#120d07",
-      text: "#fef9ec",
-      mutedText: "#dfd0b6",
-      border: "#b09d81",
+      primary: "#fdba74",
+      primaryContrast: "#261403",
+      accent: "#fde047",
+      surface: "#2b1809",
+      surfaceAlt: "#3b2310",
+      background: "#190d04",
+      text: "#fffbeb",
+      mutedText: "#e8d6b7",
+      border: "#d4ab87",
     },
   },
   dong: {
     light: {
-      primary: "#1e4b8a",
+      primary: "#3730a3",
       primaryContrast: "#ffffff",
-      accent: "#0284c7",
-      surface: "#ffffff",
-      surfaceAlt: "#eef4fb",
-      background: "#f5f9fd",
-      text: "#0c1a2e",
-      mutedText: "#334a66",
-      border: "#536b87",
+      accent: "#155e75",
+      surface: "#fafbff",
+      surfaceAlt: "#e0e7ff",
+      background: "#eef2ff",
+      text: "#0c192e",
+      mutedText: "#2e4566",
+      border: "#6d71a5",
+    },
+    dark: {
+      primary: "#c7d2fe",
+      primaryContrast: "#081933",
+      accent: "#67e8f9",
+      surface: "#151730",
+      surfaceAlt: "#202241",
+      background: "#0b0c1d",
+      text: "#eff6ff",
+      mutedText: "#c5d9f2",
+      border: "#a9addb",
+    },
+  },
+  "trang-ram": {
+    light: {
+      primary: "#4338ca",
+      primaryContrast: "#ffffff",
+      accent: "#a16207",
+      surface: "#f8faff",
+      surfaceAlt: "#e0e7ff",
+      background: "#eef2ff",
+      text: "#141136",
+      mutedText: "#393463",
+      border: "#63699e",
+    },
+    dark: {
+      primary: "#a5b4fc",
+      primaryContrast: "#110e33",
+      accent: "#fde68a",
+      surface: "#111735",
+      surfaceAlt: "#1a2247",
+      background: "#090c20",
+      text: "#eef2ff",
+      mutedText: "#cbc9ed",
+      border: "#a0ace0",
+    },
+  },
+  "ca-phe": {
+    light: {
+      primary: "#7c2d12",
+      primaryContrast: "#ffffff",
+      accent: "#57534e",
+      surface: "#fffcf9",
+      surfaceAlt: "#f0e5da",
+      background: "#faf5f0",
+      text: "#21120b",
+      mutedText: "#52392d",
+      border: "#88705a",
+    },
+    dark: {
+      primary: "#fdba74",
+      primaryContrast: "#260f05",
+      accent: "#d6d3d1",
+      surface: "#271a12",
+      surfaceAlt: "#35251a",
+      background: "#170e09",
+      text: "#fbf3eb",
+      mutedText: "#e3cfc2",
+      border: "#c9ac93",
+    },
+  },
+  "rung-tre": {
+    light: {
+      primary: "#146c34",
+      primaryContrast: "#ffffff",
+      accent: "#0f766e",
+      surface: "#f8fffb",
+      surfaceAlt: "#dcfce7",
+      background: "#f0fdf4",
+      text: "#0a2112",
+      mutedText: "#294d36",
+      border: "#497953",
+    },
+    dark: {
+      primary: "#86efac",
+      primaryContrast: "#05210f",
+      accent: "#5eead4",
+      surface: "#0c2815",
+      surfaceAlt: "#15381f",
+      background: "#06170c",
+      text: "#ecfdf3",
+      mutedText: "#c2e6d0",
+      border: "#8cc99a",
+    },
+  },
+  "bang-lang": {
+    light: {
+      primary: "#6d28d9",
+      primaryContrast: "#ffffff",
+      accent: "#be185d",
+      surface: "#fdfaff",
+      surfaceAlt: "#f3e8ff",
+      background: "#faf5ff",
+      text: "#1c0d36",
+      mutedText: "#48326b",
+      border: "#8564a0",
+    },
+    dark: {
+      primary: "#c4b5fd",
+      primaryContrast: "#1a0938",
+      accent: "#f9a8d4",
+      surface: "#211035",
+      surfaceAlt: "#2e1947",
+      background: "#130922",
+      text: "#f5f3ff",
+      mutedText: "#d8ccf2",
+      border: "#c4a0df",
+    },
+  },
+  "dieu-giay": {
+    light: {
+      primary: "#0369a1",
+      primaryContrast: "#ffffff",
+      accent: "#c2410c",
+      surface: "#f9fdff",
+      surfaceAlt: "#e0f2fe",
+      background: "#f0f9ff",
+      text: "#081e2e",
+      mutedText: "#294961",
+      border: "#4a7795",
+    },
+    dark: {
+      primary: "#7dd3fc",
+      primaryContrast: "#061f30",
+      accent: "#fdba74",
+      surface: "#0a2438",
+      surfaceAlt: "#12334a",
+      background: "#051522",
+      text: "#f0f9ff",
+      mutedText: "#c4dfef",
+      border: "#8fc4e1",
+    },
+  },
+  "vinh-da": {
+    light: {
+      primary: "#046c4e",
+      primaryContrast: "#ffffff",
+      accent: "#334155",
+      surface: "#f7fffb",
+      surfaceAlt: "#d1fae5",
+      background: "#ecfdf5",
+      text: "#062119",
+      mutedText: "#264d41",
+      border: "#457e67",
+    },
+    dark: {
+      primary: "#6ee7b7",
+      primaryContrast: "#042419",
+      accent: "#cbd5e1",
+      surface: "#09281d",
+      surfaceAlt: "#11392a",
+      background: "#04170f",
+      text: "#ecfdf5",
+      mutedText: "#bfe6d7",
+      border: "#87cbb0",
+    },
+  },
+  "dem-sao": {
+    light: {
+      primary: "#1e3a8a",
+      primaryContrast: "#ffffff",
+      accent: "#a16207",
+      surface: "#f9fbff",
+      surfaceAlt: "#dbeafe",
+      background: "#eff6ff",
+      text: "#0a1530",
+      mutedText: "#2c3e66",
+      border: "#58769c",
     },
     dark: {
       primary: "#93c5fd",
-      primaryContrast: "#081a36",
-      accent: "#7dd3fc",
-      surface: "#0d1626",
-      surfaceAlt: "#152238",
-      background: "#070d18",
-      text: "#f0f6ff",
-      mutedText: "#c1d4ec",
-      border: "#8ea5c4",
+      primaryContrast: "#071533",
+      accent: "#fde047",
+      surface: "#0b1934",
+      surfaceAlt: "#132647",
+      background: "#050d20",
+      text: "#eff6ff",
+      mutedText: "#c4d6f2",
+      border: "#95b4e0",
+    },
+  },
+  "hoa-mai": {
+    light: {
+      primary: "#8f5305",
+      primaryContrast: "#ffffff",
+      accent: "#b91c1c",
+      surface: "#fffef7",
+      surfaceAlt: "#fef9c3",
+      background: "#fefce8",
+      text: "#241304",
+      mutedText: "#573919",
+      border: "#8b762d",
+    },
+    dark: {
+      primary: "#fde047",
+      primaryContrast: "#241802",
+      accent: "#fca5a5",
+      surface: "#2a2207",
+      surfaceAlt: "#3b300d",
+      background: "#191403",
+      text: "#fffbeb",
+      mutedText: "#ebd9b2",
+      border: "#d4c16e",
     },
   },
 };
@@ -364,10 +565,51 @@ export const DEFAULT_THEME: ThemeDto = {
   motif: "none",
 };
 
+function makeBuiltinTheme(
+  key: Exclude<BundledArtworkKey, "default">,
+  order: number,
+  kind: ThemeKind = "STANDARD",
+  season?: ThemeSeason,
+): ThemeDto {
+  const copy = BUILTIN_THEME_COPY[key];
+  return {
+    key,
+    name: copy.name,
+    tagline: copy.tagline,
+    order,
+    enabled: true,
+    kind,
+    ...(season ? { season } : {}),
+    palette: BUILTIN_PALETTES[key],
+    artworkKey: key,
+    motif: key,
+  };
+}
+
+export const BUILTIN_THEMES: readonly ThemeDto[] = [
+  DEFAULT_THEME,
+  makeBuiltinTheme("sen-hong", 1),
+  makeBuiltinTheme("den-long", 2),
+  makeBuiltinTheme("ruong-bac-thang", 3),
+  makeBuiltinTheme("bien-xanh", 4),
+  makeBuiltinTheme("xuan", 5, "SEASONAL", "SPRING"),
+  makeBuiltinTheme("ha", 6, "SEASONAL", "SUMMER"),
+  makeBuiltinTheme("thu", 7, "SEASONAL", "AUTUMN"),
+  makeBuiltinTheme("dong", 8, "SEASONAL", "WINTER"),
+  makeBuiltinTheme("trang-ram", 9),
+  makeBuiltinTheme("ca-phe", 10),
+  makeBuiltinTheme("rung-tre", 11),
+  makeBuiltinTheme("bang-lang", 12),
+  makeBuiltinTheme("dieu-giay", 13),
+  makeBuiltinTheme("vinh-da", 14),
+  makeBuiltinTheme("dem-sao", 15),
+  makeBuiltinTheme("hoa-mai", 16),
+];
+
 export const DEFAULT_APPEARANCE: AppearancePayload = {
-  themes: [DEFAULT_THEME],
+  themes: [...BUILTIN_THEMES],
   appearance: {
-    seasonalEnabled: false,
+    seasonalEnabled: true,
     activeSeasonalThemeKey: null,
     defaultThemeKey: "default",
   },
@@ -401,6 +643,30 @@ export function normalizeMotifKey(value: unknown): BundledMotifKey {
     : "none";
 }
 
+export const HERO_BACKDROP_GRADIENTS: Record<BundledArtworkKey, string> = {
+  default: "linear-gradient(180deg, #0f172a 0%, #1e3a8a 52%, #0f766e 100%)",
+  "sen-hong": "linear-gradient(180deg, #fce7f3 0%, #fbcfe8 48%, #0d9488 78%, #064e3b 100%)",
+  "den-long": "linear-gradient(180deg, #2e1025 0%, #7c2d12 52%, #b45309 100%)",
+  "ruong-bac-thang": "linear-gradient(180deg, #fef08a 0%, #fde68a 46%, #15803d 84%, #14532d 100%)",
+  "bien-xanh": "linear-gradient(180deg, #38bdf8 0%, #bae6fd 52%, #06b6d4 82%, #0369a1 100%)",
+  xuan: "linear-gradient(180deg, #ffe4e6 0%, #fecdd3 55%, #4ade80 86%, #16a34a 100%)",
+  ha: "linear-gradient(180deg, #0284c7 0%, #38bdf8 50%, #0369a1 84%, #0c4a6e 100%)",
+  thu: "linear-gradient(180deg, #fde68a 0%, #fdba74 52%, #d97706 86%, #92400e 100%)",
+  dong: "linear-gradient(180deg, #1e3a8a 0%, #60a5fa 52%, #475569 86%, #334155 100%)",
+  "trang-ram": "linear-gradient(180deg, #1e1b4b 0%, #3730a3 56%, #1e1b4b 82%, #0f0d2e 100%)",
+  "ca-phe": "linear-gradient(180deg, #431407 0%, #7c2d12 55%, #9a3412 100%)",
+  "rung-tre": "linear-gradient(180deg, #dcfce7 0%, #86efac 52%, #14532d 100%)",
+  "bang-lang": "linear-gradient(180deg, #ede9fe 0%, #ddd6fe 56%, #c4b5fd 100%)",
+  "dieu-giay": "linear-gradient(180deg, #0284c7 0%, #7dd3fc 56%, #86efac 88%, #16a34a 100%)",
+  "vinh-da": "linear-gradient(180deg, #a7f3d0 0%, #d1fae5 52%, #10b981 84%, #047857 100%)",
+  "dem-sao": "linear-gradient(180deg, #050a1f 0%, #172554 55%, #1e40af 100%)",
+  "hoa-mai": "linear-gradient(180deg, #7f1d1d 0%, #b91c1c 52%, #d97706 100%)",
+};
+
+export function themeHeroBackdropCss(artworkKey: string): string {
+  return HERO_BACKDROP_GRADIENTS[normalizeArtworkKey(artworkKey)];
+}
+
 export function themeArtworkUrl(artworkKey: string): string {
   return `/themes/${normalizeArtworkKey(artworkKey)}.svg`;
 }
@@ -420,14 +686,18 @@ export function parseHexRgb(hex: string): [number, number, number] | null {
   ];
 }
 
+function relativeLuminanceRgb(r: number, g: number, b: number): number {
+  const ch = (channel: number) => {
+    const s = Math.max(0, Math.min(255, Math.round(channel))) / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
+}
+
 export function relativeLuminance(hex: string): number {
   const rgb = parseHexRgb(hex);
   if (!rgb) return 0;
-  const [r, g, b] = rgb.map((channel) => {
-    const s = channel / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return relativeLuminanceRgb(rgb[0], rgb[1], rgb[2]);
 }
 
 export function contrastRatio(fg: string, bg: string): number {
@@ -437,6 +707,55 @@ export function contrastRatio(fg: string, bg: string): number {
   const lighter = Math.max(l1, l2);
   const darker = Math.min(l1, l2);
   return Math.round(((lighter + 0.05) / (darker + 0.05)) * 100) / 100;
+}
+
+export const PRIMARY_GRADIENT_SAMPLE_STEPS = 64;
+export const PRIMARY_GRADIENT_MIN_CONTRAST = 4.7;
+
+/**
+ * Samples sRGB stops along `fromHex -> toHex` (inclusive of both endpoints)
+ * and returns the worst-case contrast ratio against `labelHex`.
+ */
+export function minGradientContrastRatio(
+  fromHex: string,
+  toHex: string,
+  labelHex: string,
+  steps = PRIMARY_GRADIENT_SAMPLE_STEPS,
+): number {
+  const a = parseHexRgb(fromHex);
+  const b = parseHexRgb(toHex);
+  const f = parseHexRgb(labelHex);
+  if (!a || !b || !f) return 0;
+  const intervals = Math.max(1, Math.floor(steps));
+  const lf = relativeLuminanceRgb(f[0], f[1], f[2]);
+  let min = Number.POSITIVE_INFINITY;
+  for (let i = 0; i <= intervals; i++) {
+    const t = i / intervals;
+    const lb = relativeLuminanceRgb(
+      a[0] + (b[0] - a[0]) * t,
+      a[1] + (b[1] - a[1]) * t,
+      a[2] + (b[2] - a[2]) * t,
+    );
+    const ratio = (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05);
+    if (ratio < min) min = ratio;
+  }
+  return min;
+}
+
+export function isPrimaryGradientSafe(
+  primary: string,
+  accent: string,
+  primaryContrast: string,
+  minRatio = PRIMARY_GRADIENT_MIN_CONTRAST,
+  steps = PRIMARY_GRADIENT_SAMPLE_STEPS,
+): boolean {
+  return minGradientContrastRatio(primary, accent, primaryContrast, steps) >= minRatio;
+}
+
+export function resolvePrimaryGradientEnd(palette: ThemeModePalette): string {
+  return isPrimaryGradientSafe(palette.primary, palette.accent, palette.primaryContrast)
+    ? palette.accent
+    : palette.primary;
 }
 
 export function auditModePaletteContrast(palette: ThemeModePalette): ContrastCheckResult[] {
@@ -748,6 +1067,15 @@ export function buildThemeCssVariables(palette: ThemePalette): Record<string, st
   const l = palette.light;
   const d = palette.dark;
   const ld = (lightHex: string, darkHex: string) => `light-dark(${lightHex}, ${darkHex})`;
+  const lGradSafe = isPrimaryGradientSafe(l.primary, l.accent, l.primaryContrast);
+  const dGradSafe = isPrimaryGradientSafe(d.primary, d.accent, d.primaryContrast);
+  const gradientCss =
+    !lGradSafe && !dGradSafe
+      ? "none"
+      : `linear-gradient(135deg, ${ld(l.primary, d.primary)} 0%, ${ld(
+          lGradSafe ? l.accent : l.primary,
+          dGradSafe ? d.accent : d.primary,
+        )} 100%)`;
   return {
     "--sv-t-page": ld(l.background, d.background),
     "--sv-t-canvas": ld(l.surfaceAlt, d.surfaceAlt),
@@ -798,6 +1126,7 @@ export function buildThemeCssVariables(palette: ThemePalette): Record<string, st
       `color-mix(in srgb, ${l.primary} 24%, ${l.border})`,
       `color-mix(in srgb, ${d.primary} 30%, ${d.border})`,
     ),
+    "--sv-t-gradient": gradientCss,
   };
 }
 
@@ -806,6 +1135,9 @@ export function buildFlatThemeCssVariables(
   mode: "light" | "dark",
 ): Record<string, string> {
   const isDark = mode === "dark";
+  const gradientCss = isPrimaryGradientSafe(palette.primary, palette.accent, palette.primaryContrast)
+    ? `linear-gradient(135deg, ${palette.primary} 0%, ${palette.accent} 100%)`
+    : "none";
   return {
     "--sv-t-page": palette.background,
     "--sv-t-canvas": palette.surfaceAlt,
@@ -835,6 +1167,7 @@ export function buildFlatThemeCssVariables(
     "--sv-t-track-bg": `color-mix(in srgb, ${palette.primary} ${isDark ? 22 : 18}%, ${palette.surfaceAlt})`,
     "--sv-t-tag-bg": `color-mix(in srgb, ${palette.primary} ${isDark ? 18 : 11}%, ${palette.surface})`,
     "--sv-t-tag-border": `color-mix(in srgb, ${palette.primary} ${isDark ? 30 : 24}%, ${palette.border})`,
+    "--sv-t-gradient": gradientCss,
   };
 }
 

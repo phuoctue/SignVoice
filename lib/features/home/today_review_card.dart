@@ -225,7 +225,7 @@ class _TodayReviewCardState extends State<TodayReviewCard>
             style: const TextStyle(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 8),
-          LinearProgressIndicator(
+          ThemeGradientProgressBar(
             value: ratio,
             minHeight: 5,
             borderRadius: BorderRadius.circular(8),

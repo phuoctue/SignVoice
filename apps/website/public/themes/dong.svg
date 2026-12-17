@@ -1,29 +1,37 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Mua Dong">
-  <defs>
+<defs>
     <linearGradient id="do-sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#dbeafe"/>
-      <stop offset="55%" stop-color="#e0f2fe"/>
-      <stop offset="100%" stop-color="#f8fafc"/>
+      <stop offset="0%" stop-color="#1e3a8a"/>
+      <stop offset="52%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#e0f2fe"/>
     </linearGradient>
     <linearGradient id="do-hill" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#64748b"/>
-      <stop offset="100%" stop-color="#334155"/>
+      <stop offset="0%" stop-color="#475569"/>
+      <stop offset="100%" stop-color="#1e293b"/>
     </linearGradient>
   </defs>
   <rect width="320" height="180" fill="url(#do-sky)"/>
-  <circle cx="248" cy="42" r="20" fill="#ffffff" opacity="0.9"/>
-  <path d="M0 116 L76 68 L152 106 L236 62 L320 108 L320 180 L0 180 Z" fill="#94a3b8" opacity="0.55"/>
-  <path d="M0 132 Q92 104 188 128 T320 118 L320 180 L0 180 Z" fill="url(#do-hill)"/>
-  <path d="M0 150 Q112 134 220 152 T320 144 L320 180 L0 180 Z" fill="#e2e8f0"/>
-  <g fill="#1e3a5f">
-    <polygon points="48,154 64,104 80,154"/>
-    <polygon points="82,158 96,118 110,158"/>
-    <polygon points="246,156 262,108 278,156"/>
+  <circle cx="246" cy="42" r="30" fill="#e0f2fe" opacity="0.35"/>
+  <circle cx="246" cy="42" r="18" fill="#f8fafc"/>
+  <path d="M0 112 L72 58 L148 98 L228 52 L320 100 L320 180 L0 180 Z" fill="#93c5fd" opacity="0.45"/>
+  <path d="M72 58 L54 72 L72 68 L90 73 Z" fill="#f8fafc" opacity="0.85"/>
+  <path d="M228 52 L208 68 L228 63 L248 69 Z" fill="#f8fafc" opacity="0.85"/>
+  <path d="M0 128 Q94 98 190 124 T320 114 L320 180 L0 180 Z" fill="url(#do-hill)"/>
+  <path d="M0 148 Q112 130 220 150 T320 140 L320 180 L0 180 Z" fill="#dbeafe"/>
+  <g fill="#0f172a">
+    <polygon points="38,154 56,98 74,154"/>
+    <polygon points="72,158 88,112 104,158"/>
+    <polygon points="248,154 266,100 284,154"/>
+  </g>
+  <g transform="translate(166,136)">
+    <rect x="-16" y="0" width="32" height="18" fill="#334155"/>
+    <polygon points="-22,1 0,-14 22,1" fill="#f8fafc"/>
+    <rect x="-6" y="5" width="12" height="9" rx="1.5" fill="#fde047"/>
   </g>
   <g fill="#ffffff" opacity="0.92">
-    <circle cx="38" cy="36" r="2.5"/><circle cx="96" cy="28" r="2"/><circle cx="144" cy="48" r="3"/>
-    <circle cx="192" cy="32" r="2.2"/><circle cx="288" cy="64" r="2.5"/><circle cx="118" cy="76" r="2"/>
-    <circle cx="210" cy="84" r="2.5"/><circle cx="64" cy="64" r="1.8"/><circle cx="170" cy="116" r="2"/>
+    <circle cx="38" cy="32" r="2.6"/><circle cx="96" cy="24" r="2.2"/><circle cx="144" cy="44" r="3"/>
+    <circle cx="192" cy="28" r="2.4"/><circle cx="288" cy="62" r="2.6"/><circle cx="118" cy="74" r="2.2"/>
+    <circle cx="206" cy="82" r="2.5"/><circle cx="64" cy="62" r="2"/><circle cx="156" cy="106" r="2.2"/>
   </g>
 </svg>

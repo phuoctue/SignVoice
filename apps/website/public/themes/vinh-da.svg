@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Vinh da xanh">
+<defs>
+    <linearGradient id="vd-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#a7f3d0"/>
+      <stop offset="55%" stop-color="#d1fae5"/>
+      <stop offset="100%" stop-color="#fef9c3"/>
+    </linearGradient>
+    <linearGradient id="vd-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="55%" stop-color="#047857"/>
+      <stop offset="100%" stop-color="#064e3b"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#vd-sky)"/>
+  <circle cx="256" cy="38" r="22" fill="#fde68a" opacity="0.9"/>
+  <path d="M18 112 L32 58 Q46 42 60 60 L74 112 Z" fill="#64748b" opacity="0.55"/>
+  <path d="M214 112 L232 48 Q248 30 266 50 L286 112 Z" fill="#475569" opacity="0.68"/>
+  <rect y="108" width="320" height="72" fill="url(#vd-water)"/>
+  <path d="M72 116 L88 42 Q104 22 122 44 L134 72 Q146 52 160 68 L174 116 Z" fill="#334155"/>
+  <path d="M88 42 Q104 22 122 44 Q106 48 88 42 Z" fill="#15803d"/>
+  <path d="M136 68 Q148 52 160 68 Q148 72 136 68 Z" fill="#16a34a"/>
+  <path d="M236 122 L248 68 Q262 52 276 70 L292 122 Z" fill="#1e293b"/>
+  <path d="M248 68 Q262 52 276 70 Q262 73 248 68 Z" fill="#15803d"/>
+  <rect x="54" y="96" width="140" height="8" rx="4" fill="#ecfdf5" opacity="0.52"/>
+  <rect x="84" y="124" width="76" height="3.5" rx="1.75" fill="#6ee7b7" opacity="0.65"/>
+  <rect x="98" y="134" width="48" height="3" rx="1.5" fill="#a7f3d0" opacity="0.55"/>
+  <g transform="translate(192,142)">
+    <path d="M-22 0 L22 0 L15 8 L-15 8 Z" fill="#78350f"/>
+    <path d="M-8 0 Q0 -8 8 0 Z" fill="#fde68a"/>
+    <path d="M12 -14 L18 0 L4 -4 Z" fill="#b45309"/>
+  </g>
+</svg>

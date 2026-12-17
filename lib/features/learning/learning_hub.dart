@@ -432,7 +432,7 @@ class _LearningHubState extends State<LearningHub> {
                     SignVoiceBadge(context.l10n.learnLearning),
                   if (topicProgress(topic) case final counts?) ...[
                     const SizedBox(height: 8),
-                    LinearProgressIndicator(
+                    ThemeGradientProgressBar(
                       value: (counts['total'] as num? ?? 0) == 0
                           ? 0
                           : ((counts['remembered'] as num? ?? 0) /
@@ -488,9 +488,10 @@ class _LearningHubState extends State<LearningHub> {
             const SizedBox(height: 16),
             ClipRRect(
               borderRadius: BorderRadius.circular(8),
-              child: LinearProgressIndicator(
+              child: ThemeGradientProgressBar(
                 value: total == 0 ? 0 : remembered / total,
                 minHeight: 8,
+                borderRadius: BorderRadius.circular(8),
               ),
             ),
             const SizedBox(height: 8),

@@ -65,8 +65,8 @@ function seedThemes() {
       artworkKey: "sen-hong",
       motif: "sen-hong",
       palette: {
-        light: { primary: "#b8295c", primaryContrast: "#ffffff", accent: "#0f766e", surface: "#ffffff", surfaceAlt: "#fdf2f6", background: "#fff8fa", text: "#2a101b", mutedText: "#5c3646", border: "#7e5466" },
-        dark: { primary: "#f9a8c9", primaryContrast: "#2c0918", accent: "#5eead4", surface: "#1d1018", surfaceAlt: "#291622", background: "#130910", text: "#fdf2f7", mutedText: "#e0bed0", border: "#b48da0" },
+        light: { primary: "#9d174d", primaryContrast: "#ffffff", accent: "#166534", surface: "#fff9fc", surfaceAlt: "#fce7f3", background: "#fdf2f8", text: "#260b17", mutedText: "#592b40", border: "#9d5276" },
+        dark: { primary: "#f9a8d4", primaryContrast: "#240615", accent: "#86efac", surface: "#1f0b17", surfaceAlt: "#2a1020", background: "#12060d", text: "#fdf2f8", mutedText: "#ebc5d9", border: "#d49ab8" },
       },
     },
     {
@@ -80,8 +80,8 @@ function seedThemes() {
       artworkKey: "den-long",
       motif: "den-long",
       palette: {
-        light: { primary: "#b42318", primaryContrast: "#ffffff", accent: "#b45309", surface: "#fffdf9", surfaceAlt: "#fdf3e7", background: "#fefaf4", text: "#27140c", mutedText: "#5c3a28", border: "#7c5a46" },
-        dark: { primary: "#fca59b", primaryContrast: "#2e0a07", accent: "#fbbf24", surface: "#1e130f", surfaceAlt: "#2b1b15", background: "#140c09", text: "#fef5ed", mutedText: "#e2c5b5", border: "#b89785" },
+        light: { primary: "#991b1b", primaryContrast: "#ffffff", accent: "#92400e", surface: "#fffafa", surfaceAlt: "#fee2e2", background: "#fef2f2", text: "#261009", mutedText: "#5c3122", border: "#a45151" },
+        dark: { primary: "#fca5a5", primaryContrast: "#2b0806", accent: "#fcd34d", surface: "#280e0e", surfaceAlt: "#381515", background: "#180707", text: "#fff5ed", mutedText: "#ebd0c3", border: "#d99b9b" },
       },
     },
     {
@@ -95,8 +95,8 @@ function seedThemes() {
       artworkKey: "ruong-bac-thang",
       motif: "ruong-bac-thang",
       palette: {
-        light: { primary: "#1f6f3d", primaryContrast: "#ffffff", accent: "#a16207", surface: "#ffffff", surfaceAlt: "#f1f7ef", background: "#f8fbf6", text: "#102116", mutedText: "#395442", border: "#53705a" },
-        dark: { primary: "#86efac", primaryContrast: "#062512", accent: "#facc15", surface: "#0f1c14", surfaceAlt: "#17291e", background: "#09120c", text: "#f1faee", mutedText: "#bfd8c6", border: "#8ca894" },
+        light: { primary: "#166534", primaryContrast: "#ffffff", accent: "#854d0e", surface: "#fcfff5", surfaceAlt: "#ecfccb", background: "#f7fee7", text: "#0c2214", mutedText: "#2c4f38", border: "#637b38" },
+        dark: { primary: "#86efac", primaryContrast: "#052110", accent: "#fde047", surface: "#18230c", surfaceAlt: "#223113", background: "#0d1405", text: "#f0fdf4", mutedText: "#c6e6d0", border: "#b0c787" },
       },
     },
     {
@@ -110,8 +110,8 @@ function seedThemes() {
       artworkKey: "bien-xanh",
       motif: "bien-xanh",
       palette: {
-        light: { primary: "#0b6b7c", primaryContrast: "#ffffff", accent: "#0284c7", surface: "#ffffff", surfaceAlt: "#edf8fa", background: "#f5fbfc", text: "#082026", mutedText: "#2e535c", border: "#4b6f78" },
-        dark: { primary: "#67e8f9", primaryContrast: "#04252c", accent: "#38bdf8", surface: "#0b1b22", surfaceAlt: "#122832", background: "#061217", text: "#ecfeff", mutedText: "#b8dce4", border: "#84a9b3" },
+        light: { primary: "#155e75", primaryContrast: "#ffffff", accent: "#1e40af", surface: "#f7ffff", surfaceAlt: "#cffafe", background: "#ecfeff", text: "#072026", mutedText: "#284f58", border: "#447e86" },
+        dark: { primary: "#67e8f9", primaryContrast: "#04232a", accent: "#93c5fd", surface: "#08252c", surfaceAlt: "#10333c", background: "#041519", text: "#ecfeff", mutedText: "#bde3eb", border: "#83c7d1" },
       },
     },
     {
@@ -125,8 +125,8 @@ function seedThemes() {
       artworkKey: "xuan",
       motif: "xuan",
       palette: {
-        light: { primary: "#c0265e", primaryContrast: "#ffffff", accent: "#15803d", surface: "#ffffff", surfaceAlt: "#fff1f5", background: "#fff9fb", text: "#271019", mutedText: "#593544", border: "#7c5364" },
-        dark: { primary: "#fda4c4", primaryContrast: "#2e0817", accent: "#4ade80", surface: "#1c1016", surfaceAlt: "#281720", background: "#12090e", text: "#fff1f6", mutedText: "#dfc0cd", border: "#b48d9e" },
+        light: { primary: "#166534", primaryContrast: "#ffffff", accent: "#9d174d", surface: "#f8fffa", surfaceAlt: "#dcfce7", background: "#f0fdf4", text: "#260b13", mutedText: "#5c2c3a", border: "#467c58" },
+        dark: { primary: "#86efac", primaryContrast: "#290710", accent: "#f9a8d4", surface: "#0d2415", surfaceAlt: "#15321f", background: "#06150b", text: "#fff1f3", mutedText: "#ecc6cf", border: "#8ac9a0" },
       },
     },
     {
@@ -140,8 +140,8 @@ function seedThemes() {
       artworkKey: "ha",
       motif: "ha",
       palette: {
-        light: { primary: "#c2410c", primaryContrast: "#ffffff", accent: "#0369a1", surface: "#ffffff", surfaceAlt: "#fff5eb", background: "#fffaf5", text: "#261308", mutedText: "#5c3a25", border: "#7d5942" },
-        dark: { primary: "#fdba74", primaryContrast: "#2c1004", accent: "#38bdf8", surface: "#1e130c", surfaceAlt: "#2b1c12", background: "#140c07", text: "#fff7ed", mutedText: "#e3c8b4", border: "#b89780" },
+        light: { primary: "#075985", primaryContrast: "#ffffff", accent: "#9a3412", surface: "#f8fcff", surfaceAlt: "#e0f2fe", background: "#f0f9ff", text: "#261107", mutedText: "#5c3420", border: "#4b7895" },
+        dark: { primary: "#7dd3fc", primaryContrast: "#290e04", accent: "#fdba74", surface: "#0c202f", surfaceAlt: "#132e41", background: "#06121b", text: "#fff7ed", mutedText: "#ebd0bd", border: "#90bddb" },
       },
     },
     {
@@ -155,8 +155,8 @@ function seedThemes() {
       artworkKey: "thu",
       motif: "thu",
       palette: {
-        light: { primary: "#9a4b0b", primaryContrast: "#ffffff", accent: "#b45309", surface: "#fffdf8", surfaceAlt: "#f9f2e3", background: "#fcf9f2", text: "#25180b", mutedText: "#58412a", border: "#745f43" },
-        dark: { primary: "#fcd34d", primaryContrast: "#291803", accent: "#f59e0b", surface: "#1c150c", surfaceAlt: "#281f13", background: "#120d07", text: "#fef9ec", mutedText: "#dfd0b6", border: "#b09d81" },
+        light: { primary: "#9a3412", primaryContrast: "#ffffff", accent: "#854d0e", surface: "#fffcf8", surfaceAlt: "#ffedd5", background: "#fff7ed", text: "#241407", mutedText: "#573b20", border: "#98673f" },
+        dark: { primary: "#fdba74", primaryContrast: "#261403", accent: "#fde047", surface: "#2b1809", surfaceAlt: "#3b2310", background: "#190d04", text: "#fffbeb", mutedText: "#e8d6b7", border: "#d4ab87" },
       },
     },
     {
@@ -170,8 +170,128 @@ function seedThemes() {
       artworkKey: "dong",
       motif: "dong",
       palette: {
-        light: { primary: "#1e4b8a", primaryContrast: "#ffffff", accent: "#0284c7", surface: "#ffffff", surfaceAlt: "#eef4fb", background: "#f5f9fd", text: "#0c1a2e", mutedText: "#334a66", border: "#536b87" },
-        dark: { primary: "#93c5fd", primaryContrast: "#081a36", accent: "#7dd3fc", surface: "#0d1626", surfaceAlt: "#152238", background: "#070d18", text: "#f0f6ff", mutedText: "#c1d4ec", border: "#8ea5c4" },
+        light: { primary: "#3730a3", primaryContrast: "#ffffff", accent: "#155e75", surface: "#fafbff", surfaceAlt: "#e0e7ff", background: "#eef2ff", text: "#0c192e", mutedText: "#2e4566", border: "#6d71a5" },
+        dark: { primary: "#c7d2fe", primaryContrast: "#081933", accent: "#67e8f9", surface: "#151730", surfaceAlt: "#202241", background: "#0b0c1d", text: "#eff6ff", mutedText: "#c5d9f2", border: "#a9addb" },
+      },
+    },
+    {
+      key: "trang-ram",
+      name: "Trăng rằm",
+      tagline: "Đêm hội dưới ánh trăng",
+      order: 9,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "trang-ram",
+      motif: "trang-ram",
+      palette: {
+        light: { primary: "#4338ca", primaryContrast: "#ffffff", accent: "#a16207", surface: "#f8faff", surfaceAlt: "#e0e7ff", background: "#eef2ff", text: "#141136", mutedText: "#393463", border: "#63699e" },
+        dark: { primary: "#a5b4fc", primaryContrast: "#110e33", accent: "#fde68a", surface: "#111735", surfaceAlt: "#1a2247", background: "#090c20", text: "#eef2ff", mutedText: "#cbc9ed", border: "#a0ace0" },
+      },
+    },
+    {
+      key: "ca-phe",
+      name: "Cà phê sáng",
+      tagline: "Chút đậm đà buổi sớm",
+      order: 10,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "ca-phe",
+      motif: "ca-phe",
+      palette: {
+        light: { primary: "#7c2d12", primaryContrast: "#ffffff", accent: "#57534e", surface: "#fffcf9", surfaceAlt: "#f0e5da", background: "#faf5f0", text: "#21120b", mutedText: "#52392d", border: "#88705a" },
+        dark: { primary: "#fdba74", primaryContrast: "#260f05", accent: "#d6d3d1", surface: "#271a12", surfaceAlt: "#35251a", background: "#170e09", text: "#fbf3eb", mutedText: "#e3cfc2", border: "#c9ac93" },
+      },
+    },
+    {
+      key: "rung-tre",
+      name: "Rừng tre",
+      tagline: "Xanh mát bóng tre làng",
+      order: 11,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "rung-tre",
+      motif: "rung-tre",
+      palette: {
+        light: { primary: "#146c34", primaryContrast: "#ffffff", accent: "#0f766e", surface: "#f8fffb", surfaceAlt: "#dcfce7", background: "#f0fdf4", text: "#0a2112", mutedText: "#294d36", border: "#497953" },
+        dark: { primary: "#86efac", primaryContrast: "#05210f", accent: "#5eead4", surface: "#0c2815", surfaceAlt: "#15381f", background: "#06170c", text: "#ecfdf3", mutedText: "#c2e6d0", border: "#8cc99a" },
+      },
+    },
+    {
+      key: "bang-lang",
+      name: "Bằng lăng tím",
+      tagline: "Tím biếc mùa hè sân trường",
+      order: 12,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "bang-lang",
+      motif: "bang-lang",
+      palette: {
+        light: { primary: "#6d28d9", primaryContrast: "#ffffff", accent: "#be185d", surface: "#fdfaff", surfaceAlt: "#f3e8ff", background: "#faf5ff", text: "#1c0d36", mutedText: "#48326b", border: "#8564a0" },
+        dark: { primary: "#c4b5fd", primaryContrast: "#1a0938", accent: "#f9a8d4", surface: "#211035", surfaceAlt: "#2e1947", background: "#130922", text: "#f5f3ff", mutedText: "#d8ccf2", border: "#c4a0df" },
+      },
+    },
+    {
+      key: "dieu-giay",
+      name: "Diều giấy",
+      tagline: "Bay cao trên đồng gió",
+      order: 13,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "dieu-giay",
+      motif: "dieu-giay",
+      palette: {
+        light: { primary: "#0369a1", primaryContrast: "#ffffff", accent: "#c2410c", surface: "#f9fdff", surfaceAlt: "#e0f2fe", background: "#f0f9ff", text: "#081e2e", mutedText: "#294961", border: "#4a7795" },
+        dark: { primary: "#7dd3fc", primaryContrast: "#061f30", accent: "#fdba74", surface: "#0a2438", surfaceAlt: "#12334a", background: "#051522", text: "#f0f9ff", mutedText: "#c4dfef", border: "#8fc4e1" },
+      },
+    },
+    {
+      key: "vinh-da",
+      name: "Vịnh đá xanh",
+      tagline: "Núi đá giữa làn nước ngọc",
+      order: 14,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "vinh-da",
+      motif: "vinh-da",
+      palette: {
+        light: { primary: "#046c4e", primaryContrast: "#ffffff", accent: "#334155", surface: "#f7fffb", surfaceAlt: "#d1fae5", background: "#ecfdf5", text: "#062119", mutedText: "#264d41", border: "#457e67" },
+        dark: { primary: "#6ee7b7", primaryContrast: "#042419", accent: "#cbd5e1", surface: "#09281d", surfaceAlt: "#11392a", background: "#04170f", text: "#ecfdf5", mutedText: "#bfe6d7", border: "#87cbb0" },
+      },
+    },
+    {
+      key: "dem-sao",
+      name: "Đêm sao",
+      tagline: "Lấp lánh bầu trời quê",
+      order: 15,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "dem-sao",
+      motif: "dem-sao",
+      palette: {
+        light: { primary: "#1e3a8a", primaryContrast: "#ffffff", accent: "#a16207", surface: "#f9fbff", surfaceAlt: "#dbeafe", background: "#eff6ff", text: "#0a1530", mutedText: "#2c3e66", border: "#58769c" },
+        dark: { primary: "#93c5fd", primaryContrast: "#071533", accent: "#fde047", surface: "#0b1934", surfaceAlt: "#132647", background: "#050d20", text: "#eff6ff", mutedText: "#c4d6f2", border: "#95b4e0" },
+      },
+    },
+    {
+      key: "hoa-mai",
+      name: "Hoa mai",
+      tagline: "Sắc vàng đón Tết",
+      order: 16,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "hoa-mai",
+      motif: "hoa-mai",
+      palette: {
+        light: { primary: "#8f5305", primaryContrast: "#ffffff", accent: "#b91c1c", surface: "#fffef7", surfaceAlt: "#fef9c3", background: "#fefce8", text: "#241304", mutedText: "#573919", border: "#8b762d" },
+        dark: { primary: "#fde047", primaryContrast: "#241802", accent: "#fca5a5", surface: "#2a2207", surfaceAlt: "#3b300d", background: "#191403", text: "#fffbeb", mutedText: "#ebd9b2", border: "#d4c16e" },
       },
     },
   ];
@@ -218,6 +338,7 @@ function createMockState() {
       speechPitch: 1,
       autoSpeak: false,
     },
+    retention: null,
     patches: [],
   };
 }
@@ -381,7 +502,7 @@ async function attachRoutes(page, state) {
         today: { newWords: 4, reviewedWords: 8, minutes: 12 },
         goals: { newWords: 10, reviewedWords: 15, minutes: 15 },
         activity: [],
-        retention: { currentStreakDays: 5, longestStreakDays: 12, weeklyActiveDays: 4, weeklyMinutes: 45 },
+        retention: state.retention,
       });
     }
     if (pathname === "/api/v1/learning/progress/summary") {
@@ -501,20 +622,94 @@ async function auditRenderedContrast(page, label, selectors) {
       ];
     };
 
-    const effectiveBg = (el) => {
+    const splitCssLayers = (value) => {
+      if (!value || value === "none") return [];
+      const out = [];
+      let depth = 0;
+      let start = 0;
+      for (let i = 0; i < value.length; i++) {
+        const ch = value[i];
+        if (ch === "(") depth += 1;
+        else if (ch === ")") depth = Math.max(0, depth - 1);
+        else if (ch === "," && depth === 0) {
+          out.push(value.slice(start, i).trim());
+          start = i + 1;
+        }
+      }
+      if (start < value.length) out.push(value.slice(start).trim());
+      return out;
+    };
+
+    const extractGradientSamples = (layer) => {
+      if (!layer?.includes("linear-gradient(")) return null;
+      const colorTokens = layer.match(/rgba?\([^)]+\)|color\([^)]+\)|#[0-9a-fA-F]{3,8}\b/g);
+      if (!colorTokens || colorTokens.length < 2) return null;
+      const stops = colorTokens.map((tok) => parseColor(tok));
+      const samples = [];
+      for (let s = 0; s < stops.length - 1; s++) {
+        const a = stops[s];
+        const b = stops[s + 1];
+        for (let i = 0; i <= 64; i++) {
+          const t = i / 64;
+          samples.push([
+            Math.round(a[0] + (b[0] - a[0]) * t),
+            Math.round(a[1] + (b[1] - a[1]) * t),
+            Math.round(a[2] + (b[2] - a[2]) * t),
+            a[3] + (b[3] - a[3]) * t,
+          ]);
+        }
+      }
+      return samples;
+    };
+
+    const paintedBgs = (el) => {
       const layers = [];
       let cur = el;
       while (cur && cur.nodeType === 1) {
-        const bg = parseColor(getComputedStyle(cur).backgroundColor);
-        if (bg[3] > 0.001) layers.push(bg);
-        if (bg[3] >= 0.999) break;
+        const cs = getComputedStyle(cur);
+        const imgLayers = splitCssLayers(cs.backgroundImage);
+        const clipLayers = splitCssLayers(cs.backgroundClip);
+        const hasPaddingBoxLayer = imgLayers.some(
+          (_, idx) => clipLayers[idx % Math.max(1, clipLayers.length)] === "padding-box",
+        );
+        let occluded = false;
+        for (let idx = 0; idx < imgLayers.length; idx++) {
+          const clip = clipLayers[idx % Math.max(1, clipLayers.length)] || "border-box";
+          if (hasPaddingBoxLayer && clip === "border-box") continue;
+          const samples = extractGradientSamples(imgLayers[idx]);
+          if (samples?.some((c) => c[3] > 0.001)) {
+            layers.push(samples);
+            if (samples.every((c) => c[3] >= 0.999)) {
+              occluded = true;
+              break;
+            }
+          }
+        }
+        if (occluded) break;
+        const bg = parseColor(cs.backgroundColor);
+        if (bg[3] > 0.001) {
+          layers.push([bg]);
+          if (bg[3] >= 0.999) break;
+        }
         cur = cur.parentElement;
       }
-      let color = [255, 255, 255, 1];
+      let current = [[255, 255, 255, 1]];
       for (let i = layers.length - 1; i >= 0; i--) {
-        color = blendOver(layers[i], color);
+        const topSamples = layers[i];
+        if (topSamples.length === 1) {
+          const top = topSamples[0];
+          current = current.map((base) => blendOver(top, base));
+        } else {
+          const next = [];
+          for (const base of current) {
+            for (const top of topSamples) {
+              next.push(blendOver(top, base));
+            }
+          }
+          current = next;
+        }
       }
-      return color;
+      return current;
     };
 
     const luminance = ([r, g, b]) => {
@@ -552,24 +747,35 @@ async function auditRenderedContrast(page, label, selectors) {
       });
       for (const el of nodes) {
         const style = getComputedStyle(el);
-        const bg = effectiveBg(el);
-        const fg = blendOver(parseColor(style.color), bg);
+        const bgs = paintedBgs(el);
+        const fgRaw = parseColor(style.color);
+        let worstCr = Infinity;
+        let worstBg = bgs[0];
+        let worstFg = blendOver(fgRaw, bgs[0]);
+        for (const candidateBg of bgs) {
+          const candidateFg = blendOver(fgRaw, candidateBg);
+          const candidateCr = ratio(candidateFg, candidateBg);
+          if (candidateCr < worstCr) {
+            worstCr = candidateCr;
+            worstBg = candidateBg;
+            worstFg = candidateFg;
+          }
+        }
         const fontSize = Number.parseFloat(style.fontSize) || 14;
         const fontWeight = Number.parseInt(style.fontWeight, 10) || 400;
         const isLarge = fontSize >= 24 || (fontSize >= 18.66 && fontWeight >= 700);
         const required = isLarge ? 3.0 : 4.5;
-        const cr = ratio(fg, bg);
         const disabled = Boolean(el.disabled || el.getAttribute("aria-disabled") === "true");
         checks.push({
           selector,
           text: (el.textContent || "").trim().slice(0, 40),
-          fg: toHex(fg),
-          bg: toHex(bg),
+          fg: toHex(worstFg),
+          bg: toHex(worstBg),
           fontSize,
           required,
-          ratio: cr,
+          ratio: worstCr,
           disabled,
-          pass: cr >= required,
+          pass: worstCr >= required,
         });
       }
     }
@@ -593,7 +799,7 @@ async function auditRenderedContrast(page, label, selectors) {
     headless: true,
   });
   try {
-    // 1. Missing /api/v1/appearance (404) silent fallback
+    // 1. Missing /api/v1/appearance (404) silent fallback to built-in 17-theme catalog + header button absent
     {
       const state = createMockState();
       state.appearanceStatus = 404;
@@ -602,30 +808,34 @@ async function auditRenderedContrast(page, label, selectors) {
       const page = await context.newPage();
       await attachRoutes(page, state);
       await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
-      await page.getByTestId("header-theme-button").click();
+      assert.equal(await page.getByTestId("header-theme-button").count(), 0, "Header theme button must be removed");
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
       assert.equal(await page.getByTestId("theme-option-default").count(), 1);
-      assert.equal(await page.getByTestId("theme-option-sen-hong").count(), 0);
-      assert.equal(await page.getByTestId("theme-option-seasonal").count(), 0);
+      assert.equal(await page.getByTestId("theme-option-sen-hong").count(), 1);
+      assert.equal(await page.getByTestId("theme-option-hoa-mai").count(), 1);
       await page.getByTestId("theme-picker-done").click();
       await context.close();
-      console.log("PASS 1: 404 /api/v1/appearance silent default fallback");
+      console.log("PASS 1: 404 /api/v1/appearance silent 17-theme fallback & header button removed");
     }
 
-    // 2. Desktop 1440px: Picker light/dark + 3 themes on Home + reload persistence + Profile & Learning spot-check
+    // 2. Desktop 1440px: Picker light/dark via Cá nhân > Giao diện & Trợ năng + Home hero band + reload persistence
     {
       const state = createMockState();
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       await seedSession(context, { "signvoice-theme": "light" });
       const page = await context.newPage();
       await attachRoutes(page, state);
-      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
-      await page.getByTestId("header-theme-button").waitFor({ state: "visible" });
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+      assert.equal(await page.getByTestId("header-theme-button").count(), 0);
+      await page.getByTestId("profile-theme-hero").waitFor({ state: "visible" });
 
       // Open picker in Light mode & verify radio group semantics + keyboard arrow selection + ARIA tree
-      await page.getByTestId("header-theme-button").click();
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
       await page.getByTestId("theme-option-sen-hong").waitFor({ state: "visible" });
+      await page.getByTestId("theme-option-trang-ram").waitFor({ state: "visible" });
 
       const dialog = page.getByTestId("theme-picker-dialog");
       assert.equal(await dialog.getByRole("radiogroup").count(), 2, "Picker must expose 2 labelled radiogroups");
@@ -700,14 +910,18 @@ async function auditRenderedContrast(page, label, selectors) {
       await page.waitForFunction(() => document.documentElement.dataset.theme === "sen-hong");
       await page.getByTestId("theme-picker-done").click();
       await page.getByTestId("theme-picker-dialog").waitFor({ state: "hidden" });
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+      await page.getByTestId("home-theme-hero").waitFor({ state: "visible" });
       await auditPage(page, "home-sen-hong-light-1440");
       await shot(page, "home-sen-hong-light-1440", false);
 
       // Theme 2 on Home: Đèn lồng phố cổ (Dark) — verify settled ENABLED retry pills meet WCAG AA
-      await page.getByTestId("header-theme-button").click();
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-option-den-long").click();
       await page.getByTestId("theme-mode-dark").click();
       await page.getByTestId("theme-picker-done").click();
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
       await page.waitForFunction(
         () =>
           document.documentElement.dataset.theme === "den-long" &&
@@ -723,10 +937,12 @@ async function auditRenderedContrast(page, label, selectors) {
       await shot(page, "home-den-long-dark-1440", false);
 
       // Theme 3 on Home: Biển xanh (Light)
-      await page.getByTestId("header-theme-button").click();
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-option-bien-xanh").click();
       await page.getByTestId("theme-mode-light").click();
       await page.getByTestId("theme-picker-done").click();
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
       await page.waitForFunction(
         () =>
           document.documentElement.dataset.theme === "bien-xanh" &&
@@ -760,7 +976,7 @@ async function auditRenderedContrast(page, label, selectors) {
       const page = await context.newPage();
       await attachRoutes(page, state);
       await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
-      await page.getByTestId("header-theme-button").waitFor({ state: "visible" });
+      assert.equal(await page.getByTestId("header-theme-button").count(), 0);
 
       const homeMatrixSelectors = [
         ".home-review-stale-retry",
@@ -774,7 +990,7 @@ async function auditRenderedContrast(page, label, selectors) {
         ".home-review-meta-pill",
         ".home-review-goals-badge",
         'nav[data-testid="app-nav"] a[aria-current]',
-        '[data-testid="header-theme-button"]',
+        ".home-intro h1",
         ".home-card h3",
         ".home-card p",
       ];
@@ -844,7 +1060,8 @@ async function auditRenderedContrast(page, label, selectors) {
         }
       }
       await context.close();
-      console.log(`PASS 2B: Rendered WCAG AA contrast matrix passed (18/18 theme x mode combinations, ${checkedPairs} element checks)`);
+      const totalCombos = state.themes.length * 2;
+      console.log(`PASS 2B: Rendered WCAG AA contrast matrix passed (${totalCombos}/${totalCombos} theme x mode combinations, ${checkedPairs} element checks)`);
     }
 
     // 2C. No-flash reload under delayed /api/v1/appearance (cached custom theme + customized default)
@@ -910,7 +1127,7 @@ async function auditRenderedContrast(page, label, selectors) {
       }));
       assert.equal(midLoad.theme, "sen-hong");
       assert.equal(midLoad.custom, "1");
-      assert.ok(midLoad.primary.includes("#b8295c") || midLoad.primary.includes("#f9a8c9"));
+      assert.ok(midLoad.primary.includes("#9d174d") || midLoad.primary.includes("#f9a8d4"));
 
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -971,7 +1188,7 @@ async function auditRenderedContrast(page, label, selectors) {
         () =>
           document.documentElement.dataset.theme === "dong" &&
           document.documentElement.dataset.themeCustom === "1" &&
-          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#1e4b8a"),
+          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#3730a3"),
       );
       state.appearanceDelayMs = 600;
       state.lastSettingsGetAt = 0;
@@ -984,7 +1201,7 @@ async function auditRenderedContrast(page, label, selectors) {
       );
       const seasonalPaintLog = await page.evaluate(() => window.__themePaintLog || []);
       const seasonalFlashes = seasonalPaintLog.filter(
-        (s) => s.theme && (s.theme !== "dong" || s.custom !== "1" || !s.primary.includes("#1e4b8a")),
+        (s) => s.theme && (s.theme !== "dong" || s.custom !== "1" || !s.primary.includes("#3730a3")),
       );
       assert.deepEqual(
         seasonalFlashes,
@@ -1008,7 +1225,7 @@ async function auditRenderedContrast(page, label, selectors) {
         () =>
           document.documentElement.dataset.theme === "sen-hong" &&
           document.documentElement.dataset.themeCustom === "1" &&
-          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#b8295c"),
+          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#9d174d"),
       );
       state.appearanceDelayMs = 600;
       state.lastSettingsGetAt = 0;
@@ -1021,7 +1238,7 @@ async function auditRenderedContrast(page, label, selectors) {
       );
       const configuredDefaultPaintLog = await page.evaluate(() => window.__themePaintLog || []);
       const configuredDefaultFlashes = configuredDefaultPaintLog.filter(
-        (s) => s.theme && (s.theme !== "sen-hong" || s.custom !== "1" || !s.primary.includes("#b8295c")),
+        (s) => s.theme && (s.theme !== "sen-hong" || s.custom !== "1" || !s.primary.includes("#9d174d")),
       );
       assert.deepEqual(
         configuredDefaultFlashes,
@@ -1042,10 +1259,10 @@ async function auditRenderedContrast(page, label, selectors) {
       await seedSession(context, { "signvoice-theme": "light", "signvoice-appearance-theme": "default" });
       const page = await context.newPage();
       await attachRoutes(page, state);
-      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
       await page.waitForFunction(() => document.documentElement.dataset.theme === "sen-hong");
 
-      await page.getByTestId("header-theme-button").click();
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
       const defaultOpt = page.getByTestId("theme-option-default");
       assert.equal(await defaultOpt.locator('input[type="radio"]').isChecked(), true);
@@ -1279,6 +1496,208 @@ async function auditRenderedContrast(page, label, selectors) {
 
       await context.close();
       console.log("PASS 4: Admin CRUD, reorder, seasonal, contrast warnings, permissions, 360 & 1440");
+    }
+
+    // 5. THEMEMOREUIFIX1: retention slot collapses on missing data & renders on populated data;
+    //    hero focal artwork fits cleanly (contain) at narrow & wide; motif uses overscanned layer.
+    {
+      const state = createMockState();
+      state.settings.themeKey = "trang-ram";
+      state.settings.themeMode = "DARK";
+      state.settings.theme = "DARK";
+      state.retention = null;
+
+      const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+      await seedSession(context, { "signvoice-theme": "dark", "signvoice-appearance-theme": "trang-ram" });
+      const page = await context.newPage();
+      await attachRoutes(page, state);
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+      await page.waitForFunction(() => document.documentElement.dataset.theme === "trang-ram");
+
+      // Missing retention -> slot collapsed (no empty 10rem gap)
+      assert.equal(await page.locator('[data-testid="home-retention-slot"]').count(), 0);
+      assert.equal(await page.locator(".retention-card").count(), 0);
+
+      // Hero image uses contain + loading/decoding hints and fits inside .sv-hero-art without cropping
+      const heroCheck = await page.evaluate(() => {
+        const box = document.querySelector(".sv-hero-art")?.getBoundingClientRect();
+        const img = document.querySelector(".sv-hero-art img");
+        const imgRect = img?.getBoundingClientRect();
+        const cs = img ? getComputedStyle(img) : null;
+        const motifLayer = document.querySelector(".sv-theme-motif-layer");
+        return {
+          objectFit: cs?.objectFit,
+          loading: img?.getAttribute("loading"),
+          decoding: img?.getAttribute("decoding"),
+          fitsWidth: Boolean(box && imgRect && imgRect.width <= box.width + 1),
+          fitsHeight: Boolean(box && imgRect && imgRect.height <= box.height + 1),
+          hasMotifLayer: Boolean(motifLayer),
+        };
+      });
+      assert.equal(heroCheck.objectFit, "contain");
+      assert.equal(heroCheck.loading, "eager");
+      assert.equal(heroCheck.decoding, "async");
+      assert.equal(heroCheck.fitsWidth, true);
+      assert.equal(heroCheck.fitsHeight, true);
+      assert.equal(heroCheck.hasMotifLayer, true);
+
+      // Populated retention -> slot and retention card appear cleanly
+      state.retention = {
+        date: "2026-12-17",
+        timeZone: "Asia/Ho_Chi_Minh",
+        weekly: { unit: "words", target: 25, done: 14 },
+        streak: { days: 6, studiedToday: true, canExtendToday: false, recentDays: [], milestone: null },
+      };
+      await page.reload({ waitUntil: "networkidle" });
+      await page.locator('[data-testid="home-retention-slot"]').waitFor({ state: "visible" });
+      await page.locator(".retention-card").waitFor({ state: "visible" });
+      assert.equal(await page.locator('[data-testid="home-retention-slot"]').getAttribute("data-loading"), null);
+
+      await context.close();
+      console.log("PASS 5: THEMEMOREUIFIX1 retention collapse/populate, hero contain fit, and motif layer");
+    }
+
+    // 6. THEMEMOREUIFIX3 (R3 B2 + hero in high contrast):
+    //    Under prefers-contrast: more in light and dark modes with the reviewer's custom palette
+    //    in both slots (and opposing light surface in dark mode), checked seasonal/default rows
+    //    and cards reset full background to var(--surface) with >= 4.5:1 title contrast, and
+    //    .sv-hero-art is hidden on both Home and Profile in the production build.
+    {
+      const reviewerDarkPalette = {
+        primary: "#00c3db",
+        accent: "#ff24d0",
+        primaryContrast: "#0b1228",
+        surface: "#101010",
+        surfaceAlt: "#202020",
+        background: "#000000",
+        text: "#ffffff",
+        mutedText: "#dddddd",
+        border: "#888888",
+      };
+      const opposingLightPalette = {
+        primary: "#1d4ed8",
+        primaryContrast: "#ffffff",
+        accent: "#0f766e",
+        surface: "#ffffff",
+        surfaceAlt: "#f1f5f9",
+        background: "#f8fafc",
+        text: "#020617",
+        mutedText: "#334155",
+        border: "#64748b",
+      };
+
+      for (const mode of ["light", "dark"]) {
+        const upperMode = mode.toUpperCase();
+        const expectedSurface = mode === "light" ? "#ffffff" : "#0a0f1e";
+        const expectedInk = mode === "light" ? "#000000" : "#ffffff";
+
+        const state = createMockState();
+        state.appearance.seasonalEnabled = true;
+        state.appearance.activeSeasonalThemeKey = "dong";
+        state.settings.themeKey = "seasonal";
+        state.settings.themeMode = upperMode;
+        state.settings.theme = upperMode;
+        for (const t of state.themes) {
+          if (t.key === "dong" || t.key === "default") {
+            t.palette = { light: { ...reviewerDarkPalette }, dark: { ...reviewerDarkPalette } };
+          } else if (t.key === "sen-hong") {
+            t.palette = { light: { ...reviewerDarkPalette }, dark: { ...opposingLightPalette } };
+          }
+        }
+
+        const context = await browser.newContext({
+          viewport: { width: 1440, height: 900 },
+          contrast: "more",
+          colorScheme: mode,
+        });
+        await seedSession(context, {
+          "signvoice-theme": mode,
+          "signvoice-appearance-theme": "seasonal",
+        });
+        const page = await context.newPage();
+        await attachRoutes(page, state);
+
+        // Verify Home hides .sv-hero-art under prefers-contrast: more
+        await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+        await page.waitForFunction(
+          (m) =>
+            document.documentElement.dataset.theme === "dong" &&
+            document.documentElement.dataset.mode === m &&
+            window.matchMedia("(prefers-contrast: more)").matches,
+          mode,
+        );
+        const homeHeroStates = await page.evaluate(() =>
+          Array.from(document.querySelectorAll(".sv-hero-art")).map((el) => {
+            const cs = getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            return { display: cs.display, width: rect.width, height: rect.height };
+          }),
+        );
+        assert.ok(homeHeroStates.length >= 1, `Expected .sv-hero-art in Home DOM (${mode})`);
+        for (const h of homeHeroStates) {
+          assert.equal(h.display, "none", `Home .sv-hero-art must be hidden in contrast: more (${mode})`);
+          assert.equal(h.height, 0, `Home .sv-hero-art height must be 0 in contrast: more (${mode})`);
+        }
+
+        // Verify Profile hides .sv-hero-art under prefers-contrast: more
+        await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+        await page.getByTestId("profile-theme-hero").waitFor({ state: "visible" });
+        const profileHeroStates = await page.evaluate(() =>
+          Array.from(document.querySelectorAll(".sv-hero-art")).map((el) => {
+            const cs = getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            return { display: cs.display, width: rect.width, height: rect.height };
+          }),
+        );
+        assert.ok(profileHeroStates.length >= 1, `Expected .sv-hero-art in Profile DOM (${mode})`);
+        for (const h of profileHeroStates) {
+          assert.equal(h.display, "none", `Profile .sv-hero-art must be hidden in contrast: more (${mode})`);
+          assert.equal(h.height, 0, `Profile .sv-hero-art height must be 0 in contrast: more (${mode})`);
+        }
+
+        // Open picker and audit checked seasonal row, default row, and standard card
+        await page.getByTestId("profile-open-theme-picker").click();
+        await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
+
+        const checkOption = async (testId, titleSel, subSel) => {
+          const opt = page.getByTestId(testId);
+          await opt.click();
+          await page.waitForFunction(
+            (id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("data-checked") === "true",
+            testId,
+          );
+          const styles = await page.evaluate((id) => {
+            const el = document.querySelector(`[data-testid="${id}"]`);
+            const cs = getComputedStyle(el);
+            return {
+              backgroundImage: cs.backgroundImage,
+              transform: cs.transform,
+              borderTopStyle: cs.borderTopStyle,
+            };
+          }, testId);
+          assert.equal(styles.backgroundImage, "none", `${testId} (${mode}) must clear gradient background in high contrast`);
+          assert.equal(styles.transform, "none", `${testId} (${mode}) must reset transform in high contrast`);
+          assert.notEqual(styles.borderTopStyle, "none", `${testId} (${mode}) must keep visible border in high contrast`);
+
+          const checks = await auditRenderedContrast(page, `high-contrast:${testId}:${mode}`, [
+            `[data-testid="${testId}"][data-checked="true"] ${titleSel}`,
+            `[data-testid="${testId}"][data-checked="true"] ${subSel}`,
+          ]);
+          const titleCheck = checks.find((c) => c.selector.endsWith(titleSel));
+          assert.ok(titleCheck, `Expected title contrast check for ${testId} (${mode})`);
+          assert.equal(titleCheck.bg, expectedSurface, `${testId} (${mode}) painted bg must match var(--surface)`);
+          assert.equal(titleCheck.fg, expectedInk, `${testId} (${mode}) foreground must match var(--ink)`);
+          assert.ok(titleCheck.ratio >= 4.5, `${testId} (${mode}) title contrast ${titleCheck.ratio} < 4.5`);
+        };
+
+        await checkOption("theme-option-seasonal", ".sv-picker-row-title", ".sv-picker-row-sub");
+        await checkOption("theme-option-default", ".sv-picker-row-title", ".sv-picker-row-sub");
+        await checkOption("theme-option-sen-hong", ".sv-picker-card-copy strong", ".sv-picker-card-copy span");
+
+        await page.getByTestId("theme-picker-done").click();
+        await context.close();
+      }
+      console.log("PASS 6: THEMEMOREUIFIX3 high-contrast checked rows/cards (light & dark) and hidden hero on Home/Profile");
     }
 
     console.log("ALL THEMEWEB E2E CHECKS PASSED.");

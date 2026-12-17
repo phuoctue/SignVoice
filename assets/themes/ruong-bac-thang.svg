@@ -1,29 +1,35 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Ruong bac thang">
-  <defs>
+<defs>
     <linearGradient id="rbt-sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fef9c3"/>
-      <stop offset="55%" stop-color="#fde68a"/>
+      <stop offset="0%" stop-color="#fef08a"/>
+      <stop offset="48%" stop-color="#fde68a"/>
       <stop offset="100%" stop-color="#bbf7d0"/>
     </linearGradient>
     <linearGradient id="rbt-mtn" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#2e7d52"/>
-      <stop offset="100%" stop-color="#14532d"/>
+      <stop offset="0%" stop-color="#15803d"/>
+      <stop offset="100%" stop-color="#064e3b"/>
     </linearGradient>
   </defs>
   <rect width="320" height="180" fill="url(#rbt-sky)"/>
-  <circle cx="248" cy="40" r="24" fill="#f59e0b" opacity="0.9"/>
-  <circle cx="248" cy="40" r="34" fill="#fef08a" opacity="0.45"/>
-  <path d="M0 92 L64 46 L132 82 L204 42 L286 78 L320 62 L320 180 L0 180 Z" fill="url(#rbt-mtn)" opacity="0.55"/>
-  <path d="M0 102 Q76 72 162 96 T320 88 L320 180 L0 180 Z" fill="#15803d"/>
-  <path d="M0 114 Q84 88 170 110 T320 102 L320 180 L0 180 Z" fill="#22c55e"/>
-  <path d="M0 128 Q92 104 176 126 T320 118 L320 180 L0 180 Z" fill="#84cc16"/>
-  <path d="M0 144 Q98 122 184 142 T320 134 L320 180 L0 180 Z" fill="#eab308"/>
-  <path d="M0 160 Q106 140 192 158 T320 150 L320 180 L0 180 Z" fill="#ca8a04"/>
-  <path d="M0 114 Q84 88 170 110 T320 102" fill="none" stroke="#fef9c3" stroke-width="1.6" opacity="0.65"/>
-  <path d="M0 128 Q92 104 176 126 T320 118" fill="none" stroke="#fef9c3" stroke-width="1.6" opacity="0.65"/>
-  <path d="M0 144 Q98 122 184 142 T320 134" fill="none" stroke="#fef9c3" stroke-width="1.6" opacity="0.65"/>
-  <path d="M0 160 Q106 140 192 158 T320 150" fill="none" stroke="#fef9c3" stroke-width="1.6" opacity="0.6"/>
-  <rect x="44" y="34" width="46" height="10" rx="5" fill="#ffffff" opacity="0.72"/>
-  <rect x="64" y="42" width="32" height="8" rx="4" fill="#ffffff" opacity="0.58"/>
+  <circle cx="250" cy="36" r="38" fill="#fef9c3" opacity="0.55"/>
+  <circle cx="250" cy="36" r="22" fill="#f59e0b"/>
+  <path d="M0 84 L58 38 L120 72 L188 34 L256 68 L320 46 L320 180 L0 180 Z" fill="#34d399" opacity="0.45"/>
+  <path d="M0 96 L76 54 L148 86 L224 50 L320 84 L320 180 L0 180 Z" fill="url(#rbt-mtn)" opacity="0.78"/>
+  <path d="M0 104 Q82 74 166 98 T320 88 L320 180 L0 180 Z" fill="#15803d"/>
+  <path d="M0 117 Q88 90 174 113 T320 103 L320 180 L0 180 Z" fill="#22c55e"/>
+  <path d="M0 131 Q96 107 182 128 T320 118 L320 180 L0 180 Z" fill="#84cc16"/>
+  <path d="M0 146 Q104 125 190 144 T320 134 L320 180 L0 180 Z" fill="#eab308"/>
+  <path d="M0 162 Q112 144 198 160 T320 152 L320 180 L0 180 Z" fill="#ca8a04"/>
+  <path d="M0 117 Q88 90 174 113 T320 103" fill="none" stroke="#fef9c3" stroke-width="2" opacity="0.8"/>
+  <path d="M0 131 Q96 107 182 128 T320 118" fill="none" stroke="#fef9c3" stroke-width="2" opacity="0.8"/>
+  <path d="M0 146 Q104 125 190 144 T320 134" fill="none" stroke="#fef08a" stroke-width="2.2" opacity="0.85"/>
+  <path d="M0 162 Q112 144 198 160 T320 152" fill="none" stroke="#fef9c3" stroke-width="2" opacity="0.75"/>
+  <g transform="translate(86,96)">
+    <rect x="-10" y="0" width="20" height="12" fill="#78350f"/>
+    <polygon points="-15,1 0,-11 15,1" fill="#b45309"/>
+    <rect x="-3" y="4" width="6" height="8" fill="#fef08a"/>
+  </g>
+  <rect x="34" y="28" width="54" height="10" rx="5" fill="#ffffff" opacity="0.78"/>
+  <rect x="56" y="36" width="38" height="8" rx="4" fill="#ffffff" opacity="0.62"/>
 </svg>

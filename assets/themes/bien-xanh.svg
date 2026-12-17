@@ -1,32 +1,42 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Bien xanh">
-  <defs>
+<defs>
     <linearGradient id="bx-sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#e0f2fe"/>
-      <stop offset="60%" stop-color="#bae6fd"/>
-      <stop offset="100%" stop-color="#99f6e4"/>
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="55%" stop-color="#bae6fd"/>
+      <stop offset="100%" stop-color="#ccfbf1"/>
     </linearGradient>
     <linearGradient id="bx-sea" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#0ea5e9"/>
-      <stop offset="55%" stop-color="#0284c7"/>
-      <stop offset="100%" stop-color="#0b6b7c"/>
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="52%" stop-color="#0284c7"/>
+      <stop offset="100%" stop-color="#0e4f63"/>
     </linearGradient>
   </defs>
   <rect width="320" height="180" fill="url(#bx-sky)"/>
-  <circle cx="72" cy="40" r="20" fill="#fef08a"/>
-  <rect x="194" y="26" width="58" height="12" rx="6" fill="#ffffff" opacity="0.8"/>
-  <rect x="220" y="36" width="40" height="9" rx="4.5" fill="#ffffff" opacity="0.65"/>
-  <path d="M18 104 Q44 68 74 104 Z" fill="#0f766e" opacity="0.65"/>
-  <path d="M62 104 Q94 56 126 104 Z" fill="#0b6b7c" opacity="0.85"/>
-  <path d="M236 104 Q266 64 298 104 Z" fill="#0f766e" opacity="0.75"/>
-  <rect y="102" width="320" height="78" fill="url(#bx-sea)"/>
-  <path d="M0 126 Q40 116 80 126 T160 126 T240 126 T320 126 L320 180 L0 180 Z" fill="#0369a1" opacity="0.55"/>
-  <path d="M0 148 Q45 138 90 148 T180 148 T270 148 T320 148 L320 180 L0 180 Z" fill="#0f766e" opacity="0.6"/>
-  <path d="M24 126 Q52 120 80 126" fill="none" stroke="#e0f2fe" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
-  <path d="M196 144 Q228 137 260 144" fill="none" stroke="#ccfbf1" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
-  <g transform="translate(174,106)">
-    <path d="M-20 4 L20 4 L14 12 L-14 12 Z" fill="#1e293b"/>
-    <path d="M0 4 L0 -32 L20 -4 Z" fill="#ffffff"/>
-    <path d="M-2 4 L-2 -24 L-16 -2 Z" fill="#e0f2fe"/>
+  <circle cx="82" cy="40" r="30" fill="#fef9c3" opacity="0.48"/>
+  <circle cx="82" cy="40" r="18" fill="#fde047"/>
+  <rect x="192" y="24" width="64" height="12" rx="6" fill="#ffffff" opacity="0.85"/>
+  <rect x="216" y="34" width="44" height="9" rx="4.5" fill="#ffffff" opacity="0.7"/>
+  <path d="M12 102 Q44 62 78 102 Z" fill="#0f766e" opacity="0.75"/>
+  <path d="M58 102 Q96 48 134 102 Z" fill="#115e59"/>
+  <path d="M232 102 Q268 58 306 102 Z" fill="#0f766e" opacity="0.85"/>
+  <rect y="100" width="320" height="80" fill="url(#bx-sea)"/>
+  <path d="M0 124 Q45 114 90 124 T180 124 T270 124 T320 124 L320 180 L0 180 Z" fill="#0369a1" opacity="0.55"/>
+  <path d="M0 152 Q80 138 152 162 L152 180 L0 180 Z" fill="#fde68a"/>
+  <path d="M0 152 Q80 138 152 162" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.85"/>
+  <path d="M148 122 Q184 115 220 122" fill="none" stroke="#e0f2fe" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>
+  <path d="M210 144 Q248 136 286 144" fill="none" stroke="#99f6e4" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>
+  <g transform="translate(186,104)">
+    <path d="M-24 4 L24 4 L16 13 L-16 13 Z" fill="#78350f"/>
+    <path d="M1 4 L1 -38 L24 -3 Z" fill="#ffffff"/>
+    <path d="M-2 4 L-2 -28 L-19 -2 Z" fill="#fef3c7"/>
   </g>
+  <g transform="translate(34,154)">
+    <path d="M0 10 Q8 -24 24 -52" fill="none" stroke="#78350f" stroke-width="4.5" stroke-linecap="round"/>
+    <path d="M24 -52 Q4 -58 -8 -44" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>
+    <path d="M24 -52 Q16 -70 2 -68" fill="none" stroke="#16a34a" stroke-width="3.8" stroke-linecap="round"/>
+    <path d="M24 -52 Q42 -64 52 -50" fill="none" stroke="#15803d" stroke-width="4" stroke-linecap="round"/>
+    <path d="M24 -52 Q44 -48 48 -34" fill="none" stroke="#22c55e" stroke-width="3.6" stroke-linecap="round"/>
+  </g>
+  <path d="M142 42 Q148 36 154 42 Q160 36 166 42" fill="none" stroke="#0c4a6e" stroke-width="1.8" stroke-linecap="round"/>
 </svg>
