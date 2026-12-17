@@ -1310,3 +1310,22 @@ test("THEMEMOREUIFIX1 (a)(b) + motion: all 17 heroes use uncropped contain over 
   assert.match(tokensCss, /@keyframes sv-motif-drift\s*\{[\s\S]*translate3d\(360px,\s*360px,\s*0\)/);
   assert.doesNotMatch(tokensCss, /@keyframes sv-motif-drift\s*\{[\s\S]*background-position/);
 });
+
+test("THEMEMOREUIFIX3: high-contrast resets checked picker full background and hides .sv-hero-art regardless of stylesheet order", () => {
+  const pickerCss = readFileSync(new URL("../components/theme-picker.css", import.meta.url), "utf8");
+  const hcPickerBlock = pickerCss.slice(pickerCss.indexOf("@media (prefers-contrast: more)"));
+  assert.match(
+    hcPickerBlock,
+    /\.sv-picker-row-card\[data-checked="true"\],\s*\.sv-picker-card\[data-checked="true"\]\s*\{[\s\S]*?\bbackground:\s*var\(--surface\);[\s\S]*?\btransform:\s*none;/,
+  );
+
+  const appUiCss = readFileSync(new URL("./(app)/app-ui.css", import.meta.url), "utf8");
+  const heroDisplayIdx = appUiCss.indexOf(".sv-hero-art {");
+  const heroHideMatch = appUiCss
+    .slice(heroDisplayIdx)
+    .match(/@media \(prefers-contrast: more\), \(forced-colors: active\)\s*\{\s*\.sv-hero-art\s*\{\s*display:\s*none;\s*\}\s*\}/);
+  assert.ok(heroHideMatch, "app-ui.css must hide .sv-hero-art in high contrast after the display rule");
+
+  const tokensCss = readFileSync(new URL("./theme-tokens.css", import.meta.url), "utf8");
+  assert.match(tokensCss, /:root \.sv-hero-art\s*\{\s*display:\s*none;/);
+});

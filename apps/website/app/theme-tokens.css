@@ -261,7 +261,7 @@
     --sv-primary-gradient: none;
   }
   .sv-theme-motif,
-  .sv-hero-art {
+  :root .sv-hero-art {
     display: none;
   }
 }

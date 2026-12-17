@@ -622,20 +622,94 @@ async function auditRenderedContrast(page, label, selectors) {
       ];
     };
 
-    const effectiveBg = (el) => {
+    const splitCssLayers = (value) => {
+      if (!value || value === "none") return [];
+      const out = [];
+      let depth = 0;
+      let start = 0;
+      for (let i = 0; i < value.length; i++) {
+        const ch = value[i];
+        if (ch === "(") depth += 1;
+        else if (ch === ")") depth = Math.max(0, depth - 1);
+        else if (ch === "," && depth === 0) {
+          out.push(value.slice(start, i).trim());
+          start = i + 1;
+        }
+      }
+      if (start < value.length) out.push(value.slice(start).trim());
+      return out;
+    };
+
+    const extractGradientSamples = (layer) => {
+      if (!layer?.includes("linear-gradient(")) return null;
+      const colorTokens = layer.match(/rgba?\([^)]+\)|color\([^)]+\)|#[0-9a-fA-F]{3,8}\b/g);
+      if (!colorTokens || colorTokens.length < 2) return null;
+      const stops = colorTokens.map((tok) => parseColor(tok));
+      const samples = [];
+      for (let s = 0; s < stops.length - 1; s++) {
+        const a = stops[s];
+        const b = stops[s + 1];
+        for (let i = 0; i <= 64; i++) {
+          const t = i / 64;
+          samples.push([
+            Math.round(a[0] + (b[0] - a[0]) * t),
+            Math.round(a[1] + (b[1] - a[1]) * t),
+            Math.round(a[2] + (b[2] - a[2]) * t),
+            a[3] + (b[3] - a[3]) * t,
+          ]);
+        }
+      }
+      return samples;
+    };
+
+    const paintedBgs = (el) => {
       const layers = [];
       let cur = el;
       while (cur && cur.nodeType === 1) {
-        const bg = parseColor(getComputedStyle(cur).backgroundColor);
-        if (bg[3] > 0.001) layers.push(bg);
-        if (bg[3] >= 0.999) break;
+        const cs = getComputedStyle(cur);
+        const imgLayers = splitCssLayers(cs.backgroundImage);
+        const clipLayers = splitCssLayers(cs.backgroundClip);
+        const hasPaddingBoxLayer = imgLayers.some(
+          (_, idx) => clipLayers[idx % Math.max(1, clipLayers.length)] === "padding-box",
+        );
+        let occluded = false;
+        for (let idx = 0; idx < imgLayers.length; idx++) {
+          const clip = clipLayers[idx % Math.max(1, clipLayers.length)] || "border-box";
+          if (hasPaddingBoxLayer && clip === "border-box") continue;
+          const samples = extractGradientSamples(imgLayers[idx]);
+          if (samples?.some((c) => c[3] > 0.001)) {
+            layers.push(samples);
+            if (samples.every((c) => c[3] >= 0.999)) {
+              occluded = true;
+              break;
+            }
+          }
+        }
+        if (occluded) break;
+        const bg = parseColor(cs.backgroundColor);
+        if (bg[3] > 0.001) {
+          layers.push([bg]);
+          if (bg[3] >= 0.999) break;
+        }
         cur = cur.parentElement;
       }
-      let color = [255, 255, 255, 1];
+      let current = [[255, 255, 255, 1]];
       for (let i = layers.length - 1; i >= 0; i--) {
-        color = blendOver(layers[i], color);
+        const topSamples = layers[i];
+        if (topSamples.length === 1) {
+          const top = topSamples[0];
+          current = current.map((base) => blendOver(top, base));
+        } else {
+          const next = [];
+          for (const base of current) {
+            for (const top of topSamples) {
+              next.push(blendOver(top, base));
+            }
+          }
+          current = next;
+        }
       }
-      return color;
+      return current;
     };
 
     const luminance = ([r, g, b]) => {
@@ -657,28 +731,6 @@ async function auditRenderedContrast(page, label, selectors) {
     const toHex = ([r, g, b]) =>
       `#${[r, g, b].map((n) => n.toString(16).padStart(2, "0")).join("")}`;
 
-    const sampleGradientBgs = (bgImage, fallbackBg) => {
-      if (!bgImage || !bgImage.includes("linear-gradient(")) return [fallbackBg];
-      const colorTokens = bgImage.match(/rgba?\([^)]+\)|#[0-9a-fA-F]{3,8}\b/g);
-      if (!colorTokens || colorTokens.length < 2) return [fallbackBg];
-      const stops = colorTokens.map((tok) => blendOver(parseColor(tok), fallbackBg));
-      const samples = [];
-      for (let s = 0; s < stops.length - 1; s++) {
-        const a = stops[s];
-        const b = stops[s + 1];
-        for (let i = 0; i <= 64; i++) {
-          const t = i / 64;
-          samples.push([
-            Math.round(a[0] + (b[0] - a[0]) * t),
-            Math.round(a[1] + (b[1] - a[1]) * t),
-            Math.round(a[2] + (b[2] - a[2]) * t),
-            1,
-          ]);
-        }
-      }
-      return samples;
-    };
-
     const checks = [];
     for (const selector of targetSelectors) {
       const nodes = Array.from(document.querySelectorAll(selector)).filter((el) => {
@@ -695,12 +747,11 @@ async function auditRenderedContrast(page, label, selectors) {
       });
       for (const el of nodes) {
         const style = getComputedStyle(el);
-        const baseBg = effectiveBg(el);
+        const bgs = paintedBgs(el);
         const fgRaw = parseColor(style.color);
-        const bgs = sampleGradientBgs(style.backgroundImage, baseBg);
         let worstCr = Infinity;
-        let worstBg = baseBg;
-        let worstFg = blendOver(fgRaw, baseBg);
+        let worstBg = bgs[0];
+        let worstFg = blendOver(fgRaw, bgs[0]);
         for (const candidateBg of bgs) {
           const candidateFg = blendOver(fgRaw, candidateBg);
           const candidateCr = ratio(candidateFg, candidateBg);
@@ -1504,6 +1555,149 @@ async function auditRenderedContrast(page, label, selectors) {
 
       await context.close();
       console.log("PASS 5: THEMEMOREUIFIX1 retention collapse/populate, hero contain fit, and motif layer");
+    }
+
+    // 6. THEMEMOREUIFIX3 (R3 B2 + hero in high contrast):
+    //    Under prefers-contrast: more in light and dark modes with the reviewer's custom palette
+    //    in both slots (and opposing light surface in dark mode), checked seasonal/default rows
+    //    and cards reset full background to var(--surface) with >= 4.5:1 title contrast, and
+    //    .sv-hero-art is hidden on both Home and Profile in the production build.
+    {
+      const reviewerDarkPalette = {
+        primary: "#00c3db",
+        accent: "#ff24d0",
+        primaryContrast: "#0b1228",
+        surface: "#101010",
+        surfaceAlt: "#202020",
+        background: "#000000",
+        text: "#ffffff",
+        mutedText: "#dddddd",
+        border: "#888888",
+      };
+      const opposingLightPalette = {
+        primary: "#1d4ed8",
+        primaryContrast: "#ffffff",
+        accent: "#0f766e",
+        surface: "#ffffff",
+        surfaceAlt: "#f1f5f9",
+        background: "#f8fafc",
+        text: "#020617",
+        mutedText: "#334155",
+        border: "#64748b",
+      };
+
+      for (const mode of ["light", "dark"]) {
+        const upperMode = mode.toUpperCase();
+        const expectedSurface = mode === "light" ? "#ffffff" : "#0a0f1e";
+        const expectedInk = mode === "light" ? "#000000" : "#ffffff";
+
+        const state = createMockState();
+        state.appearance.seasonalEnabled = true;
+        state.appearance.activeSeasonalThemeKey = "dong";
+        state.settings.themeKey = "seasonal";
+        state.settings.themeMode = upperMode;
+        state.settings.theme = upperMode;
+        for (const t of state.themes) {
+          if (t.key === "dong" || t.key === "default") {
+            t.palette = { light: { ...reviewerDarkPalette }, dark: { ...reviewerDarkPalette } };
+          } else if (t.key === "sen-hong") {
+            t.palette = { light: { ...reviewerDarkPalette }, dark: { ...opposingLightPalette } };
+          }
+        }
+
+        const context = await browser.newContext({
+          viewport: { width: 1440, height: 900 },
+          contrast: "more",
+          colorScheme: mode,
+        });
+        await seedSession(context, {
+          "signvoice-theme": mode,
+          "signvoice-appearance-theme": "seasonal",
+        });
+        const page = await context.newPage();
+        await attachRoutes(page, state);
+
+        // Verify Home hides .sv-hero-art under prefers-contrast: more
+        await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+        await page.waitForFunction(
+          (m) =>
+            document.documentElement.dataset.theme === "dong" &&
+            document.documentElement.dataset.mode === m &&
+            window.matchMedia("(prefers-contrast: more)").matches,
+          mode,
+        );
+        const homeHeroStates = await page.evaluate(() =>
+          Array.from(document.querySelectorAll(".sv-hero-art")).map((el) => {
+            const cs = getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            return { display: cs.display, width: rect.width, height: rect.height };
+          }),
+        );
+        assert.ok(homeHeroStates.length >= 1, `Expected .sv-hero-art in Home DOM (${mode})`);
+        for (const h of homeHeroStates) {
+          assert.equal(h.display, "none", `Home .sv-hero-art must be hidden in contrast: more (${mode})`);
+          assert.equal(h.height, 0, `Home .sv-hero-art height must be 0 in contrast: more (${mode})`);
+        }
+
+        // Verify Profile hides .sv-hero-art under prefers-contrast: more
+        await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+        await page.getByTestId("profile-theme-hero").waitFor({ state: "visible" });
+        const profileHeroStates = await page.evaluate(() =>
+          Array.from(document.querySelectorAll(".sv-hero-art")).map((el) => {
+            const cs = getComputedStyle(el);
+            const rect = el.getBoundingClientRect();
+            return { display: cs.display, width: rect.width, height: rect.height };
+          }),
+        );
+        assert.ok(profileHeroStates.length >= 1, `Expected .sv-hero-art in Profile DOM (${mode})`);
+        for (const h of profileHeroStates) {
+          assert.equal(h.display, "none", `Profile .sv-hero-art must be hidden in contrast: more (${mode})`);
+          assert.equal(h.height, 0, `Profile .sv-hero-art height must be 0 in contrast: more (${mode})`);
+        }
+
+        // Open picker and audit checked seasonal row, default row, and standard card
+        await page.getByTestId("profile-open-theme-picker").click();
+        await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
+
+        const checkOption = async (testId, titleSel, subSel) => {
+          const opt = page.getByTestId(testId);
+          await opt.click();
+          await page.waitForFunction(
+            (id) => document.querySelector(`[data-testid="${id}"]`)?.getAttribute("data-checked") === "true",
+            testId,
+          );
+          const styles = await page.evaluate((id) => {
+            const el = document.querySelector(`[data-testid="${id}"]`);
+            const cs = getComputedStyle(el);
+            return {
+              backgroundImage: cs.backgroundImage,
+              transform: cs.transform,
+              borderTopStyle: cs.borderTopStyle,
+            };
+          }, testId);
+          assert.equal(styles.backgroundImage, "none", `${testId} (${mode}) must clear gradient background in high contrast`);
+          assert.equal(styles.transform, "none", `${testId} (${mode}) must reset transform in high contrast`);
+          assert.notEqual(styles.borderTopStyle, "none", `${testId} (${mode}) must keep visible border in high contrast`);
+
+          const checks = await auditRenderedContrast(page, `high-contrast:${testId}:${mode}`, [
+            `[data-testid="${testId}"][data-checked="true"] ${titleSel}`,
+            `[data-testid="${testId}"][data-checked="true"] ${subSel}`,
+          ]);
+          const titleCheck = checks.find((c) => c.selector.endsWith(titleSel));
+          assert.ok(titleCheck, `Expected title contrast check for ${testId} (${mode})`);
+          assert.equal(titleCheck.bg, expectedSurface, `${testId} (${mode}) painted bg must match var(--surface)`);
+          assert.equal(titleCheck.fg, expectedInk, `${testId} (${mode}) foreground must match var(--ink)`);
+          assert.ok(titleCheck.ratio >= 4.5, `${testId} (${mode}) title contrast ${titleCheck.ratio} < 4.5`);
+        };
+
+        await checkOption("theme-option-seasonal", ".sv-picker-row-title", ".sv-picker-row-sub");
+        await checkOption("theme-option-default", ".sv-picker-row-title", ".sv-picker-row-sub");
+        await checkOption("theme-option-sen-hong", ".sv-picker-card-copy strong", ".sv-picker-card-copy span");
+
+        await page.getByTestId("theme-picker-done").click();
+        await context.close();
+      }
+      console.log("PASS 6: THEMEMOREUIFIX3 high-contrast checked rows/cards (light & dark) and hidden hero on Home/Profile");
     }
 
     console.log("ALL THEMEWEB E2E CHECKS PASSED.");
