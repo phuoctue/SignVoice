@@ -170,41 +170,58 @@
   --tag-border: var(--sv-t-tag-border, light-dark(#cbd5e1, rgba(255, 255, 255, .14)));
   --tag-ink: var(--sv-t-ink, light-dark(#0f172a, #ffffff));
   --hero-glow-color: var(--sv-t-hero-glow, light-dark(rgba(58, 110, 242, .10), rgba(58, 110, 242, .24)));
-  --sv-primary-gradient: var(--sv-t-gradient, linear-gradient(135deg, var(--brand-primary) 0%, var(--accent) 100%));
+  --sv-primary-gradient: var(--sv-t-gradient, none);
 }
 
-/* Decorative theme background motif (clearly visible behind content, non-interactive) */
+/* Decorative theme background motif (subtle framing behind content, GPU-composited overscanned drift) */
 .sv-theme-motif {
   position: fixed;
   inset: 0;
   z-index: 0;
+  overflow: hidden;
   pointer-events: none;
-  background-repeat: repeat;
-  background-size: 240px 240px;
-  opacity: 0.62;
-  mask-image: radial-gradient(ellipse 92% 88% at 50% 35%, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 1));
-  -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 35%, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 1));
+  opacity: 0.34;
+  mask-image: radial-gradient(
+    ellipse 68% 64% at 52% 38%,
+    rgba(0, 0, 0, 0.08) 0%,
+    rgba(0, 0, 0, 0.24) 52%,
+    rgba(0, 0, 0, 0.78) 100%
+  );
+  -webkit-mask-image: radial-gradient(
+    ellipse 68% 64% at 52% 38%,
+    rgba(0, 0, 0, 0.08) 0%,
+    rgba(0, 0, 0, 0.24) 52%,
+    rgba(0, 0, 0, 0.78) 100%
+  );
 }
 :root[data-mode="dark"] .sv-theme-motif {
-  opacity: 0.5;
+  opacity: 0.28;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]):not([data-theme="light"]) .sv-theme-motif {
-    opacity: 0.5;
+    opacity: 0.28;
   }
 }
+.sv-theme-motif-layer {
+  position: absolute;
+  inset: -360px 0 0 -360px;
+  background-repeat: repeat;
+  background-size: 360px 360px;
+}
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-bg-motion="on"] .sv-theme-motif {
-    animation: sv-motif-drift 38s linear infinite;
+  :root[data-bg-motion="on"] .sv-theme-motif-layer {
+    will-change: transform;
+    animation: sv-motif-drift 48s linear infinite;
   }
 }
 @keyframes sv-motif-drift {
-  0% { background-position: 0 0; }
-  100% { background-position: 240px 240px; }
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(360px, 360px, 0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sv-theme-motif {
+  .sv-theme-motif-layer {
     animation: none;
+    will-change: auto;
   }
 }
 

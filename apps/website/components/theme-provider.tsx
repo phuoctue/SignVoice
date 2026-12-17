@@ -350,8 +350,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
           className="sv-theme-motif"
           aria-hidden="true"
           data-motif-key={resolved.theme.motif}
-          style={{ backgroundImage: `url(${motifUrl})` }}
-        />
+        >
+          <div
+            className="sv-theme-motif-layer"
+            style={{ backgroundImage: `url(${motifUrl})` }}
+          />
+        </div>
       )}
       {children}
       {pickerOpen && <ThemePickerDialog open={pickerOpen} onClose={closePicker} />}

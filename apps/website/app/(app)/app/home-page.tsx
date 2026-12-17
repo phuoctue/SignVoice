@@ -8,7 +8,7 @@ import {
 	type FeaturedEntry,
 	featuredEntries,
 } from "@signvoice/api-client/featured";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppLink } from "../../../components/app-link";
 import { useAppAccount } from "../../../components/app-session-guard";
 import { useDesktopLayout } from "../../../components/app-shell";
@@ -51,7 +51,8 @@ import {
 } from "../../../lib/learning-today";
 import "./home.css";
 import {TeacherEntry} from '../../../components/teacher-entry';
-import { themeArtworkUrl } from "../../../lib/themes";
+import { getRetentionSlotState } from "../../../lib/learning-retention";
+import { themeArtworkUrl, themeHeroBackdropCss } from "../../../lib/themes";
 
 const Activity = dynamic(() => import("./learning-summary").then((module) => module.Activity));
 const DailyGoals = dynamic(() => import("./learning-summary").then((module) => module.DailyGoals));
@@ -520,6 +521,11 @@ function DashboardHeading({
 	const artworkKey = themeCtx?.resolved.theme.artworkKey ?? "default";
 	const focusTarget = useRef<HTMLElement>(null);
 	const insights = learning.data?.insights;
+	const retentionSlot = getRetentionSlotState({
+		busy: learning.busy,
+		hasData: Boolean(learning.data),
+		retention: insights?.retention,
+	});
 	const progress = learning.data?.progress;
 	const summary = record(progress?.summary);
 	const continuing = records(progress?.items).find((row) => {
@@ -541,9 +547,20 @@ function DashboardHeading({
 	return (
 		<>
 			<div className="sv-hero-shell home-hero-shell" data-testid="home-theme-hero">
-				<div className="sv-hero-art" aria-hidden="true">
+				<div
+					className="sv-hero-art"
+					aria-hidden="true"
+					style={{ "--sv-hero-art-bg": themeHeroBackdropCss(artworkKey) } as CSSProperties}
+				>
 					{/* biome-ignore lint/performance/noImgElement: Local bundled SVG theme banner. */}
-					<img src={themeArtworkUrl(artworkKey)} alt="" width={640} height={180} />
+					<img
+						src={themeArtworkUrl(artworkKey)}
+						alt=""
+						width={320}
+						height={180}
+						loading="eager"
+						decoding="async"
+					/>
 				</div>
 				<div className="sv-hero-body">
 					<div className="home-toolbar">
@@ -610,9 +627,15 @@ function DashboardHeading({
 						<Retry onRetry={retryLearning} />
 					</div>
 				)}
-				<div className="home-retention-slot">
-					<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
-				</div>
+				{retentionSlot !== "hidden" && (
+					<div
+						className="home-retention-slot"
+						data-loading={retentionSlot === "loading" ? "true" : undefined}
+						data-testid="home-retention-slot"
+					>
+						<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
+					</div>
+				)}
 				<HomeReviewCard
 					model={learning.reviewModel}
 					busy={learning.busy}
@@ -724,13 +747,29 @@ function MobileGreeting({
   const c = useT("home");
 	const themeCtx = useOptionalThemeAppearance();
 	const artworkKey = themeCtx?.resolved.theme.artworkKey ?? "default";
+	const retentionSlot = getRetentionSlotState({
+		busy: learning.busy,
+		hasData: Boolean(learning.data),
+		retention: learning.data?.insights.retention,
+	});
 	const hour = new Date().getHours();
 	return (
 		<>
 			<div className="sv-hero-shell home-hero-shell home-hero-mobile" data-testid="home-theme-hero">
-				<div className="sv-hero-art" aria-hidden="true">
+				<div
+					className="sv-hero-art"
+					aria-hidden="true"
+					style={{ "--sv-hero-art-bg": themeHeroBackdropCss(artworkKey) } as CSSProperties}
+				>
 					{/* biome-ignore lint/performance/noImgElement: Local bundled SVG theme banner. */}
-					<img src={themeArtworkUrl(artworkKey)} alt="" width={640} height={180} />
+					<img
+						src={themeArtworkUrl(artworkKey)}
+						alt=""
+						width={320}
+						height={180}
+						loading="eager"
+						decoding="async"
+					/>
 				</div>
 				<div className="sv-hero-body">
 					<p className="home-mobile-greeting">
@@ -768,9 +807,15 @@ function MobileGreeting({
 			</div>
 			{showReviewCard && (
 				<div className="home-review-mobile-slot">
-					<div className="home-retention-slot">
-						<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
-					</div>
+					{retentionSlot !== "hidden" && (
+						<div
+							className="home-retention-slot"
+							data-loading={retentionSlot === "loading" ? "true" : undefined}
+							data-testid="home-retention-slot"
+						>
+							<RetentionSummary value={learning.data?.insights.retention} editHref="/app/ho-so?muc=lich-hoc" />
+						</div>
+					)}
 					<HomeReviewCard
 						model={learning.reviewModel}
 						busy={learning.busy}

@@ -80,7 +80,32 @@ const themeScript = `try {
             s.setProperty("--sv-t-track-bg", pick("color-mix(in srgb," + l.primary + " 18%," + l.surfaceAlt + ")", "color-mix(in srgb," + d.primary + " 22%," + d.surfaceAlt + ")"));
             s.setProperty("--sv-t-tag-bg", pick("color-mix(in srgb," + l.primary + " 11%," + l.surface + ")", "color-mix(in srgb," + d.primary + " 18%," + d.surface + ")"));
             s.setProperty("--sv-t-tag-border", pick("color-mix(in srgb," + l.primary + " 24%," + l.border + ")", "color-mix(in srgb," + d.primary + " 30%," + d.border + ")"));
-            s.setProperty("--sv-t-gradient", "linear-gradient(135deg," + pick(l.primary, d.primary) + " 0%," + pick("color-mix(in srgb," + l.primary + " 40%," + l.accent + ")", "color-mix(in srgb," + d.primary + " 40%," + d.accent + ")") + " 100%)");
+            const rgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+            const lum = (c) => {
+              const ch = c.map(v => {
+                const n = Math.max(0, Math.min(255, Math.round(v))) / 255;
+                return n <= 0.03928 ? n / 12.92 : Math.pow((n + 0.055) / 1.055, 2.4);
+              });
+              return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+            };
+            const safeGrad = (m) => {
+              const a = rgb(m.primary), b = rgb(m.accent), lf = lum(rgb(m.primaryContrast));
+              for (let i = 0; i <= 16; i++) {
+                const t = i / 16;
+                const lb = lum([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]);
+                if ((Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05) < 4.5) return false;
+              }
+              return true;
+            };
+            const lSafe = safeGrad(l), dSafe = safeGrad(d);
+            const grad = !lSafe && !dSafe
+              ? "none"
+              : canLD
+                ? "linear-gradient(135deg," + pick(l.primary, d.primary) + " 0%," + pick(lSafe ? l.accent : l.primary, dSafe ? d.accent : d.primary) + " 100%)"
+                : (isDark
+                    ? (dSafe ? "linear-gradient(135deg," + d.primary + " 0%," + d.accent + " 100%)" : "none")
+                    : (lSafe ? "linear-gradient(135deg," + l.primary + " 0%," + l.accent + " 100%)" : "none"));
+            s.setProperty("--sv-t-gradient", grad);
             root.dataset.themeCustom = "1";
           }
         }

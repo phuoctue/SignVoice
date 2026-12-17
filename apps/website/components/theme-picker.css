@@ -227,7 +227,7 @@
   background-image: linear-gradient(
     135deg,
     var(--card-primary, var(--brand-primary)),
-    var(--card-accent, var(--accent))
+    var(--card-grad-end, var(--card-primary, var(--brand-primary)))
   );
 }
 

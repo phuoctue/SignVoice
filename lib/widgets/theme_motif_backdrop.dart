@@ -75,28 +75,17 @@ class _ThemeMotifBackdropState extends State<ThemeMotifBackdrop>
 
     final scheme = Theme.of(context).colorScheme;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final motifLayer = animate && _controller != null
-        ? AnimatedBuilder(
-            animation: _controller!,
-            builder: (_, _) => CustomPaint(
-              painter: _MotifPainter(
-                motif: theme.motif,
-                progress: _controller!.value,
-                primary: scheme.primary,
-                accent: scheme.secondary,
-                isDark: isDark,
-              ),
-            ),
-          )
-        : CustomPaint(
-            painter: _MotifPainter(
-              motif: theme.motif,
-              progress: 0.18,
-              primary: scheme.primary,
-              accent: scheme.secondary,
-              isDark: isDark,
-            ),
-          );
+    // Pass the animation directly as CustomPainter's repaint listenable so
+    // ticks repaint the isolated canvas without rebuilding widgets/painters.
+    final motifLayer = CustomPaint(
+      painter: _MotifPainter(
+        motif: theme.motif,
+        animation: animate ? _controller : null,
+        primary: scheme.primary,
+        accent: scheme.secondary,
+        isDark: isDark,
+      ),
+    );
 
     return Stack(
       fit: StackFit.passthrough,
@@ -104,7 +93,20 @@ class _ThemeMotifBackdropState extends State<ThemeMotifBackdrop>
         Positioned.fill(
           child: IgnorePointer(
             child: ExcludeSemantics(
-              child: RepaintBoundary(child: motifLayer),
+              child: ShaderMask(
+                shaderCallback: (bounds) => RadialGradient(
+                  center: const Alignment(0.0, -0.15),
+                  radius: 0.95,
+                  stops: const [0.0, 0.55, 1.0],
+                  colors: [
+                    Colors.black.withAlpha(24),
+                    Colors.black.withAlpha(68),
+                    Colors.black.withAlpha(204),
+                  ],
+                ).createShader(bounds),
+                blendMode: BlendMode.dstIn,
+                child: RepaintBoundary(child: motifLayer),
+              ),
             ),
           ),
         ),
@@ -115,16 +117,16 @@ class _ThemeMotifBackdropState extends State<ThemeMotifBackdrop>
 }
 
 class _MotifPainter extends CustomPainter {
-  const _MotifPainter({
+  _MotifPainter({
     required this.motif,
-    required this.progress,
+    required this.animation,
     required this.primary,
     required this.accent,
     required this.isDark,
-  });
+  }) : super(repaint: animation);
 
   final String motif;
-  final double progress;
+  final Animation<double>? animation;
   final Color primary;
   final Color accent;
   final bool isDark;
@@ -132,28 +134,29 @@ class _MotifPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final fillAlpha = isDark ? 36 : 34;
-    final strokeAlpha = isDark ? 68 : 62;
+    final progress = animation?.value ?? 0.18;
+    final fillAlpha = isDark ? 16 : 14;
+    final strokeAlpha = isDark ? 32 : 28;
     final primaryFill = Paint()..color = primary.withAlpha(fillAlpha);
     final accentFill = Paint()..color = accent.withAlpha(fillAlpha);
     final primaryStroke = Paint()
       ..color = primary.withAlpha(strokeAlpha)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.8;
+      ..strokeWidth = 1.25;
     final accentStroke = Paint()
       ..color = accent.withAlpha(strokeAlpha)
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.7;
+      ..strokeWidth = 1.2;
     final angle = progress * math.pi * 2;
 
     if (motif == 'ruong-bac-thang' ||
         motif == 'bien-xanh' ||
         motif == 'vinh-da') {
-      for (var i = 0; i < 4; i++) {
-        final yBase = size.height * (0.16 + i * 0.23);
+      for (var i = 0; i < 3; i++) {
+        final yBase = size.height * (0.20 + i * 0.30);
         final path = Path();
-        for (double x = 0; x <= size.width; x += 22) {
-          final dy = math.sin((x / 84) + angle + i * 1.1) * 12;
+        for (double x = 0; x <= size.width; x += 24) {
+          final dy = math.sin((x / 96) + angle + i * 1.1) * 9;
           if (x == 0) {
             path.moveTo(x, yBase + dy);
           } else {
@@ -163,12 +166,12 @@ class _MotifPainter extends CustomPainter {
         canvas.drawPath(path, i.isEven ? primaryStroke : accentStroke);
       }
       if (motif == 'vinh-da') {
-        for (var i = 0; i < 3; i++) {
-          final cx = size.width * (0.2 + i * 0.32);
-          final cy = size.height * (0.28 + (i % 2) * 0.42);
+        for (var i = 0; i < 2; i++) {
+          final cx = size.width * (0.14 + i * 0.72);
+          final cy = size.height * (0.26 + i * 0.46);
           final peak = Path()
-            ..moveTo(cx - 22, cy + 18)
-            ..quadraticBezierTo(cx, cy - 22, cx + 22, cy + 18)
+            ..moveTo(cx - 16, cy + 13)
+            ..quadraticBezierTo(cx, cy - 16, cx + 16, cy + 13)
             ..close();
           canvas.drawPath(peak, primaryFill);
           canvas.drawPath(peak, primaryStroke);
@@ -178,18 +181,18 @@ class _MotifPainter extends CustomPainter {
     }
 
     if (motif == 'rung-tre') {
-      const stalks = [0.12, 0.34, 0.68, 0.88];
+      const stalks = [0.08, 0.90];
       for (var i = 0; i < stalks.length; i++) {
-        final x = size.width * stalks[i] + math.sin(angle + i) * 4;
+        final x = size.width * stalks[i] + math.sin(angle + i) * 3;
         final stroke = i.isEven ? primaryStroke : accentStroke;
         canvas.drawLine(Offset(x, 0), Offset(x, size.height), stroke);
-        for (double y = 48; y < size.height; y += 92) {
-          canvas.drawLine(Offset(x - 6, y), Offset(x + 6, y), stroke);
+        for (double y = 72; y < size.height; y += 136) {
+          canvas.drawLine(Offset(x - 4, y), Offset(x + 4, y), stroke);
           final dir = i.isEven ? 1.0 : -1.0;
           final leaf = Path()
-            ..moveTo(x, y - 6)
-            ..quadraticBezierTo(x + 16 * dir, y - 16, x + 26 * dir, y - 6)
-            ..quadraticBezierTo(x + 14 * dir, y + 2, x, y - 6);
+            ..moveTo(x, y - 4)
+            ..quadraticBezierTo(x + 12 * dir, y - 12, x + 19 * dir, y - 4)
+            ..quadraticBezierTo(x + 10 * dir, y + 2, x, y - 4);
           canvas.drawPath(leaf, i.isEven ? primaryFill : accentFill);
           canvas.drawPath(leaf, stroke);
         }
@@ -197,16 +200,16 @@ class _MotifPainter extends CustomPainter {
       return;
     }
 
-    const count = 9;
+    const count = 6;
     for (var i = 0; i < count; i++) {
       final seed = (i + 1) * 1.37;
-      final xFrac = ((i + 0.5) / count) + math.sin(angle + seed) * 0.04;
+      final xFrac = ((i + 0.5) / count) + math.sin(angle + seed) * 0.03;
       final yFrac = ((progress + i / count) % 1.0);
       final cx = xFrac * size.width;
       final cy = yFrac * size.height;
       final fill = i.isEven ? primaryFill : accentFill;
       final stroke = i.isEven ? primaryStroke : accentStroke;
-      final r = 8.0 + (i % 3) * 4.0;
+      final r = 5.5 + (i % 3) * 2.2;
 
       if (motif == 'den-long') {
         final rect = Rect.fromCenter(
@@ -313,23 +316,198 @@ class _MotifPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _MotifPainter oldDelegate) =>
-      oldDelegate.progress != progress ||
+      oldDelegate.animation != animation ||
       oldDelegate.motif != motif ||
       oldDelegate.primary != primary ||
       oldDelegate.accent != accent ||
       oldDelegate.isDark != isDark;
 }
 
+LinearGradient themeHeroBackdropGradient(String artworkKey) {
+  switch (artworkKey) {
+    case 'sen-hong':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.48, 0.78, 1.0],
+        colors: [
+          Color(0xFFFCE7F3),
+          Color(0xFFFBCFE8),
+          Color(0xFF0D9488),
+          Color(0xFF064E3B),
+        ],
+      );
+    case 'den-long':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.52, 1.0],
+        colors: [Color(0xFF2E1025), Color(0xFF7C2D12), Color(0xFFB45309)],
+      );
+    case 'ruong-bac-thang':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.46, 0.84, 1.0],
+        colors: [
+          Color(0xFFFEF08A),
+          Color(0xFFFDE68A),
+          Color(0xFF15803D),
+          Color(0xFF14532D),
+        ],
+      );
+    case 'bien-xanh':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.52, 0.82, 1.0],
+        colors: [
+          Color(0xFF38BDF8),
+          Color(0xFFBAE6FD),
+          Color(0xFF06B6D4),
+          Color(0xFF0369A1),
+        ],
+      );
+    case 'xuan':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.55, 0.86, 1.0],
+        colors: [
+          Color(0xFFFFE4E6),
+          Color(0xFFFECDD3),
+          Color(0xFF4ADE80),
+          Color(0xFF16A34A),
+        ],
+      );
+    case 'ha':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.50, 0.84, 1.0],
+        colors: [
+          Color(0xFF0284C7),
+          Color(0xFF38BDF8),
+          Color(0xFF0369A1),
+          Color(0xFF0C4A6E),
+        ],
+      );
+    case 'thu':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.52, 0.86, 1.0],
+        colors: [
+          Color(0xFFFDE68A),
+          Color(0xFFFDBA74),
+          Color(0xFFD97706),
+          Color(0xFF92400E),
+        ],
+      );
+    case 'dong':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.52, 0.86, 1.0],
+        colors: [
+          Color(0xFF1E3A8A),
+          Color(0xFF60A5FA),
+          Color(0xFF475569),
+          Color(0xFF334155),
+        ],
+      );
+    case 'trang-ram':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.56, 0.82, 1.0],
+        colors: [
+          Color(0xFF1E1B4B),
+          Color(0xFF3730A3),
+          Color(0xFF1E1B4B),
+          Color(0xFF0F0D2E),
+        ],
+      );
+    case 'ca-phe':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.55, 1.0],
+        colors: [Color(0xFF431407), Color(0xFF7C2D12), Color(0xFF9A3412)],
+      );
+    case 'rung-tre':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.52, 1.0],
+        colors: [Color(0xFFDCFCE7), Color(0xFF86EFAC), Color(0xFF14532D)],
+      );
+    case 'bang-lang':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.56, 1.0],
+        colors: [Color(0xFFEDE9FE), Color(0xFFDDD6FE), Color(0xFFC4B5FD)],
+      );
+    case 'dieu-giay':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.56, 0.88, 1.0],
+        colors: [
+          Color(0xFF0284C7),
+          Color(0xFF7DD3FC),
+          Color(0xFF86EFAC),
+          Color(0xFF16A34A),
+        ],
+      );
+    case 'vinh-da':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.52, 0.84, 1.0],
+        colors: [
+          Color(0xFFA7F3D0),
+          Color(0xFFD1FAE5),
+          Color(0xFF10B981),
+          Color(0xFF047857),
+        ],
+      );
+    case 'dem-sao':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.55, 1.0],
+        colors: [Color(0xFF050A1F), Color(0xFF172554), Color(0xFF1E40AF)],
+      );
+    case 'hoa-mai':
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.52, 1.0],
+        colors: [Color(0xFF7F1D1D), Color(0xFFB91C1C), Color(0xFFD97706)],
+      );
+    default:
+      return const LinearGradient(
+        begin: Alignment.topCenter,
+        end: Alignment.bottomCenter,
+        stops: [0.0, 0.52, 1.0],
+        colors: [Color(0xFF0F172A), Color(0xFF1E3A8A), Color(0xFF0F766E)],
+      );
+  }
+}
+
 /// Illustrated hero banner card for Trang chủ and Cá nhân.
-/// Renders the active theme artwork at the top with a soft gradient fade into
-/// an opaque surface scrim so text always maintains WCAG AA contrast.
+/// Renders the active theme artwork at the top fitted cleanly over a matching
+/// backdrop gradient with a soft fade into an opaque surface scrim so focal art
+/// is never cropped at narrow or wide widths and text stays WCAG AA compliant.
 /// Automatically hides the decorative artwork in OS high-contrast mode.
 class ThemeHeroBanner extends StatelessWidget {
   const ThemeHeroBanner({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 16),
-    this.bannerHeight = 108,
+    this.bannerHeight = 120,
   });
 
   final Widget child;
@@ -368,22 +546,44 @@ class ThemeHeroBanner extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
-                    ColoredBox(color: scheme.surfaceContainerHighest),
-                    SvgPicture.asset(
-                      asset,
-                      fit: BoxFit.cover,
-                      alignment: const Alignment(0, -0.15),
-                      excludeFromSemantics: true,
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: themeHeroBackdropGradient(
+                          activeTheme.artworkKey,
+                        ),
+                      ),
+                    ),
+                    Center(
+                      child: ShaderMask(
+                        shaderCallback: (bounds) => const LinearGradient(
+                          begin: Alignment.centerLeft,
+                          end: Alignment.centerRight,
+                          stops: [0.0, 0.07, 0.93, 1.0],
+                          colors: [
+                            Colors.transparent,
+                            Colors.black,
+                            Colors.black,
+                            Colors.transparent,
+                          ],
+                        ).createShader(bounds),
+                        blendMode: BlendMode.dstIn,
+                        child: SvgPicture.asset(
+                          asset,
+                          fit: BoxFit.contain,
+                          alignment: Alignment.center,
+                          excludeFromSemantics: true,
+                        ),
+                      ),
                     ),
                     DecoratedBox(
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          stops: const [0.18, 0.68, 1.0],
+                          stops: const [0.54, 0.82, 1.0],
                           colors: [
                             scheme.surface.withAlpha(0),
-                            scheme.surface.withAlpha(155),
+                            scheme.surface.withAlpha(135),
                             scheme.surface,
                           ],
                         ),

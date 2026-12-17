@@ -7,6 +7,7 @@ import { useT } from "../lib/i18n/client";
 import {
   currentVietnamSeason,
   resolveDefaultTheme,
+  resolvePrimaryGradientEnd,
   type ThemeDto,
   type ThemeMode,
   type ThemeSeason,
@@ -61,6 +62,7 @@ function cardThemeStyle(theme: ThemeDto, dark: boolean): CSSProperties {
     "--card-primary": p.primary,
     "--card-primary-fg": p.primaryContrast,
     "--card-accent": p.accent,
+    "--card-grad-end": resolvePrimaryGradientEnd(p),
     "--card-surface": p.surface,
     "--card-surface-alt": p.surfaceAlt,
     "--card-ink": p.text,

@@ -14,6 +14,8 @@ import {
   applyResolvedThemeToDocument,
   auditThemeContrast,
   BG_MOTION_KEY,
+  buildFlatThemeCssVariables,
+  buildThemeCssVariables,
   BUILTIN_PALETTES,
   BUILTIN_THEMES,
   BUNDLED_ARTWORK_KEYS,
@@ -28,13 +30,17 @@ import {
   decodeAppearancePayload,
   decodeUserThemeSettings,
   fetchPublicAppearance,
+  HERO_BACKDROP_GRADIENTS,
   isDefaultStockTheme,
+  isPrimaryGradientSafe,
+  minGradientContrastRatio,
   persistAccountThemeSettings,
   readResolvedThemeCache,
   readStoredThemePreferences,
   RESOLVED_THEME_CACHE_KEY,
   resolveActiveTheme,
   resolveDefaultTheme,
+  resolvePrimaryGradientEnd,
   resolveSeasonalTheme,
   resolveThemeWithCache,
   shouldApplyAccountThemeSettings,
@@ -42,6 +48,7 @@ import {
   type ThemeAccountSaver,
   type ThemeDto,
   themeArtworkUrl,
+  themeHeroBackdropCss,
   themeMotifUrl,
   type UserThemePreferences,
   validateThemeDraft,
@@ -1017,4 +1024,178 @@ test("THEMEMOREUI: header theme button is removed while profile entry, hero band
   const tokensCss = readFileSync(new URL("./theme-tokens.css", import.meta.url), "utf8");
   assert.match(tokensCss, /--sv-primary-gradient:\s*none/);
   assert.match(tokensCss, /\.sv-hero-art/);
+});
+
+test("THEMEMOREUIFIX1 B1: primary gradient falls back to solid primary across themes.ts and layout.tsx cached first paint when any gradient stop fails AA", async () => {
+  const vm = await import("node:vm");
+  const { isPrimaryGradientSafe: checkSafe } = await import("../lib/themes.ts");
+  assert.equal(typeof checkSafe, "function");
+
+  // 1. All 17 built-in themes pass full-gradient sampling in light and dark modes
+  for (const key of BUNDLED_ARTWORK_KEYS) {
+    for (const mode of ["light", "dark"] as const) {
+      const m = BUILTIN_PALETTES[key][mode];
+      assert.ok(
+        minGradientContrastRatio(m.primary, m.accent, m.primaryContrast) >= 4.5,
+        `Built-in ${key}.${mode} gradient should maintain >= 4.5:1 across all stops`,
+      );
+      assert.equal(resolvePrimaryGradientEnd(m), m.accent);
+    }
+  }
+
+  // 2. Reviewer's valid custom palette case: primary #0f766e + white label + white accent
+  const unsafeWhiteAccent = {
+    light: {
+      ...BUILTIN_PALETTES.default.light,
+      primary: "#0f766e",
+      primaryContrast: "#ffffff",
+      accent: "#ffffff",
+    },
+    dark: {
+      ...BUILTIN_PALETTES.default.dark,
+      primary: "#93b4ff",
+      primaryContrast: "#0b1228",
+      accent: "#0b1228",
+    },
+  };
+  assert.equal(isPrimaryGradientSafe("#0f766e", "#ffffff", "#ffffff"), false);
+  assert.equal(resolvePrimaryGradientEnd(unsafeWhiteAccent.light), "#0f766e");
+  assert.equal(resolvePrimaryGradientEnd(unsafeWhiteAccent.dark), "#93b4ff");
+
+  // Both light and dark unsafe -> buildThemeCssVariables & buildFlatThemeCssVariables emit solid fallback (`none`)
+  const bothUnsafeVars = buildThemeCssVariables(unsafeWhiteAccent);
+  assert.equal(bothUnsafeVars["--sv-t-gradient"], "none");
+  assert.equal(buildFlatThemeCssVariables(unsafeWhiteAccent.light, "light")["--sv-t-gradient"], "none");
+  assert.equal(buildFlatThemeCssVariables(unsafeWhiteAccent.dark, "dark")["--sv-t-gradient"], "none");
+
+  // Mixed: light unsafe (#0f766e + #ffffff accent), dark safe -> light stop collapses to #0f766e while dark keeps safe gradient
+  const mixedPalette = {
+    light: unsafeWhiteAccent.light,
+    dark: BUILTIN_PALETTES.default.dark,
+  };
+  const mixedVars = buildThemeCssVariables(mixedPalette);
+  assert.equal(
+    mixedVars["--sv-t-gradient"],
+    "linear-gradient(135deg, light-dark(#0f766e, #93b4ff) 0%, light-dark(#0f766e, #5eead4) 100%)",
+  );
+  assert.equal(buildFlatThemeCssVariables(mixedPalette.light, "light")["--sv-t-gradient"], "none");
+  assert.match(
+    buildFlatThemeCssVariables(mixedPalette.dark, "dark")["--sv-t-gradient"],
+    /^linear-gradient\(135deg, #93b4ff 0%, #5eead4 100%\)$/,
+  );
+
+  // 3. Mid-gradient sRGB convexity dip: both endpoints pass >= 4.5:1 against dark #0b1228,
+  //    but sRGB midpoint (#734d73) between #009a00 and #e600e6 dips to ~2.7:1 (< 4.5:1)!
+  assert.ok(contrastRatio("#0b1228", "#009a00") >= 4.5);
+  assert.ok(contrastRatio("#0b1228", "#e600e6") >= 4.5);
+  assert.ok(minGradientContrastRatio("#009a00", "#e600e6", "#0b1228") < 4.5);
+  assert.equal(isPrimaryGradientSafe("#009a00", "#e600e6", "#0b1228"), false);
+  const midDipPalette = {
+    light: BUILTIN_PALETTES.default.light,
+    dark: {
+      ...BUILTIN_PALETTES.default.dark,
+      primary: "#009a00",
+      accent: "#e600e6",
+      primaryContrast: "#0b1228",
+    },
+  };
+  assert.equal(buildFlatThemeCssVariables(midDipPalette.dark, "dark")["--sv-t-gradient"], "none");
+  assert.equal(
+    buildThemeCssVariables(midDipPalette)["--sv-t-gradient"],
+    "linear-gradient(135deg, light-dark(#1d4ed8, #009a00) 0%, light-dark(#0f766e, #009a00) 100%)",
+  );
+
+  // 4. layout.tsx cached first-paint boot script (both light-dark and flat fallback paths)
+  const layoutSrc = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
+  const match = layoutSrc.match(/const themeScript = `([\s\S]*?)`;/);
+  assert.ok(match, "themeScript should exist in app/layout.tsx");
+  const bootCode = match[1].replace(/\\\\/g, "\\");
+
+  const runBoot = (palette: typeof unsafeWhiteAccent, mode: "light" | "dark", supportsLD: boolean) => {
+    const props = new Map<string, string>();
+    const storage = new Map<string, string>([
+      ["signvoice-theme", mode],
+      ["signvoice-appearance-theme", "custom-aa"],
+      [
+        "signvoice-theme-resolved",
+        JSON.stringify({
+          key: "custom-aa",
+          selectedKey: "custom-aa",
+          custom: true,
+          motif: "none",
+          palette,
+        }),
+      ],
+    ]);
+    const ctx = vm.createContext({
+      document: {
+        documentElement: {
+          dataset: {} as Record<string, string>,
+          style: { setProperty: (k: string, v: string) => props.set(k, v) },
+        },
+      },
+      localStorage: {
+        getItem: (k: string) => storage.get(k) ?? null,
+        setItem: (k: string, v: string) => storage.set(k, v),
+        removeItem: (k: string) => storage.delete(k),
+      },
+      sessionStorage: { getItem: () => null, setItem: () => {} },
+      CSS: { supports: () => supportsLD },
+      matchMedia: () => ({ matches: false }),
+      location: { pathname: "/app", search: "" },
+    });
+    vm.runInContext(bootCode, ctx);
+    return props.get("--sv-t-gradient");
+  };
+
+  // Both unsafe -> "none" in both light-dark and flat modes
+  assert.equal(runBoot(unsafeWhiteAccent, "light", true), "none");
+  assert.equal(runBoot(unsafeWhiteAccent, "light", false), "none");
+  // Mixed (light unsafe #0f766e + #ffffff, dark safe) -> solid #0f766e in light, gradient in dark
+  assert.equal(
+    runBoot(mixedPalette, "light", true),
+    "linear-gradient(135deg,light-dark(#0f766e,#93b4ff) 0%,light-dark(#0f766e,#5eead4) 100%)",
+  );
+  assert.equal(runBoot(mixedPalette, "light", false), "none");
+  assert.equal(
+    runBoot(mixedPalette, "dark", false),
+    "linear-gradient(135deg,#93b4ff 0%,#5eead4 100%)",
+  );
+  // Mid-gradient dip in dark mode caught by layout.tsx too
+  assert.equal(runBoot(midDipPalette, "dark", false), "none");
+  assert.equal(
+    runBoot(midDipPalette, "dark", true),
+    "linear-gradient(135deg,light-dark(#1d4ed8,#009a00) 0%,light-dark(#0f766e,#009a00) 100%)",
+  );
+});
+
+test("THEMEMOREUIFIX1 (a)(b) + motion: all 17 heroes use uncropped contain over matching backdrop, subtle 360px motif transform drift, and image hints", () => {
+  // All 17 artwork keys have matching hero backdrop gradients
+  assert.equal(Object.keys(HERO_BACKDROP_GRADIENTS).length, 17);
+  for (const key of BUNDLED_ARTWORK_KEYS) {
+    assert.match(themeHeroBackdropCss(key), /^linear-gradient\(180deg,/);
+    const motifSvg = readFileSync(new URL(`../public/themes/motif-${key}.svg`, import.meta.url), "utf8");
+    assert.match(motifSvg, /viewBox="0 0 360 360"/, `motif-${key}.svg must use subtle 360x360 tile`);
+  }
+
+  // Hero CSS uses contain (not cover) so focal art is never cropped at narrow or wide widths
+  const appUiCss = readFileSync(new URL("./(app)/app-ui.css", import.meta.url), "utf8");
+  const heroImgMatch = appUiCss.match(/\.sv-hero-art img\s*\{([\s\S]*?)\}/);
+  assert.ok(heroImgMatch, ".sv-hero-art img rule must exist");
+  assert.match(heroImgMatch[1], /object-fit:\s*contain/);
+  assert.doesNotMatch(heroImgMatch[1], /object-fit:\s*cover/);
+
+  // Home (desktop + mobile) and profile hero images include loading & decoding hints
+  const homePage = readFileSync(new URL("./(app)/app/home-page.tsx", import.meta.url), "utf8");
+  const profilePage = readFileSync(new URL("./(app)/app/ho-so/page.tsx", import.meta.url), "utf8");
+  assert.equal((homePage.match(/loading="eager"/g) ?? []).length >= 2, true);
+  assert.equal((homePage.match(/decoding="async"/g) ?? []).length >= 2, true);
+  assert.match(profilePage, /loading="eager"/);
+  assert.match(profilePage, /decoding="async"/);
+
+  // Motif animates transform: translate3d on overscanned layer instead of background-position
+  const tokensCss = readFileSync(new URL("./theme-tokens.css", import.meta.url), "utf8");
+  assert.match(tokensCss, /\.sv-theme-motif-layer\s*\{[\s\S]*inset:\s*-360px 0 0 -360px/);
+  assert.match(tokensCss, /@keyframes sv-motif-drift\s*\{[\s\S]*translate3d\(360px,\s*360px,\s*0\)/);
+  assert.doesNotMatch(tokensCss, /@keyframes sv-motif-drift\s*\{[\s\S]*background-position/);
 });

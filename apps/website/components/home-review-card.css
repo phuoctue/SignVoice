@@ -587,11 +587,11 @@
   margin-bottom: 8px;
 }
 
-/* Reserve the weekly summary, including its milestone, while insights load. */
-.home-retention-slot { min-height: 10rem; }
+/* Reserve the weekly summary, including its milestone, only while insights load. */
+.home-retention-slot[data-loading="true"] { min-height: 10rem; }
 
 @container (min-width: 20rem) {
-  .home-retention-slot { min-height: 8.75rem; }
+  .home-retention-slot[data-loading="true"] { min-height: 8.75rem; }
 }
 
 @container (min-width: 48rem) {

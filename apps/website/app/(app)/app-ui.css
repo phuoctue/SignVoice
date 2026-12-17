@@ -494,21 +494,27 @@
 .sv-hero-art {
   position: relative;
   width: 100%;
-  height: 112px;
+  height: 124px;
   overflow: hidden;
-  background-color: var(--ui-media-surface);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--sv-hero-art-bg, var(--ui-media-surface));
 }
 @media (min-width: 900px) {
   .sv-hero-art {
-    height: 132px;
+    height: 148px;
   }
 }
 .sv-hero-art img {
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center 42%;
+  object-fit: contain;
+  object-position: center;
   display: block;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
 }
 .sv-hero-art::after {
   content: "";
@@ -516,8 +522,8 @@
   inset: 0;
   background: linear-gradient(
     180deg,
-    rgba(0, 0, 0, 0) 18%,
-    color-mix(in srgb, var(--ui-card) 56%, transparent) 68%,
+    rgba(0, 0, 0, 0) 54%,
+    color-mix(in srgb, var(--ui-card) 46%, transparent) 82%,
     var(--ui-card) 100%
   );
   pointer-events: none;

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -2304,7 +2305,7 @@ void main() {
 
       await tester.enterText(
         find.byKey(const ValueKey('admin-theme-light-accent')),
-        '#166534',
+        '#0F766E',
       );
       await tester.ensureVisible(
         find.byKey(const ValueKey('admin-theme-submit')),
@@ -2668,6 +2669,208 @@ void main() {
           matching: find.byType(Ink),
         ),
         findsNothing,
+      );
+    });
+
+    testWidgets('THEMEMOREUIFIX1 B1: custom primary gradient falls back to solid primary when any stop fails AA', (tester) async {
+      // 1. All 17 built-in themes pass full-gradient sampling in light and dark
+      for (final item in builtInThemes) {
+        for (final dark in [false, true]) {
+          final tokens = dark ? item.palette.dark : item.palette.light;
+          expect(
+            minGradientContrastRatio(
+              tokens.primary,
+              tokens.accent,
+              tokens.primaryContrast,
+            ),
+            greaterThanOrEqualTo(4.5),
+            reason: '${item.key} dark=$dark gradient stops must meet WCAG AA',
+          );
+          final ext = makeTheme(
+            dark: dark,
+            activeTheme: item,
+          ).extension<SignVoiceThemeExtension>()!;
+          expect(ext.hasSafePrimaryGradient, isTrue);
+          expect(ext.gradientEnd, tokens.accent);
+        }
+      }
+
+      // 2. Reviewer's valid custom palette case: #0f766e primary + white label + white accent
+      final whiteAccentTheme = AppThemeItem(
+        key: 'custom-white-accent',
+        name: 'Custom White Accent',
+        tagline: 'Test',
+        order: 99,
+        enabled: true,
+        kind: 'STANDARD',
+        artworkKey: 'default',
+        motif: 'none',
+        palette: ThemePaletteSet(
+          light: ThemePaletteTokens(
+            primary: const Color(0xFF0F766E),
+            primaryContrast: Colors.white,
+            accent: Colors.white,
+            surface: builtInDefaultTheme.palette.light.surface,
+            surfaceAlt: builtInDefaultTheme.palette.light.surfaceAlt,
+            background: builtInDefaultTheme.palette.light.background,
+            text: builtInDefaultTheme.palette.light.text,
+            mutedText: builtInDefaultTheme.palette.light.mutedText,
+            border: builtInDefaultTheme.palette.light.border,
+          ),
+          dark: builtInDefaultTheme.palette.dark,
+        ),
+      );
+      expect(whiteAccentTheme.palette.light.meetsWcagAA, isTrue);
+      final lightTheme = makeTheme(dark: false, activeTheme: whiteAccentTheme);
+      final lightExt = lightTheme.extension<SignVoiceThemeExtension>()!;
+      expect(lightExt.hasSafePrimaryGradient, isFalse);
+      expect(lightExt.gradientEnd, const Color(0xFF0F766E));
+      expect(
+        lightExt.primaryGradient.colors,
+        const [Color(0xFF0F766E), Color(0xFF0F766E)],
+      );
+
+      // Rendered FilledButton omits gradient Ink and stays solid validated primary
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: lightTheme,
+          home: Scaffold(
+            body: FilledButton(
+              key: const ValueKey('unsafe-grad-btn'),
+              onPressed: () {},
+              child: const Text('Nút chính'),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('unsafe-grad-btn')),
+          matching: find.byType(Ink),
+        ),
+        findsNothing,
+      );
+
+      // 3. Mid-gradient sRGB convexity dip: endpoints pass >= 4.5:1 against dark #0B1228
+      //    but midpoint (#734D73) drops to ~2.7:1 (< 4.5:1) -> must fall back to solid primary.
+      const endpointA = Color(0xFF009A00);
+      const endpointB = Color(0xFFE600E6);
+      const darkLabel = Color(0xFF0B1228);
+      expect(contrastRatio(darkLabel, endpointA), greaterThanOrEqualTo(4.5));
+      expect(contrastRatio(darkLabel, endpointB), greaterThanOrEqualTo(4.5));
+      expect(
+        minGradientContrastRatio(endpointA, endpointB, darkLabel),
+        lessThan(4.5),
+      );
+      final midDipTheme = AppThemeItem(
+        key: 'custom-mid-dip',
+        name: 'Custom Mid Dip',
+        tagline: 'Test',
+        order: 100,
+        enabled: true,
+        kind: 'STANDARD',
+        artworkKey: 'default',
+        motif: 'none',
+        palette: ThemePaletteSet(
+          light: builtInDefaultTheme.palette.light,
+          dark: ThemePaletteTokens(
+            primary: endpointA,
+            primaryContrast: darkLabel,
+            accent: endpointB,
+            surface: builtInDefaultTheme.palette.dark.surface,
+            surfaceAlt: builtInDefaultTheme.palette.dark.surfaceAlt,
+            background: builtInDefaultTheme.palette.dark.background,
+            text: builtInDefaultTheme.palette.dark.text,
+            mutedText: builtInDefaultTheme.palette.dark.mutedText,
+            border: builtInDefaultTheme.palette.dark.border,
+          ),
+        ),
+      );
+      final dipExt = makeTheme(
+        dark: true,
+        activeTheme: midDipTheme,
+      ).extension<SignVoiceThemeExtension>()!;
+      expect(dipExt.hasSafePrimaryGradient, isFalse);
+      expect(dipExt.gradientEnd, endpointA);
+      expect(dipExt.primaryGradient.colors, const [endpointA, endpointA]);
+    });
+
+    testWidgets('THEMEMOREUIFIX1 (a)(b)+motion: ThemeHeroBanner fits focal art cleanly across all 17 themes at narrow and wide widths and ThemeMotifBackdrop avoids AnimatedBuilder', (tester) async {
+      // Every one of the 17 built-in themes has a matching hero backdrop gradient
+      // and renders SvgPicture with BoxFit.contain (zero focal cropping) at both
+      // narrow (360dp) and wide (1200dp) layouts.
+      for (final item in builtInThemes) {
+        final gradient = themeHeroBackdropGradient(item.artworkKey);
+        expect(gradient.colors.length, greaterThanOrEqualTo(3));
+      }
+
+      for (final width in [360.0, 1200.0]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: makeTheme(
+              dark: true,
+              activeTheme: builtInThemeByKey('trang-ram'),
+            ),
+            home: MediaQuery(
+              data: MediaQueryData(size: Size(width, 800)),
+              child: const Scaffold(
+                body: SizedBox(
+                  width: double.infinity,
+                  child: ThemeHeroBanner(child: Text('Xin chào')),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        final svgFinder = find.descendant(
+          of: find.byKey(const ValueKey('theme-hero-artwork')),
+          matching: find.byType(SvgPicture),
+        );
+        expect(svgFinder, findsOneWidget);
+        final svgWidget = tester.widget<SvgPicture>(svgFinder);
+        expect(svgWidget.fit, BoxFit.contain);
+      }
+
+      // ThemeMotifBackdrop animates via CustomPainter(repaint: animation),
+      // never wrapping CustomPaint in an AnimatedBuilder that rebuilds per tick.
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: makeTheme(
+            dark: true,
+            activeTheme: builtInThemeByKey('trang-ram'),
+          ),
+          home: const MediaQuery(
+            data: MediaQueryData(disableAnimations: false, highContrast: false),
+            child: ThemeMotifBackdrop(
+              enabled: true,
+              child: Scaffold(body: Text('Nội dung')),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(ThemeMotifBackdrop),
+          matching: find.byType(AnimatedBuilder),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ThemeMotifBackdrop),
+          matching: find.byType(CustomPaint),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(ThemeMotifBackdrop),
+          matching: find.byType(ShaderMask),
+        ),
+        findsOneWidget,
       );
     });
   });

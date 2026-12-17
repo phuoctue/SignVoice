@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240" aria-hidden="true">
-<g fill="#0ea5e9" fill-opacity="0.2" stroke="#0284c7" stroke-width="1.8" stroke-opacity="0.62">
-    <polygon points="68,34 88,58 68,86 48,58"/>
-    <line x1="48" y1="58" x2="88" y2="58"/><line x1="68" y1="34" x2="68" y2="86"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 360" width="360" height="360" aria-hidden="true">
+  <g fill="#0ea5e9" fill-opacity="0.11" stroke="#0284c7" stroke-width="1.35" stroke-opacity="0.34">
+    <polygon points="88,70 101,86 88,104 75,86"/>
+    <line x1="75" y1="86" x2="101" y2="86"/><line x1="88" y1="70" x2="88" y2="104"/>
   </g>
-  <g fill="#f97316" fill-opacity="0.2" stroke="#ea580c" stroke-width="1.8" stroke-opacity="0.62">
-    <polygon points="178,140 196,162 178,188 160,162"/>
-    <path d="M68 86 Q58 104 74 118" fill="none"/>
-    <path d="M178 188 Q188 206 172 220" fill="none"/>
+  <g fill="#f97316" fill-opacity="0.11" stroke="#ea580c" stroke-width="1.35" stroke-opacity="0.34">
+    <polygon points="274,250 286,264 274,280 262,264"/>
+    <path d="M88 104 Q82 115 92 124" fill="none"/>
+    <path d="M274 280 Q280 291 270 300" fill="none"/>
   </g>
 </svg>

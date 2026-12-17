@@ -22,10 +22,14 @@ class SignVoiceThemeExtension extends ThemeExtension<SignVoiceThemeExtension> {
   final AppThemeItem activeTheme;
   final ThemePaletteTokens tokens;
 
+  bool get hasSafePrimaryGradient => isPrimaryGradientSafe(
+    primary: tokens.primary,
+    accent: tokens.accent,
+    label: tokens.primaryContrast,
+  );
+
   Color get gradientEnd =>
-      contrastRatio(tokens.primaryContrast, tokens.accent) >= 4.5
-      ? tokens.accent
-      : Color.lerp(tokens.primary, tokens.accent, 0.45)!;
+      hasSafePrimaryGradient ? tokens.accent : tokens.primary;
 
   LinearGradient get primaryGradient => LinearGradient(
     begin: Alignment.topLeft,
@@ -179,7 +183,9 @@ ThemeData makeTheme({
             return child ?? const SizedBox.shrink();
           }
           final ext = Theme.of(context).extension<SignVoiceThemeExtension>();
-          if (ext == null) return child ?? const SizedBox.shrink();
+          if (ext == null || !ext.hasSafePrimaryGradient) {
+            return child ?? const SizedBox.shrink();
+          }
           return Builder(
             builder: (innerContext) {
               // Apply the theme gradient only to primary-filled buttons, never

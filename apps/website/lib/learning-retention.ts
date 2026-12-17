@@ -15,6 +15,13 @@ export function decodeRetention(value: unknown) {
       milestone: typeof streak.milestone === 'number' ? streak.milestone : null}};
 }
 
+export type RetentionSlotState = 'loading' | 'populated' | 'hidden';
+
+export function getRetentionSlotState(input: {busy: boolean; hasData: boolean; retention: unknown}): RetentionSlotState {
+  if (decodeRetention(input.retention)) return 'populated';
+  return input.busy && !input.hasData ? 'loading' : 'hidden';
+}
+
 export const RETENTION_RULES = 'Một ngày học từ hoặc ôn từ/câu được tính vào chuỗi. Ôn câu không tính vào điều kiện nhận thưởng; phần thưởng vẫn dựa trên hoạt động từ. Hôm nay chưa học vẫn giữ chuỗi đến hết ngày; nghỉ trọn một ngày thì bắt đầu lại. Không có đóng băng chuỗi.';
 export const WEEKLY_MINUTES_COPY = 'Tuần từ thứ Hai đến Chủ nhật. Phút học là số phút có hoạt động được máy chủ ghi nhận, không phải thời gian mở ứng dụng.';
 export const REMINDER_COPY = 'Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.';
