@@ -836,47 +836,35 @@ class _BackgroundMotionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        color: scheme.surface,
+    return Material(
+      color: scheme.surface,
+      shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.outlineVariant),
+        side: BorderSide(color: scheme.outlineVariant),
       ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  context.l10n.themeBackgroundMotion,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: scheme.onSurface,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  reduceMotionActive
-                      ? context.l10n.themeMotionReducedBySystem
-                      : context.l10n.themeBackgroundMotionSubtitle,
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
+      clipBehavior: Clip.antiAlias,
+      child: SwitchListTile(
+        key: const ValueKey('theme-picker-motion-switch'),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        title: Text(
+          context.l10n.themeBackgroundMotion,
+          style: TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+            color: scheme.onSurface,
           ),
-          const SizedBox(width: 8),
-          Switch(
-            key: const ValueKey('theme-picker-motion-switch'),
-            value: enabled,
-            onChanged: onChanged,
+        ),
+        subtitle: Text(
+          reduceMotionActive
+              ? context.l10n.themeMotionReducedBySystem
+              : context.l10n.themeBackgroundMotionSubtitle,
+          style: TextStyle(
+            fontSize: 12,
+            color: scheme.onSurfaceVariant,
           ),
-        ],
+        ),
+        value: enabled,
+        onChanged: onChanged,
       ),
     );
   }

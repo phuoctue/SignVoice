@@ -152,6 +152,9 @@ class AppState extends ChangeNotifier {
   String themeKey = 'default';
   bool backgroundMotion = true;
   AppearanceConfig appearance = builtInAppearanceConfig;
+  Map<String, Map<String, dynamic>> _accountThemePrefs = {};
+  bool _accountThemePrefsLoaded = false;
+  bool _hasThemeEditInEpoch = false;
   DateTime? _appearanceFetchedAt;
   Future<void>? _appearanceRefresh;
 
@@ -165,13 +168,50 @@ class AppState extends ChangeNotifier {
 
   Future<void> restoreAppearance() async {
     final cached = await AppearanceService.loadCachedAppearance();
-    final local = await AppearanceService.loadLocalThemePrefs();
+    final accounts = await AppearanceService.loadAccountThemePrefs();
+    await GuestPreferences.restore();
     if (_disposed) return;
     appearance = cached;
-    if (_accountId == null && local.isNotEmpty) {
-      _applyLocalThemePrefs(local);
+    _accountThemePrefs = accounts;
+    _accountThemePrefsLoaded = true;
+    if (!_ready && !_hasThemeEditInEpoch) {
+      _restoreOwnerThemePrefs();
     }
     notifyListeners();
+  }
+
+  void _restoreOwnerThemePrefs() {
+    if (guest || _accountId == null) {
+      final guestPrefs = GuestPreferences.peek();
+      if (guestPrefs.isNotEmpty) _applyLocalThemePrefs(guestPrefs);
+      return;
+    }
+    final ownerId = _accountId!;
+    if (_accountThemePrefsLoaded) {
+      final saved = _accountThemePrefs[ownerId];
+      if (saved != null && saved.isNotEmpty) _applyLocalThemePrefs(saved);
+      return;
+    }
+    final epoch = _epoch;
+    unawaited(
+      AppearanceService.loadAccountThemePrefs().then((accounts) {
+        if (_disposed) return;
+        _accountThemePrefs = accounts;
+        _accountThemePrefsLoaded = true;
+        if (!isCurrent(epoch) ||
+            guest ||
+            _accountId != ownerId ||
+            _ready ||
+            _hasThemeEditInEpoch) {
+          return;
+        }
+        final saved = _accountThemePrefs[ownerId];
+        if (saved != null && saved.isNotEmpty) {
+          _applyLocalThemePrefs(saved);
+          notifyListeners();
+        }
+      }),
+    );
   }
 
   void _applyLocalThemePrefs(Map<String, dynamic> prefs) {
@@ -192,11 +232,23 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> _persistThemePrefs() => AppearanceService.saveLocalThemePrefs(
-    themeKey: themeKey,
-    themeMode: themeMode.name.toUpperCase(),
-    backgroundMotion: backgroundMotion,
-  );
+  Future<void> _persistThemePrefs() {
+    if (guest || _accountId == null) return Future.value();
+    final ownerId = _accountId!;
+    final mode = themeMode.name.toUpperCase();
+    _accountThemePrefs[ownerId] = {
+      'themeKey': themeKey,
+      'theme': mode,
+      'backgroundMotion': backgroundMotion,
+    };
+    _accountThemePrefsLoaded = true;
+    return AppearanceService.saveAccountThemePrefs(
+      ownerId,
+      themeKey: themeKey,
+      themeMode: mode,
+      backgroundMotion: backgroundMotion,
+    );
+  }
 
   Future<void> refreshAppearance({bool force = false}) {
     final fetcher = _appearanceService;
@@ -448,6 +500,7 @@ class AppState extends ChangeNotifier {
     themeMode = ThemeMode.system;
     themeKey = 'default';
     backgroundMotion = true;
+    _hasThemeEditInEpoch = false;
     fontScale = 1;
     speechSpeed = 1;
     speechPitch = 1;
@@ -493,6 +546,8 @@ class AppState extends ChangeNotifier {
       _revision++;
       _reset();
       _accountId = accountId;
+      guest = asGuest;
+      _restoreOwnerThemePrefs();
       if (_guestDraft?.id == accountId) {
         sentence.addAll(_guestDraft!.sentence);
         transcript = _guestDraft!.transcript;
@@ -548,6 +603,7 @@ class AppState extends ChangeNotifier {
     name = '';
     email = '';
     guest = false;
+    _restoreOwnerThemePrefs();
     if (!_disposed) notifyListeners();
   }
 
@@ -572,6 +628,7 @@ class AppState extends ChangeNotifier {
         ? rawThemeKey.trim()
         : 'default';
     backgroundMotion = settings['backgroundMotion'] != false;
+    _hasThemeEditInEpoch = true;
     unawaited(_persistThemePrefs());
     fontScale = ((settings['fontSize'] as num?)?.toDouble() ?? 16) / 16;
     speechSpeed = (settings['speechSpeed'] as num?)?.toDouble() ?? 1;
@@ -784,18 +841,19 @@ class AppState extends ChangeNotifier {
     };
     if (changes.isEmpty) return true;
     update(() {
+      _hasThemeEditInEpoch = true;
       if (themeKey != null && themeKey.trim().isNotEmpty) {
         this.themeKey = themeKey.trim();
       }
       if (themeMode != null) this.themeMode = themeMode;
       if (backgroundMotion != null) this.backgroundMotion = backgroundMotion;
     });
-    await _persistThemePrefs();
-    if (_disposed) return false;
     if (guest || _accountId == null) {
       await GuestPreferences.save(changes);
       return !_disposed;
     }
+    await _persistThemePrefs();
+    if (_disposed) return false;
     if (service == null) return true;
     return saveSettings(changes);
   }

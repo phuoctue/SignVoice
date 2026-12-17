@@ -1148,7 +1148,11 @@ class AppearanceScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: scheme.primary,
+                    color: accessibleColorOn(
+                      scheme.primary,
+                      scheme.surface,
+                      fallback: scheme.onSurface,
+                    ),
                     fontFeatures: const [FontFeature.tabularFigures()],
                   ),
                 ),
@@ -1208,6 +1212,15 @@ class _InterfaceThemeEntryCard extends StatelessWidget {
               : context.l10n.themeSeasonalTitle)
         : resolved.name;
     final tokens = isDark ? resolved.palette.dark : resolved.palette.light;
+    final cardBackground = Color.alphaBlend(
+      scheme.surfaceContainerHighest.withAlpha(75),
+      scheme.surface,
+    );
+    final actionTextColor = accessibleColorOn(
+      scheme.primary,
+      cardBackground,
+      fallback: scheme.onSurface,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1221,7 +1234,7 @@ class _InterfaceThemeEntryCard extends StatelessWidget {
         ),
         const SizedBox(height: 8),
         Material(
-          color: scheme.surfaceContainerHighest.withAlpha(75),
+          color: cardBackground,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
             side: BorderSide(color: scheme.outlineVariant),
@@ -1268,7 +1281,7 @@ class _InterfaceThemeEntryCard extends StatelessWidget {
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w600,
-                                  color: scheme.primary,
+                                  color: actionTextColor,
                                 ),
                               ),
                             ),
@@ -1330,7 +1343,13 @@ class _ThemeSegmentButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: selected ? scheme.primary : scheme.onSurfaceVariant,
+                    color: selected
+                        ? accessibleColorOn(
+                            scheme.primary,
+                            scheme.surface,
+                            fallback: scheme.onSurface,
+                          )
+                        : scheme.onSurfaceVariant,
                   ),
                 ),
               ),

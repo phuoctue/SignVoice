@@ -16,6 +16,7 @@ class GuestPreferences {
     'autoSpeak',
   };
   static Map<String, dynamic> _pending = {};
+  static Map<String, dynamic> peek() => Map.of(_pending);
   static Future<Map<String, dynamic>> read() async => Map.of(_pending);
   static Future<void> restore() async {
     _pending = {};

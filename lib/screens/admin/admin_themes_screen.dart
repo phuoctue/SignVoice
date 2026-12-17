@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../../core/app_state.dart';
 import '../../core/app_theme_models.dart';
 import '../../features/profile/theme_picker_sheet.dart';
+import '../../l10n/l10n.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/admin/admin_workspace_service.dart';
 import '../../services/api/user_error.dart';
@@ -101,12 +102,14 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
       'seasonalEnabled': _seasonalEnabled,
       'activeSeasonalThemeKey': _activeSeasonalKey,
     }),
-    'Đã lưu cài đặt giao diện theo mùa.',
+    context.l10n.adminThemesSavedSeasonal,
   );
 
   Future<void> _toggleEnabled(AppThemeItem item, bool enabled) => _runWrite(
     () => _service.updateTheme(item.key, {'enabled': enabled}),
-    enabled ? 'Đã bật chủ đề ${item.name}.' : 'Đã tắt chủ đề ${item.name}.',
+    enabled
+        ? context.l10n.adminThemesEnabledToast(item.name)
+        : context.l10n.adminThemesDisabledToast(item.name),
   );
 
   Future<void> _moveTheme(int index, int delta) {
@@ -117,34 +120,35 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
     next.insert(target, moved);
     return _runWrite(
       () => _service.reorderThemes(next.map((e) => e.key).toList()),
-      'Đã cập nhật thứ tự giao diện.',
+      context.l10n.adminThemesReorderedToast,
     );
   }
 
   Future<void> _confirmDelete(AppThemeItem item) async {
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Xóa chủ đề giao diện?'),
-        content: Text(
-          'Chủ đề "${item.name}" sẽ bị vô hiệu hóa. Người dùng đang chọn chủ đề này sẽ tự chuyển sang theo mùa hoặc mặc định.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Xóa'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) {
+        final l10n = dialogContext.l10n;
+        return AlertDialog(
+          title: Text(l10n.adminThemesDeleteTitle),
+          content: Text(l10n.adminThemesDeleteMessage(item.name)),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(l10n.adminThemesDeleteAction),
+            ),
+          ],
+        );
+      },
     );
-    if (confirmed == true) {
+    if (confirmed == true && mounted) {
       await _runWrite(
         () => _service.deleteTheme(item.key),
-        'Đã xóa chủ đề ${item.name}.',
+        context.l10n.adminThemesDeletedToast(item.name),
       );
     }
   }
@@ -155,16 +159,17 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
       maxWidth: 620,
       builder: (_) => _AdminThemeEditorSheet(existing: existing),
     );
-    if (payload == null) return;
+    if (payload == null || !mounted) return;
     if (existing == null) {
       await _runWrite(
         () => _service.createTheme(payload),
-        'Đã tạo chủ đề giao diện.',
+        context.l10n.adminThemesCreatedToast,
       );
     } else {
+      final updatedName = (payload['name'] as String?) ?? existing.name;
       await _runWrite(
         () => _service.updateTheme(existing.key, payload),
-        'Đã cập nhật chủ đề ${existing.name}.',
+        context.l10n.adminThemesUpdatedToast(updatedName),
       );
     }
   }
@@ -173,6 +178,7 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
   Widget build(BuildContext context) {
     final canWrite = context.watch<AuthProvider>().can('themes:write');
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final seasonalOptions = _themes
         .where((item) => item.enabled && item.isSeasonal)
         .toList();
@@ -184,17 +190,17 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
     final currentlyVisible = resolveActiveTheme(previewConfig, 'seasonal');
 
     return AppPage(
-      title: 'Quản lý giao diện',
+      title: l10n.adminThemesTitle,
       scroll: false,
       actions: [
         if (canWrite)
           IconButton(
-            tooltip: 'Thêm chủ đề',
+            tooltip: l10n.adminThemesAddTooltip,
             onPressed: _busy ? null : () => _openEditor(),
             icon: const Icon(Icons.add),
           ),
         IconButton(
-          tooltip: 'Làm mới',
+          tooltip: l10n.refresh,
           onPressed: _loading || _busy ? null : _load,
           icon: const Icon(Icons.refresh),
         ),
@@ -208,7 +214,7 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
             if (_error != null) ...[
               const SizedBox(height: 8),
               LoadErrorNotice(
-                locale: const Locale('vi'),
+                locale: Localizations.localeOf(context),
                 error: _error!,
                 onRetry: _loading ? null : _load,
               ),
@@ -219,12 +225,12 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Text(
-                    'Giao diện theo mùa',
+                    l10n.adminThemesSeasonalHeading,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Người dùng chọn "Theo mùa" hiện thấy: ${currentlyVisible.name}',
+                    l10n.adminThemesSeasonalPreview(currentlyVisible.name),
                     style: TextStyle(
                       fontSize: 13,
                       color: scheme.onSurfaceVariant,
@@ -232,7 +238,7 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    title: const Text('Bật giao diện theo mùa'),
+                    title: Text(l10n.adminThemesEnableSeasonal),
                     value: _seasonalEnabled,
                     onChanged: canWrite && !_busy
                         ? (value) => setState(() => _seasonalEnabled = value)
@@ -245,14 +251,14 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
                     )
                         ? _activeSeasonalKey
                         : null,
-                    decoration: const InputDecoration(
-                      labelText: 'Chủ đề mùa áp dụng',
+                    decoration: InputDecoration(
+                      labelText: l10n.adminThemesSeasonalOverrideLabel,
                     ),
                     items: [
-                      const DropdownMenuItem<String?>(
+                      DropdownMenuItem<String?>(
                         value: null,
                         child: Text(
-                          'Tự động theo tháng (VN)',
+                          l10n.adminThemesSeasonalAuto,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -272,7 +278,7 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
                   if (canWrite) ...[
                     const SizedBox(height: 12),
                     AppButton(
-                      'Lưu cài đặt theo mùa',
+                      l10n.adminThemesSaveSeasonal,
                       fill: true,
                       busy: _busy,
                       onPressed: _busy ? null : _saveSeasonal,
@@ -283,7 +289,7 @@ class _AdminThemesScreenState extends State<AdminThemesScreen> {
             ),
             const SizedBox(height: 16),
             Text(
-              'Danh sách chủ đề (${_themes.length})',
+              l10n.adminThemesListHeading(_themes.length),
               style: Theme.of(context).textTheme.titleMedium,
             ),
             const SizedBox(height: 8),
@@ -335,12 +341,24 @@ class _AdminThemeRow extends StatelessWidget {
   final VoidCallback onEdit;
   final VoidCallback onDelete;
 
+  String _seasonLabel(AppLocalizations l10n, String? season) => switch (season) {
+    'SPRING' => l10n.adminThemesSeasonSpring,
+    'SUMMER' => l10n.adminThemesSeasonSummer,
+    'AUTUMN' => l10n.adminThemesSeasonAutumn,
+    'WINTER' => l10n.adminThemesSeasonWinter,
+    _ => l10n.themeSeasonalTitle,
+  };
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final tokens = Theme.of(context).brightness == Brightness.dark
         ? item.palette.dark
         : item.palette.light;
+    final kindLabel = item.isSeasonal
+        ? _seasonLabel(l10n, item.season)
+        : l10n.adminThemesKindStandard;
     return AppCard(
       padding: const EdgeInsets.all(12),
       child: Column(
@@ -368,7 +386,7 @@ class _AdminThemeRow extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '${item.key} · ${item.isSeasonal ? (item.season ?? 'SEASONAL') : 'STANDARD'}',
+                      '${item.key} · $kindLabel',
                       style: TextStyle(
                         fontSize: 12,
                         color: scheme.onSurfaceVariant,
@@ -400,25 +418,27 @@ class _AdminThemeRow extends StatelessWidget {
               spacing: 4,
               children: [
                 IconButton(
-                  tooltip: 'Lên trên',
+                  tooltip: l10n.adminThemesMoveUp,
                   onPressed: canMoveUp ? onMoveUp : null,
                   icon: const Icon(Icons.arrow_upward, size: 18),
                 ),
                 IconButton(
-                  tooltip: 'Xuống dưới',
+                  tooltip: l10n.adminThemesMoveDown,
                   onPressed: canMoveDown ? onMoveDown : null,
                   icon: const Icon(Icons.arrow_downward, size: 18),
                 ),
                 TextButton.icon(
+                  key: ValueKey('admin-theme-edit-${item.key}'),
                   onPressed: onEdit,
                   icon: const Icon(Icons.edit_outlined, size: 16),
-                  label: const Text('Sửa'),
+                  label: Text(l10n.adminThemesEditAction),
                 ),
                 if (!isProtectedDefault)
                   TextButton.icon(
+                    key: ValueKey('admin-theme-delete-${item.key}'),
                     onPressed: onDelete,
                     icon: const Icon(Icons.delete_outline, size: 16),
-                    label: const Text('Xóa'),
+                    label: Text(l10n.adminThemesDeleteAction),
                   ),
               ],
             ),
@@ -506,6 +526,21 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
     super.dispose();
   }
 
+  Color _resolveContrast(
+    Color nextPrimary,
+    Color originalPrimary,
+    Color originalContrast,
+  ) {
+    if (nextPrimary == originalPrimary ||
+        contrastRatio(originalContrast, nextPrimary) >= 4.5) {
+      return originalContrast;
+    }
+    return contrastRatio(Colors.white, nextPrimary) >=
+            contrastRatio(const Color(0xFF0F172A), nextPrimary)
+        ? Colors.white
+        : const Color(0xFF0F172A);
+  }
+
   ThemePaletteSet _draftPalette() {
     final base = (widget.existing ?? builtInDefaultTheme).palette;
     final lp = tryParseHexColor(_lightPrimary.text) ?? base.light.primary;
@@ -513,11 +548,11 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
     return ThemePaletteSet(
       light: ThemePaletteTokens(
         primary: lp,
-        primaryContrast:
-            contrastRatio(Colors.white, lp) >=
-                contrastRatio(const Color(0xFF0F172A), lp)
-            ? Colors.white
-            : const Color(0xFF0F172A),
+        primaryContrast: _resolveContrast(
+          lp,
+          base.light.primary,
+          base.light.primaryContrast,
+        ),
         accent: tryParseHexColor(_lightAccent.text) ?? base.light.accent,
         surface: base.light.surface,
         surfaceAlt: base.light.surfaceAlt,
@@ -528,11 +563,11 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
       ),
       dark: ThemePaletteTokens(
         primary: dp,
-        primaryContrast:
-            contrastRatio(const Color(0xFF0F172A), dp) >=
-                contrastRatio(Colors.white, dp)
-            ? const Color(0xFF0F172A)
-            : Colors.white,
+        primaryContrast: _resolveContrast(
+          dp,
+          base.dark.primary,
+          base.dark.primaryContrast,
+        ),
         accent: tryParseHexColor(_darkAccent.text) ?? base.dark.accent,
         surface: base.dark.surface,
         surfaceAlt: base.dark.surfaceAlt,
@@ -545,25 +580,47 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
   }
 
   String? _validateHex(String? value) =>
-      tryParseHexColor(value) == null ? 'Dùng mã hex #RRGGBB' : null;
+      tryParseHexColor(value) == null ? context.l10n.adminThemesHexError : null;
 
   void _submit() {
     if (!_form.currentState!.validate()) return;
     final palette = _draftPalette();
-    Navigator.of(context).pop(<String, dynamic>{
-      if (widget.existing == null) 'key': _key.text.trim().toLowerCase(),
-      'name': _name.text.trim(),
-      'tagline': _tagline.text.trim(),
-      'kind': _kind,
-      'season': _kind == 'SEASONAL' ? _season : null,
-      'artworkKey': _artworkKey,
-      'motif': _motif,
-      'palette': palette.toJson(),
-    });
+    final existing = widget.existing;
+    final name = _name.text.trim();
+    final tagline = _tagline.text.trim();
+    final season = _kind == 'SEASONAL' ? _season : null;
+    if (existing == null) {
+      Navigator.of(context).pop(<String, dynamic>{
+        'key': _key.text.trim().toLowerCase(),
+        'name': name,
+        'tagline': tagline,
+        'kind': _kind,
+        'season': season,
+        'artworkKey': _artworkKey,
+        'motif': _motif,
+        'palette': palette.toJson(),
+      });
+      return;
+    }
+    final patch = <String, dynamic>{
+      if (name != existing.name) 'name': name,
+      if (tagline != existing.tagline) 'tagline': tagline,
+      if (_kind != existing.kind) 'kind': _kind,
+      if (season != existing.season) 'season': season,
+      if (_artworkKey != existing.artworkKey) 'artworkKey': _artworkKey,
+      if (_motif != existing.motif) 'motif': _motif,
+      if (palette != existing.palette) 'palette': palette.toJson(),
+    };
+    if (patch.isEmpty) {
+      Navigator.of(context).pop();
+      return;
+    }
+    Navigator.of(context).pop(patch);
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
     final palette = _draftPalette();
     final contrastOk = palette.light.meetsWcagAA && palette.dark.meetsWcagAA;
     return SafeArea(
@@ -583,44 +640,66 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
               children: [
                 Text(
                   widget.existing == null
-                      ? 'Thêm chủ đề giao diện'
-                      : 'Sửa chủ đề: ${widget.existing!.name}',
+                      ? l10n.adminThemesCreateTitle
+                      : l10n.adminThemesEditTitle(widget.existing!.name),
                   style: Theme.of(context).textTheme.titleMedium,
                 ),
                 const SizedBox(height: 12),
                 if (widget.existing == null) ...[
                   TextFormField(
+                    key: const ValueKey('admin-theme-field-key'),
                     controller: _key,
-                    decoration: const InputDecoration(
-                      labelText: 'Mã chủ đề (slug)',
-                      hintText: 'vd: mua-hoa-phuong',
+                    decoration: InputDecoration(
+                      labelText: l10n.adminThemesSlugLabel,
+                      hintText: l10n.adminThemesSlugHint,
                     ),
-                    validator: (v) =>
-                        RegExp(r'^[a-z0-9-]+$').hasMatch((v ?? '').trim())
-                        ? null
-                        : 'Chỉ dùng chữ thường, số và dấu -',
+                    validator: (v) {
+                      final trimmed = (v ?? '').trim().toLowerCase();
+                      final valid =
+                          trimmed.length >= 2 &&
+                          trimmed.length <= 40 &&
+                          trimmed != 'seasonal' &&
+                          RegExp(
+                            r'^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$',
+                          ).hasMatch(trimmed);
+                      return valid ? null : l10n.adminThemesSlugError;
+                    },
                   ),
                   const SizedBox(height: 10),
                 ],
                 TextFormField(
+                  key: const ValueKey('admin-theme-field-name'),
                   controller: _name,
-                  decoration: const InputDecoration(labelText: 'Tên chủ đề'),
+                  decoration: InputDecoration(
+                    labelText: l10n.adminThemesNameLabel,
+                  ),
                   validator: (v) =>
-                      (v ?? '').trim().isEmpty ? 'Nhập tên chủ đề' : null,
+                      (v ?? '').trim().isEmpty ? l10n.adminThemesNameError : null,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
+                  key: const ValueKey('admin-theme-field-tagline'),
                   controller: _tagline,
-                  decoration: const InputDecoration(labelText: 'Mô tả ngắn'),
+                  decoration: InputDecoration(
+                    labelText: l10n.adminThemesTaglineLabel,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   isExpanded: true,
                   initialValue: _kind,
-                  decoration: const InputDecoration(labelText: 'Loại chủ đề'),
-                  items: const [
-                    DropdownMenuItem(value: 'STANDARD', child: Text('Tiêu chuẩn')),
-                    DropdownMenuItem(value: 'SEASONAL', child: Text('Theo mùa')),
+                  decoration: InputDecoration(
+                    labelText: l10n.adminThemesKindLabel,
+                  ),
+                  items: [
+                    DropdownMenuItem(
+                      value: 'STANDARD',
+                      child: Text(l10n.adminThemesKindStandard),
+                    ),
+                    DropdownMenuItem(
+                      value: 'SEASONAL',
+                      child: Text(l10n.themeSeasonalTitle),
+                    ),
                   ],
                   onChanged: (v) => setState(() {
                     _kind = v ?? 'STANDARD';
@@ -632,12 +711,26 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                   DropdownButtonFormField<String>(
                     isExpanded: true,
                     initialValue: _season ?? 'SPRING',
-                    decoration: const InputDecoration(labelText: 'Mùa'),
-                    items: const [
-                      DropdownMenuItem(value: 'SPRING', child: Text('Xuân')),
-                      DropdownMenuItem(value: 'SUMMER', child: Text('Hạ')),
-                      DropdownMenuItem(value: 'AUTUMN', child: Text('Thu')),
-                      DropdownMenuItem(value: 'WINTER', child: Text('Đông')),
+                    decoration: InputDecoration(
+                      labelText: l10n.adminThemesSeasonLabel,
+                    ),
+                    items: [
+                      DropdownMenuItem(
+                        value: 'SPRING',
+                        child: Text(l10n.adminThemesSeasonSpring),
+                      ),
+                      DropdownMenuItem(
+                        value: 'SUMMER',
+                        child: Text(l10n.adminThemesSeasonSummer),
+                      ),
+                      DropdownMenuItem(
+                        value: 'AUTUMN',
+                        child: Text(l10n.adminThemesSeasonAutumn),
+                      ),
+                      DropdownMenuItem(
+                        value: 'WINTER',
+                        child: Text(l10n.adminThemesSeasonWinter),
+                      ),
                     ],
                     onChanged: (v) => setState(() => _season = v),
                   ),
@@ -646,7 +739,9 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                 DropdownButtonFormField<String>(
                   isExpanded: true,
                   initialValue: _artworkKey,
-                  decoration: const InputDecoration(labelText: 'Hình minh họa'),
+                  decoration: InputDecoration(
+                    labelText: l10n.adminThemesArtworkLabel,
+                  ),
                   items: [
                     for (final key in bundledThemeArtworkKeys)
                       DropdownMenuItem(value: key, child: Text(key)),
@@ -657,7 +752,9 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                 DropdownButtonFormField<String>(
                   isExpanded: true,
                   initialValue: _motif,
-                  decoration: const InputDecoration(labelText: 'Họa tiết nền'),
+                  decoration: InputDecoration(
+                    labelText: l10n.adminThemesMotifLabel,
+                  ),
                   items: [
                     for (final motif in bundledThemeMotifs)
                       DropdownMenuItem(value: motif, child: Text(motif)),
@@ -666,7 +763,7 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Bảng màu Sáng (Hex)',
+                  l10n.adminThemesLightPaletteHeading,
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: 6),
@@ -674,6 +771,7 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                   children: [
                     Expanded(
                       child: TextFormField(
+                        key: const ValueKey('admin-theme-light-primary'),
                         controller: _lightPrimary,
                         decoration: const InputDecoration(labelText: 'Primary'),
                         validator: _validateHex,
@@ -683,6 +781,7 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextFormField(
+                        key: const ValueKey('admin-theme-light-accent'),
                         controller: _lightAccent,
                         decoration: const InputDecoration(labelText: 'Accent'),
                         validator: _validateHex,
@@ -692,8 +791,11 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextFormField(
+                        key: const ValueKey('admin-theme-light-bg'),
                         controller: _lightBg,
-                        decoration: const InputDecoration(labelText: 'Nền'),
+                        decoration: InputDecoration(
+                          labelText: l10n.adminThemesBackgroundColorLabel,
+                        ),
                         validator: _validateHex,
                         onChanged: (_) => setState(() {}),
                       ),
@@ -702,7 +804,7 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                 ),
                 const SizedBox(height: 12),
                 Text(
-                  'Bảng màu Tối (Hex)',
+                  l10n.adminThemesDarkPaletteHeading,
                   style: Theme.of(context).textTheme.labelLarge,
                 ),
                 const SizedBox(height: 6),
@@ -710,6 +812,7 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                   children: [
                     Expanded(
                       child: TextFormField(
+                        key: const ValueKey('admin-theme-dark-primary'),
                         controller: _darkPrimary,
                         decoration: const InputDecoration(labelText: 'Primary'),
                         validator: _validateHex,
@@ -719,6 +822,7 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextFormField(
+                        key: const ValueKey('admin-theme-dark-accent'),
                         controller: _darkAccent,
                         decoration: const InputDecoration(labelText: 'Accent'),
                         validator: _validateHex,
@@ -728,8 +832,11 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: TextFormField(
+                        key: const ValueKey('admin-theme-dark-bg'),
                         controller: _darkBg,
-                        decoration: const InputDecoration(labelText: 'Nền'),
+                        decoration: InputDecoration(
+                          labelText: l10n.adminThemesBackgroundColorLabel,
+                        ),
                         validator: _validateHex,
                         onChanged: (_) => setState(() {}),
                       ),
@@ -738,9 +845,7 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                 ),
                 if (!contrastOk) ...[
                   const SizedBox(height: 10),
-                  const Notice(
-                    'Cảnh báo: một số cặp màu chưa đạt độ tương phản WCAG AA (>= 4.5:1).',
-                  ),
+                  Notice(l10n.adminThemesContrastWarning),
                 ],
                 const SizedBox(height: 16),
                 Row(
@@ -748,12 +853,13 @@ class _AdminThemeEditorSheetState extends State<_AdminThemeEditorSheet> {
                   children: [
                     TextButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Hủy'),
+                      child: Text(l10n.cancel),
                     ),
                     const SizedBox(width: 8),
                     FilledButton(
+                      key: const ValueKey('admin-theme-submit'),
                       onPressed: _submit,
-                      child: const Text('Lưu'),
+                      child: Text(l10n.save),
                     ),
                   ],
                 ),

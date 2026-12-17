@@ -8506,4 +8506,161 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get themeHighContrastActive =>
       'Device high-contrast mode overrides decorative theme colours.';
+
+  @override
+  String get adminThemesNavTitle => 'Themes';
+
+  @override
+  String get adminThemesNavDescription =>
+      'Themes, palettes, and seasonal schedule';
+
+  @override
+  String get adminThemesTitle => 'Manage themes';
+
+  @override
+  String get adminThemesAddTooltip => 'Add theme';
+
+  @override
+  String get adminThemesSeasonalHeading => 'Seasonal theme';
+
+  @override
+  String adminThemesSeasonalPreview(String name) {
+    return 'Users on \"Seasonal\" currently see: $name';
+  }
+
+  @override
+  String get adminThemesEnableSeasonal => 'Enable seasonal themes';
+
+  @override
+  String get adminThemesSeasonalOverrideLabel => 'Active seasonal theme';
+
+  @override
+  String get adminThemesSeasonalAuto => 'Automatic by month (VN)';
+
+  @override
+  String get adminThemesSaveSeasonal => 'Save seasonal settings';
+
+  @override
+  String get adminThemesSavedSeasonal => 'Seasonal appearance settings saved.';
+
+  @override
+  String adminThemesListHeading(int count) {
+    return 'Theme list ($count)';
+  }
+
+  @override
+  String get adminThemesMoveUp => 'Move up';
+
+  @override
+  String get adminThemesMoveDown => 'Move down';
+
+  @override
+  String get adminThemesEditAction => 'Edit';
+
+  @override
+  String get adminThemesDeleteAction => 'Delete';
+
+  @override
+  String get adminThemesDeleteTitle => 'Delete theme?';
+
+  @override
+  String adminThemesDeleteMessage(String name) {
+    return 'Theme \"$name\" will be disabled. Users currently on it will fall back to seasonal or default.';
+  }
+
+  @override
+  String adminThemesEnabledToast(String name) {
+    return 'Enabled theme $name.';
+  }
+
+  @override
+  String adminThemesDisabledToast(String name) {
+    return 'Disabled theme $name.';
+  }
+
+  @override
+  String get adminThemesReorderedToast => 'Updated theme order.';
+
+  @override
+  String adminThemesDeletedToast(String name) {
+    return 'Deleted theme $name.';
+  }
+
+  @override
+  String get adminThemesCreatedToast => 'Theme created.';
+
+  @override
+  String adminThemesUpdatedToast(String name) {
+    return 'Updated theme $name.';
+  }
+
+  @override
+  String get adminThemesCreateTitle => 'Add theme';
+
+  @override
+  String adminThemesEditTitle(String name) {
+    return 'Edit theme: $name';
+  }
+
+  @override
+  String get adminThemesSlugLabel => 'Theme key (slug)';
+
+  @override
+  String get adminThemesSlugHint => 'e.g. summer-bloom';
+
+  @override
+  String get adminThemesSlugError =>
+      'Use 2–40 lowercase letters, digits and hyphens (not seasonal)';
+
+  @override
+  String get adminThemesNameLabel => 'Theme name';
+
+  @override
+  String get adminThemesNameError => 'Enter a theme name';
+
+  @override
+  String get adminThemesTaglineLabel => 'Short tagline';
+
+  @override
+  String get adminThemesKindLabel => 'Theme kind';
+
+  @override
+  String get adminThemesKindStandard => 'Standard';
+
+  @override
+  String get adminThemesSeasonLabel => 'Season';
+
+  @override
+  String get adminThemesSeasonSpring => 'Spring';
+
+  @override
+  String get adminThemesSeasonSummer => 'Summer';
+
+  @override
+  String get adminThemesSeasonAutumn => 'Autumn';
+
+  @override
+  String get adminThemesSeasonWinter => 'Winter';
+
+  @override
+  String get adminThemesArtworkLabel => 'Artwork';
+
+  @override
+  String get adminThemesMotifLabel => 'Background motif';
+
+  @override
+  String get adminThemesLightPaletteHeading => 'Light palette (Hex)';
+
+  @override
+  String get adminThemesDarkPaletteHeading => 'Dark palette (Hex)';
+
+  @override
+  String get adminThemesBackgroundColorLabel => 'Background';
+
+  @override
+  String get adminThemesHexError => 'Use hex #RRGGBB';
+
+  @override
+  String get adminThemesContrastWarning =>
+      'Warning: some colour pairs do not meet WCAG AA contrast (>= 4.5:1).';
 }

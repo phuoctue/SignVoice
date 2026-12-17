@@ -14,6 +14,7 @@ import 'package:sign_voice/features/profile/theme_picker_sheet.dart';
 import 'package:sign_voice/l10n/app_localizations.dart';
 import 'package:sign_voice/models/user_model.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
+import 'package:sign_voice/screens/admin/admin_dashboard_screen.dart';
 import 'package:sign_voice/screens/admin/admin_themes_screen.dart';
 import 'package:sign_voice/services/admin/admin_workspace_service.dart';
 import 'package:sign_voice/services/api/api_client.dart';
@@ -28,11 +29,18 @@ import 'user_data_integration_test.dart' show UserDataFixture, ok;
 class _ThemeUserFixture extends UserDataFixture {
   Map<String, dynamic> appearancePayload = builtInAppearanceConfig.toJson();
   bool offlineSettings = false;
+  bool offlineBootstrap = false;
   final List<Map<String, dynamic>> patchBodies = [];
 
   @override
   Future<http.Response> handle(http.Request request) async {
     final path = request.url.path;
+    if (offlineBootstrap &&
+        (path.endsWith('/users/bootstrap') ||
+            path.endsWith('/users/profile') ||
+            path.endsWith('/users/settings'))) {
+      return http.Response('{}', 503);
+    }
     if (path.endsWith('/appearance') && request.method == 'GET') {
       return ok(appearancePayload);
     }
@@ -42,10 +50,110 @@ class _ThemeUserFixture extends UserDataFixture {
         jsonDecode(request.body) as Map,
       );
       patchBodies.add(body);
-      settings = {...settings, ...body};
+      final mode = (body['themeMode'] ?? body['theme'] ?? settings['theme'] ?? 'SYSTEM') as String;
+      final requestedKey = (body['themeKey'] ?? settings['themeKey'] ?? 'seasonal') as String;
+      final resolvedKey = resolveActiveTheme(
+        AppearanceConfig.fromJson(appearancePayload),
+        requestedKey,
+      ).key;
+      settings = {
+        ...settings,
+        ...body,
+        'theme': mode,
+        'themeMode': mode,
+        'themeKey': requestedKey,
+        'backgroundMotion': body['backgroundMotion'] ?? settings['backgroundMotion'] ?? true,
+        'resolvedThemeKey': resolvedKey,
+      };
       return ok(settings);
     }
     return super.handle(request);
+  }
+}
+
+void _expectThemeDataWcagAA(
+  ThemeData theme, {
+  required String label,
+  bool requirePrimaryTextContrast = true,
+}) {
+  final scheme = theme.colorScheme;
+  final surfaces = [
+    ('surface', scheme.surface),
+    ('scaffoldBackground', theme.scaffoldBackgroundColor),
+    ('surfaceContainerHighest', scheme.surfaceContainerHighest),
+  ];
+  for (final (name, bg) in surfaces) {
+    expect(
+      contrastRatio(scheme.onSurface, bg),
+      greaterThanOrEqualTo(4.5),
+      reason: '$label onSurface/$name',
+    );
+    expect(
+      contrastRatio(scheme.onSurfaceVariant, bg),
+      greaterThanOrEqualTo(4.5),
+      reason: '$label onSurfaceVariant/$name',
+    );
+    expect(
+      contrastRatio(scheme.primary, bg),
+      greaterThanOrEqualTo(requirePrimaryTextContrast ? 4.5 : 3.0),
+      reason: '$label primary/$name',
+    );
+    expect(
+      contrastRatio(scheme.outlineVariant, bg),
+      greaterThanOrEqualTo(3.0),
+      reason: '$label outlineVariant/$name',
+    );
+  }
+  expect(
+    contrastRatio(scheme.onPrimary, scheme.primary),
+    greaterThanOrEqualTo(4.5),
+    reason: '$label onPrimary/primary (FilledButton)',
+  );
+  expect(
+    contrastRatio(scheme.onPrimaryContainer, scheme.primaryContainer),
+    greaterThanOrEqualTo(4.5),
+    reason: '$label onPrimaryContainer/primaryContainer',
+  );
+  expect(
+    contrastRatio(scheme.onSecondary, scheme.secondary),
+    greaterThanOrEqualTo(4.5),
+    reason: '$label onSecondary/secondary',
+  );
+  expect(
+    contrastRatio(scheme.error, scheme.surface),
+    greaterThanOrEqualTo(4.5),
+    reason: '$label error/surface',
+  );
+  expect(
+    contrastRatio(scheme.error, theme.scaffoldBackgroundColor),
+    greaterThanOrEqualTo(4.5),
+    reason: '$label error/scaffoldBackground',
+  );
+  expect(
+    contrastRatio(scheme.onError, scheme.error),
+    greaterThanOrEqualTo(4.5),
+    reason: '$label onError/error',
+  );
+  final textButtonFg =
+      theme.textButtonTheme.style?.foregroundColor?.resolve({}) ??
+      scheme.primary;
+  final outlinedButtonFg =
+      theme.outlinedButtonTheme.style?.foregroundColor?.resolve({}) ??
+      scheme.primary;
+  for (final (name, bg) in [
+    ('surface', scheme.surface),
+    ('scaffoldBackground', theme.scaffoldBackgroundColor),
+  ]) {
+    expect(
+      contrastRatio(textButtonFg, bg),
+      greaterThanOrEqualTo(4.5),
+      reason: '$label TextButton foreground/$name',
+    );
+    expect(
+      contrastRatio(outlinedButtonFg, bg),
+      greaterThanOrEqualTo(4.5),
+      reason: '$label OutlinedButton foreground/$name',
+    );
   }
 }
 
@@ -56,7 +164,7 @@ void main() {
   });
 
   group('Built-in themes WCAG AA contrast and ThemeData generation', () {
-    test('every built-in theme meets WCAG AA in light and dark modes', () {
+    test('every theme x light/dark meets WCAG AA for all main text/surface/button pairs', () {
       for (final item in builtInThemes) {
         expect(
           item.palette.light.meetsWcagAA,
@@ -70,38 +178,162 @@ void main() {
         );
         for (final dark in [false, true]) {
           final theme = makeTheme(dark: dark, activeTheme: item);
-          final scheme = theme.colorScheme;
-          expect(
-            contrastRatio(scheme.onSurface, scheme.surface),
-            greaterThanOrEqualTo(4.5),
-            reason: '${item.key} dark=$dark onSurface/surface',
-          );
-          expect(
-            contrastRatio(scheme.onSurfaceVariant, scheme.surface),
-            greaterThanOrEqualTo(4.5),
-            reason: '${item.key} dark=$dark onSurfaceVariant/surface',
-          );
-          expect(
-            contrastRatio(scheme.primary, scheme.surface),
-            greaterThanOrEqualTo(4.5),
-            reason: '${item.key} dark=$dark primary/surface',
-          );
-          expect(
-            contrastRatio(scheme.onPrimary, scheme.primary),
-            greaterThanOrEqualTo(4.5),
-            reason: '${item.key} dark=$dark onPrimary/primary',
-          );
-          expect(
-            contrastRatio(scheme.onPrimaryContainer, scheme.primaryContainer),
-            greaterThanOrEqualTo(4.5),
-            reason: '${item.key} dark=$dark onPrimaryContainer',
-          );
-          expect(
-            contrastRatio(scheme.error, scheme.surface),
-            greaterThanOrEqualTo(4.5),
-            reason: '${item.key} dark=$dark error/surface',
+          _expectThemeDataWcagAA(theme, label: '${item.key} dark=$dark');
+        }
+      }
+
+      // Also verify backend seed palettes (dark primaryContrast #0B1228).
+      const backendSeedColors = [
+        ('default', '#1d4ed8', '#93b4ff', '#0f766e', '#5eead4'),
+        ('sen-hong', '#9d174d', '#f9a8d4', '#166534', '#86efac'),
+        ('den-long', '#991b1b', '#fca5a5', '#92400e', '#fcd34d'),
+        ('ruong-bac-thang', '#166534', '#86efac', '#854d0e', '#fde047'),
+        ('bien-xanh', '#155e75', '#67e8f9', '#1e40af', '#93c5fd'),
+        ('xuan', '#166534', '#86efac', '#9d174d', '#f9a8d4'),
+        ('ha', '#075985', '#7dd3fc', '#9a3412', '#fdba74'),
+        ('thu', '#9a3412', '#fdba74', '#854d0e', '#fde047'),
+        ('dong', '#3730a3', '#c7d2fe', '#155e75', '#67e8f9'),
+      ];
+      for (final (key, lp, dp, la, da) in backendSeedColors) {
+        final seedTheme = AppThemeItem.fromJson({
+          'key': key,
+          'name': key,
+          'tagline': '',
+          'order': 0,
+          'enabled': true,
+          'kind': 'STANDARD',
+          'artworkKey': key,
+          'motif': key == 'default' ? 'none' : key,
+          'palette': {
+            'light': {
+              'primary': lp,
+              'primaryContrast': '#ffffff',
+              'accent': la,
+              'surface': '#ffffff',
+              'surfaceAlt': '#f1f5f9',
+              'background': '#f8fafc',
+              'text': '#020617',
+              'mutedText': '#334155',
+              'border': '#64748b',
+            },
+            'dark': {
+              'primary': dp,
+              'primaryContrast': '#0b1228',
+              'accent': da,
+              'surface': '#0a0f29',
+              'surfaceAlt': '#10173a',
+              'background': '#02040e',
+              'text': '#ffffff',
+              'mutedText': '#e2e8f0',
+              'border': '#94a3b8',
+            },
+          },
+        });
+        expect(seedTheme.palette.light.meetsWcagAA, isTrue);
+        expect(seedTheme.palette.dark.meetsWcagAA, isTrue);
+        for (final dark in [false, true]) {
+          _expectThemeDataWcagAA(
+            makeTheme(dark: dark, activeTheme: seedTheme),
+            label: 'backend-seed:$key dark=$dark',
           );
         }
+      }
+    });
+
+    testWidgets('borderline 3:1 primary palette maintains >= 4.5:1 text contrast on AppearanceScreen card and buttons', (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const borderlineLight = ThemePaletteTokens(
+        primary: Color(0xFF888888),
+        primaryContrast: Color(0xFF000000),
+        accent: Color(0xFF888888),
+        surface: Color(0xFFFFFFFF),
+        surfaceAlt: Color(0xFFFFFFFF),
+        background: Color(0xFFFFFFFF),
+        text: Color(0xFF000000),
+        mutedText: Color(0xFF000000),
+        border: Color(0xFF000000),
+      );
+      const borderlineDark = ThemePaletteTokens(
+        primary: Color(0xFF666666),
+        primaryContrast: Color(0xFFFFFFFF),
+        accent: Color(0xFF666666),
+        surface: Color(0xFF000000),
+        surfaceAlt: Color(0xFF000000),
+        background: Color(0xFF000000),
+        text: Color(0xFFFFFFFF),
+        mutedText: Color(0xFFFFFFFF),
+        border: Color(0xFFFFFFFF),
+      );
+      expect(borderlineLight.meetsWcagAA, isTrue);
+      expect(borderlineDark.meetsWcagAA, isTrue);
+      expect(
+        contrastRatio(borderlineLight.primary, borderlineLight.surface),
+        lessThan(4.5),
+      );
+
+      const borderlineTheme = AppThemeItem(
+        key: 'borderline',
+        name: 'Borderline',
+        tagline: 'Valid 3:1 control primary',
+        order: 1,
+        enabled: true,
+        kind: 'STANDARD',
+        palette: ThemePaletteSet(light: borderlineLight, dark: borderlineDark),
+        artworkKey: 'default',
+        motif: 'none',
+      );
+
+      for (final dark in [false, true]) {
+        _expectThemeDataWcagAA(
+          makeTheme(dark: dark, activeTheme: borderlineTheme),
+          label: 'borderline dark=$dark',
+          requirePrimaryTextContrast: false,
+        );
+      }
+
+      for (final mode in [ThemeMode.light, ThemeMode.dark]) {
+        final auth = await authenticatedProvider();
+        final state = AppState()
+          ..appearance = const AppearanceConfig(
+            themes: [builtInDefaultTheme, borderlineTheme],
+            seasonalEnabled: false,
+          )
+          ..themeKey = 'borderline'
+          ..themeMode = mode
+          ..backgroundMotion = false;
+        addTearDown(() {
+          auth.dispose();
+          state.dispose();
+        });
+
+        await tester.pumpWidget(
+          SignVoiceApp(
+            key: ValueKey('borderline-$mode'),
+            initialScreen: 'S28',
+            state: state,
+            auth: auth,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final entryFinder = find.byKey(
+          const ValueKey('appearance-open-theme-picker'),
+        );
+        final cardMaterial = tester.widget<Material>(
+          find
+              .ancestor(of: entryFinder, matching: find.byType(Material))
+              .first,
+        );
+        final actionText = tester.widget<Text>(find.text('Đổi giao diện'));
+        expect(
+          contrastRatio(actionText.style!.color!, cardMaterial.color!),
+          greaterThanOrEqualTo(4.5),
+          reason: 'themeChangeAction must be >= 4.5:1 on card ($mode)',
+        );
       }
     });
 
@@ -294,8 +526,8 @@ void main() {
       expect(fixture.settings['theme'], 'DARK');
       expect(fixture.settings['backgroundMotion'], isFalse);
 
-      // Local offline cache reflects the saved choice for next cold start
-      final local = await AppearanceService.loadLocalThemePrefs();
+      // Local offline cache reflects the saved choice for this owner
+      final local = await AppearanceService.loadAccountThemePrefsFor('user-1');
       expect(local['themeKey'], 'sen-hong');
       expect(local['theme'], 'DARK');
       expect(local['backgroundMotion'], isFalse);
@@ -307,7 +539,106 @@ void main() {
         isFalse,
       );
       expect(state.themeKey, 'bien-xanh');
-      expect((await AppearanceService.loadLocalThemePrefs())['themeKey'], 'bien-xanh');
+      expect(
+        (await AppearanceService.loadAccountThemePrefsFor('user-1'))['themeKey'],
+        'bien-xanh',
+      );
+    });
+
+    test('offline restart restores by owner with failing bootstrap, isolates account switches, and keeps guest prefs separate', () async {
+      // Save preferences for user-1, user-2, and guest separately
+      final fixture1 = _ThemeUserFixture();
+      final user1State = AppState(service: fixture1.service)
+        ..bindAccount('user-1', asGuest: false);
+      expect(await user1State.synchronize(), isTrue);
+      expect(
+        await user1State.saveAppearance(
+          themeKey: 'sen-hong',
+          themeMode: ThemeMode.dark,
+          backgroundMotion: false,
+        ),
+        isTrue,
+      );
+      user1State.dispose();
+      fixture1.api.dispose();
+
+      final fixture2 = _ThemeUserFixture();
+      final user2State = AppState(service: fixture2.service)
+        ..bindAccount('user-2', asGuest: false);
+      expect(await user2State.synchronize(), isTrue);
+      expect(
+        await user2State.saveAppearance(
+          themeKey: 'bien-xanh',
+          themeMode: ThemeMode.light,
+          backgroundMotion: true,
+        ),
+        isTrue,
+      );
+      user2State.dispose();
+      fixture2.api.dispose();
+
+      final guestState = AppState()..bindAccount('guest-1', asGuest: true);
+      expect(
+        await guestState.saveAppearance(
+          themeKey: 'ruong-bac-thang',
+          themeMode: ThemeMode.dark,
+          backgroundMotion: false,
+        ),
+        isTrue,
+      );
+      guestState.dispose();
+
+      // Simulate cold restart completely offline (bootstrap fails with 503)
+      await GuestPreferences.restore();
+      final offlineFixture = _ThemeUserFixture()..offlineBootstrap = true;
+      final restarted = AppState(service: offlineFixture.service);
+      addTearDown(() {
+        restarted.dispose();
+        offlineFixture.api.dispose();
+      });
+      await restarted.restoreAppearance();
+
+      // Bind user-1 offline: restores user-1 preferences and keeps them after failing bootstrap
+      restarted.bindAccount('user-1', asGuest: false);
+      expect(restarted.themeKey, 'sen-hong');
+      expect(restarted.themeMode, ThemeMode.dark);
+      expect(restarted.backgroundMotion, isFalse);
+      expect(await restarted.synchronize(), isFalse);
+      expect(restarted.themeKey, 'sen-hong');
+      expect(restarted.themeMode, ThemeMode.dark);
+      expect(restarted.backgroundMotion, isFalse);
+
+      // Switch to user-2 offline: restores user-2 preferences, never leaks user-1
+      restarted.bindAccount('user-2', asGuest: false);
+      expect(restarted.themeKey, 'bien-xanh');
+      expect(restarted.themeMode, ThemeMode.light);
+      expect(restarted.backgroundMotion, isTrue);
+      expect(await restarted.synchronize(), isFalse);
+      expect(restarted.themeKey, 'bien-xanh');
+      expect(restarted.themeMode, ThemeMode.light);
+      expect(restarted.backgroundMotion, isTrue);
+
+      // Switch to uncached user-3 offline: defaults, never leaks user-1/user-2/guest
+      restarted.bindAccount('user-3', asGuest: false);
+      expect(restarted.themeKey, 'default');
+      expect(restarted.themeMode, ThemeMode.system);
+      expect(restarted.backgroundMotion, isTrue);
+
+      // Bind guest offline: restores separate guest preferences even with failing bootstrap
+      restarted.bindAccount('guest-1', asGuest: true);
+      expect(restarted.themeKey, 'ruong-bac-thang');
+      expect(restarted.themeMode, ThemeMode.dark);
+      expect(restarted.backgroundMotion, isFalse);
+      expect(await restarted.synchronize(), isFalse);
+      expect(restarted.themeKey, 'ruong-bac-thang');
+      expect(restarted.backgroundMotion, isFalse);
+
+      // Unbind keeps guest preferences and never leaks signed-in account preferences
+      restarted.bindAccount('user-1', asGuest: false);
+      expect(restarted.themeKey, 'sen-hong');
+      restarted.unbindAccount();
+      expect(restarted.themeKey, 'ruong-bac-thang');
+      expect(restarted.backgroundMotion, isFalse);
     });
 
     test('guest appearance choices save locally and transfer once on sign-in', () async {
@@ -415,57 +746,114 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('background motion is forced off when OS reduce-motion is active', (tester) async {
-      tester.view.physicalSize = const Size(390, 844);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
+    testWidgets('background motion switch groups accessible name and disabled state under OS reduce-motion', (tester) async {
+      final semantics = tester.ensureSemantics();
+      try {
+        tester.view.physicalSize = const Size(390, 844);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
 
-      final state = AppState()
-        ..themeKey = 'sen-hong'
-        ..backgroundMotion = true;
-      addTearDown(state.dispose);
+        final state = AppState()
+          ..themeKey = 'sen-hong'
+          ..backgroundMotion = true;
+        addTearDown(state.dispose);
 
-      await tester.pumpWidget(
-        AppScope(
-          state: state,
-          child: MaterialApp(
-            locale: const Locale('vi'),
-            supportedLocales: AppLocalizations.supportedLocales,
-            localizationsDelegates: AppLocalizations.localizationsDelegates,
-            theme: makeTheme(
-              dark: false,
-              activeTheme: builtInThemeByKey('sen-hong'),
-            ),
-            home: MediaQuery(
-              data: const MediaQueryData(
-                size: Size(390, 844),
-                disableAnimations: true,
-              ),
-              child: const Scaffold(
-                body: ThemeMotifBackdrop(
-                  enabled: true,
-                  child: ThemePickerSheet(),
+        Future<void> pumpSheet({required bool disableAnimations}) async {
+          await tester.pumpWidget(
+            AppScope(
+              state: state,
+              child: MaterialApp(
+                locale: const Locale('vi'),
+                supportedLocales: AppLocalizations.supportedLocales,
+                localizationsDelegates: AppLocalizations.localizationsDelegates,
+                theme: makeTheme(
+                  dark: false,
+                  activeTheme: builtInThemeByKey('sen-hong'),
+                ),
+                home: MediaQuery(
+                  data: MediaQueryData(
+                    size: const Size(390, 844),
+                    disableAnimations: disableAnimations,
+                  ),
+                  child: const Scaffold(
+                    body: ThemeMotifBackdrop(
+                      enabled: true,
+                      child: ThemePickerSheet(),
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+          );
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 50));
+        }
 
-      await tester.ensureVisible(find.byKey(const ValueKey('theme-picker-motion')));
-      final sw = tester.widget<Switch>(
-        find.byKey(const ValueKey('theme-picker-motion-switch')),
-      );
-      expect(sw.value, isFalse);
-      expect(sw.onChanged, isNull);
-      expect(
-        find.text('Đang tắt theo cài đặt giảm chuyển động của thiết bị.'),
-        findsOneWidget,
-      );
-      // No repeating motif CustomPaint animated when disableAnimations is true.
-      expect(tester.takeException(), isNull);
+        // Active (enabled) switch exposes merged label + enabled/toggled semantics
+        await pumpSheet(disableAnimations: false);
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('theme-picker-motion')),
+        );
+        await tester.pump();
+        final enabledTile = tester.widget<SwitchListTile>(
+          find.byKey(const ValueKey('theme-picker-motion-switch')),
+        );
+        expect(enabledTile.value, isTrue);
+        expect(enabledTile.onChanged, isNotNull);
+        final enabledNode = tester.getSemantics(
+          find.byKey(const ValueKey('theme-picker-motion-switch')),
+        );
+        expect(enabledNode.label, contains('Chuyển động nền'));
+        expect(
+          enabledNode.label,
+          contains('Họa tiết nền chuyển động nhẹ theo chủ đề.'),
+        );
+        expect(
+          enabledNode,
+          matchesSemantics(
+            label:
+                'Chuyển động nền\nHọa tiết nền chuyển động nhẹ theo chủ đề.',
+            hasToggledState: true,
+            isToggled: true,
+            hasSelectedState: true,
+            hasEnabledState: true,
+            isEnabled: true,
+            hasTapAction: true,
+            hasFocusAction: true,
+            isFocusable: true,
+          ),
+        );
+
+        // OS reduce-motion disables switch and merges disabled state + explanation
+        await pumpSheet(disableAnimations: true);
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('theme-picker-motion')),
+        );
+        await tester.pump();
+        final disabledTile = tester.widget<SwitchListTile>(
+          find.byKey(const ValueKey('theme-picker-motion-switch')),
+        );
+        expect(disabledTile.value, isFalse);
+        expect(disabledTile.onChanged, isNull);
+        expect(
+          tester.getSemantics(
+            find.byKey(const ValueKey('theme-picker-motion-switch')),
+          ),
+          matchesSemantics(
+            label:
+                'Chuyển động nền\nĐang tắt theo cài đặt giảm chuyển động của thiết bị.',
+            hasToggledState: true,
+            isToggled: false,
+            hasSelectedState: true,
+            hasEnabledState: true,
+            isEnabled: false,
+          ),
+        );
+        expect(tester.takeException(), isNull);
+      } finally {
+        semantics.dispose();
+      }
     });
 
     testWidgets('ThemePickerSheet renders cleanly at 360dp and 412dp in light/dark with large text scale', (tester) async {
@@ -514,12 +902,30 @@ void main() {
   group('AdminThemesScreen permissions & actions', () {
     AdminWorkspaceService makeAdminService({
       List<Map<String, dynamic>>? patches,
+      List<({String path, Map<String, dynamic> body})>? themePatches,
+      List<Map<String, dynamic>>? themesPayload,
     }) => AdminWorkspaceService(
       apiClient: ApiClient(
         client: MockClient((request) async {
           final path = request.url.path;
+          if (path.endsWith('/admin/stats') && request.method == 'GET') {
+            return ok({
+              'users': {'total': 10},
+              'sessions': {'active': 2},
+              'content': {'total': 50, 'published': 40, 'pendingReview': 3},
+            });
+          }
           if (path.endsWith('/admin/themes') && request.method == 'GET') {
-            return ok(builtInThemes.map((t) => t.toJson()).toList());
+            return ok(
+              themesPayload ?? builtInThemes.map((t) => t.toJson()).toList(),
+            );
+          }
+          if (path.contains('/admin/themes/') && request.method == 'PATCH') {
+            final body = Map<String, dynamic>.from(
+              jsonDecode(request.body) as Map,
+            );
+            themePatches?.add((path: path, body: body));
+            return ok(body);
           }
           if (path.endsWith('/admin/appearance') && request.method == 'GET') {
             return ok({
@@ -540,6 +946,174 @@ void main() {
         tokenStorage: MemoryTokenStore(),
       ),
     );
+
+    testWidgets('admin rename PATCH omits unchanged palette and unrelated colour edit preserves backend dark primaryContrast #0B1228', (tester) async {
+      tester.view.physicalSize = const Size(412, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final seeded = builtInThemes.map((t) => t.toJson()).toList();
+      // Backend seed dark primaryContrast is #0B1228 (theme-seed.service.ts:21).
+      final senPalette = Map<String, dynamic>.from(seeded[1]['palette'] as Map);
+      final senDark = Map<String, dynamic>.from(senPalette['dark'] as Map)
+        ..['primaryContrast'] = '#0B1228';
+      senPalette['dark'] = senDark;
+      seeded[1] = {...seeded[1], 'palette': senPalette};
+
+      final themePatches = <({String path, Map<String, dynamic> body})>[];
+      final adminAuth = AuthProvider(
+        authService: FakeAuthService(
+          restoredUser: testUser(role: UserRole.admin),
+        ),
+      );
+      await adminAuth.initialize();
+      addTearDown(adminAuth.dispose);
+
+      await tester.pumpWidget(
+        SignVoiceApp(
+          initialScreen: '/admin/themes',
+          state: AppState(),
+          auth: adminAuth,
+          adminService: makeAdminService(
+            themePatches: themePatches,
+            themesPayload: seeded,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // 1) Name-only edit must omit palette completely from PATCH
+      final editBtn = find.byKey(const ValueKey('admin-theme-edit-sen-hong'));
+      await tester.ensureVisible(editBtn);
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('admin-theme-field-name')),
+        'Sen hồng mới',
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('admin-theme-submit')),
+      );
+      await tester.tap(find.byKey(const ValueKey('admin-theme-submit')));
+      await tester.pumpAndSettle();
+
+      expect(themePatches, hasLength(1));
+      expect(themePatches.first.path, endsWith('/admin/themes/sen-hong'));
+      expect(themePatches.first.body, {'name': 'Sen hồng mới'});
+      expect(themePatches.first.body.containsKey('palette'), isFalse);
+      await dismissTestToasts(tester);
+
+      // 2) Changing an unrelated colour (light accent) preserves dark primaryContrast #0B1228
+      await tester.ensureVisible(editBtn);
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byKey(const ValueKey('admin-theme-light-accent')),
+        '#166534',
+      );
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('admin-theme-submit')),
+      );
+      await tester.tap(find.byKey(const ValueKey('admin-theme-submit')));
+      await tester.pumpAndSettle();
+
+      expect(themePatches, hasLength(2));
+      final second = themePatches[1].body;
+      expect(second.keys, ['palette']);
+      final patchedDark =
+          (second['palette'] as Map)['dark'] as Map<String, dynamic>;
+      expect(patchedDark['primaryContrast'], '#0B1228');
+      await dismissTestToasts(tester);
+    });
+
+    testWidgets('English locale renders localized admin themes navigation, screen, delete dialog, and editor form', (tester) async {
+      tester.view.physicalSize = const Size(412, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final adminAuth = AuthProvider(
+        authService: FakeAuthService(
+          restoredUser: testUser(role: UserRole.admin),
+        ),
+      );
+      await adminAuth.initialize();
+      addTearDown(adminAuth.dispose);
+
+      final enState = AppState()..locale = const Locale('en');
+      addTearDown(enState.dispose);
+
+      await tester.pumpWidget(
+        SignVoiceApp(
+          initialScreen: 'admin',
+          state: enState,
+          auth: adminAuth,
+          adminService: makeAdminService(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AdminDashboardScreen), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Themes'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Themes'), findsOneWidget);
+      expect(
+        find.text('Themes, palettes, and seasonal schedule'),
+        findsOneWidget,
+      );
+      expect(find.text('Chủ đề, bảng màu và lịch theo mùa'), findsNothing);
+
+      // Open AdminThemesScreen from dashboard
+      await tester.tap(find.text('Themes'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AdminThemesScreen), findsOneWidget);
+      expect(find.text('Manage themes'), findsOneWidget);
+      expect(find.text('Seasonal theme'), findsOneWidget);
+      expect(find.text('Enable seasonal themes'), findsOneWidget);
+      expect(find.text('Active seasonal theme'), findsOneWidget);
+      expect(find.text('Save seasonal settings'), findsOneWidget);
+      expect(find.text('Theme list (9)'), findsOneWidget);
+      expect(find.byTooltip('Add theme'), findsOneWidget);
+      expect(find.text('Lưu cài đặt theo mùa'), findsNothing);
+
+      // Delete dialog is localized in English
+      final deleteBtn = find.byKey(
+        const ValueKey('admin-theme-delete-sen-hong'),
+      );
+      await tester.ensureVisible(deleteBtn);
+      await tester.tap(deleteBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete theme?'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Xóa chủ đề giao diện?'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+
+      // Editor sheet is localized in English
+      final editBtn = find.byKey(const ValueKey('admin-theme-edit-sen-hong'));
+      await tester.ensureVisible(editBtn);
+      await tester.pumpAndSettle();
+      await tester.tap(editBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('Edit theme: Sen hồng'), findsOneWidget);
+      expect(find.text('Theme name'), findsOneWidget);
+      expect(find.text('Short tagline'), findsOneWidget);
+      expect(find.text('Light palette (Hex)'), findsOneWidget);
+      expect(find.text('Dark palette (Hex)'), findsOneWidget);
+      expect(find.text('Save'), findsOneWidget);
+      expect(find.text('Cancel'), findsOneWidget);
+      expect(find.text('Tên chủ đề'), findsNothing);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+    });
 
     testWidgets('admin with themes:write can save seasonal settings; read-only staff cannot edit', (tester) async {
       tester.view.physicalSize = const Size(390, 844);

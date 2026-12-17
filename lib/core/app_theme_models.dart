@@ -9,6 +9,15 @@ double contrastRatio(Color a, Color b) {
   return (math.max(la, lb) + 0.05) / (math.min(la, lb) + 0.05);
 }
 
+/// Returns [preferred] when its contrast against [background] meets [minRatio],
+/// otherwise returns [fallback].
+Color accessibleColorOn(
+  Color preferred,
+  Color background, {
+  required Color fallback,
+  double minRatio = 4.5,
+}) => contrastRatio(preferred, background) >= minRatio ? preferred : fallback;
+
 Color? tryParseHexColor(Object? raw) {
   if (raw is! String) return null;
   final hex = raw.trim().replaceFirst('#', '');

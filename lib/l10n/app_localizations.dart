@@ -13589,6 +13589,282 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chế độ tương phản cao của thiết bị đang ưu tiên bảng màu chuẩn.'**
   String get themeHighContrastActive;
+
+  /// No description provided for @adminThemesNavTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao diện'**
+  String get adminThemesNavTitle;
+
+  /// No description provided for @adminThemesNavDescription.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chủ đề, bảng màu và lịch theo mùa'**
+  String get adminThemesNavDescription;
+
+  /// No description provided for @adminThemesTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quản lý giao diện'**
+  String get adminThemesTitle;
+
+  /// No description provided for @adminThemesAddTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm chủ đề'**
+  String get adminThemesAddTooltip;
+
+  /// No description provided for @adminThemesSeasonalHeading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao diện theo mùa'**
+  String get adminThemesSeasonalHeading;
+
+  /// No description provided for @adminThemesSeasonalPreview.
+  ///
+  /// In vi, this message translates to:
+  /// **'Người dùng chọn \"Theo mùa\" hiện thấy: {name}'**
+  String adminThemesSeasonalPreview(String name);
+
+  /// No description provided for @adminThemesEnableSeasonal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật giao diện theo mùa'**
+  String get adminThemesEnableSeasonal;
+
+  /// No description provided for @adminThemesSeasonalOverrideLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chủ đề mùa áp dụng'**
+  String get adminThemesSeasonalOverrideLabel;
+
+  /// No description provided for @adminThemesSeasonalAuto.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự động theo tháng (VN)'**
+  String get adminThemesSeasonalAuto;
+
+  /// No description provided for @adminThemesSaveSeasonal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu cài đặt theo mùa'**
+  String get adminThemesSaveSeasonal;
+
+  /// No description provided for @adminThemesSavedSeasonal.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã lưu cài đặt giao diện theo mùa.'**
+  String get adminThemesSavedSeasonal;
+
+  /// No description provided for @adminThemesListHeading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Danh sách chủ đề ({count})'**
+  String adminThemesListHeading(int count);
+
+  /// No description provided for @adminThemesMoveUp.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lên trên'**
+  String get adminThemesMoveUp;
+
+  /// No description provided for @adminThemesMoveDown.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xuống dưới'**
+  String get adminThemesMoveDown;
+
+  /// No description provided for @adminThemesEditAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sửa'**
+  String get adminThemesEditAction;
+
+  /// No description provided for @adminThemesDeleteAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa'**
+  String get adminThemesDeleteAction;
+
+  /// No description provided for @adminThemesDeleteTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xóa chủ đề giao diện?'**
+  String get adminThemesDeleteTitle;
+
+  /// No description provided for @adminThemesDeleteMessage.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chủ đề \"{name}\" sẽ bị vô hiệu hóa. Người dùng đang chọn chủ đề này sẽ tự chuyển sang theo mùa hoặc mặc định.'**
+  String adminThemesDeleteMessage(String name);
+
+  /// No description provided for @adminThemesEnabledToast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã bật chủ đề {name}.'**
+  String adminThemesEnabledToast(String name);
+
+  /// No description provided for @adminThemesDisabledToast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tắt chủ đề {name}.'**
+  String adminThemesDisabledToast(String name);
+
+  /// No description provided for @adminThemesReorderedToast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã cập nhật thứ tự giao diện.'**
+  String get adminThemesReorderedToast;
+
+  /// No description provided for @adminThemesDeletedToast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã xóa chủ đề {name}.'**
+  String adminThemesDeletedToast(String name);
+
+  /// No description provided for @adminThemesCreatedToast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã tạo chủ đề giao diện.'**
+  String get adminThemesCreatedToast;
+
+  /// No description provided for @adminThemesUpdatedToast.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã cập nhật chủ đề {name}.'**
+  String adminThemesUpdatedToast(String name);
+
+  /// No description provided for @adminThemesCreateTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thêm chủ đề giao diện'**
+  String get adminThemesCreateTitle;
+
+  /// No description provided for @adminThemesEditTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sửa chủ đề: {name}'**
+  String adminThemesEditTitle(String name);
+
+  /// No description provided for @adminThemesSlugLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mã chủ đề (slug)'**
+  String get adminThemesSlugLabel;
+
+  /// No description provided for @adminThemesSlugHint.
+  ///
+  /// In vi, this message translates to:
+  /// **'vd: mua-hoa-phuong'**
+  String get adminThemesSlugHint;
+
+  /// No description provided for @adminThemesSlugError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng 2–40 ký tự chữ thường, số và dấu - (không dùng seasonal)'**
+  String get adminThemesSlugError;
+
+  /// No description provided for @adminThemesNameLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tên chủ đề'**
+  String get adminThemesNameLabel;
+
+  /// No description provided for @adminThemesNameError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhập tên chủ đề'**
+  String get adminThemesNameError;
+
+  /// No description provided for @adminThemesTaglineLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mô tả ngắn'**
+  String get adminThemesTaglineLabel;
+
+  /// No description provided for @adminThemesKindLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Loại chủ đề'**
+  String get adminThemesKindLabel;
+
+  /// No description provided for @adminThemesKindStandard.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiêu chuẩn'**
+  String get adminThemesKindStandard;
+
+  /// No description provided for @adminThemesSeasonLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mùa'**
+  String get adminThemesSeasonLabel;
+
+  /// No description provided for @adminThemesSeasonSpring.
+  ///
+  /// In vi, this message translates to:
+  /// **'Xuân'**
+  String get adminThemesSeasonSpring;
+
+  /// No description provided for @adminThemesSeasonSummer.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hạ'**
+  String get adminThemesSeasonSummer;
+
+  /// No description provided for @adminThemesSeasonAutumn.
+  ///
+  /// In vi, this message translates to:
+  /// **'Thu'**
+  String get adminThemesSeasonAutumn;
+
+  /// No description provided for @adminThemesSeasonWinter.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đông'**
+  String get adminThemesSeasonWinter;
+
+  /// No description provided for @adminThemesArtworkLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hình minh họa'**
+  String get adminThemesArtworkLabel;
+
+  /// No description provided for @adminThemesMotifLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Họa tiết nền'**
+  String get adminThemesMotifLabel;
+
+  /// No description provided for @adminThemesLightPaletteHeading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bảng màu Sáng (Hex)'**
+  String get adminThemesLightPaletteHeading;
+
+  /// No description provided for @adminThemesDarkPaletteHeading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bảng màu Tối (Hex)'**
+  String get adminThemesDarkPaletteHeading;
+
+  /// No description provided for @adminThemesBackgroundColorLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nền'**
+  String get adminThemesBackgroundColorLabel;
+
+  /// No description provided for @adminThemesHexError.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dùng mã hex #RRGGBB'**
+  String get adminThemesHexError;
+
+  /// No description provided for @adminThemesContrastWarning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cảnh báo: một số cặp màu chưa đạt độ tương phản WCAG AA (>= 4.5:1).'**
+  String get adminThemesContrastWarning;
 }
 
 class _AppLocalizationsDelegate

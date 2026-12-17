@@ -10,7 +10,7 @@ class AppearanceService {
     : _api = apiClient ?? ApiClient.instance;
 
   static const cacheKey = 'signvoice_appearance_cache_v1';
-  static const prefsKey = 'signvoice_theme_prefs_v1';
+  static const accountPrefsKey = 'signvoice_account_theme_prefs_v1';
 
   final ApiClient _api;
 
@@ -45,34 +45,48 @@ class AppearanceService {
     }
   }
 
-  static Future<Map<String, dynamic>> loadLocalThemePrefs() async {
+  static Future<Map<String, Map<String, dynamic>>>
+  loadAccountThemePrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(prefsKey);
+      final raw = prefs.getString(accountPrefsKey);
       if (raw == null || raw.isEmpty) return {};
       final decoded = jsonDecode(raw);
       if (decoded is! Map) return {};
-      return Map<String, dynamic>.from(decoded);
+      final result = <String, Map<String, dynamic>>{};
+      for (final entry in decoded.entries) {
+        if (entry.key is String && entry.value is Map) {
+          result[entry.key as String] = Map<String, dynamic>.from(
+            entry.value as Map,
+          );
+        }
+      }
+      return result;
     } catch (_) {
       return {};
     }
   }
 
-  static Future<void> saveLocalThemePrefs({
+  static Future<Map<String, dynamic>> loadAccountThemePrefsFor(
+    String accountId,
+  ) async => (await loadAccountThemePrefs())[accountId] ?? {};
+
+  static Future<void> saveAccountThemePrefs(
+    String accountId, {
     required String themeKey,
     required String themeMode,
     required bool backgroundMotion,
   }) async {
+    if (accountId.trim().isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        prefsKey,
-        jsonEncode({
-          'themeKey': themeKey,
-          'theme': themeMode,
-          'backgroundMotion': backgroundMotion,
-        }),
-      );
+      final all = await loadAccountThemePrefs();
+      all[accountId] = {
+        'themeKey': themeKey,
+        'theme': themeMode,
+        'backgroundMotion': backgroundMotion,
+      };
+      await prefs.setString(accountPrefsKey, jsonEncode(all));
     } catch (_) {
       // Local device preference cache is optional.
     }
