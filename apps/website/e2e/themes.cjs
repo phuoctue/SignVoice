@@ -65,8 +65,8 @@ function seedThemes() {
       artworkKey: "sen-hong",
       motif: "sen-hong",
       palette: {
-        light: { primary: "#b8295c", primaryContrast: "#ffffff", accent: "#0f766e", surface: "#ffffff", surfaceAlt: "#fdf2f6", background: "#fff8fa", text: "#2a101b", mutedText: "#5c3646", border: "#7e5466" },
-        dark: { primary: "#f9a8c9", primaryContrast: "#2c0918", accent: "#5eead4", surface: "#1d1018", surfaceAlt: "#291622", background: "#130910", text: "#fdf2f7", mutedText: "#e0bed0", border: "#b48da0" },
+        light: { primary: "#9d174d", primaryContrast: "#ffffff", accent: "#0f766e", surface: "#ffffff", surfaceAlt: "#fce7f3", background: "#fdf2f8", text: "#260b17", mutedText: "#592b40", border: "#854a64" },
+        dark: { primary: "#f9a8d4", primaryContrast: "#240615", accent: "#5eead4", surface: "#1f0b17", surfaceAlt: "#2c1122", background: "#12060d", text: "#fdf2f8", mutedText: "#ebc5d9", border: "#b87f9d" },
       },
     },
     {
@@ -80,8 +80,8 @@ function seedThemes() {
       artworkKey: "den-long",
       motif: "den-long",
       palette: {
-        light: { primary: "#b42318", primaryContrast: "#ffffff", accent: "#b45309", surface: "#fffdf9", surfaceAlt: "#fdf3e7", background: "#fefaf4", text: "#27140c", mutedText: "#5c3a28", border: "#7c5a46" },
-        dark: { primary: "#fca59b", primaryContrast: "#2e0a07", accent: "#fbbf24", surface: "#1e130f", surfaceAlt: "#2b1b15", background: "#140c09", text: "#fef5ed", mutedText: "#e2c5b5", border: "#b89785" },
+        light: { primary: "#991b1b", primaryContrast: "#ffffff", accent: "#b45309", surface: "#fffdf9", surfaceAlt: "#fde8d7", background: "#fff5ed", text: "#261009", mutedText: "#5c3122", border: "#8a533f" },
+        dark: { primary: "#fca5a5", primaryContrast: "#2b0806", accent: "#fbbf24", surface: "#22100c", surfaceAlt: "#311812", background: "#140906", text: "#fff5ed", mutedText: "#ebd0c3", border: "#b88774" },
       },
     },
     {
@@ -95,8 +95,8 @@ function seedThemes() {
       artworkKey: "ruong-bac-thang",
       motif: "ruong-bac-thang",
       palette: {
-        light: { primary: "#1f6f3d", primaryContrast: "#ffffff", accent: "#a16207", surface: "#ffffff", surfaceAlt: "#f1f7ef", background: "#f8fbf6", text: "#102116", mutedText: "#395442", border: "#53705a" },
-        dark: { primary: "#86efac", primaryContrast: "#062512", accent: "#facc15", surface: "#0f1c14", surfaceAlt: "#17291e", background: "#09120c", text: "#f1faee", mutedText: "#bfd8c6", border: "#8ca894" },
+        light: { primary: "#166534", primaryContrast: "#ffffff", accent: "#a16207", surface: "#ffffff", surfaceAlt: "#dcfce7", background: "#f0fdf4", text: "#0c2214", mutedText: "#2c4f38", border: "#4a7558" },
+        dark: { primary: "#86efac", primaryContrast: "#052110", accent: "#facc15", surface: "#0e1f14", surfaceAlt: "#162e1e", background: "#07120b", text: "#f0fdf4", mutedText: "#c6e6d0", border: "#7da88b" },
       },
     },
     {
@@ -110,8 +110,8 @@ function seedThemes() {
       artworkKey: "bien-xanh",
       motif: "bien-xanh",
       palette: {
-        light: { primary: "#0b6b7c", primaryContrast: "#ffffff", accent: "#0284c7", surface: "#ffffff", surfaceAlt: "#edf8fa", background: "#f5fbfc", text: "#082026", mutedText: "#2e535c", border: "#4b6f78" },
-        dark: { primary: "#67e8f9", primaryContrast: "#04252c", accent: "#38bdf8", surface: "#0b1b22", surfaceAlt: "#122832", background: "#061217", text: "#ecfeff", mutedText: "#b8dce4", border: "#84a9b3" },
+        light: { primary: "#0e6478", primaryContrast: "#ffffff", accent: "#0369a1", surface: "#ffffff", surfaceAlt: "#d9f5f8", background: "#eefbfc", text: "#072026", mutedText: "#284f58", border: "#47737d" },
+        dark: { primary: "#67e8f9", primaryContrast: "#04232a", accent: "#38bdf8", surface: "#0b1e26", surfaceAlt: "#122d38", background: "#061217", text: "#ecfeff", mutedText: "#bde3eb", border: "#7aa6b2" },
       },
     },
     {
@@ -125,8 +125,8 @@ function seedThemes() {
       artworkKey: "xuan",
       motif: "xuan",
       palette: {
-        light: { primary: "#c0265e", primaryContrast: "#ffffff", accent: "#15803d", surface: "#ffffff", surfaceAlt: "#fff1f5", background: "#fff9fb", text: "#271019", mutedText: "#593544", border: "#7c5364" },
-        dark: { primary: "#fda4c4", primaryContrast: "#2e0817", accent: "#4ade80", surface: "#1c1016", surfaceAlt: "#281720", background: "#12090e", text: "#fff1f6", mutedText: "#dfc0cd", border: "#b48d9e" },
+        light: { primary: "#be123c", primaryContrast: "#ffffff", accent: "#15803d", surface: "#ffffff", surfaceAlt: "#ffe4e8", background: "#fff1f3", text: "#260b13", mutedText: "#5c2c3a", border: "#8a4b5c" },
+        dark: { primary: "#fda4af", primaryContrast: "#290710", accent: "#4ade80", surface: "#210d14", surfaceAlt: "#30141e", background: "#14070b", text: "#fff1f3", mutedText: "#ecc6cf", border: "#b87f8e" },
       },
     },
     {
@@ -140,8 +140,8 @@ function seedThemes() {
       artworkKey: "ha",
       motif: "ha",
       palette: {
-        light: { primary: "#c2410c", primaryContrast: "#ffffff", accent: "#0369a1", surface: "#ffffff", surfaceAlt: "#fff5eb", background: "#fffaf5", text: "#261308", mutedText: "#5c3a25", border: "#7d5942" },
-        dark: { primary: "#fdba74", primaryContrast: "#2c1004", accent: "#38bdf8", surface: "#1e130c", surfaceAlt: "#2b1c12", background: "#140c07", text: "#fff7ed", mutedText: "#e3c8b4", border: "#b89780" },
+        light: { primary: "#b9380b", primaryContrast: "#ffffff", accent: "#0369a1", surface: "#ffffff", surfaceAlt: "#ffedd5", background: "#fff7ed", text: "#261107", mutedText: "#5c3420", border: "#87563c" },
+        dark: { primary: "#fdba74", primaryContrast: "#290e04", accent: "#38bdf8", surface: "#21120a", surfaceAlt: "#301b10", background: "#140a05", text: "#fff7ed", mutedText: "#ebd0bd", border: "#b88e72" },
       },
     },
     {
@@ -155,8 +155,8 @@ function seedThemes() {
       artworkKey: "thu",
       motif: "thu",
       palette: {
-        light: { primary: "#9a4b0b", primaryContrast: "#ffffff", accent: "#b45309", surface: "#fffdf8", surfaceAlt: "#f9f2e3", background: "#fcf9f2", text: "#25180b", mutedText: "#58412a", border: "#745f43" },
-        dark: { primary: "#fcd34d", primaryContrast: "#291803", accent: "#f59e0b", surface: "#1c150c", surfaceAlt: "#281f13", background: "#120d07", text: "#fef9ec", mutedText: "#dfd0b6", border: "#b09d81" },
+        light: { primary: "#92400e", primaryContrast: "#ffffff", accent: "#b45309", surface: "#fffdf8", surfaceAlt: "#fef3c7", background: "#fffbeb", text: "#241407", mutedText: "#573b20", border: "#7d5b38" },
+        dark: { primary: "#fcd34d", primaryContrast: "#261403", accent: "#f59e0b", surface: "#20160a", surfaceAlt: "#2e2010", background: "#130d05", text: "#fffbeb", mutedText: "#e8d6b7", border: "#b3976e" },
       },
     },
     {
@@ -170,8 +170,128 @@ function seedThemes() {
       artworkKey: "dong",
       motif: "dong",
       palette: {
-        light: { primary: "#1e4b8a", primaryContrast: "#ffffff", accent: "#0284c7", surface: "#ffffff", surfaceAlt: "#eef4fb", background: "#f5f9fd", text: "#0c1a2e", mutedText: "#334a66", border: "#536b87" },
-        dark: { primary: "#93c5fd", primaryContrast: "#081a36", accent: "#7dd3fc", surface: "#0d1626", surfaceAlt: "#152238", background: "#070d18", text: "#f0f6ff", mutedText: "#c1d4ec", border: "#8ea5c4" },
+        light: { primary: "#1e40af", primaryContrast: "#ffffff", accent: "#0369a1", surface: "#ffffff", surfaceAlt: "#dbeafe", background: "#eff6ff", text: "#0c192e", mutedText: "#2e4566", border: "#4e6a91" },
+        dark: { primary: "#93c5fd", primaryContrast: "#081933", accent: "#7dd3fc", surface: "#0d182b", surfaceAlt: "#152540", background: "#070e1a", text: "#eff6ff", mutedText: "#c5d9f2", border: "#819dc2" },
+      },
+    },
+    {
+      key: "trang-ram",
+      name: "Trăng rằm",
+      tagline: "Đêm hội dưới ánh trăng",
+      order: 9,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "trang-ram",
+      motif: "trang-ram",
+      palette: {
+        light: { primary: "#4338ca", primaryContrast: "#ffffff", accent: "#a16207", surface: "#ffffff", surfaceAlt: "#e0e7ff", background: "#eef2ff", text: "#141136", mutedText: "#393463", border: "#5c578c" },
+        dark: { primary: "#a5b4fc", primaryContrast: "#110e33", accent: "#fde68a", surface: "#13112b", surfaceAlt: "#1d1a3f", background: "#0a081a", text: "#eef2ff", mutedText: "#cbc9ed", border: "#8885b8" },
+      },
+    },
+    {
+      key: "ca-phe",
+      name: "Cà phê sáng",
+      tagline: "Chút đậm đà buổi sớm",
+      order: 10,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "ca-phe",
+      motif: "ca-phe",
+      palette: {
+        light: { primary: "#7c2d12", primaryContrast: "#ffffff", accent: "#57534e", surface: "#fffcf8", surfaceAlt: "#f5e6d8", background: "#fbf4ed", text: "#21120b", mutedText: "#52392d", border: "#7a5b4b" },
+        dark: { primary: "#fdba74", primaryContrast: "#260f05", accent: "#d6d3d1", surface: "#1f140e", surfaceAlt: "#2d1e16", background: "#130b07", text: "#fbf3eb", mutedText: "#e3cfc2", border: "#ad8e7b" },
+      },
+    },
+    {
+      key: "rung-tre",
+      name: "Rừng tre",
+      tagline: "Xanh mát bóng tre làng",
+      order: 11,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "rung-tre",
+      motif: "rung-tre",
+      palette: {
+        light: { primary: "#146c34", primaryContrast: "#ffffff", accent: "#0f766e", surface: "#ffffff", surfaceAlt: "#dcfce7", background: "#f0fdf4", text: "#0a2112", mutedText: "#294d36", border: "#487357" },
+        dark: { primary: "#86efac", primaryContrast: "#05210f", accent: "#5eead4", surface: "#0c1f14", surfaceAlt: "#142e1f", background: "#06120b", text: "#ecfdf3", mutedText: "#c2e6d0", border: "#76a689" },
+      },
+    },
+    {
+      key: "bang-lang",
+      name: "Bằng lăng tím",
+      tagline: "Tím biếc mùa hè sân trường",
+      order: 12,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "bang-lang",
+      motif: "bang-lang",
+      palette: {
+        light: { primary: "#6d28d9", primaryContrast: "#ffffff", accent: "#be185d", surface: "#ffffff", surfaceAlt: "#ede9fe", background: "#f5f3ff", text: "#1c0d36", mutedText: "#48326b", border: "#6e5694" },
+        dark: { primary: "#c4b5fd", primaryContrast: "#1a0938", accent: "#f9a8d4", surface: "#19102b", surfaceAlt: "#25183f", background: "#0e081a", text: "#f5f3ff", mutedText: "#d8ccf2", border: "#9884bf" },
+      },
+    },
+    {
+      key: "dieu-giay",
+      name: "Diều giấy",
+      tagline: "Bay cao trên đồng gió",
+      order: 13,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "dieu-giay",
+      motif: "dieu-giay",
+      palette: {
+        light: { primary: "#0369a1", primaryContrast: "#ffffff", accent: "#c2410c", surface: "#ffffff", surfaceAlt: "#e0f2fe", background: "#f0f9ff", text: "#081e2e", mutedText: "#294961", border: "#476e8a" },
+        dark: { primary: "#7dd3fc", primaryContrast: "#061f30", accent: "#fdba74", surface: "#0b1c29", surfaceAlt: "#132b3d", background: "#061018", text: "#f0f9ff", mutedText: "#c4dfef", border: "#7a9fb8" },
+      },
+    },
+    {
+      key: "vinh-da",
+      name: "Vịnh đá xanh",
+      tagline: "Núi đá giữa làn nước ngọc",
+      order: 14,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "vinh-da",
+      motif: "vinh-da",
+      palette: {
+        light: { primary: "#046c4e", primaryContrast: "#ffffff", accent: "#334155", surface: "#ffffff", surfaceAlt: "#d1fae5", background: "#ecfdf5", text: "#062119", mutedText: "#264d41", border: "#437364" },
+        dark: { primary: "#6ee7b7", primaryContrast: "#042419", accent: "#cbd5e1", surface: "#0a1f19", surfaceAlt: "#122e26", background: "#05120e", text: "#ecfdf5", mutedText: "#bfe6d7", border: "#74a694" },
+      },
+    },
+    {
+      key: "dem-sao",
+      name: "Đêm sao",
+      tagline: "Lấp lánh bầu trời quê",
+      order: 15,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "dem-sao",
+      motif: "dem-sao",
+      palette: {
+        light: { primary: "#1e3a8a", primaryContrast: "#ffffff", accent: "#a16207", surface: "#ffffff", surfaceAlt: "#dbeafe", background: "#eff6ff", text: "#0a1530", mutedText: "#2c3e66", border: "#4d6391" },
+        dark: { primary: "#93c5fd", primaryContrast: "#071533", accent: "#fde047", surface: "#0b1429", surfaceAlt: "#132140", background: "#050a17", text: "#eff6ff", mutedText: "#c4d6f2", border: "#7f97bf" },
+      },
+    },
+    {
+      key: "hoa-mai",
+      name: "Hoa mai",
+      tagline: "Sắc vàng đón Tết",
+      order: 16,
+      enabled: true,
+      kind: "STANDARD",
+      season: null,
+      artworkKey: "hoa-mai",
+      motif: "hoa-mai",
+      palette: {
+        light: { primary: "#8f5305", primaryContrast: "#ffffff", accent: "#b91c1c", surface: "#fffef9", surfaceAlt: "#fef0c7", background: "#fffbeb", text: "#241304", mutedText: "#573919", border: "#805c33" },
+        dark: { primary: "#fde047", primaryContrast: "#241802", accent: "#fca5a5", surface: "#211808", surfaceAlt: "#30230d", background: "#140e04", text: "#fffbeb", mutedText: "#ebd9b2", border: "#b59a65" },
       },
     },
   ];
@@ -593,7 +713,7 @@ async function auditRenderedContrast(page, label, selectors) {
     headless: true,
   });
   try {
-    // 1. Missing /api/v1/appearance (404) silent fallback
+    // 1. Missing /api/v1/appearance (404) silent fallback to built-in 17-theme catalog + header button absent
     {
       const state = createMockState();
       state.appearanceStatus = 404;
@@ -602,30 +722,34 @@ async function auditRenderedContrast(page, label, selectors) {
       const page = await context.newPage();
       await attachRoutes(page, state);
       await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
-      await page.getByTestId("header-theme-button").click();
+      assert.equal(await page.getByTestId("header-theme-button").count(), 0, "Header theme button must be removed");
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
       assert.equal(await page.getByTestId("theme-option-default").count(), 1);
-      assert.equal(await page.getByTestId("theme-option-sen-hong").count(), 0);
-      assert.equal(await page.getByTestId("theme-option-seasonal").count(), 0);
+      assert.equal(await page.getByTestId("theme-option-sen-hong").count(), 1);
+      assert.equal(await page.getByTestId("theme-option-hoa-mai").count(), 1);
       await page.getByTestId("theme-picker-done").click();
       await context.close();
-      console.log("PASS 1: 404 /api/v1/appearance silent default fallback");
+      console.log("PASS 1: 404 /api/v1/appearance silent 17-theme fallback & header button removed");
     }
 
-    // 2. Desktop 1440px: Picker light/dark + 3 themes on Home + reload persistence + Profile & Learning spot-check
+    // 2. Desktop 1440px: Picker light/dark via Cá nhân > Giao diện & Trợ năng + Home hero band + reload persistence
     {
       const state = createMockState();
       const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
       await seedSession(context, { "signvoice-theme": "light" });
       const page = await context.newPage();
       await attachRoutes(page, state);
-      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
-      await page.getByTestId("header-theme-button").waitFor({ state: "visible" });
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+      assert.equal(await page.getByTestId("header-theme-button").count(), 0);
+      await page.getByTestId("profile-theme-hero").waitFor({ state: "visible" });
 
       // Open picker in Light mode & verify radio group semantics + keyboard arrow selection + ARIA tree
-      await page.getByTestId("header-theme-button").click();
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
       await page.getByTestId("theme-option-sen-hong").waitFor({ state: "visible" });
+      await page.getByTestId("theme-option-trang-ram").waitFor({ state: "visible" });
 
       const dialog = page.getByTestId("theme-picker-dialog");
       assert.equal(await dialog.getByRole("radiogroup").count(), 2, "Picker must expose 2 labelled radiogroups");
@@ -700,14 +824,18 @@ async function auditRenderedContrast(page, label, selectors) {
       await page.waitForFunction(() => document.documentElement.dataset.theme === "sen-hong");
       await page.getByTestId("theme-picker-done").click();
       await page.getByTestId("theme-picker-dialog").waitFor({ state: "hidden" });
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+      await page.getByTestId("home-theme-hero").waitFor({ state: "visible" });
       await auditPage(page, "home-sen-hong-light-1440");
       await shot(page, "home-sen-hong-light-1440", false);
 
       // Theme 2 on Home: Đèn lồng phố cổ (Dark) — verify settled ENABLED retry pills meet WCAG AA
-      await page.getByTestId("header-theme-button").click();
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-option-den-long").click();
       await page.getByTestId("theme-mode-dark").click();
       await page.getByTestId("theme-picker-done").click();
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
       await page.waitForFunction(
         () =>
           document.documentElement.dataset.theme === "den-long" &&
@@ -723,10 +851,12 @@ async function auditRenderedContrast(page, label, selectors) {
       await shot(page, "home-den-long-dark-1440", false);
 
       // Theme 3 on Home: Biển xanh (Light)
-      await page.getByTestId("header-theme-button").click();
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-option-bien-xanh").click();
       await page.getByTestId("theme-mode-light").click();
       await page.getByTestId("theme-picker-done").click();
+      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
       await page.waitForFunction(
         () =>
           document.documentElement.dataset.theme === "bien-xanh" &&
@@ -760,7 +890,7 @@ async function auditRenderedContrast(page, label, selectors) {
       const page = await context.newPage();
       await attachRoutes(page, state);
       await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
-      await page.getByTestId("header-theme-button").waitFor({ state: "visible" });
+      assert.equal(await page.getByTestId("header-theme-button").count(), 0);
 
       const homeMatrixSelectors = [
         ".home-review-stale-retry",
@@ -774,7 +904,7 @@ async function auditRenderedContrast(page, label, selectors) {
         ".home-review-meta-pill",
         ".home-review-goals-badge",
         'nav[data-testid="app-nav"] a[aria-current]',
-        '[data-testid="header-theme-button"]',
+        ".home-intro h1",
         ".home-card h3",
         ".home-card p",
       ];
@@ -844,7 +974,8 @@ async function auditRenderedContrast(page, label, selectors) {
         }
       }
       await context.close();
-      console.log(`PASS 2B: Rendered WCAG AA contrast matrix passed (18/18 theme x mode combinations, ${checkedPairs} element checks)`);
+      const totalCombos = state.themes.length * 2;
+      console.log(`PASS 2B: Rendered WCAG AA contrast matrix passed (${totalCombos}/${totalCombos} theme x mode combinations, ${checkedPairs} element checks)`);
     }
 
     // 2C. No-flash reload under delayed /api/v1/appearance (cached custom theme + customized default)
@@ -910,7 +1041,7 @@ async function auditRenderedContrast(page, label, selectors) {
       }));
       assert.equal(midLoad.theme, "sen-hong");
       assert.equal(midLoad.custom, "1");
-      assert.ok(midLoad.primary.includes("#b8295c") || midLoad.primary.includes("#f9a8c9"));
+      assert.ok(midLoad.primary.includes("#9d174d") || midLoad.primary.includes("#f9a8d4"));
 
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
@@ -971,7 +1102,7 @@ async function auditRenderedContrast(page, label, selectors) {
         () =>
           document.documentElement.dataset.theme === "dong" &&
           document.documentElement.dataset.themeCustom === "1" &&
-          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#1e4b8a"),
+          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#1e40af"),
       );
       state.appearanceDelayMs = 600;
       state.lastSettingsGetAt = 0;
@@ -984,7 +1115,7 @@ async function auditRenderedContrast(page, label, selectors) {
       );
       const seasonalPaintLog = await page.evaluate(() => window.__themePaintLog || []);
       const seasonalFlashes = seasonalPaintLog.filter(
-        (s) => s.theme && (s.theme !== "dong" || s.custom !== "1" || !s.primary.includes("#1e4b8a")),
+        (s) => s.theme && (s.theme !== "dong" || s.custom !== "1" || !s.primary.includes("#1e40af")),
       );
       assert.deepEqual(
         seasonalFlashes,
@@ -1008,7 +1139,7 @@ async function auditRenderedContrast(page, label, selectors) {
         () =>
           document.documentElement.dataset.theme === "sen-hong" &&
           document.documentElement.dataset.themeCustom === "1" &&
-          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#b8295c"),
+          document.documentElement.style.getPropertyValue("--sv-t-primary").includes("#9d174d"),
       );
       state.appearanceDelayMs = 600;
       state.lastSettingsGetAt = 0;
@@ -1021,7 +1152,7 @@ async function auditRenderedContrast(page, label, selectors) {
       );
       const configuredDefaultPaintLog = await page.evaluate(() => window.__themePaintLog || []);
       const configuredDefaultFlashes = configuredDefaultPaintLog.filter(
-        (s) => s.theme && (s.theme !== "sen-hong" || s.custom !== "1" || !s.primary.includes("#b8295c")),
+        (s) => s.theme && (s.theme !== "sen-hong" || s.custom !== "1" || !s.primary.includes("#9d174d")),
       );
       assert.deepEqual(
         configuredDefaultFlashes,
@@ -1042,10 +1173,10 @@ async function auditRenderedContrast(page, label, selectors) {
       await seedSession(context, { "signvoice-theme": "light", "signvoice-appearance-theme": "default" });
       const page = await context.newPage();
       await attachRoutes(page, state);
-      await page.goto(`${origin}/app`, { waitUntil: "networkidle" });
+      await page.goto(`${origin}/app/ho-so?muc=giao-dien`, { waitUntil: "networkidle" });
       await page.waitForFunction(() => document.documentElement.dataset.theme === "sen-hong");
 
-      await page.getByTestId("header-theme-button").click();
+      await page.getByTestId("profile-open-theme-picker").click();
       await page.getByTestId("theme-picker-dialog").waitFor({ state: "visible" });
       const defaultOpt = page.getByTestId("theme-option-default");
       assert.equal(await defaultOpt.locator('input[type="radio"]').isChecked(), true);

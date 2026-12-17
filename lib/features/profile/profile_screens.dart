@@ -17,6 +17,7 @@ import '../../providers/auth_provider.dart';
 import '../../services/auth/google_sign_in_native.dart';
 import '../../services/user/avatar_picker.dart';
 import '../../widgets/ui.dart';
+import '../../widgets/theme_motif_backdrop.dart';
 import '../../l10n/localized_error.dart';
 import '../../widgets/user_avatar.dart';
 import '../auth/auth_screens.dart';
@@ -56,7 +57,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     AppState state,
     AuthProvider auth,
   ) {
-    final info = AppCard(
+    final info = ThemeHeroBanner(
+      key: const ValueKey('profile-theme-hero'),
       padding: const EdgeInsets.all(16),
       child: Column(
         children: [
@@ -250,7 +252,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (state.guest)
             Notice(context.l10n.pleaseSignIn)
           else
-            AppCard(
+            ThemeHeroBanner(
+              key: const ValueKey('profile-theme-hero'),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { test } from "node:test";
 import {
   ACCOUNT_THEME_SETTINGS_EVENT,
@@ -15,6 +15,7 @@ import {
   auditThemeContrast,
   BG_MOTION_KEY,
   BUILTIN_PALETTES,
+  BUILTIN_THEMES,
   BUNDLED_ARTWORK_KEYS,
   contrastRatio,
   createAccountThemeSaveQueue,
@@ -63,11 +64,36 @@ function makeTheme(key: keyof typeof BUILTIN_PALETTES, overrides: Partial<ThemeD
   };
 }
 
-test("all 9 theme SVG illustrations and 9 background motifs exist, match Flutter assets, and stay under 60 KB", () => {
+test("all 17 theme SVG illustrations and 17 background motifs exist, match Flutter assets, and stay under 60 KB", () => {
+  assert.equal(BUNDLED_ARTWORK_KEYS.length, 17);
+  const expectedNewKeys = [
+    "trang-ram",
+    "ca-phe",
+    "rung-tre",
+    "bang-lang",
+    "dieu-giay",
+    "vinh-da",
+    "dem-sao",
+    "hoa-mai",
+  ];
+  assert.deepEqual(BUNDLED_ARTWORK_KEYS.slice(9), expectedNewKeys);
+
   const pubspec = readFileSync(new URL("../../../pubspec.yaml", import.meta.url), "utf8");
   assert.match(pubspec, /- assets\/themes\//);
 
   for (const key of BUNDLED_ARTWORK_KEYS) {
+    if (key !== "default") {
+      assert.notEqual(
+        BUILTIN_PALETTES[key].dark.background.toLowerCase(),
+        BUILTIN_PALETTES.default.dark.background.toLowerCase(),
+        `Non-default theme "${key}" must use hue-tinted dark background`,
+      );
+      assert.notEqual(
+        BUILTIN_PALETTES[key].light.background.toLowerCase(),
+        BUILTIN_PALETTES.default.light.background.toLowerCase(),
+        `Non-default theme "${key}" must use hue-tinted light background`,
+      );
+    }
     for (const file of [`${key}.svg`, `motif-${key}.svg`]) {
       const webUrl = new URL(`../public/themes/${file}`, import.meta.url);
       const appUrl = new URL(`../../../assets/themes/${file}`, import.meta.url);
@@ -219,12 +245,13 @@ test("applyResolvedThemeToDocument writes data-theme, data-mode, data-bg-motion,
   assert.equal(dataset.motif, "sen-hong");
   assert.equal(dataset.bgMotion, "on");
   assert.equal(dataset.themeCustom, "1");
-  assert.match(styles.get("--sv-t-primary") ?? "", /^light-dark\(#b8295c, #f9a8c9\)$/);
+  assert.match(styles.get("--sv-t-primary") ?? "", /^light-dark\(#9d174d, #f9a8d4\)$/);
+  assert.match(styles.get("--sv-t-gradient") ?? "", /^linear-gradient\(135deg,/);
 
   // Non-light-dark browser fallback resolves flat dark hex tokens
   applyResolvedThemeToDocument(resolved, mockDoc, false);
-  assert.equal(styles.get("--sv-t-primary"), "#f9a8c9");
-  assert.equal(styles.get("--sv-t-page"), "#130910");
+  assert.equal(styles.get("--sv-t-primary"), "#f9a8d4");
+  assert.equal(styles.get("--sv-t-page"), "#12060d");
 
   // Stock default theme + SYSTEM clears data-mode and custom CSS vars
   const resolvedDefault = resolveActiveTheme(
@@ -271,14 +298,25 @@ test("storage helpers round-trip theme preferences and keep legacy signvoice-the
   });
 });
 
-test("fetchPublicAppearance falls back silently to built-in default on missing route (404/501/network)", async () => {
+test("fetchPublicAppearance falls back silently to built-in 17-theme catalog on missing route (404/501/network)", async () => {
   const missing = await fetchPublicAppearance(
     async () => new Response(JSON.stringify({ success: false }), { status: 404 }),
   );
   assert.equal(missing.ok, false);
   assert.deepEqual(missing.data, DEFAULT_APPEARANCE);
-  assert.equal(missing.data.themes.length, 1);
+  assert.equal(missing.data.themes.length, 17);
   assert.equal(missing.data.themes[0].key, "default");
+  assert.deepEqual(
+    missing.data.themes.slice(9).map((t) => t.key),
+    ["trang-ram", "ca-phe", "rung-tre", "bang-lang", "dieu-giay", "vinh-da", "dem-sao", "hoa-mai"],
+  );
+  assert.equal(
+    resolveActiveTheme(
+      { themeKey: "default", themeMode: "LIGHT", backgroundMotion: true },
+      missing.data,
+    ).theme.key,
+    "default",
+  );
 
   const offline = await fetchPublicAppearance(async () => {
     throw new Error("ECONNREFUSED");
@@ -943,4 +981,40 @@ test("decodeAppearancePayload accepts THEMEBE-FIX1 compact public palette tokens
   assert.ok(decoded, "Compact palette payload must decode cleanly");
   assert.equal(decoded.themes.length, 1);
   assert.deepEqual(decoded.themes[0].palette, lotus);
+});
+
+test("THEMEMOREUI: header theme button is removed while profile entry, hero bands, gradients, and 17 built-in themes hold", () => {
+  assert.equal(BUILTIN_THEMES.length, 17);
+  for (let i = 0; i < 8; i++) {
+    assert.equal(BUILTIN_THEMES[9 + i].order, 9 + i);
+    assert.equal(BUILTIN_THEMES[9 + i].kind, "STANDARD");
+  }
+
+  assert.equal(
+    existsSync(new URL("../components/theme-picker-button.tsx", import.meta.url)),
+    false,
+    "theme-picker-button.tsx must be deleted",
+  );
+  const appShell = readFileSync(new URL("../components/app-shell.tsx", import.meta.url), "utf8");
+  const adminShell = readFileSync(
+    new URL("./(app)/app/quan-tri/admin-shell.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(appShell, /AppThemeButton|header-theme-button|theme-picker-button/);
+  assert.doesNotMatch(adminShell, /AppThemeButton|header-theme-button|theme-picker-button/);
+
+  const appearancePanel = readFileSync(
+    new URL("./(app)/app/ho-so/panels/appearance-panel.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(appearancePanel, /profile-open-theme-picker/);
+
+  const homePage = readFileSync(new URL("./(app)/app/home-page.tsx", import.meta.url), "utf8");
+  const profilePage = readFileSync(new URL("./(app)/app/ho-so/page.tsx", import.meta.url), "utf8");
+  assert.match(homePage, /data-testid="home-theme-hero"/);
+  assert.match(profilePage, /data-testid="profile-theme-hero"/);
+
+  const tokensCss = readFileSync(new URL("./theme-tokens.css", import.meta.url), "utf8");
+  assert.match(tokensCss, /--sv-primary-gradient:\s*none/);
+  assert.match(tokensCss, /\.sv-hero-art/);
 });

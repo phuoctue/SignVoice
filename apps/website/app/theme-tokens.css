@@ -36,6 +36,7 @@
   --brand-primary-text: light-dark(#1d4ed8, #a5c4ff);
   --brand-primary-soft: light-dark(#eff6ff, #1d2b57);
   --brand-primary-soft-fg: light-dark(#1e3a8a, #eef4ff);
+  --sv-primary-gradient: linear-gradient(135deg, light-dark(#1d4ed8, #93b4ff) 0%, light-dark(#0f766e, #5eead4) 100%);
 
   --teal: light-dark(#0f766e, #5eead4);
   --teal-fg: light-dark(#ffffff, #042f2c);
@@ -169,36 +170,37 @@
   --tag-border: var(--sv-t-tag-border, light-dark(#cbd5e1, rgba(255, 255, 255, .14)));
   --tag-ink: var(--sv-t-ink, light-dark(#0f172a, #ffffff));
   --hero-glow-color: var(--sv-t-hero-glow, light-dark(rgba(58, 110, 242, .10), rgba(58, 110, 242, .24)));
+  --sv-primary-gradient: var(--sv-t-gradient, linear-gradient(135deg, var(--brand-primary) 0%, var(--accent) 100%));
 }
 
-/* Subtle decorative theme background motif (low opacity, non-interactive) */
+/* Decorative theme background motif (clearly visible behind content, non-interactive) */
 .sv-theme-motif {
   position: fixed;
   inset: 0;
   z-index: 0;
   pointer-events: none;
   background-repeat: repeat;
-  background-size: 260px 260px;
-  opacity: 0.24;
-  mask-image: radial-gradient(ellipse 90% 85% at 50% 35%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.95));
-  -webkit-mask-image: radial-gradient(ellipse 90% 85% at 50% 35%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.95));
+  background-size: 240px 240px;
+  opacity: 0.62;
+  mask-image: radial-gradient(ellipse 92% 88% at 50% 35%, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 1));
+  -webkit-mask-image: radial-gradient(ellipse 92% 88% at 50% 35%, rgba(0, 0, 0, 0.72), rgba(0, 0, 0, 1));
 }
 :root[data-mode="dark"] .sv-theme-motif {
-  opacity: 0.16;
+  opacity: 0.5;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-mode="light"]):not([data-theme="light"]) .sv-theme-motif {
-    opacity: 0.16;
+    opacity: 0.5;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
   :root[data-bg-motion="on"] .sv-theme-motif {
-    animation: sv-motif-drift 42s linear infinite;
+    animation: sv-motif-drift 38s linear infinite;
   }
 }
 @keyframes sv-motif-drift {
   0% { background-position: 0 0; }
-  100% { background-position: 260px 260px; }
+  100% { background-position: 240px 240px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sv-theme-motif {
@@ -239,8 +241,10 @@
     --tag-border: light-dark(#0f172a, #cbd5e1);
     --tag-ink: light-dark(#000000, #ffffff);
     --hero-glow-color: transparent;
+    --sv-primary-gradient: none;
   }
-  .sv-theme-motif {
+  .sv-theme-motif,
+  .sv-hero-art {
     display: none;
   }
 }
@@ -269,6 +273,7 @@
     --brand-primary-text: #1d4ed8;
     --brand-primary-soft: #eff6ff;
     --brand-primary-soft-fg: #1e3a8a;
+    --sv-primary-gradient: linear-gradient(135deg, #1d4ed8 0%, #0f766e 100%);
     --teal: #0f766e;
     --teal-fg: #ffffff;
     --teal-text: #0f665a;
@@ -317,6 +322,7 @@
     --brand-primary-text: #a5c4ff;
     --brand-primary-soft: #1d2b57;
     --brand-primary-soft-fg: #eef4ff;
+    --sv-primary-gradient: linear-gradient(135deg, #93b4ff 0%, #5eead4 100%);
     --teal: #5eead4;
     --teal-fg: #042f2c;
     --teal-text: #5eead4;
@@ -365,6 +371,7 @@
       --brand-primary-text: #a5c4ff;
       --brand-primary-soft: #1d2b57;
       --brand-primary-soft-fg: #eef4ff;
+    --sv-primary-gradient: linear-gradient(135deg, #93b4ff 0%, #5eead4 100%);
       --teal: #5eead4;
       --teal-fg: #042f2c;
       --teal-text: #5eead4;

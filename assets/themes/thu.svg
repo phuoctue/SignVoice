@@ -1,29 +1,34 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Mua Thu">
-  <defs>
+<defs>
     <linearGradient id="th-sky" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#fef3c7"/>
-      <stop offset="55%" stop-color="#fed7aa"/>
-      <stop offset="100%" stop-color="#fdba74"/>
+      <stop offset="0%" stop-color="#fde68a"/>
+      <stop offset="52%" stop-color="#fdba74"/>
+      <stop offset="100%" stop-color="#f97316"/>
     </linearGradient>
     <linearGradient id="th-lake" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0%" stop-color="#f59e0b"/>
-      <stop offset="100%" stop-color="#9a3412"/>
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#7c2d12"/>
     </linearGradient>
   </defs>
   <rect width="320" height="180" fill="url(#th-sky)"/>
-  <circle cx="216" cy="76" r="28" fill="#fffbeb" opacity="0.9"/>
-  <path d="M0 112 Q84 94 166 112 T320 104 L320 180 L0 180 Z" fill="#b45309" opacity="0.5"/>
-  <rect y="116" width="320" height="64" fill="url(#th-lake)"/>
-  <rect x="184" y="126" width="64" height="4" rx="2" fill="#fef3c7" opacity="0.75"/>
-  <rect x="194" y="137" width="44" height="3.5" rx="1.75" fill="#fde68a" opacity="0.6"/>
-  <path d="M54 176 L62 96 L72 96 L80 176 Z" fill="#78350f"/>
-  <circle cx="68" cy="76" r="34" fill="#d97706"/>
-  <circle cx="46" cy="84" r="22" fill="#ea580c"/>
-  <circle cx="92" cy="84" r="24" fill="#f59e0b"/>
-  <circle cx="68" cy="60" r="22" fill="#fbbf24"/>
-  <path d="M138 64 Q146 56 154 64 Q146 72 138 64 Z" fill="#b45309"/>
-  <path d="M166 90 Q173 83 180 90 Q173 97 166 90 Z" fill="#d97706"/>
-  <path d="M266 54 Q273 47 280 54 Q273 61 266 54 Z" fill="#ea580c"/>
-  <path d="M250 96 Q256 90 262 96 Q256 102 250 96 Z" fill="#b45309"/>
+  <circle cx="222" cy="70" r="36" fill="#fef9c3" opacity="0.45"/>
+  <circle cx="222" cy="70" r="22" fill="#fffbeb"/>
+  <path d="M0 108 Q86 88 172 108 T320 100 L320 120 L0 120 Z" fill="#9a3412" opacity="0.65"/>
+  <rect y="114" width="320" height="66" fill="url(#th-lake)"/>
+  <ellipse cx="222" cy="116" rx="34" ry="5" fill="#451a03"/>
+  <rect x="212" y="102" width="20" height="14" fill="#451a03"/>
+  <polygon points="205,103 222,92 239,103" fill="#78350f"/>
+  <rect x="194" y="128" width="56" height="4" rx="2" fill="#fef3c7" opacity="0.85"/>
+  <rect x="204" y="139" width="36" height="3.5" rx="1.75" fill="#fde68a" opacity="0.7"/>
+  <path d="M50 180 L60 88 L74 88 L84 180 Z" fill="#451a03"/>
+  <path d="M68 102 L106 76" stroke="#451a03" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="44" cy="74" r="28" fill="#ea580c"/>
+  <circle cx="74" cy="64" r="34" fill="#f59e0b"/>
+  <circle cx="106" cy="74" r="26" fill="#fbbf24"/>
+  <circle cx="68" cy="46" r="24" fill="#fde047"/>
+  <ellipse cx="148" cy="66" rx="7" ry="3.5" transform="rotate(24 148 66)" fill="#b45309"/>
+  <ellipse cx="176" cy="92" rx="6.5" ry="3.2" transform="rotate(-18 176 92)" fill="#ea580c"/>
+  <ellipse cx="268" cy="54" rx="7" ry="3.5" transform="rotate(30 268 54)" fill="#c2410c"/>
+  <ellipse cx="256" cy="148" rx="8" ry="3" fill="#fbbf24" opacity="0.85"/>
 </svg>

@@ -22,6 +22,17 @@ class SignVoiceThemeExtension extends ThemeExtension<SignVoiceThemeExtension> {
   final AppThemeItem activeTheme;
   final ThemePaletteTokens tokens;
 
+  Color get gradientEnd =>
+      contrastRatio(tokens.primaryContrast, tokens.accent) >= 4.5
+      ? tokens.accent
+      : Color.lerp(tokens.primary, tokens.accent, 0.45)!;
+
+  LinearGradient get primaryGradient => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [tokens.primary, gradientEnd],
+  );
+
   @override
   SignVoiceThemeExtension copyWith({
     AppThemeItem? activeTheme,
@@ -160,6 +171,32 @@ ThemeData makeTheme({
     extensions: [
       SignVoiceThemeExtension(activeTheme: resolved, tokens: safeTokens),
     ],
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(
+        backgroundBuilder: (context, states, child) {
+          if (states.contains(WidgetState.disabled) ||
+              MediaQuery.highContrastOf(context)) {
+            return child ?? const SizedBox.shrink();
+          }
+          final ext = Theme.of(context).extension<SignVoiceThemeExtension>();
+          if (ext == null) return child ?? const SizedBox.shrink();
+          return Builder(
+            builder: (innerContext) {
+              // Apply the theme gradient only to primary-filled buttons, never
+              // to FilledButton.tonal or custom-colored (e.g. destructive) ones.
+              if (Material.maybeOf(innerContext)?.color !=
+                  Theme.of(innerContext).colorScheme.primary) {
+                return child ?? const SizedBox.shrink();
+              }
+              return Ink(
+                decoration: BoxDecoration(gradient: ext.primaryGradient),
+                child: child,
+              );
+            },
+          );
+        },
+      ),
+    ),
     textButtonTheme: textActionForeground == null
         ? null
         : TextButtonThemeData(

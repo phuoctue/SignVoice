@@ -26,7 +26,6 @@ import { type ReactNode, useContext, useEffect, useState } from "react";
 import { NavigationCountBadge, NavigationCountsContext } from "../../../../components/navigation-counts";
 import { AppLink } from "../../../../components/app-link";
 import { NotificationBell } from "../../../../components/app-notifications";
-import { AppThemeButton } from "../../../../components/theme-picker-button";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import {
 	AppAccountMenu,
@@ -387,7 +386,6 @@ export function AdminShell({ children }: { children: ReactNode }) {
 						<AppLanguageSwitch />
 						<AppDictionaryLink />
 						<NotificationBell />
-						<AppThemeButton />
 						<AppAccountMenu />
 					</div>
 				</header>

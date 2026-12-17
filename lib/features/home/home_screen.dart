@@ -9,6 +9,7 @@ import '../../core/app_state.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
 import '../../widgets/ui.dart';
+import '../../widgets/theme_motif_backdrop.dart';
 import '../../widgets/notification_bell.dart';
 import '../../widgets/user_avatar.dart';
 import '../../providers/auth_provider.dart';
@@ -126,11 +127,19 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Heading(name, size: 20),
-          const SizedBox(height: 2),
-          BodyText(
-            context.l10n.restP0LetSLearnForAFewMinutes(
-              greeting.replaceAll(',', ''),
+          ThemeHeroBanner(
+            key: const ValueKey('home-theme-hero'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Heading(name, size: 20),
+                const SizedBox(height: 2),
+                BodyText(
+                  context.l10n.restP0LetSLearnForAFewMinutes(
+                    greeting.replaceAll(',', ''),
+                  ),
+                ),
+              ],
             ),
           ),
           if (_postTourBannerOwner == reviewOwner) ...[

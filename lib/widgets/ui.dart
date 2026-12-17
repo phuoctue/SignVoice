@@ -368,6 +368,9 @@ class AppNavigationBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final scheme = Theme.of(context).colorScheme;
+    final ext = Theme.of(context).extension<SignVoiceThemeExtension>();
+    final highContrast = MediaQuery.highContrastOf(context);
     final canManage = auth.isStaff;
     final screens = [
       'S08',
@@ -377,7 +380,21 @@ class AppNavigationBar extends StatelessWidget {
       'S25',
       if (canManage) 'admin',
     ];
+    Widget activePill(IconData icon) {
+      if (highContrast || ext == null) return Icon(icon);
+      return Container(
+        width: 64,
+        height: 32,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          gradient: ext.primaryGradient,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Icon(icon, color: scheme.onPrimary),
+      );
+    }
     return NavigationBar(
+      indicatorColor: !highContrast && ext != null ? Colors.transparent : null,
       selectedIndex: selectedIndex < screens.length ? selectedIndex : 4,
       onDestinationSelected: (index) {
         if (index != selectedIndex) {
@@ -387,32 +404,33 @@ class AppNavigationBar extends StatelessWidget {
       destinations: [
         NavigationDestination(
           icon: const Icon(Icons.home_outlined),
-          selectedIcon: const Icon(Icons.home),
+          selectedIcon: activePill(Icons.home),
           label: context.l10n.home,
         ),
         NavigationDestination(
           icon: const Icon(Icons.school_outlined),
-          selectedIcon: const Icon(Icons.school_rounded),
+          selectedIcon: activePill(Icons.school_rounded),
           label: context.l10n.learning,
         ),
         NavigationDestination(
           icon: const Icon(Icons.groups_outlined),
-          selectedIcon: const Icon(Icons.groups),
+          selectedIcon: activePill(Icons.groups),
           label: context.l10n.classesTab,
         ),
         NavigationDestination(
           icon: const Icon(Icons.history),
+          selectedIcon: activePill(Icons.history),
           label: context.l10n.history,
         ),
         NavigationDestination(
           icon: const Icon(Icons.person_outline),
-          selectedIcon: const Icon(Icons.person),
+          selectedIcon: activePill(Icons.person),
           label: context.l10n.profile,
         ),
         if (canManage)
           NavigationDestination(
             icon: const Icon(Icons.admin_panel_settings_outlined),
-            selectedIcon: const Icon(Icons.admin_panel_settings),
+            selectedIcon: activePill(Icons.admin_panel_settings),
             label: context.l10n.admin,
           ),
       ],
@@ -480,6 +498,9 @@ class AppButton extends StatelessWidget {
                   ? c.withAlpha(22)
                   : c),
       ),
+      backgroundBuilder: (outlined || secondary || color != null)
+          ? (context, states, child) => child ?? const SizedBox.shrink()
+          : null,
       side: outlined ? WidgetStateProperty.all(BorderSide(color: c)) : null,
     );
     final content = Row(
@@ -524,6 +545,54 @@ class AppButton extends StatelessWidget {
       );
     }
     return button;
+  }
+}
+
+class ThemeGradientProgressBar extends StatelessWidget {
+  const ThemeGradientProgressBar({
+    super.key,
+    this.value,
+    this.minHeight,
+    this.borderRadius,
+    this.backgroundColor,
+    this.semanticsLabel,
+    this.semanticsValue,
+  });
+
+  final double? value;
+  final double? minHeight;
+  final BorderRadius? borderRadius;
+  final Color? backgroundColor;
+  final String? semanticsLabel;
+  final String? semanticsValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final ext = Theme.of(context).extension<SignVoiceThemeExtension>();
+    final highContrast = MediaQuery.highContrastOf(context);
+    if (highContrast || ext == null) {
+      return LinearProgressIndicator(
+        value: value,
+        minHeight: minHeight,
+        borderRadius: borderRadius ?? BorderRadius.zero,
+        backgroundColor: backgroundColor,
+        semanticsLabel: semanticsLabel,
+        semanticsValue: semanticsValue,
+      );
+    }
+    return ShaderMask(
+      blendMode: BlendMode.srcIn,
+      shaderCallback: (bounds) => ext.primaryGradient.createShader(bounds),
+      child: LinearProgressIndicator(
+        value: value,
+        minHeight: minHeight,
+        borderRadius: borderRadius ?? BorderRadius.zero,
+        color: Colors.white,
+        backgroundColor: Colors.white.withAlpha(42),
+        semanticsLabel: semanticsLabel,
+        semanticsValue: semanticsValue,
+      ),
+    );
   }
 }
 

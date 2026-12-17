@@ -8,6 +8,7 @@ import 'ui.dart';
 import 'web_account_menu.dart';
 
 import '../core/navigation.dart';
+import '../core/theme.dart';
 import '../providers/auth_provider.dart';
 
 class WebWorkspaceScope extends InheritedWidget {
@@ -126,6 +127,12 @@ class _WebWorkspaceState extends State<WebWorkspace> {
     ];
     Widget entry(String path, IconData icon, String label) {
       final selected = webDestinationSelected(uri, path);
+      final ext = Theme.of(context).extension<SignVoiceThemeExtension>();
+      final useGradient =
+          selected && !MediaQuery.highContrastOf(context) && ext != null;
+      final fgColor = selected
+          ? (useGradient ? scheme.onPrimary : scheme.onPrimaryContainer)
+          : scheme.onSurfaceVariant;
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Align(
@@ -137,40 +144,49 @@ class _WebWorkspaceState extends State<WebWorkspace> {
               child: Semantics(
                 selected: selected,
                 child: Material(
-                  color: selected
+                  color: selected && !useGradient
                       ? scheme.primaryContainer
                       : Colors.transparent,
                   borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () {
-                      if (uri.toString() != path) openRoot(context, path);
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 14,
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            icon,
-                            size: 24,
-                            color: selected
-                                ? scheme.onPrimaryContainer
-                                : scheme.onSurfaceVariant,
-                          ),
-                          if (expanded) ...[
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+                  clipBehavior: Clip.antiAlias,
+                  child: Ink(
+                    decoration: useGradient
+                        ? BoxDecoration(
+                            gradient: ext.primaryGradient,
+                            borderRadius: BorderRadius.circular(12),
+                          )
+                        : null,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () {
+                        if (uri.toString() != path) openRoot(context, path);
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 14,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(icon, size: 24, color: fgColor),
+                            if (expanded) ...[
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: selected ? fgColor : null,
+                                    fontWeight: selected
+                                        ? FontWeight.w700
+                                        : null,
+                                  ),
+                                ),
                               ),
-                            ),
+                            ],
                           ],
-                        ],
+                        ),
                       ),
                     ),
                   ),

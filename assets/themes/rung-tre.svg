@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Rung tre">
+<defs>
+    <linearGradient id="rt-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#dcfce7"/>
+      <stop offset="52%" stop-color="#86efac"/>
+      <stop offset="100%" stop-color="#14532d"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#rt-bg)"/>
+  <polygon points="80,0 146,0 230,180 156,180" fill="#fef9c3" opacity="0.36"/>
+  <polygon points="172,0 220,0 296,180 242,180" fill="#fef08a" opacity="0.28"/>
+  <path d="M0 140 Q94 122 192 140 T320 132 L320 180 L0 180 Z" fill="#15803d"/>
+  <path d="M130 180 Q152 154 176 140 L196 140 Q182 156 174 180 Z" fill="#bbf7d0" opacity="0.65"/>
+  <g fill="#4ade80" opacity="0.55">
+    <rect x="24" y="0" width="7" height="180"/><rect x="108" y="0" width="6" height="180"/>
+    <rect x="206" y="0" width="7" height="180"/><rect x="292" y="0" width="6" height="180"/>
+  </g>
+  <g fill="#166534">
+    <rect x="52" y="0" width="12" height="180" rx="2"/>
+    <rect x="138" y="0" width="11" height="180" rx="2"/>
+    <rect x="244" y="0" width="13" height="180" rx="2"/>
+  </g>
+  <g fill="#052e16">
+    <rect x="76" y="0" width="14" height="180" rx="2"/>
+    <rect x="268" y="0" width="14" height="180" rx="2"/>
+  </g>
+  <g stroke="#bbf7d0" stroke-width="1.8" opacity="0.85">
+    <line x1="52" y1="38" x2="64" y2="38"/><line x1="52" y1="88" x2="64" y2="88"/><line x1="52" y1="138" x2="64" y2="138"/>
+    <line x1="76" y1="56" x2="90" y2="56"/><line x1="76" y1="112" x2="90" y2="112"/><line x1="76" y1="162" x2="90" y2="162"/>
+    <line x1="138" y1="46" x2="149" y2="46"/><line x1="138" y1="98" x2="149" y2="98"/><line x1="138" y1="148" x2="149" y2="148"/>
+    <line x1="244" y1="42" x2="257" y2="42"/><line x1="244" y1="96" x2="257" y2="96"/><line x1="244" y1="146" x2="257" y2="146"/>
+    <line x1="268" y1="64" x2="282" y2="64"/><line x1="268" y1="120" x2="282" y2="120"/>
+  </g>
+  <g fill="#15803d">
+    <path d="M90 56 Q112 48 124 58 Q108 64 90 56 Z"/>
+    <path d="M90 56 Q108 64 118 76 Q98 72 90 56 Z"/>
+    <path d="M149 46 Q172 38 184 48 Q168 54 149 46 Z"/>
+    <path d="M244 42 Q220 34 210 44 Q226 50 244 42 Z"/>
+    <path d="M244 96 Q220 88 208 98 Q224 104 244 96 Z"/>
+  </g>
+</svg>

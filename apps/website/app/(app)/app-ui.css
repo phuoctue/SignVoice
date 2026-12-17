@@ -212,13 +212,28 @@
   color: var(--ui-primary);
 }
 
+/* Let the decorative motif sit visibly behind content while keeping high-contrast override opaque. */
+:root[data-motif]:not([data-motif="none"]) :is([data-testid="app-shell"], .qt-shell) {
+  position: relative;
+  z-index: 1;
+  background-color: transparent;
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root[data-motif]:not([data-motif="none"]) :is([data-testid="app-shell"], .qt-shell) {
+    background-color: var(--ui-background);
+  }
+}
+
 .app-ui-scope :where([data-slot="button"][data-variant="default"]) {
   background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
   color: var(--ui-primary-foreground);
+  box-shadow: 0 3px 12px color-mix(in srgb, var(--ui-primary) 26%, transparent);
 }
 
 .app-ui-scope :where([data-slot="button"][data-variant="default"]:hover:not(:disabled)) {
   background-color: color-mix(in srgb, var(--ui-primary) 90%, black);
+  filter: brightness(0.95);
 }
 
 .app-ui-scope :where([data-slot="button"][data-variant="ghost"]) {
@@ -443,7 +458,81 @@
 
 .app-goal strong { color: var(--ui-foreground); }
 .app-goal > div { height: 8px; overflow: hidden; border-radius: 999px; background: var(--ui-primary-track); }
-.app-goal > div > span { display: block; height: 100%; border-radius: 999px; background: #14b8a6; }
+.app-goal > div > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
+}
+
+/* Unified theme gradient on HTML progress bars and loading tracks across app modules */
+.app-ui-scope progress::-webkit-progress-value {
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
+  border-radius: 999px;
+}
+.app-ui-scope progress::-moz-progress-bar {
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
+  border-radius: 999px;
+}
+.app-ui-scope :is(.lib-progress, .qt-progress)::after {
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
+}
+
+/* Theme hero artwork band (Trang chủ & Cá nhân) — artwork fades softly into opaque card scrim */
+.sv-hero-shell {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
+  border-radius: var(--ui-radius-card);
+  background-color: var(--ui-card);
+  box-shadow: var(--ui-shadow-card);
+}
+.sv-hero-art {
+  position: relative;
+  width: 100%;
+  height: 112px;
+  overflow: hidden;
+  background-color: var(--ui-media-surface);
+}
+@media (min-width: 900px) {
+  .sv-hero-art {
+    height: 132px;
+  }
+}
+.sv-hero-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  display: block;
+}
+.sv-hero-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 18%,
+    color-mix(in srgb, var(--ui-card) 56%, transparent) 68%,
+    var(--ui-card) 100%
+  );
+  pointer-events: none;
+}
+.sv-hero-body {
+  position: relative;
+  z-index: 1;
+  background-color: var(--ui-card);
+  padding: 12px 18px 18px;
+}
+@media (min-width: 900px) {
+  .sv-hero-body {
+    padding: 14px 24px 22px;
+  }
+}
 
 .app-bottom-nav {
   box-shadow: inset 0 1px 0 var(--ui-border), 0 -4px 16px var(--shadow);
@@ -672,9 +761,15 @@
   color: var(--ui-foreground);
 }
 
-.app-ui-scope nav[data-testid="app-nav"] a[aria-current] {
-  background: var(--ui-primary-container);
-  color: var(--ui-on-primary-container);
+.app-ui-scope nav[data-testid="app-nav"] a[aria-current],
+.app-ui-scope .qt-nav-link[aria-current="page"] {
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
+  color: var(--ui-primary-foreground);
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--ui-primary) 28%, transparent);
+}
+.app-ui-scope .qt-nav-link[aria-current="page"] svg {
+  color: var(--ui-primary-foreground);
 }
 
 .app-ui-scope a[data-slot="dropdown-menu-item"] {

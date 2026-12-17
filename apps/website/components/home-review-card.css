@@ -12,8 +12,9 @@
 .home-review-card::before {
   position: absolute;
   inset: 0 0 auto 0;
-  height: 3px;
-  background: var(--ui-primary);
+  height: 4px;
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
   content: "";
 }
 
@@ -254,7 +255,8 @@
   gap: 8px;
   padding: 10px 20px;
   border-radius: var(--ui-radius-pill);
-  background: var(--ui-primary);
+  background-color: var(--ui-primary);
+  background-image: var(--sv-primary-gradient);
   color: var(--ui-primary-foreground);
   font-size: 0.875rem;
   font-weight: 600;

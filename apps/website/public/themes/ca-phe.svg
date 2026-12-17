@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Ca phe sang">
+<defs>
+    <linearGradient id="cp-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#431407"/>
+      <stop offset="55%" stop-color="#7c2d12"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <linearGradient id="cp-table" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#9a3412"/>
+      <stop offset="100%" stop-color="#451a03"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#cp-bg)"/>
+  <polygon points="180,0 260,0 320,130 220,130" fill="#fde68a" opacity="0.16"/>
+  <polygon points="236,0 296,0 320,90 270,90" fill="#fef3c7" opacity="0.14"/>
+  <rect y="128" width="320" height="52" fill="url(#cp-table)"/>
+  <line x1="0" y1="128" x2="320" y2="128" stroke="#fdba74" stroke-opacity="0.45" stroke-width="1.5"/>
+  <ellipse cx="160" cy="148" rx="64" ry="12" fill="#290f05" opacity="0.55"/>
+  <ellipse cx="160" cy="144" rx="54" ry="9" fill="#e7e5e4" stroke="#d6d3d1" stroke-width="1.5"/>
+  <path d="M132 88 L188 88 L181 141 Q160 146 139 141 Z" fill="#fef3c7" fill-opacity="0.92" stroke="#ffffff" stroke-width="1.6"/>
+  <path d="M135 100 L185 100 L182 128 L138 128 Z" fill="#451a03"/>
+  <path d="M138 128 L182 128 L180 140 Q160 144 140 140 Z" fill="#fef3c7"/>
+  <path d="M187 98 Q205 98 205 113 Q205 127 184 127" fill="none" stroke="#f5f5f4" stroke-width="4.2" stroke-linecap="round"/>
+  <rect x="122" y="83" width="76" height="5" rx="2.5" fill="#d6d3d1"/>
+  <rect x="134" y="54" width="52" height="29" rx="3" fill="#a8a29e" stroke="#e7e5e4" stroke-width="1.2"/>
+  <rect x="130" y="50" width="60" height="5" rx="2.5" fill="#d6d3d1"/>
+  <circle cx="160" cy="48" r="3.5" fill="#e7e5e4"/>
+  <circle cx="160" cy="94" r="2.2" fill="#451a03"/>
+  <path d="M148 38 Q142 26 150 16" fill="none" stroke="#fde68a" stroke-width="2.2" stroke-linecap="round" opacity="0.7"/>
+  <path d="M162 34 Q156 22 165 10" fill="none" stroke="#fef3c7" stroke-width="2.4" stroke-linecap="round" opacity="0.8"/>
+  <path d="M175 39 Q170 28 178 18" fill="none" stroke="#fde68a" stroke-width="2" stroke-linecap="round" opacity="0.65"/>
+  <g transform="translate(82,148) rotate(-24)">
+    <ellipse cx="0" cy="0" rx="9" ry="6" fill="#3b1507"/>
+    <path d="M-7 0 Q0 -2.5 7 0" fill="none" stroke="#9a3412" stroke-width="1.3"/>
+  </g>
+  <g transform="translate(238,146) rotate(18)">
+    <ellipse cx="0" cy="0" rx="9" ry="6" fill="#3b1507"/>
+    <path d="M-7 0 Q0 2.5 7 0" fill="none" stroke="#9a3412" stroke-width="1.3"/>
+  </g>
+</svg>

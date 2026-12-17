@@ -25,7 +25,6 @@ import type { AccountMenu, AccountMenuProps } from "./app-account-menu";
 import { AppLanguageSwitch } from "./app-language-switch";
 import { AppLink } from "./app-link";
 import { NotificationBell, NotificationContext, useNotifications } from "./app-notifications";
-import { AppThemeButton } from "./theme-picker-button";
 import { useAppAccount } from "./app-session-guard";
 import { MaterialIcon, type MaterialIconName } from "./ui-app/material-icon";
 import { canTeach } from "../lib/teacher-workspace";
@@ -329,7 +328,6 @@ export function AppShell({ children, onLogout, banner }: { children: ReactNode; 
       )}
       <AppDictionaryLink />
       <NotificationBell />
-      <AppThemeButton />
       <AppAccountMenu />
     </div>
   );

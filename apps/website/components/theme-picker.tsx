@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Monitor, Moon, Palette, Sparkles, Sun, X } from "lucide-react";
-import { useEffect, useId, useRef } from "react";
+import { type CSSProperties, useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useT } from "../lib/i18n/client";
 import {
@@ -53,6 +53,19 @@ function seasonMessageKey(season?: ThemeSeason) {
     case "WINTER":
       return "themeSeasonWinter" as const;
   }
+}
+
+function cardThemeStyle(theme: ThemeDto, dark: boolean): CSSProperties {
+  const p = dark ? theme.palette.dark : theme.palette.light;
+  return {
+    "--card-primary": p.primary,
+    "--card-primary-fg": p.primaryContrast,
+    "--card-accent": p.accent,
+    "--card-surface": p.surface,
+    "--card-surface-alt": p.surfaceAlt,
+    "--card-ink": p.text,
+    "--card-muted": p.mutedText,
+  } as CSSProperties;
 }
 
 function PaletteDots({ theme, dark, className = "" }: { theme: ThemeDto; dark: boolean; className?: string }) {
@@ -253,6 +266,7 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
                 className="sv-picker-row-card"
                 data-checked={checkedThemeKey === "seasonal" ? "true" : "false"}
                 data-testid="theme-option-seasonal"
+                style={cardThemeStyle(seasonalTheme, isDark)}
               >
                 <input
                   type="radio"
@@ -262,9 +276,9 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
                   className="sv-picker-radio-input"
                   onChange={() => selectTheme("seasonal")}
                 />
-                <span className="sv-picker-thumb" aria-hidden="true">
+                <span className="sv-picker-thumb sv-picker-thumb-wide" aria-hidden="true">
                   {/* biome-ignore lint/performance/noImgElement: Local bundled SVG illustration. */}
-                  <img src={themeArtworkUrl(seasonalTheme.artworkKey)} alt="" width={80} height={45} />
+                  <img src={themeArtworkUrl(seasonalTheme.artworkKey)} alt="" width={160} height={90} />
                 </span>
                 <span className="sv-picker-row-copy">
                   <span className="sv-picker-row-title">
@@ -286,6 +300,7 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
               className="sv-picker-row-card"
               data-checked={checkedThemeKey === "default" ? "true" : "false"}
               data-testid="theme-option-default"
+              style={cardThemeStyle(defaultTheme, isDark)}
             >
               <input
                 type="radio"
@@ -295,9 +310,9 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
                 className="sv-picker-radio-input"
                 onChange={() => selectTheme("default")}
               />
-              <span className="sv-picker-thumb" aria-hidden="true">
+              <span className="sv-picker-thumb sv-picker-thumb-wide" aria-hidden="true">
                 {/* biome-ignore lint/performance/noImgElement: Local bundled SVG illustration. */}
-                <img src={themeArtworkUrl(defaultTheme.artworkKey)} alt="" width={80} height={45} />
+                <img src={themeArtworkUrl(defaultTheme.artworkKey)} alt="" width={160} height={90} />
               </span>
               <span className="sv-picker-row-copy">
                 <span className="sv-picker-row-title">
@@ -326,6 +341,7 @@ export function ThemePickerDialog({ open, onClose }: { open: boolean; onClose: (
                         className="sv-picker-card"
                         data-checked={checked ? "true" : "false"}
                         data-testid={`theme-option-${item.key}`}
+                        style={cardThemeStyle(item, isDark)}
                       >
                         <input
                           type="radio"

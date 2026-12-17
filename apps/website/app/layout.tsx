@@ -80,6 +80,7 @@ const themeScript = `try {
             s.setProperty("--sv-t-track-bg", pick("color-mix(in srgb," + l.primary + " 18%," + l.surfaceAlt + ")", "color-mix(in srgb," + d.primary + " 22%," + d.surfaceAlt + ")"));
             s.setProperty("--sv-t-tag-bg", pick("color-mix(in srgb," + l.primary + " 11%," + l.surface + ")", "color-mix(in srgb," + d.primary + " 18%," + d.surface + ")"));
             s.setProperty("--sv-t-tag-border", pick("color-mix(in srgb," + l.primary + " 24%," + l.border + ")", "color-mix(in srgb," + d.primary + " 30%," + d.border + ")"));
+            s.setProperty("--sv-t-gradient", "linear-gradient(135deg," + pick(l.primary, d.primary) + " 0%," + pick("color-mix(in srgb," + l.primary + " 40%," + l.accent + ")", "color-mix(in srgb," + d.primary + " 40%," + d.accent + ")") + " 100%)");
             root.dataset.themeCustom = "1";
           }
         }

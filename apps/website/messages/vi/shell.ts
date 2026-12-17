@@ -39,8 +39,6 @@ export default {
   videoSources: "Nguồn video tham khảo: QIPEDC, KhangCN/Video_VSL (Apache 2.0) và namwu/ViSignLanguage-Video (CC BY 4.0).",
   themePickerTitle: "Giao diện SignVoice",
   themePickerSubtitle: "Chọn bảng màu và họa tiết phù hợp cho không gian học tập của bạn.",
-  themePickerOpen: "Giao diện",
-  themePickerOpenAria: "Mở bảng chọn giao diện",
   themePickerChooseBtn: "Chọn chủ đề giao diện",
   themePickerClose: "Đóng bảng chọn giao diện",
   themePickerSeasonalTitle: "Theo mùa",

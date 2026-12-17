@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -2371,7 +2372,7 @@ void main() {
       expect(find.text('Enable seasonal themes'), findsOneWidget);
       expect(find.text('Active seasonal theme'), findsOneWidget);
       expect(find.text('Save seasonal settings'), findsOneWidget);
-      expect(find.text('Theme list (9)'), findsOneWidget);
+      expect(find.text('Theme list (${builtInThemes.length})'), findsOneWidget);
       expect(find.byTooltip('Add theme'), findsOneWidget);
       expect(find.text('Lưu cài đặt theo mùa'), findsNothing);
 
@@ -2464,6 +2465,210 @@ void main() {
       expect(find.byType(AdminThemesScreen), findsOneWidget);
       expect(find.text('Lưu cài đặt theo mùa'), findsNothing);
       expect(find.byTooltip('Thêm chủ đề'), findsNothing);
+    });
+  });
+
+  group('Wave 2 THEMEMOREUI: 8 new themes, tinted neutrals, hero band, motifs, and cover picker', () {
+    test('builtInThemes registers all 17 themes (8 new keys in order 9..16) with tinted neutrals and bundled SVGs', () {
+      expect(bundledThemeArtworkKeys, hasLength(17));
+      expect(
+        bundledThemeArtworkKeys.sublist(9),
+        equals([
+          'trang-ram',
+          'ca-phe',
+          'rung-tre',
+          'bang-lang',
+          'dieu-giay',
+          'vinh-da',
+          'dem-sao',
+          'hoa-mai',
+        ]),
+      );
+      expect(builtInThemes, hasLength(17));
+      expect(builtInAppearanceConfig.enabledStandardThemes, hasLength(12));
+
+      for (var i = 0; i < 8; i++) {
+        final item = builtInThemes[9 + i];
+        expect(item.order, 9 + i);
+        expect(item.kind, 'STANDARD');
+      }
+
+      for (final item in builtInThemes) {
+        final artPath = themeArtworkAsset(item.artworkKey);
+        expect(artPath, isNotNull, reason: '${item.key} artwork asset registered');
+        final artFile = File(artPath!);
+        expect(artFile.existsSync(), isTrue, reason: '$artPath exists');
+        expect(artFile.lengthSync(), lessThan(60 * 1024));
+
+        if (!item.isDefault) {
+          final motifPath = themeMotifAsset(item.motif);
+          expect(motifPath, isNotNull, reason: '${item.key} motif asset registered');
+          final motifFile = File(motifPath!);
+          expect(motifFile.existsSync(), isTrue, reason: '$motifPath exists');
+          expect(motifFile.lengthSync(), lessThan(60 * 1024));
+          expect(
+            item.palette.dark.background,
+            isNot(equals(builtInDefaultTheme.palette.dark.background)),
+            reason: '${item.key} dark background must be hue-tinted',
+          );
+          expect(
+            item.palette.light.background,
+            isNot(equals(builtInDefaultTheme.palette.light.background)),
+            reason: '${item.key} light background must be hue-tinted',
+          );
+        }
+      }
+    });
+
+    testWidgets('ThemeHeroBanner renders artwork normally and hides artwork in OS high-contrast mode', (tester) async {
+      Widget buildBanner({required bool highContrast}) => MaterialApp(
+        theme: makeTheme(
+          dark: true,
+          activeTheme: builtInThemeByKey('trang-ram'),
+        ),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(390, 844),
+            highContrast: highContrast,
+          ),
+          child: const Scaffold(
+            body: ThemeHeroBanner(
+              key: ValueKey('test-hero'),
+              child: Text('Xin chào SignVoice'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildBanner(highContrast: false));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('theme-hero-artwork')), findsOneWidget);
+      expect(find.text('Xin chào SignVoice'), findsOneWidget);
+
+      await tester.pumpWidget(buildBanner(highContrast: true));
+      await tester.pump();
+      expect(find.byKey(const ValueKey('theme-hero-artwork')), findsNothing);
+      expect(find.text('Xin chào SignVoice'), findsOneWidget);
+    });
+
+    testWidgets('ThemeMotifBackdrop stays visible statically when motion is off and hides in high-contrast', (tester) async {
+      Widget buildMotif({
+        required bool enabled,
+        bool highContrast = false,
+      }) => MaterialApp(
+        theme: makeTheme(
+          dark: false,
+          activeTheme: builtInThemeByKey('hoa-mai'),
+        ),
+        home: MediaQuery(
+          data: MediaQueryData(
+            size: const Size(390, 844),
+            highContrast: highContrast,
+          ),
+          child: Scaffold(
+            body: ThemeMotifBackdrop(
+              enabled: enabled,
+              child: const Text('Nội dung'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.pumpWidget(buildMotif(enabled: false));
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(ThemeMotifBackdrop),
+          matching: find.byType(CustomPaint),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.pumpWidget(buildMotif(enabled: true, highContrast: true));
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(ThemeMotifBackdrop),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('ThemePickerSheet displays all 12 standard cover cards including the 8 new themes and selects one', (tester) async {
+      final state = AppState();
+      addTearDown(state.dispose);
+
+      await tester.pumpWidget(
+        AppScope(
+          state: state,
+          child: MaterialApp(
+            locale: const Locale('vi'),
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            theme: makeTheme(dark: false, activeTheme: state.resolvedTheme()),
+            home: const MediaQuery(
+              data: MediaQueryData(size: Size(420, 900)),
+              child: Scaffold(body: ThemePickerSheet()),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final hoaMaiCard = find.byKey(const ValueKey('theme-option-hoa-mai'));
+      await tester.ensureVisible(hoaMaiCard);
+      await tester.pump();
+      expect(find.text('Hoa mai'), findsOneWidget);
+      expect(find.text('12'), findsOneWidget);
+
+      await tester.tap(hoaMaiCard);
+      await tester.pump();
+      expect(state.themeKey, 'hoa-mai');
+      expect(state.resolvedTheme().key, 'hoa-mai');
+    });
+
+    testWidgets('Primary FilledButton uses theme gradient while FilledButton.tonal keeps tonal surface', (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: makeTheme(
+            dark: false,
+            activeTheme: builtInThemeByKey('sen-hong'),
+          ),
+          home: Scaffold(
+            body: Column(
+              children: [
+                FilledButton(
+                  key: const ValueKey('primary-btn'),
+                  onPressed: () {},
+                  child: const Text('Chính'),
+                ),
+                FilledButton.tonal(
+                  key: const ValueKey('tonal-btn'),
+                  onPressed: () {},
+                  child: const Text('Lọc'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('primary-btn')),
+          matching: find.byType(Ink),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('tonal-btn')),
+          matching: find.byType(Ink),
+        ),
+        findsNothing,
+      );
     });
   });
 }
