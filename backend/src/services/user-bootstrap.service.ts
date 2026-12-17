@@ -4,6 +4,7 @@ import {UserSettings} from '../models/UserSettings.model';
 import {Conversation} from '../models/Conversation.model';
 import {Favorite} from '../models/Favorite.model';
 import {conversationDto, missing, safeUser, userTransaction} from './user-data.service';
+import {settingsDto} from './appearance.service';
 
 export async function userBootstrap(userId: Types.ObjectId) {
   const [user, savedSettings, items, total, favorites] = await Promise.all([
@@ -17,7 +18,7 @@ export async function userBootstrap(userId: Types.ObjectId) {
   if (!user) throw missing();
   const settings = savedSettings ?? await userTransaction(userId, session => UserSettings.findOneAndUpdate(
     {userId}, {$setOnInsert: {userId}}, {session, upsert: true, returnDocument: 'after', setDefaultsOnInsert: true}).exec(), undefined, true);
-  return {profile: await safeUser(user), settings,
+  return {profile: await safeUser(user), settings: await settingsDto(settings),
     conversations: {items: items.map(conversationDto), total, page: 1, pages: Math.ceil(total / 20)},
     favorites: favorites.flatMap(item => {
       const entry = item.entryId;

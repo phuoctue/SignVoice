@@ -229,7 +229,7 @@ export const requireAdmin = requirePermission('admin:access');
 /** Shared management dashboard; individual modules still enforce permissions. */
 export function requireManagement(req: Request, _res: Response, next: NextFunction): void {
   if (!req.user) return next(new AppError('Authentication required', 401, ErrorCodes.AUTH_REQUIRED));
-  if (!req.user.permissions.some(permission => ['admin:access', 'staff:access', 'dictionary:read', 'categories:read', 'learning:read'].includes(permission))) {
+  if (!req.user.permissions.some(permission => ['admin:access', 'staff:access', 'dictionary:read', 'categories:read', 'learning:read', 'themes:read', 'themes:write'].includes(permission))) {
     return next(new AppError('Bạn không có quyền truy cập khu vực quản trị.', 403, ErrorCodes.AUTH_FORBIDDEN));
   }
   next();

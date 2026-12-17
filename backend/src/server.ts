@@ -19,6 +19,7 @@ import {ensureCollectionTeachingIndexes} from './services/collection-teaching-in
 import {closeRealtime} from './services/realtime.service';
 import {ensureRealtimeCollections, realtimeBus} from './services/realtime-bus.service';
 import {closePresentationStreams} from './services/presentation-live.service';
+import {initializeThemes} from './services/theme-seed.service';
 
 /**
  * Start the server
@@ -38,6 +39,7 @@ async function startServer(): Promise<void> {
     // Connect to database
     console.log('🔌 Connecting to MongoDB...');
     await connectDatabase();
+    await initializeThemes();
     await ensureTeacherApplicationIndexes({provision: true});
     await ensureClassroomIndexes({provision: true});
     await ensureCollectionTeachingIndexes({provision: true});

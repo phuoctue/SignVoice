@@ -9,6 +9,7 @@ export const permissions = [
   'demo:record',
   'learning:read', 'learning:write',
   'teachers:review',
+  'themes:read', 'themes:write',
 ] as const;
 export type Permission = typeof permissions[number] | 'teacher:use';
 

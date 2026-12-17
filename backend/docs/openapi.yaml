@@ -1996,6 +1996,26 @@ components:
             - LIGHT
             - DARK
             - SYSTEM
+        themeMode:
+          type: string
+          enum:
+            - LIGHT
+            - DARK
+            - SYSTEM
+          description: Alias of existing theme; both persist in the theme field. If both are submitted they must match.
+        themeKey:
+          type: string
+          maxLength: 40
+          default: seasonal
+          description: seasonal, default or a theme slug. Disabled/deleted/unknown selection resolves to seasonal, then site
+            default, then built-in default; stored preference is preserved.
+        backgroundMotion:
+          type: boolean
+          default: true
+          description: Client must force decorative motion off for OS/browser reduced-motion and apply highContrast over decorative colors.
+        resolvedThemeKey:
+          type: string
+          description: Read-only effective key; fetch palette/art from GET /appearance.
         language:
           type: string
           enum:
@@ -2037,6 +2057,380 @@ components:
               type: boolean
             updates:
               type: boolean
+
+    ThemeColorTokens:
+      type: object
+      additionalProperties: false
+      required:
+        - primary
+        - primaryContrast
+        - accent
+        - surface
+        - surfaceAlt
+        - background
+        - text
+        - mutedText
+        - border
+      properties:
+        primary:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+        primaryContrast:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+        accent:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+        surface:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+        surfaceAlt:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+        background:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+        text:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+        mutedText:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+        border:
+          type: string
+          pattern: ^#[0-9a-fA-F]{6}$
+      description: "Server enforces WCAG AA >=4.5:1 without rounding: text and mutedText on background, surface and
+        surfaceAlt; primary on primaryContrast. Primary and control border require >=3:1 on all three surfaces. Hex colors
+        only; accent is decorative, not a foreground text token."
+    ThemePalette:
+      type: object
+      additionalProperties: false
+      required:
+        - light
+        - dark
+      properties:
+        light:
+          $ref: "#/components/schemas/ThemeColorTokens"
+        dark:
+          $ref: "#/components/schemas/ThemeColorTokens"
+    InterfaceTheme:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - name
+        - tagline
+        - order
+        - enabled
+        - kind
+        - season
+        - palette
+        - artworkKey
+        - motif
+      properties:
+        key:
+          type: string
+          minLength: 2
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+          description: Immutable slug; seasonal is reserved.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        tagline:
+          type: string
+          maxLength: 100
+          default: ""
+        order:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          default: 0
+        enabled:
+          type: boolean
+          default: true
+        kind:
+          type: string
+          enum:
+            - STANDARD
+            - SEASONAL
+          default: STANDARD
+        season:
+          type: string
+          nullable: true
+          enum:
+            - SPRING
+            - SUMMER
+            - AUTUMN
+            - WINTER
+            - null
+          default: null
+          description: Required for SEASONAL; null for STANDARD.
+        palette:
+          $ref: "#/components/schemas/ThemePalette"
+        artworkKey:
+          type: string
+          enum:
+            - default
+            - sen-hong
+            - den-long
+            - ruong-bac-thang
+            - bien-xanh
+            - xuan
+            - ha
+            - thu
+            - dong
+        motif:
+          type: string
+          enum:
+            - none
+            - default
+            - sen-hong
+            - den-long
+            - ruong-bac-thang
+            - bien-xanh
+            - xuan
+            - ha
+            - thu
+            - dong
+          default: none
+    ThemeCreate:
+      type: object
+      additionalProperties: false
+      required:
+        - key
+        - name
+        - palette
+        - artworkKey
+      properties:
+        key:
+          type: string
+          minLength: 2
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+          description: Immutable slug; seasonal is reserved.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        tagline:
+          type: string
+          maxLength: 100
+          default: ""
+        order:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          default: 0
+        enabled:
+          type: boolean
+          default: true
+        kind:
+          type: string
+          enum:
+            - STANDARD
+            - SEASONAL
+          default: STANDARD
+        season:
+          type: string
+          nullable: true
+          enum:
+            - SPRING
+            - SUMMER
+            - AUTUMN
+            - WINTER
+            - null
+          default: null
+          description: Required for SEASONAL; null for STANDARD.
+        palette:
+          $ref: "#/components/schemas/ThemePalette"
+        artworkKey:
+          type: string
+          enum:
+            - default
+            - sen-hong
+            - den-long
+            - ruong-bac-thang
+            - bien-xanh
+            - xuan
+            - ha
+            - thu
+            - dong
+        motif:
+          type: string
+          enum:
+            - none
+            - default
+            - sen-hong
+            - den-long
+            - ruong-bac-thang
+            - bien-xanh
+            - xuan
+            - ha
+            - thu
+            - dong
+          default: none
+      description: Creates an original theme using bundled art only. Keys remain reserved after soft deletion. Writes that
+        would make the public JSON reach 10 KB return 409 APPEARANCE_TOO_LARGE.
+    ThemePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 60
+        tagline:
+          type: string
+          maxLength: 100
+          default: ""
+        order:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          default: 0
+        enabled:
+          type: boolean
+          default: true
+        kind:
+          type: string
+          enum:
+            - STANDARD
+            - SEASONAL
+          default: STANDARD
+        season:
+          type: string
+          nullable: true
+          enum:
+            - SPRING
+            - SUMMER
+            - AUTUMN
+            - WINTER
+            - null
+          default: null
+          description: Required for SEASONAL; null for STANDARD.
+        palette:
+          $ref: "#/components/schemas/ThemePalette"
+        artworkKey:
+          type: string
+          enum:
+            - default
+            - sen-hong
+            - den-long
+            - ruong-bac-thang
+            - bien-xanh
+            - xuan
+            - ha
+            - thu
+            - dong
+        motif:
+          type: string
+          enum:
+            - none
+            - default
+            - sen-hong
+            - den-long
+            - ruong-bac-thang
+            - bien-xanh
+            - xuan
+            - ha
+            - thu
+            - dong
+          default: none
+      minProperties: 1
+      description: Partial update; palette when supplied replaces both complete modes. Built-in default cannot be disabled,
+        deleted or made SEASONAL. Configured site default cannot be disabled, deleted or made SEASONAL until changed.
+    AppearancePatch:
+      type: object
+      additionalProperties: false
+      properties:
+        seasonalEnabled:
+          type: boolean
+        activeSeasonalThemeKey:
+          type: string
+          minLength: 2
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+          description: Enabled SEASONAL key, or null for automatic seasons by month in Asia/Ho_Chi_Minh (Mar-May SPRING, Jun-Aug
+            SUMMER, Sep-Nov AUTUMN, Dec-Feb WINTER).
+          nullable: true
+        defaultThemeKey:
+          type: string
+          minLength: 2
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+          description: Enabled STANDARD key; invalid legacy reference falls back to built-in default.
+      minProperties: 1
+    SiteAppearanceSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - seasonalEnabled
+        - activeSeasonalThemeKey
+        - defaultThemeKey
+      properties:
+        seasonalEnabled:
+          type: boolean
+        activeSeasonalThemeKey:
+          type: string
+          minLength: 2
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+          description: Enabled SEASONAL key, or null for automatic seasons by month in Asia/Ho_Chi_Minh (Mar-May SPRING, Jun-Aug
+            SUMMER, Sep-Nov AUTUMN, Dec-Feb WINTER).
+          nullable: true
+        defaultThemeKey:
+          type: string
+          minLength: 2
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+          description: Enabled STANDARD key; invalid legacy reference falls back to built-in default.
+    PublicAppearance:
+      type: object
+      additionalProperties: false
+      required:
+        - seasonalEnabled
+        - activeSeasonalThemeKey
+        - defaultThemeKey
+        - season
+        - resolvedSeasonalThemeKey
+        - themes
+      properties:
+        seasonalEnabled:
+          type: boolean
+        activeSeasonalThemeKey:
+          type: string
+          minLength: 2
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+          description: Enabled SEASONAL key, or null for automatic seasons by month in Asia/Ho_Chi_Minh (Mar-May SPRING, Jun-Aug
+            SUMMER, Sep-Nov AUTUMN, Dec-Feb WINTER).
+          nullable: true
+        defaultThemeKey:
+          type: string
+          minLength: 2
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+          description: Enabled STANDARD key; invalid legacy reference falls back to built-in default.
+        season:
+          type: string
+          enum:
+            - SPRING
+            - SUMMER
+            - AUTUMN
+            - WINTER
+        resolvedSeasonalThemeKey:
+          type: string
+          minLength: 2
+          maxLength: 40
+          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+          description: Immutable slug; seasonal is reserved.
+        themes:
+          type: array
+          items:
+            $ref: "#/components/schemas/InterfaceTheme"
+          description: Enabled, nondeleted themes ordered by order then key; no internal IDs, actors or timestamps.
 
     SuccessResponse:
       type: object
@@ -2146,6 +2540,8 @@ components:
               - categories:write
               - sessions:read
               - sessions:write
+              - themes:read
+              - themes:write
           uniqueItems: true
     AdminRoleUpdate:
       type: object
@@ -2180,6 +2576,8 @@ components:
               - categories:write
               - sessions:read
               - sessions:write
+              - themes:read
+              - themes:write
           uniqueItems: true
       minProperties: 1
     AdminUserInput:
@@ -5285,6 +5683,23 @@ paths:
                     - LIGHT
                     - DARK
                     - SYSTEM
+                themeMode:
+                  type: string
+                  enum:
+                    - LIGHT
+                    - DARK
+                    - SYSTEM
+                  description: Alias of existing theme; both persist in the theme field. If both are submitted they must match.
+                themeKey:
+                  type: string
+                  maxLength: 40
+                  default: seasonal
+                  description: seasonal, default or a theme slug. Disabled/deleted/unknown selection resolves to seasonal, then site
+                    default, then built-in default; stored preference is preserved.
+                backgroundMotion:
+                  type: boolean
+                  default: true
+                  description: Client must force decorative motion off for OS/browser reduced-motion and apply highContrast over decorative colors.
                 language:
                   type: string
                   enum:
@@ -13152,3 +13567,510 @@ paths:
         "423": *a7
         "429": *a8
         "503": *a9
+
+  /api/v1/appearance:
+    get:
+      tags:
+        - Users
+      operationId: getPublicAppearance
+      summary: Read public theme catalog and resolved seasonal state
+      security: []
+      description: Small JSON (<10 KB). No user-specific data. Seasonal fallback uses current month in Asia/Ho_Chi_Minh;
+        invalid/disabled/deleted seasonal theme falls back to site default, then default. Clients refresh on focus and on
+        appearance SSE events.
+      parameters:
+        - name: If-None-Match
+          in: header
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Enabled themes and effective seasonal choice.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/PublicAppearance"
+          headers:
+            ETag:
+              schema:
+                type: string
+              description: SHA-256 of complete JSON representation.
+            Cache-Control:
+              schema:
+                type: string
+              description: public, max-age=60, stale-while-revalidate=60
+        "304":
+          description: Unchanged representation; empty body.
+          headers:
+            ETag:
+              schema:
+                type: string
+            Cache-Control:
+              schema:
+                type: string
+  /api/v1/admin/themes:
+    get:
+      tags:
+        - Admin
+      operationId: listInterfaceThemes
+      summary: List all nondeleted themes including disabled themes
+      security:
+        - bearerAuth: []
+      x-permissions:
+        - themes:read
+      responses:
+        "200":
+          description: Theme catalog.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/InterfaceTheme"
+        "401":
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: themes:read required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    post:
+      tags:
+        - Admin
+      operationId: createInterfaceTheme
+      summary: Create theme with validated palettes and bundled artwork
+      security:
+        - bearerAuth: []
+      x-permissions:
+        - themes:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThemeCreate"
+      responses:
+        "201":
+          description: Created theme.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/InterfaceTheme"
+        "400":
+          description: Invalid input, palette contrast, season or reference.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: themes:write required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Theme not found or soft deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Protected default, duplicate/reserved key, stale reorder or APPEARANCE_TOO_LARGE.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/admin/themes/{key}:
+    patch:
+      tags:
+        - Admin
+      operationId: updateInterfaceTheme
+      summary: Edit an existing theme
+      security:
+        - bearerAuth: []
+      x-permissions:
+        - themes:write
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 40
+            pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+            description: Immutable slug; seasonal is reserved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ThemePatch"
+      responses:
+        "200":
+          description: Updated theme.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/InterfaceTheme"
+        "400":
+          description: Invalid input, palette contrast, season or reference.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: themes:write required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Theme not found or soft deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Protected default, duplicate/reserved key, stale reorder or APPEARANCE_TOO_LARGE.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    delete:
+      tags:
+        - Admin
+      operationId: deleteInterfaceTheme
+      summary: Soft delete a theme; default is protected
+      security:
+        - bearerAuth: []
+      x-permissions:
+        - themes:write
+      parameters:
+        - name: key
+          in: path
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 40
+            pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+            description: Immutable slug; seasonal is reserved.
+      responses:
+        "200":
+          description: Soft deleted; existing selections resolve via fallback.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - key
+                      - deleted
+                    properties:
+                      key:
+                        type: string
+                        minLength: 2
+                        maxLength: 40
+                        pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+                        description: Immutable slug; seasonal is reserved.
+                      deleted:
+                        type: boolean
+                        enum:
+                          - true
+        "400":
+          description: Invalid input, palette contrast, season or reference.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: themes:write required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Theme not found or soft deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Protected default, duplicate/reserved key, stale reorder or APPEARANCE_TOO_LARGE.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/admin/themes/reorder:
+    post:
+      tags:
+        - Admin
+      operationId: reorderInterfaceThemes
+      summary: Atomically reorder the complete nondeleted theme catalog
+      security:
+        - bearerAuth: []
+      x-permissions:
+        - themes:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - keys
+              properties:
+                keys:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  uniqueItems: true
+                  items:
+                    type: string
+                    minLength: 2
+                    maxLength: 40
+                    pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+                    description: Immutable slug; seasonal is reserved.
+      responses:
+        "200":
+          description: New key order.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - keys
+                    properties:
+                      keys:
+                        type: array
+                        items:
+                          type: string
+                          minLength: 2
+                          maxLength: 40
+                          pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
+                          description: Immutable slug; seasonal is reserved.
+        "400":
+          description: Invalid input, palette contrast, season or reference.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: themes:write required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Theme not found or soft deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Protected default, duplicate/reserved key, stale reorder or APPEARANCE_TOO_LARGE.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/admin/appearance:
+    get:
+      tags:
+        - Admin
+      operationId: getAdminAppearance
+      summary: Read appearance settings and effective seasonal state
+      security:
+        - bearerAuth: []
+      x-permissions:
+        - themes:read
+      responses:
+        "200":
+          description: Appearance state.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/PublicAppearance"
+        "401":
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: themes:read required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+    patch:
+      tags:
+        - Admin
+      operationId: updateAdminAppearance
+      summary: Set seasonal schedule and default theme
+      security:
+        - bearerAuth: []
+      x-permissions:
+        - themes:write
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppearancePatch"
+      responses:
+        "200":
+          description: Saved appearance settings.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - success
+                  - data
+                properties:
+                  success:
+                    type: boolean
+                    enum:
+                      - true
+                  data:
+                    $ref: "#/components/schemas/SiteAppearanceSettings"
+        "400":
+          description: Invalid input, palette contrast, season or reference.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Authentication required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: themes:write required.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Theme not found or soft deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Protected default, duplicate/reserved key, stale reorder or APPEARANCE_TOO_LARGE.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"

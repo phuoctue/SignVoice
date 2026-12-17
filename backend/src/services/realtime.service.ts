@@ -2,7 +2,7 @@ import {Response} from 'express';
 import {authClock} from './auth-clock';
 import {realtimeBus} from './realtime-bus.service';
 
-export type RealtimeEvent = 'notification' | 'teacher-application' | 'teacher-review' | 'collection-teaching' | 'classroom';
+export type RealtimeEvent = 'notification' | 'teacher-application' | 'teacher-review' | 'collection-teaching' | 'classroom' | 'appearance';
 type Connection = {res: Response; reviewer: boolean};
 const connections = new Map<string, Set<Connection>>();
 let draining = false;
@@ -15,6 +15,9 @@ export function publishRealtime(userId: string, event: RealtimeEvent) {
 }
 export function publishTeacherReview() {
   void realtimeBus.publish('reviewers', 'teacher-review').catch(() => console.warn('Realtime publication unavailable'));
+}
+export function publishAppearance() {
+  void realtimeBus.publish('appearance', 'appearance').catch(() => console.warn('Realtime publication unavailable'));
 }
 function send(res: Response, event: RealtimeEvent) {
   if (!res.destroyed && !res.writableEnded && !res.write(`event: ${event}\ndata: {}\n\n`)) res.end();
@@ -31,6 +34,7 @@ export function openRealtime(userId: string, reviewer: boolean, res: Response, r
     if (event === 'notification' || event === 'teacher-application' || event === 'collection-teaching' || event === 'classroom') send(res, event);
   });
   const stopReview = realtimeBus.subscribe('reviewers', () => {if (connection.reviewer) send(res, 'teacher-review');});
+  const stopAppearance = realtimeBus.subscribe('appearance', () => send(res, 'appearance'));
   group.add(connection); connections.set(userId, group);
   res.status(200).set({'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store, no-transform',
     'Connection': 'keep-alive', 'X-Accel-Buffering': 'no'});
@@ -57,7 +61,7 @@ export function openRealtime(userId: string, reviewer: boolean, res: Response, r
   }, 20000);
   heartbeat.unref();
   res.once('close', () => {
-    stopUser(); stopReview();
+    stopUser(); stopReview(); stopAppearance();
     clearInterval(heartbeat); clearTimeout(expiry); group.delete(connection);
     if (!group.size) connections.delete(userId);
   });

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {themeKey} from './theme.validation';
 
 export const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ID');
 export const httpUrl = z.string().url().refine(value => /^https?:\/\//i.test(value), 'Only HTTP/HTTPS URLs are allowed');
@@ -16,6 +17,9 @@ export const profileBody = z.object({
   .refine(value => value.avatarUrl === undefined || value.avatarImage === undefined, 'Choose one avatar source');
 export const settingsBody = z.object({
   theme: z.enum(['LIGHT', 'DARK', 'SYSTEM']).optional(),
+  themeMode: z.enum(['LIGHT', 'DARK', 'SYSTEM']).optional(),
+  themeKey: z.union([z.literal('seasonal'), themeKey]).optional(),
+  backgroundMotion: z.boolean().optional(),
   language: z.enum(['vi', 'en']).optional(),
   fontSize: z.number().min(12).max(24).optional(),
   highContrast: z.boolean().optional(),
@@ -32,7 +36,8 @@ export const settingsBody = z.object({
   }).strict().optional(),
   notificationPreferences: z.object({newWords: z.boolean(), favorites: z.boolean(), updates: z.boolean()}).partial().strict().optional(),
   shareUsageData: z.boolean().optional(),
-}).strict().refine(value => Object.keys(value).length > 0, 'No changes provided');
+}).strict().refine(value => Object.keys(value).length > 0, 'No changes provided')
+  .refine(value => value.theme === undefined || value.themeMode === undefined || value.theme === value.themeMode, 'theme and themeMode must match');
 export const deleteAccountBody = z.object({ currentPassword: z.string().max(128).optional(), confirm: z.literal(true) }).strict();
 export const conversationBody = z.object({
   content: z.string().trim().min(1).max(10000),
