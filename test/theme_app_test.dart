@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -32,6 +33,8 @@ class _ThemeUserFixture extends UserDataFixture {
   bool offlineSettings = false;
   bool offlineBootstrap = false;
   final List<Map<String, dynamic>> patchBodies = [];
+  int settingsGetCount = 0;
+  Future<http.Response?> Function(int index)? onSettingsGet;
   Future<http.Response?> Function(
     int index,
     Map<String, dynamic> body,
@@ -48,6 +51,14 @@ class _ThemeUserFixture extends UserDataFixture {
     }
     if (path.endsWith('/appearance') && request.method == 'GET') {
       return ok(appearancePayload);
+    }
+    if (path.endsWith('/users/settings') && request.method == 'GET') {
+      final index = settingsGetCount++;
+      if (onSettingsGet != null) {
+        final custom = await onSettingsGet!(index);
+        if (custom != null) return custom;
+      }
+      return ok(Map<String, dynamic>.from(settings));
     }
     if (path.endsWith('/users/settings') && request.method == 'PATCH') {
       final body = Map<String, dynamic>.from(
@@ -1187,6 +1198,471 @@ void main() {
       expect(cached['pending'], isNull);
       expect(fixture.settings['theme'], 'LIGHT');
       expect(fixture.settings['backgroundMotion'], isFalse);
+    });
+
+    test('stale bootstrap GET /users/settings landing after successful retryAppearance preserves backgroundMotion in memory and cache (R4)', () async {
+      final fixture = _ThemeUserFixture();
+      final state = AppState(service: fixture.service)
+        ..bindAccount('user-a', asGuest: false);
+      addTearDown(() {
+        state.dispose();
+        fixture.api.dispose();
+      });
+
+      expect(await state.synchronize(), isTrue);
+      expect(state.backgroundMotion, isTrue);
+
+      // Fail saveAppearance(backgroundMotion: false) offline.
+      fixture.offlineSettings = true;
+      expect(await state.saveAppearance(backgroundMotion: false), isFalse);
+      expect(state.backgroundMotion, isFalse);
+
+      // Reconnect and hold the already-serialized GET /users/settings response (motion: true).
+      fixture.offlineSettings = false;
+      final getStarted = Completer<void>();
+      final releaseGet = Completer<void>();
+      fixture.onSettingsGet = (index) async {
+        final serialized = ok(Map<String, dynamic>.from(fixture.settings));
+        if (!getStarted.isCompleted) getStarted.complete();
+        await releaseGet.future;
+        return serialized;
+      };
+
+      final sync = state.synchronize();
+      await getStarted.future;
+
+      // Background retry flushes backgroundMotion=false while bootstrap GET is still held.
+      expect(await state.retryAppearance(), isTrue);
+      expect(fixture.settings['backgroundMotion'], isFalse);
+
+      // Release stale bootstrap GET response and finish sync.
+      releaseGet.complete();
+      await sync;
+
+      final cached = await AppearanceService.loadAccountThemePrefsFor('user-a');
+      expect(
+        [state.backgroundMotion, cached['backgroundMotion'], cached['pending']],
+        [false, false, null],
+      );
+    });
+
+    test('flipped-order retry before bootstrap, independent concurrent saveSettings/saveAppearance fields, and late restoreAppearance preserve latest choices', () async {
+      // 1. Flipped start order: retry starts before synchronize, GET reads old server state
+      //    before PATCH commits, PATCH completes first, then higher-seq stale GET lands.
+      final fixture = _ThemeUserFixture();
+      final state = AppState(service: fixture.service)
+        ..bindAccount('user-a', asGuest: false);
+      addTearDown(() {
+        state.dispose();
+        fixture.api.dispose();
+      });
+
+      expect(await state.synchronize(), isTrue);
+      fixture.offlineSettings = true;
+      expect(await state.saveAppearance(backgroundMotion: false), isFalse);
+      fixture.offlineSettings = false;
+
+      final patchStarted = Completer<void>();
+      final releasePatch = Completer<void>();
+      fixture.onSettingsPatch = (index, body) async {
+        if (!patchStarted.isCompleted) patchStarted.complete();
+        await releasePatch.future;
+        return null;
+      };
+      final getStarted = Completer<void>();
+      final releaseGet = Completer<void>();
+      fixture.onSettingsGet = (index) async {
+        final serialized = ok(Map<String, dynamic>.from(fixture.settings));
+        if (!getStarted.isCompleted) getStarted.complete();
+        await releaseGet.future;
+        return serialized;
+      };
+
+      final retry = state.retryAppearance();
+      await patchStarted.future;
+      final sync = state.synchronize();
+      await getStarted.future;
+
+      releasePatch.complete();
+      expect(await retry, isTrue);
+      expect(fixture.settings['backgroundMotion'], isFalse);
+
+      releaseGet.complete();
+      await sync;
+      var cached = await AppearanceService.loadAccountThemePrefsFor('user-a');
+      expect(
+        [state.backgroundMotion, cached['backgroundMotion'], cached['pending']],
+        [false, false, null],
+      );
+
+      // 2. Concurrent independent fields: saveSettings({'theme': 'DARK'}) in flight
+      //    while saveAppearance(themeKey: 'sen-hong') runs — both fields must survive.
+      fixture.onSettingsGet = null;
+      final themePatchStarted = Completer<void>();
+      final releaseThemePatch = Completer<void>();
+      fixture.onSettingsPatch = (index, body) async {
+        if (body.containsKey('theme') && !themePatchStarted.isCompleted) {
+          themePatchStarted.complete();
+          await releaseThemePatch.future;
+        }
+        return null;
+      };
+
+      final saveTheme = state.saveSettings({'theme': 'DARK'});
+      await themePatchStarted.future;
+      final saveKey = state.saveAppearance(themeKey: 'sen-hong');
+      releaseThemePatch.complete();
+      expect(await saveTheme, isTrue);
+      expect(await saveKey, isTrue);
+
+      cached = await AppearanceService.loadAccountThemePrefsFor('user-a');
+      expect(state.themeMode, ThemeMode.dark);
+      expect(state.themeKey, 'sen-hong');
+      expect(state.backgroundMotion, isFalse);
+      expect(cached['theme'], 'DARK');
+      expect(cached['themeKey'], 'sen-hong');
+      expect(cached['backgroundMotion'], isFalse);
+      expect(cached['pending'], isNull);
+
+      // 3. Late offline cache restore must not overwrite a local edit or synced server state.
+      await AppearanceService.saveAccountThemePrefs(
+        'user-late',
+        themeKey: 'den-long',
+        themeMode: 'LIGHT',
+        backgroundMotion: true,
+      );
+      final lateFixture = _ThemeUserFixture()
+        ..offlineBootstrap = true
+        ..offlineSettings = true;
+      final lateState = AppState(service: lateFixture.service);
+      addTearDown(() {
+        lateState.dispose();
+        lateFixture.api.dispose();
+      });
+      lateState.bindAccount('user-late', asGuest: false);
+      expect(await lateState.saveAppearance(themeKey: 'sen-hong'), isFalse);
+      await lateState.restoreAppearance();
+      await Future<void>.delayed(Duration.zero);
+      expect(lateState.themeKey, 'sen-hong');
+      expect(lateState.themeMode, ThemeMode.light);
+
+      lateFixture.offlineBootstrap = false;
+      lateFixture.offlineSettings = false;
+      lateFixture.settings = {
+        ...lateFixture.settings,
+        'themeKey': 'default',
+        'theme': 'DARK',
+        'themeMode': 'DARK',
+        'backgroundMotion': false,
+      };
+      expect(await lateState.synchronize(), isTrue);
+      expect(lateState.themeKey, 'sen-hong');
+      expect(lateState.themeMode, ThemeMode.dark);
+      expect(lateState.backgroundMotion, isFalse);
+
+      // Overwrite disk cache with stale data and call restoreAppearance again — synced state stays intact.
+      await AppearanceService.saveAccountThemePrefs(
+        'user-late',
+        themeKey: 'bien-xanh',
+        themeMode: 'LIGHT',
+        backgroundMotion: true,
+      );
+      await lateState.restoreAppearance();
+      expect(lateState.themeKey, 'sen-hong');
+      expect(lateState.themeMode, ThemeMode.dark);
+      expect(lateState.backgroundMotion, isFalse);
+    });
+
+    test('deterministic seeded permutations interleaving bootstrap, refresh, save, retry, cache restore, and offline failures always match user last choice per field', () async {
+      const themeKeys = [
+        'default',
+        'sen-hong',
+        'den-long',
+        'ruong-bac-thang',
+        'bien-xanh',
+        'seasonal',
+      ];
+      const themeModes = ThemeMode.values;
+
+      for (var seed = 1; seed <= 40; seed++) {
+        SharedPreferences.setMockInitialValues({});
+        await GuestPreferences.restore();
+
+        final rng = math.Random(seed);
+        final accountId = 'user-perm-$seed';
+        final fixture = _ThemeUserFixture();
+        fixture.settings = {
+          ...fixture.settings,
+          'themeKey': 'default',
+          'theme': 'SYSTEM',
+          'themeMode': 'SYSTEM',
+          'backgroundMotion': true,
+        };
+        final state = AppState(service: fixture.service)
+          ..bindAccount(accountId, asGuest: false);
+
+        expect(await state.synchronize(), isTrue);
+
+        var expectedThemeKey = state.themeKey;
+        var expectedThemeMode = state.themeMode;
+        var expectedMotion = state.backgroundMotion;
+        var themeModeOpSeq = 0;
+
+        final heldGets = <Completer<void>>[];
+        final heldPatches = <Completer<void>>[];
+        final inFlight = <Future<dynamic>>[];
+        var holdNextGets = false;
+        var holdNextPatches = false;
+
+        fixture.onSettingsGet = (index) async {
+          final serialized = ok(Map<String, dynamic>.from(fixture.settings));
+          if (holdNextGets) {
+            final gate = Completer<void>();
+            heldGets.add(gate);
+            await gate.future;
+          }
+          return serialized;
+        };
+
+        fixture.onSettingsPatch = (index, body) async {
+          if (holdNextPatches) {
+            final gate = Completer<void>();
+            heldPatches.add(gate);
+            await gate.future;
+          }
+          return null;
+        };
+
+        Future<void> drainHeld() async {
+          while (heldPatches.isNotEmpty || heldGets.isNotEmpty) {
+            // Release in deterministic shuffled order to stress out-of-order responses.
+            if (heldPatches.isNotEmpty &&
+                (heldGets.isEmpty || rng.nextBool())) {
+              final idx = rng.nextInt(heldPatches.length);
+              final gate = heldPatches.removeAt(idx);
+              if (!gate.isCompleted) gate.complete();
+            } else if (heldGets.isNotEmpty) {
+              final idx = rng.nextInt(heldGets.length);
+              final gate = heldGets.removeAt(idx);
+              if (!gate.isCompleted) gate.complete();
+            }
+            await Future<void>.delayed(Duration.zero);
+          }
+        }
+
+        final steps = 14 + rng.nextInt(5);
+        for (var step = 0; step < steps; step++) {
+          final action = rng.nextInt(9);
+          switch (action) {
+            case 0:
+            case 1:
+            case 2:
+              // Local saveAppearance editing 1..3 fields (may overlap held GET/PATCH or fail offline).
+              final editKey = rng.nextBool();
+              final editMode = rng.nextBool();
+              final editMotion = rng.nextBool() || (!editKey && !editMode);
+              final nextKey = editKey
+                  ? themeKeys[rng.nextInt(themeKeys.length)]
+                  : null;
+              final nextMode = editMode
+                  ? themeModes[rng.nextInt(themeModes.length)]
+                  : null;
+              final nextMotion = editMotion ? rng.nextBool() : null;
+              if (nextKey != null) expectedThemeKey = nextKey;
+              if (nextMode != null) {
+                expectedThemeMode = nextMode;
+                themeModeOpSeq++;
+              }
+              if (nextMotion != null) expectedMotion = nextMotion;
+              inFlight.add(
+                state.saveAppearance(
+                  themeKey: nextKey,
+                  themeMode: nextMode,
+                  backgroundMotion: nextMotion,
+                ),
+              );
+            case 3:
+              // Bootstrap / manual refresh (possibly held to land late after retries/saves).
+              holdNextGets = rng.nextBool();
+              inFlight.add(state.synchronize());
+            case 4:
+              // Focus/resume or timer retryAppearance.
+              inFlight.add(state.retryAppearance());
+            case 5:
+              // Unrelated settings save (must never clobber pending/newer appearance fields).
+              inFlight.add(
+                state.saveSettings({'fontSize': 14 + rng.nextInt(9)}),
+              );
+            case 6:
+              // Explicit saveSettings({'theme': ...}) — updates oracle only if it succeeds and isn't superseded.
+              final candidateMode = themeModes[rng.nextInt(themeModes.length)];
+              final opSeq = ++themeModeOpSeq;
+              inFlight.add(
+                state
+                    .saveSettings({'theme': candidateMode.name.toUpperCase()})
+                    .then((okResult) {
+                      if (okResult && opSeq == themeModeOpSeq) {
+                        expectedThemeMode = candidateMode;
+                      }
+                    }),
+              );
+            case 7:
+              // Toggle offline/online and hold flags, or release one held response mid-sequence.
+              fixture.offlineSettings = rng.nextBool();
+              fixture.offlineBootstrap = rng.nextInt(4) == 0;
+              holdNextPatches = rng.nextBool();
+              if (heldGets.isNotEmpty && rng.nextBool()) {
+                final gate = heldGets.removeAt(rng.nextInt(heldGets.length));
+                if (!gate.isCompleted) gate.complete();
+              }
+              if (heldPatches.isNotEmpty && rng.nextBool()) {
+                final gate = heldPatches.removeAt(
+                  rng.nextInt(heldPatches.length),
+                );
+                if (!gate.isCompleted) gate.complete();
+              }
+            case 8:
+              // Interleaved offline cache restore.
+              inFlight.add(state.restoreAppearance());
+          }
+          await Future<void>.delayed(Duration.zero);
+        }
+
+        // Release all held responses in shuffled order and wait for in-flight work.
+        holdNextGets = false;
+        holdNextPatches = false;
+        await drainHeld();
+        await Future.wait(inFlight);
+        await drainHeld();
+        await Future<void>.delayed(Duration.zero);
+
+        // Checkpoint 1: even before reconnecting/flushing, memory & cache match the user's last choice per field.
+        final cachedMid = await AppearanceService.loadAccountThemePrefsFor(
+          accountId,
+        );
+        expect(
+          state.themeKey,
+          expectedThemeKey,
+          reason: 'seed=$seed mid live themeKey',
+        );
+        expect(
+          state.themeMode,
+          expectedThemeMode,
+          reason: 'seed=$seed mid live themeMode',
+        );
+        expect(
+          state.backgroundMotion,
+          expectedMotion,
+          reason: 'seed=$seed mid live backgroundMotion',
+        );
+        expect(
+          cachedMid['themeKey'],
+          expectedThemeKey,
+          reason: 'seed=$seed mid cache themeKey',
+        );
+        expect(
+          cachedMid['theme'],
+          expectedThemeMode.name.toUpperCase(),
+          reason: 'seed=$seed mid cache theme',
+        );
+        expect(
+          cachedMid['backgroundMotion'],
+          expectedMotion,
+          reason: 'seed=$seed mid cache backgroundMotion',
+        );
+
+        // Checkpoint 2 (every 4th seed): cold offline restart restores exact last choices.
+        if (seed % 4 == 0) {
+          final offlineFixture = _ThemeUserFixture()..offlineBootstrap = true;
+          final restarted = AppState(service: offlineFixture.service);
+          await restarted.restoreAppearance();
+          restarted.bindAccount(accountId, asGuest: false);
+          expect(await restarted.synchronize(), isFalse);
+          expect(
+            restarted.themeKey,
+            expectedThemeKey,
+            reason: 'seed=$seed restart themeKey',
+          );
+          expect(
+            restarted.themeMode,
+            expectedThemeMode,
+            reason: 'seed=$seed restart themeMode',
+          );
+          expect(
+            restarted.backgroundMotion,
+            expectedMotion,
+            reason: 'seed=$seed restart backgroundMotion',
+          );
+          restarted.dispose();
+          offlineFixture.api.dispose();
+        }
+
+        // Checkpoint 3: reconnect, flush pending edits, and synchronize — memory, cache, and server all converge.
+        fixture.offlineSettings = false;
+        fixture.offlineBootstrap = false;
+        fixture.onSettingsGet = null;
+        fixture.onSettingsPatch = null;
+        expect(await state.retryAppearance(), isTrue);
+        expect(await state.synchronize(), isTrue);
+        await Future<void>.delayed(Duration.zero);
+
+        final cachedFinal = await AppearanceService.loadAccountThemePrefsFor(
+          accountId,
+        );
+        expect(
+          state.themeKey,
+          expectedThemeKey,
+          reason: 'seed=$seed final live themeKey',
+        );
+        expect(
+          state.themeMode,
+          expectedThemeMode,
+          reason: 'seed=$seed final live themeMode',
+        );
+        expect(
+          state.backgroundMotion,
+          expectedMotion,
+          reason: 'seed=$seed final live backgroundMotion',
+        );
+        expect(
+          cachedFinal['themeKey'],
+          expectedThemeKey,
+          reason: 'seed=$seed final cache themeKey',
+        );
+        expect(
+          cachedFinal['theme'],
+          expectedThemeMode.name.toUpperCase(),
+          reason: 'seed=$seed final cache theme',
+        );
+        expect(
+          cachedFinal['backgroundMotion'],
+          expectedMotion,
+          reason: 'seed=$seed final cache backgroundMotion',
+        );
+        expect(
+          cachedFinal['pending'],
+          isNull,
+          reason: 'seed=$seed final cache pending cleared',
+        );
+        expect(
+          fixture.settings['themeKey'],
+          expectedThemeKey,
+          reason: 'seed=$seed final server themeKey',
+        );
+        expect(
+          fixture.settings['theme'],
+          expectedThemeMode.name.toUpperCase(),
+          reason: 'seed=$seed final server theme',
+        );
+        expect(
+          fixture.settings['backgroundMotion'],
+          expectedMotion,
+          reason: 'seed=$seed final server backgroundMotion',
+        );
+
+        state.dispose();
+        fixture.api.dispose();
+      }
     });
   });
 
