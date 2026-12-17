@@ -9,8 +9,8 @@ import {AppError} from '../common/errors/AppError';
 import {authorizationFor} from './authorization.service';
 import {userTransaction} from './user-data.service';
 import {publishAppearance} from './realtime.service';
-import {appearancePatchBody, themeCreateBody, themePatchBody, validSeason} from '../validation/theme.validation';
-import {getAppearance, themeDto} from './appearance.service';
+import {appearancePatchBody, MAX_THEMES, themeCreateBody, themePatchBody, validSeason} from '../validation/theme.validation';
+import {getAppearance, resolveAppearance, themeDto} from './appearance.service';
 
 const notFound = () => new AppError('Không tìm thấy giao diện.', 404, 'THEME_NOT_FOUND');
 const conflict = (message: string) => new AppError(message, 409, 'THEME_CONFLICT');
@@ -25,7 +25,10 @@ async function write<T>(req: Request, action: AuditAction, operation: (session: 
     // All catalog writes share the singleton lock, including reference checks and reorder.
     await SiteAppearance.updateOne({_id: 'site'}, {$inc: {version: 1}}, {session, upsert: true});
     const data = await operation(session);
-    if (Buffer.byteLength(JSON.stringify({success: true, data: await getAppearance(new Date(), session)})) >= 10240) {
+    const appearance = await getAppearance(new Date(), session);
+    // Month rollover can lengthen the season and resolved key without another write.
+    if ([3, 6, 9, 12].some(month => Buffer.byteLength(JSON.stringify({success: true,
+      data: resolveAppearance(appearance.themes, appearance, new Date(Date.UTC(2000, month - 1, 1)))})) >= 10240)) {
       throw new AppError('Danh mục giao diện đang bật vượt quá 10 KB. Hãy tắt bớt giao diện hoặc rút gọn nội dung.', 409, 'APPEARANCE_TOO_LARGE');
     }
     await AuditLog.create([{userId: actor._id, actorRole: req.user!.role, action, resourceType: action === AuditAction.APPEARANCE_UPDATE ? 'SiteAppearance' : 'Theme',
@@ -41,6 +44,9 @@ export async function createTheme(req: Request) {
   return write(req, AuditAction.THEME_CREATE, async session => {
     const body = req.body as z.infer<typeof themeCreateBody>;
     if (await InterfaceTheme.exists({key: body.key}).session(session)) throw conflict('Mã giao diện đã được sử dụng.');
+    if (await InterfaceTheme.countDocuments({deletedAt: null}).session(session) >= MAX_THEMES) {
+      throw new AppError(`Danh mục có tối đa ${MAX_THEMES} giao diện, kể cả giao diện đang tắt. Hãy xóa bớt trước khi tạo mới.`, 409, 'THEME_LIMIT_REACHED');
+    }
     const [theme] = await InterfaceTheme.create([{...body, updatedBy: req.user!.id}], {session});
     return themeDto(theme.toObject());
   });

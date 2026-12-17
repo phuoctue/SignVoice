@@ -9,7 +9,7 @@ import {User, UserRole} from '../src/models/User.model';
 import {Role, permissions} from '../src/models/Role.model';
 import {UserSettings} from '../src/models/UserSettings.model';
 import {AuditAction, AuditLog} from '../src/models/AuditLog.model';
-import {contrastRatio, themeCreateBody} from '../src/validation/theme.validation';
+import {contrastRatio, MAX_THEMES, themeCreateBody} from '../src/validation/theme.validation';
 import {initialThemes, initializeThemes} from '../src/services/theme-seed.service';
 import {currentSeason, getAppearance, resolveAppearance, resolveThemeKey} from '../src/services/appearance.service';
 import {realtimeBus} from '../src/services/realtime-bus.service';
@@ -42,6 +42,19 @@ beforeAll(async () => {
   [admin, user, staff, reader] = tokens;
 });
 afterAll(async () => {await disconnectDatabase();});
+
+const seasonDates = [3, 6, 9, 12].map(month => new Date(Date.UTC(2026, month - 1, 1)));
+const appearanceBytes = (data: unknown) => Buffer.byteLength(JSON.stringify({success: true, data}));
+
+async function withCatalog(test: () => Promise<void>) {
+  const themes = await InterfaceTheme.find().lean();
+  const settings = await SiteAppearance.findById('site').lean();
+  try {await test();} finally {
+    await InterfaceTheme.deleteMany({});
+    await InterfaceTheme.insertMany(themes);
+    await SiteAppearance.replaceOne({_id: 'site'}, settings!);
+  }
+}
 
 describe('theme models and contrast', () => {
   it('computes WCAG contrast without rounding across the AA threshold', () => {
@@ -178,7 +191,7 @@ describe('theme authorization and CRUD', () => {
     const before = await InterfaceTheme.countDocuments();
     await expect(InterfaceTheme.findOne({key: 'default'})).resolves.toBeTruthy();
     let limited = false;
-    for (let index = 0; index < 8; index++) {
+    for (let index = 0; index < MAX_THEMES; index++) {
       const result = await request(app).post('/api/v1/admin/themes').set(auth()).send({...custom, key: `capacity-${index}`});
       if (result.status === 409) {expect(result.body.error.code).toBe('APPEARANCE_TOO_LARGE'); limited = true; break;}
       expect(result.status).toBe(201);
@@ -229,6 +242,12 @@ describe('appearance cache, settings sync and safe seeding', () => {
     expect(result.body.data.themes).toHaveLength(10);
     for (const theme of result.body.data.themes) {
       expect(Object.keys(theme).sort()).toEqual(Object.keys(initialThemes[0]).sort());
+      const original = await InterfaceTheme.findOne({key: theme.key}).lean();
+      for (const mode of ['light', 'dark'] as const) {
+        expect(theme.palette[mode]).toEqual({p: original!.palette[mode].primary, pc: original!.palette[mode].primaryContrast,
+          a: original!.palette[mode].accent, s: original!.palette[mode].surface, sa: original!.palette[mode].surfaceAlt,
+          bg: original!.palette[mode].background, t: original!.palette[mode].text, mt: original!.palette[mode].mutedText, b: original!.palette[mode].border});
+      }
     }
     const etag = result.headers.etag;
     await request(app).get('/api/v1/appearance').set('If-None-Match', etag).expect(304);
@@ -283,4 +302,91 @@ describe('appearance cache, settings sync and safe seeding', () => {
     expect(await InterfaceTheme.countDocuments({key: 'dong'})).toBe(1);
     expect((await InterfaceTheme.findOne({key: 'sen-hong'}))!.enabled).toBe(false);
   });
+});
+
+describe('catalog capacity and seasonal budget regressions', () => {
+  it('serializes concurrent creation at 40 including disabled themes, reorders all 40 and frees a deleted slot', async () => withCatalog(async () => {
+    const before = await InterfaceTheme.countDocuments({deletedAt: null});
+    await InterfaceTheme.insertMany(Array.from({length: MAX_THEMES - before - 1}, (_, index) => ({...custom, key: `limit-${index}`, enabled: false})));
+    const auditBefore = await AuditLog.countDocuments({action: AuditAction.THEME_CREATE});
+    const results = await Promise.all(['limit-last-a', 'limit-last-b'].map(key => request(app).post('/api/v1/admin/themes').set(auth()).send({...custom, key, enabled: false})));
+    expect(results.map(result => result.status).sort()).toEqual([201, 409]);
+    expect(results.find(result => result.status === 409)!.body.error).toMatchObject({code: 'THEME_LIMIT_REACHED', message: expect.stringContaining('40')});
+    expect(await AuditLog.countDocuments({action: AuditAction.THEME_CREATE})).toBe(auditBefore + 1);
+    expect(await InterfaceTheme.countDocuments({deletedAt: null})).toBe(MAX_THEMES);
+    const keys = (await InterfaceTheme.find({deletedAt: null}).sort({key: -1}).lean()).map(theme => theme.key);
+    await request(app).post('/api/v1/admin/themes/reorder').set(auth()).send({keys}).expect(200);
+    expect((await InterfaceTheme.find({deletedAt: null}).sort({order: 1}).lean()).map(theme => theme.key)).toEqual(keys);
+    await request(app).post('/api/v1/admin/themes/reorder').set(auth()).send({keys: [...keys, 'limit-extra']}).expect(400);
+    const blocked = await request(app).post('/api/v1/admin/themes').set(auth()).send({...custom, key: 'limit-extra', enabled: false}).expect(409);
+    expect(blocked.body.error.code).toBe('THEME_LIMIT_REACHED');
+    await request(app).delete(`/api/v1/admin/themes/${results.find(result => result.status === 201)!.body.data.key}`).set(auth()).expect(200);
+    await request(app).post('/api/v1/admin/themes').set(auth()).send({...custom, key: 'limit-extra', enabled: false}).expect(201);
+    expect(await InterfaceTheme.countDocuments({deletedAt: null})).toBe(MAX_THEMES);
+  }));
+
+  it('keeps every accepted seasonal DTO under 10 KB at 40 rows with maximum UTF-8 fields', async () => withCatalog(async () => {
+    const count = await InterfaceTheme.countDocuments({deletedAt: null});
+    const enabledBefore = await InterfaceTheme.countDocuments({deletedAt: null, enabled: true});
+    const fixtures = Array.from({length: MAX_THEMES - count}, (_, index) => ({...custom,
+      key: `budget-${String(index).padStart(33, '0')}`, name: '界'.repeat(60), tagline: '界'.repeat(100),
+      order: 100000, enabled: false, artworkKey: 'ruong-bac-thang', motif: 'ruong-bac-thang'}));
+    await InterfaceTheme.insertMany(fixtures);
+    let accepted = 0, rejected = false;
+    for (const fixture of fixtures) {
+      const result = await request(app).patch(`/api/v1/admin/themes/${fixture.key}`).set(auth()).send({enabled: true});
+      if (result.status === 409) {expect(result.body.error.code).toBe('APPEARANCE_TOO_LARGE'); rejected = true; break;}
+      expect(result.status).toBe(200);
+      accepted++;
+      for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(10240);
+    }
+    expect(rejected).toBe(true);
+    for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(10240);
+    expect(await InterfaceTheme.countDocuments({deletedAt: null})).toBe(MAX_THEMES);
+    const result = await request(app).get('/api/v1/appearance').expect(200);
+    expect(Buffer.byteLength(result.text)).toBeLessThan(10240);
+    expect(result.body.data.themes.length).toBe(enabledBefore + accepted);
+    expect(result.body.data.themes.every((theme: {enabled: boolean}) => theme.enabled)).toBe(true);
+    expect(Object.keys(result.body.data).sort()).toEqual(['activeSeasonalThemeKey', 'defaultThemeKey', 'resolvedSeasonalThemeKey', 'season', 'seasonalEnabled', 'themes']);
+  }));
+
+  it('rejects a write that fits winter at 10239 bytes but would grow to 10275 in spring', async () => withCatalog(async () => {
+    await InterfaceTheme.deleteMany({});
+    await SiteAppearance.updateOne({_id: 'site'}, {$set: {seasonalEnabled: true, activeSeasonalThemeKey: null, defaultThemeKey: 'default'}});
+    const springKey = `a${'s'.repeat(39)}`;
+    await InterfaceTheme.insertMany([...initialThemes, {...custom, key: springKey, kind: 'SEASONAL', season: 'SPRING', order: 0},
+      ...Array.from({length: MAX_THEMES - initialThemes.length - 1}, (_, index) => ({...custom, key: `rollover-${index}`, name: 'A', tagline: '', enabled: false}))]);
+    const winter = seasonDates[3];
+    for (let index = 0; index < MAX_THEMES - initialThemes.length - 1; index++) {
+      const key = `rollover-${index}`;
+      await InterfaceTheme.updateOne({key}, {$set: {enabled: true}});
+      if (appearanceBytes(await getAppearance(winter)) > 10239) {
+        await InterfaceTheme.updateOne({key}, {$set: {enabled: false}});
+        break;
+      }
+    }
+    for (const theme of await InterfaceTheme.find({enabled: true}).lean()) {
+      const remaining = 10239 - appearanceBytes(await getAppearance(winter));
+      if (!remaining) break;
+      await InterfaceTheme.updateOne({key: theme.key}, {$set: {tagline: theme.tagline + 'x'.repeat(Math.min(100 - theme.tagline.length, remaining))}});
+    }
+    expect(appearanceBytes(await getAppearance(winter))).toBe(10239);
+    expect(appearanceBytes(await getAppearance(seasonDates[0]))).toBe(10275);
+    const settings = await SiteAppearance.findById('site').lean();
+    const auditCount = await AuditLog.countDocuments();
+    const event = vi.fn();
+    const stop = realtimeBus.subscribe('appearance', event);
+    try {
+      const result = await request(app).patch('/api/v1/admin/themes/default').set(auth()).send({order: 0}).expect(409);
+      expect(result.body.error.code).toBe('APPEARANCE_TOO_LARGE');
+      expect(await SiteAppearance.findById('site').lean()).toEqual(settings);
+      expect(await AuditLog.countDocuments()).toBe(auditCount);
+      expect(event).not.toHaveBeenCalled();
+    } finally {stop();}
+    const padded = await InterfaceTheme.findOne({enabled: true, tagline: /x{40}$/}).lean();
+    await request(app).patch(`/api/v1/admin/themes/${padded!.key}`).set(auth()).send({tagline: padded!.tagline.slice(0, -35)}).expect(409);
+    await request(app).patch(`/api/v1/admin/themes/${padded!.key}`).set(auth()).send({tagline: padded!.tagline.slice(0, -36)}).expect(200);
+    expect(appearanceBytes(await getAppearance(seasonDates[0]))).toBe(10239);
+    for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(10240);
+  }));
 });

@@ -2272,7 +2272,8 @@ components:
             - dong
           default: none
       description: Creates an original theme using bundled art only. Keys remain reserved after soft deletion. Writes that
-        would make the public JSON reach 10 KB return 409 APPEARANCE_TOO_LARGE.
+        would make the public JSON reach 10 KB in any of the four seasons return 409 APPEARANCE_TOO_LARGE. The catalog allows
+        at most 40 nondeleted themes including disabled themes; creation at capacity returns 409 THEME_LIMIT_REACHED.
     ThemePatch:
       type: object
       additionalProperties: false
@@ -2386,6 +2387,65 @@ components:
           maxLength: 40
           pattern: ^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$
           description: Enabled STANDARD key; invalid legacy reference falls back to built-in default.
+    CompactThemeColorTokens:
+      type: object
+      additionalProperties: false
+      required: [p, pc, a, s, sa, bg, t, mt, b]
+      description: "Public palette keys: p=primary, pc=primaryContrast, a=accent, s=surface, sa=surfaceAlt,
+        bg=background, t=text, mt=mutedText, b=border. Admin theme endpoints retain the full names."
+      properties:
+        p:
+          $ref: "#/components/schemas/ThemeColorTokens/properties/primary"
+        pc:
+          $ref: "#/components/schemas/ThemeColorTokens/properties/primaryContrast"
+        a:
+          $ref: "#/components/schemas/ThemeColorTokens/properties/accent"
+        s:
+          $ref: "#/components/schemas/ThemeColorTokens/properties/surface"
+        sa:
+          $ref: "#/components/schemas/ThemeColorTokens/properties/surfaceAlt"
+        bg:
+          $ref: "#/components/schemas/ThemeColorTokens/properties/background"
+        t:
+          $ref: "#/components/schemas/ThemeColorTokens/properties/text"
+        mt:
+          $ref: "#/components/schemas/ThemeColorTokens/properties/mutedText"
+        b:
+          $ref: "#/components/schemas/ThemeColorTokens/properties/border"
+      example: {p: '#1d4ed8', pc: '#ffffff', a: '#0f766e', s: '#ffffff', sa: '#f1f5f9', bg: '#f8fafc', t: '#020617', mt: '#334155', b: '#64748b'}
+    PublicInterfaceTheme:
+      type: object
+      additionalProperties: false
+      required: [key, name, tagline, order, enabled, kind, season, palette, artworkKey, motif]
+      properties:
+        key:
+          $ref: "#/components/schemas/InterfaceTheme/properties/key"
+        name:
+          $ref: "#/components/schemas/InterfaceTheme/properties/name"
+        tagline:
+          $ref: "#/components/schemas/InterfaceTheme/properties/tagline"
+        order:
+          $ref: "#/components/schemas/InterfaceTheme/properties/order"
+        enabled:
+          type: boolean
+          enum: [true]
+        kind:
+          $ref: "#/components/schemas/InterfaceTheme/properties/kind"
+        season:
+          $ref: "#/components/schemas/InterfaceTheme/properties/season"
+        artworkKey:
+          $ref: "#/components/schemas/InterfaceTheme/properties/artworkKey"
+        motif:
+          $ref: "#/components/schemas/InterfaceTheme/properties/motif"
+        palette:
+          type: object
+          additionalProperties: false
+          required: [light, dark]
+          properties:
+            light:
+              $ref: "#/components/schemas/CompactThemeColorTokens"
+            dark:
+              $ref: "#/components/schemas/CompactThemeColorTokens"
     PublicAppearance:
       type: object
       additionalProperties: false
@@ -2428,8 +2488,9 @@ components:
           description: Immutable slug; seasonal is reserved.
         themes:
           type: array
+          maxItems: 40
           items:
-            $ref: "#/components/schemas/InterfaceTheme"
+            $ref: "#/components/schemas/PublicInterfaceTheme"
           description: Enabled, nondeleted themes ordered by order then key; no internal IDs, actors or timestamps.
 
     SuccessResponse:
@@ -13719,7 +13780,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
         "409":
-          description: Protected default, duplicate/reserved key, stale reorder or APPEARANCE_TOO_LARGE.
+          description: Protected default, duplicate/reserved key, stale reorder, THEME_LIMIT_REACHED or APPEARANCE_TOO_LARGE.
           content:
             application/json:
               schema:
@@ -13903,7 +13964,7 @@ paths:
                 keys:
                   type: array
                   minItems: 1
-                  maxItems: 100
+                  maxItems: 40
                   uniqueItems: true
                   items:
                     type: string

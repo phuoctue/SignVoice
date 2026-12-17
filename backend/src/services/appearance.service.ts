@@ -14,7 +14,7 @@ export function currentSeason(now = new Date()) {
   const month = Number(new Intl.DateTimeFormat('en', {timeZone: 'Asia/Ho_Chi_Minh', month: 'numeric'}).format(now));
   return month >= 3 && month <= 5 ? 'SPRING' : month >= 6 && month <= 8 ? 'SUMMER' : month >= 9 && month <= 11 ? 'AUTUMN' : 'WINTER';
 }
-export function resolveAppearance(themes: ThemeDto[], settings: {seasonalEnabled: boolean; activeSeasonalThemeKey: string | null; defaultThemeKey: string}, now = new Date()) {
+export function resolveAppearance<T extends Pick<ThemeDto, 'key' | 'enabled' | 'kind' | 'season'>>(themes: T[], settings: {seasonalEnabled: boolean; activeSeasonalThemeKey: string | null; defaultThemeKey: string}, now = new Date()) {
   const enabled = themes.filter(theme => theme.enabled);
   const defaultThemeKey = enabled.find(theme => theme.key === settings.defaultThemeKey && theme.kind === 'STANDARD')?.key ?? 'default';
   const season = currentSeason(now);
@@ -29,7 +29,14 @@ export function resolveThemeKey(requested: string, appearance: ReturnType<typeof
 export async function getAppearance(now = new Date(), session: ClientSession | null = null) {
   const themes = await InterfaceTheme.find({deletedAt: null, enabled: true}).sort({order: 1, key: 1}).session(session).lean();
   const saved = await SiteAppearance.findById('site').session(session).lean();
-  return resolveAppearance(themes.map(themeDto), {
+  const compactPalette = (tokens: ThemeDto['palette']['light']) => ({
+    p: tokens.primary, pc: tokens.primaryContrast, a: tokens.accent, s: tokens.surface, sa: tokens.surfaceAlt,
+    bg: tokens.background, t: tokens.text, mt: tokens.mutedText, b: tokens.border,
+  });
+  return resolveAppearance(themes.map(theme => {
+    const dto = themeDto(theme);
+    return {...dto, palette: {light: compactPalette(dto.palette.light), dark: compactPalette(dto.palette.dark)}};
+  }), {
     seasonalEnabled: saved?.seasonalEnabled ?? true, activeSeasonalThemeKey: saved?.activeSeasonalThemeKey ?? null,
     defaultThemeKey: saved?.defaultThemeKey ?? 'default',
   }, now);

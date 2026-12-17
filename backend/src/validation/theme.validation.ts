@@ -2,6 +2,7 @@ import {z} from 'zod';
 
 export const artworkKeys = ['default', 'sen-hong', 'den-long', 'ruong-bac-thang', 'bien-xanh', 'xuan', 'ha', 'thu', 'dong'] as const;
 export const seasons = ['SPRING', 'SUMMER', 'AUTUMN', 'WINTER'] as const;
+export const MAX_THEMES = 40;
 export const themeKey = z.string().min(2).max(40).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).refine(key => key !== 'seasonal', 'seasonal is reserved');
 const color = z.string().regex(/^#[\da-fA-F]{6}$/);
 
@@ -50,7 +51,7 @@ export const themeCreateBody = fields.extend({key: themeKey,
 }).refine(validSeason, 'Only seasonal themes must have a season');
 export const themePatchBody = fields.partial().refine(value => Object.keys(value).length > 0, 'No changes provided');
 export const themeParams = z.object({key: themeKey}).strict();
-export const themeReorderBody = z.object({keys: z.array(themeKey).min(1).max(100)
+export const themeReorderBody = z.object({keys: z.array(themeKey).min(1).max(MAX_THEMES)
   .refine(keys => new Set(keys).size === keys.length, 'Duplicate keys')}).strict();
 export const appearancePatchBody = z.object({
   seasonalEnabled: z.boolean().optional(), activeSeasonalThemeKey: themeKey.nullable().optional(),
