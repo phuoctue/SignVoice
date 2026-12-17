@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Sen hong">
+  <defs>
+    <linearGradient id="sh-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff1f5"/>
+      <stop offset="52%" stop-color="#ffe4ee"/>
+      <stop offset="100%" stop-color="#d1fae5"/>
+    </linearGradient>
+    <linearGradient id="sh-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#99f6e4"/>
+      <stop offset="100%" stop-color="#0f766e"/>
+    </linearGradient>
+    <linearGradient id="sh-petal" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fbcfe8"/>
+      <stop offset="55%" stop-color="#ec4899"/>
+      <stop offset="100%" stop-color="#be185d"/>
+    </linearGradient>
+    <linearGradient id="sh-petal-lt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fdf2f8"/>
+      <stop offset="100%" stop-color="#f472b6"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#sh-sky)"/>
+  <circle cx="252" cy="42" r="24" fill="#fffbeb" opacity="0.9"/>
+  <path d="M0 98 Q80 86 160 96 T320 94 L320 180 L0 180 Z" fill="url(#sh-water)"/>
+  <ellipse cx="160" cy="146" rx="110" ry="12" fill="none" stroke="#ccfbf1" stroke-width="1.5" opacity="0.45"/>
+  <ellipse cx="160" cy="152" rx="76" ry="8" fill="none" stroke="#ccfbf1" stroke-width="1.2" opacity="0.4"/>
+  <path d="M26 138 C26 122 86 118 106 134 C94 148 34 150 26 138 Z" fill="#15803d"/>
+  <path d="M62 135 L106 134" stroke="#86efac" stroke-width="1.5" opacity="0.65"/>
+  <path d="M214 134 C228 118 294 120 298 138 C286 150 226 148 214 134 Z" fill="#166534"/>
+  <path d="M214 134 L256 135" stroke="#86efac" stroke-width="1.5" opacity="0.6"/>
+  <ellipse cx="162" cy="138" rx="60" ry="18" fill="#15803d"/>
+  <path d="M162 138 L220 134" stroke="#0f766e" stroke-width="2.5"/>
+  <g transform="translate(160,126)">
+    <path d="M0 0 C-36 -6 -52 -24 -42 -42 C-24 -36 -10 -20 0 0 Z" fill="url(#sh-petal)"/>
+    <path d="M0 0 C36 -6 52 -24 42 -42 C24 -36 10 -20 0 0 Z" fill="url(#sh-petal)"/>
+    <path d="M0 0 C-26 -14 -34 -42 -18 -56 C-4 -42 0 -22 0 0 Z" fill="url(#sh-petal-lt)"/>
+    <path d="M0 0 C26 -14 34 -42 18 -56 C4 -42 0 -22 0 0 Z" fill="url(#sh-petal-lt)"/>
+    <path d="M0 2 C-16 -18 -14 -48 0 -64 C14 -48 16 -18 0 2 Z" fill="#fce7f3" stroke="#ec4899" stroke-width="1.2"/>
+    <ellipse cx="0" cy="-16" rx="10" ry="6" fill="#facc15"/>
+    <circle cx="-4" cy="-17" r="1.5" fill="#b45309"/>
+    <circle cx="0" cy="-18" r="1.5" fill="#b45309"/>
+    <circle cx="4" cy="-17" r="1.5" fill="#b45309"/>
+  </g>
+  <g transform="translate(76,120)">
+    <path d="M0 14 L0 -12" stroke="#166534" stroke-width="3" stroke-linecap="round"/>
+    <path d="M0 -8 C-14 -16 -14 -36 0 -46 C14 -36 14 -16 0 -8 Z" fill="url(#sh-petal-lt)"/>
+    <path d="M0 -8 C-8 -16 -6 -32 0 -42 C6 -32 8 -16 0 -8 Z" fill="#f472b6"/>
+  </g>
+  <g transform="translate(248,118)">
+    <path d="M0 16 L0 -8" stroke="#14532d" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M0 -4 C-11 -12 -10 -28 0 -36 C10 -28 11 -12 0 -4 Z" fill="#f9a8d4"/>
+  </g>
+</svg>

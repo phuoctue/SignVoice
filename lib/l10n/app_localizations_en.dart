@@ -8437,4 +8437,73 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get hwAssignmentContextBanner =>
       'Working inside assignment context · Camera off by default';
+
+  @override
+  String get themePickerTitle => 'Choose theme';
+
+  @override
+  String get themePickerSubtitle =>
+      'Choose colours and subtle motifs for your SignVoice workspace.';
+
+  @override
+  String get themeSectionLabel => 'Interface theme';
+
+  @override
+  String get themeChangeAction => 'Change theme';
+
+  @override
+  String get themeSeasonalTitle => 'Seasonal';
+
+  @override
+  String themeSeasonalWithName(String season) {
+    return 'Seasonal · $season';
+  }
+
+  @override
+  String get themeSeasonalSubtitle =>
+      'Follows the theme scheduled for the current season.';
+
+  @override
+  String get themeSeasonalDisabled => 'Seasonal theme is currently turned off.';
+
+  @override
+  String get themeDefaultTitle => 'Default';
+
+  @override
+  String get themeDefaultSubtitle => 'Standard SignVoice blue palette';
+
+  @override
+  String get themeDisplayMode => 'Display mode';
+
+  @override
+  String get themeModeSystemLong => 'System';
+
+  @override
+  String get themeBackgroundMotion => 'Background motion';
+
+  @override
+  String get themeBackgroundMotionSubtitle =>
+      'Subtle animated motif matching the selected theme.';
+
+  @override
+  String get themeMotionReducedBySystem =>
+      'Turned off by your device\'s reduce-motion setting.';
+
+  @override
+  String themeSelectedSummary(String name) {
+    return 'Selected: $name';
+  }
+
+  @override
+  String get themeSavedDeviceNote => 'Saved on this device';
+
+  @override
+  String get themeSavedAccountNote => 'Synced with your account';
+
+  @override
+  String get themeDone => 'Done';
+
+  @override
+  String get themeHighContrastActive =>
+      'Device high-contrast mode overrides decorative theme colours.';
 }

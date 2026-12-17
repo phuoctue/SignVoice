@@ -6,10 +6,12 @@ import 'package:intl/intl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/user/user_data_service.dart';
+import '../services/appearance/appearance_service.dart';
 import '../services/api/user_error.dart';
 import '../services/notifications/study_reminder.dart';
 import '../services/user/avatar_image_cache.dart';
 import '../services/user/guest_preferences.dart';
+import 'app_theme_models.dart';
 
 enum ConversationDirection { signToSpeech, speechToText, text }
 
@@ -108,8 +110,14 @@ class AppState extends ChangeNotifier {
   int _localConversationSequence = 0;
 
   /// A service is injected by SignVoiceApp. Omitting it supports isolated widget fixtures.
-  AppState({this.service});
+  AppState({this.service, AppearanceService? appearanceService})
+    : _appearanceService =
+          appearanceService ??
+          (service == null
+              ? null
+              : AppearanceService(apiClient: service.api));
   final UserDataService? service;
+  final AppearanceService? _appearanceService;
   String? _accountId;
   int _epoch = 0, _loadEpoch = 0, _revision = 0;
   bool _disposed = false;
@@ -141,6 +149,81 @@ class AppState extends ChangeNotifier {
   String? selectedHistoryId;
   SignEntry selectedSign = signs.first;
   ThemeMode themeMode = ThemeMode.system;
+  String themeKey = 'default';
+  bool backgroundMotion = true;
+  AppearanceConfig appearance = builtInAppearanceConfig;
+  DateTime? _appearanceFetchedAt;
+  Future<void>? _appearanceRefresh;
+
+  AppThemeItem resolvedTheme({bool highContrast = false, DateTime? now}) =>
+      resolveActiveTheme(
+        appearance,
+        themeKey,
+        highContrastOverride: highContrast,
+        now: now,
+      );
+
+  Future<void> restoreAppearance() async {
+    final cached = await AppearanceService.loadCachedAppearance();
+    final local = await AppearanceService.loadLocalThemePrefs();
+    if (_disposed) return;
+    appearance = cached;
+    if (_accountId == null && local.isNotEmpty) {
+      _applyLocalThemePrefs(local);
+    }
+    notifyListeners();
+  }
+
+  void _applyLocalThemePrefs(Map<String, dynamic> prefs) {
+    final rawMode = prefs['themeMode'] ?? prefs['theme'];
+    if (rawMode is String) {
+      themeMode = switch (rawMode.toUpperCase()) {
+        'LIGHT' => ThemeMode.light,
+        'DARK' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
+    }
+    final rawKey = prefs['themeKey'];
+    if (rawKey is String && rawKey.trim().isNotEmpty) {
+      themeKey = rawKey.trim();
+    }
+    if (prefs['backgroundMotion'] is bool) {
+      backgroundMotion = prefs['backgroundMotion'] as bool;
+    }
+  }
+
+  Future<void> _persistThemePrefs() => AppearanceService.saveLocalThemePrefs(
+    themeKey: themeKey,
+    themeMode: themeMode.name.toUpperCase(),
+    backgroundMotion: backgroundMotion,
+  );
+
+  Future<void> refreshAppearance({bool force = false}) {
+    final fetcher = _appearanceService;
+    if (_disposed || fetcher == null) return Future.value();
+    if (!force &&
+        _appearanceFetchedAt != null &&
+        DateTime.now().difference(_appearanceFetchedAt!) <
+            const Duration(seconds: 60)) {
+      return Future.value();
+    }
+    final inFlight = _appearanceRefresh;
+    if (inFlight != null) return inFlight;
+    final task = () async {
+      try {
+        final next = await fetcher.fetchAppearance();
+        if (_disposed) return;
+        _appearanceFetchedAt = DateTime.now();
+        update(() => appearance = next);
+      } catch (_) {
+        // Keep cached or built-in appearance config when offline.
+      } finally {
+        _appearanceRefresh = null;
+      }
+    }();
+    return _appearanceRefresh = task;
+  }
+
   Locale locale = const Locale('vi');
   int _localeRevision = 0;
   String? _localeOwner, _pendingLanguage;
@@ -363,6 +446,8 @@ class AppState extends ChangeNotifier {
     rewardEquipment = [];
     _equipmentFailures = 0;
     themeMode = ThemeMode.system;
+    themeKey = 'default';
+    backgroundMotion = true;
     fontScale = 1;
     speechSpeed = 1;
     speechPitch = 1;
@@ -476,11 +561,18 @@ class AppState extends ChangeNotifier {
           : 'vi',
     );
     if (locale != previousLocale) unawaited(_persistLocale());
-    themeMode = switch (settings['theme']) {
+    final rawMode = settings['themeMode'] ?? settings['theme'];
+    themeMode = switch (rawMode) {
       'LIGHT' => ThemeMode.light,
       'DARK' => ThemeMode.dark,
       _ => ThemeMode.system,
     };
+    final rawThemeKey = settings['themeKey'];
+    themeKey = rawThemeKey is String && rawThemeKey.trim().isNotEmpty
+        ? rawThemeKey.trim()
+        : 'default';
+    backgroundMotion = settings['backgroundMotion'] != false;
+    unawaited(_persistThemePrefs());
     fontScale = ((settings['fontSize'] as num?)?.toDouble() ?? 16) / 16;
     speechSpeed = (settings['speechSpeed'] as num?)?.toDouble() ?? 1;
     speechPitch = (settings['speechPitch'] as num?)?.toDouble() ?? 1;
@@ -666,6 +758,48 @@ class AppState extends ChangeNotifier {
       }
     }
   });
+  Map<String, dynamic> _currentSettingsSnapshot() => {
+    'theme': themeMode.name.toUpperCase(),
+    'themeKey': themeKey,
+    'backgroundMotion': backgroundMotion,
+    'language': locale.languageCode,
+    'fontSize': (fontScale * 16).round(),
+    'speechSpeed': speechSpeed,
+    'speechPitch': speechPitch,
+    'autoSpeak': autoSpeak,
+    'avatarColor': avatarColor,
+    'notificationsEnabled': notificationsEnabled,
+    'studyReminder': studyReminder.toJson(),
+  };
+
+  Future<bool> saveAppearance({
+    String? themeKey,
+    ThemeMode? themeMode,
+    bool? backgroundMotion,
+  }) async {
+    final changes = <String, dynamic>{
+      if (themeKey != null) 'themeKey': themeKey.trim(),
+      if (themeMode != null) 'theme': themeMode.name.toUpperCase(),
+      'backgroundMotion': ?backgroundMotion,
+    };
+    if (changes.isEmpty) return true;
+    update(() {
+      if (themeKey != null && themeKey.trim().isNotEmpty) {
+        this.themeKey = themeKey.trim();
+      }
+      if (themeMode != null) this.themeMode = themeMode;
+      if (backgroundMotion != null) this.backgroundMotion = backgroundMotion;
+    });
+    await _persistThemePrefs();
+    if (_disposed) return false;
+    if (guest || _accountId == null) {
+      await GuestPreferences.save(changes);
+      return !_disposed;
+    }
+    if (service == null) return true;
+    return saveSettings(changes);
+  }
+
   Future<bool> saveSettings(Map<String, dynamic> body) {
     if (body.length == 1 && body['language'] is String) {
       return setLocale(Locale(body['language'] as String));
@@ -683,22 +817,16 @@ class AppState extends ChangeNotifier {
             await GuestPreferences.save(body);
             if (persisted && !isCurrent(captured)) return;
             update(
-              () => _applySettings({
-                'theme': themeMode.name.toUpperCase(),
-                'language': locale.languageCode,
-                'fontSize': (fontScale * 16).round(),
-                'speechSpeed': speechSpeed,
-                'speechPitch': speechPitch,
-                'autoSpeak': autoSpeak,
-                'avatarColor': avatarColor,
-                'notificationsEnabled': notificationsEnabled,
-                'studyReminder': studyReminder.toJson(),
-                ...body,
-              }),
+              () => _applySettings({..._currentSettingsSnapshot(), ...body}),
             );
             return;
           }
-          if (service == null) return;
+          if (service == null) {
+            update(
+              () => _applySettings({..._currentSettingsSnapshot(), ...body}),
+            );
+            return;
+          }
           final settings = await service!.saveSettings(body);
           if (isCurrent(captured)) update(() => _applySettings(settings));
         }),
@@ -920,4 +1048,6 @@ class AppScope extends InheritedNotifier<AppState> {
     : super(notifier: state);
   static AppState of(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<AppScope>()!.notifier!;
+  static AppState? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()?.notifier;
 }

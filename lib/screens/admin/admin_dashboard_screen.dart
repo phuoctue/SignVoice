@@ -310,6 +310,11 @@ const adminModules = {
     'Mốc học tập, mục tiêu và cấp thưởng',
     Icons.workspace_premium_outlined,
   ),
+  'themes': AdminModule(
+    'Giao diện',
+    'Chủ đề, bảng màu và lịch theo mùa',
+    Icons.palette_outlined,
+  ),
   'users': AdminModule(
     'Tài khoản',
     'Tạo, phân quyền và khóa tài khoản',

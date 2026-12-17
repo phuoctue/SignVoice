@@ -18,5 +18,6 @@ Future<void> main() async {
   await GuestPreferences.restore();
   final state = AppState(service: StartupUserDataService());
   await state.restoreLocale();
+  await state.restoreAppearance();
   runApp(SignVoiceApp(state: state, enableLibraryUpdates: true));
 }

@@ -13469,6 +13469,126 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định'**
   String get hwAssignmentContextBanner;
+
+  /// No description provided for @themePickerTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn giao diện'**
+  String get themePickerTitle;
+
+  /// No description provided for @themePickerSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn sắc màu và họa tiết cho không gian SignVoice của bạn.'**
+  String get themePickerSubtitle;
+
+  /// No description provided for @themeSectionLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao diện chủ đề'**
+  String get themeSectionLabel;
+
+  /// No description provided for @themeChangeAction.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đổi giao diện'**
+  String get themeChangeAction;
+
+  /// No description provided for @themeSeasonalTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Theo mùa'**
+  String get themeSeasonalTitle;
+
+  /// No description provided for @themeSeasonalWithName.
+  ///
+  /// In vi, this message translates to:
+  /// **'Theo mùa · {season}'**
+  String themeSeasonalWithName(String season);
+
+  /// No description provided for @themeSeasonalSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tự động theo giao diện mùa đang áp dụng.'**
+  String get themeSeasonalSubtitle;
+
+  /// No description provided for @themeSeasonalDisabled.
+  ///
+  /// In vi, this message translates to:
+  /// **'Giao diện theo mùa hiện đang tắt.'**
+  String get themeSeasonalDisabled;
+
+  /// No description provided for @themeDefaultTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mặc định'**
+  String get themeDefaultTitle;
+
+  /// No description provided for @themeDefaultSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bảng màu xanh dương chuẩn SignVoice'**
+  String get themeDefaultSubtitle;
+
+  /// No description provided for @themeDisplayMode.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chế độ hiển thị'**
+  String get themeDisplayMode;
+
+  /// No description provided for @themeModeSystemLong.
+  ///
+  /// In vi, this message translates to:
+  /// **'Theo hệ thống'**
+  String get themeModeSystemLong;
+
+  /// No description provided for @themeBackgroundMotion.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chuyển động nền'**
+  String get themeBackgroundMotion;
+
+  /// No description provided for @themeBackgroundMotionSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Họa tiết nền chuyển động nhẹ theo chủ đề.'**
+  String get themeBackgroundMotionSubtitle;
+
+  /// No description provided for @themeMotionReducedBySystem.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang tắt theo cài đặt giảm chuyển động của thiết bị.'**
+  String get themeMotionReducedBySystem;
+
+  /// No description provided for @themeSelectedSummary.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang chọn: {name}'**
+  String themeSelectedSummary(String name);
+
+  /// No description provided for @themeSavedDeviceNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu trên thiết bị này'**
+  String get themeSavedDeviceNote;
+
+  /// No description provided for @themeSavedAccountNote.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đồng bộ theo tài khoản'**
+  String get themeSavedAccountNote;
+
+  /// No description provided for @themeDone.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hoàn tất'**
+  String get themeDone;
+
+  /// No description provided for @themeHighContrastActive.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chế độ tương phản cao của thiết bị đang ưu tiên bảng màu chuẩn.'**
+  String get themeHighContrastActive;
 }
 
 class _AppLocalizationsDelegate

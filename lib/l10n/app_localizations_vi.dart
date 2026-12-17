@@ -8122,4 +8122,73 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get hwAssignmentContextBanner =>
       'Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định';
+
+  @override
+  String get themePickerTitle => 'Chọn giao diện';
+
+  @override
+  String get themePickerSubtitle =>
+      'Chọn sắc màu và họa tiết cho không gian SignVoice của bạn.';
+
+  @override
+  String get themeSectionLabel => 'Giao diện chủ đề';
+
+  @override
+  String get themeChangeAction => 'Đổi giao diện';
+
+  @override
+  String get themeSeasonalTitle => 'Theo mùa';
+
+  @override
+  String themeSeasonalWithName(String season) {
+    return 'Theo mùa · $season';
+  }
+
+  @override
+  String get themeSeasonalSubtitle =>
+      'Tự động theo giao diện mùa đang áp dụng.';
+
+  @override
+  String get themeSeasonalDisabled => 'Giao diện theo mùa hiện đang tắt.';
+
+  @override
+  String get themeDefaultTitle => 'Mặc định';
+
+  @override
+  String get themeDefaultSubtitle => 'Bảng màu xanh dương chuẩn SignVoice';
+
+  @override
+  String get themeDisplayMode => 'Chế độ hiển thị';
+
+  @override
+  String get themeModeSystemLong => 'Theo hệ thống';
+
+  @override
+  String get themeBackgroundMotion => 'Chuyển động nền';
+
+  @override
+  String get themeBackgroundMotionSubtitle =>
+      'Họa tiết nền chuyển động nhẹ theo chủ đề.';
+
+  @override
+  String get themeMotionReducedBySystem =>
+      'Đang tắt theo cài đặt giảm chuyển động của thiết bị.';
+
+  @override
+  String themeSelectedSummary(String name) {
+    return 'Đang chọn: $name';
+  }
+
+  @override
+  String get themeSavedDeviceNote => 'Lưu trên thiết bị này';
+
+  @override
+  String get themeSavedAccountNote => 'Đồng bộ theo tài khoản';
+
+  @override
+  String get themeDone => 'Hoàn tất';
+
+  @override
+  String get themeHighContrastActive =>
+      'Chế độ tương phản cao của thiết bị đang ưu tiên bảng màu chuẩn.';
 }

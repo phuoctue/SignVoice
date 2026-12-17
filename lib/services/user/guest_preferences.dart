@@ -7,6 +7,9 @@ class GuestPreferences {
   static const fields = {
     'language',
     'theme',
+    'themeKey',
+    'themeMode',
+    'backgroundMotion',
     'fontSize',
     'speechSpeed',
     'speechPitch',

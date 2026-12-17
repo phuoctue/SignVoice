@@ -5941,5 +5941,39 @@
   "hwConsent2026Detail": "Phiên bản 2026-12-16: Giáo viên thấy bí danh, tiến độ bài giao, thời điểm bắt đầu/hoàn thành, thời gian học ước tính và độ chính xác trong bài giao. Không bao giờ chia sẻ email, video camera, hoạt động ngoài bài giao hay lớp khác.",
   "hwMarkRemembered": "Đánh dấu đã nhớ",
   "hwReviewItem": "Ôn lại từ này",
-  "hwAssignmentContextBanner": "Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định"
+  "hwAssignmentContextBanner": "Đang làm trong ngữ cảnh bài tập · Camera tắt mặc định",
+  "themePickerTitle": "Chọn giao diện",
+  "themePickerSubtitle": "Chọn sắc màu và họa tiết cho không gian SignVoice của bạn.",
+  "themeSectionLabel": "Giao diện chủ đề",
+  "themeChangeAction": "Đổi giao diện",
+  "themeSeasonalTitle": "Theo mùa",
+  "themeSeasonalWithName": "Theo mùa · {season}",
+  "@themeSeasonalWithName": {
+    "placeholders": {
+      "season": {
+        "type": "String"
+      }
+    }
+  },
+  "themeSeasonalSubtitle": "Tự động theo giao diện mùa đang áp dụng.",
+  "themeSeasonalDisabled": "Giao diện theo mùa hiện đang tắt.",
+  "themeDefaultTitle": "Mặc định",
+  "themeDefaultSubtitle": "Bảng màu xanh dương chuẩn SignVoice",
+  "themeDisplayMode": "Chế độ hiển thị",
+  "themeModeSystemLong": "Theo hệ thống",
+  "themeBackgroundMotion": "Chuyển động nền",
+  "themeBackgroundMotionSubtitle": "Họa tiết nền chuyển động nhẹ theo chủ đề.",
+  "themeMotionReducedBySystem": "Đang tắt theo cài đặt giảm chuyển động của thiết bị.",
+  "themeSelectedSummary": "Đang chọn: {name}",
+  "@themeSelectedSummary": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "themeSavedDeviceNote": "Lưu trên thiết bị này",
+  "themeSavedAccountNote": "Đồng bộ theo tài khoản",
+  "themeDone": "Hoàn tất",
+  "themeHighContrastActive": "Chế độ tương phản cao của thiết bị đang ưu tiên bảng màu chuẩn."
 }
