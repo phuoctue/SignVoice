@@ -24,6 +24,9 @@ const bodySchema = z.object({
 
 /** Calls the owner's Apps Script web app; it answers JSON after a Google redirect. */
 async function drive(payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (env.DEMO_UPLOADS_PAUSED) {
+    throw new AppError('Quay demo đang tạm dừng lưu video để tiết kiệm băng thông máy chủ.', 503, 'DEMO_PAUSED');
+  }
   if (!env.DEMO_DRIVE_URL || !env.DEMO_DRIVE_SECRET) {
     throw new AppError('Chưa cấu hình nơi lưu video Quay demo.', 503, 'DEMO_STORAGE_UNAVAILABLE');
   }
@@ -60,7 +63,7 @@ router.get('/', wrap(async (req, res) => {
   const userId = req.user!.id;
   const recent = await DemoRecording.find({userId, deletedAt: null, ...savedOnly, word: {$in: words}}).sort({createdAt: -1}).limit(10)
     .select('word sizeBytes durationMs createdAt').lean();
-  res.json({success: true, data: {words, person: env.DEMO_RECORDERS.get(req.authenticatedUser!.email!.toLowerCase()), counts: await counts(userId), configured: Boolean(env.DEMO_DRIVE_URL && env.DEMO_DRIVE_SECRET),
+  res.json({success: true, data: {words, person: env.DEMO_RECORDERS.get(req.authenticatedUser!.email!.toLowerCase()), counts: await counts(userId), configured: Boolean(env.DEMO_DRIVE_URL && env.DEMO_DRIVE_SECRET) && !env.DEMO_UPLOADS_PAUSED, paused: env.DEMO_UPLOADS_PAUSED,
     recent: recent.map(r => ({id: String(r._id), word: r.word, sizeBytes: r.sizeBytes, durationMs: r.durationMs, createdAt: r.createdAt}))}});
 }));
 

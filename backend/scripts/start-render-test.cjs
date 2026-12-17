@@ -39,6 +39,8 @@ function renderTestEnvironment(source) {
     // Public deployment: keep production-strength auth limits even though NODE_ENV=test.
     AUTH_RATE_LIMIT_ENFORCE_IN_TEST: 'true',
     // Python stays on the separate host. Enable only after its acceptance gates pass.
+    // 2026-12-17: Quay demo relays every take through Render (egress quota); paused until direct upload ships.
+    DEMO_UPLOADS_PAUSED: source.DEMO_UPLOADS_PAUSED === 'false' ? 'false' : 'true',
     AI_PUBLIC_PROXY: source.AI_PUBLIC_PROXY === 'true' ? 'true' : 'false',
     NEXT_PROXY_ENABLED: 'true', NEXT_PROXY_ORIGIN: nextOrigin(nextPort),
     SWAGGER_ENABLED: 'false',
