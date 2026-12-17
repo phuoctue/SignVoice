@@ -2488,7 +2488,7 @@ components:
           description: Immutable slug; seasonal is reserved.
         themes:
           type: array
-          maxItems: 40
+          maxItems: 48
           items:
             $ref: "#/components/schemas/PublicInterfaceTheme"
           description: Enabled, nondeleted themes ordered by order then key; no internal IDs, actors or timestamps.
@@ -13964,7 +13964,7 @@ paths:
                 keys:
                   type: array
                   minItems: 1
-                  maxItems: 40
+                  maxItems: 48
                   uniqueItems: true
                   items:
                     type: string

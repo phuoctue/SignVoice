@@ -14,6 +14,7 @@ import {initialThemes, initializeThemes, previousSeedPalettes} from '../src/serv
 import {currentSeason, getAppearance, resolveAppearance, resolveThemeKey} from '../src/services/appearance.service';
 import {realtimeBus} from '../src/services/realtime-bus.service';
 import {env} from '../src/config/env';
+import {legacyThemePalettes} from './fixtures/legacy-theme-palettes';
 
 let app: Application;
 let admin: string, user: string, staff: string, reader: string, userId: string, roleId: string;
@@ -61,6 +62,10 @@ describe('theme models and contrast', () => {
     await InterfaceTheme.deleteMany({});
     await initializeThemes();
     expect(await InterfaceTheme.countDocuments()).toBe(17);
+    expect(initialThemes.filter(theme => ['rung-tre', 'vinh-da', 'hoa-mai'].includes(theme.key))
+      .map(theme => [theme.key, theme.palette.light.primary])).toEqual([
+      ['rung-tre', '#146c34'], ['vinh-da', '#046c4e'], ['hoa-mai', '#8f5305'],
+    ]);
     expect((await InterfaceTheme.find().sort({order: 1}).lean()).slice(9).map(({key, order, kind, artworkKey, motif}) =>
       [key, order, kind, artworkKey, motif])).toEqual(['trang-ram', 'ca-phe', 'rung-tre', 'bang-lang', 'dieu-giay', 'vinh-da', 'dem-sao', 'hoa-mai']
       .map((key, index) => [key, index + 9, 'STANDARD', key, key]));
@@ -71,7 +76,8 @@ describe('theme models and contrast', () => {
   }));
   it('upgrades only untouched enabled legacy palettes, preserves metadata and is a no-op on repeat', async () => withCatalog(async () => {
     await InterfaceTheme.deleteMany({});
-    await InterfaceTheme.insertMany(initialThemes.slice(0, 9).map(theme => ({...theme, palette: previousSeedPalettes[theme.key]})));
+    expect(previousSeedPalettes).toEqual(legacyThemePalettes);
+    await InterfaceTheme.insertMany(initialThemes.slice(0, 9).map(theme => ({...theme, palette: legacyThemePalettes[theme.key as keyof typeof legacyThemePalettes]})));
     await InterfaceTheme.updateOne({key: 'sen-hong'}, {$set: {name: 'Original name', order: 23}});
     await InterfaceTheme.updateOne({key: 'den-long'}, {$set: {'palette.light.accent': '#7f1d1d'}});
     await InterfaceTheme.updateOne({key: 'bien-xanh'}, {$set: {enabled: false}});
@@ -88,12 +94,41 @@ describe('theme models and contrast', () => {
     await Promise.all([initializeThemes(), initializeThemes()]);
     expect(await InterfaceTheme.find().sort({key: 1}).lean()).toEqual(once);
   }));
+  it('upgrades raw legacy palettes with reordered outer and nested keys', async () => withCatalog(async () => {
+    await InterfaceTheme.deleteMany({});
+    const reversed = (tokens: Record<string, string>) => Object.fromEntries(Object.entries(tokens).reverse());
+    const timestamps = {createdAt: new Date('2025-01-01'), updatedAt: new Date('2025-02-01')};
+    await InterfaceTheme.collection.insertOne({...initialThemes[6], ...timestamps,
+      palette: {dark: reversed(legacyThemePalettes.ha.dark), light: reversed(legacyThemePalettes.ha.light)}});
+    const before = await InterfaceTheme.collection.findOne({key: 'ha'});
+    expect(Object.keys(before!.palette)).toEqual(['dark', 'light']);
+    expect(Object.keys(before!.palette.dark)).toEqual(Object.keys(legacyThemePalettes.ha.dark).reverse());
+    await initializeThemes();
+    expect(await InterfaceTheme.collection.findOne({key: 'ha'})).toEqual({...before, palette: initialThemes[6].palette});
+  }));
+  it('lets an admin edit win between the legacy comparison and guarded write', async () => withCatalog(async () => {
+    await InterfaceTheme.updateOne({key: 'ha'}, {$set: {palette: legacyThemePalettes.ha}});
+    const updateOne = InterfaceTheme.collection.updateOne.bind(InterfaceTheme.collection);
+    let edited = false;
+    const write = vi.spyOn(InterfaceTheme.collection, 'updateOne').mockImplementation(async (filter, update, options) => {
+      if (filter._id && !edited) {
+        edited = true;
+        await updateOne({_id: filter._id}, {$set: {'palette.light.accent': '#7f1d1d', updatedAt: new Date('2030-01-01')}});
+      }
+      return updateOne(filter, update, options);
+    });
+    try {await initializeThemes();} finally {write.mockRestore();}
+    expect(edited).toBe(true);
+    const stored = await InterfaceTheme.findOne({key: 'ha'}).lean();
+    expect(stored!.palette).toEqual({...legacyThemePalettes.ha, light: {...legacyThemePalettes.ha.light, accent: '#7f1d1d'}});
+    expect(stored!.updatedAt).toEqual(new Date('2030-01-01'));
+  }));
   it('computes WCAG contrast without rounding across the AA threshold', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBe(21);
     expect(contrastRatio('#777777', '#ffffff')).toBeLessThan(4.5);
     expect(contrastRatio('#767676', '#ffffff')).toBeGreaterThan(4.5);
   });
-  it('validates every seeded palette, including muted text on all surfaces', async () => {
+  it('keeps seed text AA and decorative borders at WCAG 1.4.11 non-text contrast in light and dark', async () => {
     for (const theme of initialThemes) {
       expect(themeCreateBody.safeParse(theme).success).toBe(true);
       await expect(new InterfaceTheme(theme).validate()).resolves.toBeUndefined();
@@ -104,7 +139,7 @@ describe('theme models and contrast', () => {
         expect(contrastRatio(palette.primary, palette.primaryContrast)).toBeGreaterThanOrEqual(4.5);
         for (const background of ['background', 'surface', 'surfaceAlt'] as const) {
           expect(contrastRatio(palette.primary, palette[background])).toBeGreaterThanOrEqual(3);
-          expect(contrastRatio(palette.border, palette[background])).toBeGreaterThanOrEqual(3);
+          expect(contrastRatio(palette.border, palette[background]), `${theme.key} border/${background}`).toBeGreaterThanOrEqual(3);
         }
       }
     }
@@ -336,13 +371,26 @@ describe('appearance cache, settings sync and safe seeding', () => {
 });
 
 describe('catalog capacity and seasonal budget regressions', () => {
-  it('serializes concurrent creation at 40 including disabled themes, reorders all 40 and frees a deleted slot', async () => withCatalog(async () => {
+  it('reorders every non-deleted key after upgrading nine seeds plus 31 disabled custom rows', async () => withCatalog(async () => {
+    await InterfaceTheme.deleteMany({});
+    await InterfaceTheme.insertMany([
+      ...initialThemes.slice(0, 9).map(theme => ({...theme, palette: legacyThemePalettes[theme.key as keyof typeof legacyThemePalettes]})),
+      ...Array.from({length: 31}, (_, index) => ({...custom, key: `legacy-custom-${index}`, enabled: false})),
+    ]);
+    await initializeThemes();
+    const keys = (await InterfaceTheme.find({deletedAt: null}).sort({key: -1}).lean()).map(theme => theme.key);
+    expect(keys).toHaveLength(48);
+    expect(keys.length).toBe(MAX_THEMES);
+    await request(app).post('/api/v1/admin/themes/reorder').set(auth()).send({keys}).expect(200);
+    expect((await InterfaceTheme.find({deletedAt: null}).sort({order: 1}).lean()).map(theme => theme.key)).toEqual(keys);
+  }));
+  it('serializes concurrent creation at capacity including disabled themes, reorders all keys and frees a deleted slot', async () => withCatalog(async () => {
     const before = await InterfaceTheme.countDocuments({deletedAt: null});
     await InterfaceTheme.insertMany(Array.from({length: MAX_THEMES - before - 1}, (_, index) => ({...custom, key: `limit-${index}`, enabled: false})));
     const auditBefore = await AuditLog.countDocuments({action: AuditAction.THEME_CREATE});
     const results = await Promise.all(['limit-last-a', 'limit-last-b'].map(key => request(app).post('/api/v1/admin/themes').set(auth()).send({...custom, key, enabled: false})));
     expect(results.map(result => result.status).sort()).toEqual([201, 409]);
-    expect(results.find(result => result.status === 409)!.body.error).toMatchObject({code: 'THEME_LIMIT_REACHED', message: expect.stringContaining('40')});
+    expect(results.find(result => result.status === 409)!.body.error).toMatchObject({code: 'THEME_LIMIT_REACHED', message: expect.stringContaining(String(MAX_THEMES))});
     expect(await AuditLog.countDocuments({action: AuditAction.THEME_CREATE})).toBe(auditBefore + 1);
     expect(await InterfaceTheme.countDocuments({deletedAt: null})).toBe(MAX_THEMES);
     const keys = (await InterfaceTheme.find({deletedAt: null}).sort({key: -1}).lean()).map(theme => theme.key);
@@ -356,7 +404,7 @@ describe('catalog capacity and seasonal budget regressions', () => {
     expect(await InterfaceTheme.countDocuments({deletedAt: null})).toBe(MAX_THEMES);
   }));
 
-  it('keeps every accepted seasonal DTO under 10 KB at 40 rows with maximum UTF-8 fields', async () => withCatalog(async () => {
+  it('keeps every accepted seasonal DTO under 10 KB at catalog capacity with maximum UTF-8 fields', async () => withCatalog(async () => {
     const count = await InterfaceTheme.countDocuments({deletedAt: null});
     const enabledBefore = await InterfaceTheme.countDocuments({deletedAt: null, enabled: true});
     const fixtures = Array.from({length: MAX_THEMES - count}, (_, index) => ({...custom,

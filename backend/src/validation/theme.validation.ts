@@ -3,7 +3,8 @@ import {z} from 'zod';
 export const artworkKeys = ['default', 'sen-hong', 'den-long', 'ruong-bac-thang', 'bien-xanh', 'xuan', 'ha', 'thu', 'dong',
   'trang-ram', 'ca-phe', 'rung-tre', 'bang-lang', 'dieu-giay', 'vinh-da', 'dem-sao', 'hoa-mai'] as const;
 export const seasons = ['SPRING', 'SUMMER', 'AUTUMN', 'WINTER'] as const;
-export const MAX_THEMES = 40;
+// The former 40-row catalog can contain 31 custom rows before the eight new seeds arrive.
+export const MAX_THEMES = 48;
 export const themeKey = z.string().min(2).max(40).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).refine(key => key !== 'seasonal', 'seasonal is reserved');
 const color = z.string().regex(/^#[\da-fA-F]{6}$/);
 
