@@ -47,18 +47,36 @@ class AppearanceLocalEdit {
   final AppearanceSnapshot snapshot;
 }
 
+class AppearanceQueuedIntent {
+  const AppearanceQueuedIntent({
+    required this.id,
+    required this.owner,
+    required this.fieldRevs,
+    this.saveSeq,
+  });
+
+  final int id;
+  final AppearanceOwner owner;
+  final Map<AppearanceField, int> fieldRevs;
+  final int? saveSeq;
+}
+
 class AppearanceRequestTicket {
   const AppearanceRequestTicket({
     required this.owner,
     required this.seq,
     required this.baseRevs,
+    required this.baseWriteVersions,
     required this.sentRevs,
+    this.intentId,
   });
 
   final AppearanceOwner owner;
   final int seq;
   final Map<AppearanceField, int> baseRevs;
+  final Map<AppearanceField, int> baseWriteVersions;
   final Map<AppearanceField, int> sentRevs;
+  final int? intentId;
 }
 
 class AppearanceReconcileResult {
@@ -95,12 +113,20 @@ class AppearanceReconciler {
   ThemeMode _themeMode = ThemeMode.system;
   bool _backgroundMotion = true;
 
-  int _revCounter = 0;
+  // Reserve revision 1 for pending edits restored from a previous session's
+  // disk cache so current-session edits/intents always sort strictly newer.
+  static const int _restoredPendingRev = 1;
+
+  int _revCounter = _restoredPendingRev;
   int _requestSeq = 0;
+  int _intentIdCounter = 0;
   int _saveSeq = 0;
   int _stateVersion = 0;
 
   final Map<AppearanceField, int> _fieldRevs = {
+    for (final field in AppearanceField.values) field: 0,
+  };
+  final Map<AppearanceField, int> _writeVersions = {
     for (final field in AppearanceField.values) field: 0,
   };
   final Map<AppearanceField, int> _appliedServerSeq = {
@@ -108,6 +134,7 @@ class AppearanceReconciler {
   };
   final Map<AppearanceField, Object> _pendingValues = {};
   final Map<AppearanceField, int> _pendingRevs = {};
+  final Map<int, AppearanceQueuedIntent> _queuedIntents = {};
 
   AppearanceOwner get owner => _owner;
   String get themeKey => _themeKey;
@@ -165,16 +192,20 @@ class AppearanceReconciler {
     _backgroundMotion = true;
     _pendingValues.clear();
     _pendingRevs.clear();
+    _queuedIntents.clear();
     for (final field in AppearanceField.values) {
       _fieldRevs[field] = 0;
+      _writeVersions[field] = 0;
       _appliedServerSeq[field] = 0;
     }
+    _revCounter = _restoredPendingRev;
     _saveSeq++;
     _stateVersion++;
   }
 
   void dispose(int nextEpoch) {
     _disposed = true;
+    _queuedIntents.clear();
     _owner = AppearanceOwner(
       epoch: nextEpoch,
       accountId: null,
@@ -192,11 +223,15 @@ class AppearanceReconciler {
     required bool markPending,
     bool advanceSaveSeq = true,
   }) {
+    final updatedRevs = <AppearanceField, int>{};
     final trimmedKey = themeKey?.trim();
     if (trimmedKey != null && trimmedKey.isNotEmpty) {
       _themeKey = trimmedKey;
       final rev = ++_revCounter;
       _fieldRevs[AppearanceField.themeKey] = rev;
+      _writeVersions[AppearanceField.themeKey] =
+          (_writeVersions[AppearanceField.themeKey] ?? 0) + 1;
+      updatedRevs[AppearanceField.themeKey] = rev;
       if (markPending) {
         _pendingValues[AppearanceField.themeKey] = trimmedKey;
         _pendingRevs[AppearanceField.themeKey] = rev;
@@ -206,6 +241,9 @@ class AppearanceReconciler {
       _themeMode = themeMode;
       final rev = ++_revCounter;
       _fieldRevs[AppearanceField.themeMode] = rev;
+      _writeVersions[AppearanceField.themeMode] =
+          (_writeVersions[AppearanceField.themeMode] ?? 0) + 1;
+      updatedRevs[AppearanceField.themeMode] = rev;
       if (markPending) {
         _pendingValues[AppearanceField.themeMode] = themeMode.name
             .toUpperCase();
@@ -216,10 +254,16 @@ class AppearanceReconciler {
       _backgroundMotion = backgroundMotion;
       final rev = ++_revCounter;
       _fieldRevs[AppearanceField.backgroundMotion] = rev;
+      _writeVersions[AppearanceField.backgroundMotion] =
+          (_writeVersions[AppearanceField.backgroundMotion] ?? 0) + 1;
+      updatedRevs[AppearanceField.backgroundMotion] = rev;
       if (markPending) {
         _pendingValues[AppearanceField.backgroundMotion] = backgroundMotion;
         _pendingRevs[AppearanceField.backgroundMotion] = rev;
       }
+    }
+    if (updatedRevs.isNotEmpty) {
+      _pruneSupersededIntents(updatedRevs);
     }
     if (advanceSaveSeq) _saveSeq++;
     _stateVersion++;
@@ -230,42 +274,193 @@ class AppearanceReconciler {
     );
   }
 
-  /// Reserves per-field revisions for explicit appearance writes made via
-  /// `saveSettings(...)` before they enter the settings queue.
-  Map<AppearanceField, int> claimFieldsForSave(Set<AppearanceField> fields) {
-    final claimed = <AppearanceField, int>{};
-    for (final field in fields) {
-      final rev = ++_revCounter;
-      _fieldRevs[field] = rev;
-      claimed[field] = rev;
-    }
-    return claimed;
+  /// Registers a queued flush intent holding each pending field's own revision.
+  AppearanceQueuedIntent? enqueuePendingFlush({int? saveSeq}) {
+    if (_pendingValues.isEmpty) return null;
+    final fieldRevs = <AppearanceField, int>{
+      for (final field in _pendingValues.keys)
+        if (_pendingRevs.containsKey(field)) field: _pendingRevs[field]!,
+    };
+    if (fieldRevs.isEmpty) return null;
+    final intent = AppearanceQueuedIntent(
+      id: ++_intentIdCounter,
+      owner: _owner,
+      fieldRevs: Map<AppearanceField, int>.unmodifiable(fieldRevs),
+      saveSeq: saveSeq,
+    );
+    _queuedIntents[intent.id] = intent;
+    return intent;
+  }
+
+  /// Registers a queued explicit save intent (`saveSettings`) with fresh
+  /// per-field revisions without altering committed/pending revisions yet.
+  AppearanceQueuedIntent enqueueExplicitSave(Set<AppearanceField> fields) {
+    final fieldRevs = <AppearanceField, int>{
+      for (final field in fields) field: ++_revCounter,
+    };
+    final intent = AppearanceQueuedIntent(
+      id: ++_intentIdCounter,
+      owner: _owner,
+      fieldRevs: Map<AppearanceField, int>.unmodifiable(fieldRevs),
+    );
+    _queuedIntents[intent.id] = intent;
+    return intent;
+  }
+
+  void finishIntent(AppearanceQueuedIntent? intent) {
+    if (intent == null) return;
+    _queuedIntents.remove(intent.id);
   }
 
   /// Records the revision snapshot current when an outbound request is sent.
   AppearanceRequestTicket beginRequest({
     Map<AppearanceField, int> sentRevs = const {},
+    int? intentId,
   }) {
     final baseRevs = <AppearanceField, int>{
+      for (final field in AppearanceField.values) field: _fieldRevs[field] ?? 0,
+    };
+    final baseWriteVersions = <AppearanceField, int>{
       for (final field in AppearanceField.values)
-        field: sentRevs[field] ?? (_fieldRevs[field] ?? 0),
+        field: _writeVersions[field] ?? 0,
     };
     return AppearanceRequestTicket(
       owner: _owner,
       seq: ++_requestSeq,
       baseRevs: baseRevs,
+      baseWriteVersions: baseWriteVersions,
       sentRevs: Map<AppearanceField, int>.unmodifiable(sentRevs),
+      intentId: intentId,
     );
   }
 
-  /// Records a flush request for the currently pending appearance fields.
-  ({Map<String, dynamic> payload, AppearanceRequestTicket ticket})
-  beginPendingFlush() {
-    final payload = pendingPayload;
-    final sentRevs = <AppearanceField, int>{
-      for (final field in _pendingValues.keys) field: _fieldRevs[field] ?? 0,
-    };
-    return (payload: payload, ticket: beginRequest(sentRevs: sentRevs));
+  /// Builds a flush payload for [intent], dropping any field already synced or
+  /// superseded by a newer local edit or newer queued intent.
+  ({Map<String, dynamic> payload, AppearanceRequestTicket ticket})?
+  preparePendingFlush(AppearanceQueuedIntent intent) {
+    if (!isCurrentOwner(intent.owner)) return null;
+    final activeIntent = _queuedIntents[intent.id];
+    if (activeIntent == null) return null;
+    final payload = <String, dynamic>{};
+    final sentRevs = <AppearanceField, int>{};
+    for (final entry in activeIntent.fieldRevs.entries) {
+      final field = entry.key;
+      final intentRev = entry.value;
+      if (!_pendingValues.containsKey(field)) continue;
+      final pendingRev = _pendingRevs[field];
+      if (pendingRev == null || pendingRev != intentRev) continue;
+      if (_isFieldSuperseded(field, intentRev, excludeIntentId: intent.id)) {
+        continue;
+      }
+      payload[wireKey(field)] = _pendingValues[field];
+      sentRevs[field] = intentRev;
+    }
+    if (payload.isEmpty) return null;
+    return (
+      payload: payload,
+      ticket: beginRequest(sentRevs: sentRevs, intentId: intent.id),
+    );
+  }
+
+  /// Builds an outbound `saveSettings` payload, stripping any appearance field
+  /// superseded by a newer local edit or newer queued intent before sending.
+  ({Map<String, dynamic> payload, AppearanceRequestTicket ticket})?
+  prepareExplicitSave(
+    AppearanceOwner owner,
+    Map<String, dynamic> body, {
+    AppearanceQueuedIntent? intent,
+  }) {
+    if (!isCurrentOwner(owner)) return null;
+    if (intent == null) {
+      return (payload: Map<String, dynamic>.of(body), ticket: beginRequest());
+    }
+    final activeIntent = _queuedIntents[intent.id];
+    final payload = Map<String, dynamic>.of(body);
+    final sentRevs = <AppearanceField, int>{};
+    for (final entry in intent.fieldRevs.entries) {
+      final field = entry.key;
+      final intentRev = entry.value;
+      final stillActive = activeIntent?.fieldRevs[field] == intentRev;
+      if (!stillActive ||
+          _isFieldSuperseded(field, intentRev, excludeIntentId: intent.id)) {
+        _removeFieldKeys(payload, field);
+        continue;
+      }
+      sentRevs[field] = intentRev;
+    }
+    if (payload.isEmpty) return null;
+    return (
+      payload: payload,
+      ticket: beginRequest(sentRevs: sentRevs, intentId: intent.id),
+    );
+  }
+
+  bool _isFieldSuperseded(
+    AppearanceField field,
+    int intentRev, {
+    int? excludeIntentId,
+  }) {
+    if ((_fieldRevs[field] ?? 0) > intentRev) return true;
+    if ((_pendingRevs[field] ?? 0) > intentRev) return true;
+    for (final other in _queuedIntents.values) {
+      if (other.id == excludeIntentId) continue;
+      final otherRev = other.fieldRevs[field];
+      if (otherRev != null && otherRev > intentRev) return true;
+    }
+    return false;
+  }
+
+  void _pruneSupersededIntents(
+    Map<AppearanceField, int> newerRevs, {
+    int? excludeIntentId,
+  }) {
+    if (_queuedIntents.isEmpty || newerRevs.isEmpty) return;
+    final toRemove = <int>[];
+    final toUpdate = <int, AppearanceQueuedIntent>{};
+    for (final entry in _queuedIntents.entries) {
+      if (entry.key == excludeIntentId) continue;
+      final intent = entry.value;
+      var changed = false;
+      final remaining = <AppearanceField, int>{};
+      for (final fieldEntry in intent.fieldRevs.entries) {
+        final newer = newerRevs[fieldEntry.key];
+        if (newer != null && fieldEntry.value < newer) {
+          changed = true;
+        } else {
+          remaining[fieldEntry.key] = fieldEntry.value;
+        }
+      }
+      if (!changed) continue;
+      if (remaining.isEmpty) {
+        toRemove.add(entry.key);
+      } else {
+        toUpdate[entry.key] = AppearanceQueuedIntent(
+          id: intent.id,
+          owner: intent.owner,
+          fieldRevs: Map<AppearanceField, int>.unmodifiable(remaining),
+          saveSeq: intent.saveSeq,
+        );
+      }
+    }
+    for (final id in toRemove) {
+      _queuedIntents.remove(id);
+    }
+    _queuedIntents.addAll(toUpdate);
+  }
+
+  static void _removeFieldKeys(
+    Map<String, dynamic> payload,
+    AppearanceField field,
+  ) {
+    switch (field) {
+      case AppearanceField.themeKey:
+        payload.remove('themeKey');
+      case AppearanceField.themeMode:
+        payload.remove('theme');
+        payload.remove('themeMode');
+      case AppearanceField.backgroundMotion:
+        payload.remove('backgroundMotion');
+    }
   }
 
   /// Resets all appearance preferences to defaults (e.g. `clearPersistedData`)
@@ -273,10 +468,12 @@ class AppearanceReconciler {
   AppearanceRequestTicket resetSettings() {
     _pendingValues.clear();
     _pendingRevs.clear();
+    _queuedIntents.clear();
     final sentRevs = <AppearanceField, int>{};
     for (final field in AppearanceField.values) {
       final rev = ++_revCounter;
       _fieldRevs[field] = rev;
+      _writeVersions[field] = (_writeVersions[field] ?? 0) + 1;
       sentRevs[field] = rev;
     }
     _saveSeq++;
@@ -299,6 +496,7 @@ class AppearanceReconciler {
 
     for (final field in AppearanceField.values) {
       if ((_fieldRevs[field] ?? 0) != 0 ||
+          (_writeVersions[field] ?? 0) != 0 ||
           (_appliedServerSeq[field] ?? 0) != 0 ||
           _pendingValues.containsKey(field)) {
         continue;
@@ -329,10 +527,10 @@ class AppearanceReconciler {
         final trimmed = raw.trim();
         _themeKey = trimmed;
         if (asPending) {
-          final rev = ++_revCounter;
-          _fieldRevs[field] = rev;
+          _fieldRevs[field] = _restoredPendingRev;
+          _writeVersions[field] = (_writeVersions[field] ?? 0) + 1;
           _pendingValues[field] = trimmed;
-          _pendingRevs[field] = rev;
+          _pendingRevs[field] = _restoredPendingRev;
         }
         return true;
       case AppearanceField.themeMode:
@@ -345,10 +543,10 @@ class AppearanceReconciler {
         }
         _themeMode = _parseThemeMode(normalized);
         if (asPending) {
-          final rev = ++_revCounter;
-          _fieldRevs[field] = rev;
+          _fieldRevs[field] = _restoredPendingRev;
+          _writeVersions[field] = (_writeVersions[field] ?? 0) + 1;
           _pendingValues[field] = normalized;
-          _pendingRevs[field] = rev;
+          _pendingRevs[field] = _restoredPendingRev;
         }
         return true;
       case AppearanceField.backgroundMotion:
@@ -356,10 +554,10 @@ class AppearanceReconciler {
         if (raw is! bool) return false;
         _backgroundMotion = raw;
         if (asPending) {
-          final rev = ++_revCounter;
-          _fieldRevs[field] = rev;
+          _fieldRevs[field] = _restoredPendingRev;
+          _writeVersions[field] = (_writeVersions[field] ?? 0) + 1;
           _pendingValues[field] = raw;
-          _pendingRevs[field] = rev;
+          _pendingRevs[field] = _restoredPendingRev;
         }
         return true;
     }
@@ -385,41 +583,56 @@ class AppearanceReconciler {
     }
 
     final effectiveSentRevs = ackRevs ?? ticket.sentRevs;
+    final committedRevs = <AppearanceField, int>{};
     var anyFieldApplied = false;
     var ackedAny = false;
 
     for (final field in AppearanceField.values) {
       final sentRev = effectiveSentRevs[field];
-      final expectedRev = sentRev ?? (ticket.baseRevs[field] ?? 0);
       final currentRev = _fieldRevs[field] ?? 0;
 
-      if (expectedRev != currentRev) continue;
-
       if (sentRev != null) {
+        if (currentRev > sentRev) continue;
         final pendingRev = _pendingRevs[field];
+        if (pendingRev != null && pendingRev > sentRev) continue;
+
         if (pendingRev != null && pendingRev <= sentRev) {
           _pendingValues.remove(field);
           _pendingRevs.remove(field);
           ackedAny = true;
         }
-      }
 
-      if (_pendingValues.containsKey(field)) continue;
+        _applyServerField(field, settings);
+        if (sentRev > currentRev) {
+          _fieldRevs[field] = sentRev;
+        }
+        // Commit advances the write version so concurrent reads started before
+        // this write landed cannot revert it, without blocking newer writes.
+        _writeVersions[field] = (_writeVersions[field] ?? 0) + 1;
+        committedRevs[field] = sentRev;
+        if (ticket.seq > (_appliedServerSeq[field] ?? 0)) {
+          _appliedServerSeq[field] = ticket.seq;
+        }
+        anyFieldApplied = true;
+      } else {
+        if (_pendingValues.containsKey(field)) continue;
+        if ((ticket.baseRevs[field] ?? 0) != currentRev) continue;
+        if ((ticket.baseWriteVersions[field] ?? 0) !=
+            (_writeVersions[field] ?? 0)) {
+          continue;
+        }
+        if (ticket.seq < (_appliedServerSeq[field] ?? 0)) continue;
 
-      if (sentRev == null && ticket.seq < (_appliedServerSeq[field] ?? 0)) {
-        continue;
+        _applyServerField(field, settings);
+        if (ticket.seq > (_appliedServerSeq[field] ?? 0)) {
+          _appliedServerSeq[field] = ticket.seq;
+        }
+        anyFieldApplied = true;
       }
+    }
 
-      _applyServerField(field, settings);
-      if (sentRev != null) {
-        // Commit advances the field revision so any concurrent read started
-        // before this write landed (e.g. a stale bootstrap GET) cannot revert it.
-        _fieldRevs[field] = ++_revCounter;
-      }
-      if (ticket.seq > (_appliedServerSeq[field] ?? 0)) {
-        _appliedServerSeq[field] = ticket.seq;
-      }
-      anyFieldApplied = true;
+    if (committedRevs.isNotEmpty) {
+      _pruneSupersededIntents(committedRevs, excludeIntentId: ticket.intentId);
     }
 
     final shouldPersist = anyFieldApplied || ackedAny;

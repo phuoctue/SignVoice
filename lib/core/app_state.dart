@@ -991,6 +991,15 @@ class AppState extends ChangeNotifier {
     int? saveSeq,
     bool alreadyCounted = false,
   }) {
+    final intent = _appearance.enqueuePendingFlush(saveSeq: saveSeq);
+    if (intent == null) {
+      if (alreadyCounted &&
+          owner.epoch == _epoch &&
+          _activeAppearanceSaves > 0) {
+        _activeAppearanceSaves--;
+      }
+      return Future.value(saveSeq == null);
+    }
     if (!alreadyCounted) _activeAppearanceSaves++;
     final result = Completer<bool>();
     _settingsQueue = _settingsQueue.then((_) async {
@@ -1003,11 +1012,11 @@ class AppState extends ChangeNotifier {
           result.complete(false);
           return;
         }
-        if (!_appearance.hasPending) {
-          result.complete(true);
+        final flush = _appearance.preparePendingFlush(intent);
+        if (flush == null) {
+          result.complete(saveSeq == null);
           return;
         }
-        final flush = _appearance.beginPendingFlush();
         Future<void> run(int captured) async {
           if (captured != owner.epoch || !_appearance.isCurrentOwner(owner)) {
             return;
@@ -1037,6 +1046,7 @@ class AppState extends ChangeNotifier {
         }
         result.complete(saved);
       } finally {
+        _appearance.finishIntent(intent);
         if (owner.epoch == _epoch && _activeAppearanceSaves > 0) {
           _activeAppearanceSaves--;
         }
@@ -1052,68 +1062,82 @@ class AppState extends ChangeNotifier {
     }
     final owner = _appearance.owner;
     final touchedFields = AppearanceReconciler.fieldsIn(body);
-    final claimedSentRevs = touchedFields.isEmpty
-        ? const <AppearanceField, int>{}
-        : _appearance.claimFieldsForSave(touchedFields);
-    return _enqueueSettingsSave(
-      body,
-      owner: owner,
-      claimedSentRevs: claimedSentRevs,
-    );
+    final intent = touchedFields.isEmpty
+        ? null
+        : _appearance.enqueueExplicitSave(touchedFields);
+    return _enqueueSettingsSave(body, owner: owner, intent: intent);
   }
 
   Future<bool> _enqueueSettingsSave(
     Map<String, dynamic> body, {
     required AppearanceOwner owner,
-    Map<AppearanceField, int> claimedSentRevs = const {},
+    AppearanceQueuedIntent? intent,
   }) {
     final result = Completer<bool>();
     _settingsQueue = _settingsQueue.then((_) async {
-      if (!_appearance.isCurrentOwner(owner)) {
-        result.complete(false);
-        return;
+      try {
+        if (!_appearance.isCurrentOwner(owner)) {
+          result.complete(false);
+          return;
+        }
+        final prepared = _appearance.prepareExplicitSave(
+          owner,
+          body,
+          intent: intent,
+        );
+        if (prepared == null) {
+          result.complete(false);
+          return;
+        }
+        final saved = await _mutate((captured) async {
+          if (captured != owner.epoch || !_appearance.isCurrentOwner(owner)) {
+            return;
+          }
+          if (owner.isGuest &&
+              prepared.payload.keys.every(GuestPreferences.fields.contains)) {
+            await GuestPreferences.save(
+              prepared.payload,
+              shouldWrite: () => _appearance.isCurrentOwner(owner),
+            );
+            if (!_appearance.isCurrentOwner(owner)) return;
+            update(
+              () => _applySettings(
+                {..._currentSettingsSnapshot(), ...prepared.payload},
+                ticket: prepared.ticket,
+              ),
+            );
+            return;
+          }
+          if (service == null) {
+            update(
+              () => _applySettings(
+                {..._currentSettingsSnapshot(), ...prepared.payload},
+                ticket: prepared.ticket,
+              ),
+            );
+            return;
+          }
+          final settings = await service!.saveSettings(prepared.payload);
+          if (_appearance.isCurrentOwner(owner)) {
+            update(() => _applySettings(settings, ticket: prepared.ticket));
+          }
+        });
+        _appearance.finishIntent(intent);
+        if (!owner.isGuest &&
+            _appearance.isCurrentOwner(owner) &&
+            _appearance.hasPending &&
+            _activeAppearanceSaves == 0) {
+          if (saved) {
+            unawaited(retryAppearance());
+          } else {
+            _retryAppearanceLater(owner.epoch);
+          }
+        }
+        result.complete(saved);
+      } finally {
+        _appearance.finishIntent(intent);
+        if (!result.isCompleted) result.complete(false);
       }
-      final saved = await _mutate((captured) async {
-        if (captured != owner.epoch || !_appearance.isCurrentOwner(owner)) {
-          return;
-        }
-        final ticket = _appearance.beginRequest(sentRevs: claimedSentRevs);
-        if (owner.isGuest && body.keys.every(GuestPreferences.fields.contains)) {
-          await GuestPreferences.save(
-            body,
-            shouldWrite: () => _appearance.isCurrentOwner(owner),
-          );
-          if (!_appearance.isCurrentOwner(owner)) return;
-          update(
-            () => _applySettings(
-              {..._currentSettingsSnapshot(), ...body},
-              ticket: ticket,
-            ),
-          );
-          return;
-        }
-        if (service == null) {
-          update(
-            () => _applySettings(
-              {..._currentSettingsSnapshot(), ...body},
-              ticket: ticket,
-            ),
-          );
-          return;
-        }
-        final settings = await service!.saveSettings(body);
-        if (_appearance.isCurrentOwner(owner)) {
-          update(() => _applySettings(settings, ticket: ticket));
-        }
-      });
-      if (saved &&
-          !owner.isGuest &&
-          _appearance.isCurrentOwner(owner) &&
-          _appearance.hasPending &&
-          _activeAppearanceSaves == 0) {
-        unawaited(retryAppearance());
-      }
-      result.complete(saved);
     });
     return result.future;
   }
