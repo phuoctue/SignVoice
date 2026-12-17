@@ -48,6 +48,15 @@ class AppearanceService {
 
   static Future<Map<String, Map<String, dynamic>>>
   loadAccountThemePrefs() async {
+    final pendingWrite = _accountPrefsWriteQueue;
+    if (pendingWrite != null) {
+      await pendingWrite.catchError((_) {});
+    }
+    return _readAccountThemePrefs();
+  }
+
+  static Future<Map<String, Map<String, dynamic>>>
+  _readAccountThemePrefs() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(accountPrefsKey);
@@ -72,19 +81,21 @@ class AppearanceService {
     String accountId,
   ) async => (await loadAccountThemePrefs())[accountId] ?? {};
 
-  static Future<void> _accountPrefsWriteQueue = Future<void>.value();
+  static Future<void>? _accountPrefsWriteQueue;
 
   Future<bool> persistAccountThemePrefs(
     String accountId, {
     required String themeKey,
     required String themeMode,
     required bool backgroundMotion,
+    Map<String, dynamic>? pending,
     bool Function()? shouldWrite,
   }) => saveAccountThemePrefs(
     accountId,
     themeKey: themeKey,
     themeMode: themeMode,
     backgroundMotion: backgroundMotion,
+    pending: pending,
     shouldWrite: shouldWrite,
   );
 
@@ -93,11 +104,14 @@ class AppearanceService {
     required String themeKey,
     required String themeMode,
     required bool backgroundMotion,
+    Map<String, dynamic>? pending,
     bool Function()? shouldWrite,
   }) {
     if (accountId.trim().isEmpty) return Future.value(false);
     final result = Completer<bool>();
-    _accountPrefsWriteQueue = _accountPrefsWriteQueue.then((_) async {
+    final prev = _accountPrefsWriteQueue;
+    late final Future<void> next;
+    next = (prev ?? Future<void>.value()).then((_) async {
       try {
         if (shouldWrite != null && !shouldWrite()) {
           result.complete(false);
@@ -108,7 +122,7 @@ class AppearanceService {
           result.complete(false);
           return;
         }
-        final all = await loadAccountThemePrefs();
+        final all = await _readAccountThemePrefs();
         if (shouldWrite != null && !shouldWrite()) {
           result.complete(false);
           return;
@@ -117,14 +131,21 @@ class AppearanceService {
           'themeKey': themeKey,
           'theme': themeMode,
           'backgroundMotion': backgroundMotion,
+          if (pending != null && pending.isNotEmpty)
+            'pending': Map<String, dynamic>.from(pending),
         };
         await prefs.setString(accountPrefsKey, jsonEncode(all));
         result.complete(true);
       } catch (_) {
         // Local device preference cache is optional.
         if (!result.isCompleted) result.complete(false);
+      } finally {
+        if (identical(_accountPrefsWriteQueue, next)) {
+          _accountPrefsWriteQueue = null;
+        }
       }
     });
+    _accountPrefsWriteQueue = next;
     return result.future;
   }
 }

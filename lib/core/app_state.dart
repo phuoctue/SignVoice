@@ -152,20 +152,65 @@ class AppState extends ChangeNotifier {
   String themeKey = 'default';
   bool backgroundMotion = true;
   AppearanceConfig appearance = builtInAppearanceConfig;
-  static const _appearanceKeys = {
-    'theme',
-    'themeMode',
-    'themeKey',
-    'backgroundMotion',
-  };
-
   Map<String, Map<String, dynamic>> _accountThemePrefs = {};
   bool _accountThemePrefsLoaded = false;
   bool _hasThemeEditInEpoch = false;
   int _appearanceRevision = 0;
   int _appearanceSaveRevision = 0;
+  final Map<String, dynamic> _pendingAppearance = {};
+  final Map<String, int> _pendingAppearanceRevs = {};
+  int _activeAppearanceSaves = 0;
+  Timer? _appearanceRetry;
   DateTime? _appearanceFetchedAt;
   Future<void>? _appearanceRefresh;
+
+  static Set<String> _appearanceKeysIn(Map<String, dynamic> body) => {
+    if (body.containsKey('themeKey')) 'themeKey',
+    if (body.containsKey('theme') || body.containsKey('themeMode')) 'theme',
+    if (body.containsKey('backgroundMotion')) 'backgroundMotion',
+  };
+
+  void _retryAppearanceLater(int epoch) {
+    _appearanceRetry?.cancel();
+    _appearanceRetry = Timer(const Duration(seconds: 30), () {
+      if (isCurrent(epoch)) unawaited(retryAppearance());
+    });
+  }
+
+  bool _ackPendingAppearance(Map<String, int> sentRevs) {
+    var cleared = false;
+    for (final entry in sentRevs.entries) {
+      final currentRev = _pendingAppearanceRevs[entry.key];
+      if (currentRev != null && currentRev <= entry.value) {
+        _pendingAppearance.remove(entry.key);
+        _pendingAppearanceRevs.remove(entry.key);
+        cleared = true;
+      }
+    }
+    if (_pendingAppearance.isEmpty) {
+      _appearanceRetry?.cancel();
+      _appearanceRetry = null;
+    }
+    return cleared;
+  }
+
+  void _persistCurrentThemePrefs({
+    required int epoch,
+    required String ownerId,
+    int? appearanceRev,
+  }) {
+    unawaited(
+      _persistThemePrefs(
+        epoch: epoch,
+        ownerId: ownerId,
+        appearanceRev: appearanceRev ?? _appearanceRevision,
+        themeKey: themeKey,
+        themeMode: themeMode.name.toUpperCase(),
+        backgroundMotion: backgroundMotion,
+        pending: Map<String, dynamic>.of(_pendingAppearance),
+      ),
+    );
+  }
 
   bool _isSameOwner(int epoch, String? ownerId, bool isGuest) =>
       !_disposed &&
@@ -205,7 +250,9 @@ class AppState extends ChangeNotifier {
     final ownerId = _accountId!;
     if (_accountThemePrefsLoaded) {
       final saved = _accountThemePrefs[ownerId];
-      if (saved != null && saved.isNotEmpty) _applyLocalThemePrefs(saved);
+      if (saved != null && saved.isNotEmpty) {
+        _applyLocalThemePrefs(saved, restorePending: true);
+      }
       return;
     }
     final epoch = _epoch;
@@ -223,14 +270,17 @@ class AppState extends ChangeNotifier {
         }
         final saved = _accountThemePrefs[ownerId];
         if (saved != null && saved.isNotEmpty) {
-          _applyLocalThemePrefs(saved);
+          _applyLocalThemePrefs(saved, restorePending: true);
           notifyListeners();
         }
       }),
     );
   }
 
-  void _applyLocalThemePrefs(Map<String, dynamic> prefs) {
+  void _applyLocalThemePrefs(
+    Map<String, dynamic> prefs, {
+    bool restorePending = false,
+  }) {
     final rawMode = prefs['themeMode'] ?? prefs['theme'];
     if (rawMode is String) {
       themeMode = switch (rawMode.toUpperCase()) {
@@ -246,6 +296,35 @@ class AppState extends ChangeNotifier {
     if (prefs['backgroundMotion'] is bool) {
       backgroundMotion = prefs['backgroundMotion'] as bool;
     }
+    if (restorePending && prefs['pending'] is Map) {
+      final pending = prefs['pending'] as Map;
+      final pendingKey = pending['themeKey'];
+      if (pendingKey is String && pendingKey.trim().isNotEmpty) {
+        final trimmed = pendingKey.trim();
+        themeKey = trimmed;
+        _pendingAppearance['themeKey'] = trimmed;
+        _pendingAppearanceRevs['themeKey'] = _appearanceRevision;
+      }
+      final pendingMode = pending['themeMode'] ?? pending['theme'];
+      if (pendingMode is String) {
+        final normalized = pendingMode.toUpperCase();
+        if (const ['LIGHT', 'DARK', 'SYSTEM'].contains(normalized)) {
+          themeMode = switch (normalized) {
+            'LIGHT' => ThemeMode.light,
+            'DARK' => ThemeMode.dark,
+            _ => ThemeMode.system,
+          };
+          _pendingAppearance['theme'] = normalized;
+          _pendingAppearanceRevs['theme'] = _appearanceRevision;
+        }
+      }
+      final pendingMotion = pending['backgroundMotion'];
+      if (pendingMotion is bool) {
+        backgroundMotion = pendingMotion;
+        _pendingAppearance['backgroundMotion'] = pendingMotion;
+        _pendingAppearanceRevs['backgroundMotion'] = _appearanceRevision;
+      }
+    }
   }
 
   Future<void> _persistThemePrefs({
@@ -255,11 +334,15 @@ class AppState extends ChangeNotifier {
     required String themeKey,
     required String themeMode,
     required bool backgroundMotion,
+    Map<String, dynamic>? pending,
   }) async {
     bool canWrite() =>
         _isSameOwner(epoch, ownerId, false) &&
         appearanceRev == _appearanceRevision;
     if (!canWrite()) return;
+    final pendingCopy = pending == null || pending.isEmpty
+        ? null
+        : Map<String, dynamic>.of(pending);
     final writer =
         _appearanceService?.persistAccountThemePrefs ??
         AppearanceService.saveAccountThemePrefs;
@@ -268,6 +351,7 @@ class AppState extends ChangeNotifier {
       themeKey: themeKey,
       themeMode: themeMode,
       backgroundMotion: backgroundMotion,
+      pending: pendingCopy,
       shouldWrite: canWrite,
     );
     if (written && canWrite()) {
@@ -275,6 +359,7 @@ class AppState extends ChangeNotifier {
         'themeKey': themeKey,
         'theme': themeMode,
         'backgroundMotion': backgroundMotion,
+        'pending': ?pendingCopy,
       };
       _accountThemePrefsLoaded = true;
     }
@@ -416,6 +501,11 @@ class AppState extends ChangeNotifier {
           _pendingLanguage = null;
           await _persistLocale();
         }
+        if (!guest &&
+            _pendingAppearance.isNotEmpty &&
+            _activeAppearanceSaves == 0) {
+          unawaited(retryAppearance());
+        }
         result.complete(true);
       } catch (_) {
         if (isCurrent(epoch) && _pendingLanguage != null) {
@@ -531,6 +621,11 @@ class AppState extends ChangeNotifier {
     themeKey = 'default';
     backgroundMotion = true;
     _hasThemeEditInEpoch = false;
+    _pendingAppearance.clear();
+    _pendingAppearanceRevs.clear();
+    _activeAppearanceSaves = 0;
+    _appearanceRetry?.cancel();
+    _appearanceRetry = null;
     fontScale = 1;
     speechSpeed = 1;
     speechPitch = 1;
@@ -658,29 +753,30 @@ class AppState extends ChangeNotifier {
     );
     if (locale != previousLocale) unawaited(_persistLocale());
     if (applyAppearance) {
-      final rawMode = settings['themeMode'] ?? settings['theme'];
-      themeMode = switch (rawMode) {
-        'LIGHT' => ThemeMode.light,
-        'DARK' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
-      final rawThemeKey = settings['themeKey'];
-      themeKey = rawThemeKey is String && rawThemeKey.trim().isNotEmpty
-          ? rawThemeKey.trim()
-          : 'default';
-      backgroundMotion = settings['backgroundMotion'] != false;
+      if (!_pendingAppearance.containsKey('theme')) {
+        final rawMode = settings['themeMode'] ?? settings['theme'];
+        themeMode = switch (rawMode) {
+          'LIGHT' => ThemeMode.light,
+          'DARK' => ThemeMode.dark,
+          _ => ThemeMode.system,
+        };
+      }
+      if (!_pendingAppearance.containsKey('themeKey')) {
+        final rawThemeKey = settings['themeKey'];
+        themeKey = rawThemeKey is String && rawThemeKey.trim().isNotEmpty
+            ? rawThemeKey.trim()
+            : 'default';
+      }
+      if (!_pendingAppearance.containsKey('backgroundMotion')) {
+        backgroundMotion = settings['backgroundMotion'] != false;
+      }
       _hasThemeEditInEpoch = true;
       final targetOwner = ownerId ?? _accountId;
       if (!guest && targetOwner != null) {
-        unawaited(
-          _persistThemePrefs(
-            epoch: ownerEpoch ?? _epoch,
-            ownerId: targetOwner,
-            appearanceRev: appearanceRev ?? _appearanceRevision,
-            themeKey: themeKey,
-            themeMode: themeMode.name.toUpperCase(),
-            backgroundMotion: backgroundMotion,
-          ),
+        _persistCurrentThemePrefs(
+          epoch: ownerEpoch ?? _epoch,
+          ownerId: targetOwner,
+          appearanceRev: appearanceRev ?? _appearanceRevision,
         );
       }
     }
@@ -766,7 +862,15 @@ class AppState extends ChangeNotifier {
               revision != _revision) {
             return false;
           }
-          if (error == null) await GuestPreferences.consume(pending);
+          if (error == null) {
+            final transferred = _appearanceKeysIn(pending);
+            if (transferred.isNotEmpty) {
+              _ackPendingAppearance({
+                for (final key in transferred) key: appearanceRev,
+              });
+            }
+            await GuestPreferences.consume(pending);
+          }
         }
       }
       if (!isCurrent(epoch) || load != _loadEpoch || revision != _revision) {
@@ -816,6 +920,13 @@ class AppState extends ChangeNotifier {
         _historyLoadedAt = lastSync;
       });
       if (locale != previousLocale) await _persistLocale();
+      if (!guest &&
+          isCurrent(epoch) &&
+          load == _loadEpoch &&
+          _pendingAppearance.isNotEmpty &&
+          _activeAppearanceSaves == 0) {
+        await retryAppearance();
+      }
       return isCurrent(epoch) && load == _loadEpoch;
     } catch (failure) {
       if (isCurrent(epoch) && load == _loadEpoch) {
@@ -895,8 +1006,9 @@ class AppState extends ChangeNotifier {
     ThemeMode? themeMode,
     bool? backgroundMotion,
   }) async {
+    final trimmedKey = themeKey?.trim();
     final changes = <String, dynamic>{
-      if (themeKey != null) 'themeKey': themeKey.trim(),
+      if (trimmedKey != null && trimmedKey.isNotEmpty) 'themeKey': trimmedKey,
       if (themeMode != null) 'theme': themeMode.name.toUpperCase(),
       'backgroundMotion': ?backgroundMotion,
     };
@@ -908,11 +1020,19 @@ class AppState extends ChangeNotifier {
     final saveRev = ++_appearanceSaveRevision;
     update(() {
       _hasThemeEditInEpoch = true;
-      if (themeKey != null && themeKey.trim().isNotEmpty) {
-        this.themeKey = themeKey.trim();
+      if (trimmedKey != null && trimmedKey.isNotEmpty) {
+        this.themeKey = trimmedKey;
       }
       if (themeMode != null) this.themeMode = themeMode;
       if (backgroundMotion != null) this.backgroundMotion = backgroundMotion;
+      if (!isGuest && ownerId != null && service != null) {
+        for (final entry in changes.entries) {
+          _pendingAppearance[entry.key] = entry.value;
+          _pendingAppearanceRevs[entry.key] = appearanceRev;
+        }
+        _appearanceRetry?.cancel();
+        _appearanceRetry = null;
+      }
     });
     final nextThemeKey = this.themeKey;
     final nextThemeMode = this.themeMode.name.toUpperCase();
@@ -924,29 +1044,135 @@ class AppState extends ChangeNotifier {
       );
       return _isSameOwner(epoch, ownerId, isGuest);
     }
-    await _persistThemePrefs(
+    final willSync = service != null;
+    if (willSync) _activeAppearanceSaves++;
+    try {
+      await _persistThemePrefs(
+        epoch: epoch,
+        ownerId: ownerId,
+        appearanceRev: appearanceRev,
+        themeKey: nextThemeKey,
+        themeMode: nextThemeMode,
+        backgroundMotion: nextBackgroundMotion,
+        pending: Map<String, dynamic>.of(_pendingAppearance),
+      );
+    } catch (_) {
+      if (willSync && epoch == _epoch && _activeAppearanceSaves > 0) {
+        _activeAppearanceSaves--;
+      }
+      rethrow;
+    }
+    if (!_isSameOwner(epoch, ownerId, isGuest) ||
+        saveRev != _appearanceSaveRevision) {
+      if (willSync && epoch == _epoch && _activeAppearanceSaves > 0) {
+        _activeAppearanceSaves--;
+      }
+      return false;
+    }
+    if (!willSync) return true;
+    return _enqueueAppearanceFlush(
       epoch: epoch,
       ownerId: ownerId,
-      appearanceRev: appearanceRev,
-      themeKey: nextThemeKey,
-      themeMode: nextThemeMode,
-      backgroundMotion: nextBackgroundMotion,
-    );
-    if (!_isSameOwner(epoch, ownerId, isGuest)) return false;
-    if (saveRev != _appearanceSaveRevision) return false;
-    if (service == null) return true;
-    return _enqueueSettingsSave(
-      {
-        'themeKey': nextThemeKey,
-        'theme': nextThemeMode,
-        'backgroundMotion': nextBackgroundMotion,
-      },
-      epoch: epoch,
-      ownerId: ownerId,
-      isGuest: isGuest,
-      appearanceRev: appearanceRev,
       appearanceSaveRev: saveRev,
+      reportError: true,
+      alreadyCounted: true,
     );
+  }
+
+  Future<bool> retryAppearance() {
+    if (_disposed ||
+        service == null ||
+        _accountId == null ||
+        guest ||
+        !ready ||
+        _pendingAppearance.isEmpty) {
+      return Future.value(true);
+    }
+    if (_activeAppearanceSaves > 0) return Future.value(false);
+    return _enqueueAppearanceFlush(
+      epoch: _epoch,
+      ownerId: _accountId!,
+      reportError: false,
+    );
+  }
+
+  Future<bool> _enqueueAppearanceFlush({
+    required int epoch,
+    required String ownerId,
+    required bool reportError,
+    int? appearanceSaveRev,
+    bool alreadyCounted = false,
+  }) {
+    if (!alreadyCounted) _activeAppearanceSaves++;
+    final result = Completer<bool>();
+    _settingsQueue = _settingsQueue.then((_) async {
+      try {
+        if (!_isSameOwner(epoch, ownerId, false)) {
+          result.complete(false);
+          return;
+        }
+        if (appearanceSaveRev != null &&
+            appearanceSaveRev != _appearanceSaveRevision) {
+          result.complete(false);
+          return;
+        }
+        if (_pendingAppearance.isEmpty) {
+          result.complete(true);
+          return;
+        }
+        final payload = Map<String, dynamic>.of(_pendingAppearance);
+        final sentRevs = <String, int>{
+          for (final key in payload.keys)
+            if (_pendingAppearanceRevs.containsKey(key))
+              key: _pendingAppearanceRevs[key]!,
+        };
+        final appearanceRev = _appearanceRevision;
+        Future<void> run(int captured) async {
+          if (!_isSameOwner(captured, ownerId, false)) return;
+          final settings = await service!.saveSettings(payload);
+          if (!_isSameOwner(captured, ownerId, false)) return;
+          final cleared = _ackPendingAppearance(sentRevs);
+          update(() {
+            _applySettings(
+              settings,
+              applyAppearance: appearanceRev == _appearanceRevision,
+              ownerEpoch: captured,
+              ownerId: ownerId,
+              appearanceRev: appearanceRev,
+            );
+            if (cleared && appearanceRev != _appearanceRevision) {
+              _persistCurrentThemePrefs(epoch: captured, ownerId: ownerId);
+            }
+          });
+        }
+
+        late final bool saved;
+        if (reportError) {
+          saved = await _mutate(run);
+        } else if (!ready) {
+          saved = false;
+        } else {
+          try {
+            await run(epoch);
+            saved = _isSameOwner(epoch, ownerId, false);
+          } catch (_) {
+            saved = false;
+          }
+        }
+        if (!saved &&
+            _isSameOwner(epoch, ownerId, false) &&
+            _pendingAppearance.isNotEmpty) {
+          _retryAppearanceLater(epoch);
+        }
+        result.complete(saved);
+      } finally {
+        if (epoch == _epoch && _activeAppearanceSaves > 0) {
+          _activeAppearanceSaves--;
+        }
+        if (!result.isCompleted) result.complete(false);
+      }
+    });
+    return result.future;
   }
 
   Future<bool> saveSettings(Map<String, dynamic> body) {
@@ -956,16 +1182,21 @@ class AppState extends ChangeNotifier {
     final epoch = _epoch;
     final ownerId = _accountId;
     final isGuest = guest;
-    if (body.keys.any(_appearanceKeys.contains)) {
+    final touchedAppearance = _appearanceKeysIn(body);
+    if (touchedAppearance.isNotEmpty) {
       _appearanceRevision++;
     }
     final appearanceRev = _appearanceRevision;
+    final sentAppearanceRevs = {
+      for (final key in touchedAppearance) key: appearanceRev,
+    };
     return _enqueueSettingsSave(
       body,
       epoch: epoch,
       ownerId: ownerId,
       isGuest: isGuest,
       appearanceRev: appearanceRev,
+      sentAppearanceRevs: sentAppearanceRevs,
     );
   }
 
@@ -975,7 +1206,7 @@ class AppState extends ChangeNotifier {
     required String? ownerId,
     required bool isGuest,
     required int appearanceRev,
-    int? appearanceSaveRev,
+    Map<String, int> sentAppearanceRevs = const {},
   }) {
     final result = Completer<bool>();
     _settingsQueue = _settingsQueue.then((_) async {
@@ -983,57 +1214,66 @@ class AppState extends ChangeNotifier {
         result.complete(false);
         return;
       }
-      if (appearanceSaveRev != null &&
-          appearanceSaveRev != _appearanceSaveRevision) {
-        result.complete(false);
-        return;
-      }
-      result.complete(
-        await _mutate((captured) async {
+      final saved = await _mutate((captured) async {
+        if (!_isSameOwner(epoch, ownerId, isGuest)) return;
+        if (isGuest && body.keys.every(GuestPreferences.fields.contains)) {
+          await GuestPreferences.save(
+            body,
+            shouldWrite: () => _isSameOwner(epoch, ownerId, isGuest),
+          );
           if (!_isSameOwner(epoch, ownerId, isGuest)) return;
-          if (isGuest && body.keys.every(GuestPreferences.fields.contains)) {
-            await GuestPreferences.save(
-              body,
-              shouldWrite: () => _isSameOwner(epoch, ownerId, isGuest),
+          update(
+            () => _applySettings(
+              {..._currentSettingsSnapshot(), ...body},
+              applyAppearance: appearanceRev == _appearanceRevision,
+              ownerEpoch: epoch,
+              ownerId: ownerId,
+              appearanceRev: appearanceRev,
+            ),
+          );
+          return;
+        }
+        if (service == null) {
+          update(
+            () => _applySettings(
+              {..._currentSettingsSnapshot(), ...body},
+              applyAppearance: appearanceRev == _appearanceRevision,
+              ownerEpoch: epoch,
+              ownerId: ownerId,
+              appearanceRev: appearanceRev,
+            ),
+          );
+          return;
+        }
+        final settings = await service!.saveSettings(body);
+        if (_isSameOwner(captured, ownerId, isGuest)) {
+          final cleared = !isGuest && sentAppearanceRevs.isNotEmpty
+              ? _ackPendingAppearance(sentAppearanceRevs)
+              : false;
+          update(() {
+            _applySettings(
+              settings,
+              applyAppearance: appearanceRev == _appearanceRevision,
+              ownerEpoch: captured,
+              ownerId: ownerId,
+              appearanceRev: appearanceRev,
             );
-            if (!_isSameOwner(epoch, ownerId, isGuest)) return;
-            update(
-              () => _applySettings(
-                {..._currentSettingsSnapshot(), ...body},
-                applyAppearance: appearanceRev == _appearanceRevision,
-                ownerEpoch: epoch,
-                ownerId: ownerId,
-                appearanceRev: appearanceRev,
-              ),
-            );
-            return;
-          }
-          if (service == null) {
-            update(
-              () => _applySettings(
-                {..._currentSettingsSnapshot(), ...body},
-                applyAppearance: appearanceRev == _appearanceRevision,
-                ownerEpoch: epoch,
-                ownerId: ownerId,
-                appearanceRev: appearanceRev,
-              ),
-            );
-            return;
-          }
-          final settings = await service!.saveSettings(body);
-          if (_isSameOwner(captured, ownerId, isGuest)) {
-            update(
-              () => _applySettings(
-                settings,
-                applyAppearance: appearanceRev == _appearanceRevision,
-                ownerEpoch: captured,
-                ownerId: ownerId,
-                appearanceRev: appearanceRev,
-              ),
-            );
-          }
-        }),
-      );
+            if (cleared &&
+                ownerId != null &&
+                appearanceRev != _appearanceRevision) {
+              _persistCurrentThemePrefs(epoch: captured, ownerId: ownerId);
+            }
+          });
+        }
+      });
+      if (saved &&
+          !isGuest &&
+          _isSameOwner(epoch, ownerId, isGuest) &&
+          _pendingAppearance.isNotEmpty &&
+          _activeAppearanceSaves == 0) {
+        unawaited(retryAppearance());
+      }
+      result.complete(saved);
     });
     return result.future;
   }
@@ -1229,6 +1469,10 @@ class AppState extends ChangeNotifier {
         selectedHistoryId = null;
         final appearanceRev = ++_appearanceRevision;
         _appearanceSaveRevision++;
+        _pendingAppearance.clear();
+        _pendingAppearanceRevs.clear();
+        _appearanceRetry?.cancel();
+        _appearanceRetry = null;
         _applySettings(
           {},
           ownerEpoch: epoch,
@@ -1247,6 +1491,7 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _localeRetry?.cancel();
+    _appearanceRetry?.cancel();
     _disposed = true;
     _epoch++;
     _appearanceRevision++;

@@ -230,6 +230,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
   void didChangeAppLifecycleState(AppLifecycleState lifecycle) {
     if (lifecycle == AppLifecycleState.resumed) {
       unawaited(state.retryLocale());
+      unawaited(state.retryAppearance());
       if (widget.enableLibraryUpdates) {
         unawaited(state.refreshAppearance());
       }

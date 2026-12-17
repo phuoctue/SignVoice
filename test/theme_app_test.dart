@@ -99,6 +99,7 @@ class _DelayedAppearanceService extends AppearanceService {
     required String themeKey,
     required String themeMode,
     required bool backgroundMotion,
+    Map<String, dynamic>? pending,
     bool Function()? shouldWrite,
   }) async {
     if (accountId == delayedAccountId) {
@@ -110,6 +111,7 @@ class _DelayedAppearanceService extends AppearanceService {
       themeKey: themeKey,
       themeMode: themeMode,
       backgroundMotion: backgroundMotion,
+      pending: pending,
       shouldWrite: shouldWrite,
     );
   }
@@ -981,6 +983,210 @@ void main() {
       expect(cachedB['themeKey'], 'bien-xanh');
       expect(cachedB['theme'], 'LIGHT');
       expect(cachedB['backgroundMotion'], isTrue);
+    });
+
+    test('offline backgroundMotion edit survives later online unrelated saveSettings and flushes to server', () async {
+      final fixture = _ThemeUserFixture();
+      final state = AppState(service: fixture.service)
+        ..bindAccount('user-a', asGuest: false);
+      addTearDown(() {
+        state.dispose();
+        fixture.api.dispose();
+      });
+
+      expect(await state.synchronize(), isTrue);
+      expect(state.backgroundMotion, isTrue);
+
+      fixture.offlineSettings = true;
+      expect(await state.saveAppearance(backgroundMotion: false), isFalse);
+      expect(state.backgroundMotion, isFalse);
+
+      fixture.offlineSettings = false;
+      expect(await state.saveSettings({'fontSize': 18}), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      final cached = await AppearanceService.loadAccountThemePrefsFor('user-a');
+      expect(state.backgroundMotion, isFalse);
+      expect(cached['backgroundMotion'], isFalse);
+      expect(cached['pending'], isNull);
+      expect(state.fontScale, closeTo(18 / 16, 0.001));
+      expect(fixture.settings['backgroundMotion'], isFalse);
+      expect(fixture.settings['fontSize'], 18);
+    });
+
+    test('offline themeKey and themeMode edits merge field-by-field across online saveSettings and flush pending fields', () async {
+      final fixture = _ThemeUserFixture();
+      final state = AppState(service: fixture.service)
+        ..bindAccount('user-a', asGuest: false);
+      addTearDown(() {
+        state.dispose();
+        fixture.api.dispose();
+      });
+
+      expect(await state.synchronize(), isTrue);
+      expect(state.themeKey, 'default');
+      expect(state.themeMode, ThemeMode.system);
+      expect(state.backgroundMotion, isTrue);
+
+      // Edit themeKey and themeMode while offline.
+      fixture.offlineSettings = true;
+      expect(await state.saveAppearance(themeKey: 'sen-hong'), isFalse);
+      expect(await state.saveAppearance(themeMode: ThemeMode.dark), isFalse);
+      expect(state.themeKey, 'sen-hong');
+      expect(state.themeMode, ThemeMode.dark);
+
+      // Simulate another device updating the non-pending backgroundMotion field on the server.
+      fixture.settings = {...fixture.settings, 'backgroundMotion': false};
+
+      // Online unrelated settings save merges server response field-by-field and flushes pending edits.
+      fixture.offlineSettings = false;
+      expect(await state.saveSettings({'fontSize': 18}), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      final cached = await AppearanceService.loadAccountThemePrefsFor('user-a');
+      expect(state.themeKey, 'sen-hong');
+      expect(state.themeMode, ThemeMode.dark);
+      expect(state.backgroundMotion, isFalse);
+      expect(state.fontScale, closeTo(18 / 16, 0.001));
+      expect(cached['themeKey'], 'sen-hong');
+      expect(cached['theme'], 'DARK');
+      expect(cached['backgroundMotion'], isFalse);
+      expect(cached['pending'], isNull);
+
+      expect(fixture.settings['themeKey'], 'sen-hong');
+      expect(fixture.settings['theme'], 'DARK');
+      expect(fixture.settings['backgroundMotion'], isFalse);
+      expect(fixture.settings['fontSize'], 18);
+      // Final flush PATCH sent only the pending fields (themeKey + theme), not backgroundMotion.
+      expect(fixture.patchBodies.last, {
+        'themeKey': 'sen-hong',
+        'theme': 'DARK',
+      });
+    });
+
+    test('pending offline edits survive cold restart, isolate other accounts, and flush on online synchronize', () async {
+      final fixtureA = _ThemeUserFixture();
+      final stateA = AppState(service: fixtureA.service)
+        ..bindAccount('user-a', asGuest: false);
+      expect(await stateA.synchronize(), isTrue);
+
+      fixtureA.offlineSettings = true;
+      expect(
+        await stateA.saveAppearance(
+          themeKey: 'bien-xanh',
+          backgroundMotion: false,
+        ),
+        isFalse,
+      );
+      stateA.dispose();
+      fixtureA.api.dispose();
+
+      // Cold restart: sign into user-b online first — user-a's pending edits must not leak.
+      final fixtureB = _ThemeUserFixture();
+      fixtureB.settings = {
+        ...fixtureB.settings,
+        'themeKey': 'den-long',
+        'theme': 'LIGHT',
+        'themeMode': 'LIGHT',
+        'backgroundMotion': true,
+      };
+      final restarted = AppState(service: fixtureB.service);
+      addTearDown(() {
+        restarted.dispose();
+        fixtureB.api.dispose();
+      });
+      await restarted.restoreAppearance();
+      restarted.bindAccount('user-b', asGuest: false);
+      expect(await restarted.synchronize(), isTrue);
+      expect(restarted.themeKey, 'den-long');
+      expect(restarted.themeMode, ThemeMode.light);
+      expect(restarted.backgroundMotion, isTrue);
+      expect(fixtureB.patchBodies, isEmpty);
+
+      // Now bind user-a online with a server-side themeMode change while user-a was offline.
+      fixtureB.settings = {
+        ...fixtureB.settings,
+        'themeKey': 'default',
+        'theme': 'DARK',
+        'themeMode': 'DARK',
+        'backgroundMotion': true,
+      };
+      restarted.bindAccount('user-a', asGuest: false);
+      expect(await restarted.synchronize(), isTrue);
+
+      expect(restarted.themeKey, 'bien-xanh');
+      expect(restarted.themeMode, ThemeMode.dark);
+      expect(restarted.backgroundMotion, isFalse);
+      expect(fixtureB.settings['themeKey'], 'bien-xanh');
+      expect(fixtureB.settings['theme'], 'DARK');
+      expect(fixtureB.settings['backgroundMotion'], isFalse);
+      expect(fixtureB.patchBodies.single, {
+        'themeKey': 'bien-xanh',
+        'backgroundMotion': false,
+      });
+      final cachedA = await AppearanceService.loadAccountThemePrefsFor('user-a');
+      expect(cachedA['themeKey'], 'bien-xanh');
+      expect(cachedA['theme'], 'DARK');
+      expect(cachedA['backgroundMotion'], isFalse);
+      expect(cachedA['pending'], isNull);
+    });
+
+    test('unrelated saveSettings preserves pending edits even if flush fails, and explicit saveSettings theme overrides older pending themeMode', () async {
+      final fixture = _ThemeUserFixture();
+      final state = AppState(service: fixture.service)
+        ..bindAccount('user-a', asGuest: false);
+      addTearDown(() {
+        state.dispose();
+        fixture.api.dispose();
+      });
+
+      expect(await state.synchronize(), isTrue);
+
+      fixture.offlineSettings = true;
+      expect(
+        await state.saveAppearance(
+          themeMode: ThemeMode.dark,
+          backgroundMotion: false,
+        ),
+        isFalse,
+      );
+
+      // Allow fontSize PATCH to succeed, but fail the immediate background flush with 503.
+      fixture.offlineSettings = false;
+      fixture.onSettingsPatch = (index, body) async {
+        if (!body.containsKey('fontSize')) {
+          return http.Response('{}', 503);
+        }
+        return null;
+      };
+
+      expect(await state.saveSettings({'fontSize': 18}), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      var cached = await AppearanceService.loadAccountThemePrefsFor('user-a');
+      expect(state.themeMode, ThemeMode.dark);
+      expect(state.backgroundMotion, isFalse);
+      expect(cached['theme'], 'DARK');
+      expect(cached['backgroundMotion'], isFalse);
+      expect(cached['pending'], {
+        'theme': 'DARK',
+        'backgroundMotion': false,
+      });
+
+      // Now fully online: explicit saveSettings({'theme': 'LIGHT'}) overrides pending themeMode
+      // while preserving and flushing pending backgroundMotion=false.
+      fixture.onSettingsPatch = null;
+      expect(await state.saveSettings({'theme': 'LIGHT'}), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+
+      cached = await AppearanceService.loadAccountThemePrefsFor('user-a');
+      expect(state.themeMode, ThemeMode.light);
+      expect(state.backgroundMotion, isFalse);
+      expect(cached['theme'], 'LIGHT');
+      expect(cached['backgroundMotion'], isFalse);
+      expect(cached['pending'], isNull);
+      expect(fixture.settings['theme'], 'LIGHT');
+      expect(fixture.settings['backgroundMotion'], isFalse);
     });
   });
 
