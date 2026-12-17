@@ -10,7 +10,7 @@ import {Role, permissions} from '../src/models/Role.model';
 import {UserSettings} from '../src/models/UserSettings.model';
 import {AuditAction, AuditLog} from '../src/models/AuditLog.model';
 import {contrastRatio, MAX_THEMES, themeCreateBody} from '../src/validation/theme.validation';
-import {initialThemes, initializeThemes} from '../src/services/theme-seed.service';
+import {initialThemes, initializeThemes, previousSeedPalettes} from '../src/services/theme-seed.service';
 import {currentSeason, getAppearance, resolveAppearance, resolveThemeKey} from '../src/services/appearance.service';
 import {realtimeBus} from '../src/services/realtime-bus.service';
 import {env} from '../src/config/env';
@@ -57,6 +57,37 @@ async function withCatalog(test: () => Promise<void>) {
 }
 
 describe('theme models and contrast', () => {
+  it('seeds all 17 themes with the eight new standard artwork/motif pairs under the public budget', async () => withCatalog(async () => {
+    await InterfaceTheme.deleteMany({});
+    await initializeThemes();
+    expect(await InterfaceTheme.countDocuments()).toBe(17);
+    expect((await InterfaceTheme.find().sort({order: 1}).lean()).slice(9).map(({key, order, kind, artworkKey, motif}) =>
+      [key, order, kind, artworkKey, motif])).toEqual(['trang-ram', 'ca-phe', 'rung-tre', 'bang-lang', 'dieu-giay', 'vinh-da', 'dem-sao', 'hoa-mai']
+      .map((key, index) => [key, index + 9, 'STANDARD', key, key]));
+    for (const date of seasonDates) expect(appearanceBytes(await getAppearance(date))).toBeLessThan(10240);
+    const response = await request(app).get('/api/v1/appearance').expect(200);
+    expect(Buffer.byteLength(response.text)).toBeLessThan(10240);
+    console.info('17-theme GET /appearance bytes:', Buffer.byteLength(response.text));
+  }));
+  it('upgrades only untouched enabled legacy palettes, preserves metadata and is a no-op on repeat', async () => withCatalog(async () => {
+    await InterfaceTheme.deleteMany({});
+    await InterfaceTheme.insertMany(initialThemes.slice(0, 9).map(theme => ({...theme, palette: previousSeedPalettes[theme.key]})));
+    await InterfaceTheme.updateOne({key: 'sen-hong'}, {$set: {name: 'Original name', order: 23}});
+    await InterfaceTheme.updateOne({key: 'den-long'}, {$set: {'palette.light.accent': '#7f1d1d'}});
+    await InterfaceTheme.updateOne({key: 'bien-xanh'}, {$set: {enabled: false}});
+    await InterfaceTheme.updateOne({key: 'thu'}, {$set: {deletedAt: new Date()}});
+    await InterfaceTheme.updateOne({key: 'xuan'}, {$set: {updatedBy: userId}});
+    const before = await InterfaceTheme.find().sort({key: 1}).lean();
+    await initializeThemes();
+    const upgraded = await InterfaceTheme.findOne({key: 'sen-hong'}).lean();
+    expect(upgraded).toEqual({...before.find(theme => theme.key === 'sen-hong'), palette: initialThemes[1].palette});
+    for (const key of ['default', 'den-long', 'bien-xanh', 'thu', 'xuan']) {
+      expect(await InterfaceTheme.findOne({key}).lean()).toEqual(before.find(theme => theme.key === key));
+    }
+    const once = await InterfaceTheme.find().sort({key: 1}).lean();
+    await Promise.all([initializeThemes(), initializeThemes()]);
+    expect(await InterfaceTheme.find().sort({key: 1}).lean()).toEqual(once);
+  }));
   it('computes WCAG contrast without rounding across the AA threshold', () => {
     expect(contrastRatio('#000000', '#ffffff')).toBe(21);
     expect(contrastRatio('#777777', '#ffffff')).toBeLessThan(4.5);
@@ -239,7 +270,7 @@ describe('appearance cache, settings sync and safe seeding', () => {
     const result = await request(app).get('/api/v1/appearance').expect(200);
     expect(result.headers['cache-control']).toBe('public, max-age=60, stale-while-revalidate=60');
     expect(Buffer.byteLength(result.text)).toBeLessThan(10240);
-    expect(result.body.data.themes).toHaveLength(10);
+    expect(result.body.data.themes).toHaveLength(initialThemes.length + 1);
     for (const theme of result.body.data.themes) {
       expect(Object.keys(theme).sort()).toEqual(Object.keys(initialThemes[0]).sort());
       const original = await InterfaceTheme.findOne({key: theme.key}).lean();

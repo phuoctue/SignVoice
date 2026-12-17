@@ -1,6 +1,7 @@
 import {z} from 'zod';
 
-export const artworkKeys = ['default', 'sen-hong', 'den-long', 'ruong-bac-thang', 'bien-xanh', 'xuan', 'ha', 'thu', 'dong'] as const;
+export const artworkKeys = ['default', 'sen-hong', 'den-long', 'ruong-bac-thang', 'bien-xanh', 'xuan', 'ha', 'thu', 'dong',
+  'trang-ram', 'ca-phe', 'rung-tre', 'bang-lang', 'dieu-giay', 'vinh-da', 'dem-sao', 'hoa-mai'] as const;
 export const seasons = ['SPRING', 'SUMMER', 'AUTUMN', 'WINTER'] as const;
 export const MAX_THEMES = 40;
 export const themeKey = z.string().min(2).max(40).regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/).refine(key => key !== 'seasonal', 'seasonal is reserved');
