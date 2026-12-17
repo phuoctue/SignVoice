@@ -120,18 +120,128 @@
   --motion-ease: cubic-bezier(.22, 1, .36, 1);
 }
 
+:root[data-mode="light"],
 :root[data-theme="light"] { color-scheme: light; }
+:root[data-mode="dark"],
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --card-glow: inset 0 -10px 40px #101636;
+  --card-glow: inset 0 -10px 40px color-mix(in srgb, var(--surface-elevated) 75%, transparent);
   --elevation-popover: 0 14px 36px rgba(2, 5, 20, .62);
   --elevation-dialog: 0 20px 48px rgba(2, 5, 20, .72);
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --card-glow: inset 0 -10px 40px #101636;
+  :root:not([data-mode="light"]):not([data-theme="light"]) {
+    --card-glow: inset 0 -10px 40px color-mix(in srgb, var(--surface-elevated) 75%, transparent);
     --elevation-popover: 0 14px 36px rgba(2, 5, 20, .62);
     --elevation-dialog: 0 20px 48px rgba(2, 5, 20, .72);
+  }
+}
+
+/* Custom & themed palette mapping (overridden cleanly by prefers-contrast: more below) */
+:root[data-theme-custom="1"] {
+  --page: var(--sv-t-page, light-dark(#f8fafc, #02040e));
+  --canvas: var(--sv-t-canvas, light-dark(#f1f5f9, #070b20));
+  --surface: var(--sv-t-surface, light-dark(#ffffff, #0a0f29));
+  --surface-elevated: var(--sv-t-surface-elevated, light-dark(#ffffff, #10173a));
+  --surface-chip: var(--sv-t-surface-chip, light-dark(#eef2f9, #151e45));
+  --media-surface: var(--sv-t-canvas, light-dark(#f1f5f9, #131b3d));
+  --media-muted: var(--sv-t-muted, light-dark(#1e293b, #e2e8f0));
+  --track-bg: var(--sv-t-track-bg, light-dark(#dce6fb, #222d5a));
+  --ink: var(--sv-t-ink, light-dark(#020617, #ffffff));
+  --muted: var(--sv-t-muted, light-dark(#1e293b, #e2e8f0));
+  --focus: var(--sv-t-ink, light-dark(#020617, #ffffff));
+  --border: var(--sv-t-border, light-dark(#dce4f2, rgba(255, 255, 255, .10)));
+  --border-subtle: var(--sv-t-border, light-dark(#dce4f2, rgba(255, 255, 255, .11)));
+  --control-border: var(--sv-t-control-border, light-dark(#94a3b8, rgba(255, 255, 255, .20)));
+  --border-strong: var(--sv-t-control-border, light-dark(#94a3b8, rgba(255, 255, 255, .22)));
+  --hover-border: var(--sv-t-hover-border, light-dark(#9fb5df, rgba(58, 110, 242, .50)));
+  --brand-primary: var(--sv-t-primary, light-dark(#1d4ed8, #93b4ff));
+  --brand-primary-fg: var(--sv-t-primary-fg, light-dark(#ffffff, #0b1228));
+  --brand-primary-text: var(--sv-t-primary, light-dark(#1d4ed8, #a5c4ff));
+  --brand-primary-soft: var(--sv-t-primary-soft, light-dark(#eff6ff, #1d2b57));
+  --brand-primary-soft-fg: var(--sv-t-primary-soft-fg, light-dark(#1e3a8a, #eef4ff));
+  --primary-hover: var(--sv-t-primary, light-dark(#1d4ed8, #a5c4ff));
+  --blue: var(--sv-t-blue, #3567eb);
+  --button-hover: var(--sv-t-button-hover, #2958d8);
+  --accent: var(--sv-t-accent, #3a6ef2);
+  --on-primary: var(--sv-t-on-primary, #ffffff);
+  --tag-bg: var(--sv-t-tag-bg, light-dark(#e8effc, #16214d));
+  --tag-border: var(--sv-t-tag-border, light-dark(#cbd5e1, rgba(255, 255, 255, .14)));
+  --tag-ink: var(--sv-t-ink, light-dark(#0f172a, #ffffff));
+  --hero-glow-color: var(--sv-t-hero-glow, light-dark(rgba(58, 110, 242, .10), rgba(58, 110, 242, .24)));
+}
+
+/* Subtle decorative theme background motif (low opacity, non-interactive) */
+.sv-theme-motif {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background-repeat: repeat;
+  background-size: 260px 260px;
+  opacity: 0.24;
+  mask-image: radial-gradient(ellipse 90% 85% at 50% 35%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.95));
+  -webkit-mask-image: radial-gradient(ellipse 90% 85% at 50% 35%, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.95));
+}
+:root[data-mode="dark"] .sv-theme-motif {
+  opacity: 0.16;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-mode="light"]):not([data-theme="light"]) .sv-theme-motif {
+    opacity: 0.16;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-bg-motion="on"] .sv-theme-motif {
+    animation: sv-motif-drift 42s linear infinite;
+  }
+}
+@keyframes sv-motif-drift {
+  0% { background-position: 0 0; }
+  100% { background-position: 260px 260px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sv-theme-motif {
+    animation: none;
+  }
+}
+
+/* High-contrast OS preference always overrides decorative theme colours and hides decorative motifs */
+@media (prefers-contrast: more), (forced-colors: active) {
+  :root,
+  :root[data-theme-custom="1"] {
+    --ink: light-dark(#000000, #ffffff);
+    --page: light-dark(#ffffff, #000000);
+    --canvas: light-dark(#f1f5f9, #090d16);
+    --surface: light-dark(#ffffff, #0a0f1e);
+    --surface-elevated: light-dark(#ffffff, #111827);
+    --surface-chip: light-dark(#e2e8f0, #1e293b);
+    --media-surface: light-dark(#f1f5f9, #0f172a);
+    --media-muted: light-dark(#0f172a, #f8fafc);
+    --muted: light-dark(#0f172a, #f8fafc);
+    --focus: light-dark(#000000, #ffffff);
+    --border: light-dark(#334155, rgba(255, 255, 255, .45));
+    --border-subtle: light-dark(#334155, rgba(255, 255, 255, .45));
+    --control-border: light-dark(#0f172a, #e2e8f0);
+    --border-strong: light-dark(#0f172a, #e2e8f0);
+    --hover-border: light-dark(#000000, #ffffff);
+    --brand-primary: light-dark(#1d4ed8, #93b4ff);
+    --brand-primary-fg: light-dark(#ffffff, #020617);
+    --brand-primary-text: light-dark(#1e3a8a, #bfdbfe);
+    --brand-primary-soft: light-dark(#dbeafe, #172554);
+    --brand-primary-soft-fg: light-dark(#1e3a8a, #ffffff);
+    --primary-hover: light-dark(#1e3a8a, #bfdbfe);
+    --blue: light-dark(#1d4ed8, #3b82f6);
+    --button-hover: light-dark(#1e3a8a, #2563eb);
+    --accent: light-dark(#1d4ed8, #93b4ff);
+    --on-primary: #ffffff;
+    --tag-bg: light-dark(#e2e8f0, #1e293b);
+    --tag-border: light-dark(#0f172a, #cbd5e1);
+    --tag-ink: light-dark(#000000, #ffffff);
+    --hero-glow-color: transparent;
+  }
+  .sv-theme-motif {
+    display: none;
   }
 }
 
@@ -183,6 +293,7 @@
     --bento-grid: rgba(15, 23, 42, .04);
     --hero-glow-color: rgba(58, 110, 242, .10);
   }
+  :root[data-mode="dark"],
   :root[data-theme="dark"] {
     --ink: #ffffff;
     --page: #02040e;
@@ -231,7 +342,7 @@
     --hero-glow-color: rgba(58, 110, 242, .24);
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
+    :root:not([data-mode="light"]):not([data-theme="light"]) {
       --ink: #ffffff;
       --page: #02040e;
       --canvas: #070b20;

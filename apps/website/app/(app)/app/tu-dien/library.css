@@ -9,14 +9,14 @@
   overflow-wrap: anywhere;
 }
 
-:root[data-theme="dark"] .app-library {
+:root:is([data-mode="dark"], [data-theme="dark"]) .app-library {
   --lib-track: #3f4f72;
   --lib-photo: #1a1b21;
   --lib-photo-card: #182235;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .app-library {
+  :root:not([data-mode="light"]):not([data-theme="light"]) .app-library {
     --lib-track: #3f4f72;
     --lib-photo: #1a1b21;
     --lib-photo-card: #182235;

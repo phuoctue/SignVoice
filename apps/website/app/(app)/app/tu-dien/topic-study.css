@@ -48,13 +48,13 @@
 		--study-purple-bg: #f5f3ff;
 		--study-purple-border: #ddd6fe;
 	}
-	:root[data-theme="dark"] .topic-study {
+	:root:is([data-mode="dark"], [data-theme="dark"]) .topic-study {
 		--study-purple: #d4b0ff;
 		--study-purple-bg: #201a42;
 		--study-purple-border: rgba(196, 181, 253, 0.28);
 	}
 	@media (prefers-color-scheme: dark) {
-		:root:not([data-theme="light"]) .topic-study {
+		:root:not([data-mode="light"]):not([data-theme="light"]) .topic-study {
 			--study-purple: #d4b0ff;
 			--study-purple-bg: #201a42;
 			--study-purple-border: rgba(196, 181, 253, 0.28);

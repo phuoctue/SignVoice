@@ -392,6 +392,7 @@ export function createAppSession(
     return loadDisplayPrefs(
       () => send("/api/v1/users/settings", {}, bearer),
       () => !lifetime.signal.aborted && !signingOut && isCurrent(),
+      accountId ?? null,
     );
   }
 

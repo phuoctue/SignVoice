@@ -1,6 +1,8 @@
 "use client";
 
+import { Palette } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
+import { useOptionalThemeAppearance } from "../theme-provider";
 import {
   applyFontSizePreference,
   applyThemePreference,
@@ -47,6 +49,7 @@ function SlidersIcon() {
 export function DisplaySettings() {
   const t = useT("shell");
   const { locale, switchLocale, busy, error } = useLocalePreferences();
+  const themeCtx = useOptionalThemeAppearance();
   const [open, setOpen] = useState(false);
   const [prefs, setPrefs] = useState<DisplaySettingsState>(defaultSettings);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -184,6 +187,20 @@ export function DisplaySettings() {
           </div>
         </fieldset>
         {error && <p role="status">{t(error)}</p>}
+        {themeCtx && (
+          <button
+            type="button"
+            className="sv-public-theme-btn"
+            data-testid="public-open-theme-picker"
+            onClick={() => {
+              setOpen(false);
+              themeCtx.openPicker(buttonRef.current);
+            }}
+          >
+            <Palette size={16} aria-hidden="true" />
+            <span>{t("themePickerChooseBtn")}</span>
+          </button>
+        )}
       </div>
     </div>
   );

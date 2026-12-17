@@ -196,7 +196,8 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
 
   useEffect(() => {
     heading.current?.focus();
-    setDark(document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && window.matchMedia("(prefers-color-scheme: dark)").matches));
+    const explicitMode = document.documentElement.dataset.mode ?? document.documentElement.dataset.theme;
+    setDark(explicitMode === "dark" || (explicitMode !== "light" && window.matchMedia("(prefers-color-scheme: dark)").matches));
   }, []);
 
   useEffect(() => {
@@ -374,7 +375,7 @@ export function Presentation({ source, backHref, href, loadPage, ownerSharing, f
     } catch { setMessage(t("presentFullscreenFailed")); }
   }
   function setThemeMode(nextDark: boolean) {
-    document.documentElement.dataset.theme = nextDark ? "dark" : "light";
+    document.documentElement.dataset.mode = nextDark ? "dark" : "light";
     setDark(nextDark);
   }
   function theme() {

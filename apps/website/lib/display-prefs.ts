@@ -4,6 +4,7 @@ export const THEME_KEY = "signvoice-theme";
 export const FONT_SIZE_KEY = "signvoice-font-size";
 export const THEME_CHANGE_EVENT = "signvoice:theme-change";
 export const DISPLAY_PREFS_EVENT = "signvoice:display-prefs-change";
+export const ACCOUNT_THEME_SETTINGS_EVENT = "signvoice:account-theme-settings";
 
 export type ThemePreference = "light" | "dark" | "auto";
 export type FontSizeChoice = "16" | "18";
@@ -16,6 +17,16 @@ export interface DisplaySettingsState {
 const LEGACY_CONTRAST_KEY = "signvoice-contrast";
 
 let changes = 0;
+let themeEditSeq = 0;
+
+export function markThemePreferenceEdited(): number {
+  themeEditSeq += 1;
+  return themeEditSeq;
+}
+
+export function getThemeEditSeq(): number {
+  return themeEditSeq;
+}
 
 function dispatchPrefEvent(name: string) {
   if (typeof window !== "undefined" && typeof window.dispatchEvent === "function") {
@@ -34,13 +45,34 @@ export function decodeDisplayPrefs(row: Record<string, unknown>) {
   };
 }
 
-export async function loadDisplayPrefs(load: () => Promise<unknown>, isCurrent: () => boolean) {
+export async function loadDisplayPrefs(
+  load: () => Promise<unknown>,
+  isCurrent: () => boolean,
+  accountId?: string | null,
+) {
   const before = changes;
+  const themeBefore = themeEditSeq;
   try {
     const row = record(await load());
-    if (row && changes === before && isCurrent()) {
+    if (!row || !isCurrent()) return;
+    if (changes === before) {
       const { fontSize } = decodeDisplayPrefs(row);
       applyDisplayPrefs(fontSize);
+    }
+    if (
+      themeEditSeq === themeBefore &&
+      typeof window !== "undefined" &&
+      typeof window.dispatchEvent === "function"
+    ) {
+      window.dispatchEvent(
+        new CustomEvent(ACCOUNT_THEME_SETTINGS_EVENT, {
+          detail: {
+            settings: row,
+            accountId: accountId ?? null,
+            editSeq: themeBefore,
+          },
+        }),
+      );
     }
   } catch {
     /* Keep the current display when account settings are unavailable. */
@@ -72,8 +104,8 @@ export function applyThemePreference(
 ) {
   if (typeof document !== "undefined") {
     const root = document.documentElement;
-    if (theme === "auto") delete root.dataset.theme;
-    else root.dataset.theme = theme;
+    if (theme === "auto") delete root.dataset.mode;
+    else root.dataset.mode = theme;
   }
   try {
     const target = store ?? (typeof window !== "undefined" ? window.localStorage : undefined);

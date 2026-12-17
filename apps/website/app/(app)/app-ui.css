@@ -152,7 +152,7 @@
     --ui-badge: #ba1a1a;
     --ui-badge-text: #ffffff;
   }
-  :root[data-theme="dark"] .app-ui-scope {
+  :root:is([data-mode="dark"], [data-theme="dark"]) .app-ui-scope {
     --ui-snackbar-bg: #e2e8f0;
     --ui-snackbar-fg: #0f172a;
     --ui-snackbar-muted: #475569;
@@ -160,7 +160,7 @@
     --ui-badge-text: #420005;
   }
   @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) .app-ui-scope {
+    :root:not([data-mode="light"]):not([data-theme="light"]) .app-ui-scope {
       --ui-snackbar-bg: #e2e8f0;
       --ui-snackbar-fg: #0f172a;
       --ui-snackbar-muted: #475569;
@@ -219,6 +219,17 @@
 
 .app-ui-scope :where([data-slot="button"][data-variant="default"]:hover:not(:disabled)) {
   background-color: color-mix(in srgb, var(--ui-primary) 90%, black);
+}
+
+.app-ui-scope :where([data-slot="button"][data-variant="ghost"]) {
+  border: 0;
+  background-color: transparent;
+  color: var(--ui-foreground);
+}
+
+.app-ui-scope :where([data-slot="button"][data-variant="ghost"]:hover:not(:disabled)) {
+  background-color: var(--ui-accent);
+  color: var(--ui-accent-foreground);
 }
 
 .app-header {
@@ -663,7 +674,7 @@
 
 .app-ui-scope nav[data-testid="app-nav"] a[aria-current] {
   background: var(--ui-primary-container);
-  color: var(--ui-primary-text);
+  color: var(--ui-on-primary-container);
 }
 
 .app-ui-scope a[data-slot="dropdown-menu-item"] {

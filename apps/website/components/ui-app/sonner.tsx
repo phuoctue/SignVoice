@@ -7,7 +7,7 @@ import { connectToaster } from "../../lib/notify";
 
 function resolveAppTheme(): "light" | "dark" {
   if (typeof document === "undefined") return "light";
-  const explicit = document.documentElement.dataset.theme;
+  const explicit = document.documentElement.dataset.mode ?? document.documentElement.dataset.theme;
   if (explicit === "light" || explicit === "dark") return explicit;
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
@@ -25,7 +25,7 @@ export function AppToaster(props: ToasterProps) {
     sync();
 
     const observer = new MutationObserver(sync);
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["data-mode", "data-theme"] });
     media.addEventListener("change", sync);
     return () => {
       observer.disconnect();

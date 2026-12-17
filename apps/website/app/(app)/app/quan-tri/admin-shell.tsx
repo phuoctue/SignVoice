@@ -15,6 +15,7 @@ import {
 	LayoutDashboard,
 	type LucideIcon,
 	Menu,
+	Palette,
 	Shield,
 	ShieldCheck,
 	Users,
@@ -25,6 +26,7 @@ import { type ReactNode, useContext, useEffect, useState } from "react";
 import { NavigationCountBadge, NavigationCountsContext } from "../../../../components/navigation-counts";
 import { AppLink } from "../../../../components/app-link";
 import { NotificationBell } from "../../../../components/app-notifications";
+import { AppThemeButton } from "../../../../components/theme-picker-button";
 import { useAppAccount } from "../../../../components/app-session-guard";
 import {
 	AppAccountMenu,
@@ -47,6 +49,7 @@ type NavKey = AdminModuleCard["key"];
 const navIcons: Record<NavKey, LucideIcon> = {
   teachers: GraduationCap,
   rewards: Award,
+	themes: Palette,
 	content: FileCheck2,
 	contentReview: FileCheck2,
 	dictionary: BookOpen,
@@ -63,7 +66,7 @@ const navGroups: { title: string; keys: NavKey[] }[] = [
 		title: "Quản trị nội dung",
 		keys: ["contentReview", "content", "dictionary", "categories", "collections", "learning"],
 	},
-	{ title: "Quản trị hệ thống", keys: ["teachers", "users", "roles", "sessions", "rewards"] },
+	{ title: "Quản trị hệ thống", keys: ["teachers", "users", "roles", "sessions", "rewards", "themes"] },
 ];
 
 function resolveRoleBadge(auth: AdminAuth | null): {
@@ -111,6 +114,7 @@ function resolveRouteCrumb(path: string): {
 		return { currentLabel: "Tổng quan" };
 	}
   if (path === "/app/quan-tri/phan-thuong") return { currentLabel: "Phần thưởng" };
+  if (path === "/app/quan-tri/giao-dien") return { currentLabel: "themesNav" };
   if (path === '/app/quan-tri/giao-vien') return {currentLabel: 'Duyệt giáo viên'};
 	if (path === "/app/quan-tri/hoc-tap") {
 		return { currentLabel: "Học tập" };
@@ -383,6 +387,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
 						<AppLanguageSwitch />
 						<AppDictionaryLink />
 						<NotificationBell />
+						<AppThemeButton />
 						<AppAccountMenu />
 					</div>
 				</header>

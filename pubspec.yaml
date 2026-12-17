@@ -107,6 +107,7 @@ flutter:
     - assets/rewards/badges/
     - assets/rewards/frames/
     - assets/avatars/
+    - assets/themes/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

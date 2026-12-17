@@ -11,6 +11,7 @@ export function AccountRealtime({children}: {children: ReactNode}) {
     const unsubscribe = channel.subscribe(event => {
       if (event === 'notification' || event === 'refetch') window.dispatchEvent(new Event('signvoice:notifications-read'));
       if (event === 'teacher-application' || event === 'refetch') void refreshPermissions?.().catch(() => undefined);
+      if (event === 'appearance' || event === 'refetch') window.dispatchEvent(new Event('signvoice:appearance-refresh'));
     });
     channel.start();
     return () => {unsubscribe(); channel.stop();};

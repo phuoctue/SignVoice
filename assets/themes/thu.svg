@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" width="320" height="180" role="img" aria-label="Mua Thu">
+  <defs>
+    <linearGradient id="th-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fef3c7"/>
+      <stop offset="55%" stop-color="#fed7aa"/>
+      <stop offset="100%" stop-color="#fdba74"/>
+    </linearGradient>
+    <linearGradient id="th-lake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#9a3412"/>
+    </linearGradient>
+  </defs>
+  <rect width="320" height="180" fill="url(#th-sky)"/>
+  <circle cx="216" cy="76" r="28" fill="#fffbeb" opacity="0.9"/>
+  <path d="M0 112 Q84 94 166 112 T320 104 L320 180 L0 180 Z" fill="#b45309" opacity="0.5"/>
+  <rect y="116" width="320" height="64" fill="url(#th-lake)"/>
+  <rect x="184" y="126" width="64" height="4" rx="2" fill="#fef3c7" opacity="0.75"/>
+  <rect x="194" y="137" width="44" height="3.5" rx="1.75" fill="#fde68a" opacity="0.6"/>
+  <path d="M54 176 L62 96 L72 96 L80 176 Z" fill="#78350f"/>
+  <circle cx="68" cy="76" r="34" fill="#d97706"/>
+  <circle cx="46" cy="84" r="22" fill="#ea580c"/>
+  <circle cx="92" cy="84" r="24" fill="#f59e0b"/>
+  <circle cx="68" cy="60" r="22" fill="#fbbf24"/>
+  <path d="M138 64 Q146 56 154 64 Q146 72 138 64 Z" fill="#b45309"/>
+  <path d="M166 90 Q173 83 180 90 Q173 97 166 90 Z" fill="#d97706"/>
+  <path d="M266 54 Q273 47 280 54 Q273 61 266 54 Z" fill="#ea580c"/>
+  <path d="M250 96 Q256 90 262 96 Q256 102 250 96 Z" fill="#b45309"/>
+</svg>

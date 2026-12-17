@@ -375,6 +375,11 @@ const app = {
   "continueLearning": "Học tiếp",
   "continueAccessibleTopicOnly": "Học tiếp: {topic}",
   "nextUpLabel": "Bài tiếp theo",
-  "teacherNav": "Giáo viên"
+  "teacherNav": "Giáo viên",
+  "interfaceTheme": "Chủ đề giao diện",
+  "changeInterfaceTheme": "Đổi giao diện",
+  "backgroundMotion": "Chuyển động nền",
+  "backgroundMotionHint": "Họa tiết nền chuyển động nhẹ theo chủ đề đang chọn.",
+  "backgroundMotionReduced": "Đang tắt vì thiết bị bật giảm chuyển động."
 };
 export default app;

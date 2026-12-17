@@ -16,6 +16,7 @@ for (const [key, value] of Object.entries(vi) as [AdminKey, string][]) {
 
 /** Localises UI copy returned by existing shared helpers; callers keep content and audit fields separate. */
 export function translateAdminLabel(t: AdminTranslate, value: string): string {
+  if (Object.prototype.hasOwnProperty.call(vi, value)) return t(value as AdminKey);
   const key = exact.get(value);
   if (key) return t(key);
   for (const pattern of patterns) {

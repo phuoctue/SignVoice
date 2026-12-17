@@ -16,14 +16,14 @@
 		--la-bar-track: #e2e8f0;
 		--la-switch-off: #cbd5e1;
 	}
-	:root[data-theme="dark"] .la-page,
-	:root[data-theme="dark"] .la-drawer {
+	:root:is([data-mode="dark"], [data-theme="dark"]) .la-page,
+	:root:is([data-mode="dark"], [data-theme="dark"]) .la-drawer {
 		--la-bar-track: rgba(255, 255, 255, 0.1);
 		--la-switch-off: #334155;
 	}
 	@media (prefers-color-scheme: dark) {
-		:root:not([data-theme="light"]) .la-page,
-		:root:not([data-theme="light"]) .la-drawer {
+		:root:not([data-mode="light"]):not([data-theme="light"]) .la-page,
+		:root:not([data-mode="light"]):not([data-theme="light"]) .la-drawer {
 			--la-bar-track: rgba(255, 255, 255, 0.1);
 			--la-switch-off: #334155;
 		}

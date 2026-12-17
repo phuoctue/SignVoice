@@ -19,8 +19,11 @@ const num = (value: unknown, min: number, max: number, fallback: number) =>
 export function decodePreferences(value: unknown) {
   const row = record(value);
   if (!row) return;
+  const rawMode = typeof row.themeMode === "string" ? row.themeMode : row.theme;
   return {
-    theme: typeof row.theme === "string" && themes.has(row.theme) ? row.theme : "SYSTEM",
+    theme: typeof rawMode === "string" && themes.has(rawMode) ? rawMode : "SYSTEM",
+    themeKey: typeof row.themeKey === "string" && row.themeKey.trim() ? row.themeKey.trim() : "default",
+    backgroundMotion: row.backgroundMotion !== false,
     language: parseLocale(row.language),
     ...decodeDisplayPrefs(row),
     speed: num(row.speechSpeed, 0.5, 2, 1), pitch: num(row.speechPitch, 0.5, 2, 1), autoSpeak: row.autoSpeak === true,

@@ -164,7 +164,8 @@ test("layout bootstrap script applies theme, scale, contrast, motion, and first-
       "signvoice-motion": "reduce",
     },
   });
-  assert.equal(reducedSetting.dataset.theme, "dark");
+  assert.equal(reducedSetting.dataset.mode, "dark");
+  assert.equal(reducedSetting.dataset.theme, "default");
   assert.equal(reducedSetting.styles.get("--app-font-scale"), "1.125");
   assert.equal(reducedSetting.dataset.contrast, undefined);
   assert.equal(reducedSetting.dataset.motion, undefined);
@@ -172,9 +173,10 @@ test("layout bootstrap script applies theme, scale, contrast, motion, and first-
   assert.equal(reducedSetting.local.get("signvoice-motion"), undefined);
   assert.equal(reducedSetting.local.get("signvoice-contrast"), undefined);
 
-  // Auto theme leaves data-theme unset; throwing sessionStorage skips intro safely.
+  // Auto mode leaves data-mode unset; throwing sessionStorage skips intro safely.
   const autoBlocked = runBootstrap({ pathname: "/", throwSessionStorage: true });
-  assert.equal(autoBlocked.dataset.theme, undefined);
+  assert.equal(autoBlocked.dataset.mode, undefined);
+  assert.equal(autoBlocked.dataset.theme, "default");
   assert.equal(autoBlocked.dataset.intro, undefined);
 });
 
@@ -237,11 +239,11 @@ test("display preference helpers persist and clear storage keys cleanly", (t) =>
 
   applyThemePreference("dark", store);
   assert.equal(store.getItem(THEME_KEY), "dark");
-  assert.equal(dataset.theme, "dark");
+  assert.equal(dataset.mode, "dark");
 
   applyThemePreference("auto", store);
   assert.equal(store.getItem(THEME_KEY), null);
-  assert.equal(dataset.theme, undefined);
+  assert.equal(dataset.mode, undefined);
 
   applyFontSizePreference(18, store);
   assert.equal(store.getItem(FONT_SIZE_KEY), "18");

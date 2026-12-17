@@ -1031,7 +1031,7 @@
   --success-fg: #fff;
   --focus: #005fcc;
 }
-[data-theme="dark"] .presentation[data-high-contrast="true"] {
+:is([data-mode="dark"], [data-theme="dark"]) .presentation[data-high-contrast="true"] {
   --page: #000;
   --canvas: #000;
   --surface: #000;
@@ -1054,7 +1054,7 @@
   --focus: #ffdf00;
 }
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) .presentation[data-high-contrast="true"] {
+  :root:not([data-mode="light"]):not([data-theme="light"]) .presentation[data-high-contrast="true"] {
     --page: #000;
     --canvas: #000;
     --surface: #000;
