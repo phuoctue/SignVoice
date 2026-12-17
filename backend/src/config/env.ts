@@ -130,6 +130,8 @@ export const env = {
   DEMO_DRIVE_URL: process.env.DEMO_DRIVE_URL || '',
   DEMO_DRIVE_SECRET: process.env.DEMO_DRIVE_SECRET || '',
   DEMO_RECORDERS: parseDemoRecorders(process.env.DEMO_RECORDERS || ''),
+  // Bandwidth kill switch: every take is relayed to Drive through this server (Render egress).
+  DEMO_UPLOADS_PAUSED: process.env.DEMO_UPLOADS_PAUSED === 'true',
   OAUTH_STATE_TTL_SECONDS: Number(process.env.OAUTH_STATE_TTL_SECONDS || '600'),
 
   // Logging

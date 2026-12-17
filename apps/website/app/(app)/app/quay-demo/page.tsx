@@ -11,7 +11,7 @@ import type { LandmarkFrame } from "../../../../lib/sign-practice/types";
 import "./quay-demo.css";
 
 type Recent = { id: string; word: string; sizeBytes: number; durationMs: number; createdAt: string };
-type Overview = { words: string[]; person: string; counts: Record<string, number>; configured: boolean; recent: Recent[] };
+type Overview = { words: string[]; person: string; counts: Record<string, number>; configured: boolean; paused?: boolean; recent: Recent[] };
 type Take = { takeId: string; blob: Blob; word: string; durationMs: number; frames: LandmarkFrame[]; started: number };
 type QueuedTake = { take: Take; error?: string; uploading?: boolean; deleteAfter?: boolean };
 type SessionTake = Recent & { take: Take };
@@ -647,7 +647,7 @@ function DemoRecording() {
     <p role={failed ? "alert" : "status"} aria-live="polite" className="demo-status">{status}</p>
     <p role="status" aria-live="polite">{savingCount ? `Đang lưu ${savingCount} video…` : failedUploads.length ? "" : "Đã lưu hết"}{failedUploads.length > 0 ? `${savingCount ? " · " : ""}${failedUploads.length} video lưu lỗi` : ""}</p>
     {failedUploads.length > 0 && <section className="demo-panel" aria-label="Lưu lỗi"><h2>Lưu lỗi</h2><ul className="demo-recent">{failedUploads.map(item => <li key={item.take.started}><span><strong>{item.take.word}</strong> · {item.error}</span><div className="demo-actions"><Button variant="outline" disabled={busy} onClick={() => updateQueue(queueRef.current.map(entry => entry === item ? { take: entry.take } : entry))}>Thử lưu lại</Button><FailedDownload take={item.take} /></div></li>)}</ul><p>Bản quay còn trong trang này. Hãy lưu lại hoặc tải về trước khi rời trang.</p></section>}
-    {data && !data.configured && <p role="alert">Chưa cấu hình lưu trữ</p>}
+    {data && !data.configured && <p role="alert">{data.paused ? "Quay demo đang tạm dừng lưu video để tiết kiệm băng thông máy chủ." : "Chưa cấu hình lưu trữ"}</p>}
     {data && <>
       <p>Thư mục: <strong>{data.person}</strong> · {complete}/{data.words.length} từ đủ · {total} lần quay</p>
         <section className="demo-panel demo-word-list" aria-label="Danh sách từ">
