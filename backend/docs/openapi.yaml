@@ -2272,8 +2272,9 @@ components:
             - dong
           default: none
       description: Creates an original theme using bundled art only. Keys remain reserved after soft deletion. Writes that
-        would make the public JSON reach 10 KB in any of the four seasons return 409 APPEARANCE_TOO_LARGE. The catalog allows
-        at most 40 nondeleted themes including disabled themes; creation at capacity returns 409 THEME_LIMIT_REACHED.
+        increase the public JSON to 24 KB (24,576 bytes) or more in any of the four seasons return 409 APPEARANCE_TOO_LARGE.
+        Reorder and non-growing writes remain allowed so oversized legacy catalogs can recover. The catalog allows
+        at most 48 nondeleted themes including disabled themes; creation at capacity returns 409 THEME_LIMIT_REACHED.
     ThemePatch:
       type: object
       additionalProperties: false
@@ -2488,7 +2489,7 @@ components:
           description: Immutable slug; seasonal is reserved.
         themes:
           type: array
-          maxItems: 40
+          maxItems: 48
           items:
             $ref: "#/components/schemas/PublicInterfaceTheme"
           description: Enabled, nondeleted themes ordered by order then key; no internal IDs, actors or timestamps.
@@ -13636,7 +13637,7 @@ paths:
       operationId: getPublicAppearance
       summary: Read public theme catalog and resolved seasonal state
       security: []
-      description: Small JSON (<10 KB). No user-specific data. Seasonal fallback uses current month in Asia/Ho_Chi_Minh;
+      description: Small JSON (budget <24 KB; oversized legacy catalogs remain readable). No user-specific data. Seasonal fallback uses current month in Asia/Ho_Chi_Minh;
         invalid/disabled/deleted seasonal theme falls back to site default, then default. Clients refresh on focus and on
         appearance SSE events.
       parameters:
@@ -13964,7 +13965,7 @@ paths:
                 keys:
                   type: array
                   minItems: 1
-                  maxItems: 40
+                  maxItems: 48
                   uniqueItems: true
                   items:
                     type: string
