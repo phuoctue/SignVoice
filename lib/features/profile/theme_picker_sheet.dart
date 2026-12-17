@@ -125,6 +125,7 @@ class ThemePickerSheet extends StatefulWidget {
 
 class _ThemePickerSheetState extends State<ThemePickerSheet> {
   bool _syncedLastWrite = true;
+  int _writeSeq = 0;
 
   @override
   void initState() {
@@ -141,12 +142,13 @@ class _ThemePickerSheetState extends State<ThemePickerSheet> {
     ThemeMode? themeMode,
     bool? backgroundMotion,
   }) async {
+    final seq = ++_writeSeq;
     final ok = await state.saveAppearance(
       themeKey: themeKey,
       themeMode: themeMode,
       backgroundMotion: backgroundMotion,
     );
-    if (!mounted) return;
+    if (!mounted || seq != _writeSeq) return;
     setState(() => _syncedLastWrite = ok);
   }
 

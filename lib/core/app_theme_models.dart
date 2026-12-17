@@ -65,18 +65,18 @@ class ThemePaletteTokens {
     required ThemePaletteTokens fallback,
   }) {
     if (json == null) return fallback;
-    Color pick(String key, Color fallbackColor) =>
-        tryParseHexColor(json[key]) ?? fallbackColor;
+    Color pick(String key, String compactKey, Color fallbackColor) =>
+        tryParseHexColor(json[key] ?? json[compactKey]) ?? fallbackColor;
     return ThemePaletteTokens(
-      primary: pick('primary', fallback.primary),
-      primaryContrast: pick('primaryContrast', fallback.primaryContrast),
-      accent: pick('accent', fallback.accent),
-      surface: pick('surface', fallback.surface),
-      surfaceAlt: pick('surfaceAlt', fallback.surfaceAlt),
-      background: pick('background', fallback.background),
-      text: pick('text', fallback.text),
-      mutedText: pick('mutedText', fallback.mutedText),
-      border: pick('border', fallback.border),
+      primary: pick('primary', 'p', fallback.primary),
+      primaryContrast: pick('primaryContrast', 'pc', fallback.primaryContrast),
+      accent: pick('accent', 'a', fallback.accent),
+      surface: pick('surface', 's', fallback.surface),
+      surfaceAlt: pick('surfaceAlt', 'sa', fallback.surfaceAlt),
+      background: pick('background', 'bg', fallback.background),
+      text: pick('text', 't', fallback.text),
+      mutedText: pick('mutedText', 'mt', fallback.mutedText),
+      border: pick('border', 'b', fallback.border),
     );
   }
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -31,6 +32,10 @@ class _ThemeUserFixture extends UserDataFixture {
   bool offlineSettings = false;
   bool offlineBootstrap = false;
   final List<Map<String, dynamic>> patchBodies = [];
+  Future<http.Response?> Function(
+    int index,
+    Map<String, dynamic> body,
+  )? onSettingsPatch;
 
   @override
   Future<http.Response> handle(http.Request request) async {
@@ -45,11 +50,16 @@ class _ThemeUserFixture extends UserDataFixture {
       return ok(appearancePayload);
     }
     if (path.endsWith('/users/settings') && request.method == 'PATCH') {
-      if (offlineSettings) return http.Response('{}', 503);
       final body = Map<String, dynamic>.from(
         jsonDecode(request.body) as Map,
       );
+      final index = patchBodies.length;
       patchBodies.add(body);
+      if (onSettingsPatch != null) {
+        final custom = await onSettingsPatch!(index, body);
+        if (custom != null) return custom;
+      }
+      if (offlineSettings) return http.Response('{}', 503);
       final mode = (body['themeMode'] ?? body['theme'] ?? settings['theme'] ?? 'SYSTEM') as String;
       final requestedKey = (body['themeKey'] ?? settings['themeKey'] ?? 'seasonal') as String;
       final resolvedKey = resolveActiveTheme(
@@ -68,6 +78,40 @@ class _ThemeUserFixture extends UserDataFixture {
       return ok(settings);
     }
     return super.handle(request);
+  }
+}
+
+class _DelayedAppearanceService extends AppearanceService {
+  _DelayedAppearanceService({
+    required super.apiClient,
+    required this.delayedAccountId,
+    required this.writeStarted,
+    required this.writeGate,
+  });
+
+  final String delayedAccountId;
+  final Completer<void> writeStarted;
+  final Completer<void> writeGate;
+
+  @override
+  Future<bool> persistAccountThemePrefs(
+    String accountId, {
+    required String themeKey,
+    required String themeMode,
+    required bool backgroundMotion,
+    bool Function()? shouldWrite,
+  }) async {
+    if (accountId == delayedAccountId) {
+      if (!writeStarted.isCompleted) writeStarted.complete();
+      await writeGate.future;
+    }
+    return super.persistAccountThemePrefs(
+      accountId,
+      themeKey: themeKey,
+      themeMode: themeMode,
+      backgroundMotion: backgroundMotion,
+      shouldWrite: shouldWrite,
+    );
   }
 }
 
@@ -501,6 +545,30 @@ void main() {
       expect(cached.themes.map((t) => t.key), contains('sen-hong'));
     });
 
+    test('ThemePaletteTokens decodes THEMEBE-FIX1 compact palette keys identically to full keys', () {
+      final senHong = builtInThemeByKey('sen-hong')!;
+      Map<String, String> compact(ThemePaletteTokens t) => {
+        'p': toHexColor(t.primary),
+        'pc': toHexColor(t.primaryContrast),
+        'a': toHexColor(t.accent),
+        's': toHexColor(t.surface),
+        'sa': toHexColor(t.surfaceAlt),
+        'bg': toHexColor(t.background),
+        't': toHexColor(t.text),
+        'mt': toHexColor(t.mutedText),
+        'b': toHexColor(t.border),
+      };
+      final decoded = AppThemeItem.fromJson({
+        ...senHong.toJson(),
+        'palette': {
+          'light': compact(senHong.palette.light),
+          'dark': compact(senHong.palette.dark),
+        },
+      });
+      expect(decoded.palette.light, senHong.palette.light);
+      expect(decoded.palette.dark, senHong.palette.dark);
+    });
+
     test('signed-in saveAppearance persists via PATCH /users/settings and survives offline cache', () async {
       final fixture = _ThemeUserFixture();
       final state = AppState(service: fixture.service)
@@ -668,6 +736,251 @@ void main() {
       expect(authed.backgroundMotion, isFalse);
       expect(fixture.settings['themeKey'], 'ruong-bac-thang');
       expect(await GuestPreferences.read(), isEmpty);
+    });
+
+    test('delayed first PATCH response does not clobber newer motion toggle when second PATCH fails, including offline restart', () async {
+      final patch1Started = Completer<void>();
+      final releasePatch1 = Completer<void>();
+      final fixture = _ThemeUserFixture();
+      fixture.onSettingsPatch = (index, body) async {
+        if (index == 0) {
+          patch1Started.complete();
+          await releasePatch1.future;
+          // Earlier server response still has backgroundMotion: true.
+          return ok({
+            ...fixture.settings,
+            'themeKey': 'sen-hong',
+            'theme': 'SYSTEM',
+            'themeMode': 'SYSTEM',
+            'backgroundMotion': true,
+            'resolvedThemeKey': 'sen-hong',
+          });
+        }
+        return http.Response('{}', 503);
+      };
+
+      final state = AppState(service: fixture.service)
+        ..bindAccount('user-a', asGuest: false);
+      addTearDown(() {
+        state.dispose();
+        fixture.api.dispose();
+      });
+
+      expect(await state.synchronize(), isTrue);
+      expect(state.backgroundMotion, isTrue);
+
+      // Start PATCH 1 (pick theme) and wait until it is in-flight.
+      final firstSave = state.saveAppearance(themeKey: 'sen-hong');
+      await patch1Started.future;
+
+      // Disable motion while PATCH 1 is still pending; PATCH 2 will fail (503).
+      final secondSave = state.saveAppearance(backgroundMotion: false);
+      await Future<void>.delayed(Duration.zero);
+      expect(state.themeKey, 'sen-hong');
+      expect(state.backgroundMotion, isFalse);
+
+      // Release stale PATCH 1 response, then await both saves.
+      releasePatch1.complete();
+      expect(await firstSave, isTrue);
+      expect(await secondSave, isFalse);
+      expect(fixture.patchBodies.length, 2);
+
+      // Live state and persisted cache retain newer motion=false despite stale PATCH 1 and failed PATCH 2.
+      expect(state.themeKey, 'sen-hong');
+      expect(state.backgroundMotion, isFalse);
+      final cached = await AppearanceService.loadAccountThemePrefsFor('user-a');
+      expect(cached['themeKey'], 'sen-hong');
+      expect(cached['backgroundMotion'], isFalse);
+
+      // Cold offline restart (failing bootstrap) restores themeKey='sen-hong' and backgroundMotion=false.
+      final offlineFixture = _ThemeUserFixture()..offlineBootstrap = true;
+      final restarted = AppState(service: offlineFixture.service);
+      addTearDown(() {
+        restarted.dispose();
+        offlineFixture.api.dispose();
+      });
+      await restarted.restoreAppearance();
+      restarted.bindAccount('user-a', asGuest: false);
+      expect(restarted.themeKey, 'sen-hong');
+      expect(restarted.backgroundMotion, isFalse);
+      expect(await restarted.synchronize(), isFalse);
+      expect(restarted.themeKey, 'sen-hong');
+      expect(restarted.backgroundMotion, isFalse);
+    });
+
+    test('superseded queued appearance saves are cancelled and latest coalesced save wins', () async {
+      final patch1Started = Completer<void>();
+      final releasePatch1 = Completer<void>();
+      final fixture = _ThemeUserFixture();
+      fixture.onSettingsPatch = (index, body) async {
+        if (index == 0) {
+          patch1Started.complete();
+          await releasePatch1.future;
+        }
+        return null;
+      };
+
+      final state = AppState(service: fixture.service)
+        ..bindAccount('user-coalesce', asGuest: false);
+      addTearDown(() {
+        state.dispose();
+        fixture.api.dispose();
+      });
+
+      expect(await state.synchronize(), isTrue);
+
+      final p1 = state.saveAppearance(themeKey: 'sen-hong');
+      await patch1Started.future;
+
+      // Queue two rapid edits while PATCH 1 is in-flight; p2 must be cancelled before HTTP.
+      final p2 = state.saveAppearance(
+        themeKey: 'den-long',
+        themeMode: ThemeMode.dark,
+      );
+      final p3 = state.saveAppearance(
+        themeKey: 'bien-xanh',
+        backgroundMotion: false,
+      );
+
+      releasePatch1.complete();
+      expect(await p1, isTrue);
+      expect(await p2, isFalse);
+      expect(await p3, isTrue);
+
+      // Only PATCH 1 and the coalesced latest PATCH 3 hit the network; p2 was cancelled.
+      expect(fixture.patchBodies.length, 2);
+      expect(fixture.patchBodies[1]['themeKey'], 'bien-xanh');
+      expect(fixture.patchBodies[1]['theme'], 'DARK');
+      expect(fixture.patchBodies[1]['backgroundMotion'], isFalse);
+
+      expect(state.themeKey, 'bien-xanh');
+      expect(state.themeMode, ThemeMode.dark);
+      expect(state.backgroundMotion, isFalse);
+      expect(fixture.settings['themeKey'], 'bien-xanh');
+      expect(fixture.settings['theme'], 'DARK');
+      expect(fixture.settings['backgroundMotion'], isFalse);
+    });
+
+    test('delayed local storage across account switch to a ready second owner never PATCHes or caches A onto B', () async {
+      final writeStarted = Completer<void>();
+      final writeGate = Completer<void>();
+      final fixture = _ThemeUserFixture();
+      final appearanceService = _DelayedAppearanceService(
+        apiClient: fixture.api,
+        delayedAccountId: 'user-a',
+        writeStarted: writeStarted,
+        writeGate: writeGate,
+      );
+      final state = AppState(
+        service: fixture.service,
+        appearanceService: appearanceService,
+      )..bindAccount('user-a', asGuest: false);
+      addTearDown(() {
+        state.dispose();
+        fixture.api.dispose();
+      });
+
+      expect(await state.synchronize(), isTrue);
+
+      // Start save for user-a and pause during local preference storage.
+      final saveA = state.saveAppearance(
+        themeKey: 'sen-hong',
+        themeMode: ThemeMode.dark,
+        backgroundMotion: false,
+      );
+      await writeStarted.future;
+
+      // Switch to user-b and let user-b finish bootstrap so ready == true for user-b.
+      fixture.settings = {
+        ...fixture.settings,
+        'themeKey': 'bien-xanh',
+        'theme': 'LIGHT',
+        'themeMode': 'LIGHT',
+        'backgroundMotion': true,
+      };
+      state.bindAccount('user-b', asGuest: false);
+      expect(await state.synchronize(), isTrue);
+      expect(state.accountId, 'user-b');
+      expect(state.ready, isTrue);
+      expect(state.themeKey, 'bien-xanh');
+      expect(state.themeMode, ThemeMode.light);
+      expect(state.backgroundMotion, isTrue);
+
+      // Release user-a's delayed local storage write.
+      writeGate.complete();
+      expect(await saveA, isFalse);
+      await Future<void>.delayed(Duration.zero);
+
+      // No PATCH request was sent for user-b, and neither user-a's stale write nor user-b's cache was corrupted.
+      expect(fixture.patchBodies, isEmpty);
+      expect(state.themeKey, 'bien-xanh');
+      expect(state.themeMode, ThemeMode.light);
+      expect(state.backgroundMotion, isTrue);
+      expect(await AppearanceService.loadAccountThemePrefsFor('user-a'), isEmpty);
+      final cachedB = await AppearanceService.loadAccountThemePrefsFor('user-b');
+      expect(cachedB['themeKey'], 'bien-xanh');
+      expect(cachedB['theme'], 'LIGHT');
+      expect(cachedB['backgroundMotion'], isTrue);
+    });
+
+    test('delayed PATCH response from previous owner is ignored after switching to ready second owner', () async {
+      final patchStarted = Completer<void>();
+      final releasePatch = Completer<void>();
+      final fixture = _ThemeUserFixture();
+      fixture.onSettingsPatch = (index, body) async {
+        if (index == 0) {
+          patchStarted.complete();
+          await releasePatch.future;
+          return ok({
+            ...fixture.settings,
+            'themeKey': 'sen-hong',
+            'theme': 'DARK',
+            'themeMode': 'DARK',
+            'backgroundMotion': false,
+          });
+        }
+        return null;
+      };
+
+      final state = AppState(service: fixture.service)
+        ..bindAccount('user-a', asGuest: false);
+      addTearDown(() {
+        state.dispose();
+        fixture.api.dispose();
+      });
+
+      expect(await state.synchronize(), isTrue);
+
+      final saveA = state.saveAppearance(
+        themeKey: 'sen-hong',
+        themeMode: ThemeMode.dark,
+        backgroundMotion: false,
+      );
+      await patchStarted.future;
+
+      fixture.settings = {
+        ...fixture.settings,
+        'themeKey': 'bien-xanh',
+        'theme': 'LIGHT',
+        'themeMode': 'LIGHT',
+        'backgroundMotion': true,
+      };
+      state.bindAccount('user-b', asGuest: false);
+      expect(await state.synchronize(), isTrue);
+      expect(state.themeKey, 'bien-xanh');
+
+      releasePatch.complete();
+      expect(await saveA, isFalse);
+      expect(fixture.patchBodies.length, 1);
+
+      // Account B's live state and cache remain untouched by A's delayed PATCH response.
+      expect(state.themeKey, 'bien-xanh');
+      expect(state.themeMode, ThemeMode.light);
+      expect(state.backgroundMotion, isTrue);
+      final cachedB = await AppearanceService.loadAccountThemePrefsFor('user-b');
+      expect(cachedB['themeKey'], 'bien-xanh');
+      expect(cachedB['theme'], 'LIGHT');
+      expect(cachedB['backgroundMotion'], isTrue);
     });
   });
 

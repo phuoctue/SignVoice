@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,24 +72,59 @@ class AppearanceService {
     String accountId,
   ) async => (await loadAccountThemePrefs())[accountId] ?? {};
 
-  static Future<void> saveAccountThemePrefs(
+  static Future<void> _accountPrefsWriteQueue = Future<void>.value();
+
+  Future<bool> persistAccountThemePrefs(
     String accountId, {
     required String themeKey,
     required String themeMode,
     required bool backgroundMotion,
-  }) async {
-    if (accountId.trim().isEmpty) return;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final all = await loadAccountThemePrefs();
-      all[accountId] = {
-        'themeKey': themeKey,
-        'theme': themeMode,
-        'backgroundMotion': backgroundMotion,
-      };
-      await prefs.setString(accountPrefsKey, jsonEncode(all));
-    } catch (_) {
-      // Local device preference cache is optional.
-    }
+    bool Function()? shouldWrite,
+  }) => saveAccountThemePrefs(
+    accountId,
+    themeKey: themeKey,
+    themeMode: themeMode,
+    backgroundMotion: backgroundMotion,
+    shouldWrite: shouldWrite,
+  );
+
+  static Future<bool> saveAccountThemePrefs(
+    String accountId, {
+    required String themeKey,
+    required String themeMode,
+    required bool backgroundMotion,
+    bool Function()? shouldWrite,
+  }) {
+    if (accountId.trim().isEmpty) return Future.value(false);
+    final result = Completer<bool>();
+    _accountPrefsWriteQueue = _accountPrefsWriteQueue.then((_) async {
+      try {
+        if (shouldWrite != null && !shouldWrite()) {
+          result.complete(false);
+          return;
+        }
+        final prefs = await SharedPreferences.getInstance();
+        if (shouldWrite != null && !shouldWrite()) {
+          result.complete(false);
+          return;
+        }
+        final all = await loadAccountThemePrefs();
+        if (shouldWrite != null && !shouldWrite()) {
+          result.complete(false);
+          return;
+        }
+        all[accountId] = {
+          'themeKey': themeKey,
+          'theme': themeMode,
+          'backgroundMotion': backgroundMotion,
+        };
+        await prefs.setString(accountPrefsKey, jsonEncode(all));
+        result.complete(true);
+      } catch (_) {
+        // Local device preference cache is optional.
+        if (!result.isCompleted) result.complete(false);
+      }
+    });
+    return result.future;
   }
 }
