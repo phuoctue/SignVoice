@@ -1984,7 +1984,8 @@
       "Xóa sẽ chuyển file vào thùng rác Google Drive và vẫn có thể khôi phục.",
       "Chưa có bản quay.",
       "giây ·",
-      "Xóa bản quay {value0} lúc {value1}"
+      "Xóa bản quay {value0} lúc {value1}",
+      "Quay demo đang tạm dừng lưu video để tiết kiệm băng thông máy chủ."
     ]
   }
 }
