@@ -600,19 +600,21 @@ export function componentScore(
 }
 
 /** Center each observed coordinate so consistent motion survives anatomy/framing offsets. */
-function motionAgreement(q: NormalizedClip, r: NormalizedClip, minAmplitude = 0): number {
+function motionAgreement(q: NormalizedClip, r: NormalizedClip, minAmplitude = 0, reverse = false): number {
  let dot = 0, qnorm = 0, rnorm = 0;
  for (let d = 0; d < 130; d++) {
   let qa = 0, ra = 0, count = 0;
   for (let t = 0; t < q.frames; t++) {
    const i = t * 134 + d;
-   if (q.mask[i] && r.mask[i]) { qa += q.features[i]; ra += r.features[i]; count++; }
+   const j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+   if (q.mask[i] && r.mask[j]) { qa += q.features[i]; ra += r.features[j]; count++; }
   }
   qa /= Math.max(1, count); ra /= Math.max(1, count);
   for (let t = 0; t < q.frames; t++) {
    const i = t * 134 + d;
-   if (q.mask[i] && r.mask[i]) {
-    const a = q.features[i] - qa, b = r.features[i] - ra;
+   const j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+   if (q.mask[i] && r.mask[j]) {
+    const a = q.features[i] - qa, b = r.features[j] - ra;
     dot += a * b; qnorm += a * a; rnorm += b * b;
    }
   }
@@ -849,6 +851,8 @@ function scoreAgainst(
 		referenceFaceOptional: Array.from({ length: reference.frames }, (_, t) => referenceHandNearFace(reference, t)),
 	});
 	const components = measureComponents(bridged, reference, oneHand);
+	const forwardMotion = motionAgreement(repaired, scoringReference, .45);
+	const reverseMotion = motionAgreement(repaired, scoringReference, 0, true);
 	// A bounded dropout may earn credit only when the observed sign and repaired motion agree.
 	const gapLimit = Math.max(600, query.capture.durationMs * .3);
 	const coherentGap = components.visibility >= .7 && query.mask.some((v, i) => !v && i % 134 < 126 && reference.mask[i] === 1) &&
@@ -860,9 +864,9 @@ function scoreAgainst(
 		template,
 		options.quality,
 		coherentGap ? gapLimit : undefined,
-		// Relax endpoint noise only with forward correlation and >=45% centered motion amplitude.
+		// Endpoint noise can waive a phase cap only when forward motion beats its reversal.
 		components.handShape >= .8 && components.pathShape >= .75 && components.visibility >= .7 &&
-			motionAgreement(repaired, scoringReference, .45) > 0,
+			forwardMotion > Math.max(0, reverseMotion),
 	);
 	// Identity evidence always uses original observations, never repaired coordinates.
 	// Preserve start/end evidence after removing framing offsets: similar fingers alone are insufficient.

@@ -564,15 +564,17 @@ double _motionAgreement(
   NormalizedClip q,
   NormalizedClip r, [
   double minAmplitude = 0,
+  bool reverse = false,
 ]) {
   var dot = 0.0, qnorm = 0.0, rnorm = 0.0;
   for (var d = 0; d < 130; d++) {
     var qa = 0.0, ra = 0.0, count = 0;
     for (var t = 0; t < q.frames; t++) {
       final i = t * 134 + d;
-      if (q.mask[i] == 1 && r.mask[i] == 1) {
+      final j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+      if (q.mask[i] == 1 && r.mask[j] == 1) {
         qa += q.features[i];
-        ra += r.features[i];
+        ra += r.features[j];
         count++;
       }
     }
@@ -580,8 +582,9 @@ double _motionAgreement(
     ra /= math.max(1, count);
     for (var t = 0; t < q.frames; t++) {
       final i = t * 134 + d;
-      if (q.mask[i] == 1 && r.mask[i] == 1) {
-        final a = q.features[i] - qa, b = r.features[i] - ra;
+      final j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+      if (q.mask[i] == 1 && r.mask[j] == 1) {
+        final a = q.features[i] - qa, b = r.features[j] - ra;
         dot += a * b;
         qnorm += a * a;
         rnorm += b * b;
@@ -1012,6 +1015,8 @@ MatchResult _scoreAgainst(
   );
   final oneHand = slot != null;
   final components = measureComponents(bridged, reference, oneHand: oneHand);
+  final forwardMotion = _motionAgreement(repaired, scoringReference, .45);
+  final reverseMotion = _motionAgreement(repaired, scoringReference, 0, true);
   // A bounded dropout needs both observed geometry and matching motion.
   final gapLimit = math.max(600.0, query.capture.durationMs * .3);
   final visibility = components['visibility'] as double;
@@ -1036,11 +1041,11 @@ MatchResult _scoreAgainst(
     policy: qualityPolicy,
     coherentGapMs: coherentGap ? gapLimit : null,
     coherentPhase:
-        // Relax endpoint noise only with forward correlation and >=45% centered motion amplitude.
+        // Endpoint noise can waive a phase cap only when forward motion beats its reversal.
         (components['handShape'] as double) >= .8 &&
         (components['pathShape'] as double) >= .75 &&
         visibility >= .7 &&
-        _motionAgreement(repaired, scoringReference, .45) > 0,
+        forwardMotion > math.max(0, reverseMotion),
   );
   // Fast subsecond spans need stronger geometry evidence, like web.
   final effectiveDistance = assessment.quality.coverage == 0

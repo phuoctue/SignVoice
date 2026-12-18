@@ -195,6 +195,13 @@ void main() {
         expect(actual.passed(.5), passes);
         if (!passes) expect(actual.score, lessThan(.5));
       }
+      if ((row['query'] as String).startsWith('realReverse')) {
+        expect(actual.passed(.5), isFalse);
+        expect(actual.score, lessThan(.5));
+      }
+      if ((row['query'] as String).startsWith('realForward')) {
+        expect(actual.passed(.5), isTrue);
+      }
       expect(actual.quality.usable, expected['quality']['usable']);
       expect(actual.quality.scoreCap, expected['quality']['scoreCap']);
       for (final entry in (expected['components'] as Map).entries) {

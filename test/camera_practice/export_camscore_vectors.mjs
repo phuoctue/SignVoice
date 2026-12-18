@@ -201,6 +201,19 @@ for (const [i, {word, template}] of gapCorpus.entries()) {
   const normalKey = `completePhase${i}`;
   queries[normalKey] = gapReplay(template, 'normal').query;
   add(`imprecise complete phase: ${word}`, normalKey, key);
+  const reverseKey = `realReverse${i}`;
+  const forwardKey = `realForward${i}`;
+  queries[forwardKey] = matcher.decodeTemplate(template);
+  const reverse = matcher.decodeTemplate(template);
+  const features = reverse.features.slice(), mask = reverse.mask.slice();
+  for (let t = 0; t < reverse.frames; t++) {
+    const start = (reverse.frames - 1 - t) * 134;
+    reverse.features.set(features.subarray(start, start + 134), t * 134);
+    reverse.mask.set(mask.subarray(start, start + 134), t * 134);
+  }
+  queries[reverseKey] = reverse;
+  add(`real forward: ${word}`, forwardKey, key);
+  add(`real reverse: ${word}`, reverseKey, key);
 }
 for (const i of [1, 2, 6]) add(`wrong static zero with tracking gap: ${gapCorpus[i].word}`, `trackingGap${i}`, 'trackingGap0');
 // CAMREV: keep the raw reverse and 30% movement regressions identical across clients.
