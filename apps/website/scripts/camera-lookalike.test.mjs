@@ -48,6 +48,9 @@ test("fixed camera corpus keeps false accepts within measured ceilings", async (
 	assert.ok(report.summary.V115.impostor.accepted <= 56);
 	assert.ok(report.summary.V139.impostor.accepted <= 8);
 	assert.ok(report.matrix.metrics.impostor.accepted <= 107);
+	assert.ok(report.matrix.metrics.genuineReplay.accepted >= 24);
+	assert.ok(report.summary.V115.genuineReplay.accepted >= 126);
+	assert.ok(report.summary.V139.genuineReplay.accepted >= 83);
 	for (const row of ownerLookalike) assert.ok(row.accepted <= 1, row.source);
 	assert.equal(report.summary.ownerNoise.accepted, 80);
 	assert.equal(report.summary.ownerResting.accepted, 0);

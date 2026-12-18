@@ -119,6 +119,14 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); 
 afterAll(async () => { await disconnectDatabase(); rmSync(templateFolder, { recursive: true, force: true }); });
 
 describe('camera evidence and server lesson gate', () => {
+  it.each([[.5, .7, true], [.4999, .7, false], [.5, .699, false]] as const)(
+    'rechecks the lenient defaults for score %s and quality %s', async (score, quality, passed) => {
+      vi.stubEnv('CAMERA_PASS_SCORE', ''); vi.stubEnv('CAMERA_QUALITY_THRESHOLD', ''); vi.stubEnv('CAMERA_SCORER_VERSION', '');
+      expect(cameraPolicy().thresholds).toEqual({score: .5, quality: .7});
+      const response = await post({score, quality, scorerVersion: 'landmark-dtw-v3', outcome: passed ? 'FAIL' : 'PASS'}).expect(200);
+      expect(response.body.data.passed).toBe(passed);
+    },
+  );
   it.each(['no-template', 'exempt', 'READY'])('enforces the prefix for direct and legacy %s promotions', async kind => {
     if (kind !== 'READY') await DictionaryEntry.updateOne({ _id: ids[1] }, { $set: { videoUrl: kind === 'exempt'
       ? 'https://example.org/sign-media/3b64af5e9829ba67da8002cbe381ceac5e95c8315ac15d9ecb927d5bf659b4af.mp4'
@@ -473,12 +481,12 @@ describe('camera evidence and server lesson gate', () => {
     vi.stubEnv('CAMERA_PASS_SCORE', '0.95');
     expect((await post().expect(200)).body.data.passed).toBe(false);
   });
-  it('defaults to the v2 scorer, so a client still compiled with landmark-dtw-v1 gets the 409 reload path', async () => {
+  it('defaults to v3 and rejects stale v2 clients without recording evidence', async () => {
     vi.stubEnv('CAMERA_SCORER_VERSION', '');
-    expect((await request(app).get('/api/v1/learning/camera-policy').set('Authorization', auth).expect(200)).body.data.scorerVersion).toBe('landmark-dtw-v2');
-    expect((await post({ scorerVersion: 'landmark-dtw-v1' }).expect(409)).body.error.code).toBe('CAMERA_SCORER_MISMATCH');
+    expect((await request(app).get('/api/v1/learning/camera-policy').set('Authorization', auth).expect(200)).body.data.scorerVersion).toBe('landmark-dtw-v3');
+    expect((await post({ scorerVersion: 'landmark-dtw-v2' }).expect(409)).body.error.code).toBe('CAMERA_SCORER_MISMATCH');
     expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(0);
-    await post({ scorerVersion: 'landmark-dtw-v2' }).expect(200);
+    await post({ scorerVersion: 'landmark-dtw-v3' }).expect(200);
   });
   it('rejects missing mandatory fields and non-finite numbers before any database write', async () => {
     for (const field of ['attemptId', 'entryId', 'score', 'quality', 'templateVersion', 'scorerVersion', 'durationMs', 'outcome']) {
@@ -706,6 +714,6 @@ describe('camera evidence and server lesson gate', () => {
     expect(isLessonUnlocked(entries, -1)).toBe(false); expect(isLessonUnlocked(entries, 5)).toBe(false);
     expect(isLessonUnlocked(entries, 0.5)).toBe(false); expect(isLessonUnlocked([], 0)).toBe(false);
     vi.stubEnv('CAMERA_PASS_SCORE', 'NaN'); vi.stubEnv('CAMERA_QUALITY_THRESHOLD', '1.1');
-    expect(cameraPolicy().thresholds).toEqual({ score: 0.5, quality: 0.8 });
+    expect(cameraPolicy().thresholds).toEqual({ score: 0.5, quality: 0.7 });
   });
 });

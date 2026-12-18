@@ -164,6 +164,8 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
   NormalizedClip r,
   SignTemplate template, {
   QualityPolicy policy = const QualityPolicy(),
+  double? coherentGapMs,
+  bool coherentPhase = false,
 }) {
   final reasons = <String>[];
   if (!policy.valid) {
@@ -260,13 +262,14 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
           q.capture.durationMs / (r.timestampsMs.last - r.timestampsMs.first);
       final gapLimit = policy._gapOverridden
           ? policy.maxGapMs
-          : math.max(
-              policy.maxGapMs,
-              math.max(
-                2000 / q.capture.fps,
-                referenceGap * timeRatio + 1000 / q.capture.fps,
-              ),
-            );
+          : coherentGapMs ??
+                math.max(
+                  policy.maxGapMs,
+                  math.max(
+                    2000 / q.capture.fps,
+                    referenceGap * timeRatio + 1000 / q.capture.fps,
+                  ),
+                );
       if (q.capture.maxHandGapMs[hand] > gapLimit) {
         reasons.add('HAND_GAP');
       }
@@ -355,7 +358,10 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
       !missingAnatomy &&
       !incompleteAnatomy;
   final capReasons = reasons.where(
-    (reason) => reason != 'HAND_COVERAGE' || !partialEvidence,
+    (reason) =>
+        !(coherentPhase &&
+            (reason == 'MISSING_PHASE' || reason == 'REVERSED_PHASE')) &&
+        (reason != 'HAND_COVERAGE' || !partialEvidence),
   );
   final unique = reasons
       .toSet()

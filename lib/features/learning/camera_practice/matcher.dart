@@ -12,10 +12,11 @@ const _minJointEvidence = .33;
 const _minCroppedJointEvidence = .45;
 const _stillWindowMotion = .15;
 const _stillWindowMinShape = .6;
+
 /// The matcher this build ships. Submissions carry THIS value, never the server
 /// policy's: the server answers 409 CAMERA_SCORER_MISMATCH ("reload") to a client
 /// whose scorer is out of date. Bump with the matcher and CAMERA_SCORER_VERSION.
-const cameraScorerVersion = 'landmark-dtw-v2';
+const cameraScorerVersion = 'landmark-dtw-v3';
 
 // One-handed signs (mirrors apps/website matcher.ts): the signing hand carries
 // all the evidence, so it must match well and be where the template makes it.
@@ -24,7 +25,7 @@ const _hangingWristY = .6;
 const _maxIncidentalFrames = 1;
 const _minTrimmedFrames = 8;
 const _minTrim = 2;
-const _maxFilledGap = 6;
+const _maxFilledGap = 8;
 const _oneHandMinShape = .7;
 const _oneHandMaxHeightOffset = .3;
 // A resting hand moves like detector jitter (~.04); a signing hand clearly more.
@@ -559,9 +560,36 @@ double componentScore(
       (.9 + .1 * visibility);
 }
 
+double _motionAgreement(NormalizedClip q, NormalizedClip r) {
+  var dot = 0.0, qnorm = 0.0, rnorm = 0.0;
+  for (var d = 0; d < 130; d++) {
+    var qa = 0.0, ra = 0.0, count = 0;
+    for (var t = 0; t < q.frames; t++) {
+      final i = t * 134 + d;
+      if (q.mask[i] == 1 && r.mask[i] == 1) {
+        qa += q.features[i];
+        ra += r.features[i];
+        count++;
+      }
+    }
+    qa /= math.max(1, count);
+    ra /= math.max(1, count);
+    for (var t = 0; t < q.frames; t++) {
+      final i = t * 134 + d;
+      if (q.mask[i] == 1 && r.mask[i] == 1) {
+        final a = q.features[i] - qa, b = r.features[i] - ra;
+        dot += a * b;
+        qnorm += a * a;
+        rnorm += b * b;
+      }
+    }
+  }
+  return qnorm > 1e-20 && rnorm > 1e-20 ? dot / math.sqrt(qnorm * rnorm) : 0;
+}
+
 NormalizedClip repairHandGaps(NormalizedClip q) {
   final features = List<double>.from(q.features), mask = List<int>.from(q.mask);
-  final limit = math.max(600, q.capture.durationMs * .25);
+  final limit = math.max(600, q.capture.durationMs * .3);
   for (var d = 0; d < 130; d++) {
     var left = -1;
     for (var t = 0; t <= q.frames; t++) {
@@ -862,7 +890,10 @@ MatchResult matchSign(
     final windows = oneHand
         ? handWindows(r, !full)
         : (full ? null : signingWindows(r));
-    final floor = oneHand ? _oneHandMinShape : 0.0;
+    // Moving through a static target keeps its held-shape identity floor.
+    final floor = oneHand
+        ? (staticSign ? _oneHandStaticShape : _oneHandMinShape)
+        : 0.0;
     MatchResult score(
       NormalizedClip target,
       NormalizedClip evidence, {
@@ -971,18 +1002,40 @@ MatchResult _scoreAgainst(
         referenceHandNearFace(reference, t),
     ],
   );
+  final oneHand = slot != null;
+  final components = measureComponents(bridged, reference, oneHand: oneHand);
+  // A bounded dropout needs both observed geometry and matching motion.
+  final gapLimit = math.max(600.0, query.capture.durationMs * .3);
+  final visibility = components['visibility'] as double;
+  var missingObservation = false;
+  for (var i = 0; i < query.mask.length; i++) {
+    if (query.mask[i] == 0 && i % 134 < 126 && reference.mask[i] == 1) {
+      missingObservation = true;
+      break;
+    }
+  }
+  final coherentGap =
+      visibility >= .7 &&
+      missingObservation &&
+      (components['handShape'] as double) >= .45 &&
+      (components['pathShape'] as double) >= .5 &&
+      query.capture.maxHandGapMs.reduce(math.max) <= gapLimit &&
+      _motionAgreement(repaired, scoringReference) >= .9;
   final assessment = assessQuality(
     query,
     observed,
     template,
     policy: qualityPolicy,
+    coherentGapMs: coherentGap ? gapLimit : null,
+    coherentPhase:
+        (components['handShape'] as double) >= .8 &&
+        (components['pathShape'] as double) >= .75 &&
+        visibility >= .7,
   );
   // Fast subsecond spans need stronger geometry evidence, like web.
   final effectiveDistance = assessment.quality.coverage == 0
       ? double.infinity
       : distance;
-  final oneHand = slot != null;
-  final components = measureComponents(bridged, reference, oneHand: oneHand);
   final phaseCap =
       math.min(components['start'] as double, components['end'] as double) <
           (oneHand ? _oneHandMinEdge : .75)
