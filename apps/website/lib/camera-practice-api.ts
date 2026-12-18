@@ -127,7 +127,7 @@ export type CameraErrorInfo = {
  * The matcher this bundle was built with. Submissions carry THIS value, never the server policy's: the server compares it with its own
  * scorerVersion and answers 409 CAMERA_SCORER_MISMATCH ("reload") to a client whose scorer is out of date. Bump it with the matcher and with CAMERA_SCORER_VERSION.
  */
-export const CAMERA_SCORER_VERSION = "landmark-dtw-v3";
+export const CAMERA_SCORER_VERSION = "landmark-dtw-v4";
 
 export const DEFAULT_CAMERA_POLICY: Readonly<CameraPolicy> = Object.freeze({
 	enabled: false,

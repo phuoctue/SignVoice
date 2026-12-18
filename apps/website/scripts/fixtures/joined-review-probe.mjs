@@ -439,7 +439,7 @@ if (scenario === "words-only-format-memory") {
 			return decode({
 				enabled: true,
 				thresholds: { score: 0.5, quality: 0.8 },
-				scorerVersion: "landmark-dtw-v3",
+				scorerVersion: "landmark-dtw-v4",
 				requiredForProgress: false,
 				bypassReasons: ["NO_CAMERA"],
 				allowedTemplateStatuses: ["READY"],

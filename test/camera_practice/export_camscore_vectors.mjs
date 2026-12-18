@@ -201,8 +201,53 @@ for (const [i, {word, template}] of gapCorpus.entries()) {
   const normalKey = `completePhase${i}`;
   queries[normalKey] = gapReplay(template, 'normal').query;
   add(`imprecise complete phase: ${word}`, normalKey, key);
+  const reverseKey = `realReverse${i}`;
+  const forwardKey = `realForward${i}`;
+  queries[forwardKey] = matcher.decodeTemplate(template);
+  const reverse = matcher.decodeTemplate(template);
+  const features = reverse.features.slice(), mask = reverse.mask.slice();
+  for (let t = 0; t < reverse.frames; t++) {
+    const start = (reverse.frames - 1 - t) * 134;
+    reverse.features.set(features.subarray(start, start + 134), t * 134);
+    reverse.mask.set(mask.subarray(start, start + 134), t * 134);
+  }
+  queries[reverseKey] = reverse;
+  add(`real forward: ${word}`, forwardKey, key);
+  add(`real reverse: ${word}`, reverseKey, key);
 }
 for (const i of [1, 2, 6]) add(`wrong static zero with tracking gap: ${gapCorpus[i].word}`, `trackingGap${i}`, 'trackingGap0');
+// CAMREV: keep the raw reverse and 30% movement regressions identical across clients.
+const { normalizeClip } = await import(pathToFileURL(`${website}/lib/sign-practice/normalize.ts`));
+const golden = fixture('python-golden.json');
+const unpack = encoded => {
+  const bytes = Buffer.from(encoded, 'base64');
+  return Array.from({length: bytes.length / 8}, (_, i) => bytes.readDoubleLE(i * 8));
+};
+const hands = unpack(golden.handsF64LE), pose = unpack(golden.poseF64LE);
+const raw = {
+  fps: 10, aspect: 1, mirrored: false, dominantHand: 'right',
+  frames: Array.from({length: 8}, (_, i) => ({
+    timestampMs: i * 100,
+    hands: [0, 1].map(s => Array.from({length: 21}, (_, j) => hands.slice(i * 126 + s * 63 + j * 3, i * 126 + s * 63 + j * 3 + 3))),
+    pose: Array.from({length: 33}, (_, j) => pose.slice(i * 132 + j * 4, i * 132 + j * 4 + 4)),
+  })),
+};
+queries.camrevNormal = normalizeClip(raw, {frames: 32});
+const normal = queries.camrevNormal;
+templates.camrev = {
+  version: 1, featureSchema: 'signvoice-hands-pose-134-v1', frames: 32, dimensions: 134,
+  fps: normal.fps, scale: .0001, features: Array.from(normal.features, x => Number.isFinite(x) ? Math.round(x / .0001) : 0),
+  mask: Array.from(normal.mask), timestampsMs: Array.from(normal.timestampsMs),
+  mirrored: false, dominantHand: 'right', allowMirror: false, motion: 'dynamic', quality: {usable: true},
+};
+queries.camrevReverse = normalizeClip({...raw, frames: raw.frames.toReversed().map((f, i) => ({...f, timestampMs: i * 100}))}, {frames: 32});
+for (const [key, amplitude] of [['camrevPhase30', .3], ['camrevPhase70', .7]]) {
+  const query = normalizeClip(raw, {frames: 32});
+  for (let t = 0; t < query.frames; t++) for (const d of [126, 127, 128, 129])
+    query.features[t * 134 + d] = query.features[d] + (query.features[t * 134 + d] - query.features[d]) * amplitude;
+  queries[key] = query;
+}
+for (const key of ['camrevNormal', 'camrevReverse', 'camrevPhase30', 'camrevPhase70']) add(key, key, 'camrev');
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions },
