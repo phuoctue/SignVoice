@@ -890,7 +890,10 @@ MatchResult matchSign(
     final windows = oneHand
         ? handWindows(r, !full)
         : (full ? null : signingWindows(r));
-    final floor = oneHand ? _oneHandMinShape : 0.0;
+    // Moving through a static target keeps its held-shape identity floor.
+    final floor = oneHand
+        ? (staticSign ? _oneHandStaticShape : _oneHandMinShape)
+        : 0.0;
     MatchResult score(
       NormalizedClip target,
       NormalizedClip evidence, {

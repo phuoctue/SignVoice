@@ -784,7 +784,8 @@ export function matchOriented(
 	// An attempt that shows rest poses, or is as long as the whole template, keeps the uncropped reference exactly as before.
 	const full = hasRestPose(query, oneHand ? SIGNING_SPACE_Y : REST_WRIST_Y) || query.capture.durationMs >= .8 * reference.capture.durationMs;
 	const windows = oneHand ? handWindows(reference, !full) : full ? null : signingWindows(reference);
-	const floor = oneHand ? ONE_HAND_MIN_SHAPE : 0;
+	// Moving through a static target must not bypass its held-shape identity floor.
+	const floor = oneHand ? staticSign ? ONE_HAND_STATIC_SHAPE : ONE_HAND_MIN_SHAPE : 0;
 	if (!windows?.length) return scoreAgainst(query, reference, template, options, scale, run, MIN_JOINT_EVIDENCE, floor, observed, hand, bridged, staticSign);
 	// One repetition or the whole span: the attempt follows the best-matching one.
 	let best: MatchResult | undefined;

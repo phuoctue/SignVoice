@@ -199,6 +199,7 @@ for (const [i, {word, template}] of gapCorpus.entries()) {
   queries[key] = gapReplay(template, 'gap25').query;
   add(`bounded tracking gap: ${word}`, key, key);
 }
+for (const i of [1, 2, 6]) add(`wrong static zero with tracking gap: ${gapCorpus[i].word}`, `trackingGap${i}`, 'trackingGap0');
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions },
