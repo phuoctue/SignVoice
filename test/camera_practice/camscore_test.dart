@@ -190,6 +190,11 @@ void main() {
       expect(actual.distance, closeTo(expected['distance'], 1e-12));
       expect(actual.reasons, expected['reasons']);
       expect(actual.passed(.5), expected['passed']);
+      if (row['template'] == 'camrev') {
+        final passes = ['camrevNormal', 'camrevPhase70'].contains(row['query']);
+        expect(actual.passed(.5), passes);
+        if (!passes) expect(actual.score, lessThan(.5));
+      }
       expect(actual.quality.usable, expected['quality']['usable']);
       expect(actual.quality.scoreCap, expected['quality']['scoreCap']);
       for (final entry in (expected['components'] as Map).entries) {

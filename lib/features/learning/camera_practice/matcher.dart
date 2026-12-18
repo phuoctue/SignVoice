@@ -16,7 +16,7 @@ const _stillWindowMinShape = .6;
 /// The matcher this build ships. Submissions carry THIS value, never the server
 /// policy's: the server answers 409 CAMERA_SCORER_MISMATCH ("reload") to a client
 /// whose scorer is out of date. Bump with the matcher and CAMERA_SCORER_VERSION.
-const cameraScorerVersion = 'landmark-dtw-v3';
+const cameraScorerVersion = 'landmark-dtw-v4';
 
 // One-handed signs (mirrors apps/website matcher.ts): the signing hand carries
 // all the evidence, so it must match well and be where the template makes it.
@@ -560,7 +560,11 @@ double componentScore(
       (.9 + .1 * visibility);
 }
 
-double _motionAgreement(NormalizedClip q, NormalizedClip r) {
+double _motionAgreement(
+  NormalizedClip q,
+  NormalizedClip r, [
+  double minAmplitude = 0,
+]) {
   var dot = 0.0, qnorm = 0.0, rnorm = 0.0;
   for (var d = 0; d < 130; d++) {
     var qa = 0.0, ra = 0.0, count = 0;
@@ -584,7 +588,11 @@ double _motionAgreement(NormalizedClip q, NormalizedClip r) {
       }
     }
   }
-  return qnorm > 1e-20 && rnorm > 1e-20 ? dot / math.sqrt(qnorm * rnorm) : 0;
+  return qnorm > 1e-20 &&
+          rnorm > 1e-20 &&
+          qnorm / rnorm >= minAmplitude * minAmplitude
+      ? dot / math.sqrt(qnorm * rnorm)
+      : 0;
 }
 
 NormalizedClip repairHandGaps(NormalizedClip q) {
@@ -1028,9 +1036,11 @@ MatchResult _scoreAgainst(
     policy: qualityPolicy,
     coherentGapMs: coherentGap ? gapLimit : null,
     coherentPhase:
+        // Relax endpoint noise only with forward correlation and >=45% centered motion amplitude.
         (components['handShape'] as double) >= .8 &&
         (components['pathShape'] as double) >= .75 &&
-        visibility >= .7,
+        visibility >= .7 &&
+        _motionAgreement(repaired, scoringReference, .45) > 0,
   );
   // Fast subsecond spans need stronger geometry evidence, like web.
   final effectiveDistance = assessment.quality.coverage == 0

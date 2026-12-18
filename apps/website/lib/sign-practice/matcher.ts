@@ -600,7 +600,7 @@ export function componentScore(
 }
 
 /** Center each observed coordinate so consistent motion survives anatomy/framing offsets. */
-function motionAgreement(q: NormalizedClip, r: NormalizedClip): number {
+function motionAgreement(q: NormalizedClip, r: NormalizedClip, minAmplitude = 0): number {
  let dot = 0, qnorm = 0, rnorm = 0;
  for (let d = 0; d < 130; d++) {
   let qa = 0, ra = 0, count = 0;
@@ -617,7 +617,7 @@ function motionAgreement(q: NormalizedClip, r: NormalizedClip): number {
    }
   }
  }
- return qnorm > 1e-20 && rnorm > 1e-20 ? dot / Math.sqrt(qnorm * rnorm) : 0;
+ return qnorm > 1e-20 && rnorm > 1e-20 && qnorm / rnorm >= minAmplitude ** 2 ? dot / Math.sqrt(qnorm * rnorm) : 0;
 }
 
 function repairHandGaps(query: NormalizedClip): NormalizedClip {
@@ -860,7 +860,9 @@ function scoreAgainst(
 		template,
 		options.quality,
 		coherentGap ? gapLimit : undefined,
-		components.handShape >= .8 && components.pathShape >= .75 && components.visibility >= .7,
+		// Relax endpoint noise only with forward correlation and >=45% centered motion amplitude.
+		components.handShape >= .8 && components.pathShape >= .75 && components.visibility >= .7 &&
+			motionAgreement(repaired, scoringReference, .45) > 0,
 	);
 	// Identity evidence always uses original observations, never repaired coordinates.
 	// Preserve start/end evidence after removing framing offsets: similar fingers alone are insufficient.
