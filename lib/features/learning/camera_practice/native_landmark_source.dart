@@ -15,6 +15,7 @@ class NativeLandmarkSource implements LandmarkSource {
   final _frames = StreamController<LandmarkFrame>.broadcast();
   StreamSubscription<dynamic>? _subscription;
   Future<void>? _starting;
+  Future<void>? _stopping;
   int _generation = 0;
   double _lastStamp = -1;
   String get delegate => _delegate;
@@ -48,6 +49,8 @@ class NativeLandmarkSource implements LandmarkSource {
   Future<void> _start(int token) async {
     _status = LandmarkSourceStatus.starting;
     try {
+      if (_stopping case final pending?) await pending;
+      if (token != _generation) return;
       if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) {
         throw const LandmarkSourceException(
           'unsupported',
@@ -121,7 +124,8 @@ class NativeLandmarkSource implements LandmarkSource {
     final subscription = _subscription;
     _subscription = null;
     unawaited(subscription?.cancel());
-    unawaited(_stopNative());
+    _stopping = _stopNative();
+    unawaited(_stopping);
     _frames.addError(failure);
   }
 
@@ -132,7 +136,8 @@ class NativeLandmarkSource implements LandmarkSource {
     final subscription = _subscription;
     _subscription = null;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      await _stopNative();
+      _stopping = _stopNative();
+      await _stopping;
     }
     await subscription?.cancel();
   }
