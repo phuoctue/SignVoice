@@ -22,12 +22,14 @@ import 'package:sign_voice/services/learning/learning_service.dart';
 import 'auth_fixtures.dart';
 
 const _captureScreenshots = bool.fromEnvironment('HOMEUI_SCREENSHOTS');
+const _screenshotDir = String.fromEnvironment('HOMEUI_SCREENSHOT_DIR');
 
 Future<void> _loadFonts() async {
+  final sdkRoot = Directory(Platform.resolvedExecutable).parent.parent.parent.parent.path;
   final candidates = <String>[
     if (Platform.environment['FLUTTER_ROOT'] case final root?)
       '$root/bin/cache/artifacts/material_fonts',
-    'E:/WorkSpace/flutter/bin/cache/artifacts/material_fonts',
+    '$sdkRoot/bin/cache/artifacts/material_fonts',
   ];
   String? fontsDir;
   for (final dir in candidates) {
@@ -90,14 +92,22 @@ Future<void> _saveShot(
     final image = await render.toImage(pixelRatio: 2);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     image.dispose();
-    final file = File('E:/WorkSpace/SignVoice/Image/homeui-$name.png');
+    final outDir = _screenshotDir.isNotEmpty
+        ? _screenshotDir
+        : Platform.environment['HOMEUI_SCREENSHOT_DIR'] ??
+            '${Directory.systemTemp.path}/signvoice-homeui-screenshots';
+    final file = File('$outDir/homeui-$name.png');
     await file.parent.create(recursive: true);
     await file.writeAsBytes(bytes!.buffer.asUint8List());
   });
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    if (_captureScreenshots) {
+      await _loadFonts();
+    }
+  });
 
   test(
     'HOMEUI contrast audit: communication buttons, icon pills, and speech mic dock meet WCAG AA >= 4.5:1 across all 17 themes light and dark',

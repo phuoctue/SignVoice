@@ -37,6 +37,7 @@
 	--mode: var(--ui-primary);
 	--mode-fg: var(--ui-primary-foreground);
 	--mode-soft: var(--ui-primary-container);
+	--mode-soft-fg: var(--ui-on-primary-container);
 	--mode-ink: var(--ui-primary-text);
 	display: flex;
 	min-height: 78px;
@@ -54,6 +55,7 @@
 	--mode: var(--brand-secondary);
 	--mode-fg: var(--brand-secondary-fg);
 	--mode-soft: var(--brand-secondary-soft);
+	--mode-soft-fg: var(--brand-secondary-soft-fg);
 	--mode-ink: var(--brand-secondary-text);
 }
 
@@ -76,7 +78,7 @@
 	place-items: center;
 	border-radius: 12px;
 	background: var(--mode-soft);
-	color: var(--mode-ink);
+	color: var(--mode-soft-fg);
 }
 
 .comm-mode[aria-current] .comm-mode-icon {
@@ -1018,6 +1020,7 @@
 		height: auto;
 		border-radius: 0;
 		background: transparent;
+		color: var(--mode-ink);
 	}
 	.comm-mode-icon svg {
 		width: 16px;

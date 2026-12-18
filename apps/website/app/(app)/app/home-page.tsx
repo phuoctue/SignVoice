@@ -81,6 +81,7 @@ const getTools = (c: (key: keyof typeof homeMessages) => string) => [
 		mobileDescription: c("convertHandSignsToTextAndSpeech"),
 		route: "/app/giao-tiep/ky-hieu-thanh-giong-noi",
 		icon: "back_hand_outlined",
+		tone: "primary",
 	},
 	{
 		title: c("speechToSign"),
@@ -88,12 +89,14 @@ const getTools = (c: (key: keyof typeof homeMessages) => string) => [
 		mobileDescription: c("speakOrTypeTextToSeeSignImagesAnd"),
 		route: speechToSignPath,
 		icon: "mic_none",
+		tone: "secondary",
 	},
 	{
 		title: c("yourCollections"),
 		description: c("groupSignsBySituationAndReviewThemYourWay"),
 		route: signCollectionsRoute.next,
 		icon: "collections_bookmark_outlined",
+		tone: undefined,
 	},
 ] as const;
 
@@ -763,10 +766,11 @@ function Shortcuts() {
   const c = useT("home");
 	return (
 			<div className="home-shortcuts" data-testid="home-shortcuts">
-				{getTools(c).map(({ title, description, route, icon }) => (
+				{getTools(c).map(({ title, description, route, icon, tone }) => (
 					<AppLink
 						href={route}
 						className="home-card home-shortcut"
+						data-tone={tone}
 						key={route}
 					>
 						<MaterialIcon name={icon} className="home-icon size-7" />

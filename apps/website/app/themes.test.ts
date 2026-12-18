@@ -34,6 +34,7 @@ import {
   isDefaultStockTheme,
   isPrimaryGradientSafe,
   minGradientContrastRatio,
+  parseHexRgb,
   PRIMARY_GRADIENT_MIN_CONTRAST,
   PRIMARY_GRADIENT_SAMPLE_STEPS,
   persistAccountThemeSettings,
@@ -1394,4 +1395,104 @@ test("HOMEUI: Home hero structure, theme-coloured communication buttons, and Gia
   const layoutSrc = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
   assert.match(layoutSrc, /--sv-t-accent-fg/);
   assert.match(layoutSrc, /--sv-t-accent-text/);
+});
+
+test("HOMEUI-FIX1: desktop Home secondary shortcut and Giao tiếp desktop+mobile mode icons maintain >= 4.5:1 across all 17 themes", () => {
+  const mixSrgbHex = (hexA: string, pctA: number, hexB: string): string => {
+    const a = parseHexRgb(hexA);
+    const b = parseHexRgb(hexB);
+    assert.ok(a && b, `Expected hex colors, got ${hexA} and ${hexB}`);
+    const t = pctA / 100;
+    const ch = (i: number) =>
+      Math.round(a[i] * t + b[i] * (1 - t))
+        .toString(16)
+        .padStart(2, "0");
+    return `#${ch(0)}${ch(1)}${ch(2)}`;
+  };
+  const resolveSrgbMix = (value: string): string => {
+    const match = value.match(
+      /^color-mix\(in srgb,\s*(#[0-9a-f]{6})\s+(\d+(?:\.\d+)?)%,\s*(#[0-9a-f]{6})\)$/i,
+    );
+    return match ? mixSrgbHex(match[1], Number(match[2]), match[3]) : value;
+  };
+
+  // 1. Desktop Home branch: speech->sign gets secondary treatment, sign->speech stays primary, Collections unchanged.
+  const homePage = readFileSync(new URL("./(app)/app/home-page.tsx", import.meta.url), "utf8");
+  const getToolsBlock = homePage.slice(homePage.indexOf("const getTools ="), homePage.indexOf("const metrics ="));
+  assert.match(getToolsBlock, /signToSpeech[\s\S]*?tone:\s*"primary"/);
+  assert.match(getToolsBlock, /speechToSign[\s\S]*?tone:\s*"secondary"/);
+  assert.match(getToolsBlock, /yourCollections[\s\S]*?tone:\s*undefined/);
+
+  const shortcutsBlock = homePage.slice(homePage.indexOf("function Shortcuts()"), homePage.indexOf("function MobileGreeting("));
+  assert.match(shortcutsBlock, /className="home-card home-shortcut"[\s\S]*?data-tone=\{tone\}/);
+  assert.match(homePage, /desktop \?\s*\(\s*<DashboardHeading/);
+  const dashboardBlock = homePage.slice(homePage.indexOf("function DashboardHeading("), homePage.indexOf("function Shortcuts()"));
+  assert.match(dashboardBlock, /<Shortcuts \/>/);
+
+  const homeCss = readFileSync(new URL("./(app)/app/home.css", import.meta.url), "utf8");
+  assert.match(homeCss, /\.home-icon\s*\{\s*color:\s*var\(--ui-primary\);\s*\}/);
+  assert.match(homeCss, /\.home-shortcut\[data-tone="secondary"\] \.home-icon\s*\{\s*color:\s*var\(--brand-secondary-text\);\s*\}/);
+  assert.match(
+    homeCss,
+    /a\.home-card\.home-shortcut\[data-tone="secondary"\]:hover\s*\{\s*background:\s*color-mix\(in srgb,\s*var\(--brand-secondary\) 6%,\s*var\(--ui-card\)\);\s*\}/,
+  );
+
+  // 2. Giao tiếp mode switch CSS: desktop inactive icon uses --mode-soft-fg on --mode-soft; mobile uses --mode-ink on --ui-media-surface.
+  const commCss = readFileSync(new URL("./(app)/app/giao-tiep/giao-tiep.css", import.meta.url), "utf8");
+  const desktopModeBlock = commCss.slice(commCss.indexOf(".app-ui-scope .comm-mode {"), commCss.indexOf("/* Workspace */"));
+  assert.match(desktopModeBlock, /--mode-soft:\s*var\(--ui-primary-container\);[\s\S]*--mode-soft-fg:\s*var\(--ui-on-primary-container\);/);
+  assert.match(
+    desktopModeBlock,
+    /\.comm-mode\[data-mode="micro"\]\s*\{[\s\S]*--mode-soft:\s*var\(--brand-secondary-soft\);[\s\S]*--mode-soft-fg:\s*var\(--brand-secondary-soft-fg\);/,
+  );
+  assert.match(desktopModeBlock, /\.comm-mode-icon\s*\{[\s\S]*background:\s*var\(--mode-soft\);[\s\S]*color:\s*var\(--mode-soft-fg\);/);
+  assert.match(
+    desktopModeBlock,
+    /\.comm-mode\[aria-current\] \.comm-mode-icon\s*\{[\s\S]*background:\s*color-mix\(in srgb,\s*var\(--ui-foreground\) 16%,\s*transparent\);[\s\S]*color:\s*var\(--mode-fg\);/,
+  );
+
+  const mobileCommBlock = commCss.slice(commCss.indexOf("/* Compact 2-button segmented control on mobile */"));
+  assert.match(mobileCommBlock, /\.comm-modes\s*\{[\s\S]*background:\s*var\(--ui-media-surface\);/);
+  assert.match(mobileCommBlock, /\.comm-mode-icon\s*\{[\s\S]*background:\s*transparent;[\s\S]*color:\s*var\(--mode-ink\);/);
+
+  // 3. Audit actual rendered icon fg/bg pairs across all 17 themes x light/dark (34 combinations).
+  for (const key of BUNDLED_ARTWORK_KEYS) {
+    for (const mode of ["light", "dark"] as const) {
+      const m = BUILTIN_PALETTES[key][mode];
+      const flat = buildFlatThemeCssVariables(m, mode);
+      const primarySoft = resolveSrgbMix(flat["--sv-t-primary-soft"]);
+      const primarySoftFg = resolveSrgbMix(flat["--sv-t-primary-soft-fg"]);
+      const accentSoft = resolveSrgbMix(flat["--sv-t-accent-soft"]);
+      const accentSoftFg = resolveSrgbMix(flat["--sv-t-accent-soft-fg"]);
+      const accentFg = flat["--sv-t-accent-fg"];
+      const accentText = flat["--sv-t-accent-text"];
+      const mediaSurface = flat["--sv-t-canvas"];
+
+      const pairs: ReadonlyArray<readonly [string, string, string]> = [
+        // Desktop Home shortcut icons (resting & hover)
+        ["desktop home primary icon resting", m.primary, m.surface],
+        ["desktop home primary icon hover", m.primary, mixSrgbHex(m.primary, 6, m.surface)],
+        ["desktop home secondary icon resting", accentText, m.surface],
+        ["desktop home secondary icon hover", accentText, mixSrgbHex(m.accent, 6, m.surface)],
+        // Giao tiếp desktop (>=900px) mode switch icons
+        ["desktop comm inactive camera icon", primarySoftFg, primarySoft],
+        ["desktop comm inactive micro icon", accentSoftFg, accentSoft],
+        ["desktop comm active camera icon", m.primaryContrast, mixSrgbHex(m.text, 16, m.primary)],
+        ["desktop comm active micro icon", accentFg, mixSrgbHex(m.text, 16, m.accent)],
+        // Giao tiếp mobile (<=899px) mode switch icons
+        ["mobile comm inactive camera icon", m.primary, mediaSurface],
+        ["mobile comm inactive micro icon", accentText, mediaSurface],
+        ["mobile comm active camera icon", m.primaryContrast, m.primary],
+        ["mobile comm active micro icon", accentFg, m.accent],
+      ];
+
+      for (const [label, fg, bg] of pairs) {
+        const ratio = contrastRatio(fg, bg);
+        assert.ok(
+          ratio >= 4.5,
+          `${key}.${mode} ${label} contrast ${ratio.toFixed(2)} < 4.5 (${fg} on ${bg})`,
+        );
+      }
+    }
+  }
 });
