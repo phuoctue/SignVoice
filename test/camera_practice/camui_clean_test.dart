@@ -203,6 +203,38 @@ void main() {
     expect(find.byType(Chip), findsNothing);
     await capture('camui-flutter-result-retry-dark.png');
 
+    // A scored missing-hand failure has one correction even without reason codes.
+    for (final side in ['left', 'right']) {
+      c.reasons = [];
+      c.match = MatchResult(
+        distance: 0.51,
+        score: 0.49,
+        quality: const MatchQuality(usable: true, fps: 18),
+        reasons: const [],
+        components: {'missingHand': side},
+      );
+      c.notifyListeners();
+      await tester.pumpAndSettle();
+      final tip = find.byKey(const ValueKey('camera-result-tip'));
+      expect(tip, findsOneWidget);
+      expect(
+        tester.widget<Text>(tip).data,
+        startsWith(
+          '${side == 'left' ? 'Tay trái' : 'Tay phải'} chưa vào đủ khung camera: đưa cả hai tay',
+        ),
+      );
+      expect(find.byKey(const ValueKey('camera-result-retry')), findsOneWidget);
+      expect(c.verdict!.unlocked, isFalse);
+      expect(c.match!.score, 0.49);
+    }
+
+    c.reasons = ['LOW_FPS'];
+    c.notifyListeners();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('camera-result-tip')), findsNothing);
+    expect(find.textContaining('Tay phải chưa vào đủ'), findsNothing);
+    expect(find.textContaining('khung/giây'), findsOneWidget);
+
     // Result: pass state.
     c.reasons = [];
     c.reportAttempt = {

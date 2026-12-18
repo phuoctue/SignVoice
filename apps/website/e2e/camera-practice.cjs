@@ -767,9 +767,11 @@ async function runAttemptAndWait(page, targetLocator) {
       const feedback = await page.getByTestId("camera-result-card").locator(".cam-result-tip").innerText().catch(async (error) => {
         throw new Error(`${error.message}\n${await page.getByTestId("camera-result-card").innerText()}`);
       });
-      assert.match(feedback, /Mẫu cần tay/);
+      assert.match(feedback, /Tay phải chưa vào đủ khung camera: đưa cả hai tay vào khung camera/);
       assert.doesNotMatch(feedback, /Máy xử lý chậm/);
       assert.equal(await page.getByTestId("camera-result-card").locator(".cam-result-tip").count(), 1);
+      assert.equal(await page.getByTestId("camera-result-card").getAttribute("data-verdict"), "failed");
+      assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "missing hand keeps progression locked");
       console.log(JSON.stringify({fake8fpsGPUFeedback: feedback}));
       for (const [width,height] of [[1440,900],[390,844]]) {
         await page.setViewportSize({width,height});
@@ -800,6 +802,7 @@ async function runAttemptAndWait(page, targetLocator) {
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "unscorable attempt keeps next locked");
     assert.equal(await page.getByTestId('camera-score-value').count(), 0);
     if (lowFpsHarness) {
+      assert.match(await resultTip.innerText(), /Máy xử lý .*khung\/giây/);
       assert.equal(await resultTip.getAttribute("role"), "status");
       assert.equal(await page.getByTestId("camera-result-card").getAttribute("data-verdict"), "failed");
       assert.equal(await page.getByTestId('camera-result-card').locator('details').count(), 0);

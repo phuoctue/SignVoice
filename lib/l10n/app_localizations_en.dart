@@ -8497,4 +8497,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adminThemesContrastWarning =>
       'Warning: some colour pairs do not meet WCAG AA contrast (>= 4.5:1).';
+
+  @override
+  String get learnMissingLeftHandCorrection =>
+      'Left hand is not fully in the camera frame: bring both hands into the frame; sit back so both hands are visible.';
+
+  @override
+  String get learnMissingRightHandCorrection =>
+      'Right hand is not fully in the camera frame: bring both hands into the frame; sit back so both hands are visible.';
 }

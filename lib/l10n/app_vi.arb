@@ -6019,5 +6019,7 @@
   "adminThemesDarkPaletteHeading": "Bảng màu Tối (Hex)",
   "adminThemesBackgroundColorLabel": "Nền",
   "adminThemesHexError": "Dùng mã hex #RRGGBB",
-  "adminThemesContrastWarning": "Cảnh báo: một số cặp màu chưa đạt độ tương phản WCAG AA (>= 4.5:1)."
+  "adminThemesContrastWarning": "Cảnh báo: một số cặp màu chưa đạt độ tương phản WCAG AA (>= 4.5:1).",
+  "learnMissingLeftHandCorrection": "Tay trái chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.",
+  "learnMissingRightHandCorrection": "Tay phải chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay."
 }

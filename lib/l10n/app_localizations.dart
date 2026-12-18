@@ -13589,6 +13589,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Cảnh báo: một số cặp màu chưa đạt độ tương phản WCAG AA (>= 4.5:1).'**
   String get adminThemesContrastWarning;
+
+  /// No description provided for @learnMissingLeftHandCorrection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tay trái chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.'**
+  String get learnMissingLeftHandCorrection;
+
+  /// No description provided for @learnMissingRightHandCorrection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tay phải chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.'**
+  String get learnMissingRightHandCorrection;
 }
 
 class _AppLocalizationsDelegate

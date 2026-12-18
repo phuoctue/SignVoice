@@ -331,9 +331,12 @@ function ActiveCameraPracticePanel({
 			: practice.bestLocalScore === null
 				? null
 				: Math.round(practice.bestLocalScore * 100);
+	const missingHand = practice.completed?.rawAttempt?.components?.missingHand;
 	const primaryTip =
 		practice.completed && !practice.completed.verdict.passed && !lowFpsResult
-			? practice.completed.tips[0] ?? null
+			? !practice.completed.unscorable && missingHand
+				? t("isnTFullyInThe", { hand: t(missingHand === "left" ? "leftHand" : "rightHand") })
+				: practice.completed.tips[0] ?? null
 			: null;
 
 	return (

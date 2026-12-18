@@ -8182,4 +8182,12 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get adminThemesContrastWarning =>
       'Cảnh báo: một số cặp màu chưa đạt độ tương phản WCAG AA (>= 4.5:1).';
+
+  @override
+  String get learnMissingLeftHandCorrection =>
+      'Tay trái chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.';
+
+  @override
+  String get learnMissingRightHandCorrection =>
+      'Tay phải chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.';
 }

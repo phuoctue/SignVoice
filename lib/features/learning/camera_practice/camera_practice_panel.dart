@@ -789,7 +789,12 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     final delegate = c.source is NativeLandmarkSource
         ? (c.source as NativeLandmarkSource).delegate
         : context.l10n.learnUnknown;
-    final tip = c.reasons.isEmpty
+    final missingHand = c.match?.components['missingHand'];
+    final tip = usable && missingHand != null
+        ? missingHand == 'left'
+              ? context.l10n.learnMissingLeftHandCorrection
+              : context.l10n.learnMissingRightHandCorrection
+        : c.reasons.isEmpty
         ? null
         : _handTips(context, c.handsNeeded)[c.reasons.first] ??
               context.l10n.learnKeepYourHandsAndShouldersInThe;
