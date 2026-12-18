@@ -608,12 +608,6 @@ abstract class AppLocalizations {
   /// **'Camera: không áp dụng'**
   String get learnCameraNotApplicable;
 
-  /// No description provided for @learnCameraNotApplicableExplanation.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bạn vẫn có thể học và ôn tập. Bài này sẽ được ghi là không áp dụng camera, không có điểm hay phần thưởng camera. Bạn có thể thử lại camera sau.'**
-  String get learnCameraNotApplicableExplanation;
-
   /// No description provided for @noticeReminderTitle.
   ///
   /// In vi, this message translates to:
@@ -2006,12 +2000,6 @@ abstract class AppLocalizations {
   /// **'Chưa có lượt đồng bộ nào'**
   String get learnNoSyncAttemptsYet;
 
-  /// No description provided for @learnChooseAWellLitPlaceSoThe.
-  ///
-  /// In vi, this message translates to:
-  /// **'• Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.'**
-  String get learnChooseAWellLitPlaceSoThe;
-
   /// No description provided for @learnWordsYouHaveNeverOpenedOrPractised.
   ///
   /// In vi, this message translates to:
@@ -2768,12 +2756,6 @@ abstract class AppLocalizations {
   /// **'{p0}/{p1} từ'**
   String learnP0P1Words(Object? p0, Object? p1);
 
-  /// No description provided for @learnSampleMissing.
-  ///
-  /// In vi, this message translates to:
-  /// **'Thiếu mẫu'**
-  String get learnSampleMissing;
-
   /// No description provided for @learnReorder.
   ///
   /// In vi, this message translates to:
@@ -2819,12 +2801,6 @@ abstract class AppLocalizations {
     Object? p1,
     Object? p2,
   );
-
-  /// No description provided for @learnCloseOtherTabsAndAppsUsingThe.
-  ///
-  /// In vi, this message translates to:
-  /// **'• Đóng bớt tab và ứng dụng đang dùng camera.'**
-  String get learnCloseOtherTabsAndAppsUsingThe;
 
   /// No description provided for @learnLoadNextSentenceBatch.
   ///
@@ -3599,12 +3575,6 @@ abstract class AppLocalizations {
   /// **'Sai {p0}/{p1} lượt'**
   String learnIncorrectP0P1Attempts(Object? p0, Object? p1);
 
-  /// No description provided for @learnTiming.
-  ///
-  /// In vi, this message translates to:
-  /// **'Nhịp độ'**
-  String get learnTiming;
-
   /// No description provided for @learnChooseASelfAssessmentInTheResult.
   ///
   /// In vi, this message translates to:
@@ -3622,12 +3592,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Khung hình theo thứ tự'**
   String get learnFramesInSequence;
-
-  /// No description provided for @learnYouPassedCameraPracticeForThisWord.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bạn đã đạt thực hành camera cho từ này và có thể luyện thêm bất cứ lúc nào.'**
-  String get learnYouPassedCameraPracticeForThisWord;
 
   /// No description provided for @learnNoSampleImagesOrVideoAreAvailable.
   ///
@@ -3652,12 +3616,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chưa tìm thấy chủ đề phù hợp'**
   String get learnNoMatchingTopicsFound;
-
-  /// No description provided for @learnHandShape.
-  ///
-  /// In vi, this message translates to:
-  /// **'Dạng tay'**
-  String get learnHandShape;
 
   /// No description provided for @learnThisWordingIsNotInTheAnswer.
   ///
@@ -3794,12 +3752,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Tôi cần ôn thêm'**
   String get learnINeedMoreReview;
-
-  /// No description provided for @learnTheLastResultIsWaitingToBe.
-  ///
-  /// In vi, this message translates to:
-  /// **'Kết quả lượt vừa rồi đang chờ gửi lên máy chủ'**
-  String get learnTheLastResultIsWaitingToBe;
 
   /// No description provided for @learnSourceAI.
   ///
@@ -4022,12 +3974,6 @@ abstract class AppLocalizations {
   /// **'Còn {p0} từ để hoàn thành'**
   String learnP0WordsLeftToFinish(Object? p0);
 
-  /// No description provided for @learnNoScoreYet.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa có điểm'**
-  String get learnNoScoreYet;
-
   /// No description provided for @learnSIGNDESCRIPTIONVIETNAMESE.
   ///
   /// In vi, this message translates to:
@@ -4100,12 +4046,6 @@ abstract class AppLocalizations {
   /// **'Quay lại danh sách từ'**
   String get learnBackToWordList;
 
-  /// No description provided for @learnIfItIsStillSlowRestartThe.
-  ///
-  /// In vi, this message translates to:
-  /// **'• Nếu vẫn chậm, khởi động lại ứng dụng rồi thử lại.'**
-  String get learnIfItIsStillSlowRestartThe;
-
   /// No description provided for @learnMinutes.
   ///
   /// In vi, this message translates to:
@@ -4135,12 +4075,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'lựa chọn {p0}'**
   String learnChoiceP0(Object? p0);
-
-  /// No description provided for @learnP0Percent.
-  ///
-  /// In vi, this message translates to:
-  /// **'{p0} (phần trăm)'**
-  String learnP0Percent(Object? p0);
 
   /// No description provided for @learnRecording.
   ///
@@ -4418,12 +4352,6 @@ abstract class AppLocalizations {
   /// **'Cơ bản'**
   String get learnBeginner;
 
-  /// No description provided for @learnWatchTheSampleAndRetry.
-  ///
-  /// In vi, this message translates to:
-  /// **'Xem mẫu rồi thử lại'**
-  String get learnWatchTheSampleAndRetry;
-
   /// No description provided for @learnEstimatedP0P1WordsActualSizeDepends.
   ///
   /// In vi, this message translates to:
@@ -4620,12 +4548,6 @@ abstract class AppLocalizations {
   /// **'Đã học'**
   String get learnStudied;
 
-  /// No description provided for @learnClearRecording.
-  ///
-  /// In vi, this message translates to:
-  /// **'Ghi hình rõ'**
-  String get learnClearRecording;
-
   /// No description provided for @learnNotAssessed.
   ///
   /// In vi, this message translates to:
@@ -4673,12 +4595,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đã cập nhật'**
   String get learnUpdated;
-
-  /// No description provided for @learnStayAbout1MFromTheCamera.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đứng cách camera ~1 m, đủ sáng, tay trong khung'**
-  String get learnStayAbout1MFromTheCamera;
 
   /// No description provided for @learnCreateWordsAddSignPhotosAndExample.
   ///
@@ -5135,12 +5051,6 @@ abstract class AppLocalizations {
   /// **'Điểm đạt {p0}%, cần tăng chất lượng khung hình'**
   String learnScoreReachedP0ImproveFrameQuality(Object? p0);
 
-  /// No description provided for @learnPassCameraPracticeToContinueThisLesson.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.'**
-  String get learnPassCameraPracticeToContinueThisLesson;
-
   /// No description provided for @learnThisReviewUsesAnEarlierVersionReturn.
   ///
   /// In vi, this message translates to:
@@ -5362,12 +5272,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'{p0} {p1} trên {p2} {p3}'**
   String learnP0P1OutOfP2P3(Object? p0, Object? p1, Object? p2, Object? p3);
-
-  /// No description provided for @learnReadyForCameraPractice.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sẵn sàng thực hành bằng camera'**
-  String get learnReadyForCameraPractice;
 
   /// No description provided for @learnHowCanIRememberItIn30.
   ///
@@ -5602,12 +5506,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Bắt đầu'**
   String get learnStart;
-
-  /// No description provided for @learnNotEnoughData.
-  ///
-  /// In vi, this message translates to:
-  /// **'Chưa đủ dữ liệu'**
-  String get learnNotEnoughData;
 
   /// No description provided for @learnPreviousStep.
   ///
@@ -6309,12 +6207,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Chưa lấy được gợi ý AI. Kết quả ôn tập đã được lưu.'**
   String get learnUnableToGetAISuggestionsReviewResults;
-
-  /// No description provided for @learnMovementPath.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đường chuyển động'**
-  String get learnMovementPath;
 
   /// No description provided for @learnTopicGroupP0P1SubtopicsP2Words.
   ///
@@ -7043,12 +6935,6 @@ abstract class AppLocalizations {
   /// **'Hoàn thành'**
   String get learnComplete;
 
-  /// No description provided for @learnReadyToPractiseP0.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sẵn sàng thực hành “{p0}”'**
-  String learnReadyToPractiseP0(Object? p0);
-
   /// No description provided for @learnWordsAnsweredCorrectlyOnTheFirstPractice.
   ///
   /// In vi, this message translates to:
@@ -7534,12 +7420,6 @@ abstract class AppLocalizations {
   /// **'Các từ chưa nhớ trong chủ đề (hiển thị {p0}/{p1})'**
   String learnWordsNotYetRememberedInThisTopic(Object? p0, Object? p1);
 
-  /// No description provided for @learnThisWordHasNoComparisonSampleYet.
-  ///
-  /// In vi, this message translates to:
-  /// **'Từ này chưa có mẫu đối chiếu'**
-  String get learnThisWordHasNoComparisonSampleYet;
-
   /// No description provided for @learnThisTopicHasNoPublishedSentenceLessons.
   ///
   /// In vi, this message translates to:
@@ -7617,12 +7497,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Thời gian'**
   String get learnTime;
-
-  /// No description provided for @learnKeepYourHeadShouldersAndBothHands.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đặt đầu, hai vai và hai tay trong khung; ngồi lùi ra để thấy cả hai tay.'**
-  String get learnKeepYourHeadShouldersAndBothHands;
 
   /// No description provided for @learnUnableToOpenPracticeReloadMistakesAnd.
   ///
@@ -12444,101 +12318,17 @@ abstract class AppLocalizations {
   /// **'Giữ tay ký hiệu trong khung suốt động tác. Dùng tay nào cũng được, tay còn lại không cần vào khung.'**
   String get learnTipKeepSigningHandInView;
 
-  /// No description provided for @learnFramingGuideTitle.
-  ///
-  /// In vi, this message translates to:
-  /// **'Trước khi quay'**
-  String get learnFramingGuideTitle;
-
-  /// No description provided for @learnFramingOneHand.
-  ///
-  /// In vi, this message translates to:
-  /// **'Ký hiệu này chỉ cần một tay. Dùng tay nào cũng được; tay còn lại có thể để ngoài khung.'**
-  String get learnFramingOneHand;
-
-  /// No description provided for @learnFramingTwoHands.
-  ///
-  /// In vi, this message translates to:
-  /// **'Ký hiệu này dùng cả hai tay. Giữ cả hai tay trong khung.'**
-  String get learnFramingTwoHands;
-
-  /// No description provided for @learnFramingHandsGeneric.
-  ///
-  /// In vi, this message translates to:
-  /// **'Giữ tay như trong video mẫu.'**
-  String get learnFramingHandsGeneric;
-
-  /// No description provided for @learnFramingLight.
-  ///
-  /// In vi, this message translates to:
-  /// **'Quay mặt về phía nguồn sáng, tránh cửa sổ sáng phía sau lưng.'**
-  String get learnFramingLight;
-
-  /// No description provided for @learnFramingEyeLevel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đặt camera ngang tầm mắt và giữ tay trong mép khung hình.'**
-  String get learnFramingEyeLevel;
-
-  /// No description provided for @learnFramingDiagramOne.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hình hướng dẫn: đầu và hai vai ở giữa khung, một tay ký hiệu đưa lên trước ngực.'**
-  String get learnFramingDiagramOne;
-
-  /// No description provided for @learnFramingDiagramTwo.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hình hướng dẫn: đầu và hai vai ở giữa khung, hai tay đưa lên trước ngực.'**
-  String get learnFramingDiagramTwo;
-
-  /// No description provided for @learnFramingDiagramGeneric.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hình hướng dẫn: đầu và hai vai ở giữa khung, tay đưa lên trước ngực.'**
-  String get learnFramingDiagramGeneric;
-
-  /// No description provided for @learnKeepYourHeadShouldersAndSigningHand.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đặt đầu, vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và vai.'**
-  String get learnKeepYourHeadShouldersAndSigningHand;
-
   /// No description provided for @learnKeepYourFaceShouldersAndSigningHand.
   ///
   /// In vi, this message translates to:
   /// **'Giữ mặt, vai và tay ký hiệu trong khung rồi bắt đầu.'**
   String get learnKeepYourFaceShouldersAndSigningHand;
 
-  /// No description provided for @learnKeepYourHeadShouldersAndHands.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đặt đầu, vai và tay trong khung; ngồi lùi ra để thấy tay và vai.'**
-  String get learnKeepYourHeadShouldersAndHands;
-
   /// No description provided for @learnKeepYourFaceShouldersAndHands.
   ///
   /// In vi, this message translates to:
   /// **'Giữ mặt, vai và tay trong khung rồi bắt đầu.'**
   String get learnKeepYourFaceShouldersAndHands;
-
-  /// No description provided for @learnLiveChipsLabel.
-  ///
-  /// In vi, this message translates to:
-  /// **'Kiểm tra khung hình trực tiếp'**
-  String get learnLiveChipsLabel;
-
-  /// No description provided for @learnLiveHandOne.
-  ///
-  /// In vi, this message translates to:
-  /// **'Thấy tay ký hiệu'**
-  String get learnLiveHandOne;
-
-  /// No description provided for @learnLiveHandBoth.
-  ///
-  /// In vi, this message translates to:
-  /// **'Thấy cả hai tay'**
-  String get learnLiveHandBoth;
 
   /// No description provided for @learnLiveHandNone.
   ///
@@ -12552,65 +12342,17 @@ abstract class AppLocalizations {
   /// **'Chưa thấy tay thứ hai'**
   String get learnLiveHandSecond;
 
-  /// No description provided for @learnLiveEdgeOk.
-  ///
-  /// In vi, this message translates to:
-  /// **'Tay trong khung'**
-  String get learnLiveEdgeOk;
-
   /// No description provided for @learnLiveEdgeWarn.
   ///
   /// In vi, this message translates to:
   /// **'Tay sát mép khung: đưa vào trong'**
   String get learnLiveEdgeWarn;
 
-  /// No description provided for @learnLiveShouldersOk.
-  ///
-  /// In vi, this message translates to:
-  /// **'Thấy hai vai'**
-  String get learnLiveShouldersOk;
-
   /// No description provided for @learnLiveShouldersWarn.
   ///
   /// In vi, this message translates to:
   /// **'Chưa thấy hai vai: ngồi lùi ra'**
   String get learnLiveShouldersWarn;
-
-  /// No description provided for @learnRecoveryNoCamera1.
-  ///
-  /// In vi, this message translates to:
-  /// **'Kiểm tra thiết bị có camera và camera chưa bị tắt trong cài đặt.'**
-  String get learnRecoveryNoCamera1;
-
-  /// No description provided for @learnRecoveryNoCamera2.
-  ///
-  /// In vi, this message translates to:
-  /// **'Thử thiết bị khác có camera.'**
-  String get learnRecoveryNoCamera2;
-
-  /// No description provided for @learnRecoveryBusy1.
-  ///
-  /// In vi, this message translates to:
-  /// **'Đóng các ứng dụng đang dùng camera, như cuộc gọi video hoặc phần mềm quay.'**
-  String get learnRecoveryBusy1;
-
-  /// No description provided for @learnRecoveryBusy2.
-  ///
-  /// In vi, this message translates to:
-  /// **'Sau đó bấm Thử lại.'**
-  String get learnRecoveryBusy2;
-
-  /// No description provided for @learnRecoveryUnsupported1.
-  ///
-  /// In vi, this message translates to:
-  /// **'Cập nhật ứng dụng và hệ thống, hoặc thử thiết bị khác.'**
-  String get learnRecoveryUnsupported1;
-
-  /// No description provided for @learnRecoveryUnsupported2.
-  ///
-  /// In vi, this message translates to:
-  /// **'Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác.'**
-  String get learnRecoveryUnsupported2;
 
   /// No description provided for @learnSelectMistakeWord.
   ///
@@ -12665,18 +12407,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Nói hoặc gõ để xem ký hiệu.'**
   String get homeSpeechImagesShortDesc;
-
-  /// No description provided for @learnExpandCameraTips.
-  ///
-  /// In vi, this message translates to:
-  /// **'Mở hướng dẫn trước khi quay'**
-  String get learnExpandCameraTips;
-
-  /// No description provided for @learnCollapseCameraTips.
-  ///
-  /// In vi, this message translates to:
-  /// **'Thu gọn hướng dẫn trước khi quay'**
-  String get learnCollapseCameraTips;
 
   /// No description provided for @restAllowCameraTitle.
   ///
@@ -13103,12 +12833,6 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Đặt khuôn mặt, vai và hai tay gọn trong khung hình'**
   String get learnHandFrameGuide;
-
-  /// No description provided for @learnSignThisMeaning.
-  ///
-  /// In vi, this message translates to:
-  /// **'Hãy thực hiện ký hiệu cho từ này'**
-  String get learnSignThisMeaning;
 
   /// No description provided for @learnSignWordInOrder.
   ///
@@ -13865,6 +13589,18 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Cảnh báo: một số cặp màu chưa đạt độ tương phản WCAG AA (>= 4.5:1).'**
   String get adminThemesContrastWarning;
+
+  /// No description provided for @learnMissingLeftHandCorrection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tay trái chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.'**
+  String get learnMissingLeftHandCorrection;
+
+  /// No description provided for @learnMissingRightHandCorrection.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tay phải chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.'**
+  String get learnMissingRightHandCorrection;
 }
 
 class _AppLocalizationsDelegate

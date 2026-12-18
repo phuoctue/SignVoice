@@ -76,6 +76,15 @@ void main() {
       final c = state.c as CameraPracticeController;
       expect(c.durationMode, RecordingDurationMode.custom);
       expect(c.recordingDuration.inMilliseconds, preset.value);
+      final primary = find.widgetWithText(
+        FilledButton,
+        'Thực hành bằng camera',
+      );
+      final secondary = find.byKey(const ValueKey('camera-review-sample-btn'));
+      expect(tester.widget(secondary), isA<OutlinedButton>());
+      expect(tester.getSize(primary).height, tester.getSize(secondary).height);
+      await tester.tap(primary);
+      await tester.pumpAndSettle();
       expect(find.byType(ChoiceChip), findsNothing);
       expect(
         find.byKey(const ValueKey('camera-custom-duration')),
@@ -84,13 +93,6 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('camera_practice_duration'), 'custom');
       expect(prefs.getInt('camera_practice_custom_ms'), preset.value);
-      final primary = find.widgetWithText(
-        FilledButton,
-        'Thực hành bằng camera',
-      );
-      final secondary = find.byKey(const ValueKey('camera-review-sample-btn'));
-      expect(tester.widget(secondary), isA<OutlinedButton>());
-      expect(tester.getSize(primary).height, tester.getSize(secondary).height);
       await tester.pumpWidget(const SizedBox());
       await source.events.close();
     });
@@ -132,6 +134,8 @@ void main() {
     final dynamic state = tester.state(find.byType(CameraPracticePanel));
     final c = state.c as CameraPracticeController;
     expect(c.recordingDuration.inMilliseconds, 7500);
+    await tester.tap(find.text('Thực hành bằng camera'));
+    await tester.pumpAndSettle();
     expect(
       tester
           .widget<TextFormField>(

@@ -129,7 +129,7 @@ void main() {
       expect(c.phase, CameraPracticePhase.result);
       expect(c.reasons, contains('NO_HANDS'));
       expect(service.bodies.single['outcome'], 'FAIL');
-      expect(find.byType(Chip), findsNWidgets(2));
+      expect(find.byKey(const ValueKey('camera-result-tip')), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const ValueKey('camera-result-retry')),
       );

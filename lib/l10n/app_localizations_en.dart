@@ -293,10 +293,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnCameraNotApplicable => 'Camera: not applicable';
 
   @override
-  String get learnCameraNotApplicableExplanation =>
-      'You can still learn and review. This lesson will be recorded as camera not applicable, with no camera score or camera rewards. You can retry the camera later.';
-
-  @override
   String get noticeReminderTitle => 'Time to learn signs';
 
   @override
@@ -1106,10 +1102,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnNoSyncAttemptsYet => 'No sync attempts yet';
 
   @override
-  String get learnChooseAWellLitPlaceSoThe =>
-      '• Choose a well-lit place so the camera can see your shoulders and both hands.';
-
-  @override
   String get learnWordsYouHaveNeverOpenedOrPractised =>
       'Words you have never opened or practised.';
 
@@ -1588,9 +1580,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get learnSampleMissing => 'Sample missing';
-
-  @override
   String get learnReorder => 'Reorder';
 
   @override
@@ -1621,10 +1610,6 @@ class AppLocalizationsEn extends AppLocalizations {
   ) {
     return 'Date $p0: studied $p1 words · reviewed $p2 words/sentences';
   }
-
-  @override
-  String get learnCloseOtherTabsAndAppsUsingThe =>
-      '• Close other tabs and apps using the camera.';
 
   @override
   String get learnLoadNextSentenceBatch => 'Load next sentence batch';
@@ -2105,9 +2090,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get learnTiming => 'Timing';
-
-  @override
   String get learnChooseASelfAssessmentInTheResult =>
       'Choose a self-assessment in the result card to enable Next word.';
 
@@ -2117,10 +2099,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnFramesInSequence => 'Frames in sequence';
-
-  @override
-  String get learnYouPassedCameraPracticeForThisWord =>
-      'You passed camera practice for this word. You can practise more at any time.';
 
   @override
   String get learnNoSampleImagesOrVideoAreAvailable =>
@@ -2135,9 +2113,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnNoMatchingTopicsFound => 'No matching topics found';
-
-  @override
-  String get learnHandShape => 'Hand shape';
 
   @override
   String get learnThisWordingIsNotInTheAnswer =>
@@ -2226,10 +2201,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnINeedMoreReview => 'I need more review';
-
-  @override
-  String get learnTheLastResultIsWaitingToBe =>
-      'The last result is waiting to be sent to the server';
 
   @override
   String get learnSourceAI => 'Source: AI';
@@ -2380,9 +2351,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get learnNoScoreYet => 'No score yet';
-
-  @override
   String get learnSIGNDESCRIPTIONVIETNAMESE => 'SIGN DESCRIPTION (VIETNAMESE)';
 
   @override
@@ -2427,10 +2395,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnBackToWordList => 'Back to word list';
 
   @override
-  String get learnIfItIsStillSlowRestartThe =>
-      '• If it is still slow, restart the app and try again.';
-
-  @override
   String get learnMinutes => 'minutes';
 
   @override
@@ -2448,11 +2412,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String learnChoiceP0(Object? p0) {
     return 'choice $p0';
-  }
-
-  @override
-  String learnP0Percent(Object? p0) {
-    return '$p0 (percent)';
   }
 
   @override
@@ -2631,9 +2590,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnBeginner => 'Beginner';
 
   @override
-  String get learnWatchTheSampleAndRetry => 'Watch the sample and retry';
-
-  @override
   String learnEstimatedP0P1WordsActualSizeDepends(Object? p0, Object? p1) {
     return 'Estimated $p0 · $p1 words. Actual size depends on the videos.';
   }
@@ -2760,9 +2716,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnStudied => 'Studied';
 
   @override
-  String get learnClearRecording => 'Clear recording';
-
-  @override
   String get learnNotAssessed => 'Not assessed';
 
   @override
@@ -2789,10 +2742,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnUpdated => 'Updated';
-
-  @override
-  String get learnStayAbout1MFromTheCamera =>
-      'Stay about 1 m from the camera, with good lighting and your hands visible';
 
   @override
   String get learnCreateWordsAddSignPhotosAndExample =>
@@ -3074,10 +3023,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get learnPassCameraPracticeToContinueThisLesson =>
-      'Pass camera practice to continue this lesson. You can review the sample while it prepares.';
-
-  @override
   String get learnThisReviewUsesAnEarlierVersionReturn =>
       'This review uses an earlier version. Return to the topic to start a new recall review.';
 
@@ -3221,9 +3166,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get learnReadyForCameraPractice => 'Ready for camera practice';
-
-  @override
   String get learnHowCanIRememberItIn30 =>
       'How can I remember it in 30 seconds?';
 
@@ -3363,9 +3305,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnStart => 'Start';
-
-  @override
-  String get learnNotEnoughData => 'Not enough data';
 
   @override
   String get learnPreviousStep => 'Previous step';
@@ -3824,9 +3763,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get learnUnableToGetAISuggestionsReviewResults =>
       'Unable to get AI suggestions. Review results have been saved.';
-
-  @override
-  String get learnMovementPath => 'Movement path';
 
   @override
   String learnTopicGroupP0P1SubtopicsP2Words(
@@ -4291,11 +4227,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnComplete => 'Complete';
 
   @override
-  String learnReadyToPractiseP0(Object? p0) {
-    return 'Ready to practise “$p0”';
-  }
-
-  @override
   String get learnWordsAnsweredCorrectlyOnTheFirstPractice =>
       'Words answered correctly on the first practice attempt.';
 
@@ -4595,10 +4526,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get learnThisWordHasNoComparisonSampleYet =>
-      'This word has no comparison sample yet';
-
-  @override
   String get learnThisTopicHasNoPublishedSentenceLessons =>
       'This topic has no published sentence lessons yet';
 
@@ -4645,10 +4572,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get learnTime => 'Time';
-
-  @override
-  String get learnKeepYourHeadShouldersAndBothHands =>
-      'Keep your head, shoulders and both hands in the frame. Sit back so both hands are visible.';
 
   @override
   String get learnUnableToOpenPracticeReloadMistakesAnd =>
@@ -7829,64 +7752,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Keep your signing hand in view for the whole sign. Either hand works, and the other hand isn\'t needed.';
 
   @override
-  String get learnFramingGuideTitle => 'Before you record';
-
-  @override
-  String get learnFramingOneHand =>
-      'This sign needs one hand. Use either hand; the other hand can rest out of the frame.';
-
-  @override
-  String get learnFramingTwoHands =>
-      'This sign uses both hands. Keep both hands in the frame.';
-
-  @override
-  String get learnFramingHandsGeneric =>
-      'Keep your hands as they are in the sample video.';
-
-  @override
-  String get learnFramingLight =>
-      'Face the light and avoid a bright window behind you.';
-
-  @override
-  String get learnFramingEyeLevel =>
-      'Put the camera at eye level and keep your hands inside the frame edges.';
-
-  @override
-  String get learnFramingDiagramOne =>
-      'Framing diagram: head and shoulders in the middle, one signing hand raised in front of the chest.';
-
-  @override
-  String get learnFramingDiagramTwo =>
-      'Framing diagram: head and shoulders in the middle, both hands raised in front of the chest.';
-
-  @override
-  String get learnFramingDiagramGeneric =>
-      'Framing diagram: head and shoulders in the middle, hands raised in front of the chest.';
-
-  @override
-  String get learnKeepYourHeadShouldersAndSigningHand =>
-      'Keep your head, shoulders and signing hand in the frame. Sit back so your hand and shoulders fit.';
-
-  @override
   String get learnKeepYourFaceShouldersAndSigningHand =>
       'Keep your face, shoulders and signing hand in the frame, then start.';
 
   @override
-  String get learnKeepYourHeadShouldersAndHands =>
-      'Keep your head, shoulders and hands in the frame. Sit back so your hands and shoulders fit.';
-
-  @override
   String get learnKeepYourFaceShouldersAndHands =>
       'Keep your face, shoulders and hands in the frame, then start.';
-
-  @override
-  String get learnLiveChipsLabel => 'Live framing check';
-
-  @override
-  String get learnLiveHandOne => 'Signing hand in view';
-
-  @override
-  String get learnLiveHandBoth => 'Both hands in view';
 
   @override
   String get learnLiveHandNone => 'No hand in view';
@@ -7895,38 +7766,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get learnLiveHandSecond => 'Second hand not in view';
 
   @override
-  String get learnLiveEdgeOk => 'Hand inside the frame';
-
-  @override
   String get learnLiveEdgeWarn => 'Hand at the edge: move it inward';
 
   @override
-  String get learnLiveShouldersOk => 'Shoulders in view';
-
-  @override
   String get learnLiveShouldersWarn => 'Shoulders not in view: sit back';
-
-  @override
-  String get learnRecoveryNoCamera1 =>
-      'Check that a camera is available and not turned off in your device settings.';
-
-  @override
-  String get learnRecoveryNoCamera2 => 'Try another device that has a camera.';
-
-  @override
-  String get learnRecoveryBusy1 =>
-      'Close other apps that use the camera, such as video calls or recorders.';
-
-  @override
-  String get learnRecoveryBusy2 => 'Then press Try again.';
-
-  @override
-  String get learnRecoveryUnsupported1 =>
-      'Update the app and your system, or try another device.';
-
-  @override
-  String get learnRecoveryUnsupported2 =>
-      'You can still watch the sample video and come back on another device.';
 
   @override
   String learnSelectMistakeWord(String word) {
@@ -7968,12 +7811,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get homeSpeechImagesShortDesc => 'Speak or type to see signs.';
-
-  @override
-  String get learnExpandCameraTips => 'Expand pre-recording tips';
-
-  @override
-  String get learnCollapseCameraTips => 'Collapse pre-recording tips';
 
   @override
   String get restAllowCameraTitle => 'Allow camera access';
@@ -8222,9 +8059,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get learnHandFrameGuide =>
       'Keep your face, shoulders, and hands inside the frame';
-
-  @override
-  String get learnSignThisMeaning => 'Sign this word with your camera';
 
   @override
   String learnSignWordInOrder(int p0, int p1, String p2) {
@@ -8663,4 +8497,12 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get adminThemesContrastWarning =>
       'Warning: some colour pairs do not meet WCAG AA contrast (>= 4.5:1).';
+
+  @override
+  String get learnMissingLeftHandCorrection =>
+      'Left hand is not fully in the camera frame: bring both hands into the frame; sit back so both hands are visible.';
+
+  @override
+  String get learnMissingRightHandCorrection =>
+      'Right hand is not fully in the camera frame: bring both hands into the frame; sit back so both hands are visible.';
 }

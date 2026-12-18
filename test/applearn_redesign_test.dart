@@ -610,14 +610,8 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
-          expect(
-            find.text(
-              locale == 'vi'
-                  ? 'Sẵn sàng thực hành “bạn khỏe không”'
-                  : 'Ready to practise “bạn khỏe không”',
-            ),
-            findsOneWidget,
-          );
+          expect(find.textContaining('bạn khỏe không'), findsOneWidget);
+          expect(find.byType(CameraStageFrame), findsNothing);
           expect(find.textContaining('ngồi lùi ra'), findsNothing);
           expect(
             find.text(
@@ -631,6 +625,12 @@ void main() {
             find.text(locale == 'vi' ? '2–8 giây' : '2–8 seconds'),
             findsNothing,
           );
+          final openBtn = find.text(
+            locale == 'vi' ? 'Thực hành bằng camera' : 'Practise with camera',
+          );
+          await tester.ensureVisible(openBtn);
+          await tester.tap(openBtn);
+          await tester.pumpAndSettle();
           final decBtn = find.byKey(const ValueKey('camera-duration-dec'));
           final incBtn = find.byKey(const ValueKey('camera-duration-inc'));
           final durationField = find.byKey(
@@ -794,6 +794,20 @@ void main() {
             );
             await tester.pumpAndSettle();
 
+            // Idle omits empty CameraStageFrame and duration field until camera opens
+            expect(find.byType(CameraStageFrame), findsNothing);
+            expect(
+              find.byKey(const ValueKey('camera-custom-duration')),
+              findsNothing,
+            );
+
+            // Active camera phase exposes 48dp duration field and phase badge inside CameraStageFrame
+            final openCameraBtn = find.text(
+              locale == 'vi' ? 'Thực hành bằng camera' : 'Practise with camera',
+            );
+            await tester.ensureVisible(openCameraBtn);
+            await tester.tap(openCameraBtn);
+            await tester.pumpAndSettle();
             final durationField = find.byKey(
               const ValueKey('camera-custom-duration'),
             );
@@ -805,38 +819,6 @@ void main() {
               tester.getSemantics(durationField).rect.height,
               greaterThanOrEqualTo(48),
             );
-
-            final stageTexts = find.descendant(
-              of: find.byType(CameraStageFrame),
-              matching: find.byType(Text),
-            );
-            final expectedReady = locale == 'vi'
-                ? 'Sẵn sàng thực hành “bạn khỏe không”'
-                : 'Ready to practise “bạn khỏe không”';
-            expect(stageTexts, findsOneWidget);
-            expect(tester.widget<Text>(stageTexts).data, expectedReady);
-            expect(
-              find.descendant(
-                of: find.byType(CameraStageFrame),
-                matching: find.textContaining('82%'),
-              ),
-              findsNothing,
-            );
-
-            // Active camera phase preserves threshold chip, phase badge, and framing guidance inside CameraStageFrame
-            final openCameraBtn = find.text(
-              locale == 'vi' ? 'Thực hành bằng camera' : 'Practise with camera',
-            );
-            await tester.ensureVisible(openCameraBtn);
-            await tester.tap(openCameraBtn);
-            await tester.pumpAndSettle();
-            expect(
-              find.descendant(
-                of: find.byType(CameraStageFrame),
-                matching: find.textContaining('82%'),
-              ),
-              findsOneWidget,
-            );
             expect(
               find.descendant(
                 of: find.byType(CameraStageFrame),
@@ -845,11 +827,8 @@ void main() {
               findsOneWidget,
             );
             expect(
-              find.descendant(
-                of: find.byType(CameraStageFrame),
-                matching: find.textContaining(
-                  locale == 'vi' ? 'ngồi lùi ra' : 'Sit back',
-                ),
+              find.textContaining(
+                locale == 'vi' ? 'Giữ mặt, vai và' : 'Keep your face, shoulders',
               ),
               findsOneWidget,
             );

@@ -553,25 +553,17 @@ function CameraRecallCardInner({
 				</li>
 			</ol>
 
-			<section className="cr-prompt-card" aria-label={promptLabel ?? t("crSignTargetPrompt")}>
-				<span className="cr-prompt-kicker">{promptLabel ?? t("crSignTargetPrompt")}</span>
-				<h2 className="cr-prompt-word" lang="vi" data-testid="camera-recall-word">
-					{word}
-				</h2>
-				{meaning && (
-					<p className="cr-prompt-meaning" lang="vi">
-						{t("crMeaningPrefix")} {meaning}
-					</p>
-				)}
-			</section>
-
-			<section className="cr-camera-card">
-				{resolution.mode === "camera" && (
-					<p className="cr-privacy-pill" data-testid="camera-recall-privacy">
-						<ShieldCheck size={16} aria-hidden="true" />
-						<span>{t("crPrivacyNote")}</span>
-					</p>
-				)}
+			<section className="cr-camera-card" aria-label={promptLabel ?? t("crSignTargetPrompt")}>
+				<div className="cr-prompt-head">
+					<h2 className="cr-prompt-word" lang="vi" data-testid="camera-recall-word">
+						{word}
+					</h2>
+					{meaning && (
+						<p className="cr-prompt-meaning" lang="vi">
+							{meaning}
+						</p>
+					)}
+				</div>
 
 				{resolution.mode === "self_check" && resolution.fallbackReason !== "none" && (
 					<div className="cr-fallback-banner" role="status" data-testid="camera-recall-fallback-banner">
@@ -607,7 +599,6 @@ function CameraRecallCardInner({
 						<span className="cr-corner bl" />
 						<span className="cr-corner br" />
 					</div>
-					<span className="cr-viewport-guide-note">{t("crHandGuideHint")}</span>
 
 					{cameraState === "requesting" && (
 						<div className="cr-overlay">
@@ -647,34 +638,25 @@ function CameraRecallCardInner({
 
 				{/* READY STATE — Camera Mode (Camera OFF until user taps Bật camera) */}
 				{!outcome && resolution.mode === "camera" && cameraState === "off" && (
-					<>
-						<div className="cr-launchpad" data-testid="camera-recall-launchpad">
-							<span className="cr-launchpad-icon" aria-hidden="true">
-								<Camera size={26} />
-							</span>
-							<strong>{t("crCameraOffTitle")}</strong>
-							<p>{t("crCameraOffHint")}</p>
-						</div>
-						<div className="cr-actions">
-							<Button
-								type="button"
-								onClick={() => void openCamera()}
-								data-testid="camera-recall-open-btn"
-							>
-								<Camera size={18} aria-hidden="true" />
-								{t("crTurnOnCamera")}
-							</Button>
-							<Button
-								type="button"
-								variant="outline"
-								onClick={() => setManualSelfCheck(true)}
-								data-testid="camera-recall-selfcheck-btn"
-							>
-								<Eye size={17} aria-hidden="true" />
-								{t("crUseSelfCheck")}
-							</Button>
-						</div>
-					</>
+					<div className="cr-actions">
+						<Button
+							type="button"
+							onClick={() => void openCamera()}
+							data-testid="camera-recall-open-btn"
+						>
+							<Camera size={18} aria-hidden="true" />
+							{t("crTurnOnCamera")}
+						</Button>
+						<Button
+							type="button"
+							variant="outline"
+							onClick={() => setManualSelfCheck(true)}
+							data-testid="camera-recall-selfcheck-btn"
+						>
+							<Eye size={17} aria-hidden="true" />
+							{t("crUseSelfCheck")}
+						</Button>
+					</div>
 				)}
 
 				{/* PREVIEW / COUNTDOWN / RECORDING CONTROLS */}
@@ -729,12 +711,7 @@ function CameraRecallCardInner({
 					<div className="cr-shell" data-testid="camera-recall-selfcheck-stage">
 						{!selfCheckRevealed ? (
 							<>
-								<div className="cr-launchpad">
-									<span className="cr-launchpad-icon" aria-hidden="true">
-										<Eye size={26} />
-									</span>
-									<strong>{t("crSelfCheckPrompt")}</strong>
-								</div>
+								<p className="cr-prompt-meaning">{t("crSelfCheckPrompt")}</p>
 								<div className="cr-actions">
 									<Button
 										type="button"
@@ -827,11 +804,7 @@ function CameraRecallCardInner({
 						</div>
 
 						{tips.length > 0 && !outcome.passed && (
-							<ul className="cr-tips-list">
-								{tips.map((tip) => (
-									<li key={tip}>{tip}</li>
-								))}
-							</ul>
+							<p className="cr-tip">{tips[0]}</p>
 						)}
 
 						{sampleVideoUrl && (
@@ -872,7 +845,12 @@ function CameraRecallCardInner({
 					</div>
 				)}
 
-				<p className="cr-kbd-note">{t("crKeyboardHint")}</p>
+				{resolution.mode === "camera" && (
+					<p className="cr-privacy-caption" data-testid="camera-recall-privacy">
+						<ShieldCheck size={13} aria-hidden="true" />
+						<span>{t("crPrivacyNote")}</span>
+					</p>
+				)}
 			</section>
 		</div>
 	);

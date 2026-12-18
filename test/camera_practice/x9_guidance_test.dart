@@ -165,24 +165,12 @@ void main() {
           });
         }
 
-        // idle: the template is warmed up, so the guide already knows the hands
+        // idle: the template is warmed up, so the controller already knows the hands
         final dynamic state = tester.state(find.byType(CameraPracticePanel));
         final c = state.c as CameraPracticeController;
         expect(c.handsNeeded, oneHand ? HandsNeeded.one : HandsNeeded.two);
         expect(
           find.byKey(const ValueKey('camera-framing-guide')),
-          findsOneWidget,
-        );
-        expect(
-          find.text(
-            oneHand ? l10n.learnFramingOneHand : l10n.learnFramingTwoHands,
-          ),
-          findsOneWidget,
-        );
-        expect(
-          find.text(
-            oneHand ? l10n.learnFramingTwoHands : l10n.learnFramingOneHand,
-          ),
           findsNothing,
         );
         await shot('1-idle-precheck');
@@ -190,6 +178,14 @@ void main() {
         await tester.tap(find.byType(FilledButton).first);
         await tester.pumpAndSettle();
         expect(c.phase, CameraPracticePhase.ready);
+        expect(
+          find.text(
+            oneHand
+                ? l10n.learnKeepYourFaceShouldersAndSigningHand
+                : l10n.learnKeepYourFaceShouldersAndBothHands,
+          ),
+          findsOneWidget,
+        );
         await tester.tap(find.byType(FilledButton).first);
         for (var s = 0; s < 3; s++) {
           await tester.pump(const Duration(seconds: 1));
@@ -197,12 +193,12 @@ void main() {
         expect(c.phase, CameraPracticePhase.recording);
         c.preview.value = _frame(hands: [_hand(), null]);
         await tester.pump();
-        expect(find.byKey(const ValueKey('camera-live-chips')), findsOneWidget);
-        expect(
-          find.text(oneHand ? l10n.learnLiveHandOne : l10n.learnLiveHandSecond),
-          findsOneWidget,
-        );
-        expect(find.text(l10n.learnLiveShouldersOk), findsOneWidget);
+        if (oneHand) {
+          expect(find.byKey(const ValueKey('camera-live-hint')), findsNothing);
+        } else {
+          expect(find.byKey(const ValueKey('camera-live-hint')), findsOneWidget);
+          expect(find.text(l10n.learnLiveHandSecond), findsOneWidget);
+        }
         await shot('2-recording-chips');
         c.preview.value = _frame();
         await tester.pump();
@@ -213,7 +209,8 @@ void main() {
         c.errorCode = 'camera_busy';
         c.notifyListeners();
         await tester.pumpAndSettle();
-        expect(find.textContaining(l10n.learnRecoveryBusy1), findsOneWidget);
+        expect(find.byKey(const ValueKey('camera-info-panel')), findsOneWidget);
+        expect(find.text(l10n.learnAnotherAppIsUsingTheCamera), findsOneWidget);
         await shot('3-busy');
 
         // result advice: a one-hand sign never gets the "both hands" copy

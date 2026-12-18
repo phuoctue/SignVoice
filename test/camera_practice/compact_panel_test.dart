@@ -105,7 +105,7 @@ void main() {
           );
         }
         expect(
-          find.textContaining('ngồi lùi ra để thấy cả hai tay'),
+          find.textContaining('Giữ mặt, vai và'),
           findsOneWidget,
         );
         debugPrint('X3 preview $size: ${stage.size}');
@@ -149,7 +149,7 @@ void main() {
         expect(find.textContaining('~2.0 khung/giây'), findsOneWidget);
         expect(find.text('Thử lại'), findsOneWidget);
         expect(find.text('Xem lại mẫu'), findsOneWidget);
-        expect(find.text('Báo chấm sai'), findsNothing);
+        expect(find.byTooltip('Báo chấm sai'), findsNothing);
         final screenshotDir = Platform.environment['V104_SCREENSHOTS'];
         if (screenshotDir != null) {
           final boundary =
@@ -174,7 +174,7 @@ void main() {
         );
         c.notifyListeners();
         await tester.pumpAndSettle();
-        expect(find.text('Báo chấm sai'), findsOneWidget);
+        expect(find.byTooltip('Báo chấm sai'), findsOneWidget);
         expect(find.text('Thử lại'), findsOneWidget);
         expect(tester.takeException(), isNull);
         await tester.pumpWidget(const SizedBox());
