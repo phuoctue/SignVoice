@@ -72,6 +72,8 @@ const themeScript = `try {
             s.setProperty("--sv-t-primary-soft", pick("color-mix(in srgb," + l.primary + " 8%," + l.surface + ")", "color-mix(in srgb," + d.primary + " 14%," + d.surface + ")"));
             s.setProperty("--sv-t-primary-soft-fg", pick("color-mix(in srgb," + l.primary + " 76%," + l.text + ")", d.text));
             s.setProperty("--sv-t-accent", pick(l.accent, d.accent));
+            s.setProperty("--sv-t-accent-soft", pick("color-mix(in srgb," + l.accent + " 10%," + l.surface + ")", "color-mix(in srgb," + d.accent + " 15%," + d.surface + ")"));
+            s.setProperty("--sv-t-accent-soft-fg", pick("color-mix(in srgb," + l.accent + " 76%," + l.text + ")", d.text));
             s.setProperty("--sv-t-blue", pick(l.primary, d.accent));
             s.setProperty("--sv-t-button-hover", pick("color-mix(in srgb," + l.primary + " 86%,#000000)", "color-mix(in srgb," + d.accent + " 86%,#000000)"));
             s.setProperty("--sv-t-on-primary", pick(l.primaryContrast, d.primaryContrast));
@@ -88,6 +90,14 @@ const themeScript = `try {
               });
               return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
             };
+            const cr = (a, b) => {
+              const la = lum(rgb(a)), lb = lum(rgb(b));
+              return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+            };
+            const onBg = (bg, pref) => cr("#ffffff", bg) >= 4.5 ? "#ffffff" : (pref && cr(pref, bg) >= 4.5 ? pref : (cr("#0f172a", bg) >= 4.5 ? "#0f172a" : (cr("#ffffff", bg) >= cr("#000000", bg) ? "#ffffff" : "#000000")));
+            const accentTxt = (m) => cr(m.accent, m.surface) >= 4.5 && cr(m.accent, m.surfaceAlt) >= 4.5 ? m.accent : m.text;
+            s.setProperty("--sv-t-accent-fg", pick(onBg(l.accent, l.primaryContrast), onBg(d.accent, d.primaryContrast)));
+            s.setProperty("--sv-t-accent-text", pick(accentTxt(l), accentTxt(d)));
             const safeGrad = (m) => {
               const a = rgb(m.primary), b = rgb(m.accent), lf = lum(rgb(m.primaryContrast));
               for (let i = 0; i <= 64; i++) {

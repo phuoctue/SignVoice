@@ -20,11 +20,13 @@ class TodayReviewCard extends StatefulWidget {
     this.enabled = true,
     this.queueUnknown = false,
     this.onNewLearnerChanged,
+    this.onStreakDaysChanged,
   });
   final LearningService service;
   final bool enabled;
   final bool queueUnknown;
   final ValueChanged<bool>? onNewLearnerChanged;
+  final ValueChanged<int?>? onStreakDaysChanged;
 
   @override
   State<TodayReviewCard> createState() => _TodayReviewCardState();
@@ -121,7 +123,13 @@ class _TodayReviewCardState extends State<TodayReviewCard>
       () async {
         try {
           final result = await widget.service.insights(days: 30);
-          if (mounted && current == request) setState(() => insights = result);
+          if (mounted && current == request) {
+            setState(() => insights = result);
+            final retention = result['retention'] as Map?;
+            final streak = retention?['streak'] as Map?;
+            final days = (streak?['days'] as num?)?.toInt();
+            widget.onStreakDaysChanged?.call(days);
+          }
         } catch (_) {
           if (mounted && current == request) {
             setState(

@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/app_state.dart';
+import '../../core/app_theme_models.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
 import '../../services/sign_ai/speech_input.dart';
@@ -16,7 +17,6 @@ import '../home/communication_hub.dart';
 import 'sign_sequence_panel.dart';
 
 const _maxSpeechTextLength = 2000;
-const _tealAction = Color(0xFF0F766E);
 
 String microphoneRecoveryMessage(
   String error, {
@@ -478,20 +478,34 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
         _segments != null ||
         _fieldError != null;
 
+    final micPanelBg =
+        Color.lerp(scheme.surface, scheme.secondary, dark ? 0.14 : 0.08)!;
+    final micIconBg = Color.alphaBlend(
+      (_input.listening ? AppColors.red : scheme.secondary)
+          .withValues(alpha: 0.18),
+      micPanelBg,
+    );
+    final micIconFg = _input.listening
+        ? accessibleColorOn(
+            AppColors.red,
+            micIconBg,
+            fallback: scheme.onSurface,
+          )
+        : accessibleColorOn(
+            scheme.secondary,
+            micIconBg,
+            fallback: scheme.onSurface,
+          );
     final micStatus = Row(
       children: [
         Container(
           width: 36,
           height: 36,
-          decoration: BoxDecoration(
-            color: (_input.listening ? AppColors.red : AppColors.teal)
-                .withValues(alpha: 0.18),
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: micIconBg, shape: BoxShape.circle),
           child: Icon(
             _input.listening ? Icons.mic : Icons.mic_none,
             size: 20,
-            color: _input.listening ? AppColors.red : AppColors.teal,
+            color: micIconFg,
           ),
         ),
         const SizedBox(width: 10),
@@ -525,23 +539,25 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
         ),
       ],
     );
+    final micBtnBg = _input.listening ? AppColors.red : scheme.secondary;
+    final micBtnFg = _input.listening ? Colors.white : scheme.onSecondary;
     final micToggle = FilledButton.icon(
       key: const ValueKey('speech-mic-toggle'),
       style: FilledButton.styleFrom(
-        backgroundColor: _input.listening ? AppColors.red : _tealAction,
-        foregroundColor: Colors.white,
+        backgroundColor: micBtnBg,
+        foregroundColor: micBtnFg,
         minimumSize: const Size(0, 40),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
       onPressed: _input.busy ? null : _toggleMic,
       icon: _input.busy
-          ? const SizedBox(
+          ? SizedBox(
               width: 14,
               height: 14,
               child: CircularProgressIndicator(
                 strokeWidth: 2,
-                color: Colors.white,
+                color: micBtnFg,
               ),
             )
           : Icon(_input.listening ? Icons.stop : Icons.mic, size: 16),
@@ -572,10 +588,10 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
             key: const ValueKey('speech-mic-panel'),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
             decoration: BoxDecoration(
-              color: dark ? const Color(0xFF0E2C33) : const Color(0xFFF0FDFA),
+              color: micPanelBg,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: (_input.listening ? AppColors.red : AppColors.teal)
+                color: (_input.listening ? AppColors.red : scheme.secondary)
                     .withValues(alpha: 0.45),
               ),
             ),
@@ -655,8 +671,8 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                     FilledButton.icon(
                       key: const ValueKey('communicate-submit'),
                       style: FilledButton.styleFrom(
-                        backgroundColor: _tealAction,
-                        foregroundColor: Colors.white,
+                        backgroundColor: scheme.secondary,
+                        foregroundColor: scheme.onSecondary,
                         minimumSize: const Size(0, 44),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 14,
@@ -840,7 +856,7 @@ class _SpeechToSignWorkspaceState extends State<_SpeechToSignWorkspace>
                     if (visibleCount != null && visibleCount > 0)
                       SignVoiceBadge(
                         context.l10n.learnP0Signs(visibleCount),
-                        color: AppColors.teal,
+                        color: scheme.secondary,
                       ),
                   ],
                 ),

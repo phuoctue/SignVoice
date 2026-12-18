@@ -34,8 +34,10 @@
 }
 
 .app-ui-scope .comm-mode {
-	--mode: light-dark(#2563eb, #2958d8);
+	--mode: var(--ui-primary);
+	--mode-fg: var(--ui-primary-foreground);
 	--mode-soft: var(--ui-primary-container);
+	--mode-soft-fg: var(--ui-on-primary-container);
 	--mode-ink: var(--ui-primary-text);
 	display: flex;
 	min-height: 78px;
@@ -50,9 +52,11 @@
 }
 
 .app-ui-scope .comm-mode[data-mode="micro"] {
-	--mode: #0f766e;
-	--mode-soft: var(--ui-teal-soft);
-	--mode-ink: var(--ui-teal-text);
+	--mode: var(--brand-secondary);
+	--mode-fg: var(--brand-secondary-fg);
+	--mode-soft: var(--brand-secondary-soft);
+	--mode-soft-fg: var(--brand-secondary-soft-fg);
+	--mode-ink: var(--brand-secondary-text);
 }
 
 .app-ui-scope .comm-mode:hover {
@@ -62,7 +66,7 @@
 .app-ui-scope .comm-mode[aria-current] {
 	border-color: var(--mode);
 	background: var(--mode);
-	color: #fff;
+	color: var(--mode-fg);
 	box-shadow: 0 4px 10px rgba(15, 23, 42, 0.14);
 }
 
@@ -74,12 +78,12 @@
 	place-items: center;
 	border-radius: 12px;
 	background: var(--mode-soft);
-	color: var(--mode-ink);
+	color: var(--mode-soft-fg);
 }
 
 .comm-mode[aria-current] .comm-mode-icon {
-	background: rgba(255, 255, 255, 0.2);
-	color: #fff;
+	background: color-mix(in srgb, var(--ui-foreground) 16%, transparent);
+	color: var(--mode-fg);
 }
 
 .comm-mode-text {
@@ -101,16 +105,16 @@
 }
 
 .comm-mode[aria-current] small {
-	color: #f0f7ff;
+	color: var(--mode-fg);
 }
 
 .comm-mode-selected {
 	flex: none;
 	padding: 4px 10px;
-	border: 1px solid rgba(255, 255, 255, 0.35);
+	border: 1px solid color-mix(in srgb, var(--mode-fg) 35%, transparent);
 	border-radius: 999px;
-	/* A lighter tint would drop white text below AA. */
-	background: rgba(15, 23, 42, 0.18);
+	background: color-mix(in srgb, var(--ui-foreground) 16%, transparent);
+	color: var(--mode-fg);
 	font-size: 12px;
 	font-weight: 600;
 }
@@ -175,9 +179,9 @@
 }
 
 .comm-badge[data-mode="micro"] {
-	border-color: color-mix(in srgb, var(--ui-teal) 35%, transparent);
-	background: var(--ui-teal-soft);
-	color: var(--ui-teal-text);
+	border-color: color-mix(in srgb, var(--brand-secondary) 35%, transparent);
+	background: var(--brand-secondary-soft);
+	color: var(--brand-secondary-soft-fg);
 }
 
 .comm-btn {
@@ -208,13 +212,14 @@
 }
 
 .comm-btn-primary {
-	background: var(--ui-primary);
+	background-color: var(--ui-primary);
+	background-image: var(--sv-primary-gradient);
 	color: var(--ui-primary-foreground);
 }
 
 .comm-btn-teal {
-	background: var(--ui-teal);
-	color: var(--ui-teal-fg);
+	background: var(--brand-secondary);
+	color: var(--brand-secondary-fg);
 }
 
 .comm-btn-stop {
@@ -322,7 +327,7 @@
 .comm-note svg {
 	flex: none;
 	margin-top: 2px;
-	color: var(--ui-teal-text);
+	color: var(--brand-secondary-text);
 }
 
 .comm-note-more {
@@ -455,9 +460,9 @@
 	align-items: center;
 	gap: 12px;
 	padding: 12px 16px;
-	border: 1px solid color-mix(in srgb, var(--ui-teal) 35%, transparent);
+	border: 1px solid color-mix(in srgb, var(--brand-secondary) 35%, transparent);
 	border-radius: 16px;
-	background: light-dark(#f0fdfa, #0e2c33);
+	background: var(--brand-secondary-soft);
 }
 
 .comm-mic-icon {
@@ -467,8 +472,8 @@
 	flex: none;
 	place-items: center;
 	border-radius: 16px;
-	background: var(--ui-teal);
-	color: var(--ui-teal-fg);
+	background: var(--brand-secondary);
+	color: var(--brand-secondary-fg);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -625,8 +630,8 @@
 	height: 48px;
 	place-items: center;
 	border-radius: 16px;
-	background: color-mix(in srgb, var(--ui-teal) 14%, transparent);
-	color: var(--ui-teal-text);
+	background: var(--brand-secondary-soft);
+	color: var(--brand-secondary-soft-fg);
 }
 
 .comm-results {
@@ -680,7 +685,7 @@
 }
 
 .comm-segment-card[data-open="true"] {
-	border-color: var(--ui-teal-text);
+	border-color: var(--brand-secondary-text);
 }
 
 .comm-segment-media {
@@ -689,7 +694,7 @@
 	aspect-ratio: 16 / 9;
 	place-items: center;
 	overflow: hidden;
-	background: linear-gradient(135deg, light-dark(#f0fdfa, #0e2c33), light-dark(#eff6ff, #131a3a));
+	background: linear-gradient(135deg, var(--brand-secondary-soft), var(--ui-primary-container));
 }
 
 .comm-segment-media img {
@@ -791,7 +796,7 @@
 	grid-column: 1 / -1;
 	gap: 8px;
 	padding: 14px;
-	border: 1px solid var(--ui-teal-text);
+	border: 1px solid var(--brand-secondary-text);
 	border-radius: 14px;
 	background: var(--ui-card);
 }
@@ -839,7 +844,7 @@
 }
 
 .comm-figure-btn:hover {
-	border-color: var(--ui-teal-text);
+	border-color: var(--brand-secondary-text);
 }
 
 .comm-figures img {
@@ -1007,7 +1012,7 @@
 	.app-ui-scope .comm-mode[aria-current] {
 		border-color: var(--mode);
 		background: var(--mode);
-		color: #fff;
+		color: var(--mode-fg);
 		box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
 	}
 	.comm-mode-icon {
@@ -1015,6 +1020,7 @@
 		height: auto;
 		border-radius: 0;
 		background: transparent;
+		color: var(--mode-ink);
 	}
 	.comm-mode-icon svg {
 		width: 16px;

@@ -118,8 +118,8 @@
   height: 64px;
   place-items: center;
   border-radius: 16px;
-  background: rgba(37, 99, 235, .25);
-  color: #93c5fd;
+  background: var(--ui-primary);
+  color: var(--ui-primary-foreground);
 }
 
 @media (prefers-reduced-motion: no-preference) {

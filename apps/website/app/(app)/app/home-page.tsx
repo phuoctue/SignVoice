@@ -51,7 +51,7 @@ import {
 } from "../../../lib/learning-today";
 import "./home.css";
 import {TeacherEntry} from '../../../components/teacher-entry';
-import { getRetentionSlotState } from "../../../lib/learning-retention";
+import { decodeRetention, getRetentionSlotState } from "../../../lib/learning-retention";
 import { themeArtworkUrl, themeHeroBackdropCss } from "../../../lib/themes";
 
 const Activity = dynamic(() => import("./learning-summary").then((module) => module.Activity));
@@ -81,6 +81,7 @@ const getTools = (c: (key: keyof typeof homeMessages) => string) => [
 		mobileDescription: c("convertHandSignsToTextAndSpeech"),
 		route: "/app/giao-tiep/ky-hieu-thanh-giong-noi",
 		icon: "back_hand_outlined",
+		tone: "primary",
 	},
 	{
 		title: c("speechToSign"),
@@ -88,12 +89,14 @@ const getTools = (c: (key: keyof typeof homeMessages) => string) => [
 		mobileDescription: c("speakOrTypeTextToSeeSignImagesAnd"),
 		route: speechToSignPath,
 		icon: "mic_none",
+		tone: "secondary",
 	},
 	{
 		title: c("yourCollections"),
 		description: c("groupSignsBySituationAndReviewThemYourWay"),
 		route: signCollectionsRoute.next,
 		icon: "collections_bookmark_outlined",
+		tone: undefined,
 	},
 ] as const;
 
@@ -502,6 +505,39 @@ function useStarterTopic(enabled: boolean): StarterTopicOption | null {
 	return enabled && state.accountId === accountId ? state.topic : null;
 }
 
+function useHomeHeroMeta(
+	name: string,
+	learning: LearningHomeState,
+	reviewQueue: ReviewQueueState,
+) {
+	const c = useT("home");
+	const tApp = useT("app");
+	const trimmed = name.trim();
+	const initial = (trimmed ? Array.from(trimmed)[0] : "S").toUpperCase();
+	const hour = new Date().getHours();
+	const rawGreeting =
+		hour < 12
+			? c("goodMorning")
+			: hour < 18
+				? c("goodAfternoon")
+				: c("goodEvening");
+	const greeting = rawGreeting.replace(/,\s*$/, "").trim();
+	const dueCount =
+		reviewQueue.data && !reviewQueue.data.degraded
+			? reviewQueue.data.counts.total
+			: null;
+	const streakDays = decodeRetention(learning.data?.insights.retention)?.streak.days ?? null;
+	const parts: string[] = [];
+	if (typeof dueCount === "number" && dueCount > 0) {
+		parts.push(c("dueReviewCount", { count: dueCount }));
+	}
+	if (typeof streakDays === "number" && streakDays > 0) {
+		parts.push(tApp("streakDays", { days: streakDays }));
+	}
+	const subLine = parts.length > 0 ? parts.join(" · ") : c("everyNewSignIsAWayToConnect");
+	return { initial, greeting, subLine, hasMetrics: parts.length > 0 };
+}
+
 function DashboardHeading({
 	name,
 	learning,
@@ -517,6 +553,7 @@ function DashboardHeading({
 }) {
 	const c = useT("home");
 	const { t, locale } = useReviewCopy();
+	const hero = useHomeHeroMeta(name, learning, reviewQueue);
 	const themeCtx = useOptionalThemeAppearance();
 	const artworkKey = themeCtx?.resolved.theme.artworkKey ?? "default";
 	const focusTarget = useRef<HTMLElement>(null);
@@ -579,11 +616,29 @@ function DashboardHeading({
 						</Button>
 					</div>
 					<div className="home-intro">
-						<div>
-							<p>{date(locale).format(now)}</p>
-							<h1>{c("hello")} <span data-testid="app-display-name">{name}</span>
-							</h1>
-							<p>{c("everyNewSignIsAWayToConnect")}</p>
+						<div className="home-hero-identity">
+							<span
+								className="home-hero-avatar"
+								aria-hidden="true"
+								data-testid="home-hero-avatar"
+							>
+								{hero.initial}
+							</span>
+							<div className="home-hero-copy">
+								<p className="home-hero-greeting" data-testid="home-hero-greeting">
+									{hero.greeting} · {date(locale).format(now)}
+								</p>
+								<h1 className="home-hero-name">
+									<span data-testid="app-display-name">{name}</span>
+								</h1>
+								<p
+									className="home-hero-sub"
+									data-has-metrics={hero.hasMetrics ? "true" : undefined}
+									data-testid="home-hero-sub"
+								>
+									{hero.subLine}
+								</p>
+							</div>
 						</div>
 						<Button asChild className="home-continue">
 							<AppLink
@@ -711,10 +766,11 @@ function Shortcuts() {
   const c = useT("home");
 	return (
 			<div className="home-shortcuts" data-testid="home-shortcuts">
-				{getTools(c).map(({ title, description, route, icon }) => (
+				{getTools(c).map(({ title, description, route, icon, tone }) => (
 					<AppLink
 						href={route}
 						className="home-card home-shortcut"
+						data-tone={tone}
 						key={route}
 					>
 						<MaterialIcon name={icon} className="home-icon size-7" />
@@ -744,7 +800,8 @@ function MobileGreeting({
 	starterTopic: StarterTopicOption | null;
 	onOpenGuide?: () => void;
 }) {
-  const c = useT("home");
+	const c = useT("home");
+	const hero = useHomeHeroMeta(name, learning, reviewQueue);
 	const themeCtx = useOptionalThemeAppearance();
 	const artworkKey = themeCtx?.resolved.theme.artworkKey ?? "default";
 	const retentionSlot = getRetentionSlotState({
@@ -752,7 +809,6 @@ function MobileGreeting({
 		hasData: Boolean(learning.data),
 		retention: learning.data?.insights.retention,
 	});
-	const hour = new Date().getHours();
 	return (
 		<>
 			<div className="sv-hero-shell home-hero-shell home-hero-mobile" data-testid="home-theme-hero">
@@ -772,21 +828,33 @@ function MobileGreeting({
 					/>
 				</div>
 				<div className="sv-hero-body">
-					<p className="home-mobile-greeting">
-						{hour < 12
-							? c("goodMorning")
-							: hour < 18
-								? c("goodAfternoon")
-								: c("goodEvening")}
-					</p>
-					<h1 className="home-mobile-name">
-						<span data-testid="app-display-name">{name}</span>
-					</h1>
-					<h2 className="home-mobile-prompt">
-						{c("howWouldYouLikeToCommunicateToday")}
-					</h2>
+					<div className="home-hero-identity">
+						<span
+							className="home-hero-avatar"
+							aria-hidden="true"
+							data-testid="home-hero-avatar"
+						>
+							{hero.initial}
+						</span>
+						<div className="home-hero-copy">
+							<p className="home-mobile-greeting home-hero-greeting" data-testid="home-hero-greeting">
+								{hero.greeting}
+							</p>
+							<h1 className="home-mobile-name home-hero-name">
+								<span data-testid="app-display-name">{name}</span>
+							</h1>
+							<p
+								className="home-hero-sub"
+								data-has-metrics={hero.hasMetrics ? "true" : undefined}
+								data-testid="home-hero-sub"
+							>
+								{hero.subLine}
+							</p>
+						</div>
+					</div>
 				</div>
 			</div>
+			<h2 className="home-mobile-prompt">{c("communicateHeading")}</h2>
 			<div className="home-features" data-testid="home-features">
 				{[getTools(c)[0], getTools(c)[1]].map(
 					({ title, mobileDescription, icon, route }) => (

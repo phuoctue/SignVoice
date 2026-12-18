@@ -8,6 +8,7 @@ import 'avatar_with_frame.dart';
 
 import '../services/api/api_config.dart';
 import '../core/app_state.dart';
+import '../core/app_theme_models.dart';
 import '../core/theme.dart';
 import '../services/user/avatar_image_cache.dart';
 
@@ -135,7 +136,9 @@ class _UserAvatarState extends State<UserAvatar> {
                         name.isEmpty ? 'S' : name.characters.first,
                         style: TextStyle(
                           fontSize: radius * .7,
-                          color: Colors.white,
+                          color: contrastRatio(Colors.white, color) >= 4.5
+                              ? Colors.white
+                              : AppColors.ink,
                           fontWeight: FontWeight.w700,
                         ),
                       ),

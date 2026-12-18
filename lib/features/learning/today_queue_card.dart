@@ -14,10 +14,12 @@ class TodayQueueCard extends StatefulWidget {
     required this.service,
     this.enabled = true,
     this.onAvailabilityChanged,
+    this.onDueCountChanged,
   });
   final LearningService service;
   final bool enabled;
   final ValueChanged<bool>? onAvailabilityChanged;
+  final ValueChanged<int?>? onDueCountChanged;
   @override
   State<TodayQueueCard> createState() => _TodayQueueCardState();
 }
@@ -73,10 +75,12 @@ class _TodayQueueCardState extends State<TodayQueueCard>
       widget.onAvailabilityChanged?.call(
         !value.degraded && value.total != null,
       );
+      widget.onDueCountChanged?.call(value.degraded ? null : value.total);
     } catch (_) {
       if (mounted && ticket == request) {
         setState(() => failed = true);
         widget.onAvailabilityChanged?.call(false);
+        widget.onDueCountChanged?.call(null);
       }
     } finally {
       if (mounted && ticket == request) setState(() => loading = false);

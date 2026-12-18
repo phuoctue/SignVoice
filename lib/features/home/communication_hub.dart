@@ -2,8 +2,8 @@ import '../../l10n/l10n.dart';
 
 import 'package:flutter/material.dart';
 
+import '../../core/app_theme_models.dart';
 import '../../core/navigation.dart';
-import '../../core/theme.dart';
 import '../../widgets/ui.dart';
 
 enum CommunicationMode { signToSpeech, speechToSign }
@@ -18,8 +18,6 @@ class CommunicationModeSwitch extends StatelessWidget {
   final CommunicationMode active;
   final ValueChanged<CommunicationMode> onChanged;
 
-  static const _activeTeal = Color(0xFF0F766E);
-
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
@@ -29,6 +27,7 @@ class CommunicationModeSwitch extends StatelessWidget {
     final trackColor = dark
         ? scheme.surfaceContainerHighest.withValues(alpha: 0.65)
         : scheme.surfaceContainerLow;
+    final trackBlend = Color.alphaBlend(trackColor, scheme.surface);
 
     Widget segment({
       required CommunicationMode mode,
@@ -36,9 +35,15 @@ class CommunicationModeSwitch extends StatelessWidget {
       required IconData icon,
       required String label,
       required Color activeColor,
+      required Color activeForeground,
     }) {
       final selected = active == mode;
-      final fg = selected ? Colors.white : scheme.onSurface;
+      final fg = selected ? activeForeground : scheme.onSurface;
+      final inactiveIcon = accessibleColorOn(
+        activeColor,
+        trackBlend,
+        fallback: scheme.onSurface,
+      );
       final labelWidget = Text(
         label,
         maxLines: stack ? 2 : 1,
@@ -76,11 +81,7 @@ class CommunicationModeSwitch extends StatelessWidget {
                     Icon(
                       icon,
                       size: stack ? 17 : 15,
-                      color: selected
-                          ? Colors.white
-                          : (mode == CommunicationMode.speechToSign
-                                ? AppColors.teal
-                                : scheme.primary),
+                      color: selected ? activeForeground : inactiveIcon,
                     ),
                     SizedBox(width: stack ? 6 : 4),
                     if (stack)
@@ -107,14 +108,16 @@ class CommunicationModeSwitch extends StatelessWidget {
       buttonKey: const ValueKey('comm-mode-sign-to-speech'),
       icon: Icons.videocam_outlined,
       label: context.l10n.restSignSpeech,
-      activeColor: AppColors.blue,
+      activeColor: scheme.primary,
+      activeForeground: scheme.onPrimary,
     );
     final speechSegment = segment(
       mode: CommunicationMode.speechToSign,
       buttonKey: const ValueKey('comm-mode-speech-to-sign'),
       icon: Icons.mic_none,
       label: context.l10n.restSpeechSign,
-      activeColor: _activeTeal,
+      activeColor: scheme.secondary,
+      activeForeground: scheme.onSecondary,
     );
 
     return Container(
@@ -148,68 +151,79 @@ class CommunicationModeSwitch extends StatelessWidget {
 class CommunicationHub extends StatelessWidget {
   const CommunicationHub({super.key});
   @override
-  Widget build(BuildContext context) => AppPage(
-    title: context.l10n.restCommunicate,
-    showBack: false,
-    contentMaxWidth: 1080,
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Heading(context.l10n.restHowWouldYouLikeToCommunicate, size: 24),
-        const SizedBox(height: 8),
-        BodyText(context.l10n.restChooseAToolYourCameraAndMicrophoneTurn),
-        const SizedBox(height: 16),
-        CommunicationModeSwitch(
-          active: CommunicationMode.signToSpeech,
-          onChanged: (mode) => openScreen(
-            context,
-            mode == CommunicationMode.signToSpeech ? 'S10' : 'S15',
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return AppPage(
+      title: context.l10n.restCommunicate,
+      showBack: false,
+      contentMaxWidth: 1080,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Heading(context.l10n.restHowWouldYouLikeToCommunicate, size: 24),
+          const SizedBox(height: 8),
+          BodyText(context.l10n.restChooseAToolYourCameraAndMicrophoneTurn),
+          const SizedBox(height: 16),
+          CommunicationModeSwitch(
+            active: CommunicationMode.signToSpeech,
+            onChanged: (mode) => openScreen(
+              context,
+              mode == CommunicationMode.signToSpeech ? 'S10' : 'S15',
+            ),
           ),
-        ),
-        const SizedBox(height: 20),
-        AdaptiveCardGrid(
-          children: [
-            for (final item in <(String, String, IconData, String)>[
-              (
-                context.l10n.restSignSpeech,
-                context.l10n.restUseTheCameraToRecognizeSignsAndTurn,
-                Icons.back_hand_outlined,
-                '/sign-to-speech',
-              ),
-              (
-                context.l10n.restSpeechSign,
-                context.l10n.restSpeakOrTypeVietnameseToSeeTheCorresponding,
-                Icons.mic_none,
-                '/speech-to-sign',
-              ),
-            ])
-              AppCard(
-                onTap: () => openScreen(context, item.$4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Icon(
-                      item.$3,
-                      size: 32,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(height: 14),
-                    Heading(item.$1, size: 19),
-                    const SizedBox(height: 8),
-                    BodyText(item.$2),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: () => openScreen(context, item.$4),
-                      icon: const Icon(Icons.arrow_forward, size: 18),
-                      iconAlignment: IconAlignment.end,
-                      label: Text(context.l10n.learnStart),
-                    ),
-                  ],
+          const SizedBox(height: 20),
+          AdaptiveCardGrid(
+            children: [
+              for (final item in <(String, String, IconData, String, bool)>[
+                (
+                  context.l10n.restSignSpeech,
+                  context.l10n.restUseTheCameraToRecognizeSignsAndTurn,
+                  Icons.back_hand_outlined,
+                  '/sign-to-speech',
+                  true,
                 ),
-              ),
-          ],
-        ),
-      ],
-    ),
-  );
+                (
+                  context.l10n.restSpeechSign,
+                  context.l10n.restSpeakOrTypeVietnameseToSeeTheCorresponding,
+                  Icons.mic_none,
+                  '/speech-to-sign',
+                  false,
+                ),
+              ])
+                AppCard(
+                  onTap: () => openScreen(context, item.$4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        item.$3,
+                        size: 32,
+                        color: item.$5 ? scheme.primary : scheme.secondary,
+                      ),
+                      const SizedBox(height: 14),
+                      Heading(item.$1, size: 19),
+                      const SizedBox(height: 8),
+                      BodyText(item.$2),
+                      const SizedBox(height: 16),
+                      FilledButton.icon(
+                        style: item.$5
+                            ? null
+                            : FilledButton.styleFrom(
+                                backgroundColor: scheme.secondary,
+                                foregroundColor: scheme.onSecondary,
+                              ),
+                        onPressed: () => openScreen(context, item.$4),
+                        icon: const Icon(Icons.arrow_forward, size: 18),
+                        iconAlignment: IconAlignment.end,
+                        label: Text(context.l10n.learnStart),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }

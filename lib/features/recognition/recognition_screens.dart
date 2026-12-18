@@ -127,7 +127,7 @@ class _CameraScreenState extends State<CameraScreen> {
                                   ? errors[errorType]
                                   : 'Camera demo',
                               color: widget.status == 0
-                                  ? AppColors.teal
+                                  ? Theme.of(context).colorScheme.secondary
                                   : statusColor,
                             ),
                           ],
@@ -346,7 +346,7 @@ class SentenceScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppCard(
-            borderColor: AppColors.blue.withAlpha(90),
+            borderColor: Theme.of(context).colorScheme.primary.withAlpha(90),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -368,7 +368,9 @@ class SentenceScreen extends StatelessWidget {
                         label: Text(state.sentence[i]),
                         onDeleted: () =>
                             state.update(() => state.sentence.removeAt(i)),
-                        backgroundColor: AppColors.blue.withAlpha(20),
+                        backgroundColor: Theme.of(
+                          context,
+                        ).colorScheme.primaryContainer,
                       ),
                     ),
                   ),
@@ -598,7 +600,7 @@ class _VoicePlaybackScreenState extends State<VoicePlaybackScreen>
           const SizedBox(height: 24),
           PulseOrb(
             icon: Icons.volume_up_outlined,
-            color: AppColors.blue,
+            color: Theme.of(context).colorScheme.primary,
             animate: playing,
             label: playing ? 'Dừng đọc' : 'Phát giọng nói',
             onTap: state.sentence.isEmpty
