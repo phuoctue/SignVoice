@@ -165,6 +165,7 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
   SignTemplate template, {
   QualityPolicy policy = const QualityPolicy(),
   double? coherentGapMs,
+  bool coherentPhase = false,
 }) {
   final reasons = <String>[];
   if (!policy.valid) {
@@ -357,7 +358,10 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
       !missingAnatomy &&
       !incompleteAnatomy;
   final capReasons = reasons.where(
-    (reason) => reason != 'HAND_COVERAGE' || !partialEvidence,
+    (reason) =>
+        !(coherentPhase &&
+            (reason == 'MISSING_PHASE' || reason == 'REVERSED_PHASE')) &&
+        (reason != 'HAND_COVERAGE' || !partialEvidence),
   );
   final unique = reasons
       .toSet()

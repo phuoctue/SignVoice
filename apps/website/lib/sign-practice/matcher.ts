@@ -860,6 +860,7 @@ function scoreAgainst(
 		template,
 		options.quality,
 		coherentGap ? gapLimit : undefined,
+		components.handShape >= .8 && components.pathShape >= .75 && components.visibility >= .7,
 	);
 	// Identity evidence always uses original observations, never repaired coordinates.
 	// Preserve start/end evidence after removing framing offsets: similar fingers alone are insufficient.

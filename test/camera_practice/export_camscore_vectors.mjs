@@ -198,6 +198,9 @@ for (const [i, {word, template}] of gapCorpus.entries()) {
   templates[key] = template;
   queries[key] = gapReplay(template, 'gap25').query;
   add(`bounded tracking gap: ${word}`, key, key);
+  const normalKey = `completePhase${i}`;
+  queries[normalKey] = gapReplay(template, 'normal').query;
+  add(`imprecise complete phase: ${word}`, normalKey, key);
 }
 for (const i of [1, 2, 6]) add(`wrong static zero with tracking gap: ${gapCorpus[i].word}`, `trackingGap${i}`, 'trackingGap0');
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };

@@ -8,6 +8,23 @@ import { matchSign, activeHandSlot, decodeTemplate } from '../lib/sign-practice/
 import { buildScoredAttemptPayload, DEFAULT_CAMERA_POLICY } from '../lib/camera-practice-api.ts';
 import { qualifyDirectory } from './camera-qualification.mjs';
 
+test('CAMSCORE v3 tolerates imprecise complete phases while rejecting absent, frozen and short input', () => {
+ let genuine = 0, wrong = 0;
+ for (const source of corpus) {
+  const query = replay(source.template, 'normal').query;
+  genuine += Number(matchSign(query, source.template).passed(.5));
+  for (const target of corpus) {
+   if (source !== target) wrong += Number(matchSign(query, target.template).passed(.5));
+   const frozen = {...query, features: Float64Array.from(query.features, (_v, i) => query.features[i % 134]), mask: Uint8Array.from(query.mask, (_v, i) => query.mask[i % 134])};
+   const absent = {...query, mask: new Uint8Array(query.mask.length)};
+   const short = {...query, capture: {...query.capture, durationMs: 249}};
+   for (const invalid of [frozen, absent, short]) assert.equal(matchSign(invalid, target.template).passed(.5), false);
+  }
+ }
+ assert.ok(genuine >= 10, `normal genuine: ${genuine}/11`);
+ assert.ok(wrong <= 8, `normal wrong: ${wrong}/110`);
+});
+
 test('CAMSCORE bounded tracking gaps pass through the real payload quality gate', () => {
  const samples = corpus.filter(({word}) => ['1', '1 000 000 (một triệu)', 'anh', 'ăn mừng', 'bánh', 'băn khoăn', 'bầu trời'].includes(word));
  assert.equal(samples.length, 7);

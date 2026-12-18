@@ -61,6 +61,7 @@ export function assessQuality(
 	template: SignTemplate,
 	overrides: Partial<QualityPolicy> = {},
 	coherentGapMs?: number,
+	coherentPhase = false,
 ): { quality: MatchQuality; reasons: string[] } {
 	const policy = { ...DEFAULT_QUALITY_POLICY, ...overrides },
 		reasons: string[] = [];
@@ -244,7 +245,8 @@ export function assessQuality(
 	const soft = new Set(["HAND_GAP", "MISSING_PHASE", "REVERSED_PHASE"]);
 	if (coverage >= policy.minCoverage && !missingAnatomy) soft.add("HAND_COVERAGE");
 	const partialEvidence = alignedCoverage >= policy.minCoverage && strictCoverage >= policy.minCoverage && !missingAnatomy && !incompleteAnatomy;
-	const capReasons = reasons.filter(reason => reason !== "HAND_COVERAGE" || !partialEvidence);
+	// Strong shape and path evidence tolerate imprecise start/end phases.
+	const capReasons = reasons.filter(reason => !(coherentPhase && (reason === "MISSING_PHASE" || reason === "REVERSED_PHASE")) && (reason !== "HAND_COVERAGE" || !partialEvidence));
 	const unique = [...new Set(reasons)].filter(reason => !soft.has(reason));
 	return {
 		quality: {

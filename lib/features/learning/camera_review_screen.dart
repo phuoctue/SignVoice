@@ -21,7 +21,7 @@ const _defaultReviewCameraPolicy = CameraPolicy(
   requiredForProgress: false,
   scoreThreshold: 0.50,
   qualityThreshold: 0.70,
-  scorerVersion: 'landmark-dtw-v2',
+  scorerVersion: 'landmark-dtw-v3',
   bypassReasons: cameraBypassReasons,
 );
 

@@ -16,7 +16,7 @@ const _stillWindowMinShape = .6;
 /// The matcher this build ships. Submissions carry THIS value, never the server
 /// policy's: the server answers 409 CAMERA_SCORER_MISMATCH ("reload") to a client
 /// whose scorer is out of date. Bump with the matcher and CAMERA_SCORER_VERSION.
-const cameraScorerVersion = 'landmark-dtw-v2';
+const cameraScorerVersion = 'landmark-dtw-v3';
 
 // One-handed signs (mirrors apps/website matcher.ts): the signing hand carries
 // all the evidence, so it must match well and be where the template makes it.
@@ -1027,6 +1027,10 @@ MatchResult _scoreAgainst(
     template,
     policy: qualityPolicy,
     coherentGapMs: coherentGap ? gapLimit : null,
+    coherentPhase:
+        (components['handShape'] as double) >= .8 &&
+        (components['pathShape'] as double) >= .75 &&
+        visibility >= .7,
   );
   // Fast subsecond spans need stronger geometry evidence, like web.
   final effectiveDistance = assessment.quality.coverage == 0
