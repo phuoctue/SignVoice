@@ -462,45 +462,13 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ReviewStageStepper(stage: widget.stage),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           // Meaning / word prompt (no video shown during prepare/signing).
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: scheme.surfaceContainerLow,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: scheme.outlineVariant),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      context.l10n.learnSignThisMeaning,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        color: scheme.primary,
-                      ),
-                    ),
-                    CameraBadgePill(
-                      text: isSelfCheck
-                          ? context.l10n.learnSelfCheckMode
-                          : context.l10n.learnSignPassAtP0(thresholdPct),
-                      color: isSelfCheck ? palette.retryFg : palette.infoFg,
-                      icon: isSelfCheck
-                          ? Icons.visibility_outlined
-                          : Icons.videocam_outlined,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Semantics(
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Semantics(
                   header: true,
                   child: Text(
                     widget.word.word,
@@ -510,24 +478,31 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
                     ),
                   ),
                 ),
-                if (widget.word.definition.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    widget.word.definition,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+              ),
+              const SizedBox(width: 8),
+              CameraBadgePill(
+                text: isSelfCheck
+                    ? context.l10n.learnSelfCheckMode
+                    : context.l10n.learnSignPassAtP0(thresholdPct),
+                color: isSelfCheck ? palette.retryFg : palette.infoFg,
+                icon: isSelfCheck
+                    ? Icons.visibility_outlined
+                    : Icons.videocam_outlined,
+              ),
+            ],
           ),
+          if (widget.word.definition.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              widget.word.definition,
+              style: TextStyle(fontSize: 13.5, color: scheme.onSurfaceVariant),
+            ),
+          ],
           const SizedBox(height: 12),
           if (isSelfCheck)
             _buildSelfCheckFlow(context, scheme, palette)
           else
-            _buildCameraFlow(context, scheme, palette, thresholdPct),
+            _buildCameraFlow(context, scheme, palette),
         ],
       ),
     );
@@ -535,20 +510,18 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
 
   Widget _buildPrivacyRow(BuildContext context, ColorScheme scheme) => Row(
     key: const ValueKey('camera-review-privacy-note'),
-    crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Icon(
         Icons.verified_user_outlined,
-        size: 16,
+        size: 13,
         color: scheme.onSurfaceVariant,
       ),
-      const SizedBox(width: 6),
+      const SizedBox(width: 5),
       Expanded(
         child: Text(
           context.l10n.learnCameraPrivacyNote,
           style: TextStyle(
-            fontSize: 12,
-            height: 1.4,
+            fontSize: 11.5,
             color: scheme.onSurfaceVariant,
           ),
         ),
@@ -560,7 +533,6 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
     BuildContext context,
     ColorScheme scheme,
     CameraVisualPalette palette,
-    int thresholdPct,
   ) {
     final ctrl = _controller;
     if (widget.stage == ReviewStage.result && widget.existingOutcome != null) {
@@ -573,8 +545,12 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
     }
 
     final phase = ctrl?.phase ?? CameraPracticePhase.idle;
-    final liveCamera =
+    final showStage =
         _cameraTurnedOn &&
+        phase != CameraPracticePhase.idle &&
+        phase != CameraPracticePhase.error;
+    final liveCamera =
+        showStage &&
         (phase == CameraPracticePhase.ready ||
             phase == CameraPracticePhase.countdown ||
             phase == CameraPracticePhase.recording);
@@ -582,66 +558,46 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        LayoutBuilder(
-          builder: (context, constraints) {
-            final previewHeight = liveCamera
-                ? (constraints.maxWidth * 0.92).clamp(240.0, 400.0)
-                : (constraints.maxWidth * 0.66).clamp(196.0, 268.0);
-            return CameraStageFrame(
-              height: previewHeight,
-              targetLabel: context.l10n.learnSignPassAtP0(thresholdPct),
-              phaseBadge: switch (phase) {
-                CameraPracticePhase.ready => context.l10n.learnReady,
-                CameraPracticePhase.countdown => context.l10n
-                    .learnGetReadyP0Variant2(ctrl?.countdown ?? 3),
-                CameraPracticePhase.recording => context.l10n.learnRecording,
-                CameraPracticePhase.permission =>
-                  context.l10n.learnRequestingCameraAccess,
-                CameraPracticePhase.loading => context.l10n.learnPreparing,
-                CameraPracticePhase.scoring => context.l10n.learnScoring,
-                _ => context.l10n.learnStagePrepare,
-              },
-              phaseBadgeColor: switch (phase) {
-                CameraPracticePhase.ready => palette.passFg,
-                CameraPracticePhase.countdown => palette.retryFg,
-                CameraPracticePhase.recording => const Color(0xFFF87171),
-                _ => palette.infoFg,
-              },
-              bottomOverlay: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: const Color(0xCC0B1325),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  context.l10n.learnHandFrameGuide,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              child: liveCamera && ctrl != null
-                  ? _buildLiveLandmarkStage(context, ctrl, palette)
-                  : _buildIdleViewfinder(context, phase, palette),
-            );
-          },
-        ),
-        const SizedBox(height: 10),
-        _buildPrivacyRow(context, scheme),
-        if (phase == CameraPracticePhase.error && ctrl?.error != null) ...[
+        if (showStage) ...[
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final previewHeight = liveCamera
+                  ? (constraints.maxWidth * 0.92).clamp(240.0, 400.0)
+                  : (constraints.maxWidth * 0.48).clamp(140.0, 180.0);
+              return CameraStageFrame(
+                height: previewHeight,
+                phaseBadge: switch (phase) {
+                  CameraPracticePhase.ready => context.l10n.learnReady,
+                  CameraPracticePhase.countdown => context.l10n
+                      .learnGetReadyP0Variant2(ctrl?.countdown ?? 3),
+                  CameraPracticePhase.recording => context.l10n.learnRecording,
+                  CameraPracticePhase.permission =>
+                    context.l10n.learnRequestingCameraAccess,
+                  CameraPracticePhase.loading => context.l10n.learnPreparing,
+                  CameraPracticePhase.scoring => context.l10n.learnScoring,
+                  _ => null,
+                },
+                phaseBadgeColor: switch (phase) {
+                  CameraPracticePhase.ready => palette.passFg,
+                  CameraPracticePhase.countdown => palette.retryFg,
+                  CameraPracticePhase.recording => const Color(0xFFF87171),
+                  _ => palette.infoFg,
+                },
+                child: liveCamera && ctrl != null
+                    ? _buildLiveLandmarkStage(context, ctrl, palette)
+                    : _buildBusyViewfinder(context, phase, palette),
+              );
+            },
+          ),
           const SizedBox(height: 10),
+        ],
+        if (phase == CameraPracticePhase.error && ctrl?.error != null) ...[
           Semantics(
             liveRegion: true,
             child: Notice(ctrl!.error!, key: const ValueKey('camera-review-err')),
           ),
+          const SizedBox(height: 10),
         ],
-        const SizedBox(height: 12),
         if (phase == CameraPracticePhase.error &&
             ctrl != null &&
             ctrl.pending != null) ...[
@@ -762,69 +718,50 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
             label: Text(context.l10n.learnTurnOffCamera),
           ),
         ],
+        const SizedBox(height: 8),
+        _buildPrivacyRow(context, scheme),
       ],
     );
   }
 
-  Widget _buildIdleViewfinder(
+  Widget _buildBusyViewfinder(
     BuildContext context,
     CameraPracticePhase phase,
     CameraVisualPalette palette,
-  ) {
-    final busy =
-        phase == CameraPracticePhase.loading ||
-        phase == CameraPracticePhase.permission ||
-        phase == CameraPracticePhase.scoring;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 12, 20, 44),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 60,
-              height: 60,
-              decoration: BoxDecoration(
-                color: palette.bracketColor.withValues(alpha: 0.14),
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: palette.bracketColor.withValues(alpha: 0.45),
-                ),
-              ),
-              child: Icon(
-                busy
-                    ? Icons.hourglass_top_rounded
-                    : Icons.front_hand_outlined,
-                size: 30,
-                color: const Color(0xFF93C5FD),
-              ),
+  ) => Center(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.hourglass_top_rounded,
+            size: 28,
+            color: palette.infoFg,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            phase == CameraPracticePhase.scoring
+                ? context.l10n.learnScoring
+                : context.l10n.learnPreparing,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
             ),
+          ),
+          if (!MediaQuery.disableAnimationsOf(context)) ...[
             const SizedBox(height: 10),
-            Text(
-              busy
-                  ? (phase == CameraPracticePhase.scoring
-                        ? context.l10n.learnScoring
-                        : context.l10n.learnPreparing)
-                  : context.l10n.learnTurnOnCamera,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Color(0xFFF8FAFC),
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
+            const SizedBox(
+              width: 140,
+              child: LinearProgressIndicator(minHeight: 4),
             ),
-            if (busy && !MediaQuery.disableAnimationsOf(context)) ...[
-              const SizedBox(height: 10),
-              const SizedBox(
-                width: 140,
-                child: LinearProgressIndicator(minHeight: 4),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
-    );
-  }
+    ),
+  );
 
   Widget _buildLiveLandmarkStage(
     BuildContext context,
@@ -847,7 +784,7 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
                     context.l10n.learnWaitingForHandAndPoseLandmarks,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: Color(0xFFCBD5E1),
+                      color: Colors.white70,
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                     ),
@@ -862,7 +799,7 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
               height: 84,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: const Color(0xFF0F172A).withValues(alpha: 0.86),
+                color: Colors.black.withValues(alpha: 0.78),
                 shape: BoxShape.circle,
                 border: Border.all(color: palette.retryFg, width: 3),
               ),
@@ -1438,15 +1375,16 @@ class _LiveHandHintBadge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xDD92400E),
+        color: Colors.black.withValues(alpha: 0.78),
         borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: CameraVisualPalette.of(context).retryFg),
       ),
       child: Text(
         text,
         style: const TextStyle(
           color: Colors.white,
           fontSize: 12,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w600,
         ),
       ),
     );

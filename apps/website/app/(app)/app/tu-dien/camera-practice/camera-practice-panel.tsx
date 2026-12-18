@@ -1,15 +1,12 @@
 "use client";
-import { AttemptAdvice } from "../../../../../components/learning-support";
 
 import {
 	AlertCircle,
 	Camera,
 	CameraOff,
 	CheckCircle2,
-	ChevronDown,
 	Eye,
 	Gauge,
-	TriangleAlert,
 	Info,
 	Loader2,
 	Maximize,
@@ -17,26 +14,26 @@ import {
 	ShieldCheck,
 	Sparkles,
 	Square,
+	TriangleAlert,
 	Video,
 	X,
 } from "lucide-react";
-import { memo, type ReactNode, useEffect, useRef, useState } from "react";
-import { useT } from "../../../../../lib/i18n/client";
-import { useStudyLabel } from "../../../../../lib/i18n/study-label";
+import { memo, type ReactNode, useEffect, useRef } from "react";
+import { ScoringReportButton } from "../../../../../components/scoring-report-button";
 import {
 	type CameraAttemptVerdict,
 	type CameraPolicy,
 	type CameraStatus,
 	cameraPracticeMode,
 	cameraUnavailableReason,
-	qualityLevelLabel,
 	type SessionRequest,
 	type SignTemplateRef,
 } from "../../../../../lib/camera-practice-api";
-import { ScoringReportButton } from "../../../../../components/scoring-report-button";
-import { decodeHints, type HandsNeeded } from "./guidance";
-import { useCameraPractice } from "./use-camera-practice";
+import { useT } from "../../../../../lib/i18n/client";
+import { useStudyLabel } from "../../../../../lib/i18n/study-label";
+import { decodeHints } from "./guidance";
 import { cameraPerformanceGuidance } from "./performance-guidance";
+import { useCameraPractice } from "./use-camera-practice";
 import "./camera-practice.css";
 
 export type CameraPracticePanelProps = {
@@ -179,101 +176,28 @@ function CameraPermissionSteps() {
 	);
 }
 
-/** Pre-check: which hands THIS sign needs (from the v2 template classification), plus distance and light. */
-function FramingGuide({ need }: { need: HandsNeeded | null }) {
-	const t = useT("learningStudy");
-	const [desktop, setDesktop] = useState(
-		() => typeof window === "undefined" || window.matchMedia("(min-width: 900px)").matches,
-	);
-	useEffect(() => {
-		if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-		const media = window.matchMedia("(min-width: 900px)");
-		const sync = () => setDesktop(media.matches);
-		sync();
-		media.addEventListener("change", sync);
-		return () => media.removeEventListener("change", sync);
-	}, []);
-	const alt = need === "one" ? t("framingDiagramOne") : need === "two" ? t("framingDiagramTwo") : t("framingDiagramGeneric");
-	const diagram = (
-		<svg viewBox="0 0 120 90" role="img" aria-label={alt} className="cam-framing-svg">
-			<circle cx="60" cy="24" r="12" className="cam-fg-body" />
-			<path d="M24 82 C24 56 40 46 60 46 C80 46 96 56 96 82" className="cam-fg-body" />
-			<circle cx={need === "two" ? 38 : 82} cy="58" r="8" className="cam-fg-hand" />
-			{need !== "one" && <circle cx={need === "two" ? 82 : 38} cy="58" r="8" className={need === "two" ? "cam-fg-hand" : "cam-fg-hand is-optional"} />}
-			{need === "one" && <circle cx="38" cy="70" r="8" className="cam-fg-hand is-optional" />}
-		</svg>
-	);
-	const list = (
-		<ul className="cam-guide-list">
-			<li><strong>{need === "one" ? t("framingOneHand") : need === "two" ? t("framingTwoHands") : t("framingHandsGeneric")}</strong></li>
-			<li>{t("framingLight")}</li>
-			<li>{t("framingEyeLevel")}</li>
-		</ul>
-	);
-	if (desktop) {
-		return (
-			<div className="cam-framing-guide" data-testid="camera-framing-guide" data-hands={need ?? "unknown"}>
-				{diagram}
-				<div>
-					<p className="cam-framing-title">{t("framingGuideTitle")}</p>
-					{list}
-				</div>
-			</div>
-		);
-	}
-	const handPill = need === "one" ? t("framingHandPillOne") : need === "two" ? t("framingHandPillTwo") : null;
-	return (
-		<details
-			className="cam-framing-guide"
-			data-testid="camera-framing-guide"
-			data-hands={need ?? "unknown"}
-		>
-			<summary className="cam-framing-summary">
-				<span className="cam-framing-summary-lead">
-					<Info size={16} aria-hidden="true" />
-					<span className="cam-framing-title">{t("framingGuideTitle")}</span>
-					{handPill && <span className="cam-framing-pill">{handPill}</span>}
-				</span>
-				<ChevronDown size={16} className="cam-framing-chevron" aria-hidden="true" />
-			</summary>
-			<div className="cam-framing-body">
-				{diagram}
-				{list}
-			</div>
-		</details>
-	);
-}
-
-/** Live recording feedback: text plus icon, never colour alone. */
-function LiveChips({ value, need }: { value: string; need: HandsNeeded | null }) {
+/** Single concise framing warning during recording; hidden when framing is clear. */
+function LiveHintPill({ value }: { value: string }) {
 	const t = useT("learningStudy");
 	const hints = decodeHints(value);
 	if (!hints) return null;
-	const chips: [string, boolean, string][] = [
-		["hands", hints.hands === "ok",
-			hints.hands === "ok" ? (need === "two" ? t("liveHandBoth") : t("liveHandOne"))
-				: hints.hands === "second" ? t("liveHandSecond") : t("liveHandNone")],
-		["edge", hints.hands === "none" || !hints.edge, hints.edge ? t("liveEdgeWarn") : t("liveEdgeOk")],
-		["shoulders", hints.shoulders, hints.shoulders ? t("liveShouldersOk") : t("liveShouldersWarn")],
-	];
+	const text =
+		hints.hands === "none"
+			? t("liveHandNone")
+			: hints.hands === "second"
+				? t("liveHandSecond")
+				: hints.edge
+					? t("liveEdgeWarn")
+					: !hints.shoulders
+						? t("liveShouldersWarn")
+						: null;
+	if (!text) return null;
 	return (
-		<div className="cam-live-chips" role="status" aria-label={t("liveChipsLabel")} data-testid="camera-live-chips"><ul className="cam-live-chip-list">
-			{chips.map(([key, ok, text]) => (
-				<li key={key} className={ok ? "cam-live-chip" : "cam-live-chip is-warn"} data-chip={key} data-ok={ok}>
-					{ok ? <CheckCircle2 size={13} aria-hidden="true" /> : <TriangleAlert size={13} aria-hidden="true" />}
-					{text}
-				</li>
-			))}
-		</ul></div>
+		<div className="cam-live-hint" role="status" data-testid="camera-live-hint">
+			<TriangleAlert size={14} aria-hidden="true" />
+			<span>{text}</span>
+		</div>
 	);
-}
-
-function CaptureRecoveryTips({ phase }: { phase: string }) {
-	const t = useT("learningStudy");
-	const tips = phase === "no_camera" ? [t("recoveryNoCamera1"), t("recoveryNoCamera2")]
-		: phase === "camera_busy" ? [t("recoveryBusy1"), t("recoveryBusy2")]
-		: phase === "unsupported" ? [t("recoveryUnsupported1"), t("recoveryUnsupported2")] : [];
-	return tips.length ? <ul className="cam-guide-list" data-testid="camera-recovery-tips">{tips.map((tip) => <li key={tip}>{tip}</li>)}</ul> : null;
 }
 
 export function CameraPracticePanel(props: CameraPracticePanelProps) {
@@ -295,7 +219,12 @@ export function CameraPracticePanel(props: CameraPracticePanelProps) {
 			<div data-testid="camera-skip-note">
 				<p className="cam-skip-line">{t("noCameraSampleForThis")}</p>
 				<div className="cam-actions">
-					<button type="button" className="study-button study-button-subtle" onClick={props.onReviewSample} data-testid="camera-skip-review-sample-btn">
+					<button
+						type="button"
+						className="study-button study-button-subtle"
+						onClick={props.onReviewSample}
+						data-testid="camera-skip-review-sample-btn"
+					>
 						<Eye size={16} aria-hidden="true" />
 						{t("reviewTheSample")}
 					</button>
@@ -310,7 +239,6 @@ function ActiveCameraPracticePanel({
 	topicId,
 	entryId,
 	wordLabel,
-	wordStage,
 	cameraStatus,
 	signTemplate,
 	sampleVideoUrl,
@@ -336,7 +264,14 @@ function ActiveCameraPracticePanel({
 	});
 
 	const reportAttempt = practice.completed
-		? {...practice.completed.payload, outcome: practice.completed.verdict.bypass ? 'BYPASS' as const : practice.completed.verdict.passed ? 'PASS' as const : 'FAIL' as const}
+		? {
+				...practice.completed.payload,
+				outcome: practice.completed.verdict.bypass
+					? ("BYPASS" as const)
+					: practice.completed.verdict.passed
+						? ("PASS" as const)
+						: ("FAIL" as const),
+			}
 		: practice.pendingSubmission?.payload;
 	const sampleVideoRef = useRef<HTMLVideoElement | null>(null);
 	const resultHeadingRef = useRef<HTMLHeadingElement | null>(null);
@@ -385,20 +320,21 @@ function ActiveCameraPracticePanel({
 		Math.round((practice.recordingMs / practice.recordingCapMs) * 100),
 	);
 	const scoreThresholdPoints = Math.round(policy.thresholds.score * 100);
-	const qualityThresholdPoints = Math.round(policy.thresholds.quality * 100);
 
 	const completedScorePercent =
 		practice.completed && !practice.completed.verdict.bypass && !practice.completed.unscorable
 			? Math.round(practice.completed.payload.score * 100)
 			: null;
-	const completedQualityPercent =
-		practice.completed && !practice.completed.verdict.bypass
-			? Math.round(practice.completed.payload.quality * 100)
-			: null;
 	const completedBestPercent =
 		practice.completed && practice.completed.verdict.bestScore !== null
 			? Math.round(Math.max(practice.completed.verdict.bestScore, practice.bestLocalScore ?? 0) * 100)
-			: practice.bestLocalScore === null ? null : Math.round(practice.bestLocalScore * 100);
+			: practice.bestLocalScore === null
+				? null
+				: Math.round(practice.bestLocalScore * 100);
+	const primaryTip =
+		practice.completed && !practice.completed.verdict.passed && !lowFpsResult
+			? practice.completed.tips[0] ?? null
+			: null;
 
 	return (
 		<section
@@ -415,37 +351,28 @@ function ActiveCameraPracticePanel({
 			<header className="cam-practice-head">
 				<div className="cam-practice-title-row">
 					<span className="cam-practice-icon" aria-hidden="true">
-						<Camera size={20} />
+						<Camera size={18} />
 					</span>
 					<div className="cam-practice-title-copy">
 						<h2 id={`cam-practice-heading-${entryId}`}>{t("practiceWithTheCamera")}</h2>
 						<p className="cam-practice-sub">
-							{t.rich("signAndThreshold", { word: wordLabel, threshold: scoreThresholdPoints, b: (chunks) => <strong>{chunks}</strong> })}
+							<strong>{wordLabel}</strong> · {t("passAt2", { threshold: scoreThresholdPoints })}
 						</p>
 					</div>
 				</div>
 				{cameraStatus === "PASSED" && (
-					<div className="cam-practice-badges">
-						<span className="cam-status-badge tone-passed" data-testid="camera-passed-badge">
-							<CheckCircle2 size={14} aria-hidden="true" />
-							{t("passed")}
-						</span>
-					</div>
+					<span className="cam-status-badge tone-passed" data-testid="camera-passed-badge">
+						<CheckCircle2 size={14} aria-hidden="true" />
+						{t("passed")}
+					</span>
 				)}
 			</header>
-
-			<p className="cam-privacy-caption" data-testid="camera-privacy-banner">
-				<ShieldCheck size={14} aria-hidden="true" />
-				<span>{t("videoIsOnlyProcessedOn")}</span>
-			</p>
 
 			{practice.privacyNotice && (
 				<p className="cam-inline-notice" role="status" data-testid="camera-privacy-notice">
 					{practice.privacyNotice}
 				</p>
 			)}
-
-
 
 			{/* Keep <video> mounted whenever template exists so CameraSession/createPracticeCapture always receives a valid element */}
 			<div
@@ -466,7 +393,12 @@ function ActiveCameraPracticePanel({
 						muted
 						preload="none"
 						onLoadedMetadata={({ currentTarget: video }) => {
-							if (video.videoWidth && video.videoHeight) video.parentElement?.style.setProperty("--cam-aspect", `${video.videoWidth} / ${video.videoHeight}`);
+							if (video.videoWidth && video.videoHeight) {
+								video.parentElement?.style.setProperty(
+									"--cam-aspect",
+									`${video.videoWidth} / ${video.videoHeight}`,
+								);
+							}
 						}}
 						aria-label={t("cameraPracticePreviewFor", { word: wordLabel })}
 					/>
@@ -476,21 +408,22 @@ function ActiveCameraPracticePanel({
 						<span className="cam-corner bl" />
 						<span className="cam-corner br" />
 					</div>
-					<button type="button" className="cam-fullscreen" aria-label={t("enlargeCameraToFullScreen")}
+					<button
+						type="button"
+						className="cam-fullscreen"
+						aria-label={t("enlargeCameraToFullScreen")}
 						onClick={(event) => {
 							const viewport = event.currentTarget.closest<HTMLElement>(".cam-viewport");
 							if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
 							else if (viewport?.requestFullscreen) void viewport.requestFullscreen().catch(() => {});
-						}}><Maximize size={20} aria-hidden="true" /></button>
-
-					<div className="cam-viewport-target" aria-hidden="true">
-						<span>{t("sign", { word: wordLabel })}</span>
-						<span>{t("pass", { points: scoreThresholdPoints })}</span>
-					</div>
+						}}
+					>
+						<Maximize size={20} aria-hidden="true" />
+					</button>
 
 					{practice.phase === "requesting" && (
 						<div className="cam-overlay-scrim">
-							<Loader2 size={30} className="cam-spin" aria-hidden="true" />
+							<Loader2 size={28} className="cam-spin" aria-hidden="true" />
 							<p>{t("waitingForYouToAllow")}</p>
 						</div>
 					)}
@@ -505,14 +438,14 @@ function ActiveCameraPracticePanel({
 					)}
 
 					{!practice.modelReady &&
-						(practice.phase === "preview" ||
-							practice.phase === "requesting") && (
+						(practice.phase === "preview" || practice.phase === "requesting") && (
 							<div
 								className="cam-preparing-chip"
 								role="status"
 								data-testid="camera-model-loading"
 							>
-								<Loader2 size={14} className="cam-spin" aria-hidden="true" />{t("preparing")}
+								<Loader2 size={14} className="cam-spin" aria-hidden="true" />
+								{t("preparing")}
 							</div>
 						)}
 
@@ -520,19 +453,26 @@ function ActiveCameraPracticePanel({
 						<div className="cam-recording-hud" data-testid="camera-recording-hud">
 							<span className="cam-rec-dot" aria-hidden="true" />
 							<span>
-								{t("recordingSLeft", { seconds: Math.max(
-									0,
-									(practice.recordingCapMs - practice.recordingMs) / 1000,
-								).toFixed(1) })}
+								{t("recordingSLeft", {
+									seconds: Math.max(
+										0,
+										(practice.recordingCapMs - practice.recordingMs) / 1000,
+									).toFixed(1),
+								})}
 							</span>
-							<div className="cam-progress-track" role="progressbar"
-								aria-label={t("recordingProgress")} aria-valuemin={0}
-								aria-valuemax={100} aria-valuenow={recordingPercent}>
+							<div
+								className="cam-progress-track"
+								role="progressbar"
+								aria-label={t("recordingProgress")}
+								aria-valuemin={0}
+								aria-valuemax={100}
+								aria-valuenow={recordingPercent}
+							>
 								<div className="cam-progress-fill tone-rec" style={{ width: `${recordingPercent}%` }} />
 							</div>
 						</div>
 					)}
-					{practice.phase === "recording" && <LiveChips value={practice.liveHintKey} need={practice.needHands} />}
+					{practice.phase === "recording" && <LiveHintPill value={practice.liveHintKey} />}
 				</div>
 
 				{stageVisible && practice.showSampleSideBySide && sampleVideoUrl && (
@@ -569,35 +509,24 @@ function ActiveCameraPracticePanel({
 				)}
 			</div>
 
-			{/* Phase-specific controls & views */}
 			{practice.phase === "no_template" && (
 				<div data-testid="camera-no-template">
-						<p className="cam-skip-line">{t("noCameraSampleForThis")}</p>
-						<div className="cam-actions">
-							<button type="button" className="study-button study-button-subtle" onClick={onReviewSample}>
-								<Eye size={16} aria-hidden="true" />
-								{t("reviewTheSample")}
-							</button>
-						</div>
+					<p className="cam-skip-line">{t("noCameraSampleForThis")}</p>
+					<div className="cam-actions">
+						<button type="button" className="study-button study-button-subtle" onClick={onReviewSample}>
+							<Eye size={16} aria-hidden="true" />
+							{t("reviewTheSample")}
+						</button>
 					</div>
-				)}
+				</div>
+			)}
 
 			{practice.phase === "idle" && (
 				<div className="cam-idle-stage" data-testid="camera-idle-controls">
-					{cameraStatus === "PASSED" && (
-						<div className="cam-cleared-banner tone-passed">
-							<CheckCircle2 size={18} aria-hidden="true" />
-							<div>
-								<strong>{t("cameraPracticePassedFor", { word: wordLabel })}</strong>
-								<p>{t("youCanMoveOnTo")}</p>
-							</div>
-						</div>
-					)}
-
 					{practice.permissionState === "denied" ? (
 						<div className="cam-info-panel" role="status" data-testid="camera-permission-guide">
 							<span className="cam-info-icon" aria-hidden="true">
-								<Info size={20} />
+								<Info size={18} />
 							</span>
 							<div className="cam-alert-body">
 								<h3>{t("checkCameraPermission")}</h3>
@@ -626,44 +555,27 @@ function ActiveCameraPracticePanel({
 							</div>
 						</div>
 					) : (
-						<div className="cam-launchpad">
-							<div className="cam-launchpad-visual" aria-hidden="true">
-								<span className="cam-corner tl" />
-								<span className="cam-corner tr" />
-								<span className="cam-corner bl" />
-								<span className="cam-corner br" />
-								<div className="cam-launchpad-center">
-									<span className="cam-launchpad-icon">
-										<Camera size={26} />
-									</span>
-									<strong>{t("readyToPractice", { word: wordLabel })}</strong>
-								</div>
-							</div>
-
-							<FramingGuide need={practice.needHands} />
-
-							<ScoreThresholdMeter scorePercent={null} thresholdPercent={scoreThresholdPoints} />
-
-							<div className="cam-actions">
-								<button
-									type="button"
-									className="study-button primary"
-									onClick={() => void practice.openCamera()}
-									data-testid="camera-open-btn"
-								>
-									<Camera size={18} aria-hidden="true" />
-									{cameraStatus === "PASSED" ? t("practiceAgainWithTheCamera") : t("turnOnThePracticeCamera")}
-								</button>
-								<button
-									type="button"
-									className="study-button study-button-subtle"
-									onClick={onReviewSample}
-									data-testid="camera-idle-review-sample-btn"
-								>
-									<Eye size={17} aria-hidden="true" />
-									{t("watchTheSampleVideoAgain")}
-								</button>
-							</div>
+						<div className="cam-actions">
+							<button
+								type="button"
+								className="study-button primary"
+								onClick={() => void practice.openCamera()}
+								data-testid="camera-open-btn"
+							>
+								<Camera size={18} aria-hidden="true" />
+								{cameraStatus === "PASSED"
+									? t("practiceAgainWithTheCamera")
+									: t("turnOnThePracticeCamera")}
+							</button>
+							<button
+								type="button"
+								className="study-button study-button-subtle"
+								onClick={onReviewSample}
+								data-testid="camera-idle-review-sample-btn"
+							>
+								<Eye size={17} aria-hidden="true" />
+								{t("watchTheSampleVideoAgain")}
+							</button>
 						</div>
 					)}
 				</div>
@@ -684,11 +596,7 @@ function ActiveCameraPracticePanel({
 			)}
 
 			{practice.phase === "preview" && (
-				<div
-					className="cam-preview-controls"
-					data-testid="camera-preview-controls"
-				>
-
+				<div className="cam-preview-controls" data-testid="camera-preview-controls">
 					<div className="cam-actions">
 						<button
 							type="button"
@@ -743,14 +651,18 @@ function ActiveCameraPracticePanel({
 								max="8"
 								step="0.5"
 								value={practice.customDurationMs / 1000}
-								onChange={event => {
+								onChange={(event) => {
 									const seconds = event.target.valueAsNumber;
-									if (Number.isFinite(seconds) && seconds >= 2 && seconds <= 8) practice.changeCustomDuration(seconds * 1000);
+									if (Number.isFinite(seconds) && seconds >= 2 && seconds <= 8) {
+										practice.changeCustomDuration(seconds * 1000);
+									}
 								}}
 								aria-valuetext={t("seconds", { seconds: (practice.customDurationMs / 1000).toFixed(1) })}
 								data-testid="camera-custom-duration"
 							/>
-							<span className="cam-duration-unit" aria-hidden="true">{t("secondsShort")}</span>
+							<span className="cam-duration-unit" aria-hidden="true">
+								{t("secondsShort")}
+							</span>
 							<button
 								type="button"
 								className="cam-duration-step"
@@ -816,34 +728,35 @@ function ActiveCameraPracticePanel({
 				<div className="cam-performance-guide cam-info-panel" data-testid="camera-performance-guide">
 					<div className="cam-alert-body">
 						<p role="status">{label(performanceMessage)}</p>
-						<ul className="cam-guide-list">
-							<li>{t("closeOtherTabsAndApps")}</li>
-							<li>{t("chooseASpotWithEnough")}</li>
-							<li>{t("tryChromeOrEdgeWith")}</li>
-						</ul>
-						<button type="button" className="study-button" data-testid="camera-performance-retry"
-							onClick={() => {
-								if (practice.modelLoadSlow) {
-									const retryUrl = new URL(window.location.href);
-									retryUrl.searchParams.set("topic", topicId);
-									retryUrl.searchParams.set("word", entryId);
-									retryUrl.searchParams.set("step", "camera");
-									window.location.assign(retryUrl.href);
-									return;
-								}
-								practice.cancelActive(); practice.retryPractice();
-							}}>
-							<RefreshCw size={16} aria-hidden="true" />{t("tryAgain")}
-						</button>
-						{practice.modelLoadSlow && <p>{t("tryingAgainWillReloadThe")}</p>}
-						{policy.requiredForProgress && <p className="cam-privacy-caption">{t("youStillNeedToPass")}</p>}
+						<div className="cam-actions">
+							<button
+								type="button"
+								className="study-button"
+								data-testid="camera-performance-retry"
+								onClick={() => {
+									if (practice.modelLoadSlow) {
+										const retryUrl = new URL(window.location.href);
+										retryUrl.searchParams.set("topic", topicId);
+										retryUrl.searchParams.set("word", entryId);
+										retryUrl.searchParams.set("step", "camera");
+										window.location.assign(retryUrl.href);
+										return;
+									}
+									practice.cancelActive();
+									practice.retryPractice();
+								}}
+							>
+								<RefreshCw size={16} aria-hidden="true" />
+								{t("tryAgain")}
+							</button>
+						</div>
 					</div>
 				</div>
 			)}
 
 			{practice.phase === "submitting" && (
 				<div className="cam-submitting" role="status" data-testid="camera-submitting">
-					<Loader2 size={20} className="cam-spin" aria-hidden="true" />
+					<Loader2 size={18} className="cam-spin" aria-hidden="true" />
 					<span>{t("scoringAndConfirmingTheResult")}</span>
 				</div>
 			)}
@@ -855,9 +768,9 @@ function ActiveCameraPracticePanel({
 				<div className="cam-info-panel" role="status" data-testid="camera-capture-error">
 					<span className="cam-info-icon" aria-hidden="true">
 						{practice.phase === "denied" || practice.phase === "no_camera" ? (
-							<CameraOff size={20} />
+							<CameraOff size={18} />
 						) : (
-							<Info size={20} />
+							<Info size={18} />
 						)}
 					</span>
 					<div className="cam-alert-body">
@@ -871,11 +784,21 @@ function ActiveCameraPracticePanel({
 										: t("thisDeviceDoesnTSupport")}
 						</h3>
 						<p>{practice.captureError}</p>
-						{cameraUnavailableReason(practice.phase, policy) && <p>{t('cameraNotApplicableExplanation')}</p>}
 						{practice.phase === "denied" && <CameraPermissionSteps />}
-						<CaptureRecoveryTips phase={practice.phase} />
 						<div className="cam-actions">
-							{cameraUnavailableReason(practice.phase, policy) && <button type="button" className="study-button" data-testid="camera-continue-without" onClick={() => { const reason = cameraUnavailableReason(practice.phase, policy); if (reason) void practice.submitBypass(reason); }}>{t('continueWithoutCamera')}</button>}
+							{cameraUnavailableReason(practice.phase, policy) && (
+								<button
+									type="button"
+									className="study-button"
+									data-testid="camera-continue-without"
+									onClick={() => {
+										const reason = cameraUnavailableReason(practice.phase, policy);
+										if (reason) void practice.submitBypass(reason);
+									}}
+								>
+									{t("continueWithoutCamera")}
+								</button>
+							)}
 							<button
 								type="button"
 								className="study-button primary"
@@ -900,7 +823,7 @@ function ActiveCameraPracticePanel({
 
 			{practice.phase === "error" && (
 				<div className="cam-alert-box" role="alert" data-testid="camera-capture-error">
-					<AlertCircle size={20} aria-hidden="true" />
+					<AlertCircle size={18} aria-hidden="true" />
 					<div className="cam-alert-body">
 						<h3>{t("couldnTCompleteTheCamera")}</h3>
 						<p>{practice.captureError}</p>
@@ -929,37 +852,12 @@ function ActiveCameraPracticePanel({
 
 			{practice.phase === "submit_error" && practice.submitError && (
 				<div className="cam-alert-box" role="alert" data-testid="camera-submit-error">
-					<AlertCircle size={20} aria-hidden="true" />
+					<AlertCircle size={18} aria-hidden="true" />
 					<div className="cam-alert-body">
 						<h3 ref={resultHeadingRef} tabIndex={-1}>
 							{t("couldnTSaveTheResult")}
 						</h3>
 						<p>{label(practice.submitError.message)}</p>
-						{practice.pendingSubmission &&
-							practice.pendingSubmission.payload.outcome !== "BYPASS" &&
-							!practice.pendingSubmission.unscorable && (
-								<div className="cam-preserved-wrap">
-									<p className="cam-preserved-score">
-										{t("yourMeasuredResultIsKept")}{" "}<strong>
-											{Math.round(
-												practice.pendingSubmission.payload.score * 100,
-											)}
-											/100
-										</strong>
-										.
-									</p>
-									<ScoreThresholdMeter
-										scorePercent={Math.round(
-											practice.pendingSubmission.payload.score * 100,
-										)}
-										thresholdPercent={scoreThresholdPoints}
-										passed={
-											practice.pendingSubmission.payload.score >= policy.thresholds.score &&
-											practice.pendingSubmission.payload.quality >= policy.thresholds.quality
-										}
-									/>
-								</div>
-							)}
 						{practice.cooldownSeconds > 0 && (
 							<p className="cam-hint-note" role="status">
 								{t("pleaseWaitSecondsThenTry", { seconds: practice.cooldownSeconds })}
@@ -995,12 +893,22 @@ function ActiveCameraPracticePanel({
 				</div>
 			)}
 
-			{(cameraStatus === 'NOT_APPLICABLE' || (practice.phase === 'result' && practice.completed?.verdict.bypass)) && (
+			{(cameraStatus === "NOT_APPLICABLE" ||
+				(practice.phase === "result" && practice.completed?.verdict.bypass)) && (
 				<div className="cam-info-panel" role="status" data-testid="camera-not-applicable">
-					<div className="cam-alert-body"><h3>{t('cameraNotApplicable')}</h3><p>{t('cameraNotApplicableExplanation')}</p>
-					{practice.phase === 'result' && <button type="button" className="study-button" onClick={practice.retryPractice}>{t('tryAgain')}</button>}</div>
+					<div className="cam-alert-body">
+						<h3>{t("cameraNotApplicable")}</h3>
+						{practice.phase === "result" && (
+							<div className="cam-actions">
+								<button type="button" className="study-button" onClick={practice.retryPractice}>
+									{t("tryAgain")}
+								</button>
+							</div>
+						)}
+					</div>
 				</div>
 			)}
+
 			{practice.phase === "result" && practice.completed && !practice.completed.verdict.bypass && (
 				<div
 					className={`cam-result-card ${
@@ -1016,103 +924,47 @@ function ActiveCameraPracticePanel({
 					<div className="cam-result-head">
 						<span className="cam-result-icon" aria-hidden="true">
 							{practice.completed.verdict.passed ? (
-								<Sparkles size={20} />
+								<Sparkles size={18} />
 							) : (
-								<RefreshCw size={20} />
+								<RefreshCw size={18} />
 							)}
 						</span>
-						<div className="cam-result-title-wrap">
-							<h3 ref={resultHeadingRef} tabIndex={-1}>
-								{practice.completed.verdict.passed
-									? t("cameraPracticePassed")
-									: practice.completed.unscorable
-										? t("couldnTScoreThisAttempt")
-										: t("notPassedTryAgain")}
-							</h3>
-							<p className="cam-result-lead" role={lowFpsResult ? "status" : undefined}>
-								{lowFpsResult ? practice.completed.tips[0] :
-								practice.completed.verdict.passed
-									? wordStage === "LEARNING"
-										? t("yourMovementMatchesTheSample")
-										: t("yourMovementClearlyMatchesThe")
-									: practice.completed.unscorable
-										? t("adjustUsingTheTipsBelow")
-										: completedScorePercent !== null &&
-											  completedScorePercent >= scoreThresholdPoints &&
-											  completedQualityPercent !== null &&
-											  completedQualityPercent < qualityThresholdPoints
-											? t("movementScoredButRecordingQuality", { score: completedScorePercent, quality: completedQualityPercent, required: qualityThresholdPoints })
-											: t("youNeedOrHigherTo", { points: scoreThresholdPoints })}
-							</p>
-						</div>
+						<h3 ref={resultHeadingRef} tabIndex={-1}>
+							{practice.completed.verdict.passed
+								? t("cameraPracticePassed")
+								: practice.completed.unscorable
+									? t("couldnTScoreThisAttempt")
+									: t("notPassedTryAgain")}
+						</h3>
 					</div>
 
-					{!lowFpsResult && <ScoreThresholdMeter
-						scorePercent={completedScorePercent}
-						thresholdPercent={scoreThresholdPoints}
-						passed={practice.completed.verdict.passed}
-						unscorable={practice.completed.unscorable}
-						bestPercent={completedBestPercent}
-						scoreTestId={!practice.completed.unscorable ? "camera-score-value" : undefined}
-					/>}
-
-					{!lowFpsResult && <div className="cam-metrics-row">
-						<div className="cam-metric">
-							<span className="cam-metric-label">{t("recordingQuality")}</span>
-							<strong className="cam-metric-value" data-testid="camera-quality-value">
-								{label(qualityLevelLabel(
-									practice.completed.payload.quality,
-									!practice.completed.unscorable,
-								).label)}
-								{!practice.completed.unscorable && completedQualityPercent !== null
-									? ` (${completedQualityPercent}%)`
-									: ""}
-							</strong>
-						</div>
-						<div className="cam-metric">
-							<span className="cam-metric-label">{t("bestScore")}</span>
-							<strong className="cam-metric-value">
-								{completedBestPercent !== null ? `${completedBestPercent}/100` : t("noScoreYet")}
-							</strong>
-						</div>
-					</div>}
-
-
-                    {practice.completed.rawAttempt?.components && <section className="cam-component-breakdown" aria-label={t("movementDetails")}>
-                     {([['handShape',t("handShape")],['pathShape',t("movementPath")],['tempo',t("rhythm")]] as const).map(([key,label])=>{
-                      const value=Math.round((practice.completed?.rawAttempt?.components?.[key] ?? 0)*100);
-                      return <div key={key}><span>{label} <strong>{value}%</strong></span><progress aria-label={label} value={value} max={100}/></div>;
-                     })}
-                    </section>}
-
-					{practice.completed.tips.length > 0 && (
-						<div className="cam-tips-box" data-testid="camera-result-tips">
-							<p className="cam-tips-title">{t("tipsToImprove")}</p>
-							<ul>
-								{(lowFpsResult ? practice.completed.tips.slice(1, 4) : practice.completed.tips.slice(0, practice.completed.unscorable ? 1 : 2)).map((tip) => (
-									<li key={tip}>{tip}</li>
-								))}
-							</ul>
-							{!lowFpsResult && !practice.completed.unscorable && practice.completed.tips.length > 2 && (
-								<details>
-									<summary>{t("seeMoreTips")}</summary>
-									<ul>
-										{practice.completed.tips.slice(2).map((tip) => (
-											<li key={tip}>{tip}</li>
-										))}
-									</ul>
-								</details>
+					{lowFpsResult ? (
+						<p className="cam-result-tip" role="status">
+							{practice.completed.tips[0]}
+						</p>
+					) : (
+						<>
+							<ScoreThresholdMeter
+								scorePercent={completedScorePercent}
+								thresholdPercent={scoreThresholdPoints}
+								passed={practice.completed.verdict.passed}
+								unscorable={practice.completed.unscorable}
+								bestPercent={completedBestPercent}
+								scoreTestId={!practice.completed.unscorable ? "camera-score-value" : undefined}
+							/>
+							{primaryTip && (
+								<p className="cam-result-tip" data-testid="camera-result-tip">
+									{primaryTip}
+								</p>
 							)}
-						</div>
+						</>
 					)}
 
-					<AttemptAdvice measurements={{components:practice.completed.rawAttempt?.components,previousComponents:practice.completed.rawAttempt?.previousComponents,adviceVariant:practice.completed.rawAttempt?.adviceVariant}} key={practice.completed.payload.attemptId} request={request} word={wordLabel} reasons={practice.completed.payload.reasons} bestScore={practice.completed.verdict.bestScore} />
-{practice.completed.unscorable && practice.unscorableStreak >= 2 && <p role="status">{t("standAbout1MFrom")}</p>}
 					<div className="cam-actions">
 						{practice.hasTemplate && (
 							<button
 								type="button"
-								className="study-button"
+								className="study-button primary"
 								onClick={practice.retryPractice}
 								data-testid="camera-retry-btn"
 							>
@@ -1127,14 +979,27 @@ function ActiveCameraPracticePanel({
 							data-testid="camera-review-sample-btn"
 						>
 							<Eye size={16} aria-hidden="true" />
-							{practice.completed.unscorable && practice.unscorableStreak >= 2 ? t("reviewTheSampleThenTry") : t("reviewTheSample")}
+							{t("reviewTheSample")}
 						</button>
 					</div>
+
 					{reportAttempt && !practice.completed.unscorable && !practice.completed.verdict.bypass && (
-						<ScoringReportButton key={reportAttempt.attemptId} request={request} template={signTemplate} attempt={reportAttempt} />
+						<div className="cam-report-row">
+							<ScoringReportButton
+								key={reportAttempt.attemptId}
+								request={request}
+								template={signTemplate}
+								attempt={reportAttempt}
+							/>
+						</div>
 					)}
 				</div>
 			)}
+
+			<p className="cam-privacy-caption" data-testid="camera-privacy-banner">
+				<ShieldCheck size={13} aria-hidden="true" />
+				<span>{t("videoIsOnlyProcessedOn")}</span>
+			</p>
 		</section>
 	);
 }

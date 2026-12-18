@@ -378,45 +378,67 @@ void main() {
                 : 'Thanh điểm đối chiếu',
           ),
         );
-        final selector = nodes.singleWhere(
-          (node) =>
-              node.label.contains('Thời lượng ghi hình') &&
-              node.flagsCollection.isTextField,
+        final retry = nodes.singleWhere(
+          (node) => node.label == 'Thử lại' && node.flagsCollection.isButton,
         );
-        expect(selector.id, isNot(announcement.id));
-        expect(selector.flagsCollection.isTextField, true);
-        expect(selector.flagsCollection.isLiveRegion, false);
-        expect(selector.flagsCollection.isHeader, false);
-        expect(
-          selector.getSemanticsData().hasAction(SemanticsAction.tap),
-          true,
-        );
-        expect(selector.value, '4,5');
-        final retry = nodes.singleWhere((node) => node.label == 'Thử lại');
         expect(retry.flagsCollection.isButton, true);
         final readingOrder = [
           heading,
-          privacy,
           announcement,
           meter,
           retry,
-          selector,
+          privacy,
         ].map(nodes.indexOf).toList();
         expect(readingOrder, orderedEquals([...readingOrder]..sort()));
-
-        tester.binding.renderViews.first.owner!.semanticsOwner!.performAction(
-          selector.id,
-          SemanticsAction.tap,
-        );
-        await tester.pumpAndSettle();
-        final input = find.byKey(const ValueKey('camera-custom-duration'));
-        await tester.enterText(input, '3,5');
-        await tester.pumpAndSettle();
-        expect(controller.durationMode, RecordingDurationMode.custom);
-        expect(controller.customDurationMs, 3500);
-        await tester.enterText(input, '4,5');
-        await tester.pumpAndSettle();
       }
+
+      // Ready phase exposes an isolated 48dp duration field.
+      await controller.prepare();
+      await tester.pumpAndSettle();
+      final readyNodes = <SemanticsNode>[];
+      void collectReady(SemanticsNode node) {
+        readyNodes.add(node);
+        for (final child in node.debugListChildrenInOrder(
+          DebugSemanticsDumpOrder.traversalOrder,
+        )) {
+          collectReady(child);
+        }
+      }
+
+      collectReady(
+        tester
+            .binding
+            .renderViews
+            .first
+            .owner!
+            .semanticsOwner!
+            .rootSemanticsNode!,
+      );
+      final selector = readyNodes.singleWhere(
+        (node) =>
+            node.label.contains('Thời lượng ghi hình') &&
+            node.flagsCollection.isTextField,
+      );
+      expect(selector.flagsCollection.isTextField, true);
+      expect(selector.flagsCollection.isLiveRegion, false);
+      expect(selector.flagsCollection.isHeader, false);
+      expect(
+        selector.getSemanticsData().hasAction(SemanticsAction.tap),
+        true,
+      );
+      expect(selector.value, '4,5');
+      tester.binding.renderViews.first.owner!.semanticsOwner!.performAction(
+        selector.id,
+        SemanticsAction.tap,
+      );
+      await tester.pumpAndSettle();
+      final input = find.byKey(const ValueKey('camera-custom-duration'));
+      await tester.enterText(input, '3,5');
+      await tester.pumpAndSettle();
+      expect(controller.durationMode, RecordingDurationMode.custom);
+      expect(controller.customDurationMs, 3500);
+      await tester.enterText(input, '4,5');
+      await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox());
       await source.events.close();

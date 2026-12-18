@@ -85,7 +85,6 @@
   "learnCameraPermissionDeniedCount": "Not applicable: camera permission not granted",
   "learnContinueWithoutCamera": "Continue without camera",
   "learnCameraNotApplicable": "Camera: not applicable",
-  "learnCameraNotApplicableExplanation": "You can still learn and review. This lesson will be recorded as camera not applicable, with no camera score or camera rewards. You can retry the camera later.",
   "noticeReminderTitle": "Time to learn signs",
   "noticeReminderBody": "Take a few minutes to learn and review signs with SignVoice.",
   "noticeStudyChannel": "Study reminders",
@@ -390,7 +389,6 @@
   "learnYouRecalledItYourself": "You recalled it yourself",
   "learnWatchSignVideo": "Watch sign video",
   "learnNoSyncAttemptsYet": "No sync attempts yet",
-  "learnChooseAWellLitPlaceSoThe": "• Choose a well-lit place so the camera can see your shoulders and both hands.",
   "learnWordsYouHaveNeverOpenedOrPractised": "Words you have never opened or practised.",
   "learnWithSupport": "With support",
   "learnMeaningYouRecallVietnamese": "Meaning you recall (Vietnamese)",
@@ -712,7 +710,6 @@
   "learnUnableToOpenReviewPleaseTryAgain": "Unable to open review. Please try again.",
   "learnBackToDictionary": "Back to Dictionary",
   "learnP0P1Words": "{p0}/{p1} words",
-  "learnSampleMissing": "Sample missing",
   "learnReorder": "Reorder",
   "learnQuestionStepP0": "question, step {p0}",
   "@learnQuestionStepP0": {
@@ -747,7 +744,6 @@
       }
     }
   },
-  "learnCloseOtherTabsAndAppsUsingThe": "• Close other tabs and apps using the camera.",
   "learnLoadNextSentenceBatch": "Load next sentence batch",
   "learnPreviousPage": "Previous page",
   "learnWatchTheDirectionOfMovementAgainAt": "Watch the direction of movement again at 0.5× speed.",
@@ -1114,16 +1110,13 @@
       }
     }
   },
-  "learnTiming": "Timing",
   "learnChooseASelfAssessmentInTheResult": "Choose a self-assessment in the result card to enable Next word.",
   "learnTheRecognitionServiceEncounteredAnError": "The recognition service encountered an error.",
   "learnFramesInSequence": "Frames in sequence",
-  "learnYouPassedCameraPracticeForThisWord": "You passed camera practice for this word. You can practise more at any time.",
   "learnNoSampleImagesOrVideoAreAvailable": "No sample images or video are available for this word yet.",
   "learnFollowTheSampleOnceOrTwiceThen": "• Follow the sample once or twice, then confirm to start camera practice.",
   "learnCreateNewQuestionAttempt": "Create new question attempt",
   "learnNoMatchingTopicsFound": "No matching topics found",
-  "learnHandShape": "Hand shape",
   "learnThisWordingIsNotInTheAnswer": "This wording is not in the answer list. Compare the meaning below yourself.",
   "learnViewAllWords": "View all words",
   "learnRecordingYourSignCompleteTheMovementThen": "Recording your sign. Complete the movement, then lower your hands.",
@@ -1189,7 +1182,6 @@
     }
   },
   "learnINeedMoreReview": "I need more review",
-  "learnTheLastResultIsWaitingToBe": "The last result is waiting to be sent to the server",
   "learnSourceAI": "Source: AI",
   "learnReviewSample": "Review sample",
   "learnTheDownloadHasMissingOrDamagedFiles": "The download has missing or damaged files. Reload the topic.",
@@ -1337,7 +1329,6 @@
       }
     }
   },
-  "learnNoScoreYet": "No score yet",
   "learnSIGNDESCRIPTIONVIETNAMESE": "SIGN DESCRIPTION (VIETNAMESE)",
   "learnPlayAtHalfSpeed": "Play at half speed",
   "learnContinueWithDueSentencesP0": "Continue with due sentences ({p0})",
@@ -1364,21 +1355,12 @@
   "learnSomeQuestionsAreStillNotAnsweredCorrectly": "Some questions are still not answered correctly. Return to them or choose to skip and finish.",
   "learnOpenOfflineWordLesson": "Open offline word lesson",
   "learnBackToWordList": "Back to word list",
-  "learnIfItIsStillSlowRestartThe": "• If it is still slow, restart the app and try again.",
   "learnMinutes": "minutes",
   "learnThisLessonIsLockedCompleteEarlierLessons": "This lesson is locked. Complete earlier lessons first.",
   "learnUnableToLoadReviewPleaseTryAgain": "Unable to load review. Please try again.",
   "learnUnavailableTheSentenceChangedOrWasArchived": "Unavailable: the sentence changed or was archived. Return to Mistakes notebook.",
   "learnChoiceP0": "choice {p0}",
   "@learnChoiceP0": {
-    "placeholders": {
-      "p0": {
-        "type": "Object?"
-      }
-    }
-  },
-  "learnP0Percent": "{p0} (percent)",
-  "@learnP0Percent": {
     "placeholders": {
       "p0": {
         "type": "Object?"
@@ -1503,7 +1485,6 @@
   "learnTheDownloadIsNotReadyOrHas": "The download is not ready or has damaged files. Reload the topic.",
   "learnAssessedBySignRecognition": "Assessed by sign recognition",
   "learnBeginner": "Beginner",
-  "learnWatchTheSampleAndRetry": "Watch the sample and retry",
   "learnEstimatedP0P1WordsActualSizeDepends": "Estimated {p0} · {p1} words. Actual size depends on the videos.",
   "@learnEstimatedP0P1WordsActualSizeDepends": {
     "placeholders": {
@@ -1610,7 +1591,6 @@
     }
   },
   "learnStudied": "Studied",
-  "learnClearRecording": "Clear recording",
   "learnNotAssessed": "Not assessed",
   "learnCameraPassed": "Camera passed",
   "learnStep12WatchVideo": "Step 1/2 · Watch video",
@@ -1639,7 +1619,6 @@
   "learnStudyAndReviewActivity": "Study and review activity",
   "learnNoResultsFound": "No results found",
   "learnUpdated": "Updated",
-  "learnStayAbout1MFromTheCamera": "Stay about 1 m from the camera, with good lighting and your hands visible",
   "learnCreateWordsAddSignPhotosAndExample": "Create words, add sign photos and example sentences. Your list is saved privately to your account.",
   "learnViewAllHistory": "View all history",
   "learnLocalTemporaryResultsNoLongerMatchThe": "Local temporary results no longer match the server data.",
@@ -1834,7 +1813,6 @@
       }
     }
   },
-  "learnPassCameraPracticeToContinueThisLesson": "Pass camera practice to continue this lesson. You can review the sample while it prepares.",
   "learnThisReviewUsesAnEarlierVersionReturn": "This review uses an earlier version. Return to the topic to start a new recall review.",
   "learnCloseSelfPractice": "Close self-practice",
   "learnAnswerTheQuizToUnlockCameraContent": "Answer the quiz to unlock camera content.",
@@ -1963,7 +1941,6 @@
       }
     }
   },
-  "learnReadyForCameraPractice": "Ready for camera practice",
   "learnHowCanIRememberItIn30": "How can I remember it in 30 seconds?",
   "learnOfflineLearningP0DownloadedTopics": "Offline learning · {p0} downloaded topics",
   "@learnOfflineLearningP0DownloadedTopics": {
@@ -2034,7 +2011,6 @@
   },
   "learnCloseAssistant": "Close assistant",
   "learnStart": "Start",
-  "learnNotEnoughData": "Not enough data",
   "learnPreviousStep": "Previous step",
   "learnContinueYourLessonsAndReviewOnTime": "Continue your lessons and review on time.",
   "learnWordsActuallyRecordedOnThisDayIn": "Words actually recorded on this day, in Vietnam time.",
@@ -2428,7 +2404,6 @@
     }
   },
   "learnUnableToGetAISuggestionsReviewResults": "Unable to get AI suggestions. Review results have been saved.",
-  "learnMovementPath": "Movement path",
   "learnTopicGroupP0P1SubtopicsP2Words": "Topic group {p0}, {p1} subtopics, {p2} words, remembered {p3} of {p4} words",
   "@learnTopicGroupP0P1SubtopicsP2Words": {
     "placeholders": {
@@ -2782,14 +2757,6 @@
   "learnBackToCollection": "Back to collection",
   "learnUnableToSaveGoalsPleaseTryAgain": "Unable to save goals. Please try again.",
   "learnComplete": "Complete",
-  "learnReadyToPractiseP0": "Ready to practise “{p0}”",
-  "@learnReadyToPractiseP0": {
-    "placeholders": {
-      "p0": {
-        "type": "Object?"
-      }
-    }
-  },
   "learnWordsAnsweredCorrectlyOnTheFirstPractice": "Words answered correctly on the first practice attempt.",
   "learnUnlocksAfterThePreviousLessonTapTo": ", unlocks after the previous lesson, tap to preview",
   "learnViewUnlockRequirements": "View unlock requirements",
@@ -2978,7 +2945,6 @@
   "learnReviewSampleVideo": "Review sample video",
   "learnUnableToFinishReview": "Unable to finish review.",
   "learnWordsNotYetRememberedInThisTopic": "Words not yet remembered in this topic (showing {p0}/{p1})",
-  "learnThisWordHasNoComparisonSampleYet": "This word has no comparison sample yet",
   "learnThisTopicHasNoPublishedSentenceLessons": "This topic has no published sentence lessons yet",
   "learnAdvanced": "Advanced",
   "learnReloadTopics": "Reload topics",
@@ -3019,7 +2985,6 @@
   "learnResendThisAttemptSResult": "Resend this attempt’s result",
   "learnDownloadForOfflineLearning": "Download for offline learning",
   "learnTime": "Time",
-  "learnKeepYourHeadShouldersAndBothHands": "Keep your head, shoulders and both hands in the frame. Sit back so both hands are visible.",
   "learnUnableToOpenPracticeReloadMistakesAnd": "Unable to open practice. Reload mistakes and retry.",
   "learnEnterTheMeaningYouRecallOrChoose": "Enter the meaning you recall, or choose Not yet recalled.",
   "learnPreparingAdvice": "Preparing advice",
@@ -4761,7 +4726,11 @@
   "restPleaseEnterVietnameseTextItCannotBeEmpty": "Please enter Vietnamese text; it cannot be empty.",
   "restVersion": "Version {version}",
   "@restVersion": {
-    "placeholders": {"version": {"type": "String"}}
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
   },
   "restSignInToSaveFavoriteSignsAndView": "Sign in to save favorite signs and view them across your devices.",
   "restSavingCollection": "Saving collection…",
@@ -5030,34 +4999,12 @@
     }
   },
   "learnTipKeepSigningHandInView": "Keep your signing hand in view for the whole sign. Either hand works, and the other hand isn't needed.",
-  "learnFramingGuideTitle": "Before you record",
-  "learnFramingOneHand": "This sign needs one hand. Use either hand; the other hand can rest out of the frame.",
-  "learnFramingTwoHands": "This sign uses both hands. Keep both hands in the frame.",
-  "learnFramingHandsGeneric": "Keep your hands as they are in the sample video.",
-  "learnFramingLight": "Face the light and avoid a bright window behind you.",
-  "learnFramingEyeLevel": "Put the camera at eye level and keep your hands inside the frame edges.",
-  "learnFramingDiagramOne": "Framing diagram: head and shoulders in the middle, one signing hand raised in front of the chest.",
-  "learnFramingDiagramTwo": "Framing diagram: head and shoulders in the middle, both hands raised in front of the chest.",
-  "learnFramingDiagramGeneric": "Framing diagram: head and shoulders in the middle, hands raised in front of the chest.",
-  "learnKeepYourHeadShouldersAndSigningHand": "Keep your head, shoulders and signing hand in the frame. Sit back so your hand and shoulders fit.",
   "learnKeepYourFaceShouldersAndSigningHand": "Keep your face, shoulders and signing hand in the frame, then start.",
-  "learnKeepYourHeadShouldersAndHands": "Keep your head, shoulders and hands in the frame. Sit back so your hands and shoulders fit.",
   "learnKeepYourFaceShouldersAndHands": "Keep your face, shoulders and hands in the frame, then start.",
-  "learnLiveChipsLabel": "Live framing check",
-  "learnLiveHandOne": "Signing hand in view",
-  "learnLiveHandBoth": "Both hands in view",
   "learnLiveHandNone": "No hand in view",
   "learnLiveHandSecond": "Second hand not in view",
-  "learnLiveEdgeOk": "Hand inside the frame",
   "learnLiveEdgeWarn": "Hand at the edge: move it inward",
-  "learnLiveShouldersOk": "Shoulders in view",
   "learnLiveShouldersWarn": "Shoulders not in view: sit back",
-  "learnRecoveryNoCamera1": "Check that a camera is available and not turned off in your device settings.",
-  "learnRecoveryNoCamera2": "Try another device that has a camera.",
-  "learnRecoveryBusy1": "Close other apps that use the camera, such as video calls or recorders.",
-  "learnRecoveryBusy2": "Then press Try again.",
-  "learnRecoveryUnsupported1": "Update the app and your system, or try another device.",
-  "learnRecoveryUnsupported2": "You can still watch the sample video and come back on another device.",
   "learnSelectMistakeWord": "Select {word} to practise",
   "learnChooseMistakeWords": "Choose words to practise. With none selected, you will practise all words shown.",
   "learnSelectedMistakeWords": "{count, plural, one{1 word selected} other{{count} words selected}}",
@@ -5081,8 +5028,6 @@
       }
     }
   },
-  "learnExpandCameraTips": "Expand pre-recording tips",
-  "learnCollapseCameraTips": "Collapse pre-recording tips",
   "restAllowCameraTitle": "Allow camera access",
   "restAllowCameraHint": "Keep your hands and upper body centered in the frame to begin.",
   "restAllowCameraButton": "Allow camera",
@@ -5214,13 +5159,11 @@
   "learnReviewWithCamera": "Review with camera",
   "learnStartCombinedReview": "Start combined review",
   "learnTurnOnCamera": "Turn on camera",
-  "learnTurnOffCamera": "Turn off camera",
   "learnCameraPrivacyNote": "Camera stays off until you tap \"Turn on camera\". Frames are processed only on your device and never uploaded.",
   "learnStagePrepare": "Prepare",
   "learnStageSign": "Sign",
   "learnStageResult": "Result",
   "learnHandFrameGuide": "Keep your face, shoulders, and hands inside the frame",
-  "learnSignThisMeaning": "Sign this word with your camera",
   "learnSignWordInOrder": "Sign word {p0}/{p1}: {p2}",
   "@learnSignWordInOrder": {
     "placeholders": {
@@ -5285,7 +5228,6 @@
     }
   },
   "learnSignAgain": "Sign again",
-  "learnNextWord": "Next word",
   "learnNextItem": "Next item",
   "learnSummaryWordsToRetry": "Words to retry",
   "learnRetryMissedWords": "Retry missed words",

@@ -708,8 +708,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Idle launchpad shows the target without an idle score meter.
-      expect(find.byKey(const ValueKey('camera-stage-frame')), findsOneWidget);
+      // Idle card stays clean without empty stage frame or idle score meter.
+      expect(find.byKey(const ValueKey('camera-stage-frame')), findsNothing);
       expect(find.byKey(const ValueKey('camera-score-meter')), findsNothing);
       expect(find.textContaining('Đạt từ 50%'), findsWidgets);
       expect(find.text('Mốc đạt 50%'), findsNothing);
@@ -787,8 +787,7 @@ void main() {
 
       expect(find.byKey(const ValueKey('camera-result-pass')), findsOneWidget);
       expect(find.text('Đạt thực hành camera.'), findsOneWidget);
-      expect(find.textContaining('Cao nhất'), findsOneWidget);
-      expect(find.text('Ghi hình rõ'), findsOneWidget);
+      expect(find.byKey(const ValueKey('camera-score-meter')), findsOneWidget);
       expect(tester.takeException(), isNull);
       semantics.dispose();
     },

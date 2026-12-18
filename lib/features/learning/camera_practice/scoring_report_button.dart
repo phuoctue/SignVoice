@@ -12,10 +12,12 @@ class ScoringReportButton extends StatefulWidget {
     required this.service,
     required this.attempt,
     required this.template,
+    this.compact = false,
   });
   final LearningService service;
   final LearningRecord attempt;
   final SignTemplateRef? template;
+  final bool compact;
   @override
   State<ScoringReportButton> createState() => _ScoringReportButtonState();
 }
@@ -63,15 +65,25 @@ class _ScoringReportButtonState extends State<ScoringReportButton> {
   }
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-    onPressed: _busy || _sent ? null : _report,
-    child: Text(
-      _sent
-          ? context.l10n.learnScoringIssueReported
-          : _busy
-          ? context.l10n.learnSending
-          : context.l10n.learnReportScoringIssue,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final label = _sent
+        ? context.l10n.learnScoringIssueReported
+        : _busy
+        ? context.l10n.learnSending
+        : context.l10n.learnReportScoringIssue;
+    if (widget.compact) {
+      return IconButton(
+        key: const ValueKey('camera-scoring-report-btn'),
+        tooltip: label,
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+        onPressed: _busy || _sent ? null : _report,
+        icon: Icon(_sent ? Icons.flag_rounded : Icons.flag_outlined, size: 20),
+      );
+    }
+    return TextButton(
+      style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+      onPressed: _busy || _sent ? null : _report,
+      child: Text(label),
+    );
+  }
 }

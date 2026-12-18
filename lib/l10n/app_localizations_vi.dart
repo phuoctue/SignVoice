@@ -292,10 +292,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnCameraNotApplicable => 'Camera: không áp dụng';
 
   @override
-  String get learnCameraNotApplicableExplanation =>
-      'Bạn vẫn có thể học và ôn tập. Bài này sẽ được ghi là không áp dụng camera, không có điểm hay phần thưởng camera. Bạn có thể thử lại camera sau.';
-
-  @override
   String get noticeReminderTitle => 'Đến giờ học ký hiệu';
 
   @override
@@ -1099,10 +1095,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnNoSyncAttemptsYet => 'Chưa có lượt đồng bộ nào';
 
   @override
-  String get learnChooseAWellLitPlaceSoThe =>
-      '• Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.';
-
-  @override
   String get learnWordsYouHaveNeverOpenedOrPractised =>
       'Từ bạn chưa mở bài học hoặc luyện tập lần nào.';
 
@@ -1580,9 +1572,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get learnSampleMissing => 'Thiếu mẫu';
-
-  @override
   String get learnReorder => 'Xếp lại';
 
   @override
@@ -1613,10 +1602,6 @@ class AppLocalizationsVi extends AppLocalizations {
   ) {
     return 'Ngày $p0: học $p1 từ · ôn $p2 từ/câu';
   }
-
-  @override
-  String get learnCloseOtherTabsAndAppsUsingThe =>
-      '• Đóng bớt tab và ứng dụng đang dùng camera.';
 
   @override
   String get learnLoadNextSentenceBatch => 'Tải đợt câu tiếp theo';
@@ -2095,9 +2080,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get learnTiming => 'Nhịp độ';
-
-  @override
   String get learnChooseASelfAssessmentInTheResult =>
       'Chọn một cách tự đối chiếu trong thẻ kết quả để mở “Từ tiếp”.';
 
@@ -2107,10 +2089,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnFramesInSequence => 'Khung hình theo thứ tự';
-
-  @override
-  String get learnYouPassedCameraPracticeForThisWord =>
-      'Bạn đã đạt thực hành camera cho từ này và có thể luyện thêm bất cứ lúc nào.';
 
   @override
   String get learnNoSampleImagesOrVideoAreAvailable =>
@@ -2125,9 +2103,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnNoMatchingTopicsFound => 'Chưa tìm thấy chủ đề phù hợp';
-
-  @override
-  String get learnHandShape => 'Dạng tay';
 
   @override
   String get learnThisWordingIsNotInTheAnswer =>
@@ -2215,10 +2190,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnINeedMoreReview => 'Tôi cần ôn thêm';
-
-  @override
-  String get learnTheLastResultIsWaitingToBe =>
-      'Kết quả lượt vừa rồi đang chờ gửi lên máy chủ';
 
   @override
   String get learnSourceAI => 'Nguồn: AI';
@@ -2371,9 +2342,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get learnNoScoreYet => 'Chưa có điểm';
-
-  @override
   String get learnSIGNDESCRIPTIONVIETNAMESE => 'MÔ TẢ KÝ HIỆU';
 
   @override
@@ -2418,10 +2386,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnBackToWordList => 'Quay lại danh sách từ';
 
   @override
-  String get learnIfItIsStillSlowRestartThe =>
-      '• Nếu vẫn chậm, khởi động lại ứng dụng rồi thử lại.';
-
-  @override
   String get learnMinutes => 'phút';
 
   @override
@@ -2439,11 +2403,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String learnChoiceP0(Object? p0) {
     return 'lựa chọn $p0';
-  }
-
-  @override
-  String learnP0Percent(Object? p0) {
-    return '$p0 (phần trăm)';
   }
 
   @override
@@ -2623,9 +2582,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnBeginner => 'Cơ bản';
 
   @override
-  String get learnWatchTheSampleAndRetry => 'Xem mẫu rồi thử lại';
-
-  @override
   String learnEstimatedP0P1WordsActualSizeDepends(Object? p0, Object? p1) {
     return 'Ước tính $p0 · $p1 từ. Dung lượng thực tùy video.';
   }
@@ -2751,9 +2707,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnStudied => 'Đã học';
 
   @override
-  String get learnClearRecording => 'Ghi hình rõ';
-
-  @override
   String get learnNotAssessed => 'Chưa đánh giá';
 
   @override
@@ -2780,10 +2733,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnUpdated => 'Đã cập nhật';
-
-  @override
-  String get learnStayAbout1MFromTheCamera =>
-      'Đứng cách camera ~1 m, đủ sáng, tay trong khung';
 
   @override
   String get learnCreateWordsAddSignPhotosAndExample =>
@@ -3061,10 +3010,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get learnPassCameraPracticeToContinueThisLesson =>
-      'Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.';
-
-  @override
   String get learnThisReviewUsesAnEarlierVersionReturn =>
       'Đây là lượt ôn của phiên bản trước. Về chủ đề để bắt đầu bài tự nhớ nghĩa mới.';
 
@@ -3209,9 +3154,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get learnReadyForCameraPractice => 'Sẵn sàng thực hành bằng camera';
-
-  @override
   String get learnHowCanIRememberItIn30 =>
       'Ghi nhớ trong 30 giây bằng cách nào?';
 
@@ -3351,9 +3293,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnStart => 'Bắt đầu';
-
-  @override
-  String get learnNotEnoughData => 'Chưa đủ dữ liệu';
 
   @override
   String get learnPreviousStep => 'Bước trước';
@@ -3810,9 +3749,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get learnUnableToGetAISuggestionsReviewResults =>
       'Chưa lấy được gợi ý AI. Kết quả ôn tập đã được lưu.';
-
-  @override
-  String get learnMovementPath => 'Đường chuyển động';
 
   @override
   String learnTopicGroupP0P1SubtopicsP2Words(
@@ -4276,11 +4212,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnComplete => 'Hoàn thành';
 
   @override
-  String learnReadyToPractiseP0(Object? p0) {
-    return 'Sẵn sàng thực hành “$p0”';
-  }
-
-  @override
   String get learnWordsAnsweredCorrectlyOnTheFirstPractice =>
       'Từ đã trả lời đúng ngay lần đầu trong phần luyện tập.';
 
@@ -4581,10 +4512,6 @@ class AppLocalizationsVi extends AppLocalizations {
   }
 
   @override
-  String get learnThisWordHasNoComparisonSampleYet =>
-      'Từ này chưa có mẫu đối chiếu';
-
-  @override
   String get learnThisTopicHasNoPublishedSentenceLessons =>
       'Chủ đề này chưa có bài học câu đã xuất bản';
 
@@ -4631,10 +4558,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get learnTime => 'Thời gian';
-
-  @override
-  String get learnKeepYourHeadShouldersAndBothHands =>
-      'Đặt đầu, hai vai và hai tay trong khung; ngồi lùi ra để thấy cả hai tay.';
 
   @override
   String get learnUnableToOpenPracticeReloadMistakesAnd =>
@@ -7528,63 +7451,12 @@ class AppLocalizationsVi extends AppLocalizations {
       'Giữ tay ký hiệu trong khung suốt động tác. Dùng tay nào cũng được, tay còn lại không cần vào khung.';
 
   @override
-  String get learnFramingGuideTitle => 'Trước khi quay';
-
-  @override
-  String get learnFramingOneHand =>
-      'Ký hiệu này chỉ cần một tay. Dùng tay nào cũng được; tay còn lại có thể để ngoài khung.';
-
-  @override
-  String get learnFramingTwoHands =>
-      'Ký hiệu này dùng cả hai tay. Giữ cả hai tay trong khung.';
-
-  @override
-  String get learnFramingHandsGeneric => 'Giữ tay như trong video mẫu.';
-
-  @override
-  String get learnFramingLight =>
-      'Quay mặt về phía nguồn sáng, tránh cửa sổ sáng phía sau lưng.';
-
-  @override
-  String get learnFramingEyeLevel =>
-      'Đặt camera ngang tầm mắt và giữ tay trong mép khung hình.';
-
-  @override
-  String get learnFramingDiagramOne =>
-      'Hình hướng dẫn: đầu và hai vai ở giữa khung, một tay ký hiệu đưa lên trước ngực.';
-
-  @override
-  String get learnFramingDiagramTwo =>
-      'Hình hướng dẫn: đầu và hai vai ở giữa khung, hai tay đưa lên trước ngực.';
-
-  @override
-  String get learnFramingDiagramGeneric =>
-      'Hình hướng dẫn: đầu và hai vai ở giữa khung, tay đưa lên trước ngực.';
-
-  @override
-  String get learnKeepYourHeadShouldersAndSigningHand =>
-      'Đặt đầu, vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và vai.';
-
-  @override
   String get learnKeepYourFaceShouldersAndSigningHand =>
       'Giữ mặt, vai và tay ký hiệu trong khung rồi bắt đầu.';
 
   @override
-  String get learnKeepYourHeadShouldersAndHands =>
-      'Đặt đầu, vai và tay trong khung; ngồi lùi ra để thấy tay và vai.';
-
-  @override
   String get learnKeepYourFaceShouldersAndHands =>
       'Giữ mặt, vai và tay trong khung rồi bắt đầu.';
-
-  @override
-  String get learnLiveChipsLabel => 'Kiểm tra khung hình trực tiếp';
-
-  @override
-  String get learnLiveHandOne => 'Thấy tay ký hiệu';
-
-  @override
-  String get learnLiveHandBoth => 'Thấy cả hai tay';
 
   @override
   String get learnLiveHandNone => 'Chưa thấy tay';
@@ -7593,38 +7465,10 @@ class AppLocalizationsVi extends AppLocalizations {
   String get learnLiveHandSecond => 'Chưa thấy tay thứ hai';
 
   @override
-  String get learnLiveEdgeOk => 'Tay trong khung';
-
-  @override
   String get learnLiveEdgeWarn => 'Tay sát mép khung: đưa vào trong';
 
   @override
-  String get learnLiveShouldersOk => 'Thấy hai vai';
-
-  @override
   String get learnLiveShouldersWarn => 'Chưa thấy hai vai: ngồi lùi ra';
-
-  @override
-  String get learnRecoveryNoCamera1 =>
-      'Kiểm tra thiết bị có camera và camera chưa bị tắt trong cài đặt.';
-
-  @override
-  String get learnRecoveryNoCamera2 => 'Thử thiết bị khác có camera.';
-
-  @override
-  String get learnRecoveryBusy1 =>
-      'Đóng các ứng dụng đang dùng camera, như cuộc gọi video hoặc phần mềm quay.';
-
-  @override
-  String get learnRecoveryBusy2 => 'Sau đó bấm Thử lại.';
-
-  @override
-  String get learnRecoveryUnsupported1 =>
-      'Cập nhật ứng dụng và hệ thống, hoặc thử thiết bị khác.';
-
-  @override
-  String get learnRecoveryUnsupported2 =>
-      'Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác.';
 
   @override
   String learnSelectMistakeWord(String word) {
@@ -7660,12 +7504,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get homeSpeechImagesShortDesc => 'Nói hoặc gõ để xem ký hiệu.';
-
-  @override
-  String get learnExpandCameraTips => 'Mở hướng dẫn trước khi quay';
-
-  @override
-  String get learnCollapseCameraTips => 'Thu gọn hướng dẫn trước khi quay';
 
   @override
   String get restAllowCameraTitle => 'Cho phép sử dụng camera';
@@ -7907,9 +7745,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get learnHandFrameGuide =>
       'Đặt khuôn mặt, vai và hai tay gọn trong khung hình';
-
-  @override
-  String get learnSignThisMeaning => 'Hãy thực hiện ký hiệu cho từ này';
 
   @override
   String learnSignWordInOrder(int p0, int p1, String p2) {

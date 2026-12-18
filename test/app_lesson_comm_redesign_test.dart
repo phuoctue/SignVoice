@@ -331,13 +331,13 @@ void main() {
           await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
 
-          // Switch to camera practice and verify collapsible tips start collapsed and clear FAB.
+          // Switch to camera practice and verify simplified card omits framing guide and clears FAB.
           await tester.tap(find.text(camLabel));
           await tester.pumpAndSettle();
           expect(find.byType(CameraPracticePanel), findsOneWidget);
           expect(
             find.byKey(const ValueKey('camera-framing-guide-toggle')),
-            findsOneWidget,
+            findsNothing,
           );
           expect(
             find.byKey(const ValueKey('camera-framing-guide-details')),
@@ -346,24 +346,19 @@ void main() {
           for (final frac in [0.0, 0.5, 1.0]) {
             pos.jumpTo((pos.maxScrollExtent * frac).clamp(0, pos.maxScrollExtent));
             await tester.pump();
-            final guideVisible = tester
-                .getRect(find.byKey(const ValueKey('camera-framing-guide-toggle')))
+            final cardVisible = tester
+                .getRect(find.byKey(const ValueKey('camera-practice-card')))
                 .intersect(listRect);
-            if (!guideVisible.isEmpty) {
-              expect(guideVisible.overlaps(fabRect), isFalse);
+            if (!cardVisible.isEmpty) {
+              expect(
+                tester
+                    .getRect(find.byKey(const ValueKey('camera-review-sample-btn')))
+                    .intersect(listRect)
+                    .overlaps(fabRect),
+                isFalse,
+              );
             }
           }
-
-          // Expand camera tips and verify lighting/eye-level tips appear.
-          final toggle = find.byKey(const ValueKey('camera-framing-guide-toggle'));
-          await tester.ensureVisible(toggle);
-          await tester.pumpAndSettle();
-          await tester.tap(toggle);
-          await tester.pumpAndSettle();
-          expect(
-            find.byKey(const ValueKey('camera-framing-guide-details')),
-            findsOneWidget,
-          );
 
           expect(tester.takeException(), isNull);
           await tester.pumpWidget(const SizedBox.shrink());

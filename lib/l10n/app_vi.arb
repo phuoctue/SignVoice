@@ -85,7 +85,6 @@
   "learnCameraPermissionDeniedCount": "Không áp dụng: chưa cấp quyền camera",
   "learnContinueWithoutCamera": "Tiếp tục không dùng camera",
   "learnCameraNotApplicable": "Camera: không áp dụng",
-  "learnCameraNotApplicableExplanation": "Bạn vẫn có thể học và ôn tập. Bài này sẽ được ghi là không áp dụng camera, không có điểm hay phần thưởng camera. Bạn có thể thử lại camera sau.",
   "noticeReminderTitle": "Đến giờ học ký hiệu",
   "noticeReminderBody": "Dành vài phút học và ôn lại ký hiệu cùng SignVoice nhé.",
   "noticeStudyChannel": "Nhắc học",
@@ -969,7 +968,6 @@
   "learnYouRecalledItYourself": "Bạn đã tự nhớ được",
   "learnWatchSignVideo": "Xem video ký hiệu",
   "learnNoSyncAttemptsYet": "Chưa có lượt đồng bộ nào",
-  "learnChooseAWellLitPlaceSoThe": "• Chọn nơi đủ sáng để camera thấy rõ vai và hai tay.",
   "learnWordsYouHaveNeverOpenedOrPractised": "Từ bạn chưa mở bài học hoặc luyện tập lần nào.",
   "learnWithSupport": "Có hỗ trợ",
   "learnMeaningYouRecallVietnamese": "Nghĩa bạn nhớ",
@@ -1291,7 +1289,6 @@
   "learnUnableToOpenReviewPleaseTryAgain": "Chưa mở được bài ôn tập. Hãy thử lại.",
   "learnBackToDictionary": "Về trang Từ điển",
   "learnP0P1Words": "{p0}/{p1} từ",
-  "learnSampleMissing": "Thiếu mẫu",
   "learnReorder": "Xếp lại",
   "learnQuestionStepP0": "câu hỏi, bước {p0}",
   "@learnQuestionStepP0": {
@@ -1326,7 +1323,6 @@
       }
     }
   },
-  "learnCloseOtherTabsAndAppsUsingThe": "• Đóng bớt tab và ứng dụng đang dùng camera.",
   "learnLoadNextSentenceBatch": "Tải đợt câu tiếp theo",
   "learnPreviousPage": "Trang trước",
   "learnWatchTheDirectionOfMovementAgainAt": "Xem lại hướng di chuyển ở tốc độ 0,5×.",
@@ -1693,16 +1689,13 @@
       }
     }
   },
-  "learnTiming": "Nhịp độ",
   "learnChooseASelfAssessmentInTheResult": "Chọn một cách tự đối chiếu trong thẻ kết quả để mở “Từ tiếp”.",
   "learnTheRecognitionServiceEncounteredAnError": "Dịch vụ nhận diện gặp lỗi.",
   "learnFramesInSequence": "Khung hình theo thứ tự",
-  "learnYouPassedCameraPracticeForThisWord": "Bạn đã đạt thực hành camera cho từ này và có thể luyện thêm bất cứ lúc nào.",
   "learnNoSampleImagesOrVideoAreAvailable": "Chưa có ảnh/video mẫu để xem cho từ này.",
   "learnFollowTheSampleOnceOrTwiceThen": "• Tập làm theo 1–2 lần rồi nhấn xác nhận để sang bước thực hành camera.",
   "learnCreateNewQuestionAttempt": "Tạo lượt câu hỏi mới",
   "learnNoMatchingTopicsFound": "Chưa tìm thấy chủ đề phù hợp",
-  "learnHandShape": "Dạng tay",
   "learnThisWordingIsNotInTheAnswer": "Cách diễn đạt này chưa có trong đáp án. Bạn có thể tự đối chiếu ý nghĩa bên dưới.",
   "learnViewAllWords": "Xem tất cả từ",
   "learnRecordingYourSignCompleteTheMovementThen": "Đang thu ký hiệu. Làm đủ động tác rồi hạ tay.",
@@ -1768,7 +1761,6 @@
     }
   },
   "learnINeedMoreReview": "Tôi cần ôn thêm",
-  "learnTheLastResultIsWaitingToBe": "Kết quả lượt vừa rồi đang chờ gửi lên máy chủ",
   "learnSourceAI": "Nguồn: AI",
   "learnReviewSample": "Xem lại mẫu",
   "learnTheDownloadHasMissingOrDamagedFiles": "Bản tải có tệp thiếu hoặc hỏng. Hãy tải lại chủ đề.",
@@ -1916,7 +1908,6 @@
       }
     }
   },
-  "learnNoScoreYet": "Chưa có điểm",
   "learnSIGNDESCRIPTIONVIETNAMESE": "MÔ TẢ KÝ HIỆU",
   "learnPlayAtHalfSpeed": "Phát chậm một nửa",
   "learnContinueWithDueSentencesP0": "Ôn tiếp câu đến hạn ({p0} câu)",
@@ -1943,21 +1934,12 @@
   "learnSomeQuestionsAreStillNotAnsweredCorrectly": "Vẫn còn câu chưa giải đúng. Bạn có thể quay lại hoặc chủ động bỏ qua để hoàn tất.",
   "learnOpenOfflineWordLesson": "Mở bài từ ngoại tuyến",
   "learnBackToWordList": "Quay lại danh sách từ",
-  "learnIfItIsStillSlowRestartThe": "• Nếu vẫn chậm, khởi động lại ứng dụng rồi thử lại.",
   "learnMinutes": "phút",
   "learnThisLessonIsLockedCompleteEarlierLessons": "Bài này chưa mở. Hãy hoàn thành các bài trước.",
   "learnUnableToLoadReviewPleaseTryAgain": "Chưa tải được bài ôn tập. Hãy thử lại.",
   "learnUnavailableTheSentenceChangedOrWasArchived": "Không còn khả dụng: câu đã thay đổi hoặc được lưu trữ. Hãy quay lại Sổ lỗi.",
   "learnChoiceP0": "lựa chọn {p0}",
   "@learnChoiceP0": {
-    "placeholders": {
-      "p0": {
-        "type": "Object?"
-      }
-    }
-  },
-  "learnP0Percent": "{p0} (phần trăm)",
-  "@learnP0Percent": {
     "placeholders": {
       "p0": {
         "type": "Object?"
@@ -2082,7 +2064,6 @@
   "learnTheDownloadIsNotReadyOrHas": "Bản tải chưa sẵn sàng hoặc có tệp hỏng. Hãy tải lại chủ đề.",
   "learnAssessedBySignRecognition": "Đánh giá bằng nhận diện ký hiệu",
   "learnBeginner": "Cơ bản",
-  "learnWatchTheSampleAndRetry": "Xem mẫu rồi thử lại",
   "learnEstimatedP0P1WordsActualSizeDepends": "Ước tính {p0} · {p1} từ. Dung lượng thực tùy video.",
   "@learnEstimatedP0P1WordsActualSizeDepends": {
     "placeholders": {
@@ -2189,7 +2170,6 @@
     }
   },
   "learnStudied": "Đã học",
-  "learnClearRecording": "Ghi hình rõ",
   "learnNotAssessed": "Chưa đánh giá",
   "learnCameraPassed": "Đã đạt camera",
   "learnStep12WatchVideo": "Bước 1/2 · Xem video",
@@ -2218,7 +2198,6 @@
   "learnStudyAndReviewActivity": "Hoạt động học và ôn",
   "learnNoResultsFound": "Chưa tìm thấy kết quả",
   "learnUpdated": "Đã cập nhật",
-  "learnStayAbout1MFromTheCamera": "Đứng cách camera ~1 m, đủ sáng, tay trong khung",
   "learnCreateWordsAddSignPhotosAndExample": "Tự tạo từ, thêm ảnh ký hiệu và câu ví dụ. Danh sách được lưu riêng theo tài khoản.",
   "learnViewAllHistory": "Xem tất cả lịch sử",
   "learnLocalTemporaryResultsNoLongerMatchThe": "Kết quả tạm trên máy không còn khớp với dữ liệu máy chủ.",
@@ -2413,7 +2392,6 @@
       }
     }
   },
-  "learnPassCameraPracticeToContinueThisLesson": "Bài này vẫn cần đạt thực hành camera để chuyển tiếp. Bạn có thể xem lại mẫu trong lúc chuẩn bị.",
   "learnThisReviewUsesAnEarlierVersionReturn": "Đây là lượt ôn của phiên bản trước. Về chủ đề để bắt đầu bài tự nhớ nghĩa mới.",
   "learnCloseSelfPractice": "Đóng tự thực hành",
   "learnAnswerTheQuizToUnlockCameraContent": "Hãy trả lời quiz để mở nội dung camera.",
@@ -2542,7 +2520,6 @@
       }
     }
   },
-  "learnReadyForCameraPractice": "Sẵn sàng thực hành bằng camera",
   "learnHowCanIRememberItIn30": "Ghi nhớ trong 30 giây bằng cách nào?",
   "learnOfflineLearningP0DownloadedTopics": "Học ngoại tuyến · {p0} chủ đề đã tải",
   "@learnOfflineLearningP0DownloadedTopics": {
@@ -2613,7 +2590,6 @@
   },
   "learnCloseAssistant": "Đóng trợ lý",
   "learnStart": "Bắt đầu",
-  "learnNotEnoughData": "Chưa đủ dữ liệu",
   "learnPreviousStep": "Bước trước",
   "learnContinueYourLessonsAndReviewOnTime": "Tiếp tục bài học và ôn tập đúng lúc.",
   "learnWordsActuallyRecordedOnThisDayIn": "Danh sách từ thực tế đã ghi nhận trong ngày, theo giờ Việt Nam.",
@@ -3007,7 +2983,6 @@
     }
   },
   "learnUnableToGetAISuggestionsReviewResults": "Chưa lấy được gợi ý AI. Kết quả ôn tập đã được lưu.",
-  "learnMovementPath": "Đường chuyển động",
   "learnTopicGroupP0P1SubtopicsP2Words": "Nhóm chủ đề {p0}, {p1} chủ đề con, {p2} từ, đã nhớ {p3} trên {p4} từ",
   "@learnTopicGroupP0P1SubtopicsP2Words": {
     "placeholders": {
@@ -3361,14 +3336,6 @@
   "learnBackToCollection": "Về bộ sưu tập",
   "learnUnableToSaveGoalsPleaseTryAgain": "Chưa lưu được mục tiêu. Hãy thử lại.",
   "learnComplete": "Hoàn thành",
-  "learnReadyToPractiseP0": "Sẵn sàng thực hành “{p0}”",
-  "@learnReadyToPractiseP0": {
-    "placeholders": {
-      "p0": {
-        "type": "Object?"
-      }
-    }
-  },
   "learnWordsAnsweredCorrectlyOnTheFirstPractice": "Từ đã trả lời đúng ngay lần đầu trong phần luyện tập.",
   "learnUnlocksAfterThePreviousLessonTapTo": ", mở sau bài trước, chạm để xem nhanh",
   "learnViewUnlockRequirements": "Xem điều kiện mở",
@@ -3557,7 +3524,6 @@
   "learnReviewSampleVideo": "Xem lại video mẫu",
   "learnUnableToFinishReview": "Chưa hoàn tất được bài ôn tập.",
   "learnWordsNotYetRememberedInThisTopic": "Các từ chưa nhớ trong chủ đề (hiển thị {p0}/{p1})",
-  "learnThisWordHasNoComparisonSampleYet": "Từ này chưa có mẫu đối chiếu",
   "learnThisTopicHasNoPublishedSentenceLessons": "Chủ đề này chưa có bài học câu đã xuất bản",
   "learnAdvanced": "Nâng cao",
   "learnReloadTopics": "Tải lại chủ đề",
@@ -3598,7 +3564,6 @@
   "learnResendThisAttemptSResult": "Gửi lại kết quả cùng lượt",
   "learnDownloadForOfflineLearning": "Tải về để học ngoại tuyến",
   "learnTime": "Thời gian",
-  "learnKeepYourHeadShouldersAndBothHands": "Đặt đầu, hai vai và hai tay trong khung; ngồi lùi ra để thấy cả hai tay.",
   "learnUnableToOpenPracticeReloadMistakesAnd": "Chưa mở được bài luyện. Hãy tải lại sổ lỗi và thử lại.",
   "learnEnterTheMeaningYouRecallOrChoose": "Nhập nghĩa bạn nhớ, hoặc chọn Chưa nhớ.",
   "learnPreparingAdvice": "Đang chuẩn bị lời khuyên",
@@ -5340,7 +5305,11 @@
   "restPleaseEnterVietnameseTextItCannotBeEmpty": "Vui lòng nhập văn bản tiếng Việt (không để trống).",
   "restVersion": "Phiên bản {version}",
   "@restVersion": {
-    "placeholders": {"version": {"type": "String"}}
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
   },
   "restSignInToSaveFavoriteSignsAndView": "Đăng nhập để lưu ký hiệu yêu thích và xem lại trên các thiết bị của bạn.",
   "restSavingCollection": "Đang lưu bộ…",
@@ -5609,34 +5578,12 @@
     }
   },
   "learnTipKeepSigningHandInView": "Giữ tay ký hiệu trong khung suốt động tác. Dùng tay nào cũng được, tay còn lại không cần vào khung.",
-  "learnFramingGuideTitle": "Trước khi quay",
-  "learnFramingOneHand": "Ký hiệu này chỉ cần một tay. Dùng tay nào cũng được; tay còn lại có thể để ngoài khung.",
-  "learnFramingTwoHands": "Ký hiệu này dùng cả hai tay. Giữ cả hai tay trong khung.",
-  "learnFramingHandsGeneric": "Giữ tay như trong video mẫu.",
-  "learnFramingLight": "Quay mặt về phía nguồn sáng, tránh cửa sổ sáng phía sau lưng.",
-  "learnFramingEyeLevel": "Đặt camera ngang tầm mắt và giữ tay trong mép khung hình.",
-  "learnFramingDiagramOne": "Hình hướng dẫn: đầu và hai vai ở giữa khung, một tay ký hiệu đưa lên trước ngực.",
-  "learnFramingDiagramTwo": "Hình hướng dẫn: đầu và hai vai ở giữa khung, hai tay đưa lên trước ngực.",
-  "learnFramingDiagramGeneric": "Hình hướng dẫn: đầu và hai vai ở giữa khung, tay đưa lên trước ngực.",
-  "learnKeepYourHeadShouldersAndSigningHand": "Đặt đầu, vai và tay ký hiệu trong khung; ngồi lùi ra để thấy tay và vai.",
   "learnKeepYourFaceShouldersAndSigningHand": "Giữ mặt, vai và tay ký hiệu trong khung rồi bắt đầu.",
-  "learnKeepYourHeadShouldersAndHands": "Đặt đầu, vai và tay trong khung; ngồi lùi ra để thấy tay và vai.",
   "learnKeepYourFaceShouldersAndHands": "Giữ mặt, vai và tay trong khung rồi bắt đầu.",
-  "learnLiveChipsLabel": "Kiểm tra khung hình trực tiếp",
-  "learnLiveHandOne": "Thấy tay ký hiệu",
-  "learnLiveHandBoth": "Thấy cả hai tay",
   "learnLiveHandNone": "Chưa thấy tay",
   "learnLiveHandSecond": "Chưa thấy tay thứ hai",
-  "learnLiveEdgeOk": "Tay trong khung",
   "learnLiveEdgeWarn": "Tay sát mép khung: đưa vào trong",
-  "learnLiveShouldersOk": "Thấy hai vai",
   "learnLiveShouldersWarn": "Chưa thấy hai vai: ngồi lùi ra",
-  "learnRecoveryNoCamera1": "Kiểm tra thiết bị có camera và camera chưa bị tắt trong cài đặt.",
-  "learnRecoveryNoCamera2": "Thử thiết bị khác có camera.",
-  "learnRecoveryBusy1": "Đóng các ứng dụng đang dùng camera, như cuộc gọi video hoặc phần mềm quay.",
-  "learnRecoveryBusy2": "Sau đó bấm Thử lại.",
-  "learnRecoveryUnsupported1": "Cập nhật ứng dụng và hệ thống, hoặc thử thiết bị khác.",
-  "learnRecoveryUnsupported2": "Bạn vẫn có thể xem video mẫu và quay lại trên thiết bị khác.",
   "learnSelectMistakeWord": "Chọn {word} để luyện",
   "learnChooseMistakeWords": "Chọn từ muốn luyện. Nếu không chọn, bạn sẽ luyện tất cả từ đang hiển thị.",
   "learnSelectedMistakeWords": "Đã chọn {count} từ",
@@ -5660,8 +5607,6 @@
       }
     }
   },
-  "learnExpandCameraTips": "Mở hướng dẫn trước khi quay",
-  "learnCollapseCameraTips": "Thu gọn hướng dẫn trước khi quay",
   "restAllowCameraTitle": "Cho phép sử dụng camera",
   "restAllowCameraHint": "Đặt bàn tay và phần thân trên vào giữa khung hình để bắt đầu nhận diện.",
   "restAllowCameraButton": "Cho phép camera",
@@ -5793,13 +5738,11 @@
   "learnReviewWithCamera": "Ôn bằng camera",
   "learnStartCombinedReview": "Bắt đầu ôn kết hợp",
   "learnTurnOnCamera": "Bật camera",
-  "learnTurnOffCamera": "Tắt camera",
   "learnCameraPrivacyNote": "Camera chỉ bật khi bạn bấm “Bật camera”. Hình ảnh được xử lý trực tiếp trên thiết bị, không tải lên máy chủ.",
   "learnStagePrepare": "Chuẩn bị",
   "learnStageSign": "Ký",
   "learnStageResult": "Kết quả",
   "learnHandFrameGuide": "Đặt khuôn mặt, vai và hai tay gọn trong khung hình",
-  "learnSignThisMeaning": "Hãy thực hiện ký hiệu cho từ này",
   "learnSignWordInOrder": "Ký từ {p0}/{p1}: {p2}",
   "@learnSignWordInOrder": {
     "placeholders": {
@@ -5864,7 +5807,6 @@
     }
   },
   "learnSignAgain": "Ký lại",
-  "learnNextWord": "Từ tiếp theo",
   "learnNextItem": "Mục tiếp theo",
   "learnSummaryWordsToRetry": "Các từ cần luyện lại",
   "learnRetryMissedWords": "Luyện lại các từ chưa đạt",

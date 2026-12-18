@@ -1,10 +1,8 @@
-import '../../../l10n/l10n.dart';
-
 import 'package:flutter/material.dart';
 
-import '../../../core/theme.dart';
+import '../../../l10n/l10n.dart';
 
-/// Semantic tones with WCAG AA contrast in both light and dark modes.
+/// Semantic tones derived from the active theme with WCAG AA contrast.
 class CameraVisualPalette {
   const CameraVisualPalette._({
     required this.passFg,
@@ -24,24 +22,42 @@ class CameraVisualPalette {
   });
 
   factory CameraVisualPalette.of(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final dark = theme.brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
+    final passFg = dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
+    final retryFg = dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
     return CameraVisualPalette._(
-      passFg: dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D),
-      passBg: dark ? const Color(0xFF0A2A20) : const Color(0xFFECFDF5),
-      passBorder: dark ? const Color(0xFF22694D) : const Color(0xFF86EFAC),
-      retryFg: dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309),
-      retryBg: dark ? const Color(0xFF2A200C) : const Color(0xFFFFFBEB),
-      retryBorder: dark ? const Color(0xFF785719) : const Color(0xFFFCD34D),
-      infoFg: dark ? const Color(0xFF93C5FD) : AppColors.blue,
-      infoBg: dark ? const Color(0xFF11203B) : const Color(0xFFEFF6FF),
-      infoBorder: dark ? const Color(0xFF284372) : const Color(0xFFBFDBFE),
-      viewfinderBg: const Color(0xFF0B1325),
-      viewfinderBorder: dark
-          ? const Color(0xFF334155)
-          : const Color(0xFF1E293B),
-      bracketColor: const Color(0xFF60A5FA),
-      handColor: const Color(0xFF38BDF8),
-      poseColor: const Color(0xFF94A3B8),
+      passFg: passFg,
+      passBg: Color.alphaBlend(
+        passFg.withValues(alpha: dark ? 0.14 : 0.09),
+        scheme.surface,
+      ),
+      passBorder: highContrast
+          ? passFg
+          : passFg.withValues(alpha: dark ? 0.55 : 0.45),
+      retryFg: retryFg,
+      retryBg: Color.alphaBlend(
+        retryFg.withValues(alpha: dark ? 0.14 : 0.10),
+        scheme.surface,
+      ),
+      retryBorder: highContrast
+          ? retryFg
+          : retryFg.withValues(alpha: dark ? 0.55 : 0.45),
+      infoFg: scheme.primary,
+      infoBg: scheme.surfaceContainerLow,
+      infoBorder: highContrast ? scheme.outline : scheme.outlineVariant,
+      viewfinderBg: dark
+          ? Color.alphaBlend(
+              Colors.black.withValues(alpha: 0.35),
+              scheme.surface,
+            )
+          : const Color(0xFF141414),
+      viewfinderBorder: highContrast ? scheme.outline : scheme.outlineVariant,
+      bracketColor: scheme.primary,
+      handColor: scheme.primary,
+      poseColor: Colors.white70,
     );
   }
 
@@ -130,20 +146,22 @@ class CameraScoreThresholdMeter extends StatelessWidget {
       key: const ValueKey('camera-score-meter'),
       label: semanticsLabel,
       child: Container(
-        padding: EdgeInsets.all(compact ? 4 : 12),
-        decoration: BoxDecoration(
-          color: dark
-              ? const Color(0xFF0F172A).withValues(alpha: 0.72)
-              : scheme.surface.withValues(alpha: 0.92),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: passed
-                ? palette.passBorder
-                : isRetry
-                ? palette.retryBorder
-                : scheme.outlineVariant,
-          ),
-        ),
+        padding: compact
+            ? const EdgeInsets.symmetric(vertical: 2)
+            : const EdgeInsets.all(12),
+        decoration: compact
+            ? null
+            : BoxDecoration(
+                color: scheme.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: passed
+                      ? palette.passBorder
+                      : isRetry
+                      ? palette.retryBorder
+                      : scheme.outlineVariant,
+                ),
+              ),
         child: ExcludeSemantics(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -210,9 +228,9 @@ class CameraScoreThresholdMeter extends StatelessWidget {
                             height: 10,
                             width: width,
                             child: ColoredBox(
-                              color: dark
-                                  ? const Color(0xFF334155)
-                                  : const Color(0xFFCBD5E1),
+                              color: scheme.outlineVariant.withValues(
+                                alpha: dark ? 0.5 : 0.65,
+                              ),
                               child: Align(
                                 alignment: Alignment.centerRight,
                                 child: FractionallySizedBox(
@@ -245,7 +263,7 @@ class CameraScoreThresholdMeter extends StatelessWidget {
                             width: 3,
                             height: 18,
                             decoration: BoxDecoration(
-                              color: dark ? Colors.white : AppColors.ink,
+                              color: scheme.onSurface,
                               borderRadius: BorderRadius.circular(2),
                             ),
                           ),
@@ -326,6 +344,7 @@ class CameraStageFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = CameraVisualPalette.of(context);
+    final highContrast = MediaQuery.highContrastOf(context);
     final showTarget = targetLabel != null && targetLabel!.isNotEmpty;
     final showPhase = phaseBadge != null && phaseBadge!.isNotEmpty;
     return ClipRRect(
@@ -335,7 +354,10 @@ class CameraStageFrame extends StatelessWidget {
         decoration: BoxDecoration(
           color: palette.viewfinderBg,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: palette.viewfinderBorder, width: 1.5),
+          border: Border.all(
+            color: palette.viewfinderBorder,
+            width: highContrast ? 2 : 1.5,
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -404,9 +426,9 @@ class _ViewfinderChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFF0F172A).withValues(alpha: 0.85),
+        color: Colors.black.withValues(alpha: 0.72),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -500,66 +522,7 @@ class _CornerBracketsPainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
-/// Compact metric tile for recording quality and best score.
-class CameraMetricTile extends StatelessWidget {
-  const CameraMetricTile({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.subtitle,
-    this.valueColor,
-  });
-
-  final String title;
-  final String value;
-  final String subtitle;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: dark
-            ? const Color(0xFF0F172A).withValues(alpha: 0.68)
-            : scheme.surface.withValues(alpha: 0.9),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: scheme.outlineVariant),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: valueColor ?? scheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            style: TextStyle(fontSize: 11, color: scheme.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Small theme-aware status pill for camera policy and completion badges.
+/// Small theme-aware status pill for camera completion and mode badges.
 class CameraBadgePill extends StatelessWidget {
   const CameraBadgePill({
     super.key,
@@ -575,12 +538,18 @@ class CameraBadgePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final highContrast = MediaQuery.highContrastOf(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: color.withValues(alpha: dark ? 0.16 : 0.11),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: dark ? 0.42 : 0.3)),
+        border: Border.all(
+          color: highContrast
+              ? color
+              : color.withValues(alpha: dark ? 0.45 : 0.35),
+          width: highContrast ? 1.5 : 1,
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
