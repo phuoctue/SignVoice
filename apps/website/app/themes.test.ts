@@ -1329,3 +1329,69 @@ test("THEMEMOREUIFIX3: high-contrast resets checked picker full background and h
   const tokensCss = readFileSync(new URL("./theme-tokens.css", import.meta.url), "utf8");
   assert.match(tokensCss, /:root \.sv-hero-art\s*\{\s*display:\s*none;/);
 });
+
+test("HOMEUI: Home hero structure, theme-coloured communication buttons, and Giao tiếp theme swap maintain >= 4.5:1 across all 17 themes", () => {
+  // 1. Every theme x light/dark produces accessible secondary/accent foreground & text vars.
+  for (const key of BUNDLED_ARTWORK_KEYS) {
+    const palette = BUILTIN_PALETTES[key];
+    const ldVars = buildThemeCssVariables(palette);
+    assert.ok(ldVars["--sv-t-accent-fg"], `${key} must emit --sv-t-accent-fg`);
+    assert.ok(ldVars["--sv-t-accent-text"], `${key} must emit --sv-t-accent-text`);
+    assert.ok(ldVars["--sv-t-accent-soft"], `${key} must emit --sv-t-accent-soft`);
+    assert.ok(ldVars["--sv-t-accent-soft-fg"], `${key} must emit --sv-t-accent-soft-fg`);
+
+    for (const mode of ["light", "dark"] as const) {
+      const m = palette[mode];
+      const flat = buildFlatThemeCssVariables(m, mode);
+      const accentFg = flat["--sv-t-accent-fg"];
+      const accentText = flat["--sv-t-accent-text"];
+      assert.ok(
+        contrastRatio(m.primaryContrast, m.primary) >= 4.5,
+        `${key}.${mode} sign->voice primary button contrast < 4.5`,
+      );
+      assert.ok(
+        contrastRatio(accentFg, m.accent) >= 4.5,
+        `${key}.${mode} voice->sign secondary button contrast < 4.5 (${accentFg} on ${m.accent})`,
+      );
+      assert.ok(
+        contrastRatio(accentText, m.surface) >= 4.5 && contrastRatio(accentText, m.surfaceAlt) >= 4.5,
+        `${key}.${mode} secondary text contrast < 4.5 (${accentText})`,
+      );
+    }
+  }
+
+  // 2. Home hero includes avatar initial chip, greeting label, single-line ellipsis name, sub-line, and compact art.
+  const homePage = readFileSync(new URL("./(app)/app/home-page.tsx", import.meta.url), "utf8");
+  assert.match(homePage, /data-testid="home-hero-avatar"/);
+  assert.match(homePage, /data-testid="home-hero-greeting"/);
+  assert.match(homePage, /data-testid="home-hero-sub"/);
+  assert.match(homePage, /dueReviewCount/);
+  assert.match(homePage, /streakDays/);
+
+  const homeCss = readFileSync(new URL("./(app)/app/home.css", import.meta.url), "utf8");
+  assert.match(homeCss, /\.home-hero-shell \.sv-hero-art\s*\{\s*height:\s*88px;\s*\}/);
+  assert.match(homeCss, /\.app-home \.home-hero-name\s*\{[\s\S]*white-space:\s*nowrap;[\s\S]*text-overflow:\s*ellipsis;/);
+  // No hard-coded blue/teal on Home communication buttons.
+  const featuresBlock = homeCss.slice(homeCss.indexOf(".app-home a.home-feature {"), homeCss.indexOf(".home-dictionary {"));
+  assert.doesNotMatch(featuresBlock, /#2563eb|#1d4ed8|#0d8275|#0a6e64|#0f766e|rgba\(255,\s*255,\s*255/i);
+  assert.match(featuresBlock, /background-color:\s*var\(--ui-primary\)/);
+  assert.match(featuresBlock, /background-image:\s*var\(--sv-primary-gradient\)/);
+  assert.match(featuresBlock, /color:\s*var\(--ui-primary-foreground\)/);
+  assert.match(featuresBlock, /background-color:\s*var\(--brand-secondary\)/);
+  assert.match(featuresBlock, /color:\s*var\(--brand-secondary-fg\)/);
+
+  // 3. Giao tiếp mode switch & primary/secondary buttons use theme vars (no hard-coded blue/teal).
+  const commCss = readFileSync(new URL("./(app)/app/giao-tiep/giao-tiep.css", import.meta.url), "utf8");
+  assert.doesNotMatch(commCss, /#2563eb|#2958d8|#0f766e|#0e2c33|#f0fdfa|--ui-teal/);
+  assert.match(commCss, /--mode:\s*var\(--ui-primary\)/);
+  assert.match(commCss, /--mode:\s*var\(--brand-secondary\)/);
+  assert.match(commCss, /\.comm-btn-teal\s*\{[\s\S]*background:\s*var\(--brand-secondary\);[\s\S]*color:\s*var\(--brand-secondary-fg\);/);
+
+  const cameraCss = readFileSync(new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera.css", import.meta.url), "utf8");
+  assert.doesNotMatch(cameraCss, /rgba\(37,\s*99,\s*235|#93c5fd/);
+
+  // 4. layout.tsx boot script mirrors --sv-t-accent-fg & --sv-t-accent-text before first paint.
+  const layoutSrc = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
+  assert.match(layoutSrc, /--sv-t-accent-fg/);
+  assert.match(layoutSrc, /--sv-t-accent-text/);
+});

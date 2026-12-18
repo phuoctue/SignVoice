@@ -1063,10 +1063,30 @@ export function resolveThemeWithCache(
   });
 }
 
+function highContrastOn(background: string, preferred?: string): string {
+  if (contrastRatio("#ffffff", background) >= 4.5) return "#ffffff";
+  if (preferred && contrastRatio(preferred, background) >= 4.5) return preferred;
+  if (contrastRatio("#0f172a", background) >= 4.5) return "#0f172a";
+  return contrastRatio("#ffffff", background) >= contrastRatio("#000000", background)
+    ? "#ffffff"
+    : "#000000";
+}
+
+function accessibleAccentText(palette: ThemeModePalette): string {
+  return contrastRatio(palette.accent, palette.surface) >= 4.5 &&
+    contrastRatio(palette.accent, palette.surfaceAlt) >= 4.5
+    ? palette.accent
+    : palette.text;
+}
+
 export function buildThemeCssVariables(palette: ThemePalette): Record<string, string> {
   const l = palette.light;
   const d = palette.dark;
   const ld = (lightHex: string, darkHex: string) => `light-dark(${lightHex}, ${darkHex})`;
+  const lAccentFg = highContrastOn(l.accent, l.primaryContrast);
+  const dAccentFg = highContrastOn(d.accent, d.primaryContrast);
+  const lAccentText = accessibleAccentText(l);
+  const dAccentText = accessibleAccentText(d);
   const lGradSafe = isPrimaryGradientSafe(l.primary, l.accent, l.primaryContrast);
   const dGradSafe = isPrimaryGradientSafe(d.primary, d.accent, d.primaryContrast);
   const gradientCss =
@@ -1100,6 +1120,16 @@ export function buildThemeCssVariables(palette: ThemePalette): Record<string, st
       d.text,
     ),
     "--sv-t-accent": ld(l.accent, d.accent),
+    "--sv-t-accent-fg": ld(lAccentFg, dAccentFg),
+    "--sv-t-accent-text": ld(lAccentText, dAccentText),
+    "--sv-t-accent-soft": ld(
+      `color-mix(in srgb, ${l.accent} 10%, ${l.surface})`,
+      `color-mix(in srgb, ${d.accent} 15%, ${d.surface})`,
+    ),
+    "--sv-t-accent-soft-fg": ld(
+      `color-mix(in srgb, ${l.accent} 76%, ${l.text})`,
+      d.text,
+    ),
     "--sv-t-blue": ld(l.primary, d.accent),
     "--sv-t-button-hover": ld(
       `color-mix(in srgb, ${l.primary} 86%, #000000)`,
@@ -1135,6 +1165,8 @@ export function buildFlatThemeCssVariables(
   mode: "light" | "dark",
 ): Record<string, string> {
   const isDark = mode === "dark";
+  const accentFg = highContrastOn(palette.accent, palette.primaryContrast);
+  const accentText = accessibleAccentText(palette);
   const gradientCss = isPrimaryGradientSafe(palette.primary, palette.accent, palette.primaryContrast)
     ? `linear-gradient(135deg, ${palette.primary} 0%, ${palette.accent} 100%)`
     : "none";
@@ -1159,6 +1191,12 @@ export function buildFlatThemeCssVariables(
       ? palette.text
       : `color-mix(in srgb, ${palette.primary} 76%, ${palette.text})`,
     "--sv-t-accent": palette.accent,
+    "--sv-t-accent-fg": accentFg,
+    "--sv-t-accent-text": accentText,
+    "--sv-t-accent-soft": `color-mix(in srgb, ${palette.accent} ${isDark ? 15 : 10}%, ${palette.surface})`,
+    "--sv-t-accent-soft-fg": isDark
+      ? palette.text
+      : `color-mix(in srgb, ${palette.accent} 76%, ${palette.text})`,
     "--sv-t-blue": isDark ? palette.accent : palette.primary,
     "--sv-t-button-hover": `color-mix(in srgb, ${isDark ? palette.accent : palette.primary} 86%, #000000)`,
     "--sv-t-on-primary": palette.primaryContrast,

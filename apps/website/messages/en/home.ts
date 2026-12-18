@@ -35,6 +35,8 @@ export default {
   yourCollections: "Your collections",
   groupSignsBySituationAndReviewThemYourWay: "Group signs by situation and review them your way.",
   hello: "Hello,",
+  communicateHeading: "Communicate",
+  dueReviewCount: "{count} due",
   everyNewSignIsAWayToConnect: "Every new sign is a way to connect.",
   continueLearning: "Continue learning",
   startTheFirstLesson: "Start the first lesson",

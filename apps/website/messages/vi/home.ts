@@ -33,6 +33,8 @@ export default {
   yourCollections: "Bộ sưu tập của bạn",
   groupSignsBySituationAndReviewThemYourWay: "Gom ký hiệu theo tình huống và ôn tập theo cách của bạn.",
   hello: "Xin chào,",
+  communicateHeading: "Giao tiếp",
+  dueReviewCount: "{count} đến hạn",
   everyNewSignIsAWayToConnect: "Mỗi ký hiệu mới là một cách để kết nối.",
   continueLearning: "Tiếp tục học",
   startTheFirstLesson: "Bắt đầu bài đầu tiên",

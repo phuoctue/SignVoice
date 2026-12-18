@@ -26,7 +26,6 @@ import '../home/communication_hub.dart';
 
 const _ink = Color(0xFF111827);
 const _card = Color(0xFF202938);
-const _blue = Color(0xFF4560F0);
 const _green = Color(0xFF43A047);
 const _red = Color(0xFFE34B43);
 const _muted = Color(0xFFAAB7CA);
@@ -1047,12 +1046,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: AppColors.blue.withValues(
-                              alpha: dark ? 0.24 : 0.12,
-                            ),
+                            color: scheme.primaryContainer,
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
-                              color: AppColors.blue.withValues(alpha: 0.45),
+                              color: scheme.primary.withValues(alpha: 0.45),
                             ),
                           ),
                           child: Text(
@@ -1060,9 +1057,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                             style: TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
-                              color: dark
-                                  ? const Color(0xFF93C5FD)
-                                  : AppColors.blue,
+                              color: scheme.onPrimaryContainer,
                             ),
                           ),
                         ),
@@ -1102,8 +1097,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                   FilledButton(
                     key: const ValueKey('camera-settings-save'),
                     style: FilledButton.styleFrom(
-                      backgroundColor: AppColors.blue,
-                      foregroundColor: Colors.white,
                       minimumSize: const Size(48, 48),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -1251,8 +1244,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     final addToSentenceButton = FilledButton.icon(
       key: const ValueKey('camera-add-to-sentence'),
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.blue,
-        foregroundColor: Colors.white,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -1270,8 +1261,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     );
     final speakSentenceButton = FilledButton.icon(
       style: FilledButton.styleFrom(
-        backgroundColor: AppColors.blue,
-        foregroundColor: Colors.white,
         minimumSize: const Size(48, 48),
         padding: EdgeInsets.symmetric(
           horizontal: stackBottomButtons ? 12 : 8,
@@ -1421,8 +1410,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                         Expanded(
                           child: FilledButton.icon(
                             style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.blue,
-                              foregroundColor: Colors.white,
                               minimumSize: const Size(48, 48),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 10,
@@ -1634,7 +1621,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                       key: const ValueKey('camera-preview-box'),
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: dark ? _ink : scheme.surfaceContainerLow,
+                        color: dark ? scheme.surface : scheme.surfaceContainerLow,
                         borderRadius: BorderRadius.circular(16),
                         border: Border.all(
                           color: frameBorderColor,
@@ -1652,24 +1639,22 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                 height: 42,
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: dark
-                                      ? _card
-                                      : scheme.primary.withValues(alpha: 0.1),
+                                  color: scheme.primaryContainer,
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: _opening
-                                    ? const SizedBox(
+                                    ? SizedBox(
                                         width: 20,
                                         height: 20,
                                         child: CircularProgressIndicator(
-                                          color: _blue,
+                                          color: scheme.primary,
                                           strokeWidth: 2.5,
                                         ),
                                       )
                                     : Icon(
                                         Icons.videocam_outlined,
                                         size: 22,
-                                        color: dark ? _muted : scheme.primary,
+                                        color: scheme.onPrimaryContainer,
                                       ),
                               ),
                               const SizedBox(width: 12),
@@ -1682,9 +1667,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                           ? 'Đang chờ quyền camera…'
                                           : l10n.restAllowCameraTitle,
                                       style: TextStyle(
-                                        color: dark
-                                            ? Colors.white
-                                            : scheme.onSurface,
+                                        color: scheme.onSurface,
                                         fontWeight: FontWeight.w700,
                                         fontSize: 14.5,
                                       ),
@@ -1693,9 +1676,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                     Text(
                                       l10n.restAllowCameraHint,
                                       style: TextStyle(
-                                        color: dark
-                                            ? _muted
-                                            : scheme.onSurfaceVariant,
+                                        color: scheme.onSurfaceVariant,
                                         fontSize: 12,
                                         height: 1.35,
                                       ),
@@ -1709,8 +1690,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                           FilledButton.icon(
                             key: const ValueKey('camera-allow-button'),
                             style: FilledButton.styleFrom(
-                              backgroundColor: AppColors.blue,
-                              foregroundColor: Colors.white,
                               minimumSize: const Size(double.infinity, 48),
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 14,
@@ -2382,7 +2361,7 @@ class _SettingsSegmentGroup<T> extends StatelessWidget {
         button: true,
         selected: selected,
         child: Material(
-          color: selected ? AppColors.blue : Colors.transparent,
+          color: selected ? scheme.primary : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -2398,7 +2377,7 @@ class _SettingsSegmentGroup<T> extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     if (selected) ...[
-                      const Icon(Icons.check, size: 16, color: Colors.white),
+                      Icon(Icons.check, size: 16, color: scheme.onPrimary),
                       const SizedBox(width: 5),
                     ],
                     Flexible(
@@ -2412,7 +2391,7 @@ class _SettingsSegmentGroup<T> extends StatelessWidget {
                           fontWeight: selected
                               ? FontWeight.w700
                               : FontWeight.w600,
-                          color: selected ? Colors.white : scheme.onSurface,
+                          color: selected ? scheme.onPrimary : scheme.onSurface,
                         ),
                       ),
                     ),
@@ -2475,10 +2454,10 @@ class _FirstTimeCameraGuide extends StatelessWidget {
       key: const ValueKey('camera-first-guide'),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF17203A) : const Color(0xFFEFF6FF),
+        color: scheme.primaryContainer,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: AppColors.blue.withValues(alpha: dark ? 0.45 : 0.28),
+          color: scheme.primary.withValues(alpha: dark ? 0.45 : 0.28),
         ),
       ),
       child: Column(
@@ -2486,7 +2465,7 @@ class _FirstTimeCameraGuide extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.shield_outlined, size: 18, color: scheme.primary),
+              Icon(Icons.shield_outlined, size: 18, color: scheme.onPrimaryContainer),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
@@ -2502,8 +2481,6 @@ class _FirstTimeCameraGuide extends StatelessWidget {
               FilledButton(
                 key: const ValueKey('camera-guide-dismiss'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.blue,
-                  foregroundColor: Colors.white,
                   minimumSize: const Size(0, 34),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,

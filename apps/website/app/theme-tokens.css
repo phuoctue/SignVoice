@@ -44,6 +44,12 @@
   --teal-soft: light-dark(#e6f6f3, #0e2c33);
   --teal-soft-fg: light-dark(#08594e, #84decb);
 
+  --brand-secondary: var(--teal);
+  --brand-secondary-fg: var(--teal-fg);
+  --brand-secondary-text: var(--teal-text);
+  --brand-secondary-soft: var(--teal-soft);
+  --brand-secondary-soft-fg: var(--teal-soft-fg);
+
   --positive: light-dark(#0f7a46, #47cc88);
   --positive-bg: light-dark(#ecfdf5, #0e2436);
   --success: var(--positive);
@@ -161,6 +167,11 @@
   --brand-primary-text: var(--sv-t-primary, light-dark(#1d4ed8, #a5c4ff));
   --brand-primary-soft: var(--sv-t-primary-soft, light-dark(#eff6ff, #1d2b57));
   --brand-primary-soft-fg: var(--sv-t-primary-soft-fg, light-dark(#1e3a8a, #eef4ff));
+  --brand-secondary: var(--sv-t-accent, var(--teal));
+  --brand-secondary-fg: var(--sv-t-accent-fg, var(--teal-fg));
+  --brand-secondary-text: var(--sv-t-accent-text, var(--teal-text));
+  --brand-secondary-soft: var(--sv-t-accent-soft, var(--teal-soft));
+  --brand-secondary-soft-fg: var(--sv-t-accent-soft-fg, var(--teal-soft-fg));
   --primary-hover: var(--sv-t-primary, light-dark(#1d4ed8, #a5c4ff));
   --blue: var(--sv-t-blue, #3567eb);
   --button-hover: var(--sv-t-button-hover, #2958d8);
@@ -249,6 +260,11 @@
     --brand-primary-text: light-dark(#1e3a8a, #bfdbfe);
     --brand-primary-soft: light-dark(#dbeafe, #172554);
     --brand-primary-soft-fg: light-dark(#1e3a8a, #ffffff);
+    --brand-secondary: light-dark(#0f766e, #5eead4);
+    --brand-secondary-fg: light-dark(#ffffff, #020617);
+    --brand-secondary-text: light-dark(#115e59, #99f6e4);
+    --brand-secondary-soft: light-dark(#ccfbf1, #042f2e);
+    --brand-secondary-soft-fg: light-dark(#134e4a, #ffffff);
     --primary-hover: light-dark(#1e3a8a, #bfdbfe);
     --blue: light-dark(#1d4ed8, #3b82f6);
     --button-hover: light-dark(#1e3a8a, #2563eb);
