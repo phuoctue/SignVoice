@@ -13,6 +13,7 @@ import 'package:sign_voice/features/learning/topic_lesson_widgets.dart';
 import 'package:sign_voice/widgets/ui.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
+import 'package:sign_voice/features/learning/camera_practice/camera_practice_visuals.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_controller.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_api_model.dart';
 import 'package:sign_voice/features/learning/camera_practice/landmark_frame.dart';
@@ -58,124 +59,156 @@ void main() {
   setUpAll(loadV47Fonts);
   setUp(() => SharedPreferences.setMockInitialValues({}));
   for (final dark in [false, true]) {
-    testWidgets(
-      'slow camera gives guidance and retries without unlocking dark=$dark',
-      (tester) async {
-        tester.view.physicalSize = const Size(360, 800);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        final source = camera.FakeLandmarkSource();
-        final service = camera.CameraService()
-          ..verdict = const CameraAttemptVerdict(
-            passed: false,
-            bypass: false,
-            unlocked: false,
-            bestScore: null,
-          );
-        final key = GlobalKey();
-        await tester.pumpWidget(
-          RepaintBoundary(
-            key: key,
-            child: MaterialApp(
-              debugShowCheckedModeBanner: false,
-              theme: makeTheme(dark: dark, highContrast: false),
-              builder: (context, child) => MediaQuery(
-                data: MediaQuery.of(context)
-                    .copyWith(textScaler: const TextScaler.linear(2)),
-                child: child!,
-              ),
-              home: Scaffold(
-                body: SingleChildScrollView(
-                  child: CameraPracticePanel(
-                    topicId: 'topic',
-                    word: {
-                      '_id': 'entry',
-                      'word': 'Xin chào',
-                      'signTemplate': {
-                        'status': 'READY',
-                        'url': camera.ref.url,
-                        'version': '1',
+    for (final fps in [4, 2]) {
+      testWidgets(
+        'slow camera is scored with guidance and retries without unlocking fps=$fps dark=$dark',
+        (tester) async {
+          tester.view.physicalSize = const Size(360, 800);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.resetPhysicalSize);
+          addTearDown(tester.view.resetDevicePixelRatio);
+          final source = camera.FakeLandmarkSource();
+          final service = camera.CameraService()
+            ..verdict = const CameraAttemptVerdict(
+              passed: false,
+              bypass: false,
+              unlocked: false,
+              bestScore: null,
+            );
+          final key = GlobalKey();
+          await tester.pumpWidget(
+            RepaintBoundary(
+              key: key,
+              child: MaterialApp(
+                debugShowCheckedModeBanner: false,
+                theme: makeTheme(dark: dark, highContrast: false),
+                builder: (context, child) => MediaQuery(
+                  data: MediaQuery.of(context)
+                      .copyWith(textScaler: const TextScaler.linear(2)),
+                  child: child!,
+                ),
+                home: Scaffold(
+                  body: SingleChildScrollView(
+                    child: CameraPracticePanel(
+                      topicId: 'topic',
+                      word: {
+                        '_id': 'entry',
+                        'word': 'Xin chào',
+                        'signTemplate': {
+                          'status': 'READY',
+                          'url': camera.ref.url,
+                          'version': '1',
+                        },
                       },
-                    },
-                    policy: camera.policy,
-                    service: service,
-                    source: source,
+                      policy: camera.policy,
+                      service: service,
+                      source: source,
+                    ),
                   ),
                 ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        final dynamic panel = tester.state(find.byType(CameraPracticePanel));
-        final controller = panel.c as CameraPracticeController;
-        await controller.prepare();
-        controller.record();
-        for (var i = 0; i < 3; i++) {
-          await tester.pump(const Duration(seconds: 1));
-        }
-        final samples = raw().frames;
-        for (var i = 0; i < 16; i++) {
-          final sample = samples[i % samples.length];
-          source.events.add(
-            LandmarkFrame(
-              timestampMs: i * 250,
-              aspect: 1,
-              hands: sample.hands,
-              pose: sample.pose,
-              fps: 4,
-            ),
           );
-        }
-        await tester.pump();
-        expect(
-          find.byKey(const ValueKey('camera-performance-guide')),
-          findsOneWidget,
-        );
-        await tester.runAsync(controller.finish);
-        await tester.pumpAndSettle();
-        expect(controller.reasons, contains('LOW_FPS'));
-        expect(service.bodies.single['outcome'], 'FAIL');
-        expect(controller.verdict!.unlocked, isFalse);
-        expect(find.text('Chưa chấm được lượt này'), findsOneWidget);
-        expect(
-          find.byKey(const ValueKey('camera-performance-guide')),
-          findsNothing,
-        );
-        await tester.ensureVisible(
-          find.byKey(const ValueKey('camera-result-retry')),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
-        await capture(
-          tester,
-          key,
-          'camera-low-fps-2x-${dark ? 'dark' : 'light'}',
-        );
-        final retry = find.widgetWithText(FilledButton, 'Thử lại');
-        await tester.ensureVisible(retry);
-        await tester.pumpAndSettle();
-        expect(tester.getSize(retry).height, greaterThanOrEqualTo(48));
-        await capture(
-          tester,
-          key,
-          'camera-retry-2x-${dark ? 'dark' : 'light'}',
-        );
-        await tester.tap(retry);
-        await tester.pumpAndSettle();
-        expect(controller.phase, CameraPracticePhase.ready);
-        expect(source.starts, 2);
-        expect(service.bodies, hasLength(1));
-        expect(controller.verdict, isNull);
-        expect(
-          find.byKey(const ValueKey('camera-performance-guide')),
-          findsNothing,
-        );
-        await tester.pumpWidget(const SizedBox.shrink());
-        await source.events.close();
-      },
-    );
+          await tester.pumpAndSettle();
+          final dynamic panel = tester.state(find.byType(CameraPracticePanel));
+          final controller = panel.c as CameraPracticeController;
+          await controller.prepare();
+          controller.record();
+          for (var i = 0; i < 3; i++) {
+            await tester.pump(const Duration(seconds: 1));
+          }
+          final samples = raw().frames;
+          for (var i = 0; i < 16; i++) {
+            final sample = samples[i % samples.length];
+            source.events.add(
+              LandmarkFrame(
+                timestampMs: i * 1000 / fps,
+                aspect: 1,
+                // A missing hand keeps this usable attempt below the pass score.
+                hands: [null, sample.hands[1]],
+                pose: sample.pose,
+                fps: fps.toDouble(),
+              ),
+            );
+          }
+          await tester.pump();
+          expect(
+            find.byKey(const ValueKey('camera-performance-guide')),
+            findsOneWidget,
+          );
+          await tester.runAsync(controller.finish);
+          await tester.pumpAndSettle();
+          final match = controller.match!;
+          expect(controller.reasons, isEmpty);
+          expect(match.quality.usable, isTrue);
+          expect(match.quality.fps, closeTo(fps, .001));
+          // v5 keeps low cadence scorable and applies a confidence penalty below 4fps.
+          expect(
+            match.quality.penalties,
+            fps < 4 ? contains('LOW_FPS') : isNot(contains('LOW_FPS')),
+          );
+          expect(match.score, greaterThan(0));
+          expect(match.score, lessThan(camera.policy.scoreThreshold));
+          expect(service.bodies.single['outcome'], 'FAIL');
+          expect(service.bodies.single['score'], greaterThan(0));
+          expect(service.bodies.single['reasons'], isEmpty);
+          expect(controller.verdict!.passed, isFalse);
+          expect(controller.verdict!.bypass, isFalse);
+          expect(controller.verdict!.unlocked, isFalse);
+          expect(find.text('Chưa chấm được lượt này'), findsNothing);
+          final meter = tester.widget<CameraScoreThresholdMeter>(
+            find.byType(CameraScoreThresholdMeter),
+          );
+          expect(meter.score, match.score);
+          expect(meter.isRetry, isTrue);
+          expect(
+            find.text('${(match.score * 100).round()}/100'),
+            findsOneWidget,
+          );
+          final slowDeviceLine = find.textContaining(
+            'Máy xử lý ~${fps.toStringAsFixed(1)} khung/giây',
+          );
+          expect(slowDeviceLine, findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('camera-performance-guide')),
+            findsNothing,
+          );
+          await tester.ensureVisible(
+            find.byKey(const ValueKey('camera-result-retry')),
+          );
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+          await capture(
+            tester,
+            key,
+            'camera-low-fps-$fps-2x-${dark ? 'dark' : 'light'}',
+          );
+          final retry = find.widgetWithText(FilledButton, 'Thử lại');
+          await tester.ensureVisible(retry);
+          await tester.pumpAndSettle();
+          expect(tester.getSize(retry).height, greaterThanOrEqualTo(48));
+          await capture(
+            tester,
+            key,
+            'camera-retry-$fps-2x-${dark ? 'dark' : 'light'}',
+          );
+          await tester.tap(retry);
+          await tester.pumpAndSettle();
+          expect(controller.phase, CameraPracticePhase.ready);
+          expect(source.starts, 2);
+          expect(service.bodies, hasLength(1));
+          expect(controller.verdict, isNull);
+          expect(controller.match, isNull);
+          expect(slowDeviceLine, findsNothing);
+          expect(
+            find.byKey(const ValueKey('camera-performance-guide')),
+            findsNothing,
+          );
+          await tester.pumpWidget(const SizedBox.shrink());
+          await source.events.close();
+        },
+      );
+    }
     testWidgets('success tones meet AA on tinted cards dark=$dark', (
       tester,
     ) async {
