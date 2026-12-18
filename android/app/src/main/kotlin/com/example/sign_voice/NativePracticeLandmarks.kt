@@ -15,6 +15,8 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.CameraState
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -43,6 +45,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
     private var hands: HandLandmarker? = null
     private var pose: PoseLandmarker? = null
     private var delegate = "CPU"
+    private val detectorFallback = PracticeDetectorFallback()
     private var pixels: IntArray? = null
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
@@ -125,11 +128,11 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         if (hands != null && pose != null) return
         verifyModel("hand_landmarker.task", HAND_SHA)
         verifyModel("pose_landmarker_lite.task", POSE_SHA)
-        try { createDetectors(Delegate.GPU) }
-        catch (error: Throwable) {
-            if (error !is RuntimeException && error !is LinkageError) throw error
+        detectorFallback.run(!detectorFallback.cpuOnly, { error ->
             logFailure("GPU initialization failed; using CPU", error)
             closeDetectors(); createDetectors(Delegate.CPU)
+        }) {
+            createDetectors(if (detectorFallback.cpuOnly) Delegate.CPU else Delegate.GPU)
         }
     }
 
@@ -174,7 +177,10 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
                 if (!cameras.hasCamera(selector)) {
                     fail(token, "unsupported", "Thiết bị không có camera được chọn."); return@addListener
                 }
-                val useCase = ImageAnalysis.Builder().setTargetResolution(Size(640, 480))
+                val resolution = ResolutionSelector.Builder().setResolutionStrategy(
+                    ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+                ).build()
+                val useCase = ImageAnalysis.Builder().setResolutionSelector(resolution)
                     .setTargetRotation(activity.windowManager.defaultDisplay.rotation)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                 analysis = useCase
@@ -213,25 +219,22 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
             if (stamp <= lastStamp || (lastStamp >= 0 && stamp - lastStamp < 80)) return
             lastStamp = stamp
             val begin = SystemClock.elapsedRealtimeNanos()
-            val count = frame.width * frame.height
-            if (pixels?.size != count) pixels = IntArray(count)
             val planes = frame.planes.map { plane ->
                 val buffer = plane.buffer.duplicate()
                 val bytes = ByteArray(buffer.remaining()).also { buffer.get(it) }
                 mapOf("bytes" to bytes, "row_stride" to plane.rowStride, "pixel_stride" to plane.pixelStride)
             }
-            // CameraX accounts for sensor/front-camera rotation; data is intentionally NOT mirrored.
-            bitmap = NativeHandTracker.bitmapFromFrame(mapOf(
-                "width" to frame.width, "height" to frame.height, "format" to "yuv420",
-                "planes" to planes, "rotation" to frame.imageInfo.rotationDegrees), pixels)
+            // Some cameras exceed the requested size. Bound pixels before conversion, rotate once, never mirror.
+            val converted = PracticeFramePixels.convert(frame.width, frame.height, planes,
+                frame.imageInfo.rotationDegrees, pixels)
+            pixels = converted.argb
+            bitmap = Bitmap.createBitmap(converted.argb, converted.width, converted.height, Bitmap.Config.ARGB_8888)
             image = BitmapImageBuilder(bitmap).build()
-            val event = try { detect(image, stamp, bitmap.width, bitmap.height) }
-            catch (error: Throwable) {
-                if (error !is RuntimeException && error !is LinkageError) throw error
-                if (delegate != "GPU") throw error
+            val event = detectorFallback.run(delegate == "GPU", { error ->
                 logFailure("GPU inference failed; using CPU", error, frame.width, frame.height, frame.imageInfo.rotationDegrees)
                 closeDetectors()
                 createDetectors(Delegate.CPU)
+            }) {
                 detect(image, stamp, bitmap.width, bitmap.height)
             }
             val now = SystemClock.elapsedRealtimeNanos()

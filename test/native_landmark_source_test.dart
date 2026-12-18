@@ -57,6 +57,38 @@ void main() {
     'processingMs': 75.0,
   };
 
+  test('detector error retry waits for native stop before restarting', () async {
+    final stopped = Completer<void>();
+    var starts = 0;
+    messenger.setMockMethodCallHandler(methods, (call) async {
+      if (call.method == 'stop') await stopped.future;
+      if (call.method == 'start') starts++;
+      return {'ready': true, 'delegate': starts == 1 ? 'GPU' : 'CPU'};
+    });
+    final source = NativeLandmarkSource();
+    final received = <LandmarkFrame>[];
+    final errors = <Object>[];
+    final sub = source.frames.listen(received.add, onError: errors.add);
+    await source.start();
+    await emit({
+      'type': 'unavailable', 'code': 'detector_failed',
+      'message': 'Detector failed',
+    });
+    expect(source.status, LandmarkSourceStatus.unavailable);
+    expect(errors.single, isA<LandmarkSourceException>());
+    final retry = source.start();
+    await Future<void>.delayed(Duration.zero);
+    expect(starts, 1, reason: 'Previous camera cleanup is still pending');
+    stopped.complete();
+    await retry;
+    await emit(frame(stamp: 1)..['delegate'] = 'CPU');
+    expect(source.status, LandmarkSourceStatus.running);
+    expect(source.delegate, 'CPU');
+    expect(received.single.timestampMs, 1);
+    await source.stop();
+    await sub.cancel();
+  });
+
   test(
     'starts once, decodes anatomical slots, and never sends pixels',
     () async {
