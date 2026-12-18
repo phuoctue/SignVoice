@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../../core/app_theme_models.dart';
 import '../../../l10n/l10n.dart';
 
-/// Semantic tones derived from the active theme with WCAG AA contrast.
+/// Semantic tones derived from the active theme with WCAG AA (AAA in high-contrast) contrast.
 class CameraVisualPalette {
   const CameraVisualPalette._({
     required this.passFg,
@@ -21,27 +22,68 @@ class CameraVisualPalette {
     required this.poseColor,
   });
 
+  static Color _pickReadable(
+    List<Color> candidates,
+    Color background,
+    double minRatio,
+    Color fallback,
+  ) {
+    for (final candidate in candidates) {
+      if (contrastRatio(candidate, background) >= minRatio) return candidate;
+    }
+    return fallback;
+  }
+
   factory CameraVisualPalette.of(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final dark = theme.brightness == Brightness.dark;
     final highContrast = MediaQuery.highContrastOf(context);
-    final passFg = dark ? const Color(0xFF4ADE80) : const Color(0xFF15803D);
-    final retryFg = dark ? const Color(0xFFFBBF24) : const Color(0xFFB45309);
+    final minContrast = highContrast ? 7.0 : 4.5;
+    final passCandidates = dark
+        ? const [
+            Color(0xFF4ADE80),
+            Color(0xFF86EFAC),
+            Color(0xFFBBF7D0),
+            Color(0xFFDCFCE7),
+          ]
+        : const [Color(0xFF166534), Color(0xFF14532D), Color(0xFF052E16)];
+    final retryCandidates = dark
+        ? const [
+            Color(0xFFFBBF24),
+            Color(0xFFFCD34D),
+            Color(0xFFFDE68A),
+            Color(0xFFFEF3C7),
+          ]
+        : const [Color(0xFF92400E), Color(0xFF78350F), Color(0xFF451A03)];
+    final passBg = Color.alphaBlend(
+      passCandidates.first.withValues(alpha: dark ? 0.14 : 0.09),
+      scheme.surface,
+    );
+    final retryBg = Color.alphaBlend(
+      retryCandidates.first.withValues(alpha: dark ? 0.14 : 0.10),
+      scheme.surface,
+    );
+    final passFg = _pickReadable(
+      passCandidates,
+      passBg,
+      minContrast,
+      scheme.onSurface,
+    );
+    final retryFg = _pickReadable(
+      retryCandidates,
+      retryBg,
+      minContrast,
+      scheme.onSurface,
+    );
     return CameraVisualPalette._(
       passFg: passFg,
-      passBg: Color.alphaBlend(
-        passFg.withValues(alpha: dark ? 0.14 : 0.09),
-        scheme.surface,
-      ),
+      passBg: passBg,
       passBorder: highContrast
           ? passFg
           : passFg.withValues(alpha: dark ? 0.55 : 0.45),
       retryFg: retryFg,
-      retryBg: Color.alphaBlend(
-        retryFg.withValues(alpha: dark ? 0.14 : 0.10),
-        scheme.surface,
-      ),
+      retryBg: retryBg,
       retryBorder: highContrast
           ? retryFg
           : retryFg.withValues(alpha: dark ? 0.55 : 0.45),

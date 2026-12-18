@@ -332,4 +332,182 @@ void main() {
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets(
+    'CameraVisualPalette verdict contrast across all 17 themes x light/dark x high-contrast',
+    (tester) async {
+      expect(builtInThemes, hasLength(17));
+      var checked = 0;
+
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: Column(
+            children: [
+              for (final item in builtInThemes)
+                for (final dark in [false, true])
+                  for (final highContrast in [false, true])
+                    MediaQuery(
+                      data: MediaQueryData(highContrast: highContrast),
+                      child: Theme(
+                        data: makeTheme(
+                          dark: dark,
+                          highContrast: highContrast,
+                          activeTheme: item,
+                        ),
+                        child: Builder(
+                          builder: (context) {
+                            final palette = CameraVisualPalette.of(context);
+                            final surface = Theme.of(
+                              context,
+                            ).colorScheme.surface;
+                            final minRatio = highContrast ? 7.0 : 4.5;
+                            final label =
+                                '${item.key} dark=$dark hc=$highContrast';
+                            expect(
+                              contrastRatio(palette.passFg, palette.passBg),
+                              greaterThanOrEqualTo(minRatio),
+                              reason: '$label passFg/passBg',
+                            );
+                            expect(
+                              contrastRatio(palette.retryFg, palette.retryBg),
+                              greaterThanOrEqualTo(minRatio),
+                              reason: '$label retryFg/retryBg',
+                            );
+                            expect(
+                              contrastRatio(palette.passFg, surface),
+                              greaterThanOrEqualTo(minRatio),
+                              reason: '$label passFg/surface',
+                            );
+                            expect(
+                              contrastRatio(palette.retryFg, surface),
+                              greaterThanOrEqualTo(minRatio),
+                              reason: '$label retryFg/surface',
+                            );
+                            checked++;
+                            return const SizedBox.shrink();
+                          },
+                        ),
+                      ),
+                    ),
+            ],
+          ),
+        ),
+      );
+
+      expect(checked, builtInThemes.length * 4);
+    },
+  );
+
+  testWidgets(
+    'CameraPracticePanel verdict headings meet contrast in light, dark, and high-contrast',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      const word = {
+        '_id': 'entry-chuc-tet',
+        'word': 'Chúc tết',
+        'signTemplate': {
+          'status': 'READY',
+          'url':
+              '/sign-media/tpl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json',
+          'version': '1',
+        },
+      };
+
+      for (final mode in const [
+        (dark: false, highContrast: false, minRatio: 4.5),
+        (dark: true, highContrast: false, minRatio: 4.5),
+        (dark: false, highContrast: true, minRatio: 7.0),
+        (dark: true, highContrast: true, minRatio: 7.0),
+      ]) {
+        final source = FakeLandmarkSource();
+        addTearDown(source.events.close);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: makeTheme(
+              dark: mode.dark,
+              highContrast: mode.highContrast,
+            ),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(highContrast: mode.highContrast),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: CameraPracticePanel(
+                  topicId: 'topic',
+                  word: word,
+                  service: CameraService(),
+                  policy: const CameraPolicy(
+                    enabled: true,
+                    requiredForProgress: true,
+                    scoreThreshold: 0.5,
+                    qualityThreshold: 0.8,
+                    scorerVersion: 'landmark-dtw-v2',
+                    bypassReasons: cameraBypassReasons,
+                  ),
+                  source: source,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        final dynamic state = tester.state(find.byType(CameraPracticePanel));
+        final c = state.c as CameraPracticeController;
+        c.phase = CameraPracticePhase.result;
+
+        for (final passed in [false, true]) {
+          c.reasons = passed ? [] : ['HAND_GAP'];
+          c.match = MatchResult(
+            distance: passed ? 0.16 : 0.58,
+            score: passed ? 0.84 : 0.42,
+            quality: const MatchQuality(usable: true, fps: 18),
+            reasons: passed ? const [] : const ['HAND_GAP'],
+          );
+          c.verdict = CameraAttemptVerdict(
+            passed: passed,
+            bypass: false,
+            unlocked: passed,
+            bestScore: passed ? 0.84 : 0.42,
+          );
+          c.notifyListeners();
+          await tester.pumpAndSettle();
+
+          final containerFinder = find.byKey(
+            ValueKey(passed ? 'camera-result-pass' : 'camera-result-retry'),
+          );
+          expect(
+            MediaQuery.highContrastOf(tester.element(containerFinder)),
+            mode.highContrast,
+          );
+          final container = tester.widget<Container>(containerFinder);
+          final fill = (container.decoration! as BoxDecoration).color!;
+          final headingFinder = find.descendant(
+            of: containerFinder,
+            matching: find.byWidgetPredicate(
+              (w) =>
+                  w is Text &&
+                  w.style?.fontSize == 15 &&
+                  w.style?.fontWeight == FontWeight.w800,
+            ),
+          );
+          expect(headingFinder, findsOneWidget);
+          final headingColor = tester.widget<Text>(headingFinder).style!.color!;
+          expect(
+            contrastRatio(headingColor, fill),
+            greaterThanOrEqualTo(mode.minRatio),
+            reason:
+                'dark=${mode.dark} hc=${mode.highContrast} passed=$passed heading/fill',
+          );
+        }
+
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    },
+  );
 }
