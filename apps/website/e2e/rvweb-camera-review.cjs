@@ -718,7 +718,7 @@ function createInitialState() {
 }
 
 async function runCameraWord(page) {
-  await page.getByTestId("camera-recall-launchpad").waitFor();
+  await page.getByTestId("camera-recall-card").getByTestId("camera-recall-open-btn").waitFor();
   await page.getByTestId("camera-recall-privacy").waitFor();
   const opensBefore = await page.evaluate(() => window.__rvwebFixture.openCount);
   await page.getByTestId("camera-recall-open-btn").click();
@@ -760,14 +760,16 @@ async function runCameraWord(page) {
       // SF3: empty cursor bar collapsed at 1440px & meaning centered inside prompt card
       const layout1440 = await page.evaluate(() => {
         const bar = document.querySelector('.study-cursor-bar[data-empty="true"]');
-        const card = document.querySelector('.cr-prompt-card');
+        const card = document.querySelector('.cr-camera-card');
         const meaning = document.querySelector('.cr-prompt-meaning');
         return {
+          hasPrompt: !!card && !!meaning,
           barHeight: bar ? bar.getBoundingClientRect().height : 0,
           cardCenter: card ? card.getBoundingClientRect().left + card.getBoundingClientRect().width / 2 : 0,
           meaningCenter: meaning ? meaning.getBoundingClientRect().left + meaning.getBoundingClientRect().width / 2 : 0,
         };
       });
+      assert.ok(layout1440.hasPrompt, "Camera card and meaning must be present");
       assert.ok(layout1440.barHeight <= 2, `Empty cursor bar should collapse at 1440px, got ${layout1440.barHeight}px`);
       assert.ok(
         Math.abs(layout1440.cardCenter - layout1440.meaningCenter) <= 4,
@@ -865,7 +867,7 @@ async function runCameraWord(page) {
       await page.getByTestId("camera-recall-reference-video").waitFor();
       // SF2: verify 'R' shortcut works from result state
       await page.keyboard.press("r");
-      await page.getByTestId("camera-recall-launchpad").waitFor();
+      await page.getByTestId("camera-recall-card").getByTestId("camera-recall-open-btn").waitFor();
       await runCameraWord(page);
       await page.getByTestId("camera-recall-continue-btn").click();
 
@@ -960,6 +962,11 @@ async function runCameraWord(page) {
       await page.goto(`${site}/app/tu-dien/dang-hoc?topic=${topicId}&word=${state.words[3]._id}`, { waitUntil: "networkidle" });
       await page.getByTestId("study-next-lesson-btn").click();
       await page.getByTestId("topic-sentence-practice").waitFor();
+      const chipSizes = await page.locator(".sr-word-chip").evaluateAll((chips) =>
+        chips.map((chip) => ({ width: chip.getBoundingClientRect().width, height: chip.getBoundingClientRect().height })),
+      );
+      assert.ok(chipSizes.length > 0 && chipSizes.every(({ width, height }) => width >= 48 && height >= 48),
+        `Sentence retry targets must be at least 48px: ${JSON.stringify(chipSizes)}`);
       await page.screenshot({ path: path.join(outDir, "RVWEB-after-topic-practice-360.png"), fullPage: true });
 
       await context.close();

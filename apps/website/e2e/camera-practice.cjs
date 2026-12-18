@@ -4,6 +4,8 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { adaptD1Template } = require("../lib/sign-practice/matcher.ts");
+const { handsNeeded } = require("../app/(app)/app/tu-dien/camera-practice/guidance.ts");
 const { CAMERA_SCORER_VERSION } = require("../lib/camera-practice-api.ts");
 
 const home = os.homedir();
@@ -267,9 +269,11 @@ async function runAttemptAndWait(page, targetLocator) {
               const idx = recording ? this.frameIndex++ : 0;
               // Synthesize monotonic timestamps spaced 100ms apart so 16 frames > 1000ms active + 7 quiet frames trigger ActiveSpan auto-cut!
               // 7.99 rounds to the owner's "8.0" display and must not hide the hand gate.
-              const ts = 1000 + idx * (fixture.workerMode === "coverage" ? 1000 / 7.99 : lowFpsHarness && fixture.workerMode === "unscorable" ? 500 : 100);
+              // Keep the guidance-only sequence below ActiveSpan's quiet cutoff until cancellation.
+              const ts = 1000 + idx * (fixture.liveHintMode ? 20 : fixture.workerMode === "coverage" ? 1000 / 7.99 : lowFpsHarness && fixture.workerMode === "unscorable" ? 500 : 100);
               const emit = (frame) => {
                 if (fixture.liveHintMode) {
+                  fixture.liveHintFrames = (fixture.liveHintFrames || 0) + 1;
                   const x = fixture.liveHintMode === "edge" ? 0.01 : 0.4 + (idx % 2) * 0.1;
                   const hand = Array.from({ length: 21 }, () => [x, 0.5, 0]);
                   frame.hands = fixture.liveHintMode === "none" ? [null, null]
@@ -588,30 +592,32 @@ async function runAttemptAndWait(page, targetLocator) {
     await shot(page, "V7-CAM-idle-1440-dark");
     await setTheme(page, "light");
 
-    // Permission denied explains recovery without a bypass lane.
-    const need = await page.getByTestId("camera-framing-guide").getAttribute("data-hands");
+    // Derive framing expectations from the same template fixture used by capture.
+    const need = handsNeeded(await adaptD1Template(d1PackedFixture, {
+      dominantHand: "right", motion: "dynamic", reviewed: false, policyAllowed: true,
+    }));
+    assert.ok(need, "fixture must have a known hand requirement");
     await page.evaluate(() => {
       window.__camFixture.mediaFailure = "NotAllowedError";
     });
     await page.getByTestId("camera-open-btn").click();
     await page.getByTestId("camera-capture-error").filter({ hasText: "Chưa được cấp quyền camera" }).waitFor();
-    assert.equal(await page.getByTestId("camera-bypass-permission").count(), 0, "permission failure never bypasses required practice");
+    assert.equal(await page.getByTestId("camera-continue-without").isVisible(), policy.bypassReasons.includes("PERMISSION_DENIED"));
     await runAxe(page, "cam-denied-1440-light");
     await shot(page, "V7-CAM-denied-1440-light");
 
     // X9: recovery stays actionable and never unlocks a required lesson.
     await page.getByTestId("camera-capture-error").getByRole("list").first().waitFor();
-    for (const [failure, title, tip] of [
-      ["NotFoundError", "Không tìm thấy camera", "Kiểm tra camera đã cắm"],
-      ["NotReadableError", "Camera đang bận", "Đóng các ứng dụng hoặc tab đang dùng camera"],
+    for (const [failure, title, canContinue] of [
+      ["NotFoundError", "Không tìm thấy camera", policy.bypassReasons.includes("NO_CAMERA")],
+      ["NotReadableError", "Camera đang bận", false],
     ]) {
       await page.evaluate((value) => { window.__camFixture.mediaFailure = value; }, failure);
       await page.getByTestId("camera-retry-open").click();
       await page.getByTestId("camera-capture-error").filter({ hasText: title }).waitFor();
-      await page.getByTestId("camera-recovery-tips").filter({ hasText: tip }).waitFor();
-      assert.equal(await page.getByTestId("camera-recovery-tips").getByRole("listitem").count(), 2);
+      await page.getByTestId("camera-capture-error").getByTestId("camera-retry-open").waitFor();
+      assert.equal(await page.getByTestId("camera-continue-without").count(), canContinue ? 1 : 0);
       assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true);
-      assert.equal(await page.getByTestId("camera-bypass-permission").count(), 0);
       assert.equal(attemptPosts.length, 0, "camera failures never submit an attempt");
       await page.getByTestId("camera-capture-error").getByRole("button", { name: "Xem lại video mẫu", exact: true }).waitFor();
       await runAxe(page, `cam-recovery-${failure}`);
@@ -629,23 +635,27 @@ async function runAttemptAndWait(page, targetLocator) {
       window.__camFixture.liveHintMode = "both";
     });
     await page.getByTestId("camera-start-record").click();
-    const chips = page.getByTestId("camera-live-chips");
-    await chips.waitFor();
-    for (const [mode, key, ok, text] of [
-      ["both", "hands", true, need === "two" ? "Thấy cả hai tay" : "Thấy tay ký hiệu"],
-      ["one", "hands", need !== "two", need === "two" ? "Chưa thấy tay thứ hai" : "Thấy tay ký hiệu"],
-      ["edge", "edge", false, "Tay sát mép khung"],
-      ["shoulders", "shoulders", false, "Chưa thấy hai vai"],
-      ["none", "hands", false, "Chưa thấy tay"],
+    const hint = page.getByTestId("camera-live-hint");
+    await page.getByTestId("camera-recording-hud").waitFor();
+    for (const [mode, text] of [
+      ["both", null],
+      ["one", need === "two" ? "Chưa thấy tay thứ hai" : null],
+      ["edge", "Tay sát mép khung"],
+      ["shoulders", "Chưa thấy hai vai"],
+      ["none", "Chưa thấy tay"],
+      ["both", null],
     ]) {
+      const framesBefore = await page.evaluate(() => window.__camFixture.liveHintFrames || 0);
       await page.evaluate((value) => { window.__camFixture.liveHintMode = value; }, mode);
-      await chips.locator(`[data-chip="${key}"][data-ok="${ok}"]`).filter({ hasText: text }).waitFor();
+      await page.waitForFunction((before) => window.__camFixture.liveHintFrames >= before + 3, framesBefore);
+      if (text) await hint.filter({ hasText: text }).waitFor();
+      else await hint.waitFor({ state: "detached" });
     }
     await page.getByTestId("camera-stop-recording").click();
     await page.getByTestId("camera-idle-controls").waitFor();
-    assert.equal(await chips.count(), 0, "live chips disappear after cancelling");
+    assert.equal(await hint.count(), 0, "live hint disappears after cancelling");
     assert.equal(attemptPosts.length, 0, "live guidance never submits a cancelled recording");
-    console.log("X9 recovery and live chips passed (hands, edge, shoulders, cancel cleanup)");
+    console.log("X9 recovery and live hint passed (hands, edge, shoulders, cancel cleanup)");
     await page.evaluate(() => {
       window.__camFixture.workerMode = "match";
       window.__camFixture.liveHintMode = null;
@@ -754,10 +764,12 @@ async function runAttemptAndWait(page, targetLocator) {
         await shot(page, `V7-CAM-custom-${width}-dark`);
       }
       await runAttemptAndWait(page,page.getByTestId("camera-result-card"));
-      const feedback = await page.getByTestId("camera-result-tips").innerText();
+      const feedback = await page.getByTestId("camera-result-card").locator(".cam-result-tip").innerText().catch(async (error) => {
+        throw new Error(`${error.message}\n${await page.getByTestId("camera-result-card").innerText()}`);
+      });
       assert.match(feedback, /Mẫu cần tay/);
-      assert.doesNotMatch(feedback, /Đóng bớt tab/);
-      assert.ok(await page.locator('.cam-tips-box > ul > li').count() <= 2);
+      assert.doesNotMatch(feedback, /Máy xử lý chậm/);
+      assert.equal(await page.getByTestId("camera-result-card").locator(".cam-result-tip").count(), 1);
       console.log(JSON.stringify({fake8fpsGPUFeedback: feedback}));
       for (const [width,height] of [[1440,900],[390,844]]) {
         await page.setViewportSize({width,height});
@@ -777,21 +789,19 @@ async function runAttemptAndWait(page, targetLocator) {
     await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
     await page.getByTestId("camera-result-card").filter({ hasText: "Chưa chấm được lượt này" }).waitFor();
     await shot(page, "V7-CAM-unscorable-feedback");
-    if (process.env.V139_CHECK) {
-      assert.equal(await page.locator(".cam-tips-box > ul > li").count(), 1);
-    } else {
-    await page.getByTestId("camera-result-tips").filter({ hasText: lowFpsHarness ? /Đóng bớt tab/ : /Chưa thấy chuyển động rõ|quá ngắn|tay.*trong khung/ }).waitFor();
-    }
+    const resultTip = page.getByTestId("camera-result-card").locator(".cam-result-tip");
+    if (lowFpsHarness) await resultTip.waitFor();
+    else await resultTip.filter({ hasText: /Chưa thấy chuyển động rõ|quá ngắn|tay.*trong khung/ }).waitFor();
+    assert.equal(await resultTip.count(), 1, "unscorable result shows one primary tip");
     assert.equal(await page.getByRole('button', {name:'Báo chấm sai',exact:true}).count(), 0, 'unscored attempts cannot be reported');
     assert.equal(await page.getByTestId('camera-performance-guide').count(), 0, 'result has only one guidance card');
-    assert.equal(await page.getByRole('button', {name:'Thử lại',exact:true}).count(), 1);
-    assert.equal(await page.getByRole('button', {name:'Xem lại mẫu',exact:true}).count(), 1);
+    await page.getByTestId("camera-retry-btn").waitFor();
+    await page.getByTestId("camera-review-sample-btn").waitFor();
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "unscorable attempt keeps next locked");
-    assert.equal(await page.locator('.cam-result-card .cam-metric').count(), lowFpsHarness ? 0 : 2);
-    assert.ok(await page.locator('.cam-tips-box > ul > li').count() <= (lowFpsHarness ? 3 : 2));
     assert.equal(await page.getByTestId('camera-score-value').count(), 0);
     if (lowFpsHarness) {
-      assert.match(await page.getByTestId('camera-result-card').innerText(), /2[.,]0 khung\/giây.*CPU/);
+      assert.equal(await resultTip.getAttribute("role"), "status");
+      assert.equal(await page.getByTestId("camera-result-card").getAttribute("data-verdict"), "failed");
       assert.equal(await page.getByTestId('camera-result-card').locator('details').count(), 0);
     }
     await runAxe(page, "cam-unscorable-1440-light");
@@ -805,9 +815,11 @@ async function runAttemptAndWait(page, targetLocator) {
       await page.getByTestId("camera-retry-btn").click();
       await page.getByTestId("camera-preview-controls").waitFor();
       await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
-      await page.getByText("Đứng cách camera ~1 m, đủ sáng, hai tay trong khung", {exact:true}).waitFor();
-      await page.getByRole("button", {name:"Xem mẫu rồi thử lại",exact:true}).waitFor();
-      assert.equal(await page.locator('.cam-tips-box > ul > li').count(), 1);
+      await resultTip.filter({ hasText: /Chưa thấy chuyển động rõ|quá ngắn|tay.*trong khung/ }).waitFor();
+      await page.getByTestId("camera-review-sample-btn").waitFor();
+      await page.getByTestId("camera-retry-btn").waitFor();
+      assert.equal(await resultTip.count(), 1);
+      assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true);
       await setTheme(page,"dark");
       for (const [width,height] of [[1440,900],[390,844]]) {
         await page.setViewportSize({width,height});
@@ -827,6 +839,7 @@ async function runAttemptAndWait(page, targetLocator) {
     await runAttemptAndWait(page, page.getByTestId("camera-result-card"));
     await page.getByTestId("camera-result-card").filter({ hasText: "Chưa đạt — Hãy thử lại" }).waitFor().catch(async e => { throw new Error(`${e.message}\n${await page.getByTestId("camera-result-card").innerText()}`); });
     assert.equal(await page.getByTestId("camera-score-value").isVisible(), true);
+    assert.ok(await page.getByTestId("camera-result-card").locator(".cam-result-tip").count() <= 1);
     assert.equal(await page.getByTestId("study-next-lesson-btn").isDisabled(), true, "failed score keeps next locked");
     await runAxe(page, "cam-fail-1440-light");
     await shot(page, "V7-CAM-fail-1440-light");
@@ -860,6 +873,7 @@ async function runAttemptAndWait(page, targetLocator) {
     // Final retry -> server confirms PASS
     await page.getByTestId("camera-retry-submit").click();
     await page.getByTestId("camera-result-card").filter({ hasText: "Đạt thực hành camera" }).waitFor();
+    assert.ok(await page.getByTestId("camera-result-card").locator(".cam-result-tip").count() <= 1);
 
     const replaySlice = attemptPosts.slice(postsBeforePass);
     assert.equal(replaySlice.length, 3, "three attempts posted across 503 -> 429 -> 200");
