@@ -104,10 +104,7 @@ void main() {
             reason: 'Portrait stream uses the available height',
           );
         }
-        expect(
-          find.textContaining('Giữ mặt, vai và'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('Giữ mặt, vai và'), findsOneWidget);
         debugPrint('X3 preview $size: ${stage.size}');
         final start = tester.getRect(
           find.widgetWithText(FilledButton, 'Bắt đầu · đếm ngược 3–2–1'),
@@ -165,6 +162,17 @@ void main() {
             image.dispose();
           });
         }
+        c.reasons = [];
+        c.match = const MatchResult(
+          distance: .1,
+          score: .8,
+          quality: MatchQuality(usable: true, fps: 6.1, coverage: 1),
+          reasons: [],
+        );
+        c.notifyListeners();
+        await tester.pumpAndSettle();
+        expect(find.byType(CameraScoreThresholdMeter), findsOneWidget);
+        expect(find.textContaining('~6.1'), findsOneWidget);
         c.reasons = [];
         c.match = const MatchResult(
           distance: .1,

@@ -44,14 +44,16 @@ test("fixed camera corpus keeps false accepts within measured ceilings", async (
 	assert.equal(report.summary.ownerNoise.total, 80);
 	assert.equal(report.summary.genuineRecall.status, "BLOCKED_DATA");
 	assert.ok(report.summary.ownerLookalike[1].topK.every((r) => !r.words.includes("bạn khỏe không")));
-	// a27aa0fc: measured baselines, not relaxed percentage allowances.
-	assert.ok(report.summary.V115.impostor.accepted <= 56);
-	assert.ok(report.summary.V139.impostor.accepted <= 8);
-	assert.ok(report.matrix.metrics.impostor.accepted <= 107);
+	// CAMEASY owner budget: easier practice with at most 200 fixed-panel wrong accepts.
+	assert.ok(report.summary.V115.impostor.accepted <= 100);
+	assert.ok(report.summary.V139.impostor.accepted <= 16);
+	assert.ok(report.matrix.metrics.impostor.accepted <= 200);
 	assert.ok(report.matrix.metrics.genuineReplay.accepted >= 24);
 	assert.ok(report.summary.V115.genuineReplay.accepted >= 126);
-	assert.ok(report.summary.V139.genuineReplay.accepted >= 83);
-	for (const row of ownerLookalike) assert.ok(row.accepted <= 1, row.source);
+	assert.ok(report.summary.V139.genuineReplay.accepted >= 90);
+	for (const [i, row] of ownerLookalike.entries()) assert.ok(row.accepted <= [5, 2][i], row.source);
+	assert.equal(report.summary.ownerGenuine.accepted, 2);
+	assert.equal(report.summary.X2.genuineReplay.accepted, 19);
 	assert.equal(report.summary.ownerNoise.accepted, 80);
 	assert.equal(report.summary.ownerResting.accepted, 0);
 });

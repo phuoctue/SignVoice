@@ -130,9 +130,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
 
   void _stepDuration(int deltaMs) {
     final next = customRecordingDurationMs(_customDurationMs + deltaMs);
-    _durationInput.text = (next / 1000)
-        .toStringAsFixed(1)
-        .replaceAll('.', ',');
+    _durationInput.text = (next / 1000).toStringAsFixed(1).replaceAll('.', ',');
     _durationInvalid = false;
     unawaited(_setCustomDuration(next.toDouble()));
   }
@@ -521,7 +519,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                                     }
                                   }
                                 : null,
-                            child: Text(context.l10n.learnContinueWithoutCamera),
+                            child: Text(
+                              context.l10n.learnContinueWithoutCamera,
+                            ),
                           ),
                       ],
                     ),
@@ -562,10 +562,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
     );
   }
 
-  Widget _buildStageArea(
-    BuildContext context,
-    CameraVisualPalette palette,
-  ) {
+  Widget _buildStageArea(BuildContext context, CameraVisualPalette palette) {
     final liveCamera =
         c.phase == CameraPracticePhase.ready ||
         c.phase == CameraPracticePhase.countdown ||
@@ -785,7 +782,9 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
       );
     }
     final usable = c.match?.quality.usable == true;
-    final lowFps = c.reasons.contains('LOW_FPS');
+    final lowFps =
+        c.reasons.contains('LOW_FPS') ||
+        ((c.match?.quality.fps ?? 0) > 0 && (c.match?.quality.fps ?? 0) < 8);
     final delegate = c.source is NativeLandmarkSource
         ? (c.source as NativeLandmarkSource).delegate
         : context.l10n.learnUnknown;
@@ -816,16 +815,14 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
           Row(
             children: [
               Icon(
-                passed
-                    ? Icons.check_circle_rounded
-                    : Icons.replay_rounded,
+                passed ? Icons.check_circle_rounded : Icons.replay_rounded,
                 size: 20,
                 color: passed ? palette.passFg : palette.retryFg,
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  lowFps
+                  lowFps && !usable
                       ? context.l10n.learnUnableToScoreThisAttempt
                       : passed
                       ? context.l10n.learnPassed
@@ -861,7 +858,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
                 style: TextStyle(fontSize: 13, color: scheme.onSurface),
               ),
             ),
-          ] else ...[
+          ],
+          if (!lowFps || usable) ...[
             const SizedBox(height: 8),
             CameraScoreThresholdMeter(
               threshold: widget.policy.scoreThreshold,
@@ -991,11 +989,7 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
               wrap: stackAll,
             ),
           );
-    final allButtons = <Widget>[
-      ?primaryButton,
-      ?cancelButton,
-      ?reviewButton,
-    ];
+    final allButtons = <Widget>[?primaryButton, ?cancelButton, ?reviewButton];
 
     if (stackAll) {
       return Column(

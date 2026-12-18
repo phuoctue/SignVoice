@@ -40,11 +40,13 @@ void main() {
       capture: r.capture,
     );
     expect(assessQuality(q, r, template).reasons, isEmpty);
-    expect(assessQuality(q, r, template).quality.scoreCap, .49);
+    expect(assessQuality(q, r, template).quality.scoreCap, 1);
+    expect(assessQuality(q, r, template).quality.penalties, isNotEmpty);
     for (var t = 0; t < 32; t++) {
       q.mask[t * 134 + 4] = 0;
     }
-    expect(assessQuality(q, r, template).quality.scoreCap, .49);
+    expect(assessQuality(q, r, template).quality.scoreCap, 1);
+    expect(assessQuality(q, r, template).quality.penalties, isNotEmpty);
   });
   test('V118 real template and occlusion vectors agree with web', () async {
     final process = await Process.run('node', [

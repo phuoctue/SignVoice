@@ -766,7 +766,7 @@ export function useCameraPractice({
 			const reasons = handTip ? result.reasons.filter(r => !HAND_REASONS.has(r)) : result.reasons;
 			const tips = (result.quality.usable ? mapCameraReasonsToVi(reasons) : cameraQualityTips(reasons)).map(label);
 			if (handTip) tips.unshift(handTip);
-			if (result.reasons.includes("LOW_FPS")) {
+			if (result.quality.fps > 0 && result.quality.fps < 8) {
 				tips.splice(0, tips.length,
 					t("yourDeviceProcessesFramesSecond", { fps: result.quality.fps.toFixed(1), mode: delegateRef.current ?? t("unspecified") }),
 					t("closeHeavyTabsAndApps"),

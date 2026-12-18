@@ -14,7 +14,7 @@ class QualityPolicy {
     this.minMotionRatio = .2,
     this.minDirectionCosine = -.2,
     this.minPhaseCoverage = .6,
-  }) : minFps = minFps ?? 8,
+  }) : minFps = minFps ?? 4,
        maxGapMs = maxGapMs ?? 250,
        _fpsOverridden = minFps != null,
        _gapOverridden = maxGapMs != null;
@@ -79,6 +79,8 @@ class MatchQuality {
     required this.usable,
     this.coverage = 0,
     this.scoreCap = 1,
+    this.penaltyFactor = 1,
+    this.penalties = const [],
     this.poseCoverage = 0,
     this.fps = 0,
     this.durationMs = 0,
@@ -86,7 +88,8 @@ class MatchQuality {
     this.referenceMotion = 0,
   });
   final bool usable;
-  final double scoreCap;
+  final double scoreCap, penaltyFactor;
+  final List<String> penalties;
   final double coverage, poseCoverage, fps, durationMs, motion, referenceMotion;
   double get scalar =>
       ((usable ? coverage : math.min(.35, coverage)).clamp(0, 1) * 1000)
@@ -184,13 +187,10 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
       q.dominantHand != template.dominantHand) {
     reasons.add('REFERENCE_FRAME_MISMATCH');
   }
-  if (q.capture.sourceFrames < policy.minSourceFrames ||
-      q.capture.durationMs < policy.minDurationMs) {
+  if (q.capture.durationMs < policy.minDurationMs) {
     reasons.add('TOO_SHORT');
   }
-  final minFps = policy._fpsOverridden
-      ? policy.minFps
-      : math.max(4, math.min(policy.minFps, template.fps) * .8);
+  final minFps = policy.minFps;
   if (q.capture.fps < minFps) {
     reasons.add('LOW_FPS');
   }
@@ -198,7 +198,8 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
   if (poseCoverage < policy.minPoseCoverage) {
     reasons.add('POSE_COVERAGE');
   }
-  var coverage = 1.0, alignedCoverage = 1.0, requiredHands = 0;
+  var coverage = 1.0, alignedCoverage = 1.0, anatomyCoverage = 1.0;
+  var requiredHands = 0;
   var missingAnatomy = false, incompleteAnatomy = false;
   for (var hand = 0; hand < 2; hand++) {
     var required = 0, present = 0, alignedPresent = 0;
@@ -252,6 +253,17 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
         if (presentFeatures[d] / requiredFeatures[d] < featureFloor) {
           reasons.add('HAND_COVERAGE');
         }
+      }
+      if (alignedPresent > 0) {
+        final expected = requiredFeatures.fold<int>(
+          0,
+          (sum, n) => sum + math.min(n, alignedPresent),
+        );
+        anatomyCoverage = math.min(
+          anatomyCoverage,
+          presentFeatures.fold<int>(0, (sum, n) => sum + n) /
+              math.max(1, expected),
+        );
       }
       // Detector misses can occur at different indices; DTW still penalizes them.
       referenceGap = math.max(
@@ -346,36 +358,60 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
   final visible = [handCoverage(0), handCoverage(1)];
   final strictCoverage = coverage;
   coverage = visible.reduce(math.max).clamp(0, 1);
-  final soft = {
-    'HAND_GAP',
-    'MISSING_PHASE',
-    'REVERSED_PHASE',
-    if (coverage >= policy.minCoverage && !missingAnatomy) 'HAND_COVERAGE',
+  const hard = {
+    'INVALID_POLICY',
+    'INVALID_INPUT',
+    'TEMPLATE_UNUSABLE',
+    'DOMINANT_HAND_NOT_ALLOWED',
+    'REFERENCE_FRAME_MISMATCH',
+    'TOO_SHORT',
+    'TEMPLATE_MISSING_HANDS',
+    'FROZEN_INPUT',
   };
-  final partialEvidence =
-      alignedCoverage >= policy.minCoverage &&
-      strictCoverage >= policy.minCoverage &&
-      !missingAnatomy &&
-      !incompleteAnatomy;
-  final capReasons = reasons.where(
-    (reason) =>
-        !(coherentPhase &&
-            (reason == 'MISSING_PHASE' || reason == 'REVERSED_PHASE')) &&
-        (reason != 'HAND_COVERAGE' || !partialEvidence),
-  );
-  final unique = reasons
+  final unique = reasons.toSet().where(hard.contains).toList();
+  final penalties = reasons
+      .where(
+        (reason) =>
+            !hard.contains(reason) &&
+            !(coherentPhase &&
+                ['MISSING_PHASE', 'REVERSED_PHASE'].contains(reason)) &&
+            (reason != 'HAND_COVERAGE' ||
+                strictCoverage < policy.minCoverage ||
+                missingAnatomy ||
+                incompleteAnatomy ||
+                alignedCoverage < policy.minCoverage),
+      )
       .toSet()
-      .where((reason) => !soft.contains(reason))
       .toList();
+  var penaltyFactor = anatomyCoverage * anatomyCoverage;
+  if (anatomyCoverage < 1) {
+    penalties.add('ANATOMY');
+  }
+  if (penalties.contains('HAND_COVERAGE')) {
+    penaltyFactor *= .65 + .35 * math.min(1, strictCoverage);
+  }
+  if (penalties.contains('HAND_GAP')) {
+    penaltyFactor *= policy._gapOverridden
+        ? math.min(1, policy.maxGapMs / q.capture.maxHandGapMs.reduce(math.max))
+        : .9;
+  }
+  if (penalties.contains('LOW_FPS')) {
+    penaltyFactor *= math.pow(math.min(1, q.capture.fps / minFps), 2);
+  }
+  if (penalties.contains('MISSING_PHASE') ||
+      penalties.contains('REVERSED_PHASE')) {
+    penaltyFactor *= .85;
+  }
+  if (q.capture.sourceFrames < 6) {
+    penalties.add('SOURCE_FRAMES');
+    penaltyFactor *= .8 + .2 * q.capture.sourceFrames / 6;
+  }
   return (
     quality: MatchQuality(
       usable: unique.isEmpty,
-      scoreCap:
-          capReasons.isNotEmpty ||
-              strictCoverage < policy.minCoverage ||
-              q.capture.sourceFrames < 6
-          ? .49
-          : 1,
+      scoreCap: unique.isEmpty ? 1 : 0,
+      penaltyFactor: penaltyFactor,
+      penalties: penalties,
       coverage: coverage,
       poseCoverage: poseCoverage,
       fps: q.capture.fps,

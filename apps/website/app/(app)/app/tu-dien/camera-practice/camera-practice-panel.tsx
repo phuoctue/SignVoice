@@ -281,7 +281,7 @@ function ActiveCameraPracticePanel({
 		cpuFallback: practice.cpuFallbackNotice,
 		modelLoadSlow: practice.modelLoadSlow,
 	});
-	const lowFpsResult = practice.completed?.rawAttempt?.reasons.includes("LOW_FPS") === true;
+	const lowFpsResult = practice.completed?.unscorable === true && practice.completed?.rawAttempt?.reasons.includes("LOW_FPS") === true;
 
 	useEffect(() => {
 		const video = sampleVideoRef.current;

@@ -10,12 +10,12 @@ import {buildScoredAttemptPayload,DEFAULT_CAMERA_POLICY} from '../lib/camera-pra
 test('X3 left hand outside frame earns nonzero capped feedback with 95% quality',()=>{
  const {query,template}=framingAttempt(),r=matchSign(query,template);
  assert.equal(r.quality.coverage,.95);
- assert.ok(r.score>=.4 && r.score<=.49,JSON.stringify(r));
+ assert.ok(r.score>0 && r.score<.5,JSON.stringify(r));
  assert.equal(r.passed(.5),false);
  for(const adviceVariant of [0,1])assert.match(componentAdvice({components:r.components,adviceVariant})[0],/Tay trái.*khung camera.*ngồi lùi/);
  const payload=buildScoredAttemptPayload({attemptId:'X3_test_0001',entryId:'0123456789abcdef01234567',score:r.score,quality:r.quality,reasons:r.reasons,durationMs:query.capture.durationMs,templateVersion:'1',policy:DEFAULT_CAMERA_POLICY});
  assert.equal(payload.outcome,'FAIL');
- assert.equal(payload.score,r.score);
+ assert.equal(payload.score,Math.round(r.score*10000)/10000);
 });
 test('X3 half of left hand observations and good right hand can pass without inventing masks',()=>{
  for(const v of x3Vectors())assert.equal(v.result.passed,v.pass,JSON.stringify(v.result));

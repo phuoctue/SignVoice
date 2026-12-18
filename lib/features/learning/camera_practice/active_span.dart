@@ -74,7 +74,7 @@ class ActiveSpan {
       reasons: [
         if (_first < 0) _sawHands ? 'FROZEN_INPUT' : 'NO_HANDS',
         // Four observed samples plus 250ms reject flashes without fixing tempo.
-        if (duration < 250 || frames.length < 4) 'TOO_SHORT',
+        if (duration < 250 || frames.length < 2) 'TOO_SHORT',
       ],
     );
   }

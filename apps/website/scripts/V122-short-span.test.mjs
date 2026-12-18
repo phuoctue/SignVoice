@@ -21,24 +21,21 @@ const templates = await Promise.all(
 	),
 );
 
-test("V122 short spans require stronger geometry while preserving close replays", () => {
+test("V122 valid short spans receive graded geometry credit while flashes fail", () => {
 	let checked = 0;
 	for (const template of templates) {
 		const { query } = attempt(template, 2.5);
 		const result = matchSign(query, template);
 		if (query.capture.durationMs >= 1000 || !result.quality.usable) continue;
 		if (result.distance > 0.053 && result.distance < 0.079) {
-			assert.equal(
-				result.passed(0.5),
-				false,
-				`ambiguous short replay distance ${result.distance}`,
-			);
+			assert.ok(result.score > 0 && result.score <= 1);
+			assert.equal(result.passed(.5), result.score >= .5);
+			assert.equal(matchSign({...query, capture:{...query.capture, durationMs:249}}, template).score, 0);
 			checked++;
 		}
 		if (result.distance <= 0.04)
 			assert.ok(
-				Math.abs(result.score - Math.min(result.quality.scoreCap ?? 1,
-					componentScore(result.components))) < 1e-12,
+				Math.abs(result.score - componentScore(result.components) * (result.quality.penaltyFactor ?? 1)) < 1e-12,
 			);
 	}
 	assert.ok(

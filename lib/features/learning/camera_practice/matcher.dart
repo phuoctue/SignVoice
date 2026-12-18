@@ -7,6 +7,8 @@ const defaultScoreScale = .24;
 const restWristY = .75;
 const _minRestGap = 4;
 const _minJointEvidence = .33;
+// Same calibrated confidence knee as web; this is a penalty, not a pass cutoff.
+const _practiceJointConfidence = .69;
 // Dropping rest frames also drops their protection against wrong signs, so a
 // cropped comparison needs stronger evidence (mirrors apps/website matcher.ts).
 const _minCroppedJointEvidence = .45;
@@ -16,7 +18,7 @@ const _stillWindowMinShape = .6;
 /// The matcher this build ships. Submissions carry THIS value, never the server
 /// policy's: the server answers 409 CAMERA_SCORER_MISMATCH ("reload") to a client
 /// whose scorer is out of date. Bump with the matcher and CAMERA_SCORER_VERSION.
-const cameraScorerVersion = 'landmark-dtw-v4';
+const cameraScorerVersion = 'landmark-dtw-v5';
 
 // One-handed signs (mirrors apps/website matcher.ts): the signing hand carries
 // all the evidence, so it must match well and be where the template makes it.
@@ -738,6 +740,7 @@ Map<String, dynamic> measureComponents(
   NormalizedClip query,
   NormalizedClip reference, {
   bool oneHand = false,
+  bool observedOnly = false,
 }) {
   final pair = comparisonFrame(query, reference),
       q = pair.query,
@@ -752,6 +755,7 @@ Map<String, dynamic> measureComponents(
     return dtwDistance(
       q.features,
       r.features,
+      visibleHandsOnly: observedOnly,
       frames: q.frames,
       maxRun: 2,
       queryMask: q.mask,
@@ -879,6 +883,12 @@ MatchResult matchSign(
       ].every((v) => v.isFinite)) {
     return bad('INVALID_INPUT');
   }
+  for (var i = 0; i < query.mask.length; i++) {
+    if ((query.mask[i] != 0 && query.mask[i] != 1) ||
+        (query.mask[i] == 1 && !query.features[i].isFinite)) {
+      return bad('INVALID_INPUT');
+    }
+  }
   for (var i = 0; i < query.frames; i++) {
     if (!query.timestampsMs[i].isFinite ||
         (i > 0 && query.timestampsMs[i] <= query.timestampsMs[i - 1])) {
@@ -945,8 +955,49 @@ MatchResult matchSign(
     return best!;
   }
 
+  if (query.capture.durationMs < 250 ||
+      query.capture.durationMs < qualityPolicy.minDurationMs) {
+    return bad('TOO_SHORT');
+  }
+  if (motionEnergy(query) <= 1e-10) return bad('FROZEN_INPUT');
+  // Check full observations before optional crop/mirror selection hides reversal.
+  if (_motionAgreement(query, reference, 0, true) > 1 - 1e-10 &&
+      _motionAgreement(query, reference) < 1 - 1e-10) {
+    return bad('REVERSED_PHASE');
+  }
+  final directionFactor = math.min(
+    1.0,
+    math.max(
+      .1,
+      1 +
+          2 *
+              (_motionAgreement(query, reference) -
+                  _motionAgreement(query, reference, 0, true) +
+                  .3),
+    ),
+  );
+  MatchResult finish(MatchResult r) => directionFactor == 1
+      ? r
+      : MatchResult(
+          score: r.score * directionFactor,
+          distance: r.distance,
+          components: r.components,
+          reasons: r.reasons,
+          quality: MatchQuality(
+            usable: r.quality.usable,
+            scoreCap: r.quality.scoreCap,
+            penaltyFactor: r.quality.penaltyFactor * directionFactor,
+            penalties: {...r.quality.penalties, 'FULL_DIRECTION'}.toList(),
+            coverage: r.quality.coverage,
+            poseCoverage: r.quality.poseCoverage,
+            fps: r.quality.fps,
+            durationMs: r.quality.durationMs,
+            motion: r.quality.motion,
+            referenceMotion: r.quality.referenceMotion,
+          ),
+        );
   final active = activeHandSlot(reference);
-  if (active == null) return oriented(query, reference);
+  if (active == null) return finish(oriented(query, reference));
   // One-handed sign: only the active hand is evidence and either hand may sign
   // (left-handed signers, mirrored cameras).
   final keptObserved = keepHand(reference, active);
@@ -976,7 +1027,7 @@ MatchResult matchSign(
   }
   // Either hand is valid: a missing hand is reported through visibility.
   best!.components.remove('missingHand');
-  return best;
+  return finish(best);
 }
 
 MatchResult _scoreAgainst(
@@ -1014,7 +1065,12 @@ MatchResult _scoreAgainst(
     ],
   );
   final oneHand = slot != null;
-  final components = measureComponents(bridged, reference, oneHand: oneHand);
+  final components = measureComponents(
+    bridged,
+    reference,
+    oneHand: oneHand,
+    observedOnly: true,
+  );
   final forwardMotion = _motionAgreement(repaired, scoringReference, .45);
   final reverseMotion = _motionAgreement(repaired, scoringReference, 0, true);
   // A bounded dropout needs both observed geometry and matching motion.
@@ -1051,11 +1107,27 @@ MatchResult _scoreAgainst(
   final effectiveDistance = assessment.quality.coverage == 0
       ? double.infinity
       : distance;
-  final phaseCap =
-      math.min(components['start'] as double, components['end'] as double) <
-          (oneHand ? _oneHandMinEdge : .75)
-      ? .69
-      : 1.0;
+  final penalties = [...assessment.quality.penalties];
+  var factor = assessment.quality.penaltyFactor;
+  void penalize(String reason, double value) {
+    if (value < 1) {
+      penalties.add(reason);
+      factor *= math.max(0, value);
+    }
+  }
+
+  final edge = math.min(
+    components['start'] as double,
+    components['end'] as double,
+  );
+  penalize(
+    'DIRECTION',
+    math.min(1.0, math.max(.1, 1 + 5 * (forwardMotion - reverseMotion + .7))),
+  );
+  penalize(
+    'ENDPOINTS',
+    .8 + .2 * math.min(1, edge / (oneHand ? _oneHandMinEdge : .75)),
+  );
   final height = components['heightOffset'];
   // Both shape and path must carry evidence after optional rest frames are removed.
   final hand = components['handShape'] as double;
@@ -1081,46 +1153,119 @@ MatchResult _scoreAgainst(
       staticSign &&
       query.capture.durationMs >= _oneHandStaticHoldMs;
   // A moving sign needs a moving hand: jitter clears the old 0.2 x template motion floor.
-  final tooLittleMotion =
-      stillHand &&
-      assessment.quality.referenceMotion > _oneHandStillRef &&
-      activity < _oneHandMinMotionRatio * assessment.quality.referenceMotion;
-  final cap = math.min(
-    math.min(phaseCap, assessment.quality.scoreCap),
-    hand < .2 ||
-            hand <
-                math.max(
-                  minShape,
-                  heldStatic
-                      ? _oneHandStaticShape
-                      : stillHand || blind
-                      ? _oneHandStillShape
-                      : 0.0,
-                ) ||
-            // A hand held far below (or above) where the sign is made is not the sign.
-            (oneHand &&
-                height is double &&
-                height.abs() > _oneHandMaxHeightOffset) ||
-            tooLittleMotion ||
-            math.sqrt(hand * path) < minJoint ||
-            (components['visibility'] as double) < .5
-        ? .49
-        : 1.0,
+  final floor = math.max(
+    .2,
+    heldStatic
+        ? math.max(minShape, _oneHandStaticShape)
+        : stillHand || blind
+        ? math.max(minShape, _oneHandStillShape)
+        : minShape,
   );
+  penalize('HAND_SHAPE', math.min(1.0, math.pow(hand / floor, 8).toDouble()));
+  if (oneHand && height is double) {
+    penalize(
+      'HAND_HEIGHT',
+      math.min(
+        1.0,
+        math
+            .pow(
+              _oneHandMaxHeightOffset /
+                  math.max(_oneHandMaxHeightOffset, height.abs()),
+              2,
+            )
+            .toDouble(),
+      ),
+    );
+  }
+  if (stillHand && assessment.quality.referenceMotion > _oneHandStillRef) {
+    penalize(
+      'MOTION',
+      math.min(
+        1.0,
+        math
+            .pow(
+              activity /
+                  (_oneHandMinMotionRatio * assessment.quality.referenceMotion),
+              2,
+            )
+            .toDouble(),
+      ),
+    );
+  }
+  penalize(
+    'JOINT_EVIDENCE',
+    math.min(
+      1.0,
+      math
+          .pow(
+            math.sqrt(hand * path) /
+                math.max(minJoint, _practiceJointConfidence),
+            4,
+          )
+          .toDouble(),
+    ),
+  );
+  if ((components['scoringVisibility'] as double? ?? visibility) < 1) {
+    penalties.add('TRACKING_VISIBILITY');
+  }
+  penalize('VISIBILITY', .5 + .5 * math.min(1, visibility / .5));
   final quality = assessment.quality;
+  var finalScore = quality.usable && effectiveDistance.isFinite
+      ? componentScore(components, scale: scoreScale) * factor
+      : 0.0;
+  // Preserve previously sufficient observations while grading weaker evidence.
+  final canPreserve =
+      factor < 1 &&
+      quality.usable &&
+      quality.penalties.isEmpty &&
+      query.capture.sourceFrames >= 6 &&
+      (!oneHand ||
+          height is! double ||
+          height.abs() <= _oneHandMaxHeightOffset) &&
+      !(stillHand &&
+          quality.referenceMotion > _oneHandStillRef &&
+          activity < _oneHandMinMotionRatio * quality.referenceMotion);
+  if (canPreserve) {
+    var missing = false;
+    for (var i = 0; i < bridged.mask.length; i++) {
+      if (bridged.mask[i] == 0 && reference.mask[i] == 1 && i % 134 < 130) {
+        missing = true;
+        break;
+      }
+    }
+    final originalComponents = missing
+        ? measureComponents(bridged, reference, oneHand: oneHand)
+        : components;
+    final established =
+        (originalComponents['handShape'] as double) >= floor &&
+        (originalComponents['visibility'] as double) >= .5 &&
+        math.sqrt(
+              (originalComponents['handShape'] as double) *
+                  (originalComponents['pathShape'] as double),
+            ) >=
+            minJoint;
+    final establishedScore = math.min(
+      edge < (oneHand ? _oneHandMinEdge : .75) ? .69 : 1.0,
+      componentScore(originalComponents, scale: scoreScale),
+    );
+    if (established && establishedScore > finalScore) {
+      finalScore = establishedScore;
+      penalties.add('ESTABLISHED_EVIDENCE');
+    }
+  }
   return MatchResult(
     components: components,
     distance: effectiveDistance,
     // Missing whole hands earn feedback; visible palms cannot hide absent fingers.
-    score:
-        effectiveDistance.isFinite &&
-            !assessment.reasons.contains('HAND_COVERAGE')
-        ? math.min(cap, componentScore(components, scale: scoreScale))
-        : 0,
+    score: finalScore,
     quality: distance.isFinite
         ? MatchQuality(
-            usable: quality.usable && !tooLittleMotion,
-            scoreCap: cap,
+            usable: quality.usable,
+            scoreCap: quality.scoreCap,
+            penaltyFactor: componentScore(components, scale: scoreScale) > 0
+                ? finalScore / componentScore(components, scale: scoreScale)
+                : 0,
+            penalties: penalties.toSet().toList(),
             coverage: quality.coverage,
             poseCoverage: quality.poseCoverage,
             fps: quality.fps,
@@ -1131,9 +1276,6 @@ MatchResult _scoreAgainst(
         : const MatchQuality(usable: false),
     reasons: [
       ...assessment.reasons,
-      if (tooLittleMotion &&
-          !assessment.reasons.contains('INSUFFICIENT_MOTION'))
-        'INSUFFICIENT_MOTION',
       if (!distance.isFinite) 'INVALID_DISTANCE',
     ],
   );

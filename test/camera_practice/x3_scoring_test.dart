@@ -73,7 +73,7 @@ void main() {
         expected['components']['scoringVisibility'],
       );
       if (v['name'] == 'left-visible-0') {
-        expect(r.score, inInclusiveRange(.4, .49));
+        expect(r.score, inInclusiveRange(0, .499999));
         expect(r.quality.coverage, .95);
       }
       vectorCount++;

@@ -51,7 +51,10 @@ void main() {
       ], clip.mask);
       final wrongResult = matchSign(wrong, serviceTemplate);
       expect(wrongResult.quality.usable, isTrue);
-      expect(wrongResult.score, lessThan(matchSign(clip, serviceTemplate).score));
+      expect(
+        wrongResult.score,
+        lessThan(matchSign(clip, serviceTemplate).score),
+      );
       final missing = changed(clip.features, [
         for (var i = 0; i < clip.mask.length; i++)
           i % 134 < 130 ? 0 : clip.mask[i],
@@ -105,8 +108,9 @@ void main() {
       template,
       qualityPolicy: const QualityPolicy(minPoseCoverage: .8),
     );
-    expect(strict.reasons, contains('POSE_COVERAGE'));
-    expect(strict.quality.scalar, .35);
-    expect(strict.passed(.5), isFalse);
+    expect(strict.reasons, isNot(contains('POSE_COVERAGE')));
+    expect(strict.quality.penalties, contains('POSE_COVERAGE'));
+    expect(strict.quality.usable, isTrue);
+    expect(strict.score.isFinite, isTrue);
   });
 }
