@@ -4,6 +4,113 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PracticeAnalysisTest {
+    private class Detector : AutoCloseable {
+        var closes = 0
+        override fun close() { closes++ }
+    }
+
+    private class Detectors {
+        val fallback = PracticeDetectorFallback()
+        val attempts = mutableListOf<Boolean>()
+        val created = mutableListOf<Detector>()
+        var pair: Pair<Detector, Detector>? = null
+        var failGpuPose = false
+        var failCpuPose = false
+        val failure = IllegalStateException("pose creation failed")
+
+        fun create(cpu: Boolean) {
+            attempts.add(cpu)
+            pair = createPracticeDetectorPair({ Detector().also { created.add(it) } }, {
+                if (if (cpu) failCpuPose else failGpuPose) throw failure
+                Detector().also { created.add(it) }
+            })
+        }
+
+        fun close() {
+            pair?.let { it.first.close(); it.second.close() }
+            pair = null
+        }
+
+        fun initialize() = fallback.initialize({ close() }, ::create)
+
+        fun frame(): String = fallback.run(!fallback.cpuOnly, { close(); create(true) }) {
+            if (!fallback.cpuOnly) throw UnsatisfiedLinkError("GPU inference failed")
+            checkNotNull(pair)
+            "CPU result"
+        }
+
+        fun assertLivePair() {
+            assertNotNull(pair)
+            assertEquals(2, created.count { it.closes == 0 })
+            assertEquals(0, pair!!.first.closes)
+            assertEquals(0, pair!!.second.closes)
+            assertTrue(created.all { it.closes <= 1 })
+        }
+    }
+
+    @Test fun initializationFallbackCreatesExactlyOneCpuPairAndClosesPartialGpu() {
+        val detectors = Detectors().apply { failGpuPose = true }
+        detectors.initialize()
+        assertEquals(listOf(false, true), detectors.attempts)
+        assertEquals(1, detectors.created.first().closes)
+        assertTrue(detectors.fallback.cpuOnly)
+        detectors.assertLivePair()
+        assertEquals("CPU result", detectors.frame())
+        assertEquals(listOf(false, true), detectors.attempts)
+        detectors.close()
+        assertTrue(detectors.created.all { it.closes == 1 })
+    }
+
+    @Test fun inferenceFallbackClosesGpuPairAndCreatesExactlyOneCpuPair() {
+        val detectors = Detectors()
+        detectors.initialize()
+        assertEquals("CPU result", detectors.frame())
+        assertEquals("CPU result", detectors.frame())
+        assertEquals(listOf(false, true), detectors.attempts)
+        assertTrue(detectors.created.take(2).all { it.closes == 1 })
+        detectors.assertLivePair()
+        detectors.close()
+        assertTrue(detectors.created.all { it.closes == 1 })
+    }
+
+    @Test fun partialCpuFailureDuringInferenceClosesHandAndRetryStaysOnCpu() {
+        val detectors = Detectors()
+        detectors.initialize()
+        detectors.failCpuPose = true
+        try {
+            detectors.frame()
+            fail("CPU pose failure must propagate")
+        } catch (error: IllegalStateException) { assertSame(detectors.failure, error) }
+        assertNull(detectors.pair)
+        assertTrue(detectors.created.all { it.closes == 1 })
+        assertTrue(detectors.fallback.cpuOnly)
+        detectors.failCpuPose = false
+        detectors.initialize()
+        assertEquals(listOf(false, true, true), detectors.attempts)
+        detectors.assertLivePair()
+        assertEquals("CPU result", detectors.frame())
+        detectors.close()
+        assertTrue(detectors.created.all { it.closes == 1 })
+    }
+
+    @Test fun partialCpuFailureDuringInitializationClosesBothPartialAttempts() {
+        val detectors = Detectors().apply { failGpuPose = true; failCpuPose = true }
+        try {
+            detectors.initialize()
+            fail("CPU pose failure must propagate")
+        } catch (error: IllegalStateException) { assertSame(detectors.failure, error) }
+        assertNull(detectors.pair)
+        assertEquals(listOf(false, true), detectors.attempts)
+        assertEquals(2, detectors.created.size)
+        assertTrue(detectors.created.all { it.closes == 1 })
+        detectors.failCpuPose = false
+        detectors.initialize()
+        assertEquals(listOf(false, true, true), detectors.attempts)
+        detectors.assertLivePair()
+        detectors.close()
+        assertTrue(detectors.created.all { it.closes == 1 })
+    }
+
     private fun plane(bytes: ByteArray, row: Int, pixel: Int = 1) = mapOf<String, Any?>(
         "bytes" to bytes, "row_stride" to row, "pixel_stride" to pixel)
 

@@ -128,11 +128,11 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         if (hands != null && pose != null) return
         verifyModel("hand_landmarker.task", HAND_SHA)
         verifyModel("pose_landmarker_lite.task", POSE_SHA)
-        detectorFallback.run(!detectorFallback.cpuOnly, { error ->
+        detectorFallback.initialize({ error ->
             logFailure("GPU initialization failed; using CPU", error)
-            closeDetectors(); createDetectors(Delegate.CPU)
-        }) {
-            createDetectors(if (detectorFallback.cpuOnly) Delegate.CPU else Delegate.GPU)
+            closeDetectors()
+        }) { cpuOnly ->
+            createDetectors(if (cpuOnly) Delegate.CPU else Delegate.GPU)
         }
     }
 
@@ -155,14 +155,19 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
 
     private fun createDetectors(value: Delegate) {
         fun base(path: String) = BaseOptions.builder().setModelAssetPath(path).setDelegate(value).build()
-        hands = HandLandmarker.createFromOptions(activity.applicationContext,
+        val pair = createPracticeDetectorPair({
+            HandLandmarker.createFromOptions(activity.applicationContext,
             HandLandmarker.HandLandmarkerOptions.builder()
                 .setBaseOptions(base("hand_landmarker.task")).setRunningMode(RunningMode.VIDEO)
                 .setNumHands(2).build())
-        pose = PoseLandmarker.createFromOptions(activity.applicationContext,
+        }, {
+            PoseLandmarker.createFromOptions(activity.applicationContext,
             PoseLandmarker.PoseLandmarkerOptions.builder()
                 .setBaseOptions(base("pose_landmarker_lite.task")).setRunningMode(RunningMode.VIDEO)
                 .setNumPoses(1).setOutputSegmentationMasks(false).build())
+        })
+        hands = pair.first
+        pose = pair.second
         delegate = value.name
     }
 
