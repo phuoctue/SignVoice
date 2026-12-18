@@ -50,7 +50,7 @@ class _TopicSentenceCameraReviewScreenState
     enabled: true,
     requiredForProgress: false,
     scoreThreshold: 0.50,
-    qualityThreshold: 0.80,
+    qualityThreshold: 0.70,
     scorerVersion: 'landmark-dtw-v2',
     bypassReasons: cameraBypassReasons,
   );

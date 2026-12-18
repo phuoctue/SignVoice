@@ -119,6 +119,14 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.restoreAllMocks(); 
 afterAll(async () => { await disconnectDatabase(); rmSync(templateFolder, { recursive: true, force: true }); });
 
 describe('camera evidence and server lesson gate', () => {
+  it.each([[.5, .7, true], [.4999, .7, false], [.5, .699, false]] as const)(
+    'rechecks the lenient defaults for score %s and quality %s', async (score, quality, passed) => {
+      vi.stubEnv('CAMERA_PASS_SCORE', ''); vi.stubEnv('CAMERA_QUALITY_THRESHOLD', '');
+      expect(cameraPolicy().thresholds).toEqual({score: .5, quality: .7});
+      const response = await post({score, quality, outcome: passed ? 'FAIL' : 'PASS'}).expect(200);
+      expect(response.body.data.passed).toBe(passed);
+    },
+  );
   it.each(['no-template', 'exempt', 'READY'])('enforces the prefix for direct and legacy %s promotions', async kind => {
     if (kind !== 'READY') await DictionaryEntry.updateOne({ _id: ids[1] }, { $set: { videoUrl: kind === 'exempt'
       ? 'https://example.org/sign-media/3b64af5e9829ba67da8002cbe381ceac5e95c8315ac15d9ecb927d5bf659b4af.mp4'
@@ -706,6 +714,6 @@ describe('camera evidence and server lesson gate', () => {
     expect(isLessonUnlocked(entries, -1)).toBe(false); expect(isLessonUnlocked(entries, 5)).toBe(false);
     expect(isLessonUnlocked(entries, 0.5)).toBe(false); expect(isLessonUnlocked([], 0)).toBe(false);
     vi.stubEnv('CAMERA_PASS_SCORE', 'NaN'); vi.stubEnv('CAMERA_QUALITY_THRESHOLD', '1.1');
-    expect(cameraPolicy().thresholds).toEqual({ score: 0.5, quality: 0.8 });
+    expect(cameraPolicy().thresholds).toEqual({ score: 0.5, quality: 0.7 });
   });
 });

@@ -60,6 +60,7 @@ export function assessQuality(
 	reference: NormalizedClip,
 	template: SignTemplate,
 	overrides: Partial<QualityPolicy> = {},
+	coherentGapMs?: number,
 ): { quality: MatchQuality; reasons: string[] } {
 	const policy = { ...DEFAULT_QUALITY_POLICY, ...overrides },
 		reasons: string[] = [];
@@ -167,6 +168,7 @@ export function assessQuality(
 			const timeRatio = query.capture.durationMs / referenceDuration;
 			const gapLimit =
 				overrides.maxGapMs ??
+				coherentGapMs ??
 				Math.max(
 					policy.maxGapMs,
 					2000 / query.capture.fps,

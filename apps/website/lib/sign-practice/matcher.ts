@@ -442,7 +442,7 @@ const MAX_INCIDENTAL_FRAMES = 1;
 const MIN_TRIMMED_FRAMES = 8;
 const MIN_TRIM = 2;
 /** Longest template dropout (frames of 32) interpolated across for a one-handed sign. */
-const MAX_FILLED_GAP = 6;
+const MAX_FILLED_GAP = 8;
 
 /**
  * Slot (0 = left, 1 = right) of the only hand that signs, or null when the sign needs both hands (or the template is ambiguous).
@@ -622,7 +622,7 @@ function motionAgreement(q: NormalizedClip, r: NormalizedClip): number {
 
 function repairHandGaps(query: NormalizedClip): NormalizedClip {
  const features = query.features.slice(), mask = query.mask.slice();
- const limit = Math.max(600, query.capture.durationMs * .25);
+ const limit = Math.max(600, query.capture.durationMs * .3);
  for (let d = 0; d < 130; d++) {
   let left = -1;
   for (let t = 0; t <= query.frames; t++) {
@@ -847,14 +847,20 @@ function scoreAgainst(
 		referenceMask: scoringReference.mask,
 		referenceFaceOptional: Array.from({ length: reference.frames }, (_, t) => referenceHandNearFace(reference, t)),
 	});
+	const components = measureComponents(bridged, reference, oneHand);
+	// A bounded dropout may earn credit only when the observed sign and repaired motion agree.
+	const gapLimit = Math.max(600, query.capture.durationMs * .3);
+	const coherentGap = components.visibility >= .7 && query.mask.some((v, i) => !v && i % 134 < 126 && reference.mask[i] === 1) &&
+		components.handShape >= .45 && components.pathShape >= .5 &&
+		Math.max(...query.capture.maxHandGapMs) <= gapLimit && motionAgreement(repaired, scoringReference) >= .9;
 	const { quality, reasons } = assessQuality(
 		query,
 		observed,
 		template,
 		options.quality,
+		coherentGap ? gapLimit : undefined,
 	);
 	// Identity evidence always uses original observations, never repaired coordinates.
-	const components = measureComponents(bridged, reference, oneHand);
 	// Preserve start/end evidence after removing framing offsets: similar fingers alone are insufficient.
 	if (Math.min(components.start, components.end) < (oneHand ? ONE_HAND_MIN_EDGE : .75)) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .69);
 	// Only garbage (almost no hand-shape agreement) is capped; everything else is scored by shape/path/tempo.

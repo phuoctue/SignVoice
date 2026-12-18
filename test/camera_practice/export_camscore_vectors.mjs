@@ -191,6 +191,14 @@ const oneHand = {
   trimmed: matcher.trimToHand(matcher.keepHand(chaoMirrored, chaoActive), chaoActive),
   trimmedBridged: matcher.trimToHand(matcher.fillHandGaps(matcher.keepHand(chaoMirrored, chaoActive), chaoActive), chaoActive),
 };
+// CAMSCORE leniency: the same observed dropout features and web scores travel to Flutter.
+const { corpus: gapCorpus, replay: gapReplay } = await import(pathToFileURL(`${website}/scripts/V139-evaluate.mjs`));
+for (const [i, {word, template}] of gapCorpus.entries()) {
+  const key = `trackingGap${i}`;
+  templates[key] = template;
+  queries[key] = gapReplay(template, 'gap25').query;
+  add(`bounded tracking gap: ${word}`, key, key);
+}
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions },

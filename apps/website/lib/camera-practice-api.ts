@@ -131,7 +131,7 @@ export const CAMERA_SCORER_VERSION = "landmark-dtw-v2";
 
 export const DEFAULT_CAMERA_POLICY: Readonly<CameraPolicy> = Object.freeze({
 	enabled: false,
-	thresholds: { score: 0.5, quality: 0.8 },
+	thresholds: { score: 0.5, quality: 0.7 },
 	scorerVersion: CAMERA_SCORER_VERSION,
 	requiredForProgress: false,
 	bypassReasons: [...CAMERA_BYPASS_REASONS],
