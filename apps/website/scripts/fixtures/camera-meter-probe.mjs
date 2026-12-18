@@ -253,6 +253,37 @@ for (const [label, practiceOverrides, propOverrides] of [
 	}
 }
 
+// CAMEASY-FIX1: scored low-FPS results retain the meter and independent device advice.
+for (const passed of [true, false]) {
+	globalThis.__mockPractice = basePractice({
+		phase: "result",
+		bestLocalScore: null,
+		completed: {
+			payload: {score: passed ? .94 : .4, quality: .85, reasons: []},
+			verdict: {passed, bypass: false, bestScore: null, unlocked: passed},
+			rawAttempt: {quality: {fps: 6.1}, reasons: [], components: {missingHand: passed ? undefined : "left"}},
+			tips: ["Giữ tay rõ trong khung hình."],
+			slowDeviceMessage: "Máy xử lý ~6.1 khung/giây · chế độ CPU",
+			unscorable: false,
+		},
+	});
+	const tree = expand(CameraPracticePanel({...commonProps, signTemplate: template}));
+	const card = nodes(tree).find(n => n.props?.["data-testid"] === "camera-result-card");
+	assert.ok(card, "scored result card is visible");
+	assert.equal(card.props["data-verdict"], passed ? "passed" : "failed");
+	const score = nodes(card).find(n => n.props?.["data-testid"] === "camera-score-value");
+	assert.ok(score, "low FPS must not hide the score");
+	assert.match(text(score), passed ? /94/ : /40/);
+	const fpsLines = nodes(card).filter(n => n.props?.["data-testid"] === "camera-result-fps");
+	assert.equal(fpsLines.length, 1, "exactly one FPS line on the result card");
+	assert.match(text(fpsLines[0]), /6\.1 khung\/giây.*CPU/);
+	assert.equal(fpsLines[0].props.role, "status");
+	const tips = nodes(card).filter(n => n.props?.className === "cam-result-tip");
+	assert.equal(tips.length, passed ? 1 : 2, "only the hand tip and FPS line may appear");
+	if (!passed) assert.match(text(card), /Tay trái chưa vào đủ khung camera/);
+	assert.doesNotMatch(text(tree), /Giữ tay rõ trong khung hình|đóng bớt|tăng tốc đồ họa/i);
+}
+
 // U1: pre-click denied permission shows calm neutral guide; prompt shows nothing extra; busy/no_camera/denied use neutral info panel; real error uses alert box.
 globalThis.__mockPractice = basePractice({ phase: "idle", permissionState: "denied" });
 const deniedPreTree = expand(CameraPracticePanel({ ...commonProps, signTemplate: template }));

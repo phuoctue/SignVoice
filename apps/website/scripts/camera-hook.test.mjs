@@ -11,7 +11,7 @@ for (const code of ['NO_CAMERA', 'PERMISSION_DENIED', 'CAMERA_BUSY']) {
   });
 }
 
-for (const code of ['CAMERA_TEMPLATE_UNAVAILABLE', 'CAMERA_TEMPLATE_MISMATCH', 'NETWORK', '429', 'UNSCORABLE']) {
+for (const code of ['CAMERA_TEMPLATE_UNAVAILABLE', 'CAMERA_TEMPLATE_MISMATCH', 'NETWORK', '429', 'UNSCORABLE', 'LOW_FPS_PASS', 'LOW_FPS_HAND_RETRY']) {
   test(`camera hook executes POST recovery and retry policy for ${code}`, () => {
     const result = spawnSync(process.execPath, [fileURLToPath(new URL('./fixtures/camera-hook-probe.mjs', import.meta.url)), code], {
       encoding: 'utf8', timeout: 15000,

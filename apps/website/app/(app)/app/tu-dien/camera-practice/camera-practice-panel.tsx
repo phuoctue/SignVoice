@@ -281,7 +281,8 @@ function ActiveCameraPracticePanel({
 		cpuFallback: practice.cpuFallbackNotice,
 		modelLoadSlow: practice.modelLoadSlow,
 	});
-	const lowFpsResult = practice.completed?.unscorable === true && practice.completed?.rawAttempt?.reasons.includes("LOW_FPS") === true;
+	const slowDeviceMessage = practice.completed?.slowDeviceMessage;
+	const lowFpsResult = practice.completed?.unscorable === true && !!slowDeviceMessage;
 
 	useEffect(() => {
 		const video = sampleVideoRef.current;
@@ -336,7 +337,7 @@ function ActiveCameraPracticePanel({
 		practice.completed && !practice.completed.verdict.passed && !lowFpsResult
 			? !practice.completed.unscorable && missingHand
 				? t("isnTFullyInThe", { hand: t(missingHand === "left" ? "leftHand" : "rightHand") })
-				: practice.completed.tips[0] ?? null
+				: slowDeviceMessage ? null : practice.completed.tips[0] ?? null
 			: null;
 
 	return (
@@ -941,11 +942,12 @@ function ActiveCameraPracticePanel({
 						</h3>
 					</div>
 
-					{lowFpsResult ? (
-						<p className="cam-result-tip" role="status">
-							{practice.completed.tips[0]}
+					{slowDeviceMessage && (
+						<p className="cam-result-tip" role="status" data-testid="camera-result-fps">
+							{slowDeviceMessage}
 						</p>
-					) : (
+					)}
+					{!lowFpsResult && (
 						<>
 							<ScoreThresholdMeter
 								scorePercent={completedScorePercent}

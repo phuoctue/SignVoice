@@ -64,6 +64,7 @@ export type CompletedAttemptView = {
 	rawAttempt?: AttemptResult;
 	verdict: CameraAttemptVerdict;
 	tips: string[];
+	slowDeviceMessage?: string;
 	unscorable: boolean;
 };
 
@@ -71,6 +72,7 @@ export type PendingSubmission = {
 	payload: CameraAttemptPayload;
 	rawAttempt?: AttemptResult;
 	tips: string[];
+	slowDeviceMessage?: string;
 	unscorable: boolean;
 };
 
@@ -470,6 +472,7 @@ export function useCameraPractice({
 					rawAttempt: pending.rawAttempt,
 					verdict,
 					tips: pending.tips,
+					slowDeviceMessage: pending.slowDeviceMessage,
 					unscorable: pending.unscorable,
 				});
 				setPhase("result");
@@ -766,17 +769,14 @@ export function useCameraPractice({
 			const reasons = handTip ? result.reasons.filter(r => !HAND_REASONS.has(r)) : result.reasons;
 			const tips = (result.quality.usable ? mapCameraReasonsToVi(reasons) : cameraQualityTips(reasons)).map(label);
 			if (handTip) tips.unshift(handTip);
-			if (result.quality.fps > 0 && result.quality.fps < 8) {
-				tips.splice(0, tips.length,
-					t("yourDeviceProcessesFramesSecond", { fps: result.quality.fps.toFixed(1), mode: delegateRef.current ?? t("unspecified") }),
-					t("closeHeavyTabsAndApps"),
-						t("turnOnGraphicsAccelerationAnd"));
-			}
+			const slowDeviceMessage = result.quality.fps > 0 && result.quality.fps < 8
+				? t("yourDeviceProcessesFramesSecond", { fps: result.quality.fps.toFixed(1), mode: delegateRef.current ?? t("unspecified") })
+				: undefined;
 			// Unusable captures are feedback, not scored attempts; never pollute the server's best score.
 			if (!result.quality.usable) {
 				setPendingSubmission(null);
 				setUnscorableStreak(previous => previous + 1);
-				setCompleted({payload, rawAttempt: result, tips: tips.slice(0, 1), unscorable: true,
+				setCompleted({payload, rawAttempt: result, tips: tips.slice(0, 1), slowDeviceMessage, unscorable: true,
 					verdict: {passed: false, bypass: false, bestScore: null, unlocked: false}});
 				setPhase("result");
 				setStatusAnnouncement(t("couldnTScoreThisPractice2"));
@@ -786,6 +786,7 @@ export function useCameraPractice({
 				payload,
 				rawAttempt: result,
 				tips,
+				slowDeviceMessage,
 				unscorable: !result.quality.usable,
 			});
 		} catch (error) {
