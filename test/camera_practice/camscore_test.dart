@@ -187,11 +187,19 @@ void main() {
       final actual = matchSign(query, template);
       // Literal web results, not expectations computed by the Dart matcher.
       expect(actual.score, closeTo(expected['score'], 1e-12));
-      expect(actual.distance, closeTo(expected['distance'], 1e-12));
+      if (expected['distance'] == null) {
+        expect(actual.distance.isInfinite, isTrue);
+      } else {
+        expect(actual.distance, closeTo(expected['distance'], 1e-12));
+      }
       expect(actual.reasons, expected['reasons']);
       expect(actual.passed(.5), expected['passed']);
       if (row['template'] == 'camrev') {
-        final passes = ['camrevNormal', 'camrevPhase70'].contains(row['query']);
+        final passes = [
+          'camrevNormal',
+          'camrevPhase30',
+          'camrevPhase70',
+        ].contains(row['query']);
         expect(actual.passed(.5), passes);
         if (!passes) expect(actual.score, lessThan(.5));
       }
@@ -203,8 +211,14 @@ void main() {
         expect(actual.passed(.5), isTrue);
       }
       expect(actual.quality.usable, expected['quality']['usable']);
-      expect(actual.quality.scoreCap, expected['quality']['scoreCap']);
-      for (final entry in (expected['components'] as Map).entries) {
+      expect(actual.quality.scoreCap, expected['quality']['scoreCap'] ?? 1);
+      expect(
+        actual.quality.penaltyFactor,
+        closeTo(expected['quality']['penaltyFactor'] ?? 1, 1e-12),
+      );
+      expect(actual.quality.penalties, expected['quality']['penalties'] ?? []);
+      for (final entry
+          in (expected['components'] as Map? ?? const {}).entries) {
         expect(
           actual.components[entry.key],
           entry.value is num ? closeTo(entry.value, 1e-12) : entry.value,

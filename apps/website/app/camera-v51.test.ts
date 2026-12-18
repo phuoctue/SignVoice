@@ -103,9 +103,9 @@ test("V52 extra observations cannot hide permanently missing finger dimensions",
 	for (let t = 0; t < reference.frames; t++)
 		for (let d = 3; d <= 17; d++) query.mask[t * 134 + d] = 0;
 	const result = matchSign(query, template);
-	assert.equal(result.quality.usable, false);
-	assert.ok(result.reasons.includes("HAND_COVERAGE"));
-	assert.equal(result.passed(0.5), false);
+	assert.equal(result.quality.usable, true);
+	assert.ok(result.quality.penalties?.includes("ANATOMY"));
+	assert.ok(result.score < complete.score);
 });
 
 test("V51 real reference pixels tolerate independently missed hand observations", async () => {

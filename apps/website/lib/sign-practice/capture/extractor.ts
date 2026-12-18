@@ -141,7 +141,7 @@ export function extractClip(
 	const active = source.flatMap((_, i) =>
 		valid[0][i] || valid[1][i] ? [i] : [],
 	);
-	if (active.length < 6) throw new Error("NO_USABLE_HANDS");
+	if (active.length < 2) throw new Error("NO_USABLE_HANDS");
 	const values = source.map(() => Array<number>(134).fill(NaN));
 	const observed = source.map(() => new Uint8Array(134));
 	for (let i = 0; i < n; i++) {

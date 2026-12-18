@@ -132,8 +132,7 @@ void main() {
       'word': 'Chúc tết',
       'signTemplate': {
         'status': 'READY',
-        'url':
-            '/sign-media/tpl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json',
+        'url': '/sign-media/tpl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json',
         'version': '1',
       },
     };
@@ -229,6 +228,12 @@ void main() {
     }
 
     c.reasons = ['LOW_FPS'];
+    c.match = const MatchResult(
+      distance: double.infinity,
+      score: 0,
+      quality: MatchQuality(usable: false, fps: 2),
+      reasons: ['LOW_FPS'],
+    );
     c.notifyListeners();
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('camera-result-tip')), findsNothing);
@@ -300,8 +305,7 @@ void main() {
             definition: 'Đến thăm và nói lời chúc đầu năm mới.',
             signTemplate: {
               'status': 'READY',
-              'url':
-                  '/sign-media/tpl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json',
+              'url': '/sign-media/tpl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json',
               'version': '1',
             },
           ),
@@ -326,7 +330,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('camera-stage-frame')), findsNothing);
-    expect(find.byKey(const ValueKey('camera-review-enable-btn')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('camera-review-enable-btn')),
+      findsOneWidget,
+    );
     await capture('camui-flutter-review-idle-dark.png');
 
     expect(tester.takeException(), isNull);
@@ -358,9 +365,9 @@ void main() {
                         child: Builder(
                           builder: (context) {
                             final palette = CameraVisualPalette.of(context);
-                            final surface = Theme.of(
-                              context,
-                            ).colorScheme.surface;
+                            final surface = Theme.of(context)
+                                .colorScheme
+                                .surface;
                             final minRatio = highContrast ? 7.0 : 4.5;
                             final label =
                                 '${item.key} dark=$dark hc=$highContrast';
@@ -408,8 +415,7 @@ void main() {
         'word': 'Chúc tết',
         'signTemplate': {
           'status': 'READY',
-          'url':
-              '/sign-media/tpl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json',
+          'url': '/sign-media/tpl/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.json',
           'version': '1',
         },
       };
@@ -425,14 +431,10 @@ void main() {
 
         await tester.pumpWidget(
           MaterialApp(
-            theme: makeTheme(
-              dark: mode.dark,
-              highContrast: mode.highContrast,
-            ),
+            theme: makeTheme(dark: mode.dark, highContrast: mode.highContrast),
             builder: (context, child) => MediaQuery(
-              data: MediaQuery.of(
-                context,
-              ).copyWith(highContrast: mode.highContrast),
+              data: MediaQuery.of(context)
+                  .copyWith(highContrast: mode.highContrast),
               child: child!,
             ),
             home: Scaffold(

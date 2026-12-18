@@ -248,6 +248,24 @@ for (const [key, amplitude] of [['camrevPhase30', .3], ['camrevPhase70', .7]]) {
   queries[key] = query;
 }
 for (const key of ['camrevNormal', 'camrevReverse', 'camrevPhase30', 'camrevPhase70']) add(key, key, 'camrev');
+// CAMEASY: shared low-cadence and partial-hand diagnostics, without changing report payloads.
+for (const fps of [4, 5, 6.1]) {
+  const q = matcher.decodeTemplate(template);
+  queries[`cameasyFps${fps}`] = {...q, fps, capture:{...q.capture, fps}};
+  add(`cameasy fps ${fps}`, `cameasyFps${fps}`, 'correct');
+}
+for (const sourceFrames of [3, 4, 5]) {
+  const q = matcher.decodeTemplate(template);
+  queries[`cameasyFrames${sourceFrames}`] = {...q, capture:{...q.capture, sourceFrames}};
+  add(`cameasy frames ${sourceFrames}`, `cameasyFrames${sourceFrames}`, 'correct');
+}
+for (const missing of [8, 12, 16]) {
+  const q = matcher.decodeTemplate(template);
+  const seen = Array.from({length:q.frames},(_,t)=>t).filter(t=>q.mask[t*134+27]);
+  for (const t of seen.slice(0,missing)) q.mask.fill(0,t*134,t*134+63);
+  queries[`cameasyPartial${missing}`] = q;
+  add(`cameasy partial ${missing}`, `cameasyPartial${missing}`, 'correct');
+}
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions },

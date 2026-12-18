@@ -17,6 +17,8 @@ export const DEFAULT_MISSING_PENALTY = 0.5;
 const DELTA_CLIP = 2;
 /** Geometric mean of hand shape and path below this matches neither; the lowest reported real attempts (.31/.43) stay above it. */
 const MIN_JOINT_EVIDENCE = .33;
+// Confidence knee calibrated against genuine replays and the fixed lookalike panel.
+const PRACTICE_JOINT_CONFIDENCE = .69;
 /**
  * Dropping the template's rest frames also drops the protection they gave against wrong signs, so cropped comparisons need stronger evidence:
  * a higher shape/path floor, and, when the reference window barely moves (path agreement of two still hands is trivial), a hand shape floor.
@@ -33,7 +35,7 @@ const ONE_HAND_MAX_HEIGHT_OFFSET = .3;
 /**
  * A hand resting in view moves like detector jitter (motion energy about .04 on the owner's recording; the owner's genuine "chào" .12).
  * Below ONE_HAND_ACTIVE_MOTION the attempt is a still hand, which resembles many flat-hand templates, so only a near-perfect shape counts
- * (a learner who signs raises the hand, and that motion alone clears the line). A still hand facing a moving template (above ONE_HAND_STILL_REF) fails outright.
+ * (a learner who signs raises the hand, and that motion alone clears the line). A still hand facing a moving template receives a graded motion penalty.
  */
 const ONE_HAND_ACTIVE_MOTION = .08;
 const ONE_HAND_STILL_SHAPE = .9;
@@ -586,7 +588,7 @@ function result(
 }
 
 
-/** Wider distance tolerance and partial credit; capture/identity caps are applied separately. */
+/** Wider distance tolerance and partial credit; capture/identity penalties are applied separately. */
 export function componentScore(
  components: {handShape: number; pathShape: number; tempo: number; visibility: number; scoringVisibility?: number},
  scale = DEFAULT_SCORE_SCALE,
@@ -677,11 +679,11 @@ export function comparisonFrame(query: NormalizedClip, reference: NormalizedClip
  return {query:q,reference:r};
 }
 
-export function measureComponents(query: NormalizedClip, reference: NormalizedClip, oneHand = false) {
+export function measureComponents(query: NormalizedClip, reference: NormalizedClip, oneHand = false, observedOnly = false) {
  const pair=comparisonFrame(query,reference),q=pair.query,r=pair.reference;
  const distance=(start:number,end:number)=>{
   const mask=r.mask.map((v,i)=>i%134>=start&&i%134<end?v:i%134>=132?1:0);
-  return dtwDistance(q.features,r.features,{frames:q.frames,maxRun:DEFAULT_MAX_RUN,queryMask:q.mask,referenceMask:mask});
+  return dtwDistance(q.features,r.features,{visibleHandsOnly: observedOnly, frames:q.frames,maxRun:DEFAULT_MAX_RUN,queryMask:q.mask,referenceMask:mask});
  };
  const handShape=Math.exp(-distance(0,126)/.2), pathShape=Math.exp(-distance(126,130)/.3);
  const speedRatio=query.capture.durationMs/reference.capture.durationMs;
@@ -734,6 +736,9 @@ export function matchSign(
 	if (
 		query.frames !== reference.frames ||
 		query.dimensions !== FEATURE_DIMENSIONS ||
+		query.features.length !== query.frames * FEATURE_DIMENSIONS ||
+		query.mask.length !== query.features.length ||
+		query.mask.some((v, i) => (v !== 0 && v !== 1) || (v === 1 && !Number.isFinite(query.features[i]))) ||
 		!Number.isFinite(query.fps) ||
 		query.fps <= 0 ||
 		query.timestampsMs.length !== query.frames ||
@@ -748,8 +753,21 @@ export function matchSign(
 		query.capture.maxHandGapMs.some((v) => !Number.isFinite(v))
 	)
 		return result(Infinity, unusable, ["INVALID_INPUT"], scale);
+	if (query.capture.durationMs < 250 || query.capture.durationMs < (options.quality?.minDurationMs ?? 250))
+		return result(Infinity, unusable, ["TOO_SHORT"], scale);
+	if (motionEnergy(query) <= 1e-10)
+		return result(Infinity, unusable, ["FROZEN_INPUT"], scale);
+	// Check the full observed trajectory before optional crop/mirror selection can hide a reversal.
+	if (motionAgreement(query, reference, 0, true) > 1 - 1e-10 && motionAgreement(query, reference) < 1 - 1e-10)
+		return result(Infinity, unusable, ["REVERSED_PHASE"], scale);
+	const directionFactor = Math.min(1, Math.max(.1, 1 + 2 * (motionAgreement(query, reference) - motionAgreement(query, reference, 0, true) + .3)));
+	const finish = (r: MatchResult): MatchResult => directionFactor === 1 ? r : {
+		...r, score: r.score * directionFactor,
+		quality: {...r.quality, penaltyFactor: (r.quality.penaltyFactor ?? 1) * directionFactor, penalties: [...new Set([...(r.quality.penalties ?? []), "FULL_DIRECTION"])]},
+		passed: threshold => r.passed(threshold / directionFactor),
+	};
 	const active = activeHandSlot(reference);
-	if (active === null) return matchOriented(query, reference, template, options, scale, run);
+	if (active === null) return finish(matchOriented(query, reference, template, options, scale, run));
 	// One-handed sign: only the active hand is evidence, and the learner may use either hand (left-handed signers, mirrored cameras). This deliberately ignores template.allowMirror (false on every packed template).
 	const keptObserved = keepHand(reference, active);
 	const kept = fillHandGaps(keptObserved, active);
@@ -766,7 +784,7 @@ export function matchSign(
 	}
 	// Either hand is valid, so a missing hand is reported through visibility, never as "bring both hands".
 	if (best!.components) delete best!.components.missingHand;
-	return best!;
+	return finish(best!);
 }
 
 export function matchOriented(
@@ -850,7 +868,7 @@ function scoreAgainst(
 		referenceMask: scoringReference.mask,
 		referenceFaceOptional: Array.from({ length: reference.frames }, (_, t) => referenceHandNearFace(reference, t)),
 	});
-	const components = measureComponents(bridged, reference, oneHand);
+	const components = measureComponents(bridged, reference, oneHand, true);
 	const forwardMotion = motionAgreement(repaired, scoringReference, .45);
 	const reverseMotion = motionAgreement(repaired, scoringReference, 0, true);
 	// A bounded dropout may earn credit only when the observed sign and repaired motion agree.
@@ -868,39 +886,42 @@ function scoreAgainst(
 		components.handShape >= .8 && components.pathShape >= .75 && components.visibility >= .7 &&
 			forwardMotion > Math.max(0, reverseMotion),
 	);
-	// Identity evidence always uses original observations, never repaired coordinates.
-	// Preserve start/end evidence after removing framing offsets: similar fingers alone are insufficient.
-	if (Math.min(components.start, components.end) < (oneHand ? ONE_HAND_MIN_EDGE : .75)) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .69);
-	// Only garbage (almost no hand-shape agreement) is capped; everything else is scored by shape/path/tempo.
-	if (components.handShape < .2) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
-	// Shape and path must both carry evidence: one strong component cannot lift an attempt that matches neither (stricter against a cropped reference).
-	// A still hand (jitter only) or an unmeasurable height (no pose seen) leaves a flat resting hand indistinguishable from the sign: only a near-perfect shape counts.
+	const penalties = [...(quality.penalties ?? [])];
+	let factor = quality.penaltyFactor ?? 1;
+	const penalize = (reason: string, value: number) => {
+		if (value < 1) { penalties.push(reason); factor *= Math.max(0, value); }
+	};
+	const edge = Math.min(components.start, components.end);
+	penalize("DIRECTION", Math.min(1, Math.max(.1, 1 + 5 * (forwardMotion - reverseMotion + .7))));
+	penalize("ENDPOINTS", .8 + .2 * Math.min(1, edge / (oneHand ? ONE_HAND_MIN_EDGE : .75)));
 	let posedFrames = 0;
 	for (let t = 0; t < query.frames; t++) posedFrames += query.mask[t * 134 + 130];
 	const activity = oneHand && query.capture.poseCoverage < .8 && posedFrames >= ONE_HAND_MIN_POSE_FRAMES ? posedMotionEnergy(query) : quality.motion;
 	const still = oneHand && activity < ONE_HAND_ACTIVE_MOTION, height = components.heightOffset, blind = oneHand && height === undefined;
 	const heldStatic = still && !blind && staticSign && query.capture.durationMs >= ONE_HAND_STATIC_HOLD_MS;
-	if (components.handShape < (heldStatic ? Math.max(shapeFloor, ONE_HAND_STATIC_SHAPE) : still || blind ? Math.max(shapeFloor, ONE_HAND_STILL_SHAPE) : shapeFloor)) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
-	if (oneHand) {
-		// A hand held far below (or above) where the sign is made is not the sign.
-		if (height !== undefined && Math.abs(height) > ONE_HAND_MAX_HEIGHT_OFFSET) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
-		// A moving sign needs a moving hand: jitter on a still hand clears the old 0.2 x template motion floor.
-		if (still && quality.referenceMotion > ONE_HAND_STILL_REF && activity < ONE_HAND_MIN_MOTION_RATIO * quality.referenceMotion) {
-			if (!reasons.includes("INSUFFICIENT_MOTION")) reasons.push("INSUFFICIENT_MOTION");
-			quality.usable = false;
-			quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
-		}
+	const floor = Math.max(.2, heldStatic ? Math.max(shapeFloor, ONE_HAND_STATIC_SHAPE) : still || blind ? Math.max(shapeFloor, ONE_HAND_STILL_SHAPE) : shapeFloor);
+	penalize("HAND_SHAPE", Math.min(1, (components.handShape / floor) ** 8));
+	if (oneHand && height !== undefined) penalize("HAND_HEIGHT", Math.min(1, (ONE_HAND_MAX_HEIGHT_OFFSET / Math.max(ONE_HAND_MAX_HEIGHT_OFFSET, Math.abs(height))) ** 2));
+	if (still && quality.referenceMotion > ONE_HAND_STILL_REF)
+		penalize("MOTION", Math.min(1, (activity / (ONE_HAND_MIN_MOTION_RATIO * quality.referenceMotion)) ** 2));
+	penalize("JOINT_EVIDENCE", Math.min(1, (Math.sqrt(components.handShape * components.pathShape) / Math.max(joint, PRACTICE_JOINT_CONFIDENCE)) ** 4));
+	if ((components.scoringVisibility ?? components.visibility) < 1) penalties.push("TRACKING_VISIBILITY");
+	penalize("VISIBILITY", .5 + .5 * Math.min(1, components.visibility / .5));
+	if (!Number.isFinite(distance)) { reasons.push("INVALID_DISTANCE"); quality.usable = false; }
+	let finalScore = quality.usable && Number.isFinite(distance) && quality.coverage > 0
+		? componentScore(components, scale) * factor : 0;
+	// Preserve previously sufficient observations while grading weaker evidence continuously.
+	const canPreserve = factor < 1 && quality.usable && (quality.penalties?.length ?? 0) === 0 && query.capture.sourceFrames >= 6 &&
+		(!oneHand || height === undefined || Math.abs(height) <= ONE_HAND_MAX_HEIGHT_OFFSET) &&
+		!(still && quality.referenceMotion > ONE_HAND_STILL_REF && activity < ONE_HAND_MIN_MOTION_RATIO * quality.referenceMotion);
+	if (canPreserve) {
+		const originalComponents = bridged.mask.some((v, i) => !v && reference.mask[i] && i % 134 < 130) ? measureComponents(bridged, reference, oneHand) : components;
+		const established = originalComponents.handShape >= floor && originalComponents.visibility >= .5 && Math.sqrt(originalComponents.handShape * originalComponents.pathShape) >= joint;
+		const establishedScore = Math.min(edge < (oneHand ? ONE_HAND_MIN_EDGE : .75) ? .69 : 1, componentScore(originalComponents, scale));
+		if (established && establishedScore > finalScore) { finalScore = establishedScore; penalties.push("ESTABLISHED_EVIDENCE"); }
 	}
-	if (Math.sqrt(components.handShape * components.pathShape) < joint) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
-	const raw = result(rawDistance, quality, [], scale, query.capture.durationMs < 1000 && query.capture.durationMs < 0.75 * reference.capture.durationMs);
-	if (!Number.isFinite(distance)) {
-		reasons.push("INVALID_DISTANCE");
-		quality.usable = false;
-	}
-	// Missing whole hands earn feedback, never a pass; visible palms cannot hide absent fingers.
- if (components.visibility < .5) quality.scoreCap = Math.min(quality.scoreCap ?? 1, .49);
- const finalScore = Number.isFinite(distance) && quality.coverage > 0 && !reasons.includes("HAND_COVERAGE")
-  ? Math.min(quality.scoreCap ?? 1, componentScore(components, scale)) : 0;
+	quality.penalties = [...new Set(penalties)];
+	quality.penaltyFactor = componentScore(components, scale) > 0 ? finalScore / componentScore(components, scale) : 0;
  return {
   score: finalScore, distance: quality.coverage === 0 ? Infinity : distance, quality, reasons, components,
   passed: threshold => quality.usable && reasons.length === 0 && Number.isFinite(distance) &&

@@ -9,7 +9,7 @@ import type {
 export const DEFAULT_QUALITY_POLICY: Readonly<QualityPolicy> = Object.freeze({
 	minCoverage: 0.5,
 	minPoseCoverage: 0,
-	minFps: 8,
+	minFps: 4,
 	minDurationMs: 250,
 	minSourceFrames: 4,
 	maxGapMs: 250,
@@ -93,18 +93,16 @@ export function assessQuality(
 	)
 		reasons.push("REFERENCE_FRAME_MISMATCH");
 	if (
-		query.capture.sourceFrames < policy.minSourceFrames ||
 		query.capture.durationMs < policy.minDurationMs
 	)
 		reasons.push("TOO_SHORT");
-	// Packed templates resample to 32 observations; do not demand more temporal evidence than the reference.
+	// Slow capture lowers confidence without hiding numeric feedback.
 	const fpsFloor =
-		overrides.minFps ??
-		Math.max(4, Math.min(policy.minFps, template.fps) * 0.8);
+		policy.minFps;
 	if (query.capture.fps < fpsFloor) reasons.push("LOW_FPS");
 	if (query.capture.poseCoverage < policy.minPoseCoverage)
 		reasons.push("POSE_COVERAGE");
-	let alignedCoverage = 1;
+	let alignedCoverage = 1, anatomyCoverage = 1;
 	let coverage = 1,
 		requiredHands = 0;
 	let missingAnatomy = false, incompleteAnatomy = false;
@@ -158,6 +156,10 @@ export function assessQuality(
 				);
 				if (presentFeatures[d] / requiredFeatures[d] < featureFloor)
 					reasons.push("HAND_COVERAGE");
+			}
+			if (alignedPresent > 0) {
+				const expected = requiredFeatures.reduce((sum, n) => sum + Math.min(n, alignedPresent), 0);
+				anatomyCoverage = Math.min(anatomyCoverage, presentFeatures.reduce((sum, n) => sum + n, 0) / Math.max(1, expected));
 			}
 			referenceGap = Math.max(
 				referenceGap,
@@ -242,16 +244,25 @@ export function assessQuality(
 	});
 	const strictCoverage = coverage;
 	coverage = Math.max(...visible);
-	const soft = new Set(["HAND_GAP", "MISSING_PHASE", "REVERSED_PHASE"]);
-	if (coverage >= policy.minCoverage && !missingAnatomy) soft.add("HAND_COVERAGE");
-	const partialEvidence = alignedCoverage >= policy.minCoverage && strictCoverage >= policy.minCoverage && !missingAnatomy && !incompleteAnatomy;
-	// Strong shape and path evidence tolerate imprecise start/end phases.
-	const capReasons = reasons.filter(reason => !(coherentPhase && (reason === "MISSING_PHASE" || reason === "REVERSED_PHASE")) && (reason !== "HAND_COVERAGE" || !partialEvidence));
-	const unique = [...new Set(reasons)].filter(reason => !soft.has(reason));
+	const hard = new Set(["INVALID_POLICY", "INVALID_INPUT", "TEMPLATE_UNUSABLE", "DOMINANT_HAND_NOT_ALLOWED", "REFERENCE_FRAME_MISMATCH", "TOO_SHORT", "TEMPLATE_MISSING_HANDS", "FROZEN_INPUT"]);
+	const unique = [...new Set(reasons)].filter(reason => hard.has(reason));
+	const penalties = [...new Set(reasons.filter(reason => !hard.has(reason) && !(coherentPhase && ["MISSING_PHASE", "REVERSED_PHASE"].includes(reason)) &&
+			(reason !== "HAND_COVERAGE" || strictCoverage < policy.minCoverage || missingAnatomy || incompleteAnatomy || alignedCoverage < policy.minCoverage)))];
+	let penaltyFactor = anatomyCoverage ** 2;
+	if (anatomyCoverage < 1) penalties.push("ANATOMY");
+	if (penalties.includes("HAND_COVERAGE")) penaltyFactor *= .65 + .35 * Math.min(1, strictCoverage);
+	if (penalties.includes("HAND_GAP")) penaltyFactor *= overrides.maxGapMs === undefined ? .9 : Math.min(1, overrides.maxGapMs / Math.max(...query.capture.maxHandGapMs));
+	if (penalties.includes("LOW_FPS")) penaltyFactor *= Math.min(1, query.capture.fps / fpsFloor) ** 2;
+	if (penalties.includes("MISSING_PHASE") || penalties.includes("REVERSED_PHASE")) penaltyFactor *= .85;
+	if (query.capture.sourceFrames < 6) {
+		penalties.push("SOURCE_FRAMES");
+		penaltyFactor *= .8 + .2 * query.capture.sourceFrames / 6;
+	}
 	return {
 		quality: {
 			usable: unique.length === 0,
-			scoreCap: capReasons.length > 0 || strictCoverage < policy.minCoverage || query.capture.sourceFrames < 6 ? 0.49 : 1,
+			scoreCap: unique.length ? 0 : 1,
+			penaltyFactor, penalties,
 			coverage,
 			poseCoverage: query.capture.poseCoverage,
 			fps: query.capture.fps,

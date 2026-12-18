@@ -188,7 +188,7 @@ void main() {
           referenceFps: 10.0,
           gap: 0.0,
           overrides: <String, double>{},
-          usable: false,
+          usable: true,
         ),
         (
           name: 'low reference retains 4 fps floor',
@@ -212,7 +212,7 @@ void main() {
           referenceFps: 4.0,
           gap: 0.0,
           overrides: <String, double>{},
-          usable: false,
+          usable: true,
         ),
         (
           name: '7 fps / 10 reference',
@@ -236,7 +236,7 @@ void main() {
           shifted: false,
           gap: 0.0,
           overrides: <String, double>{},
-          usable: false,
+          usable: true,
         ),
         (
           name: 'sparse pose is optional by default',
@@ -320,7 +320,7 @@ void main() {
           shifted: false,
           gap: 0.0,
           overrides: <String, double>{'minFps': 8},
-          usable: false,
+          usable: true,
         ),
       ];
       for (final v in cases) {
@@ -375,7 +375,8 @@ void main() {
         );
         expect(result.quality.usable, v.usable, reason: v.name);
         if (v.missingFinger || v.gap == 286 || v.gap == 250.01) {
-          expect(result.quality.scoreCap, .49, reason: v.name);
+          expect(result.quality.scoreCap, 1, reason: v.name);
+          expect(result.quality.penaltyFactor, lessThan(1), reason: v.name);
         }
         actual.add(result);
         scores.add(

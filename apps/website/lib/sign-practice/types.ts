@@ -104,6 +104,9 @@ export interface QualityPolicy {
 }
 export interface MatchQuality {
 	scoreCap?: number;
+	/** Local diagnostics only; never included in attempt/report payloads. */
+	penaltyFactor?: number;
+	penalties?: string[];
 	usable: boolean;
 	coverage: number;
 	poseCoverage: number;

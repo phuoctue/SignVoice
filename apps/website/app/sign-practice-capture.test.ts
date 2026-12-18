@@ -140,7 +140,7 @@ test("active span removes resting ends and rejects a frozen or too short attempt
 		frozen.push({ ...seed, timestampMs: i * 100 }, 1);
 	assert.ok(frozen.finish().reasons.includes("FROZEN_INPUT"));
 	const short = new ActiveSpan();
-	for (const frame of frames().slice(0, 3)) short.push(frame, 1);
+	for (const [i, frame] of frames().slice(0, 3).entries()) short.push({...frame, timestampMs:i*100}, 1);
 	assert.ok(short.finish().reasons.includes("TOO_SHORT"));
 });
 

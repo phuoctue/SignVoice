@@ -67,6 +67,12 @@ globalThis.__cameraCaptureTest = {
       tick(300);
       assert.equal(view.recordingMs, 300, 'HUD clock must start with hand evidence');
       if (process.argv[2] === 'UNSCORABLE') return {score:.1,durationMs:3200,reasons:['HAND_COVERAGE','HAND_GAP','LOW_FPS'],quality:{usable:false,coverage:.9,poseCoverage:1,fps:3.2,durationMs:3200,motion:.05,referenceMotion:.06}};
+      if (process.argv[2].startsWith('LOW_FPS_')) return {
+        score: process.argv[2] === 'LOW_FPS_PASS' ? .94 : .4, durationMs: 3200,
+        reasons: process.argv[2] === 'LOW_FPS_PASS' ? [] : ['HAND_COVERAGE'],
+        components: {missingHand: process.argv[2] === 'LOW_FPS_PASS' ? undefined : 'left'},
+        quality: {usable:true,coverage:.95,poseCoverage:.96,fps:6.1,durationMs:3200,motion:.05,referenceMotion:.06},
+      };
       return { score: .94, durationMs: 3200, reasons: [], quality: {
         usable: true, coverage: .95, poseCoverage: .96, fps: 12, durationMs: 3200, motion: .05, referenceMotion: .06,
       } };
@@ -136,8 +142,8 @@ const request = async (path, decode, options) => {
   let data;
   if (options?.method === 'POST') {
     const posts = requests.filter(row => row.method === 'POST');
-    if (posts.length === 1 && !unavailable) throw code === 'NETWORK' ? new TypeError('offline') : new ApiError(code === '429' ? 429 : 409, code);
-    data = { passed: options.body.outcome !== 'BYPASS', bypass: options.body.outcome === 'BYPASS', unlocked: true, bestScore: null, ...(options.body.bypassReason ? {bypassReason: options.body.bypassReason} : {}) };
+    if (posts.length === 1 && !unavailable && !code.startsWith('LOW_FPS_')) throw code === 'NETWORK' ? new TypeError('offline') : new ApiError(code === '429' ? 429 : 409, code);
+    data = { passed: options.body.outcome !== 'BYPASS' && code !== 'LOW_FPS_HAND_RETRY', bypass: options.body.outcome === 'BYPASS', unlocked: true, bestScore: null, ...(options.body.bypassReason ? {bypassReason: options.body.bypassReason} : {}) };
   } else {
     await refreshGate;
     data = path.endsWith('/camera-policy') ? { ...policy, allowedTemplateStatuses: ['READY'] } : {
@@ -196,7 +202,20 @@ try {
     assert.equal(view.completed.verdict.bestScore, null);
     assert.equal(requests.filter(row => row.method === 'POST').length, 0, 'unscorable must not contaminate persisted best score');
     assert.equal(receipts.length, 0, 'unscorable must not unlock or update parent score');
-    assert.match(view.completed.tips[0], /3[.,]2 khung\/giây.*CPU/, 'diagnostics must remain visible before collapsed hints');
+    assert.match(view.completed.slowDeviceMessage, /3[.,]2 khung\/giây.*CPU/, 'diagnostics must remain separate from hand guidance');
+    console.log(JSON.stringify({code,phase:view.phase}));
+  } else if (code.startsWith('LOW_FPS_')) {
+    assert.equal(view.phase, 'result');
+    assert.equal(view.completed.unscorable, false);
+    assert.equal(view.completed.verdict.passed, code === 'LOW_FPS_PASS');
+    assert.equal(view.completed.payload.score, code === 'LOW_FPS_PASS' ? .94 : .4);
+    assert.match(view.completed.slowDeviceMessage, /6[.,]1 khung\/giây.*CPU/);
+    assert.ok(view.completed.tips.every(tip => !/khung\/giây|đồ họa|ứng dụng/i.test(tip)), 'FPS notes must not replace hand guidance');
+    if (code === 'LOW_FPS_HAND_RETRY') {
+      assert.equal(view.completed.rawAttempt.components.missingHand, 'left');
+      assert.ok(view.completed.tips.length > 0, 'retain hand guidance');
+    }
+    assert.equal(requests.filter(row => row.method === 'POST').length, 1);
     console.log(JSON.stringify({code,phase:view.phase}));
   } else {
   let posts = requests.filter(row => row.method === 'POST');
