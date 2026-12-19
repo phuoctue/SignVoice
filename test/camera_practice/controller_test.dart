@@ -178,6 +178,54 @@ void main() {
     );
   }
 
+  testWidgets('short movement stays local and can be retaken', (tester) async {
+    final service = CameraService(), source = FakeLandmarkSource();
+    final c = makeController(service, source);
+    await tester.runAsync(c.prepare);
+    c.record();
+    await tester.pump(const Duration(seconds: 3));
+    for (final frame in raw().frames.take(2)) {
+      source.events.add(
+        LandmarkFrame(
+          timestampMs: frame.timestampMs,
+          aspect: 1,
+          hands: frame.hands,
+          pose: frame.pose,
+        ),
+      );
+    }
+    await tester.runAsync(c.finish);
+    expect(c.phase, CameraPracticePhase.result);
+    expect(c.reasons, ['TOO_SHORT']);
+    expect(service.bodies, isEmpty);
+    await tester.runAsync(c.prepare);
+    expect(c.phase, CameraPracticePhase.ready);
+    await tester.runAsync(() => c.cancel());
+    c.dispose();
+    await tester.runAsync(source.events.close);
+  });
+
+  test('invalid metrics discard the attempt and offer a retake', () async {
+    final service = CameraService()
+      ..failure = ValidationException(
+        message: 'invalid',
+        code: 'INVALID_CAMERA_METRICS',
+      );
+    final source = FakeLandmarkSource(), c = makeController(service, source);
+    c.pending = {'attemptId': 'attempt', 'outcome': 'FAIL'};
+    await c.retrySubmission();
+    expect(c.phase, CameraPracticePhase.result);
+    expect(c.reasons, contains('NO_HANDS'));
+    expect(c.error, isNull);
+    expect(c.pending, isNull);
+    expect(c.reportAttempt, isNull);
+    expect(c.verdict, isNull);
+    await c.retrySubmission();
+    expect(service.bodies, hasLength(1));
+    c.dispose();
+    await source.events.close();
+  });
+
   test('double activation preserves the same pending attempt after a lost response', () async {
     final service = CameraService()..offline = true,
         source = FakeLandmarkSource(),

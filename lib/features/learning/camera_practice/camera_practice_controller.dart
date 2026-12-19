@@ -403,6 +403,10 @@ class CameraPracticeController extends ChangeNotifier {
         reasons = match!.reasons;
       }
       segment.frames.clear();
+      if (reasons.contains('NO_HANDS') || reasons.contains('TOO_SHORT')) {
+        _showCaptureRetry();
+        return;
+      }
       final usable = match?.quality.usable == true && reasons.isEmpty;
       final score = usable ? (match!.score * 10000).round() / 10000 : 0.0;
       final quality = match?.quality.scalar ?? 0.0;
@@ -447,6 +451,15 @@ class CameraPracticeController extends ChangeNotifier {
         _phase(CameraPracticePhase.error);
       }
     }
+  }
+
+  void _showCaptureRetry() {
+    pending = null;
+    reportAttempt = null;
+    match = null;
+    verdict = null;
+    unscorableStreak++;
+    _phase(CameraPracticePhase.result);
   }
 
   String? get unavailableReason {
@@ -548,6 +561,11 @@ class CameraPracticeController extends ChangeNotifier {
         return;
       }
       final api = e is ApiException ? e : null;
+      if (api?.statusCode == 400 && api?.code == 'INVALID_CAMERA_METRICS') {
+        reasons = const ['NO_HANDS'];
+        _showCaptureRetry();
+        return;
+      }
       if (api?.statusCode == 429) {
         waiting = true;
         _cooldown?.cancel();
@@ -577,8 +595,11 @@ class CameraPracticeController extends ChangeNotifier {
           api?.code == 'SESSION_CHANGED') {
         pending = null;
         error = 'Phiên học đã kết thúc. Hãy mở lại bài học sau khi đăng nhập.';
-      } else {
+      } else if (e is NetworkException) {
         error = 'Chưa gửi được kết quả. Bài tiếp theo vẫn khóa; hãy gửi lại cùng lượt khi có mạng.';
+      } else {
+        pending = null;
+        error = 'Chưa gửi được kết quả. Hãy thử lại.';
       }
       _phase(CameraPracticePhase.error);
     } finally {

@@ -259,7 +259,7 @@ void main() {
       expect(speechDeco.color, isNot(const Color(0xFF0D9488)));
       expect(speechDeco.color, isNot(const Color(0xFF0F766E)));
 
-      final speechTitle = tester.widget<Text>(find.text('Giọng nói → Hình ảnh'));
+      final speechTitle = tester.widget<Text>(find.text('Giọng nói → Ký hiệu'));
       expect(speechTitle.style?.color, expectedScheme.onSecondary);
 
       expect(tester.takeException(), isNull);

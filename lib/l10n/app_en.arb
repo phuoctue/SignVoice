@@ -4342,7 +4342,7 @@
     }
   },
   "restEnabling": "Enabling…",
-  "restSpeechImages": "Speech → Images",
+  "learnNoHandsRetry": "No hands detected. Try again.",
   "restSaveSettings": "Save settings",
   "restTryAShorterNameOrADifferentSpelling": "Try a shorter name or a different spelling.",
   "restP0P1YouRetainAllYourDataAnd": "{p0}. {p1} You retain all your data and can edit the collection.",

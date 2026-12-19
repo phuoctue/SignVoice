@@ -545,8 +545,11 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
     }
 
     final phase = ctrl?.phase ?? CameraPracticePhase.idle;
+    final retryCapture =
+        phase == CameraPracticePhase.result && ctrl?.verdict == null;
     final showStage =
         _cameraTurnedOn &&
+        !retryCapture &&
         phase != CameraPracticePhase.idle &&
         phase != CameraPracticePhase.error;
     final liveCamera =
@@ -648,9 +651,16 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
               label: Text(context.l10n.learnSelfCheckSwitchBtn),
             ),
           ],
-        ] else if (!_cameraTurnedOn ||
+        ] else if (retryCapture ||
+            !_cameraTurnedOn ||
             phase == CameraPracticePhase.idle ||
             phase == CameraPracticePhase.error) ...[
+          if (retryCapture)
+            Notice(
+              ctrl!.reasons.contains('NO_HANDS')
+                  ? context.l10n.learnNoHandsRetry
+                  : context.l10n.learnTheMotionWasTooShortCompleteThe,
+            ),
           FilledButton.icon(
             key: const ValueKey('camera-review-enable-btn'),
             style: FilledButton.styleFrom(
@@ -661,7 +671,9 @@ class _CameraReviewStageCardState extends State<CameraReviewStageCard>
             ),
             onPressed: widget.busy ? null : _turnOnCamera,
             icon: const Icon(Icons.videocam_rounded),
-            label: Text(context.l10n.learnTurnOnCamera),
+            label: Text(
+              retryCapture ? context.l10n.retry : context.l10n.learnTurnOnCamera,
+            ),
           ),
           if (widget.onForceSelfCheck != null) ...[
             const SizedBox(height: 8),

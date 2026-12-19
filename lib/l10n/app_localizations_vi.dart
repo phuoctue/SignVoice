@@ -6287,7 +6287,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get restEnabling => 'Đang bật…';
 
   @override
-  String get restSpeechImages => 'Giọng nói → Hình ảnh';
+  String get learnNoHandsRetry => 'Không thấy tay. Hãy thử lại.';
 
   @override
   String get restSaveSettings => 'Lưu cài đặt';

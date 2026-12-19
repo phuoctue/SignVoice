@@ -265,6 +265,8 @@ class _CameraPracticePanelState extends State<CameraPracticePanel>
           ? context.l10n.learnCameraNotApplicable
           : c.verdict?.passed == true
           ? context.l10n.learnCameraPracticePassed
+          : c.reasons.contains('NO_HANDS')
+          ? context.l10n.learnNoHandsRetry
           : c.reasons.contains('LOW_FPS')
           ? context.l10n.learnThisAttemptMayNotAccuratelyReflectYour
           : c.match?.quality.usable == true

@@ -128,7 +128,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(c.phase, CameraPracticePhase.result);
       expect(c.reasons, contains('NO_HANDS'));
-      expect(service.bodies.single['outcome'], 'FAIL');
+      expect(service.bodies, isEmpty);
+      expect(find.text('Không thấy tay. Hãy thử lại.'), findsOneWidget);
+      expect(find.text('Thử lại'), findsOneWidget);
       expect(find.byKey(const ValueKey('camera-result-tip')), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const ValueKey('camera-result-retry')),

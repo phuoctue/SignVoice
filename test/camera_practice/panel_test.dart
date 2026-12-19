@@ -8,6 +8,7 @@ import 'package:sign_voice/features/learning/camera_practice/camera_practice_vis
 import 'package:sign_voice/features/learning/camera_practice/landmark_frame.dart';
 
 import 'controller_test.dart';
+import 'matcher_test.dart' show raw;
 
 import 'package:sign_voice/services/api/api_exception.dart';
 
@@ -92,10 +93,21 @@ void main() {
           find.text('Đang thu ký hiệu. Làm đủ động tác rồi hạ tay.'),
           findsOneWidget,
         );
-        await tester.pump(const Duration(seconds: 13));
-        await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+        for (final frame in raw().frames) {
+          source.events.add(
+            LandmarkFrame(
+              timestampMs: frame.timestampMs,
+              aspect: 1,
+              hands: frame.hands,
+              pose: frame.pose,
+            ),
+          );
+        }
+        final dynamic state = tester.state(find.byType(CameraPracticePanel));
+        final controller = state.c as CameraPracticeController;
+        await tester.runAsync(controller.finish);
         await tester.pumpAndSettle();
-        expect(service.bodies.single['outcome'], 'FAIL');
+        expect(service.bodies.single['outcome'], 'PASS');
         expect(find.text('Gửi lại kết quả cùng lượt'), findsNothing);
         expect(find.text('Tải lại bài học'), findsOneWidget);
         await tester.ensureVisible(find.text('Tải lại bài học'));

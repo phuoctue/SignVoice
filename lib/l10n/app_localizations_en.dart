@@ -6456,7 +6456,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get restEnabling => 'Enabling…';
 
   @override
-  String get restSpeechImages => 'Speech → Images';
+  String get learnNoHandsRetry => 'No hands detected. Try again.';
 
   @override
   String get restSaveSettings => 'Save settings';
