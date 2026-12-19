@@ -5,8 +5,7 @@ export default {
   settingsRecognitionGroup: "Nhận diện",
   settingsSpeechGroup: "Dịch & giọng đọc",
   translationLanguage: "Ngôn ngữ dịch câu",
-  usingEnglishVoice: "Thiết bị thiếu giọng Tiếng Việt. Đang dùng giọng English.",
-  usingVietnameseVoice: "Thiết bị thiếu giọng English. Đang dùng giọng Tiếng Việt.",
+  usingVietnameseVoice: "Văn bản tiếng Việt sẽ được đọc bằng giọng Việt.",
 
   candidateResultsReady: "Chọn kết quả nhận diện: {signs}.",
   recognitionCandidates: "Chọn kết quả nhận diện",
