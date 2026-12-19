@@ -107,11 +107,11 @@ test("only a matching ACK unlocks a fresh frame and queued bytes block capture",
   assert.equal(socket.sent.length, 1);
   socket.bufferedAmount = 0;
   await tick();
-  socket.message({ type: "result", hands: 1, confirmed: "a", landmarks: [[1, 2]] });
+  socket.message({ type: "result", sequence: 0, timestamp_ms: performance.timeOrigin + 120, hands: 1, confirmed: "a", landmarks: [[1, 2]] });
   socket.message({ type: "frame_received", sequence: 99 });
   await tick();
   assert.equal(socket.sent.length, 2);
-  assert.deepEqual(state.results, [{ hands: 1, label: "a", candidates: [{ label: "a", score: null }], landmarks: [[1, 2]], opencv: undefined }]);
+  assert.deepEqual(state.results, [{ sequence: 0, sampledAt: 120, hands: 1, label: "a", candidates: [{ label: "a", score: null }], landmarks: [[1, 2]], opencv: undefined }]);
   socket.message({ type: "frame_received", sequence: 0 });
   await tick();
   assert.equal(socket.sent.length, 3);

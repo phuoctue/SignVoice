@@ -8,7 +8,7 @@ import type { SignCandidate } from "../sign-candidates";
 export type AslCallbacks = {
   ready(controls: Pick<Recognizer, "reset" | "flush">): void;
   capturing(): boolean;
-  frame(frame: Frame, hands: number): void;
+  frame(frame: Frame, hands: number, sampledAt: number): void;
   result(word: string | null, notSure: boolean, candidates: SignCandidate[]): void;
   error(): void;
 };
@@ -52,7 +52,7 @@ export async function startAsl(video: () => HTMLVideoElement | null, signal: Abo
       callbacks.ready(recognizer);
       tracker?.start(element, tracked => {
         if (lifetime.signal.aborted) return;
-        callbacks.frame(tracked.frame, handCount(tracked.frame));
+        callbacks.frame(tracked.frame, handCount(tracked.frame), tracked.t);
         if (callbacks.capturing()) recognizer?.push(tracked);
       }, () => { if (!lifetime.signal.aborted) callbacks.error(); cancel(); });
     };

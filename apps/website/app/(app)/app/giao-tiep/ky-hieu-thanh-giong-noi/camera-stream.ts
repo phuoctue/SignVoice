@@ -7,7 +7,7 @@ import { readSignCandidates, type SignCandidate } from "../../../../../lib/sign-
 
 export type CameraMode = "words" | "letters" | "digits" | "all";
 export type StreamState = "connecting" | "ready" | "offline" | "busy" | "timeout" | "expired";
-export type CameraResult = { hands: number; label: string | null; candidates: SignCandidate[]; landmarks: unknown; opencv: unknown };
+export type CameraResult = { sequence: number; sampledAt: number; hands: number; label: string | null; candidates: SignCandidate[]; landmarks: unknown; opencv: unknown };
 
 type Socket = Pick<WebSocket, "addEventListener" | "readyState" | "bufferedAmount" | "send" | "close">;
 type StreamOptions = {
@@ -100,6 +100,8 @@ export function openCameraStream({ mode, signal, issueTicket, openSocket, captur
           clearTimeout(deadline);
         } else if (message?.type === "result" && pump !== undefined && typeof message.hands === "number") {
           onResult({
+            sequence: typeof message.sequence === "number" && Number.isSafeInteger(message.sequence) ? message.sequence : -1,
+            sampledAt: typeof message.timestamp_ms === "number" ? message.timestamp_ms - performance.timeOrigin : -Infinity,
             hands: message.hands,
             candidates: readSignCandidates(message.candidates, message.confirmed, message.score),
             label: typeof message.confirmed === "string" ? message.confirmed.trim() || null : null,

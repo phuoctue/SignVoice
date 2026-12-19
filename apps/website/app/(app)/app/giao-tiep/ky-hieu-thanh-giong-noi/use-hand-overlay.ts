@@ -5,26 +5,40 @@ import { drawHands, type Hand, readServiceHands } from "./hand-landmarks";
 const frameIntervalMs = 60;
 
 /** Service points stand in until the in-browser detector is ready, and whenever it cannot run. */
-export function useHandOverlay(video: RefObject<HTMLVideoElement | null>, active: boolean, onHands: (hands: Hand[]) => void) {
+export function useHandOverlay(video: RefObject<HTMLVideoElement | null>, active: boolean, onHands: (hands: Hand[], sampledAt: number) => void) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const browser = useRef(false);
   const lastService = useRef(-Infinity);
+  const expiry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const report = useRef(onHands);
   report.current = onHands;
 
-  const draw = useCallback((hands: Hand[]) => {
+  const clear = useCallback(() => {
+    clearTimeout(expiry.current);
+    const layer = canvas.current;
+    if (layer) drawHands(layer, [], layer.width, layer.height);
+  }, []);
+
+  useEffect(() => () => clearTimeout(expiry.current), []);
+
+  const draw = useCallback((hands: Hand[], sampledAt: number) => {
     const { videoWidth = 0, videoHeight = 0 } = video.current ?? {};
     if (canvas.current && videoWidth && videoHeight) {
       drawHands(canvas.current, hands, videoWidth, videoHeight);
-      report.current(hands);
+      clearTimeout(expiry.current);
+      if (hands.length) expiry.current = setTimeout(() => {
+        clear();
+        report.current([], performance.now());
+      }, 400);
+      report.current(hands, sampledAt);
     }
-  }, [video]);
+  }, [clear, video]);
 
-  const drawService = useCallback((landmarks: unknown, capturing: boolean) => {
+  const drawService = useCallback((landmarks: unknown, capturing: boolean, sampledAt: number) => {
     const element = video.current;
     if (capturing) lastService.current = performance.now();
     if ((capturing || !browser.current) && element?.videoWidth && element.videoHeight) {
-      draw(readServiceHands(landmarks, element.videoWidth, element.videoHeight));
+      draw(readServiceHands(landmarks, element.videoWidth, element.videoHeight), sampledAt);
     }
   }, [draw, video]);
 
@@ -70,7 +84,7 @@ export function useHandOverlay(video: RefObject<HTMLVideoElement | null>, active
         else {
           busy = false;
           browser.current = true;
-          if (performance.now() - lastService.current >= 300) draw(data);
+          if (performance.now() - lastService.current >= 300) draw(data, last);
         }
       };
     }
@@ -78,5 +92,5 @@ export function useHandOverlay(video: RefObject<HTMLVideoElement | null>, active
     return release;
   }, [active, draw, video]);
 
-  return { canvas, draw, drawService, browser };
+  return { canvas, draw, drawService, browser, clear };
 }
