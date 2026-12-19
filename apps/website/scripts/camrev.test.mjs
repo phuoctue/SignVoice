@@ -50,7 +50,17 @@ test('CAMREV rejects reverse and grades partial/normal movement in shared parity
     if (/^v6 (fast|slow) /.test(name)) assert.equal(result.components.tempo, 1, name);
   }
   const negatives = vectors.cases.filter(row => row.query.startsWith('reject'));
-  assert.equal(negatives.length, 16);
+  assert.equal(negatives.length, 22);
+  assert.equal(vectors.rawGaps.length, 88);
+  for (const row of vectors.rawGaps) {
+    const label = JSON.stringify(row);
+    if (row.seed === undefined) assert.ok(row.usable && row.score >= .5, label);
+    else {
+      assert.equal(row.score, 0, label);
+      assert.equal(row.usable, false, label);
+      assert.deepEqual(row.reasons, ['FROZEN_INPUT'], label);
+    }
+  }
   for (const {name, result} of negatives) {
     assert.equal(result.passed, false, name);
     assert.ok(result.score < .5, name + ' scored ' + result.score);

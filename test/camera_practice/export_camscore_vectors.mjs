@@ -347,17 +347,56 @@ for (let i = 0; i < 145; i++) {
     hands: heldFrame.hands.map(hand => hand.map(([x, y, z]) => [x + (i % 2) * .004, y, z]))}, owner.aspect);
 }
 rejectBoth('rejectCaptureJitter', extract(span.finish().frames), 'trackingGap3');
-for (const amplitude of [.00225, .003]) {
+function noisyHold(amplitude, seed, gap = 0) {
   const noisy = new ActiveSpan('dynamic', 3500);
-  let seed = 42;
   const noise = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1;
   for (let i = 0; i < 145; i++) {
     noisy.push({...heldFrame, timestampMs: i * 1000 / 24,
+      pose: dropShoulders(heldFrame, i - 70, gap),
       hands: heldFrame.hands.map(hand => hand.map(([x, y, z]) =>
         [x + amplitude * noise(), y + amplitude * noise(), z]))}, owner.aspect);
   }
-  rejectBoth('rejectLandmarkNoise' + amplitude, extract(noisy.finish().frames), 'trackingGap3');
+  return extract(noisy.finish().frames);
 }
+function dropShoulders(frame, offset, gap) {
+  return frame.pose.map((p, j) => (j === 11 || j === 12) && offset >= 0 && offset < gap ? [...p.slice(0, 3), 0] : p);
+}
+for (const amplitude of [.00225, .003, .006]) {
+  rejectBoth('rejectLandmarkNoise' + amplitude, noisyHold(amplitude, 42), 'trackingGap3');
+}
+// Pin raw replay parameters, so Flutter exercises its own capture and resampling.
+const rawGaps = [];
+function recordGap(query, gap, seed) {
+  for (const mirrored of [false, true]) {
+    const r = matcher.matchSign(mirrored ? matcher.mirrorClip(query) : query, templates.trackingGap3);
+    rawGaps.push({gap, seed, mirrored, score: r.score, usable: r.quality.usable, reasons: r.reasons});
+  }
+}
+for (const gap of [2, 3]) {
+  for (const seed of [...Array.from({length: 20}, (_, i) => i + 1), 42]) {
+    recordGap(noisyHold(.00225, seed, gap), gap, seed);
+  }
+  const moving = new ActiveSpan('dynamic', 3500);
+  for (const [i, frame] of owner.frames.entries()) {
+    moving.push({...frame, pose: dropShoulders(frame, i - 28, gap)}, owner.aspect);
+  }
+  recordGap(extract(moving.finish().frames), gap);
+}
+// A finger detected in two different positions with a gap between them has no observed stroke.
+const interrupted = structuredClone(queries.v6StillShape);
+for (let t = 14; t < interrupted.frames; t++) {
+  if (t < 17) interrupted.mask.fill(0, t * 134, t * 134 + 63);
+  else interrupted.features[t * 134 + 24] += .05;
+}
+rejectBoth('rejectLandmarkNoiseGap', interrupted, 'v6FingerOnly');
+// Even for a still target, switching wrist anchors alone cannot establish a live capture.
+const anchorOnly = matcher.decodeTemplate(templates.v6StillShape);
+anchorOnly.capture.poseCoverage = 1 - 2 / anchorOnly.frames;
+for (const t of [5, 25]) {
+  anchorOnly.mask.fill(0, t * 134 + 130, t * 134 + 132);
+  anchorOnly.features[t * 134 + 127] += .15;
+}
+rejectBoth('rejectLandmarkNoiseAnchor', anchorOnly, 'v6StillShape');
 const jitter = matcher.decodeTemplate(template);
 for (let t = 0; t < jitter.frames; t++) {
   jitter.features.set(reference.features.subarray(27 * 134, 28 * 134), t * 134);
@@ -383,5 +422,5 @@ sparse.features[132] = 0;
 rejectBoth('rejectMissingLeft16', missingLeft, 'sparse');
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions },
+process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions, rawGaps },
   (_key, value) => ArrayBuffer.isView(value) ? Array.from(value) : value));

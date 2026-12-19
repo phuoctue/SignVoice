@@ -760,7 +760,7 @@ export function matchSign(
 		return result(Infinity, unusable, ["INVALID_INPUT"], scale);
 	if (query.capture.durationMs < 250 || query.capture.durationMs < (options.quality?.minDurationMs ?? 250))
 		return result(Infinity, unusable, ["TOO_SHORT"], scale);
-	if (motionEnergy(query) <= 1e-10)
+	if ((hasPartialPose(query) ? posedMotionEnergy(query) : motionEnergy(query)) <= 1e-10)
 		return result(Infinity, unusable, ["FROZEN_INPUT"], scale);
 
 	// Reject a full reversal before either cropping or the other orientation can hide it.
@@ -847,29 +847,43 @@ function handFrames(clip: NormalizedClip, h: number) {
 	return count;
 }
 
-// Spread ignores accumulated jitter and still sees a moving finger or a wrist across tracking gaps.
-// D1 scales a palm to .15 locally and uses five palms per shoulder width (.65) for wrist coordinates.
+// Only partial pose loss switches wrists between shoulder and hand coordinates.
+function hasPartialPose(clip: NormalizedClip): boolean {
+	return clip.capture.poseCoverage > 0 && clip.capture.poseCoverage < 1;
+}
+
+// D1 scales a palm to .15 locally and uses five palms per shoulder width (.65) for wrists.
 function hasLandmarkMotion(clip: NormalizedClip): boolean | null {
+	const mixedPose = hasPartialPose(clip);
 	let measured = false;
 	for (let d = 129; d >= 0; d--) {
 		const floor = .06 * (d < 126 ? .15 : .65 / 5);
-		let count = 0, mean = 0, sum = 0, first = 0, last = 0, travel = 0;
+		let count = 0, run = 0, mean = 0, sum = 0, samples = 0, net = 0, travel = 0;
 		for (let i = d; i < clip.features.length; i += 134) {
-			if (!clip.mask[i]) continue;
-			const value = clip.features[i];
-			if (count === 0) first = value;
-			else travel += Math.abs(value - last);
-			last = value;
+			if (!clip.mask[i] || (d >= 126 && mixedPose && !clip.mask[i - d + 130])) {
+				run = 0;
+				continue;
+			}
 			count++;
+			if (++run > 1) {
+				const step = clip.features[i] - clip.features[i - 134];
+				net += step;
+				travel += Math.abs(step);
+			}
+			// Smooth detector jitter, restarting the mean at each gap.
+			if (run < 4) continue;
+			const value = (clip.features[i] + clip.features[i - 134] + clip.features[i - 2 * 134] + clip.features[i - 3 * 134]) / 4;
+			if (run === 4) mean = value;
 			const delta = value - mean;
-			mean += delta / count;
+			mean += delta / (run - 3);
 			sum += delta * (value - mean);
+			samples++;
 		}
 		if (count < 3) continue;
 		measured = true;
-		if (sum > count * floor * floor) return true;
+		if (sum > samples * floor * floor) return true;
 		// A short, steady stroke can have low spread. Jitter travels much farther than its net displacement.
-		if (Math.abs(last - first) > Math.max(2 * floor, .5 * travel)) return true;
+		if (Math.abs(net) > Math.max(2 * floor, .5 * travel)) return true;
 	}
 	// Too few observations to establish stillness. Leave these clips to the tracking checks.
 	return measured ? false : null;
@@ -877,10 +891,12 @@ function hasLandmarkMotion(clip: NormalizedClip): boolean | null {
 
 // Only remove quiet edges, never the hold between movements. Retain the camera cadence.
 function trimIdle(clip: NormalizedClip): NormalizedClip {
+	const mixedPose = hasPartialPose(clip);
 	let first = clip.frames, last = 0;
 	for (let t = 1; t < clip.frames; t++) {
 		let sum = 0, count = 0;
-		for (let d = 0; d < 130; d++) {
+		const skipWrists = mixedPose && (!clip.mask[t * 134 + 130] || !clip.mask[(t - 1) * 134 + 130]);
+		for (let d = 0; d < (skipWrists ? 126 : 130); d++) {
 			const i = t * 134 + d;
 			if (clip.mask[i] && clip.mask[i - 134]) {
 				sum += (clip.features[i] - clip.features[i - 134]) ** 2;
