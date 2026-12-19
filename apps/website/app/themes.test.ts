@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, statSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
 import { test } from "node:test";
+import { runInNewContext } from "node:vm";
 import {
   ACCOUNT_THEME_SETTINGS_EVENT,
   getThemeEditSeq,
@@ -824,10 +826,38 @@ test("R2 Blocker 1: indirect selections (seasonal and configured default) retain
   assert.equal(staleBoot.dataset.themeCustom, undefined);
 });
 
+// Exercise the provider callbacks and picker live region without mounting React in Node.
+function createPickerProbe() {
+  const provider = readFileSync(new URL("../components/theme-provider.tsx", import.meta.url), "utf8");
+  const picker = readFileSync(new URL("../components/theme-picker.tsx", import.meta.url), "utf8");
+  const callbacks = provider.slice(provider.indexOf("const openPicker ="), provider.indexOf("const motifUrl ="));
+  const status = picker.match(/data-testid="theme-picker-status">\s*\{([\s\S]*?)\}\s*<\/div>/);
+  assert.ok(status);
+  const state = {
+    saving: false, saveError: false, isSignedIn: true, selectedDisplayName: "", modeLabel: "",
+    t: (key: string) => key,
+  };
+  let open = false;
+  const { openPicker, closePicker } = runInNewContext(
+    stripTypeScriptTypes(callbacks) + "\n({ openPicker, closePicker })",
+    {
+      useCallback: (fn: unknown) => fn,
+      triggerRef: {}, lastFetchedRef: { current: Date.now() }, refreshAppearance: () => {},
+      setSaveError: (error: boolean) => { state.saveError = error; },
+      setPickerOpen: (value: boolean) => { open = value; },
+    },
+  );
+  return {
+    queue: createAccountThemeSaveQueue(next => Object.assign(state, next)),
+    open: () => openPicker({}),
+    close: closePicker,
+    notice: () => open && runInNewContext(status[1], state),
+  };
+}
+
 for (const queued of [true, false]) {
-  test(`failed palette stays unsynced after a ${queued ? "queued" : "later"} mode save`, async () => {
-    let error = false;
-    const queue = createAccountThemeSaveQueue(status => { error = status.saveError; });
+  test(`reopened picker shows failed palette after a ${queued ? "queued" : "later"} mode save`, async () => {
+    const { queue, open, close, notice } = createPickerProbe();
     const prefs = { themeKey: "sen-hong", themeMode: "LIGHT", backgroundMotion: true } as const;
     const dark = { ...prefs, themeMode: "DARK" } as const;
     const sent: unknown[] = [];
@@ -835,10 +865,15 @@ for (const queued of [true, false]) {
       sent.push(patch);
       return sent.length !== 1;
     } });
+    open();
     const first = queue.enqueue(prefs, { themeKey: prefs.themeKey });
     if (!queued) await first;
     await queue.enqueue(dark, { themeMode: "DARK" });
-    assert.equal(error, true);
+    assert.equal(notice(), "themeSaveFallbackNotice");
+    close();
+    assert.equal(notice(), false);
+    open();
+    assert.equal(notice(), "themeSaveFallbackNotice");
     assert.deepEqual([...sent], [{ themeKey: "sen-hong" }, { themeMode: "DARK" }]);
     if (queued) {
       await queue.enqueue(dark, { themeKey: prefs.themeKey });
@@ -850,7 +885,7 @@ for (const queued of [true, false]) {
       await queue.enqueue({ ...dark, themeKey: "default" }, { themeMode: "DARK" });
       assert.deepEqual(sent.at(-1), { themeMode: "DARK" });
     }
-    assert.equal(error, false);
+    assert.equal(notice(), "themePickerSelectedAccount");
   });
 }
 

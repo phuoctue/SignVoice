@@ -239,7 +239,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
     prefsRef.current = next;
     setPrefs(next);
-    setSaveError(false);
 
     await saveQueueRef.current?.enqueue(next, patch);
   }, []);
@@ -247,7 +246,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const openPicker = useCallback((trigger?: HTMLElement | null) => {
     triggerRef.current =
       trigger ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null);
-    setSaveError(false);
     setPickerOpen(true);
     if (Date.now() - lastFetchedRef.current >= 15_000) {
       void refreshAppearance(true);
