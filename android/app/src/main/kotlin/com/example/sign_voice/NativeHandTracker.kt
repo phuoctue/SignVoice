@@ -39,7 +39,7 @@ class NativeHandTracker(private val context: Context) : EventChannel.StreamHandl
     private var pixelBuffer: IntArray? = null
     private val stamps = ArrayDeque<Long>()
     private val expectedHash = "fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1"
-    private data class EncodeJob(val bitmap: Bitmap, val image: MPImage, val meta: Map<String, Any?>, val generation: Int)
+    private data class EncodeJob(val bitmap: Bitmap?, val image: MPImage?, val meta: Map<String, Any?>, val generation: Int)
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) { sink = events }
     override fun onCancel(arguments: Any?) { sink = null }
@@ -93,6 +93,11 @@ class NativeHandTracker(private val context: Context) : EventChannel.StreamHandl
 
     fun submit(frame: Map<String, Any?>): Boolean = synchronized(lock) {
         if (!active) return false
+        if (frame["independent_jpeg"] == true) {
+            // Holistic uses pixels only. Keep one latest frame off the detector queue.
+            queueJpeg(EncodeJob(null, null, frame, generation))
+            if (frame["jpeg_only"] == true) return true
+        }
         pending = frame // at most one waiting raw frame; old references become collectible
         if (!detecting) {
             detecting = true
@@ -167,7 +172,7 @@ class NativeHandTracker(private val context: Context) : EventChannel.StreamHandl
     }
 
     private fun queueJpeg(job: EncodeJob) = synchronized(lock) {
-        if (!active || job.generation != generation) { job.image.close(); return@synchronized }
+        if (!active || job.generation != generation) { job.image?.close(); return@synchronized }
         pendingJpeg?.image?.close(); pendingJpeg = job
         if (!encoding) { encoding = true; encoderThread.execute { encodeLatest() } }
     }
@@ -179,15 +184,23 @@ class NativeHandTracker(private val context: Context) : EventChannel.StreamHandl
             try {
                 if (active && job.generation == generation) {
                     val begin = SystemClock.elapsedRealtimeNanos()
-                    val bytes = ByteArrayOutputStream().use {
-                        job.bitmap.compress(Bitmap.CompressFormat.JPEG, 78, it); it.toByteArray()
+                    val bitmap = job.bitmap ?: bitmapFromFrame(job.meta)
+                    val meta = if (job.bitmap != null) job.meta else mapOf(
+                        "format" to "jpeg", "width" to bitmap.width, "height" to bitmap.height,
+                        "rotation" to 0, "timestamp_ms" to job.meta["timestamp_ms"])
+                    val bytes = try {
+                        ByteArrayOutputStream().use {
+                            bitmap.compress(Bitmap.CompressFormat.JPEG, 78, it); it.toByteArray()
+                        }
+                    } finally {
+                        if (job.image == null) bitmap.recycle()
                     }
                     emit(mapOf("type" to "frame", "jpeg" to bytes,
-                        "metadata" to job.meta + ("encode_ms" to (SystemClock.elapsedRealtimeNanos()-begin)/1e6)), job.generation)
+                        "metadata" to meta + ("encode_ms" to (SystemClock.elapsedRealtimeNanos()-begin)/1e6)), job.generation)
                 }
             } catch (error: Exception) {
                 emit(mapOf("type" to "unavailable", "reason" to (error.message ?: "Encoder failed")), job.generation)
-            } finally { job.image.close() }
+            } finally { job.image?.close() }
         }
     }
     private fun emit(event: Map<String, Any?>, token: Int) {

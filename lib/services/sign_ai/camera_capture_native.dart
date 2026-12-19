@@ -11,11 +11,17 @@ import 'local_hand_tracker_native.dart';
 
 SignCamera createSignCamera({required bool front}) => NativeSignCamera(front);
 
-class NativeSignCamera implements SignCamera, LocalTrackingCamera {
+class NativeSignCamera
+    implements SignCamera, LocalTrackingCamera, HandTrackingModeCamera {
   NativeSignCamera(this._requestedFront);
   final bool _requestedFront;
   CameraController? _controller;
   NativeHandTracker? _tracker;
+  @override
+  void setTrackingMode(String mode) {
+    _tracker?.independentPixels = mode == 'gesturesign_208';
+  }
+
   StreamSubscription<CapturedFrame>? _frames;
   final _local = StreamController<LocalHandObservation>.broadcast();
   StreamSubscription<LocalHandObservation>? _observations;
@@ -144,7 +150,6 @@ class NativeSignCamera implements SignCamera, LocalTrackingCamera {
       if (_closed || (!localReady && !ready())) {
         return;
       }
-      if (localReady && !_tracker!.canAcceptFrame) return;
       final format = image.format.group;
       final capturedAt = _captureClock.elapsedMilliseconds;
       if (capturedAt - _lastCaptureMs < 25) return;
@@ -152,15 +157,17 @@ class NativeSignCamera implements SignCamera, LocalTrackingCamera {
           format != ImageFormatGroup.bgra8888) {
         return;
       }
-      _lastCaptureMs = capturedAt;
       if (localReady) {
+        final encode = ready();
+        if (!_tracker!.claimFrame(capturedAt, encode: encode)) return;
+        _lastCaptureMs = capturedAt;
         _tracker!.submit({
           'format': format == ImageFormatGroup.bgra8888 ? 'bgra8888' : 'yuv420',
           'width': image.width,
           'height': image.height,
           'rotation': _rotation(c),
           'timestamp_ms': capturedAt,
-          'encode_frame': ready(),
+          'encode_frame': encode,
           'planes': image.planes
               .map(
                 (p) => <String, Object>{
@@ -176,6 +183,7 @@ class NativeSignCamera implements SignCamera, LocalTrackingCamera {
         });
         return;
       }
+      _lastCaptureMs = capturedAt;
       onFrame(
         CapturedFrame(
           {

@@ -71,6 +71,42 @@ void main() {
     await events.close();
   });
   test(
+    'independent JPEGs are paced without releasing the detector credit',
+    () async {
+      final events = StreamController<dynamic>.broadcast();
+      final frames = <Map>[];
+      messenger.setMockMethodCallHandler(methods, (call) async {
+        if (call.method == 'initialize') return {'ready': true};
+        if (call.method == 'frame') frames.add(call.arguments as Map);
+        return true;
+      });
+      final tracker = NativeHandTracker(methods: methods, events: events.stream)
+        ..independentPixels = true;
+      await tracker.initialize();
+      for (final ms in [0, 33, 67, 100, 133]) {
+        if (!tracker.claimFrame(ms, encode: true)) continue;
+        tracker.submit({'timestamp_ms': ms, 'encode_frame': true});
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(frames.map((f) => f['timestamp_ms']), [0, 67, 133]);
+      expect(frames.map((f) => f['jpeg_only']), [false, true, true]);
+      expect(frames.every((f) => f['independent_jpeg'] == true), isTrue);
+      expect(tracker.claimFrame(250, encode: false), isFalse);
+      events.add({
+        'type': 'preview',
+        'timestamp': 0,
+        'landmarks': [],
+        'fps': 4,
+        'processing_ms': 250,
+        'capture_source': 'android_cpu',
+      });
+      await Future<void>.delayed(Duration.zero);
+      expect(tracker.canAcceptFrame, isTrue);
+      await tracker.close();
+      await events.close();
+    },
+  );
+  test(
     'capture credit waits for measured preview, not the fast method ACK',
     () async {
       final events = StreamController<dynamic>.broadcast();

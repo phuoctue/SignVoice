@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 
 import 'camera_types.dart';
+import 'observation_pacer.dart';
 
 /// Android's detector and JPEG encoder run independently on native threads.
 /// This bridge also bounds Dart -> platform messages to active + newest frame.
@@ -19,6 +20,9 @@ class NativeHandTracker {
   StreamSubscription<dynamic>? _subscription;
   bool _ready = false, _closed = false, _sending = false;
   bool _awaitingPreview = false;
+  bool independentPixels = false;
+  final _pixelPacer = ObservationPacer();
+  int? _pixelStamp;
   int? _submittedStamp;
   Timer? _previewDeadline;
   Map<String, Object>? _latest;
@@ -29,6 +33,16 @@ class NativeHandTracker {
   // Check this BEFORE copying planes, so a slow detector cannot flood the bridge.
   bool get canAcceptFrame =>
       _ready && !_closed && !_sending && !_awaitingPreview;
+
+  // GestureSign needs pixels even when MediaPipe is still detecting a hand.
+  bool claimFrame(int stamp, {required bool encode}) {
+    if (!_ready || _closed || _sending) return false;
+    if (independentPixels && encode && _pixelPacer.claim(stamp)) {
+      _pixelStamp = stamp;
+      return true;
+    }
+    return canAcceptFrame;
+  }
 
   Future<bool> initialize() async {
     _subscription = _source.listen(_event, onError: (_) => _disable());
@@ -81,6 +95,11 @@ class NativeHandTracker {
 
   void submit(Map<String, Object> frame) {
     if (!_ready || _closed) return;
+    if (independentPixels) {
+      frame['independent_jpeg'] = frame['timestamp_ms'] == _pixelStamp;
+      frame['jpeg_only'] = _awaitingPreview;
+      frame['encode_frame'] = false;
+    }
     _latest = frame;
     if (!_sending) unawaited(_drain());
   }
@@ -91,10 +110,12 @@ class NativeHandTracker {
       while (_ready && !_closed && _latest != null) {
         final frame = _latest!;
         _latest = null;
-        _awaitingPreview = true;
-        _submittedStamp = frame['timestamp_ms'] as int?;
-        _previewDeadline?.cancel();
-        _previewDeadline = Timer(const Duration(seconds: 3), _disable);
+        if (frame['jpeg_only'] != true) {
+          _awaitingPreview = true;
+          _submittedStamp = frame['timestamp_ms'] as int?;
+          _previewDeadline?.cancel();
+          _previewDeadline = Timer(const Duration(seconds: 3), _disable);
+        }
         final accepted = await _methods.invokeMethod<bool>('frame', frame);
         if (accepted != true) _disable();
       }

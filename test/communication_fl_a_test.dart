@@ -15,7 +15,7 @@ import 'package:sign_voice/features/speech/speech_screens.dart';
 import 'media_permissions_test.dart' show FakeCamera, FakeSpeech;
 
 class _FakeChannel implements WebSocketChannel {
-  final incoming = StreamController<dynamic>.broadcast();
+  final incoming = StreamController<dynamic>(onCancel: () async {});
   final sent = <Map<String, dynamic>>[];
   late final _FakeSink _sink = _FakeSink(this);
 
@@ -102,6 +102,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
 
       final channels = <_FakeChannel>[];
+      late FakeCamera camera;
       final state = AppState();
       addTearDown(state.dispose);
 
@@ -111,7 +112,7 @@ void main() {
           theme: makeTheme(dark: false, highContrast: false),
           home: LiveCameraScreen(
             ticketLoader: () async => 'ticket',
-            cameraFactory: ({required front}) => FakeCamera(() async {}),
+            cameraFactory: ({required front}) => camera = FakeCamera(() async {}),
             channelFactory: (_) {
               final ch = _FakeChannel();
               channels.add(ch);
@@ -157,6 +158,7 @@ void main() {
 
       // Send a recognized sign.
       await tester.pump(const Duration(seconds: 3));
+      camera.sendFrame();
       channels.last.incoming.add(
         jsonEncode({
           'type': 'result',
@@ -188,6 +190,9 @@ void main() {
       expect(state.sentence, ['xin chào']);
       expect(find.byType(LiveCameraScreen), findsOneWidget);
       expect(find.text('Dừng camera'), findsOneWidget);
+      expect(channels, hasLength(2));
+      expect(channels.first.incoming.isClosed, isTrue);
+      expect(find.byKey(const ValueKey('camera-countdown')), findsOneWidget);
 
       expect(find.byKey(const ValueKey('camera-mode-trigger')), findsNothing);
       await tester.tap(find.byTooltip('Cài đặt nhận diện'));
@@ -215,6 +220,7 @@ void main() {
 
       // Continuous recognition receives the next sign on the active stream.
       await tester.pump(const Duration(seconds: 3));
+      camera.sendFrame();
       channels.last.incoming.add(
         jsonEncode({
           'type': 'result',

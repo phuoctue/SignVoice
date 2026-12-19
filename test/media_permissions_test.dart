@@ -24,11 +24,16 @@ class FakeCamera implements SignCamera {
   Future<void> initialize() => initializeAction();
   @override
   Widget preview() => const Text('Live camera preview');
+  late void Function(CapturedFrame) _onFrame;
+  void sendFrame() => _onFrame(CapturedFrame({'format': 'jpeg'}, []));
+
   @override
   Future<void> start(
     void Function(CapturedFrame) onFrame,
     bool Function() ready,
-  ) async {}
+  ) async {
+    _onFrame = onFrame;
+  }
   @override
   Future<void> close() async {
     closed = true;

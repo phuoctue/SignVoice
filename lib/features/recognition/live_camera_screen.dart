@@ -118,26 +118,31 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   final _flow = SignCaptureFlow();
   Timer? _phaseTimer;
   CameraRecognition? _decision;
-  static const _captureDuration = Duration(seconds: 3);
+  int _durationMs = 3000;
+  int _captureMs = 3000;
+  String? _durationKey;
+  final _remainingMs = ValueNotifier<int>(0);
+  bool _segmentControl = false;
+  int _segmentId = 0;
   int _captureStartedAt = 0;
   num? _windowStart;
   num _lastSentStamp = -1;
-  int _resultsAt = 0;
+  int _previewSince = 0;
   Future<void>? _release;
   bool get _capturing => _flow.phase == SignPhase.capturing;
   bool get _acceptingResults =>
       _capturing || _flow.phase == SignPhase.recognising;
   bool _inCaptureWindow(num capturedAt) =>
       capturedAt >= _captureStartedAt &&
-      capturedAt < _captureStartedAt + _captureDuration.inMilliseconds;
+      capturedAt < _captureStartedAt + _captureMs;
   bool get _supportsHands => _mode == 'letters' || _mode == 'digits'
       ? _liveObservations
-      : _liveWordObservations;
+      : !_segmentControl && _liveWordObservations;
   final List<String> _fallbackSentence = [];
   int _generation = 0, _sequence = 0, _lastSend = -100, _lastResult = 0;
   int _protocol = 1, _hands = 0;
   StreamTiming _streamTiming = StreamTiming();
-  List<dynamic> _landmarks = [];
+  final _landmarks = ValueNotifier<List<dynamic>>(const []);
   Timer? _watchdog;
 
   @override
@@ -170,6 +175,12 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     final state = context
         .dependOnInheritedWidgetOfExactType<AppScope>()
         ?.notifier;
+    final key = 'sign_camera_capture_ms.${state?.accountId ?? 'guest'}';
+    if (key != _durationKey) {
+      _durationKey = key;
+      _durationMs = 3000;
+      unawaited(_loadDuration(key));
+    }
     if (!identical(state, _sentenceState)) {
       _sentenceState?.removeListener(_syncSentence);
       _sentenceState = state;
@@ -225,6 +236,15 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       await _translation.run();
     } finally {
       _privacyOpening = false;
+    }
+  }
+
+  Future<void> _loadDuration(String key) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted || key != _durationKey) return;
+    final value = prefs.get(key);
+    if (value is int && value >= 2000 && value <= 6000 && value % 500 == 0) {
+      setState(() => _durationMs = value);
     }
   }
 
@@ -317,7 +337,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     if (mounted) {
       setState(() {
         _opening = false;
-        _landmarks = [];
+        _landmarks.value = const [];
         _confirmed = null;
         _recognition = null;
         _showOtherCandidates = false;
@@ -349,7 +369,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     }
     _resume = false;
     _starting = true;
-    var stage = 'camera';
     var generation = _generation;
     try {
       await _release;
@@ -389,7 +408,22 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         _localSubscription = (camera as LocalTrackingCamera).localTracking
             .listen((observation) {
               if (!mounted || _camera != camera) return;
-              _localReceived = _clock.elapsedMilliseconds;
+              final received = _clock.elapsedMilliseconds;
+              final age = observation.captureAgeMs;
+              final stamp =
+                  observation.timestampMs ??
+                  observation.handObservation?['timestamp_ms'] as num?;
+              final capturedAt = age != null
+                  ? received - age
+                  : stamp == null
+                  ? received
+                  : streamStart + stamp;
+              // Reject old detector callbacks before they can repaint or extend
+              // the lifetime of the current preview.
+              if (capturedAt < _previewSince || received - capturedAt >= 450) {
+                return;
+              }
+              _localReceived = received;
               if (_diagnostic.recording) {
                 _diagnostic.add({
                   'kind': 'local',
@@ -413,25 +447,17 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
               _localTrackingActive = observation.captureSource != 'unavailable';
               _hasMeasuredHands = observation.handObservation != null;
               _localHands.value = _localTrackingActive ? observation : null;
-              // Detection may finish in a different phase from capture.
-              final age = observation.captureAgeMs;
-              final stamp =
-                  observation.timestampMs ??
-                  observation.handObservation?['timestamp_ms'] as num?;
-              final capturedAt = age == null
-                  ? streamStart + (stamp ?? 0)
-                  : _localReceived - age;
-              if (capturedAt >= _resultsAt) {
-                _observeChoice(
-                  observation.landmarks,
-                  observation.timestampMs ?? capturedAt.floor(),
-                );
-              }
+              _landmarks.value = observation.landmarks;
+              _observeChoice(
+                observation.landmarks,
+                observation.timestampMs ?? capturedAt.floor(),
+              );
               if (_inCaptureWindow(capturedAt)) _sendObservation(observation);
               _localStale?.cancel();
               _localStale = Timer(const Duration(milliseconds: 450), () {
                 if (mounted && _camera == camera) {
                   _localHands.value = null;
+                  _landmarks.value = const [];
                   _observeChoice(const [], _localReceived);
                 }
               });
@@ -444,7 +470,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       });
       final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
       state?.update(() => state.cameraAllowed = true);
-      stage = 'camera_stream';
       Future<void> startFrames() => camera.start((frame) {
         if (generation != _generation || !_canSend()) return;
         final stamp = frame.timestampMs;
@@ -477,15 +502,44 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                 if (frame.metadata.containsKey(key)) key: frame.metadata[key],
           });
         }
-        _channel?.sink.add(frame.packet(_sequence++, _lastSend));
+        _channel?.sink.add(
+          frame.packet(
+            _sequence++,
+            _lastSend,
+            segmentId: _segmentControl ? _segmentId : null,
+          ),
+        );
       }, () => generation == _generation && _canSend());
       if (!mounted || generation != _generation) return;
       if (camera is LocalTrackingCamera) {
         await startFrames();
         if (!mounted || generation != _generation) return;
       }
-      stage = 'service';
       if (state?.guest == true) _url = SignAiConfig.gatewayUrl;
+      await _connect(
+        generation,
+        startFrames: camera is LocalTrackingCamera ? null : startFrames,
+      );
+    } catch (error) {
+      if (mounted && generation == _generation) {
+        final failure = error is MediaAccessException
+            ? error
+            : mediaAccessError(error.toString());
+        _fail(failure.message, cameraError: true);
+      }
+    } finally {
+      _starting = false;
+      // Resume may have arrived while the cancelled start was still awaiting close.
+      if (mounted && _resume && !_suspended) unawaited(_start());
+    }
+  }
+
+  Future<void> _connect(
+    int generation, {
+    Future<void> Function()? startFrames,
+  }) async {
+    var startingCamera = false;
+    try {
       final access = AiAccessRequest();
       _aiAccess = access;
       final socketUri = await signStreamSocketUri(
@@ -503,12 +557,14 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         await channel.sink.close();
         return;
       }
-      if (camera is! LocalTrackingCamera) {
-        stage = 'camera_stream';
+      if (startFrames != null) {
+        startingCamera = true;
         await startFrames();
+        startingCamera = false;
         if (!mounted || generation != _generation) return;
       }
       _protocol = 1;
+      _segmentControl = false;
       _liveObservations = false;
       _liveWordObservations = false;
       _pendingObservation = null;
@@ -526,7 +582,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       );
       _subscription = channel.stream.listen(
         (data) {
-          if (!mounted || generation != _generation) return;
+          if (!mounted || channel != _channel) return;
           try {
             _message(jsonDecode(data as String) as Map<String, dynamic>);
           } catch (_) {
@@ -534,12 +590,12 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
           }
         },
         onError: (_) {
-          if (mounted && generation == _generation) {
+          if (mounted && channel == _channel) {
             _fail('Mất kết nối service AI.');
           }
         },
         onDone: () {
-          if (mounted && generation == _generation) {
+          if (mounted && channel == _channel) {
             _fail('Service AI đã ngắt kết nối.');
           }
         },
@@ -548,7 +604,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _streamTiming = StreamTiming();
       _lastSend = -100;
       _lastResult = _clock.elapsedMilliseconds;
-      setState(() => _opening = false);
       _watchdog = Timer.periodic(const Duration(seconds: 2), (_) {
         if (_localHands.value?.captureSource != 'initializing' &&
             _clock.elapsedMilliseconds - _localReceived > 700) {
@@ -561,21 +616,32 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         }
       });
     } catch (error) {
+      if (startingCamera) rethrow;
       if (mounted && generation == _generation) {
-        if (stage == 'service') {
-          _fail(signAiError(error, context.l10n), sanitized: true);
-        } else {
-          final failure = error is MediaAccessException
-              ? error
-              : mediaAccessError(error.toString());
-          _fail(failure.message, cameraError: true);
-        }
+        _fail(signAiError(error, context.l10n), sanitized: true);
       }
-    } finally {
-      _starting = false;
-      // Resume may have arrived while the cancelled start was still awaiting close.
-      if (mounted && _resume && !_suspended) unawaited(_start());
     }
+  }
+
+  // Legacy word classifiers keep a rolling buffer per socket. A new timestamp
+  // alone cannot distinguish a prediction made from the previous capture.
+  Future<void> _restartWordStream() async {
+    final generation = _generation;
+    final subscription = _subscription, channel = _channel;
+    _subscription = null;
+    _channel = null;
+    _watchdog?.cancel();
+    setState(() {
+      _opening = true;
+      _ready = false;
+      _status = 'connecting';
+      _flow.stop();
+      _confirmed = null;
+      _recognition = null;
+    });
+    await _releaseTransport(subscription, channel);
+    if (!mounted || generation != _generation) return;
+    await _connect(generation);
   }
 
   // Camera capture owns pacing. Applying a second timer after JPEG encoding
@@ -627,7 +693,11 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     StreamSubscription<dynamic>? subscription,
     WebSocketChannel? channel,
   ) async {
-    await subscription?.cancel();
+    try {
+      await subscription?.cancel();
+    } catch (_) {
+      /* Still close the socket if its subscription failed to cancel. */
+    }
     try {
       await channel?.sink.close().timeout(const Duration(seconds: 2));
     } catch (_) {
@@ -663,18 +733,27 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _status = 'error';
       _confirmed = null;
       _recognition = null;
-      _landmarks = [];
+      _landmarks.value = const [];
       _hands = 0;
     });
   }
 
   void _countDown() {
+    if (_opening) return;
     if (!_ready) {
       _recognition = null;
       unawaited(_start());
       return;
     }
     _phaseTimer?.cancel();
+    if (_segmentControl && _capturing) _sendSegment('segment_end');
+    if (_mode == 'words' &&
+        !_segmentControl &&
+        (_acceptingResults || _flow.phase == SignPhase.results)) {
+      unawaited(_restartWordStream());
+      return;
+    }
+    _previewSince = _clock.elapsedMilliseconds;
     _decision = null;
     _windowStart = null;
     _pending = false;
@@ -682,35 +761,65 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     _waitingObservation = null;
     _observationPacer.reset();
     setState(() {
-      _flow.start();
+      _captureMs = _durationMs;
+      _flow.start(durationMs: _captureMs);
       _hands = 0;
-      _landmarks = [];
+      if (!_localTrackingActive) _landmarks.value = const [];
       _status = 'tracking';
       _confirmed = null;
       _recognition = null;
       _showOtherCandidates = false;
     });
-    _phaseTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      setState(_flow.tick);
-      if (!_capturing) return;
+    _phaseTimer = Timer(
+      Duration(milliseconds: _captureMs % 1000 == 0 ? 1000 : 500),
+      _tickCountdown,
+    );
+  }
+
+  void _tickCountdown() {
+    setState(_flow.tick);
+    if (!_capturing) {
+      _phaseTimer = Timer(const Duration(seconds: 1), _tickCountdown);
+      return;
+    }
+    _captureStartedAt = _clock.elapsedMilliseconds;
+    _previewSince = _captureStartedAt;
+    _lastResult = _captureStartedAt;
+    _remainingMs.value = _captureMs;
+    if (_segmentControl) {
+      _segmentId++;
+      _sendSegment('segment_start');
+    }
+    _phaseTimer = Timer.periodic(const Duration(milliseconds: 100), (timer) {
+      final left = _captureStartedAt + _captureMs - _clock.elapsedMilliseconds;
+      if (left > 0) {
+        _remainingMs.value = left;
+        return;
+      }
       timer.cancel();
-      _captureStartedAt = _clock.elapsedMilliseconds;
-      _lastResult = _captureStartedAt;
-      _phaseTimer = Timer(_captureDuration, () {
-        setState(_flow.finishCapture);
-        // Allow the final asynchronous worker publication to arrive.
-        _phaseTimer = Timer(
-          Duration(milliseconds: _decision == null ? 1500 : 150),
-          _results,
-        );
-      });
+      setState(_flow.finishCapture);
+      if (_segmentControl) {
+        _sendSegment('segment_end');
+        _phaseTimer = Timer(const Duration(seconds: 15), () {
+          _fail('Đã quá thời gian chờ kết quả. Hãy thử lại.');
+        });
+        return;
+      }
+      _phaseTimer = Timer(
+        Duration(milliseconds: _decision == null ? 1500 : 150),
+        _results,
+      );
     });
+  }
+
+  void _sendSegment(String type) {
+    _channel?.sink.add(jsonEncode({'type': type, 'segment_id': _segmentId}));
   }
 
   void _results() {
     _phaseTimer?.cancel();
     setState(() {
-      _resultsAt = _clock.elapsedMilliseconds;
+      _previewSince = _clock.elapsedMilliseconds;
       _flow.showResults();
       _recognition = _decision;
       _confirmed = _decision?.confirmed;
@@ -745,8 +854,15 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     }
     if (message['type'] == 'ready') {
       setState(() {
+        _opening = false;
         _ready = true;
         _protocol = (message['stream_protocol'] as num?)?.toInt() ?? 1;
+        _segmentControl =
+            _mode == 'words' && message['segment_control'] == true;
+        final camera = _camera;
+        if (_segmentControl && camera is HandTrackingModeCamera) {
+          (camera as HandTrackingModeCamera).setTrackingMode('gesturesign_208');
+        }
         _liveObservations = message['live_glyph_observations'] == true;
         _liveWordObservations = message['live_word_observations'] == true;
       });
@@ -768,7 +884,21 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       }
       return;
     }
+    if (message['type'] == 'segment_result') {
+      if (_segmentControl &&
+          _flow.phase == SignPhase.recognising &&
+          message['segment_id'] == _segmentId) {
+        _decision = CameraRecognition.read(message);
+        _results();
+      }
+      return;
+    }
     if (message['type'] != 'result') return;
+    if (_segmentControl &&
+        message['segment_id'] != null &&
+        message['segment_id'] != _segmentId) {
+      return;
+    }
     final camera = _camera;
     final anchor = message['foreground_context'];
     if (camera is ForegroundTrackingCamera && anchor is List) {
@@ -780,7 +910,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     if (_protocol < 2) _pending = false;
     _lastResult = _clock.elapsedMilliseconds;
     _streamTiming.received((message['sequence'] as num?)?.toInt(), _lastResult);
-    if (!_acceptingResults) return;
+    if (!_acceptingResults || (_mode == 'words' && _windowStart == null)) {
+      return;
+    }
     final stamp = message['timestamp_ms'];
     if (stamp is num &&
         (_windowStart == null ||
@@ -788,7 +920,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
             stamp > _lastSentStamp)) {
       return;
     }
-    final incoming = CameraRecognition.read(message);
+    final incoming = _segmentControl ? null : CameraRecognition.read(message);
     if (incoming != null) {
       if (incoming.preferredOver(_decision)) _decision = incoming;
       if (_flow.phase == SignPhase.recognising && incoming.confirmed != null) {
@@ -796,13 +928,18 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         return;
       }
     }
-    final status = message['status']?.toString() ?? 'tracking';
+    final status = switch (message['status']) {
+      null || 'sampling' || 'idle' => 'tracking',
+      final value => value.toString(),
+    };
     final hands = (message['hands'] as num?)?.toInt() ?? 0;
-    if (!_localTrackingActive || hands != _hands || status != _status) {
+    if (!_localTrackingActive) {
+      _landmarks.value = message['landmarks'] as List? ?? const [];
+    }
+    if (hands != _hands || status != _status) {
       setState(() {
         _status = status;
         _hands = hands;
-        _landmarks = message['landmarks'] as List? ?? [];
       });
     }
   }
@@ -993,6 +1130,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
 
   Future<void> _settings() async {
     final l10n = context.l10n;
+    final durationKey = _durationKey!;
+    var durationMs = _durationMs;
+    String seconds(int ms) =>
+        '${(ms / 1000).toStringAsFixed(ms % 1000 == 0 ? 0 : 1)} ${l10n.learnSeconds}';
     var mode = _mode, speak = _autoSpeak;
     var target = _translation.target, voice = _voiceLanguage;
     final saved = await showAdaptivePanel<bool>(
@@ -1096,6 +1237,22 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                       onChanged: (value) => update(() => mode = value),
                     ),
                     const SizedBox(height: 12),
+                    fieldLabel(
+                      '${l10n.learnRecordingDuration} · ${seconds(durationMs)}',
+                    ),
+                    Slider(
+                      key: const ValueKey('camera-capture-duration'),
+                      min: 2000,
+                      max: 6000,
+                      divisions: 8,
+                      value: durationMs.toDouble(),
+                      label: seconds(durationMs),
+                      semanticFormatterCallback: (value) =>
+                          seconds(value.round()),
+                      onChanged: (value) =>
+                          update(() => durationMs = value.round()),
+                    ),
+                    const SizedBox(height: 12),
                     Divider(height: 1, color: scheme.outlineVariant),
                     const SizedBox(height: 10),
                     Row(
@@ -1183,12 +1340,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         },
       ),
     );
-    if (!mounted || saved != true) return;
+    if (!mounted || saved != true || durationKey != _durationKey) return;
     final changed = mode != _mode;
     final reconnect = _camera != null && changed;
     unawaited(_speech.stop());
     setState(() {
       _mode = mode;
+      _durationMs = durationMs;
       _autoSpeak = speak;
       _voiceLanguage = voice;
       _translation.setInput(
@@ -1205,6 +1363,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     if (changed) await _stop();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sign_ai_mode', mode);
+    await prefs.setInt(durationKey, durationMs);
     await prefs.setBool('sign_camera_auto_speak', speak);
     await prefs.setString('sign_camera_translation_language', target);
     await prefs.setString('sign_camera_voice_language', voice);
@@ -1225,6 +1384,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     unawaited(_localSubscription?.cancel());
     unawaited(_pixelSubscription?.cancel());
     _localHands.dispose();
+    _landmarks.dispose();
+    _remainingMs.dispose();
     unawaited(_channel?.sink.close());
     unawaited(_camera?.close());
     unawaited(_speech.stop());
@@ -1634,30 +1795,47 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                                     if (_showSkeleton)
                                       IgnorePointer(
                                         child: RepaintBoundary(
-                                          child:
-                                              ValueListenableBuilder<
-                                                LocalHandObservation?
-                                              >(
-                                                valueListenable: _localHands,
-                                                builder: (_, observation, _) => CustomPaint(
-                                                  key: const ValueKey(
-                                                    'sign-hand-landmarks',
-                                                  ),
-                                                  painter: _HandPainter(
-                                                    observation?.captureSource ==
-                                                            'initializing'
-                                                        ? _landmarks
-                                                        : observation
-                                                                  ?.landmarks ??
-                                                              (_localTrackingActive
-                                                                  ? const []
-                                                                  : _landmarks),
-                                                    mirror: _front,
-                                                  ),
-                                                ),
-                                              ),
+                                          child: CustomPaint(
+                                            key: const ValueKey(
+                                              'sign-hand-landmarks',
+                                            ),
+                                            painter: _HandPainter(
+                                              _landmarks,
+                                              mirror: _front,
+                                            ),
+                                          ),
                                         ),
                                       ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          if (_capturing)
+                            Positioned(
+                              bottom: 0,
+                              left: 0,
+                              right: 0,
+                              child: ValueListenableBuilder<int>(
+                                valueListenable: _remainingMs,
+                                builder: (_, ms, _) => Column(
+                                  children: [
+                                    ColoredBox(
+                                      color: Colors.black54,
+                                      child: Text(
+                                        ' ${(ms / 1000).toStringAsFixed(1)} ${l10n.learnSeconds} ',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                        ),
+                                      ),
+                                    ),
+                                    LinearProgressIndicator(
+                                      key: const ValueKey(
+                                        'camera-capture-progress',
+                                      ),
+                                      value: 1 - ms / _captureMs,
+                                      semanticsLabel:
+                                          l10n.learnRecordingDuration,
+                                    ),
                                   ],
                                 ),
                               ),
@@ -2686,8 +2864,10 @@ class RecognitionResultCard extends StatelessWidget {
 }
 
 class _HandPainter extends CustomPainter {
-  _HandPainter(this.hands, {required this.mirror});
-  final List<dynamic> hands;
+  _HandPainter(this.landmarks, {required this.mirror})
+    : super(repaint: landmarks);
+  final ValueNotifier<List<dynamic>> landmarks;
+  List<dynamic> get hands => landmarks.value;
   final bool mirror;
   static const edges = [
     (0, 1),
@@ -2741,5 +2921,5 @@ class _HandPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _HandPainter old) =>
-      hands != old.hands || mirror != old.mirror;
+      landmarks != old.landmarks || mirror != old.mirror;
 }
