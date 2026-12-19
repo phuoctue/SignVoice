@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/features/learning/camera_practice/camera_practice_panel.dart';
-import 'package:sign_voice/features/learning/camera_practice/native_landmark_source.dart';
 import 'package:sign_voice/l10n/app_localizations.dart';
 
 import 'controller_test.dart' show CameraService, policy, ref;
@@ -30,7 +29,6 @@ void main() {
   });
 
   Future<AppLocalizations> open(WidgetTester tester, String language) async {
-    final source = NativeLandmarkSource();
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -60,7 +58,6 @@ void main() {
               },
               service: CameraService(),
               policy: policy,
-              source: source,
             ),
           ),
         ),
@@ -74,7 +71,7 @@ void main() {
     await tester.tap(start);
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
-    expect(source.status.name, 'running');
+    expect(find.text(l10n.learnReady), findsOneWidget);
     return l10n;
   }
 
@@ -112,6 +109,46 @@ void main() {
     body,
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
+
+  nativeTest('lesson mirrors the front texture and clears it on failure', (
+    tester,
+  ) async {
+    messenger.setMockMethodCallHandler(methods, (call) async {
+      if (call.method != 'start') return null;
+      expect(call.arguments, {'front': true, 'preview': true});
+      return {'ready': true, 'textureId': 42};
+    });
+    await open(tester, 'vi');
+    await messenger.handlePlatformMessage(
+      events.name,
+      const StandardMethodCodec().encodeSuccessEnvelope({
+        'schema': 'signvoice-hands-pose-134-v1',
+        'timestampMs': 100,
+        'aspect': .75,
+        'front': true,
+        'mirrored': false,
+        'hands': [null, null],
+        'pose': List.generate(33, (_) => [.2, .3, 0, .8]),
+        'handConfidence': [null, null],
+        'fps': 10,
+        'processingMs': 60,
+      }),
+      (_) {},
+    );
+    await tester.pumpAndSettle();
+    final texture = find.byType(Texture);
+    expect(tester.widget<Texture>(texture).textureId, 42);
+    expect(tester.getSize(texture).aspectRatio, closeTo(.75, .001));
+    final paint = find.byWidgetPredicate(
+      (widget) => widget is CustomPaint && widget.child is Texture,
+    );
+    expect(tester.widget<CustomPaint>(paint).foregroundPainter, isNotNull);
+    final transform = tester.renderObject(texture).getTransformTo(null);
+    expect(transform.entry(0, 0), isNegative);
+    await failNative(tester, null);
+    expect(texture, findsNothing);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   for (final language in ['vi', 'en']) {
     nativeTest(

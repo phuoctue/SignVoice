@@ -33,11 +33,12 @@ import com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.plugin.common.EventChannel
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.view.TextureRegistry
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
 /** Independent local-only learning path: no JPEG, sockets, image files or Dart pixel buffers. */
-class NativePracticeLandmarks(private val activity: FlutterActivity) :
+class NativePracticeLandmarks(private val activity: FlutterActivity, private val textures: TextureRegistry) :
     EventChannel.StreamHandler, DefaultLifecycleObserver {
     private val main = Handler(Looper.getMainLooper())
     // GPU initialization, both VIDEO calls and disposal must share their EGL owner thread.
@@ -49,6 +50,8 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
     private var pixels: IntArray? = null
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
+    private var withPreview = false
+    private var preview: TextureRegistry.SurfaceProducer? = null
     private var orientation: OrientationEventListener? = null
     private var cameraState: LiveData<CameraState>? = null
     private var cameraObserver: Observer<CameraState>? = null
@@ -67,18 +70,22 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) { sink = events }
     override fun onCancel(arguments: Any?) { sink = null; stop() }
 
-    fun start(useFront: Boolean, result: MethodChannel.Result) {
+    private fun ready() = mapOf("ready" to true, "delegate" to delegate, "sdk" to "0.10.32",
+        "textureId" to preview?.id())
+
+    fun start(useFront: Boolean, showPreview: Boolean, result: MethodChannel.Result) {
         if (closed) { result.error("unsupported", "Bộ trích camera đã đóng.", null); return }
         if (PracticeRuntime.translatedArm(Build.SUPPORTED_ABIS.firstOrNull() ?: "", activity.applicationInfo.nativeLibraryDir)) {
             result.error("unsupported", "Bản ARM này không hỗ trợ bộ trích MediaPipe qua lớp dịch x86 của giả lập. Hãy dùng thiết bị Android ARM thật hoặc bản dành cho x86.", null)
             return
         }
-        if (active) { result.success(mapOf("ready" to true, "delegate" to delegate)); return }
+        if (active) { result.success(ready()); return }
         if (startResult != null || permissionResult != null) {
             result.error("busy", "Camera đang khởi động.", null); return
         }
         if (sink == null) { result.error("events_required", "Chưa đăng ký nhận landmark.", null); return }
         front = useFront
+        withPreview = showPreview
         if (ContextCompat.checkSelfPermission(activity, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             permissionResult = result
             activity.requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_PERMISSION)
@@ -190,7 +197,9 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                 analysis = useCase
                 provider = cameras
-                useCase.setAnalyzer(owner) { image -> analyze(image, token) }
+                val texture = if (withPreview) textures.createSurfaceProducer() else null
+                preview = texture
+                useCase.setAnalyzer(owner) { image -> analyze(image, token, texture) }
                 orientation = object : OrientationEventListener(activity) {
                     override fun onOrientationChanged(value: Int) {
                         if (value != ORIENTATION_UNKNOWN) useCase.targetRotation = ImageAnalysis.snapToSurfaceRotation(value)
@@ -206,7 +215,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
                 cameraObserver = observer
                 cameraState?.observe(activity, observer)
                 if (token != generation) return@addListener
-                startResult?.success(mapOf("ready" to true, "delegate" to delegate, "sdk" to "0.10.32"))
+                startResult?.success(ready())
                 startResult = null
             } catch (_: Exception) {
                 fail(token, "camera_unavailable", "Camera đang bận hoặc không khả dụng. Hãy đóng màn camera khác và thử lại.")
@@ -214,7 +223,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         }, ContextCompat.getMainExecutor(activity))
     }
 
-    private fun analyze(frame: ImageProxy, token: Int) {
+    private fun analyze(frame: ImageProxy, token: Int, texture: TextureRegistry.SurfaceProducer?) {
         var image: MPImage? = null
         var bitmap: Bitmap? = null
         try {
@@ -241,6 +250,20 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
                 createDetectors(Delegate.CPU)
             }) {
                 detect(image, stamp, bitmap.width, bitmap.height)
+            }
+            // Display the exact upright inference frame. Only the Flutter view mirrors it.
+            if (texture != null && active && token == generation) {
+                if (texture.width != bitmap.width || texture.height != bitmap.height) {
+                    texture.setSize(bitmap.width, bitmap.height)
+                }
+                val surface = texture.surface
+                val canvas = if (Build.VERSION.SDK_INT >= 29) surface.lockHardwareCanvas()
+                    else surface.lockCanvas(null)
+                try {
+                    canvas.drawBitmap(bitmap, 0f, 0f, null)
+                } finally {
+                    surface.unlockCanvasAndPost(canvas)
+                }
             }
             val now = SystemClock.elapsedRealtimeNanos()
             times.addLast(now)
@@ -307,13 +330,18 @@ class NativePracticeLandmarks(private val activity: FlutterActivity) :
         cameraObserver = null; cameraState = null
         analysis?.let { it.clearAnalyzer(); provider?.unbind(it) }
         analysis = null; provider = null
+        val texture = preview
+        preview = null
         permissionResult?.error("cancelled", "Đã hủy mở camera.", null); permissionResult = null
         startResult?.error("cancelled", "Đã hủy mở camera.", null); startResult = null
         if (closed) { result?.success(null); return }
         owner.execute {
             pixels = null
             times.clear()
-            main.post { result?.success(null) }
+            main.post {
+                texture?.release()
+                result?.success(null)
+            }
         }
     }
 
