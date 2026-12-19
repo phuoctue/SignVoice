@@ -57,6 +57,43 @@ test("sign recognition guide provides complete Vietnamese and English copy", () 
   assert.ok(enComm.signGuideButtonAria.trim().length > 0);
 });
 
+test("sign guide privacy line truthfully discloses VSL fallback frames and hand points without claiming recording-only upload", () => {
+  const cameraSource = readFileSync(
+    new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/use-sign-camera.ts", import.meta.url),
+    "utf8",
+  );
+  // Guard against drift: if VSL still captures during results when the browser detector is unavailable,
+  // both VI and EN privacy notices must disclose that fallback instead of claiming recording-only transmission.
+  assert.match(cameraSource, /phase === "results" && !overlay\.browser\.current/);
+
+  const viPrivacy = viLearning.signGuidePrivacyLine;
+  assert.doesNotMatch(viPrivacy, /chỉ\s+gửi[\s\S]*trong\s+lúc\s+ghi/i);
+  assert.match(viPrivacy, /khung hình camera/i);
+  assert.match(viPrivacy, /điểm tay/i);
+  assert.match(viPrivacy, /dịch vụ AI của SignVoice/i);
+  assert.match(viPrivacy, /chọn kết quả/i);
+  assert.match(viPrivacy, /bộ dò tay/i);
+  assert.match(viPrivacy, /không lưu lại/i);
+  assert.match(viPrivacy, /ASL[\s\S]*trên trình duyệt/i);
+
+  const enPrivacy = enLearning.signGuidePrivacyLine;
+  assert.doesNotMatch(enPrivacy, /only[\s\S]*during\s+recording/i);
+  assert.match(enPrivacy, /camera frames/i);
+  assert.match(enPrivacy, /hand points/i);
+  assert.match(enPrivacy, /SignVoice'?s AI service/i);
+  assert.match(enPrivacy, /result selection/i);
+  assert.match(enPrivacy, /in-browser hand detector/i);
+  assert.match(enPrivacy, /not stored/i);
+  assert.match(enPrivacy, /ASL[\s\S]*in your browser/i);
+});
+
+test("sign guide selection copy specifies up to 3 results and single-hand gesture selection", () => {
+  assert.match(viLearning.signGuide_select_body, /tối đa 3 kết quả/i);
+  assert.match(viLearning.signGuide_select_body, /một tay/i);
+  assert.match(enLearning.signGuide_select_body, /up to 3 results/i);
+  assert.match(enLearning.signGuide_select_body, /one hand/i);
+});
+
 test("old inline camera first-guide box and unused strings are removed while blocked-camera help stays in error state", () => {
   const pageSource = readFileSync(
     new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/page.tsx", import.meta.url),
