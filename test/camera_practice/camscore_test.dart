@@ -260,7 +260,7 @@ void main() {
     ]);
     expect(process.exitCode, 0, reason: process.stderr.toString());
     final rows = jsonDecode(process.stdout as String) as List;
-    expect(rows, hasLength(27 + 4 * 21));
+    expect(rows, hasLength(29 + 4 * 21));
     for (final row in rows) {
       final template = templateFrom(row['template']);
       final aspect = (row['aspect'] as num).toDouble();
@@ -306,6 +306,11 @@ void main() {
         final result = matchSign(q, template);
         final web = row['results'][i];
         expect(result.passed(.5), row['genuine'], reason: name);
+        if (row['genuine'] == true) {
+          expect(result.score, greaterThan(.75), reason: name);
+        } else {
+          expect(result.score, 0, reason: name);
+        }
         expect(result.passed(.5), web['passed'], reason: name);
         expect(result.score, closeTo(web['score'], 1e-6), reason: name);
         expect(result.reasons, web['reasons'], reason: name);
@@ -350,7 +355,7 @@ void main() {
         for (final attempt in [clip, mirrorClip(clip)]) {
           final result = matchSign(attempt, template);
           expect(
-            result.passed(.5),
+            result.passed(.8),
             isTrue,
             reason: 'template $i, duration factor $ratio',
           );

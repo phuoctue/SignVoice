@@ -13,7 +13,7 @@ export const ownerProfiles = [
  const coverage=.94; // only reported for attempt 4; illustrative for the others
  const distance=(.18-.24*Math.log(p.reported/100/(.95+.05*coverage)))/4;
  const calibrated=distance+3*Math.max(0,distance-.06);
- return {...p,inferredDistance:distance,legacyScore:Math.exp(-calibrated/.24)*(.95+.05*coverage),score:Math.min(.69,componentScore(p))};
+ return {...p,inferredDistance:distance,legacyScore:Math.exp(-calibrated/.24)*(.95+.05*coverage),score:componentScore(p)};
 });
 
 export function partialImitation(offset=.35,bothHands=false) {

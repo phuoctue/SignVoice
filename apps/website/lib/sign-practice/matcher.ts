@@ -50,8 +50,8 @@ const ONE_HAND_STATIC_SHAPE = .8;
 const ONE_HAND_MIN_MOTION_RATIO = .5;
 /** Height needs frames in which the pose model saw the person (elsewhere the extractor anchors the hand to itself and hides how high it is); with too few, only a near-perfect shape may stand in for it. */
 const ONE_HAND_MIN_POSE_FRAMES = 3;
-/** Above the 69% cap a one-handed attempt must start and end like the template (the other hand cannot corroborate it). */
-const ONE_HAND_MIN_EDGE = .9;
+/** A single hand has no second hand to corroborate its start and end poses. */
+const ONE_HAND_EDGE_TARGET = .9;
 
 /** D1 packs only mask-valid int16s and uses a multiplier scale; the matcher uses a divisor's inverse. */
 export async function adaptD1Template(
@@ -1098,9 +1098,10 @@ function scoreAgainst(
 	const penalize = (reason: string, value: number) => {
 		if (value < 1) { penalties.push(reason); factor *= Math.max(0, value); }
 	};
-	const edge = Math.min(components.start, components.end);
+	const target = oneHand ? ONE_HAND_EDGE_TARGET : .75;
+	const start = Math.min(1, components.start / target), end = Math.min(1, components.end / target);
 	penalize("DIRECTION", Math.min(1, Math.max(.1, 1 + 5 * (forwardMotion - reverseMotion + .7))));
-	penalize("ENDPOINTS", .8 + .2 * Math.min(1, edge / (oneHand ? ONE_HAND_MIN_EDGE : .75)));
+	penalize("ENDPOINTS", .8 + .2 * Math.min(start, end));
 	let posedFrames = 0;
 	for (let t = 0; t < query.frames; t++) posedFrames += query.mask[t * 134 + 130];
 	const activity = oneHand && query.capture.poseCoverage < .8 && posedFrames >= ONE_HAND_MIN_POSE_FRAMES ? posedMotionEnergy(query) : quality.motion;
@@ -1129,14 +1130,17 @@ function scoreAgainst(
 		(joint === MIN_CROPPED_JOINT_EVIDENCE && query.capture.sourceFrames <= query.frames &&
 			components.pathShape >= .5 && components.visibility >= .7 &&
 			[1, -1].some(sign => motionAgreement(query, reference, .25, false, sign * Math.round(query.frames / 8)) >= .5))) &&
-		factor < 1 && quality.usable && !quality.penalties?.some(p => p !== "HAND_GAP") && gapCredit > 0 && query.capture.sourceFrames >= 6 &&
+		quality.usable && !quality.penalties?.some(p => p !== "HAND_GAP") && gapCredit > 0 && query.capture.sourceFrames >= 6 &&
 		(!oneHand || height === undefined || Math.abs(height) <= ONE_HAND_MAX_HEIGHT_OFFSET) &&
 		!needsMotion;
 	if (canPreserve) {
 		const originalComponents = bridged.mask.some((v, i) => !v && reference.mask[i] && i % 134 < 130) ? measureComponents(bridged, reference, oneHand, false, componentPair) : components;
 		const established = originalComponents.handShape >= floor && originalComponents.visibility >= .5 && Math.sqrt(originalComponents.handShape * originalComponents.pathShape) >= joint;
-		// A gap just over the limit should reduce credit gradually, like low cadence.
-		const establishedScore = gapCredit ** 2 * Math.min(edge < (oneHand ? ONE_HAND_MIN_EDGE : .75) ? .69 : 1, componentScore(originalComponents, scale));
+		// Both hands corroborate a cropped stroke, so soften geometry loss after the stricter window checks.
+		const base = componentScore(originalComponents, scale) * (.9 + .1 * originalComponents.visibility);
+		const evidence = !oneHand && joint === MIN_CROPPED_JOINT_EVIDENCE ? Math.sqrt(base) : base;
+		// Once the sign is recognizable, entering and leaving from rest cost at most five points each.
+		const establishedScore = gapCredit ** 2 * (.9 + .05 * (start + end)) * evidence;
 		if (established && establishedScore > finalScore) { finalScore = establishedScore; penalties.push("ESTABLISHED_EVIDENCE"); }
 	}
 	quality.penalties = [...new Set(penalties)];

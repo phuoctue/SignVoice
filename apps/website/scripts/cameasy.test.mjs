@@ -85,11 +85,12 @@ test('CAMSCORE6 accepts mirrored fast and slow replays in a two-second capture',
 
 test('CAMSCORE6 raw owner recordings pass and stationary poses of moving signs fail', async () => {
   const rows = await rawCases();
-  assert.equal(rows.length, 27 + 4 * 21);
+  assert.equal(rows.length, 29 + 4 * 21);
   for (const {name, genuine, results} of rows) {
     for (const result of results) {
       assert.equal(result.passed, genuine, name + ' scored ' + result.score);
-      if (!genuine) assert.equal(result.score, 0, name);
+      if (genuine) assert.ok(result.score > .75, name + ' scored ' + result.score);
+      else assert.equal(result.score, 0, name);
     }
     assert.equal(results[0].score, results[1].score, name);
   }
@@ -102,7 +103,7 @@ test('CAMSCORE6 gives full tempo credit throughout the practice range', () => {
       const result = matchSign({...attempt,
         timestampsMs: q.timestampsMs.map(ms => ms * ratio),
         capture: {...q.capture, durationMs: q.capture.durationMs * ratio}}, template);
-      assert.ok(result.passed(.5));
+      assert.ok(result.passed(.8));
       assert.ok(Math.abs(result.components.tempo - 1) < 1e-12);
       assert.equal(result.components.missingHand, undefined);
     }

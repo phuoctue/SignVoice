@@ -59,6 +59,7 @@ export async function rawCases() {
   for (const name of ['ban-khoe-khong', 'chao']) {
     const {frames, aspect} = fixture('owner-' + name + '-landmarks');
     const template = await adapt(fixture(name));
+    capture(name, template, aspect, frames, true);
     if (name === 'chao') {
       for (const ms of [820.8, 1026, 2052, 2400, 2450, 2475, 2500, 4104, 5130]) {
         capture(name + ms, template, aspect, frames.map(f => ({...f,

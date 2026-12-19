@@ -43,7 +43,7 @@ const _oneHandMinMotionRatio = .5;
 // Height needs frames in which the pose model saw the person; with too few,
 // only a near-perfect shape may stand in for it.
 const _oneHandMinPoseFrames = 3;
-const _oneHandMinEdge = .9;
+const _oneHandEdgeTarget = .9;
 
 /// Observed wrists below seated signing space; detector dropouts are not rest.
 bool hasRestPose(NormalizedClip clip, [double restY = restWristY]) {
@@ -1446,18 +1446,14 @@ MatchResult _scoreAgainst(
     }
   }
 
-  final edge = math.min(
-    components['start'] as double,
-    components['end'] as double,
-  );
+  final target = oneHand ? _oneHandEdgeTarget : .75;
+  final start = math.min(1.0, (components['start'] as double) / target);
+  final end = math.min(1.0, (components['end'] as double) / target);
   penalize(
     'DIRECTION',
     math.min(1.0, math.max(.1, 1 + 5 * (forwardMotion - reverseMotion + .7))),
   );
-  penalize(
-    'ENDPOINTS',
-    .8 + .2 * math.min(1, edge / (oneHand ? _oneHandMinEdge : .75)),
-  );
+  penalize('ENDPOINTS', .8 + .2 * math.min(start, end));
   final height = components['heightOffset'];
   // Both shape and path must carry evidence after optional rest frames are removed.
   final hand = components['handShape'] as double;
@@ -1570,7 +1566,6 @@ MatchResult _scoreAgainst(
                     ) >=
                     .5,
               ))) &&
-      factor < 1 &&
       quality.usable &&
       quality.penalties.every((p) => p == 'HAND_GAP') &&
       assessment.gapCredit > 0 &&
@@ -1598,14 +1593,19 @@ MatchResult _scoreAgainst(
                   (originalComponents['pathShape'] as double),
             ) >=
             minJoint;
-    // A gap just over the limit should reduce credit gradually, like low cadence.
+    // Both hands corroborate a cropped stroke, so soften geometry loss after the stricter window checks.
+    final base =
+        componentScore(originalComponents, scale: scoreScale) *
+        (.9 + .1 * (originalComponents['visibility'] as double));
+    final evidence = !oneHand && minJoint == _minCroppedJointEvidence
+        ? math.sqrt(base)
+        : base;
+    // Once the sign is recognizable, entering and leaving from rest cost at most five points each.
     final establishedScore =
         assessment.gapCredit *
         assessment.gapCredit *
-        math.min(
-          edge < (oneHand ? _oneHandMinEdge : .75) ? .69 : 1.0,
-          componentScore(originalComponents, scale: scoreScale),
-        );
+        (.9 + .05 * (start + end)) *
+        evidence;
     if (established && establishedScore > finalScore) {
       finalScore = establishedScore;
       penalties.add('ESTABLISHED_EVIDENCE');
