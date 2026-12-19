@@ -54,7 +54,6 @@ async function prepareContext(context, { dark = true } = {}) {
   await context.addInitScript(({ id, dark }) => {
     localStorage.setItem("flutter.user_id", JSON.stringify(id));
     localStorage.setItem("flutter.user_role", JSON.stringify("USER"));
-    localStorage.setItem("signvoice.camera-guide-seen", "1");
     if (dark) {
       localStorage.setItem("signvoice-theme", "dark");
       window.addEventListener("DOMContentLoaded", () => {

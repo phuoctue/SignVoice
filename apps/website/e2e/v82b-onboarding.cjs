@@ -70,6 +70,8 @@ async function check(browser, width, theme) {
   await page.getByRole('status').filter({ hasText: 'Camera đã sẵn sàng' }).waitFor();
   assert.equal(await page.evaluate(() => window.stoppedTracks), 1);
   await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
+  await page.getByRole('heading', { name: 'Nhận diện ký hiệu' }).waitFor();
+  await page.getByRole('button', { name: 'Tiếp tục', exact: true }).click();
   await page.getByRole('heading', { name: 'Lộ trình học của bạn' }).waitFor();
   const sizes = await page.locator('dialog.first-run button').evaluateAll(buttons => buttons.map(button => button.getBoundingClientRect().height));
   assert.ok(sizes.every(height => height >= 44));

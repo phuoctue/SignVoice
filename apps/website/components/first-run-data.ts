@@ -1,5 +1,16 @@
 export type GoalTone = "teal" | "primary" | "violet";
 
+export const SIGN_GUIDE_SECTION_IDS = [
+  "prepare",
+  "camera",
+  "round",
+  "select",
+  "sentence",
+  "troubleshoot",
+] as const;
+
+export type SignGuideSectionId = (typeof SIGN_GUIDE_SECTION_IDS)[number];
+
 export interface DailyGoalOption {
   newWords: number;
   reviewWords: number;
@@ -10,7 +21,7 @@ export interface DailyGoalOption {
 }
 
 export interface FirstRunStepMeta {
-  id: "goal" | "camera" | "roadmap";
+  id: "goal" | "camera" | "sign" | "roadmap";
   shortLabel: string;
   title: string;
   subtitle: string;
@@ -45,6 +56,13 @@ export const FIRST_RUN_STEPS: readonly FirstRunStepMeta[] = [
     title: "Làm quen với camera",
     subtitle: "Camera giúp bạn đối chiếu động tác với video mẫu khi luyện tập.",
     tone: "teal",
+  },
+  {
+    id: "sign",
+    shortLabel: "Sign",
+    title: "Sign recognition",
+    subtitle: "How to frame, sign, pick results, and build sentences.",
+    tone: "blue",
   },
   {
     id: "roadmap",

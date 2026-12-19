@@ -27,6 +27,7 @@ import {
   type GoalTone,
 } from "./first-run-data";
 import { LearningStudyMessages } from "./learning-study-messages";
+import { SignRecognitionGuideContent } from "./sign-recognition-guide";
 import { Button } from "./ui-app/button";
 import "./first-run.css";
 
@@ -246,7 +247,7 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
               </p>
             </div>
             <div className="first-run-hero-art">
-              <FirstRunHeroArt step={step} />
+              <FirstRunHeroArt step={currentStep.id} />
             </div>
           </div>
 
@@ -345,7 +346,9 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
             </>
           )}
 
-          {step === 2 && (
+          {step === 2 && <SignRecognitionGuideContent />}
+
+          {step === 3 && (
             <>
               <ol className="first-run-tour">
                 <li>
@@ -436,9 +439,9 @@ export function FirstRun({ close }: { close: (reason: FirstRunCloseReason) => vo
         <Button
           className="first-run-primary-btn"
           disabled={step === 0 && saving}
-          onClick={() => (step === 0 ? void saveGoal() : step === 1 ? setStep(2) : finish("complete"))}
+          onClick={() => (step === 0 ? void saveGoal() : step < FIRST_RUN_STEPS.length - 1 ? setStep(step + 1) : finish("complete"))}
         >
-          {step === 0 ? (saving ? t("saving") : t("saveAndContinue")) : step === 1 ? t("continue") : t("startLearning")}
+          {step === 0 ? (saving ? t("saving") : t("saveAndContinue")) : step < FIRST_RUN_STEPS.length - 1 ? t("continue") : t("startLearning")}
         </Button>
       </footer>
     </dialog>
