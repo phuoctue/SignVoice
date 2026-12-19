@@ -19,6 +19,7 @@ import 'package:sign_voice/features/profile/profile_screens.dart';
 import 'package:sign_voice/l10n/l10n.dart';
 import 'package:sign_voice/models/user_model.dart';
 import 'package:sign_voice/providers/auth_provider.dart';
+import 'package:sign_voice/services/appearance/appearance_service.dart';
 import 'package:sign_voice/services/user/guest_preferences.dart';
 import 'package:sign_voice/widgets/ui.dart';
 
@@ -327,13 +328,20 @@ void main() {
         }),
       });
       await GuestPreferences.restore();
-      expect(await GuestPreferences.read(), {'theme': 'DARK'});
+      expect(await GuestPreferences.read(), isEmpty);
 
-      await mountApp(tester, 'S28');
+      await mountApp(tester, 'S28', themeMode: ThemeMode.light);
       expect(find.byType(AppearanceScreen), findsOneWidget);
       expect(find.byType(SwitchListTile), findsNothing);
       expect(find.text('Tương phản cao'), findsNothing);
       expect(find.text('High contrast'), findsNothing);
+      await tester.tap(find.text('Tối'));
+      await tester.pumpAndSettle();
+      final saved = await AppearanceService.loadAccountThemePrefsFor(
+        testUser(role: UserRole.user).id,
+      );
+      expect(saved['theme'], 'DARK');
+      expect(saved, isNot(contains('highContrast')));
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },

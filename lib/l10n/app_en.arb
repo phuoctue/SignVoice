@@ -5468,7 +5468,27 @@
   "signGuideFinger2": "Index + middle",
   "signGuideFinger3": "Index + middle + ring",
   "firstRunStepPill": "Step {current}/{total}",
+  "@firstRunStepPill": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "firstRunProgressSemantics": "Getting-started progress: step {current} of {total}",
+  "@firstRunProgressSemantics": {
+    "placeholders": {
+      "current": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "firstRunSkipTour": "Skip the tour",
   "firstRunSkipStep": "Skip this step",
   "firstRunBack": "Back",
