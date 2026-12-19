@@ -41,6 +41,7 @@ export interface NormalizedClip {
 	shoulderAnchored?: boolean;
 	/** Hand coordinates include short bridges. Channels 132 and 133 retain detector presence. */
 	bridgedHands?: boolean;
+	bridgeCredit?: number;
 	frames: number;
 	dimensions: number;
 	fps: number;

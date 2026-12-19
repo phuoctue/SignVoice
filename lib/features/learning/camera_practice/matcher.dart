@@ -169,6 +169,7 @@ NormalizedClip cropReference(NormalizedClip reference, (int, int) window) {
     wristPalm: reference.wristPalm,
     shoulderAnchored: reference.shoulderAnchored,
     bridgedHands: reference.bridgedHands,
+    bridgeCredit: reference.bridgeCredit,
     fps: fps,
     features: features,
     mask: mask,
@@ -306,6 +307,7 @@ NormalizedClip _clipWith(
   wristPalm: c.wristPalm,
   shoulderAnchored: c.shoulderAnchored,
   bridgedHands: c.bridgedHands,
+  bridgeCredit: c.bridgeCredit,
   fps: fps ?? c.fps,
   features: features ?? c.features,
   mask: mask ?? c.mask,
@@ -1115,7 +1117,9 @@ MatchResult matchSign(
     }
   }
   // A wrong trajectory still deserves shape and path feedback.
-  return failure == 'DIRECTION' ? _discounted(best!, 0, failure!) : best!;
+  return failure == 'DIRECTION'
+      ? _discounted(best!, 0, failure!)
+      : _discounted(best!, query.bridgeCredit, 'HAND_GAP');
 }
 
 MatchResult _discounted(MatchResult r, double factor, String reason) =>
@@ -1553,7 +1557,8 @@ MatchResult _scoreAgainst(
       (oneHand ||
           forwardMotion >= .8 ||
           path >= .68 ||
-          (path >= .57 && (hand >= .5 || visibility >= .8)) ||
+          (path >= (query.bridgedHands ? .53 : .57) &&
+              (hand >= .5 || visibility >= .8)) ||
           // Short captures and detector gaps can be a few samples out of phase with a single stroke.
           (minJoint == _minCroppedJointEvidence &&
               (query.capture.sourceFrames <= query.frames ||
@@ -1607,8 +1612,12 @@ MatchResult _scoreAgainst(
     final evidence = !oneHand && minJoint == _minCroppedJointEvidence
         ? math.sqrt(base)
         : base;
+    // Raw bridges pay separately for excess duration. Avoid squaring the same loss.
     final establishedScore =
-        assessment.gapCredit * assessment.gapCredit * evidence;
+        (query.bridgedHands
+            ? math.sqrt(assessment.gapCredit)
+            : assessment.gapCredit * assessment.gapCredit) *
+        evidence;
     if (established && establishedScore > finalScore) {
       finalScore = establishedScore;
       penalties.add('ESTABLISHED_EVIDENCE');

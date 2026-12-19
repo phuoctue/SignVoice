@@ -822,7 +822,7 @@ export function matchSign(
 		if (!best || scored.score > best.score || (scored.score === best.score && scored.quality.usable && !best.quality.usable)) best = scored;
 	}
 	// A wrong trajectory still deserves shape and path feedback.
-	return failure === "DIRECTION" ? discounted(best!, 0, failure) : best!;
+	return failure === "DIRECTION" ? discounted(best!, 0, failure) : discounted(best!, query.bridgeCredit ?? 1, "HAND_GAP");
 }
 
 function discounted(r: MatchResult, factor: number, reason: string): MatchResult {
@@ -1125,7 +1125,7 @@ function scoreAgainst(
 	// Preserve previously sufficient observations while grading weaker evidence continuously.
 	// With two orientations, weak paths need corroborating shape or tracking evidence.
 	const canPreserve = (oneHand || forwardMotion >= .8 || components.pathShape >= .68 ||
-		(components.pathShape >= .57 && (components.handShape >= .5 || components.visibility >= .8)) ||
+		(components.pathShape >= (query.bridgedHands ? .53 : .57) && (components.handShape >= .5 || components.visibility >= .8)) ||
 		// Short captures and detector gaps can be a few samples out of phase with a single stroke.
 		(joint === MIN_CROPPED_JOINT_EVIDENCE && (query.capture.sourceFrames <= query.frames || query.bridgedHands) &&
 			components.pathShape >= .5 && components.visibility >= .7 &&
@@ -1140,7 +1140,8 @@ function scoreAgainst(
 		const endpoints = .85 + .075 * (start + end);
 		const base = componentScore(originalComponents, scale) * (.9 + .1 * originalComponents.visibility) * endpoints;
 		const evidence = !oneHand && joint === MIN_CROPPED_JOINT_EVIDENCE ? Math.sqrt(base) : base;
-		const establishedScore = gapCredit ** 2 * evidence;
+		// Raw bridges pay separately for excess duration. Avoid squaring the same loss.
+		const establishedScore = gapCredit ** (query.bridgedHands ? .5 : 2) * evidence;
 		if (established && establishedScore > finalScore) { finalScore = establishedScore; penalties.push("ESTABLISHED_EVIDENCE"); }
 	}
 	quality.penalties = [...new Set(penalties)];

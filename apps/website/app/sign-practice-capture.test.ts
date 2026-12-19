@@ -94,10 +94,31 @@ test("short gaps provide geometry but preserve detector presence and raw gap dur
 	source[2].hands[0] = source[4].hands[0] = null;
 	assert.equal(extractClip(source, 4 / 3, "right", source.length).observedMask[index], 1);
 	source[5].hands[0] = null;
+	assert.equal(extractClip(source, 4 / 3, "right", source.length).mask[index], 1);
+	// A pause in capture is not four frames of regular tracking loss.
+	for (const f of source.slice(4)) f.timestampMs += 1500;
 	const long = extractClip(source, 4 / 3, "right", source.length);
 	assert.equal(long.mask[index], 0);
 	assert.ok(Number.isNaN(long.features[index]));
-	assert.equal(long.capture.maxHandGapMs[0], 250);
+	assert.equal(long.capture.maxHandGapMs[0], 1750);
+});
+
+test("hand bridges use measured cadence and grade longer gaps without a step", () => {
+	for (const fps of [8, 12, 15, 24, 30]) {
+		const source = [...frames(), ...frames()];
+		for (const [i, frame] of source.entries()) frame.timestampMs = i * 1000 / fps;
+		let credit = 1;
+		for (let length = 1; length <= 6; length++) {
+			source[length + 2].hands[0] = null;
+			const clip = extractClip(source, 1, "right", source.length);
+			assert.equal(clip.mask[3 * 134 + 27], 1);
+			assert.equal(clip.features[3 * 134 + 132], 0);
+			const next = clip.bridgeCredit!;
+			if (length <= 3 || length * 1000 / fps <= 350) assert.equal(next, 1);
+			else assert.ok(next < credit && credit - next < .15);
+			credit = next;
+		}
+	}
 });
 
 test("edge holds require a real track and do not extend the capture span", () => {
@@ -113,7 +134,7 @@ test("edge holds require a real track and do not extend the capture span", () =>
 	assert.equal(extractClip(source, 1, "right").capture.sourceFrames, 6);
 	source[4].hands[0] = null;
 	for (const [i, frame] of source.entries()) frame.timestampMs = i * 200;
-	assert.equal(extractClip(source, 1, "right", 6).mask[3 * 134 + 27], 0);
+	assert.equal(extractClip(source, 1, "right", 6).mask[3 * 134 + 27], 1);
 });
 
 test("anatomical slots follow D1 pose wrists even when SDK labels disagree", () => {

@@ -4,17 +4,25 @@ import 'dart:typed_data';
 import 'template.dart';
 
 // Keep raw detections for the D1 presence channels and capture gap policy.
-bool _bridgeHands(
+({bool bridged, double excess, int from, int to}) _bridgeHands(
   List<List<List<double>>?> hands,
   List<LandmarkSample> frames,
+  int slot,
 ) {
   final n = frames.length;
+  final step = (frames.last.timestampMs - frames.first.timestampMs) / (n - 1);
+  final grace = math.max(350.0, 3 * step);
+  final seen = hands.nonNulls.length;
+  var from = n, to = -1;
+  var excess = 0.0;
+  final wrist = 15 + slot;
+  bool visible(List<double> p) =>
+      p.length >= 4 && p[3] > .4 && p[1] <= 1 && p[0].isFinite;
   final first = hands.indexWhere((h) => h != null),
       last = hands.lastIndexWhere((h) => h != null);
   // A flickering detector cannot establish a track by interpolation alone.
-  if (first >= last ||
-      (last - first > 4 && hands.nonNulls.length * 2 < last - first + 1)) {
-    return false;
+  if (first >= last || (last - first > 4 && seen * 2 < last - first + 1)) {
+    return (bridged: false, excess: 0.0, from: n, to: -1);
   }
   var bridged = false;
   for (var i = 0; i < n;) {
@@ -28,29 +36,61 @@ bool _bridgeHands(
     }
     final left = start > 0 ? start - 1 : i;
     final right = i < n ? i : left;
-    // Three missed samples at 15 fps span 133 ms, with one sample on either side.
-    if (i - start > 3 ||
-        frames[i - 1].timestampMs - frames[start].timestampMs > 150 ||
-        frames[start].timestampMs - frames[math.max(0, start - 1)].timestampMs >
-            150 ||
-        frames[math.min(n - 1, i)].timestampMs - frames[i - 1].timestampMs >
-            150) {
+    // One normal interval separates adjacent sightings even with no misses.
+    final span = left == right
+        ? frames[math.min(i, n - 1)].timestampMs -
+              frames[math.max(start - 1, 0)].timestampMs
+        : frames[right].timestampMs - frames[left].timestampMs - step;
+    if (left != right && span > 1250) continue;
+    // A hand entering the picture late with uninterrupted tracking is not a dropout.
+    if (start == 0 &&
+        span > grace &&
+        (n - first - seen) * step <= grace &&
+        !frames
+            .take(i)
+            .any(
+              (f) =>
+                  frames[i].timestampMs - f.timestampMs >= grace &&
+                  visible(f.pose[wrist]),
+            )) {
       continue;
     }
     final a = hands[left]!, b = hands[right]!;
+    final l = frames[left].pose[wrist], r = frames[right].pose[wrist];
     for (var j = start; j < i; j++) {
+      final elapsed = frames[j].timestampMs - frames[left].timestampMs;
       final weight = left == right
-          ? 0
-          : (frames[j].timestampMs - frames[left].timestampMs) /
-                (frames[right].timestampMs - frames[left].timestampMs);
-      hands[j] = [
-        for (var p = 0; p < 21; p++)
-          [for (var d = 0; d < 3; d++) a[p][d] + (b[p][d] - a[p][d]) * weight],
+          ? 0.0
+          : elapsed / (frames[right].timestampMs - frames[left].timestampMs);
+      // Follow the pose wrist's deviation from the chord, never its depth or hand shape.
+      final p = frames[j].pose[wrist];
+      final tracked = visible(p) && visible(l) && visible(r);
+      if (left == right &&
+          elapsed.abs() > grace &&
+          (!tracked || elapsed.abs() > 1250)) {
+        continue;
+      }
+      final delta = [
+        for (var d = 0; d < 2; d++)
+          tracked ? p[d] - l[d] - (r[d] - l[d]) * weight : 0.0,
+        0.0,
       ];
+      hands[j] = [
+        for (var k = 0; k < 21; k++)
+          [
+            for (var d = 0; d < 3; d++)
+              a[k][d] + (b[k][d] - a[k][d]) * weight + delta[d],
+          ],
+      ];
+      if (tracked) {
+        from = math.min(from, j);
+        to = math.max(to, j);
+      }
+      if (left != right) excess = math.max(excess, span - grace);
+      bridged = true;
     }
-    bridged = true;
   }
-  return bridged;
+  return (bridged: bridged, excess: excess, from: from, to: to);
 }
 
 NormalizedClip normalizeClip(
@@ -187,7 +227,9 @@ NormalizedClip normalizeClip(
       [for (final frame in clip.frames) frame.hands[swap ? 1 - s : s]],
   ];
   var bridgedHands = false;
-  for (final track in hands) {
+  var from = size, to = -1;
+  var excess = 0.0;
+  for (final (s, track) in hands.indexed) {
     for (var t = 0; t < size; t++) {
       final h = track[t];
       if (h != null && (h.length != 21 || !h.every(point))) {
@@ -195,7 +237,11 @@ NormalizedClip normalizeClip(
         track[t] = null;
       }
     }
-    bridgedHands |= _bridgeHands(track, clip.frames);
+    final bridge = _bridgeHands(track, clip.frames, swap ? 1 - s : s);
+    bridgedHands |= bridge.bridged;
+    from = math.min(from, bridge.from);
+    to = math.max(to, bridge.to);
+    excess = math.max(excess, bridge.excess);
   }
   bool observed(int t, int s) => clip.frames[t].hands[swap ? 1 - s : s] != null;
   for (var t = 0; t < size; t++) {
@@ -255,9 +301,12 @@ NormalizedClip normalizeClip(
   final first = clip.frames[start].timestampMs,
       duration = clip.frames[end].timestampMs - first,
       sourceFrames = end - start + 1;
+  // Only pose-backed geometry can extend beyond the ordinary segmentation padding.
+  final lo = start > 1 ? math.min(start, from) : start;
+  final hi = size - end > 3 ? math.max(end, to) : end;
   for (var t = 0; t < frames; t++) {
     // Match the index grid of D1 extraction, including irregular source timestamps.
-    final index = start + t * (end - start) / (frames - 1);
+    final index = lo + t * (hi - lo) / (frames - 1);
     final left = index.floor(), right = index.ceil(), fraction = index - left;
     final ms =
         clip.frames[left].timestampMs +
@@ -288,6 +337,8 @@ NormalizedClip normalizeClip(
   return NormalizedClip(
     shoulderAnchored: shoulderAnchored,
     bridgedHands: bridgedHands,
+    // A further 500 ms of missing motion costs about 9% of the score.
+    bridgeCredit: 1 / (1 + excess / 5000),
     wristPalm:
         .13 *
         fallbackWidth /

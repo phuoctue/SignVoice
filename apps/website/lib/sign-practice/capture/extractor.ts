@@ -86,7 +86,7 @@ export function extractClip(
 			throw new Error("INVALID_LANDMARK_SHAPE");
 	}
 	const n = source.length;
-	const { hands, bridgedHands } = bridgeHands(source);
+	const { hands, bridgedHands, bridgeCredit, from, to } = bridgeHands(source);
 	const anchors = source.map((f) => [
 		((f.pose[11][0] + f.pose[12][0]) * aspect) / 2,
 		(f.pose[11][1] + f.pose[12][1]) / 2,
@@ -163,8 +163,11 @@ export function extractClip(
 		mask = new Uint8Array(count * 134),
 		observedMask = new Uint8Array(count * 134),
 		timestampsMs = new Float64Array(count);
+	// Only pose-backed geometry can extend beyond the ordinary segmentation padding.
+	const loEdge = first > 1 ? Math.min(first, from) : first;
+	const hiEdge = n - last > 3 ? Math.max(last, to) : last;
 	for (let t = 0; t < count; t++) {
-		const index = first + (t * (last - first)) / (count - 1),
+		const index = loEdge + (t * (hiEdge - loEdge)) / (count - 1),
 			lo = Math.floor(index),
 			hi = Math.ceil(index),
 			fraction = index - lo;
@@ -206,6 +209,7 @@ export function extractClip(
 	return {
 		frames: count,
 		bridgedHands,
+		bridgeCredit,
 		shoulderAnchored,
 		wristPalm: .13 * fallback.width / (shoulders[shoulders.length >> 1] ?? fallback.width),
 		dimensions: 134,

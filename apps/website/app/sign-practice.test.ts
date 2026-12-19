@@ -162,6 +162,7 @@ test("invalid clips fail and low cadence receives graded feedback; pose is optio
 test("long gaps retain missing masks and conditional missing cost", () => {
 	const clip = raw();
 	for (const frame of clip.frames.slice(2, 6)) frame.hands[0] = null;
+	for (const frame of clip.frames.slice(4)) frame.timestampMs += 1500;
 	const query = normalized(clip),
 		ref = normalized();
 	assert.equal(query.mask[12 * 134], 0);

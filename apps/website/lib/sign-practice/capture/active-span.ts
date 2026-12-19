@@ -51,12 +51,23 @@ export class ActiveSpan {
 		this.buffer.push(frame);
 		const index = this.buffer.length - 1;
 		if (moving) {
-			if (this.first < 0) this.first = Math.max(0, index - 2);
-			this.last = index;
+			if (this.first < 0) {
+				this.first = Math.max(0, index - 2);
+				// Keep pose context only when a gap interrupts the opening stroke.
+				while (this.first > 0 && frame.pose.length === 33 &&
+					(!this.buffer[this.first].hands.some(Boolean) || !this.buffer[this.first - 1].hands.some(Boolean)) &&
+					frame.timestampMs - this.buffer[this.first - 1].timestampMs <= 1250) this.first--;
+				// Discard idle pre-roll before applying the 160-frame capture budget.
+				if (this.first > 2) {
+					this.buffer.splice(0, this.first - 2);
+					this.first = 2;
+				}
+			}
+			this.last = this.buffer.length - 1;
 		}
 		this.previous = frame;
 		if (this.first < 0) {
-			if (this.buffer.length > 3) this.buffer.shift();
+			if (this.buffer.length > (frame.pose.length === 33 ? 40 : 3)) this.buffer.shift();
 		} else if (
 			frame.timestampMs - this.buffer[this.first].timestampMs >= 8000 ||
 			this.buffer.length >= 160 ||
@@ -69,13 +80,11 @@ export class ActiveSpan {
 	}
 
 	finish(): ActiveSpanResult {
-		const selected =
-			this.first < 0
-				? []
-				: this.buffer.slice(
-						this.first,
-						Math.min(this.last + 3, this.buffer.length),
-					);
+		let end = Math.min(this.last + 3, this.buffer.length);
+		while (this.last >= 0 && end < this.buffer.length && this.buffer[end].pose.length === 33 &&
+			!this.buffer[end].hands.some(Boolean) &&
+			this.buffer[end].timestampMs - this.buffer[this.last].timestampMs <= 1250) end++;
+		const selected = this.first < 0 ? [] : this.buffer.slice(this.first, end);
 		const frames = selected.filter(
 			(f) => f.timestampMs - selected[0].timestampMs <= 8000,
 		);

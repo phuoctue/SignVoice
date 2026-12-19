@@ -85,7 +85,12 @@ test('CAMSCORE6 accepts mirrored fast and slow replays in a two-second capture',
 
 test('CAMSCORE6 raw owner recordings pass and stationary poses of moving signs fail', async () => {
   const rows = await rawCases();
-  assert.equal(rows.length, 29 + 9 + 4 * 21);
+  assert.equal(rows.length, 29 + 9 + 6 + 4 * 21);
+  for (const start of [22, 33]) {
+    const pair = rows.filter(row => row.name.includes('-jitter-' + start + '-'));
+    assert.equal(pair.length, 2);
+    for (const i of [0, 1]) assert.ok(Math.abs(pair[0].results[i].score - pair[1].results[i].score) < .001);
+  }
   for (const {name, genuine, results} of rows) {
     for (const result of results) {
       assert.equal(result.passed, genuine, name + ' scored ' + result.score);

@@ -60,6 +60,20 @@ export async function rawCases() {
     const {frames, aspect} = fixture('owner-' + name + '-landmarks');
     const template = await adapt(fixture(name));
     capture(name, template, aspect, frames, true);
+    if (name === 'ban-khoe-khong') {
+      // R8: jitter in a missing sample must not split an otherwise identical stroke.
+      for (const [start, slot] of [[22, 2], [33, 0]]) for (const ms of [150, 151]) {
+        const lost = structuredClone(frames);
+        lost[start + 2].timestampMs = lost[start].timestampMs + ms;
+        for (const f of lost.slice(start, start + 3)) f.hands = [null, slot === 2 ? null : f.hands[1]];
+        capture(name + '-jitter-' + start + '-' + ms, template, aspect, lost, true);
+      }
+      for (const [start, slot] of [[18, 2], [26, 0]]) {
+        const lost = structuredClone(frames.filter((_, i) => i % 5 !== 4));
+        for (const f of lost.slice(start, start + 3)) f.hands = [null, slot === 2 ? null : f.hands[1]];
+        capture(name + '-12fps-' + start, template, aspect, lost, true);
+      }
+    }
     // Missing hands near the motion peak, shape threshold, and ends of the observed span.
     const drops = name === 'chao' ? [[17, 1, 0], [17, 3, 2]]
       : [[2, 1, 1], [22, 1, 1], [35, 1, 1], [39, 1, 0], [24, 3, 0], [29, 3, 2], [2, 2, 1]];

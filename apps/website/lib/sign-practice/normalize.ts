@@ -19,32 +19,52 @@ export function handFrame(frames: LandmarkClip["frames"], aspect: number) {
 /** Fill coordinates only. The original hand slots still drive presence, timing and gap policy. */
 export function bridgeHands(frames: LandmarkClip["frames"]) {
 	const hands = [0, 1].map((s) => frames.map((f) => f.hands[s]));
-	let bridgedHands = false;
-	for (const track of hands) {
+	const step = (frames.at(-1)!.timestampMs - frames[0].timestampMs) / (frames.length - 1);
+	const grace = Math.max(350, 3 * step);
+	let bridgedHands = false, excess = 0;
+	let from = frames.length, to = -1;
+	for (const [slot, track] of hands.entries()) {
 		const first = track.findIndex(Boolean), last = track.findLastIndex(Boolean);
+		const seen = track.filter(Boolean).length;
 		// A flickering detector cannot establish a track by interpolation alone.
-		if (first >= last || (last - first > 4 && track.filter(Boolean).length * 2 < last - first + 1)) continue;
+		if (first >= last || (last - first > 4 && seen * 2 < last - first + 1)) continue;
+		const wrist = 15 + slot;
+		const visible = (p: number[]) => p?.[3] > .4 && p[1] <= 1 && Number.isFinite(p[0]);
 		for (let i = 0; i < track.length;) {
 			if (track[i]) { i++; continue; }
 			const start = i;
 			while (i < track.length && !track[i]) i++;
-			// Three missed samples at 15 fps span 133 ms. Also bound the adjacent intervals.
-			if (i - start > 3 || frames[i - 1].timestampMs - frames[start].timestampMs > 150 ||
-				(start && frames[start].timestampMs - frames[start - 1].timestampMs > 150) ||
-				(i < track.length && frames[i].timestampMs - frames[i - 1].timestampMs > 150)) continue;
 			const left = start > 0 ? start - 1 : i;
 			const right = i < track.length ? i : left;
 			const a = track[left]!, b = track[right]!;
-			if (a.length !== 21 || b.length !== 21) continue;
+			// One normal interval separates adjacent sightings even with no misses.
+			const span = left === right ? frames[Math.min(i, frames.length - 1)].timestampMs -
+				frames[Math.max(start - 1, 0)].timestampMs : frames[right].timestampMs - frames[left].timestampMs - step;
+			if (a.length !== 21 || b.length !== 21 || (left !== right && span > 1250)) continue;
+			// A hand entering the picture late with uninterrupted tracking is not a dropout.
+			if (!start && span > grace && (track.length - first - seen) * step <= grace &&
+				!frames.slice(0, i).some(f => frames[i].timestampMs - f.timestampMs >= grace && visible(f.pose[wrist]))) continue;
+			const l = frames[left].pose[wrist], r = frames[right].pose[wrist];
 			for (let j = start; j < i; j++) {
-				const weight = left === right ? 0 : (frames[j].timestampMs - frames[left].timestampMs) /
-					(frames[right].timestampMs - frames[left].timestampMs);
-				track[j] = a.map((p, k) => p.map((v, d) => v + (b[k][d] - v) * weight));
+				const elapsed = frames[j].timestampMs - frames[left].timestampMs;
+				const weight = left === right ? 0 : elapsed / (frames[right].timestampMs - frames[left].timestampMs);
+				// Follow the pose wrist's deviation from the chord, never its depth or hand shape.
+				const p = frames[j].pose[wrist];
+				const tracked = visible(p) && visible(l) && visible(r);
+				if (left === right && Math.abs(elapsed) > grace && (!tracked || Math.abs(elapsed) > 1250)) continue;
+				const delta = [0, 1].map(d => tracked ? p[d] - l[d] - (r[d] - l[d]) * weight : 0);
+				track[j] = a.map((pt, k) => pt.map((v, d) => v + (b[k][d] - v) * weight + (delta[d] ?? 0)));
+				if (tracked) {
+					from = Math.min(from, j);
+					to = Math.max(to, j);
+				}
+				if (left !== right) excess = Math.max(excess, span - grace);
+				bridgedHands = true;
 			}
-			bridgedHands = true;
 		}
 	}
-	return { hands, bridgedHands };
+	// A further 500 ms of missing motion costs about 9% of the score.
+	return { hands, bridgedHands, bridgeCredit: 1 / (1 + excess / 5000), from, to };
 }
 
 const MIN_SHOULDER_WIDTH = 0.08;
@@ -76,7 +96,7 @@ export function normalizeClip(
 		mask = new Uint8Array(size * dims);
 	const fallback = handFrame(clip.frames, clip.aspect);
 	const shoulders: number[] = [];
-	const { hands, bridgedHands } = bridgeHands(clip.frames);
+	const { hands, bridgedHands, bridgeCredit, from, to } = bridgeHands(clip.frames);
 	const handValid: boolean[][] = [],
 		poseValid: boolean[] = [];
 	let invalid =
@@ -167,8 +187,10 @@ export function normalizeClip(
 	const first = clip.frames[start].timestampMs,
 		durationMs = clip.frames[end].timestampMs - first;
 	const sourceFrames = end - start + 1;
+	const lo = start > 1 ? Math.min(start, from) : start;
+	const hi = size - end > 3 ? Math.max(end, to) : end;
 	for (let t = 0; t < count; t++) {
-		const index = start + t * (end - start) / (count - 1);
+		const index = lo + t * (hi - lo) / (count - 1);
 		const left = Math.floor(index), right = Math.ceil(index), fraction = index - left;
 		const ms = clip.frames[left].timestampMs + fraction * (clip.frames[right].timestampMs - clip.frames[left].timestampMs);
 		timestampsMs[t] = Math.round(ms * 1000) / 1000;
@@ -196,6 +218,7 @@ export function normalizeClip(
 	return {
 		frames: count,
 		bridgedHands,
+		bridgeCredit,
 		wristPalm: .13 * fallback.width / (shoulders.sort((a, b) => a - b)[shoulders.length >> 1] ?? fallback.width),
 		dimensions: dims,
 		fps: ((sourceFrames - 1) * 1000) / durationMs,
