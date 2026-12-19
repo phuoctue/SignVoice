@@ -1594,18 +1594,16 @@ MatchResult _scoreAgainst(
             ) >=
             minJoint;
     // Both hands corroborate a cropped stroke, so soften geometry loss after the stricter window checks.
+    final endpoints = .85 + .075 * (start + end);
     final base =
         componentScore(originalComponents, scale: scoreScale) *
-        (.9 + .1 * (originalComponents['visibility'] as double));
+        (.9 + .1 * (originalComponents['visibility'] as double)) *
+        endpoints;
     final evidence = !oneHand && minJoint == _minCroppedJointEvidence
         ? math.sqrt(base)
         : base;
-    // Once the sign is recognizable, entering and leaving from rest cost at most five points each.
     final establishedScore =
-        assessment.gapCredit *
-        assessment.gapCredit *
-        (.9 + .05 * (start + end)) *
-        evidence;
+        assessment.gapCredit * assessment.gapCredit * evidence;
     if (established && establishedScore > finalScore) {
       finalScore = establishedScore;
       penalties.add('ESTABLISHED_EVIDENCE');

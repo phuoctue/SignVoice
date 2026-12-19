@@ -335,7 +335,7 @@ void main() {
         expect(actual.reasons, ['FROZEN_INPUT'], reason: label);
         expect(actual.score, 0, reason: label);
       }
-      expect(actual.score, row['score'], reason: label);
+      expect(actual.score, closeTo(row['score'], 1e-6), reason: label);
       expect(actual.quality.usable, row['usable'], reason: label);
       expect(actual.reasons, row['reasons'], reason: label);
       expect(actual.passed(.5), row['seed'] == null, reason: label);

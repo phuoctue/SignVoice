@@ -1137,10 +1137,10 @@ function scoreAgainst(
 		const originalComponents = bridged.mask.some((v, i) => !v && reference.mask[i] && i % 134 < 130) ? measureComponents(bridged, reference, oneHand, false, componentPair) : components;
 		const established = originalComponents.handShape >= floor && originalComponents.visibility >= .5 && Math.sqrt(originalComponents.handShape * originalComponents.pathShape) >= joint;
 		// Both hands corroborate a cropped stroke, so soften geometry loss after the stricter window checks.
-		const base = componentScore(originalComponents, scale) * (.9 + .1 * originalComponents.visibility);
+		const endpoints = .85 + .075 * (start + end);
+		const base = componentScore(originalComponents, scale) * (.9 + .1 * originalComponents.visibility) * endpoints;
 		const evidence = !oneHand && joint === MIN_CROPPED_JOINT_EVIDENCE ? Math.sqrt(base) : base;
-		// Once the sign is recognizable, entering and leaving from rest cost at most five points each.
-		const establishedScore = gapCredit ** 2 * (.9 + .05 * (start + end)) * evidence;
+		const establishedScore = gapCredit ** 2 * evidence;
 		if (established && establishedScore > finalScore) { finalScore = establishedScore; penalties.push("ESTABLISHED_EVIDENCE"); }
 	}
 	quality.penalties = [...new Set(penalties)];
