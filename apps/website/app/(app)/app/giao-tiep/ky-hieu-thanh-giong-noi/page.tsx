@@ -2,7 +2,7 @@
 
 import { useT } from "../../../../../lib/i18n/client";
 import {
-  BookmarkCheck, Check, ChevronDown, LoaderCircle, Pause, Play, Plus, RefreshCw, Shield, SlidersHorizontal, SwitchCamera, Trash2, Video, VideoOff, Volume2, X,
+  BookmarkCheck, Check, ChevronDown, LoaderCircle, Pause, Play, Plus, RefreshCw, SlidersHorizontal, SwitchCamera, Trash2, Video, VideoOff, Volume2, X,
 } from "lucide-react";
 import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
@@ -18,24 +18,11 @@ import { dictionarySentence, selectVoice, voiceLocale, type Language, type SignL
 import { record } from "../../../../../lib/auth-session";
 import { nextSignSuggestions } from "../../../../../lib/sign-suggestions";
 import { useSignCamera } from "./use-sign-camera";
+import { SignGuideButton, SignGuideModal } from "./sign-guide-dialog";
 import "./camera.css";
 
-const guideSeenBaseKey = "signvoice.camera-guide-seen";
 const startKey = "signvoice-camera-start";
 const startAge = 15_000;
-
-function guideSeenStorageKey(accountId?: string | null) {
-  return accountId ? `${guideSeenBaseKey}:${accountId}` : guideSeenBaseKey;
-}
-
-function readGuideSeen(accountId?: string | null) {
-  try {
-    return window.localStorage.getItem(guideSeenStorageKey(accountId)) === "1"
-      || window.localStorage.getItem(guideSeenBaseKey) === "1";
-  } catch {
-    return false;
-  }
-}
 
 /** Whether the press that opened this document asked for the camera. It counts once. */
 function takeStartPress() {
@@ -102,12 +89,12 @@ const modes = Object.entries(modeLabels) as [CameraMode, string][];
 
 const noHands = c("placeOneOrBothHandsInTheFrame");
 
-  const { id: accountId, request } = useAppAccount();
+  const { request } = useAppAccount();
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [translationLanguage, setTranslationLanguage] = useState<Language>("vi");
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const fallbackNotices = useRef(new Set<Language>());
-  const [guideSeen, setGuideSeen] = useState(true);
+  const [guideOpen, setGuideOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [signLanguage, setSignLanguage] = useState<SignLanguage>("vsl");
   const [voiceLanguage, setVoiceLanguage] = useState<Language>("vi");
@@ -178,10 +165,6 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     } catch { /* Keep the current settings for this visit. */ }
   }, [settingsLoaded, camera.mode, autoSpeak, signLanguage, voiceLanguage, translationLanguage]);
 
-  useEffect(() => {
-    setGuideSeen(readGuideSeen(accountId));
-  }, [accountId]);
-
   const closeModeMenu = useCallback((returnFocus: boolean) => {
     setModeMenuOpen(false);
     if (returnFocus) modeMenuTrigger.current?.focus();
@@ -196,13 +179,6 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     );
     selected?.focus({ preventScroll: true });
   }, [modeMenuOpen]);
-
-  function dismissGuide() {
-    setGuideSeen(true);
-    try {
-      window.localStorage.setItem(guideSeenStorageKey(accountId), "1");
-    } catch { /* Dismissed for this visit. */ }
-  }
 
   function selectMode(next: CameraMode) {
     camera.changeMode(next);
@@ -393,27 +369,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
       <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {requesting ? waiting : camera.candidates.length ? c("candidateResultsReady", { signs: camera.candidates.slice(0, 3).map(candidate => candidate.label).join(", ") }) : live && !error ? (lost ? noHands : waiting) : ""}
       </p>
-      {!guideSeen && (
-        <aside className="camera-first-guide" aria-labelledby="camera-guide-heading" data-testid="camera-first-guide">
-          <div className="camera-first-guide-head">
-            <span className="camera-first-guide-title">
-              <Shield size={16} aria-hidden="true" />
-              <h2 id="camera-guide-heading">{c("quickStartGuide")}</h2>
-            </span>
-            <button
-              type="button"
-              className="comm-btn comm-btn-primary comm-btn-small"
-              data-testid="camera-guide-dismiss"
-              onClick={dismissGuide}
-            >{c("gotIt")}</button>
-          </div>
-          <ul className="camera-first-guide-list">
-            <li>{c("keepYourFaceAndBothHandsInTheFrame")}</li>
-            {signLanguage === "vsl" && <li>{c("privacyFramesAreSentToSignVoiceAIForRecognition")}</li>}
-            <li>{c("ifTheCameraIsBlockedOpenViaHTTPSAnd")}</li>
-          </ul>
-        </aside>
-      )}
+      <SignGuideModal open={guideOpen} onClose={() => setGuideOpen(false)} />
       <div className="comm-grid comm-grid-camera">
         <section className="comm-card camera-card" aria-labelledby="camera-heading">
           <h2 id="camera-heading" className="sr-only" ref={workspaceHeading} tabIndex={-1}>{c("signSpeech")}</h2>
@@ -444,6 +400,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                 </> : <button ref={grant} type="button" className="comm-btn comm-btn-primary" disabled={requesting || status === "expired"} onClick={start}>
                   <Video size={16} aria-hidden="true" />{c("allowCamera")}</button>}
               </div>
+              <SignGuideButton onClick={() => setGuideOpen(true)} />
               <div ref={modeMenuRoot} className="camera-mode-popover">
                 <button
                   ref={modeMenuTrigger}

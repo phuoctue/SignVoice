@@ -585,7 +585,6 @@ async function screenshots(browser, origin) {
       await page.goto(origin + camera);
       await grant(page).waitFor();
       await shot("permission");
-      await page.getByTestId("camera-guide-dismiss").click();
       await page.evaluate(() => { window.cameraChecks.failure = "NotAllowedError"; });
       await grant(page).click();
       await page.getByRole("alert").filter({ hasText: /Chưa mở được camera/ }).waitFor();

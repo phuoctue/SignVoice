@@ -62,7 +62,10 @@ test("V82B: registration response opts in, login never opts returning accounts i
   }
 });
 test("A3: daily goal presets keep saved values, estimates and middle recommended tag", () => {
-  assert.equal(FIRST_RUN_STEPS.length, 3);
+  assert.deepEqual(
+    FIRST_RUN_STEPS.map((item) => item.id),
+    ["goal", "camera", "sign", "roadmap"],
+  );
   assert.deepEqual(
     DAILY_GOAL_OPTIONS.map((item) => [item.newWords, item.reviewWords]),
     [[3, 5], [5, 10], [10, 20]],

@@ -1,0 +1,274 @@
+/* Detailed Sign Recognition Guide (shared by FirstRun step 3 and sign-to-voice '?' dialog) */
+.sign-rec-guide {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.sign-rec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.625rem;
+}
+
+.sign-rec-item {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--ui-radius-media, 16px);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-popover, var(--ui-card));
+  min-width: 0;
+}
+
+.sign-rec-item-head {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.sign-rec-num {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ui-primary);
+  color: var(--ui-primary-foreground);
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.sign-rec-icon {
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ui-primary-container);
+  color: var(--ui-on-primary-container);
+}
+
+.sign-rec-item h3 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ui-foreground);
+  overflow-wrap: anywhere;
+}
+
+.sign-rec-item p {
+  margin: 0;
+  font-size: 0.84375rem;
+  line-height: 1.5;
+  color: var(--ui-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+/* Inline visual aid: 3-2-1 -> ~4s recording bar */
+.sign-rec-flow-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.625rem;
+  padding: 0.5rem 0.6875rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 22%, var(--ui-border));
+  background: var(--ui-card);
+}
+
+.sign-rec-dial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.1875rem 0.5625rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--ui-primary);
+  background: var(--ui-primary-container);
+  color: var(--ui-on-primary-container);
+  font-size: 0.75rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.sign-rec-arrow {
+  color: var(--ui-muted-foreground);
+  flex: none;
+}
+
+.sign-rec-bar-wrap {
+  flex: 1 1 10rem;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.sign-rec-bar-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ui-foreground);
+}
+
+.sign-rec-bar-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.sign-rec-dot {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--ui-destructive, #ef4444);
+}
+
+.sign-rec-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-foreground) 14%, transparent);
+  overflow: hidden;
+}
+
+.sign-rec-bar span {
+  display: block;
+  width: 72%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-primary);
+}
+
+/* Inline visual aid: 1 / 2 / 3 finger selection cards */
+.sign-rec-fingers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.sign-rec-finger-card {
+  display: grid;
+  gap: 0.3125rem;
+  justify-items: center;
+  padding: 0.5625rem 0.4375rem;
+  border-radius: 12px;
+  border: 1.5px solid var(--ui-border);
+  background: var(--ui-card);
+  color: var(--ui-foreground);
+  text-align: center;
+  min-width: 0;
+}
+
+.sign-rec-finger-card[data-active="true"] {
+  border-color: var(--ui-primary);
+  background: var(--ui-primary-container);
+  color: var(--ui-on-primary-container);
+}
+
+.sign-rec-finger-top {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.875rem;
+  font-weight: 800;
+}
+
+.sign-rec-finger-svg {
+  display: block;
+  flex: none;
+}
+
+.sign-rec-finger-label {
+  font-size: 0.72rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ui-muted-foreground);
+  overflow-wrap: anywhere;
+}
+
+.sign-rec-finger-card[data-active="true"] .sign-rec-finger-label {
+  color: var(--ui-on-primary-container);
+}
+
+.sign-rec-finger-fill {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ui-foreground) 14%, transparent);
+  overflow: hidden;
+}
+
+.sign-rec-finger-fill span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-primary);
+}
+
+/* One-line privacy note (#7) */
+.sign-rec-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5625rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--ui-primary) 28%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-primary-container) 36%, var(--ui-card));
+  color: var(--ui-foreground);
+  font-size: 0.8125rem;
+  line-height: 1.45;
+}
+
+.sign-rec-privacy svg {
+  flex: none;
+  margin-top: 2px;
+  color: var(--ui-primary-text);
+}
+
+.sign-rec-privacy p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Standalone dialog tweaks reusing .first-run */
+.first-run.sign-rec-dialog .first-run-actions {
+  justify-content: flex-end;
+}
+
+@media (max-width: 560px) {
+  .sign-rec-item {
+    padding: 0.75rem 0.8125rem;
+  }
+
+  .sign-rec-fingers {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.375rem;
+  }
+}
+
+@media (max-width: 360px) {
+  .sign-rec-fingers {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .first-run.sign-rec-dialog,
+  .first-run.sign-rec-dialog[open] {
+    animation: none;
+    transition: none;
+  }
+}

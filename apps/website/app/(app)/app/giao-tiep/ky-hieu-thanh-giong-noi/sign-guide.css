@@ -1,0 +1,46 @@
+/* Compact trigger button in the camera controls bar */
+.sign-guide-trigger {
+  display: inline-flex;
+  min-width: 44px;
+  min-height: 48px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 10px;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-media-surface);
+  color: var(--ui-foreground);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.sign-guide-trigger svg {
+  flex: none;
+  color: var(--ui-primary-text);
+}
+
+.sign-guide-trigger:hover {
+  border-color: var(--ui-primary);
+}
+
+@media (max-width: 639px) {
+  .sign-guide-trigger-text {
+    display: none;
+  }
+
+  .sign-guide-trigger {
+    width: 48px;
+    padding: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sign-guide-trigger {
+    transition: none;
+  }
+}

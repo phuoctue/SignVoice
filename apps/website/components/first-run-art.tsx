@@ -8,8 +8,8 @@ import {
   type RewardLadderItem,
 } from "./first-run-data";
 
-export function FirstRunHeroArt({ step }: { step: number }) {
-  if (step === 0) {
+export function FirstRunHeroArt({ step }: { step: number | "goal" | "camera" | "sign" | "roadmap" }) {
+  if (step === 0 || step === "goal") {
     return (
       <svg
         className="first-run-hero-svg"
@@ -42,7 +42,7 @@ export function FirstRunHeroArt({ step }: { step: number }) {
       </svg>
     );
   }
-  if (step === 1) {
+  if (step === 1 || step === "camera") {
     return (
       <svg
         className="first-run-hero-svg"
@@ -75,6 +75,23 @@ export function FirstRunHeroArt({ step }: { step: number }) {
         />
         <path d="M21 39C18.8 43.2 18.8 48.8 21 53" stroke="#5EEAD4" strokeWidth="2.8" strokeLinecap="round" strokeOpacity="0.75" />
         <path d="M74 38C76.4 42.5 76.4 48.5 74 53" stroke="#60A5FA" strokeWidth="2.8" strokeLinecap="round" strokeOpacity="0.75" />
+      </svg>
+    );
+  }
+  if (step === 2 || step === "sign") {
+    return (
+      <svg
+        className="first-run-hero-svg"
+        viewBox="0 0 96 96"
+        fill="none"
+        aria-hidden="true"
+      >
+        <rect x="12" y="16" width="52" height="44" rx="10" fill="var(--ui-primary)" fillOpacity="0.14" stroke="var(--ui-primary)" strokeWidth="3" />
+        <circle cx="38" cy="31" r="6.5" stroke="var(--ui-primary)" strokeWidth="2.6" />
+        <path d="M25 52c2-9 7-13 13-13s11 4 13 13" stroke="var(--ui-primary)" strokeWidth="2.6" strokeLinecap="round" />
+        <rect x="46" y="46" width="38" height="34" rx="9" fill="var(--ui-card)" stroke="var(--ui-primary)" strokeWidth="2.8" />
+        <path d="M55 58h20M55 67h13" stroke="var(--ui-primary)" strokeWidth="3" strokeLinecap="round" />
+        <path d="M75 24a12 12 0 0 1 0 16M81 19a19 19 0 0 1 0 26" stroke="var(--ui-primary)" strokeWidth="2.8" strokeLinecap="round" strokeOpacity="0.78" />
       </svg>
     );
   }

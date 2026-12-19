@@ -31,7 +31,6 @@ async function setup(context) {
     localStorage.setItem('flutter.user_id', JSON.stringify('2123456789abcdef01234567'));
     localStorage.setItem('flutter.user_role', JSON.stringify('USER'));
     localStorage.setItem('signvoice.member', JSON.stringify('2123456789abcdef01234567'));
-    localStorage.setItem('signvoice.camera-guide-seen', '1');
     localStorage.setItem('signvoice-camera-skeleton', 'off');
     window.v126 = {tracks:[], calls:0, failure:null, remaining:0, constraints:[]};
     const native = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
