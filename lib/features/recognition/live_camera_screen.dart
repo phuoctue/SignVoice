@@ -110,7 +110,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   num? _pendingObservation;
   LocalHandObservation? _waitingObservation;
   bool _autoSpeak = false, _resume = false, _suspended = false;
-  String _voiceLanguage = 'vi';
+  String _standaloneVoice = 'vi';
+  String get _voiceLanguage => _sentenceState?.speechLanguage ?? _standaloneVoice;
   final _voiceFallbackNotices = <String>{};
   bool _showSkeleton = true;
   bool _savingConversation = false, _savedConversation = false;
@@ -186,13 +187,16 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _sentenceState = state;
       state?.addListener(_syncSentence);
     }
-    if (_translation.setInput(_currentSentence(state), notify: false)) {
-      unawaited(_speech.stop());
-    }
+    _syncSentence(notify: false);
   }
 
-  void _syncSentence() {
-    if (_translation.setInput(_currentSentence(_sentenceState))) {
+  void _syncSentence({String? to, bool notify = true}) {
+    if (_translation.setInput(
+      _currentSentence(_sentenceState),
+      from: _sentenceState?.sentenceSource ?? 'vi',
+      to: to,
+      notify: notify,
+    )) {
       unawaited(_speech.stop());
     }
   }
@@ -234,6 +238,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _privacyOpening = false;
       unawaited(_speech.stop());
       await _translation.run();
+    } catch (_) {
+      if (mounted) toast(context, context.l10n.translationUnavailable);
     } finally {
       _privacyOpening = false;
     }
@@ -256,11 +262,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     setState(() {
       _showSkeleton = skeleton;
       _autoSpeak = prefs.getBool('sign_camera_auto_speak') ?? false;
-      _voiceLanguage = prefs.getString('sign_camera_voice_language') == 'en'
+      _standaloneVoice = prefs.getString('sign_camera_voice_language') == 'en'
           ? 'en'
           : 'vi';
-      _translation.setInput(
-        _currentSentence(_sentenceState),
+      _syncSentence(
         to: prefs.getString('sign_camera_translation_language') == 'en'
             ? 'en'
             : 'vi',
@@ -1121,9 +1126,12 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
           }
         },
       );
-    } catch (_) {
+    } catch (error) {
       if (mounted && revision == _translation.revision) {
-        setState(() => _speechError = context.l10n.commVoiceUnavailable);
+        final l10n = context.l10n;
+        setState(() => _speechError = error is MissingVoiceException
+            ? l10n.voiceMissing(l10n.voiceName(_voiceLanguage))
+            : l10n.commVoiceUnavailable);
       }
     }
   }
@@ -1136,6 +1144,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         '${(ms / 1000).toStringAsFixed(ms % 1000 == 0 ? 0 : 1)} ${l10n.learnSeconds}';
     var mode = _mode, speak = _autoSpeak;
     var target = _translation.target, voice = _voiceLanguage;
+    final initialVoice = voice;
+    final owner = _sentenceState?.accountEpoch;
     final saved = await showAdaptivePanel<bool>(
       context: context,
       builder: (sheetContext) => StatefulBuilder(
@@ -1340,7 +1350,12 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         },
       ),
     );
-    if (!mounted || saved != true || durationKey != _durationKey) return;
+    if (!mounted ||
+        saved != true ||
+        durationKey != _durationKey ||
+        owner != _sentenceState?.accountEpoch) {
+      return;
+    }
     final changed = mode != _mode;
     final reconnect = _camera != null && changed;
     unawaited(_speech.stop());
@@ -1348,9 +1363,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _mode = mode;
       _durationMs = durationMs;
       _autoSpeak = speak;
-      _voiceLanguage = voice;
-      _translation.setInput(
-        _currentSentence(_sentenceState),
+      _standaloneVoice = voice;
+      _syncSentence(
         to: target,
         notify: false,
       );
@@ -1361,12 +1375,20 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       }
     });
     if (changed) await _stop();
+    if (!mounted || owner != _sentenceState?.accountEpoch) return;
+    if (voice != initialVoice && _sentenceState != null) {
+      final stored = await _sentenceState!.setSpeechLanguage(voice);
+      if (!mounted || owner != _sentenceState?.accountEpoch) return;
+      if (!stored) toast(context, l10n.settingsFailed);
+    }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('sign_ai_mode', mode);
     await prefs.setInt(durationKey, durationMs);
     await prefs.setBool('sign_camera_auto_speak', speak);
     await prefs.setString('sign_camera_translation_language', target);
-    await prefs.setString('sign_camera_voice_language', voice);
+    if (_sentenceState == null) {
+      await prefs.setString('sign_camera_voice_language', voice);
+    }
     if (reconnect && mounted) await _start();
   }
 
@@ -1620,7 +1642,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         ),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
-      onPressed: sentence.isEmpty || sentence.length > 40 || _translation.busy
+      onPressed: sentence.isEmpty || _translation.busy
           ? null
           : _translateSentence,
       icon: const Icon(Icons.translate, size: 17),
@@ -2571,7 +2593,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                           Semantics(
                             liveRegion: true,
                             child: Text(
-                              _translation.error!,
+                              switch (_translation.error!) {
+                                TranslationFailure.invalid => l10n.translationInvalid,
+                                TranslationFailure.network => l10n.translationNetwork,
+                                TranslationFailure.auth => l10n.translationAuth,
+                                TranslationFailure.limited => l10n.translationLimited,
+                                TranslationFailure.unavailable => l10n.translationUnavailable,
+                              },
                               style: const TextStyle(
                                 fontSize: 12.5,
                                 color: AppColors.red,

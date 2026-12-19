@@ -974,6 +974,37 @@ class VoiceSettingsScreen extends StatelessWidget {
               Notice(context.l10n.guestChoices),
               const SizedBox(height: 16),
             ],
+            Text(
+              context.l10n.commVoiceLanguage,
+              style: const TextStyle(fontWeight: FontWeight.w600),
+            ),
+            RadioGroup<String>(
+              groupValue: state.speechLanguage,
+              onChanged: (value) async {
+                if (value == null) return;
+                final epoch = state.accountEpoch;
+                final saved = await state.setSpeechLanguage(value);
+                if (!saved && context.mounted && state.accountEpoch == epoch) {
+                  toast(context, context.l10n.settingsFailed);
+                }
+              },
+              child: const Column(
+                children: [
+                  RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'vi',
+                    title: Text('Tiếng Việt'),
+                  ),
+                  RadioListTile<String>(
+                    contentPadding: EdgeInsets.zero,
+                    value: 'en',
+                    title: Text('English'),
+                  ),
+                ],
+              ),
+            ),
+            BodyText(context.l10n.voiceHint),
+            const Divider(height: 24),
             _PreferenceSlider(
               label: context.l10n.speechSpeed,
               suffix: '×',
@@ -1011,15 +1042,16 @@ class VoiceSettingsScreen extends StatelessWidget {
               fill: true,
               onPressed: () {
                 state.update(() {
+                  state.sentenceSource = state.speechLanguage;
                   state.sentence
                     ..clear()
-                    ..add(context.l10n.restHelloWelcomeToSignVoice);
+                    ..add(lookupAppLocalizations(
+                      Locale(state.speechLanguage),
+                    ).restHelloWelcomeToSignVoice);
                 });
                 openScreen(context, 'S14');
               },
             ),
-            const SizedBox(height: 12),
-            BodyText(context.l10n.vietnameseVoice),
           ],
         ),
       ),

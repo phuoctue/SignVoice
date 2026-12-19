@@ -750,8 +750,65 @@ class AppLocalizationsVi extends AppLocalizations {
   String get previewVoice => 'Nghe thử giọng đọc';
 
   @override
-  String get vietnameseVoice =>
-      'Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.';
+  String get voiceHint =>
+      'Giọng đọc mặc định theo ngôn ngữ ứng dụng. Nếu thiếu giọng, hãy cài dữ liệu giọng đọc trên thiết bị.';
+
+  @override
+  String voiceName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'en': 'tiếng Anh',
+      'other': 'tiếng Việt',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String voiceMissing(Object language) {
+    return 'Chưa dùng được giọng $language. Hãy kiểm tra bộ đọc và cài dữ liệu giọng nói trên thiết bị.';
+  }
+
+  @override
+  String voiceReady(Object language) {
+    return 'Đã nhận giọng $language. Bấm Phát để nghe.';
+  }
+
+  @override
+  String voiceInstall(Object language) {
+    return 'Cài giọng $language';
+  }
+
+  @override
+  String voiceReading(Object language) {
+    return 'Đang đọc $language…';
+  }
+
+  @override
+  String voiceDevice(Object language) {
+    return 'Sử dụng giọng $language được cài trên thiết bị.';
+  }
+
+  @override
+  String get voiceSettingsPath =>
+      'Mở Cài đặt thiết bị → Chuyển văn bản thành giọng nói.';
+
+  @override
+  String get translationInvalid =>
+      'Hãy rút ngắn câu hoặc bỏ ký tự đặc biệt. Mỗi lần dịch tối đa 40 từ hoặc cụm từ, mỗi cụm tối đa 40 ký tự.';
+
+  @override
+  String get translationUnavailable =>
+      'Dịch câu tạm thời không khả dụng. Câu gốc vẫn được giữ. Hãy thử lại sau.';
+
+  @override
+  String get translationNetwork =>
+      'Không kết nối được dịch vụ dịch câu. Hãy kiểm tra mạng và thử lại.';
+
+  @override
+  String get translationAuth => 'Hãy đăng nhập lại để dịch câu.';
+
+  @override
+  String get translationLimited =>
+      'Bạn đã dịch quá nhiều lần. Hãy đợi một phút rồi thử lại.';
 
   @override
   String get theme => 'Chủ đề';
@@ -776,7 +833,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get languageScope =>
-      'Ngôn ngữ giao diện. Nội dung ký hiệu và giọng đọc vẫn là tiếng Việt.';
+      'Ngôn ngữ giao diện. Bạn có thể chọn giọng đọc riêng trong Cài đặt giọng nói.';
 
   @override
   String get localeOffline =>
@@ -851,7 +908,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get application => 'Ứng dụng';
 
   @override
-  String get voiceDescription => 'Tốc độ, cao độ và tự động phát âm thanh';
+  String get voiceDescription =>
+      'Ngôn ngữ, tốc độ, cao độ và tự động phát âm thanh';
 
   @override
   String get appearanceDescription => 'Chế độ tối, cỡ chữ và ngôn ngữ';

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../api/api_client.dart';
+import '../api/api_exception.dart';
 
 class SignCandidate {
   const SignCandidate(this.label, this.score);
@@ -122,9 +123,23 @@ class SignSentenceTranslator {
   final ApiClient _api;
 
   Future<String> translate(List<String> words, String from, String to) async {
+    // Edited text and voice previews can occupy one chip. The API accepts
+    // up to 40 glosses of 40 characters each, including multi-word signs.
+    final items = <String>[];
+    for (final word in words) {
+      var item = word.trim().replaceAll(RegExp(r'\s+'), ' ');
+      while (item.length > 40) {
+        final split = item.lastIndexOf(' ', 40);
+        if (split < 1 || items.length >= 39) throw ValidationException();
+        items.add(item.substring(0, split));
+        item = item.substring(split + 1);
+      }
+      if (item.isEmpty || items.length >= 40) throw ValidationException();
+      items.add(item);
+    }
     final response = await _api.post(
       '/sign-translate',
-      body: {'words': words, 'from': from, 'to': to},
+      body: {'words': items, 'from': from, 'to': to},
       requiresAuth: true,
       timeout: const Duration(seconds: 20),
     );
@@ -143,39 +158,63 @@ typedef TranslateSignSentence = Future<String> Function(
   String to,
 );
 
+enum TranslationFailure { invalid, network, auth, limited, unavailable }
+
 class CameraSentenceTranslation extends ChangeNotifier {
   CameraSentenceTranslation(this.translate);
   final TranslateSignSentence translate;
   List<String> words = const [];
+  String source = 'vi';
   String target = 'vi';
-  String? text, error;
+  String? text;
+  TranslationFailure? error;
   bool busy = false;
   int revision = 0;
 
-  bool setInput(List<String> next, {String? to, bool notify = true}) {
-    if (listEquals(words, next) && (to == null || to == target)) return false;
+  bool setInput(List<String> next, {
+    String from = 'vi',
+    String? to,
+    bool notify = true,
+  }) {
+    if (source == from && listEquals(words, next) && (to == null || to == target)) {
+      return false;
+    }
+    source = from;
     words = List.unmodifiable(next);
     target = to ?? target;
     revision++;
-    text = error = null;
+    text = null;
+    error = null;
     busy = false;
     if (notify) notifyListeners();
     return true;
   }
 
   Future<void> run() async {
-    if (busy || words.isEmpty || words.length > 40) return;
+    if (busy || words.isEmpty) return;
+    if (words.length > 40) {
+      error = TranslationFailure.invalid;
+      notifyListeners();
+      return;
+    }
     final request = ++revision;
     busy = true;
-    text = error = null;
+    text = null;
+    error = null;
     notifyListeners();
     try {
-      final result = await translate(words, 'vi', target);
+      final result = await translate(words, source, target);
       if (request != revision) return;
       text = result;
-    } catch (_) {
+    } catch (failure) {
       if (request != revision) return;
-      error = 'Chưa dịch được câu. Các từ gốc vẫn được giữ; hãy thử lại.';
+      error = switch (failure) {
+        ApiException(statusCode: 400) => TranslationFailure.invalid,
+        ApiException(statusCode: 401 || 403) => TranslationFailure.auth,
+        ApiException(statusCode: 429) => TranslationFailure.limited,
+        NetworkException() => TranslationFailure.network,
+        _ => TranslationFailure.unavailable,
+      };
     } finally {
       if (request == revision) {
         busy = false;

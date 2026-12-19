@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_state.dart';
 import '../../core/navigation.dart';
 import '../../core/theme.dart';
+import '../../l10n/l10n.dart';
 import '../../widgets/ui.dart';
 import '../../services/sign_ai/speech_output.dart';
 import '../../services/sign_ai/speech_input.dart';
@@ -479,13 +480,16 @@ class _VoicePlaybackScreenState extends State<VoicePlaybackScreen>
     final generation = ++playbackGeneration;
     setState(() => checkingVoice = true);
     try {
-      final available = await speech.refreshVietnameseVoice();
+      final language = AppScope.of(context).speechLanguage;
+      final available = await speech.refreshVoice(language);
       if (!mounted || generation != playbackGeneration) return;
+      final l10n = context.l10n;
+      final name = l10n.voiceName(language);
       setState(() {
         needsVoice = !available;
         speechError = available
-            ? 'Đã nhận giọng tiếng Việt. Bấm Phát để nghe.'
-            : const MissingVietnameseVoiceException().message;
+            ? l10n.voiceReady(name)
+            : l10n.voiceMissing(name);
       });
     } catch (_) {
       if (mounted && generation == playbackGeneration) {
@@ -513,14 +517,18 @@ class _VoicePlaybackScreenState extends State<VoicePlaybackScreen>
     try {
       await speech.speak(
         state.sentenceText,
+        language: state.speechLanguage,
         speed: state.speechSpeed,
         pitch: state.speechPitch,
       );
     } catch (error) {
       if (mounted && generation == playbackGeneration) {
         setState(() {
-          needsVoice = error is MissingVietnameseVoiceException;
-          speechError = error is SpeechOutputException ? error.message : 'Không phát được giọng nói. Kiểm tra âm lượng và giọng đọc trong Cài đặt rồi thử lại.';
+          needsVoice = error is MissingVoiceException;
+          final l10n = context.l10n;
+          speechError = needsVoice
+              ? l10n.voiceMissing(l10n.voiceName(state.speechLanguage))
+              : l10n.commVoiceUnavailable;
         });
       }
     } finally {
@@ -542,7 +550,7 @@ class _VoicePlaybackScreenState extends State<VoicePlaybackScreen>
     if (mounted && !opened) {
       toast(
         context,
-        'Mở Cài đặt thiết bị → Chuyển văn bản thành giọng nói → Tiếng Việt.',
+        context.l10n.voiceSettingsPath,
       );
     }
   }
@@ -558,6 +566,8 @@ class _VoicePlaybackScreenState extends State<VoicePlaybackScreen>
   @override
   Widget build(BuildContext context) {
     final state = AppScope.of(context);
+    final l10n = context.l10n;
+    final voice = l10n.voiceName(state.speechLanguage);
     return AppPage(
       title: 'Phát giọng nói',
       footer: Column(
@@ -608,7 +618,7 @@ class _VoicePlaybackScreenState extends State<VoicePlaybackScreen>
                 : () => playing ? stopPlayback() : play(),
           ),
           BodyText(
-            playing ? 'Đang đọc tiếng Việt...' : 'Bấm Phát để đọc văn bản',
+            playing ? l10n.voiceReading(voice) : 'Bấm Phát để đọc văn bản',
             center: true,
           ),
           const SizedBox(height: 18),
@@ -648,12 +658,12 @@ class _VoicePlaybackScreenState extends State<VoicePlaybackScreen>
           ),
           const SizedBox(height: 28),
           Notice(
-            speechError ?? 'Sử dụng giọng tiếng Việt được cài trên thiết bị.',
+            speechError ?? l10n.voiceDevice(voice),
           ),
           if (needsVoice && speech.canOpenVoiceSettings) ...[
             const SizedBox(height: 12),
             AppButton(
-              'Cài giọng tiếng Việt',
+              l10n.voiceInstall(voice),
               icon: Icons.download_outlined,
               onPressed: installVoice,
             ),

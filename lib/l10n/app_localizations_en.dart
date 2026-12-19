@@ -756,8 +756,64 @@ class AppLocalizationsEn extends AppLocalizations {
   String get previewVoice => 'Preview voice';
 
   @override
-  String get vietnameseVoice =>
-      'Vietnamese voice availability depends on your browser or device.';
+  String get voiceHint =>
+      'The voice follows the app language by default. If a voice is missing, install its speech data on your device.';
+
+  @override
+  String voiceName(String code) {
+    String _temp0 = intl.Intl.selectLogic(code, {
+      'en': 'English',
+      'other': 'Vietnamese',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String voiceMissing(Object language) {
+    return 'The $language voice is unavailable. Check your speech engine and install voice data on your device.';
+  }
+
+  @override
+  String voiceReady(Object language) {
+    return 'The $language voice is ready. Tap Play to listen.';
+  }
+
+  @override
+  String voiceInstall(Object language) {
+    return 'Install $language voice';
+  }
+
+  @override
+  String voiceReading(Object language) {
+    return 'Reading in $language…';
+  }
+
+  @override
+  String voiceDevice(Object language) {
+    return 'Using the $language voice installed on your device.';
+  }
+
+  @override
+  String get voiceSettingsPath => 'Open device settings → Text-to-speech.';
+
+  @override
+  String get translationInvalid =>
+      'Shorten the sentence or remove special characters. Use up to 40 words or phrases of up to 40 characters each.';
+
+  @override
+  String get translationUnavailable =>
+      'Translation is temporarily unavailable. Your original sentence is still here. Try again later.';
+
+  @override
+  String get translationNetwork =>
+      'Couldn’t connect to the translation service. Check your connection and try again.';
+
+  @override
+  String get translationAuth => 'Sign in again to translate a sentence.';
+
+  @override
+  String get translationLimited =>
+      'Too many translation requests. Wait a minute and try again.';
 
   @override
   String get theme => 'Theme';
@@ -782,7 +838,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageScope =>
-      'Interface language. Sign content and speech remain Vietnamese.';
+      'Interface language. You can choose a different voice in Voice settings.';
 
   @override
   String get localeOffline =>
@@ -856,7 +912,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get application => 'Application';
 
   @override
-  String get voiceDescription => 'Speed, pitch and automatic speech';
+  String get voiceDescription => 'Language, speed, pitch and automatic speech';
 
   @override
   String get appearanceDescription => 'Dark mode, text size and language';

@@ -9,7 +9,11 @@ class SpeechOutputException implements Exception {
   String toString() => message;
 }
 
-class MissingVietnameseVoiceException extends SpeechOutputException {
+class MissingVoiceException extends SpeechOutputException {
+  const MissingVoiceException(super.message);
+}
+
+class MissingVietnameseVoiceException extends MissingVoiceException {
   const MissingVietnameseVoiceException()
     : super(
         'Chưa dùng được giọng tiếng Việt. Kiểm tra bộ đọc đang chọn và dữ liệu giọng Tiếng Việt trong cài đặt, rồi quay lại bấm Phát.',
@@ -21,25 +25,29 @@ class SpeechOutput {
   int _generation = 0;
   bool _refreshEngine = false;
   bool get canOpenVoiceSettings =>
-      defaultTargetPlatform == TargetPlatform.android;
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  Future<bool> _tryVietnamese() async {
-    for (final language in ['vi-VN', 'vi']) {
+  Future<bool> _tryVoice(String code) async {
+    for (final language in [code == 'en' ? 'en-US' : 'vi-VN', code]) {
       if (await _tts.isLanguageAvailable(language) == true &&
+          (!canOpenVoiceSettings ||
+              await _tts.isLanguageInstalled(language) == true) &&
           await _tts.setLanguage(language) == 1) {
         return true;
       }
     }
-    // Some engines expose a named Vietnamese voice but reject the locale probe.
+    // Some engines expose a named voice but reject the locale probe.
     final voices = await _tts.getVoices;
     if (voices is List) {
       for (final voice in voices.whereType<Map>()) {
         final locale = '${voice['locale'] ?? ''}';
         final language = locale.replaceAll('_', '-').toLowerCase();
         final name = '${voice['name'] ?? ''}';
-        if ((language == 'vi' || language.startsWith('vi-')) &&
+        if ((language == code || language.startsWith('$code-')) &&
             name.isNotEmpty &&
-            voice['notInstalled'] != true) {
+            !'${voice['features'] ?? ''}'
+                .split('\t')
+                .contains('notInstalled')) {
           final tag = locale.replaceAll('_', '-');
           await _tts.setLanguage(tag);
           if (await _tts.setVoice({'name': name, 'locale': tag}) == 1) {
@@ -51,7 +59,10 @@ class SpeechOutput {
     return false;
   }
 
-  Future<void> _selectVietnamese() async {
+  Future<void> _selectLanguage(String language) async {
+    if (language != 'vi' && language != 'en') {
+      throw const SpeechOutputException('Ngôn ngữ giọng nói chưa được hỗ trợ.');
+    }
     String? originalEngine;
     if (canOpenVoiceSettings && _refreshEngine) {
       _refreshEngine = false;
@@ -61,7 +72,7 @@ class SpeechOutput {
         await _tts.setEngine(engine);
       }
     }
-    if (await _tryVietnamese()) return;
+    if (await _tryVoice(language)) return;
     if (canOpenVoiceSettings) {
       // Voice data installed in Settings is not always visible to an existing
       // TextToSpeech instance. Reconnect before declaring the voice missing.
@@ -69,7 +80,7 @@ class SpeechOutput {
       if (engine is String && engine.isNotEmpty) {
         originalEngine = engine;
         await _tts.setEngine(engine);
-        if (await _tryVietnamese()) return;
+        if (await _tryVoice(language)) return;
       }
       final engines = await _tts.getEngines;
       if (engines is List) {
@@ -79,21 +90,24 @@ class SpeechOutput {
                 .where((value) => value != originalEngine)
                 .take(3)) {
           await _tts.setEngine(candidate);
-          if (await _tryVietnamese()) return;
+          if (await _tryVoice(language)) return;
         }
       }
       if (originalEngine != null) await _tts.setEngine(originalEngine);
     }
-    throw const MissingVietnameseVoiceException();
+    if (language == 'vi') throw const MissingVietnameseVoiceException();
+    throw const MissingVoiceException('Chưa dùng được giọng tiếng Anh.');
   }
 
-  Future<bool> refreshVietnameseVoice() async {
+  Future<bool> refreshVietnameseVoice() => refreshVoice('vi');
+
+  Future<bool> refreshVoice(String language) async {
     _refreshEngine = true;
     await _tts.stop();
     try {
-      await _selectVietnamese();
+      await _selectLanguage(language);
       return true;
-    } on MissingVietnameseVoiceException {
+    } on MissingVoiceException {
       return false;
     }
   }
@@ -141,21 +155,8 @@ class SpeechOutput {
     final result = await _tts.speak(text);
     if (generation == _generation && result == 0) {
       throw const SpeechOutputException(
-        'Không phát được giọng nói. Kiểm tra âm lượng và giọng tiếng Việt rồi thử lại.',
+        'Không phát được giọng nói. Kiểm tra âm lượng và giọng đọc rồi thử lại.',
       );
-    }
-  }
-
-  Future<void> _selectLanguage(String language) async {
-    if (language == 'vi') {
-      await _selectVietnamese();
-    } else if (language == 'en') {
-      if (await _tts.isLanguageAvailable('en-US') != true ||
-          await _tts.setLanguage('en-US') != 1) {
-        throw const SpeechOutputException('Chưa dùng được giọng tiếng Anh.');
-      }
-    } else {
-      throw const SpeechOutputException('Ngôn ngữ giọng nói chưa được hỗ trợ.');
     }
   }
 
