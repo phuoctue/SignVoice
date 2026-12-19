@@ -1446,11 +1446,7 @@ export function shouldApplyAccountThemeSettings(
   ) {
     return false;
   }
-  if (
-    typeof accountId === "string" &&
-    state.activeAccountId !== null &&
-    accountId !== state.activeAccountId
-  ) {
+  if (!state.activeAccountId || accountId !== state.activeAccountId) {
     return false;
   }
   // Suppress stale in-flight reads when a user edit occurred after this settings request started.

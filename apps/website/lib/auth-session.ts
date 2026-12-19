@@ -129,6 +129,17 @@ export function rememberMember(store: BrowserPreferences, id: string) {
   if (store.getItem(userIdKey) === value) store.setItem(memberKey, value);
 }
 
+export function clearThemeCache(store?: Pick<Storage, "removeItem">) {
+  try {
+    const target = store ?? (typeof window !== "undefined" ? window.localStorage : undefined);
+    for (const key of ["signvoice-theme", "signvoice-appearance-theme", "signvoice-bg-motion", "signvoice-theme-resolved"]) {
+      target?.removeItem(key);
+    }
+  } catch {
+    /* Storage may be disabled. */
+  }
+}
+
 export function publishSession(store: BrowserPreferences, value: unknown) {
   try {
     const previousId = store.getItem(userIdKey);
@@ -140,6 +151,7 @@ export function publishSession(store: BrowserPreferences, value: unknown) {
         !["USER", "STAFF", "ADMIN"].includes(role)) return false;
     const serializedId = JSON.stringify(id);
     if (previousId !== serializedId) {
+      clearThemeCache(store);
       store.removeItem("signvoice-font-size");
       store.removeItem("signvoice-contrast");
     }

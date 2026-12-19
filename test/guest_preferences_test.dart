@@ -25,16 +25,16 @@ void main() {
     await GuestPreferences.restore();
   });
   test('failed preference transfer keeps the account usable and retries without losing choices', () async {
-    await GuestPreferences.save({'theme': 'DARK'});
+    await GuestPreferences.save({'fontSize': 20});
     final fixture = RetryPreferencesFixture();
     final state = AppState(service: fixture.service)
       ..bindAccount('owner', asGuest: false);
     expect(await state.synchronize(), true);
     expect(state.ready, true);
-    expect(await GuestPreferences.read(), {'theme': 'DARK'});
+    expect(await GuestPreferences.read(), {'fontSize': 20});
     fixture.offline = false;
     expect(await state.synchronize(), true);
-    expect(fixture.settings['theme'], 'DARK');
+    expect(fixture.settings['fontSize'], 20);
     expect(await GuestPreferences.read(), isEmpty);
     state.dispose();
     fixture.api.dispose();
@@ -59,7 +59,7 @@ void main() {
       ..bindAccount('owner', asGuest: false);
     expect(await state.synchronize(), true);
     expect(state.speechSpeed, 1.4);
-    expect(fixture.settings['theme'], 'DARK');
+    expect(fixture.settings['theme'], isNot('DARK'));
     expect(await GuestPreferences.read(), isEmpty);
     state.unbindAccount();
     fixture.settings = {'speechSpeed': 1.0, 'theme': 'LIGHT'};

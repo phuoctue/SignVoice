@@ -1,4 +1,4 @@
-import { record } from "./auth-session.ts";
+import { clearThemeCache, record } from "./auth-session.ts";
 
 export const THEME_KEY = "signvoice-theme";
 export const FONT_SIZE_KEY = "signvoice-font-size";
@@ -176,8 +176,12 @@ export function syncDisplayPrefsFromStorage() {
   dispatchPrefEvent(DISPLAY_PREFS_EVENT);
 }
 
+export const THEME_RESET_EVENT = "signvoice:theme-reset";
+
 export function clearDisplayPrefs(store?: Pick<Storage, "removeItem">) {
   changes++;
+  clearThemeCache(store);
+  dispatchPrefEvent(THEME_RESET_EVENT);
   if (typeof document !== "undefined") {
     document.documentElement.style.removeProperty("--app-font-scale");
     delete document.documentElement.dataset.contrast;

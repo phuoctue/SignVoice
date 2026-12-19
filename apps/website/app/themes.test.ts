@@ -439,7 +439,7 @@ test("configured defaultThemeKey is honoured for preference 'default' and ignore
   assert.equal(resolveSeasonalTheme(standardFallbackSeasonal, new Date("2026-12-17T06:00:00Z")), null);
 });
 
-test("resolved theme cache & layout boot script preserve custom themes and customized default palettes without flash", () => {
+test("first paint ignores previously cached account palettes", () => {
   const map = new Map<string, string>();
   const store = {
     getItem: (k: string) => map.get(k) ?? null,
@@ -509,8 +509,8 @@ test("resolved theme cache & layout boot script preserve custom themes and custo
 
   const customBoot = runBoot();
   assert.equal(customBoot.dataset.theme, "default");
-  assert.equal(customBoot.dataset.themeCustom, "1");
-  assert.equal(customBoot.props.get("--sv-t-primary"), "light-dark(#6d28d9,#93b4ff)");
+  assert.equal(customBoot.dataset.themeCustom, undefined);
+  assert.equal(customBoot.props.size, 0);
 
   // Stock default writes custom: false and does not set themeCustom
   writeResolvedThemeCache(DEFAULT_THEME, store);
@@ -560,6 +560,16 @@ test("account theme sync scopes stale-read suppression to request + account and 
     ),
     false,
   );
+
+  // Logout and account changes both invalidate responses for the old owner.
+  const late = decodeAccountThemeEventDetail({
+    settings: { themeKey: "sen-hong" }, accountId: "user-a", editSeq: afterEdit,
+  });
+  for (const activeAccountId of [null, "user-b"]) {
+    assert.equal(shouldApplyAccountThemeSettings(late, {
+      activeAccountId, currentEditSeq: afterEdit, lastEditedAccountId: null, lastEditedSeq: 0,
+    }), false);
+  }
 
   // 3. Stale event for user-a is rejected when user-b is active.
   assert.equal(
@@ -727,8 +737,8 @@ test("R2 Blocker 1: indirect selections (seasonal and configured default) retain
   writeResolvedThemeCache(winter, store, "seasonal");
 
   const seasonalBoot = runBoot();
-  assert.equal(seasonalBoot.dataset.theme, "dong");
-  assert.equal(seasonalBoot.dataset.themeCustom, "1");
+  assert.equal(seasonalBoot.dataset.theme, "default");
+  assert.equal(seasonalBoot.dataset.themeCustom, undefined);
 
   let cache = readResolvedThemeCache(store);
   assert.equal(cache?.selectedKey, "seasonal");
@@ -767,8 +777,8 @@ test("R2 Blocker 1: indirect selections (seasonal and configured default) retain
   writeResolvedThemeCache(lotus, store, "default");
 
   const defaultBoot = runBoot();
-  assert.equal(defaultBoot.dataset.theme, "sen-hong");
-  assert.equal(defaultBoot.dataset.themeCustom, "1");
+  assert.equal(defaultBoot.dataset.theme, "default");
+  assert.equal(defaultBoot.dataset.themeCustom, undefined);
 
   let defaultCache = readResolvedThemeCache(store);
   assert.equal(defaultCache?.selectedKey, "default");
@@ -1029,8 +1039,7 @@ test("THEMEMOREUI: header theme button is removed while profile entry, hero band
   assert.match(tokensCss, /\.sv-hero-art/);
 });
 
-test("THEMEMOREUIFIX1 B1: primary gradient falls back to solid primary across themes.ts and layout.tsx cached first paint when any gradient stop fails AA", async () => {
-  const vm = await import("node:vm");
+test("THEMEMOREUIFIX1 B1: primary gradient falls back to solid primary in themes.ts when any gradient stop fails AA", async () => {
   const { isPrimaryGradientSafe: checkSafe } = await import("../lib/themes.ts");
   assert.equal(typeof checkSafe, "function");
 
@@ -1109,72 +1118,10 @@ test("THEMEMOREUIFIX1 B1: primary gradient falls back to solid primary across th
     "linear-gradient(135deg, light-dark(#1d4ed8, #009a00) 0%, light-dark(#0f766e, #009a00) 100%)",
   );
 
-  // 4. layout.tsx cached first-paint boot script (both light-dark and flat fallback paths)
-  const layoutSrc = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
-  const match = layoutSrc.match(/const themeScript = `([\s\S]*?)`;/);
-  assert.ok(match, "themeScript should exist in app/layout.tsx");
-  const bootCode = match[1].replace(/\\\\/g, "\\");
-
-  const runBoot = (palette: typeof unsafeWhiteAccent, mode: "light" | "dark", supportsLD: boolean) => {
-    const props = new Map<string, string>();
-    const storage = new Map<string, string>([
-      ["signvoice-theme", mode],
-      ["signvoice-appearance-theme", "custom-aa"],
-      [
-        "signvoice-theme-resolved",
-        JSON.stringify({
-          key: "custom-aa",
-          selectedKey: "custom-aa",
-          custom: true,
-          motif: "none",
-          palette,
-        }),
-      ],
-    ]);
-    const ctx = vm.createContext({
-      document: {
-        documentElement: {
-          dataset: {} as Record<string, string>,
-          style: { setProperty: (k: string, v: string) => props.set(k, v) },
-        },
-      },
-      localStorage: {
-        getItem: (k: string) => storage.get(k) ?? null,
-        setItem: (k: string, v: string) => storage.set(k, v),
-        removeItem: (k: string) => storage.delete(k),
-      },
-      sessionStorage: { getItem: () => null, setItem: () => {} },
-      CSS: { supports: () => supportsLD },
-      matchMedia: () => ({ matches: false }),
-      location: { pathname: "/app", search: "" },
-    });
-    vm.runInContext(bootCode, ctx);
-    return props.get("--sv-t-gradient");
-  };
-
-  // Both unsafe -> "none" in both light-dark and flat modes
-  assert.equal(runBoot(unsafeWhiteAccent, "light", true), "none");
-  assert.equal(runBoot(unsafeWhiteAccent, "light", false), "none");
-  // Mixed (light unsafe #0f766e + #ffffff, dark safe) -> solid #0f766e in light, gradient in dark
-  assert.equal(
-    runBoot(mixedPalette, "light", true),
-    "linear-gradient(135deg,light-dark(#0f766e,#93b4ff) 0%,light-dark(#0f766e,#5eead4) 100%)",
-  );
-  assert.equal(runBoot(mixedPalette, "light", false), "none");
-  assert.equal(
-    runBoot(mixedPalette, "dark", false),
-    "linear-gradient(135deg,#93b4ff 0%,#5eead4 100%)",
-  );
-  // Mid-gradient dip in dark mode caught by layout.tsx too
-  assert.equal(runBoot(midDipPalette, "dark", false), "none");
-  assert.equal(
-    runBoot(midDipPalette, "dark", true),
-    "linear-gradient(135deg,light-dark(#1d4ed8,#009a00) 0%,light-dark(#0f766e,#009a00) 100%)",
-  );
 
   // 5. THEMEMOREUIFIX2 B1 R2 regression: reviewer's exact narrow-dip dark palette
   //    (#00c3db -> #ff24d0 with #0b1228 label passes 17-point sampling at 4.5029
-  //    but dips to 4.4845 at 41/64 -> must fall back to solid #00c3db on themes.ts and layout.tsx).
+  //    but dips to 4.4845 at 41/64 -> must fall back to solid #00c3db in themes.ts).
   const reviewerR2Dark = {
     primary: "#00c3db",
     accent: "#ff24d0",
@@ -1205,16 +1152,9 @@ test("THEMEMOREUIFIX1 B1: primary gradient falls back to solid primary across th
     buildThemeCssVariables({ light: reviewerR2Dark, dark: reviewerR2Dark })["--sv-t-gradient"],
     "none",
   );
-  // layout.tsx cached first paint (flat + light-dark + both-unsafe)
-  assert.equal(runBoot(reviewerR2Palette, "dark", false), "none");
-  assert.equal(
-    runBoot(reviewerR2Palette, "dark", true),
-    "linear-gradient(135deg,light-dark(#1d4ed8,#00c3db) 0%,light-dark(#0f766e,#00c3db) 100%)",
-  );
-  assert.equal(runBoot({ light: reviewerR2Dark, dark: reviewerR2Dark }, "dark", true), "none");
 
   // 6. Seeded property-style test: any accepted gradient has dense-sampled (512 steps,
-  //    both 8-bit rounded and continuous sRGB) minimum contrast >= 4.5, and layout.tsx agrees.
+  //    both 8-bit rounded and continuous sRGB) minimum contrast >= 4.5.
   let seed = 0x51a0cafe;
   const nextRand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0;
@@ -1240,7 +1180,6 @@ test("THEMEMOREUIFIX1 B1: primary gradient falls back to solid primary across th
   };
 
   let acceptedCount = 0;
-  let bootChecked = 0;
   for (let i = 0; i < 2000; i++) {
     const pRgb: [number, number, number] = [randByte(), randByte(), randByte()];
     const aRgb: [number, number, number] = [randByte(), randByte(), randByte()];
@@ -1265,20 +1204,8 @@ test("THEMEMOREUIFIX1 B1: primary gradient falls back to solid primary across th
         `Accepted gradient ${pHex} -> ${aHex} on ${fHex} dropped below 4.5 (unrounded 512)`,
       );
     }
-    if (bootChecked < 40 && (accepted || minGradientContrastRatio(pHex, aHex, fHex) >= 4.3)) {
-      bootChecked++;
-      const modePalette = {
-        ...BUILTIN_PALETTES.default.dark,
-        primary: pHex,
-        accent: aHex,
-        primaryContrast: fHex,
-      };
-      const bootGrad = runBoot({ light: BUILTIN_PALETTES.default.light, dark: modePalette }, "dark", false);
-      assert.equal(bootGrad !== "none", accepted, `layout.tsx must match themes.ts for ${pHex} -> ${aHex} on ${fHex}`);
-    }
   }
   assert.ok(acceptedCount >= 100, `Expected >= 100 accepted random palettes, got ${acceptedCount}`);
-  assert.ok(bootChecked >= 20, `Expected >= 20 boot parity checks, got ${bootChecked}`);
 });
 
 test("THEMEMOREUIFIX1 (a)(b) + motion: all 17 heroes use uncropped contain over matching backdrop, subtle 360px motif transform drift, and image hints", () => {
@@ -1391,10 +1318,6 @@ test("HOMEUI: Home hero structure, theme-coloured communication buttons, and Gia
   const cameraCss = readFileSync(new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera.css", import.meta.url), "utf8");
   assert.doesNotMatch(cameraCss, /rgba\(37,\s*99,\s*235|#93c5fd/);
 
-  // 4. layout.tsx boot script mirrors --sv-t-accent-fg & --sv-t-accent-text before first paint.
-  const layoutSrc = readFileSync(new URL("./layout.tsx", import.meta.url), "utf8");
-  assert.match(layoutSrc, /--sv-t-accent-fg/);
-  assert.match(layoutSrc, /--sv-t-accent-text/);
 });
 
 test("HOMEUI-FIX1: desktop Home secondary shortcut and Giao tiếp desktop+mobile mode icons maintain >= 4.5:1 across all 17 themes", () => {

@@ -1,20 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useLayoutEffect } from "react";
 import { record } from "../lib/auth-session";
 import { ApiError } from "../lib/app-session";
 import { persistAccountThemeSettings } from "../lib/themes";
 import { useAppAccount } from "./app-session-guard";
 import { useOptionalThemeAppearance } from "./theme-provider";
 
-export function AccountThemeSync() {
+export function AccountThemeSync({ restorePrefs }: { restorePrefs: () => void }) {
   const { id, isGuest, request } = useAppAccount();
   const theme = useOptionalThemeAppearance();
   const bindAccountSaver = theme?.bindAccountSaver;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!bindAccountSaver || isGuest || !id) return;
-    return bindAccountSaver({
+    const unbind = bindAccountSaver({
       accountId: id,
       isSignedIn: true,
       save: (prefs, patch) =>
@@ -25,7 +25,9 @@ export function AccountThemeSync() {
           (err) => err instanceof ApiError && err.status === 400,
         ),
     });
-  }, [bindAccountSaver, id, isGuest, request]);
+    restorePrefs();
+    return unbind;
+  }, [bindAccountSaver, id, isGuest, request, restorePrefs]);
 
   return null;
 }

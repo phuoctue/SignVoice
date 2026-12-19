@@ -5,12 +5,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 class GuestPreferences {
   static const key = 'guest_pending_preferences_v1';
-  static const fields = {
-    'language',
+  static const themeFields = {
     'theme',
     'themeKey',
     'themeMode',
     'backgroundMotion',
+  };
+  static const fields = {
+    'language',
     'fontSize',
     'speechSpeed',
     'speechPitch',
@@ -31,6 +33,9 @@ class GuestPreferences {
         for (final field in fields)
           if (value.containsKey(field)) field: value[field],
       };
+      if (value.keys.any(themeFields.contains)) {
+        await consume({});
+      }
     } catch (_) {
       _pending = {};
     }

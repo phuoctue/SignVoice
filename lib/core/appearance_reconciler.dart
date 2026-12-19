@@ -113,11 +113,7 @@ class AppearanceReconciler {
   ThemeMode _themeMode = ThemeMode.system;
   bool _backgroundMotion = true;
 
-  // Reserve revision 1 for pending edits restored from a previous session's
-  // disk cache so current-session edits/intents always sort strictly newer.
-  static const int _restoredPendingRev = 1;
-
-  int _revCounter = _restoredPendingRev;
+  int _revCounter = 0;
   int _requestSeq = 0;
   int _intentIdCounter = 0;
   int _saveSeq = 0;
@@ -198,7 +194,7 @@ class AppearanceReconciler {
       _writeVersions[field] = 0;
       _appliedServerSeq[field] = 0;
     }
-    _revCounter = _restoredPendingRev;
+    _revCounter = 0;
     _saveSeq++;
     _stateVersion++;
   }
@@ -483,15 +479,9 @@ class AppearanceReconciler {
 
   /// Restores cached appearance preferences for [owner] without overwriting
   /// any field that has already been edited locally or synced from the server.
-  bool applyCacheRestore(
-    AppearanceOwner owner,
-    Map<String, dynamic> prefs, {
-    bool restorePending = false,
-  }) {
+  bool applyCacheRestore(AppearanceOwner owner, Map<String, dynamic> prefs) {
     if (!isCurrentOwner(owner) || prefs.isEmpty) return false;
-    final pendingMap = restorePending && prefs['pending'] is Map
-        ? prefs['pending'] as Map
-        : null;
+    // A previous session's offline selection must never overwrite server settings.
     var changed = false;
 
     for (final field in AppearanceField.values) {
@@ -502,11 +492,7 @@ class AppearanceReconciler {
         continue;
       }
 
-      if (pendingMap != null && _applyCachedField(field, pendingMap, true)) {
-        changed = true;
-        continue;
-      }
-      if (_applyCachedField(field, prefs, false)) {
+      if (_applyCachedField(field, prefs)) {
         changed = true;
       }
     }
@@ -515,50 +501,24 @@ class AppearanceReconciler {
     return changed;
   }
 
-  bool _applyCachedField(
-    AppearanceField field,
-    Map<dynamic, dynamic> source,
-    bool asPending,
-  ) {
+  bool _applyCachedField(AppearanceField field, Map<dynamic, dynamic> source) {
     switch (field) {
       case AppearanceField.themeKey:
         final raw = source['themeKey'];
         if (raw is! String || raw.trim().isEmpty) return false;
         final trimmed = raw.trim();
         _themeKey = trimmed;
-        if (asPending) {
-          _fieldRevs[field] = _restoredPendingRev;
-          _writeVersions[field] = (_writeVersions[field] ?? 0) + 1;
-          _pendingValues[field] = trimmed;
-          _pendingRevs[field] = _restoredPendingRev;
-        }
         return true;
       case AppearanceField.themeMode:
         final raw = source['themeMode'] ?? source['theme'];
         if (raw is! String) return false;
         final normalized = raw.toUpperCase();
-        if (asPending &&
-            !const ['LIGHT', 'DARK', 'SYSTEM'].contains(normalized)) {
-          return false;
-        }
         _themeMode = _parseThemeMode(normalized);
-        if (asPending) {
-          _fieldRevs[field] = _restoredPendingRev;
-          _writeVersions[field] = (_writeVersions[field] ?? 0) + 1;
-          _pendingValues[field] = normalized;
-          _pendingRevs[field] = _restoredPendingRev;
-        }
         return true;
       case AppearanceField.backgroundMotion:
         final raw = source['backgroundMotion'];
         if (raw is! bool) return false;
         _backgroundMotion = raw;
-        if (asPending) {
-          _fieldRevs[field] = _restoredPendingRev;
-          _writeVersions[field] = (_writeVersions[field] ?? 0) + 1;
-          _pendingValues[field] = raw;
-          _pendingRevs[field] = _restoredPendingRev;
-        }
         return true;
     }
   }
@@ -572,7 +532,7 @@ class AppearanceReconciler {
     Map<String, dynamic> settings, {
     Map<AppearanceField, int>? ackRevs,
   }) {
-    if (!isCurrentOwner(ticket.owner)) {
+    if (ticket.owner.isGuest || !isCurrentOwner(ticket.owner)) {
       return AppearanceReconcileResult(
         applied: false,
         ackedAny: false,

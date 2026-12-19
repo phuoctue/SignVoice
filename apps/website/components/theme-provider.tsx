@@ -1,5 +1,6 @@
 "use client";
 
+import { clearThemeCache } from "../lib/auth-session";
 import dynamic from "next/dynamic";
 import {
   createContext,
@@ -7,6 +8,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,30 +17,22 @@ import {
   ACCOUNT_THEME_SETTINGS_EVENT,
   getThemeEditSeq,
   markThemePreferenceEdited,
-  THEME_CHANGE_EVENT,
+  THEME_RESET_EVENT,
 } from "../lib/display-prefs";
 import {
-  APPEARANCE_THEME_KEY,
   type AppearancePayload,
   applyResolvedThemeToDocument,
-  BG_MOTION_KEY,
   createAccountThemeSaveQueue,
   DEFAULT_APPEARANCE,
   decodeAccountThemeEventDetail,
   fetchPublicAppearance,
-  readResolvedThemeCache,
-  readStoredThemePreferences,
-  type ResolvedThemeCache,
   type ResolvedThemeResult,
   resolveThemeWithCache,
   shouldApplyAccountThemeSettings,
-  shouldRetainResolvedThemeCache,
   type ThemeAccountSaver,
   type ThemeMode,
   themeMotifUrl,
   type UserThemePreferences,
-  writeResolvedThemeCache,
-  writeStoredThemePreferences,
 } from "../lib/themes";
 
 export type { ThemeAccountSaver };
@@ -67,6 +61,12 @@ export interface ThemeContextValue {
   bindAccountSaver: (saver: ThemeAccountSaver) => () => void;
 }
 
+const defaultPrefs: UserThemePreferences = {
+  themeKey: "default",
+  themeMode: "SYSTEM",
+  backgroundMotion: true,
+};
+
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 export function useThemeAppearance() {
@@ -83,12 +83,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [appearance, setAppearance] = useState<AppearancePayload>(DEFAULT_APPEARANCE);
   const [appearanceLoaded, setAppearanceLoaded] = useState(false);
   const [hydrated, setHydrated] = useState(false);
-  const [cachedTheme, setCachedTheme] = useState<ResolvedThemeCache | null>(null);
-  const [prefs, setPrefs] = useState<UserThemePreferences>({
-    themeKey: "default",
-    themeMode: "SYSTEM",
-    backgroundMotion: true,
-  });
+  const [prefs, setPrefs] = useState<UserThemePreferences>(defaultPrefs);
   const [prefersDark, setPrefersDark] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -129,14 +124,20 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     setAppearanceLoaded(true);
   }, []);
 
+  const resetTheme = useCallback(() => {
+    saveQueueRef.current?.bind(null);
+    activeAccountIdRef.current = null;
+    lastEditedAccountRef.current = null;
+    lastEditedSeqRef.current = 0;
+    prefsRef.current = defaultPrefs;
+    setPrefs(defaultPrefs);
+    setPickerOpen(false);
+    setIsSignedIn(false);
+    clearThemeCache();
+  }, []);
+
   useEffect(() => {
-    const storedPrefs = readStoredThemePreferences();
-    const storedCache = readResolvedThemeCache();
-    prefsRef.current = storedPrefs;
-    setPrefs(storedPrefs);
-    setCachedTheme(
-      shouldRetainResolvedThemeCache(storedCache, storedPrefs.themeKey) ? storedCache : null,
-    );
+    clearThemeCache();
     const darkMedia = window.matchMedia("(prefers-color-scheme: dark)");
     const motionMedia = window.matchMedia("(prefers-reduced-motion: reduce)");
     const syncMedia = () => {
@@ -148,32 +149,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     darkMedia.addEventListener("change", syncMedia);
     motionMedia.addEventListener("change", syncMedia);
 
-    const onStorage = (event: StorageEvent) => {
-      if (
-        event.key === null ||
-        event.key === APPEARANCE_THEME_KEY ||
-        event.key === BG_MOTION_KEY ||
-        event.key === "signvoice-theme"
-      ) {
-        const nextStored = readStoredThemePreferences();
-        prefsRef.current = nextStored;
-        setPrefs(nextStored);
-      }
-    };
-    const onThemeEvent = () => {
-      const stored = readStoredThemePreferences();
-      setPrefs((prev) => {
-        if (
-          prev.themeMode === stored.themeMode &&
-          prev.themeKey === stored.themeKey &&
-          prev.backgroundMotion === stored.backgroundMotion
-        ) {
-          return prev;
-        }
-        prefsRef.current = stored;
-        return stored;
-      });
-    };
     const onAccountSettings = (event: Event) => {
       const detail = event instanceof CustomEvent ? event.detail : undefined;
       const payload = decodeAccountThemeEventDetail(detail);
@@ -188,21 +163,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
         return;
       }
       const incoming = payload.settings;
-      if (incoming.themeKey !== undefined) {
-        setCachedTheme((prev) =>
-          shouldRetainResolvedThemeCache(prev, incoming.themeKey) ? prev : null,
-        );
-      }
-      setPrefs((prev) => {
-        const next: UserThemePreferences = {
-          themeKey: incoming.themeKey ?? prev.themeKey,
-          themeMode: incoming.themeMode ?? prev.themeMode,
-          backgroundMotion: incoming.backgroundMotion ?? prev.backgroundMotion,
-        };
-        prefsRef.current = next;
-        writeStoredThemePreferences(next);
-        return next;
-      });
+      const next = {
+        themeKey: incoming.themeKey ?? defaultPrefs.themeKey,
+        themeMode: incoming.themeMode ?? defaultPrefs.themeMode,
+        backgroundMotion: incoming.backgroundMotion ?? defaultPrefs.backgroundMotion,
+      };
+      prefsRef.current = next;
+      setPrefs(next);
     };
     const onRefresh = () => {
       void refreshAppearance(true);
@@ -214,8 +181,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
 
     void refreshAppearance();
-    window.addEventListener("storage", onStorage);
-    window.addEventListener(THEME_CHANGE_EVENT, onThemeEvent);
+    window.addEventListener(THEME_RESET_EVENT, resetTheme);
     window.addEventListener(ACCOUNT_THEME_SETTINGS_EVENT, onAccountSettings);
     window.addEventListener(APPEARANCE_REFRESH_EVENT, onRefresh);
     window.addEventListener("focus", onFocus);
@@ -224,33 +190,28 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     return () => {
       darkMedia.removeEventListener("change", syncMedia);
       motionMedia.removeEventListener("change", syncMedia);
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener(THEME_CHANGE_EVENT, onThemeEvent);
+      window.removeEventListener(THEME_RESET_EVENT, resetTheme);
       window.removeEventListener(ACCOUNT_THEME_SETTINGS_EVENT, onAccountSettings);
       window.removeEventListener(APPEARANCE_REFRESH_EVENT, onRefresh);
       window.removeEventListener("focus", onFocus);
       document.removeEventListener("visibilitychange", onFocus);
     };
-  }, [refreshAppearance]);
+  }, [refreshAppearance, resetTheme]);
 
   const resolved = useMemo<ResolvedThemeResult>(
     () =>
       resolveThemeWithCache(prefs, appearance, {
         appearanceLoaded,
-        cachedTheme,
+        cachedTheme: null,
         prefersDark,
         prefersReducedMotion: reducedMotion,
       }),
-    [appearanceLoaded, cachedTheme, prefs, appearance, prefersDark, reducedMotion],
+    [appearanceLoaded, prefs, appearance, prefersDark, reducedMotion],
   );
 
-  useEffect(() => {
-    if (!hydrated) return;
-    applyResolvedThemeToDocument(resolved);
-    if (appearanceLoaded) {
-      writeResolvedThemeCache(resolved.theme, undefined, resolved.selectedKey);
-    }
-  }, [hydrated, resolved, appearanceLoaded]);
+  useLayoutEffect(() => {
+    if (hydrated) applyResolvedThemeToDocument(resolved);
+  }, [hydrated, resolved]);
 
   const bindAccountSaver = useCallback((saver: ThemeAccountSaver) => {
     const nextAccount = saver.isSignedIn ? saver.accountId : null;
@@ -259,21 +220,16 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     saveQueueRef.current?.bind(saver);
     return () => {
       if (saveQueueRef.current?.unbind(saver)) {
-        activeAccountIdRef.current = null;
-        setIsSignedIn(false);
+        resetTheme();
       }
     };
-  }, []);
+  }, [resetTheme]);
 
   const updatePreferences = useCallback(async (patch: Partial<UserThemePreferences>) => {
+    if (!activeAccountIdRef.current) return;
     const seq = markThemePreferenceEdited();
     lastEditedSeqRef.current = seq;
     lastEditedAccountRef.current = activeAccountIdRef.current;
-    if (patch.themeKey !== undefined) {
-      setCachedTheme((prev) =>
-        shouldRetainResolvedThemeCache(prev, patch.themeKey) ? prev : null,
-      );
-    }
     const next: UserThemePreferences = {
       themeKey: patch.themeKey ?? prefsRef.current.themeKey,
       themeMode: (patch.themeMode ?? prefsRef.current.themeMode) as ThemeMode,
@@ -281,7 +237,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     };
     prefsRef.current = next;
     setPrefs(next);
-    writeStoredThemePreferences(next);
     setSaveError(false);
 
     await saveQueueRef.current?.enqueue(next, patch);

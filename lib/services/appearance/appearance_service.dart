@@ -99,6 +99,20 @@ class AppearanceService {
     shouldWrite: shouldWrite,
   );
 
+  static Future<void> clearAccountThemePrefs() {
+    final clear = (_accountPrefsWriteQueue ?? Future<void>.value()).then((
+      _,
+    ) async {
+      try {
+        await (await SharedPreferences.getInstance()).remove(accountPrefsKey);
+      } catch (_) {
+        // The in-memory owner is already reset when storage is unavailable.
+      }
+    });
+    _accountPrefsWriteQueue = clear;
+    return clear;
+  }
+
   static Future<bool> saveAccountThemePrefs(
     String accountId, {
     required String themeKey,

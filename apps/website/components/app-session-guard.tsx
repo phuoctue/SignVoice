@@ -64,7 +64,7 @@ export function useAppAccount() {
 type View =
   | { status: "loading" | "unavailable" }
   | { status: "logout-unconfirmed"; retry: () => Promise<void> }
-  | { status: "ready"; account: AppAccount; logout: () => Promise<void> };
+  | { status: "ready"; restorePrefs: () => void; account: AppAccount; logout: () => Promise<void> };
 
 export function AppSessionGuard({ children }: { children: ReactNode }) {
   const t = useT("app");
@@ -199,7 +199,9 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
         }
         readCommunicateDraft(id);
         // A transition renders the shell in short slices; cover() is urgent and still replaces it at once.
-        startTransition(() => setView({ status: "ready", logout, account: {
+        startTransition(() => setView({ status: "ready", logout,
+          restorePrefs: () => void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged()),
+          account: {
           id, displayName: result.displayName, email, isGuest, sessionCutoffAt, permissions: result.permissions,
           request: session.request, requestBlob: session.requestBlob, requestText: session.requestText, openRealtime: session.openRealtime,
           refreshPermissions: async () => {
@@ -212,7 +214,6 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
               ? {...view, account: {...view.account, permissions}} : view);
           }, logout, end, expireWith,
         } }));
-        void session.restoreDisplayPrefs(isGuest, () => active && !leaving && !sessionChanged());
       } else if (result.status === "unavailable") {
         setView({ status: "unavailable" });
         if (attempt === 0) retryTimer = setTimeout(() => {
@@ -243,7 +244,7 @@ export function AppSessionGuard({ children }: { children: ReactNode }) {
     return <AccountContext.Provider value={view.account}>
       <AccountRealtime>
       <AccountLocaleSync />
-      <AccountThemeSync />
+      <AccountThemeSync restorePrefs={view.restorePrefs} />
       <AppShell onLogout={view.logout}><AccountDeletionBanner /><FirstRunGate />{children}<RewardCelebrationHost /></AppShell>
       </AccountRealtime>
     </AccountContext.Provider>;
