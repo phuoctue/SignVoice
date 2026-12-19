@@ -1,34 +1,36 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react";
-import { drawHands, drawOpenCv, type Hand, readOpenCv, readServiceHands } from "./hand-landmarks";
+import { type RefObject, useCallback, useEffect, useRef } from "react";
+import { drawHands, type Hand, readServiceHands } from "./hand-landmarks";
 
 // Every second frame of a 30 FPS camera, about 15 FPS.
 const frameIntervalMs = 60;
 
 /** Service points stand in until the in-browser detector is ready, and whenever it cannot run. */
-export function useHandOverlay(video: RefObject<HTMLVideoElement | null>, active: boolean) {
+export function useHandOverlay(video: RefObject<HTMLVideoElement | null>, active: boolean, onHands: (hands: Hand[]) => void) {
   const canvas = useRef<HTMLCanvasElement>(null);
-  const openCvCanvas = useRef<HTMLCanvasElement>(null);
-  const source = useRef<"off" | "service" | "browser">("off");
-  const [preparing, setPreparing] = useState(false);
+  const browser = useRef(false);
+  const lastService = useRef(-Infinity);
+  const report = useRef(onHands);
+  report.current = onHands;
 
-  const draw = useCallback((read: (width: number, height: number) => Hand[]) => {
+  const draw = useCallback((hands: Hand[]) => {
     const { videoWidth = 0, videoHeight = 0 } = video.current ?? {};
-    if (canvas.current && videoWidth && videoHeight) drawHands(canvas.current, read(videoWidth, videoHeight), videoWidth, videoHeight);
+    if (canvas.current && videoWidth && videoHeight) {
+      drawHands(canvas.current, hands, videoWidth, videoHeight);
+      report.current(hands);
+    }
   }, [video]);
 
-  // Without a result it clears what the service drew last.
-  const drawService = useCallback((result?: { landmarks: unknown; opencv: unknown }) => {
-    if (source.current === "service") draw((width, height) => readServiceHands(result?.landmarks, width, height));
-    const { videoWidth = 0, videoHeight = 0 } = video.current ?? {};
-    if (openCvCanvas.current && videoWidth && videoHeight) {
-      drawOpenCv(openCvCanvas.current, readOpenCv(result?.opencv, videoWidth, videoHeight), videoWidth, videoHeight);
+  const drawService = useCallback((landmarks: unknown, capturing: boolean) => {
+    const element = video.current;
+    if (capturing) lastService.current = performance.now();
+    if ((capturing || !browser.current) && element?.videoWidth && element.videoHeight) {
+      draw(readServiceHands(landmarks, element.videoWidth, element.videoHeight));
     }
   }, [draw, video]);
 
   useEffect(() => {
     const element = video.current;
     if (!active || !element) return;
-    source.current = "service";
     let worker: Worker | undefined;
     let callback = 0;
     let busy = false;
@@ -38,18 +40,15 @@ export function useHandOverlay(video: RefObject<HTMLVideoElement | null>, active
       worker?.terminate();
       worker = undefined;
       element?.cancelVideoFrameCallback?.(callback);
-      setPreparing(false);
-      draw(() => []);
-    }
-
-    function fallBack() {
-      release();
-      source.current = "service";
+      browser.current = false;
+      lastService.current = -Infinity;
     }
 
     function onFrame(now: number) {
       if (!element || !worker) return;
       callback = element.requestVideoFrameCallback(onFrame);
+      // Reuse measured points during capture instead of running two detectors on the same frame.
+      if (now - lastService.current < 300) return;
       // One frame in flight: a slow device lowers the drawing rate instead of queueing frames.
       if (busy || now - last < frameIntervalMs) return;
       last = now;
@@ -60,27 +59,24 @@ export function useHandOverlay(video: RefObject<HTMLVideoElement | null>, active
       }, () => { busy = false; });
     }
 
-    if ("OffscreenCanvas" in window && "requestVideoFrameCallback" in element) {
-      setPreparing(true);
-      worker = new Worker(new URL("./hand-worker.ts", import.meta.url));
-      worker.onerror = fallBack;
+    if ("OffscreenCanvas" in window && "requestVideoFrameCallback" in element && "createImageBitmap" in window) {
+      try {
+        worker = new Worker(new URL("./hand-worker.ts", import.meta.url));
+      } catch { return; }
+      worker.onerror = release;
       worker.onmessage = ({ data }: MessageEvent<"ready" | "failed" | Hand[]>) => {
-        if (data === "failed") fallBack();
+        if (data === "failed") release();
         else if (data === "ready") callback = element.requestVideoFrameCallback(onFrame);
         else {
           busy = false;
-          source.current = "browser";
-          setPreparing(false);
-          draw(() => data);
+          browser.current = true;
+          if (performance.now() - lastService.current >= 300) draw(data);
         }
       };
     }
 
-    return () => {
-      release();
-      source.current = "off";
-    };
+    return release;
   }, [active, draw, video]);
 
-  return { canvas, openCvCanvas, preparing, drawService };
+  return { canvas, draw, drawService, browser };
 }

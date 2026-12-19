@@ -4,15 +4,14 @@ import type { Hand } from "./hand-landmarks";
 
 const fail = () => self.postMessage("failed");
 
+// GPU shader compilation can block video capture for the entire first window.
 const detector = HandLandmarker.createFromOptions({
   wasmLoaderPath: new URL("../../../../../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.js", import.meta.url).href,
   wasmBinaryPath: new URL("../../../../../../../node_modules/@mediapipe/tasks-vision/wasm/vision_wasm_internal.wasm", import.meta.url).href,
 }, {
   baseOptions: {
     modelAssetPath: new URL("../../../../../../../android/app/hand-model/assets/hand_landmarker.task", import.meta.url).href,
-    // The CPU delegate reaches 2 to 4 FPS, so a browser without WebGL shows the service points instead.
-    // shortcut: a browser compiles the shaders once, which stalls the page for 10 to 15 s on Iris Xe; drop to the service points if that is too long.
-    delegate: "GPU",
+    delegate: "CPU",
   },
   canvas: new OffscreenCanvas(640, 480),
   runningMode: "VIDEO",

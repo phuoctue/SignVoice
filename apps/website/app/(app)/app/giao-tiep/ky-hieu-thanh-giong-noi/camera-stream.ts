@@ -20,21 +20,11 @@ type StreamOptions = {
   onResult: (result: CameraResult) => void;
 };
 
-export type SignRest = { label: string; start: number; seen: number };
-
-const restMs = 800;
 const timeoutMs = 10_000;
 const frameIntervalMs = 100;
 
 export function isCameraSessionExpired(error: unknown) {
   return error instanceof ApiError ? error.status === 401 : error instanceof Error && error.message === sessionExpired;
-}
-
-/** Holds back a sign that was just added, until the hands lower or change, so one held pose does not come back. */
-export function isResting(rest: SignRest, label: string | null, now: number) {
-  if (label === rest.label) rest.seen = now;
-  if (now - rest.start < restMs) return true;
-  return (label === null || label === rest.label) && now - rest.seen < restMs;
 }
 
 export function openCameraStream({ mode, signal, issueTicket, openSocket, capture, onState, onResult }: StreamOptions) {

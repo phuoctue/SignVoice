@@ -6,7 +6,8 @@ import { LEFT_HAND_START, RIGHT_HAND_START, N_HAND, type Frame } from "./landmar
 import type { SignCandidate } from "../sign-candidates";
 
 export type AslCallbacks = {
-  ready(): void;
+  ready(controls: Pick<Recognizer, "reset" | "flush">): void;
+  capturing(): boolean;
   frame(frame: Frame, hands: number): void;
   result(word: string | null, notSure: boolean, candidates: SignCandidate[]): void;
   error(): void;
@@ -47,11 +48,12 @@ export async function startAsl(video: () => HTMLVideoElement | null, signal: Abo
       if (lifetime.signal.aborted) return;
       const element = video();
       if (!element) { frame = requestAnimationFrame(begin); return; }
-      callbacks.ready();
+      if (!recognizer) return;
+      callbacks.ready(recognizer);
       tracker?.start(element, tracked => {
         if (lifetime.signal.aborted) return;
         callbacks.frame(tracked.frame, handCount(tracked.frame));
-        recognizer?.push(tracked);
+        if (callbacks.capturing()) recognizer?.push(tracked);
       }, () => { if (!lifetime.signal.aborted) callbacks.error(); cancel(); });
     };
     begin();

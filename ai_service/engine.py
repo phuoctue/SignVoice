@@ -278,8 +278,17 @@ class VideoSession:
                 self.last_event_key=event_key
                 events=[dict(id=self.event_index,label=confirmed,timestamp_ms=stamp,verification='colab')]
         candidates=[]
-        if confirmed is not None and scores is not None:
+        # A tentative word can be offered for explicit selection without becoming
+        # a confirmed event. Never revive stale scores or a rejected background.
+        word=inference.get('word',{})
+        tentative=(getattr(self.recognizer,'mode',None)=='words' and hands
+            and prediction_age is not None and prediction_age<=250 and word.get('inference_ran')
+            and word.get('measured_hand_frames',0)>=6
+            and set(word.get('rejection_reasons',[])) <= {'score','margin_with_background'})
+        if scores is not None and (confirmed is not None or tentative):
             candidates=ranked_candidates(self.recognizer.labels,scores,self.allowed)
+            if confirmed is None and candidates and candidates[0]['label']!=word.get('selected_word'):
+                candidates=[]
         return dict(confirmed=confirmed,events=events,status=status,score=score,candidates=candidates,
             inference=inference,prediction_age_ms=prediction_age)
 

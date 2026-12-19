@@ -66,7 +66,6 @@ const modeLabels: Record<CameraMode, string> = {
 };
 const modes = Object.entries(modeLabels) as [CameraMode, string][];
 
-const addedHint = c("addedLowerYourHandsOrMoveOnToThe");
 const noHands = c("placeOneOrBothHandsInTheFrame");
 
   const { id: accountId, request } = useAppAccount();
@@ -79,7 +78,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const [signLanguage, setSignLanguage] = useState<SignLanguage>("vsl");
   const [voiceLanguage, setVoiceLanguage] = useState<Language>("vi");
   const sourceLanguage: Language = signLanguage === "asl" ? "en" : "vi";
-  const camera = useSignCamera(signLanguage);
+  const camera = useSignCamera(signLanguage, word => addWord(word, true));
   const [translated, setTranslated] = useState("");
   const [translationMessage, setTranslationMessage] = useState("");
   const [translating, setTranslating] = useState(false);
@@ -105,11 +104,16 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const intro = camera.phase === "permission";
   const requesting = camera.phase === "requesting";
   const live = camera.phase === "preview";
-  const { label, resting, status } = camera;
-  const lost = status === "ready" && camera.hands === 0 && !label && !resting;
+  const { label, status, step, hold } = camera;
+  const lost = step.phase === "capturing" && camera.hands === 0;
+  const paused = step.phase === "paused";
+  const counting = step.phase === "countdown";
   const error = signLanguage === "asl" && status === "offline" ? c("aslError") : status && status in connectionErrors ? connectionErrors[status as keyof typeof connectionErrors] : undefined;
   const waiting = requesting ? c("waitingForCameraPermission")
-    : status === "connecting" ? c("cameraIsOnConnectingToAI") : resting ? addedHint : c("recognizingSigns");
+    : status === "connecting" ? c("cameraIsOnConnectingToAI")
+    : paused ? c("pausedResume") : counting ? c("countdown", { seconds: step.seconds })
+    : step.phase === "capturing" ? c("captureNow", { seconds: step.seconds })
+    : step.phase === "results" ? c("noMatch") : c("recognizingSigns");
   const pill = label ? c("signRecognized") : error ? c("tryAgain2") : lost ? c("noHandsDetected")
     : status === "connecting" ? c("connectingToAI") : camera.quality;
   const tone = label ? "success" : error ? "error" : lost ? "unclear" : undefined;
@@ -560,7 +564,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
               </div>
             </div>
           </div>
-          <div className="camera-preview" data-testid="camera-preview">
+          <div className="camera-preview" data-phase={step.phase} data-testid="camera-preview">
             {live ? <video ref={camera.attachVideo} autoPlay muted playsInline disablePictureInPicture disableRemotePlayback aria-label={c("cameraPreview")}
                 className={camera.mirrored ? "camera-mirrored" : undefined} /> : <div className="camera-guide">
               <span className="camera-guide-icon">
@@ -569,8 +573,13 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
               <strong>{requesting ? waiting : c("allowCameraAccess")}</strong>
               <p>{c("centerYourHandsAndUpperBodyInTheFrame")}</p>
             </div>}
+            {live && <canvas ref={camera.canvas} aria-label={c("handSkeleton")} className={camera.mirrored ? "camera-mirrored" : undefined} />}
             <div className="camera-frame" aria-hidden="true" />
             {live && <span className="camera-pill" data-testid="camera-status-pill" data-tone={tone}>{livePill}</span>}
+            {(counting || paused) && <button type="button" className="camera-countdown" onClick={camera.togglePause}>
+              <span>{counting && <strong>{step.seconds}</strong>}{paused ? c("pausedResume") : c("tapPause")}</span>
+            </button>}
+            {step.phase === "capturing" && <span className="camera-capturing">{waiting}</span>}
             {live && <div className="camera-tools">
               {camera.canSwitch && <button type="button" aria-label={c("switchCamera")} title={c("switchCamera")} onClick={() => {
                 moveFocus.current = true; stopReading(); camera.switchCamera();
@@ -590,7 +599,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
               <div className="camera-result-main">
                 <span className="sr-only">{c("latestRecognizedSign")}</span>
                 <p lang={sourceLanguage} className="camera-word" data-testid={label ? "camera-result" : undefined}>{label ?? "—"}</p>
-                {error ? <p className="camera-result-hint" role="alert">{error}</p> : !label && live && <p className="camera-result-hint">{camera.notSure ? c("unsure") : lost ? noHands : waiting}</p>}
+                {error ? <p className="camera-result-hint" role="alert">{error}</p> : live && <p className="camera-result-hint">{camera.candidates.length ? c("fingerHint") : lost ? noHands : waiting}</p>}
                 {error && <AppLink href="/app/tu-dien">{c("openDictionary")}</AppLink>}
               </div>
               <div className="camera-result-actions">
@@ -608,25 +617,22 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
             {camera.candidates.length > 0 && <>
               <fieldset className="camera-candidates" lang={sourceLanguage} aria-label={c("recognitionCandidates")}>
                 {camera.candidates.slice(0, 3).map((candidate, index) => (
-                  <button type="button" key={candidate.label} className="camera-candidate"
+                  <button type="button" key={candidate.label} className="camera-candidate" data-choosing={hold?.rank === index + 1 || undefined}
                     aria-keyshortcuts={String(index + 1)} data-testid={`camera-candidate-${index + 1}`}
                     onClick={() => addWord(candidate.label, true)}>
                     <span className="camera-candidate-top">
-                      <span className="camera-candidate-rank" aria-hidden="true">{index + 1}</span>
+                      <span className="camera-candidate-rank">{index + 1}</span>
                       <strong>{candidate.label}</strong>
                       <span className="camera-candidate-score">{candidate.score === null ? "—" : `${Math.round(candidate.score * 100)}%`}</span>
                     </span>
                     <span className="camera-confidence" aria-hidden="true"><span style={{ width: `${(candidate.score ?? 0) * 100}%` }} /></span>
+                    {hold?.rank === index + 1 && <progress className="camera-hold" aria-label={c("fingerHint")} value={hold.progress} max="1" />}
                     <span className="sr-only">{c("addToSentence")}</span>
                   </button>
                 ))}
               </fieldset>
-              {camera.notSure && <p className="camera-score-note">{c("unsure")}</p>}
-              {camera.candidates.length > 3 && <div className="camera-suggestion-chips" lang={sourceLanguage}>
-                <span>{c("otherCandidates")}</span>
-                {camera.candidates.slice(3).map(candidate => <button type="button" key={candidate.label}
-                  onClick={() => addWord(candidate.label, true)}>{candidate.label}<span className="sr-only">{c("addToSentence")}</span></button>)}
-              </div>}
+              {camera.notSure && <p className="camera-score-note">{c("modelScoreHint")}</p>}
+
             </>}
           </div>
 
