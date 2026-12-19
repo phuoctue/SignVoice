@@ -127,7 +127,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   int _captureStartedAt = 0;
   num? _windowStart;
   num _lastSentStamp = -1;
-  int _resultsAt = 0;
+  int _previewSince = 0;
   Future<void>? _release;
   bool get _capturing => _flow.phase == SignPhase.capturing;
   bool get _acceptingResults =>
@@ -369,7 +369,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     }
     _resume = false;
     _starting = true;
-    var stage = 'camera';
     var generation = _generation;
     try {
       await _release;
@@ -409,7 +408,22 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         _localSubscription = (camera as LocalTrackingCamera).localTracking
             .listen((observation) {
               if (!mounted || _camera != camera) return;
-              _localReceived = _clock.elapsedMilliseconds;
+              final received = _clock.elapsedMilliseconds;
+              final age = observation.captureAgeMs;
+              final stamp =
+                  observation.timestampMs ??
+                  observation.handObservation?['timestamp_ms'] as num?;
+              final capturedAt = age != null
+                  ? received - age
+                  : stamp == null
+                  ? received
+                  : streamStart + stamp;
+              // Reject old detector callbacks before they can repaint or extend
+              // the lifetime of the current preview.
+              if (capturedAt < _previewSince || received - capturedAt >= 450) {
+                return;
+              }
+              _localReceived = received;
               if (_diagnostic.recording) {
                 _diagnostic.add({
                   'kind': 'local',
@@ -434,20 +448,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
               _hasMeasuredHands = observation.handObservation != null;
               _localHands.value = _localTrackingActive ? observation : null;
               _landmarks.value = observation.landmarks;
-              // Detection may finish in a different phase from capture.
-              final age = observation.captureAgeMs;
-              final stamp =
-                  observation.timestampMs ??
-                  observation.handObservation?['timestamp_ms'] as num?;
-              final capturedAt = age == null
-                  ? streamStart + (stamp ?? 0)
-                  : _localReceived - age;
-              if (capturedAt >= _resultsAt) {
-                _observeChoice(
-                  observation.landmarks,
-                  observation.timestampMs ?? capturedAt.floor(),
-                );
-              }
+              _observeChoice(
+                observation.landmarks,
+                observation.timestampMs ?? capturedAt.floor(),
+              );
               if (_inCaptureWindow(capturedAt)) _sendObservation(observation);
               _localStale?.cancel();
               _localStale = Timer(const Duration(milliseconds: 450), () {
@@ -466,7 +470,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       });
       final state = context.getInheritedWidgetOfExactType<AppScope>()?.notifier;
       state?.update(() => state.cameraAllowed = true);
-      stage = 'camera_stream';
       Future<void> startFrames() => camera.start((frame) {
         if (generation != _generation || !_canSend()) return;
         final stamp = frame.timestampMs;
@@ -512,8 +515,31 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         await startFrames();
         if (!mounted || generation != _generation) return;
       }
-      stage = 'service';
       if (state?.guest == true) _url = SignAiConfig.gatewayUrl;
+      await _connect(
+        generation,
+        startFrames: camera is LocalTrackingCamera ? null : startFrames,
+      );
+    } catch (error) {
+      if (mounted && generation == _generation) {
+        final failure = error is MediaAccessException
+            ? error
+            : mediaAccessError(error.toString());
+        _fail(failure.message, cameraError: true);
+      }
+    } finally {
+      _starting = false;
+      // Resume may have arrived while the cancelled start was still awaiting close.
+      if (mounted && _resume && !_suspended) unawaited(_start());
+    }
+  }
+
+  Future<void> _connect(
+    int generation, {
+    Future<void> Function()? startFrames,
+  }) async {
+    var startingCamera = false;
+    try {
       final access = AiAccessRequest();
       _aiAccess = access;
       final socketUri = await signStreamSocketUri(
@@ -531,9 +557,10 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         await channel.sink.close();
         return;
       }
-      if (camera is! LocalTrackingCamera) {
-        stage = 'camera_stream';
+      if (startFrames != null) {
+        startingCamera = true;
         await startFrames();
+        startingCamera = false;
         if (!mounted || generation != _generation) return;
       }
       _protocol = 1;
@@ -555,7 +582,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       );
       _subscription = channel.stream.listen(
         (data) {
-          if (!mounted || generation != _generation) return;
+          if (!mounted || channel != _channel) return;
           try {
             _message(jsonDecode(data as String) as Map<String, dynamic>);
           } catch (_) {
@@ -563,12 +590,12 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
           }
         },
         onError: (_) {
-          if (mounted && generation == _generation) {
+          if (mounted && channel == _channel) {
             _fail('Mất kết nối service AI.');
           }
         },
         onDone: () {
-          if (mounted && generation == _generation) {
+          if (mounted && channel == _channel) {
             _fail('Service AI đã ngắt kết nối.');
           }
         },
@@ -577,7 +604,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       _streamTiming = StreamTiming();
       _lastSend = -100;
       _lastResult = _clock.elapsedMilliseconds;
-      setState(() => _opening = false);
       _watchdog = Timer.periodic(const Duration(seconds: 2), (_) {
         if (_localHands.value?.captureSource != 'initializing' &&
             _clock.elapsedMilliseconds - _localReceived > 700) {
@@ -590,21 +616,32 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         }
       });
     } catch (error) {
+      if (startingCamera) rethrow;
       if (mounted && generation == _generation) {
-        if (stage == 'service') {
-          _fail(signAiError(error, context.l10n), sanitized: true);
-        } else {
-          final failure = error is MediaAccessException
-              ? error
-              : mediaAccessError(error.toString());
-          _fail(failure.message, cameraError: true);
-        }
+        _fail(signAiError(error, context.l10n), sanitized: true);
       }
-    } finally {
-      _starting = false;
-      // Resume may have arrived while the cancelled start was still awaiting close.
-      if (mounted && _resume && !_suspended) unawaited(_start());
     }
+  }
+
+  // Legacy word classifiers keep a rolling buffer per socket. A new timestamp
+  // alone cannot distinguish a prediction made from the previous capture.
+  Future<void> _restartWordStream() async {
+    final generation = _generation;
+    final subscription = _subscription, channel = _channel;
+    _subscription = null;
+    _channel = null;
+    _watchdog?.cancel();
+    setState(() {
+      _opening = true;
+      _ready = false;
+      _status = 'connecting';
+      _flow.stop();
+      _confirmed = null;
+      _recognition = null;
+    });
+    await _releaseTransport(subscription, channel);
+    if (!mounted || generation != _generation) return;
+    await _connect(generation);
   }
 
   // Camera capture owns pacing. Applying a second timer after JPEG encoding
@@ -656,7 +693,11 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     StreamSubscription<dynamic>? subscription,
     WebSocketChannel? channel,
   ) async {
-    await subscription?.cancel();
+    try {
+      await subscription?.cancel();
+    } catch (_) {
+      /* Still close the socket if its subscription failed to cancel. */
+    }
     try {
       await channel?.sink.close().timeout(const Duration(seconds: 2));
     } catch (_) {
@@ -698,12 +739,21 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   }
 
   void _countDown() {
+    if (_opening) return;
     if (!_ready) {
       _recognition = null;
       unawaited(_start());
       return;
     }
     _phaseTimer?.cancel();
+    if (_segmentControl && _capturing) _sendSegment('segment_end');
+    if (_mode == 'words' &&
+        !_segmentControl &&
+        (_acceptingResults || _flow.phase == SignPhase.results)) {
+      unawaited(_restartWordStream());
+      return;
+    }
+    _previewSince = _clock.elapsedMilliseconds;
     _decision = null;
     _windowStart = null;
     _pending = false;
@@ -733,6 +783,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       return;
     }
     _captureStartedAt = _clock.elapsedMilliseconds;
+    _previewSince = _captureStartedAt;
     _lastResult = _captureStartedAt;
     _remainingMs.value = _captureMs;
     if (_segmentControl) {
@@ -747,7 +798,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       }
       timer.cancel();
       setState(_flow.finishCapture);
-      if (_segmentControl) _sendSegment('segment_end');
+      if (_segmentControl) {
+        _sendSegment('segment_end');
+        _phaseTimer = Timer(const Duration(seconds: 15), () {
+          _fail('Đã quá thời gian chờ kết quả. Hãy thử lại.');
+        });
+        return;
+      }
       _phaseTimer = Timer(
         Duration(milliseconds: _decision == null ? 1500 : 150),
         _results,
@@ -762,7 +819,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   void _results() {
     _phaseTimer?.cancel();
     setState(() {
-      _resultsAt = _clock.elapsedMilliseconds;
+      _previewSince = _clock.elapsedMilliseconds;
       _flow.showResults();
       _recognition = _decision;
       _confirmed = _decision?.confirmed;
@@ -797,6 +854,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     }
     if (message['type'] == 'ready') {
       setState(() {
+        _opening = false;
         _ready = true;
         _protocol = (message['stream_protocol'] as num?)?.toInt() ?? 1;
         _segmentControl =
@@ -852,7 +910,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     if (_protocol < 2) _pending = false;
     _lastResult = _clock.elapsedMilliseconds;
     _streamTiming.received((message['sequence'] as num?)?.toInt(), _lastResult);
-    if (!_acceptingResults) return;
+    if (!_acceptingResults || (_mode == 'words' && _windowStart == null)) {
+      return;
+    }
     final stamp = message['timestamp_ms'];
     if (stamp is num &&
         (_windowStart == null ||
@@ -869,7 +929,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       }
     }
     final status = switch (message['status']) {
-      null || 'sampling' => 'tracking',
+      null || 'sampling' || 'idle' => 'tracking',
       final value => value.toString(),
     };
     final hands = (message['hands'] as num?)?.toInt() ?? 0;

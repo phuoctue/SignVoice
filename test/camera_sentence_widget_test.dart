@@ -16,9 +16,25 @@ import 'package:sign_voice/core/theme.dart';
 import 'package:sign_voice/features/recognition/live_camera_screen.dart';
 import 'package:sign_voice/services/sign_ai/speech_output.dart';
 import 'package:sign_voice/services/sign_ai/camera_sentence.dart';
+import 'package:sign_voice/services/sign_ai/camera_types.dart';
 import 'package:sign_voice/l10n/app_localizations.dart';
 
 import 'media_permissions_test.dart' show FakeCamera;
+
+class _SentenceCamera extends FakeCamera {
+  _SentenceCamera() : super(() async {});
+  late void Function(CapturedFrame) emit;
+
+  @override
+  Future<void> start(
+    void Function(CapturedFrame) onFrame,
+    bool Function() ready,
+  ) async {
+    emit = onFrame;
+  }
+
+  void sendFrame() => emit(CapturedFrame({'format': 'jpeg'}, []));
+}
 
 class _Channel implements WebSocketChannel {
   _Channel({this.keepOpen = false});
@@ -355,6 +371,7 @@ void main() {
           final state = AppState();
           addTearDown(state.dispose);
           final channels = <_Channel>[];
+          late _SentenceCamera camera;
           final preferences = _DelayedPreferences();
           final original = SharedPreferencesStorePlatform.instance;
           // Initialize the cached preferences before delaying platform writes.
@@ -376,7 +393,7 @@ void main() {
               home: AppScope(
                 state: state,
                 child: LiveCameraScreen(
-                  cameraFactory: ({required front}) => FakeCamera(() async {}),
+                  cameraFactory: ({required front}) => camera = _SentenceCamera(),
                   ticketLoader: () async => 'fake-ticket',
                   channelFactory: (_) {
                     final channel = _Channel(keepOpen: true);
@@ -392,6 +409,7 @@ void main() {
           await tester.pumpAndSettle();
           final old = channels.single;
           await tester.pump(const Duration(seconds: 3));
+          camera.sendFrame();
           old.result('B', [
             {'label': 'B', 'score': .9},
           ]);
@@ -475,7 +493,8 @@ void main() {
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
-        final channel = _Channel();
+        late _Channel channel;
+        final camera = _SentenceCamera();
         final state = AppState();
         addTearDown(state.dispose);
         final requests = <Completer<String>>[];
@@ -491,9 +510,9 @@ void main() {
             home: AppScope(
               state: state,
               child: LiveCameraScreen(
-                cameraFactory: ({required front}) => FakeCamera(() async {}),
+                cameraFactory: ({required front}) => camera,
                 ticketLoader: () async => 'fake-ticket',
-                channelFactory: (_) => channel,
+                channelFactory: (_) => channel = _Channel(),
                 translateSentence: (words, from, to) {
                   expect(words, isNotEmpty);
                   expect(from, 'vi');
@@ -510,6 +529,7 @@ void main() {
         await tester.tap(find.byKey(const ValueKey('camera-allow-button')));
         await tester.pumpAndSettle();
         await tester.pump(const Duration(seconds: 3));
+        camera.sendFrame();
         channel.result('A', [
           {'label': 'A', 'score': .8},
           {'label': 'cảm ơn', 'score': .1},
@@ -547,6 +567,7 @@ void main() {
         );
         // A different confirmation without scores cannot inherit the prior shortlist.
         await tester.pump(const Duration(seconds: 3));
+        camera.sendFrame();
         channel.result('E');
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 3200));
@@ -634,6 +655,7 @@ void main() {
       final state = AppState();
       addTearDown(state.dispose);
       final channel = _Channel(keepOpen: true);
+      final camera = _SentenceCamera();
       await tester.runAsync(SignSuggestions.load);
       final capture = GlobalKey();
       const shotDir = String.fromEnvironment('COMMUI_FIX1_SCREENSHOTS');
@@ -663,7 +685,7 @@ void main() {
             home: AppScope(
               state: state,
               child: LiveCameraScreen(
-                cameraFactory: ({required front}) => FakeCamera(() async {}),
+                cameraFactory: ({required front}) => camera,
                 ticketLoader: () async => 'fixture-only',
                 channelFactory: (_) => channel,
               ),
@@ -679,6 +701,7 @@ void main() {
       await tester.pumpAndSettle();
 
       await tester.pump(const Duration(seconds: 3));
+      camera.sendFrame();
       channel.result('xin chào', [
         {'label': 'xin chào', 'score': 0.86},
         {'label': 'bạn', 'score': 0.09},
