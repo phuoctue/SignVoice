@@ -59,7 +59,7 @@ class Engine:
     def info(self):
         info=dict(ready=True,word_classes=len(self.base.word_head.names),feature_pipeline=self.base.config.get('feature_pipeline'),
             runtime_source='colab_export_with_service_adapter',modes=['words','letters','digits','all'],lm_role='punctuation_only',confidence_calibrated=False,
-            stream_protocol=2,detector='on_device_or_service_cpu',
+            stream_protocol=2,segment_control=True,detector='on_device_or_service_cpu',
             live_glyph_observations=True,
             live_word_observations=True,
             hand_model_sha256=self.base.config['sha256']['hand_landmarker.task'],
@@ -88,6 +88,8 @@ class Engine:
         if self.gesturesign:self.word_sessions.close()
 
 class VideoSession:
+    segment=None
+
     def __init__(self,engine,mode,vision=False):
         import mediapipe as mp
         self.mp=mp;self.engine=engine;r=engine.runtime
@@ -97,25 +99,57 @@ class VideoSession:
             embed=head.embed,centers=head.centers,mean=head.mean,std=head.std,probability_fusion=head.probability_fusion)
         self.recognizer.set_mode(mode)
         self.session=r.LiveSession(self.recognizer,False)
-        self.tracker=r.HandSlotTracker()
-        self.context=r.SigningContextWorker(engine.folder/'face_detector.tflite')
-        self.opencv=OpenCVCameraAnalysis()
-        self.detector=ResilientHandLandmarker(engine.folder/'hand_landmarker.task',video=True,opencv_assist=True).__enter__()
-        self.detector.realtime_budget=True
-        self.detector.target_hands=2 if mode in ('words','all') else 1
-        self.detector.search_regions=mode in ('words','all')
-        self.last_timestamp=-1.;self.last_sequence=-1;self.event_index=0
+        self.mode=mode;self.event_index=0;self.publication=0
+        self._init_tracking()
         self.worker=RecognitionWorker(self.session)
         self.worker.reset(mode)
-        self.mode=mode;self.allowed=frozenset(name for i,name in enumerate(self.recognizer.labels) if self.recognizer.active[i])
+        self.allowed=frozenset(name for i,name in enumerate(self.recognizer.labels) if self.recognizer.active[i])
         self.trace=SessionTrace(os.getenv('AI_TRACE_DIR'),dict(mode=mode,
             manifest_sha256=engine.manifest_sha256,runtime_sha256=engine.runtime_sha256,
             word_policy=dict(self.recognizer.word_head.policy),feature_pipeline=self.recognizer.config.get('feature_pipeline')))
+
+    def _init_tracking(self):
+        self.tracker=self.engine.runtime.HandSlotTracker()
+        self.context=self.engine.runtime.SigningContextWorker(self.engine.folder/'face_detector.tflite')
+        self.opencv=OpenCVCameraAnalysis()
+        self.detector=ResilientHandLandmarker(self.engine.folder/'hand_landmarker.task',video=True,opencv_assist=True).__enter__()
+        self.detector.realtime_budget=True
+        self.detector.target_hands=2 if self.mode in ('words','all') else 1
+        self.detector.search_regions=self.mode in ('words','all')
+        self.last_timestamp=-1.;self.last_sequence=-1
         self.last_event_label=None;self.last_event_key=None;self.last_observed=-1.
         self.last_observation_timestamp=-1.
         self.frame_times=deque(maxlen=24)
-        self.last_frame=None;self.last_result=None;self.publication=0
+        self.last_frame=None;self.last_result=None
         self.context_aspect=None
+
+    def start_segment(self):
+        self.worker.reset()
+        if self.last_frame is not None:
+            # MediaPipe VIDEO keeps its own clock, hand tracks and optical flow.
+            self.detector.close();self.context.close()
+            self._init_tracking()
+        self.segment=deque(maxlen=180)  # six seconds at 30 fps
+
+    def _submit(self,pose,wrist,now,anchor):
+        if self.segment is None:
+            self.worker.submit(pose,wrist,now,anchor)
+        else:
+            self.segment.append((pose.copy(),wrist.copy(),anchor.copy(),now))
+
+    def end_segment(self):
+        samples,self.segment=self.segment,None
+        if not samples:
+            return dict(confirmed=None,candidates=[])
+        # Match the desktop's recorded-window inference. Keep diagnostics
+        # isolated from any legacy prediction finishing on the worker thread.
+        head=copy.copy(self.recognizer.word_head)
+        window=tuple(np.asarray(column) for column in zip(*samples))
+        scores,ready=head.predict([window])
+        candidates=ranked_candidates(self.recognizer.labels,scores,self.allowed)
+        confirmed=candidates[0]['label'] if candidates and ready[np.argmax(scores)] else None
+        return dict(confirmed=confirmed,candidates=candidates)
+
     def process(self,meta,frame):
         r=self.engine.runtime
         stamp=float(meta['timestamp_ms'])
@@ -164,7 +198,7 @@ class VideoSession:
             keep_both_hands=self.recognizer.config.get('feature_pipeline') in r.TRACKED_PIPELINES)
         opencv=self.opencv.analyze(frame,hands,camera_motion,now)
         if current_observation:
-            self.worker.submit(pose,wrist,now,anchor)
+            self._submit(pose,wrist,now,anchor)
             self.last_observation_timestamp=stamp
             self.last_frame=(pose.copy(),hands,stamp,time.monotonic())
         dp,dh,ds,_=self.last_frame
@@ -221,7 +255,7 @@ class VideoSession:
             keep_both_hands=self.recognizer.config.get('feature_pipeline') in r.TRACKED_PIPELINES)
         # This is a bounded cache of an actual face measurement, exactly as the
         # desktop's asynchronous context worker; never synthesize a new face.
-        self.worker.submit(pose,wrist,stamp/1000.,anchor)
+        self._submit(pose,wrist,stamp/1000.,anchor)
         self.last_observation_timestamp=stamp
         self.last_frame=(pose.copy(),hands,stamp,time.monotonic())
         base=self.last_result or dict(type='result',sequence=-1,mode=self.mode,opencv={},

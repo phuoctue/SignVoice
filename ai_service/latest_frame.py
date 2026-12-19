@@ -8,10 +8,13 @@ class LatestFrameMailbox:
         self.dropped = 0
 
     def offer(self, packet):
+        self.discard()
+        self.queue.put_nowait(packet)
+
+    def discard(self):
         if self.queue.full():
             self.queue.get_nowait()
             self.dropped += 1
-        self.queue.put_nowait(packet)
 
     async def get(self):
         return await self.queue.get()

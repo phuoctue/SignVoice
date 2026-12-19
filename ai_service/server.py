@@ -10,7 +10,7 @@ from fastapi import FastAPI,HTTPException,WebSocket,WebSocketDisconnect,Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel,Field
-from .protocol import decode_frame,read_header,read_live_observation
+from .protocol import CaptureSegments,decode_frame,read_header,read_live_observation
 from .language import compose
 from .latest_frame import LatestFrameMailbox
 
@@ -97,7 +97,9 @@ async def stream(ws:WebSocket):
                 diagnostic_identity=dict(mode=mode,word_engine='gesturesign_208',
                     model_sha256=app.state.engine.info()['word_model_sha256'],feature_version=2)
             else:diagnostic_identity = identity(app.state.engine, mode)
-        await ws.send_json(dict(type='ready',**app.state.engine.info(),worker_identity=diagnostic_identity))
+        await ws.send_json({**app.state.engine.info(), 'type':'ready', 'segment_control':mode=='words',
+                            'worker_identity':diagnostic_identity})
+        segments=CaptureSegments()
         mailbox=LatestFrameMailbox();observations=LatestFrameMailbox();send_lock=asyncio.Lock()
         recognition_ready=asyncio.Event();last_publication=-1
         session.worker.on_update=lambda:loop.call_soon_threadsafe(recognition_ready.set)
@@ -105,6 +107,7 @@ async def stream(ws:WebSocket):
             nonlocal last_publication
             async with send_lock:
                 if data.get('type')=='result':
+                    if data.get('segment_id')!=segments.active:return
                     publication=data.get('publication',0)
                     if publication<=last_publication:return
                     last_publication=publication
@@ -112,6 +115,19 @@ async def stream(ws:WebSocket):
                         data = {**data, 'worker_diagnostic': session.worker.drain_diagnostics(),
                                 'dropped_observations': observations.dropped}
                 await ws.send_json(data)
+        def process(packet):
+            return session.process(*decode_frame(packet))
+        async def submit(box, sample, handler, receipt):
+            if segments.active is None:
+                box.offer(sample)
+                await send(receipt)
+                return
+            # Ordered backpressure for explicit captures. Neither a newer sample
+            # nor segment_end can overtake an acknowledged frame or XYZ packet.
+            await send({**receipt,'segment_id':segments.active})
+            result=await loop.run_in_executor(pool,handler,sample)
+            if result is not None:
+                await send({**result,'segment_id':segments.active,'dropped_frames':mailbox.dropped})
         async def receive_frames():
             previous_stamp=-1.;previous_sequence=-1
             while True:
@@ -120,32 +136,39 @@ async def stream(ws:WebSocket):
                 if incoming.get('text') is not None:
                     if len(incoming['text'].encode('utf-8'))>16384:
                         raise ValueError('Unsupported live observation message')
-                    meta=read_live_observation(json.loads(incoming['text']),app.state.engine.info()['hand_model_sha256'])
-                    observations.offer(meta)
-                    await send(dict(type='observation_received',timestamp_ms=meta['timestamp_ms']))
+                    message=json.loads(incoming['text'])
+                    if not segments.accept(message):continue
+                    if message.get('type') in ('segment_start','segment_end'):
+                        if mode!='words':raise ValueError('Segments require word mode')
+                        if message['type']=='segment_start':
+                            mailbox.discard();observations.discard()
+                            previous_stamp=previous_sequence=-1
+                            await loop.run_in_executor(pool,session.start_segment)
+                        else:
+                            result=await loop.run_in_executor(pool,session.end_segment)
+                            await send(dict(type='segment_result',segment_id=message['segment_id'],**result))
+                        continue
+                    meta=read_live_observation(message,app.state.engine.info()['hand_model_sha256'])
+                    await submit(observations,meta,session.observe,dict(type='observation_received',timestamp_ms=meta['timestamp_ms']))
                     continue
                 packet=incoming.get('bytes')
                 if packet is None:raise ValueError('Expected a camera packet')
                 meta,_=read_header(packet)
+                if not segments.accepts_sample(meta):continue
                 stamp=float(meta['timestamp_ms']);sequence=int(meta['sequence'])
                 if stamp<=previous_stamp or sequence<=previous_sequence:raise ValueError('Frame timestamps and sequences must strictly increase')
                 previous_stamp=stamp;previous_sequence=sequence
-                mailbox.offer(packet)
-                # Receipt ACK is independent of inference. There is at most one
-                # waiting frame; a newer frame replaces it instead of adding lag.
-                await send(dict(type='frame_received',sequence=sequence))
+                await submit(mailbox,packet,process,dict(type='frame_received',sequence=sequence))
         async def process_frames():
             while True:
                 packet=await mailbox.get()
-                def process():
-                    meta,frame=decode_frame(packet)
-                    return session.process(meta,frame)
-                result=await loop.run_in_executor(pool,process)
+                result=await loop.run_in_executor(pool,process,packet)
                 result['dropped_frames']=mailbox.dropped
                 await send(result)
         async def publish_recognition():
             while True:
                 await recognition_ready.wait();recognition_ready.clear()
+                if segments.active is not None:continue
                 result=await loop.run_in_executor(pool,session.recognition_update)
                 if result is not None:
                     result['dropped_frames']=mailbox.dropped

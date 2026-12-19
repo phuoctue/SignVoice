@@ -9,6 +9,7 @@ import threading
 import time
 
 import cv2
+import numpy as np
 
 
 def enabled():
@@ -42,6 +43,7 @@ class WordSession:
         self.on_update = None
         self.last_stamp = -1.
         self.last_sequence = -1
+        self.explicit = False
         self.return_to_pool = None
         try:
             if self._response(timeout=120).get('ready') is not True:
@@ -79,23 +81,40 @@ class WordSession:
         factor = min(1., 640 / max(frame.shape[:2]))
         if factor < 1:
             frame = cv2.resize(frame, (round(frame.shape[1] * factor), round(frame.shape[0] * factor)))
-        header = json.dumps(dict(timestamp_ms=stamp, sequence=sequence, width=frame.shape[1], height=frame.shape[0])).encode()
+        header = dict(timestamp_ms=stamp, sequence=sequence, width=frame.shape[1], height=frame.shape[0])
         started = time.perf_counter()
-        self.process_handle.stdin.write(struct.pack('!I', len(header)) + header + frame.tobytes())
-        self.process_handle.stdin.flush()
-        result = self._response()
+        result = self._request(header, frame.tobytes())
         result.setdefault('timing', {})['worker_rtt_ms'] = 1000 * (time.perf_counter() - started)
         return result
 
     def observe(self, meta):
-        return None  # Holistic needs pixels; Tasks hand-only observations cannot supply pose/lips.
+        if not self.explicit:
+            return None
+        observation = meta['hand_observation']
+        # Preserve missing pose/lips as NaN for the toolkit's masked features.
+        hands = np.full((2, 21, 3), np.nan, np.float32)
+        for side, points in zip(observation['handedness'], observation['landmarks']):
+            hands[int(side == 'Right')] = points
+        return self._request(dict(action='hands', timestamp_ms=meta['timestamp_ms'],
+                                  sequence=self.last_sequence), hands.tobytes())
 
-    def reset(self):
-        header = json.dumps(dict(action='reset')).encode()
-        self.process_handle.stdin.write(struct.pack('!I', len(header)) + header)
+    def _request(self, meta, payload=b''):
+        header = json.dumps(meta).encode()
+        self.process_handle.stdin.write(struct.pack('!I', len(header)) + header + payload)
         self.process_handle.stdin.flush()
-        if self._response().get('ready') is not True:
+        return self._response()
+
+    def start_segment(self):
+        self.reset(explicit=True)
+
+    def end_segment(self):
+        self.explicit = False
+        return self._request(dict(action='segment_end'))
+
+    def reset(self, explicit=False):
+        if self._request(dict(action='reset', explicit=explicit)).get('ready') is not True:
             raise ValueError('GestureSign worker reset failed')
+        self.explicit = explicit
         self.last_stamp = -1.
         self.last_sequence = -1
 

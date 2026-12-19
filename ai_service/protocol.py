@@ -9,6 +9,46 @@ MAX_PACKET = 4 * 1024 * 1024
 MAX_HEADER = 128 * 1024  # bounded measured hand history + current frame metadata
 
 
+class CaptureSegments:
+    """Word-mode v2: increasing starts replace captures, only a matching end commits.
+
+    A segment_id is optional on the binary header or hand_observation envelope.
+    Untagged samples follow the current capture, or the legacy stream when idle.
+    A matching segment_end returns segment_result with the id, confirmed label
+    (or null) and up to three ranked {label, score} candidates.
+    """
+    def __init__(self):
+        self.latest = self.active = None
+
+    def accepts_sample(self, meta):
+        for part in (meta, meta.get('observation'), meta.get('hand_observation')):
+            if isinstance(part, dict) and 'segment_id' in part:
+                if type(part['segment_id']) is not int:
+                    raise ValueError('Expected integer segment_id')
+                if part['segment_id'] != self.active:
+                    return False
+        return True
+
+    def accept(self, message):
+        if not isinstance(message, dict):
+            raise ValueError('Invalid stream message')
+        kind = message.get('type')
+        if kind not in ('segment_start', 'segment_end'):
+            return self.accepts_sample(message)
+        number = message.get('segment_id')
+        if type(number) is not int:
+            raise ValueError('Expected integer segment_id')
+        if kind == 'segment_start':
+            if self.latest is not None and number <= self.latest:
+                return False
+            self.latest = self.active = number
+        elif number != self.active:
+            return False
+        else:
+            self.active = None
+        return True
+
+
 def read_live_observation(message, expected_hash):
     """Validate pixel-free measured hands with the same model/XYZ contract."""
     if not isinstance(message,dict) or message.get('type')!='hand_observation':

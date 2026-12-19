@@ -32,8 +32,17 @@ def main():
                 raise ValueError('Invalid word worker header')
             meta = json.loads(read_exact(sys.stdin.buffer, size))
             if meta.get('action') == 'reset':
-                runtime.reset()
+                runtime.reset(explicit=meta.get('explicit', False))
                 print(json.dumps(dict(ready=True)), flush=True)
+                continue
+            if meta.get('action') == 'segment_end':
+                print(json.dumps(runtime.end_segment(), allow_nan=False), flush=True)
+                continue
+            if meta.get('action') == 'hands':
+                frame = np.full((543, 3), np.nan, np.float32)
+                hands = np.frombuffer(read_exact(sys.stdin.buffer, 2 * 21 * 3 * 4), np.float32).reshape(2, 21, 3)
+                frame[468:489], frame[522:543] = hands
+                print(json.dumps(runtime.process(meta, None, frame), allow_nan=False), flush=True)
                 continue
             width, height = meta['width'], meta['height']
             if not isinstance(width, int) or not isinstance(height, int) or not 1 <= width <= 640 or not 1 <= height <= 640:
