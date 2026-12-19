@@ -39,7 +39,7 @@ test('CAMREV rejects reverse and grades partial/normal movement in shared parity
   }
   assert.ok(vectors.cases.find(x=>x.name==='camrevPhase30').result.score < vectors.cases.find(x=>x.name==='camrevPhase70').result.score);
   const controls = vectors.cases.filter(row => row.query.startsWith('v6'));
-  assert.equal(controls.length, 17);
+  assert.equal(controls.length, 19);
   const partial = controls.find(row => row.query.startsWith('v6partial'));
   const missing = controls.find(row => row.query.startsWith('v6missing'));
   assert.ok(partial.result.score > missing.result.score && partial.result.score < 1);
@@ -50,11 +50,16 @@ test('CAMREV rejects reverse and grades partial/normal movement in shared parity
     if (/^v6 (fast|slow) /.test(name)) assert.equal(result.components.tempo, 1, name);
   }
   const negatives = vectors.cases.filter(row => row.query.startsWith('reject'));
-  assert.equal(negatives.length, 10);
+  assert.equal(negatives.length, 16);
   for (const {name, result} of negatives) {
     assert.equal(result.passed, false, name);
     assert.ok(result.score < .5, name + ' scored ' + result.score);
-    assert.ok(!result.quality.penalties.includes('SUPPORT_HAND'), name);
+    assert.ok(!result.quality.penalties?.includes('SUPPORT_HAND'), name);
+    if (name.startsWith('rejectLandmarkNoise')) {
+      assert.equal(result.score, 0, name);
+      assert.equal(result.quality.usable, false, name);
+      assert.deepEqual(result.reasons, ['FROZEN_INPUT'], name);
+    }
   }
   const reversed = vectors.cases.filter(row => row.query.startsWith('realReverse'));
   assert.equal(reversed.length, 11);

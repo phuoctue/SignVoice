@@ -326,6 +326,20 @@ function rejectBoth(key, query, target) {
   add(key + ' mirrored', key + 'Mirror', target);
 }
 const { ActiveSpan } = await import(pathToFileURL(`${website}/lib/sign-practice/capture/active-span.ts`));
+// Keep the dynamic metadata to check the actual template motion, including a finger-only stroke.
+for (const key of ['v6StillShape', 'v6FingerOnly']) {
+  const target = templates[key] = structuredClone(templates.camrev);
+  for (let t = 0; t < target.frames; t++) {
+    for (let d = 126; d < 130; d++) target.features[t * 134 + d] = target.features[d];
+    if (key === 'v6FingerOnly') target.features[t * 134 + 24] += Math.round(500 * t / (target.frames - 1));
+  }
+  const q = queries[key] = matcher.decodeTemplate(target);
+  if (key === 'v6StillShape') {
+    for (let t = 0; t < q.frames; t++) q.features[t * 134 + 24] += (t % 2) * .001;
+  }
+  add(key, key, key);
+}
+rejectBoth('rejectLandmarkNoiseFinger', queries.v6StillShape, 'v6FingerOnly');
 const span = new ActiveSpan('dynamic', 3500);
 const heldFrame = owner.frames[43];
 for (let i = 0; i < 145; i++) {
@@ -333,6 +347,17 @@ for (let i = 0; i < 145; i++) {
     hands: heldFrame.hands.map(hand => hand.map(([x, y, z]) => [x + (i % 2) * .004, y, z]))}, owner.aspect);
 }
 rejectBoth('rejectCaptureJitter', extract(span.finish().frames), 'trackingGap3');
+for (const amplitude of [.00225, .003]) {
+  const noisy = new ActiveSpan('dynamic', 3500);
+  let seed = 42;
+  const noise = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1;
+  for (let i = 0; i < 145; i++) {
+    noisy.push({...heldFrame, timestampMs: i * 1000 / 24,
+      hands: heldFrame.hands.map(hand => hand.map(([x, y, z]) =>
+        [x + amplitude * noise(), y + amplitude * noise(), z]))}, owner.aspect);
+  }
+  rejectBoth('rejectLandmarkNoise' + amplitude, extract(noisy.finish().frames), 'trackingGap3');
+}
 const jitter = matcher.decodeTemplate(template);
 for (let t = 0; t < jitter.frames; t++) {
   jitter.features.set(reference.features.subarray(27 * 134, 28 * 134), t * 134);
