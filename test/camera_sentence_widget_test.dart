@@ -16,25 +16,9 @@ import 'package:sign_voice/core/theme.dart';
 import 'package:sign_voice/features/recognition/live_camera_screen.dart';
 import 'package:sign_voice/services/sign_ai/speech_output.dart';
 import 'package:sign_voice/services/sign_ai/camera_sentence.dart';
-import 'package:sign_voice/services/sign_ai/camera_types.dart';
 import 'package:sign_voice/l10n/app_localizations.dart';
 
 import 'media_permissions_test.dart' show FakeCamera;
-
-class _SentenceCamera extends FakeCamera {
-  _SentenceCamera() : super(() async {});
-  late void Function(CapturedFrame) emit;
-
-  @override
-  Future<void> start(
-    void Function(CapturedFrame) onFrame,
-    bool Function() ready,
-  ) async {
-    emit = onFrame;
-  }
-
-  void sendFrame() => emit(CapturedFrame({'format': 'jpeg'}, []));
-}
 
 class _Channel implements WebSocketChannel {
   _Channel({this.keepOpen = false});
@@ -371,7 +355,7 @@ void main() {
           final state = AppState();
           addTearDown(state.dispose);
           final channels = <_Channel>[];
-          late _SentenceCamera camera;
+          late FakeCamera camera;
           final preferences = _DelayedPreferences();
           final original = SharedPreferencesStorePlatform.instance;
           // Initialize the cached preferences before delaying platform writes.
@@ -393,7 +377,8 @@ void main() {
               home: AppScope(
                 state: state,
                 child: LiveCameraScreen(
-                  cameraFactory: ({required front}) => camera = _SentenceCamera(),
+                  cameraFactory: ({required front}) =>
+                      camera = FakeCamera(() async {}),
                   ticketLoader: () async => 'fake-ticket',
                   channelFactory: (_) {
                     final channel = _Channel(keepOpen: true);
@@ -494,7 +479,7 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         late _Channel channel;
-        final camera = _SentenceCamera();
+        final camera = FakeCamera(() async {});
         final state = AppState();
         addTearDown(state.dispose);
         final requests = <Completer<String>>[];
@@ -655,7 +640,7 @@ void main() {
       final state = AppState();
       addTearDown(state.dispose);
       final channel = _Channel(keepOpen: true);
-      final camera = _SentenceCamera();
+      final camera = FakeCamera(() async {});
       await tester.runAsync(SignSuggestions.load);
       final capture = GlobalKey();
       const shotDir = String.fromEnvironment('COMMUI_FIX1_SCREENSHOTS');
