@@ -222,9 +222,12 @@
 }
 
 .camera-capture-bar {
-  height: 5px;
+  box-sizing: border-box;
+  height: 7px;
+  padding: 1px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, .2);
+  background: var(--ui-primary-foreground);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, .28);
   overflow: hidden;
 }
 
@@ -392,6 +395,7 @@
   position: absolute;
   top: 6px;
   right: 6px;
+  z-index: 4;
   display: flex;
   border-radius: 999px;
   background: rgba(2, 6, 23, .7);
