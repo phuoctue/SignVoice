@@ -118,10 +118,18 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   final _flow = SignCaptureFlow();
   Timer? _phaseTimer;
   CameraRecognition? _decision;
+  static const _captureDuration = Duration(seconds: 3);
+  int _captureStartedAt = 0;
   num? _windowStart;
+  num _lastSentStamp = -1;
   int _resultsAt = 0;
   Future<void>? _release;
   bool get _capturing => _flow.phase == SignPhase.capturing;
+  bool get _acceptingResults =>
+      _capturing || _flow.phase == SignPhase.recognising;
+  bool _inCaptureWindow(num capturedAt) =>
+      capturedAt >= _captureStartedAt &&
+      capturedAt < _captureStartedAt + _captureDuration.inMilliseconds;
   bool get _supportsHands => _mode == 'letters' || _mode == 'digits'
       ? _liveObservations
       : _liveWordObservations;
@@ -384,8 +392,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       }
       await camera.initialize();
       if (!mounted || generation != _generation) return;
+      final streamStart = _clock.elapsedMilliseconds;
       if (camera is LocalTrackingCamera) {
-        final streamStart = _clock.elapsedMilliseconds;
         _localSubscription = (camera as LocalTrackingCamera).localTracking
             .listen((observation) {
               if (!mounted || _camera != camera) return;
@@ -413,11 +421,13 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
               _localTrackingActive = observation.captureSource != 'unavailable';
               _hasMeasuredHands = observation.handObservation != null;
               _localHands.value = _localTrackingActive ? observation : null;
-              // Compare capture and results on the screen clock, even for
-              // trackers that only report a stream-relative timestamp.
+              // Detection may finish in a different phase from capture.
               final age = observation.captureAgeMs;
+              final stamp =
+                  observation.timestampMs ??
+                  observation.handObservation?['timestamp_ms'] as num?;
               final capturedAt = age == null
-                  ? streamStart + (observation.timestampMs ?? 0)
+                  ? streamStart + (stamp ?? 0)
                   : _localReceived - age;
               if (capturedAt >= _resultsAt) {
                 _observeChoice(
@@ -425,7 +435,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                   observation.timestampMs ?? capturedAt.floor(),
                 );
               }
-              _sendObservation(observation);
+              if (_inCaptureWindow(capturedAt)) _sendObservation(observation);
               _localStale?.cancel();
               _localStale = Timer(const Duration(milliseconds: 450), () {
                 if (mounted && _camera == camera) {
@@ -445,9 +455,12 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       stage = 'camera_stream';
       Future<void> startFrames() => camera.start((frame) {
         if (generation != _generation || !_canSend()) return;
+        final stamp = frame.timestampMs;
+        if (stamp != null && !_inCaptureWindow(streamStart + stamp)) return;
         _pending = true;
         _lastSend = _clock.elapsedMilliseconds;
-        _windowStart ??= frame.timestampMs ?? _lastSend;
+        _lastSentStamp = stamp ?? _lastSend;
+        _windowStart ??= _lastSentStamp;
         _streamTiming.sent(
           _sequence,
           _lastSend,
@@ -585,7 +598,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   void _sendObservation(LocalHandObservation observation) {
     final measured = observation.handObservation;
     final now = _clock.elapsedMilliseconds;
-    if (!_ready || !_capturing || !_supportsHands || measured == null) {
+    if (!_ready || !_acceptingResults || !_supportsHands || measured == null) {
       return;
     }
     if (_pendingObservation != null && now - _lastObservationSend < 1000) {
@@ -601,6 +614,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     }
     _waitingObservation = null;
     _windowStart ??= stamp;
+    _lastSentStamp = stamp;
     _lastObservationStamp = stamp;
     _pendingObservation = stamp;
     _lastObservationSend = now;
@@ -688,8 +702,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       setState(_flow.tick);
       if (!_capturing) return;
       timer.cancel();
-      _lastResult = _clock.elapsedMilliseconds;
-      _phaseTimer = Timer(const Duration(seconds: 3), () {
+      _captureStartedAt = _clock.elapsedMilliseconds;
+      _lastResult = _captureStartedAt;
+      _phaseTimer = Timer(_captureDuration, () {
         setState(_flow.finishCapture);
         // Allow the final asynchronous worker publication to arrive.
         _phaseTimer = Timer(
@@ -773,9 +788,14 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     if (_protocol < 2) _pending = false;
     _lastResult = _clock.elapsedMilliseconds;
     _streamTiming.received((message['sequence'] as num?)?.toInt(), _lastResult);
-    if (!_capturing && _flow.phase != SignPhase.recognising) return;
+    if (!_acceptingResults) return;
     final stamp = message['timestamp_ms'];
-    if (stamp is num && (_windowStart == null || stamp < _windowStart!)) return;
+    if (stamp is num &&
+        (_windowStart == null ||
+            stamp < _windowStart! ||
+            stamp > _lastSentStamp)) {
+      return;
+    }
     final incoming = CameraRecognition.read(message);
     if (incoming != null) {
       if (incoming.preferredOver(_decision)) _decision = incoming;

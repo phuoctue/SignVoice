@@ -97,6 +97,116 @@ class _TrackedCamera extends _StreamingCamera implements LocalTrackingCamera {
 }
 
 void main() {
+  testWidgets('only observations captured after countdown reach AI', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'sign_camera_guide_seen': true,
+      'sign_ai_mode': 'words',
+    });
+    final camera = _TrackedCamera();
+    final socket = _Channel();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LiveCameraScreen(
+          cameraFactory: ({required front}) => camera,
+          channelFactory: (_) => socket,
+          ticketLoader: () async => 'ticket',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cho phép camera'));
+    await tester.pump();
+    socket.events.add(
+      jsonEncode({
+        'type': 'ready',
+        'stream_protocol': 2,
+        'live_word_observations': true,
+      }),
+    );
+    final hand = handPose(1);
+    Future<void> sample(int stamp) async {
+      camera.observations.add(
+        LocalHandObservation(
+          [hand],
+          5,
+          200,
+          captureSource: 'android_cpu',
+          timestampMs: stamp,
+          captureAgeMs: 200,
+          handObservation: {
+            'timestamp_ms': stamp,
+            'landmarks': [
+              [
+                for (final point in hand) [...point, 0.0],
+              ],
+            ],
+            'handedness': ['Right'],
+          },
+        ),
+      );
+      await tester.pump();
+    }
+
+    Iterable<dynamic> sent() => socket.sent
+        .where((m) => m['type'] == 'hand_observation')
+        .map((m) => m['observation']['timestamp_ms']);
+
+    await tester.pump(const Duration(milliseconds: 2900));
+    expect(socket.sent, hasLength(1));
+    await tester.pump(const Duration(milliseconds: 200));
+    await sample(2900);
+    socket.events.add(
+      jsonEncode({'type': 'observation_received', 'timestamp_ms': 2900}),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    await sample(3200);
+    expect(sent(), [3200]);
+    socket.events.add(
+      jsonEncode({'type': 'result', 'timestamp_ms': 2900, 'confirmed': 'cá'}),
+    );
+    socket.events.add(
+      jsonEncode({
+        'type': 'result',
+        'timestamp_ms': 3200,
+        'candidates': [
+          {'label': 'rau', 'score': .49},
+        ],
+      }),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 2750));
+    expect(find.byKey(const ValueKey('camera-candidate-cá')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('camera-candidate-rau')));
+    await tester.pump(const Duration(milliseconds: 3100));
+    await sample(9050);
+    await tester.pump(const Duration(milliseconds: 100));
+    await sample(9150);
+    expect(sent(), [3200, 9150]);
+    // The last in-window frame finishes during recognition. A frame
+    // captured exactly at the end must not replace it or wait for its ACK.
+    await tester.pump(const Duration(milliseconds: 2900));
+    await sample(12050);
+    await tester.pump(const Duration(milliseconds: 100));
+    await sample(12150);
+    socket.events.add(
+      jsonEncode({'type': 'observation_received', 'timestamp_ms': 12050}),
+    );
+    await tester.pump();
+    expect(sent(), [3200, 9150, 12050]);
+    socket.events.add(
+      jsonEncode({'type': 'result', 'timestamp_ms': 12150, 'confirmed': 'cá'}),
+    );
+    socket.events.add(
+      jsonEncode({'type': 'result', 'timestamp_ms': 12050, 'confirmed': 'gạo'}),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('camera-candidate-gạo')), findsOneWidget);
+    expect(find.byKey(const ValueKey('camera-candidate-cá')), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   testWidgets('delayed capture cannot shorten a fresh 700ms choice', (
     tester,
   ) async {
@@ -387,7 +497,7 @@ void main() {
         }),
       );
       await tester.pump();
-      for (var stamp = 1000; stamp <= 2000; stamp += 50) {
+      for (var stamp = 3000; stamp <= 4000; stamp += 50) {
         camera.observations.add(
           LocalHandObservation(
             [],
@@ -421,7 +531,7 @@ void main() {
         sent,
         hasLength(16),
       ); // 15 intervals in one second, including endpoints.
-      expect(sent.last['observation']['timestamp_ms'], 2000);
+      expect(sent.last['observation']['timestamp_ms'], 4000);
       expect(channel.frames, isEmpty);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
@@ -474,7 +584,8 @@ void main() {
             },
           ),
         );
-        measured(1000);
+        measured(2900);
+        measured(3000);
         await tester.pump();
         await tester.pump();
         expect(
@@ -483,7 +594,7 @@ void main() {
         );
         expect(channel.frames, isEmpty);
         await tester.pump(const Duration(milliseconds: 120));
-        measured(1120);
+        measured(3120);
         await tester.pump();
         await tester.pump();
         expect(
@@ -491,12 +602,12 @@ void main() {
           1,
         );
         channel.events.add(
-          jsonEncode({'type': 'observation_received', 'timestamp_ms': 1000}),
+          jsonEncode({'type': 'observation_received', 'timestamp_ms': 3000}),
         );
         await tester.pump();
         await tester.pump();
-        expect(channel.sent.last['observation']['timestamp_ms'], 1120);
-        measured(1140);
+        expect(channel.sent.last['observation']['timestamp_ms'], 3120);
+        measured(3140);
         await tester.pump();
         await tester.pump();
         expect(
@@ -504,10 +615,10 @@ void main() {
           2,
         );
         expect(channel.frames, isEmpty);
-        measured(1190); // Replaces 1140 while waiting for receipt of 1120.
+        measured(3190); // Replaces 3140 while waiting for receipt of 3120.
         await tester.pump();
         channel.events.add(
-          jsonEncode({'type': 'observation_received', 'timestamp_ms': 1000}),
+          jsonEncode({'type': 'observation_received', 'timestamp_ms': 3000}),
         );
         await tester.pump();
         expect(
@@ -515,11 +626,11 @@ void main() {
           hasLength(2),
         );
         channel.events.add(
-          jsonEncode({'type': 'observation_received', 'timestamp_ms': 1120}),
+          jsonEncode({'type': 'observation_received', 'timestamp_ms': 3120}),
         );
         await tester.pump();
         await tester.pump();
-        expect(channel.sent.last['observation']['timestamp_ms'], 1190);
+        expect(channel.sent.last['observation']['timestamp_ms'], 3190);
         expect(
           channel.sent.where((m) => m['type'] == 'hand_observation'),
           hasLength(3),
@@ -661,18 +772,21 @@ void main() {
       [
         Uint8List.fromList([1, 2]),
       ],
-      timestampMs: 123,
+      timestampMs: 3123,
+    );
+    camera.emit(
+      CapturedFrame({'format': 'jpeg'}, frame.planes, timestampMs: 2900),
     );
     camera.emit(frame);
     camera.emit(frame);
     expect(channel.frames.length, 1);
-    expect(channel.frames.single['timestamp_ms'], 123);
+    expect(channel.frames.single['timestamp_ms'], 3123);
     channel.events.add(jsonEncode({'type': 'frame_received', 'sequence': 0}));
     await tester.pump();
     // No inference result has arrived, but the next fresh frame can be sent.
     expect(camera.readyToSend(), isTrue);
     camera.emit(
-      CapturedFrame({'format': 'jpeg'}, frame.planes, timestampMs: 156),
+      CapturedFrame({'format': 'jpeg'}, frame.planes, timestampMs: 3156),
     );
     expect(channel.frames.length, 2);
     channel.events.add(jsonEncode({'type': 'frame_received', 'sequence': 0}));

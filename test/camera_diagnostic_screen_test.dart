@@ -128,7 +128,7 @@ void main() {
     expect(cameras.last.enabledAtInitialize, isTrue);
     await tester.pump(const Duration(seconds: 3));
     final measured = <String, dynamic>{
-      'timestamp_ms': 1250,
+      'timestamp_ms': 3250,
       'width': 640,
       'height': 480,
       'landmarks': <dynamic>[],
@@ -139,7 +139,7 @@ void main() {
         const [],
         15,
         1,
-        timestampMs: 1250,
+        timestampMs: 3250,
         handObservation: measured,
       ),
     );
@@ -149,16 +149,16 @@ void main() {
           'format': 'png',
           'width': 640,
           'height': 480,
-          'timestamp_ms': 1250,
+          'timestamp_ms': 3250,
           'pixel_stage': 'resized_detector_input',
           'mirrored': false,
           'rotation': 0,
-          'hand_observation': {'timestamp_ms': 1250, 'landmarks': []},
+          'hand_observation': {'timestamp_ms': 3250, 'landmarks': []},
         },
         [
           Uint8List.fromList([137, 80, 78, 71, 13, 10, 26, 10]),
         ],
-        timestampMs: 1250,
+        timestampMs: 3250,
       ),
     );
     await tester.pumpAndSettle();
@@ -170,8 +170,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(exported!['contains_pixels'], isTrue);
     final pixel = (exported!['pixel_capture']['frames'] as List).single as Map;
-    expect(pixel['timestamp_ms'], 1250);
-    expect(pixel['hand_observation']['timestamp_ms'], 1250);
+    expect(pixel['timestamp_ms'], 3250);
+    expect(pixel['hand_observation']['timestamp_ms'], 3250);
     expect(pixel['pixel_stage'], 'resized_detector_input');
     expect(base64Decode(pixel['png_base64'] as String), [
       137,
@@ -278,14 +278,14 @@ void main() {
       CapturedFrame(
         {'format': 'jpeg', 'encode_ms': 3},
         [Uint8List(1)],
-        timestampMs: 1000,
+        timestampMs: 3100,
       ),
     );
     channels.last.incoming.add(
       jsonEncode({
         'type': 'result',
         'sequence': 0,
-        'timestamp_ms': 1000,
+        'timestamp_ms': 3100,
         'worker_diagnostic': {
           'records': [
             {'now': 1.0, 'decision_top': 'rau'},
@@ -314,7 +314,7 @@ void main() {
           : 'minimum_gap_66ms',
     );
     expect(
-      messages.any((m) => m['kind'] == 'frame' && m['timestamp_ms'] == 1000),
+      messages.any((m) => m['kind'] == 'frame' && m['timestamp_ms'] == 3100),
       isTrue,
     );
     expect(messages.any((m) => m['worker_diagnostic'] != null), isTrue);
