@@ -37,6 +37,27 @@ import io.flutter.view.TextureRegistry
 import java.security.MessageDigest
 import java.util.concurrent.Executors
 
+// Only drawing can overlap main-thread teardown. Never queue unregister behind inference.
+internal class PracticePreview(private val producer: TextureRegistry.SurfaceProducer) {
+    private var released = false
+    val id get() = producer.id()
+
+    init {
+        // Flutter's SurfaceTexture backend releases this even if binding fails before frame one.
+        producer.surface
+    }
+
+    @Synchronized fun draw(block: (TextureRegistry.SurfaceProducer) -> Unit) {
+        if (!released) block(producer)
+    }
+
+    @Synchronized fun release() {
+        if (released) return
+        released = true
+        producer.release()
+    }
+}
+
 /** Independent local-only learning path: no JPEG, sockets, image files or Dart pixel buffers. */
 class NativePracticeLandmarks(private val activity: FlutterActivity, private val textures: TextureRegistry) :
     EventChannel.StreamHandler, DefaultLifecycleObserver {
@@ -51,7 +72,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity, private val
     private var provider: ProcessCameraProvider? = null
     private var analysis: ImageAnalysis? = null
     private var withPreview = false
-    private var preview: TextureRegistry.SurfaceProducer? = null
+    private var preview: PracticePreview? = null
     private var orientation: OrientationEventListener? = null
     private var cameraState: LiveData<CameraState>? = null
     private var cameraObserver: Observer<CameraState>? = null
@@ -71,7 +92,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity, private val
     override fun onCancel(arguments: Any?) { sink = null; stop() }
 
     private fun ready() = mapOf("ready" to true, "delegate" to delegate, "sdk" to "0.10.32",
-        "textureId" to preview?.id())
+        "textureId" to preview?.id)
 
     fun start(useFront: Boolean, showPreview: Boolean, result: MethodChannel.Result) {
         if (closed) { result.error("unsupported", "Bộ trích camera đã đóng.", null); return }
@@ -197,7 +218,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity, private val
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).build()
                 analysis = useCase
                 provider = cameras
-                val texture = if (withPreview) textures.createSurfaceProducer() else null
+                val texture = if (withPreview) PracticePreview(textures.createSurfaceProducer()) else null
                 preview = texture
                 useCase.setAnalyzer(owner) { image -> analyze(image, token, texture) }
                 orientation = object : OrientationEventListener(activity) {
@@ -223,7 +244,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity, private val
         }, ContextCompat.getMainExecutor(activity))
     }
 
-    private fun analyze(frame: ImageProxy, token: Int, texture: TextureRegistry.SurfaceProducer?) {
+    private fun analyze(frame: ImageProxy, token: Int, session: PracticePreview?) {
         var image: MPImage? = null
         var bitmap: Bitmap? = null
         try {
@@ -252,7 +273,7 @@ class NativePracticeLandmarks(private val activity: FlutterActivity, private val
                 detect(image, stamp, bitmap.width, bitmap.height)
             }
             // Display the exact upright inference frame. Only the Flutter view mirrors it.
-            if (texture != null && active && token == generation) {
+            session?.draw { texture ->
                 if (texture.width != bitmap.width || texture.height != bitmap.height) {
                     texture.setSize(bitmap.width, bitmap.height)
                 }
@@ -325,23 +346,20 @@ class NativePracticeLandmarks(private val activity: FlutterActivity, private val
     fun stop(result: MethodChannel.Result? = null) {
         active = false
         ++generation
+        preview?.release()
+        preview = null
         orientation?.disable(); orientation = null
         cameraObserver?.let { cameraState?.removeObserver(it) }
         cameraObserver = null; cameraState = null
         analysis?.let { it.clearAnalyzer(); provider?.unbind(it) }
         analysis = null; provider = null
-        val texture = preview
-        preview = null
         permissionResult?.error("cancelled", "Đã hủy mở camera.", null); permissionResult = null
         startResult?.error("cancelled", "Đã hủy mở camera.", null); startResult = null
         if (closed) { result?.success(null); return }
         owner.execute {
             pixels = null
             times.clear()
-            main.post {
-                texture?.release()
-                result?.success(null)
-            }
+            if (result != null) main.post { result.success(null) }
         }
     }
 

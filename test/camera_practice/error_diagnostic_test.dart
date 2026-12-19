@@ -119,32 +119,48 @@ void main() {
       return {'ready': true, 'textureId': 42};
     });
     await open(tester, 'vi');
-    await messenger.handlePlatformMessage(
-      events.name,
-      const StandardMethodCodec().encodeSuccessEnvelope({
-        'schema': 'signvoice-hands-pose-134-v1',
-        'timestampMs': 100,
-        'aspect': .75,
-        'front': true,
-        'mirrored': false,
-        'hands': [null, null],
-        'pose': List.generate(33, (_) => [.2, .3, 0, .8]),
-        'handConfidence': [null, null],
-        'fps': 10,
-        'processingMs': 60,
-      }),
-      (_) {},
-    );
-    await tester.pumpAndSettle();
     final texture = find.byType(Texture);
-    expect(tester.widget<Texture>(texture).textureId, 42);
-    expect(tester.getSize(texture).aspectRatio, closeTo(.75, .001));
     final paint = find.byWidgetPredicate(
       (widget) => widget is CustomPaint && widget.child is Texture,
     );
-    expect(tester.widget<CustomPaint>(paint).foregroundPainter, isNotNull);
-    final transform = tester.renderObject(texture).getTransformTo(null);
-    expect(transform.entry(0, 0), isNegative);
+    for (final (stamp, aspect, x) in [(100, .75, .2), (200, 4 / 3, .4)]) {
+      await messenger.handlePlatformMessage(
+        events.name,
+        const StandardMethodCodec().encodeSuccessEnvelope({
+          'schema': 'signvoice-hands-pose-134-v1',
+          'timestampMs': stamp,
+          'aspect': aspect,
+          'front': true,
+          'mirrored': false,
+          'hands': [null, null],
+          'pose': List.generate(
+            33,
+            (i) => i == 11 ? [x, .3, 0, .8] : [.7, .5, 0, .8],
+          ),
+          'handConfidence': [null, null],
+          'fps': 10,
+          'processingMs': 60,
+        }),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+      expect(tester.widget<Texture>(texture).textureId, 42);
+      final size = tester.getSize(texture);
+      expect(size.aspectRatio, closeTo(aspect, .001));
+      final shoulder = Offset(x * size.width, .3 * size.height);
+      expect(
+        paint,
+        paints
+          ..line(p1: shoulder, p2: Offset(.7 * size.width, .5 * size.height)),
+      );
+      final overlay = tester.renderObject<RenderBox>(paint);
+      final image = tester.renderObject<RenderBox>(texture);
+      expect(overlay.localToGlobal(shoulder), image.localToGlobal(shoulder));
+      expect(
+        overlay.localToGlobal(shoulder).dx,
+        greaterThan(tester.getCenter(texture).dx),
+      );
+    }
     await failNative(tester, null);
     expect(texture, findsNothing);
     await tester.pumpWidget(const SizedBox());
