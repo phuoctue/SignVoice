@@ -126,6 +126,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(cameras.last.enabledAtInitialize, isTrue);
+    await tester.pump(const Duration(seconds: 3));
     final measured = <String, dynamic>{
       'timestamp_ms': 1250,
       'width': 640,
@@ -272,6 +273,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(channels, hasLength(2));
     expect(channels.last.sent.single['diagnostic'], isTrue);
+    await tester.pump(const Duration(seconds: 3));
     cameras.last.emit(
       CapturedFrame(
         {'format': 'jpeg', 'encode_ms': 3},

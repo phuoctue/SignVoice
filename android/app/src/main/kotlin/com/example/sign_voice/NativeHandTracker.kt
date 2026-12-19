@@ -44,31 +44,47 @@ class NativeHandTracker(private val context: Context) : EventChannel.StreamHandl
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) { sink = events }
     override fun onCancel(arguments: Any?) { sink = null }
 
+    private val fallback = PracticeDetectorFallback()
+
+    private fun closeDetector() {
+        val previous = detector
+        detector = null
+        try {
+            previous?.close()
+        } catch (_: com.google.mediapipe.framework.MediaPipeException) {
+            // A failed GPU graph can rethrow its inference error during close.
+        }
+    }
+
+    private fun create(delegate: Delegate): HandLandmarker {
+        val base = BaseOptions.builder().setModelAssetPath("hand_landmarker.task").setDelegate(delegate).build()
+        val options = HandLandmarker.HandLandmarkerOptions.builder()
+            .setBaseOptions(base).setRunningMode(RunningMode.VIDEO).setNumHands(2)
+            .setMinHandDetectionConfidence(0.15f).setMinHandPresenceConfidence(0.15f)
+            .setMinTrackingConfidence(0.22f).build()
+        delegateName = delegate.name
+        return HandLandmarker.createFromOptions(context, options)
+    }
+
     fun initialize(result: MethodChannel.Result) {
         val token = ++generation
         active = false
         detectorThread.execute {
             try {
-                detector?.close(); detector = null
+                closeDetector()
                 val bytes = context.assets.open("hand_landmarker.task").use { it.readBytes() }
                 val hash = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
                 check(hash == expectedHash) { "Hand model checksum mismatch" }
-                fun create(delegate: Delegate): HandLandmarker {
-                    val base = BaseOptions.builder().setModelAssetPath("hand_landmarker.task").setDelegate(delegate).build()
-                    val options = HandLandmarker.HandLandmarkerOptions.builder()
-                        .setBaseOptions(base).setRunningMode(RunningMode.VIDEO).setNumHands(2)
-                        .setMinHandDetectionConfidence(0.15f).setMinHandPresenceConfidence(0.15f)
-                        .setMinTrackingConfidence(0.22f).build()
-                    return HandLandmarker.createFromOptions(context, options)
+                fallback.initialize({}) { cpu ->
+                    detector = create(if (cpu) Delegate.CPU else Delegate.GPU)
                 }
-                detector = try { create(Delegate.GPU).also { delegateName = "GPU" } }
-                    catch (_: Exception) { create(Delegate.CPU).also { delegateName = "CPU" } }
                 lastStamp = -1L; lastEncodedStamp = -1000L; stamps.clear()
-                if (token != generation) { detector?.close(); detector = null }
+                if (token != generation) { closeDetector() }
                 else active = true
                 main.post { result.success(mapOf("ready" to active, "delegate" to delegateName,
                     "sdk" to "0.10.32", "model_sha256" to hash)) }
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
+                if (error !is Exception && error !is LinkageError) throw error
                 active = false
                 main.post { result.error("hand_init", error.message, null) }
             }
@@ -103,8 +119,13 @@ class NativeHandTracker(private val context: Context) : EventChannel.StreamHandl
                 require(pixelCount in 1..1920*1920)
                 if (pixelBuffer?.size != pixelCount) pixelBuffer = IntArray(pixelCount)
                 bitmap = bitmapFromFrame(frame, pixelBuffer)
-                image = BitmapImageBuilder(bitmap).build()
-                val found = detector!!.detectForVideo(image, stamp)
+                val input = BitmapImageBuilder(bitmap).build()
+                image = input
+                // Some GPUs initialize successfully but fail on the first VIDEO frame.
+                val found = fallback.run(delegateName == "GPU", {
+                    closeDetector()
+                    detector = create(Delegate.CPU)
+                }) { detector!!.detectForVideo(input, stamp) }
                 val now = SystemClock.elapsedRealtimeNanos()
                 stamps.addLast(now); if (stamps.size > 24) stamps.removeFirst()
                 val fps = if (stamps.size > 1) 1e9 * (stamps.size - 1) / (now - stamps.first()) else 0.0
@@ -133,7 +154,8 @@ class NativeHandTracker(private val context: Context) : EventChannel.StreamHandl
                     lastEncodedStamp = stamp
                     queueJpeg(EncodeJob(bitmap, image, meta, token)); image = null; bitmap = null // encoder owns immutable pixels
                 }
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
+                if (error !is Exception && error !is LinkageError) throw error
                 active = false
                 emit(mapOf("type" to "unavailable", "reason" to (error.message ?: "Detector failed")), token)
             } finally {
@@ -174,7 +196,7 @@ class NativeHandTracker(private val context: Context) : EventChannel.StreamHandl
     fun stop() {
         active = false; generation++
         synchronized(lock) { pending = null; pendingJpeg?.image?.close(); pendingJpeg = null }
-        detectorThread.execute { detector?.close(); detector = null; pixelBuffer = null }
+        detectorThread.execute { closeDetector(); pixelBuffer = null }
     }
     fun close() { stop(); sink = null; detectorThread.shutdown(); encoderThread.shutdown() }
 

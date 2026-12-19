@@ -11,16 +11,26 @@ class SignCandidate {
   final double? score;
 }
 
-/// A label and its shortlist always come from the same confirmed result.
+/// Keep each shortlist together. A suggestion is never a confirmation.
 class CameraRecognition {
-  CameraRecognition(this.label, List<SignCandidate> candidates)
+  CameraRecognition(this.confirmed, List<SignCandidate> candidates)
     : candidates = List.unmodifiable(candidates);
-  final String label;
+  final String? confirmed;
+  String get label => candidates.first.label;
   final List<SignCandidate> candidates;
+
+  bool preferredOver(CameraRecognition? previous) {
+    if (previous == null) return true;
+    if ((confirmed == null) != (previous.confirmed == null)) {
+      return confirmed != null;
+    }
+    return (candidates.first.score ?? 0) >
+        (previous.candidates.first.score ?? 0);
+  }
 
   bool sameDecision(CameraRecognition? other) {
     if (other == null ||
-        label != other.label ||
+        confirmed != other.confirmed ||
         candidates.length != other.candidates.length) {
       return false;
     }
@@ -34,9 +44,9 @@ class CameraRecognition {
   }
 
   static CameraRecognition? read(Map<String, dynamic> message) {
-    final confirmed = message['confirmed'];
-    if (confirmed is! String || confirmed.trim().isEmpty) return null;
-    final label = confirmed.trim();
+    final rawLabel = message['confirmed'];
+    final label = rawLabel is String ? rawLabel.trim() : '';
+    if (label.length > 120) return null;
     final candidates = <SignCandidate>[];
     final raw = message['candidates'];
     if (raw is List) {
@@ -51,10 +61,19 @@ class CameraRecognition {
         candidates.add(SignCandidate(text, score));
       }
     }
-    if (candidates.isEmpty) {
-      candidates.add(SignCandidate(label, _score(message['score'])));
-    }
     candidates.sort((a, b) => (b.score ?? 0).compareTo(a.score ?? 0));
+    if (label.isEmpty) {
+      return candidates.isEmpty
+          ? null
+          : CameraRecognition(null, candidates.take(3).toList());
+    }
+    final index = candidates.indexWhere((c) => c.label == label);
+    candidates.insert(
+      0,
+      index < 0
+          ? SignCandidate(label, _score(message['score']))
+          : candidates.removeAt(index),
+    );
     return CameraRecognition(label, candidates);
   }
 

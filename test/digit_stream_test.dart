@@ -10,9 +10,10 @@ import 'package:sign_voice/features/recognition/live_camera_screen.dart';
 import 'package:sign_voice/services/sign_ai/camera_types.dart';
 
 import 'media_permissions_test.dart' show FakeCamera;
+import 'sign_capture_flow_test.dart' show handPose;
 
 class _Channel implements WebSocketChannel {
-  final events = StreamController<dynamic>();
+  final events = StreamController<dynamic>(onCancel: () async {});
   final sent = <Map<String, dynamic>>[];
   final frames = <Map<String, dynamic>>[];
   late final _Sink _sink = _Sink(this);
@@ -52,8 +53,10 @@ class _Sink implements WebSocketSink {
   }
 
   @override
-  Future<void> close([int? closeCode, String? closeReason]) =>
-      channel.events.close();
+  Future<void> close([int? closeCode, String? closeReason]) async {
+    unawaited(channel.events.close());
+  }
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -73,17 +76,157 @@ class _StreamingCamera extends FakeCamera {
 }
 
 class _TrackedCamera extends _StreamingCamera implements LocalTrackingCamera {
-  final observations = StreamController<LocalHandObservation>.broadcast();
+  final observations = StreamController<LocalHandObservation>();
   @override
   Stream<LocalHandObservation> get localTracking => observations.stream;
   @override
   Future<void> close() async {
-    await observations.close();
     await super.close();
+    unawaited(observations.close());
   }
 }
 
 void main() {
+  testWidgets('pause, capture, select with two fingers and repeat', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'sign_camera_guide_seen': true});
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final cameras = <_TrackedCamera>[];
+    final facing = <bool>[];
+    final sockets = <_Channel>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LiveCameraScreen(
+          cameraFactory: ({required front}) {
+            facing.add(front);
+            final camera = _TrackedCamera();
+            cameras.add(camera);
+            return camera;
+          },
+          channelFactory: (_) {
+            final socket = _Channel();
+            sockets.add(socket);
+            return socket;
+          },
+          ticketLoader: () async => 'ticket',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cho phép camera'));
+    await tester.pumpAndSettle();
+    final preview = find.byKey(const ValueKey('camera-preview-box'));
+    final counter = find.byKey(const ValueKey('camera-countdown'));
+    String? count() => tester.widget<Text>(counter).data;
+    expect(count(), '3');
+    await tester.pump(const Duration(seconds: 1));
+    expect(count(), '2');
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(find.text('Đã tạm dừng — chạm để tiếp tục'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 40));
+    expect(cameras.first.closed, isTrue);
+    expect(sockets.first.events.isClosed, isTrue);
+    expect(find.text('Đã tạm dừng — chạm để tiếp tục'), findsOneWidget);
+    await tester.tap(preview);
+    await tester.pumpAndSettle();
+    expect(cameras, hasLength(2));
+    expect(count(), '3');
+    final camera = cameras.last;
+    final socket = sockets.last;
+    socket.events.add(
+      jsonEncode({
+        'type': 'ready',
+        'stream_protocol': 2,
+        'live_word_observations': true,
+      }),
+    );
+    Future<void> sample(int stamp) async {
+      camera.observations.add(
+        LocalHandObservation(
+          [handPose(2)],
+          15,
+          12,
+          timestampMs: stamp,
+          handObservation: {'timestamp_ms': stamp},
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await sample(0);
+    expect(socket.sent, hasLength(1));
+    await tester.pump(const Duration(seconds: 2));
+    expect(count(), '1');
+    await tester.pump(const Duration(seconds: 1));
+    await sample(3100);
+    expect(camera.readyToSend(), isFalse);
+    expect(socket.sent.last['type'], 'hand_observation');
+    socket.events.add(
+      jsonEncode({
+        'type': 'result',
+        'timestamp_ms': 3100,
+        'confirmed': null,
+        'hands': 1,
+        'candidates': [
+          {'label': 'rau', 'score': .6},
+          {'label': 'cá', 'score': .3},
+          {'label': 'gạo', 'score': .1},
+        ],
+      }),
+    );
+    for (var ms = 3200; ms <= 4000; ms += 100) {
+      await sample(ms);
+    }
+    // A slow host may have retried an unacknowledged capture observation.
+    final captureMessages = socket.sent.length;
+    expect(find.byKey(const ValueKey('camera-candidate-cá')), findsNothing);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 200));
+    for (final n in ['1', '2', '3']) {
+      expect(find.text(n), findsOneWidget);
+    }
+    expect(find.text('Chọn kết quả'), findsOneWidget);
+    expect(
+      tester.getRect(find.byKey(const ValueKey('camera-candidate-gạo'))).right,
+      lessThanOrEqualTo(360),
+    );
+    expect(find.text('cá'), findsNothing);
+    for (var ms = 6300; ms < 7000; ms += 100) {
+      await sample(ms);
+    }
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    await sample(7000);
+    expect(count(), '3');
+    expect(find.text('cá'), findsOneWidget);
+    expect(socket.sent, hasLength(captureMessages));
+    await tester.pump(const Duration(seconds: 8));
+    expect(find.textContaining('Chưa nhận diện được'), findsOneWidget);
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(count(), '3');
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+    await tester.pumpAndSettle();
+    expect(camera.closed, isTrue);
+    // A paused app cannot paint the closed preview until frames resume.
+    expect(socket.events.isClosed, isTrue);
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await tester.pumpAndSettle();
+    expect(cameras, hasLength(3));
+    expect(facing, everyElement(isTrue));
+    expect(count(), '3');
+    expect(cameras.last.closed, isFalse);
+    await tester.tap(find.text('Dừng camera'));
+    await tester.pumpAndSettle();
+    expect(cameras.last.closed, isTrue);
+    expect(counter, findsNothing);
+  });
+
   testWidgets(
     'word phase pacing keeps 15Hz with a 20Hz detector and immediate ACKs',
     (tester) async {
@@ -102,6 +245,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Cho phép camera'));
       await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+
       channel.events.add(
         jsonEncode({
           'type': 'ready',
@@ -173,6 +318,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Cho phép camera'));
         await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 3));
+
         channel.events.add(
           jsonEncode({
             'type': 'ready',
@@ -271,6 +418,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cho phép camera'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+
     final hands = [
       List.generate(21, (i) => [.2 + i * .001, .3 + i * .001]),
     ];
@@ -322,6 +471,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 3200));
     expect(find.text('rau'), findsOneWidget);
     // A delayed remote result cannot resurrect stale local joints.
     channel.events.add(
@@ -335,7 +485,7 @@ void main() {
     );
     await tester.pump();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 200));
+    await tester.pump(const Duration(milliseconds: 400));
     final stalePaint = tester.widget<CustomPaint>(
       find.byKey(const ValueKey('sign-hand-landmarks')),
     );
@@ -344,7 +494,7 @@ void main() {
     channel.events.addError(StateError('connection lost'));
     await tester.pump();
     await tester.pump();
-    expect(find.text('rau'), findsNothing);
+    expect(find.text('rau'), findsOneWidget);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump();
     expect(camera.closed, isTrue);
@@ -371,6 +521,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cho phép camera'));
     await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 3));
+
     expect(channel.sent.single['vision'], isFalse);
     final frame = CapturedFrame(
       {'format': 'jpeg', 'encode_ms': 5},
@@ -420,6 +572,8 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.text('Cho phép camera'));
         await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 3));
+
         expect(channel.sent.single['mode'], mode);
         expect(channel.sent.single['vision'], isFalse);
         final label = mode == 'digits'
@@ -439,6 +593,7 @@ void main() {
           }),
         );
         await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 3200));
         expect(find.text(label), findsOneWidget);
         expect(find.text('Đang đối chiếu ký hiệu…'), findsNothing);
         await tester.pumpWidget(const SizedBox.shrink());

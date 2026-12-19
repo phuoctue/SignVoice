@@ -153,6 +153,7 @@ void main() {
       expect((retryCenter.dy - stopCenter.dy).abs(), lessThan(4));
 
       // Send a recognized sign.
+      await tester.pump(const Duration(seconds: 3));
       channels.last.incoming.add(
         jsonEncode({
           'type': 'result',
@@ -163,6 +164,8 @@ void main() {
           'landmarks': [],
         }),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 3200));
       await tester.pumpAndSettle();
 
       // (1) "Kết quả & Tạo câu" + recognized label + "Thêm vào câu" immediately visible without scroll.
@@ -176,7 +179,7 @@ void main() {
       expect(find.text('Từ điển'), findsNothing);
       expect(find.text('Mở từ điển'), findsNothing);
 
-      // Giữ: Thêm vào câu keeps camera running & enters rest cooldown to recognize next sign.
+      // Adding the word keeps the camera open and restarts the countdown.
       await tester.tap(find.byKey(const ValueKey('camera-add-to-sentence')));
       await tester.pumpAndSettle();
       expect(state.sentence, ['xin chào']);
@@ -208,6 +211,7 @@ void main() {
       expect(channels.last.sent.last['mode'], 'letters');
 
       // Continuous recognition receives the next sign on the active stream.
+      await tester.pump(const Duration(seconds: 3));
       channels.last.incoming.add(
         jsonEncode({
           'type': 'result',
@@ -218,6 +222,8 @@ void main() {
           'landmarks': [],
         }),
       );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 3200));
       await tester.pumpAndSettle();
       expect(find.text('a'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('camera-add-to-sentence')));

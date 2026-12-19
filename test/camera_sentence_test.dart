@@ -28,11 +28,7 @@ void main() {
       })!;
       expect(first.candidates.map((c) => c.label), ['A', 'B']);
       expect(
-        CameraRecognition.read({
-          'candidates': [
-            {'label': 'B', 'score': .9},
-          ],
-        }),
+        CameraRecognition.read({'confirmed': null, 'candidates': []}),
         isNull,
       );
       final next = CameraRecognition.read({'confirmed': 'C', 'score': .6})!;
@@ -60,6 +56,40 @@ void main() {
       );
     },
   );
+
+  test('rank fresh suggestions but always prefer a confirmed decision', () {
+    final tentative = CameraRecognition.read({
+      'confirmed': null,
+      'status': 'tracking',
+      'candidates': [
+        {'label': 'B', 'score': .3},
+        {'label': 'A', 'score': .5},
+        {'label': 'A', 'score': .4},
+        {'label': 'invalid', 'score': -1},
+        {'label': 'D', 'score': .1},
+        {'label': 'C', 'score': .2},
+      ],
+    })!;
+    expect(tentative.confirmed, isNull);
+    expect(tentative.candidates.map((c) => c.label), ['A', 'B', 'C']);
+    final weaker = CameraRecognition.read({
+      'candidates': [
+        {'label': 'C', 'score': .4},
+      ],
+    })!;
+    expect(tentative.preferredOver(weaker), isTrue);
+    expect(weaker.preferredOver(tentative), isFalse);
+    final confirmed = CameraRecognition.read({
+      'confirmed': 'B',
+      'candidates': [
+        {'label': 'A', 'score': .5},
+        {'label': 'B', 'score': .3},
+      ],
+    })!;
+    expect(confirmed.label, 'B');
+    expect(confirmed.preferredOver(tentative), isTrue);
+    expect(tentative.preferredOver(confirmed), isFalse);
+  });
 
   test(
     'suggestions use only the last word, with no empty or unknown defaults',
