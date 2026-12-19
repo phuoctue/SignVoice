@@ -83,7 +83,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   final _localHands = ValueNotifier<LocalHandObservation?>(null);
   int _localReceived = -10000;
   Timer? _localStale;
-  final _clock = Stopwatch()..start();
+  final _clock = WidgetsBinding.instance.samplingClock.stopwatch()..start();
   final _diagnostic = CameraDiagnostic();
   bool _diagnosticBusy = false;
   final _speech = SpeechOutput();
@@ -109,7 +109,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   );
   num? _pendingObservation;
   LocalHandObservation? _waitingObservation;
-  bool _autoSpeak = false, _resume = false;
+  bool _autoSpeak = false, _resume = false, _suspended = false;
   String _voiceLanguage = 'vi';
   final _voiceFallbackNotices = <String>{};
   bool _guideSeen = true, _showSkeleton = true;
@@ -119,6 +119,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   Timer? _phaseTimer;
   CameraRecognition? _decision;
   num? _windowStart;
+  int _resultsAt = 0;
   Future<void>? _release;
   bool get _capturing => _flow.phase == SignPhase.capturing;
   bool get _supportsHands => _mode == 'letters' || _mode == 'digits'
@@ -269,20 +270,21 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden) {
-      if (_camera == null) return;
       if (_opening && !_cameraReady && state == AppLifecycleState.inactive) {
         return;
       }
-      _resume = _cameraReady;
-      unawaited(_stop());
+      _suspended = true;
+      if (_camera == null && !_starting) return;
+      unawaited(_stop(resume: true));
       unawaited(_speech.stop());
-    } else if (state == AppLifecycleState.resumed && _resume) {
-      _resume = false;
-      unawaited(_start());
+    } else if (state == AppLifecycleState.resumed) {
+      _suspended = false;
+      if (_resume) unawaited(_start());
     }
   }
 
-  Future<void> _stop({bool pause = false}) {
+  Future<void> _stop({bool pause = false, bool resume = false}) {
+    _resume = resume;
     _phaseTimer?.cancel();
     if (pause) {
       _flow.pause();
@@ -341,16 +343,21 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
 
   Future<void> _start() async {
     if (_starting) return;
+    if (_suspended) {
+      _resume = true;
+      return;
+    }
+    _resume = false;
     _starting = true;
     var stage = 'camera';
     var generation = _generation;
     try {
       await _release;
-      if (!mounted || generation != _generation) return;
+      if (!mounted || _suspended || generation != _generation) return;
       final stopping = _stop();
       generation = _generation;
       await stopping;
-      if (!mounted || generation != _generation) return;
+      if (!mounted || _suspended || generation != _generation) return;
       setState(() {
         _opening = true;
         _error = null;
@@ -376,11 +383,9 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         (camera as HandTrackingModeCamera).setTrackingMode(_mode);
       }
       await camera.initialize();
-      if (!mounted || generation != _generation) {
-        await camera.close();
-        return;
-      }
+      if (!mounted || generation != _generation) return;
       if (camera is LocalTrackingCamera) {
+        final streamStart = _clock.elapsedMilliseconds;
         _localSubscription = (camera as LocalTrackingCamera).localTracking
             .listen((observation) {
               if (!mounted || _camera != camera) return;
@@ -408,10 +413,18 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
               _localTrackingActive = observation.captureSource != 'unavailable';
               _hasMeasuredHands = observation.handObservation != null;
               _localHands.value = _localTrackingActive ? observation : null;
-              _observeChoice(
-                observation.landmarks,
-                observation.timestampMs ?? _localReceived,
-              );
+              // Compare capture and results on the screen clock, even for
+              // trackers that only report a stream-relative timestamp.
+              final age = observation.captureAgeMs;
+              final capturedAt = age == null
+                  ? streamStart + (observation.timestampMs ?? 0)
+                  : _localReceived - age;
+              if (capturedAt >= _resultsAt) {
+                _observeChoice(
+                  observation.landmarks,
+                  observation.timestampMs ?? capturedAt.floor(),
+                );
+              }
               _sendObservation(observation);
               _localStale?.cancel();
               _localStale = Timer(const Duration(milliseconds: 450), () {
@@ -555,6 +568,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
       }
     } finally {
       _starting = false;
+      // Resume may have arrived while the cancelled start was still awaiting close.
+      if (mounted && _resume && !_suspended) unawaited(_start());
     }
   }
 
@@ -688,6 +703,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   void _results() {
     _phaseTimer?.cancel();
     setState(() {
+      _resultsAt = _clock.elapsedMilliseconds;
       _flow.showResults();
       _recognition = _decision;
       _confirmed = _decision?.confirmed;

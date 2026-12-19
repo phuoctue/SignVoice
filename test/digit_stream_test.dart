@@ -75,6 +75,16 @@ class _StreamingCamera extends FakeCamera {
   }
 }
 
+class _SlowCloseCamera extends _StreamingCamera {
+  final release = Completer<void>();
+
+  @override
+  Future<void> close() async {
+    await release.future;
+    await super.close();
+  }
+}
+
 class _TrackedCamera extends _StreamingCamera implements LocalTrackingCamera {
   final observations = StreamController<LocalHandObservation>();
   @override
@@ -87,6 +97,128 @@ class _TrackedCamera extends _StreamingCamera implements LocalTrackingCamera {
 }
 
 void main() {
+  testWidgets('delayed capture cannot shorten a fresh 700ms choice', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'sign_camera_guide_seen': true});
+    final camera = _TrackedCamera();
+    final socket = _Channel();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LiveCameraScreen(
+          cameraFactory: ({required front}) => camera,
+          channelFactory: (_) => socket,
+          ticketLoader: () async => 'ticket',
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cho phép camera'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3));
+    camera.emit(CapturedFrame({'format': 'jpeg'}, [], timestampMs: 3000));
+    socket.events.add(
+      jsonEncode({
+        'type': 'result',
+        'timestamp_ms': 3000,
+        'status': 'tracking',
+        'confirmed': null,
+        'score': null,
+        'events': [],
+        'hands': 1,
+        'candidates': [
+          {'label': 'rau', 'score': .49},
+          {'label': 'cá', 'score': .4},
+          {'label': 'gạo', 'score': .1},
+        ],
+      }),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 3150));
+    final candidate = find.byKey(const ValueKey('camera-candidate-rau'));
+    expect(candidate, findsOneWidget);
+
+    var now = 6150;
+    Future<void> sample(int captured, int received) async {
+      await tester.pump(Duration(milliseconds: received - now));
+      now = received;
+      camera.observations.add(
+        LocalHandObservation(
+          [handPose(1)],
+          3,
+          30,
+          timestampMs: captured,
+          captureAgeMs: (received - captured).toDouble(),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+    }
+
+    await sample(5900, 6200);
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    await sample(6270, 6300);
+    await sample(6600, 6630);
+    final word = find.widgetWithText(InputChip, 'rau');
+    expect(word, findsNothing);
+    expect(candidate, findsOneWidget);
+    await sample(6969, 6999);
+    expect(word, findsNothing);
+    await sample(6970, 7000);
+    expect(word, findsOneWidget);
+    expect(candidate, findsNothing);
+    expect(find.byKey(const ValueKey('camera-countdown')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  for (final resumeEarly in [false, true]) {
+    testWidgets(
+      'second pause cancels a restart, resume before close: $resumeEarly',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({
+          'sign_camera_guide_seen': true,
+        });
+        final first = _SlowCloseCamera();
+        var opens = 0;
+        await tester.pumpWidget(
+          MaterialApp(
+            home: LiveCameraScreen(
+              cameraFactory: ({required front}) =>
+                  ++opens == 1 ? first : _StreamingCamera(),
+              channelFactory: (_) => _Channel(),
+              ticketLoader: () async => 'ticket',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Cho phép camera'));
+        await tester.pumpAndSettle();
+        expect(opens, 1);
+        Future<void> lifecycle(AppLifecycleState state) async {
+          tester.binding.handleAppLifecycleStateChanged(state);
+          await tester.pump();
+        }
+
+        await lifecycle(AppLifecycleState.paused);
+        await lifecycle(AppLifecycleState.resumed);
+        await lifecycle(AppLifecycleState.paused);
+        if (resumeEarly) await lifecycle(AppLifecycleState.resumed);
+        expect(opens, 1);
+        first.release.complete();
+        await tester.pump();
+        expect(first.closed, isTrue);
+        if (!resumeEarly) {
+          expect(opens, 1);
+          await lifecycle(AppLifecycleState.resumed);
+        }
+        await tester.pumpAndSettle();
+        expect(opens, 2);
+        expect(find.byKey(const ValueKey('camera-countdown')), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+      },
+    );
+  }
+
   testWidgets('pause, capture, select with two fingers and repeat', (
     tester,
   ) async {
