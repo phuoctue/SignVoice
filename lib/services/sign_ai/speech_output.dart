@@ -25,7 +25,7 @@ class SpeechOutput {
   int _generation = 0;
   bool _refreshEngine = false;
   bool get canOpenVoiceSettings =>
-      defaultTargetPlatform == TargetPlatform.android;
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   Future<bool> _tryVoice(String code) async {
     for (final language in [code == 'en' ? 'en-US' : 'vi-VN', code]) {

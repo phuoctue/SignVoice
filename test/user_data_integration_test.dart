@@ -11,7 +11,9 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/app.dart';
 import 'package:sign_voice/core/app_state.dart';
+import 'package:sign_voice/features/library/library_screens.dart';
 import 'package:sign_voice/features/recognition/live_camera_screen.dart';
+import 'package:sign_voice/features/recognition/recognition_screens.dart';
 import 'package:sign_voice/services/api/api_client.dart';
 import 'package:sign_voice/services/api/api_exception.dart';
 import 'package:sign_voice/services/user/user_data_service.dart';
@@ -85,6 +87,9 @@ class UserDataFixture {
         'pages': 1,
       });
     }
+    if (path.endsWith('/conversations/${'a' * 24}')) {
+      return ok(conversations.single);
+    }
     if (path.endsWith('/favorites')) {
       if (request.method == 'POST') favorites.add(body['entryId'] as String);
       return ok(
@@ -97,6 +102,50 @@ class UserDataFixture {
 }
 
 void main() {
+  testWidgets('English preview keeps its source after saving and reopening', (
+    tester,
+  ) async {
+    final fixture = UserDataFixture();
+    addTearDown(fixture.api.dispose);
+    final state = AppState(service: fixture.service)
+      ..bindAccount(testUser().id, asGuest: false)
+      ..sentenceSource = 'en'
+      ..sentence.add('Welcome to SignVoice.');
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: MaterialApp(
+          home: const VoicePlaybackScreen(),
+          routes: {'SS03': (_) => const SizedBox()},
+        ),
+      ),
+    );
+    await tester.tap(find.byIcon(Icons.save_outlined));
+    await tester.pumpAndSettle();
+    expect(fixture.conversations.single['voiceLanguage'], 'en');
+    state.sentence.clear();
+    state.sentenceSource = 'vi';
+    state.history.clear();
+    await tester.pumpWidget(
+      AppScope(
+        state: state,
+        child: MaterialApp(
+          key: const ValueKey('history'),
+          home: const HistoryDetailScreen(),
+          routes: {'S14': (_) => const VoicePlaybackScreen()},
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final speak = find.byIcon(Icons.volume_up);
+    await tester.ensureVisible(speak);
+    await tester.tap(speak);
+    await tester.pumpAndSettle();
+    expect(state.sentenceText, 'Welcome to SignVoice.');
+    expect(state.sentenceSource, 'en');
+  });
+
   test('uses real service boundaries and restores profile, preferences, conversations and favorites', () async {
     final fixture = UserDataFixture();
     final a = AppState(service: fixture.service);

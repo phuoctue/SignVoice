@@ -129,11 +129,19 @@ class UserDataService {
     }
   }
 
-  Future<UserRecord> saveConversation(String content, String direction) async =>
+  Future<UserRecord> saveConversation(
+    String content,
+    String direction, {
+    String? voiceLanguage,
+  }) async =>
       record(
         (await api.post(
           '/conversations',
-          body: {'content': content, 'direction': direction},
+          body: {
+            'content': content,
+            'direction': direction,
+            'voiceLanguage': ?voiceLanguage,
+          },
         ))['data'],
       );
   Future<UserRecord> conversation(String id) async =>

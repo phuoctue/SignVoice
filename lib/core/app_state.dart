@@ -22,12 +22,14 @@ class Conversation {
     required this.content,
     required this.createdAt,
     required this.direction,
+    this.sourceLanguage = 'vi',
     this.favorite = false,
   });
   final String id;
   final String content;
   final DateTime createdAt;
   final ConversationDirection direction;
+  final String sourceLanguage;
   bool favorite;
 
   String get label => switch (direction) {
@@ -730,6 +732,7 @@ class AppState extends ChangeNotifier {
     id: '${data['_id']}',
     content: '${data['content']}',
     createdAt: DateTime.parse('${data['createdAt']}'),
+    sourceLanguage: data['voiceLanguage'] == 'en' ? 'en' : 'vi',
     direction: switch (data['direction']) {
       'SIGN_TO_SPEECH' => ConversationDirection.signToSpeech,
       'SPEECH_TO_TEXT' => ConversationDirection.speechToText,
@@ -1294,6 +1297,9 @@ class AppState extends ChangeNotifier {
 
   Future<bool> saveConversation(String text, ConversationDirection direction) {
     if (text.trim().isEmpty) return Future.value(false);
+    final source = direction == ConversationDirection.signToSpeech
+        ? sentenceSource
+        : null;
     void insert(Conversation entry) => update(() {
       history.insert(0, entry);
       selectedHistoryId = entry.id;
@@ -1305,6 +1311,7 @@ class AppState extends ChangeNotifier {
           content: text.trim(),
           createdAt: DateTime.now(),
           direction: direction,
+          sourceLanguage: source ?? 'vi',
         ),
       );
       return Future.value(true);
@@ -1317,6 +1324,7 @@ class AppState extends ChangeNotifier {
           ConversationDirection.speechToText => 'SPEECH_TO_TEXT',
           ConversationDirection.text => 'TEXT',
         },
+        voiceLanguage: source,
       );
       if (isCurrent(epoch)) insert(_conversation(data));
     });
