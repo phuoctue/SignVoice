@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
 import { isCameraSessionExpired, openCameraStream } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera-stream.ts";
+import { empty, type Recognition } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/sign-flow.ts";
 import { drawHands, readAslHands, readOpenCv, readServiceHands } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/hand-landmarks.ts";
 import { emptyFrame, LEFT_HAND_START, RIGHT_HAND_START } from "../lib/asl/landmarks.ts";
 import { ApiError } from "../lib/app-session.ts";
@@ -40,26 +41,39 @@ async function fixture(test: TestContext, issueTicket = async (_signal: AbortSig
   const sockets: FakeSocket[] = [];
   const states: string[] = [];
   const results: unknown[] = [];
+  const completed: Recognition[] = [];
+  const frames: { sequence: number; timestamp_ms: number; segment_id?: number }[] = [];
+  let encode = async (): Promise<Blob | null> => new Blob(["fixture"]);
   const controller = new AbortController();
-  const connect = (signal: AbortSignal) => openCameraStream({
-    mode: "letters", issueTicket, signal,
-    openSocket() {
-      const socket = new FakeSocket();
-      sockets.push(socket);
-      return socket;
-    },
-    capture: async () => new Blob(["fixture"]),
-    onState: (state) => states.push(state),
-    onResult: (result) => results.push(result),
-  });
+  let controls: ReturnType<typeof openCameraStream>;
+  function connect(signal: AbortSignal) {
+    controls = openCameraStream({
+      mode: "letters", issueTicket, signal,
+      openSocket() {
+        const socket = new FakeSocket();
+        sockets.push(socket);
+        return socket;
+      },
+      capture(sequence, timestamp_ms, segment_id) {
+        frames.push({ sequence, timestamp_ms, segment_id });
+        return encode();
+      },
+      onState: (state) => states.push(state),
+      onResult: (result) => results.push(result),
+      onComplete: (result) => completed.push(result),
+    });
+  }
   test.after(() => controller.abort());
   connect(controller.signal);
   await Promise.resolve();
-  const ready = (socket: FakeSocket) => {
+  const ready = (socket: FakeSocket, segment_control?: boolean) => {
     socket.dispatchEvent(new Event("open"));
-    socket.message({ type: "ready", stream_protocol: 2 });
+    socket.message({ type: "ready", stream_protocol: 2, segment_control });
+    controls?.start();
   };
-  return { sockets, states, results, controller, connect, ready };
+  const tick = async () => { test.mock.timers.tick(100); await Promise.resolve(); };
+  return { sockets, states, results, completed, controller, connect, ready, frames, tick,
+    end() { controls?.end(); }, setEncode(fn: typeof encode) { encode = fn; } };
 }
 
 test("a 401 stops before the WebSocket opens", async (t) => {
@@ -107,11 +121,12 @@ test("only a matching ACK unlocks a fresh frame and queued bytes block capture",
   assert.equal(socket.sent.length, 1);
   socket.bufferedAmount = 0;
   await tick();
-  socket.message({ type: "result", sequence: 0, timestamp_ms: performance.timeOrigin + 120, hands: 1, confirmed: "a", landmarks: [[1, 2]] });
+  const frame = state.frames[0];
+  socket.message({ type: "result", ...frame, inference: { observation_timestamp_ms: frame.timestamp_ms }, hands: 1, confirmed: "a", landmarks: [[1, 2]] });
   socket.message({ type: "frame_received", sequence: 99 });
   await tick();
   assert.equal(socket.sent.length, 2);
-  assert.deepEqual(state.results, [{ sequence: 0, sampledAt: 120, processed: true, hands: 1, label: "a", candidates: [{ label: "a", score: null }], landmarks: [[1, 2]], opencv: undefined }]);
+  assert.deepEqual(state.results, [{ sequence: 0, sampledAt: frame.timestamp_ms - performance.timeOrigin, processed: true, hands: 1, label: "a", candidates: [{ label: "a", score: null }], landmarks: [[1, 2]], opencv: undefined }]);
   socket.message({ type: "frame_received", sequence: 0 });
   await tick();
   assert.equal(socket.sent.length, 3);
@@ -125,9 +140,158 @@ test("an early landmark packet does not finish the capture before its inference"
   const state = await fixture(t);
   const socket = state.sockets[0];
   state.ready(socket);
-  const frame = { type: "result", sequence: 2, timestamp_ms: 1000.3, hands: 1 };
-  for (const time of [null, 900, 1000]) socket.message({ ...frame, inference: { observation_timestamp_ms: time } });
-  assert.deepEqual(state.results.map(value => (value as { processed: boolean }).processed), [false, false, true]);
+  await state.tick();
+  const frame = { type: "result", ...state.frames[0], hands: 1 };
+  state.end();
+  for (const time of [null, frame.timestamp_ms - 100, frame.timestamp_ms + 100]) {
+    socket.message({ ...frame, confirmed: "stale", inference: { observation_timestamp_ms: time } });
+  }
+  assert.equal(state.completed.length, 0);
+  socket.message({ ...frame, confirmed: "sign", inference: { observation_timestamp_ms: Math.round(frame.timestamp_ms) } });
+  assert.deepEqual(state.results.map(value => (value as { processed: boolean }).processed), [false, false, false, true]);
+  assert.equal(state.completed[0]?.label, "sign");
+});
+
+test("only sent sequence and timestamp pairs can update pose or finish a capture", async t => {
+  const s = await fixture(t);
+  const socket = s.sockets[0];
+  s.ready(socket);
+  await s.tick();
+  const frame = s.frames[0];
+  const result = { ...frame, type: "result", hands: 1, confirmed: "stale", inference: { observation_timestamp_ms: frame.timestamp_ms } };
+  s.end();
+  for (const invalid of [{ sequence: 1 }, { sequence: undefined }, { timestamp_ms: frame.timestamp_ms - 6000 },
+    { timestamp_ms: undefined }, { hands: undefined }, { segment_id: "previous" }]) socket.message({ ...result, ...invalid });
+  assert.deepEqual(s.results, []);
+  socket.message({ ...result, inference: undefined });
+  assert.deepEqual(s.completed, []);
+  t.mock.timers.tick(1500);
+  assert.deepEqual(s.completed, [empty]);
+  socket.message(result);
+  assert.equal(s.results.length, 1);
+});
+
+test("an empty encode or unsent frame never adds an inference wait", async t => {
+  const s = await fixture(t);
+  s.ready(s.sockets[0]);
+  s.setEncode(async () => null);
+  await s.tick();
+  s.setEncode(async () => { s.sockets[0].bufferedAmount = 1; return new Blob(); });
+  await s.tick();
+  s.end();
+  assert.equal(s.sockets[0].sent.length, 1);
+  assert.deepEqual(s.completed, [empty]);
+});
+
+test("the last sent frame wins over dropped frames and a final null encode", async t => {
+  const s = await fixture(t);
+  const socket = s.sockets[0];
+  s.ready(socket);
+  await s.tick();
+  socket.message({ type: "frame_received", sequence: 0 });
+  await s.tick();
+  const frame = s.frames[1];
+  socket.message({ type: "frame_received", sequence: 1 });
+  const candidates = [{ label: "A", score: .3 }, { label: "B", score: .5 }, { label: "C", score: .2 }];
+  socket.message({ ...frame, type: "result", hands: 2, candidates, inference: { observation_timestamp_ms: frame.timestamp_ms } });
+  const last = Promise.withResolvers<Blob | null>();
+  s.setEncode(() => last.promise);
+  await s.tick();
+  s.end();
+  assert.deepEqual(s.completed, []);
+  last.resolve(null);
+  await Promise.resolve();
+  assert.deepEqual(s.completed, [{ label: null, candidates, notSure: true }]);
+});
+
+test("segment control brackets the final encode and only the matching final ranking is used", async t => {
+  const s = await fixture(t);
+  const socket = s.sockets[0];
+  s.ready(socket, true);
+  const { segment_id } = JSON.parse(socket.sent[1] as string);
+  assert.ok(Number.isSafeInteger(segment_id));
+  assert.deepEqual(JSON.parse(socket.sent[1] as string), { type: "segment_start", segment_id });
+  const last = Promise.withResolvers<Blob | null>();
+  s.setEncode(() => last.promise);
+  await s.tick();
+  assert.equal(s.frames[0].segment_id, segment_id);
+  s.end();
+  assert.equal(socket.sent.length, 2);
+  const candidates = [{ label: "A", score: .2 }, { label: "B", score: .7 }, { label: "C", score: .1 }];
+  const result = { type: "segment_result", segment_id, confirmed: null, candidates };
+  socket.message(result);
+  last.resolve(new Blob());
+  await Promise.resolve();
+  assert.ok(socket.sent[2] instanceof Blob);
+  assert.deepEqual(JSON.parse(socket.sent[3] as string), { type: "segment_end", segment_id });
+  socket.message({ type: "result", ...s.frames[0], hands: 1, confirmed: "other", inference: { observation_timestamp_ms: s.frames[0].timestamp_ms } });
+  socket.message({ ...result, segment_id: segment_id - 1 });
+  socket.message({ ...result, candidates: undefined });
+  assert.deepEqual(s.completed, []);
+  socket.message(result);
+  socket.message({ ...result, confirmed: "late" });
+  assert.deepEqual(s.completed, [{ label: null, candidates, notSure: true }]);
+});
+
+test("only fresh, untagged selection frames can update the pose after segment_end", async t => {
+  const s = await fixture(t);
+  const socket = s.sockets[0];
+  s.ready(socket, true);
+  await s.tick();
+  const { segment_id } = s.frames[0];
+  socket.message({ type: "frame_received", sequence: 0, segment_id });
+  s.end();
+  const candidates = [{ label: "tôi", score: .8 }];
+  socket.message({ type: "segment_result", segment_id, confirmed: "tôi", candidates });
+  await s.tick();
+  assert.equal(s.frames[1].segment_id, undefined);
+  socket.message({ type: "result", ...s.frames[0], hands: 1 });
+  socket.message({ type: "result", ...s.frames[1], segment_id, hands: 1 });
+  assert.deepEqual(s.results, []);
+  socket.message({ type: "result", ...s.frames[1], hands: 1 });
+  assert.equal(s.results.length, 1);
+  assert.deepEqual(s.completed, [{ label: "tôi", candidates, notSure: false }]);
+});
+
+test("empty segments finish immediately and a missing final result never promotes interim scores", async t => {
+  const s = await fixture(t);
+  s.ready(s.sockets[0], true);
+  s.setEncode(async () => null);
+  await s.tick();
+  s.end();
+  assert.equal(JSON.parse(s.sockets[0].sent[2] as string).type, "segment_end");
+  assert.deepEqual(s.completed, [empty]);
+  s.controller.abort();
+  const retry = new AbortController();
+  t.after(() => retry.abort());
+  s.connect(retry.signal);
+  await Promise.resolve();
+  const socket = s.sockets[1];
+  s.ready(socket, true);
+  s.setEncode(async () => new Blob());
+  await s.tick();
+  const frame = s.frames[1];
+  assert.ok(Number(frame.segment_id) > Number(s.frames[0].segment_id));
+  socket.message({ ...frame, type: "result", hands: 1, confirmed: "interim", inference: { observation_timestamp_ms: frame.timestamp_ms } });
+  s.end();
+  t.mock.timers.tick(1500);
+  assert.deepEqual(s.completed, [empty, empty]);
+});
+
+test("an encoder that outlives the grace period cannot send after segment_end", async t => {
+  const s = await fixture(t);
+  const socket = s.sockets[0];
+  s.ready(socket, true);
+  const last = Promise.withResolvers<Blob | null>();
+  s.setEncode(() => last.promise);
+  await s.tick();
+  s.end();
+  t.mock.timers.tick(1500);
+  last.resolve(new Blob());
+  await Promise.resolve();
+  assert.deepEqual(s.completed, [empty]);
+  assert.equal(socket.sent.length, 3);
+  assert.equal(JSON.parse(socket.sent[2] as string).type, "segment_end");
 });
 
 test("service points lose the JPEG letterbox and malformed hands are skipped", () => {

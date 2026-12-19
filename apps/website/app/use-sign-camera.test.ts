@@ -4,7 +4,6 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import * as flow from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/sign-flow.ts";
-import * as references from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/word-reference.ts";
 import { readServiceHands, type Hand } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/hand-landmarks.ts";
 import type { CameraResult } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera-stream.ts";
 import type { SignCandidate } from "../lib/sign-candidates.ts";
@@ -25,6 +24,8 @@ function cameraHook(delayedPermission = false, connections: string[] = []) {
   const draws: number[] = [];
   let now = 0;
   let receive: (value: CameraResult) => void;
+  let complete: (value: flow.Recognition) => void;
+  const controls: string[] = [];
   let capture: (sequence: number, timestamp: number) => Promise<Blob | null>;
   type Camera = { canvas: {current: unknown}; attachVideo(video: unknown): void; status: string; hold: flow.Hold | null; step: flow.Step; togglePause(): void; allow: () => Promise<void>; changeMode: (mode: string) => void; mode: string; next: () => void; stop: () => void; retry: () => void; label: string | null; candidates: SignCandidate[]; notSure: boolean };
   const exports = {} as { useSignCamera: (language: string, choose: (word: string) => void, duration?: number) => Camera };
@@ -62,15 +63,16 @@ function cameraHook(delayedPermission = false, connections: string[] = []) {
       }, releaseCamera() {} };
       if (name.endsWith("/auth-session")) return {};
       if (name === "./sign-flow") return flow;
-      if (name === "./word-reference") return references;
       if (name === "./hand-landmarks") return { readServiceHands, drawHands: (_canvas: unknown, hands: Hand[]) => draws.push(hands.length) };
       if (name === "./use-hand-overlay") return overlay;
-      if (name === "./camera-stream") return { captureCameraFrame: async () => new Blob(), openCameraStream: ({mode, onResult, onState, capture: take}: {mode: string; onResult: typeof receive; onState(state: string): void; capture: typeof capture}) => {
+      if (name === "./camera-stream") return { captureCameraFrame: async () => new Blob(), openCameraStream: ({mode, onResult, onState, onComplete, capture: take}: {mode: string; onResult: typeof receive; onComplete: typeof complete; onState(state: string): void; capture: typeof capture}) => {
         recognizedModes.push(mode);
         receive = onResult;
+        complete = onComplete;
         capture = take;
         onState("connecting");
         onState(connections.shift() ?? "ready");
+        return { start: () => controls.push("start"), end: () => controls.push("end") };
       } };
       if (name.endsWith("/asl/live")) return { startAsl: (_video: unknown, _signal: unknown, callbacks: { result: typeof result; ready(controls: unknown): void }) => {
         result = callbacks.result;
@@ -83,7 +85,8 @@ function cameraHook(delayedPermission = false, connections: string[] = []) {
   runInNewContext(compiled, { ...context, exports });
   let sequence = 0;
   return {
-    grant, recognizedModes, chosen, draws,
+    grant, recognizedModes, chosen, draws, controls,
+    finish(value = flow.empty) { complete(value); },
     leave() { context.window.dispatchEvent(new Event("signvoice:leave-camera")); },
     hide() { document.hidden = true; document.dispatchEvent(new Event("visibilitychange")); },
     capture() { return capture(sequence, now); },
@@ -175,12 +178,14 @@ test("VSL ignores out-of-window predictions, offers tentative words, and ends an
   hook.suggest("sign");
   assert.equal(view().candidates.length, 0);
   hook.advance(5);
+  hook.finish({ label: null, candidates: [{ label: "sign", score: .5 }], notSure: true });
   assert.equal(view().candidates[0].label, "sign");
   assert.equal(view().notSure, true);
   assert.equal(view().label, null);
   view().next();
   assert.equal(view().step.phase, "countdown");
   hook.advance(8);
+  hook.finish();
   assert.equal(view().step.phase, "results");
   assert.equal(view().candidates.length, 0);
   view().retry();
@@ -213,6 +218,7 @@ async function results(...nextConnections: string[]) {
   assert.equal(view().step.phase, "recognising");
   hook.advance(.9);
   hook.suggest("sign", fingers(), 3000, 0, true);
+  hook.finish({ label: "sign", candidates: [{ label: "sign", score: .5 }, { label: "other", score: .3 }], notSure: false });
   assert.equal(view().step.phase, "results");
   hook.advance(.1);
   assert.equal(view().label, "sign", "a later prediction on the same frame still counts");
@@ -289,12 +295,13 @@ test("service skeletons clear on reset, pause, inactivity and empty results", as
   h.advance(.02);
   assert.equal(h.draws.at(-1), 1);
   h.advance(.1);
+  h.finish();
   assert.equal(h.view().step.phase, "results");
   assert.equal(h.view().candidates.length, 0);
   assert.equal(h.draws.at(-1), 0);
 });
 
-test("capture finishes at the selected deadline, waits only for outstanding inference and bounds silence", async () => {
+test("start and end bracket exactly the selected duration and only the completed shortlist is selectable", async () => {
   for (const duration of [2, 2.5, 3, 5.5, 6]) {
     const h = cameraHook();
     const view = () => h.render("vsl", duration);
@@ -305,17 +312,16 @@ test("capture finishes at the selected deadline, waits only for outstanding infe
     h.advance(duration - .01);
     assert.ok(await h.capture());
     h.suggest("ready");
+    assert.deepEqual(h.controls, ["start"]);
     h.advance(.01);
-    assert.equal(view().step.phase, "results");
-    view().retry();
-    h.advance(3);
-    await h.capture();
-    h.advance(duration);
+    assert.deepEqual(h.controls, ["start", "end"]);
     assert.equal(view().step.phase, "recognising");
-    h.suggest("unprocessed", undefined, undefined, 1, false, false);
-    h.advance(1.5);
+    const candidates = [{ label: "A", score: .3 }, { label: "B", score: .5 }, { label: "C", score: .2 }];
+    h.finish({ label: null, notSure: true, candidates });
     assert.equal(view().step.phase, "results");
-    assert.equal(view().candidates.length, 0);
+    assert.deepEqual(view().candidates, candidates);
+    for (let i = 0; i < 3; i++) { h.advance(.35); h.suggest("", fingers()); }
+    assert.deepEqual(h.chosen, ["A"]);
   }
 });
 

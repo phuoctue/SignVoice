@@ -2,6 +2,7 @@ import { ApiError } from "../../../../../lib/app-session.ts";
 import { sessionExpired } from "../../../../../lib/auth-rules.ts";
 import { record } from "../../../../../lib/auth-session.ts";
 import { fitCapture } from "./hand-landmarks.ts";
+import { bestResult, empty, type Recognition } from "./sign-flow.ts";
 
 import { readSignCandidates, type SignCandidate } from "../../../../../lib/sign-candidates.ts";
 
@@ -15,19 +16,21 @@ type StreamOptions = {
   signal: AbortSignal;
   issueTicket: (signal: AbortSignal) => Promise<string>;
   openSocket: (ticket: string) => Socket;
-  capture: (sequence: number, timestamp: number) => Promise<Blob | null>;
+  capture: (sequence: number, timestamp: number, segmentId?: number) => Promise<Blob | null>;
   onState: (state: StreamState) => void;
   onResult: (result: CameraResult) => void;
+  onComplete: (result: Recognition) => void;
 };
 
 const timeoutMs = 10_000;
 const frameIntervalMs = 100;
+let nextSegmentId = 1;
 
 export function isCameraSessionExpired(error: unknown) {
   return error instanceof ApiError ? error.status === 401 : error instanceof Error && error.message === sessionExpired;
 }
 
-export function openCameraStream({ mode, signal, issueTicket, openSocket, capture, onState, onResult }: StreamOptions) {
+export function openCameraStream({ mode, signal, issueTicket, openSocket, capture, onState, onResult, onComplete }: StreamOptions) {
   if (signal.aborted) return;
   const lifetime = new AbortController();
   const { signal: active } = lifetime;
@@ -37,9 +40,17 @@ export function openCameraStream({ mode, signal, issueTicket, openSocket, captur
   let capturing = false;
   let awaitingAck: number | undefined;
   let sequence = 0;
+  let phase: "waiting" | "capturing" | "ending" | "results" = "waiting";
+  let segmentId: number | undefined;
+  let endSent = false;
+  let finishTimer: ReturnType<typeof setTimeout> | undefined;
+  let best = empty;
+  let pending: number | undefined;
+  const sent = new Map<number, number>();
 
   function stop() {
     lifetime.abort();
+    clearTimeout(finishTimer);
     clearTimeout(deadline);
     clearInterval(pump);
     signal.removeEventListener("abort", stop);
@@ -52,21 +63,53 @@ export function openCameraStream({ mode, signal, issueTicket, openSocket, captur
     onState(state);
   }
 
+  function control(type: "segment_start" | "segment_end") {
+    try { socket?.send(JSON.stringify({ type, segment_id: segmentId })); }
+    catch { fail("offline"); }
+  }
+
+  function complete() {
+    if (active.aborted || phase !== "ending") return;
+    clearTimeout(finishTimer);
+    phase = "results";
+    segmentId = undefined;
+    sent.clear();
+    onComplete(best);
+  }
+
+  function finishIfReady(timedOut = false) {
+    if (active.aborted || phase !== "ending" || (capturing && !timedOut)) return;
+    if (segmentId && !endSent) {
+      endSent = true;
+      control("segment_end");
+    }
+    if (timedOut || (segmentId ? !sent.size : pending === undefined)) complete();
+  }
+
   async function sendFrame() {
     const destination = socket;
-    if (destination?.readyState !== 1 || destination.bufferedAmount !== 0 ||
+    if ((phase !== "capturing" && phase !== "results") ||
+        destination?.readyState !== 1 || destination.bufferedAmount !== 0 ||
         capturing || awaitingAck !== undefined) return;
     capturing = true;
+    const selection = phase === "results";
+    const timestamp = performance.timeOrigin + performance.now();
     try {
-      const frame = await capture(sequence, performance.timeOrigin + performance.now());
+      const frame = await capture(sequence, timestamp, segmentId);
       if (!frame || active.aborted || destination.readyState !== 1 || destination.bufferedAmount !== 0) return;
+      if (!selection && phase === "results") return;
+      destination.send(frame);
+      sent.set(sequence, timestamp);
+      // Selection can run indefinitely. Only recent frames can contribute to a hold.
+      if (selection) sent.delete(sequence - 10);
+      else pending = sequence;
       awaitingAck = sequence++;
       deadline = setTimeout(() => fail("timeout"), timeoutMs);
-      destination.send(frame);
     } catch {
       fail("offline");
     } finally {
       capturing = false;
+      finishIfReady();
     }
   }
 
@@ -92,25 +135,40 @@ export function openCameraStream({ mode, signal, issueTicket, openSocket, captur
         try { message = record(JSON.parse(event.data)); } catch { return; }
         if (message?.type === "ready" && pump === undefined) {
           if (message.stream_protocol !== 2) { fail("offline"); return; }
+          if (message.segment_control === true) segmentId = nextSegmentId++;
           clearTimeout(deadline);
           pump = setInterval(() => { void sendFrame(); }, frameIntervalMs);
           onState("ready");
         } else if (message?.type === "frame_received" && awaitingAck !== undefined && message.sequence === awaitingAck) {
           awaitingAck = undefined;
           clearTimeout(deadline);
-        } else if (message?.type === "result" && pump !== undefined && typeof message.hands === "number") {
+        } else if (message?.type === "segment_result" && phase === "ending" && segmentId &&
+            endSent && message.segment_id === segmentId && Array.isArray(message.candidates) &&
+            (message.confirmed === null || typeof message.confirmed === "string")) {
+          const label = message.confirmed?.trim() || null;
+          best = { label, candidates: readSignCandidates(message.candidates, null, null).slice(0, 3), notSure: !label };
+          complete();
+        } else if (message?.type === "result" && typeof message.hands === "number") {
+          const { sequence, timestamp_ms: timestamp } = message;
+          if (typeof sequence !== "number" || typeof timestamp !== "number" || sent.get(sequence) !== timestamp ||
+              (message.segment_id !== undefined && message.segment_id !== segmentId)) return;
           // A receipt or the first landmarks can precede inference on the same frame.
           const observed = record(message.inference)?.observation_timestamp_ms;
+          const processed = typeof observed === "number" && Math.abs(observed - timestamp) <= 1;
+          const label = typeof message.confirmed === "string" ? message.confirmed.trim() || null : null;
+          const candidates = readSignCandidates(message.candidates, label, message.score).slice(0, 3);
           onResult({
-            processed: !message.inference || (typeof observed === "number" && typeof message.timestamp_ms === "number" && observed >= message.timestamp_ms - 1),
-            sequence: typeof message.sequence === "number" && Number.isSafeInteger(message.sequence) ? message.sequence : -1,
-            sampledAt: typeof message.timestamp_ms === "number" ? message.timestamp_ms - performance.timeOrigin : -Infinity,
+            processed, sequence, sampledAt: timestamp - performance.timeOrigin,
             hands: message.hands,
-            candidates: readSignCandidates(message.candidates, message.confirmed, message.score),
-            label: typeof message.confirmed === "string" ? message.confirmed.trim() || null : null,
+            candidates, label,
             landmarks: message.landmarks,
             opencv: message.opencv,
           });
+          if (segmentId || phase === "results" || !processed) return;
+          best = bestResult(best, { label, candidates, notSure: !label });
+          // The service may drop intermediate frames in favor of the latest one.
+          if (pending === sequence) pending = undefined;
+          finishIfReady();
         }
         // The service closes on protocol errors. Wait for the close code instead of exposing its message.
       }, { signal: active });
@@ -126,9 +184,22 @@ export function openCameraStream({ mode, signal, issueTicket, openSocket, captur
   onState("connecting");
   deadline = setTimeout(() => fail("timeout"), timeoutMs);
   void connect();
+  return {
+    start() {
+      if (phase !== "waiting" || active.aborted) return;
+      phase = "capturing";
+      if (segmentId) control("segment_start");
+    },
+    end() {
+      if (phase !== "capturing" || active.aborted) return;
+      phase = "ending";
+      finishTimer = setTimeout(() => finishIfReady(true), 1500);
+      finishIfReady();
+    },
+  };
 }
 
-export function captureCameraFrame(video: HTMLVideoElement, sequence: number, timestamp: number): Promise<Blob | null> {
+export function captureCameraFrame(video: HTMLVideoElement, sequence: number, timestamp: number, segmentId?: number): Promise<Blob | null> {
   if (video.readyState < 2 || !video.videoWidth || !video.videoHeight) return Promise.resolve(null);
   const { width, height, left, top, frameWidth, frameHeight } = fitCapture(video.videoWidth, video.videoHeight);
   const canvas = document.createElement("canvas");
@@ -141,7 +212,7 @@ export function captureCameraFrame(video: HTMLVideoElement, sequence: number, ti
     canvas.toBlob((image) => {
       if (!image) { resolve(null); return; }
       const header = new TextEncoder().encode(JSON.stringify({
-        sequence, timestamp_ms: timestamp, width, height, format: "jpeg", rotation: 0, mirrored: false,
+        sequence, timestamp_ms: timestamp, segment_id: segmentId, width, height, format: "jpeg", rotation: 0, mirrored: false,
       }));
       const prefix = new ArrayBuffer(4);
       new DataView(prefix).setUint32(0, header.byteLength);

@@ -87,6 +87,8 @@ async function setUp(context, { switchSources = false } = {}) {
       }
       return stream;
     };
+    // Use the requested locale regardless of which voices are installed on the host.
+    window.speechSynthesis.getVoices = () => [];
     window.speechSynthesis.speak = ({ lang, text }) => { checks.speech.push({ lang, text }); };
   }, { id: user.id, switchSources });
 
@@ -98,7 +100,10 @@ async function setUp(context, { switchSources = false } = {}) {
       return route.fulfill({ status: 401, json: { success: false, error: { code: "AUTH_SESSION_INVALID" } } });
     }
     if (api.endsWith("/users/me/deletion-request")) return reply({ status: "NONE" });
-    if (api.endsWith("/auth/refresh")) return reply({ accessToken: "fixture-access" });
+    if (api.endsWith("/auth/refresh")) {
+      const payload = Buffer.from(JSON.stringify({ userId: user.id, exp: Math.floor(Date.now() / 1000) + 900 })).toString("base64url");
+      return reply({ accessToken: `fixture.${payload}.signature` });
+    }
     if (api.endsWith("/auth/me")) return reply(user);
     if (api.endsWith("/sign-translate")) {
       assert.equal(route.request().method(), "POST");
@@ -128,23 +133,44 @@ async function setUp(context, { switchSources = false } = {}) {
   await context.routeWebSocket("**/sign-ai/v1/stream*", (socket) => {
     assert.equal(new URL(socket.url()).search, "");
     fixture.connected++;
-    socket.onClose(() => fixture.closed++);
+    const session = { closed: false, frames: 0 };
+    fixture.latest = session;
+    let segmentId;
+    socket.onClose(() => { fixture.closed++; session.closed = true; });
     socket.onMessage((message) => {
       if (typeof message === "string") {
-        fixture.modes.push(JSON.parse(message).mode);
+        const command = JSON.parse(message);
+        if (command.type === "segment_start") {
+          assert.ok(fixture.segments && Number.isSafeInteger(command.segment_id) && !segmentId);
+          segmentId = command.segment_id;
+          return;
+        }
+        if (command.type === "segment_end") {
+          assert.equal(command.segment_id, segmentId);
+          assert.ok(session.frames > 0);
+          socket.send(JSON.stringify({ type: "segment_result", segment_id: segmentId, confirmed: fixture.result, candidates: fixture.candidates }));
+          return;
+        }
+        fixture.modes.push(command.mode);
         if (fixture.transport === "offline") socket.close({ code: 1011 });
         else if (fixture.transport === "busy") socket.close({ code: 1013 });
-        else if (fixture.transport === "ready") socket.send(JSON.stringify({ type: "ready", stream_protocol: 2 }));
+        else if (fixture.transport === "ready") socket.send(JSON.stringify({ type: "ready", stream_protocol: 2, segment_control: fixture.segments }));
         return;
       }
       const bytes = Buffer.from(message);
       const headerEnd = 4 + bytes.readUInt32BE(0);
       const header = JSON.parse(bytes.subarray(4, headerEnd));
+      // Playwright decodes Blobs asynchronously, so a final JPEG can arrive after the end command.
+      if (header.segment_id || !session.frames) assert.equal(header.segment_id, segmentId);
       assert.deepEqual([header.format, header.width, header.height, header.rotation, header.mirrored], ["jpeg", 640, 480, 0, false]);
       assert.equal(bytes.readUInt16BE(headerEnd), 0xffd8);
       fixture.frames++;
+      session.frames++;
       socket.send(JSON.stringify({ type: "frame_received", sequence: header.sequence }));
-      socket.send(JSON.stringify({ type: "result", hands: fixture.result ? 2 : 0, confirmed: fixture.result, score: fixture.result ? .82 : null, candidates: fixture.candidates }));
+      socket.send(JSON.stringify({ type: "result", sequence: header.sequence, timestamp_ms: header.timestamp_ms,
+        inference: { observation_timestamp_ms: Math.round(header.timestamp_ms) },
+        hands: fixture.result ? 2 : 0, confirmed: segmentId ? "interim" : fixture.result,
+        score: fixture.result ? .82 : null, candidates: segmentId ? [] : fixture.candidates }));
     });
   });
   return fixture;
@@ -188,8 +214,13 @@ async function translationCoverage(browser, origin) {
   await assertWords(words);
   assert.deepEqual(fixture.translations, [], "Recognizing/adding signs never translates automatically");
 
+  page.once("dialog", async dialog => {
+    assert.equal(dialog.type(), "confirm");
+    assert.match(dialog.message(), /Gemini/);
+    await dialog.accept();
+  });
   await translate.click();
-  await page.locator(".camera-translation").getByText("Xin chào, cảm ơn bạn.", { exact: true }).waitFor();
+  await page.locator(".camera-translation").filter({ hasText: "Xin chào, cảm ơn bạn." }).waitFor();
   // Exact body equality excludes camera frames, images and any other private fields.
   assert.deepEqual(fixture.translations, [{ words, from: "vi", to: "vi" }]);
   await assertWords(words);
@@ -375,7 +406,7 @@ async function browserCoverage(browser, origin) {
   const add = page.getByRole("button", { name: "Thêm vào câu", exact: true });
   const connections = fixture.connected;
   await add.press("Enter");
-  // The next sign follows on the open stream. A pose still held is not read again until the hands lower.
+  // Each capture opens a new stream. No previous result is available during countdown.
   await page.waitForTimeout(1_500);
   assert.equal(await page.getByTestId("camera-result").count(), 0);
   assert.ok(await add.evaluate((button) => document.activeElement === button));
@@ -385,7 +416,7 @@ async function browserCoverage(browser, origin) {
   await page.getByText("Đưa một hoặc hai tay vào khung hình", { exact: true }).last().waitFor();
   fixture.result = "xin chào";
   await page.getByTestId("camera-result").waitFor();
-  assert.equal(fixture.connected, connections);
+  assert.equal(fixture.connected, connections + 1);
   await add.press("Enter");
   fixture.result = "cảm ơn";
   await page.getByTestId("camera-result").filter({ hasText: "cảm ơn" }).waitFor();
@@ -456,11 +487,43 @@ async function browserCoverage(browser, origin) {
   await page.waitForTimeout(500);
   assert.equal(fixture.frames, sent, "A stopped camera sends nothing, also right after a sign was added");
   assert.ok(await page.evaluate(() => window.cameraChecks.tracks.every((track) => track.readyState === "ended")));
+  await page.evaluate(() => {
+    const { workers, callbacks } = Object.assign(window.cameraChecks, { workers: new Set(), callbacks: new Set() });
+    window.Worker = class extends Worker {
+      constructor(...args) { super(...args); workers.add(this); }
+      terminate() { workers.delete(this); super.terminate(); }
+    };
+    const video = HTMLVideoElement.prototype;
+    const request = video.requestVideoFrameCallback;
+    const cancel = video.cancelVideoFrameCallback;
+    video.requestVideoFrameCallback = function (fn) {
+      const id = request.call(this, (...args) => { callbacks.delete(id); fn(...args); });
+      callbacks.add(id);
+      return id;
+    };
+    video.cancelVideoFrameCallback = function (id) { callbacks.delete(id); cancel.call(this, id); };
+  });
   await grant(page).click();
-  await page.getByTestId("camera-result").waitFor();
+  await page.waitForFunction(() => window.cameraChecks.workers.size && window.cameraChecks.callbacks.size);
+  // Loading the local detector can take longer than a capture. Start a fresh one once it is ready.
+  fixture.result = null;
+  await page.getByTestId("camera-mode-trigger").click();
+  await page.getByTestId("camera-mode-option-words").click();
+  await page.getByText("Đưa một hoặc hai tay vào khung hình", { exact: true }).last().waitFor();
+  fixture.result = "xin chào";
   assert.equal(await page.evaluate(() => window.cameraChecks.calls.at(-1).video.deviceId), undefined);
+  const live = fixture.latest;
+  assert.ok(live.frames > 0);
+  assert.equal(live.closed, false);
   await appClick(page, origin + speech, () => speechLink.click());
-  assert.ok(await page.evaluate(() => window.cameraChecks.tracks.every(track => track.readyState === "ended")));
+  await page.waitForFunction(() => {
+    const { tracks, workers, callbacks } = window.cameraChecks;
+    return tracks.every(track => track.readyState === "ended") && !workers.size && !callbacks.size;
+  });
+  const afterLeave = live.frames;
+  await page.waitForTimeout(350);
+  assert.equal(live.closed, true);
+  assert.equal(live.frames, afterLeave);
   await page.goBack();
   await grant(page).click();
   assert.equal(await page.locator("[data-testid=camera-preview] canvas").count(), 1);
@@ -472,9 +535,13 @@ async function browserCoverage(browser, origin) {
   await grant(page).click();
   await page.getByTestId("camera-result").waitFor();
   await page.getByTestId("app-account-menu").click();
-  await page.getByTestId("app-logout").click();
-  await page.waitForURL(origin + "/");
-  await page.goBack().catch(() => null);
+  await Promise.all([
+    page.waitForResponse(response => new URL(response.url()).pathname === "/api/v1/auth/logout"),
+    page.getByTestId("app-logout").click(),
+  ]);
+  await page.waitForURL(`${origin}/`, { waitUntil: "commit" });
+  await page.locator(".hero h1").waitFor();
+  await page.goBack({ waitUntil: "commit" });
   await page.waitForURL((url) => !url.pathname.startsWith("/app"));
   assert.equal(await page.getByTestId("sign-to-speech-page").count(), 0);
   await context.close();
@@ -502,11 +569,9 @@ async function browserCoverage(browser, origin) {
   console.log(`Camera E2E passed (document entry/exit, Back, bfcache handler, logout, expiry, permissions, JPEG, stop, switch and TTS). Native bfcache observed: ${bfcacheObserved}.`);
 }
 
-async function assertUpwardMenu(page) {
-  const trigger = await page.getByTestId("camera-mode-trigger").boundingBox();
+async function assertSettingsMenu(page) {
   const panel = await page.getByTestId("camera-mode-panel").boundingBox();
-  assert.ok(panel.y + panel.height <= trigger.y, "Mode menu opens above its trigger");
-  assert.ok(panel.y >= 0, "Upward menu stays in the viewport");
+  assert.ok(panel.x >= 0 && panel.x + panel.width <= page.viewportSize().width, "Settings fit the viewport");
   assert.equal(await page.getByText("Hiện phân tích OpenCV", { exact: true }).count(), 0);
 }
 
@@ -518,27 +583,30 @@ async function candidateCoverage(browser, origin) {
     await page.goto(origin + camera);
     await grant(page).waitFor();
     const suggestions = page.getByTestId("camera-suggestions");
-    await suggestions.getByRole("button").first().click();
-    await page.getByRole("heading", { name: "Câu đang ghép (1 cụm)" }).waitFor();
-    assert.equal(fixture.tickets, 0, "Local suggestions never start recognition or Gemini");
-    assert.equal(fixture.translations.length, 0);
-    const signLanguage = page.getByLabel("Ngôn ngữ ký hiệu", { exact: true });
-    await signLanguage.selectOption("asl");
-    assert.equal(await suggestions.getAttribute("lang"), "en");
-    assert.ok(await suggestions.getByRole("button").count());
-    await suggestions.getByRole("button").first().click();
-    await page.getByRole("heading", { name: "Câu đang ghép (1 cụm)" }).waitFor();
+    assert.equal(await suggestions.count(), 0);
+    const settings = page.getByTestId("camera-mode-trigger");
+    const duration = page.getByRole("combobox", { name: "Thời gian ghi ký hiệu" });
+    await settings.click();
+    await page.getByRole("button", { name: "ASL", exact: true }).click();
+    await page.getByRole("button", { name: "VSL", exact: true }).click();
+    await duration.selectOption("2");
+    await page.keyboard.press("Escape");
     assert.equal(fixture.tickets, 0);
-    await signLanguage.selectOption("vsl");
+    fixture.segments = width === 1280;
     await grant(page).click();
-    const words = ["xin chào", "cảm ơn", "bạn"];
-    fixture.candidates = words.map((label, index) => ({ label, score: [.82, .12, .04][index] }));
+    const words = ["xin chào", "cảm ơn", "tôi"];
+    fixture.candidates = [...words, "khỏe"].map((label, index) => ({ label, score: [.32, .52, .14, .02][index] }));
     for (const key of [1, 2, 3]) {
-      fixture.result = words[0];
       await page.getByTestId("camera-candidate-3").waitFor();
-      const field = page.getByLabel("Giọng đọc", { exact: true });
-      await field.focus();
-      await field.press(String(key));
+      assert.equal(fixture.connected, key);
+      assert.deepEqual(await page.locator(".camera-candidate-word").allTextContents(), words);
+      assert.deepEqual(await page.locator(".camera-candidate-score").allTextContents(), ["32%", "52%", "14%"]);
+      await page.getByText("Chọn kết quả nhận diện: xin chào, cảm ơn, tôi.", { exact: true }).waitFor();
+      await settings.click();
+      assert.equal(await duration.inputValue(), "2");
+      await duration.press(String(key));
+      await duration.selectOption("2");
+      await page.keyboard.press("Escape");
       assert.equal(await page.locator(".camera-chips button").count(), key - 1, "Typing in a selector never adds a candidate");
       await page.getByRole("button", { name: "Dừng camera" }).focus();
       await page.keyboard.press(String(key));
@@ -548,21 +616,14 @@ async function candidateCoverage(browser, origin) {
       await page.getByRole("heading", { name: `Câu đang ghép (${key} cụm)` }).waitFor();
       assert.equal(await page.locator(".camera-chips button").last().evaluate(el => el.firstChild.textContent), words[key - 1]);
       assert.ok(await page.locator("#camera-result-heading").evaluate(el => document.activeElement === el));
-      fixture.result = null;
-      fixture.candidates = null;
-      await page.getByText("Đưa một hoặc hai tay vào khung hình", { exact: true }).last().waitFor();
-      fixture.candidates = words.map((label, index) => ({ label, score: [.82, .12, .04][index] }));
+      if (key === 2) await suggestions.getByRole("button", { name: /bạn/ }).first().waitFor();
     }
-    fixture.result = "xin chào";
-    fixture.candidates.push({ label: "khỏe", score: .01 });
-    await page.getByTestId("camera-candidate-3").waitFor();
-    await page.locator(".camera-candidates-section .camera-suggestion-chips button").filter({ hasText: "khỏe" }).click();
-    await page.getByRole("heading", { name: "Câu đang ghép (4 cụm)" }).waitFor();
+    await page.getByRole("button", { name: "Dừng camera" }).click();
     assert.equal(fixture.translations.length, 0);
     await page.getByTestId("camera-mode-trigger").scrollIntoViewIfNeeded();
     const controls = await page.getByTestId("camera-mode-trigger").boundingBox();
     await page.getByTestId("camera-mode-trigger").click();
-    await assertUpwardMenu(page);
+    await assertSettingsMenu(page);
     assert.deepEqual(await page.getByTestId("camera-mode-trigger").boundingBox(), controls, "Popover never pushes the trigger");
     await page.keyboard.press("Escape");
     assert.ok(await page.getByTestId("camera-mode-trigger").evaluate(el => document.activeElement === el));
@@ -574,7 +635,7 @@ async function candidateCoverage(browser, origin) {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await context.close();
   }
-  console.log("UICAM: shortlist keys 1/2/3, extra candidates, local VSL/ASL suggestions, focus, upward menu and 360px passed.");
+  console.log("UICAM: segmented and legacy top three, keys 1/2/3, local suggestions, focus, settings and 360px passed.");
 }
 
 async function screenshots(browser, origin) {
@@ -618,7 +679,7 @@ async function screenshots(browser, origin) {
       await page.locator(".camera-result-card").evaluate(element => window.scrollBy(0, element.getBoundingClientRect().top - 80));
       await page.screenshot({ path: path.join(shotDir, `UI1213-UICAM-${size}-${colorScheme}-result-detail.png`) });
       await page.getByTestId("camera-mode-trigger").click();
-      await assertUpwardMenu(page);
+      await assertSettingsMenu(page);
       await shot("mode");
       await context.close();
     }

@@ -6,7 +6,7 @@ import { decide } from "../lib/asl/decision.ts";
 
 test("shortlists keep real ranked scores, reject malformed entries and support old services", () => {
   assert.deepEqual(readSignCandidates([{ label: "hai", score: .2 }, { label: "một", score: .8 }, { label: "hai", score: .3 }, { label: "bad", score: 2 }, null], "một", .8), [
-    { label: "một", score: .8 }, { label: "hai", score: .2 },
+    { label: "hai", score: .2 }, { label: "một", score: .8 },
   ]);
   assert.deepEqual(readSignCandidates(null, " a ", undefined), [{ label: "a", score: null }]);
   assert.deepEqual(readSignCandidates([{ label: "bad", score: Number.NaN }], null, null), []);

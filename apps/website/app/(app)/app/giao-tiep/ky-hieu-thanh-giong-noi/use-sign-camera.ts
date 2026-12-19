@@ -8,10 +8,9 @@ import { useAppAccount } from "../../../../../components/app-session-guard";
 import { record } from "../../../../../lib/auth-session";
 import { type CameraMode, captureCameraFrame, isCameraSessionExpired, openCameraStream, type StreamState } from "./camera-stream";
 import type { SignLanguage } from "../../../../../lib/sign-languages";
-import { readAslHands, readServiceHands } from "./hand-landmarks";
-import { referenceChoice, type WordFrame } from "./word-reference";
+import { readAslHands } from "./hand-landmarks";
 import { useHandOverlay } from "./use-hand-overlay";
-import { advance, bestResult, defaultCaptureSeconds, empty, idle, updateHold, type Hold, type Step } from "./sign-flow";
+import { advance, defaultCaptureSeconds, empty, idle, updateHold, type Hold, type Step } from "./sign-flow";
 
 
 type CameraTarget = { facing: "user" | "environment"; deviceId?: string };
@@ -54,15 +53,13 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
   }
   const duration = useRef(captureSeconds);
   duration.current = captureSeconds;
-  const lastCapture = useRef(-1);
-  const processed = useRef(-1);
+  const service = useRef<ReturnType<typeof openCameraStream>>(undefined);
   const [recognition, setRecognition] = useState(empty);
   const { label, candidates, notSure } = recognition;
   const [step, setStep] = useState(idle);
   const current = useRef(idle);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const best = useRef(empty);
-  const frames = useRef<WordFrame[]>([]);
   const asl = useRef<{ reset(): void; flush(): void } | null>(null);
   const [hold, setHold] = useState<Hold | null>(null);
   const pending = useRef<Hold | null>(null);
@@ -101,7 +98,7 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
   const release = useCallback(() => {
     clearTimeout(timer.current);
     clearTimeout(progressTimer.current);
-    frames.current = [];
+    service.current = undefined;
     asl.current = null;
     camera.current?.abort();
     camera.current = null;
@@ -115,7 +112,6 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
     clearTimeout(timer.current);
     current.current = idle;
     best.current = empty;
-    frames.current = [];
     pending.current = null;
     clearTimeout(progressTimer.current);
     progressTimer.current = undefined;
@@ -125,7 +121,6 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
     setRecognition(empty);
     missing.current = false;
     setLostHands(false);
-    lastCapture.current = processed.current = -1;
   }, [clearOverlay]);
 
   const stop = useCallback(() => {
@@ -180,11 +175,17 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
 
   function runStep(next: Step) {
     clearTimeout(timer.current);
+    const previous = current.current.phase;
     current.current = next;
     setStep(next);
+    if (next.phase === "capturing" && previous === "countdown") service.current?.start();
     if (next.phase === "recognising") {
+      if (service.current) {
+        service.current.end();
+        return;
+      }
       const finish = () => runStep(advance(next, "tick"));
-      if (asl.current ? best.current.candidates.length > 0 : processed.current >= lastCapture.current) {
+      if (best.current.candidates.length > 0) {
         finish();
         return;
       }
@@ -196,12 +197,6 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
     if (next.phase === "results") {
       resultsSince.current = performance.now();
       clearOverlay();
-      const choice = !best.current.label && referenceChoice(frames.current);
-      if (choice && choice !== best.current.candidates[0]?.label) {
-        const others = best.current.candidates.filter(item => item.label !== choice);
-        best.current = { label: null, notSure: true, candidates: [{ label: choice, score: null }, ...others.slice(0, 2)] };
-      }
-      frames.current = [];
       setRecognition(best.current);
       // Only keep the socket for devices that need service landmarks for selection.
       if (language === "vsl" && (overlay.browser.current || !best.current.candidates.length)) ai.current?.abort();
@@ -260,7 +255,7 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
       }).catch(() => onState("offline"));
       return;
     }
-    openCameraStream({
+    service.current = openCameraStream({
       mode: nextMode,
       signal: controller.signal,
       issueTicket: (signal) => request("/api/v1/ai/stream-ticket", (value) => {
@@ -272,35 +267,23 @@ export function useSignCamera(language: SignLanguage, onChoose: (word: string) =
         endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
         return new WebSocket(endpoint, ["signvoice-ai.v2", `ticket.${ticket}`]);
       },
-      capture: (sequence, timestamp) => {
+      capture: (sequence, timestamp, segmentId) => {
         const phase = current.current.phase;
         const fallback = phase === "results" && !overlay.browser.current;
         if (!video.current || document.hidden || (phase !== "capturing" && !fallback)) return Promise.resolve(null);
-        if (!fallback) lastCapture.current = sequence;
-        return captureCameraFrame(video.current, sequence, timestamp);
+        return captureCameraFrame(video.current, sequence, timestamp, segmentId);
       },
       onState,
       onResult: (result) => {
-        if (controller.signal.aborted) return;
-        // Inference can publish a new prediction for an already drawn frame.
-        if (result.sequence > lastSequence && Number.isFinite(result.sampledAt)) {
-          lastSequence = result.sequence;
-          if (nextMode === "words" && (current.current.phase === "capturing" || current.current.phase === "recognising")) {
-            frames.current.push({ hands: readServiceHands(result.landmarks, 640, 480), time: result.sampledAt });
-          }
-          if (current.current.phase !== "results" || result.sampledAt >= resultsSince.current) {
-            overlay.drawService(result.landmarks, result.sampledAt);
-          }
-        }
-        if (current.current.phase !== "capturing" && current.current.phase !== "recognising") return;
-        if (current.current.phase === "capturing" && result.sequence === lastSequence) updateHands(result.hands);
-        // The first packet may still carry the preceding frame's tentative ranking.
-        if (!result.processed && !result.label) return;
-        if (result.processed) processed.current = Math.max(processed.current, result.sequence);
-        best.current = bestResult(best.current, {
-          label: result.label, candidates: result.candidates.slice(0, 3), notSure: !result.label,
-        });
-        if (current.current.phase === "recognising" && processed.current >= lastCapture.current) {
+        if (controller.signal.aborted || result.sequence <= lastSequence) return;
+        if (current.current.phase === "results" && result.sampledAt < resultsSince.current) return;
+        lastSequence = result.sequence;
+        if (current.current.phase === "capturing") updateHands(result.hands);
+        overlay.drawService(result.landmarks, result.sampledAt);
+      },
+      onComplete: (result) => {
+        if (!controller.signal.aborted && current.current.phase === "recognising") {
+          best.current = result;
           runStep(advance(current.current, "tick"));
         }
       },
