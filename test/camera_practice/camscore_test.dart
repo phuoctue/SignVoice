@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sign_voice/features/learning/camera_practice/active_span.dart';
 import 'package:sign_voice/features/learning/camera_practice/matcher.dart';
+import 'package:sign_voice/features/learning/camera_practice/normalize.dart';
 import 'package:sign_voice/features/learning/camera_practice/template.dart';
 
 List<double> doubles(List values) => [
@@ -45,6 +47,63 @@ SignTemplate templateFrom(Map t) => SignTemplate(
   allowMirror: t['allowMirror'],
   mirrored: t['mirrored'],
 );
+
+NormalizedClip rawGapClip(Map owner, Map row, int frames) {
+  final source = owner['frames'] as List;
+  final aspect = owner['aspect'] as double;
+  final held = row['seed'] != null;
+  var seed = row['seed'] as int? ?? 0;
+  double noise() {
+    seed = (seed * 1664525 + 1013904223) & 0xffffffff;
+    return .00225 * (seed / 4294967296 * 2 - 1);
+  }
+
+  List<double> point(List p) {
+    final coords = doubles(p);
+    if (held) {
+      coords[0] += noise();
+      coords[1] += noise();
+    }
+    return coords;
+  }
+
+  final span = ActiveSpan();
+  final start = held ? 70 : 28;
+  for (var i = 0; i < (held ? 145 : source.length); i++) {
+    final frame = source[held ? 43 : i];
+    final pose = (frame['pose'] as List).map((p) => doubles(p)).toList();
+    if (i >= start && i < start + (row['gap'] as int)) {
+      pose[11][3] = pose[12][3] = 0;
+    }
+    span.push(
+      LandmarkSample(
+        timestampMs: held
+            ? i * 1000 / 24
+            : (frame['timestampMs'] as num).toDouble(),
+        hands: [
+          for (final hand in frame['hands'])
+            hand == null ? null : [for (final p in hand) point(p)],
+        ],
+        pose: pose,
+      ),
+      aspect,
+    );
+  }
+  final segment = span.finish();
+  expect(segment.reasons, isEmpty);
+  final clip = normalizeClip(
+    LandmarkClip(
+      frames: segment.frames,
+      fps: 10,
+      aspect: aspect,
+      mirrored: false,
+      dominantHand: 'right',
+    ),
+    frames: frames,
+    correctMirror: true,
+  );
+  return row['mirrored'] ? mirrorClip(clip) : clip;
+}
 
 void main() {
   final vectors = jsonDecode(
@@ -178,6 +237,26 @@ void main() {
     }
     expect(matchSign(missing, template).passed(.5), isFalse);
     expect(matchSign(missing, template).quality.usable, isFalse);
+  });
+  test('CAMSCORE raw shoulder gaps distinguish jitter from a real sign', () {
+    final owner = jsonDecode(
+      File(
+        'apps/website/lib/sign-practice/__fixtures__/owner-ban-khoe-khong-landmarks.json',
+      ).readAsStringSync(),
+    ) as Map;
+    final template = templateFrom(vectors['templates']['trackingGap3']);
+    expect(vectors['rawGaps'], hasLength(88));
+    for (final row in vectors['rawGaps']) {
+      final actual = matchSign(
+        rawGapClip(owner, row, template.frames),
+        template,
+      );
+      final label = jsonEncode(row);
+      expect(actual.score, row['score'], reason: label);
+      expect(actual.quality.usable, row['usable'], reason: label);
+      expect(actual.reasons, row['reasons'], reason: label);
+      expect(actual.passed(.5), row['seed'] == null, reason: label);
+    }
   });
   for (final row in vectors['cases']) {
     test('CAMSCORE web parity: ${row['name']}', () {
