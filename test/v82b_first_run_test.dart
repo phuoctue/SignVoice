@@ -117,6 +117,13 @@ void main() {
     );
     await tester.tap(find.text('Tiếp tục'));
     await tester.pumpAndSettle();
+    expect(find.text('Nhận diện ký hiệu'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('sign-recognition-guide-content')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Tiếp tục'));
+    await tester.pumpAndSettle();
     expect(find.text('Bài học → Luyện tập'), findsOneWidget);
     await tester.tap(find.text('Bắt đầu học'));
     await tester.pumpAndSettle();
@@ -216,6 +223,15 @@ void main() {
         await tester.tap(find.text('Tiếp tục'));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const ValueKey('sign-recognition-guide-content')),
+          findsOneWidget,
+        );
+        await capture('sign-200pct');
+        await tester.ensureVisible(find.text('Tiếp tục'));
+        await tester.tap(find.text('Tiếp tục'));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
         await capture('tour-200pct');
         expect(
           tester
@@ -279,6 +295,11 @@ void main() {
       await tester.ensureVisible(find.text('Bỏ qua bước này'));
       await tester.tap(find.text('Bỏ qua bước này'));
       await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Tiếp tục'));
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Nhận diện ký hiệu'), findsOneWidget);
       await tester.ensureVisible(find.text('Tiếp tục'));
       await tester.tap(find.text('Tiếp tục'));
       await tester.pumpAndSettle();
@@ -485,6 +506,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tiếp tục'));
       await tester.pumpAndSettle();
+      await tester.tap(find.text('Tiếp tục'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Bắt đầu học'));
       await tester.pumpAndSettle();
       expect(startedNext, 1);
@@ -540,6 +563,8 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Chọn mục tiêu mỗi ngày'), findsOneWidget);
       await tester.tap(find.text('Bỏ qua bước này'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tiếp tục'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Tiếp tục'));
       await tester.pumpAndSettle();

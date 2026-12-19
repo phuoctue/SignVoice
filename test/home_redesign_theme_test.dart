@@ -274,10 +274,8 @@ void main() {
       final theme = makeTheme(dark: true, activeTheme: hoaMai);
       final scheme = theme.colorScheme;
 
-      // 1. Sign -> Voice screen (LiveCameraScreen) with first-time guide visible.
-      SharedPreferences.setMockInitialValues({
-        'sign_camera_guide_seen': false,
-      });
+      // 1. Sign -> Voice screen (LiveCameraScreen) with '?' guide button (no inline guide box).
+      SharedPreferences.setMockInitialValues({});
       final state = AppState()..backgroundMotion = false;
       addTearDown(state.dispose);
 
@@ -300,13 +298,10 @@ void main() {
       );
       expect(signPill.color, scheme.primary);
       expect(signPill.color, isNot(AppColors.blue));
+      expect(find.byKey(const ValueKey('camera-first-guide')), findsNothing);
+      expect(find.byKey(const ValueKey('camera-guide-trigger')), findsOneWidget);
 
-      // "Đã hiểu" and "Cho phép camera" resolve via theme (not hard-coded AppColors.blue).
-      final dismissBtn = tester.widget<FilledButton>(
-        find.byKey(const ValueKey('camera-guide-dismiss')),
-      );
-      expect(dismissBtn.style?.backgroundColor?.resolve({}), isNull);
-
+      // "Cho phép camera" resolves via theme (not hard-coded AppColors.blue).
       final allowBtn = tester.widget<FilledButton>(
         find.byKey(const ValueKey('camera-allow-button')),
       );
@@ -435,9 +430,7 @@ void main() {
       (slug: 'app-comm-sign-hoa-mai-dark', screen: const LiveCameraScreen()),
       (slug: 'app-comm-speech-hoa-mai-dark', screen: const SpeechCaptureScreen()),
     ]) {
-      SharedPreferences.setMockInitialValues({
-        'sign_camera_guide_seen': false,
-      });
+      SharedPreferences.setMockInitialValues({});
       final state = AppState()..backgroundMotion = false;
       final boundary = GlobalKey();
       await tester.pumpWidget(

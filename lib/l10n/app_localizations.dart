@@ -1607,7 +1607,7 @@ abstract class AppLocalizations {
   /// SignVoice interface: onboardingAgainDescription
   ///
   /// In vi, this message translates to:
-  /// **'Mục tiêu, camera và lộ trình học'**
+  /// **'Mục tiêu, camera, nhận diện ký hiệu và lộ trình học'**
   String get onboardingAgainDescription;
 
   /// SignVoice interface: adminArea
@@ -13601,6 +13601,234 @@ abstract class AppLocalizations {
   /// In vi, this message translates to:
   /// **'Tay phải chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.'**
   String get learnMissingRightHandCorrection;
+
+  /// No description provided for @signGuideDialogHeader.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt đầu cùng SignVoice'**
+  String get signGuideDialogHeader;
+
+  /// No description provided for @signGuideStepShortLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận diện'**
+  String get signGuideStepShortLabel;
+
+  /// No description provided for @signGuideStepTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Nhận diện ký hiệu'**
+  String get signGuideStepTitle;
+
+  /// No description provided for @signGuideStepSubtitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hướng dẫn chi tiết cách đặt máy, thực hiện ký hiệu, chọn kết quả và ghép câu.'**
+  String get signGuideStepSubtitle;
+
+  /// No description provided for @signGuideButtonLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hướng dẫn'**
+  String get signGuideButtonLabel;
+
+  /// No description provided for @signGuideButtonTooltip.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hướng dẫn nhận diện ký hiệu'**
+  String get signGuideButtonTooltip;
+
+  /// No description provided for @signGuideClose.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đóng'**
+  String get signGuideClose;
+
+  /// No description provided for @signGuidePrepareTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chuẩn bị'**
+  String get signGuidePrepareTitle;
+
+  /// No description provided for @signGuidePrepareBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đặt máy ngang ngực, cách ~0,8–1,2 m; khung hình thấy từ đầu đến bụng và cả hai tay; ánh sáng chiếu từ phía trước, tránh ngồi ngược sáng; nền càng gọn càng tốt; tay áo không che cổ tay.'**
+  String get signGuidePrepareBody;
+
+  /// No description provided for @signGuideCameraTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật camera'**
+  String get signGuideCameraTitle;
+
+  /// No description provided for @signGuideCameraBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bấm “Cho phép camera”, điện thoại hoặc trình duyệt hỏi quyền thì chọn Cho phép. Khi thấy khung xương tay hiện trên tay là sẵn sàng.'**
+  String get signGuideCameraBody;
+
+  /// No description provided for @signGuideRoundTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Một lượt nhận diện'**
+  String get signGuideRoundTitle;
+
+  /// No description provided for @signGuideRoundBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đếm 3‑2‑1 → thanh ghi chạy ~4 giây: làm trọn MỘT ký hiệu với tốc độ bình thường, bắt đầu và kết thúc với tay ở tư thế nghỉ.'**
+  String get signGuideRoundBody;
+
+  /// No description provided for @signGuideSelectTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chọn kết quả'**
+  String get signGuideSelectTitle;
+
+  /// No description provided for @signGuideSelectBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hiện tối đa 3 kết quả. Chạm vào kết quả, hoặc chỉ để một tay trong khung và hướng lòng bàn tay về camera: 1 ngón (ngón trỏ) = kết quả 1, 2 ngón (trỏ + giữa) = kết quả 2, 3 ngón (trỏ + giữa + áp út) = kết quả 3; giữ khoảng 1 giây đến khi thẻ tô đầy. Không đúng kết quả nào thì bấm “Thử lại”.'**
+  String get signGuideSelectBody;
+
+  /// No description provided for @signGuideSentenceTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ghép câu & tạm dừng'**
+  String get signGuideSentenceTitle;
+
+  /// No description provided for @signGuideSentenceBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Từ được chọn vào câu và máy tự sang lượt tiếp; chạm vào màn camera lúc đang đếm để tạm dừng, chạm lần nữa để tiếp tục. Xong thì bấm “Phát giọng nói” (hoặc Lưu hội thoại / Dịch câu).'**
+  String get signGuideSentenceBody;
+
+  /// No description provided for @signGuideTroubleshootTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Khi máy chưa nhận ra'**
+  String get signGuideTroubleshootTitle;
+
+  /// No description provided for @signGuideTroubleshootBody.
+  ///
+  /// In vi, this message translates to:
+  /// **'Kiểm tra khung xương có hiện trên cả hai tay; lùi xa hoặc thêm sáng; làm chậm và rõ hơn một chút; xem lại video mẫu trong Từ điển.'**
+  String get signGuideTroubleshootBody;
+
+  /// No description provided for @signGuidePrivacyLine.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quyền riêng tư: khi nhận diện, điểm bàn tay (hoặc khung hình camera nếu máy không dò tay cục bộ) chỉ được gửi tới dịch vụ AI của SignVoice để nhận diện và không được lưu lại.'**
+  String get signGuidePrivacyLine;
+
+  /// No description provided for @signGuideRecordBarLabel.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang ghi ký hiệu'**
+  String get signGuideRecordBarLabel;
+
+  /// No description provided for @signGuideFinger1.
+  ///
+  /// In vi, this message translates to:
+  /// **'Ngón trỏ'**
+  String get signGuideFinger1;
+
+  /// No description provided for @signGuideFinger2.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trỏ + giữa'**
+  String get signGuideFinger2;
+
+  /// No description provided for @signGuideFinger3.
+  ///
+  /// In vi, this message translates to:
+  /// **'Trỏ + giữa + áp út'**
+  String get signGuideFinger3;
+
+  /// No description provided for @firstRunStepPill.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bước {current}/{total}'**
+  String firstRunStepPill(int current, int total);
+
+  /// No description provided for @firstRunProgressSemantics.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiến độ hướng dẫn bắt đầu: bước {current} trên {total}'**
+  String firstRunProgressSemantics(int current, int total);
+
+  /// No description provided for @firstRunSkipTour.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ qua hướng dẫn'**
+  String get firstRunSkipTour;
+
+  /// No description provided for @firstRunSkipStep.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bỏ qua bước này'**
+  String get firstRunSkipStep;
+
+  /// No description provided for @firstRunBack.
+  ///
+  /// In vi, this message translates to:
+  /// **'Quay lại'**
+  String get firstRunBack;
+
+  /// No description provided for @firstRunContinue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Tiếp tục'**
+  String get firstRunContinue;
+
+  /// No description provided for @firstRunSaveAndContinue.
+  ///
+  /// In vi, this message translates to:
+  /// **'Lưu và tiếp tục'**
+  String get firstRunSaveAndContinue;
+
+  /// No description provided for @firstRunSaving.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang lưu…'**
+  String get firstRunSaving;
+
+  /// No description provided for @firstRunStartLearning.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bắt đầu học'**
+  String get firstRunStartLearning;
+
+  /// No description provided for @cameraPermissionGuideTitle.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hướng dẫn cấp quyền'**
+  String get cameraPermissionGuideTitle;
+
+  /// No description provided for @cameraPermissionGuideNative.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bật quyền Camera trong Cài đặt rồi quay lại bấm Thử lại.'**
+  String get cameraPermissionGuideNative;
+
+  /// No description provided for @cameraPermissionGuideWeb.
+  ///
+  /// In vi, this message translates to:
+  /// **'1. Bấm Cho phép camera rồi chọn Cho phép khi thiết bị hỏi.\n2. Nếu đã chặn: mở Cài đặt trang web → Camera → Cho phép rồi thử lại.'**
+  String get cameraPermissionGuideWeb;
+
+  /// No description provided for @cameraOpenSettings.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở Cài đặt'**
+  String get cameraOpenSettings;
+
+  /// No description provided for @cameraOpenSettingsFailed.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.'**
+  String get cameraOpenSettingsFailed;
 }
 
 class _AppLocalizationsDelegate

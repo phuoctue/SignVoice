@@ -386,9 +386,7 @@ void main() {
           (scale: 1.0, locale: const Locale('en'), dark: true),
           (scale: 2.0, locale: const Locale('en'), dark: false),
         ]) {
-          SharedPreferences.setMockInitialValues({
-            'sign_camera_guide_seen': true,
-          });
+          SharedPreferences.setMockInitialValues({});
           tester.view.physicalSize = const Size(360, 780);
           tester.view.devicePixelRatio = 1.0;
 
@@ -560,9 +558,7 @@ void main() {
 
       // 3: Giao tiếp screen at 360x780 dark VI
       {
-        SharedPreferences.setMockInitialValues({
-          'sign_camera_guide_seen': true,
-        });
+        SharedPreferences.setMockInitialValues({});
         final state = AppState();
         final boundary = GlobalKey();
         await tester.pumpWidget(
@@ -590,9 +586,7 @@ void main() {
 
       // 4: Giao tiếp screen at 360x780 text scale 2.0 dark VI
       {
-        SharedPreferences.setMockInitialValues({
-          'sign_camera_guide_seen': true,
-        });
+        SharedPreferences.setMockInitialValues({});
         final state = AppState();
         final boundary = GlobalKey();
         await tester.pumpWidget(

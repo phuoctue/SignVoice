@@ -24,6 +24,7 @@ import '../../services/sign_ai/speech_output.dart';
 import '../../services/sign_ai/stream_timing.dart';
 import '../../widgets/ui.dart' show AppCard, showAdaptivePanel, toast;
 import '../home/communication_hub.dart';
+import '../onboarding/sign_recognition_guide.dart';
 
 const _ink = Color(0xFF111827);
 const _card = Color(0xFF202938);
@@ -33,7 +34,6 @@ const _muted = Color(0xFFAAB7CA);
 const _leftHandColor = Color(0xFF22D3EE);
 const _rightHandColor = Color(0xFFFB923C);
 
-const _guideSeenPrefKey = 'sign_camera_guide_seen';
 const _skeletonPrefKey = 'sign_camera_skeleton';
 
 const _cameraModeOptions = <(String, String)>[
@@ -112,7 +112,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
   bool _autoSpeak = false, _resume = false, _suspended = false;
   String _voiceLanguage = 'vi';
   final _voiceFallbackNotices = <String>{};
-  bool _guideSeen = true, _showSkeleton = true;
+  bool _showSkeleton = true;
   bool _savingConversation = false, _savedConversation = false;
   bool _showOtherCandidates = false;
   final _flow = SignCaptureFlow();
@@ -232,10 +232,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
     // Explicit launch configuration must take priority over old saved URLs.
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
-    final seen = prefs.getBool(_guideSeenPrefKey) ?? false;
     final skeleton = prefs.getBool(_skeletonPrefKey) ?? true;
     setState(() {
-      _guideSeen = seen;
       _showSkeleton = skeleton;
       _autoSpeak = prefs.getBool('sign_camera_auto_speak') ?? false;
       _voiceLanguage = prefs.getString('sign_camera_voice_language') == 'en'
@@ -258,12 +256,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
         }
       }
     });
-  }
-
-  Future<void> _dismissGuide() async {
-    setState(() => _guideSeen = true);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_guideSeenPrefKey, true);
   }
 
   Future<void> _toggleSkeleton() async {
@@ -1501,6 +1493,32 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                 color: _diagnostic.recording ? _red : null,
               ),
             ),
+          if (textScale >= 1.35 ||
+              widget.diagnosticsEnabled ||
+              MediaQuery.sizeOf(context).width < 360)
+            IconButton(
+              key: const ValueKey('camera-guide-trigger'),
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => unawaited(showSignRecognitionGuideDialog(context)),
+              tooltip: l10n.signGuideButtonTooltip,
+              icon: const Icon(Icons.help_outline_rounded),
+            )
+          else
+            Tooltip(
+              message: l10n.signGuideButtonTooltip,
+              child: TextButton.icon(
+                key: const ValueKey('camera-guide-trigger'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 48),
+                  tapTargetSize: MaterialTapTargetSize.padded,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                onPressed: () =>
+                    unawaited(showSignRecognitionGuideDialog(context)),
+                icon: const Icon(Icons.help_outline_rounded, size: 18),
+                label: Text(l10n.signGuideButtonLabel),
+              ),
+            ),
           IconButton(
             key: const ValueKey('camera-settings-trigger'),
             onPressed: _opening ? null : _settings,
@@ -1532,10 +1550,6 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                       }
                     },
                   ),
-                  if (!_guideSeen) ...[
-                    const SizedBox(height: 10),
-                    _FirstTimeCameraGuide(onDismiss: _dismissGuide),
-                  ],
                   if (_diagnostic.recording && _diagnostic.includePixels)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
@@ -1934,7 +1948,7 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Hướng dẫn cấp quyền',
+                            l10n.cameraPermissionGuideTitle,
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
@@ -1944,9 +1958,8 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                           const SizedBox(height: 2),
                           Text(
                             canOpenMediaAppSettings
-                                ? 'Bật quyền Camera trong Cài đặt rồi quay lại bấm Thử lại.'
-                                : '1. Bấm Cho phép camera rồi chọn Cho phép khi thiết bị hỏi.\n'
-                                      '2. Nếu đã chặn: mở Cài đặt trang web → Camera → Cho phép rồi thử lại.',
+                                ? l10n.cameraPermissionGuideNative
+                                : l10n.cameraPermissionGuideWeb,
                             style: TextStyle(
                               fontSize: 12,
                               color: scheme.onSurfaceVariant,
@@ -1961,14 +1974,11 @@ class _LiveCameraScreenState extends State<LiveCameraScreen>
                               onPressed: () async {
                                 if (!await openMediaAppSettings() && mounted) {
                                   if (!context.mounted) return;
-                                  toast(
-                                    context,
-                                    'Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.',
-                                  );
+                                  toast(context, l10n.cameraOpenSettingsFailed);
                                 }
                               },
                               icon: const Icon(Icons.settings),
-                              label: const Text('Mở Cài đặt'),
+                              label: Text(l10n.cameraOpenSettings),
                             ),
                         ],
                       ),
@@ -2566,130 +2576,6 @@ class _SettingsSegmentGroup<T> extends StatelessWidget {
       ),
     );
   }
-}
-
-class _FirstTimeCameraGuide extends StatelessWidget {
-  const _FirstTimeCameraGuide({required this.onDismiss});
-  final VoidCallback onDismiss;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      key: const ValueKey('camera-first-guide'),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: scheme.primaryContainer,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: scheme.primary.withValues(alpha: dark ? 0.45 : 0.28),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.shield_outlined,
-                size: 18,
-                color: scheme.onPrimaryContainer,
-              ),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  'Hướng dẫn nhanh lần đầu',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: scheme.onSurface,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              FilledButton(
-                key: const ValueKey('camera-guide-dismiss'),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                ),
-                onPressed: onDismiss,
-                child: const Text(
-                  'Đã hiểu',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            '• Giữ mặt và cả hai tay trong khung hình, đủ sáng; thực hiện trọn ký hiệu rồi nghỉ nhẹ.',
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.35,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            crossAxisAlignment: WrapCrossAlignment.center,
-            spacing: 6,
-            runSpacing: 2,
-            children: [
-              Text(
-                '• Khung xương:',
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-              ),
-              const _LegendDot(color: _leftHandColor, label: 'tay trái'),
-              const _LegendDot(color: _rightHandColor, label: 'tay phải'),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '• Quyền riêng tư: khung hình được gửi tới dịch vụ AI, không lưu lại.',
-            style: TextStyle(
-              fontSize: 12,
-              height: 1.35,
-              color: scheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _LegendDot extends StatelessWidget {
-  const _LegendDot({required this.color, required this.label});
-  final Color color;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Container(
-        width: 8,
-        height: 8,
-        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-      ),
-      const SizedBox(width: 4),
-      Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
-      ),
-    ],
-  );
 }
 
 class _CameraOverlayIconButton extends StatelessWidget {
