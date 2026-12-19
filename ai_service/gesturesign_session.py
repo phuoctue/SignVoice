@@ -93,8 +93,13 @@ class WordSession:
         observation = meta['hand_observation']
         # Preserve missing pose/lips as NaN for the toolkit's masked features.
         hands = np.full((2, 21, 3), np.nan, np.float32)
-        for side, points in zip(observation['handedness'], observation['landmarks']):
-            hands[int(side == 'Right')] = points
+        labels, landmarks = observation['handedness'], observation['landmarks']
+        if len(labels) == 2 and labels[0] == labels[1]:
+            # Match ensemble wrist-x order on collisions, keeping input order for ties.
+            hands[:] = sorted(landmarks, key=lambda points: points[0][0])
+        else:
+            for side, points in zip(labels, landmarks):
+                hands[int(side == 'Right')] = points
         return self._request(dict(action='hands', timestamp_ms=meta['timestamp_ms'],
                                   sequence=self.last_sequence), hands.tobytes())
 

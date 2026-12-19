@@ -80,6 +80,25 @@ class SegmentTests(unittest.TestCase):
         self.assertEqual(stream.end_segment(), dict(confirmed=None, candidates=[]))
         self.assertEqual(len(seen), 2)
 
+    def test_gesturesign_hand_slots(self):
+        session = WordSession.__new__(WordSession)
+        session._request = Mock(return_value=dict(ready=True))
+        session.start_segment()
+        a, b = [[.2, .4, -.1]] * 21, [[.6, .5, -.2]] * 21
+        missing = np.full((21, 3), np.nan)
+        for labels, points, expected in (
+            (['Right', 'Right'], [a, b], [a, b]),
+            (['Left', 'Left'], [b, a], [a, b]),
+            (['Left'], [b], [b, missing]),
+            (['Right'], [a], [missing, a]),
+            (['Right', 'Left'], [a, b], [b, a]),
+        ):
+            with self.subTest(labels=labels):
+                session.observe(dict(timestamp_ms=123, hand_observation=dict(
+                    handedness=labels, landmarks=points)))
+                payload = session._request.call_args.args[1]
+                np.testing.assert_allclose(np.frombuffer(payload, np.float32).reshape(2, 21, 3), expected)
+
     def test_gesturesign_transports_measured_xyz_only_inside_segment(self):
         session = WordSession.__new__(WordSession)
         session._request = Mock(return_value=dict(ready=True))
