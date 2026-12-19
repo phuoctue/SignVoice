@@ -142,6 +142,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const lost = step.phase === "capturing" && camera.hands === 0;
   const paused = step.phase === "paused";
   const counting = step.phase === "countdown";
+  const captureElapsed = step.phase === "capturing" ? Math.min(4, Math.max(0, 4 - step.seconds)) : 0;
   const error = signLanguage === "asl" && status === "offline" ? c("aslError") : status && status in connectionErrors ? connectionErrors[status as keyof typeof connectionErrors] : undefined;
   const waiting = requesting ? c("waitingForCameraPermission")
     : status === "connecting" ? c("cameraIsOnConnectingToAI")
@@ -657,7 +658,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
               <div
                 className="camera-capturing"
                 data-testid="camera-capturing"
-                style={{ "--capture-step": String((5 - step.seconds) / 4) } as CSSProperties}
+                style={{ "--capture-step": String(captureElapsed / 4) } as CSSProperties}
               >
                 <div className="camera-capturing-row">
                   <span className="camera-rec-dot" aria-hidden="true" />
@@ -669,7 +670,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
                   role="progressbar"
                   aria-valuemin={0}
                   aria-valuemax={4}
-                  aria-valuenow={5 - step.seconds}
+                  aria-valuenow={captureElapsed}
                   aria-label={c("captureNow", { seconds: step.seconds })}
                 >
                   <span className="camera-capture-fill" />

@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
+import { BUILTIN_PALETTES, contrastRatio } from "../lib/themes.ts";
 
 const { transformSync } = createRequire(import.meta.url)("next/dist/build/swc");
 const compiled = transformSync(readFileSync(new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/page.tsx", import.meta.url), "utf8"), {
@@ -131,10 +132,28 @@ test("sign flow states render accessible overlays, top-3 finger cards with hold 
   const pausedView = page({ step: { phase: "paused", seconds: 0 }, label: null });
   assert.ok(pausedView.find(pausedView.render(), n => (n.props as Record<string, unknown>)["data-testid"] === "camera-paused"));
 
-  const captureView = page({ step: { phase: "capturing", seconds: 3 }, label: null });
+  const captureView = page({ step: { phase: "capturing", seconds: 4 }, label: null });
   const captureTree = captureView.render();
-  assert.ok(captureView.find(captureTree, n => (n.props as Record<string, unknown>)["data-testid"] === "camera-capturing"));
-  assert.ok(captureView.find(captureTree, n => (n.props as Record<string, unknown>).role === "progressbar"));
+  const captureBox = captureView.find(captureTree, n => (n.props as Record<string, unknown>)["data-testid"] === "camera-capturing");
+  const captureBar = captureView.find(captureTree, n => (n.props as Record<string, unknown>).role === "progressbar");
+  assert.ok(captureBox);
+  assert.ok(captureBar);
+  assert.equal(((captureBox.props as Record<string, unknown>).style as Record<string, string>)["--capture-step"], "0");
+  assert.equal((captureBar.props as Record<string, unknown>)["aria-valuemin"], 0);
+  assert.equal((captureBar.props as Record<string, unknown>)["aria-valuemax"], 4);
+  assert.equal((captureBar.props as Record<string, unknown>)["aria-valuenow"], 0);
+
+  const lastTickView = page({ step: { phase: "capturing", seconds: 1 }, label: null });
+  const lastTickTree = lastTickView.render();
+  const lastTickBox = lastTickView.find(lastTickTree, n => (n.props as Record<string, unknown>)["data-testid"] === "camera-capturing");
+  const lastTickBar = lastTickView.find(lastTickTree, n => (n.props as Record<string, unknown>).role === "progressbar");
+  assert.ok(lastTickBox);
+  assert.ok(lastTickBar);
+  assert.equal(((lastTickBox.props as Record<string, unknown>).style as Record<string, string>)["--capture-step"], "0.75");
+  assert.equal((lastTickBar.props as Record<string, unknown>)["aria-valuenow"], 3);
+
+  assert.equal(countdownView.find(countdownTree, n => (n.props as Record<string, unknown>).role === "progressbar"), undefined, "capture progressbar must not render during countdown");
+  assert.equal(pausedView.find(pausedView.render(), n => (n.props as Record<string, unknown>).role === "progressbar"), undefined, "capture progressbar must not render while paused");
 
   const emptyView = page({ step: { phase: "results", seconds: 0 }, label: null, candidates: [] });
   assert.ok(emptyView.find(emptyView.render(), n => (n.props as Record<string, unknown>)["data-testid"] === "camera-retry-hint"));
@@ -151,4 +170,57 @@ test("sign flow states render accessible overlays, top-3 finger cards with hold 
   assert.equal(secondCard.type, "button");
   assert.equal((secondCard.props as Record<string, unknown>)["data-choosing"], "true");
   assert.ok(resultsView.find(secondCard, n => n.props.className === "camera-hold"));
+});
+
+test("camera switch control stacks above countdown/paused overlay and handles taps independently", () => {
+  const css = readFileSync(new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera.css", import.meta.url), "utf8");
+  const overlayZ = Number(css.match(/\.camera-countdown\s*\{[^}]*z-index:\s*(\d+)/s)?.[1]);
+  const toolsZ = Number(css.match(/\.camera-tools\s*\{[^}]*z-index:\s*(\d+)/s)?.[1]);
+  assert.ok(Number.isFinite(overlayZ) && Number.isFinite(toolsZ), "both .camera-countdown and .camera-tools must declare numeric z-index");
+  assert.ok(toolsZ > overlayZ, `.camera-tools z-index (${toolsZ}) must exceed .camera-countdown z-index (${overlayZ})`);
+
+  for (const [step, overlayTestId] of [
+    [{ phase: "countdown", seconds: 2 }, "camera-countdown"],
+    [{ phase: "paused", seconds: 0 }, "camera-paused"],
+  ] as const) {
+    let switched = 0;
+    let toggled = 0;
+    const view = page({
+      step,
+      label: null,
+      canSwitch: true,
+      switchCamera() { switched++; },
+      togglePause() { toggled++; },
+    });
+    const tree = view.render();
+    const preview = view.find(tree, n => (n.props as Record<string, unknown>)["data-testid"] === "camera-preview");
+    assert.ok(preview);
+    const switchBtn = view.find(preview, n => n.type === "button" && (n.props as Record<string, unknown>)["aria-label"] === "switchCamera");
+    const overlayBtn = view.find(preview, n => n.type === "button" && (n.props as Record<string, unknown>)["data-testid"] === overlayTestId);
+    assert.ok(switchBtn?.props.onClick, `switch button must render in ${step.phase}`);
+    assert.ok(overlayBtn?.props.onClick, `overlay button must render in ${step.phase}`);
+
+    switchBtn.props.onClick();
+    assert.equal(switched, 1);
+    assert.equal(toggled, 0);
+
+    overlayBtn.props.onClick();
+    assert.equal(switched, 1);
+    assert.equal(toggled, 1);
+  }
+});
+
+test("capture progress bar uses high-contrast theme tokens and reduced-motion stepped fill", () => {
+  const css = readFileSync(new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera.css", import.meta.url), "utf8");
+  assert.match(css, /\.camera-capture-bar\s*\{[^}]*background:\s*var\(--ui-primary-foreground\);/s, "capture track must use opaque --ui-primary-foreground");
+  assert.match(css, /\.camera-capture-fill\s*\{[^}]*background:\s*var\(--ui-primary\);[^}]*transform:\s*scaleX\(var\(--capture-step,\s*0\)\);/s, "capture fill must use --ui-primary and stepped scaleX fallback");
+  assert.match(css, /@media\s*\(prefers-reduced-motion:\s*no-preference\)\s*\{[\s\S]*\.camera-capture-fill\s*\{[^}]*animation:\s*camera-capture-fill\s+4s\s+linear\s+forwards;/, "smooth fill animation must be gated on prefers-reduced-motion: no-preference");
+
+  for (const [key, theme] of Object.entries(BUILTIN_PALETTES)) {
+    for (const mode of ["light", "dark"] as const) {
+      const palette = theme[mode];
+      const ratio = contrastRatio(palette.primary, palette.primaryContrast);
+      assert.ok(ratio >= 4.5, `${key} (${mode}) capture fill/track contrast ${ratio} must be >= 4.5`);
+    }
+  }
 });
