@@ -113,15 +113,59 @@ void main() {
           find.byKey(const ValueKey('sign-guide-privacy-note')),
           findsOneWidget,
         );
-        // Truthful app privacy copy: hand points + fallback camera frames, never stored.
+        // Capture window matches LiveCameraScreen (~3s), both text and visual strip.
         expect(
-          find.textContaining(isEn ? 'hand points' : 'điểm bàn tay'),
+          find.textContaining(isEn ? 'about 3 seconds' : 'khoảng 3 giây'),
+          findsOneWidget,
+        );
+        expect(find.text('~3s'), findsOneWidget);
+        expect(find.text('~4s'), findsNothing);
+        expect(
+          find.textContaining(isEn ? '4 seconds' : '4 giây'),
+          findsNothing,
+        );
+        // Hand skeleton & finger selection are conditional on supported phones.
+        expect(
+          find.textContaining(
+            isEn
+                ? 'on supported phones with skeleton display enabled'
+                : 'trên điện thoại hỗ trợ và khi bật hiển thị khung xương',
+          ),
           findsOneWidget,
         );
         expect(
-          find.textContaining(isEn ? 'not stored' : 'không được lưu lại'),
+          find.textContaining(
+            isEn
+                ? 'On supported phones, you can hold up 1 / 2 / 3 fingers'
+                : 'Trên điện thoại hỗ trợ, bạn có thể giơ 1 / 2 / 3 ngón',
+          ),
           findsOneWidget,
         );
+        expect(
+          find.textContaining(
+            isEn ? 'otherwise, tap a result' : 'nếu không, chạm vào kết quả',
+          ),
+          findsOneWidget,
+        );
+        // Exact truthful privacy sentences covering both hand points and frame fallback/server-frame modes.
+        expect(
+          find.text(
+            isEn
+                ? 'Privacy: to recognize signs, hand points — and camera frames when the device has no on-device hand detector or the service needs frames for the active mode — are sent to the configured SignVoice AI service; they are not stored by default.'
+                : 'Quyền riêng tư: để nhận diện, điểm bàn tay — và khi thiết bị không dò tay cục bộ hoặc dịch vụ cần ảnh cho chế độ nhận diện, khung hình từ camera — được gửi tới dịch vụ AI đã cấu hình của SignVoice; mặc định không lưu lại.',
+          ),
+          findsOneWidget,
+        );
+        // EN guide and permission text match the real "Retry" button label.
+        if (isEn) {
+          final l10n = AppLocalizations.of(
+            tester.element(find.byType(FirstRunDialog)),
+          );
+          expect(find.textContaining('“${l10n.retry}”'), findsOneWidget);
+          expect(find.textContaining('Try again'), findsNothing);
+          expect(l10n.cameraPermissionGuideNative, contains(l10n.retry));
+          expect(l10n.cameraPermissionGuideNative, isNot(contains('Try again')));
+        }
 
         // Step 4/4: Roadmap
         await tester.tap(find.text(isEn ? 'Continue' : 'Tiếp tục'));

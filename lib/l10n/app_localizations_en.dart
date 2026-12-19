@@ -8541,21 +8541,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signGuideCameraBody =>
-      'Tap “Allow camera” and choose Allow when your phone or browser asks for permission. Once the hand skeleton appears over your hands, you are ready.';
+      'Tap “Allow camera” and choose Allow when your device asks for permission. Once the camera feed appears, you are ready (on supported phones with skeleton display enabled, a hand skeleton also appears over your hands).';
 
   @override
   String get signGuideRoundTitle => 'One recognition round';
 
   @override
   String get signGuideRoundBody =>
-      'Count down 3‑2‑1 → recording bar runs ~4 seconds: perform ONE complete sign at normal speed, starting and ending with your hands at rest.';
+      'Count down 3‑2‑1 → recording runs for about 3 seconds: perform ONE complete sign at normal speed, starting and ending with your hands at rest.';
 
   @override
   String get signGuideSelectTitle => 'Pick a result';
 
   @override
   String get signGuideSelectBody =>
-      'Up to 3 results appear. Tap one, or keep only one hand in frame with your palm toward the camera: 1 finger (index) = result 1, 2 fingers (index + middle) = result 2, 3 fingers (index + middle + ring) = result 3; hold for about 1 second until the card fills. If none match, tap “Try again”.';
+      'Up to 3 results appear. Tap a result to select it right away. On supported phones, you can hold up 1 / 2 / 3 fingers (one hand in frame, palm toward the camera: 1 = index, 2 = index + middle, 3 = index + middle + ring) for about 1 second until the ring around the number fills; otherwise, tap a result. If none match, tap “Retry”.';
 
   @override
   String get signGuideSentenceTitle => 'Build a sentence & pause';
@@ -8569,11 +8569,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get signGuideTroubleshootBody =>
-      'Check that the hand skeleton appears on both hands; step back slightly or add front lighting; sign a bit slower and clearer; or review the sample video in the Dictionary.';
+      'Make sure both hands are fully in frame (and the hand skeleton appears on both hands on supported phones); step back slightly or add front lighting; sign a bit slower and clearer; or review the sample video in the Dictionary.';
 
   @override
   String get signGuidePrivacyLine =>
-      'Privacy: to recognize your signs, hand points (or camera frames if on-device hand tracking is unavailable) are sent to SignVoice\'s AI service for recognition only and are not stored.';
+      'Privacy: to recognize signs, hand points — and camera frames when the device has no on-device hand detector or the service needs frames for the active mode — are sent to the configured SignVoice AI service; they are not stored by default.';
 
   @override
   String get signGuideRecordBarLabel => 'Recording sign';
@@ -8623,7 +8623,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cameraPermissionGuideNative =>
-      'Enable Camera permission in Settings, then come back and tap Try again.';
+      'Enable Camera permission in Settings, then come back and tap Retry.';
 
   @override
   String get cameraPermissionGuideWeb =>

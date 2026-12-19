@@ -13665,7 +13665,7 @@ abstract class AppLocalizations {
   /// No description provided for @signGuideCameraBody.
   ///
   /// In vi, this message translates to:
-  /// **'Bấm “Cho phép camera”, điện thoại hoặc trình duyệt hỏi quyền thì chọn Cho phép. Khi thấy khung xương tay hiện trên tay là sẵn sàng.'**
+  /// **'Bấm “Cho phép camera”, thiết bị hỏi quyền thì chọn Cho phép. Khi hình camera hiện lên là sẵn sàng (trên điện thoại hỗ trợ và khi bật hiển thị khung xương, khung xương tay sẽ hiện trên tay).'**
   String get signGuideCameraBody;
 
   /// No description provided for @signGuideRoundTitle.
@@ -13677,7 +13677,7 @@ abstract class AppLocalizations {
   /// No description provided for @signGuideRoundBody.
   ///
   /// In vi, this message translates to:
-  /// **'Đếm 3‑2‑1 → thanh ghi chạy ~4 giây: làm trọn MỘT ký hiệu với tốc độ bình thường, bắt đầu và kết thúc với tay ở tư thế nghỉ.'**
+  /// **'Đếm 3‑2‑1 → máy ghi trong khoảng 3 giây: làm trọn MỘT ký hiệu với tốc độ bình thường, bắt đầu và kết thúc với tay ở tư thế nghỉ.'**
   String get signGuideRoundBody;
 
   /// No description provided for @signGuideSelectTitle.
@@ -13689,7 +13689,7 @@ abstract class AppLocalizations {
   /// No description provided for @signGuideSelectBody.
   ///
   /// In vi, this message translates to:
-  /// **'Hiện tối đa 3 kết quả. Chạm vào kết quả, hoặc chỉ để một tay trong khung và hướng lòng bàn tay về camera: 1 ngón (ngón trỏ) = kết quả 1, 2 ngón (trỏ + giữa) = kết quả 2, 3 ngón (trỏ + giữa + áp út) = kết quả 3; giữ khoảng 1 giây đến khi thẻ tô đầy. Không đúng kết quả nào thì bấm “Thử lại”.'**
+  /// **'Hiện tối đa 3 kết quả. Chạm vào kết quả để chọn ngay. Trên điện thoại hỗ trợ, bạn có thể giơ 1 / 2 / 3 ngón (chỉ để một tay trong khung, hướng lòng bàn tay về camera: 1 = ngón trỏ, 2 = trỏ + giữa, 3 = trỏ + giữa + áp út) và giữ khoảng 1 giây đến khi vòng tròn quanh số đầy; nếu không, chạm vào kết quả. Không đúng kết quả nào thì bấm “Thử lại”.'**
   String get signGuideSelectBody;
 
   /// No description provided for @signGuideSentenceTitle.
@@ -13713,13 +13713,13 @@ abstract class AppLocalizations {
   /// No description provided for @signGuideTroubleshootBody.
   ///
   /// In vi, this message translates to:
-  /// **'Kiểm tra khung xương có hiện trên cả hai tay; lùi xa hoặc thêm sáng; làm chậm và rõ hơn một chút; xem lại video mẫu trong Từ điển.'**
+  /// **'Đảm bảo cả hai tay nằm gọn trong khung hình (và khung xương hiện trên cả hai tay nếu điện thoại hỗ trợ); lùi xa hoặc thêm sáng; làm chậm và rõ hơn một chút; xem lại video mẫu trong Từ điển.'**
   String get signGuideTroubleshootBody;
 
   /// No description provided for @signGuidePrivacyLine.
   ///
   /// In vi, this message translates to:
-  /// **'Quyền riêng tư: khi nhận diện, điểm bàn tay (hoặc khung hình camera nếu máy không dò tay cục bộ) chỉ được gửi tới dịch vụ AI của SignVoice để nhận diện và không được lưu lại.'**
+  /// **'Quyền riêng tư: để nhận diện, điểm bàn tay — và khi thiết bị không dò tay cục bộ hoặc dịch vụ cần ảnh cho chế độ nhận diện, khung hình từ camera — được gửi tới dịch vụ AI đã cấu hình của SignVoice; mặc định không lưu lại.'**
   String get signGuidePrivacyLine;
 
   /// No description provided for @signGuideRecordBarLabel.

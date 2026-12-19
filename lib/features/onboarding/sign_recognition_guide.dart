@@ -267,7 +267,7 @@ class _RoundFlowStrip extends StatelessWidget {
             ),
             const SizedBox(width: 6),
             Text(
-              '~4s',
+              '~3s',
               style: theme.textTheme.labelSmall?.copyWith(
                 color: scheme.onSurface,
                 fontWeight: FontWeight.w700,
