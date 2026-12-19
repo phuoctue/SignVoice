@@ -10,7 +10,7 @@ const compiled = transformSync(readFileSync(new URL("./(app)/app/giao-tiep/ky-hi
 }).code;
 type Node = { type: unknown; props: { children?: unknown; onClick?: () => unknown; className?: string } };
 
-function page() {
+function page(cameraOverrides: Record<string, unknown> = {}) {
   const slots: unknown[] = [], effects: (() => void)[] = [];
   let cursor = 0, cancellations = 0;
   let status = "ready";
@@ -22,7 +22,7 @@ function page() {
   const exports = {} as { default: () => Node };
   const jsx = (type: unknown, props: Node["props"]) => ({ type, props });
   const c = (key: string) => key;
-  const camera = { step: { phase: "results" }, phase: "preview", mode: "words", label: "hello", candidates: [], changeMode() {}, next() {} };
+  const camera = { step: { phase: "results", seconds: 0 }, phase: "preview", mode: "words", label: "hello", candidates: [], hold: null, changeMode() {}, next() {}, retry() {}, togglePause() {}, ...cameraOverrides };
   const conversation = { forget() {} };
   runInNewContext(compiled, { exports, AbortController, Set, Date,
     SpeechSynthesisUtterance: class { text: string; constructor(text: string) { this.text = text; } },
@@ -71,7 +71,7 @@ function page() {
   }
   render();
   click("addToSentence");
-  return { click, spoken, events, acceptPrivacy(value: boolean) { acceptPrivacy = value; }, resolve: (text: string) => resolveTranslation(text),
+  return { render, find, click, spoken, events, acceptPrivacy(value: boolean) { acceptPrivacy = value; }, resolve: (text: string) => resolveTranslation(text),
     expire() { status = "expired"; render(); },
     get cancellations() { return cancellations; }, get signal() { return translationSignal; } };
 }
@@ -120,4 +120,35 @@ test("mobile camera CSS accounts for fixed 72px bottom nav, safe-area, single-ro
   assert.match(css, /100dvh\s*-\s*72px\s*-\s*env\(safe-area-inset-bottom,\s*0px\)/, "must budget above 72px bottom nav + safe-area");
   assert.match(css, /\.camera-chips\s*\{[^}]*flex-wrap:\s*nowrap;[^}]*overflow-x:\s*auto;/s, "sentence chips must stay single-row horizontally scrollable on mobile");
   assert.match(css, /@media\s*\(max-width:\s*340px\)\s*\{[\s\S]*\.camera-mode-panel\s*\{[^}]*left:\s*8px;[^}]*padding:\s*10px;/, "200% zoom settings panel must tighten horizontal padding");
+});
+
+test("sign flow states render accessible overlays, top-3 finger cards with hold progress, and empty retry hint", () => {
+  const countdownView = page({ step: { phase: "countdown", seconds: 2 }, label: null });
+  const countdownTree = countdownView.render();
+  assert.ok(countdownView.find(countdownTree, n => (n.props as Record<string, unknown>)["aria-live"] === "polite"));
+  assert.ok(countdownView.find(countdownTree, n => (n.props as Record<string, unknown>)["data-testid"] === "camera-countdown"));
+
+  const pausedView = page({ step: { phase: "paused", seconds: 0 }, label: null });
+  assert.ok(pausedView.find(pausedView.render(), n => (n.props as Record<string, unknown>)["data-testid"] === "camera-paused"));
+
+  const captureView = page({ step: { phase: "capturing", seconds: 3 }, label: null });
+  const captureTree = captureView.render();
+  assert.ok(captureView.find(captureTree, n => (n.props as Record<string, unknown>)["data-testid"] === "camera-capturing"));
+  assert.ok(captureView.find(captureTree, n => (n.props as Record<string, unknown>).role === "progressbar"));
+
+  const emptyView = page({ step: { phase: "results", seconds: 0 }, label: null, candidates: [] });
+  assert.ok(emptyView.find(emptyView.render(), n => (n.props as Record<string, unknown>)["data-testid"] === "camera-retry-hint"));
+
+  const resultsView = page({
+    step: { phase: "results", seconds: 0 },
+    label: "xin chào",
+    candidates: [{ label: "xin chào", score: .82 }, { label: "cảm ơn", score: .12 }, { label: "bạn", score: .04 }],
+    hold: { rank: 2, since: 0, last: 350, progress: .5 },
+  });
+  const resultsTree = resultsView.render();
+  const secondCard = resultsView.find(resultsTree, n => (n.props as Record<string, unknown>)["data-testid"] === "camera-candidate-2");
+  assert.ok(secondCard);
+  assert.equal(secondCard.type, "button");
+  assert.equal((secondCard.props as Record<string, unknown>)["data-choosing"], "true");
+  assert.ok(resultsView.find(secondCard, n => n.props.className === "camera-hold"));
 });

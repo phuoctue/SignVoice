@@ -2,9 +2,9 @@
 
 import { useT } from "../../../../../lib/i18n/client";
 import {
-  BookmarkCheck, Check, ChevronDown, LoaderCircle, Plus, RefreshCw, Shield, SlidersHorizontal, SwitchCamera, Trash2, Video, VideoOff, Volume2, X,
+  BookmarkCheck, Check, ChevronDown, LoaderCircle, Pause, Play, Plus, RefreshCw, Shield, SlidersHorizontal, SwitchCamera, Trash2, Video, VideoOff, Volume2, X,
 } from "lucide-react";
-import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
+import { type CSSProperties, type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from "react";
 import { AppLink } from "../../../../../components/app-link";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { useDismiss } from "../../../../../components/ui-app/use-dismiss";
@@ -48,6 +48,40 @@ function takeStartPress() {
   } catch {
     return false;
   }
+}
+
+function FingerCountIcon({ count }: { count: 1 | 2 | 3 }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={18}
+      height={18}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.9"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="camera-finger-icon"
+      aria-hidden="true"
+    >
+      {count === 1 && <>
+        <path d="M10.5 13V4.5a1.5 1.5 0 0 1 3 0V12" />
+        <path d="M13.5 11.5a1.4 1.4 0 0 1 2.8 0V13" />
+        <path d="M16.3 12.6a1.3 1.3 0 0 1 2.2 1V16a6 6 0 0 1-11.2 3L5.6 15.5a1.4 1.4 0 0 1 2.1-1.8l2.8 2" />
+      </>}
+      {count === 2 && <>
+        <path d="M9.6 13.2 8.2 5a1.5 1.5 0 0 1 3-.5l1 8" />
+        <path d="M12.2 12.5 13.5 4.5a1.5 1.5 0 0 1 3 .5L15 13.2" />
+        <path d="M15 12.8a1.4 1.4 0 0 1 2.7.9V16a6 6 0 0 1-11.2 3l-1.5-3.4a1.4 1.4 0 0 1 2.1-1.8l2.5 1.9" />
+      </>}
+      {count === 3 && <>
+        <path d="M8.6 13.4 7.5 6.2a1.4 1.4 0 0 1 2.8-.4l.9 7.2" />
+        <path d="M11.2 13V4.5a1.4 1.4 0 0 1 2.8 0V13" />
+        <path d="M14 13l.9-7a1.4 1.4 0 0 1 2.8.4l-1 7.1" />
+        <path d="M16.7 13.2a1.3 1.3 0 0 1 2.1 1.1V16a6 6 0 0 1-11.3 3l-1.4-3.3a1.4 1.4 0 0 1 2.1-1.7l.6.5" />
+      </>}
+    </svg>
+  );
 }
 
 export default function SignToSpeechPage() {
@@ -350,12 +384,13 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
 
   const statusLabel = label ? c("recognized") : error ? c("aINotConnected") : lost ? c("signUnclear") : c("waitingForResults");
   const livePill = pill ?? c("waitingForResults");
+  const emptyResults = live && !error && step.phase === "results" && camera.candidates.length === 0;
 
   return (
     <div className="comm-page camera-page" data-testid="sign-to-speech-page">
       <CommunicateHeader mode="camera" />
 
-      <p className="sr-only" role="status" aria-atomic="true">
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
         {requesting ? waiting : camera.candidates.length ? c("candidateResultsReady", { signs: camera.candidates.slice(0, 3).map(candidate => candidate.label).join(", ") }) : live && !error ? (lost ? noHands : waiting) : ""}
       </p>
       {!guideSeen && (
@@ -576,10 +611,79 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
             {live && <canvas ref={camera.canvas} aria-label={c("handSkeleton")} className={camera.mirrored ? "camera-mirrored" : undefined} />}
             <div className="camera-frame" aria-hidden="true" />
             {live && <span className="camera-pill" data-testid="camera-status-pill" data-tone={tone}>{livePill}</span>}
-            {(counting || paused) && <button type="button" className="camera-countdown" onClick={camera.togglePause}>
-              <span>{counting && <strong>{step.seconds}</strong>}{paused ? c("pausedResume") : c("tapPause")}</span>
-            </button>}
-            {step.phase === "capturing" && <span className="camera-capturing">{waiting}</span>}
+            {counting && (
+              <button
+                type="button"
+                className="camera-countdown"
+                data-state="countdown"
+                data-testid="camera-countdown"
+                aria-label={c("countdown", { seconds: step.seconds })}
+                onClick={camera.togglePause}
+              >
+                <span
+                  className="camera-countdown-dial"
+                  key={step.seconds}
+                  style={{ "--countdown-fraction": String(step.seconds / 3) } as CSSProperties}
+                >
+                  <svg className="camera-countdown-ring" viewBox="0 0 100 100" aria-hidden="true">
+                    <circle className="camera-countdown-track" cx="50" cy="50" r="44" />
+                    <circle className="camera-countdown-arc" cx="50" cy="50" r="44" />
+                  </svg>
+                  <strong className="camera-countdown-num">{step.seconds}</strong>
+                </span>
+                <span className="camera-countdown-chip">
+                  <Pause size={13} aria-hidden="true" />
+                  <span>{c("tapPause")}</span>
+                </span>
+              </button>
+            )}
+            {paused && (
+              <button
+                type="button"
+                className="camera-countdown"
+                data-state="paused"
+                data-testid="camera-paused"
+                onClick={camera.togglePause}
+              >
+                <span className="camera-paused-badge">
+                  <span className="camera-paused-icon" aria-hidden="true">
+                    <Play size={18} />
+                  </span>
+                  <span className="camera-paused-text">{c("pausedResume")}</span>
+                </span>
+              </button>
+            )}
+            {step.phase === "capturing" && (
+              <div
+                className="camera-capturing"
+                data-testid="camera-capturing"
+                style={{ "--capture-step": String((5 - step.seconds) / 4) } as CSSProperties}
+              >
+                <div className="camera-capturing-row">
+                  <span className="camera-rec-dot" aria-hidden="true" />
+                  <span className="camera-capturing-label">{c("recording")}</span>
+                  <span className="camera-capturing-sec">{step.seconds}s</span>
+                </div>
+                <div
+                  className="camera-capture-bar"
+                  role="progressbar"
+                  aria-valuemin={0}
+                  aria-valuemax={4}
+                  aria-valuenow={5 - step.seconds}
+                  aria-label={c("captureNow", { seconds: step.seconds })}
+                >
+                  <span className="camera-capture-fill" />
+                </div>
+              </div>
+            )}
+            {step.phase === "recognising" && (
+              <div className="camera-capturing camera-capturing-busy" data-testid="camera-recognising">
+                <div className="camera-capturing-row">
+                  <LoaderCircle size={15} aria-hidden="true" />
+                  <span className="camera-capturing-label">{c("recognizingSigns")}</span>
+                </div>
+              </div>
+            )}
             {live && <div className="camera-tools">
               {camera.canSwitch && <button type="button" aria-label={c("switchCamera")} title={c("switchCamera")} onClick={() => {
                 moveFocus.current = true; stopReading(); camera.switchCamera();
@@ -599,7 +703,8 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
               <div className="camera-result-main">
                 <span className="sr-only">{c("latestRecognizedSign")}</span>
                 <p lang={sourceLanguage} className="camera-word" data-testid={label ? "camera-result" : undefined}>{label ?? "—"}</p>
-                {error ? <p className="camera-result-hint" role="alert">{error}</p> : live && <p className="camera-result-hint">{camera.candidates.length ? c("fingerHint") : lost ? noHands : waiting}</p>}
+                {error ? <p className="camera-result-hint" role="alert">{error}</p>
+                  : live && !emptyResults && camera.candidates.length === 0 && <p className="camera-result-hint">{lost ? noHands : waiting}</p>}
                 {error && <AppLink href="/app/tu-dien">{c("openDictionary")}</AppLink>}
               </div>
               <div className="camera-result-actions">
@@ -614,22 +719,61 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
               </div>
             </div>
 
+            {emptyResults && (
+              <div className="camera-retry-hint" role="status" data-testid="camera-retry-hint">
+                <p>{c("noMatch")}</p>
+                <button type="button" className="comm-btn comm-btn-outline comm-btn-small" onClick={camera.retry}>
+                  <RefreshCw size={14} aria-hidden="true" />{c("tryAgain")}
+                </button>
+              </div>
+            )}
+
             {camera.candidates.length > 0 && <>
               <fieldset className="camera-candidates" lang={sourceLanguage} aria-label={c("recognitionCandidates")}>
-                {camera.candidates.slice(0, 3).map((candidate, index) => (
-                  <button type="button" key={candidate.label} className="camera-candidate" data-choosing={hold?.rank === index + 1 || undefined}
-                    aria-keyshortcuts={String(index + 1)} data-testid={`camera-candidate-${index + 1}`}
-                    onClick={() => addWord(candidate.label, true)}>
-                    <span className="camera-candidate-top">
-                      <span className="camera-candidate-rank">{index + 1}</span>
-                      <strong>{candidate.label}</strong>
-                      <span className="camera-candidate-score">{candidate.score === null ? "—" : `${Math.round(candidate.score * 100)}%`}</span>
-                    </span>
-                    <span className="camera-confidence" aria-hidden="true"><span style={{ width: `${(candidate.score ?? 0) * 100}%` }} /></span>
-                    {hold?.rank === index + 1 && <progress className="camera-hold" aria-label={c("fingerHint")} value={hold.progress} max="1" />}
-                    <span className="sr-only">{c("addToSentence")}</span>
-                  </button>
-                ))}
+                {camera.candidates.slice(0, 3).map((candidate, index) => {
+                  const rank = (index + 1) as 1 | 2 | 3;
+                  const choosing = hold?.rank === rank;
+                  const pct = candidate.score === null ? null : Math.round(candidate.score * 100);
+                  return (
+                    <button
+                      type="button"
+                      key={candidate.label}
+                      className="camera-candidate"
+                      data-rank={rank}
+                      data-choosing={choosing ? "true" : undefined}
+                      style={choosing ? ({ "--hold-progress": String(hold.progress) } as CSSProperties) : undefined}
+                      aria-keyshortcuts={String(rank)}
+                      data-testid={`camera-candidate-${rank}`}
+                      onClick={() => addWord(candidate.label, true)}
+                    >
+                      <span className="camera-candidate-fill" aria-hidden="true" />
+                      <span className="camera-candidate-head">
+                        <span className="camera-candidate-badge" aria-hidden="true">
+                          <FingerCountIcon count={rank} />
+                          <span className="camera-candidate-rank">{rank}</span>
+                        </span>
+                        <span className="camera-candidate-score">{pct === null ? "—" : `${pct}%`}</span>
+                      </span>
+                      <strong className="camera-candidate-word">{candidate.label}</strong>
+                      <span className="camera-confidence" aria-hidden="true">
+                        <span style={{ width: `${(candidate.score ?? 0) * 100}%` }} />
+                      </span>
+                      {choosing && (
+                        <span
+                          className="camera-hold"
+                          role="progressbar"
+                          aria-label={c("fingerHint")}
+                          aria-valuemin={0}
+                          aria-valuemax={100}
+                          aria-valuenow={Math.round(hold.progress * 100)}
+                        >
+                          <span className="camera-hold-bar" />
+                        </span>
+                      )}
+                      <span className="sr-only">{rank}. {c("addToSentence")}</span>
+                    </button>
+                  );
+                })}
               </fieldset>
               {camera.notSure && <p className="camera-score-note">{c("modelScoreHint")}</p>}
 
