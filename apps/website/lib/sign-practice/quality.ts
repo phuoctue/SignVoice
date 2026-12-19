@@ -146,9 +146,11 @@ export function assessQuality(
 				if (!requiredFeatures[d]) continue;
 				if (presentFeatures[d] < .8 * Math.min(requiredFeatures[d], alignedPresent)) incompleteAnatomy = true;
 				// Whole-hand gaps stay soft; an observed palm cannot hide absent anatomy.
-				if (present > 0 && !Array.from({ length: query.frames }, (_, t) =>
-					query.mask[t * query.dimensions + hand * 63 + d]).some(Boolean))
-					missingAnatomy = true;
+				if (present > 0 && !presentFeatures[d]) {
+					let t = 0;
+					while (t < query.frames && !query.mask[t * query.dimensions + hand * 63 + d]) t++;
+					if (t === query.frames) missingAnatomy = true;
+				}
 				// Sparse independent detections tolerate timing drift, never permanently missing anatomy.
 				const featureFloor = Math.max(
 					0.5,

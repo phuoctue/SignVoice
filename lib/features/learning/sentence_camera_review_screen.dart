@@ -51,7 +51,7 @@ class _TopicSentenceCameraReviewScreenState
     requiredForProgress: false,
     scoreThreshold: 0.50,
     qualityThreshold: 0.70,
-    scorerVersion: 'landmark-dtw-v5',
+    scorerVersion: 'landmark-dtw-v6',
     bypassReasons: cameraBypassReasons,
   );
   static const int _maxTopicSentences = 5;

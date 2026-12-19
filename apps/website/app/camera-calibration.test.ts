@@ -7,7 +7,11 @@ import {
 	cropReference,
 	decodeTemplate,
 	hasRestPose,
+	matchOriented,
 	matchSign,
+	mirrorClip,
+	DEFAULT_MAX_RUN,
+	DEFAULT_SCORE_SCALE,
 	signingWindows,
 	windowMotion,
 } from "../lib/sign-practice/matcher.ts";
@@ -113,9 +117,13 @@ test("CAMFIX2 a cropped reference needs stronger evidence: still two-hand poses 
 test("CAMFIX2 weak shape/path joint evidence against a cropped reference is capped below the pass bar", () => {
 	const target = speed.targets[0];
 	const query = speedAttempt(speedTemplate(target.impostors[0]), 1, "fast-start").query as NormalizedClip;
-	const result = matchSign(query, speedTemplate(target.id));
-	assert.ok(result.components);
-	assert.ok(Math.sqrt(result.components.handShape * result.components.pathShape) < 0.45);
+	const template = speedTemplate(target.id);
+	const original = matchOriented(query, decodeTemplate(template), template, {}, DEFAULT_SCORE_SCALE, DEFAULT_MAX_RUN);
+	assert.ok(original.components);
+	assert.ok(Math.sqrt(original.components.handShape * original.components.pathShape) < 0.45);
+	const result = matchSign(query, template);
+	assert.equal(result.score, matchSign(mirrorClip(query), template).score);
+	assert.ok(result.quality.penalties?.includes("JOINT_EVIDENCE"));
 	assert.ok(result.score <= 0.49 + 1e-9, JSON.stringify(result.components));
 });
 

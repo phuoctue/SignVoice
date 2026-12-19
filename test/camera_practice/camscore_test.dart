@@ -185,6 +185,10 @@ void main() {
       final template = templateFrom(vectors['templates'][row['template']]);
       final expected = row['result'];
       final actual = matchSign(query, template);
+      if (row['query'].startsWith('v6')) {
+        expect(actual.passed(.5), isTrue);
+        expect(actual.components['missingHand'], isNull);
+      }
       // Literal web results, not expectations computed by the Dart matcher.
       expect(actual.score, closeTo(expected['score'], 1e-12));
       if (expected['distance'] == null) {

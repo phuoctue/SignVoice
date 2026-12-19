@@ -123,7 +123,7 @@ describe('camera evidence and server lesson gate', () => {
     'rechecks the lenient defaults for score %s and quality %s', async (score, quality, passed) => {
       vi.stubEnv('CAMERA_PASS_SCORE', ''); vi.stubEnv('CAMERA_QUALITY_THRESHOLD', ''); vi.stubEnv('CAMERA_SCORER_VERSION', '');
       expect(cameraPolicy().thresholds).toEqual({score: .5, quality: .7});
-      const response = await post({score, quality, scorerVersion: 'landmark-dtw-v5', outcome: passed ? 'FAIL' : 'PASS'}).expect(200);
+      const response = await post({score, quality, scorerVersion: 'landmark-dtw-v6', outcome: passed ? 'FAIL' : 'PASS'}).expect(200);
       expect(response.body.data.passed).toBe(passed);
     },
   );
@@ -481,14 +481,15 @@ describe('camera evidence and server lesson gate', () => {
     vi.stubEnv('CAMERA_PASS_SCORE', '0.95');
     expect((await post().expect(200)).body.data.passed).toBe(false);
   });
-  it('defaults to v5 and rejects stale v2/v3/v4 clients without recording evidence', async () => {
+  it('defaults to v6 and rejects stale v2/v3/v4/v5 clients without recording evidence', async () => {
     vi.stubEnv('CAMERA_SCORER_VERSION', '');
-    expect((await request(app).get('/api/v1/learning/camera-policy').set('Authorization', auth).expect(200)).body.data.scorerVersion).toBe('landmark-dtw-v5');
+    expect((await request(app).get('/api/v1/learning/camera-policy').set('Authorization', auth).expect(200)).body.data.scorerVersion).toBe('landmark-dtw-v6');
     expect((await post({ scorerVersion: 'landmark-dtw-v2' }).expect(409)).body.error.code).toBe('CAMERA_SCORER_MISMATCH');
     expect((await post({ scorerVersion: 'landmark-dtw-v3' }).expect(409)).body.error.code).toBe('CAMERA_SCORER_MISMATCH');
     expect((await post({ scorerVersion: 'landmark-dtw-v4' }).expect(409)).body.error.code).toBe('CAMERA_SCORER_MISMATCH');
+    expect((await post({ scorerVersion: 'landmark-dtw-v5' }).expect(409)).body.error.code).toBe('CAMERA_SCORER_MISMATCH');
     expect(await LearningEvent.countDocuments({ kind: 'CAMERA' })).toBe(0);
-    await post({ scorerVersion: 'landmark-dtw-v5' }).expect(200);
+    await post({ scorerVersion: 'landmark-dtw-v6' }).expect(200);
   });
   it('rejects missing mandatory fields and non-finite numbers before any database write', async () => {
     for (const field of ['attemptId', 'entryId', 'score', 'quality', 'templateVersion', 'scorerVersion', 'durationMs', 'outcome']) {

@@ -57,7 +57,7 @@ String componentAdvice(
     );
   }
   final ratio = number('speedRatio');
-  if (ratio != null && ratio > 0) {
+  if (number('tempo') != 1 && ratio != null && ratio > 0) {
     final fast = ratio < 1, percent = ((1 / ratio - 1).abs() * 100).round();
     if (percent >= 10) {
       add(

@@ -38,6 +38,17 @@ test('CAMREV rejects reverse and grades partial/normal movement in shared parity
     if (!passed) assert.ok(result.score < .5, name);
   }
   assert.ok(vectors.cases.find(x=>x.name==='camrevPhase30').result.score < vectors.cases.find(x=>x.name==='camrevPhase70').result.score);
+  const controls = vectors.cases.filter(row => row.query.startsWith('v6'));
+  assert.equal(controls.length, 17);
+  const partial = controls.find(row => row.query.startsWith('v6partial'));
+  const missing = controls.find(row => row.query.startsWith('v6missing'));
+  assert.ok(partial.result.score > missing.result.score && partial.result.score < 1);
+  for (const {name, result} of controls) {
+    assert.ok(result.passed && result.score >= .5, name + ' scored ' + result.score);
+    assert.ok(result.quality.coverage >= .7, name);
+    assert.equal(result.components.missingHand, undefined, name);
+    if (/^v6 (fast|slow) /.test(name)) assert.equal(result.components.tempo, 1, name);
+  }
   const reversed = vectors.cases.filter(row => row.query.startsWith('realReverse'));
   assert.equal(reversed.length, 11);
   for (const row of reversed) {

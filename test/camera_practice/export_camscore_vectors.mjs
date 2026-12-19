@@ -266,6 +266,58 @@ for (const missing of [8, 12, 16]) {
   queries[`cameasyPartial${missing}`] = q;
   add(`cameasy partial ${missing}`, `cameasyPartial${missing}`, 'correct');
 }
+// CAMSCORE6: real single-hand and two-hand controls, including a held start and finish.
+for (const i of [1, 3, 6]) {
+  const {word, template} = gapCorpus[i];
+  const save = (variant, query) => {
+    const key = 'v6' + variant + i;
+    queries[key] = query;
+    add('v6 ' + variant + ' ' + word, key, 'trackingGap' + i);
+  };
+  const q = matcher.decodeTemplate(template);
+  save('mirror', matcher.mirrorClip(q));
+  for (const ratio of [.5, 2]) {
+    save(ratio < 1 ? 'fast' : 'slow', {...q,
+      timestampsMs: q.timestampsMs.map(ms => ms * ratio),
+      capture: {...q.capture, durationMs: q.capture.durationMs * ratio}});
+  }
+  if (i === 1) {
+    const padded = matcher.decodeTemplate(template);
+    for (let t = 0; t < q.frames; t++) {
+      const src = Math.round(Math.min(1, Math.max(0, (t - 8) / 15)) * (q.frames - 1)) * 134;
+      padded.features.set(q.features.subarray(src, src + 134), t * 134);
+      padded.mask.set(q.mask.subarray(src, src + 134), t * 134);
+      padded.timestampsMs[t] = t * 2000 / (q.frames - 1);
+    }
+    padded.capture.durationMs = 2000;
+    save('padded', padded);
+  }
+  if (i === 3) {
+    for (const variant of ['normal', 'slow', 'fast']) save('replay' + variant, matcher.mirrorClip(gapReplay(template, variant).query));
+    // One complete seated repetition from the owner's capture, retimed to fit the two-second option.
+    const real = queries.owner;
+    for (const durationMs of [1000, 2000]) {
+      const ratio = durationMs / real.capture.durationMs;
+      save('owner' + durationMs, matcher.mirrorClip({...real,
+        timestampsMs: real.timestampsMs.map(ms => ms * ratio),
+        fps: real.fps / ratio,
+        capture: {...real.capture, durationMs, fps: real.capture.fps / ratio,
+          maxHandGapMs: real.capture.maxHandGapMs.map(ms => ms * ratio)}}));
+    }
+  }
+  if (i === 6) {
+    const partial = matcher.decodeTemplate(template);
+    // Right hand first appears at frame 8. Retain four observations.
+    for (let t = 12; t < partial.frames; t++) {
+      partial.mask.fill(0, t * 134 + 63, t * 134 + 126);
+      partial.mask.fill(0, t * 134 + 128, t * 134 + 130);
+      partial.features[t * 134 + 133] = 0;
+    }
+    partial.capture.maxHandGapMs[1] = partial.capture.durationMs * 20 / 32;
+    save('partial', matcher.mirrorClip(partial));
+    save('missing', matcher.keepHand(q, 0));
+  }
+}
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions },
