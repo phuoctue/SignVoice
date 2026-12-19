@@ -1,4 +1,4 @@
-"""Bounded 8 fps / three-second word windows, run in the Holistic venv only."""
+"""Bounded 8 fps automatic and explicit word windows in the Holistic venv."""
 from collections import deque
 import time
 
@@ -13,18 +13,42 @@ class WordStream:
         self.detector = HolisticDetector()
         self.reset()
 
-    def reset(self):
+    def reset(self, explicit=False):
         self.detector.model.reset()
-        self.frames = deque(maxlen=25)
-        self.timestamps = deque(maxlen=25)
+        self.explicit = explicit
+        self.frames = deque(maxlen=49 if explicit else 25)
+        self.timestamps = deque(maxlen=self.frames.maxlen)
         self.next_sample = None
         self.last_hand = None
-        self.event_index = 0
-        self.publication = 0
+        if not explicit:
+            self.event_index = 0
+            self.publication = 0
         self.cooldown = False
         self.last_tracking = dict(hands=0, landmarks=[])
 
-    def process(self, meta, image):
+    def _predict(self):
+        # A completely unobserved camera tail is outside the measured sign.
+        while self.frames and not np.isfinite(self.frames[-1]).any():
+            self.frames.pop()
+            self.timestamps.pop()
+        return self.recognizer.recognize(self.frames, self.timestamps)
+
+    def end_segment(self):
+        try:
+            # Mixed client clocks must not drive an unbounded 30 fps resample.
+            if self.timestamps and self.timestamps[-1] - self.timestamps[0] > 35000:
+                raise ValueError('Capture exceeds the stream timeout')
+            top = self._predict()['candidates'] if self.frames else []
+        except ValueError:
+            top = []
+        finally:
+            self.explicit = False
+            self.frames.clear()
+            self.timestamps.clear()
+            self.next_sample = self.last_hand = None
+        return dict(confirmed=top[0]['label'] if top else None, candidates=top)
+
+    def process(self, meta, image, frame=None):
         started = time.perf_counter()
         stamp = float(meta['timestamp_ms'])
         self.publication += 1
@@ -38,7 +62,8 @@ class WordStream:
         self.next_sample = stamp + 125 if self.next_sample is None else self.next_sample + 125
         if self.next_sample <= stamp:
             self.next_sample = stamp + 125  # Skip missed slots instead of catching up in a burst.
-        frame = self.detector.detect(image)
+        if frame is None:
+            frame = self.detector.detect(image)
         holistic_ms = 1000 * (time.perf_counter() - started)
         hands = int(np.isfinite(frame[[468, 522], 0]).sum())
         result.update(hands=hands, landmarks=[frame[start:start + 21, :2].tolist()
@@ -56,16 +81,14 @@ class WordStream:
             return result
         self.frames.append(frame)
         self.timestamps.append(stamp)
+        if self.explicit:
+            return result
         # A brief hand appearance still needs the toolkit's eight captured frames.
         complete = len(self.frames) >= 8 and (stamp - self.timestamps[0] >= 3000 or (not hands and stamp - self.last_hand >= 375))
         if not complete:
             return result
         try:
-            # A completely unobserved camera tail is outside the measured sign.
-            while self.frames and not np.isfinite(self.frames[-1]).any():
-                self.frames.pop()
-                self.timestamps.pop()
-            prediction = self.recognizer.recognize(self.frames, self.timestamps)
+            prediction = self._predict()
             top = prediction['candidates']
             self.event_index += 1
             result.update(confirmed=top[0]['label'], score=top[0]['score'], candidates=top, status='confirmed',

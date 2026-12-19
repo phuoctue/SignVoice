@@ -30,6 +30,23 @@ class BrowserLandmarkTests(unittest.TestCase):
                 model_sha256='a'*64,timestamp_ms=125,width=640,height=480,
                 landmarks=[points],handedness=['Left']))
 
+    def test_ensemble_hand_slots(self):
+        meta = self.packet()
+        a = meta['hand_observation']['landmarks'][0]
+        b = [[x + .4, y, z] for x, y, z in a]
+        for labels, points, expected in (
+            (['Right', 'Right'], [a, b], [.3, .7]),
+            (['Left', 'Left'], [b, a], [-.3, -.7]),
+            (['Left'], [a], [0., -.3]),
+            (['Right'], [b], [0., .7]),
+            (['Right', 'Left'], [b, a], [-.3, .7]),
+        ):
+            with self.subTest(labels=labels):
+                meta['hand_observation'].update(handedness=labels, landmarks=points)
+                result = browser_hand_result(meta, 'a'*64)
+                _, wrist, _ = features_from_result(result, 640, 480, tracker=HandSlotTracker())
+                np.testing.assert_allclose(wrist[::4], expected)
+
     def test_browser_and_python_points_have_identical_feature_contract(self):
         meta=self.packet(); result=browser_hand_result(meta,'a'*64)
         native=SimpleNamespace(hand_landmarks=[[SimpleNamespace(x=x,y=y,z=z)
