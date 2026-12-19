@@ -587,10 +587,19 @@
   "@previewVoice": {
     "description": "SignVoice interface: previewVoice"
   },
-  "vietnameseVoice": "Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.",
-  "@vietnameseVoice": {
-    "description": "SignVoice interface: vietnameseVoice"
-  },
+  "voiceHint": "Giọng đọc mặc định theo ngôn ngữ ứng dụng. Nếu thiếu giọng, hãy cài dữ liệu giọng đọc trên thiết bị.",
+  "voiceName": "{code, select, en{tiếng Anh} other{tiếng Việt}}",
+  "voiceMissing": "Chưa dùng được giọng {language}. Hãy kiểm tra bộ đọc và cài dữ liệu giọng nói trên thiết bị.",
+  "voiceReady": "Đã nhận giọng {language}. Bấm Phát để nghe.",
+  "voiceInstall": "Cài giọng {language}",
+  "voiceReading": "Đang đọc {language}…",
+  "voiceDevice": "Sử dụng giọng {language} được cài trên thiết bị.",
+  "voiceSettingsPath": "Mở Cài đặt thiết bị → Chuyển văn bản thành giọng nói.",
+  "translationInvalid": "Hãy rút ngắn câu hoặc bỏ ký tự đặc biệt. Mỗi lần dịch tối đa 40 từ hoặc cụm từ, mỗi cụm tối đa 40 ký tự.",
+  "translationUnavailable": "Dịch câu tạm thời không khả dụng. Câu gốc vẫn được giữ. Hãy thử lại sau.",
+  "translationNetwork": "Không kết nối được dịch vụ dịch câu. Hãy kiểm tra mạng và thử lại.",
+  "translationAuth": "Hãy đăng nhập lại để dịch câu.",
+  "translationLimited": "Bạn đã dịch quá nhiều lần. Hãy đợi một phút rồi thử lại.",
   "theme": "Chủ đề",
   "@theme": {
     "description": "SignVoice interface: theme"
@@ -619,7 +628,7 @@
   "@language": {
     "description": "SignVoice interface: language"
   },
-  "languageScope": "Ngôn ngữ giao diện. Nội dung ký hiệu và giọng đọc vẫn là tiếng Việt.",
+  "languageScope": "Ngôn ngữ giao diện. Bạn có thể chọn giọng đọc riêng trong Cài đặt giọng nói.",
   "@languageScope": {
     "description": "SignVoice interface: languageScope"
   },
@@ -715,7 +724,7 @@
   "@application": {
     "description": "SignVoice interface: application"
   },
-  "voiceDescription": "Tốc độ, cao độ và tự động phát âm thanh",
+  "voiceDescription": "Ngôn ngữ, tốc độ, cao độ và tự động phát âm thanh",
   "@voiceDescription": {
     "description": "SignVoice interface: voiceDescription"
   },

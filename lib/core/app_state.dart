@@ -433,6 +433,41 @@ class AppState extends ChangeNotifier {
   }
 
   double fontScale = 1, speechSpeed = 1, speechPitch = 1;
+  String? _speechLanguage;
+  String get speechLanguage => _speechLanguage ?? locale.languageCode;
+
+  // Installed voices are device-specific. Never share a choice across accounts.
+  String get _speechLanguageKey => _accountId == null
+      ? 'sign_camera_voice_language'
+      : 'sign_voice_language_$_accountId';
+
+  Future<void> _restoreSpeechLanguage(int epoch) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!isCurrent(epoch) || _speechLanguage != null) return;
+      final language = prefs.getString(_speechLanguageKey);
+      if (language == 'vi' || language == 'en') {
+        update(() => _speechLanguage = language);
+      }
+    } catch (_) {
+      // The app language is the default if local storage is unavailable.
+    }
+  }
+
+  Future<bool> setSpeechLanguage(String language) async {
+    if (language != 'vi' && language != 'en') return false;
+    final epoch = _epoch;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_disposed || epoch != _epoch) return false;
+      final saved = await prefs.setString(_speechLanguageKey, language);
+      if (saved && epoch == _epoch) update(() => _speechLanguage = language);
+      return saved;
+    } catch (_) {
+      return false;
+    }
+  }
+
   bool autoSpeak = false;
   bool notificationsEnabled = true;
   StudyReminder studyReminder = const StudyReminder();
@@ -538,6 +573,7 @@ class AppState extends ChangeNotifier {
     fontScale = 1;
     speechSpeed = 1;
     speechPitch = 1;
+    _speechLanguage = null;
     autoSpeak = false;
     avatarColor = 0;
     notificationsEnabled = true;
@@ -580,6 +616,7 @@ class AppState extends ChangeNotifier {
       _revision++;
       _reset();
       _accountId = accountId;
+      unawaited(_restoreSpeechLanguage(_epoch));
       _guest = asGuest;
       _appearance.resetForOwner(_currentAppearanceOwner());
       _restoreOwnerThemePrefs();

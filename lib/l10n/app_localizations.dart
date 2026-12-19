@@ -1460,11 +1460,83 @@ abstract class AppLocalizations {
   /// **'Nghe thử giọng đọc'**
   String get previewVoice;
 
-  /// SignVoice interface: vietnameseVoice
+  /// No description provided for @voiceHint.
   ///
   /// In vi, this message translates to:
-  /// **'Giọng tiếng Việt phụ thuộc trình duyệt hoặc thiết bị.'**
-  String get vietnameseVoice;
+  /// **'Giọng đọc mặc định theo ngôn ngữ ứng dụng. Nếu thiếu giọng, hãy cài dữ liệu giọng đọc trên thiết bị.'**
+  String get voiceHint;
+
+  /// No description provided for @voiceName.
+  ///
+  /// In vi, this message translates to:
+  /// **'{code, select, en{tiếng Anh} other{tiếng Việt}}'**
+  String voiceName(String code);
+
+  /// No description provided for @voiceMissing.
+  ///
+  /// In vi, this message translates to:
+  /// **'Chưa dùng được giọng {language}. Hãy kiểm tra bộ đọc và cài dữ liệu giọng nói trên thiết bị.'**
+  String voiceMissing(Object language);
+
+  /// No description provided for @voiceReady.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đã nhận giọng {language}. Bấm Phát để nghe.'**
+  String voiceReady(Object language);
+
+  /// No description provided for @voiceInstall.
+  ///
+  /// In vi, this message translates to:
+  /// **'Cài giọng {language}'**
+  String voiceInstall(Object language);
+
+  /// No description provided for @voiceReading.
+  ///
+  /// In vi, this message translates to:
+  /// **'Đang đọc {language}…'**
+  String voiceReading(Object language);
+
+  /// No description provided for @voiceDevice.
+  ///
+  /// In vi, this message translates to:
+  /// **'Sử dụng giọng {language} được cài trên thiết bị.'**
+  String voiceDevice(Object language);
+
+  /// No description provided for @voiceSettingsPath.
+  ///
+  /// In vi, this message translates to:
+  /// **'Mở Cài đặt thiết bị → Chuyển văn bản thành giọng nói.'**
+  String get voiceSettingsPath;
+
+  /// No description provided for @translationInvalid.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy rút ngắn câu hoặc bỏ ký tự đặc biệt. Mỗi lần dịch tối đa 40 từ hoặc cụm từ, mỗi cụm tối đa 40 ký tự.'**
+  String get translationInvalid;
+
+  /// No description provided for @translationUnavailable.
+  ///
+  /// In vi, this message translates to:
+  /// **'Dịch câu tạm thời không khả dụng. Câu gốc vẫn được giữ. Hãy thử lại sau.'**
+  String get translationUnavailable;
+
+  /// No description provided for @translationNetwork.
+  ///
+  /// In vi, this message translates to:
+  /// **'Không kết nối được dịch vụ dịch câu. Hãy kiểm tra mạng và thử lại.'**
+  String get translationNetwork;
+
+  /// No description provided for @translationAuth.
+  ///
+  /// In vi, this message translates to:
+  /// **'Hãy đăng nhập lại để dịch câu.'**
+  String get translationAuth;
+
+  /// No description provided for @translationLimited.
+  ///
+  /// In vi, this message translates to:
+  /// **'Bạn đã dịch quá nhiều lần. Hãy đợi một phút rồi thử lại.'**
+  String get translationLimited;
 
   /// SignVoice interface: theme
   ///
@@ -1511,7 +1583,7 @@ abstract class AppLocalizations {
   /// SignVoice interface: languageScope
   ///
   /// In vi, this message translates to:
-  /// **'Ngôn ngữ giao diện. Nội dung ký hiệu và giọng đọc vẫn là tiếng Việt.'**
+  /// **'Ngôn ngữ giao diện. Bạn có thể chọn giọng đọc riêng trong Cài đặt giọng nói.'**
   String get languageScope;
 
   /// SignVoice interface: localeOffline
@@ -1655,7 +1727,7 @@ abstract class AppLocalizations {
   /// SignVoice interface: voiceDescription
   ///
   /// In vi, this message translates to:
-  /// **'Tốc độ, cao độ và tự động phát âm thanh'**
+  /// **'Ngôn ngữ, tốc độ, cao độ và tự động phát âm thanh'**
   String get voiceDescription;
 
   /// SignVoice interface: appearanceDescription
