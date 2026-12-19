@@ -22,7 +22,7 @@ function page() {
   const exports = {} as { default: () => Node };
   const jsx = (type: unknown, props: Node["props"]) => ({ type, props });
   const c = (key: string) => key;
-  const camera = { phase: "preview", mode: "words", label: "hello", candidates: [], changeMode() {}, next() {} };
+  const camera = { step: { phase: "results" }, phase: "preview", mode: "words", label: "hello", candidates: [], changeMode() {}, next() {} };
   const conversation = { forget() {} };
   runInNewContext(compiled, { exports, AbortController, Set, Date,
     SpeechSynthesisUtterance: class { text: string; constructor(text: string) { this.text = text; } },

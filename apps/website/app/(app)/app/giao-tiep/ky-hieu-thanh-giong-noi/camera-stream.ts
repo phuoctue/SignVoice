@@ -7,7 +7,7 @@ import { readSignCandidates, type SignCandidate } from "../../../../../lib/sign-
 
 export type CameraMode = "words" | "letters" | "digits" | "all";
 export type StreamState = "connecting" | "ready" | "offline" | "busy" | "timeout" | "expired";
-export type CameraResult = { hands: number; label: string | null; candidates: SignCandidate[]; landmarks: unknown; opencv: unknown };
+export type CameraResult = { sequence: number; sampledAt: number; hands: number; label: string | null; candidates: SignCandidate[]; landmarks: unknown; opencv: unknown };
 
 type Socket = Pick<WebSocket, "addEventListener" | "readyState" | "bufferedAmount" | "send" | "close">;
 type StreamOptions = {
@@ -20,21 +20,11 @@ type StreamOptions = {
   onResult: (result: CameraResult) => void;
 };
 
-export type SignRest = { label: string; start: number; seen: number };
-
-const restMs = 800;
 const timeoutMs = 10_000;
 const frameIntervalMs = 100;
 
 export function isCameraSessionExpired(error: unknown) {
   return error instanceof ApiError ? error.status === 401 : error instanceof Error && error.message === sessionExpired;
-}
-
-/** Holds back a sign that was just added, until the hands lower or change, so one held pose does not come back. */
-export function isResting(rest: SignRest, label: string | null, now: number) {
-  if (label === rest.label) rest.seen = now;
-  if (now - rest.start < restMs) return true;
-  return (label === null || label === rest.label) && now - rest.seen < restMs;
 }
 
 export function openCameraStream({ mode, signal, issueTicket, openSocket, capture, onState, onResult }: StreamOptions) {
@@ -110,6 +100,8 @@ export function openCameraStream({ mode, signal, issueTicket, openSocket, captur
           clearTimeout(deadline);
         } else if (message?.type === "result" && pump !== undefined && typeof message.hands === "number") {
           onResult({
+            sequence: typeof message.sequence === "number" && Number.isSafeInteger(message.sequence) ? message.sequence : -1,
+            sampledAt: typeof message.timestamp_ms === "number" ? message.timestamp_ms - performance.timeOrigin : -Infinity,
             hands: message.hands,
             candidates: readSignCandidates(message.candidates, message.confirmed, message.score),
             label: typeof message.confirmed === "string" ? message.confirmed.trim() || null : null,

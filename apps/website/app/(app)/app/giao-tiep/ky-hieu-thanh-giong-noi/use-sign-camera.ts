@@ -6,9 +6,11 @@ import { acquireCamera, cameraFailure, releaseCamera } from "../../../../../lib/
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useAppAccount } from "../../../../../components/app-session-guard";
 import { record } from "../../../../../lib/auth-session";
-import { type CameraMode, captureCameraFrame, isCameraSessionExpired, isResting, openCameraStream, type SignRest, type StreamState } from "./camera-stream";
+import { type CameraMode, captureCameraFrame, isCameraSessionExpired, openCameraStream, type StreamState } from "./camera-stream";
 import type { SignLanguage } from "../../../../../lib/sign-languages";
-import type { SignCandidate } from "../../../../../lib/sign-candidates";
+import { readAslHands } from "./hand-landmarks";
+import { useHandOverlay } from "./use-hand-overlay";
+import { advance, bestResult, empty, idle, updateHold, type Hold, type Step } from "./sign-flow";
 
 
 type CameraTarget = { facing: "user" | "environment"; deviceId?: string };
@@ -34,7 +36,7 @@ function cameraError(error: unknown, locale: Locale) {
   return cameraFailure(error, locale)?.message ?? c("checkYourCameraConnectionAndTryAgain");
 }
 
-export function useSignCamera(language: SignLanguage = "vsl") {
+export function useSignCamera(language: SignLanguage, onChoose: (word: string) => void) {
   const c = useT("communication");
   const locale = useLocale();
   const { request, isGuest } = useAppAccount();
@@ -43,9 +45,17 @@ export function useSignCamera(language: SignLanguage = "vsl") {
   const [blocked, setBlocked] = useState(false);
   const [status, setStatus] = useState<StreamState>();
   const [hands, setHands] = useState<number | null>(null);
-  const [recognition, setRecognition] = useState<{ label: string | null; candidates: SignCandidate[]; notSure: boolean }>({ label: null, candidates: [], notSure: false });
+  const [recognition, setRecognition] = useState(empty);
   const { label, candidates, notSure } = recognition;
-  const [resting, setResting] = useState(false);
+  const [step, setStep] = useState(idle);
+  const current = useRef(idle);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const best = useRef(empty);
+  const asl = useRef<{ reset(): void; flush(): void } | null>(null);
+  const [hold, setHold] = useState<Hold | null>(null);
+  const pending = useRef<Hold | null>(null);
+  const resultsSince = useRef(0);
+  const progressTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [mode, setMode] = useState<CameraMode>("words");
   const selectedMode = useRef<CameraMode>("words");
   const [target, setTarget] = useState<CameraTarget>(defaultCamera);
@@ -54,15 +64,30 @@ export function useSignCamera(language: SignLanguage = "vsl") {
   const [quality, setQuality] = useState("");
   const camera = useRef<AbortController | null>(null);
   const ai = useRef<AbortController | null>(null);
-  const rest = useRef<SignRest | null>(null);
   const stream = useRef<MediaStream | null>(null);
   const video = useRef<HTMLVideoElement | null>(null);
+  const overlay = useHandOverlay(video, phase === "preview" && language === "vsl", (detected, sampledAt) => {
+    if (current.current.phase !== "results" || !candidates.length || sampledAt < resultsSince.current) return;
+    if (pending.current && sampledAt <= pending.current.last) return;
+    pending.current = updateHold(pending.current, "results", detected, candidates.length, sampledAt);
+    if (progressTimer.current === undefined) {
+      progressTimer.current = setTimeout(() => {
+        progressTimer.current = undefined;
+        setHold(pending.current);
+      }, 100);
+    }
+    if (pending.current?.progress === 1) onChoose(candidates[pending.current.rank - 1].label);
+  });
+  const clearOverlay = overlay.clear;
   const attachVideo = useCallback((element: HTMLVideoElement | null) => {
     video.current = element;
     if (element) element.srcObject = stream.current;
   }, []);
 
   const release = useCallback(() => {
+    clearTimeout(timer.current);
+    clearTimeout(progressTimer.current);
+    asl.current = null;
     camera.current?.abort();
     camera.current = null;
     ai.current?.abort();
@@ -71,22 +96,29 @@ export function useSignCamera(language: SignLanguage = "vsl") {
     stream.current = null;
   }, []);
 
-  const endRest = useCallback(() => {
-    rest.current = null;
-    setResting(false);
-  }, []);
+  const reset = useCallback(() => {
+    clearTimeout(timer.current);
+    current.current = idle;
+    best.current = empty;
+    pending.current = null;
+    clearTimeout(progressTimer.current);
+    progressTimer.current = undefined;
+    clearOverlay();
+    setHold(null);
+    setStep(idle);
+    setRecognition(empty);
+    setHands(null);
+  }, [clearOverlay]);
 
   const stop = useCallback(() => {
     release();
-    endRest();
+    reset();
     setPhase("permission");
     setStatus(undefined);
     setProblem(null);
     setBlocked(false);
-    setRecognition({ label: null, candidates: [], notSure: false });
-    setHands(null);
     setAlternate(null);
-  }, [endRest, release]);
+  }, [reset, release]);
 
   useEffect(() => {
     const visibility = () => { if (document.hidden) stop(); };
@@ -124,31 +156,70 @@ export function useSignCamera(language: SignLanguage = "vsl") {
     return () => { session.removeEventListener("abort", cancel); cancel(); };
   }, [isGuest, phase, request, stop]);
 
-  function recognize(nextMode: CameraMode) {
+  function runStep(next: Step) {
+    clearTimeout(timer.current);
+    current.current = next;
+    setStep(next);
+    if (next.phase === "recognising") asl.current?.flush();
+    if (next.phase === "paused") clearOverlay();
+    if (next.phase === "results") {
+      resultsSince.current = performance.now();
+      clearOverlay();
+      setRecognition(best.current);
+      // Only keep the socket for devices that need service landmarks for selection.
+      if (language === "vsl" && (overlay.browser.current || !best.current.candidates.length)) ai.current?.abort();
+    }
+    if (next.seconds) timer.current = setTimeout(() => runStep(advance(next, "tick")), 1000);
+  }
+
+  function recognize(nextMode: CameraMode, attempt = 0) {
     if (!stream.current || document.hidden) return;
+    reset();
+    if (asl.current) {
+      asl.current.reset();
+      runStep(advance(idle, "start"));
+      return;
+    }
     ai.current?.abort();
     const controller = new AbortController();
     ai.current = controller;
-    endRest();
-    setHands(null);
-    setRecognition({ label: null, candidates: [], notSure: false });
+    let lastSequence = -1;
+    function onState(next: StreamState) {
+      if (controller.signal.aborted) return;
+      if (next === "expired") stop();
+      else if (next === "ready") runStep(advance(idle, "start"));
+      else if (next === "busy" && current.current.phase === "idle" && attempt < 3) {
+        // The previous AI session may still be releasing its slot.
+        timer.current = setTimeout(() => recognize(nextMode, attempt + 1), 300 * 2 ** attempt);
+        return;
+      } else if (next !== "connecting") {
+        asl.current = null;
+        if (current.current.phase === "results") return;
+        reset();
+      }
+      setStatus(next);
+    }
     if (language === "asl") {
       setStatus("connecting");
       void import("../../../../../lib/asl/live").then(({startAsl}) => {
         if (controller.signal.aborted) return;
         return startAsl(() => video.current, controller.signal, {
-          ready: () => setStatus("ready"),
-          frame: (_frame, count) => {
+          ready: (controls) => {
+            asl.current = controls;
+            onState("ready");
+          },
+          capturing: () => current.current.phase === "capturing",
+          frame: (frame, count, sampledAt) => {
             setHands(count);
-            if (rest.current && !count) endRest();
+            overlay.draw(readAslHands(frame), sampledAt);
           },
           result: (word, unsure, ranked) => {
-            if (rest.current) endRest();
-            setRecognition(current => current.candidates.length ? current : { label: word, candidates: ranked, notSure: unsure });
+            if (current.current.phase !== "capturing" && current.current.phase !== "recognising") return;
+            if (!best.current.candidates.length) best.current = { label: word, candidates: ranked.slice(0, 3), notSure: unsure };
           },
-          error: () => setStatus("offline"),
+          error: () => onState("offline"),
         });
-      }).catch(() => { if (!controller.signal.aborted) setStatus("offline"); });
+      }).catch(() => onState("offline"));
       return;
     }
     openCameraStream({
@@ -163,20 +234,27 @@ export function useSignCamera(language: SignLanguage = "vsl") {
         endpoint.protocol = endpoint.protocol === "https:" ? "wss:" : "ws:";
         return new WebSocket(endpoint, ["signvoice-ai.v2", `ticket.${ticket}`]);
       },
-      capture: (sequence, timestamp) => video.current && !document.hidden
-        ? captureCameraFrame(video.current, sequence, timestamp)
-        : Promise.resolve(null),
-      onState: (next) => {
-        if (next === "expired") stop();
-        setStatus(next);
+      capture: (sequence, timestamp) => {
+        const phase = current.current.phase;
+        const fallback = phase === "results" && !overlay.browser.current;
+        return video.current && !document.hidden && (phase === "capturing" || fallback)
+          ? captureCameraFrame(video.current, sequence, timestamp) : Promise.resolve(null);
       },
+      onState,
       onResult: (result) => {
-        setHands(result.hands);
-        if (rest.current) {
-          if (isResting(rest.current, result.label, performance.now())) return;
-          endRest();
+        if (controller.signal.aborted) return;
+        // Inference can publish a new prediction for an already drawn frame.
+        if (result.sequence > lastSequence && Number.isFinite(result.sampledAt)) {
+          lastSequence = result.sequence;
+          if (current.current.phase !== "results" || result.sampledAt >= resultsSince.current) {
+            overlay.drawService(result.landmarks, current.current.phase === "capturing", result.sampledAt);
+          }
         }
-        if (result.label) setRecognition(current => current.candidates.length ? current : { label: result.label, candidates: result.candidates, notSure: false });
+        if (current.current.phase !== "capturing" && current.current.phase !== "recognising") return;
+        setHands(result.hands);
+        best.current = bestResult(best.current, {
+          label: result.label, candidates: result.candidates.slice(0, 3), notSure: !result.label,
+        });
       },
     });
   }
@@ -243,13 +321,12 @@ export function useSignCamera(language: SignLanguage = "vsl") {
     }
   }
 
-  /** The open stream goes on to the next sign. */
-  function next() {
-    if (!candidates.length) return;
-    const now = performance.now();
-    rest.current = { label: label ?? candidates[0].label, start: now, seen: now };
-    setResting(true);
-    setRecognition({ label: null, candidates: [], notSure: false });
+  function togglePause() {
+    const next = advance(current.current, "tap");
+    if (next.phase === "paused") {
+      if (!asl.current) ai.current?.abort();
+      runStep(next);
+    } else if (current.current.phase === "paused") recognize(mode);
   }
 
   function changeMode(next: CameraMode) {
@@ -264,6 +341,6 @@ export function useSignCamera(language: SignLanguage = "vsl") {
     stop();
   }
 
-  return { notSure, phase, problem, blocked, status, hands, label, candidates, resting, mode, mirrored, quality, canSwitch: alternate !== null,
-    attachVideo, allow, stop, switchCamera, changeMode, next, retry: () => recognize(mode) };
+  return { notSure, phase, problem, blocked, status, hands, label, candidates, step, hold, canvas: overlay.canvas, togglePause, mode, mirrored, quality, canSwitch: alternate !== null,
+    attachVideo, allow, stop, switchCamera, changeMode, next: () => { if (current.current.phase === "results") recognize(mode); }, retry: () => recognize(mode) };
 }

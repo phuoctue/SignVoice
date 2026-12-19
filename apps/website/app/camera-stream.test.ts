@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test, type TestContext } from "node:test";
-import { isCameraSessionExpired, isResting, openCameraStream } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera-stream.ts";
+import { isCameraSessionExpired, openCameraStream } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/camera-stream.ts";
 import { drawHands, readAslHands, readOpenCv, readServiceHands } from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/hand-landmarks.ts";
 import { emptyFrame, LEFT_HAND_START, RIGHT_HAND_START } from "../lib/asl/landmarks.ts";
 import { ApiError } from "../lib/app-session.ts";
@@ -62,18 +62,6 @@ async function fixture(test: TestContext, issueTicket = async (_signal: AbortSig
   return { sockets, states, results, controller, connect, ready };
 }
 
-test("an added sign rests until the hands lower or change", () => {
-  const added = () => ({ label: "c", start: 0, seen: 0 });
-  assert.equal(isResting(added(), "b", 100), true, "a passing sign right after the press");
-  assert.equal(isResting(added(), "b", 900), false);
-  assert.equal(isResting(added(), null, 900), false);
-  const held = added();
-  assert.equal(isResting(held, "c", 5000), true);
-  assert.equal(isResting(held, null, 5200), true, "a short gap in a held pose");
-  assert.equal(isResting(held, "c", 5400), true);
-  assert.equal(isResting(held, null, 6200), false);
-});
-
 test("a 401 stops before the WebSocket opens", async (t) => {
   const state = await fixture(t, async () => { throw new ApiError(401, "AUTH_SESSION_INVALID"); });
   assert.deepEqual(state.states, ["connecting", "expired"]);
@@ -119,11 +107,11 @@ test("only a matching ACK unlocks a fresh frame and queued bytes block capture",
   assert.equal(socket.sent.length, 1);
   socket.bufferedAmount = 0;
   await tick();
-  socket.message({ type: "result", hands: 1, confirmed: "a", landmarks: [[1, 2]] });
+  socket.message({ type: "result", sequence: 0, timestamp_ms: performance.timeOrigin + 120, hands: 1, confirmed: "a", landmarks: [[1, 2]] });
   socket.message({ type: "frame_received", sequence: 99 });
   await tick();
   assert.equal(socket.sent.length, 2);
-  assert.deepEqual(state.results, [{ hands: 1, label: "a", candidates: [{ label: "a", score: null }], landmarks: [[1, 2]], opencv: undefined }]);
+  assert.deepEqual(state.results, [{ sequence: 0, sampledAt: 120, hands: 1, label: "a", candidates: [{ label: "a", score: null }], landmarks: [[1, 2]], opencv: undefined }]);
   socket.message({ type: "frame_received", sequence: 0 });
   await tick();
   assert.equal(socket.sent.length, 3);

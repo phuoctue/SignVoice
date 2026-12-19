@@ -88,6 +88,56 @@
   transform: scaleX(-1);
 }
 
+.camera-countdown {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+}
+
+.camera-countdown:focus-visible {
+  outline: 3px solid white;
+  outline-offset: -5px;
+}
+
+.camera-countdown span,
+.camera-capturing {
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(15, 23, 42, .86);
+  font-size: 14px;
+}
+
+.camera-countdown strong {
+  display: block;
+  font-size: clamp(25px, 5vh, 44px);
+  line-height: 1.1;
+}
+
+.camera-capturing {
+  position: absolute;
+  bottom: 8px;
+}
+
+.camera-candidate[data-choosing] {
+  position: relative;
+  outline: 3px solid var(--ui-primary);
+  outline-offset: -3px;
+}
+
+.camera-hold {
+  position: absolute;
+  bottom: 2px;
+  left: 5%;
+  width: 90%;
+  height: 6px;
+  accent-color: var(--ui-primary);
+}
+
 .camera-frame {
   position: absolute;
   inset: 20px;
