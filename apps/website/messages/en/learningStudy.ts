@@ -94,7 +94,7 @@ const learningStudy = {
   "signGuide_sentence_body": "The chosen word joins your sentence and the next round starts automatically; tap the camera during the countdown to pause, and tap again to resume. When finished, press “Play speech” (or Save conversation / Translate sentence).",
   "signGuide_troubleshoot_title": "If a sign is not recognized",
   "signGuide_troubleshoot_body": "Check that the hand skeleton appears on both hands; step back slightly or add front lighting; sign a bit slower and clearer; or review the sample video in the Dictionary.",
-  "signGuidePrivacyLine": "Privacy: to recognise your signs, camera frames are sent to SignVoice's AI service and are not stored.",
+  "signGuidePrivacyLine": "Privacy: in Vietnamese Sign Language (VSL) mode, camera frames are sent to SignVoice's AI service for recognition and are not stored; ASL mode runs entirely in your browser.",
   "signGuideRecordBarLabel": "Recording sign",
   "signGuideFinger1": "Index",
   "signGuideFinger2": "Index + middle",

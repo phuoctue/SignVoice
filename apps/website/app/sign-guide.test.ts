@@ -57,18 +57,22 @@ test("sign recognition guide provides complete Vietnamese and English copy", () 
   assert.ok(enComm.signGuideButtonAria.trim().length > 0);
 });
 
-test("sign guide privacy line states exact VI/EN camera-frame copy without claiming hand points are uploaded", () => {
+test("sign guide privacy line states exact VI/EN copy: VSL sends frames, ASL runs locally, no hand-point upload claim", () => {
   const viPrivacy = viLearning.signGuidePrivacyLine;
   const enPrivacy = enLearning.signGuidePrivacyLine;
 
   assert.equal(
     viPrivacy,
-    "Quyền riêng tư: để nhận diện, khung hình từ camera được gửi tới dịch vụ AI của SignVoice và không được lưu lại.",
+    "Quyền riêng tư: ở chế độ ký hiệu Việt (VSL), khung hình từ camera được gửi tới dịch vụ AI của SignVoice để nhận diện và không được lưu lại; chế độ ASL xử lý ngay trên trình duyệt.",
   );
   assert.equal(
     enPrivacy,
-    "Privacy: to recognise your signs, camera frames are sent to SignVoice's AI service and are not stored.",
+    "Privacy: in Vietnamese Sign Language (VSL) mode, camera frames are sent to SignVoice's AI service for recognition and are not stored; ASL mode runs entirely in your browser.",
   );
+  assert.match(viPrivacy, /VSL.*khung hình.*gửi/i);
+  assert.match(viPrivacy, /ASL.*trên trình duyệt/i);
+  assert.match(enPrivacy, /VSL.*camera frames are sent/i);
+  assert.match(enPrivacy, /ASL.*in your browser/i);
   assert.doesNotMatch(viPrivacy, /điểm tay|khung xương|landmark/i);
   assert.doesNotMatch(enPrivacy, /hand points?|skeleton|landmark/i);
 });
