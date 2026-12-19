@@ -4918,7 +4918,7 @@
     }
   },
   "restEnabling": "Đang bật…",
-  "restSpeechImages": "Giọng nói → Hình ảnh",
+  "learnNoHandsRetry": "Không thấy tay. Hãy thử lại.",
   "restSaveSettings": "Lưu cài đặt",
   "restTryAShorterNameOrADifferentSpelling": "Thử tên ngắn hơn hoặc cách gọi khác.",
   "restP0P1YouRetainAllYourDataAnd": "{p0}. {p1} Bạn vẫn giữ toàn bộ dữ liệu và có thể chỉnh sửa bộ.",

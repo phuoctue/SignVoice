@@ -112,8 +112,10 @@ void main() {
       await tester.pump();
       expect(c.phase, CameraPracticePhase.result);
       expect(c.reasons, contains('NO_HANDS'));
-      expect(service.bodies.single['outcome'], 'FAIL');
-      expect(service.bodies.single['score'], 0);
+      expect(c.pending, isNull);
+      expect(c.reportAttempt, isNull);
+      expect(c.verdict, isNull);
+      expect(service.bodies, isEmpty);
       final sample = raw().frames.first;
       source.events.add(
         LandmarkFrame(
@@ -126,7 +128,7 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       expect(c.phase, CameraPracticePhase.result);
       expect(c.recordingProgress, 0);
-      expect(service.bodies, hasLength(1));
+      expect(service.bodies, isEmpty);
       c.dispose();
       await tester.runAsync(source.events.close);
     },

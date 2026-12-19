@@ -320,7 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         width: width,
                         child: _FeatureCard(
                           key: const ValueKey('home-comm-speech-to-sign'),
-                          title: context.l10n.restSpeechImages,
+                          title: context.l10n.restSpeechSign,
                           description: context.l10n.homeSpeechImagesShortDesc,
                           actionLabel: context.l10n.restSpeakOrType,
                           backgroundColor: scheme.secondary,

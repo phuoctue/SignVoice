@@ -10314,11 +10314,11 @@ abstract class AppLocalizations {
   /// **'Đang bật…'**
   String get restEnabling;
 
-  /// No description provided for @restSpeechImages.
+  /// No description provided for @learnNoHandsRetry.
   ///
   /// In vi, this message translates to:
-  /// **'Giọng nói → Hình ảnh'**
-  String get restSpeechImages;
+  /// **'Không thấy tay. Hãy thử lại.'**
+  String get learnNoHandsRetry;
 
   /// No description provided for @restSaveSettings.
   ///

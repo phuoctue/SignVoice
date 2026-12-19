@@ -294,7 +294,7 @@ void main() {
           score: .62,
           reasons: ['NO_HANDS', 'HAND_COVERAGE'],
           text:
-              'Chưa đủ dữ liệu để chấm. '
+              'Không thấy tay. Hãy thử lại. '
               'Đưa hai tay vào khung hình.',
         ),
         (
