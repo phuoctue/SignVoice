@@ -189,6 +189,11 @@ void main() {
         expect(actual.passed(.5), isTrue);
         expect(actual.components['missingHand'], isNull);
       }
+      if (row['query'].startsWith('reject')) {
+        expect(actual.passed(.5), isFalse);
+        expect(actual.score, lessThan(.5));
+        expect(actual.quality.penalties, isNot(contains('SUPPORT_HAND')));
+      }
       // Literal web results, not expectations computed by the Dart matcher.
       expect(actual.score, closeTo(expected['score'], 1e-12));
       if (expected['distance'] == null) {
