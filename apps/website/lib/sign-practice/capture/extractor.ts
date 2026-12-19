@@ -129,6 +129,7 @@ export function extractClip(
 			f.pose[12][3] > 0.4,
 	);
 	const fallback = handFrame(source, aspect);
+	const shoulders = widths.flatMap(([width], i) => goodPose[i] ? [width] : []).sort((a, b) => a - b);
 	for (let i = 0; i < n; i++)
 		if (!goodPose[i]) {
 			anchors[i] = fallback.anchor;
@@ -222,6 +223,7 @@ export function extractClip(
 	}
 	return {
 		frames: count,
+		wristPalm: .13 * fallback.width / (shoulders[shoulders.length >> 1] ?? fallback.width),
 		dimensions: 134,
 		fps,
 		features,

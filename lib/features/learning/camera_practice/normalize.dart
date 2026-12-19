@@ -55,6 +55,7 @@ NormalizedClip normalizeClip(
     .001,
     (palms.isEmpty ? .07 : palms[palms.length ~/ 2]) * 5,
   );
+  final shoulders = <double>[];
   final handValid = <List<bool>>[], poseValid = <bool>[];
   var invalid =
       !clip.aspect.isFinite ||
@@ -97,6 +98,7 @@ NormalizedClip normalizeClip(
         b[3] > 0.4 &&
         width > 0.08;
     poseValid.add(goodPose);
+    if (goodPose) shoulders.add(width);
     final anchor = goodPose
         ? [(ax[0] + bx[0]) / 2, (ax[1] + bx[1]) / 2]
         : [
@@ -193,7 +195,12 @@ NormalizedClip normalizeClip(
     gaps[s] = math.max(gaps[s], first + duration - previous);
   }
   final fps = (size - 1) * 1000 / duration;
+  shoulders.sort();
   return NormalizedClip(
+    wristPalm:
+        .13 *
+        fallbackWidth /
+        (shoulders.isEmpty ? fallbackWidth : shoulders[shoulders.length ~/ 2]),
     frames: frames,
     fps: fps,
     features: features,

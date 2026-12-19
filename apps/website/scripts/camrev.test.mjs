@@ -24,7 +24,7 @@ test('CAMREV keeps reversed noisy V139 replays within the documented ceiling', (
   }
   assert.equal(count, 99);
   // Exact decoded reversals below must all fail; altered replays retain known symmetric/crop limits.
-  assert.ok(accepted <= 40, `reversed replay accepts: ${accepted}/99`);
+  assert.ok(accepted / count <= .12, `reversed replay accepts: ${accepted}/99`);
 });
 
 test('CAMREV rejects reverse and grades partial/normal movement in shared parity vectors', () => {
@@ -50,8 +50,8 @@ test('CAMREV rejects reverse and grades partial/normal movement in shared parity
     if (/^v6 (fast|slow) /.test(name)) assert.equal(result.components.tempo, 1, name);
   }
   const negatives = vectors.cases.filter(row => row.query.startsWith('reject'));
-  assert.equal(negatives.length, 22);
-  assert.equal(vectors.rawGaps.length, 88);
+  assert.equal(negatives.length, 26);
+  assert.equal(vectors.rawGaps.length, 88 + 2 * 242);
   for (const row of vectors.rawGaps) {
     const label = JSON.stringify(row);
     if (row.seed === undefined) assert.ok(row.usable && row.score >= .5, label);

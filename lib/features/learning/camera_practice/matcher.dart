@@ -166,6 +166,7 @@ NormalizedClip cropReference(NormalizedClip reference, (int, int) window) {
   final fps = (n - 1) * 1000 / duration;
   return NormalizedClip(
     frames: n,
+    wristPalm: reference.wristPalm,
     fps: fps,
     features: features,
     mask: mask,
@@ -300,6 +301,7 @@ NormalizedClip _clipWith(
   CaptureQuality? capture,
 }) => NormalizedClip(
   frames: c.frames,
+  wristPalm: c.wristPalm,
   fps: fps ?? c.fps,
   features: features ?? c.features,
   mask: mask ?? c.mask,
@@ -846,7 +848,11 @@ MatchResult matchSign(
   double missingPenalty = .5,
   QualityPolicy qualityPolicy = const QualityPolicy(),
 }) {
-  MatchResult bad(String reason) => MatchResult(
+  MatchResult bad(
+    String reason, [
+    Map<String, dynamic> components = const {},
+  ]) => MatchResult(
+    components: components,
     distance: double.infinity,
     score: 0,
     quality: const MatchQuality(usable: false),
@@ -1004,14 +1010,23 @@ MatchResult matchSign(
       return bad('REVERSED_PHASE');
     }
   }
+  if (_reversedSpan(query, mirrored, reference)) return bad('REVERSED_PHASE');
   final trimmed = _trimIdle(query);
   if (trimmed.capture.durationMs < 250) return bad('TOO_SHORT');
-  reference = _trimIdle(reference);
   if (template.motion == 'dynamic' &&
-      _hasLandmarkMotion(trimmed) == false &&
-      _hasLandmarkMotion(reference) == true) {
+      _lacksMotion(query, mirrored, reference)) {
+    // Keep actionable feedback when a required hand is entirely out of frame.
+    if ((_handFrames(query, 0) == 0 || _handFrames(query, 1) == 0) &&
+        activeHandSlot(reference) == null &&
+        _supportHand(reference) == null) {
+      return bad(
+        'FROZEN_INPUT',
+        measureComponents(query, reference, observedOnly: true),
+      );
+    }
     return bad('FROZEN_INPUT');
   }
+  reference = _trimIdle(reference);
   final active = activeHandSlot(reference);
   final support = active == null ? _supportHand(reference) : null;
   final observed = active == null ? reference : keepHand(reference, active);
@@ -1146,48 +1161,115 @@ int _handFrames(NormalizedClip clip, int h) {
 bool _hasPartialPose(NormalizedClip clip) =>
     clip.capture.poseCoverage > 0 && clip.capture.poseCoverage < 1;
 
-// D1 scales a palm to .15 locally and uses five palms per shoulder width (.65) for wrists.
-bool? _hasLandmarkMotion(NormalizedClip clip) {
+({double wrist, double finger, bool measured}) _motionPeaks(
+  NormalizedClip clip,
+) {
   final mixedPose = _hasPartialPose(clip);
-  var measured = false;
-  for (var d = 129; d >= 0; d--) {
-    final floor = .06 * (d < 126 ? .15 : .65 / 5);
-    var count = 0, run = 0, samples = 0;
-    var mean = 0.0, sum = 0.0, net = 0.0, travel = 0.0;
-    for (var i = d; i < clip.features.length; i += 134) {
-      if (clip.mask[i] == 0 ||
-          (d >= 126 && mixedPose && clip.mask[i - d + 130] == 0)) {
-        run = 0;
+  var wrist = 0.0, finger = 0.0, measured = false;
+  // D1 stores wrists in shoulder units (five palms) and each fingertip in its own palm units.
+  for (var d = 0; d < 130; d++) {
+    // Fingertips are landmarks 4, 8, 12, 16 and 20 in each 63-value hand.
+    if (d < 126 && (d % 63 < 12 || d % 63 % 12 > 2)) continue;
+    var start = 0, count = 0;
+    var smooth = -1.0, sparse = 0.0;
+    for (var t = 0; t <= clip.frames; t++) {
+      final i = t * 134 + d;
+      if (t < clip.frames &&
+          clip.mask[i] != 0 &&
+          !(d >= 126 && mixedPose && clip.mask[t * 134 + 130] == 0)) {
+        count++;
         continue;
       }
-      count++;
-      if (++run > 1) {
-        final step = clip.features[i] - clip.features[i - 134];
-        net += step;
-        travel += step.abs();
+      // Never bridge a gap. Short strokes use up to half the run per average.
+      final width = math.min(4, (t - start) ~/ 2);
+      var sum = 0.0, low = double.infinity, high = double.negativeInfinity;
+      for (var k = start; width > 0 && k < t; k++) {
+        sum += clip.features[k * 134 + d];
+        if (k - start >= width) sum -= clip.features[(k - width) * 134 + d];
+        if (k - start + 1 < width) continue;
+        low = math.min(low, sum);
+        high = math.max(high, sum);
       }
-      // Smooth detector jitter, restarting the mean at each gap.
-      if (run < 4) continue;
-      final value =
-          (clip.features[i] +
-              clip.features[i - 134] +
-              clip.features[i - 2 * 134] +
-              clip.features[i - 3 * 134]) /
-          4;
-      if (run == 4) mean = value;
-      final delta = value - mean;
-      mean += delta / (run - 3);
-      sum += delta * (value - mean);
-      samples++;
+      if (width > 0) {
+        final peak = (high - low) / width;
+        if (width > 1) {
+          smooth = math.max(smooth, peak);
+        } else {
+          sparse = math.max(sparse, peak);
+        }
+      }
+      start = t + 1;
     }
-    if (count < 3) continue;
-    measured = true;
-    if (sum > samples * floor * floor) return true;
-    // A short, steady stroke can have low spread. Jitter travels much farther than its net displacement.
-    if (net.abs() > math.max(2 * floor, .5 * travel)) return true;
+    // Use unsmoothed pairs only when no run supports averaging.
+    final peak = smooth >= 0 ? smooth : sparse;
+    if (d >= 126) {
+      wrist = math.max(wrist, peak / (clip.wristPalm ?? .13));
+    } else {
+      finger = math.max(finger, peak / .15);
+    }
+    if (count >= 3) measured = true;
   }
-  // Too few observations to establish stillness. Leave these clips to the tracking checks.
-  return measured ? false : null;
+  return (wrist: wrist, finger: finger, measured: measured);
+}
+
+// A noisy finger cannot substitute for a wrist stroke, or vice versa. A quarter
+// of the dominant excursion still allows a smaller, single seated repetition.
+bool _lacksMotion(
+  NormalizedClip query,
+  NormalizedClip mirrored,
+  NormalizedClip reference,
+) {
+  final expected = _motionPeaks(reference);
+  // With mostly missing shoulder anchors, only local finger motion is reliable.
+  final useWrist =
+      expected.wrist >= expected.finger &&
+      !(_hasPartialPose(query) && query.capture.poseCoverage < .5);
+  final peak = useWrist ? expected.wrist : expected.finger;
+  if (peak < .25) return false;
+  final actual = _motionPeaks(query);
+  final movement = useWrist ? actual.wrist : actual.finger;
+  if (!actual.measured || movement >= .25 * peak) return false;
+  // Gaps can hide the peak. Require a real stroke and a quarter of the template
+  // amplitude on shared observations, with strong forward agreement.
+  return movement < .12 ||
+      math.max(
+            _motionAgreement(query, reference, .25),
+            _motionAgreement(mirrored, reference, .25),
+          ) <
+          .9;
+}
+
+// Segmentation drops isolated detections at the edges. Check the same span
+// before a cropped replay can receive credit for the reverse motion.
+bool _reversedSpan(
+  NormalizedClip query,
+  NormalizedClip mirrored,
+  NormalizedClip reference,
+) {
+  bool seen(int t) =>
+      reference.mask[t * 134 + 126] != 0 || reference.mask[t * 134 + 128] != 0;
+  var a = 0, b = reference.frames - 1;
+  while (a < b && !(seen(a) && seen(a + 1))) {
+    a++;
+  }
+  while (b > a && !(seen(b) && seen(b - 1))) {
+    b--;
+  }
+  if (b - a + 1 < _minTrimmedFrames || (a == 0 && b == reference.frames - 1)) {
+    return false;
+  }
+  final span = cropReference(reference, (a, b));
+  final reverse = math.max(
+    _motionAgreement(query, span, 0, true),
+    _motionAgreement(mirrored, span, 0, true),
+  );
+  return reverse > .95 &&
+      reverse -
+              math.max(
+                _motionAgreement(query, span),
+                _motionAgreement(mirrored, span),
+              ) >
+          .03;
 }
 
 // Only remove quiet edges, never the hold between movements. Retain the camera cadence.

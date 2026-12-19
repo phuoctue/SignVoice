@@ -85,10 +85,10 @@ test('CAMSCORE6 accepts mirrored fast and slow replays in a two-second capture',
 test('CAMSCORE6 gives full tempo credit throughout the practice range', () => {
   for (const {template} of corpus) {
     const q = decodeTemplate(template);
-    for (const ratio of [.4, .5, 2, 2.5]) {
-      const result = matchSign(mirrorClip({...q,
+    for (const ratio of [.4, .5, 1, 2, 2.5]) for (const attempt of [q, mirrorClip(q)]) {
+      const result = matchSign({...attempt,
         timestampsMs: q.timestampsMs.map(ms => ms * ratio),
-        capture: {...q.capture, durationMs: q.capture.durationMs * ratio}}), template);
+        capture: {...q.capture, durationMs: q.capture.durationMs * ratio}}, template);
       assert.ok(result.passed(.5));
       assert.ok(Math.abs(result.components.tempo - 1) < 1e-12);
       assert.equal(result.components.missingHand, undefined);

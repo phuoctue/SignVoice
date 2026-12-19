@@ -35,6 +35,8 @@ export interface CaptureQuality {
 	maxHandGapMs: [number, number];
 }
 export interface NormalizedClip {
+	/** Median palm length in wrist coordinates, when available from capture. */
+	wristPalm?: number;
 	frames: number;
 	dimensions: number;
 	fps: number;

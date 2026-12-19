@@ -44,6 +44,7 @@ export function normalizeClip(
 	const values = new Float64Array(size * dims).fill(NaN),
 		mask = new Uint8Array(size * dims);
 	const fallback = handFrame(clip.frames, clip.aspect);
+	const shoulders: number[] = [];
 	const handValid: boolean[][] = [],
 		poseValid: boolean[] = [];
 	let invalid =
@@ -81,6 +82,7 @@ export function normalizeClip(
 			width > MIN_SHOULDER_WIDTH
 		);
 		poseValid.push(goodPose);
+		if (goodPose) shoulders.push(width);
 		const anchor =
 			goodPose && ax && bx ? [(ax[0] + bx[0]) / 2, (ax[1] + bx[1]) / 2] : [reflect ? clip.aspect - fallback.anchor[0] : fallback.anchor[0], fallback.anchor[1]];
 		const put = (d: number, v: number) => {
@@ -160,6 +162,7 @@ export function normalizeClip(
 	}
 	return {
 		frames: count,
+		wristPalm: .13 * fallback.width / (shoulders.sort((a, b) => a - b)[shoulders.length >> 1] ?? fallback.width),
 		dimensions: dims,
 		fps: ((size - 1) * 1000) / durationMs,
 		features,

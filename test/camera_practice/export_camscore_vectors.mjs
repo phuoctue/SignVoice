@@ -193,6 +193,15 @@ const oneHand = {
 };
 // CAMSCORE leniency: the same observed dropout features and web scores travel to Flutter.
 const { corpus: gapCorpus, replay: gapReplay } = await import(pathToFileURL(`${website}/scripts/V139-evaluate.mjs`));
+function reversed(clip) {
+  const reverse = structuredClone(clip);
+  for (let t = 0; t < clip.frames; t++) {
+    const start = (clip.frames - 1 - t) * 134;
+    for (const field of ['features', 'mask'])
+      reverse[field].set(clip[field].subarray(start, start + 134), t * 134);
+  }
+  return reverse;
+}
 for (const [i, {word, template}] of gapCorpus.entries()) {
   const key = `trackingGap${i}`;
   templates[key] = template;
@@ -204,14 +213,8 @@ for (const [i, {word, template}] of gapCorpus.entries()) {
   const reverseKey = `realReverse${i}`;
   const forwardKey = `realForward${i}`;
   queries[forwardKey] = matcher.decodeTemplate(template);
-  const reverse = matcher.decodeTemplate(template);
-  const features = reverse.features.slice(), mask = reverse.mask.slice();
-  for (let t = 0; t < reverse.frames; t++) {
-    const start = (reverse.frames - 1 - t) * 134;
-    reverse.features.set(features.subarray(start, start + 134), t * 134);
-    reverse.mask.set(mask.subarray(start, start + 134), t * 134);
-  }
-  queries[reverseKey] = reverse;
+  queries[reverseKey] = reversed(queries[forwardKey]);
+  if (i === 0) rejectBoth('rejectSegmentedReverse', reversed(queries[normalKey]), key);
   add(`real forward: ${word}`, forwardKey, key);
   add(`real reverse: ${word}`, reverseKey, key);
 }
@@ -326,6 +329,13 @@ function rejectBoth(key, query, target) {
   add(key + ' mirrored', key + 'Mirror', target);
 }
 const { ActiveSpan } = await import(pathToFileURL(`${website}/lib/sign-practice/capture/active-span.ts`));
+// A smooth but undersized stroke must fail even at the right tempo.
+const small = matcher.decodeTemplate(templates.camrev);
+for (let t = 0; t < small.frames; t++) for (let d = 126; d < 130; d++) {
+  const i = t * 134 + d;
+  small.features[i] = small.features[d] + .2 * (small.features[i] - small.features[d]);
+}
+rejectBoth('rejectLandmarkNoiseSmallStroke', small, 'camrev');
 // Keep the dynamic metadata to check the actual template motion, including a finger-only stroke.
 for (const key of ['v6StillShape', 'v6FingerOnly']) {
   const target = templates[key] = structuredClone(templates.camrev);
@@ -347,16 +357,23 @@ for (let i = 0; i < 145; i++) {
     hands: heldFrame.hands.map(hand => hand.map(([x, y, z]) => [x + (i % 2) * .004, y, z]))}, owner.aspect);
 }
 rejectBoth('rejectCaptureJitter', extract(span.finish().frames), 'trackingGap3');
-function noisyHold(amplitude, seed, gap = 0) {
+function noisyHold(amplitude, seed, gap = 0, scale = 1, dropHands = false, start = 70) {
   const noisy = new ActiveSpan('dynamic', 3500);
   const noise = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1;
+  const scaled = ([x, y, z, ...rest]) => [.5 + (x - .5) * scale, .5 + (y - .5) * scale, z * scale, ...rest];
+  const hands = heldFrame.hands.map(hand => hand.map(scaled));
+  const frames = [];
   for (let i = 0; i < 145; i++) {
-    noisy.push({...heldFrame, timestampMs: i * 1000 / 24,
-      pose: dropShoulders(heldFrame, i - 70, gap),
-      hands: heldFrame.hands.map(hand => hand.map(([x, y, z]) =>
-        [x + amplitude * noise(), y + amplitude * noise(), z]))}, owner.aspect);
+    const missing = dropHands && i >= start && i < start + gap;
+    frames.push({...heldFrame, timestampMs: i * 1000 / 24,
+      pose: dropShoulders(heldFrame, i - start, gap).map(scaled),
+      hands: hands.map(hand => missing ? null : hand.map(([x, y, z]) =>
+        [x + amplitude * noise(), y + amplitude * noise(), z]))});
+    noisy.push(frames.at(-1), owner.aspect);
   }
-  return extract(noisy.finish().frames);
+  // Even when segmentation rejects a perfectly still hold, exercise the matcher on all frames.
+  const segment = noisy.finish();
+  return extract(segment.reasons.length ? frames : segment.frames);
 }
 function dropShoulders(frame, offset, gap) {
   return frame.pose.map((p, j) => (j === 11 || j === 12) && offset >= 0 && offset < gap ? [...p.slice(0, 3), 0] : p);
@@ -366,10 +383,10 @@ for (const amplitude of [.00225, .003, .006]) {
 }
 // Pin raw replay parameters, so Flutter exercises its own capture and resampling.
 const rawGaps = [];
-function recordGap(query, gap, seed) {
+function recordGap(query, gap, seed, params) {
   for (const mirrored of [false, true]) {
     const r = matcher.matchSign(mirrored ? matcher.mirrorClip(query) : query, templates.trackingGap3);
-    rawGaps.push({gap, seed, mirrored, score: r.score, usable: r.quality.usable, reasons: r.reasons});
+    rawGaps.push({gap, seed, ...params, mirrored, score: r.score, usable: r.quality.usable, reasons: r.reasons});
   }
 }
 for (const gap of [2, 3]) {
@@ -381,6 +398,19 @@ for (const gap of [2, 3]) {
     moving.push({...frame, pose: dropShoulders(frame, i - 28, gap)}, owner.aspect);
   }
   recordGap(extract(moving.finish().frames), gap);
+}
+// Reproduce R4, then sweep both sides of it with repeatable random landmark noise.
+recordGap(noisyHold(.005, 42, 0, .5), 0, 42, {scale: .5, amplitude: .005});
+// A gap near the end leaves a noisy two-frame fragment.
+recordGap(noisyHold(.01, 115760786, 2, .3, true, 135), 2, 115760786,
+  {scale: .3, amplitude: .01, dropHands: true, start: 135});
+let state = 42;
+for (const scale of [.3, .4, .5, .7, 1, 1.5]) for (const amplitude of [0, .00225, .005, .006, .01]) {
+  for (const gap of [0, 1, 2, 3]) for (const dropHands of [false, true]) {
+    const seed = state = (Math.imul(state, 22695477) + 1) >>> 0;
+    const start = 1 + (seed >>> 8) % 140;
+    recordGap(noisyHold(amplitude, seed, gap, scale, dropHands, start), gap, seed, {scale, amplitude, dropHands, start});
+  }
 }
 // A finger detected in two different positions with a gap between them has no observed stroke.
 const interrupted = structuredClone(queries.v6StillShape);
