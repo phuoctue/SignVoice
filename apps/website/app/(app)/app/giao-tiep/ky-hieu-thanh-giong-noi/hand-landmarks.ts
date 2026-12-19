@@ -113,20 +113,21 @@ export function drawHands(canvas: HTMLCanvasElement, hands: Hand[], width: numbe
       });
     }
     for (const [x, y] of points) {
-      joints.moveTo(x * width + 4 * unit, y * height);
-      joints.arc(x * width, y * height, 4 * unit, 0, 2 * Math.PI);
+      joints.moveTo(x * width + 4.5 * unit, y * height);
+      joints.arc(x * width, y * height, 4.5 * unit, 0, 2 * Math.PI);
     }
-    // A dark outline keeps the bones visible on any background.
-    context.strokeStyle = "rgba(2, 6, 23, .6)";
-    context.lineWidth = 6 * unit;
+    // A high-contrast dark halo around colored bones and bright joints stays readable on any background.
+    context.strokeStyle = "rgba(2, 6, 23, .92)";
+    context.lineWidth = 8 * unit;
     context.stroke(bones);
+    context.lineWidth = 7 * unit;
     context.stroke(joints);
     context.strokeStyle = colors[side ?? "unknown"];
-    context.lineWidth = 3 * unit;
+    context.lineWidth = 3.5 * unit;
     context.stroke(bones);
     context.fillStyle = "#ffffff";
     context.fill(joints);
-    context.lineWidth = 2 * unit;
+    context.lineWidth = 2.2 * unit;
     context.stroke(joints);
   }
 }

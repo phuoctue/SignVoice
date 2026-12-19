@@ -102,6 +102,7 @@ export default {
   tapPause: "Tap to pause",
   pausedResume: "Paused — tap to resume",
   countdown: "Starting in {seconds} s. Tap the camera to pause.",
+  recording: "Recording…",
   captureNow: "Sign now · {seconds} s",
   noMatch: "No sign recognised. Keep your hands in the frame and tap Try again.",
   fingerHint: "Tap a word or hold up 1, 2 or 3 fingers for 0.7 seconds to choose.",

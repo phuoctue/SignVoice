@@ -100,6 +100,7 @@ export default {
   tapPause: "Chạm để tạm dừng",
   pausedResume: "Đã tạm dừng — chạm để tiếp tục",
   countdown: "Bắt đầu sau {seconds} giây. Chạm vào camera để tạm dừng.",
+  recording: "Đang ghi…",
   captureNow: "Thực hiện ký hiệu · {seconds} giây",
   noMatch: "Chưa nhận ra ký hiệu. Giữ tay trong khung hình và bấm Thử lại.",
   fingerHint: "Chạm vào từ hoặc giơ 1, 2 hay 3 ngón tay trong 0,7 giây để chọn.",
