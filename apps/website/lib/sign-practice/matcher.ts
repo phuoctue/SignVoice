@@ -925,7 +925,7 @@ function motionFailure(query: NormalizedClip, mirrored: NormalizedClip, referenc
 		const near = [0, lag, -lag];
 		// A slow capture can stop mid-phase. Require stronger agreement at a quarter-cycle shift.
 		if (follows(reference, near, .25) || follows(reference, [2 * lag, -2 * lag], .4)) return null;
-		if (span && follows(span, [0], .8)) return null;
+		if (span && follows(span, near, .4)) return null;
 		// A seated signer may show only the stroke, or one repetition.
 		const hand = activeHandSlot(reference);
 		const kept = hand === null ? reference : fillHandGaps(keepHand(reference, hand), hand);

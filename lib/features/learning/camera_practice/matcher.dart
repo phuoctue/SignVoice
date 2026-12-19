@@ -1262,7 +1262,7 @@ String? _motionFailure(
         follows(reference, [2 * lag, -2 * lag], .4)) {
       return null;
     }
-    if (span != null && follows(span, [0], .8)) return null;
+    if (span != null && follows(span, near, .4)) return null;
     // A seated signer may show only the stroke, or one repetition.
     final hand = activeHandSlot(reference);
     final kept = hand == null
