@@ -101,7 +101,6 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      'sign_camera_guide_seen': true,
       'sign_ai_mode': 'words',
     });
     final camera = _TrackedCamera();
@@ -210,7 +209,7 @@ void main() {
   testWidgets('delayed capture cannot shorten a fresh 700ms choice', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({'sign_camera_guide_seen': true});
+    SharedPreferences.setMockInitialValues({});
     final camera = _TrackedCamera();
     final socket = _Channel();
     await tester.pumpWidget(
@@ -285,9 +284,7 @@ void main() {
     testWidgets(
       'second pause cancels a restart, resume before close: $resumeEarly',
       (tester) async {
-        SharedPreferences.setMockInitialValues({
-          'sign_camera_guide_seen': true,
-        });
+        SharedPreferences.setMockInitialValues({});
         final first = _SlowCloseCamera();
         var opens = 0;
         await tester.pumpWidget(
@@ -332,7 +329,7 @@ void main() {
   testWidgets('pause, capture, select with two fingers and repeat', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({'sign_camera_guide_seen': true});
+    SharedPreferences.setMockInitialValues({});
     tester.view.physicalSize = const Size(360, 780);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);

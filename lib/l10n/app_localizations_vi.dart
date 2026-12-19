@@ -825,7 +825,8 @@ class AppLocalizationsVi extends AppLocalizations {
   String get onboardingAgain => 'Xem lại hướng dẫn bắt đầu';
 
   @override
-  String get onboardingAgainDescription => 'Mục tiêu, camera và lộ trình học';
+  String get onboardingAgainDescription =>
+      'Mục tiêu, camera, nhận diện ký hiệu và lộ trình học';
 
   @override
   String get adminArea => 'Khu vực quản trị';
@@ -8190,4 +8191,133 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get learnMissingRightHandCorrection =>
       'Tay phải chưa vào đủ khung camera: đưa cả hai tay vào khung camera; ngồi lùi ra để thấy cả hai tay.';
+
+  @override
+  String get signGuideDialogHeader => 'Bắt đầu cùng SignVoice';
+
+  @override
+  String get signGuideStepShortLabel => 'Nhận diện';
+
+  @override
+  String get signGuideStepTitle => 'Nhận diện ký hiệu';
+
+  @override
+  String get signGuideStepSubtitle =>
+      'Hướng dẫn chi tiết cách đặt máy, thực hiện ký hiệu, chọn kết quả và ghép câu.';
+
+  @override
+  String get signGuideButtonLabel => 'Hướng dẫn';
+
+  @override
+  String get signGuideButtonTooltip => 'Hướng dẫn nhận diện ký hiệu';
+
+  @override
+  String get signGuideClose => 'Đóng';
+
+  @override
+  String get signGuidePrepareTitle => 'Chuẩn bị';
+
+  @override
+  String get signGuidePrepareBody =>
+      'Đặt máy ngang ngực, cách ~0,8–1,2 m; khung hình thấy từ đầu đến bụng và cả hai tay; ánh sáng chiếu từ phía trước, tránh ngồi ngược sáng; nền càng gọn càng tốt; tay áo không che cổ tay.';
+
+  @override
+  String get signGuideCameraTitle => 'Bật camera';
+
+  @override
+  String get signGuideCameraBody =>
+      'Bấm “Cho phép camera”, thiết bị hỏi quyền thì chọn Cho phép. Khi hình camera hiện lên là sẵn sàng (trên điện thoại hỗ trợ và khi bật hiển thị khung xương, khung xương tay sẽ hiện trên tay).';
+
+  @override
+  String get signGuideRoundTitle => 'Một lượt nhận diện';
+
+  @override
+  String get signGuideRoundBody =>
+      'Đếm 3‑2‑1 → máy ghi trong khoảng 3 giây: làm trọn MỘT ký hiệu với tốc độ bình thường, bắt đầu và kết thúc với tay ở tư thế nghỉ.';
+
+  @override
+  String get signGuideSelectTitle => 'Chọn kết quả';
+
+  @override
+  String get signGuideSelectBody =>
+      'Hiện tối đa 3 kết quả. Chạm vào kết quả để chọn ngay. Trên điện thoại hỗ trợ, bạn có thể giơ 1 / 2 / 3 ngón (chỉ để một tay trong khung, hướng lòng bàn tay về camera: 1 = ngón trỏ, 2 = trỏ + giữa, 3 = trỏ + giữa + áp út) và giữ khoảng 1 giây đến khi vòng tròn quanh số đầy; nếu không, chạm vào kết quả. Không đúng kết quả nào thì bấm “Thử lại”.';
+
+  @override
+  String get signGuideSentenceTitle => 'Ghép câu & tạm dừng';
+
+  @override
+  String get signGuideSentenceBody =>
+      'Từ được chọn vào câu và máy tự sang lượt tiếp; chạm vào màn camera lúc đang đếm để tạm dừng, chạm lần nữa để tiếp tục. Xong thì bấm “Phát giọng nói” (hoặc Lưu hội thoại / Dịch câu).';
+
+  @override
+  String get signGuideTroubleshootTitle => 'Khi máy chưa nhận ra';
+
+  @override
+  String get signGuideTroubleshootBody =>
+      'Đảm bảo cả hai tay nằm gọn trong khung hình (và khung xương hiện trên cả hai tay nếu điện thoại hỗ trợ); lùi xa hoặc thêm sáng; làm chậm và rõ hơn một chút; xem lại video mẫu trong Từ điển.';
+
+  @override
+  String get signGuidePrivacyLine =>
+      'Quyền riêng tư: để nhận diện, điểm bàn tay — và khi thiết bị không dò tay cục bộ hoặc dịch vụ cần ảnh cho chế độ nhận diện, khung hình từ camera — được gửi tới dịch vụ AI đã cấu hình của SignVoice; mặc định không lưu lại.';
+
+  @override
+  String get signGuideRecordBarLabel => 'Đang ghi ký hiệu';
+
+  @override
+  String get signGuideFinger1 => 'Ngón trỏ';
+
+  @override
+  String get signGuideFinger2 => 'Trỏ + giữa';
+
+  @override
+  String get signGuideFinger3 => 'Trỏ + giữa + áp út';
+
+  @override
+  String firstRunStepPill(int current, int total) {
+    return 'Bước $current/$total';
+  }
+
+  @override
+  String firstRunProgressSemantics(int current, int total) {
+    return 'Tiến độ hướng dẫn bắt đầu: bước $current trên $total';
+  }
+
+  @override
+  String get firstRunSkipTour => 'Bỏ qua hướng dẫn';
+
+  @override
+  String get firstRunSkipStep => 'Bỏ qua bước này';
+
+  @override
+  String get firstRunBack => 'Quay lại';
+
+  @override
+  String get firstRunContinue => 'Tiếp tục';
+
+  @override
+  String get firstRunSaveAndContinue => 'Lưu và tiếp tục';
+
+  @override
+  String get firstRunSaving => 'Đang lưu…';
+
+  @override
+  String get firstRunStartLearning => 'Bắt đầu học';
+
+  @override
+  String get cameraPermissionGuideTitle => 'Hướng dẫn cấp quyền';
+
+  @override
+  String get cameraPermissionGuideNative =>
+      'Bật quyền Camera trong Cài đặt rồi quay lại bấm Thử lại.';
+
+  @override
+  String get cameraPermissionGuideWeb =>
+      '1. Bấm Cho phép camera rồi chọn Cho phép khi thiết bị hỏi.\n2. Nếu đã chặn: mở Cài đặt trang web → Camera → Cho phép rồi thử lại.';
+
+  @override
+  String get cameraOpenSettings => 'Mở Cài đặt';
+
+  @override
+  String get cameraOpenSettingsFailed =>
+      'Chưa mở được Cài đặt. Hãy mở Cài đặt của thiết bị.';
 }

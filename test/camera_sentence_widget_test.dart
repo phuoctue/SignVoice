@@ -91,7 +91,7 @@ void main() {
   final calls = <MethodCall>[];
 
   setUp(() {
-    SharedPreferences.setMockInitialValues({'sign_camera_guide_seen': true});
+    SharedPreferences.setMockInitialValues({});
     calls.clear();
     binding.defaultBinaryMessenger.setMockMethodCallHandler(tts, (call) async {
       calls.add(call);

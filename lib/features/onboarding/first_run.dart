@@ -6,9 +6,11 @@ import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/navigation.dart';
+import '../../l10n/l10n.dart';
 import '../../providers/auth_provider.dart';
 import '../../services/learning/first_run_store.dart';
 import '../../services/learning/learning_service.dart';
+import 'sign_recognition_guide.dart';
 
 export '../../services/learning/first_run_store.dart';
 
@@ -193,25 +195,34 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
   final heading = FocusNode();
   final scrollController = ScrollController();
 
-  static const steps = [
-    _StepMeta(
-      shortLabel: 'Mục tiêu',
-      title: 'Chọn mục tiêu mỗi ngày',
-      subtitle:
-          'Một chút mỗi ngày. Bạn có thể đổi mục tiêu trong Tiến độ học tập.',
-    ),
-    _StepMeta(
-      shortLabel: 'Camera',
-      title: 'Làm quen với camera',
-      subtitle: 'Camera giúp bạn đối chiếu động tác với video mẫu khi luyện tập.',
-    ),
-    _StepMeta(
-      shortLabel: 'Lộ trình & Thưởng',
-      title: 'Lộ trình học của bạn',
-      subtitle:
-          'Học đều từng bước ngắn và tích lũy phần thưởng qua mỗi cột mốc.',
-    ),
-  ];
+  List<_StepMeta> _stepsFor(BuildContext context) {
+    final l10n = context.l10n;
+    return [
+      const _StepMeta(
+        shortLabel: 'Mục tiêu',
+        title: 'Chọn mục tiêu mỗi ngày',
+        subtitle:
+            'Một chút mỗi ngày. Bạn có thể đổi mục tiêu trong Tiến độ học tập.',
+      ),
+      const _StepMeta(
+        shortLabel: 'Camera',
+        title: 'Làm quen với camera',
+        subtitle:
+            'Camera giúp bạn đối chiếu động tác với video mẫu khi luyện tập.',
+      ),
+      _StepMeta(
+        shortLabel: l10n.signGuideStepShortLabel,
+        title: l10n.signGuideStepTitle,
+        subtitle: l10n.signGuideStepSubtitle,
+      ),
+      const _StepMeta(
+        shortLabel: 'Lộ trình & Thưởng',
+        title: 'Lộ trình học của bạn',
+        subtitle:
+            'Học đều từng bước ngắn và tích lũy phần thưởng qua mỗi cột mốc.',
+      ),
+    ];
+  }
 
   static const goals = [
     _GoalPreset(
@@ -364,17 +375,16 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
         : const Duration(milliseconds: 200);
     final textScale = media.textScaler.scale(14) / 14;
     final compactArt = media.size.width < 380 && textScale >= 1.75;
+    final steps = _stepsFor(context);
     final current = steps[step];
     const buttonStyle = ButtonStyle(
       minimumSize: WidgetStatePropertyAll(Size(48, 48)),
     );
 
-    final surfaceCard = dark
-        ? const Color(0xFF0F172A)
-        : scheme.surface;
+    final surfaceCard = scheme.surface;
     final elevatedBg = dark
-        ? const Color(0xFF172038)
-        : const Color(0xFFF8FAFC);
+        ? scheme.surfaceContainerHigh
+        : scheme.surfaceContainerLow;
 
     return PopScope(
       canPop: false,
@@ -401,6 +411,7 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
             children: [
               _buildStepperHeader(
                 context,
+                stepCount: steps.length,
                 elevatedBg: elevatedBg,
                 motionDuration: motionDuration,
                 buttonStyle: buttonStyle,
@@ -449,7 +460,8 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
                             elevatedBg: elevatedBg,
                             buttonStyle: buttonStyle,
                           ),
-                        if (step == 2)
+                        if (step == 2) const SignRecognitionGuideContent(),
+                        if (step == 3)
                           _buildRoadmapAndRewardsStep(
                             context,
                             dark: dark,
@@ -462,6 +474,7 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
               ),
               _buildStickyFooter(
                 context,
+                stepCount: steps.length,
                 elevatedBg: elevatedBg,
                 buttonStyle: buttonStyle,
               ),
@@ -474,13 +487,15 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
 
   Widget _buildStepperHeader(
     BuildContext context, {
+    required int stepCount,
     required Color elevatedBg,
     required Duration motionDuration,
     required ButtonStyle buttonStyle,
   }) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final progress = (step + 1) / steps.length;
+    final l10n = context.l10n;
+    final progress = (step + 1) / stepCount;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 8, 8, 10),
@@ -506,7 +521,7 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
                 children: [
                   Flexible(
                     child: Text(
-                      'Bắt đầu cùng SignVoice',
+                      l10n.signGuideDialogHeader,
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: scheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
@@ -524,7 +539,7 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
-                      'Bước ${step + 1}/${steps.length}',
+                      l10n.firstRunStepPill(step + 1, stepCount),
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: scheme.onPrimaryContainer,
                         fontWeight: FontWeight.w700,
@@ -541,18 +556,17 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
                   visualDensity: VisualDensity.compact,
                 ),
                 onPressed: widget.close,
-                child: const Text('Bỏ qua hướng dẫn'),
+                child: Text(l10n.firstRunSkipTour),
               ),
             ],
           ),
           const SizedBox(height: 6),
           Semantics(
-            label:
-                'Tiến độ hướng dẫn bắt đầu: bước ${step + 1} trên ${steps.length}',
+            label: l10n.firstRunProgressSemantics(step + 1, stepCount),
             value: '${(progress * 100).round()}%',
             child: Row(
               children: [
-                for (var i = 0; i < steps.length; i++) ...[
+                for (var i = 0; i < stepCount; i++) ...[
                   ExcludeSemantics(
                     child: Container(
                       width: 18,
@@ -590,7 +604,7 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
                             ),
                     ),
                   ),
-                  if (i < steps.length - 1) ...[
+                  if (i < stepCount - 1) ...[
                     const SizedBox(width: 6),
                     Expanded(
                       child: ClipRRect(
@@ -607,10 +621,7 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
                               decoration: BoxDecoration(
                                 borderRadius: BorderRadius.circular(999),
                                 gradient: LinearGradient(
-                                  colors: [
-                                    scheme.primary,
-                                    const Color(0xFF14B8A6),
-                                  ],
+                                  colors: [scheme.primary, scheme.secondary],
                                 ),
                               ),
                             ),
@@ -638,15 +649,23 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final gradientColors = switch (step) {
-      0 => dark
-          ? [const Color(0xFF172554), const Color(0xFF13203C)]
-          : [const Color(0xFFEFF6FF), const Color(0xFFF8FAFC)],
-      1 => dark
-          ? [const Color(0xFF0E2C33), const Color(0xFF13203C)]
-          : [const Color(0xFFE6F6F3), const Color(0xFFF8FAFC)],
+      0 || 2 => [
+        Color.alphaBlend(
+          scheme.primaryContainer.withValues(alpha: dark ? 0.5 : 0.75),
+          scheme.surface,
+        ),
+        scheme.surface,
+      ],
+      1 => [
+        Color.alphaBlend(
+          scheme.secondaryContainer.withValues(alpha: dark ? 0.45 : 0.65),
+          scheme.surface,
+        ),
+        scheme.surface,
+      ],
       _ => dark
-          ? [const Color(0xFF2B2216), const Color(0xFF171E36)]
-          : [const Color(0xFFFEF3C7), const Color(0xFFF8FAFC)],
+          ? [const Color(0xFF2B2216), scheme.surface]
+          : [const Color(0xFFFEF3C7), scheme.surface],
     };
 
     return Container(
@@ -694,13 +713,16 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
           ),
           if (!compactArt) ...[
             const SizedBox(width: 10),
-            ExcludeSemantics(
-              child: SizedBox(
-                width: 52,
-                height: 52,
-                child: CustomPaint(painter: _HeroArtPainter(step: step)),
+            if (step == 2)
+              const SignGuideHeroArt()
+            else
+              ExcludeSemantics(
+                child: SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: CustomPaint(painter: _HeroArtPainter(step: step)),
+                ),
               ),
-            ),
           ],
         ],
       ),
@@ -1257,20 +1279,22 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
 
   Widget _buildStickyFooter(
     BuildContext context, {
+    required int stepCount,
     required Color elevatedBg,
     required ButtonStyle buttonStyle,
   }) {
     final scheme = Theme.of(context).colorScheme;
+    final l10n = context.l10n;
     final secondaryButton = step > 0
         ? OutlinedButton(
             style: buttonStyle,
             onPressed: () => next(step - 1),
-            child: const Text('Quay lại'),
+            child: Text(l10n.firstRunBack),
           )
         : TextButton(
             style: buttonStyle,
             onPressed: () => next(1),
-            child: const Text('Bỏ qua bước này'),
+            child: Text(l10n.firstRunSkipStep),
           );
 
     final primaryButton = FilledButton(
@@ -1279,17 +1303,17 @@ class _FirstRunDialogState extends State<FirstRunDialog> {
           ? null
           : () => step == 0
                 ? save()
-                : step == 1
-                ? next(2)
+                : step < stepCount - 1
+                ? next(step + 1)
                 : (widget.onComplete ?? widget.close)(),
       child: Text(
         step == 0
             ? saving
-                  ? 'Đang lưu…'
-                  : 'Lưu và tiếp tục'
-            : step == 1
-            ? 'Tiếp tục'
-            : 'Bắt đầu học',
+                  ? l10n.firstRunSaving
+                  : l10n.firstRunSaveAndContinue
+            : step < stepCount - 1
+            ? l10n.firstRunContinue
+            : l10n.firstRunStartLearning,
       ),
     );
 

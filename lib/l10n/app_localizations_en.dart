@@ -831,7 +831,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingAgain => 'View the getting started guide';
 
   @override
-  String get onboardingAgainDescription => 'Goals, camera and learning path';
+  String get onboardingAgainDescription =>
+      'Goals, camera, sign recognition and learning path';
 
   @override
   String get adminArea => 'Administration';
@@ -8505,4 +8506,133 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get learnMissingRightHandCorrection =>
       'Right hand is not fully in the camera frame: bring both hands into the frame; sit back so both hands are visible.';
+
+  @override
+  String get signGuideDialogHeader => 'Get started with SignVoice';
+
+  @override
+  String get signGuideStepShortLabel => 'Sign';
+
+  @override
+  String get signGuideStepTitle => 'Sign recognition';
+
+  @override
+  String get signGuideStepSubtitle =>
+      'Detailed steps for positioning the camera, signing, picking results, and building sentences.';
+
+  @override
+  String get signGuideButtonLabel => 'Guide';
+
+  @override
+  String get signGuideButtonTooltip => 'Sign recognition guide';
+
+  @override
+  String get signGuideClose => 'Close';
+
+  @override
+  String get signGuidePrepareTitle => 'Prepare';
+
+  @override
+  String get signGuidePrepareBody =>
+      'Place your device at chest height, ~0.8–1.2 m away, framing your head to waist and both hands; light from the front and avoid backlighting; keep the background tidy and sleeves clear of your wrists.';
+
+  @override
+  String get signGuideCameraTitle => 'Turn on the camera';
+
+  @override
+  String get signGuideCameraBody =>
+      'Tap “Allow camera” and choose Allow when your device asks for permission. Once the camera feed appears, you are ready (on supported phones with skeleton display enabled, a hand skeleton also appears over your hands).';
+
+  @override
+  String get signGuideRoundTitle => 'One recognition round';
+
+  @override
+  String get signGuideRoundBody =>
+      'Count down 3‑2‑1 → recording runs for about 3 seconds: perform ONE complete sign at normal speed, starting and ending with your hands at rest.';
+
+  @override
+  String get signGuideSelectTitle => 'Pick a result';
+
+  @override
+  String get signGuideSelectBody =>
+      'Up to 3 results appear. Tap a result to select it right away. On supported phones, you can hold up 1 / 2 / 3 fingers (one hand in frame, palm toward the camera: 1 = index, 2 = index + middle, 3 = index + middle + ring) for about 1 second until the ring around the number fills; otherwise, tap a result. If none match, tap “Retry”.';
+
+  @override
+  String get signGuideSentenceTitle => 'Build a sentence & pause';
+
+  @override
+  String get signGuideSentenceBody =>
+      'The chosen word joins your sentence and the next round starts automatically; tap the camera during the countdown to pause, and tap again to resume. When finished, tap “Speak aloud” (or Save / Translate sentence).';
+
+  @override
+  String get signGuideTroubleshootTitle => 'If a sign is not recognized';
+
+  @override
+  String get signGuideTroubleshootBody =>
+      'Make sure both hands are fully in frame (and the hand skeleton appears on both hands on supported phones); step back slightly or add front lighting; sign a bit slower and clearer; or review the sample video in the Dictionary.';
+
+  @override
+  String get signGuidePrivacyLine =>
+      'Privacy: to recognize signs, hand points — and camera frames when the device has no on-device hand detector or the service needs frames for the active mode — are sent to the configured SignVoice AI service; they are not stored by default.';
+
+  @override
+  String get signGuideRecordBarLabel => 'Recording sign';
+
+  @override
+  String get signGuideFinger1 => 'Index';
+
+  @override
+  String get signGuideFinger2 => 'Index + middle';
+
+  @override
+  String get signGuideFinger3 => 'Index + middle + ring';
+
+  @override
+  String firstRunStepPill(int current, int total) {
+    return 'Step $current/$total';
+  }
+
+  @override
+  String firstRunProgressSemantics(int current, int total) {
+    return 'Getting-started progress: step $current of $total';
+  }
+
+  @override
+  String get firstRunSkipTour => 'Skip the tour';
+
+  @override
+  String get firstRunSkipStep => 'Skip this step';
+
+  @override
+  String get firstRunBack => 'Back';
+
+  @override
+  String get firstRunContinue => 'Continue';
+
+  @override
+  String get firstRunSaveAndContinue => 'Save and continue';
+
+  @override
+  String get firstRunSaving => 'Saving…';
+
+  @override
+  String get firstRunStartLearning => 'Start learning';
+
+  @override
+  String get cameraPermissionGuideTitle => 'Permission guide';
+
+  @override
+  String get cameraPermissionGuideNative =>
+      'Enable Camera permission in Settings, then come back and tap Retry.';
+
+  @override
+  String get cameraPermissionGuideWeb =>
+      '1. Tap Allow camera and choose Allow when prompted.\n2. If blocked: open Site settings → Camera → Allow, then try again.';
+
+  @override
+  String get cameraOpenSettings => 'Open Settings';
+
+  @override
+  String get cameraOpenSettingsFailed =>
+      'Couldn\'t open Settings. Please open your device settings.';
 }

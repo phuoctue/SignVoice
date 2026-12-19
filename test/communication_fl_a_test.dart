@@ -94,7 +94,7 @@ void main() {
   });
 
   testWidgets(
-    'camera: first-time guide shows once, compact controls and result visible without scroll',
+    'camera: no inline guide box, "?" button opens guide dialog, compact controls and result visible without scroll',
     (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1;
@@ -124,24 +124,27 @@ void main() {
       await tester.pumpWidget(buildApp());
       await tester.pumpAndSettle();
 
-      // (3) First-time guide appears once with required content; no fixed guide/privacy links.
-      expect(find.byKey(const ValueKey('camera-first-guide')), findsOneWidget);
-      expect(find.textContaining('Giữ mặt và cả hai tay'), findsOneWidget);
-      expect(find.text('tay trái'), findsOneWidget);
-      expect(find.text('tay phải'), findsOneWidget);
-      expect(
-        find.textContaining('gửi tới dịch vụ AI, không lưu'),
-        findsOneWidget,
-      );
+      // (3) Old inline first-time guide is removed; compact '?' guide trigger opens full 7-section dialog.
+      expect(find.byKey(const ValueKey('camera-first-guide')), findsNothing);
+      expect(find.byKey(const ValueKey('camera-guide-dismiss')), findsNothing);
       expect(find.text('Hướng dẫn và cài đặt nhận diện'), findsNothing);
       expect(find.text('Tìm hiểu thêm'), findsNothing);
+      expect(find.byKey(const ValueKey('camera-guide-trigger')), findsOneWidget);
 
-      // Dismiss guide and verify persisted.
-      await tester.tap(find.byKey(const ValueKey('camera-guide-dismiss')));
+      await tester.tap(find.byKey(const ValueKey('camera-guide-trigger')));
       await tester.pumpAndSettle();
-      expect(find.byKey(const ValueKey('camera-first-guide')), findsNothing);
-      final prefs = await SharedPreferences.getInstance();
-      expect(prefs.getBool('sign_camera_guide_seen'), isTrue);
+      expect(find.byKey(const ValueKey('sign-guide-dialog')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('sign-recognition-guide-content')),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('điểm bàn tay'),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('sign-guide-done')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sign-guide-dialog')), findsNothing);
 
       // Start camera.
       await tester.tap(find.text('Cho phép camera'));
