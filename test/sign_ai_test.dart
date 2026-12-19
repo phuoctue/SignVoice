@@ -5,10 +5,25 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sign_voice/features/recognition/live_camera_screen.dart';
+import 'package:sign_voice/services/api/sign_stream_connection.dart';
 import 'package:sign_voice/services/sign_ai/camera_types.dart';
 import 'package:sign_voice/services/sign_ai/sign_ai_config.dart';
 
 void main() {
+  test('bare API origin uses authenticated sign proxy on the LAN', () async {
+    for (final path in ['', '/', '/sign-ai/']) {
+      final socket = await signStreamSocketUri(
+        serviceUrl: 'http://192.168.110.20:3013$path',
+        gatewayUrl: 'http://192.168.110.20:3013/sign-ai',
+        ticketLoader: () async => 'once',
+      );
+      expect(
+        socket.toString(),
+        'ws://192.168.110.20:3013/sign-ai/v1/stream?ticket=once',
+      );
+    }
+  });
+
   test('frame transport preserves timestamp, rotation and plane bytes', () {
     final frame = CapturedFrame(
       {'format': 'yuv420', 'width': 32, 'height': 24, 'rotation': 270},

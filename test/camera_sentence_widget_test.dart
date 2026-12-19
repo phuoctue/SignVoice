@@ -391,9 +391,12 @@ void main() {
           await tester.tap(find.byKey(const ValueKey('camera-allow-button')));
           await tester.pumpAndSettle();
           final old = channels.single;
+          await tester.pump(const Duration(seconds: 3));
           old.result('B', [
             {'label': 'B', 'score': .9},
           ]);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 3200));
           await tester.pumpAndSettle();
           final candidate = find.byKey(const ValueKey('camera-candidate-B'));
           final staleChoice = tester.widget<ActionChip>(candidate).onPressed!;
@@ -443,9 +446,12 @@ void main() {
           preferences.write.complete();
           await tester.pumpAndSettle();
           expect(channels, hasLength(2));
+          await tester.pump(const Duration(seconds: 3));
           channels.last.result('A', [
             {'label': 'A', 'score': .9},
           ]);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 3200));
           await tester.pumpAndSettle();
           final fresh = find.byKey(const ValueKey('camera-candidate-A'));
           await tester.ensureVisible(fresh);
@@ -503,12 +509,15 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const ValueKey('camera-allow-button')));
         await tester.pumpAndSettle();
+        await tester.pump(const Duration(seconds: 3));
         channel.result('A', [
           {'label': 'A', 'score': .8},
           {'label': 'cảm ơn', 'score': .1},
           {'label': 'C', 'score': .06},
           {'label': 'D', 'score': .04},
         ]);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 3200));
         await tester.pumpAndSettle();
         final candidate = find.byKey(const ValueKey('camera-candidate-cảm ơn'));
         await tester.ensureVisible(candidate);
@@ -532,11 +541,15 @@ void main() {
           find.byKey(const ValueKey('camera-candidate-cảm ơn')),
           findsNothing,
         );
-        // A different confirmation without scores cannot inherit the prior shortlist.
+        // Let the suggestions asset load outside the simulated camera clock.
         await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 850)),
+          () => Future<void>.delayed(const Duration(milliseconds: 100)),
         );
+        // A different confirmation without scores cannot inherit the prior shortlist.
+        await tester.pump(const Duration(seconds: 3));
         channel.result('E');
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 3200));
         await tester.pumpAndSettle();
         expect(
           find.byKey(const ValueKey('camera-candidate-E')),
@@ -665,12 +678,15 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('camera-allow-button')));
       await tester.pumpAndSettle();
 
+      await tester.pump(const Duration(seconds: 3));
       channel.result('xin chào', [
         {'label': 'xin chào', 'score': 0.86},
         {'label': 'bạn', 'score': 0.09},
         {'label': 'khỏe', 'score': 0.03},
         {'label': 'cảm ơn', 'score': 0.02},
       ]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 3200));
       await tester.pumpAndSettle();
 
       expect(find.byTooltip('Đọc tiếng Việt'), findsOneWidget);

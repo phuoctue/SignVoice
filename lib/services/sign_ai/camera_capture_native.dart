@@ -43,6 +43,7 @@ class NativeSignCamera implements SignCamera, LocalTrackingCamera {
   Future<void> initialize() async {
     try {
       final devices = await availableCameras();
+      if (_closed) return;
       if (devices.isEmpty) {
         throw StateError('Không tìm thấy camera trên thiết bị.');
       }
