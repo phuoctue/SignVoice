@@ -613,9 +613,9 @@ function motionAgreement(q: NormalizedClip, r: NormalizedClip, minAmplitude = 0,
    if (q.mask[i] && r.mask[j]) { qa += q.features[i]; ra += r.features[j]; count++; }
   }
   // Chance correlations grow as shared observations disappear.
-  if (lag !== undefined && count < Math.min(MIN_TRIMMED_FRAMES, q.frames)) continue;
+  if (lag !== undefined && count < 3) continue;
   qa /= Math.max(1, count); ra /= Math.max(1, count);
-  const weight = lag === undefined ? 1 : Math.min(1, Math.sqrt(count / 16));
+  const weight = lag === undefined ? 1 : Math.min(1, Math.sqrt(count / 20));
   for (let t = start; t < end; t++) {
    const i = t * 134 + d;
    const j = reverse ? (r.frames - 1 - t) * 134 + d : i + offset * 134;
@@ -777,10 +777,11 @@ export function matchSign(
 		if ((reverse > 1 - 1e-10 && forward < 1 - 1e-10) || reverse - forward > .03)
 			return result(Infinity, unusable, ["REVERSED_PHASE"], scale);
 	}
-	if (reversedSpan(query, mirrored, reference)) return result(Infinity, unusable, ["REVERSED_PHASE"], scale);
+	const span = visibleSpan(reference);
+	if (span && reversedSpan(query, mirrored, span)) return result(Infinity, unusable, ["REVERSED_PHASE"], scale);
 	const trimmed = trimIdle(query);
 	if (trimmed.capture.durationMs < 250) return result(Infinity, unusable, ["TOO_SHORT"], scale);
-	const failure = template.motion === "dynamic" ? motionFailure(query, mirrored, reference) : null;
+	const failure = template.motion === "dynamic" ? motionFailure(query, mirrored, reference, span) : null;
 	if (failure === "FROZEN_INPUT") {
 		const frozen = result(Infinity, unusable, ["FROZEN_INPUT"], scale);
 		// Keep actionable feedback when a required hand is entirely out of frame.
@@ -907,7 +908,7 @@ function motionPeaks(clip: NormalizedClip) {
 
 // A noisy finger cannot substitute for a wrist stroke, or vice versa. A quarter
 // of the dominant excursion still allows a smaller, single seated repetition.
-function motionFailure(query: NormalizedClip, mirrored: NormalizedClip, reference: NormalizedClip) {
+function motionFailure(query: NormalizedClip, mirrored: NormalizedClip, reference: NormalizedClip, span: NormalizedClip | null) {
 	const expected = motionPeaks(reference);
 	// With mostly missing shoulder anchors, only local finger motion is reliable.
 	const useWrist = expected.wrist >= expected.finger && !(hasPartialPose(query) && query.capture.poseCoverage < .5);
@@ -924,6 +925,7 @@ function motionFailure(query: NormalizedClip, mirrored: NormalizedClip, referenc
 		const near = [0, lag, -lag];
 		// A slow capture can stop mid-phase. Require stronger agreement at a quarter-cycle shift.
 		if (follows(reference, near, .25) || follows(reference, [2 * lag, -2 * lag], .4)) return null;
+		if (span && follows(span, [0], .8)) return null;
 		// A seated signer may show only the stroke, or one repetition.
 		const hand = activeHandSlot(reference);
 		const kept = hand === null ? reference : fillHandGaps(keepHand(reference, hand), hand);
@@ -936,15 +938,17 @@ function motionFailure(query: NormalizedClip, mirrored: NormalizedClip, referenc
 		? "FROZEN_INPUT" : null;
 }
 
-// Segmentation drops isolated detections at the edges. Check the same span
-// before a cropped replay can receive credit for the reverse motion.
-function reversedSpan(query: NormalizedClip, mirrored: NormalizedClip, reference: NormalizedClip) {
+// Segmentation drops isolated edge detections in both playback directions.
+function visibleSpan(reference: NormalizedClip) {
 	const seen = (t: number) => reference.mask[t * 134 + 126] || reference.mask[t * 134 + 128];
 	let a = 0, b = reference.frames - 1;
 	while (a < b && !(seen(a) && seen(a + 1))) a++;
 	while (b > a && !(seen(b) && seen(b - 1))) b--;
-	if (b - a + 1 < MIN_TRIMMED_FRAMES || (a === 0 && b === reference.frames - 1)) return false;
-	const span = cropReference(reference, [a, b]);
+	if (b - a + 1 < MIN_TRIMMED_FRAMES || (a === 0 && b === reference.frames - 1)) return null;
+	return cropReference(reference, [a, b]);
+}
+
+function reversedSpan(query: NormalizedClip, mirrored: NormalizedClip, span: NormalizedClip) {
 	const reverse = Math.max(motionAgreement(query, span, 0, true), motionAgreement(mirrored, span, 0, true));
 	return reverse > .95 && reverse - Math.max(motionAgreement(query, span), motionAgreement(mirrored, span)) > .03;
 }

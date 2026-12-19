@@ -578,12 +578,10 @@ double _motionAgreement(
       }
     }
     // Chance correlations grow as shared observations disappear.
-    if (lag != null && count < math.min(_minTrimmedFrames, q.frames)) {
-      continue;
-    }
+    if (lag != null && count < 3) continue;
     qa /= math.max(1, count);
     ra /= math.max(1, count);
-    final weight = lag == null ? 1.0 : math.min(1.0, math.sqrt(count / 16));
+    final weight = lag == null ? 1.0 : math.min(1.0, math.sqrt(count / 20));
     for (var t = start; t < end; t++) {
       final i = t * 134 + d;
       final j = reverse ? (r.frames - 1 - t) * 134 + d : i + offset * 134;
@@ -1022,11 +1020,14 @@ MatchResult matchSign(
       return bad('REVERSED_PHASE');
     }
   }
-  if (_reversedSpan(query, mirrored, reference)) return bad('REVERSED_PHASE');
+  final span = _visibleSpan(reference);
+  if (span != null && _reversedSpan(query, mirrored, span)) {
+    return bad('REVERSED_PHASE');
+  }
   final trimmed = _trimIdle(query);
   if (trimmed.capture.durationMs < 250) return bad('TOO_SHORT');
   final failure = template.motion == 'dynamic'
-      ? _motionFailure(query, mirrored, reference)
+      ? _motionFailure(query, mirrored, reference, span)
       : null;
   if (failure == 'FROZEN_INPUT') {
     // Keep actionable feedback when a required hand is entirely out of frame.
@@ -1233,6 +1234,7 @@ String? _motionFailure(
   NormalizedClip query,
   NormalizedClip mirrored,
   NormalizedClip reference,
+  NormalizedClip? span,
 ) {
   final expected = _motionPeaks(reference);
   // With mostly missing shoulder anchors, only local finger motion is reliable.
@@ -1260,6 +1262,7 @@ String? _motionFailure(
         follows(reference, [2 * lag, -2 * lag], .4)) {
       return null;
     }
+    if (span != null && follows(span, [0], .8)) return null;
     // A seated signer may show only the stroke, or one repetition.
     final hand = activeHandSlot(reference);
     final kept = hand == null
@@ -1287,13 +1290,8 @@ String? _motionFailure(
       : null;
 }
 
-// Segmentation drops isolated detections at the edges. Check the same span
-// before a cropped replay can receive credit for the reverse motion.
-bool _reversedSpan(
-  NormalizedClip query,
-  NormalizedClip mirrored,
-  NormalizedClip reference,
-) {
+// Segmentation drops isolated edge detections in both playback directions.
+NormalizedClip? _visibleSpan(NormalizedClip reference) {
   bool seen(int t) =>
       reference.mask[t * 134 + 126] != 0 || reference.mask[t * 134 + 128] != 0;
   var a = 0, b = reference.frames - 1;
@@ -1304,9 +1302,16 @@ bool _reversedSpan(
     b--;
   }
   if (b - a + 1 < _minTrimmedFrames || (a == 0 && b == reference.frames - 1)) {
-    return false;
+    return null;
   }
-  final span = cropReference(reference, (a, b));
+  return cropReference(reference, (a, b));
+}
+
+bool _reversedSpan(
+  NormalizedClip query,
+  NormalizedClip mirrored,
+  NormalizedClip span,
+) {
   final reverse = math.max(
     _motionAgreement(query, span, 0, true),
     _motionAgreement(mirrored, span, 0, true),
