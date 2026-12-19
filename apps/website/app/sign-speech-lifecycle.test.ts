@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 import { BUILTIN_PALETTES, contrastRatio } from "../lib/themes.ts";
+import * as languages from "../lib/sign-languages.ts";
 import * as flow from "./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/sign-flow.ts";
 
 const { transformSync } = createRequire(import.meta.url)("next/dist/build/swc");
@@ -18,6 +19,9 @@ function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<s
   let status = "ready";
   let resolveTranslation: (text: string) => void = () => {};
   let translationSignal: AbortSignal | undefined;
+  let rejectTranslation = () => {};
+  const voices = ["en-US", "vi-VN"].map(lang => ({lang, localService: true}));
+  const readings: SpeechSynthesisUtterance[] = [];
   const spoken: string[] = [];
   const events: string[] = [];
   let acceptPrivacy = true;
@@ -31,7 +35,7 @@ function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<s
     window: { localStorage: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => storage.set(key, value) }, sessionStorage: { getItem: () => null, removeItem() {} },
       confirm(message: string) { events.push(message); return acceptPrivacy; },
       addEventListener() {}, removeEventListener() {},
-      speechSynthesis: { getVoices: () => [], speak: (reading: { text: string }) => spoken.push(reading.text), cancel: () => { cancellations++; } } },
+      speechSynthesis: { getVoices: () => voices, speak(reading: SpeechSynthesisUtterance) { readings.push(reading); spoken.push(reading.text); }, cancel: () => { cancellations++; } } },
     document: { hidden: false, addEventListener() {}, removeEventListener() {} },
     require(name: string) {
       if (name === "react/jsx-runtime") return { jsx, jsxs: jsx };
@@ -52,9 +56,9 @@ function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<s
       if (name.endsWith("/app-session-guard")) return { useAppAccount: () => ({ id, request: (_url: string, _decode: unknown, options: {signal: AbortSignal}) => {
         events.push(_url);
         translationSignal = options.signal;
-        return new Promise<string>(resolve => { resolveTranslation = resolve; });
+        return new Promise<string>((resolve, reject) => { resolveTranslation = resolve; rejectTranslation = reject; });
       } }) };
-      if (name.endsWith("/sign-languages")) return { dictionarySentence: (words: string[]) => words.join(" "), selectVoice() {}, voiceLocale: () => "en-US" };
+      if (name.endsWith("/sign-languages")) return languages;
       if (name.endsWith("/sign-suggestions")) return { nextSignSuggestions: () => [] };
       if (name.endsWith("/i18n/types")) return { unprefixedPath: (path: string) => path };
       return {};
@@ -74,7 +78,7 @@ function page(cameraOverrides: Record<string, unknown> = {}, storage = new Map<s
   }
   render();
   click("addToSentence");
-  return { render, find, click, spoken, events, acceptPrivacy(value: boolean) { acceptPrivacy = value; }, resolve: (text: string) => resolveTranslation(text),
+  return { render, find, click, spoken, events, readings, voices, reject: () => rejectTranslation(), acceptPrivacy(value: boolean) { acceptPrivacy = value; }, resolve: (text: string) => resolveTranslation(text),
     expire() { status = "expired"; render(); },
     get cancellations() { return cancellations; }, get signal() { return translationSignal; } };
 }
@@ -97,6 +101,39 @@ test("the duration selector saves only for the signed-in account and restores a 
   first.view.render();
   assert.equal(open("two").props.value, 3);
   assert.equal(open("one").props.value, 4.5);
+});
+
+test("translation failure and replay read the Vietnamese fallback with a Vietnamese voice", async () => {
+  const view = page({label: "bạn khỏe không"}, new Map([["signvoice.camera-settings:account", JSON.stringify({voiceLanguage: "en"})]]));
+  view.click("playSpeech");
+  const pending = view.click("translateSentence");
+  view.reject();
+  await pending;
+  assert.ok(view.find(view.render(), n => n.props.children === "usingVietnameseVoice"));
+  view.click("playSpeech");
+  assert.deepEqual(view.readings.map(r => [r.text, r.lang, r.voice?.lang]), [
+    ["how are you", "en-US", "en-US"],
+    ["bạn khỏe không", "vi-VN", "vi-VN"],
+    ["bạn khỏe không", "vi-VN", "vi-VN"],
+  ]);
+});
+
+test("missing English dictionary entry reads the original Vietnamese and explains the fallback", () => {
+  const view = page({label: "cụm từ chưa có"}, new Map([["signvoice.camera-settings:account", JSON.stringify({voiceLanguage: "en"})]]));
+  view.click("playSpeech");
+  assert.deepEqual(view.spoken, ["cụm từ chưa có"]);
+  assert.equal(view.readings[0].voice?.lang, "vi-VN");
+  assert.ok(view.find(view.render(), n => n.props.children === "usingVietnameseVoice"));
+});
+
+test("English translation uses English even with Vietnamese selected and no English voice installed", async () => {
+  const view = page({label: "xin chào"}, new Map([["signvoice.camera-settings:account", JSON.stringify({translationLanguage: "en"})]]));
+  view.voices.shift();
+  const pending = view.click("translateSentence");
+  view.resolve("Hello");
+  await pending;
+  assert.equal(view.readings[0].lang, "en-US");
+  assert.equal(view.readings[0].voice, undefined);
 });
 
 test("first translation discloses privacy before submission with settings closed", async () => {

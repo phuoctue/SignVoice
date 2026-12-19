@@ -96,7 +96,6 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
   const [autoSpeak, setAutoSpeak] = useState(false);
   const [translationLanguage, setTranslationLanguage] = useState<Language>("vi");
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
-  const fallbackNotices = useRef(new Set<Language>());
   const [guideOpen, setGuideOpen] = useState(false);
   const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [signLanguage, setSignLanguage] = useState<SignLanguage>("vsl");
@@ -294,29 +293,22 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
     return () => window.removeEventListener("keydown", onCandidateKey);
   });
 
-  const speak = useCallback((text: string) => {
-    setSpeechError("");
+  const speak = useCallback((text: string, language: Language) => {
+    setSpeechError(language === "vi" && voiceLanguage === "en" ? c("usingVietnameseVoice") : "");
     if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
       setSpeechError(c("thisBrowserDoesNotSupportReadingAloud"));
       return;
     }
     stopReading();
     const reading = new SpeechSynthesisUtterance(text);
-    const voices = window.speechSynthesis.getVoices();
-    const otherLanguage = voiceLanguage === "vi" ? "en" : "vi";
-    const requestedVoice = selectVoice(voices, voiceLanguage);
-    const voice = requestedVoice ?? selectVoice(voices, otherLanguage);
-    reading.lang = voiceLocale(requestedVoice ? voiceLanguage : voice ? otherLanguage : voiceLanguage);
+    const voice = selectVoice(window.speechSynthesis.getVoices(), language);
+    reading.lang = voiceLocale(language);
     if (voice) reading.voice = voice;
-    if (!requestedVoice && voice && !fallbackNotices.current.has(voiceLanguage)) {
-      fallbackNotices.current.add(voiceLanguage);
-      setSpeechError(otherLanguage === "en" ? c("usingEnglishVoice") : c("usingVietnameseVoice"));
-    }
     reading.onend = () => { if (utterance.current === reading) utterance.current = null; };
     reading.onerror = () => {
       if (utterance.current !== reading) return;
       utterance.current = null;
-      setSpeechError(voiceLanguage === "en" ? c("speechFailed") : c("unableToPlaySpeechCheckTheVolumeAndVietnamese"));
+      setSpeechError(language === "en" ? c("speechFailed") : c("unableToPlaySpeechCheckTheVolumeAndVietnamese"));
     };
     utterance.current = reading;
     window.speechSynthesis.speak(reading);
@@ -324,8 +316,9 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
 
   const speakWords = useCallback((items: readonly string[]) => {
     const text = dictionarySentence(items, sourceLanguage, voiceLanguage);
-    if (text === null) {setSpeechError(c("missingWord")); return;}
-    speak(text);
+    if (text !== null) speak(text, voiceLanguage);
+    else if (sourceLanguage === "vi") speak(items.join(" "), sourceLanguage);
+    else setSpeechError(c("missingWord"));
   }, [sourceLanguage, voiceLanguage, speak, c]);
   useEffect(() => {
     if (label && autoSpeak) speakWords([label]);
@@ -353,13 +346,13 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
       }, {method:"POST", body:{words:sentence, from:sourceLanguage, to:translationLanguage}, signal:controller.signal, timeoutMs:18000});
       if (controller.signal.aborted) return;
       setTranslated(text);
-      speak(text);
+      speak(text, translationLanguage);
     } catch {
       if (controller.signal.aborted) return;
       setTranslationMessage(c("fallback"));
       const fallback = dictionarySentence(sentence, sourceLanguage, translationLanguage);
-      if (fallback !== null) {setTranslated(fallback); speak(fallback);}
-      else setSpeechError(c("missingWord"));
+      if (fallback !== null) {setTranslated(fallback); speak(fallback, translationLanguage);}
+      else speakWords(sentence);
     } finally {
       if (translationRequest.current === controller) {translationRequest.current = null; setTranslating(false);}
     }
@@ -790,7 +783,7 @@ const noHands = c("placeOneOrBothHandsInTheFrame");
           {translated && phrase && <p className="camera-translation" lang={translationLanguage} role="status">{translated}</p>}
           {translationMessage && <p role="status">{translationMessage}</p>}
           <div className="camera-result-footer">
-            <button type="button" className="comm-btn comm-btn-primary camera-footer-primary" disabled={!phrase} onClick={() => translated ? speak(translated) : speakWords(sentence)}>
+            <button type="button" className="comm-btn comm-btn-primary camera-footer-primary" disabled={!phrase} onClick={() => translated ? speak(translated, translationLanguage) : speakWords(sentence)}>
               <Volume2 size={16} aria-hidden="true" />{c("playSpeech")}</button>
             <button type="button" className="comm-btn comm-btn-outline" disabled={!phrase || conversation.saving} data-testid="communicate-save-history"
               onClick={() => void conversation.save(phrase)}>
