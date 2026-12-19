@@ -253,6 +253,64 @@ void main() {
     expect(matchSign(missing, template).passed(.5), isFalse);
     expect(matchSign(missing, template).quality.usable, isFalse);
   });
+  test('CAMSCORE raw owner attempts and noisy holds agree with web', () async {
+    final process = await Process.run('node', [
+      'apps/website/scripts/camscore-raw.mjs',
+    ]);
+    expect(process.exitCode, 0, reason: process.stderr.toString());
+    final rows = jsonDecode(process.stdout as String) as List;
+    expect(rows, hasLength(12 + 4 * 21));
+    for (final row in rows) {
+      final template = templateFrom(row['template']);
+      final aspect = (row['aspect'] as num).toDouble();
+      final span = ActiveSpan(stopOnPause: false);
+      for (final frame in row['frames']) {
+        span.push(
+          LandmarkSample(
+            timestampMs: (frame['timestampMs'] as num).toDouble(),
+            hands: [
+              for (final hand in frame['hands'])
+                hand == null ? null : [for (final p in hand) doubles(p)],
+            ],
+            pose: [for (final p in frame['pose']) doubles(p)],
+          ),
+          aspect,
+        );
+      }
+      final segment = span.finish();
+      final name = row['name'] as String;
+      expect(segment.reasons, isEmpty, reason: name);
+      final clip = normalizeClip(
+        LandmarkClip(
+          frames: segment.frames,
+          fps: 24,
+          aspect: aspect,
+          mirrored: false,
+          dominantHand: 'right',
+        ),
+        frames: template.frames,
+        correctMirror: true,
+      );
+      expect(
+        clip.capture.sourceFrames,
+        row['capture']['sourceFrames'],
+        reason: name,
+      );
+      expect(
+        clip.capture.durationMs,
+        row['capture']['durationMs'],
+        reason: name,
+      );
+      for (final (i, q) in [clip, mirrorClip(clip)].indexed) {
+        final result = matchSign(q, template);
+        final web = row['results'][i];
+        expect(result.passed(.5), row['genuine'], reason: name);
+        expect(result.passed(.5), web['passed'], reason: name);
+        expect(result.score, closeTo(web['score'], 1e-6), reason: name);
+        expect(result.reasons, web['reasons'], reason: name);
+      }
+    }
+  });
   test('CAMSCORE scaled holds with random jitter and tracking gaps fail', () {
     final owner = jsonDecode(
       File(
@@ -282,7 +340,7 @@ void main() {
       final template = templateFrom(vectors['templates']['trackingGap$i']);
       final q = vectors['queries']['realForward$i'] as Map;
       final capture = q['capture'] as Map;
-      for (final ratio in [.4, 1.0, 2.5]) {
+      for (final ratio in [.4, .5, 1.0, 2.0, 2.5]) {
         final clip = clipFrom({
           ...q,
           'timestampsMs': [for (final ms in q['timestampsMs']) ms * ratio],
