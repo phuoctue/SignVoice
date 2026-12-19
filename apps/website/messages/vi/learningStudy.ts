@@ -94,7 +94,7 @@ const learningStudy = {
   "signGuide_sentence_body": "Từ được chọn vào câu và máy tự sang lượt tiếp; chạm vào màn camera lúc đang đếm để tạm dừng, chạm lần nữa để tiếp tục. Xong thì bấm “Phát giọng nói” (hoặc Lưu hội thoại / Dịch câu).",
   "signGuide_troubleshoot_title": "Khi máy chưa nhận ra",
   "signGuide_troubleshoot_body": "Kiểm tra khung xương có hiện trên cả hai tay; lùi xa hoặc thêm sáng; làm chậm và rõ hơn một chút; xem lại video mẫu trong Từ điển.",
-  "signGuidePrivacyLine": "Quyền riêng tư: Khung hình camera (và điểm tay) ở chế độ VSL có thể được gửi tới dịch vụ AI của SignVoice để nhận diện — kể cả khi chọn kết quả nếu trình duyệt không hỗ trợ bộ dò tay — và không lưu lại; chế độ ASL xử lý ngay trên trình duyệt.",
+  "signGuidePrivacyLine": "Quyền riêng tư: để nhận diện, khung hình từ camera được gửi tới dịch vụ AI của SignVoice và không được lưu lại.",
   "signGuideRecordBarLabel": "Đang ghi ký hiệu",
   "signGuideFinger1": "Ngón trỏ",
   "signGuideFinger2": "Trỏ + giữa",

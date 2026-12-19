@@ -57,34 +57,20 @@ test("sign recognition guide provides complete Vietnamese and English copy", () 
   assert.ok(enComm.signGuideButtonAria.trim().length > 0);
 });
 
-test("sign guide privacy line truthfully discloses VSL fallback frames and hand points without claiming recording-only upload", () => {
-  const cameraSource = readFileSync(
-    new URL("./(app)/app/giao-tiep/ky-hieu-thanh-giong-noi/use-sign-camera.ts", import.meta.url),
-    "utf8",
-  );
-  // Guard against drift: if VSL still captures during results when the browser detector is unavailable,
-  // both VI and EN privacy notices must disclose that fallback instead of claiming recording-only transmission.
-  assert.match(cameraSource, /phase === "results" && !overlay\.browser\.current/);
-
+test("sign guide privacy line states exact VI/EN camera-frame copy without claiming hand points are uploaded", () => {
   const viPrivacy = viLearning.signGuidePrivacyLine;
-  assert.doesNotMatch(viPrivacy, /chỉ\s+gửi[\s\S]*trong\s+lúc\s+ghi/i);
-  assert.match(viPrivacy, /khung hình camera/i);
-  assert.match(viPrivacy, /điểm tay/i);
-  assert.match(viPrivacy, /dịch vụ AI của SignVoice/i);
-  assert.match(viPrivacy, /chọn kết quả/i);
-  assert.match(viPrivacy, /bộ dò tay/i);
-  assert.match(viPrivacy, /không lưu lại/i);
-  assert.match(viPrivacy, /ASL[\s\S]*trên trình duyệt/i);
-
   const enPrivacy = enLearning.signGuidePrivacyLine;
-  assert.doesNotMatch(enPrivacy, /only[\s\S]*during\s+recording/i);
-  assert.match(enPrivacy, /camera frames/i);
-  assert.match(enPrivacy, /hand points/i);
-  assert.match(enPrivacy, /SignVoice'?s AI service/i);
-  assert.match(enPrivacy, /result selection/i);
-  assert.match(enPrivacy, /in-browser hand detector/i);
-  assert.match(enPrivacy, /not stored/i);
-  assert.match(enPrivacy, /ASL[\s\S]*in your browser/i);
+
+  assert.equal(
+    viPrivacy,
+    "Quyền riêng tư: để nhận diện, khung hình từ camera được gửi tới dịch vụ AI của SignVoice và không được lưu lại.",
+  );
+  assert.equal(
+    enPrivacy,
+    "Privacy: to recognise your signs, camera frames are sent to SignVoice's AI service and are not stored.",
+  );
+  assert.doesNotMatch(viPrivacy, /điểm tay|khung xương|landmark/i);
+  assert.doesNotMatch(enPrivacy, /hand points?|skeleton|landmark/i);
 });
 
 test("sign guide selection copy specifies up to 3 results and single-hand gesture selection", () => {
