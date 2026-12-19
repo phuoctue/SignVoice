@@ -14,7 +14,7 @@ const earlyLifetime = 10_000;
 const refreshTimeout = 5_000;
 const refreshRetryDelay = 300;
 const refreshChannelName = "signvoice-auth-refresh";
-type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; responseType?: "blob"; timeoutMs?: number };
+type ApiOptions = { method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE"; body?: unknown; signal?: AbortSignal; responseType?: "blob"; timeoutMs?: number; retryThemeFor?: string };
 /** Token broadcasts are an optimization; correctness relies on per-tab single-flight and backend grace. */
 export type RefreshCoordination = {
   channel?: Pick<BroadcastChannel, "postMessage" | "close" | "addEventListener">;
@@ -242,8 +242,10 @@ export function createAppSession(
         }
         if (signingOut && !duringLogout) throw new Error(sessionExpired);
         if (!refreshable(error.code) || attempt > 0) expire();
-        // A mutation may have side effects; only the caller can decide to submit it again.
-        if ((options?.method ?? "GET") !== "GET") throw error;
+        // Only replay explicit theme assignments. Refresh and broadcasts enforce the same owner.
+        const retryTheme = path === "/api/v1/users/settings" && options?.method === "PATCH"
+          && verified && accountId && options.retryThemeFor === accountId;
+        if ((options?.method ?? "GET") !== "GET" && !retryTheme) throw error;
         if (access === used) await refresh();
       }
     }

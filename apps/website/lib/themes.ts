@@ -1446,11 +1446,7 @@ export function shouldApplyAccountThemeSettings(
   ) {
     return false;
   }
-  if (
-    typeof accountId === "string" &&
-    state.activeAccountId !== null &&
-    accountId !== state.activeAccountId
-  ) {
+  if (!state.activeAccountId || accountId !== state.activeAccountId) {
     return false;
   }
   // Suppress stale in-flight reads when a user edit occurred after this settings request started.
@@ -1473,10 +1469,8 @@ export async function persistAccountThemeSettings(
 ): Promise<boolean> {
   try {
     await patchSettings({
-      theme: prefs.themeMode,
-      themeMode: prefs.themeMode,
-      themeKey: prefs.themeKey,
-      backgroundMotion: prefs.backgroundMotion,
+      ...patch,
+      ...(patch.themeMode !== undefined && { theme: patch.themeMode }),
     });
     return true;
   } catch (err) {
@@ -1526,6 +1520,7 @@ export function createAccountThemeSaveQueue(
   let activeAccountId: string | null = null;
   let activeSaver: ThemeAccountSaver | null = null;
   let activeToken = 0;
+  const failedFields = new Set<string>();
 
   const laneKey = (accountId: string | null) => accountId ?? "__anonymous__";
 
@@ -1554,7 +1549,7 @@ export function createAccountThemeSaveQueue(
     }
 
     lane.inFlight = true;
-    onStatus({ saving: true, saveError: false });
+    onStatus({ saving: true, saveError: failedFields.size > 0 });
 
     void (async () => {
       let ok = false;
@@ -1563,6 +1558,12 @@ export function createAccountThemeSaveQueue(
       } catch {
         ok = false;
       } finally {
+        if (isBindingActive(accountId, job.bindingToken)) {
+          for (const field of Object.keys(job.patch)) {
+            if (ok) failedFields.delete(field);
+            else failedFields.add(field);
+          }
+        }
         lane.inFlight = false;
         for (const resolve of job.waiters) resolve();
         if (lane.pending) {
@@ -1570,7 +1571,7 @@ export function createAccountThemeSaveQueue(
         } else {
           lanes.delete(key);
           if (isBindingActive(accountId, job.bindingToken)) {
-            onStatus({ saving: false, saveError: !ok });
+            onStatus({ saving: false, saveError: failedFields.size > 0 });
           }
         }
       }
@@ -1589,6 +1590,7 @@ export function createAccountThemeSaveQueue(
           cancelPending(prevAccount);
         }
         activeToken += 1;
+        failedFields.clear();
         activeAccountId = nextAccount;
         activeSaver = saver?.isSignedIn ? saver : null;
         onStatus({ saving: false, saveError: false });
@@ -1605,6 +1607,7 @@ export function createAccountThemeSaveQueue(
       if (activeSaver !== saver) return false;
       cancelPending(activeAccountId);
       activeToken += 1;
+      failedFields.clear();
       activeAccountId = null;
       activeSaver = null;
       onStatus({ saving: false, saveError: false });
@@ -1619,6 +1622,7 @@ export function createAccountThemeSaveQueue(
         }
       }
       activeToken += 1;
+      failedFields.clear();
       activeAccountId = null;
       activeSaver = null;
     },
@@ -1660,7 +1664,7 @@ export function createAccountThemeSaveQueue(
           };
         }
         if (lane.inFlight) {
-          onStatus({ saving: true, saveError: false });
+          onStatus({ saving: true, saveError: failedFields.size > 0 });
         } else {
           drain(key, accountId);
         }

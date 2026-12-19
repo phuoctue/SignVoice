@@ -64,7 +64,7 @@ test("layout inline themeScript applies allowlisted font-size and ignores legacy
   assert.match(layout, /<script nonce=\{nonce\} dangerouslySetInnerHTML=\{\{ __html: themeScript \}\} \/>/);
 });
 
-test("display-prefs parses allowlisted font sizes and clears user display prefs while keeping theme", () => {
+test("display-prefs parses allowlisted font sizes and clears user display prefs including theme on logout", () => {
   assert.equal(parseFontSize("20"), 20);
   assert.equal(parseFontSize("12"), 12);
   assert.equal(parseFontSize("24"), 24);
@@ -75,6 +75,9 @@ test("display-prefs parses allowlisted font sizes and clears user display prefs 
     ["signvoice-font-size", "20"],
     ["signvoice-contrast", "high"],
     ["signvoice-theme", "dark"],
+    ["signvoice-appearance-theme", "sen-hong"],
+    ["signvoice-theme-resolved", "cached"],
+    ["signvoice-bg-motion", "0"],
   ]);
   const store = {
     getItem: (key: string) => entries.get(key) ?? null,
@@ -84,14 +87,15 @@ test("display-prefs parses allowlisted font sizes and clears user display prefs 
   clearDisplayPrefs(store);
   assert.equal(entries.has("signvoice-font-size"), false);
   assert.equal(entries.has("signvoice-contrast"), false);
-  assert.equal(entries.get("signvoice-theme"), "dark");
+  assert.equal(entries.size, 0);
 
+  entries.set("signvoice-theme", "dark");
   entries.set("signvoice-font-size", "22");
   entries.set("signvoice-contrast", "high");
   assert.equal(publishSession(store, { id: "a".repeat(24), role: "USER" }), true);
   assert.equal(entries.has("signvoice-font-size"), false);
   assert.equal(entries.has("signvoice-contrast"), false);
-  assert.equal(entries.get("signvoice-theme"), "dark");
+  assert.equal(entries.has("signvoice-theme"), false);
 });
 
 test("headers keep the dictionary link beside the bell and leave the theme to the appearance settings", () => {

@@ -1,4 +1,5 @@
-import { record } from "./auth-session.ts";
+import type { UserThemePreferences } from "./themes.ts";
+import { clearThemeCache, record } from "./auth-session.ts";
 
 export const THEME_KEY = "signvoice-theme";
 export const FONT_SIZE_KEY = "signvoice-font-size";
@@ -18,9 +19,13 @@ const LEGACY_CONTRAST_KEY = "signvoice-contrast";
 
 let changes = 0;
 let themeEditSeq = 0;
+const editedAt = { themeMode: 0, themeKey: 0, backgroundMotion: 0 };
 
-export function markThemePreferenceEdited(): number {
+export function markThemePreferenceEdited(patch: Partial<UserThemePreferences>): number {
   themeEditSeq += 1;
+  if (patch.themeMode !== undefined) editedAt.themeMode = themeEditSeq;
+  if (patch.themeKey !== undefined) editedAt.themeKey = themeEditSeq;
+  if (patch.backgroundMotion !== undefined) editedAt.backgroundMotion = themeEditSeq;
   return themeEditSeq;
 }
 
@@ -60,16 +65,23 @@ export async function loadDisplayPrefs(
       applyDisplayPrefs(fontSize);
     }
     if (
-      themeEditSeq === themeBefore &&
       typeof window !== "undefined" &&
       typeof window.dispatchEvent === "function"
     ) {
+      // Keep late server values for fields the member did not edit during this read.
+      const settings = { ...row };
+      if (editedAt.themeMode > themeBefore) {
+        delete settings.theme;
+        delete settings.themeMode;
+      }
+      if (editedAt.themeKey > themeBefore) delete settings.themeKey;
+      if (editedAt.backgroundMotion > themeBefore) delete settings.backgroundMotion;
       window.dispatchEvent(
         new CustomEvent(ACCOUNT_THEME_SETTINGS_EVENT, {
           detail: {
-            settings: row,
+            settings,
             accountId: accountId ?? null,
-            editSeq: themeBefore,
+            editSeq: themeEditSeq,
           },
         }),
       );
@@ -176,8 +188,12 @@ export function syncDisplayPrefsFromStorage() {
   dispatchPrefEvent(DISPLAY_PREFS_EVENT);
 }
 
+export const THEME_RESET_EVENT = "signvoice:theme-reset";
+
 export function clearDisplayPrefs(store?: Pick<Storage, "removeItem">) {
   changes++;
+  clearThemeCache(store);
+  dispatchPrefEvent(THEME_RESET_EVENT);
   if (typeof document !== "undefined") {
     document.documentElement.style.removeProperty("--app-font-scale");
     delete document.documentElement.dataset.contrast;

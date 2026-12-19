@@ -125,7 +125,7 @@ test("intro session helpers isolate home and login flags and honour reduced moti
   assert.equal(shouldPlayIntro("home", { getItem: () => { throw new Error("denied"); } }, false), false);
 });
 
-test("layout bootstrap script applies theme, scale, contrast, motion, and first-visit intro before first paint", () => {
+test("layout bootstrap ignores the previous account mode and applies default theme, scale, contrast, motion, and first-visit intro before first paint", () => {
   // First visit to "/" plays home intro and persists session flag.
   const firstHome = runBootstrap({ pathname: "/" });
   assert.equal(firstHome.dataset.intro, "home");
@@ -164,7 +164,7 @@ test("layout bootstrap script applies theme, scale, contrast, motion, and first-
       "signvoice-motion": "reduce",
     },
   });
-  assert.equal(reducedSetting.dataset.mode, "dark");
+  assert.equal(reducedSetting.dataset.mode, undefined);
   assert.equal(reducedSetting.dataset.theme, "default");
   assert.equal(reducedSetting.styles.get("--app-font-scale"), "1.125");
   assert.equal(reducedSetting.dataset.contrast, undefined);

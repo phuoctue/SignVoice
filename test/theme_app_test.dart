@@ -628,8 +628,7 @@ void main() {
       );
     });
 
-    test('offline restart restores by owner with failing bootstrap, isolates account switches, and keeps guest prefs separate', () async {
-      // Save preferences for user-1, user-2, and guest separately
+    test('offline restart isolates accounts and logout resets the theme and clears cached choices', () async {
       final fixture1 = _ThemeUserFixture();
       final user1State = AppState(service: fixture1.service)
         ..bindAccount('user-1', asGuest: false);
@@ -659,17 +658,6 @@ void main() {
       );
       user2State.dispose();
       fixture2.api.dispose();
-
-      final guestState = AppState()..bindAccount('guest-1', asGuest: true);
-      expect(
-        await guestState.saveAppearance(
-          themeKey: 'ruong-bac-thang',
-          themeMode: ThemeMode.dark,
-          backgroundMotion: false,
-        ),
-        isTrue,
-      );
-      guestState.dispose();
 
       // Simulate cold restart completely offline (bootstrap fails with 503)
       await GuestPreferences.restore();
@@ -707,50 +695,45 @@ void main() {
       expect(restarted.themeMode, ThemeMode.system);
       expect(restarted.backgroundMotion, isTrue);
 
-      // Bind guest offline: restores separate guest preferences even with failing bootstrap
-      restarted.bindAccount('guest-1', asGuest: true);
-      expect(restarted.themeKey, 'ruong-bac-thang');
-      expect(restarted.themeMode, ThemeMode.dark);
-      expect(restarted.backgroundMotion, isFalse);
-      expect(await restarted.synchronize(), isFalse);
-      expect(restarted.themeKey, 'ruong-bac-thang');
-      expect(restarted.backgroundMotion, isFalse);
-
-      // Unbind keeps guest preferences and never leaks signed-in account preferences
       restarted.bindAccount('user-1', asGuest: false);
       expect(restarted.themeKey, 'sen-hong');
       restarted.unbindAccount();
-      expect(restarted.themeKey, 'ruong-bac-thang');
-      expect(restarted.backgroundMotion, isFalse);
+      expect(restarted.themeKey, 'default');
+      expect(restarted.themeMode, ThemeMode.system);
+      expect(restarted.backgroundMotion, isTrue);
+      expect(await AppearanceService.loadAccountThemePrefs(), isEmpty);
+      restarted.bindAccount('user-2', asGuest: false);
+      expect(restarted.themeKey, 'default');
     });
 
-    test('guest appearance choices save locally and transfer once on sign-in', () async {
-      final guest = AppState()..guest = true;
-      expect(
-        await guest.saveAppearance(
-          themeKey: 'ruong-bac-thang',
-          themeMode: ThemeMode.light,
-          backgroundMotion: false,
-        ),
-        isTrue,
-      );
-      guest.dispose();
-
-      await GuestPreferences.restore();
+    test('guest and legacy device choices cannot override the next account', () async {
+      SharedPreferences.setMockInitialValues({
+        GuestPreferences.key: jsonEncode({
+          'themeKey': 'sen-hong',
+          'theme': 'DARK',
+          'backgroundMotion': false,
+        }),
+      });
       final fixture = _ThemeUserFixture();
-      final authed = AppState(service: fixture.service)
-        ..bindAccount('user-2', asGuest: false);
+      fixture.settings = {...fixture.settings, 'themeKey': 'bien-xanh'};
+      final state = AppState(service: fixture.service);
       addTearDown(() {
-        authed.dispose();
+        state.dispose();
         fixture.api.dispose();
       });
-
-      expect(await authed.synchronize(), isTrue);
-      expect(authed.themeKey, 'ruong-bac-thang');
-      expect(authed.themeMode, ThemeMode.light);
-      expect(authed.backgroundMotion, isFalse);
-      expect(fixture.settings['themeKey'], 'ruong-bac-thang');
+      await state.restoreAppearance();
+      state.bindAccount('guest', asGuest: true);
+      expect(await state.saveAppearance(themeKey: 'sen-hong'), isFalse);
+      expect(await state.synchronize(), isTrue);
+      expect(state.themeKey, 'default');
+      expect(state.themeMode, ThemeMode.system);
+      expect(state.backgroundMotion, isTrue);
       expect(await GuestPreferences.read(), isEmpty);
+      state.bindAccount('user-2', asGuest: false);
+      expect(state.themeKey, 'default');
+      expect(await state.synchronize(), isTrue);
+      expect(state.themeKey, 'bien-xanh');
+      expect(fixture.patchBodies, isEmpty);
     });
 
     test('delayed first PATCH response does not clobber newer motion toggle when second PATCH fails, including offline restart', () async {
@@ -1077,7 +1060,7 @@ void main() {
       });
     });
 
-    test('pending offline edits survive cold restart, isolate other accounts, and flush on online synchronize', () async {
+    test('server settings win over previous session offline edits after account switch', () async {
       final fixtureA = _ThemeUserFixture();
       final stateA = AppState(service: fixtureA.service)
         ..bindAccount('user-a', asGuest: false);
@@ -1127,20 +1110,14 @@ void main() {
       restarted.bindAccount('user-a', asGuest: false);
       expect(await restarted.synchronize(), isTrue);
 
-      expect(restarted.themeKey, 'bien-xanh');
+      expect(restarted.themeKey, 'default');
       expect(restarted.themeMode, ThemeMode.dark);
-      expect(restarted.backgroundMotion, isFalse);
-      expect(fixtureB.settings['themeKey'], 'bien-xanh');
-      expect(fixtureB.settings['theme'], 'DARK');
-      expect(fixtureB.settings['backgroundMotion'], isFalse);
-      expect(fixtureB.patchBodies.single, {
-        'themeKey': 'bien-xanh',
-        'backgroundMotion': false,
-      });
+      expect(restarted.backgroundMotion, isTrue);
+      expect(fixtureB.patchBodies, isEmpty);
       final cachedA = await AppearanceService.loadAccountThemePrefsFor('user-a');
-      expect(cachedA['themeKey'], 'bien-xanh');
+      expect(cachedA['themeKey'], 'default');
       expect(cachedA['theme'], 'DARK');
-      expect(cachedA['backgroundMotion'], isFalse);
+      expect(cachedA['backgroundMotion'], isTrue);
       expect(cachedA['pending'], isNull);
     });
 

@@ -5,7 +5,6 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useOptionalThemeAppearance } from "../theme-provider";
 import {
   applyFontSizePreference,
-  applyThemePreference,
   DISPLAY_PREFS_EVENT,
   type DisplaySettingsState,
   type FontSizeChoice,
@@ -95,8 +94,7 @@ export function DisplaySettings() {
   }, [open]);
 
   const onThemeChange = (value: ThemePreference) => {
-    setPrefs((prev) => ({ ...prev, theme: value }));
-    applyThemePreference(value);
+    void themeCtx?.updatePreferences({ themeMode: value === "auto" ? "SYSTEM" : value === "dark" ? "DARK" : "LIGHT" });
   };
 
   const onFontSizeChange = (value: FontSizeChoice) => {
@@ -127,7 +125,7 @@ export function DisplaySettings() {
       >
         <p id={titleId} className="settings-title">{t("settingsTitle")}</p>
 
-        <fieldset className="settings-group">
+        {themeCtx?.isSignedIn && <fieldset className="settings-group">
           <legend>{t("theme")}</legend>
           <div className="settings-segment settings-theme">
             {themeOptions.map((option) => (
@@ -136,7 +134,7 @@ export function DisplaySettings() {
                   type="radio"
                   name={`${uid}-theme`}
                   value={option.value}
-                  checked={prefs.theme === option.value}
+                  checked={themeCtx.prefs.themeMode === (option.value === "auto" ? "SYSTEM" : option.value.toUpperCase())}
                   onChange={() => onThemeChange(option.value)}
                 />
                 <span>
@@ -146,7 +144,7 @@ export function DisplaySettings() {
               </label>
             ))}
           </div>
-        </fieldset>
+        </fieldset>}
 
         <fieldset className="settings-group">
           <legend>{t("fontSize")}</legend>
@@ -187,7 +185,7 @@ export function DisplaySettings() {
           </div>
         </fieldset>
         {error && <p role="status">{t(error)}</p>}
-        {themeCtx && (
+        {themeCtx?.isSignedIn && (
           <button
             type="button"
             className="sv-public-theme-btn"

@@ -141,6 +141,7 @@ class _SignVoiceAppState extends State<SignVoiceApp>
   late final SentenceService sentenceService =
       widget.sentenceService ?? SentenceService();
   String? _currentUserId;
+  int? _themeEpoch;
   bool _notificationsStarted = false;
   Timer? _libraryTimer;
   bool _checkingLibrary = false;
@@ -339,7 +340,10 @@ if (route.uri.path == '/reset-password') {
           final highContrast =
               MediaQuery.maybeHighContrastOf(context) ?? false;
           final activeTheme = state.resolvedTheme(highContrast: highContrast);
+          final ownerChanged = _themeEpoch != state.accountEpoch;
+          _themeEpoch = state.accountEpoch;
           return MaterialApp(
+            themeAnimationDuration: ownerChanged ? Duration.zero : kThemeAnimationDuration,
             title: 'SignVoice',
             navigatorKey: navigatorKey,
             debugShowCheckedModeBanner: false,

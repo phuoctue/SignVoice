@@ -206,11 +206,13 @@ class AppState extends ChangeNotifier {
       );
 
   Future<void> restoreAppearance() async {
+    final epoch = _epoch;
     final cached = await AppearanceService.loadCachedAppearance();
     final accounts = await AppearanceService.loadAccountThemePrefs();
     await GuestPreferences.restore();
     if (_disposed) return;
     appearance = cached;
+    if (epoch != _epoch) return;
     _accountThemePrefs = {...accounts, ..._accountThemePrefs};
     _accountThemePrefsLoaded = true;
     _restoreOwnerThemePrefs();
@@ -219,31 +221,24 @@ class AppState extends ChangeNotifier {
 
   void _restoreOwnerThemePrefs() {
     final owner = _appearance.owner;
-    if (owner.isGuest || owner.accountId == null) {
-      final guestPrefs = GuestPreferences.peek();
-      if (guestPrefs.isNotEmpty) {
-        _appearance.applyCacheRestore(owner, guestPrefs);
-      }
-      return;
-    }
+    if (owner.isGuest || owner.accountId == null) return;
     final ownerId = owner.accountId!;
     if (_accountThemePrefsLoaded) {
       final saved = _accountThemePrefs[ownerId];
       if (saved != null && saved.isNotEmpty) {
-        _appearance.applyCacheRestore(owner, saved, restorePending: true);
+        _appearance.applyCacheRestore(owner, saved);
       }
       return;
     }
     unawaited(
       AppearanceService.loadAccountThemePrefs().then((accounts) {
-        if (_disposed) return;
+        if (!_appearance.isCurrentOwner(owner)) return;
         _accountThemePrefs = {...accounts, ..._accountThemePrefs};
         _accountThemePrefsLoaded = true;
-        if (!_appearance.isCurrentOwner(owner)) return;
         final saved = _accountThemePrefs[ownerId];
         if (saved != null &&
             saved.isNotEmpty &&
-            _appearance.applyCacheRestore(owner, saved, restorePending: true)) {
+            _appearance.applyCacheRestore(owner, saved)) {
           notifyListeners();
         }
       }),
@@ -644,14 +639,15 @@ class AppState extends ChangeNotifier {
     email = '';
     _guest = false;
     _appearance.resetForOwner(_currentAppearanceOwner());
-    _restoreOwnerThemePrefs();
+    _accountThemePrefs.clear();
+    _accountThemePrefsLoaded = true;
+    unawaited(AppearanceService.clearAccountThemePrefs());
     if (!_disposed) notifyListeners();
   }
 
   void _applySettings(
     Map<String, dynamic> settings, {
     required AppearanceRequestTicket ticket,
-    Map<AppearanceField, int>? ackRevs,
   }) {
     final previousLocale = locale;
     locale = Locale(
@@ -662,11 +658,7 @@ class AppState extends ChangeNotifier {
           : 'vi',
     );
     if (locale != previousLocale) unawaited(_persistLocale());
-    final reconciled = _appearance.applyServerResponse(
-      ticket,
-      settings,
-      ackRevs: ackRevs,
-    );
+    final reconciled = _appearance.applyServerResponse(ticket, settings);
     if (!_appearance.hasPending) {
       _appearanceRetry?.cancel();
       _appearanceRetry = null;
@@ -708,7 +700,6 @@ class AppState extends ChangeNotifier {
     if (service == null) return true;
     final epoch = _epoch, load = ++_loadEpoch, revision = _revision;
     final appearanceTicket = _appearance.beginRequest();
-    Map<AppearanceField, int>? transferredAckRevs;
     update(() {
       syncing = true;
       error = null;
@@ -766,13 +757,6 @@ class AppState extends ChangeNotifier {
             return false;
           }
           if (error == null) {
-            final transferred = AppearanceReconciler.fieldsIn(pending);
-            if (transferred.isNotEmpty) {
-              transferredAckRevs = {
-                for (final field in transferred)
-                  field: appearanceTicket.baseRevs[field] ?? 0,
-              };
-            }
             await GuestPreferences.consume(pending);
           }
         }
@@ -789,11 +773,7 @@ class AppState extends ChangeNotifier {
         accountType = '${profile['accountType']}';
         deletionRequest = (profile['deletionRequest'] as Map?)
             ?.cast<String, dynamic>();
-        _applySettings(
-          settings,
-          ticket: appearanceTicket,
-          ackRevs: transferredAckRevs,
-        );
+        _applySettings(settings, ticket: appearanceTicket);
         final conversations = data.conversations;
         history
           ..clear()
@@ -918,8 +898,8 @@ class AppState extends ChangeNotifier {
     };
     if (changes.isEmpty) return true;
     final owner = _appearance.owner;
-    final willSync =
-        !owner.isGuest && owner.accountId != null && service != null;
+    if (owner.isGuest || (persisted && owner.accountId == null)) return false;
+    final willSync = owner.accountId != null && service != null;
     late final AppearanceLocalEdit edit;
     update(() {
       edit = _appearance.recordLocalEdit(
@@ -933,13 +913,7 @@ class AppState extends ChangeNotifier {
         _appearanceRetry = null;
       }
     });
-    if (owner.isGuest || owner.accountId == null) {
-      await GuestPreferences.save(
-        changes,
-        shouldWrite: () => _appearance.isCurrentOwner(owner),
-      );
-      return _appearance.isCurrentOwner(owner);
-    }
+    if (owner.accountId == null) return true;
     if (willSync) _activeAppearanceSaves++;
     try {
       await _persistThemePrefs(
@@ -1057,6 +1031,11 @@ class AppState extends ChangeNotifier {
   }
 
   Future<bool> saveSettings(Map<String, dynamic> body) {
+    if (guest) {
+      body = Map.of(body)
+        ..removeWhere((key, _) => GuestPreferences.themeFields.contains(key));
+      if (body.isEmpty) return Future.value(false);
+    }
     if (body.length == 1 && body['language'] is String) {
       return setLocale(Locale(body['language'] as String));
     }

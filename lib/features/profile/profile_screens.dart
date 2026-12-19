@@ -1085,54 +1085,56 @@ class AppearanceScreen extends StatelessWidget {
               Notice(context.l10n.guestChoices),
               const SizedBox(height: 16),
             ],
-            _InterfaceThemeEntryCard(state: state),
-            const SizedBox(height: 16),
-            Text(
-              context.l10n.theme,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
+            if (!state.guest) ...[
+              _InterfaceThemeEntryCard(state: state),
+              const SizedBox(height: 16),
+              Text(
+                context.l10n.theme,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: scheme.onSurface,
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.all(4),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest.withAlpha(110),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: scheme.outlineVariant),
-              ),
-              child: Flex(
-                key: const ValueKey('appearance-theme-row'),
-                direction: MediaQuery.textScalerOf(context).scale(1) >= 1.5
-                    ? Axis.vertical
-                    : Axis.horizontal,
-                children: [
-                  for (var i = 0; i < ThemeMode.values.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 4, height: 4),
-                    Flexible(
-                      flex: MediaQuery.textScalerOf(context).scale(1) >= 1.5
-                          ? 0
-                          : 1,
-                      child: _ThemeSegmentButton(
-                        label: switch (ThemeMode.values[i]) {
-                          ThemeMode.system => context.l10n.systemTheme,
-                          ThemeMode.light => context.l10n.lightTheme,
-                          ThemeMode.dark => context.l10n.darkTheme,
-                        },
-                        selected: state.themeMode == ThemeMode.values[i],
-                        enabled: !state.saving,
-                        onTap: () => savePreference(context, state, {
-                          'theme': ThemeMode.values[i].name.toUpperCase(),
-                        }),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHighest.withAlpha(110),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: scheme.outlineVariant),
+                ),
+                child: Flex(
+                  key: const ValueKey('appearance-theme-row'),
+                  direction: MediaQuery.textScalerOf(context).scale(1) >= 1.5
+                      ? Axis.vertical
+                      : Axis.horizontal,
+                  children: [
+                    for (var i = 0; i < ThemeMode.values.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 4, height: 4),
+                      Flexible(
+                        flex: MediaQuery.textScalerOf(context).scale(1) >= 1.5
+                            ? 0
+                            : 1,
+                        child: _ThemeSegmentButton(
+                          label: switch (ThemeMode.values[i]) {
+                            ThemeMode.system => context.l10n.systemTheme,
+                            ThemeMode.light => context.l10n.lightTheme,
+                            ThemeMode.dark => context.l10n.darkTheme,
+                          },
+                          selected: state.themeMode == ThemeMode.values[i],
+                          enabled: !state.saving,
+                          onTap: () => savePreference(context, state, {
+                            'theme': ThemeMode.values[i].name.toUpperCase(),
+                          }),
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 16),
+              const SizedBox(height: 16),
+            ],
             Row(
               children: [
                 Expanded(

@@ -62,7 +62,7 @@ export function AppearancePanel() {
         ))}
       </fieldset>
 
-      <div className="account-field-group">
+      {themeCtx.isSignedIn && <div className="account-field-group">
         <span className="account-field-label">{t("interfaceTheme")}</span>
         <div className="sv-profile-theme-card" data-testid="profile-theme-summary">
           <span className="sv-picker-thumb" aria-hidden="true">
@@ -88,10 +88,11 @@ export function AppearancePanel() {
             <span>{t("changeInterfaceTheme")}</span>
           </Button>
         </div>
-      </div>
+      </div>}
 
       {data && (
         <>
+          {themeCtx.isSignedIn && <>
           <div className="account-field-group">
             <span className="account-field-label">{t("theme")}</span>
             <fieldset className="account-segmented" aria-label={t("theme")}>
@@ -126,6 +127,7 @@ export function AppearancePanel() {
               void themeCtx.updatePreferences({ backgroundMotion: checked });
             }}
           />
+          </>}
 
           <div className="account-field-group">
             <div className="account-slider-head">
