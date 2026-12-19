@@ -13,12 +13,13 @@ const _practiceJointConfidence = .69;
 // cropped comparison needs stronger evidence (mirrors apps/website matcher.ts).
 const _minCroppedJointEvidence = .45;
 const _stillWindowMotion = .15;
+const _passiveWristMotion = .06;
 const _stillWindowMinShape = .6;
 
 /// The matcher this build ships. Submissions carry THIS value, never the server
 /// policy's: the server answers 409 CAMERA_SCORER_MISMATCH ("reload") to a client
 /// whose scorer is out of date. Bump with the matcher and CAMERA_SCORER_VERSION.
-const cameraScorerVersion = 'landmark-dtw-v5';
+const cameraScorerVersion = 'landmark-dtw-v6';
 
 // One-handed signs (mirrors apps/website matcher.ts): the signing hand carries
 // all the evidence, so it must match well and be where the template makes it.
@@ -38,12 +39,11 @@ const _oneHandStillRef = .05;
 // sign does not count) has no raise to prove intent: with a
 // proven height and a held pose a fair shape is enough (real learners .8-.85).
 const _oneHandStaticShape = .8;
-const _oneHandStaticHoldMs = 600;
 const _oneHandMinMotionRatio = .5;
 // Height needs frames in which the pose model saw the person; with too few,
 // only a near-perfect shape may stand in for it.
 const _oneHandMinPoseFrames = 3;
-const _oneHandMinEdge = .9;
+const _oneHandEdgeTarget = .9;
 
 /// Observed wrists below seated signing space; detector dropouts are not rest.
 bool hasRestPose(NormalizedClip clip, [double restY = restWristY]) {
@@ -166,6 +166,10 @@ NormalizedClip cropReference(NormalizedClip reference, (int, int) window) {
   final fps = (n - 1) * 1000 / duration;
   return NormalizedClip(
     frames: n,
+    wristPalm: reference.wristPalm,
+    shoulderAnchored: reference.shoulderAnchored,
+    bridgedHands: reference.bridgedHands,
+    bridgeCredit: reference.bridgeCredit,
     fps: fps,
     features: features,
     mask: mask,
@@ -300,6 +304,10 @@ NormalizedClip _clipWith(
   CaptureQuality? capture,
 }) => NormalizedClip(
   frames: c.frames,
+  wristPalm: c.wristPalm,
+  shoulderAnchored: c.shoulderAnchored,
+  bridgedHands: c.bridgedHands,
+  bridgeCredit: c.bridgeCredit,
   fps: fps ?? c.fps,
   features: features ?? c.features,
   mask: mask ?? c.mask,
@@ -329,16 +337,7 @@ CaptureQuality _captureWith(
 /// hangs, is undetected or passes by). Mirrors apps/website matcher.ts.
 int? activeHandSlot(NormalizedClip reference) {
   final n = reference.frames;
-  final raised = [
-    for (var h = 0; h < 2; h++)
-      [
-        for (var t = 0; t < n; t++)
-          if (reference.mask[t * 134 + 126 + h * 2] == 1 &&
-              reference.mask[t * 134 + 126 + h * 2 + 1] == 1 &&
-              reference.features[t * 134 + 126 + h * 2 + 1] < signingSpaceY)
-            t,
-      ].length,
-  ];
+  final raised = [for (var h = 0; h < 2; h++) _signingFrames(reference, h)];
   final most = math.max(raised[0], raised[1]),
       least = math.min(raised[0], raised[1]);
   if (most < math.max(3, n / 10) ||
@@ -567,27 +566,34 @@ double _motionAgreement(
   NormalizedClip r, [
   double minAmplitude = 0,
   bool reverse = false,
+  int? lag,
 ]) {
   var dot = 0.0, qnorm = 0.0, rnorm = 0.0;
+  final offset = lag ?? 0;
+  final start = math.max(0, -offset),
+      end = math.min(q.frames, q.frames - offset);
   for (var d = 0; d < 130; d++) {
     var qa = 0.0, ra = 0.0, count = 0;
-    for (var t = 0; t < q.frames; t++) {
+    for (var t = start; t < end; t++) {
       final i = t * 134 + d;
-      final j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+      final j = reverse ? (r.frames - 1 - t) * 134 + d : i + offset * 134;
       if (q.mask[i] == 1 && r.mask[j] == 1) {
         qa += q.features[i];
         ra += r.features[j];
         count++;
       }
     }
+    // Chance correlations grow as shared observations disappear.
+    if (lag != null && count < 3) continue;
     qa /= math.max(1, count);
     ra /= math.max(1, count);
-    for (var t = 0; t < q.frames; t++) {
+    final weight = lag == null ? 1.0 : math.min(1.0, math.sqrt(count / 20));
+    for (var t = start; t < end; t++) {
       final i = t * 134 + d;
-      final j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+      final j = reverse ? (r.frames - 1 - t) * 134 + d : i + offset * 134;
       if (q.mask[i] == 1 && r.mask[j] == 1) {
         final a = q.features[i] - qa, b = r.features[j] - ra;
-        dot += a * b;
+        dot += a * b * weight;
         qnorm += a * a;
         rnorm += b * b;
       }
@@ -678,7 +684,9 @@ NormalizedClip repairHandGaps(NormalizedClip q) {
     final extent = math.max(.02, math.sqrt(energy / math.max(1, count)));
     for (var t = 0; t < clip.frames; t++) {
       for (var h = 0; h < 2; h++) {
-        features[t * 134 + 132 + h] = mask[t * 134 + h * 63 + 27] == 1 ? .4 : 0;
+        features[t * 134 + 132 + h] = mask[t * 134 + h * 63 + 27] == 1
+            ? (clip.bridgedHands ? clip.features[t * 134 + 132 + h] : .4)
+            : 0;
       }
       for (var d = 126; d < 130; d++) {
         features[t * 134 + d] = features[t * 134 + d] / extent * .15;
@@ -766,7 +774,9 @@ Map<String, dynamic> measureComponents(
   final handShape = math.exp(-distance(0, 126) / .2),
       pathShape = math.exp(-distance(126, 130) / .3),
       speedRatio = query.capture.durationMs / reference.capture.durationMs,
-      tempo = math.exp(-math.log(speedRatio).abs() * .35);
+      tempo = math.exp(
+        -math.max(0, math.log(speedRatio).abs() - math.log(2.5)) * .35,
+      );
   final visibility = <double>[];
   var totalPresent = 0, totalRequired = 0;
   for (var h = 0; h < 2; h++) {
@@ -853,7 +863,11 @@ MatchResult matchSign(
   double missingPenalty = .5,
   QualityPolicy qualityPolicy = const QualityPolicy(),
 }) {
-  MatchResult bad(String reason) => MatchResult(
+  MatchResult bad(
+    String reason, [
+    Map<String, dynamic> components = const {},
+  ]) => MatchResult(
+    components: components,
     distance: double.infinity,
     score: 0,
     quality: const MatchQuality(usable: false),
@@ -905,12 +919,13 @@ MatchResult matchSign(
     bool staticSign = false,
   }) {
     final oneHand = hand != null;
+    // Use trajectory agreement to recognize a complete one-hand demonstration.
     final full =
         hasRestPose(q, oneHand ? signingSpaceY : restWristY) ||
-        q.capture.durationMs >= .8 * r.capture.durationMs;
-    final windows = oneHand
-        ? handWindows(r, !full)
-        : (full ? null : signingWindows(r));
+        (oneHand
+            ? _motionAgreement(q, r) >= .9
+            : q.capture.durationMs >= .8 * r.capture.durationMs);
+    final windows = oneHand ? handWindows(r, !full) : signingWindows(r);
     // Moving through a static target keeps its held-shape identity floor.
     final floor = oneHand
         ? (staticSign ? _oneHandStaticShape : _oneHandMinShape)
@@ -918,14 +933,15 @@ MatchResult matchSign(
     MatchResult score(
       NormalizedClip target,
       NormalizedClip evidence, {
+      NormalizedClip? single,
       double minJoint = _minJointEvidence,
       double minShape = 0,
     }) => _scoreAgainst(
-      q,
+      single ?? q,
       target,
       template,
       observed: evidence,
-      bridged: bridged ?? q,
+      bridged: single ?? bridged ?? q,
       slot: hand,
       staticSign: staticSign,
       minJoint: minJoint,
@@ -936,7 +952,38 @@ MatchResult matchSign(
       missingPenalty: missingPenalty,
       qualityPolicy: policy ?? qualityPolicy,
     );
-    if (windows == null || windows.isEmpty) {
+    // A full capture may still contain just one repetition of a repeated sign.
+    final repeated = !oneHand && full && windows != null && windows.length > 1;
+    final spans = repeated ? signingWindows(q) : null;
+    if (repeated && (spans?.length ?? 0) <= 1) {
+      final span = spans?.firstOrNull;
+      NormalizedClip fill(NormalizedClip clip) =>
+          fillHandGaps(fillHandGaps(clip, 0), 1);
+      final filled = fill(r);
+      final trimmed = span != null ? cropReference(fill(q), span) : fill(q);
+      final single = _clipWith(
+        trimmed,
+        fps: q.fps,
+        capture: _captureWith(
+          q.capture,
+          durationMs: trimmed.capture.durationMs,
+        ),
+      );
+      var best = score(r, r);
+      for (final window in windows.skip(1)) {
+        final target = cropReference(filled, window);
+        final current = score(
+          target,
+          target,
+          single: single,
+          minJoint: _minCroppedJointEvidence,
+          minShape: .65,
+        );
+        if (current.score > best.score) best = current;
+      }
+      return best;
+    }
+    if ((!oneHand && full) || windows == null || windows.isEmpty) {
       return score(r, observed ?? r, minShape: floor);
     }
     // One repetition or the whole span: the attempt follows the best match.
@@ -959,75 +1006,366 @@ MatchResult matchSign(
       query.capture.durationMs < qualityPolicy.minDurationMs) {
     return bad('TOO_SHORT');
   }
-  if (motionEnergy(query) <= 1e-10) return bad('FROZEN_INPUT');
-  // Check full observations before optional crop/mirror selection hides reversal.
-  if (_motionAgreement(query, reference, 0, true) > 1 - 1e-10 &&
-      _motionAgreement(query, reference) < 1 - 1e-10) {
-    return bad('REVERSED_PHASE');
-  }
-  final directionFactor = math.min(
-    1.0,
-    math.max(
-      .1,
-      1 +
-          2 *
-              (_motionAgreement(query, reference) -
-                  _motionAgreement(query, reference, 0, true) +
-                  .3),
-    ),
+  final energy = _hasPartialPose(query)
+      ? posedMotionEnergy(query)
+      : motionEnergy(query);
+  if (energy <= 1e-10) return bad('FROZEN_INPUT');
+
+  // Reject a full reversal before either cropping or the other orientation can hide it.
+  final mirrored = mirrorClip(query);
+  final reverse = math.max(
+    _motionAgreement(query, reference, 0, true),
+    _motionAgreement(mirrored, reference, 0, true),
   );
-  MatchResult finish(MatchResult r) => directionFactor == 1
-      ? r
-      : MatchResult(
-          score: r.score * directionFactor,
-          distance: r.distance,
-          components: r.components,
-          reasons: r.reasons,
-          quality: MatchQuality(
-            usable: r.quality.usable,
-            scoreCap: r.quality.scoreCap,
-            penaltyFactor: r.quality.penaltyFactor * directionFactor,
-            penalties: {...r.quality.penalties, 'FULL_DIRECTION'}.toList(),
-            coverage: r.quality.coverage,
-            poseCoverage: r.quality.poseCoverage,
-            fps: r.quality.fps,
-            durationMs: r.quality.durationMs,
-            motion: r.quality.motion,
-            referenceMotion: r.quality.referenceMotion,
-          ),
-        );
-  final active = activeHandSlot(reference);
-  if (active == null) return finish(oriented(query, reference));
-  // One-handed sign: only the active hand is evidence and either hand may sign
-  // (left-handed signers, mirrored cameras).
-  final keptObserved = keepHand(reference, active);
-  final kept = fillHandGaps(keptObserved, active);
-  // First-to-last displacement of a cropped window says little about the sign.
-  final oneHandPolicy = qualityPolicy.withoutPhaseChecks();
-  bool clean(MatchResult r) => r.quality.usable && r.reasons.isEmpty;
-  final staticSign = motionEnergy(keptObserved) < _oneHandActiveMotion;
-  MatchResult? best;
-  for (final attempt in [query, mirrorClip(query)]) {
-    final own = keepHand(attempt, active);
-    // Dropouts are bridged for the comparison only; quality sees observations.
-    final current = oriented(
-      trimToHand(own, active),
-      kept,
-      hand: active,
-      observed: keptObserved,
-      bridged: trimToHand(fillHandGaps(own, active), active),
-      policy: oneHandPolicy,
-      staticSign: staticSign,
+  if (reverse > .98) {
+    // A nearly reversed path must not override a better forward match.
+    final forward = math.max(
+      _motionAgreement(query, reference),
+      _motionAgreement(mirrored, reference),
     );
-    if (best == null ||
-        (clean(current) && !clean(best)) ||
-        (clean(current) == clean(best) && current.score > best.score)) {
-      best = current;
+    if ((reverse > 1 - 1e-10 && forward < 1 - 1e-10) ||
+        reverse - forward > .03) {
+      return bad('REVERSED_PHASE');
     }
   }
-  // Either hand is valid: a missing hand is reported through visibility.
-  best!.components.remove('missingHand');
-  return finish(best);
+  final span = _visibleSpan(reference);
+  if (span != null && _reversedSpan(query, mirrored, span)) {
+    return bad('REVERSED_PHASE');
+  }
+  final trimmed = _trimIdle(query);
+  if (trimmed.capture.durationMs < 250) return bad('TOO_SHORT');
+  final failure = template.motion == 'dynamic'
+      ? _motionFailure(query, mirrored, reference, span)
+      : null;
+  if (failure == 'FROZEN_INPUT') {
+    // Keep actionable feedback when a required hand is entirely out of frame.
+    if ((_handFrames(query, 0) == 0 || _handFrames(query, 1) == 0) &&
+        activeHandSlot(reference) == null &&
+        _supportHand(reference) == null) {
+      return bad(
+        'FROZEN_INPUT',
+        measureComponents(query, reference, observedOnly: true),
+      );
+    }
+    return bad('FROZEN_INPUT');
+  }
+  reference = _trimIdle(reference);
+  final active = activeHandSlot(reference);
+  final support = active == null ? _supportHand(reference) : null;
+  final observed = active == null ? reference : keepHand(reference, active);
+  final kept = active == null ? reference : fillHandGaps(observed, active);
+  MatchResult? best;
+  for (final attempt in [
+    trimmed,
+    trimmed == query ? mirrored : mirrorClip(trimmed),
+  ]) {
+    final own = active == null ? attempt : keepHand(attempt, active);
+    var current = active == null
+        ? oriented(attempt, reference)
+        : oriented(
+            trimToHand(own, active),
+            kept,
+            hand: active,
+            observed: observed,
+            bridged: trimToHand(fillHandGaps(own, active), active),
+            policy: qualityPolicy.withoutPhaseChecks(),
+            staticSign: motionEnergy(observed) < _oneHandActiveMotion,
+          );
+    if (active == null && support != null) {
+      final primary = 1 - support;
+      final seen =
+          _handFrames(attempt, support) /
+          math.max(1, _handFrames(reference, support));
+      if (seen < .8) {
+        final main = oriented(
+          keepHand(attempt, primary),
+          keepHand(reference, primary),
+          policy: qualityPolicy.withoutPhaseChecks(),
+          hand: primary,
+        );
+        final partial = _discounted(main, .9 + .1 * seen, 'SUPPORT_HAND');
+        if (partial.score > current.score) current = partial;
+      }
+    }
+    final direction =
+        _motionAgreement(own, observed) -
+        _motionAgreement(own, observed, 0, true);
+    final scored = _discounted(
+      current,
+      math.max(.1, 1 + 2 * (direction + .3)),
+      'FULL_DIRECTION',
+    );
+    if (scored.components.containsKey('missingHand')) {
+      final missing = scored.components['missingHand'] == 'left' ? 0 : 1;
+      if (active != null ||
+          missing == support ||
+          _handFrames(reference, missing) <= reference.frames / 2 ||
+          _handFrames(attempt, missing) >=
+              _handFrames(reference, missing) / 2) {
+        scored.components.remove('missingHand');
+      } else if (attempt != trimmed) {
+        scored.components['missingHand'] =
+            scored.components['missingHand'] == 'left' ? 'right' : 'left';
+      }
+    }
+    if (best == null ||
+        scored.score > best.score ||
+        (scored.score == best.score &&
+            scored.quality.usable &&
+            !best.quality.usable)) {
+      best = scored;
+    }
+  }
+  // A wrong trajectory still deserves shape and path feedback.
+  return failure == 'DIRECTION'
+      ? _discounted(best!, 0, failure!)
+      : _discounted(best!, query.bridgeCredit, 'HAND_GAP');
+}
+
+MatchResult _discounted(MatchResult r, double factor, String reason) =>
+    factor >= 1
+    ? r
+    : MatchResult(
+        score: r.score * factor,
+        distance: r.distance,
+        components: r.components,
+        reasons: r.reasons,
+        quality: MatchQuality(
+          usable: r.quality.usable,
+          scoreCap: r.quality.scoreCap,
+          penaltyFactor: r.quality.penaltyFactor * factor,
+          penalties: {...r.quality.penalties, reason}.toList(),
+          coverage: r.quality.coverage,
+          poseCoverage: r.quality.poseCoverage,
+          fps: r.quality.fps,
+          durationMs: r.quality.durationMs,
+          motion: r.quality.motion,
+          referenceMotion: r.quality.referenceMotion,
+        ),
+      );
+
+int _signingFrames(NormalizedClip reference, int h) {
+  var count = 0;
+  for (var t = 0; t < reference.frames; t++) {
+    final i = t * 134 + 126 + h * 2;
+    if (reference.mask[i] == 1 &&
+        reference.mask[i + 1] == 1 &&
+        reference.features[i + 1] < signingSpaceY) {
+      count++;
+    }
+  }
+  return count;
+}
+
+// Dropouts can hide half a moving hand's path. Count brief appearances in signing space.
+int? _supportHand(NormalizedClip reference) {
+  final counts = [for (var h = 0; h < 2; h++) _handFrames(reference, h)];
+  final motion = [
+    for (var h = 0; h < 2; h++)
+      windowMotion(keepHand(reference, h), 0, reference.frames - 1),
+  ];
+  for (var h = 0; h < 2; h++) {
+    final other = 1 - h;
+    if (counts[other] <= reference.frames / 2) continue;
+    if (_signingFrames(reference, h) <= reference.frames / 8 ||
+        (motion[h] < _passiveWristMotion && motion[h] < .6 * motion[other])) {
+      return h;
+    }
+  }
+  return null;
+}
+
+int _handFrames(NormalizedClip clip, int h) {
+  var count = 0;
+  for (var t = 0; t < clip.frames; t++) {
+    count += clip.mask[t * 134 + h * 63 + 27];
+  }
+  return count;
+}
+
+// Only partial pose loss switches wrists between shoulder and hand coordinates.
+bool _hasPartialPose(NormalizedClip clip) =>
+    !clip.shoulderAnchored &&
+    clip.capture.poseCoverage > 0 &&
+    clip.capture.poseCoverage < 1;
+
+({double wrist, double finger, bool measured}) _motionPeaks(
+  NormalizedClip clip,
+) {
+  final mixedPose = _hasPartialPose(clip);
+  var wrist = 0.0, finger = 0.0, measured = false;
+  // D1 stores wrists in shoulder units (five palms) and each fingertip in its own palm units.
+  for (var d = 0; d < 130; d++) {
+    // Fingertips are landmarks 4, 8, 12, 16 and 20 in each 63-value hand.
+    if (d < 126 && (d % 63 < 12 || d % 63 % 12 > 2)) continue;
+    var start = 0, count = 0;
+    var smooth = -1.0, sparse = 0.0;
+    for (var t = 0; t <= clip.frames; t++) {
+      final i = t * 134 + d;
+      if (t < clip.frames &&
+          clip.mask[i] != 0 &&
+          !(d >= 126 && mixedPose && clip.mask[t * 134 + 130] == 0)) {
+        count++;
+        continue;
+      }
+      // Split only at unfilled gaps. Short strokes use up to half the run per average.
+      final width = math.min(4, (t - start) ~/ 2);
+      var sum = 0.0, low = double.infinity, high = double.negativeInfinity;
+      for (var k = start; width > 0 && k < t; k++) {
+        sum += clip.features[k * 134 + d];
+        if (k - start >= width) sum -= clip.features[(k - width) * 134 + d];
+        if (k - start + 1 < width) continue;
+        low = math.min(low, sum);
+        high = math.max(high, sum);
+      }
+      if (width > 0) {
+        final peak = (high - low) / width;
+        if (width > 1) {
+          smooth = math.max(smooth, peak);
+        } else {
+          sparse = math.max(sparse, peak);
+        }
+      }
+      start = t + 1;
+    }
+    // Use unsmoothed pairs only when no run supports averaging.
+    final peak = smooth >= 0 ? smooth : sparse;
+    if (d >= 126) {
+      wrist = math.max(wrist, peak / (clip.wristPalm ?? .13));
+    } else {
+      finger = math.max(finger, peak / .15);
+    }
+    if (count >= 3) measured = true;
+  }
+  return (wrist: wrist, finger: finger, measured: measured);
+}
+
+// A noisy finger cannot substitute for a wrist stroke, or vice versa. A quarter
+// of the dominant excursion still allows a smaller, single seated repetition.
+String? _motionFailure(
+  NormalizedClip query,
+  NormalizedClip mirrored,
+  NormalizedClip reference,
+  NormalizedClip? span,
+) {
+  final expected = _motionPeaks(reference);
+  // With mostly missing shoulder anchors, only local finger motion is reliable.
+  final useWrist =
+      expected.wrist >= expected.finger &&
+      !(_hasPartialPose(query) && query.capture.poseCoverage < .5);
+  final peak = useWrist ? expected.wrist : expected.finger;
+  if (peak < .25) return null;
+  final actual = _motionPeaks(query);
+  final movement = useWrist ? actual.wrist : actual.finger;
+  if (!actual.measured) return null;
+  if (movement >= .25 * peak) {
+    // Correlate signed displacements about each landmark's mean. Allow a
+    // small phase offset for segmented captures.
+    final lag = (query.frames / 8).round();
+    bool follows(NormalizedClip target, List<int> shifts, double minimum) =>
+        [query, mirrored].any(
+          (q) => shifts.any(
+            (shift) => _motionAgreement(q, target, 0, false, shift) >= minimum,
+          ),
+        );
+    final near = [0, lag, -lag];
+    // A slow capture can stop mid-phase. Require stronger agreement at a quarter-cycle shift.
+    if (follows(reference, near, .25) ||
+        follows(reference, [2 * lag, -2 * lag], .4)) {
+      return null;
+    }
+    if (span != null && follows(span, near, .4)) return null;
+    // A seated signer may show only the stroke, or one repetition.
+    final hand = activeHandSlot(reference);
+    final kept = hand == null
+        ? reference
+        : fillHandGaps(keepHand(reference, hand), hand);
+    final windows = hand == null
+        ? signingWindows(kept)
+        : handWindows(kept, true);
+    return windows != null &&
+            windows.any(
+              (window) => follows(cropReference(kept, window), near, .25),
+            )
+        ? null
+        : 'DIRECTION';
+  }
+  // Gaps can hide the peak. Require a real stroke and a quarter of the template
+  // amplitude on shared observations, with strong forward agreement.
+  return movement < .12 ||
+          math.max(
+                _motionAgreement(query, reference, .25),
+                _motionAgreement(mirrored, reference, .25),
+              ) <
+              .9
+      ? 'FROZEN_INPUT'
+      : null;
+}
+
+// Segmentation drops isolated edge detections in both playback directions.
+NormalizedClip? _visibleSpan(NormalizedClip reference) {
+  bool seen(int t) =>
+      reference.mask[t * 134 + 126] != 0 || reference.mask[t * 134 + 128] != 0;
+  var a = 0, b = reference.frames - 1;
+  while (a < b && !(seen(a) && seen(a + 1))) {
+    a++;
+  }
+  while (b > a && !(seen(b) && seen(b - 1))) {
+    b--;
+  }
+  if (b - a + 1 < _minTrimmedFrames || (a == 0 && b == reference.frames - 1)) {
+    return null;
+  }
+  return cropReference(reference, (a, b));
+}
+
+bool _reversedSpan(
+  NormalizedClip query,
+  NormalizedClip mirrored,
+  NormalizedClip span,
+) {
+  final reverse = math.max(
+    _motionAgreement(query, span, 0, true),
+    _motionAgreement(mirrored, span, 0, true),
+  );
+  return reverse > .95 &&
+      reverse -
+              math.max(
+                _motionAgreement(query, span),
+                _motionAgreement(mirrored, span),
+              ) >
+          .03;
+}
+
+// Only remove quiet edges, never the hold between movements. Retain the camera cadence.
+NormalizedClip _trimIdle(NormalizedClip clip) {
+  final mixedPose = _hasPartialPose(clip);
+  var first = clip.frames, last = 0;
+  for (var t = 1; t < clip.frames; t++) {
+    var sum = 0.0, count = 0;
+    final skipWrists =
+        mixedPose &&
+        (clip.mask[t * 134 + 130] == 0 || clip.mask[(t - 1) * 134 + 130] == 0);
+    for (var d = 0; d < (skipWrists ? 126 : 130); d++) {
+      final i = t * 134 + d;
+      if (clip.mask[i] == 1 && clip.mask[i - 134] == 1) {
+        final delta = clip.features[i] - clip.features[i - 134];
+        sum += delta * delta;
+        count++;
+      }
+    }
+    if (count == 0 || sum > count * .0002 * .0002) {
+      first = math.min(first, t - 1);
+      last = t;
+    }
+  }
+  if (first >= last || (first < 2 && clip.frames - 1 - last < 2)) return clip;
+  final cropped = cropReference(clip, (first, last));
+  return _clipWith(
+    cropped,
+    fps: clip.fps,
+    capture: _captureWith(clip.capture, durationMs: cropped.capture.durationMs),
+  );
 }
 
 MatchResult _scoreAgainst(
@@ -1116,18 +1454,14 @@ MatchResult _scoreAgainst(
     }
   }
 
-  final edge = math.min(
-    components['start'] as double,
-    components['end'] as double,
-  );
+  final target = oneHand ? _oneHandEdgeTarget : .75;
+  final start = math.min(1.0, (components['start'] as double) / target);
+  final end = math.min(1.0, (components['end'] as double) / target);
   penalize(
     'DIRECTION',
     math.min(1.0, math.max(.1, 1 + 5 * (forwardMotion - reverseMotion + .7))),
   );
-  penalize(
-    'ENDPOINTS',
-    .8 + .2 * math.min(1, edge / (oneHand ? _oneHandMinEdge : .75)),
-  );
+  penalize('ENDPOINTS', .8 + .2 * math.min(start, end));
   final height = components['heightOffset'];
   // Both shape and path must carry evidence after optional rest frames are removed.
   final hand = components['handShape'] as double;
@@ -1147,11 +1481,7 @@ MatchResult _scoreAgainst(
       : assessment.quality.motion;
   final stillHand = oneHand && activity < _oneHandActiveMotion;
   final blind = oneHand && height is! double;
-  final heldStatic =
-      stillHand &&
-      !blind &&
-      staticSign &&
-      query.capture.durationMs >= _oneHandStaticHoldMs;
+  final heldStatic = stillHand && !blind && staticSign;
   // A moving sign needs a moving hand: jitter clears the old 0.2 x template motion floor.
   final floor = math.max(
     .2,
@@ -1177,7 +1507,15 @@ MatchResult _scoreAgainst(
       ),
     );
   }
-  if (stillHand && assessment.quality.referenceMotion > _oneHandStillRef) {
+  // Missing frames suppress adjacent motion even when the observed wrists travel across signing space.
+  final needsMotion =
+      activity < _oneHandActiveMotion &&
+      assessment.quality.referenceMotion > _oneHandStillRef &&
+      activity < _oneHandMinMotionRatio * assessment.quality.referenceMotion &&
+      (oneHand ||
+          (template.motion == 'dynamic' &&
+              windowMotion(query, 0, query.frames - 1) < _passiveWristMotion));
+  if (needsMotion) {
     penalize(
       'MOTION',
       math.min(
@@ -1214,17 +1552,38 @@ MatchResult _scoreAgainst(
       ? componentScore(components, scale: scoreScale) * factor
       : 0.0;
   // Preserve previously sufficient observations while grading weaker evidence.
+  // With two orientations, weak paths need corroborating shape or tracking evidence.
   final canPreserve =
-      factor < 1 &&
+      (oneHand ||
+          forwardMotion >= .8 ||
+          path >= .68 ||
+          (path >= (query.bridgedHands ? .53 : .57) &&
+              (hand >= .5 || visibility >= .8)) ||
+          // Short captures and detector gaps can be a few samples out of phase with a single stroke.
+          (minJoint == _minCroppedJointEvidence &&
+              (query.capture.sourceFrames <= query.frames ||
+                  query.bridgedHands) &&
+              path >= .5 &&
+              visibility >= .7 &&
+              [1, -1].any(
+                (sign) =>
+                    _motionAgreement(
+                      query,
+                      reference,
+                      .25,
+                      false,
+                      sign * (query.frames / 8).round(),
+                    ) >=
+                    .5,
+              ))) &&
       quality.usable &&
-      quality.penalties.isEmpty &&
+      quality.penalties.every((p) => p == 'HAND_GAP') &&
+      assessment.gapCredit > 0 &&
       query.capture.sourceFrames >= 6 &&
       (!oneHand ||
           height is! double ||
           height.abs() <= _oneHandMaxHeightOffset) &&
-      !(stillHand &&
-          quality.referenceMotion > _oneHandStillRef &&
-          activity < _oneHandMinMotionRatio * quality.referenceMotion);
+      !needsMotion;
   if (canPreserve) {
     var missing = false;
     for (var i = 0; i < bridged.mask.length; i++) {
@@ -1244,10 +1603,21 @@ MatchResult _scoreAgainst(
                   (originalComponents['pathShape'] as double),
             ) >=
             minJoint;
-    final establishedScore = math.min(
-      edge < (oneHand ? _oneHandMinEdge : .75) ? .69 : 1.0,
-      componentScore(originalComponents, scale: scoreScale),
-    );
+    // Both hands corroborate a cropped stroke, so soften geometry loss after the stricter window checks.
+    final endpoints = .85 + .075 * (start + end);
+    final base =
+        componentScore(originalComponents, scale: scoreScale) *
+        (.9 + .1 * (originalComponents['visibility'] as double)) *
+        endpoints;
+    final evidence = !oneHand && minJoint == _minCroppedJointEvidence
+        ? math.sqrt(base)
+        : base;
+    // Raw bridges pay separately for excess duration. Avoid squaring the same loss.
+    final establishedScore =
+        (query.bridgedHands
+            ? math.sqrt(assessment.gapCredit)
+            : assessment.gapCredit * assessment.gapCredit) *
+        evidence;
     if (established && establishedScore > finalScore) {
       finalScore = establishedScore;
       penalties.add('ESTABLISHED_EVIDENCE');

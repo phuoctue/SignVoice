@@ -11,6 +11,13 @@ test('X2 the four reported component profiles earn 55-70 before independent safe
   assert.ok(Math.abs(p.legacyScore*100-p.reported)<1e-12);
  }
 });
+test('CAMSCORE6 larger finger offsets reduce partial imitation scores continuously', () => {
+ const scores = [.25, .3, .35, .4].map(offset => {
+  const {query, template} = partialImitation(offset);
+  return matchSign(query, template).score;
+ });
+ assert.ok(scores.every((s, i) => s >= .6 && s <= .8 && (i === 0 || s < scores[i - 1])), scores.join(', '));
+});
 test('X2 half of required hand observations and imperfect geometry earn a clear pass',()=>{
  const {query,template}=partialImitation();
  const r=matchSign(query,template);

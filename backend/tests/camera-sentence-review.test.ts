@@ -41,7 +41,7 @@ const capture = (quizId: string, entryId: string, extra: Record<string, unknown>
 const recordCamera = (entryId: Types.ObjectId, attemptId: string, passed = true, wordTopic = topicId, extra: Record<string, unknown> = {}) => request(app)
   .post(`/api/v1/learning/topics/${wordTopic}/camera-attempts`).set('Authorization', auth)
   .send({attemptId, entryId: String(entryId), score: passed ? .95 : .1, quality: .95, durationMs: 4000,
-    templateVersion: '1', scorerVersion: 'landmark-dtw-v5', outcome: passed ? 'PASS' : 'FAIL', ...extra});
+    templateVersion: '1', scorerVersion: 'landmark-dtw-v6', outcome: passed ? 'PASS' : 'FAIL', ...extra});
 
 async function assignedFixture(kind: 'COLLECTION' | 'SENTENCES' = 'COLLECTION') {
   const teacherData = (await legacyGuestResponse()).body.data;
@@ -163,7 +163,7 @@ it('attaches real receipts without double cooldown/quota; grades template PASS r
     expect(saved.rewardedCaptures).toEqual([]);
     const cooldown = await request(app).post(`/api/v1/learning/topics/${topicId}/camera-attempts`).set('Authorization', auth)
       .send({attemptId: `another_${i}_0001`, entryId: String(entryId), score: .95, quality: .95, durationMs: 4000,
-        templateVersion: '1', scorerVersion: 'landmark-dtw-v5', outcome: 'PASS'}).expect(429);
+        templateVersion: '1', scorerVersion: 'landmark-dtw-v6', outcome: 'PASS'}).expect(429);
     expect(cooldown.body.error.code).toBe('CAMERA_COOLDOWN');
   }
   const done = await request(app).post(`/api/v1/learning/quizzes/${quiz._id}/submit`).set('Authorization', auth).send({}).expect(200);

@@ -17,7 +17,7 @@ export function componentAdvice(m: CoachMeasurements): string[] {
  if(c.visibility!==undefined&&c.visibility<.8)add(1.5,`Camera thấy tay trong ${Math.round(c.visibility*100)} phần trăm đoạn mẫu cần tay; hãy tránh che khuất.`,`Giữ tay rõ trong toàn bộ động tác; độ thấy tay hiện là ${Math.round(c.visibility*100)} phần trăm.`);
  if(c.handShape!==undefined)add(1-c.handShape,c.handShape<.5?'Dạng tay còn khác mẫu nhiều; hãy dừng ở tư thế chính và đối chiếu các ngón.':'Dạng tay gần mẫu; hãy chỉnh độ mở và co của các ngón ở tư thế chính.',c.handShape<.5?'Tập riêng tư thế bàn tay trước, rồi ghép vào chuyển động theo mẫu.':'Quan sát kỹ cấu hình ngón trong mẫu rồi giữ dạng tay đó khi di chuyển.');
  if(c.pathShape!==undefined)add(1-c.pathShape,c.pathShape<.5?'Đường tay đi còn khác mẫu nhiều; hãy tập chậm từng hướng chuyển động.':'Đường chuyển động gần mẫu; hãy giữ đúng hướng và độ cong của đường tay.',c.pathShape<.5?'Theo dõi cổ tay trong video và tập lại đường đi từ đầu đến cuối.':'Tập nối các đoạn đường tay liền mạch theo video mẫu.');
- if(c.speedRatio!==undefined&&c.speedRatio>0){
+ if(c.tempo!==1&&c.speedRatio!==undefined&&c.speedRatio>0){
   const fast=c.speedRatio<1,percent=Math.round(Math.abs(1/c.speedRatio-1)*100);
   if(percent>=10)add(Math.max(.15,1-(c.tempo??1)),fast?`Bạn làm nhanh hơn mẫu khoảng ${percent} phần trăm; thử chậm lại.`:`Bạn làm chậm hơn mẫu khoảng ${percent} phần trăm; thử tăng nhịp.`,fast?`Giảm tốc độ tay; nhịp hiện nhanh hơn mẫu khoảng ${percent} phần trăm.`:`Giữ động tác gọn hơn; nhịp hiện chậm hơn mẫu khoảng ${percent} phần trăm.`);
  }

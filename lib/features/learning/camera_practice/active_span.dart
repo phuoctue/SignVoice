@@ -39,12 +39,25 @@ class ActiveSpan {
     if (present && movement > (motion == 'static' ? 0.00005 : 0.003)) {
       if (_first < 0) {
         _first = math.max(0, index - 2);
+        // Keep pose context only when a gap interrupts the opening stroke.
+        while (_first > 0 &&
+            frame.pose.length == 33 &&
+            (!_buffer[_first].hands.any((h) => h != null) ||
+                !_buffer[_first - 1].hands.any((h) => h != null)) &&
+            frame.timestampMs - _buffer[_first - 1].timestampMs <= 1250) {
+          _first--;
+        }
+        // Discard idle pre-roll before applying the 160-frame capture budget.
+        if (_first > 2) {
+          _buffer.removeRange(0, _first - 2);
+          _first = 2;
+        }
       }
-      _last = index;
+      _last = _buffer.length - 1;
     }
     _previous = frame;
     if (_first < 0) {
-      if (_buffer.length > 3) {
+      if (_buffer.length > (frame.pose.length == 33 ? 40 : 3)) {
         _buffer.removeAt(0);
       }
     } else if (frame.timestampMs - _buffer[_first].timestampMs >= 8000 ||
@@ -59,9 +72,17 @@ class ActiveSpan {
 
   ({List<LandmarkSample> frames, double durationMs, List<String> reasons})
   finish() {
+    var end = math.min(_last + 3, _buffer.length);
+    while (_last >= 0 &&
+        end < _buffer.length &&
+        _buffer[end].pose.length == 33 &&
+        !_buffer[end].hands.any((h) => h != null) &&
+        _buffer[end].timestampMs - _buffer[_last].timestampMs <= 1250) {
+      end++;
+    }
     final selected = _first < 0
         ? <LandmarkSample>[]
-        : _buffer.sublist(_first, math.min(_last + 3, _buffer.length));
+        : _buffer.sublist(_first, end);
     final frames = selected
         .where((f) => f.timestampMs - selected.first.timestampMs <= 8000)
         .toList();

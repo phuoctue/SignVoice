@@ -173,7 +173,8 @@ void main() {
     () async {
       final base = normalizeClip(raw(), frames: 32);
       final vectors = <Map<String, Object>>[];
-      final actual = <({MatchQuality quality, List<String> reasons})>[];
+      final actual =
+          <({MatchQuality quality, List<String> reasons, double gapCredit})>[];
       final matches = <Map<String, Object>>[];
       final scores = <double>[];
       // Same metrics and masks reach both implementations, including strict overrides.
@@ -464,6 +465,11 @@ void main() {
         final difference = (scores[i] - webScore).abs() * 100;
         if (difference > maxScoreDifference) maxScoreDifference = difference;
         expect(difference, lessThan(1e-6), reason: cases[i].name);
+        expect(
+          actual[i].gapCredit,
+          closeTo(web['quality'][i]['gapCredit'], 1e-9),
+          reason: cases[i].name,
+        );
         expect(
           actual[i].quality.scoreCap,
           web['quality'][i]['quality']['scoreCap'],

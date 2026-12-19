@@ -151,10 +151,10 @@ void main() {
       mirrored: false,
       dominantHand: 'right',
     );
-    expect(
-      matchSign(normalizeClip(reversed, frames: 32), template).reasons,
-      isEmpty,
-    );
+    final reverse = matchSign(normalizeClip(reversed, frames: 32), template);
+    expect(reverse.reasons, ['REVERSED_PHASE']);
+    expect(reverse.quality.usable, isFalse);
+    expect(reverse.score, 0);
     final missing = LandmarkClip(
       frames: [
         for (final f in clip.frames)

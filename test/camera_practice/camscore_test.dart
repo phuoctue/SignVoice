@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sign_voice/features/learning/camera_practice/active_span.dart';
 import 'package:sign_voice/features/learning/camera_practice/matcher.dart';
+import 'package:sign_voice/features/learning/camera_practice/normalize.dart';
 import 'package:sign_voice/features/learning/camera_practice/template.dart';
 
 List<double> doubles(List values) => [
@@ -14,6 +16,10 @@ NormalizedClip clipFrom(Map q) {
   final c = q['capture'];
   return NormalizedClip(
     frames: q['frames'],
+    wristPalm: (q['wristPalm'] as num?)?.toDouble(),
+    shoulderAnchored: q['shoulderAnchored'] ?? false,
+    bridgedHands: q['bridgedHands'] ?? false,
+    bridgeCredit: (q['bridgeCredit'] as num?)?.toDouble() ?? 1,
     fps: (q['fps'] as num).toDouble(),
     features: doubles(q['features']),
     mask: List<int>.from(q['mask']),
@@ -45,6 +51,77 @@ SignTemplate templateFrom(Map t) => SignTemplate(
   allowMirror: t['allowMirror'],
   mirrored: t['mirrored'],
 );
+
+NormalizedClip rawGapClip(Map owner, Map row, int frames) {
+  final source = owner['frames'] as List;
+  final aspect = owner['aspect'] as double;
+  final held = row['seed'] != null;
+  var seed = row['seed'] as int? ?? 0;
+  final scale = (row['scale'] as num? ?? 1).toDouble();
+  final amplitude = (row['amplitude'] as num? ?? .00225).toDouble();
+  double noise() {
+    seed = (seed * 1664525 + 1013904223) & 0xffffffff;
+    return amplitude * (seed / 4294967296 * 2 - 1);
+  }
+
+  List<double> scaled(List p) {
+    final coords = doubles(p);
+    coords[0] = .5 + (coords[0] - .5) * scale;
+    coords[1] = .5 + (coords[1] - .5) * scale;
+    coords[2] *= scale;
+    return coords;
+  }
+
+  List<double> point(List p) {
+    final coords = scaled(p);
+    if (held) {
+      coords[0] += noise();
+      coords[1] += noise();
+    }
+    return coords;
+  }
+
+  final span = ActiveSpan(stopOnPause: false);
+  final samples = <LandmarkSample>[];
+  final start = held ? (row['start'] as int? ?? 70) : 28;
+  for (var i = 0; i < (held ? 145 : source.length); i++) {
+    final frame = source[held ? 43 : i];
+    final pose = (frame['pose'] as List).map((p) => scaled(p)).toList();
+    final gap = i >= start && i < start + (row['gap'] as int);
+    if (gap) {
+      pose[11][3] = pose[12][3] = 0;
+    }
+    samples.add(
+      LandmarkSample(
+        timestampMs: held
+            ? i * 1000 / 24
+            : (frame['timestampMs'] as num).toDouble(),
+        hands: [
+          for (final hand in frame['hands'])
+            hand == null || gap && row['dropHands'] == true
+                ? null
+                : [for (final p in hand) point(p)],
+        ],
+        pose: pose,
+      ),
+    );
+    span.push(samples.last, aspect);
+  }
+  final segment = span.finish();
+  if (amplitude != 0) expect(segment.reasons, isEmpty);
+  final clip = normalizeClip(
+    LandmarkClip(
+      frames: segment.reasons.isEmpty ? segment.frames : samples,
+      fps: 10,
+      aspect: aspect,
+      mirrored: false,
+      dominantHand: 'right',
+    ),
+    frames: frames,
+    correctMirror: true,
+  );
+  return row['mirrored'] ? mirrorClip(clip) : clip;
+}
 
 void main() {
   final vectors = jsonDecode(
@@ -179,12 +256,137 @@ void main() {
     expect(matchSign(missing, template).passed(.5), isFalse);
     expect(matchSign(missing, template).quality.usable, isFalse);
   });
+  test('CAMSCORE raw owner attempts and noisy holds agree with web', () async {
+    final process = await Process.run('node', [
+      'apps/website/scripts/camscore-raw.mjs',
+    ]);
+    expect(process.exitCode, 0, reason: process.stderr.toString());
+    final rows = jsonDecode(process.stdout as String) as List;
+    expect(rows, hasLength(29 + 9 + 6 + 4 * 21));
+    for (final row in rows) {
+      final template = templateFrom(row['template']);
+      final aspect = (row['aspect'] as num).toDouble();
+      final span = ActiveSpan(stopOnPause: false);
+      for (final frame in row['frames']) {
+        span.push(
+          LandmarkSample(
+            timestampMs: (frame['timestampMs'] as num).toDouble(),
+            hands: [
+              for (final hand in frame['hands'])
+                hand == null ? null : [for (final p in hand) doubles(p)],
+            ],
+            pose: [for (final p in frame['pose']) doubles(p)],
+          ),
+          aspect,
+        );
+      }
+      final segment = span.finish();
+      final name = row['name'] as String;
+      expect(segment.reasons, isEmpty, reason: name);
+      final clip = normalizeClip(
+        LandmarkClip(
+          frames: segment.frames,
+          fps: 24,
+          aspect: aspect,
+          mirrored: false,
+          dominantHand: 'right',
+        ),
+        frames: template.frames,
+        correctMirror: true,
+      );
+      expect(
+        clip.capture.sourceFrames,
+        row['capture']['sourceFrames'],
+        reason: name,
+      );
+      expect(
+        clip.capture.durationMs,
+        row['capture']['durationMs'],
+        reason: name,
+      );
+      expect(clip.capture.maxHandGapMs, row['capture']['maxHandGapMs'], reason: name);
+      for (final (i, q) in [clip, mirrorClip(clip)].indexed) {
+        final result = matchSign(q, template);
+        final web = row['results'][i];
+        expect(result.passed(.5), row['genuine'], reason: name);
+        if (row['genuine'] == true) {
+          expect(result.score, greaterThan(.75), reason: name);
+        } else {
+          expect(result.score, 0, reason: name);
+        }
+        expect(result.passed(.5), web['passed'], reason: name);
+        expect(result.score, closeTo(web['score'], 1e-6), reason: name);
+        expect(result.reasons, web['reasons'], reason: name);
+      }
+    }
+  });
+  test('CAMSCORE scaled holds with random jitter and tracking gaps fail', () {
+    final owner = jsonDecode(
+      File(
+        'apps/website/lib/sign-practice/__fixtures__/owner-ban-khoe-khong-landmarks.json',
+      ).readAsStringSync(),
+    ) as Map;
+    final template = templateFrom(vectors['templates']['trackingGap3']);
+    expect(vectors['rawGaps'], hasLength(88 + 2 * 242));
+    for (final row in vectors['rawGaps']) {
+      final actual = matchSign(
+        rawGapClip(owner, row, template.frames),
+        template,
+      );
+      final label = jsonEncode(row);
+      if (row['seed'] != null) {
+        expect(actual.reasons, ['FROZEN_INPUT'], reason: label);
+        expect(actual.score, 0, reason: label);
+      }
+      expect(actual.score, closeTo(row['score'], 1e-6), reason: label);
+      expect(actual.quality.usable, row['usable'], reason: label);
+      expect(actual.reasons, row['reasons'], reason: label);
+      expect(actual.passed(.5), row['seed'] == null, reason: label);
+    }
+  });
+  test('CAMSCORE genuine signs pass at normal and extreme tempos in both orientations', () {
+    for (var i = 0; i < 11; i++) {
+      final template = templateFrom(vectors['templates']['trackingGap$i']);
+      final q = vectors['queries']['realForward$i'] as Map;
+      final capture = q['capture'] as Map;
+      for (final ratio in [.4, .5, 1.0, 2.0, 2.5]) {
+        final clip = clipFrom({
+          ...q,
+          'timestampsMs': [for (final ms in q['timestampsMs']) ms * ratio],
+          'capture': {...capture, 'durationMs': capture['durationMs'] * ratio},
+        });
+        for (final attempt in [clip, mirrorClip(clip)]) {
+          final result = matchSign(attempt, template);
+          expect(
+            result.passed(.8),
+            isTrue,
+            reason: 'template $i, duration factor $ratio',
+          );
+          expect(result.components['tempo'], closeTo(1, 1e-12));
+        }
+      }
+    }
+  });
   for (final row in vectors['cases']) {
     test('CAMSCORE web parity: ${row['name']}', () {
       final query = clipFrom(vectors['queries'][row['query']]);
       final template = templateFrom(vectors['templates'][row['template']]);
       final expected = row['result'];
       final actual = matchSign(query, template);
+      if (row['query'].startsWith('v6')) {
+        expect(actual.passed(.5), isTrue);
+        expect(actual.components['missingHand'], isNull);
+      }
+      if (row['query'].startsWith('reject')) {
+        expect(actual.passed(.5), isFalse);
+        expect(actual.score, lessThan(.5));
+        expect(actual.quality.penalties, isNot(contains('SUPPORT_HAND')));
+        if (row['query'].startsWith('rejectLandmarkNoise')) {
+          expect(actual.score, 0);
+          expect(actual.quality.usable, isFalse);
+          expect(actual.reasons, ['FROZEN_INPUT']);
+        }
+      }
       // Literal web results, not expectations computed by the Dart matcher.
       expect(actual.score, closeTo(expected['score'], 1e-12));
       if (expected['distance'] == null) {

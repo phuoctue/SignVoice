@@ -193,6 +193,15 @@ const oneHand = {
 };
 // CAMSCORE leniency: the same observed dropout features and web scores travel to Flutter.
 const { corpus: gapCorpus, replay: gapReplay } = await import(pathToFileURL(`${website}/scripts/V139-evaluate.mjs`));
+function reversed(clip) {
+  const reverse = structuredClone(clip);
+  for (let t = 0; t < clip.frames; t++) {
+    const start = (clip.frames - 1 - t) * 134;
+    for (const field of ['features', 'mask'])
+      reverse[field].set(clip[field].subarray(start, start + 134), t * 134);
+  }
+  return reverse;
+}
 for (const [i, {word, template}] of gapCorpus.entries()) {
   const key = `trackingGap${i}`;
   templates[key] = template;
@@ -204,14 +213,8 @@ for (const [i, {word, template}] of gapCorpus.entries()) {
   const reverseKey = `realReverse${i}`;
   const forwardKey = `realForward${i}`;
   queries[forwardKey] = matcher.decodeTemplate(template);
-  const reverse = matcher.decodeTemplate(template);
-  const features = reverse.features.slice(), mask = reverse.mask.slice();
-  for (let t = 0; t < reverse.frames; t++) {
-    const start = (reverse.frames - 1 - t) * 134;
-    reverse.features.set(features.subarray(start, start + 134), t * 134);
-    reverse.mask.set(mask.subarray(start, start + 134), t * 134);
-  }
-  queries[reverseKey] = reverse;
+  queries[reverseKey] = reversed(queries[forwardKey]);
+  if (i === 0) rejectBoth('rejectSegmentedReverse', reversed(queries[normalKey]), key);
   add(`real forward: ${word}`, forwardKey, key);
   add(`real reverse: ${word}`, reverseKey, key);
 }
@@ -266,7 +269,188 @@ for (const missing of [8, 12, 16]) {
   queries[`cameasyPartial${missing}`] = q;
   add(`cameasy partial ${missing}`, `cameasyPartial${missing}`, 'correct');
 }
+// CAMSCORE6: real single-hand and two-hand controls, including a held start and finish.
+for (const i of [1, 3, 6]) {
+  const {word, template} = gapCorpus[i];
+  const save = (variant, query) => {
+    const key = 'v6' + variant + i;
+    queries[key] = query;
+    add('v6 ' + variant + ' ' + word, key, 'trackingGap' + i);
+  };
+  const q = matcher.decodeTemplate(template);
+  save('mirror', matcher.mirrorClip(q));
+  for (const ratio of [.5, 2]) {
+    save(ratio < 1 ? 'fast' : 'slow', {...q,
+      timestampsMs: q.timestampsMs.map(ms => ms * ratio),
+      capture: {...q.capture, durationMs: q.capture.durationMs * ratio}});
+  }
+  if (i === 1) {
+    const padded = matcher.decodeTemplate(template);
+    for (let t = 0; t < q.frames; t++) {
+      const src = Math.round(Math.min(1, Math.max(0, (t - 8) / 15)) * (q.frames - 1)) * 134;
+      padded.features.set(q.features.subarray(src, src + 134), t * 134);
+      padded.mask.set(q.mask.subarray(src, src + 134), t * 134);
+      padded.timestampsMs[t] = t * 2000 / (q.frames - 1);
+    }
+    padded.capture.durationMs = 2000;
+    save('padded', padded);
+  }
+  if (i === 3) {
+    for (const variant of ['normal', 'slow', 'fast']) save('replay' + variant, matcher.mirrorClip(gapReplay(template, variant).query));
+    // One complete seated repetition from the owner's capture, retimed to fit the two-second option.
+    const real = queries.owner;
+    for (const durationMs of [1000, 2000]) {
+      const ratio = durationMs / real.capture.durationMs;
+      save('owner' + durationMs, matcher.mirrorClip({...real,
+        timestampsMs: real.timestampsMs.map(ms => ms * ratio),
+        fps: real.fps / ratio,
+        capture: {...real.capture, durationMs, fps: real.capture.fps / ratio,
+          maxHandGapMs: real.capture.maxHandGapMs.map(ms => ms * ratio)}}));
+    }
+  }
+  if (i === 6) {
+    const partial = matcher.decodeTemplate(template);
+    // Right hand first appears at frame 8. Retain four observations.
+    for (let t = 12; t < partial.frames; t++) {
+      partial.mask.fill(0, t * 134 + 63, t * 134 + 126);
+      partial.mask.fill(0, t * 134 + 128, t * 134 + 130);
+      partial.features[t * 134 + 133] = 0;
+    }
+    partial.capture.maxHandGapMs[1] = partial.capture.durationMs * 20 / 32;
+    save('partial', matcher.mirrorClip(partial));
+    save('missing', matcher.keepHand(q, 0));
+  }
+}
+// CAMSCORE6 review negatives, through the same observed mask used by capture.
+function rejectBoth(key, query, target) {
+  queries[key] = query;
+  queries[key + 'Mirror'] = matcher.mirrorClip(query);
+  add(key, key, target);
+  add(key + ' mirrored', key + 'Mirror', target);
+}
+const { ActiveSpan } = await import(pathToFileURL(`${website}/lib/sign-practice/capture/active-span.ts`));
+// A smooth but undersized stroke must fail even at the right tempo.
+const small = matcher.decodeTemplate(templates.camrev);
+for (let t = 0; t < small.frames; t++) for (let d = 126; d < 130; d++) {
+  const i = t * 134 + d;
+  small.features[i] = small.features[d] + .2 * (small.features[i] - small.features[d]);
+}
+rejectBoth('rejectLandmarkNoiseSmallStroke', small, 'camrev');
+// Keep the dynamic metadata to check the actual template motion, including a finger-only stroke.
+for (const key of ['v6StillShape', 'v6FingerOnly']) {
+  const target = templates[key] = structuredClone(templates.camrev);
+  for (let t = 0; t < target.frames; t++) {
+    for (let d = 126; d < 130; d++) target.features[t * 134 + d] = target.features[d];
+    if (key === 'v6FingerOnly') target.features[t * 134 + 24] += Math.round(500 * t / (target.frames - 1));
+  }
+  const q = queries[key] = matcher.decodeTemplate(target);
+  if (key === 'v6StillShape') {
+    for (let t = 0; t < q.frames; t++) q.features[t * 134 + 24] += (t % 2) * .001;
+  }
+  add(key, key, key);
+}
+rejectBoth('rejectLandmarkNoiseFinger', queries.v6StillShape, 'v6FingerOnly');
+const span = new ActiveSpan('dynamic');
+const heldFrame = owner.frames[43];
+for (let i = 0; i < 145; i++) {
+  span.push({...heldFrame, timestampMs: i * 1000 / 24,
+    hands: heldFrame.hands.map(hand => hand.map(([x, y, z]) => [x + (i % 2) * .004, y, z]))}, owner.aspect);
+}
+rejectBoth('rejectCaptureJitter', extract(span.finish().frames), 'trackingGap3');
+function noisyHold(amplitude, seed, gap = 0, scale = 1, dropHands = false, start = 70) {
+  const noisy = new ActiveSpan('dynamic');
+  const noise = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1;
+  const scaled = ([x, y, z, ...rest]) => [.5 + (x - .5) * scale, .5 + (y - .5) * scale, z * scale, ...rest];
+  const hands = heldFrame.hands.map(hand => hand.map(scaled));
+  const frames = [];
+  for (let i = 0; i < 145; i++) {
+    const missing = dropHands && i >= start && i < start + gap;
+    frames.push({...heldFrame, timestampMs: i * 1000 / 24,
+      pose: dropShoulders(heldFrame, i - start, gap).map(scaled),
+      hands: hands.map(hand => missing ? null : hand.map(([x, y, z]) =>
+        [x + amplitude * noise(), y + amplitude * noise(), z]))});
+    noisy.push(frames.at(-1), owner.aspect);
+  }
+  // Even when segmentation rejects a perfectly still hold, exercise the matcher on all frames.
+  const segment = noisy.finish();
+  return extract(segment.reasons.length ? frames : segment.frames);
+}
+function dropShoulders(frame, offset, gap) {
+  return frame.pose.map((p, j) => (j === 11 || j === 12) && offset >= 0 && offset < gap ? [...p.slice(0, 3), 0] : p);
+}
+for (const amplitude of [.00225, .003, .006]) {
+  rejectBoth('rejectLandmarkNoise' + amplitude, noisyHold(amplitude, 42), 'trackingGap3');
+}
+// Pin raw replay parameters, so Flutter exercises its own capture and resampling.
+const rawGaps = [];
+function recordGap(query, gap, seed, params) {
+  for (const mirrored of [false, true]) {
+    const r = matcher.matchSign(mirrored ? matcher.mirrorClip(query) : query, templates.trackingGap3);
+    rawGaps.push({gap, seed, ...params, mirrored, score: r.score, usable: r.quality.usable, reasons: r.reasons});
+  }
+}
+for (const gap of [2, 3]) {
+  for (const seed of [...Array.from({length: 20}, (_, i) => i + 1), 42]) {
+    recordGap(noisyHold(.00225, seed, gap), gap, seed);
+  }
+  const moving = new ActiveSpan('dynamic');
+  for (const [i, frame] of owner.frames.entries()) {
+    moving.push({...frame, pose: dropShoulders(frame, i - 28, gap)}, owner.aspect);
+  }
+  recordGap(extract(moving.finish().frames), gap);
+}
+// Reproduce R4, then sweep both sides of it with repeatable random landmark noise.
+recordGap(noisyHold(.005, 42, 0, .5), 0, 42, {scale: .5, amplitude: .005});
+// A gap near the end leaves a noisy two-frame fragment.
+recordGap(noisyHold(.01, 115760786, 2, .3, true, 135), 2, 115760786,
+  {scale: .3, amplitude: .01, dropHands: true, start: 135});
+let state = 42;
+for (const scale of [.3, .4, .5, .7, 1, 1.5]) for (const amplitude of [0, .00225, .005, .006, .01]) {
+  for (const gap of [0, 1, 2, 3]) for (const dropHands of [false, true]) {
+    const seed = state = (Math.imul(state, 22695477) + 1) >>> 0;
+    const start = 1 + (seed >>> 8) % 140;
+    recordGap(noisyHold(amplitude, seed, gap, scale, dropHands, start), gap, seed, {scale, amplitude, dropHands, start});
+  }
+}
+// A finger detected in two different positions with a gap between them has no observed stroke.
+const interrupted = structuredClone(queries.v6StillShape);
+for (let t = 14; t < interrupted.frames; t++) {
+  if (t < 17) interrupted.mask.fill(0, t * 134, t * 134 + 63);
+  else interrupted.features[t * 134 + 24] += .05;
+}
+rejectBoth('rejectLandmarkNoiseGap', interrupted, 'v6FingerOnly');
+// Even for a still target, switching wrist anchors alone cannot establish a live capture.
+const anchorOnly = matcher.decodeTemplate(templates.v6StillShape);
+anchorOnly.capture.poseCoverage = 1 - 2 / anchorOnly.frames;
+for (const t of [5, 25]) {
+  anchorOnly.mask.fill(0, t * 134 + 130, t * 134 + 132);
+  anchorOnly.features[t * 134 + 127] += .15;
+}
+rejectBoth('rejectLandmarkNoiseAnchor', anchorOnly, 'v6StillShape');
+const jitter = matcher.decodeTemplate(template);
+for (let t = 0; t < jitter.frames; t++) {
+  jitter.features.set(reference.features.subarray(27 * 134, 28 * 134), t * 134);
+  jitter.mask.set(reference.mask.subarray(27 * 134, 28 * 134), t * 134);
+  for (const d of [126, 128]) jitter.features[t * 134 + d] += (t % 2) * .0001;
+}
+rejectBoth('rejectWristJitter', jitter, 'trackingGap3');
+function missingHand(tpl, missing) {
+  const q = matcher.keepHand(matcher.decodeTemplate(tpl), 1 - missing);
+  for (let t = 0; t < q.frames; t++) q.features[t * 134 + 132 + missing] = 0;
+  q.capture.maxHandGapMs[missing] = q.capture.durationMs;
+  return q;
+}
+templates.twoActive = speedTemplates.get(speedFixture.corpus[6].id);
+rejectBoth('rejectMissingRight', missingHand(templates.twoActive, 1), 'twoActive');
+const missingLeft = missingHand(template, 0);
+rejectBoth('rejectMissingLeft17', missingLeft, 'trackingGap3');
+const sparse = structuredClone(template);
+templates.sparse = sparse;
+sparse.mask.fill(0, 0, 63);
+sparse.mask.fill(0, 126, 128);
+sparse.features[132] = 0;
+rejectBoth('rejectMissingLeft16', missingLeft, 'sparse');
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions },
+process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions, rawGaps },
   (_key, value) => ArrayBuffer.isView(value) ? Array.from(value) : value));
