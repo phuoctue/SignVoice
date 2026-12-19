@@ -1005,8 +1005,8 @@ MatchResult matchSign(
   if (trimmed.capture.durationMs < 250) return bad('TOO_SHORT');
   reference = _trimIdle(reference);
   if (template.motion == 'dynamic' &&
-      !_hasLandmarkMotion(trimmed) &&
-      _hasLandmarkMotion(reference)) {
+      _hasLandmarkMotion(trimmed) == false &&
+      _hasLandmarkMotion(reference) == true) {
     return bad('FROZEN_INPUT');
   }
   final active = activeHandSlot(reference);
@@ -1141,7 +1141,8 @@ int _handFrames(NormalizedClip clip, int h) {
 
 // Spread ignores accumulated jitter and still sees a moving finger or a wrist across tracking gaps.
 // D1 scales a palm to .15 locally and uses five palms per shoulder width (.65) for wrist coordinates.
-bool _hasLandmarkMotion(NormalizedClip clip) {
+bool? _hasLandmarkMotion(NormalizedClip clip) {
+  var measured = false;
   for (var d = 129; d >= 0; d--) {
     final floor = .06 * (d < 126 ? .15 : .65 / 5);
     var count = 0, mean = 0.0, sum = 0.0;
@@ -1161,11 +1162,13 @@ bool _hasLandmarkMotion(NormalizedClip clip) {
       sum += delta * (value - mean);
     }
     if (count < 3) continue;
+    measured = true;
     if (sum > count * floor * floor) return true;
     // A short, steady stroke can have low spread. Jitter travels much farther than its net displacement.
     if ((last - first).abs() > math.max(2 * floor, .5 * travel)) return true;
   }
-  return false;
+  // Too few observations to establish stillness. Leave these clips to the tracking checks.
+  return measured ? false : null;
 }
 
 // Only remove quiet edges, never the hold between movements. Retain the camera cadence.
