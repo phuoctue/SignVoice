@@ -293,10 +293,7 @@ export function createPracticeCapture(options: CaptureOptions) {
 				controller.signal.throwIfAborted();
 				const templateDuration =
 					template.timestampsMs[template.frames - 1] - template.timestampsMs[0];
-				const active = new ActiveSpan(
-					template.motion,
-					Math.min(3500, templateDuration * 0.6),
-				);
+				const active = new ActiveSpan(template.motion);
 				span = active;
 				let started = false,
 					timedOut = false,

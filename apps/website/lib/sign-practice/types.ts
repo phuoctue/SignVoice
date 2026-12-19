@@ -37,6 +37,8 @@ export interface CaptureQuality {
 export interface NormalizedClip {
 	/** Median palm length in wrist coordinates, when available from capture. */
 	wristPalm?: number;
+	/** All wrists share shoulder coordinates, including short pose dropouts. */
+	shoulderAnchored?: boolean;
 	frames: number;
 	dimensions: number;
 	fps: number;

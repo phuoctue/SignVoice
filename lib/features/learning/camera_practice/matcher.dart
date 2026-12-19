@@ -167,6 +167,7 @@ NormalizedClip cropReference(NormalizedClip reference, (int, int) window) {
   return NormalizedClip(
     frames: n,
     wristPalm: reference.wristPalm,
+    shoulderAnchored: reference.shoulderAnchored,
     fps: fps,
     features: features,
     mask: mask,
@@ -302,6 +303,7 @@ NormalizedClip _clipWith(
 }) => NormalizedClip(
   frames: c.frames,
   wristPalm: c.wristPalm,
+  shoulderAnchored: c.shoulderAnchored,
   fps: fps ?? c.fps,
   features: features ?? c.features,
   mask: mask ?? c.mask,
@@ -1175,7 +1177,9 @@ int _handFrames(NormalizedClip clip, int h) {
 
 // Only partial pose loss switches wrists between shoulder and hand coordinates.
 bool _hasPartialPose(NormalizedClip clip) =>
-    clip.capture.poseCoverage > 0 && clip.capture.poseCoverage < 1;
+    !clip.shoulderAnchored &&
+    clip.capture.poseCoverage > 0 &&
+    clip.capture.poseCoverage < 1;
 
 ({double wrist, double finger, bool measured}) _motionPeaks(
   NormalizedClip clip,
@@ -1549,10 +1553,27 @@ MatchResult _scoreAgainst(
       (oneHand ||
           forwardMotion >= .8 ||
           path >= .68 ||
-          (path >= .57 && (hand >= .5 || visibility >= .8))) &&
+          (path >= .57 && (hand >= .5 || visibility >= .8)) ||
+          // Short captures can be a few samples out of phase with a single stroke.
+          (minJoint == _minCroppedJointEvidence &&
+              query.capture.sourceFrames <= query.frames &&
+              path >= .5 &&
+              visibility >= .7 &&
+              [1, -1].any(
+                (sign) =>
+                    _motionAgreement(
+                      query,
+                      reference,
+                      .25,
+                      false,
+                      sign * (query.frames / 8).round(),
+                    ) >=
+                    .5,
+              ))) &&
       factor < 1 &&
       quality.usable &&
-      quality.penalties.isEmpty &&
+      quality.penalties.every((p) => p == 'HAND_GAP') &&
+      assessment.gapCredit > 0 &&
       query.capture.sourceFrames >= 6 &&
       (!oneHand ||
           height is! double ||
@@ -1577,10 +1598,14 @@ MatchResult _scoreAgainst(
                   (originalComponents['pathShape'] as double),
             ) >=
             minJoint;
-    final establishedScore = math.min(
-      edge < (oneHand ? _oneHandMinEdge : .75) ? .69 : 1.0,
-      componentScore(originalComponents, scale: scoreScale),
-    );
+    // A gap just over the limit should reduce credit gradually, like low cadence.
+    final establishedScore =
+        assessment.gapCredit *
+        assessment.gapCredit *
+        math.min(
+          edge < (oneHand ? _oneHandMinEdge : .75) ? .69 : 1.0,
+          componentScore(originalComponents, scale: scoreScale),
+        );
     if (established && establishedScore > finalScore) {
       finalScore = establishedScore;
       penalties.add('ESTABLISHED_EVIDENCE');

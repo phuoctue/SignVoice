@@ -85,7 +85,7 @@ test('CAMSCORE6 accepts mirrored fast and slow replays in a two-second capture',
 
 test('CAMSCORE6 raw owner recordings pass and stationary poses of moving signs fail', async () => {
   const rows = await rawCases();
-  assert.equal(rows.length, 12 + 4 * 21);
+  assert.equal(rows.length, 27 + 4 * 21);
   for (const {name, genuine, results} of rows) {
     for (const result of results) {
       assert.equal(result.passed, genuine, name + ' scored ' + result.score);

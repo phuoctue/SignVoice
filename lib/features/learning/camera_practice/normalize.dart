@@ -69,8 +69,10 @@ NormalizedClip normalizeClip(
     (reflect ? 1 - p[0] : p[0]) * clip.aspect,
     p[1],
   ];
+  final anchors = <List<double>>[];
+  final widths = <double>[];
   for (var t = 0; t < size; t++) {
-    final frame = clip.frames[t], offset = t * 134;
+    final frame = clip.frames[t];
     if (!frame.timestampMs.isFinite ||
         (t > 0 && frame.timestampMs <= clip.frames[t - 1].timestampMs)) {
       invalid = true;
@@ -83,7 +85,7 @@ NormalizedClip normalizeClip(
         invalid = true;
       }
     }
-    final a = frame.pose[11], b = frame.pose[12], nose = frame.pose[0];
+    final a = frame.pose[11], b = frame.pose[12];
     final ax = point(a) ? xy(a) : [double.nan, double.nan],
         bx = point(b) ? xy(b) : [double.nan, double.nan];
     final width = math.sqrt(
@@ -105,6 +107,33 @@ NormalizedClip normalizeClip(
             reflect ? clip.aspect - fallbackAnchor[0] : fallbackAnchor[0],
             fallbackAnchor[1],
           ];
+    anchors.add(anchor);
+    widths.add(goodPose ? width : fallbackWidth);
+  }
+  // Hold a shoulder frame across short detector gaps without counting it as observed.
+  var shoulderAnchored = true;
+  for (var i = 0; i < size;) {
+    if (poseValid[i]) {
+      i++;
+      continue;
+    }
+    final start = i;
+    while (i < size && !poseValid[i]) {
+      i++;
+    }
+    final held = start > 0 ? start - 1 : i;
+    if (i - start > 3 || held == size) {
+      shoulderAnchored = false;
+      continue;
+    }
+    for (var j = start; j < i; j++) {
+      anchors[j] = anchors[held];
+      widths[j] = widths[held];
+    }
+  }
+  for (var t = 0; t < size; t++) {
+    final frame = clip.frames[t], offset = t * 134;
+    final nose = frame.pose[0], anchor = anchors[t], width = widths[t];
     void put(int d, double v) {
       values[offset + d] = v;
       mask[offset + d] = v.isFinite ? 1 : 0;
@@ -141,13 +170,10 @@ NormalizedClip normalizeClip(
         }
       }
       for (var d = 0; d < 2; d++) {
-        put(
-          126 + s * 2 + d,
-          (wrist[d] - anchor[d]) / (goodPose ? width : fallbackWidth) * 0.65,
-        );
+        put(126 + s * 2 + d, (wrist[d] - anchor[d]) / width * 0.65);
       }
     }
-    if (goodPose && point(nose) && nose.length >= 4 && nose[3] > 0.4) {
+    if (poseValid[t] && point(nose) && nose.length >= 4 && nose[3] > 0.4) {
       final n = xy(nose);
       for (var d = 0; d < 2; d++) {
         put(130 + d, (n[d] - anchor[d]) / width * 0.2);
@@ -207,6 +233,7 @@ NormalizedClip normalizeClip(
   final fps = (sourceFrames - 1) * 1000 / duration;
   shoulders.sort();
   return NormalizedClip(
+    shoulderAnchored: shoulderAnchored,
     wristPalm:
         .13 *
         fallbackWidth /

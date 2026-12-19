@@ -162,7 +162,7 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
   return false;
 }
 
-({MatchQuality quality, List<String> reasons}) assessQuality(
+({MatchQuality quality, List<String> reasons, double gapCredit}) assessQuality(
   NormalizedClip q,
   NormalizedClip r,
   SignTemplate template, {
@@ -199,6 +199,7 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
     reasons.add('POSE_COVERAGE');
   }
   var coverage = 1.0, alignedCoverage = 1.0, anatomyCoverage = 1.0;
+  var gapCredit = 1.0;
   var requiredHands = 0;
   var missingAnatomy = false, incompleteAnatomy = false;
   for (var hand = 0; hand < 2; hand++) {
@@ -282,8 +283,12 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
                     referenceGap * timeRatio + 1000 / q.capture.fps,
                   ),
                 );
-      if (q.capture.maxHandGapMs[hand] > gapLimit) {
+      final gap = q.capture.maxHandGapMs[hand];
+      if (gap > gapLimit) {
         reasons.add('HAND_GAP');
+        gapCredit = policy._gapOverridden
+            ? 0
+            : math.min(gapCredit, gapLimit / gap);
       }
     }
   }
@@ -393,7 +398,7 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
   if (penalties.contains('HAND_GAP')) {
     penaltyFactor *= policy._gapOverridden
         ? math.min(1, policy.maxGapMs / q.capture.maxHandGapMs.reduce(math.max))
-        : .9;
+        : math.max(.9, gapCredit);
   }
   if (penalties.contains('LOW_FPS')) {
     penaltyFactor *= math.pow(math.min(1, q.capture.fps / minFps), 2);
@@ -420,5 +425,6 @@ bool referenceHandNearFace(NormalizedClip reference, int t) {
       referenceMotion: refMotion,
     ),
     reasons: unique,
+    gapCredit: gapCredit,
   );
 }

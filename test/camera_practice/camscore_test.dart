@@ -17,6 +17,7 @@ NormalizedClip clipFrom(Map q) {
   return NormalizedClip(
     frames: q['frames'],
     wristPalm: (q['wristPalm'] as num?)?.toDouble(),
+    shoulderAnchored: q['shoulderAnchored'] ?? false,
     fps: (q['fps'] as num).toDouble(),
     features: doubles(q['features']),
     mask: List<int>.from(q['mask']),
@@ -259,7 +260,7 @@ void main() {
     ]);
     expect(process.exitCode, 0, reason: process.stderr.toString());
     final rows = jsonDecode(process.stdout as String) as List;
-    expect(rows, hasLength(12 + 4 * 21));
+    expect(rows, hasLength(27 + 4 * 21));
     for (final row in rows) {
       final template = templateFrom(row['template']);
       final aspect = (row['aspect'] as num).toDouble();

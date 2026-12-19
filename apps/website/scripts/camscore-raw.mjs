@@ -44,7 +44,7 @@ function hold(template, frame, scale, amplitude, seed) {
 export async function rawCases() {
   const rows = [];
   function capture(name, template, aspect, frames, genuine) {
-    const span = new ActiveSpan('dynamic', 3500);
+    const span = new ActiveSpan(template.motion);
     for (const f of frames) span.push(f, aspect);
     const segment = span.finish();
     if (segment.reasons.length) throw new Error(name + ': ' + segment.reasons);
@@ -66,6 +66,14 @@ export async function rawCases() {
       }
     } else {
       for (const ms of [1000, 2000, 3867]) capture(name + ms, template, aspect, resample(frames, ms), true);
+      for (const n of [22, 23, 27, 32, 45, 46, 47, 100, 104]) {
+        capture(name + '-24fps-' + n, template, aspect, resample(frames, n * 1000 / 24), true);
+      }
+      for (const gap of [1, 2, 3]) for (const start of [21, 24]) {
+        const lost = structuredClone(frames);
+        for (const f of lost.slice(start, start + gap)) f.pose[11][3] = f.pose[12][3] = 0;
+        capture(name + '-shoulders-' + start + '-' + gap, template, aspect, lost, true);
+      }
     }
   }
   const speed = read('./fixtures/V115-speed-corpus.json').corpus;

@@ -350,7 +350,7 @@ for (const key of ['v6StillShape', 'v6FingerOnly']) {
   add(key, key, key);
 }
 rejectBoth('rejectLandmarkNoiseFinger', queries.v6StillShape, 'v6FingerOnly');
-const span = new ActiveSpan('dynamic', 3500);
+const span = new ActiveSpan('dynamic');
 const heldFrame = owner.frames[43];
 for (let i = 0; i < 145; i++) {
   span.push({...heldFrame, timestampMs: i * 1000 / 24,
@@ -358,7 +358,7 @@ for (let i = 0; i < 145; i++) {
 }
 rejectBoth('rejectCaptureJitter', extract(span.finish().frames), 'trackingGap3');
 function noisyHold(amplitude, seed, gap = 0, scale = 1, dropHands = false, start = 70) {
-  const noisy = new ActiveSpan('dynamic', 3500);
+  const noisy = new ActiveSpan('dynamic');
   const noise = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296) * 2 - 1;
   const scaled = ([x, y, z, ...rest]) => [.5 + (x - .5) * scale, .5 + (y - .5) * scale, z * scale, ...rest];
   const hands = heldFrame.hands.map(hand => hand.map(scaled));
@@ -393,7 +393,7 @@ for (const gap of [2, 3]) {
   for (const seed of [...Array.from({length: 20}, (_, i) => i + 1), 42]) {
     recordGap(noisyHold(.00225, seed, gap), gap, seed);
   }
-  const moving = new ActiveSpan('dynamic', 3500);
+  const moving = new ActiveSpan('dynamic');
   for (const [i, frame] of owner.frames.entries()) {
     moving.push({...frame, pose: dropShoulders(frame, i - 28, gap)}, owner.aspect);
   }

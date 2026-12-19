@@ -62,7 +62,7 @@ export function assessQuality(
 	overrides: Partial<QualityPolicy> = {},
 	coherentGapMs?: number,
 	coherentPhase = false,
-): { quality: MatchQuality; reasons: string[] } {
+): { quality: MatchQuality; reasons: string[]; gapCredit: number } {
 	const policy = { ...DEFAULT_QUALITY_POLICY, ...overrides },
 		reasons: string[] = [];
 	if (
@@ -102,7 +102,7 @@ export function assessQuality(
 	if (query.capture.fps < fpsFloor) reasons.push("LOW_FPS");
 	if (query.capture.poseCoverage < policy.minPoseCoverage)
 		reasons.push("POSE_COVERAGE");
-	let alignedCoverage = 1, anatomyCoverage = 1;
+	let alignedCoverage = 1, anatomyCoverage = 1, gapCredit = 1;
 	let coverage = 1,
 		requiredHands = 0;
 	let missingAnatomy = false, incompleteAnatomy = false;
@@ -179,7 +179,11 @@ export function assessQuality(
 					2000 / query.capture.fps,
 					referenceGap * timeRatio + 1000 / query.capture.fps,
 				);
-			if (query.capture.maxHandGapMs[hand] > gapLimit) reasons.push("HAND_GAP");
+			const gap = query.capture.maxHandGapMs[hand];
+			if (gap > gapLimit) {
+				reasons.push("HAND_GAP");
+				gapCredit = overrides.maxGapMs === undefined ? Math.min(gapCredit, gapLimit / gap) : 0;
+			}
 		}
 	}
 	if (!requiredHands) reasons.push("TEMPLATE_MISSING_HANDS");
@@ -253,7 +257,7 @@ export function assessQuality(
 	let penaltyFactor = anatomyCoverage ** 2;
 	if (anatomyCoverage < 1) penalties.push("ANATOMY");
 	if (penalties.includes("HAND_COVERAGE")) penaltyFactor *= .65 + .35 * Math.min(1, strictCoverage);
-	if (penalties.includes("HAND_GAP")) penaltyFactor *= overrides.maxGapMs === undefined ? .9 : Math.min(1, overrides.maxGapMs / Math.max(...query.capture.maxHandGapMs));
+	if (penalties.includes("HAND_GAP")) penaltyFactor *= overrides.maxGapMs === undefined ? Math.max(.9, gapCredit) : Math.min(1, overrides.maxGapMs / Math.max(...query.capture.maxHandGapMs));
 	if (penalties.includes("LOW_FPS")) penaltyFactor *= Math.min(1, query.capture.fps / fpsFloor) ** 2;
 	if (penalties.includes("MISSING_PHASE") || penalties.includes("REVERSED_PHASE")) penaltyFactor *= .85;
 	if (query.capture.sourceFrames < 6) {
@@ -273,5 +277,6 @@ export function assessQuality(
 			referenceMotion,
 		},
 		reasons: unique,
+		gapCredit,
 	};
 }

@@ -863,7 +863,7 @@ function handFrames(clip: NormalizedClip, h: number) {
 
 // Only partial pose loss switches wrists between shoulder and hand coordinates.
 function hasPartialPose(clip: NormalizedClip): boolean {
-	return clip.capture.poseCoverage > 0 && clip.capture.poseCoverage < 1;
+	return !clip.shoulderAnchored && clip.capture.poseCoverage > 0 && clip.capture.poseCoverage < 1;
 }
 
 function motionPeaks(clip: NormalizedClip) {
@@ -1083,7 +1083,7 @@ function scoreAgainst(
 	const coherentGap = components.visibility >= .7 && query.mask.some((v, i) => !v && i % 134 < 126 && reference.mask[i] === 1) &&
 		components.handShape >= .45 && components.pathShape >= .5 &&
 		Math.max(...query.capture.maxHandGapMs) <= gapLimit && motionAgreement(repaired, scoringReference) >= .9;
-	const { quality, reasons } = assessQuality(
+	const { quality, reasons, gapCredit } = assessQuality(
 		query,
 		observed,
 		template,
@@ -1124,14 +1124,19 @@ function scoreAgainst(
 	// Preserve previously sufficient observations while grading weaker evidence continuously.
 	// With two orientations, weak paths need corroborating shape or tracking evidence.
 	const canPreserve = (oneHand || forwardMotion >= .8 || components.pathShape >= .68 ||
-		(components.pathShape >= .57 && (components.handShape >= .5 || components.visibility >= .8))) &&
-		factor < 1 && quality.usable && (quality.penalties?.length ?? 0) === 0 && query.capture.sourceFrames >= 6 &&
+		(components.pathShape >= .57 && (components.handShape >= .5 || components.visibility >= .8)) ||
+		// Short captures can be a few samples out of phase with a single stroke.
+		(joint === MIN_CROPPED_JOINT_EVIDENCE && query.capture.sourceFrames <= query.frames &&
+			components.pathShape >= .5 && components.visibility >= .7 &&
+			[1, -1].some(sign => motionAgreement(query, reference, .25, false, sign * Math.round(query.frames / 8)) >= .5))) &&
+		factor < 1 && quality.usable && !quality.penalties?.some(p => p !== "HAND_GAP") && gapCredit > 0 && query.capture.sourceFrames >= 6 &&
 		(!oneHand || height === undefined || Math.abs(height) <= ONE_HAND_MAX_HEIGHT_OFFSET) &&
 		!needsMotion;
 	if (canPreserve) {
 		const originalComponents = bridged.mask.some((v, i) => !v && reference.mask[i] && i % 134 < 130) ? measureComponents(bridged, reference, oneHand, false, componentPair) : components;
 		const established = originalComponents.handShape >= floor && originalComponents.visibility >= .5 && Math.sqrt(originalComponents.handShape * originalComponents.pathShape) >= joint;
-		const establishedScore = Math.min(edge < (oneHand ? ONE_HAND_MIN_EDGE : .75) ? .69 : 1, componentScore(originalComponents, scale));
+		// A gap just over the limit should reduce credit gradually, like low cadence.
+		const establishedScore = gapCredit ** 2 * Math.min(edge < (oneHand ? ONE_HAND_MIN_EDGE : .75) ? .69 : 1, componentScore(originalComponents, scale));
 		if (established && establishedScore > finalScore) { finalScore = establishedScore; penalties.push("ESTABLISHED_EVIDENCE"); }
 	}
 	quality.penalties = [...new Set(penalties)];

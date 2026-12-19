@@ -130,13 +130,20 @@ export function extractClip(
 	);
 	const fallback = handFrame(source, aspect);
 	const shoulders = widths.flatMap(([width], i) => goodPose[i] ? [width] : []).sort((a, b) => a - b);
-	for (let i = 0; i < n; i++)
-		if (!goodPose[i]) {
-			anchors[i] = fallback.anchor;
-			widths[i] = [fallback.width];
+	// Hold a shoulder frame across short detector gaps without counting it as observed.
+	let shoulderAnchored = true;
+	for (let i = 0; i < n;) {
+		if (goodPose[i]) { i++; continue; }
+		const start = i;
+		while (i < n && !goodPose[i]) i++;
+		const held = start > 0 ? start - 1 : i;
+		const bridge = i - start <= 3 && held < n;
+		shoulderAnchored &&= bridge;
+		for (let j = start; j < i; j++) {
+			anchors[j] = bridge ? anchors[held] : fallback.anchor;
+			widths[j] = bridge ? widths[held] : [fallback.width];
 		}
-	fillGaps(anchors, goodPose);
-	fillGaps(widths, goodPose);
+	}
 	for (let s = 0; s < 2; s++) fillGaps(hands[s], observedHands[s]);
 	const valid = hands.map((hand) => hand.map((h) => h.every(Number.isFinite)));
 	const active = source.flatMap((_, i) =>
@@ -223,6 +230,7 @@ export function extractClip(
 	}
 	return {
 		frames: count,
+		shoulderAnchored,
 		wristPalm: .13 * fallback.width / (shoulders[shoulders.length >> 1] ?? fallback.width),
 		dimensions: 134,
 		fps,

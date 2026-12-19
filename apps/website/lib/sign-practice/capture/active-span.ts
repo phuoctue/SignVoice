@@ -16,7 +16,8 @@ export class ActiveSpan {
 	private complete = false;
 	private motion: "static" | "dynamic";
 	private minActiveMs: number;
-	constructor(motion: "static" | "dynamic" = "dynamic", minActiveMs = 0) {
+	// Live attempts run to the recording deadline, including pauses between strokes.
+	constructor(motion: "static" | "dynamic" = "dynamic", minActiveMs = Infinity) {
 		this.motion = motion;
 		this.minActiveMs = minActiveMs;
 	}

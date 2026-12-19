@@ -49,6 +49,7 @@ class CaptureQuality {
 class NormalizedClip {
   const NormalizedClip({
     this.wristPalm,
+    this.shoulderAnchored = false,
     required this.frames,
     required this.fps,
     required this.features,
@@ -61,6 +62,7 @@ class NormalizedClip {
   });
   final int frames;
   final double? wristPalm;
+  final bool shoulderAnchored;
   int get dimensions => featureDimensions;
   final double fps;
   final List<double> features, timestampsMs;
