@@ -25,6 +25,7 @@ const PRACTICE_JOINT_CONFIDENCE = .69;
  */
 const MIN_CROPPED_JOINT_EVIDENCE = .45;
 const STILL_WINDOW_MOTION = .15;
+const PASSIVE_WRIST_MOTION = .06;
 const STILL_WINDOW_MIN_SHAPE = .6;
 /**
  * One hand carries all the evidence of a one-handed sign, so it must match well: the lookalike one-handed words of the impostor sets reach
@@ -457,14 +458,7 @@ const MAX_FILLED_GAP = 8;
  */
 export function activeHandSlot(reference: NormalizedClip): 0 | 1 | null {
  const n = reference.frames;
- const raised = [0, 1].map(h => {
-  let count = 0;
-  for (let t = 0; t < n; t++) {
-   const i = t * 134 + 126 + h * 2;
-   if (reference.mask[i] && reference.mask[i + 1] && reference.features[i + 1] < SIGNING_SPACE_Y) count++;
-  }
-  return count;
- });
+ const raised = [0, 1].map(h => signingFrames(reference, h));
  const most = Math.max(raised[0], raised[1]), least = Math.min(raised[0], raised[1]);
  if (most < Math.max(3, n / 10) || least > MAX_INCIDENTAL_FRAMES * Math.max(1, Math.floor(n / 32))) return null;
  return raised[1] > raised[0] ? 1 : 0;
@@ -824,14 +818,23 @@ function discounted(r: MatchResult, factor: number, reason: string): MatchResult
 	};
 }
 
-// A brief appearance or a comparatively stationary wrist is supporting evidence.
+function signingFrames(reference: NormalizedClip, h: number) {
+	let count = 0;
+	for (let t = 0; t < reference.frames; t++) {
+		const i = t * 134 + 126 + h * 2;
+		if (reference.mask[i] && reference.mask[i + 1] && reference.features[i + 1] < SIGNING_SPACE_Y) count++;
+	}
+	return count;
+}
+
+// Dropouts can hide half a moving hand's path. Only a brief appearance in signing space or a passive wrist is support.
 function supportHand(reference: NormalizedClip): 0 | 1 | null {
 	const counts = [0, 1].map(h => handFrames(reference, h));
 	const motion = ([0, 1] as const).map(h => windowMotion(keepHand(reference, h), 0, reference.frames - 1));
 	for (const h of [0, 1] as const) {
 		const other = 1 - h;
 		if (counts[other] <= reference.frames / 2) continue;
-		if (counts[h] <= reference.frames / 2 || (motion[h] < .06 && motion[h] < .6 * motion[other])) return h;
+		if (signingFrames(reference, h) <= reference.frames / 8 || (motion[h] < PASSIVE_WRIST_MOTION && motion[h] < .6 * motion[other])) return h;
 	}
 	return null;
 }
@@ -994,7 +997,11 @@ function scoreAgainst(
 	const floor = Math.max(.2, heldStatic ? Math.max(shapeFloor, ONE_HAND_STATIC_SHAPE) : still || blind ? Math.max(shapeFloor, ONE_HAND_STILL_SHAPE) : shapeFloor);
 	penalize("HAND_SHAPE", Math.min(1, (components.handShape / floor) ** 8));
 	if (oneHand && height !== undefined) penalize("HAND_HEIGHT", Math.min(1, (ONE_HAND_MAX_HEIGHT_OFFSET / Math.max(ONE_HAND_MAX_HEIGHT_OFFSET, Math.abs(height))) ** 2));
-	if (still && quality.referenceMotion > ONE_HAND_STILL_REF)
+	// Missing frames suppress adjacent motion even when the observed wrists travel across signing space.
+	const needsMotion = activity < ONE_HAND_ACTIVE_MOTION && quality.referenceMotion > ONE_HAND_STILL_REF &&
+		activity < ONE_HAND_MIN_MOTION_RATIO * quality.referenceMotion &&
+		(oneHand || (template.motion === "dynamic" && windowMotion(query, 0, query.frames - 1) < PASSIVE_WRIST_MOTION));
+	if (needsMotion)
 		penalize("MOTION", Math.min(1, (activity / (ONE_HAND_MIN_MOTION_RATIO * quality.referenceMotion)) ** 2));
 	penalize("JOINT_EVIDENCE", Math.min(1, (Math.sqrt(components.handShape * components.pathShape) / Math.max(joint, PRACTICE_JOINT_CONFIDENCE)) ** 4));
 	if ((components.scoringVisibility ?? components.visibility) < 1) penalties.push("TRACKING_VISIBILITY");
@@ -1008,7 +1015,7 @@ function scoreAgainst(
 		(components.pathShape >= .57 && (components.handShape >= .5 || components.visibility >= .8))) &&
 		factor < 1 && quality.usable && (quality.penalties?.length ?? 0) === 0 && query.capture.sourceFrames >= 6 &&
 		(!oneHand || height === undefined || Math.abs(height) <= ONE_HAND_MAX_HEIGHT_OFFSET) &&
-		!(still && quality.referenceMotion > ONE_HAND_STILL_REF && activity < ONE_HAND_MIN_MOTION_RATIO * quality.referenceMotion);
+		!needsMotion;
 	if (canPreserve) {
 		const originalComponents = bridged.mask.some((v, i) => !v && reference.mask[i] && i % 134 < 130) ? measureComponents(bridged, reference, oneHand, false, componentPair) : components;
 		const established = originalComponents.handShape >= floor && originalComponents.visibility >= .5 && Math.sqrt(originalComponents.handShape * originalComponents.pathShape) >= joint;

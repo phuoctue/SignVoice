@@ -13,6 +13,7 @@ const _practiceJointConfidence = .69;
 // cropped comparison needs stronger evidence (mirrors apps/website matcher.ts).
 const _minCroppedJointEvidence = .45;
 const _stillWindowMotion = .15;
+const _passiveWristMotion = .06;
 const _stillWindowMinShape = .6;
 
 /// The matcher this build ships. Submissions carry THIS value, never the server
@@ -328,16 +329,7 @@ CaptureQuality _captureWith(
 /// hangs, is undetected or passes by). Mirrors apps/website matcher.ts.
 int? activeHandSlot(NormalizedClip reference) {
   final n = reference.frames;
-  final raised = [
-    for (var h = 0; h < 2; h++)
-      [
-        for (var t = 0; t < n; t++)
-          if (reference.mask[t * 134 + 126 + h * 2] == 1 &&
-              reference.mask[t * 134 + 126 + h * 2 + 1] == 1 &&
-              reference.features[t * 134 + 126 + h * 2 + 1] < signingSpaceY)
-            t,
-      ].length,
-  ];
+  final raised = [for (var h = 0; h < 2; h++) _signingFrames(reference, h)];
   final most = math.max(raised[0], raised[1]),
       least = math.min(raised[0], raised[1]);
   if (most < math.max(3, n / 10) ||
@@ -1103,7 +1095,20 @@ MatchResult _discounted(MatchResult r, double factor, String reason) =>
         ),
       );
 
-// A brief appearance or a comparatively stationary wrist is supporting evidence.
+int _signingFrames(NormalizedClip reference, int h) {
+  var count = 0;
+  for (var t = 0; t < reference.frames; t++) {
+    final i = t * 134 + 126 + h * 2;
+    if (reference.mask[i] == 1 &&
+        reference.mask[i + 1] == 1 &&
+        reference.features[i + 1] < signingSpaceY) {
+      count++;
+    }
+  }
+  return count;
+}
+
+// Dropouts can hide half a moving hand's path. Count brief appearances in signing space.
 int? _supportHand(NormalizedClip reference) {
   final counts = [for (var h = 0; h < 2; h++) _handFrames(reference, h)];
   final motion = [
@@ -1113,8 +1118,8 @@ int? _supportHand(NormalizedClip reference) {
   for (var h = 0; h < 2; h++) {
     final other = 1 - h;
     if (counts[other] <= reference.frames / 2) continue;
-    if (counts[h] <= reference.frames / 2 ||
-        (motion[h] < .06 && motion[h] < .6 * motion[other])) {
+    if (_signingFrames(reference, h) <= reference.frames / 8 ||
+        (motion[h] < _passiveWristMotion && motion[h] < .6 * motion[other])) {
       return h;
     }
   }
@@ -1299,7 +1304,15 @@ MatchResult _scoreAgainst(
       ),
     );
   }
-  if (stillHand && assessment.quality.referenceMotion > _oneHandStillRef) {
+  // Missing frames suppress adjacent motion even when the observed wrists travel across signing space.
+  final needsMotion =
+      activity < _oneHandActiveMotion &&
+      assessment.quality.referenceMotion > _oneHandStillRef &&
+      activity < _oneHandMinMotionRatio * assessment.quality.referenceMotion &&
+      (oneHand ||
+          (template.motion == 'dynamic' &&
+              windowMotion(query, 0, query.frames - 1) < _passiveWristMotion));
+  if (needsMotion) {
     penalize(
       'MOTION',
       math.min(
@@ -1349,9 +1362,7 @@ MatchResult _scoreAgainst(
       (!oneHand ||
           height is! double ||
           height.abs() <= _oneHandMaxHeightOffset) &&
-      !(stillHand &&
-          quality.referenceMotion > _oneHandStillRef &&
-          activity < _oneHandMinMotionRatio * quality.referenceMotion);
+      !needsMotion;
   if (canPreserve) {
     var missing = false;
     for (var i = 0; i < bridged.mask.length; i++) {

@@ -318,6 +318,44 @@ for (const i of [1, 3, 6]) {
     save('missing', matcher.keepHand(q, 0));
   }
 }
+// CAMSCORE6 review negatives, through the same observed mask used by capture.
+function rejectBoth(key, query, target) {
+  queries[key] = query;
+  queries[key + 'Mirror'] = matcher.mirrorClip(query);
+  add(key, key, target);
+  add(key + ' mirrored', key + 'Mirror', target);
+}
+const { ActiveSpan } = await import(pathToFileURL(`${website}/lib/sign-practice/capture/active-span.ts`));
+const span = new ActiveSpan('dynamic', 3500);
+const heldFrame = owner.frames[43];
+for (let i = 0; i < 145; i++) {
+  span.push({...heldFrame, timestampMs: i * 1000 / 24,
+    hands: heldFrame.hands.map(hand => hand.map(([x, y, z]) => [x + (i % 2) * .004, y, z]))}, owner.aspect);
+}
+rejectBoth('rejectCaptureJitter', extract(span.finish().frames), 'trackingGap3');
+const jitter = matcher.decodeTemplate(template);
+for (let t = 0; t < jitter.frames; t++) {
+  jitter.features.set(reference.features.subarray(27 * 134, 28 * 134), t * 134);
+  jitter.mask.set(reference.mask.subarray(27 * 134, 28 * 134), t * 134);
+  for (const d of [126, 128]) jitter.features[t * 134 + d] += (t % 2) * .0001;
+}
+rejectBoth('rejectWristJitter', jitter, 'trackingGap3');
+function missingHand(tpl, missing) {
+  const q = matcher.keepHand(matcher.decodeTemplate(tpl), 1 - missing);
+  for (let t = 0; t < q.frames; t++) q.features[t * 134 + 132 + missing] = 0;
+  q.capture.maxHandGapMs[missing] = q.capture.durationMs;
+  return q;
+}
+templates.twoActive = speedTemplates.get(speedFixture.corpus[6].id);
+rejectBoth('rejectMissingRight', missingHand(templates.twoActive, 1), 'twoActive');
+const missingLeft = missingHand(template, 0);
+rejectBoth('rejectMissingLeft17', missingLeft, 'trackingGap3');
+const sparse = structuredClone(template);
+templates.sparse = sparse;
+sparse.mask.fill(0, 0, 63);
+sparse.mask.fill(0, 126, 128);
+sparse.features[132] = 0;
+rejectBoth('rejectMissingLeft16', missingLeft, 'sparse');
 const regressions = { x1: results(x1), x2: results(x2Vectors()), speed: results(speed) };
 const sourceCommit = execFileSync('git', ['-C', website, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
 process.stdout.write(JSON.stringify({ sourceCommit, queries, templates, cases, windows, crops, motion, qc, oneHand, regressions },

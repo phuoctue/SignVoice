@@ -49,6 +49,13 @@ test('CAMREV rejects reverse and grades partial/normal movement in shared parity
     assert.equal(result.components.missingHand, undefined, name);
     if (/^v6 (fast|slow) /.test(name)) assert.equal(result.components.tempo, 1, name);
   }
+  const negatives = vectors.cases.filter(row => row.query.startsWith('reject'));
+  assert.equal(negatives.length, 10);
+  for (const {name, result} of negatives) {
+    assert.equal(result.passed, false, name);
+    assert.ok(result.score < .5, name + ' scored ' + result.score);
+    assert.ok(!result.quality.penalties.includes('SUPPORT_HAND'), name);
+  }
   const reversed = vectors.cases.filter(row => row.query.startsWith('realReverse'));
   assert.equal(reversed.length, 11);
   for (const row of reversed) {
