@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:sign_voice/core/app_state.dart';
 import 'package:sign_voice/features/recognition/live_camera_screen.dart';
 import 'package:sign_voice/services/sign_ai/camera_types.dart';
 
@@ -97,12 +98,126 @@ class _TrackedCamera extends _StreamingCamera implements LocalTrackingCamera {
 }
 
 void main() {
+  testWidgets('duration is saved per account, including half seconds', (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({'sign_camera_capture_ms.B': 6500});
+    final state = AppState()..bindAccount('A', asGuest: false);
+    addTearDown(state.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: AppScope(state: state, child: const LiveCameraScreen()),
+      ),
+    );
+    Future<Slider> settings() async {
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('camera-settings-trigger')));
+      await tester.pumpAndSettle();
+      return tester.widget<Slider>(
+        find.byKey(const ValueKey('camera-capture-duration')),
+      );
+    }
+
+    final slider = await settings();
+    expect(
+      [slider.min, slider.value, slider.max, slider.divisions],
+      [2000, 3000, 6000, 8],
+    );
+    slider.onChanged!(2500);
+    await tester.pump();
+    final save = find.byKey(const ValueKey('camera-settings-save'));
+    await tester.ensureVisible(save);
+    await tester.pumpAndSettle();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    state.bindAccount('B', asGuest: false);
+    expect((await settings()).value, 3000);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    state.bindAccount('A', asGuest: false);
+    expect((await settings()).value, 2500);
+  });
+
+  testWidgets(
+    'segmented words use pixels, time the window and isolate retries',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({
+        'sign_camera_capture_ms.guest': 2500,
+      });
+      final camera = _TrackedCamera();
+      final channel = _Channel();
+      await tester.pumpWidget(
+        MaterialApp(
+          home: LiveCameraScreen(
+            cameraFactory: ({required front}) => camera,
+            channelFactory: (_) => channel,
+            ticketLoader: () async => 'ticket',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cho phép camera'));
+      await tester.pump();
+      void receive(Map<String, dynamic> message) =>
+          channel.events.add(jsonEncode(message));
+      receive({
+        'type': 'ready',
+        'stream_protocol': 2,
+        'segment_control': true,
+        'live_word_observations': true,
+      });
+      await tester.pump();
+      expect(find.text('2.5'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('2'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 2));
+      expect(channel.sent.last, {'type': 'segment_start', 'segment_id': 1});
+      camera.observations.add(
+        const LocalHandObservation(
+          [],
+          15,
+          20,
+          timestampMs: 2500,
+          handObservation: {'timestamp_ms': 2500},
+        ),
+      );
+      await tester.pump();
+      expect(camera.readyToSend(), isTrue);
+      camera.emit(
+        CapturedFrame({'format': 'jpeg'}, [Uint8List(2)], timestampMs: 2500),
+      );
+      expect(channel.frames.single['segment_id'], 1);
+      expect(channel.frames.single['mirrored'], isFalse);
+      receive({'type': 'result', 'timestamp_ms': 2500, 'confirmed': 'old'});
+      await tester.pump(const Duration(seconds: 1));
+      final progress = find.byKey(const ValueKey('camera-capture-progress'));
+      expect(
+        tester.widget<LinearProgressIndicator>(progress).value,
+        closeTo(.4, .001),
+      );
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(channel.sent.last, {'type': 'segment_end', 'segment_id': 1});
+      expect(progress, findsNothing);
+      await tester.tap(find.text('Thử lại'));
+      await tester.pump(const Duration(milliseconds: 5000));
+      expect(channel.sent.last, {'type': 'segment_end', 'segment_id': 2});
+      receive({'type': 'segment_result', 'segment_id': 1, 'confirmed': 'old'});
+      await tester.pump();
+      expect(find.byKey(const ValueKey('camera-candidate-old')), findsNothing);
+      receive({'type': 'segment_result', 'segment_id': 2, 'confirmed': 'bạn'});
+      await tester.pump();
+      expect(
+        find.byKey(const ValueKey('camera-candidate-bạn')),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('only observations captured after countdown reach AI', (
     tester,
   ) async {
-    SharedPreferences.setMockInitialValues({
-      'sign_ai_mode': 'words',
-    });
+    SharedPreferences.setMockInitialValues({'sign_ai_mode': 'words'});
     final camera = _TrackedCamera();
     final socket = _Channel();
     await tester.pumpWidget(
@@ -697,6 +812,18 @@ void main() {
       find.byKey(const ValueKey('sign-hand-landmarks')),
     );
     expect((painted.painter as dynamic).hands, hands);
+    final next = [handPose(1)];
+    camera.observations.add(LocalHandObservation(next, 30, 20));
+    await tester.pump();
+    expect((painted.painter as dynamic).hands, next);
+    expect(
+      tester
+          .widget<CustomPaint>(
+            find.byKey(const ValueKey('sign-hand-landmarks')),
+          )
+          .painter,
+      same(painted.painter),
+    );
     expect(find.text('Đang khởi tạo bộ dò tay…'), findsNothing);
     expect(find.text('rau'), findsNothing);
     channel.events.add(

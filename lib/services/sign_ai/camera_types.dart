@@ -9,11 +9,12 @@ class CapturedFrame {
   final List<Uint8List> planes;
   final int? timestampMs;
 
-  Uint8List packet(int sequence, int timestampMs) {
+  Uint8List packet(int sequence, int timestampMs, {int? segmentId}) {
     final header = Uint8List.fromList(
       utf8.encode(
         jsonEncode({
           ...metadata,
+          'segment_id': ?segmentId,
           'sequence': sequence,
           'timestamp_ms': this.timestampMs ?? timestampMs,
           'mirrored': false,

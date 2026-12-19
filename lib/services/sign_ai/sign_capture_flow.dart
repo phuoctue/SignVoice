@@ -37,19 +37,21 @@ int fingerChoice(List<dynamic> hands) {
 
 class SignCaptureFlow {
   SignPhase phase = SignPhase.idle;
-  int countdown = 0;
+  num countdown = 0;
   int choice = 0;
   int _since = 0, _last = 0;
   double get progress => choice == 0 ? 0 : ((_last - _since) / 700).clamp(0, 1);
 
-  void start() {
+  void start({int durationMs = 3000}) {
     phase = SignPhase.countdown;
-    countdown = 3;
+    countdown = durationMs % 1000 == 0 ? durationMs ~/ 1000 : durationMs / 1000;
     choice = 0;
   }
 
   void tick() {
-    if (phase == SignPhase.countdown && --countdown == 0) {
+    if (phase != SignPhase.countdown) return;
+    countdown = countdown.ceil() - 1;
+    if (countdown == 0) {
       phase = SignPhase.capturing;
     }
   }
@@ -68,7 +70,8 @@ class SignCaptureFlow {
 
   void stop() {
     phase = SignPhase.idle;
-    choice = countdown = 0;
+    choice = 0;
+    countdown = 0;
   }
 
   /// Return a one-based choice only after consecutive, fresh observations.
