@@ -157,12 +157,22 @@ NormalizedClip normalizeClip(
   final features = List<double>.filled(frames * 134, double.nan),
       sampledMask = List<int>.filled(frames * 134, 0),
       timestamps = <double>[];
-  final first = clip.frames.first.timestampMs,
-      duration = clip.frames.last.timestampMs - first;
+  // Use the same visible interval as the web extractor, keeping interior gaps.
+  bool visible(List<bool> hands) => hands[0] || hands[1];
+  var start = handValid.indexWhere(visible);
+  var end = handValid.lastIndexWhere(visible);
+  if (start >= end) {
+    invalid = true;
+    start = 0;
+    end = size - 1;
+  }
+  final first = clip.frames[start].timestampMs,
+      duration = clip.frames[end].timestampMs - first,
+      sourceFrames = end - start + 1;
   for (var t = 0; t < frames; t++) {
     // Match the index grid of D1 extraction, including irregular source timestamps.
-    final index = t * (size - 1) / (frames - 1);
-    final left = math.min(size - 2, index.floor()), fraction = index - left;
+    final index = start + t * (end - start) / (frames - 1);
+    final left = math.min(end - 1, index.floor()), fraction = index - left;
     timestamps.add(
       clip.frames[left].timestampMs +
           fraction *
@@ -186,7 +196,7 @@ NormalizedClip normalizeClip(
   final gaps = <double>[0, 0];
   for (var s = 0; s < 2; s++) {
     var previous = first;
-    for (var t = 0; t < size; t++) {
+    for (var t = start; t <= end; t++) {
       if (handValid[t][s]) {
         gaps[s] = math.max(gaps[s], clip.frames[t].timestampMs - previous);
         previous = clip.frames[t].timestampMs;
@@ -194,7 +204,7 @@ NormalizedClip normalizeClip(
     }
     gaps[s] = math.max(gaps[s], first + duration - previous);
   }
-  final fps = (size - 1) * 1000 / duration;
+  final fps = (sourceFrames - 1) * 1000 / duration;
   shoulders.sort();
   return NormalizedClip(
     wristPalm:
@@ -211,10 +221,12 @@ NormalizedClip normalizeClip(
     dominantHandAdapted: swap,
     capture: CaptureQuality(
       invalid: invalid,
-      sourceFrames: size,
+      sourceFrames: sourceFrames,
       durationMs: duration,
       fps: fps,
-      poseCoverage: poseValid.where((v) => v).length / size,
+      poseCoverage:
+          poseValid.getRange(start, end + 1).where((v) => v).length /
+          sourceFrames,
       maxHandGapMs: gaps,
     ),
   );

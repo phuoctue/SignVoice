@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {corpus, replay, cases} from './V139-evaluate.mjs';
 import {attempt} from './V115-speed-benchmark.mjs';
+import {rawCases} from './camscore-raw.mjs';
 import {matchSign, decodeTemplate, mirrorClip} from '../lib/sign-practice/matcher.ts';
 import {buildScoredAttemptPayload, DEFAULT_CAMERA_POLICY} from '../lib/camera-practice-api.ts';
 
@@ -80,6 +81,18 @@ test('CAMSCORE6 accepts mirrored fast and slow replays in a two-second capture',
     }
   }
   assert.equal(completed.size, 2);
+});
+
+test('CAMSCORE6 raw owner recordings pass and stationary poses of moving signs fail', async () => {
+  const rows = await rawCases();
+  assert.equal(rows.length, 12 + 4 * 21);
+  for (const {name, genuine, results} of rows) {
+    for (const result of results) {
+      assert.equal(result.passed, genuine, name + ' scored ' + result.score);
+      if (!genuine) assert.equal(result.score, 0, name);
+    }
+    assert.equal(results[0].score, results[1].score, name);
+  }
 });
 
 test('CAMSCORE6 gives full tempo credit throughout the practice range', () => {

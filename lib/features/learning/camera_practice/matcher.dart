@@ -560,27 +560,36 @@ double _motionAgreement(
   NormalizedClip r, [
   double minAmplitude = 0,
   bool reverse = false,
+  int? lag,
 ]) {
   var dot = 0.0, qnorm = 0.0, rnorm = 0.0;
+  final offset = lag ?? 0;
+  final start = math.max(0, -offset),
+      end = math.min(q.frames, q.frames - offset);
   for (var d = 0; d < 130; d++) {
     var qa = 0.0, ra = 0.0, count = 0;
-    for (var t = 0; t < q.frames; t++) {
+    for (var t = start; t < end; t++) {
       final i = t * 134 + d;
-      final j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+      final j = reverse ? (r.frames - 1 - t) * 134 + d : i + offset * 134;
       if (q.mask[i] == 1 && r.mask[j] == 1) {
         qa += q.features[i];
         ra += r.features[j];
         count++;
       }
     }
+    // Chance correlations grow as shared observations disappear.
+    if (lag != null && count < math.min(_minTrimmedFrames, q.frames)) {
+      continue;
+    }
     qa /= math.max(1, count);
     ra /= math.max(1, count);
-    for (var t = 0; t < q.frames; t++) {
+    final weight = lag == null ? 1.0 : math.min(1.0, math.sqrt(count / 16));
+    for (var t = start; t < end; t++) {
       final i = t * 134 + d;
-      final j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+      final j = reverse ? (r.frames - 1 - t) * 134 + d : i + offset * 134;
       if (q.mask[i] == 1 && r.mask[j] == 1) {
         final a = q.features[i] - qa, b = r.features[j] - ra;
-        dot += a * b;
+        dot += a * b * weight;
         qnorm += a * a;
         rnorm += b * b;
       }
@@ -904,9 +913,12 @@ MatchResult matchSign(
     bool staticSign = false,
   }) {
     final oneHand = hand != null;
+    // Use trajectory agreement to recognize a complete one-hand demonstration.
     final full =
         hasRestPose(q, oneHand ? signingSpaceY : restWristY) ||
-        q.capture.durationMs >= .8 * r.capture.durationMs;
+        (oneHand
+            ? _motionAgreement(q, r) >= .9
+            : q.capture.durationMs >= .8 * r.capture.durationMs);
     final windows = oneHand ? handWindows(r, !full) : signingWindows(r);
     // Moving through a static target keeps its held-shape identity floor.
     final floor = oneHand
@@ -1013,8 +1025,10 @@ MatchResult matchSign(
   if (_reversedSpan(query, mirrored, reference)) return bad('REVERSED_PHASE');
   final trimmed = _trimIdle(query);
   if (trimmed.capture.durationMs < 250) return bad('TOO_SHORT');
-  if (template.motion == 'dynamic' &&
-      _lacksMotion(query, mirrored, reference)) {
+  final failure = template.motion == 'dynamic'
+      ? _motionFailure(query, mirrored, reference)
+      : null;
+  if (failure == 'FROZEN_INPUT') {
     // Keep actionable feedback when a required hand is entirely out of frame.
     if ((_handFrames(query, 0) == 0 || _handFrames(query, 1) == 0) &&
         activeHandSlot(reference) == null &&
@@ -1093,7 +1107,8 @@ MatchResult matchSign(
       best = scored;
     }
   }
-  return best!;
+  // A wrong trajectory still deserves shape and path feedback.
+  return failure == 'DIRECTION' ? _discounted(best!, 0, failure!) : best!;
 }
 
 MatchResult _discounted(MatchResult r, double factor, String reason) =>
@@ -1214,7 +1229,7 @@ bool _hasPartialPose(NormalizedClip clip) =>
 
 // A noisy finger cannot substitute for a wrist stroke, or vice versa. A quarter
 // of the dominant excursion still allows a smaller, single seated repetition.
-bool _lacksMotion(
+String? _motionFailure(
   NormalizedClip query,
   NormalizedClip mirrored,
   NormalizedClip reference,
@@ -1225,18 +1240,51 @@ bool _lacksMotion(
       expected.wrist >= expected.finger &&
       !(_hasPartialPose(query) && query.capture.poseCoverage < .5);
   final peak = useWrist ? expected.wrist : expected.finger;
-  if (peak < .25) return false;
+  if (peak < .25) return null;
   final actual = _motionPeaks(query);
   final movement = useWrist ? actual.wrist : actual.finger;
-  if (!actual.measured || movement >= .25 * peak) return false;
+  if (!actual.measured) return null;
+  if (movement >= .25 * peak) {
+    // Correlate signed displacements about each landmark's mean. Allow a
+    // small phase offset for segmented captures.
+    final lag = (query.frames / 8).round();
+    bool follows(NormalizedClip target, List<int> shifts, double minimum) =>
+        [query, mirrored].any(
+          (q) => shifts.any(
+            (shift) => _motionAgreement(q, target, 0, false, shift) >= minimum,
+          ),
+        );
+    final near = [0, lag, -lag];
+    // A slow capture can stop mid-phase. Require stronger agreement at a quarter-cycle shift.
+    if (follows(reference, near, .25) ||
+        follows(reference, [2 * lag, -2 * lag], .4)) {
+      return null;
+    }
+    // A seated signer may show only the stroke, or one repetition.
+    final hand = activeHandSlot(reference);
+    final kept = hand == null
+        ? reference
+        : fillHandGaps(keepHand(reference, hand), hand);
+    final windows = hand == null
+        ? signingWindows(kept)
+        : handWindows(kept, true);
+    return windows != null &&
+            windows.any(
+              (window) => follows(cropReference(kept, window), near, .25),
+            )
+        ? null
+        : 'DIRECTION';
+  }
   // Gaps can hide the peak. Require a real stroke and a quarter of the template
   // amplitude on shared observations, with strong forward agreement.
   return movement < .12 ||
-      math.max(
-            _motionAgreement(query, reference, .25),
-            _motionAgreement(mirrored, reference, .25),
-          ) <
-          .9;
+          math.max(
+                _motionAgreement(query, reference, .25),
+                _motionAgreement(mirrored, reference, .25),
+              ) <
+              .9
+      ? 'FROZEN_INPUT'
+      : null;
 }
 
 // Segmentation drops isolated detections at the edges. Check the same span

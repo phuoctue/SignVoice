@@ -601,22 +601,27 @@ export function componentScore(
 }
 
 /** Center each observed coordinate so consistent motion survives anatomy/framing offsets. */
-function motionAgreement(q: NormalizedClip, r: NormalizedClip, minAmplitude = 0, reverse = false): number {
+function motionAgreement(q: NormalizedClip, r: NormalizedClip, minAmplitude = 0, reverse = false, lag?: number): number {
  let dot = 0, qnorm = 0, rnorm = 0;
+ const offset = lag ?? 0;
+ const start = Math.max(0, -offset), end = Math.min(q.frames, q.frames - offset);
  for (let d = 0; d < 130; d++) {
   let qa = 0, ra = 0, count = 0;
-  for (let t = 0; t < q.frames; t++) {
+  for (let t = start; t < end; t++) {
    const i = t * 134 + d;
-   const j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+   const j = reverse ? (r.frames - 1 - t) * 134 + d : i + offset * 134;
    if (q.mask[i] && r.mask[j]) { qa += q.features[i]; ra += r.features[j]; count++; }
   }
+  // Chance correlations grow as shared observations disappear.
+  if (lag !== undefined && count < Math.min(MIN_TRIMMED_FRAMES, q.frames)) continue;
   qa /= Math.max(1, count); ra /= Math.max(1, count);
-  for (let t = 0; t < q.frames; t++) {
+  const weight = lag === undefined ? 1 : Math.min(1, Math.sqrt(count / 16));
+  for (let t = start; t < end; t++) {
    const i = t * 134 + d;
-   const j = reverse ? (r.frames - 1 - t) * 134 + d : i;
+   const j = reverse ? (r.frames - 1 - t) * 134 + d : i + offset * 134;
    if (q.mask[i] && r.mask[j]) {
     const a = q.features[i] - qa, b = r.features[j] - ra;
-    dot += a * b; qnorm += a * a; rnorm += b * b;
+    dot += a * b * weight; qnorm += a * a; rnorm += b * b;
    }
   }
  }
@@ -775,7 +780,8 @@ export function matchSign(
 	if (reversedSpan(query, mirrored, reference)) return result(Infinity, unusable, ["REVERSED_PHASE"], scale);
 	const trimmed = trimIdle(query);
 	if (trimmed.capture.durationMs < 250) return result(Infinity, unusable, ["TOO_SHORT"], scale);
-	if (template.motion === "dynamic" && lacksMotion(query, mirrored, reference)) {
+	const failure = template.motion === "dynamic" ? motionFailure(query, mirrored, reference) : null;
+	if (failure === "FROZEN_INPUT") {
 		const frozen = result(Infinity, unusable, ["FROZEN_INPUT"], scale);
 		// Keep actionable feedback when a required hand is entirely out of frame.
 		if ((!handFrames(query, 0) || !handFrames(query, 1)) && activeHandSlot(reference) === null && supportHand(reference) === null)
@@ -814,7 +820,8 @@ export function matchSign(
 		}
 		if (!best || scored.score > best.score || (scored.score === best.score && scored.quality.usable && !best.quality.usable)) best = scored;
 	}
-	return best!;
+	// A wrong trajectory still deserves shape and path feedback.
+	return failure === "DIRECTION" ? discounted(best!, 0, failure) : best!;
 }
 
 function discounted(r: MatchResult, factor: number, reason: string): MatchResult {
@@ -822,7 +829,7 @@ function discounted(r: MatchResult, factor: number, reason: string): MatchResult
 	return {
 		...r, score: r.score * factor,
 		quality: {...r.quality, penaltyFactor: (r.quality.penaltyFactor ?? 1) * factor, penalties: [...new Set([...(r.quality.penalties ?? []), reason])]},
-		passed: threshold => r.passed(threshold / factor),
+		passed: threshold => factor > 0 && r.passed(threshold / factor),
 	};
 }
 
@@ -900,17 +907,33 @@ function motionPeaks(clip: NormalizedClip) {
 
 // A noisy finger cannot substitute for a wrist stroke, or vice versa. A quarter
 // of the dominant excursion still allows a smaller, single seated repetition.
-function lacksMotion(query: NormalizedClip, mirrored: NormalizedClip, reference: NormalizedClip) {
+function motionFailure(query: NormalizedClip, mirrored: NormalizedClip, reference: NormalizedClip) {
 	const expected = motionPeaks(reference);
 	// With mostly missing shoulder anchors, only local finger motion is reliable.
 	const useWrist = expected.wrist >= expected.finger && !(hasPartialPose(query) && query.capture.poseCoverage < .5);
 	const key = useWrist ? "wrist" : "finger";
-	if (expected[key] < .25) return false;
+	if (expected[key] < .25) return null;
 	const actual = motionPeaks(query);
-	if (!actual.measured || actual[key] >= .25 * expected[key]) return false;
+	if (!actual.measured) return null;
+	if (actual[key] >= .25 * expected[key]) {
+		// Correlate signed displacements about each landmark's mean. Allow a
+		// small phase offset for segmented captures.
+		const lag = Math.round(query.frames / 8);
+		const follows = (target: NormalizedClip, shifts: number[], minimum: number) =>
+			[query, mirrored].some(q => shifts.some(shift => motionAgreement(q, target, 0, false, shift) >= minimum));
+		const near = [0, lag, -lag];
+		// A slow capture can stop mid-phase. Require stronger agreement at a quarter-cycle shift.
+		if (follows(reference, near, .25) || follows(reference, [2 * lag, -2 * lag], .4)) return null;
+		// A seated signer may show only the stroke, or one repetition.
+		const hand = activeHandSlot(reference);
+		const kept = hand === null ? reference : fillHandGaps(keepHand(reference, hand), hand);
+		const windows = hand === null ? signingWindows(kept) : handWindows(kept, true);
+		return windows?.some(window => follows(cropReference(kept, window), near, .25)) ? null : "DIRECTION";
+	}
 	// Gaps can hide the peak. Require a real stroke and a quarter of the template
 	// amplitude on shared observations, with strong forward agreement.
-	return actual[key] < .12 || Math.max(motionAgreement(query, reference, .25), motionAgreement(mirrored, reference, .25)) < .9;
+	return actual[key] < .12 || Math.max(motionAgreement(query, reference, .25), motionAgreement(mirrored, reference, .25)) < .9
+		? "FROZEN_INPUT" : null;
 }
 
 // Segmentation drops isolated detections at the edges. Check the same span
@@ -965,7 +988,9 @@ export function matchOriented(
 	const oneHand = hand !== null;
 	// Compare like with like: a seated learner never shows the rest poses, so the reference's rest frames are not required.
 	// A full capture may still contain just one repetition of a repeated sign.
-	const full = hasRestPose(query, oneHand ? SIGNING_SPACE_Y : REST_WRIST_Y) || query.capture.durationMs >= .8 * reference.capture.durationMs;
+	// Use trajectory agreement to recognize a complete one-hand demonstration.
+	const full = hasRestPose(query, oneHand ? SIGNING_SPACE_Y : REST_WRIST_Y) ||
+		(oneHand ? motionAgreement(query, reference) >= .9 : query.capture.durationMs >= .8 * reference.capture.durationMs);
 	const windows = oneHand ? handWindows(reference, !full) : signingWindows(reference);
 	const repeated = !oneHand && full && windows && windows.length > 1;
 	const spans = repeated ? signingWindows(query) : null;
